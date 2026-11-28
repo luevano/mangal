@@ -23,7 +23,8 @@ export function useAction() {
         }
       }
       if (success) toasts.push('success', typeof success === 'string' ? success : success(r))
-      return r
+      // undefined means it failed: a 204's empty answer is null
+      return (r === undefined ? null : r) as T
     } catch (e) {
       toasts.push('danger', errorMessage(e), 8000)
       return undefined
