@@ -58,9 +58,11 @@ type mangaState struct {
 	// watches and bindings are the manga's, for the header
 	watches  []watch.Watch
 	bindings []storage.Binding
+	// tracking is the user's tracking of it, nil until loaded
+	tracking []core.Track
 	size     base.Size
 
-	open, openURL, scan, delete, watch, itsWatch, links, hold, retitle key.Binding
+	open, openURL, scan, delete, watch, itsWatch, links, hold, retitle, track key.Binding
 }
 
 type downloadsMsg []_list.Item
@@ -87,6 +89,7 @@ func newMangaState(manga storage.Manga) *mangaState {
 		links:    base.KeyBindings,
 		hold:     base.KeyHold,
 		retitle:  base.KeyRetitle,
+		track:    base.KeyTracking,
 	}
 	s.Screen = list.NewScreen(list.New(2, 1, "chapter", "chapters", []*downloadItem{}, func(i *downloadItem) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = newDialog()
@@ -94,7 +97,7 @@ func newMangaState(manga storage.Manga) *mangaState {
 }
 
 func (s *mangaState) keyMap() help.KeyMap {
-	return util.KeyMap{Short: []key.Binding{s.open, s.openURL, s.scan, s.delete, s.watch, s.itsWatch, s.links, s.hold, s.retitle}}
+	return util.KeyMap{Short: []key.Binding{s.open, s.openURL, s.scan, s.delete, s.watch, s.itsWatch, s.links, s.hold, s.retitle, s.track}}
 }
 
 // watchesCmd loads the manga's watches.
@@ -157,6 +160,9 @@ func (s *mangaState) header() string {
 	}
 	if b != "" {
 		lines = append(lines, "metadata: "+b)
+	}
+	if t := trackingLine(s.tracking, s.track.Help().Key); t != "" {
+		lines = append(lines, t)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -259,7 +265,7 @@ func (s *mangaState) Resize(size base.Size) tea.Cmd {
 }
 
 func (s *mangaState) Init(ctx context.Context) tea.Cmd {
-	return tea.Batch(s.scanCmd(ctx), s.watchesCmd(ctx), s.bindingsCmd(ctx))
+	return tea.Batch(s.scanCmd(ctx), s.watchesCmd(ctx), s.bindingsCmd(ctx), trackingCmd(ctx, s.manga.ID))
 }
 
 func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
@@ -275,14 +281,17 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	case mangaBindingsMsg:
 		s.bindings = msg
 		return s.Resize(s.size)
+	case trackingMsg:
+		s.tracking = msg
+		return s.Resize(s.size)
 	case base.RestoredMsg:
 		// e.g. paused or bound on its watch's screen, linked (maybe renamed) on its links',
 		// chapters downloaded by a watch meanwhile
-		return tea.Batch(s.watchesCmd(ctx), s.bindingsCmd(ctx), s.mangaCmd(ctx), s.reload(ctx))
+		return tea.Batch(s.watchesCmd(ctx), s.bindingsCmd(ctx), s.mangaCmd(ctx), s.reload(ctx), trackingCmd(ctx, s.manga.ID))
 	case base.DBChangedMsg:
 		// another process downloaded, deleted, renamed, read or watched
 		if msg.Has(storage.RevLibrary, storage.RevJournal, storage.RevHistory, storage.RevWatches) {
-			return tea.Batch(s.watchesCmd(ctx), s.bindingsCmd(ctx), s.mangaCmd(ctx), s.reload(ctx))
+			return tea.Batch(s.watchesCmd(ctx), s.bindingsCmd(ctx), s.mangaCmd(ctx), s.reload(ctx), trackingCmd(ctx, s.manga.ID))
 		}
 		return nil
 	case mangaMsg:
@@ -310,6 +319,8 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			return linksCmd(s.manga)
 		case key.Matches(msg, s.retitle):
 			return retitleCmd(s.manga)
+		case key.Matches(msg, s.track):
+			return openTrackingCmd(ctx, s.manga)
 		case key.Matches(msg, s.hold):
 			holdCmd(s.Confirm, s.View(), s.manga, s.watches)
 			return nil
