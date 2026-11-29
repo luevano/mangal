@@ -31,10 +31,29 @@ func TestAPIClients(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved := config.Path
+	// a fresh config (the settings database kept) and no saved clients, on every run (-count)
+	reset := func() {
+		config.Reset()
+		settings, err := cache.Settings()
+		if err == nil {
+			err = config.UseStore(settings)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	reset()
+	t.Cleanup(func() { reset(); config.Path = saved })
 	if err := config.Load(path); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { config.Path = saved })
+	clearClients := func() {
+		if err := errors.Join(cache.SetAnilistClient("", ""), cache.SetMyAnimeListClient("", "")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clearClients()
+	t.Cleanup(clearClients)
 	addUser(t, s, "admin", "a long password", Scopes...)
 	addUser(t, s, "manager", "a long password", ScopeRead, ScopeProgress, ScopeBrowse, ScopeDownload, ScopeManage, ScopeTokens)
 	h := s.handler(t)

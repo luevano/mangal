@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -268,6 +269,16 @@ func (readerProvider) GetPageImage(context.Context, mangadata.Page) ([]byte, err
 
 func TestV1ReaderPosition(t *testing.T) {
 	s := newTestServer(t, "")
+	// the positions in the test's database, not the process's (-count)
+	cacheDB, err := storage.OpenCache(filepath.Join(t.TempDir(), storage.FilenameCache))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cacheDB.Close() })
+	s.api.Core = func(m watch.Manager) (*core.Core, error) {
+		return core.New(context.Background(), core.Env{Storage: storage.Storage{Data: s.svc.Watches.DB, Cache: cacheDB},
+			Watches: func(context.Context) (watch.Manager, error) { return m, nil }})
+	}
 	var pos apiv1.ReaderPosition
 	if code := s.call(t, "GET", "/api/v1/reader/position?chapter=lib:1:a.cbz", "", &pos); code != http.StatusOK || pos.Found == nil || *pos.Found {
 		t.Fatalf("none saved: %d %+v", code, pos)
