@@ -35,7 +35,8 @@ a provider's manga has for the same chapter numbers: the manga of the library ma
 source, or with --from the provider's manga with the --id, else the one the manga selector
 picks from a search of the title (the library title without one). Every chapter is listed for
 this, unavailable and retired ones too; of several with a number (scanlation groups), the
-first whose title says more than the number ("Chapter 1").
+first whose title says more than the number ("Chapter 1"). A title that's only the number
+never replaces one that says more.
 
 Each chapter file gets the name the chapter name template gives it with the new title, and a
 CBZ (or ZIP) with a ComicInfo.xml gets a new file with its Title and its Notes' "mangal:"

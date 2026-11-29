@@ -37,7 +37,8 @@ func ChapterTitles(chapters []mangadata.Chapter) map[float32]string {
 	return titles
 }
 
-var numberTitle = regexp.MustCompile(`(?i)^(chapter|chap\.?|ch\.?|episode|ep\.?)?\s*#?\s*([0-9.]+)$`)
+// "Chapter 1", "Ch.1", "# 1", "Capítulo 1", "Глава 1", "第1話", "1화", "1"
+var numberTitle = regexp.MustCompile(`(?i)^(?:(?:chapter|chap|ch|episode|ep|capítulo|capitulo|capitolo|cap|chapitre|kapitel|kap|rozdział|bölüm|chương|глава|розділ|第)\.?)?\s*#?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:話|话|章|화|회)?\s*[:.\-–—]?$`)
 
 // onlyNumber is true for a title that's only the chapter's number ("Chapter 1", "Ch. 1").
 func onlyNumber(title string, number float32) bool {
@@ -45,8 +46,17 @@ func onlyNumber(title string, number float32) bool {
 	if m == nil {
 		return false
 	}
-	n, err := strconv.ParseFloat(m[2], 32)
+	n, err := strconv.ParseFloat(m[1], 32)
 	return err == nil && float32(n) == number
+}
+
+// retitles is true when title replaces current, the chapter's title: a title that's only
+// the number never replaces one that says more.
+func retitles(current, title string, number float32) bool {
+	if title == "" || title == current {
+		return false
+	}
+	return current == "" || onlyNumber(current, number) || !onlyNumber(title, number)
 }
 
 // Retitler gives the downloaded chapters of a library manga the titles another source has
@@ -95,11 +105,11 @@ func (r Retitler) PlanRetitle(m storage.Manga, from storage.Source, titles map[f
 	taken := map[string]bool{}
 	for _, dl := range downloads {
 		title := titles[dl.Chapter]
-		switch {
-		case title == "":
+		if title == "" {
 			plan.Unmatched = append(plan.Unmatched, dl)
 			continue
-		case title == dl.ChapterTitle:
+		}
+		if !retitles(dl.ChapterTitle, title, dl.Chapter) {
 			continue
 		}
 		rt := Retitle{Download: dl, Title: title, To: dl.Path}

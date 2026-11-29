@@ -26,6 +26,37 @@ func TestChapterTitles(t *testing.T) {
 	}
 }
 
+// MANGA-68: "Zero/First Battle" became "Chapter 68" (mangapill), "# 68" (weebcentral)
+func TestRetitlesNeverWithOnlyTheNumber(t *testing.T) {
+	for _, title := range []string{"Chapter 68", "chapter 68", "Ch. 68", "Ch.68", "Chap. 68", "# 68", "#68", "Episode 68",
+		"Ep. 68", "68", "Chapter 68:", "Capítulo 68", "Cap. 68", "Chapitre 68", "Kapitel 68", "Capitolo 68", "Глава 68",
+		"Bölüm 68", "Chương 68", "第68話", "第68话", "第68章", "68화"} {
+		if !onlyNumber(title, 68) {
+			t.Errorf("%q isn't only the number", title)
+		}
+		if retitles("Zero/First Battle", title, 68) {
+			t.Errorf("%q replaces a real title", title)
+		}
+	}
+	for _, c := range []struct {
+		current, title string
+		want           bool
+	}{
+		{"", "Chapter 68", true},
+		{"Ch. 68", "Chapter 68", true},
+		{"Chapter 68", "Zero/First Battle", true},
+		{"Zero/First Battle", "Zero / First Battle", true},
+		{"Zero/First Battle", "Zero/First Battle", false},
+		{"Zero/First Battle", "", false},
+		{"Zero/First Battle", "Chapter 68.5", true},
+		{"Zero/First Battle", "68 Days Later", true},
+	} {
+		if got := retitles(c.current, c.title, 68); got != c.want {
+			t.Errorf("retitles(%q, %q) = %v, want %v", c.current, c.title, got, c.want)
+		}
+	}
+}
+
 func TestSetComicInfoTitle(t *testing.T) {
 	for _, c := range []struct{ in, want string }{
 		{"<ComicInfo>\n  <Title>Old</Title>\n  <Number>1</Number>\n</ComicInfo>", "<ComicInfo>\n  <Title>A &amp; B</Title>\n  <Number>1</Number>\n</ComicInfo>"},
