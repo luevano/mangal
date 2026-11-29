@@ -160,44 +160,44 @@ func TestV1ReaderOnline(t *testing.T) {
 	}
 }
 
-// TestV1RecordRead: a read goes to the history with its library manga, the progress is
-// synced with the library manga's ids; a read scope isn't enough.
+// TestV1RecordRead: a read goes to the history with its library manga, its tracking
+// counts it (client.TrackRead); a read scope isn't enough.
 func TestV1RecordRead(t *testing.T) {
 	s, _ := newReaderServer(t)
 	if err := s.src.library.RememberMangaDir("/lib", "One-Punch Man", libmangal.MangaDirInfo{MetadataIDs: []metadata.ID{{Code: metadata.IDCodeAnilist, Raw: "21087"}}}); err != nil {
 		t.Fatal(err)
 	}
-	var gotIDs map[metadata.IDCode]string
+	gotManga := int64(-1)
 	var gotChapter float32
-	syncProgress = func(_ context.Context, _ string, _ []storage.Binding, ids map[metadata.IDCode]string, chapter float32) ([]string, error) {
-		gotIDs, gotChapter = ids, chapter
+	trackRead = func(_ context.Context, _ string, manga int64, chapter float32) ([]string, error) {
+		gotManga, gotChapter = manga, chapter
 		return []string{"Anilist"}, nil
 	}
-	t.Cleanup(func() { syncProgress = defaultSyncProgress })
+	t.Cleanup(func() { trackRead = defaultTrackRead })
 	var out apiv1.ReadResponse
 	if code := s.call(t, "POST", "/api/v1/reads", `{"provider":"fake","manga_id":"opm","manga_title":"One-Punch Man","chapter":2,"chapter_title":"Two"}`, &out); code != http.StatusOK ||
 		!out.Recorded || len(out.Synced) != 1 {
 		t.Fatalf("read %d %+v", code, out)
 	}
-	if gotChapter != 2 || gotIDs[metadata.IDCodeAnilist] != "21087" {
-		t.Errorf("synced %v %v", gotChapter, gotIDs)
+	if gotChapter != 2 || gotManga != 1 {
+		t.Errorf("synced %v %v", gotChapter, gotManga)
 	}
 	reads, err := storage.History{DB: s.src.library.DB}.Of(localUser()).List("fake", "opm")
 	if err != nil || len(reads) != 1 || reads[0].LibraryManga != 1 || reads[0].ChapterTitle != "Two" {
 		t.Fatalf("history %v %+v", err, reads)
 	}
-	gotIDs = nil
-	if code := s.call(t, "POST", "/api/v1/reads", `{"provider":"fake","manga_id":"opm","chapter":2,"sync":false}`, &out); code != http.StatusOK || len(out.Synced) != 0 || gotIDs != nil {
+	gotManga = -1
+	if code := s.call(t, "POST", "/api/v1/reads", `{"provider":"fake","manga_id":"opm","chapter":2,"sync":false}`, &out); code != http.StatusOK || len(out.Synced) != 0 || gotManga != -1 {
 		t.Errorf("no sync %d %+v", code, out)
 	}
 	if reads, _ := (storage.History{DB: s.src.library.DB}).Of(localUser()).List("fake", "opm"); len(reads) != 1 || reads[0].Count != 2 {
 		t.Errorf("reads %+v", reads)
 	}
-	// a scanned folder's chapter: no manga id, synced with the library manga's ids only
-	gotIDs = nil
+	// a scanned folder's chapter: no manga id, counted for the library manga only
+	gotManga = -1
 	if code := s.call(t, "POST", "/api/v1/reads", `{"provider":"fake","chapter":3,"library_manga":1}`, &out); code != http.StatusOK ||
-		out.Recorded || out.Note == nil || gotIDs[metadata.IDCodeAnilist] != "21087" {
-		t.Errorf("scanned %d %+v %v", code, out, gotIDs)
+		out.Recorded || out.Note == nil || gotManga != 1 {
+		t.Errorf("scanned %d %+v %v", code, out, gotManga)
 	}
 	var e ErrorResponse
 	if code := s.call(t, "POST", "/api/v1/reads", `{"provider":"fake","chapter":2}`, &e); code != http.StatusBadRequest {

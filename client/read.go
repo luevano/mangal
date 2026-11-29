@@ -17,25 +17,24 @@ import (
 	"github.com/luevano/mangal/v5/util/cache"
 )
 
-// ReadChapter opens the chapter's file at path with the default app, syncs the reading
-// progress (read.history.anilist, .kitsu and .myanimelist) and records it in the read history
-// (read.history.local).
+// ReadChapter opens the chapter's file at path with the default app, counts the read on the
+// trackers its library manga is tracked on (TrackRead) and records it in the read history
+// (read.history.local). Nothing is synced for an untracked manga.
 // A chapter that opened is recorded even if the sync failed.
 func ReadChapter(ctx context.Context, c *libmangal.Client, path string, chapter mangadata.Chapter) error {
-	bindings, err := cache.Bindings()
+	// libmangal's own sync (by title for the unbound) is off: TrackRead syncs what's tracked
+	err := c.ReadChapterContext(ctx, path, chapter, libmangal.ReadOptions{})
 	if err != nil {
 		return err
 	}
-	// the bound sources are synced here, with their ids, once it opened
-	bound, options, err := boundSyncs(bindings, c.Info().ID, chapter, readOptions(ctx))
-	if err != nil {
-		return err
+	user, err := cache.LocalUser()
+	if err == nil {
+		var libraryManga int64
+		if libraryManga, err = libraryMangaOf(c.Info(), chapter); err != nil {
+			log.Error("%s", err)
+		}
+		_, err = TrackRead(ctx, user, libraryManga, chapter.Info().Number)
 	}
-	err = c.ReadChapterContext(ctx, path, chapter, options)
-	if openFailed(err) {
-		return err
-	}
-	err = errors.Join(err, syncBound(ctx, c, chapter, bound))
 	if !config.Read.History.Local.Get() {
 		return err
 	}
@@ -44,6 +43,20 @@ func ReadChapter(ctx context.Context, c *libmangal.Client, path string, chapter 
 		log.Error("%s", rerr)
 	}
 	return err
+}
+
+// libraryMangaOf is the library manga the chapter's manga is downloaded into, 0 if none.
+func libraryMangaOf(provider libmangal.ProviderInfo, chapter mangadata.Chapter) (int64, error) {
+	lib, err := cache.Library()
+	if err != nil {
+		return 0, err
+	}
+	manga := chapter.Volume().Manga()
+	m, ok, err := lib.MangaFor(provider, manga, config.Download.Provider.CreateDir.Get())
+	if err != nil || !ok {
+		return 0, err
+	}
+	return m.ID, nil
 }
 
 // readOptions are the configured ones, without the progress syncs of the metadata providers

@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+
+	"github.com/luevano/libmangal/metadata"
 
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
@@ -36,6 +39,10 @@ func EnsureUsers() (string, error) {
 	if err := cache.ClaimUserData("", user); err != nil {
 		return "", err
 	}
+	seeded, err := seedTracking(st)
+	if err != nil {
+		return "", err
+	}
 	var notice string
 	if made {
 		notice = fmt.Sprintf("Added the user %q, an admin without a password: mangal on this machine is them. \"mangal user passwd %s\" lets them log into the web UI, \"mangal user rename\" renames them.", storage.DefaultUser, storage.DefaultUser)
@@ -43,7 +50,28 @@ func EnsureUsers() (string, error) {
 	if claimed > 0 {
 		notice += fmt.Sprintf(" The read history so far is %s's now.", user)
 	}
-	return notice, nil
+	if seeded > 0 {
+		notice += " Reading progress syncs only for tracked mangas now: the ones read so far are tracked on the trackers read.history turns on, \"mangal library track\" changes it per manga."
+	}
+	return strings.TrimSpace(notice), nil
+}
+
+// seedTracking tracks the mangas read so far on the trackers whose read.history key is on,
+// once (storage.SeedTracking): they synced before tracking was per manga. Not in incognito,
+// whose keys are off for the run only.
+func seedTracking(st storage.Storage) (int, error) {
+	if config.Incognito {
+		return 0, nil
+	}
+	h := config.Read.History
+	on := map[metadata.IDCode]bool{metadata.IDCodeAnilist: h.Anilist.Get(), metadata.IDCodeKitsu: h.Kitsu.Get(), metadata.IDCodeMyAnimeList: h.MyAnimeList.Get()}
+	var sources []metadata.IDCode
+	for _, t := range TrackerSources {
+		if on[t.Code] {
+			sources = append(sources, t.Code)
+		}
+	}
+	return st.SeedTracking(sources)
 }
 
 // UseLocalUser makes the user mangal on this machine (auth.user): their history, search

@@ -291,8 +291,8 @@ func (a *API) GetProviderPage(ctx context.Context, request apiv1.GetProviderPage
 	})
 }
 
-// syncProgress is client.SyncProgress, swapped in tests.
-var syncProgress, defaultSyncProgress = client.SyncProgress, client.SyncProgress
+// trackRead is client.TrackRead, swapped in tests.
+var trackRead, defaultTrackRead = client.TrackRead, client.TrackRead
 
 // RecordRead implements apiv1.StrictServerInterface.
 func (a *API) RecordRead(ctx context.Context, request apiv1.RecordReadRequestObject) (apiv1.RecordReadResponseObject, error) {
@@ -307,7 +307,6 @@ func (a *API) RecordRead(ctx context.Context, request apiv1.RecordReadRequestObj
 	}
 	st := svc.Env().Storage
 	libraryManga := deref(b.LibraryManga)
-	var ids map[metadata.IDCode]string
 	mangas, err := st.Library().Mangas()
 	if err != nil {
 		return nil, err
@@ -317,10 +316,6 @@ func (a *API) RecordRead(ctx context.Context, request apiv1.RecordReadRequestObj
 			return s.Provider == provider && s.MangaID == mangaID
 		})) {
 			libraryManga = m.ID
-			ids = map[metadata.IDCode]string{}
-			for _, id := range m.MetadataIDs {
-				ids[id.Code] = id.Raw
-			}
 			break
 		}
 	}
@@ -345,13 +340,7 @@ func (a *API) RecordRead(ctx context.Context, request apiv1.RecordReadRequestObj
 		out.Recorded = true
 	}
 	if b.Sync == nil || *b.Sync {
-		var bindings []storage.Binding
-		if provider != "" && mangaID != "" {
-			if bindings, err = st.Bindings().Get(provider, mangaID); err != nil {
-				return nil, err
-			}
-		}
-		synced, err := syncProgress(ctx, core.HistoryUser(ctx), bindings, ids, b.Chapter)
+		synced, err := trackRead(ctx, core.HistoryUser(ctx), libraryManga, b.Chapter)
 		out.Synced = append(out.Synced, synced...)
 		if err != nil {
 			out.Error = new(err.Error())
