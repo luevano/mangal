@@ -851,7 +851,7 @@ func mergeDownload(tx *sql.Tx, keep int64, m MergeMove) error {
 }
 
 // Merge joins other into keep: the moved files get keep's chapters, the trashed files
-// (chapters keep already had) are forgotten, other's sources, reads, watches and metadata ids go to
+// (chapters keep already had) are forgotten, other's sources, reads, watches, tracking and metadata ids go to
 // keep and other is removed.
 func (l Library) Merge(keep, other int64, moved []MergeMove, trashed []string) error {
 	err := l.DB.InTx(func(tx *sql.Tx) error {
@@ -878,6 +878,9 @@ func (l Library) Merge(keep, other int64, moved []MergeMove, trashed []string) e
 			return err
 		}
 		if _, err := tx.Exec(`UPDATE OR IGNORE link_picks SET manga = ? WHERE manga = ?`, keep, other); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE OR IGNORE tracking SET manga = ? WHERE manga = ?`, keep, other); err != nil {
 			return err
 		}
 		var raw string

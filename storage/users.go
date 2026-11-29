@@ -384,7 +384,7 @@ func (u Users) EnsureOne() (made bool, err error) {
 	return made, nil
 }
 
-// Rename renames the user with their reads and reader positions; their sessions end.
+// Rename renames the user with their reads, reader positions and tracking; their sessions end.
 func (u Users) Rename(old, name string) error {
 	return u.DB.InTx(func(tx *sql.Tx) error {
 		var exact string
@@ -404,7 +404,7 @@ func (u Users) Rename(old, name string) error {
 		if err := updateUser(tx, exact, `name = ?, `+endSessions, name); err != nil {
 			return err
 		}
-		for _, table := range []string{"reads", "reader_positions"} {
+		for _, table := range []string{"reads", "reader_positions", "tracking"} {
 			if _, err := tx.Exec(`UPDATE `+table+` SET user = ? WHERE user = ?`, name, exact); err != nil {
 				return fmt.Errorf("rename user %q: %w", old, err)
 			}
@@ -423,12 +423,12 @@ func (u Users) FirstAdmin() (string, error) {
 	return name, err
 }
 
-// ClaimHistory gives the reads and reader positions of nobody (before 5.28 they were the
+// ClaimHistory gives the reads, reader positions and tracking of nobody (before 5.28 they were the
 // server's) to the user, and is how many. A chapter the user has already keeps theirs.
 func (u Users) ClaimHistory(user string) (int64, error) {
 	var n int64
 	err := u.DB.InTx(func(tx *sql.Tx) error {
-		for _, table := range []string{"reads", "reader_positions"} {
+		for _, table := range []string{"reads", "reader_positions", "tracking"} {
 			res, err := tx.Exec(`UPDATE OR IGNORE `+table+` SET user = ? WHERE user = ''`, user)
 			if err != nil {
 				return err
