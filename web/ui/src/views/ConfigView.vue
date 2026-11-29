@@ -39,6 +39,21 @@ const sections = computed(() => {
   return [...by.entries()].sort(([a], [b]) => a.localeCompare(b))
 })
 
+// the key inside its section (image_format under download), the full one on hover and copy
+function shortKey(e: ConfigEntry, section: string): string {
+  return e.key.startsWith(section + '.') ? e.key.slice(section.length + 1) : e.key
+}
+
+async function copyKey(key: string) {
+  try {
+    await navigator.clipboard.writeText(key)
+    toasts.push('success', `copied ${key}`)
+  } catch {
+    // not over plain HTTP off localhost: the full key is the cell's title
+    toasts.push('warning', `couldn't copy: ${key}`)
+  }
+}
+
 function show(v: unknown): string {
   if (v === undefined || v === null || v === '') return '—'
   return typeof v === 'string' ? v : JSON.stringify(v)
@@ -161,13 +176,26 @@ async function undo(c: ConfigChange) {
     placeholder="filter"
   />
   <LoadState :loading="loading && !data" :error="error" />
-  <template v-for="[s, entries] in sections" :key="s">
-    <h6 class="mt-3">{{ s }}</h6>
-    <table class="table table-sm small align-middle">
+  <section v-for="[s, entries] in sections" :key="s" class="card mb-4" :data-test="`section-${s}`">
+    <h6 class="card-header d-flex align-items-baseline gap-2 mb-0">
+      <span class="mono">{{ s }}</span>
+      <span class="small text-secondary fw-normal">{{ entries.length }}</span>
+    </h6>
+    <table class="table table-sm small align-middle mb-0">
       <tbody>
         <tr v-for="e in entries" :key="e.key" :data-test="`key-${e.key}`">
-          <td class="mono" style="width: 25%">
-            {{ e.provider ? e.key.slice(s.length + 1) : e.key }}
+          <td class="mono text-break ps-3" style="width: 25%" :title="e.key">
+            <span data-test="short-key">{{ shortKey(e, s) }}</span>
+            <button
+              class="btn btn-link btn-sm p-0 ms-1 text-secondary"
+              type="button"
+              :title="`copy ${e.key}`"
+              :aria-label="`copy ${e.key}`"
+              :data-test="`copy-${e.key}`"
+              @click="copyKey(e.key)"
+            >
+              <i class="bi bi-clipboard" />
+            </button>
           </td>
           <td style="width: 30%">
             <template v-if="editable(e)">
@@ -254,7 +282,7 @@ async function undo(c: ConfigChange) {
         </tr>
       </tbody>
     </table>
-  </template>
+  </section>
 
   <h5 class="mt-4">History</h5>
   <p class="small text-secondary">

@@ -120,6 +120,21 @@ describe('ConfigView', () => {
     expect(w.find('[data-test="key-download.skip_if_exists"]').text()).toContain('database')
   })
 
+  it('shows a key short inside its section, the full one on hover and copy', async () => {
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const { w } = await render(writer)
+    const row = w.find('[data-test="key-download.skip_if_exists"]')
+    expect(row.find('[data-test=short-key]').text()).toBe('skip_if_exists')
+    expect(row.find('td').attributes('title')).toBe('download.skip_if_exists')
+    expect(
+      w.find('[data-test="key-providers.mango-mangaplus.quality"] [data-test=short-key]').text()
+    ).toBe('quality')
+    expect(w.find('[data-test="section-download"]').exists()).toBe(true)
+    await row.find('[data-test="copy-download.skip_if_exists"]').trigger('click')
+    expect(writeText).toHaveBeenCalledWith('download.skip_if_exists')
+  })
+
   it('edits for an admin, read only for a writer and a reader', async () => {
     const { w, sent } = await render(admin)
     await w.find('[data-test="edit-download.skip_if_exists"]').trigger('change')
