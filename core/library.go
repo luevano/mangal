@@ -119,9 +119,9 @@ func (r ForgetReq) plan(_ context.Context, c *Core) (*prepared, error) {
 
 func forgetSummary(mangas []storage.Manga) string {
 	if len(mangas) == 1 {
-		return fmt.Sprintf("remove missing %d %q", mangas[0].ID, mangas[0].Title)
+		return fmt.Sprintf("forget %d %q", mangas[0].ID, mangas[0].Title)
 	}
-	return fmt.Sprintf("remove %d missing mangas", len(mangas))
+	return fmt.Sprintf("forget %d mangas", len(mangas))
 }
 
 func (c *Core) forget(ctx context.Context, mangas []storage.Manga, res *OpResult) error {

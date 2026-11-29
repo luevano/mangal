@@ -245,7 +245,7 @@ func TestDelete(t *testing.T) {
 	if err != nil || !p.Detail.(DeletePlan).Missing {
 		t.Fatalf("%+v %v", p, err)
 	}
-	if res, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil || res.Summary != fmt.Sprintf("remove missing %d \"Vagabond\"", m.ID) {
+	if res, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil || res.Summary != fmt.Sprintf("forget %d \"Vagabond\"", m.ID) {
 		t.Fatalf("%+v %v", res, err)
 	}
 	if _, err := c.Library.Manga(t.Context(), m.ID); !errors.Is(err, ErrNotFound) {
@@ -259,7 +259,7 @@ func TestForget(t *testing.T) {
 	a := addManga(t, c, "A", "p", "a", "A", 1)
 	b := addManga(t, c, "B", "p", "b", "B", 1)
 	res, err := c.Changes.Apply(ctx, ForgetReq{Mangas: []int64{a.ID, b.ID}}, ApplyOpts{})
-	if err != nil || res.Summary != "remove 2 missing mangas" || res.OpID == 0 {
+	if err != nil || res.Summary != "forget 2 mangas" || res.OpID == 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
 	if list, _ := c.Library.Mangas(ctx, MangasOptions{}); len(list.Mangas) != 0 {

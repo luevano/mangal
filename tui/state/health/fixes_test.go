@@ -181,7 +181,7 @@ func TestFixesThroughCore(t *testing.T) {
 	for _, op := range ops {
 		kinds = append(kinds, op.Kind+": "+op.Summary)
 	}
-	if want := []string{"rename: rename 1 folders", `remove: remove missing 1 "Berserk"`}; !slices.Equal(kinds, want) {
+	if want := []string{"rename: rename 1 folders", `remove: forget 1 "Berserk"`}; !slices.Equal(kinds, want) {
 		t.Errorf("ops %q", kinds)
 	}
 }
