@@ -8,6 +8,7 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core/jobs"
 )
 
@@ -112,5 +113,30 @@ func TestDownloadFilter(t *testing.T) {
 	f.apply(&o)
 	if o.Language != "es-la" || !o.ShowUnavailableChapters || !o.NSFW || !o.AvoidDuplicateChapters || o.ShowRetiredChapters {
 		t.Errorf("applied %+v", o)
+	}
+}
+
+type checkWatches struct{ watch.Manager }
+
+func (checkWatches) Check(context.Context, []int64, watch.CheckOptions) (watch.Report, error) {
+	return watch.Report{}, nil
+}
+
+// a check and a fill are the manager's jobs, the kinds run there
+func TestJobsCheckFill(t *testing.T) {
+	ctx := context.Background()
+	m := jobs.New(ctx)
+	t.Cleanup(func() { m.Shutdown(time.Second) })
+	c, _ := testCore(t)
+	l := NewJobs(m, JobsOptions{Core: func() (*Core, error) { return c, nil }})
+	j, err := l.Check(ctx, checkWatches{}, CheckReq{IDs: []int64{1}, Providers: []string{"p"}, Title: "every watch", Origin: "watches"})
+	if err != nil || j.Kind != jobs.KindCheck || j.Title != "every watch" || j.Origin != "watches" {
+		t.Errorf("check %+v %v", j, err)
+	}
+	if err := l.Fill(ctx, FillReq{}, FillPlan{}, "o"); !errors.Is(err, ErrNothingToDo) {
+		t.Errorf("an empty fill: %v", err)
+	}
+	if k, err := l.Kinds("jobs"); err != nil || k.(*localKinds).m != m || k.(*localKinds).opts.Origin != "jobs" {
+		t.Errorf("kinds %v %v", k, err)
 	}
 }

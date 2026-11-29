@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core/jobs"
 )
 
@@ -37,6 +38,26 @@ type Jobs interface {
 	// ctx is done, then closes the channel. A JobChanged is dropped while the reader is
 	// behind, an added or finished one never is.
 	Subscribe(ctx context.Context, after uint64) (<-chan JobEvent, error)
+	// Check queues a check of the watches through w (the watches it runs on). A check is a
+	// job of the frontend that asks for it: a server's jobs answer errors.ErrUnsupported.
+	Check(ctx context.Context, w watch.Manager, req CheckReq) (Job, error)
+	// PlanFill plans the fill; Fill queues the download of its plan (confirmed): the local
+	// jobs the plan as it is (one of their PlanFill), a server's plans req again.
+	PlanFill(ctx context.Context, req FillReq) (FillPlan, error)
+	Fill(ctx context.Context, req FillReq, plan FillPlan, origin string) error
+	// Kinds are the maintenance job kinds, their jobs run here; origin is the jobs'.
+	Kinds(origin string) (JobKinds, error)
+}
+
+// CheckReq is a check of watches as a job (Jobs.Check): those with the ids, of the
+// providers. Title names the job, Origin is the screen that starts it, Summary is its
+// message once over.
+type CheckReq struct {
+	IDs           []int64
+	Providers     []string
+	Options       watch.CheckOptions
+	Title, Origin string
+	Summary       func(watch.Report) string
 }
 
 // Job is a job as it was when asked for.
@@ -178,3 +199,40 @@ func (l localJobs) ClearQueue(_ context.Context, provider string) (int, error) {
 }
 
 func (l localJobs) CancelAll(context.Context) (int, error) { return l.m.CancelAll(), nil }
+
+func (l localJobs) Check(_ context.Context, w watch.Manager, req CheckReq) (Job, error) {
+	return JobOf(l.m.Add(jobs.CheckSpec(w, req.IDs, req.Providers, req.Options, req.Title, req.Origin, req.Summary))), nil
+}
+
+func (l localJobs) core() (*Core, error) {
+	if l.opts.Core != nil {
+		return l.opts.Core()
+	}
+	return Default()
+}
+
+func (l localJobs) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
+	c, err := l.core()
+	if err != nil {
+		return FillPlan{}, err
+	}
+	return c.PlanFill(ctx, req)
+}
+
+func (l localJobs) Fill(_ context.Context, _ FillReq, plan FillPlan, origin string) error {
+	if plan.Nothing() {
+		return ErrNothingToDo
+	}
+	spec := plan.Job(origin)
+	spec.Finally = l.opts.Finally
+	l.m.Add(spec)
+	return nil
+}
+
+func (l localJobs) Kinds(origin string) (JobKinds, error) {
+	c, err := l.core()
+	if err != nil {
+		return nil, err
+	}
+	return c.Kinds(l.m, KindsOptions{Origin: origin}), nil
+}

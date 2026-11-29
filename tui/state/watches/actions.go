@@ -8,6 +8,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/tui/base"
 	tuijobs "github.com/luevano/mangal/v5/tui/jobs"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -178,7 +179,9 @@ func (s *listState) check(ids []int64, providers []string, opts watch.CheckOptio
 }
 
 func queueCheck(m watch.Manager, ids []int64, providers []string, opts watch.CheckOptions, what, origin string) {
-	tuijobs.Check(m, ids, providers, opts, what, origin, summary)
+	if _, err := tuijobs.Check(m, ids, providers, opts, what, origin, summary); err != nil {
+		log.Warn("tui: check %s: %s", what, err)
+	}
 }
 
 // checkProviderCmd queues a check of every enabled watch of the provider.

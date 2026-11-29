@@ -2,10 +2,12 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
 )
@@ -84,4 +86,34 @@ func TestNotServedSaysNothing(t *testing.T) {
 	if got := a.Continuing(); got != "" {
 		t.Errorf("a server's: %q", got)
 	}
+}
+
+type fakeWatches struct{ watch.Manager }
+
+func (fakeWatches) Check(context.Context, []int64, watch.CheckOptions) (watch.Report, error) {
+	return watch.Report{}, errors.New("not now")
+}
+
+// a watch check is a job of this TUI, on a server's jobs too (fakeServe has no Check)
+func TestChecksHere(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	for name, start := range map[string]func(context.Context, core.Jobs) any{
+		"remote": func(ctx context.Context, j core.Jobs) any { return StartRemote(ctx, j) },
+		"served": func(ctx context.Context, j core.Jobs) any { return StartServed(ctx, j) },
+	} {
+		start(ctx, &fakeServe{})
+		j, err := Check(fakeWatches{}, []int64{1}, []string{"p"}, watch.CheckOptions{}, "check", "watches", nil)
+		if err != nil || j.Kind != jobs.KindCheck || j.ID < 0 {
+			t.Errorf("%s: %+v, %v", name, j, err)
+		}
+		if list := Manager().Jobs(); len(list) != 1 || list[0].Origin != "watches" {
+			t.Errorf("%s: the manager's jobs %+v", name, list)
+		}
+	}
+	t.Cleanup(func() {
+		mu.Lock()
+		manager, remote = nil, nil
+		mu.Unlock()
+	})
 }

@@ -51,7 +51,7 @@ func Start(ctx context.Context) base.Activity {
 func StartRemote(ctx context.Context, svc core.Jobs) base.Activity {
 	m := jobs.New(ctx)
 	mu.Lock()
-	manager, remote = m, svc
+	manager, remote = m, checksHere{Jobs: svc, local: localJobs(m)}
 	mu.Unlock()
 	return &activity{svc: svc, shutdown: m.Shutdown, remote: true}
 }
@@ -60,7 +60,7 @@ func StartRemote(ctx context.Context, svc core.Jobs) base.Activity {
 // go on when the TUI quits, whose question says so.
 func StartServed(ctx context.Context, serve core.Jobs) base.Activity {
 	m := jobs.New(ctx)
-	svc := served{local: core.NewJobs(m, core.JobsOptions{Finally: notifyDone}), serve: serve}
+	svc := served{local: localJobs(m), serve: serve}
 	mu.Lock()
 	manager, remote = m, svc
 	mu.Unlock()
@@ -68,8 +68,7 @@ func StartServed(ctx context.Context, serve core.Jobs) base.Activity {
 }
 
 // Manager is the process's manager (one with a background ctx if Start wasn't called, for
-// tests and the standalone screens): it runs the jobs Service doesn't take yet (watch
-// checks, fills, the maintenance kinds).
+// tests and the standalone screens): Service's local jobs run in it.
 func Manager() *jobs.Manager {
 	mu.Lock()
 	defer mu.Unlock()
@@ -87,7 +86,23 @@ func Service() core.Jobs {
 	if r != nil {
 		return r
 	}
-	return core.NewJobs(Manager(), core.JobsOptions{Finally: notifyDone})
+	return localJobs(Manager())
+}
+
+// localJobs are the jobs of m, with Download's desktop notification.
+func localJobs(m *jobs.Manager) core.Jobs {
+	return core.NewJobs(m, core.JobsOptions{Finally: notifyDone, Core: base.Core})
+}
+
+// checksHere are a server's jobs with the watch checks run in this process, around the
+// server's check.
+type checksHere struct {
+	core.Jobs
+	local core.Jobs
+}
+
+func (c checksHere) Check(ctx context.Context, w watch.Manager, req core.CheckReq) (core.Job, error) {
+	return c.local.Check(ctx, w, req)
 }
 
 // SetManager replaces the manager, for tests.
@@ -140,9 +155,9 @@ func silenced(id int64) bool {
 	return ok
 }
 
-// Check adds a check of the watches with the ids (of the providers) through m as a job.
-func Check(m watch.Manager, ids []int64, providers []string, opts watch.CheckOptions, title, origin string, summary func(watch.Report) string) jobs.Job {
-	return Manager().Add(jobs.CheckSpec(m, ids, providers, opts, title, origin, summary))
+// Check queues a check of the watches with the ids (of the providers) through m as a job.
+func Check(m watch.Manager, ids []int64, providers []string, opts watch.CheckOptions, title, origin string, summary func(watch.Report) string) (core.Job, error) {
+	return Service().Check(context.Background(), m, core.CheckReq{IDs: ids, Providers: providers, Options: opts, Title: title, Origin: origin, Summary: summary})
 }
 
 // ChangedMsg is jobs changing: Finished are the ones over since the last one. Every

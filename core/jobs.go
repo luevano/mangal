@@ -129,6 +129,8 @@ type JobsOptions struct {
 	Finally func(ctx context.Context, j jobs.Job)
 	// Library is for the new and unread chapter selectors, they're invalid when nil.
 	Library Library
+	// Core is the services PlanFill, Fill and Kinds go through, Default when nil.
+	Core func() (*Core, error)
 }
 
 // NewJobs are the jobs of the process's manager m.

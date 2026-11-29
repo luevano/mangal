@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/log"
@@ -372,3 +373,21 @@ func (c *Client) needsAPI(ctx context.Context, minor int, what string) error {
 	}
 	return fmt.Errorf("%s needs API 1.%d, the server (mangal %s) has %s: update it", what, minor, deref(st.Version), st.ApiVersion)
 }
+
+// Check isn't the server's: a watch check is a job of the frontend that asks for it,
+// around the server's check (Watches().Check).
+func (j *Jobs) Check(context.Context, watch.Manager, core.CheckReq) (core.Job, error) {
+	return core.Job{}, fmt.Errorf("a watch check job runs where it's asked for, the server's watches check: %w", errors.ErrUnsupported)
+}
+
+func (j *Jobs) PlanFill(ctx context.Context, req core.FillReq) (core.FillPlan, error) {
+	return j.c.PlanFill(ctx, req)
+}
+
+// Fill plans req again on the server and starts its download job there.
+func (j *Jobs) Fill(ctx context.Context, req core.FillReq, _ core.FillPlan, origin string) error {
+	return j.c.ApplyFill(ctx, req, origin)
+}
+
+// Kinds are the server's, their jobs its own (origin is the server's: who asked).
+func (j *Jobs) Kinds(string) (core.JobKinds, error) { return j.c.Kinds(), nil }

@@ -25,16 +25,7 @@ import (
 )
 
 // Kinds are the job kinds over the TUI's jobs, a remote server's own (swapped in tests).
-var Kinds = func() (core.JobKinds, error) {
-	if r := base.CurrentRemote; r != nil {
-		return r.Client.Kinds(), nil
-	}
-	c, err := base.Core()
-	if err != nil {
-		return nil, err
-	}
-	return c.Kinds(tuijobs.Manager(), core.KindsOptions{Origin: "jobs"}), nil
-}
+var Kinds = func() (core.JobKinds, error) { return tuijobs.Service().Kinds("jobs") }
 
 var _ base.State = (*state)(nil)
 

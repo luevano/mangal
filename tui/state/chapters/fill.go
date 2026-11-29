@@ -23,14 +23,7 @@ import (
 // planFill plans getting the manga's unavailable chapters from the provider's manga.
 // Swapped in tests.
 var planFill = func(ctx context.Context, req core.FillReq) (core.FillPlan, error) {
-	if r := base.CurrentRemote; r != nil {
-		return r.Client.PlanFill(ctx, req)
-	}
-	c, err := base.Core()
-	if err != nil {
-		return core.FillPlan{}, err
-	}
-	return c.PlanFill(ctx, req)
+	return tuijobs.Service().PlanFill(ctx, req)
 }
 
 // fillProviders are the providers a fill searched last (nil: none yet), saveFillProviders
@@ -138,13 +131,9 @@ func (s *fillState) ask(ctx context.Context, plan core.FillPlan) tea.Cmd {
 	}
 	req, origin := s.planned, s.origin
 	s.Confirm.Ask("Get chapters", strings.Join(plan.Lines(), "\n"), s.View(), func() tea.Msg {
-		if r := base.CurrentRemote; r != nil {
-			if err := r.Client.ApplyFill(ctx, req, origin); err != nil {
-				return err
-			}
-			return base.Back()
+		if err := tuijobs.Service().Fill(ctx, req, plan, origin); err != nil {
+			return err
 		}
-		tuijobs.Queue(plan.Job(origin))
 		return base.Back()
 	})
 	return nil

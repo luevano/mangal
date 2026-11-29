@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/log"
@@ -159,3 +160,19 @@ func (s served) Active() []core.Job {
 	slices.SortStableFunc(list, func(a, b core.Job) int { return a.Added.Compare(b.Added) })
 	return list
 }
+
+// The checks, fills and maintenance kinds stay here, as they ran before serve took the
+// downloads.
+func (s served) Check(ctx context.Context, w watch.Manager, req core.CheckReq) (core.Job, error) {
+	return s.local.Check(ctx, w, req)
+}
+
+func (s served) PlanFill(ctx context.Context, req core.FillReq) (core.FillPlan, error) {
+	return s.local.PlanFill(ctx, req)
+}
+
+func (s served) Fill(ctx context.Context, req core.FillReq, plan core.FillPlan, origin string) error {
+	return s.local.Fill(ctx, req, plan, origin)
+}
+
+func (s served) Kinds(origin string) (core.JobKinds, error) { return s.local.Kinds(origin) }

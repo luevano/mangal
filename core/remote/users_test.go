@@ -194,22 +194,29 @@ func TestKinds(t *testing.T) {
 	}
 }
 
-// TestFill: a plan reads the same as the server's, applying keeps the job.
+// TestFill: a plan reads the same as the server's, applying keeps the job; through Jobs as
+// a TUI asks, whose checks aren't the server's jobs.
 func TestFill(t *testing.T) {
 	const plan = `{"provider":"p","manga_id":"m","manga_title":"M","from":"q","from_manga_id":"n","from_manga_title":"N","folder":"p/M",
 "found":[{"number":3,"title":"Three","from_title":"3!","url":"https://q/3"}],"not_found":[],"downloaded":[],"lines":[],
 "job":{"id":7,"kind":"download","title":"M: chapter 3","status":"queued","providers":["q"],"added":"2026-01-02T03:04:05Z"}}`
 	c, _ := fakeServer(t, map[string]string{"POST /api/v1/providers/p/fill": plan})
 	req := core.FillReq{Provider: "p", MangaID: "m", From: core.RetitleFrom{Provider: "q", MangaID: "n"}}
-	got, err := c.PlanFill(t.Context(), req)
+	got, err := c.Jobs().PlanFill(t.Context(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got.Nothing() || got.Lines()[0] != "into p/M" || got.Found[0].URL != "https://q/3" || got.FromManga.Title != "N" {
 		t.Errorf("plan %+v, %q", got, got.Lines())
 	}
-	if err := c.ApplyFill(t.Context(), req, "chapters/p/m"); err != nil {
+	if err := c.Jobs().Fill(t.Context(), req, got, "chapters/p/m"); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := c.Jobs().Check(t.Context(), nil, core.CheckReq{}); !errors.Is(err, errors.ErrUnsupported) {
+		t.Errorf("check: %v", err)
+	}
+	if k, err := c.Jobs().Kinds("jobs"); err != nil || k == nil {
+		t.Errorf("kinds %v %v", k, err)
 	}
 	if active := c.Jobs().Active(); len(active) != 1 || active[0].ID != 7 || active[0].Origin != "chapters/p/m" {
 		t.Errorf("job %+v", active)
