@@ -162,7 +162,7 @@ func TestRemoteSplit(t *testing.T) {
 		t.Errorf("parallelism %q", i.displayValue())
 	}
 	// the local one is this machine's, the server's needs admin
-	if i := s.itemOf("tui.skip_home"); i.e != nil || i.displayValue() != "true" {
+	if i := s.itemOf("tui.skip_home"); i.server || i.displayValue() != "true" {
 		t.Errorf("tui.skip_home %+v", i)
 	}
 	// a both key is listed twice: this mangal's and the server's

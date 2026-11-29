@@ -15,6 +15,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	mconfig "github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/tui/base"
 )
 
@@ -81,14 +82,32 @@ func newTestDB(t *testing.T, key string) (s *state, path string, reloads *int, d
 	if err := mconfig.UseStore(db); err != nil {
 		t.Fatal(err)
 	}
+	// no provider settings: nothing loads the installed providers
+	mconfig.RegisterProviders(nil)
 	reloads = new(int)
-	s = New(key).(*state)
+	s = open(t, key)
 	s.reload = func() { *reloads++ }
+	return s, path, reloads, db
+}
+
+// open is the window on key, over this machine's config (not the services': no storage).
+func open(t *testing.T, key string) *state {
+	t.Helper()
+	s := New(key).(*state)
+	s.cfg = core.NewConfig()
 	s.Resize(base.Size{Width: 100, Height: 30})
+	load(s)
 	if got, _ := s.selected(); got != key {
 		t.Fatalf("selected %q, want %q", got, key)
 	}
-	return s, path, reloads, db
+	return s
+}
+
+// load lists the keys again, as the window's Init does.
+func load(s *state) {
+	for _, m := range base.Drain(s.Init(context.Background())) {
+		s.Update(context.Background(), m)
+	}
 }
 
 func read(t *testing.T, path string) string {
@@ -220,12 +239,8 @@ func TestMirrors(t *testing.T) {
 	if got, _ := mconfig.Get("providers.mango-a.mirror"); got != "https://b.example/" {
 		t.Fatalf("from the old table: %v", got)
 	}
-	s := New("providers.mango-a.mirror").(*state)
+	s := open(t, "providers.mango-a.mirror")
 	s.reload = func() { *reloads++ }
-	s.Resize(base.Size{Width: 100, Height: 30})
-	if got, _ := s.selected(); got != "providers.mango-a.mirror" {
-		t.Fatalf("selected %q", got)
-	}
 	press(s, "enter")
 	if got, want := db.values["providers.mango-a.mirror"], `"https://c.example/"`; got != want || read(t, path) != file {
 		t.Errorf("stored %s, want %s", got, want)
@@ -248,7 +263,8 @@ func TestSecretMasked(t *testing.T) {
 	if err := mconfig.Set("notification.discord.webhook_url", "https://discord.com/api/webhooks/1/tok"); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(item{key: "notification.discord.webhook_url"}.Title(), "tok") {
+	load(s)
+	if title := s.itemOf("notification.discord.webhook_url").Title(); strings.Contains(title, "tok") || !strings.Contains(title, "••••••") {
 		t.Error("secret shown")
 	}
 	press(s, "enter")

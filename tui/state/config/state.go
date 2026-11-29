@@ -70,27 +70,30 @@ type state struct {
 
 	keys keyMap
 
-	// write saves the change to the config file, reload marks the loaded providers stale
-	write  func(key string, raw any) error
+	// reload marks the loaded providers stale
 	reload func()
-	// cfg has the settings' history and its undo, the services' Config when nil
+	// cfg is the services' Config (when nil): every key here, the server's on a remote; it
+	// has the settings' history and its undo
 	cfg     core.Config
 	history historyView
+	// listed are cfg's keys, as listed and changed
+	listed map[string]core.ConfigEntry
 
-	// remote is the server of a remote TUI: its keys (server, by key) are shown and set
-	// there, this mangal's (config.Side client and both) stay this machine's; filter is the
-	// window's, again once they're loaded
+	// remote is the server of a remote TUI: its keys are shown and set there, this
+	// mangal's (config.Side client and both) are mine's, own; filter is the window's,
+	// again once they're loaded
 	remote *base.Remote
-	server map[string]core.ConfigEntry
+	mine   core.Config
+	own    map[string]core.ConfigEntry
 	filter string
 	// onServer is whether the shown row of a both key (listed twice) is the server's
 	onServer bool
 }
 
-// serverListMsg are the server's keys, or why not.
-type serverListMsg struct {
-	entries []core.ConfigEntry
-	err     error
+// listMsg are the keys of cfg and mine (on a remote), or why not.
+type listMsg struct {
+	entries, own []core.ConfigEntry
+	err, ownErr  error
 }
 
 // serverMsg is a key of the server as a change left it, or why it wasn't changed.
@@ -118,8 +121,7 @@ type mapEditor struct {
 
 // New is the config window, filtered to filter if not empty.
 func New(filter string) base.State {
-	keys := mconfig.ListedKeys()
-	l := list.New(2, 0, "key", "keys", sortedItems(keys), func(i item) _list.DefaultItem { return i })
+	l := list.New(2, 0, "key", "keys", []item{}, func(i item) _list.DefaultItem { return i })
 	input := huhform.Text("", "", "", nil)
 	s := &state{
 		list:     l,
@@ -128,13 +130,13 @@ func New(filter string) base.State {
 		form:     huhform.New(input),
 		keys:     newKeyMap(),
 		Host:     confirm.NewHost(40, color.Warning),
-		write:    writeKey,
 		reload:   base.ReloadProviders,
+		listed:   map[string]core.ConfigEntry{},
 		remote:   base.CurrentRemote,
 		filter:   filter,
 	}
 	if s.remote != nil {
-		s.server = map[string]core.ConfigEntry{}
+		s.mine, s.own = core.OwnConfig(), map[string]core.ConfigEntry{}
 	}
 	s.showRows()
 	s.Filter(filter)
@@ -169,19 +171,19 @@ const thisMangal = "this mangal"
 // items are the keys by section: on a remote this mangal's (client and both) first, then the
 // server's (both and server).
 func (s *state) items() []item {
-	keys := mconfig.ListedKeys()
-	if s.remote == nil {
-		return sortedItems(keys)
-	}
 	var items []item
-	for _, key := range keys {
-		if mconfig.Side(key) != mconfig.SideServer {
-			items = append(items, item{key: key, group: thisMangal})
+	if s.remote == nil {
+		for _, e := range s.listed {
+			items = append(items, item{key: e.Key, e: e})
 		}
+		return sortItems(items)
 	}
-	for _, e := range s.server {
+	for _, e := range s.own {
+		items = append(items, item{key: e.Key, e: e, group: thisMangal})
+	}
+	for _, e := range s.listed {
 		if mconfig.Side(e.Key) != mconfig.SideClient {
-			items = append(items, item{key: e.Key, e: &e, group: s.remote.Name()})
+			items = append(items, item{key: e.Key, e: e, group: s.remote.Name(), server: true})
 		}
 	}
 	return sortItems(items)
@@ -189,36 +191,45 @@ func (s *state) items() []item {
 
 // itemOf is the key's item, the server's on a remote.
 func (s *state) itemOf(key string) item {
-	e, ok := s.server[key]
+	if s.remote == nil {
+		return item{key: key, e: s.listed[key]}
+	}
+	e, ok := s.listed[key]
 	switch side := mconfig.Side(key); {
 	case !ok || side == mconfig.SideClient:
-		return item{key: key}
+		return item{key: key, e: s.own[key]}
 	case side == mconfig.SideBoth:
 		// listed twice: the selected row says which, an open editor keeps it
 		if i, ok := s.list.SelectedItem().(item); ok && i.key == key && s.mode == browsing {
-			s.onServer = i.e != nil
+			s.onServer = i.server
 		}
 		if !s.onServer {
-			return item{key: key}
+			return item{key: key, e: s.own[key]}
 		}
 	}
-	return item{key: key, e: &e}
+	return item{key: key, e: e, server: true}
 }
 
-// loadServer reads the server's keys, on a remote.
-func (s *state) loadServer(ctx context.Context) tea.Cmd {
-	if s.remote == nil {
-		return nil
-	}
+// load reads the keys: cfg's, and mine's on a remote.
+func (s *state) load(ctx context.Context) tea.Cmd {
 	cfg, err := s.config()
 	if err != nil {
 		s.err = err.Error()
 		return nil
 	}
-	return base.Load(ctx, "Reading the server's settings", func(ctx context.Context) (serverListMsg, error) {
-		list, err := cfg.List(ctx)
-		return serverListMsg{entries: list, err: err}, nil
-	}, func(m serverListMsg) tea.Msg { return m })
+	mine := s.mine
+	label := "Reading the settings"
+	if s.remote != nil {
+		label = "Reading the server's settings"
+	}
+	return base.Load(ctx, label, func(ctx context.Context) (listMsg, error) {
+		var m listMsg
+		if mine != nil {
+			m.own, m.ownErr = mine.List(ctx)
+		}
+		m.entries, m.err = cfg.List(ctx)
+		return m, nil
+	}, func(m listMsg) tea.Msg { return m })
 }
 
 // serverRefusal is why the server's key can't be changed from here, "" when it can (or
@@ -257,11 +268,11 @@ func (s *state) serverAnswer(msg serverMsg) tea.Cmd {
 		return nil
 	}
 	s.err = ""
-	s.server[msg.key] = msg.e
+	s.listed[msg.key] = msg.e
 	if s.mode == mapping && s.key == msg.key {
 		s.syncIDs()
 	}
-	cmd := s.showRows()
+	cmd := s.refresh()
 	if msg.e.Applies == "restart" {
 		return tea.Batch(cmd, base.NotifyWarning(msg.key+" saved on the server: mangal serve uses it once restarted"))
 	}
@@ -302,6 +313,13 @@ func (s *state) showRows() tea.Cmd {
 	return cmd
 }
 
+// refresh shows the rows as their entries are now: the filter and the selected row stay.
+func (s *state) refresh() tea.Cmd {
+	cmd := s.list.SetItemsKeep(s.rows())
+	s.list.KeyMap.Reverse.SetEnabled(false)
+	return cmd
+}
+
 // search lists every key for a search through all of them.
 func (s *state) search() tea.Cmd {
 	if s.searching {
@@ -322,13 +340,6 @@ func (s *state) toggleAll() tea.Cmd {
 		s.expanded[section.name] = !all
 	}
 	return s.showRows()
-}
-
-func writeKey(key string, raw any) error {
-	if err := mconfig.CreateFile(); err != nil {
-		return err
-	}
-	return mconfig.WriteKey(key, raw)
 }
 
 // Filter implements base.ConfigWindow: a search through every key.
@@ -360,7 +371,7 @@ func (s *state) Subtitle() string {
 	if s.remote != nil {
 		return fmt.Sprintf("%d keys: this mangal's, then %s's", len(s.items()), s.remote.Name())
 	}
-	return fmt.Sprintf("%d keys: %s and the database", len(mconfig.ListedKeys()), mconfig.Path)
+	return fmt.Sprintf("%d keys: %s and the database", len(s.listed), mconfig.Path)
 }
 
 func (s *state) Status() string { return s.list.Status() }
@@ -398,7 +409,7 @@ func (s *state) Resize(size base.Size) tea.Cmd {
 	})
 }
 
-func (s *state) Init(ctx context.Context) tea.Cmd { return s.loadServer(ctx) }
+func (s *state) Init(ctx context.Context) tea.Cmd { return s.load(ctx) }
 
 func (s *state) selected() (string, bool) {
 	i, ok := s.list.SelectedItem().(item)
@@ -415,15 +426,24 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case removeEntryMsg:
 		return s.removeEntry(ctx, msg)
-	case serverListMsg:
-		if msg.err != nil {
+	case listMsg:
+		for _, e := range msg.own {
+			if mconfig.Side(e.Key) != mconfig.SideServer {
+				s.own[e.Key] = e
+			}
+		}
+		switch {
+		case msg.ownErr != nil:
+			s.err = "this mangal's settings: " + msg.ownErr.Error()
+		case msg.err != nil && s.remote != nil:
 			s.err = "the server's settings: " + msg.err.Error()
-			return nil
+		case msg.err != nil:
+			s.err = "the settings: " + msg.err.Error()
 		}
 		for _, e := range msg.entries {
-			s.server[e.Key] = e
+			s.listed[e.Key] = e
 		}
-		cmd := s.showRows()
+		cmd := s.refresh()
 		if k, _ := s.selected(); s.filter != "" && k != s.filter && s.mode == browsing {
 			cmd = tea.Batch(cmd, s.Filter(s.filter))
 		}
@@ -437,8 +457,8 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	case undoneMsg:
 		return s.undone(ctx, msg)
 	case base.DBChangedMsg:
-		if s.remote != nil && msg.Has(storage.RevSettings) {
-			return s.loadServer(ctx)
+		if msg.Has(storage.RevSettings) {
+			return s.load(ctx)
 		}
 	}
 	switch s.mode {
@@ -495,21 +515,12 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 func (s *state) change(ctx context.Context, key string) tea.Cmd {
 	s.err = ""
 	i := s.itemOf(key)
-	get := mconfig.Get
-	if _, set := mconfig.EnvVar(key); set {
-		// the change goes to the file, start from what's there, not the override
-		get = mconfig.FileValue
-	}
-	if i.e != nil {
+	if i.server {
 		if s.err = s.serverRefusal(i); s.err != "" {
 			return nil
 		}
-		get = func(string) (any, error) { return i.raw() }
 	}
-	raw, err := get(key)
-	if err != nil {
-		raw = i.def()
-	}
+	raw := s.editValue(i)
 	switch i.kind() {
 	case mconfig.KindBool:
 		b, _ := raw.(bool)
@@ -545,36 +556,49 @@ func (s *state) openInput(value, placeholder string, secret bool) tea.Cmd {
 	return s.form.Focus(0)
 }
 
-// set validates the value, sets it for this run and writes it to the config file. ok is
-// false for an invalid value, nothing changes then. A server's key is sent to the server:
-// its serverMsg says how it went.
+// editValue is the value a change starts from: the entry's, but for this machine's the
+// stored value under an override (the change goes there) and a secret's own (masked in
+// the entry; the editor masks it), what its config doesn't hand out.
+func (s *state) editValue(i item) any {
+	raw, _ := i.raw()
+	if i.server || (i.e.Env == "" && !i.secret()) {
+		return raw
+	}
+	get := mconfig.Get
+	if i.e.Env != "" {
+		get = mconfig.FileValue
+	}
+	if v, err := get(i.key); err == nil {
+		return v
+	}
+	return i.def()
+}
+
+// set validates the value and writes it where the key is stored, through the key's
+// config. ok is false for an invalid value, nothing changes then. A server's key is sent
+// to the server: its serverMsg says how it went.
 func (s *state) set(ctx context.Context, key string, value any) (cmd tea.Cmd, ok bool) {
-	if i := s.itemOf(key); i.e != nil {
+	if i := s.itemOf(key); i.server {
 		if s.err = s.serverRefusal(i); s.err != "" {
 			return nil, false
 		}
 		return s.setServer(ctx, key, value), true
 	}
-	raw, err := mconfig.Parse(key, value)
+	cfg, err := s.ownConfig()
+	if err != nil {
+		s.err = err.Error()
+		return nil, false
+	}
+	// this machine's at once, as it was before the services: a file or database write
+	e, err := cfg.Set(ctx, key, value)
 	if err != nil {
 		s.err = errorText(key, err)
 		return nil, false
 	}
-	if err := mconfig.CheckServeURL(key, raw); err != nil {
-		s.err = errorText(key, err)
-		return nil, false
-	}
-	// in Update: viper isn't safe for concurrent use, and the screens read it to render
-	if err := mconfig.Set(key, raw); err != nil {
-		s.err = errorText(key, err)
-		return nil, false
-	}
 	s.err = ""
+	s.keepOwn(e)
 	notice, warn := key+" saved", false
-	if err := s.write(key, raw); err != nil {
-		s.err = "set for this run but not saved: " + err.Error()
-		notice = key + " set"
-	} else if mode, readable := mconfig.ReadableByOthers(); readable && mconfig.IsSecret(key) && mconfig.StoredIn(key) == mconfig.StoredFile {
+	if mode, readable := mconfig.ReadableByOthers(); readable && e.Secret && e.Stored == string(mconfig.StoredFile) {
 		notice = fmt.Sprintf("%s saved, but others can read the config file (mode %o): chmod 600 it", key, mode)
 		warn = true
 	}
@@ -589,13 +613,31 @@ func (s *state) set(ctx context.Context, key string, value any) (cmd tea.Cmd, ok
 		// back to auto: the terminal's background again
 		detect = tea.RequestBackgroundColor
 	}
-	if mconfig.Applies(key) == "restart" && s.err == "" {
+	if e.Applies == "restart" {
 		notice, warn = key+" saved: mangal reads it when it starts, restart mangal (and a running mangal serve) to use it", true
 	}
+	rows := s.refresh()
 	if warn {
-		return tea.Batch(base.NotifyWarning(notice), detect), true
+		return tea.Batch(base.NotifyWarning(notice), detect, rows), true
 	}
-	return tea.Batch(base.Notify(notice), detect), true
+	return tea.Batch(base.Notify(notice), detect, rows), true
+}
+
+// ownConfig is this machine's Config: mine on a remote, cfg here.
+func (s *state) ownConfig() (core.Config, error) {
+	if s.mine != nil {
+		return s.mine, nil
+	}
+	return s.config()
+}
+
+// keepOwn keeps this machine's entry as a change left it.
+func (s *state) keepOwn(e core.ConfigEntry) {
+	if s.own != nil {
+		s.own[e.Key] = e
+		return
+	}
+	s.listed[e.Key] = e
 }
 
 func (s *state) config() (core.Config, error) {
@@ -661,17 +703,14 @@ func (s *state) undone(ctx context.Context, msg undoneMsg) tea.Cmd {
 		return nil
 	}
 	e := msg.entry
-	// a value set earlier in this run would hide the stored one
-	if _, ok := s.server[e.Key]; ok {
-		s.server[e.Key] = e
-	} else if raw, err := mconfig.FileValue(e.Key); err == nil {
-		_ = mconfig.Set(e.Key, raw)
+	if _, ok := s.listed[e.Key]; ok {
+		s.listed[e.Key] = e
 	}
 	if s.remote == nil && effectOf(e.Key) == applyReload {
 		s.reload()
 	}
 	s.history.cursor = 0
-	return tea.Batch(s.openHistory(ctx, s.history.key), base.Notify(fmt.Sprintf("%s set back to %v (undo of change %d)", e.Key, e.Value, msg.id)))
+	return tea.Batch(s.openHistory(ctx, s.history.key), s.refresh(), base.Notify(fmt.Sprintf("%s set back to %v (undo of change %d)", e.Key, e.Value, msg.id)))
 }
 
 func (s *state) updateHistory(ctx context.Context, msg tea.Msg) tea.Cmd {
@@ -906,18 +945,18 @@ func (s *state) viewDetails() string {
 			extra = append(extra, fmt.Sprintf("default %v", def))
 		}
 	}
-	if i.e != nil {
-		extra = append(extra, serverDetails(*i.e)...)
-	} else if hint := effectOf(key).hint(); hint != "" {
-		extra = append(extra, hint)
-	}
-	if i.e == nil {
-		extra = append(extra, storedLabel(key))
-		switch src := mconfig.SourceOf(key); src.Kind {
+	if i.server {
+		extra = append(extra, serverDetails(i.e)...)
+	} else {
+		if hint := effectOf(key).hint(); hint != "" {
+			extra = append(extra, hint)
+		}
+		extra = append(extra, storedLabel(i.e))
+		switch src := i.e.Source; src.Kind {
 		case "env", "flag":
 			extra = append(extra, style.Normal.Warning.Render(src.Name+" overrides the stored value"))
 		}
-		if slices.Contains(mconfig.RestartNeeded(), key) {
+		if i.e.Restart {
 			extra = append(extra, style.Normal.Warning.Render("changed since mangal started: restart it to use the new value"))
 		}
 	}
@@ -986,9 +1025,9 @@ func serverDetails(e core.ConfigEntry) []string {
 	return out
 }
 
-// storedLabel says where the key is stored.
-func storedLabel(key string) string {
-	if mconfig.StoredIn(key) == mconfig.StoredDB {
+// storedLabel says where this machine's key is stored.
+func storedLabel(e core.ConfigEntry) string {
+	if e.Stored == string(mconfig.StoredDB) {
 		return "stored in the database (shared)"
 	}
 	return "stored in mangal.toml (this machine)"

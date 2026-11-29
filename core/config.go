@@ -150,6 +150,49 @@ func ClientConfig() []ConfigEntry {
 	return entries
 }
 
+// OwnConfig is this machine's own keys (config.Side client and both), for a frontend on a
+// server: they're all List has, Get and Set know, and nothing loads (the providers'
+// settings are the server's); the rest is NewConfig's.
+func OwnConfig() Config { return ownConfig{} }
+
+type ownConfig struct{ localConfig }
+
+func ownKey(key string) error {
+	if config.Side(key) == config.SideServer {
+		return &NotFoundError{What: fmt.Sprintf("%q isn't this machine's config key: it's the server's", key)}
+	}
+	return nil
+}
+
+func (ownConfig) List(context.Context) ([]ConfigEntry, error) {
+	var entries []ConfigEntry
+	for _, key := range config.ListedKeys() {
+		if ownKey(key) != nil {
+			continue
+		}
+		e, err := configEntry(key)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, e)
+	}
+	return entries, nil
+}
+
+func (ownConfig) Get(_ context.Context, key string) (ConfigEntry, error) {
+	if err := ownKey(key); err != nil {
+		return ConfigEntry{}, err
+	}
+	return configEntry(key)
+}
+
+func (ownConfig) Set(ctx context.Context, key string, value any) (ConfigEntry, error) {
+	if err := ownKey(key); err != nil {
+		return ConfigEntry{}, err
+	}
+	return setKey(ctx, key, value)
+}
+
 func (localConfig) List(context.Context) ([]ConfigEntry, error) {
 	LoadProviderSettings()
 	keys := config.ListedKeys()
@@ -171,6 +214,10 @@ func (localConfig) Get(_ context.Context, key string) (ConfigEntry, error) {
 
 func (localConfig) Set(ctx context.Context, key string, value any) (ConfigEntry, error) {
 	LoadProviderSettings()
+	return setKey(ctx, key, value)
+}
+
+func setKey(ctx context.Context, key string, value any) (ConfigEntry, error) {
 	if !config.Exists(key) {
 		return ConfigEntry{}, &NotFoundError{What: fmt.Sprintf("no config key %q", key)}
 	}

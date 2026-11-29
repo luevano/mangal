@@ -51,8 +51,9 @@ type item struct {
 	prefix string
 	// group says whose it is on a server: "this mangal" or the server's name, "" on local
 	group string
-	// e is the server's key on a remote, nil for this machine's
-	e *core.ConfigEntry
+	// e is the key as its config has it, server is true for the server's on a remote
+	e      core.ConfigEntry
+	server bool
 }
 
 func (i item) section() string {
@@ -64,13 +65,14 @@ func (i item) section() string {
 
 // baseSection is the section without the group.
 func (i item) baseSection() string {
-	if i.e != nil && i.e.Provider != "" {
+	if i.e.Provider != "" {
 		return "providers." + i.e.Provider
 	}
 	return sectionOf(i.key)
 }
 
-// fromJSON is a whole JSON number as an int, as this machine's keys have it.
+// fromJSON is a whole JSON number as an int, as this machine's keys have it (a server's
+// come as JSON).
 func fromJSON(v any) any {
 	if f, ok := v.(float64); ok && f == math.Trunc(f) && math.Abs(f) < math.MaxInt32 {
 		return int(f)
@@ -81,50 +83,15 @@ func fromJSON(v any) any {
 // kinds are the API's kinds of a key.
 var kinds = map[string]mconfig.Kind{"string": mconfig.KindString, "bool": mconfig.KindBool, "int": mconfig.KindInt, "map": mconfig.KindMap}
 
-// The key's value, default, description, kind, values and secrecy: the server's for its key.
-func (i item) raw() (any, error) {
-	if i.e != nil {
-		return fromJSON(i.e.Value), nil
-	}
-	return mconfig.Get(i.key)
-}
-
-func (i item) def() any {
-	if i.e != nil {
-		return fromJSON(i.e.Default)
-	}
-	def, _ := mconfig.Default(i.key)
-	return def
-}
-
+// The key's value, default, description, kind, values and secrecy, as its config says.
+func (i item) raw() (any, error) { return fromJSON(i.e.Value), nil }
+func (i item) def() any          { return fromJSON(i.e.Default) }
 func (i item) description() string {
-	if i.e != nil {
-		return i.e.Description
-	}
-	description, _ := mconfig.Description(i.key)
-	return description
+	return i.e.Description
 }
-
-func (i item) kind() mconfig.Kind {
-	if i.e != nil {
-		return kinds[i.e.Kind]
-	}
-	return mconfig.KindOf(i.key)
-}
-
-func (i item) values() []string {
-	if i.e != nil {
-		return i.e.Values
-	}
-	return mconfig.Values(i.key)
-}
-
-func (i item) secret() bool {
-	if i.e != nil {
-		return i.e.Secret
-	}
-	return mconfig.IsSecret(i.key)
-}
+func (i item) kind() mconfig.Kind { return kinds[i.e.Kind] }
+func (i item) values() []string   { return i.e.Values }
+func (i item) secret() bool       { return i.e.Secret }
 
 // sectionOf is the key's section: its first part, or providers.<id> for a provider's
 // setting.
@@ -139,6 +106,9 @@ func sectionOf(key string) string {
 // FilterValue implements list.Item.
 func (i item) FilterValue() string { return i.key }
 
+// ItemKey keeps the row selected across a refresh.
+func (i item) ItemKey() string { return rowID(i) }
+
 // Title implements list.DefaultItem. It's plain text: the list underlines the filter
 // matches by their position in the key.
 func (i item) Title() string {
@@ -150,10 +120,11 @@ func (i item) Title() string {
 	if i.isDefault() {
 		title += "  (default)"
 	}
-	if i.e != nil && i.e.Env != "" {
+	switch {
+	case i.e.Env != "" && i.server:
 		title += "  (from " + i.e.Env + " on the server)"
-	} else if name, set := mconfig.EnvVar(i.key); set && i.e == nil {
-		title += "  (from " + name + ")"
+	case i.e.Env != "":
+		title += "  (from " + i.e.Env + ")"
 	}
 	return title
 }
@@ -176,6 +147,9 @@ type sectionItem struct {
 
 // FilterValue implements list.Item.
 func (i sectionItem) FilterValue() string { return i.name }
+
+// ItemKey keeps the row selected across a refresh.
+func (i sectionItem) ItemKey() string { return rowID(i) }
 
 // Title implements list.DefaultItem.
 func (i sectionItem) Title() string {
@@ -246,7 +220,7 @@ func sortItems(items []item) []item {
 			r = len(sections)
 		}
 		// on a server this mangal's first, then the server's
-		if i.e != nil {
+		if i.server {
 			r += len(sections) + 1
 		}
 		return r

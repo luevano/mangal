@@ -90,3 +90,31 @@ func TestConfigImportOldProviderTable(t *testing.T) {
 		t.Errorf("no providers.fake.job_sources row: %v", values)
 	}
 }
+
+// TestOwnConfig: a frontend on a server lists and sets only this machine's own keys.
+func TestOwnConfig(t *testing.T) {
+	ctx := context.Background()
+	cfg := OwnConfig()
+	list, err := cfg.List(ctx)
+	if err != nil || len(list) == 0 {
+		t.Fatalf("list %d, %v", len(list), err)
+	}
+	both := false
+	for _, e := range list {
+		if e.Side == config.SideServer {
+			t.Errorf("a server key: %s", e.Key)
+		}
+		both = both || e.Side == config.SideBoth
+	}
+	if !both {
+		t.Error("no both key")
+	}
+	if e, err := cfg.Get(ctx, "tui.skip_home"); err != nil || e.Side != config.SideClient {
+		t.Errorf("get %+v %v", e, err)
+	}
+	for _, key := range []string{"download.path", "providers.parallelism"} {
+		if _, err := cfg.Set(ctx, key, "x"); !errors.Is(err, ErrNotFound) {
+			t.Errorf("set %s: %v", key, err)
+		}
+	}
+}
