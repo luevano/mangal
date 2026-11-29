@@ -151,12 +151,12 @@ func TestLibraryURLsOnAServer(t *testing.T) {
 
 func TestScanCheckOnAServer(t *testing.T) {
 	asked := fakeAPI(t, map[string]string{
-		"POST /library/scan": `{"id":3,"kind":"scan","title":"library scan","status":"done","providers":[],"added":"2026-11-01T00:00:00Z","message":"0 chapters added, 2 folders' ids to check"}`,
+		"POST /library/scan": `{"id":3,"kind":"scan","title":"library scan","status":"done","providers":[],"added":"2026-11-01T00:00:00Z","message":"0 chapters added, 2 folders' ids to check","lines":["A: alid-1 not found on AniList","B: no id"]}`,
 	})
 	libraryScanArgs.Check = true
 	t.Cleanup(func() { libraryScanArgs.Check = false })
 	out, err := run(t, libraryScanCmd)
-	if err != nil || !strings.Contains(out, "ids to check") || !strings.Contains(out, "on the server's machine") {
+	if err != nil || !strings.Contains(out, "ids to check") || !strings.Contains(out, "  A: alid-1 not found") || !strings.Contains(out, "  B: no id") {
 		t.Errorf("%q, %v", out, err)
 	}
 	if got := strings.Join(*asked, "\n"); !strings.Contains(got, `"check":true`) {

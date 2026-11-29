@@ -83,3 +83,34 @@ func TestDownloadReq(t *testing.T) {
 	for range events {
 	}
 }
+
+// a request's own filters reach the listing, and only its fields change the settings'
+func TestDownloadFilter(t *testing.T) {
+	ctx := context.Background()
+	manga := &fillManga{mangadata.MangaInfo{ID: "m", Title: "Berserk"}}
+	chapters := []mangadata.Chapter{fillCh{mangadata.ChapterInfo{Number: 1, Title: "c"}, fillVol{manga}}}
+	cl, err := libmangal.NewClientContext(ctx, infoLoader{libmangal.ProviderInfo{ID: "p", Name: "p", Version: "1.0.0"}}, libmangal.DefaultClientOptions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got *ProviderFilter
+	l := localJobs{m: jobs.New(ctx), opts: JobsOptions{Find: func(ctx context.Context, _, _, _, _ string) (*libmangal.Client, mangadata.Manga, []mangadata.Chapter, func(), error) {
+		got, _ = ctx.Value(filterKey{}).(*ProviderFilter)
+		return cl, manga, chapters, func() {}, nil
+	}}}
+	t.Cleanup(func() { l.m.Shutdown(time.Second) })
+	lang, yes := "es-la", true
+	f := &ProviderFilter{Language: &lang, ShowUnavailableChapters: &yes}
+	if _, err := l.downloadSpec(ctx, DownloadReq{Provider: "p", MangaID: "m", Chapters: "1", Filter: f}); err != nil || got != f {
+		t.Fatalf("filter %+v: %v", got, err)
+	}
+	bad := "not a language"
+	if _, err := l.downloadSpec(ctx, DownloadReq{Provider: "p", MangaID: "m", Chapters: "1", Filter: &ProviderFilter{Language: &bad}}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("bad language: %v", err)
+	}
+	o := libmangal.FilterOptions{Language: "en", NSFW: true, AvoidDuplicateChapters: true}
+	f.apply(&o)
+	if o.Language != "es-la" || !o.ShowUnavailableChapters || !o.NSFW || !o.AvoidDuplicateChapters || o.ShowRetiredChapters {
+		t.Errorf("applied %+v", o)
+	}
+}

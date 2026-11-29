@@ -632,6 +632,9 @@ type DownloadRequest struct {
 	// Chapters a chapter selector as `mangal inline -c` takes (all, first, last, 12, 10-20, 30-, lists like 1,3,5-7, @word@ in the title, new, unread); this or chapter_refs is needed
 	Chapters *string `json:"chapters,omitempty"`
 
+	// Filter this download's own provider filters (`mangal inline --language`, ...), each one given instead of the server's providers.filter.* setting, for this request's search and chapters only (the settings don't change)
+	Filter *ProviderFilter `json:"filter,omitempty"`
+
 	// Format removed, sending one answers 400 (never the wrong format). Downloads use the server's download.format; an admin changes it, then download again
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Format  *string `json:"format,omitempty"`
@@ -643,6 +646,9 @@ type DownloadRequest struct {
 
 	// Query a search, when the provider can't get a manga by id (or without manga_id)
 	Query *string `json:"query,omitempty"`
+
+	// SearchMetadata this download's metadata search (`mangal inline --search-metadata`) instead of download.metadata.search; a bound manga keeps its binding either way
+	SearchMetadata *bool `json:"search_metadata,omitempty"`
 
 	// Selector the manga selector of the search (exact by default)
 	Selector *string `json:"selector,omitempty"`
@@ -868,12 +874,15 @@ type Job struct {
 	Id       int64      `json:"id"`
 
 	// Kind download, check, scan, urls, sources or health
-	Kind      string   `json:"kind"`
-	MangaId   *string  `json:"manga_id,omitempty"`
-	Message   *string  `json:"message,omitempty"`
-	Note      *string  `json:"note,omitempty"`
-	Part      *float64 `json:"part,omitempty"`
-	Providers []string `json:"providers"`
+	Kind string `json:"kind"`
+
+	// Lines what it found, a line each, once it's over (a scan's id checks with `check`)
+	Lines     *[]string `json:"lines,omitempty"`
+	MangaId   *string   `json:"manga_id,omitempty"`
+	Message   *string   `json:"message,omitempty"`
+	Note      *string   `json:"note,omitempty"`
+	Part      *float64  `json:"part,omitempty"`
+	Providers []string  `json:"providers"`
 
 	// Read a download for reading
 	Read    *bool        `json:"read,omitempty"`
@@ -1315,6 +1324,17 @@ type ProviderChapter struct {
 	Unavailable *string `json:"unavailable,omitempty"`
 	Url         *string `json:"url,omitempty"`
 	Volume      float32 `json:"volume"`
+}
+
+// ProviderFilter this download's own provider filters (`mangal inline --language`, ...), each one given instead of the server's providers.filter.* setting, for this request's search and chapters only (the settings don't change)
+type ProviderFilter struct {
+	AvoidDuplicateChapters *bool `json:"avoid_duplicate_chapters,omitempty"`
+
+	// Language a language code like "en" or "pt-br"
+	Language                *string `json:"language,omitempty"`
+	Nsfw                    *bool   `json:"nsfw,omitempty"`
+	ShowRetiredChapters     *bool   `json:"show_retired_chapters,omitempty"`
+	ShowUnavailableChapters *bool   `json:"show_unavailable_chapters,omitempty"`
 }
 
 // ProviderManga defines model for ProviderManga.

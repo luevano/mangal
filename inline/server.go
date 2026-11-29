@@ -126,7 +126,7 @@ func serverDownload(ctx context.Context, args Args) error {
 	}
 	job, err := rc.Jobs().Download(ctx, core.DownloadReq{Provider: args.Provider, MangaID: args.ID, Query: args.Query,
 		Selector: args.MangaSelector, Chapters: args.ChapterSelector, Origin: "mangal inline",
-		AnilistID: args.AnilistID, PreferProviderMetadata: args.PreferProviderMetadata})
+		AnilistID: args.AnilistID, PreferProviderMetadata: args.PreferProviderMetadata, Filter: args.Filter, SearchMetadata: args.SearchMetadata})
 	if err != nil {
 		return err
 	}

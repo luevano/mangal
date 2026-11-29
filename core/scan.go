@@ -33,8 +33,10 @@ type ScanReport struct {
 	Checked  bool
 	Checks   []library.IDCheck
 	CheckErr error
-	// Summary is a remote scan's (a mangal serve's job): the rest is zero.
-	Summary string
+	// Summary is a remote scan's (a mangal serve's job), CheckLines its Checks as lines
+	// (IDCheck.String): the rest is zero.
+	Summary    string
+	CheckLines []string
 }
 
 // Scan reconciles the library with the download directory (an error when it doesn't

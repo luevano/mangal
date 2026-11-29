@@ -45,7 +45,7 @@ func (c *Client) Jobs() *Jobs {
 func jobOf(j apiv1.Job) core.Job {
 	out := core.Job{ID: j.Id, Title: j.Title, Providers: j.Providers, MangaID: deref(j.MangaId), Message: deref(j.Message),
 		Note: deref(j.Note), Done: deref(j.Done), Total: deref(j.Total), Part: deref(j.Part), Error: deref(j.Error),
-		Added: j.Added, Started: deref(j.Started), Finished: deref(j.Finished), Ahead: deref(j.Ahead), Behind: deref(j.Behind), Read: deref(j.Read)}
+		Added: j.Added, Started: deref(j.Started), Finished: deref(j.Finished), Ahead: deref(j.Ahead), Behind: deref(j.Behind), Read: deref(j.Read), Lines: deref(j.Lines)}
 	// an unknown kind or status (a newer server's) stays the zero one
 	_ = out.Kind.UnmarshalText([]byte(j.Kind))
 	_ = out.Status.UnmarshalText([]byte(j.Status))
@@ -234,7 +234,12 @@ func (j *Jobs) Download(ctx context.Context, req core.DownloadReq) (core.Job, er
 		}
 	}
 	body := apiv1.DownloadRequest{Provider: req.Provider, MangaId: opt(req.MangaID), Query: opt(req.Query), Selector: opt(req.Selector),
-		Chapters: opt(req.Chapters), AnilistId: opt(req.AnilistID), PreferProviderMetadata: opt(req.PreferProviderMetadata)}
+		Chapters: opt(req.Chapters), AnilistId: opt(req.AnilistID), PreferProviderMetadata: opt(req.PreferProviderMetadata),
+		SearchMetadata: req.SearchMetadata}
+	if f := req.Filter; f != nil {
+		body.Filter = &apiv1.ProviderFilter{Language: f.Language, Nsfw: f.NSFW, AvoidDuplicateChapters: f.AvoidDuplicateChapters,
+			ShowUnavailableChapters: f.ShowUnavailableChapters, ShowRetiredChapters: f.ShowRetiredChapters}
+	}
 	if len(req.ChapterRefs) != 0 {
 		if err := j.c.needsAPI(ctx, 1, "downloading chosen chapters"); err != nil {
 			return core.Job{}, err

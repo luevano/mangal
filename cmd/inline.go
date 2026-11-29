@@ -6,6 +6,7 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/inline"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -146,6 +147,31 @@ func inlineRunArgs(cmd *cobra.Command) (inline.Args, error) {
 	}
 	if args.Server, err = connectRemote(cmd); err == nil && args.Server != nil {
 		sayOn(cmd, args.Server.URL)
+		args.Filter, args.SearchMetadata = requestFilter(cmd)
 	}
 	return args, err
+}
+
+// requestFilter are the provider filter and metadata search flags given, for a server's
+// download (requestFlags).
+func requestFilter(cmd *cobra.Command) (*core.ProviderFilter, *bool) {
+	fs := cmd.Flags()
+	given := func(name string) *bool {
+		if !fs.Changed(name) {
+			return nil
+		}
+		v, _ := fs.GetBool(name)
+		return &v
+	}
+	f := core.ProviderFilter{NSFW: given("nsfw"), AvoidDuplicateChapters: given("avoid-duplicate-chapters"),
+		ShowUnavailableChapters: given("show-unavailable-chapters"), ShowRetiredChapters: given("show-retired-chapters")}
+	if fs.Changed("language") {
+		v, _ := fs.GetString("language")
+		f.Language = &v
+	}
+	var filter *core.ProviderFilter
+	if f != (core.ProviderFilter{}) {
+		filter = &f
+	}
+	return filter, given("search-metadata")
 }

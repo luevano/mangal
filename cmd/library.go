@@ -323,8 +323,8 @@ Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others o
 		// the server's job says what it did, in a line
 		if c.Remote != "" {
 			cmd.Println(rep.Summary)
-			if libraryScanArgs.Check {
-				cmd.Println(`the API says how many, the folders are listed by "mangal library scan --check" on the server's machine`)
+			for _, line := range rep.CheckLines {
+				cmd.Println("  " + line)
 			}
 			if libraryScanArgs.Mark {
 				return markFolders(cmd, st, c, libraryScanArgs.Apply)

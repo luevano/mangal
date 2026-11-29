@@ -13,6 +13,7 @@ import (
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/log"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
@@ -223,7 +224,7 @@ func (c *Core) folderNumbers(fill client.Fill) (map[float32]bool, error) {
 // providerChapters finds the provider's manga (selector.Find) with its client, held until
 // release, and lists its chapters.
 func providerChapters(ctx context.Context, provider, id, query, sel string) (*libmangal.Client, mangadata.Manga, []mangadata.Chapter, func(), error) {
-	cl, _, release, err := client.HoldByID(ctx, provider)
+	cl, release, err := holdFiltered(ctx, provider)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -237,4 +238,30 @@ func providerChapters(ctx context.Context, provider, id, query, sel string) (*li
 		return nil, nil, nil, nil, err
 	}
 	return cl, manga, chapters, release, nil
+}
+
+type filterKey struct{}
+
+// withFilter makes providerChapters list with the request's own filters (a client of
+// their own), not the shared client's.
+func withFilter(ctx context.Context, f *ProviderFilter) context.Context {
+	return context.WithValue(ctx, filterKey{}, f)
+}
+
+// holdFiltered is the provider's shared client, or one of its own with ctx's filters.
+func holdFiltered(ctx context.Context, provider string) (*libmangal.Client, func(), error) {
+	f, _ := ctx.Value(filterKey{}).(*ProviderFilter)
+	if f == nil {
+		cl, _, release, err := client.HoldByID(ctx, provider)
+		return cl, release, err
+	}
+	cl, _, err := client.Filtered(ctx, provider, f.apply)
+	if err != nil {
+		return nil, nil, err
+	}
+	return cl, func() {
+		if err := cl.Close(); err != nil {
+			log.Warn("close %s: %s", cl, err)
+		}
+	}, nil
 }

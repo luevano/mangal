@@ -200,6 +200,7 @@ func TestAPITokens(t *testing.T) {
 			{Name: "downloader", Hash: HashToken("d0wn"), Scopes: []string{ScopeRead, ScopeBrowse, ScopeDownload}},
 			// today's permissions; kid's own token, capped at what kid has
 			{Name: "reader", Hash: HashToken("r3ader"), Perms: []string{ScopeRead}},
+			{Name: "dl", Hash: HashToken("dl0ad"), Perms: []string{ScopeRead, ScopeBrowse, ScopeDownload}},
 			{Name: "kids", Hash: HashToken("k1d"), Perms: []string{ScopeRead, ScopeBrowse, ScopeDownload}, Owner: "kid"},
 			{Name: "gones", Hash: HashToken("g0ne"), Perms: []string{ScopeRead}, Owner: "gone"},
 		}, nil
@@ -228,6 +229,9 @@ func TestAPITokens(t *testing.T) {
 		// the chosen metadata overrides the bindings: manage, as binding
 		{"POST", "/api/v1/downloads", `{"provider":"fake","manga_id":"m","chapters":"1","anilist_id":3}`, "Bearer d0wn", http.StatusForbidden},
 		{"POST", "/api/v1/downloads", `{"provider":"fake","manga_id":"m","chapters":"1","prefer_provider_metadata":true}`, "Bearer d0wn", http.StatusForbidden},
+		// a download's own filters and search are the download permission's (503: past it, no jobs in this test)
+		{"POST", "/api/v1/downloads", `{"provider":"fake","manga_id":"m","chapters":"1","search_metadata":false,"filter":{"language":"en"}}`, "Bearer dl0ad", http.StatusServiceUnavailable},
+		{"POST", "/api/v1/downloads", `{"provider":"fake","manga_id":"m","chapters":"1","anilist_id":3}`, "Bearer dl0ad", http.StatusForbidden},
 		{"POST", "/api/v1/history/clear?apply=1", `{"expect":"x"}`, "Bearer r3ad", http.StatusForbidden},
 		{"POST", "/api/v1/history/clear?apply=1", `{"expect":"x"}`, "Bearer " + testLocalKey, http.StatusConflict},
 		{"POST", "/api/check", `{"dry_run":true}`, "Bearer r3ad", http.StatusForbidden},

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
 )
 
@@ -64,6 +65,15 @@ func TestServerDownload(t *testing.T) {
 		_ = RunDownload(t.Context(), Args{Server: rc, Provider: "p", Query: "M", ChapterSelector: "last", AnilistID: 3, PreferProviderMetadata: true})
 	})
 	if got := (*asked)[len(*asked)-1]; !strings.Contains(got, `"anilist_id":3`) || !strings.Contains(got, `"prefer_provider_metadata":true`) {
+		t.Errorf("asked %v", *asked)
+	}
+	// and its own filters and search
+	lang, no := "en", false
+	stdout(t, func() {
+		_ = RunDownload(t.Context(), Args{Server: rc, Provider: "p", Query: "M", ChapterSelector: "last",
+			Filter: &core.ProviderFilter{Language: &lang}, SearchMetadata: &no})
+	})
+	if got := (*asked)[len(*asked)-1]; !strings.Contains(got, `"filter":{"language":"en"}`) || !strings.Contains(got, `"search_metadata":false`) {
 		t.Errorf("asked %v", *asked)
 	}
 }

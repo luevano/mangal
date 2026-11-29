@@ -2729,6 +2729,8 @@ export interface components {
             part?: number;
             error?: string;
             results?: components["schemas"]["JobResult"][];
+            /** @description what it found, a line each, once it's over (a scan's id checks with `check`) */
+            lines?: string[];
             /** Format: date-time */
             added: string;
             /** Format: date-time */
@@ -2844,11 +2846,23 @@ export interface components {
             anilist_id?: number;
             /** @description the provider's own metadata when it's valid (`mangal inline --prefer-provider-metadata`), kept as it is (no search, no binding); needs the manage permission (as binding) */
             prefer_provider_metadata?: boolean;
+            filter?: components["schemas"]["ProviderFilter"];
+            /** @description this download's metadata search (`mangal inline --search-metadata`) instead of download.metadata.search; a bound manga keeps its binding either way */
+            search_metadata?: boolean;
             /**
              * @deprecated
              * @description removed, sending one answers 400 (never the wrong format). Downloads use the server's download.format; an admin changes it, then download again
              */
             format?: string;
+        };
+        /** @description this download's own provider filters (`mangal inline --language`, ...), each one given instead of the server's providers.filter.* setting, for this request's search and chapters only (the settings don't change) */
+        ProviderFilter: {
+            /** @description a language code like "en" or "pt-br" */
+            language?: string;
+            nsfw?: boolean;
+            avoid_duplicate_chapters?: boolean;
+            show_unavailable_chapters?: boolean;
+            show_retired_chapters?: boolean;
         };
         ChapterRef: {
             /** Format: float */

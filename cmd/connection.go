@@ -455,6 +455,12 @@ var serverRefuses = map[string]string{
 	"providers rm":   "it removes code from the server's machine, that's a terminal's job there",
 }
 
+// requestFlags are the flags of server settings a command sends with its request on a
+// server: they apply to that request only.
+var requestFlags = map[string][]string{
+	"inline download": {"language", "nsfw", "avoid-duplicate-chapters", "show-unavailable-chapters", "show-retired-chapters", "search-metadata"},
+}
+
 // commandKey is the command's entry in commandClass.
 func commandKey(cmd *cobra.Command) string {
 	return strings.TrimSpace(strings.TrimPrefix(cmd.CommandPath(), meta.AppName))
@@ -484,6 +490,9 @@ func checkConnection(cmd *cobra.Command) (warnings []string, err error) {
 		return nil, fmt.Errorf("mangal %s doesn't run on %s: %s (--local for this machine)", path, name, why)
 	}
 	cmd.Flags().Visit(func(f *pflag.Flag) {
+		if slices.Contains(requestFlags[path], f.Name) {
+			return
+		}
 		if keys := f.Annotations[configKeyAnnotation]; err == nil && len(keys) == 1 && config.Side(keys[0]) != config.SideClient {
 			err = fmt.Errorf("--%s: %s is %s's setting: an admin changes it there, then this runs with it", f.Name, keys[0], name)
 		}

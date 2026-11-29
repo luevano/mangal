@@ -63,10 +63,12 @@ type Job struct {
 	Part  float64 `json:"part,omitempty"`
 	Error string  `json:"error,omitempty"`
 	// Results are a download's chapters.
-	Results  []JobResult `json:"results,omitempty"`
-	Added    time.Time   `json:"added"`
-	Started  time.Time   `json:"started,omitzero"`
-	Finished time.Time   `json:"finished,omitzero"`
+	Results []JobResult `json:"results,omitempty"`
+	// Lines are what it found, a line each (a scan's id checks).
+	Lines    []string  `json:"lines,omitempty"`
+	Added    time.Time `json:"added"`
+	Started  time.Time `json:"started,omitzero"`
+	Finished time.Time `json:"finished,omitzero"`
 	// Ahead is how many jobs go before it in its providers' queues while queued, Behind
 	// the title of the first of them.
 	Ahead  int    `json:"ahead,omitempty"`
@@ -113,7 +115,7 @@ func (j Job) Retryable() bool {
 func JobOf(j jobs.Job) Job {
 	out := Job{ID: j.ID, Kind: j.Kind, Title: j.Title, Providers: j.Providers, MangaID: j.MangaID, Origin: j.Origin, Read: j.Read,
 		Status: j.Status, Message: j.Message, Note: j.Note, NoteAt: j.NoteAt, Done: j.Done, Total: j.Total, Part: j.Part,
-		Added: j.Added, Started: j.Started, Finished: j.Finished, Ahead: j.Ahead, Behind: j.Behind}
+		Added: j.Added, Started: j.Started, Finished: j.Finished, Ahead: j.Ahead, Behind: j.Behind, Lines: j.Lines}
 	if out.Providers == nil {
 		out.Providers = []string{}
 	}

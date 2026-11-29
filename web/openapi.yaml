@@ -4077,6 +4077,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/JobResult'
+        lines:
+          type: array
+          description: what it found, a line each, once it's over (a scan's id checks with `check`)
+          items:
+            type: string
         added:
           type: string
           format: date-time
@@ -4274,10 +4279,30 @@ components:
         prefer_provider_metadata:
           type: boolean
           description: the provider's own metadata when it's valid (`mangal inline --prefer-provider-metadata`), kept as it is (no search, no binding); needs the manage permission (as binding)
+        filter:
+          $ref: '#/components/schemas/ProviderFilter'
+        search_metadata:
+          type: boolean
+          description: this download's metadata search (`mangal inline --search-metadata`) instead of download.metadata.search; a bound manga keeps its binding either way
         format:
           type: string
           deprecated: true
           description: removed, sending one answers 400 (never the wrong format). Downloads use the server's download.format; an admin changes it, then download again
+    ProviderFilter:
+      type: object
+      description: this download's own provider filters (`mangal inline --language`, ...), each one given instead of the server's providers.filter.* setting, for this request's search and chapters only (the settings don't change)
+      properties:
+        language:
+          type: string
+          description: a language code like "en" or "pt-br"
+        nsfw:
+          type: boolean
+        avoid_duplicate_chapters:
+          type: boolean
+        show_unavailable_chapters:
+          type: boolean
+        show_retired_chapters:
+          type: boolean
     ChapterRef:
       type: object
       required: [number]

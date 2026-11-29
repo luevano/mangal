@@ -215,9 +215,16 @@ func CurrentProviderID(id string) string {
 // one: its chapter lists keep every chapter, unavailable, retired and duplicate ones too.
 // The caller closes it.
 func Unfiltered(ctx context.Context, id string) (*libmangal.Client, []string, error) {
-	loader, warnings, err := loaderByID(id, func(f *libmangal.FilterOptions) {
+	return Filtered(ctx, id, func(f *libmangal.FilterOptions) {
 		f.ShowUnavailableChapters, f.ShowRetiredChapters, f.AvoidDuplicateChapters = true, true, false
 	})
+}
+
+// Filtered is a new client of the provider with the id (as AcquireByID), not the shared
+// one, with the config's filters changed by filter (e.g. a request's own language). The
+// caller closes it.
+func Filtered(ctx context.Context, id string, filter providerloader.FilterOption) (*libmangal.Client, []string, error) {
+	loader, warnings, err := loaderByID(id, filter)
 	if err != nil {
 		return nil, warnings, err
 	}

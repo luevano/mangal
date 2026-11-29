@@ -6,6 +6,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
 	lmanilist "github.com/luevano/libmangal/metadata/anilist"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
 )
 
@@ -52,6 +53,10 @@ type Args struct {
 	Status Status `json:"-"`
 	// Server is the connection's server, nil for this machine.
 	Server *remote.Client `json:"-"`
+	// Filter and SearchMetadata are the flags given that a server's download takes for
+	// itself (on this machine they set the config).
+	Filter         *core.ProviderFilter `json:"-"`
+	SearchMetadata *bool                `json:"-"`
 }
 
 // Status shows what a run is doing (cmd's status line on stderr).

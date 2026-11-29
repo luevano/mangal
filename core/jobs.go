@@ -8,6 +8,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
+	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
@@ -35,6 +36,10 @@ type DownloadReq struct {
 	// client.ChosenMetadata): it's kept, no search, no binding.
 	AnilistID              int  `json:"anilist_id,omitempty"`
 	PreferProviderMetadata bool `json:"prefer_provider_metadata,omitempty"`
+	// Filter and SearchMetadata are this download's own provider filters and metadata
+	// search (inline's flags), nil the settings'; they change nothing else.
+	Filter         *ProviderFilter `json:"filter,omitempty"`
+	SearchMetadata *bool           `json:"search_metadata,omitempty"`
 	// Have are the client, manga and chapters a local frontend already has: the local jobs
 	// download them as they are (the manga's metadata searched or bound already, not
 	// searched again), a remote service goes by the fields above.
@@ -46,6 +51,41 @@ type DownloadHave struct {
 	Client   *libmangal.Client
 	Manga    mangadata.Manga
 	Chapters []mangadata.Chapter
+}
+
+// ProviderFilter are a request's own providers.filter.* values, nil ones the settings'.
+type ProviderFilter struct {
+	Language                *string `json:"language,omitempty"`
+	NSFW                    *bool   `json:"nsfw,omitempty"`
+	AvoidDuplicateChapters  *bool   `json:"avoid_duplicate_chapters,omitempty"`
+	ShowUnavailableChapters *bool   `json:"show_unavailable_chapters,omitempty"`
+	ShowRetiredChapters     *bool   `json:"show_retired_chapters,omitempty"`
+}
+
+// Check is an error for an invalid language.
+func (f ProviderFilter) Check() error {
+	if f.Language == nil {
+		return nil
+	}
+	if _, err := config.Parse(config.Providers.Filter.Language.Key, *f.Language); err != nil {
+		return invalid("filter: %s", err)
+	}
+	return nil
+}
+
+func (f ProviderFilter) apply(o *libmangal.FilterOptions) {
+	set := func(dst *bool, v *bool) {
+		if v != nil {
+			*dst = *v
+		}
+	}
+	if f.Language != nil {
+		o.Language = *f.Language
+	}
+	set(&o.NSFW, f.NSFW)
+	set(&o.AvoidDuplicateChapters, f.AvoidDuplicateChapters)
+	set(&o.ShowUnavailableChapters, f.ShowUnavailableChapters)
+	set(&o.ShowRetiredChapters, f.ShowRetiredChapters)
 }
 
 // ChapterRef is a chapter of a manga as the jobs know it (jobs.ChapterKey).
@@ -115,11 +155,20 @@ func (l localJobs) downloadSpec(ctx context.Context, req DownloadReq) (jobs.Spec
 		}
 	}
 	options := DownloadOptions(req.Read)
+	if req.SearchMetadata != nil {
+		options.SearchMetadata = *req.SearchMetadata
+	}
 	chosen := false
 	if have != nil {
 		options.SearchMetadata = false
 	} else {
 		var err error
+		if req.Filter != nil {
+			if err := req.Filter.Check(); err != nil {
+				return jobs.Spec{}, err
+			}
+			ctx = withFilter(ctx, req.Filter)
+		}
 		if have, err = l.resolve(ctx, req); err != nil {
 			return jobs.Spec{}, err
 		}

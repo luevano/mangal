@@ -127,3 +127,36 @@ func TestOverridingFlagRefusedOnAServer(t *testing.T) {
 		t.Errorf("local: %v", err)
 	}
 }
+
+// inline download sends the provider filter and metadata search flags with its request on a
+// server, nothing else takes them there
+func TestRequestFlagsOnAServer(t *testing.T) {
+	onServer(t)
+	_ = inlineDownloadCmd.InheritedFlags()
+	_ = inlineJSONCmd.InheritedFlags()
+	if err := inlineJSONCmd.Flags().Set("language", "es-la"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checkConnection(inlineJSONCmd); err == nil || !strings.Contains(err.Error(), "nas's setting") {
+		t.Errorf("inline json: %v", err)
+	}
+	// the flag is shared: a Set on another command's flags needs it unchanged
+	inlineJSONCmd.Flags().Lookup("language").Changed = false
+	fs := inlineDownloadCmd.Flags()
+	for name, v := range map[string]string{"language": "es-la", "show-unavailable-chapters": "true", "search-metadata": "false"} {
+		f := fs.Lookup(name)
+		def := f.DefValue
+		if err := fs.Set(name, v); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = f.Value.Set(def); f.Changed = false })
+	}
+	if _, err := checkConnection(inlineDownloadCmd); err != nil {
+		t.Errorf("inline download: %v", err)
+	}
+	filter, search := requestFilter(inlineDownloadCmd)
+	if filter == nil || filter.Language == nil || *filter.Language != "es-la" || filter.ShowUnavailableChapters == nil || !*filter.ShowUnavailableChapters ||
+		filter.NSFW != nil || search == nil || *search {
+		t.Errorf("filter %+v, search %v", filter, search)
+	}
+}

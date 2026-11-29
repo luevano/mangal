@@ -59,6 +59,9 @@ func toAPIJob(j core.Job) apiv1.Job {
 		}
 		job.Results = &results
 	}
+	if len(j.Lines) != 0 {
+		job.Lines = &j.Lines
+	}
 	return job
 }
 
@@ -266,6 +269,12 @@ func (a *API) StartDownload(ctx context.Context, request apiv1.StartDownloadRequ
 			return nil, newAPIError(http.StatusForbidden, CodeForbidden, "anilist_id and prefer_provider_metadata need the manage permission (as binding), %s has %s", who, strings.Join(who.Scopes, ", "))
 		}
 	}
+	filter := filterOf(b.Filter)
+	if filter != nil {
+		if err := filter.Check(); err != nil {
+			return nil, err
+		}
+	}
 	m, err := a.jobs()
 	if err != nil {
 		return nil, err
@@ -283,7 +292,7 @@ func (a *API) StartDownload(ctx context.Context, request apiv1.StartDownloadRequ
 	}
 	j, err := svc.Download(ctx, core.DownloadReq{Provider: b.Provider, MangaID: deref(b.MangaId), Query: deref(b.Query),
 		Selector: deref(b.Selector), Chapters: deref(b.Chapters), ChapterRefs: refs, Origin: jobOrigin(ctx),
-		AnilistID: anilistID, PreferProviderMetadata: preferProvider})
+		AnilistID: anilistID, PreferProviderMetadata: preferProvider, Filter: filter, SearchMetadata: b.SearchMetadata})
 	if err != nil {
 		if !errors.Is(err, core.ErrNotFound) && !errors.Is(err, core.ErrInvalid) {
 			err = unprocessable(err)
@@ -320,6 +329,13 @@ func (a *API) ScanLibrary(ctx context.Context, request apiv1.ScanLibraryRequestO
 		}
 		msg := core.ScanSummary(rep)
 		p.Message(msg)
+		if len(rep.Checks) != 0 {
+			lines := make([]string, len(rep.Checks))
+			for i, c := range rep.Checks {
+				lines[i] = c.String()
+			}
+			p.Lines(lines)
+		}
 		log.Info("library scan (asked through the API): %s", msg)
 		return nil
 	}})
@@ -377,4 +393,13 @@ func (a *API) logDownload(m *jobs.Manager, id int64) {
 		return
 	}
 	log.Info("%s", line)
+}
+
+// filterOf is the request's own provider filters, nil without any.
+func filterOf(f *apiv1.ProviderFilter) *core.ProviderFilter {
+	if f == nil {
+		return nil
+	}
+	return &core.ProviderFilter{Language: f.Language, NSFW: f.Nsfw, AvoidDuplicateChapters: f.AvoidDuplicateChapters,
+		ShowUnavailableChapters: f.ShowUnavailableChapters, ShowRetiredChapters: f.ShowRetiredChapters}
 }

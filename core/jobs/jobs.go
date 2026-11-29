@@ -140,7 +140,9 @@ type Job struct {
 	Part        float64
 	Err         error
 	// Results are a download's chapters (copies).
-	Results                  client.Results
+	Results client.Results
+	// Lines are what it found, a line each (a scan's id checks), set once it's over.
+	Lines                    []string
 	Added, Started, Finished time.Time
 	// Ahead is how many jobs go before it in its providers' queues while Queued, Behind
 	// the title of the first of them.
@@ -718,6 +720,11 @@ func (p *Progress) Message(message string) {
 // Note is the provider's latest status, shown a while next to the message.
 func (p *Progress) Note(note string) {
 	p.update(func(e *entry) { e.Note, e.NoteAt = note, p.m.now() })
+}
+
+// Lines are what the job found, a line each (Job.Lines).
+func (p *Progress) Lines(lines []string) {
+	p.update(func(e *entry) { e.Lines = slices.Clone(lines) })
 }
 
 // Step is how many of total steps are done.

@@ -267,7 +267,7 @@ func (l remoteLibrary) Scan(ctx context.Context, opts core.ScanOptions) (core.Sc
 	if j.Status != jobs.Done {
 		return core.ScanReport{}, fmt.Errorf("the server's scan (job %d): %s", j.ID, cmp.Or(j.Error, j.Status.String()))
 	}
-	return core.ScanReport{Summary: j.Message}, nil
+	return core.ScanReport{Summary: j.Message, CheckLines: j.Lines}, nil
 }
 
 // ScanManga is the server's scan of the manga (API 1.1), the manga as it is on an older
