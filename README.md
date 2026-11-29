@@ -460,6 +460,9 @@ The chapter selector (`-c`) is `all`, `first`, `last`, a number, a range (`10-15
 `@substr@` (titles containing it), `new` (after the last one in the library), `unread`, or a
 comma separated list of those (`1,3,5-7`).
 
+`--open` opens the downloaded chapters afterwards with the default app, as the TUI's read does
+(recorded in the read history and synced to the trackers).
+
 For more, use the `-h` flag.
 
 #### Web

@@ -110,6 +110,7 @@ func init() {
 	// its old name
 	f.BoolVar(&inlineArgs.JSONOutput, "json-output", false, "")
 	_ = f.MarkHidden("json-output")
+	f.BoolVar(&inlineArgs.Open, "open", false, "Open the downloaded chapters with the default app (as the TUI's read, recorded in the read history)")
 	f.StringP("format", "f", "", fmt.Sprintf("Download format (%s)", strings.Join(libmangal.FormatStrings(), "|")))
 	configKeyFlag(f, "format", config.Download.Format.Key)
 	f.StringP("directory", "d", "", "Download directory")

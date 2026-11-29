@@ -46,6 +46,8 @@ type Args struct {
 	AnilistID              int    `json:"anilist_id"`
 	AnilistDisable         bool   `json:"anilist_disable"`
 	JSONOutput             bool   `json:"json_output,omitempty"`
+	// Open opens the downloaded chapters (inline download --open).
+	Open bool `json:"open,omitempty"`
 	// Status shows what the run is doing, may be nil.
 	Status Status `json:"-"`
 	// Server is the connection's server, nil for this machine.

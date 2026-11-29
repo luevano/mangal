@@ -3,8 +3,10 @@ package inline
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -319,5 +321,32 @@ func TestJSONPreferProviderMetadataValid(t *testing.T) {
 	r := runJSON(t, Args{Query: "frieren", Provider: "fake", MangaSelector: "first", ChapterSelector: "all", PreferProviderMetadata: true})
 	if r["metadata_source"] != SourceProvider || volumes != 0 {
 		t.Errorf("metadata_source %v after %d volume reads, want the provider's without any", r["metadata_source"], volumes)
+	}
+}
+
+// TestDownloadOpen: --open reads the chapters that downloaded, not the failed ones.
+func TestDownloadOpen(t *testing.T) {
+	useClient(t, fakeLoader{})
+	oldDownload, oldRead := download, read
+	t.Cleanup(func() { download, read = oldDownload, oldRead })
+	download = func(_ context.Context, _ *libmangal.Client, chapters []mangadata.Chapter, _ libmangal.DownloadOptions, _ func(client.Event)) client.Results {
+		results := client.NewResults(chapters)
+		results[0].Down = &metadata.DownloadedChapter{Directory: "/lib/Frieren", Filename: "1.cbz"}
+		results[1].Err = errors.New("site down")
+		results[2].Down = &metadata.DownloadedChapter{Directory: "/lib/Frieren", Filename: "3.cbz"}
+		return results
+	}
+	var opened []string
+	read = func(_ context.Context, _ *libmangal.Client, path string, _ mangadata.Chapter) error {
+		opened = append(opened, path)
+		return nil
+	}
+	args := Args{Query: "frieren", Provider: "fake", MangaSelector: "first", ChapterSelector: "all", AnilistDisable: true}
+	if _, err := runDownload(context.Background(), args); err != nil || opened != nil {
+		t.Fatalf("without --open: %v, opened %v", err, opened)
+	}
+	args.Open = true
+	if _, err := runDownload(context.Background(), args); err != nil || !slices.Equal(opened, []string{"/lib/Frieren/1.cbz", "/lib/Frieren/3.cbz"}) {
+		t.Errorf("%v, opened %v", err, opened)
 	}
 }

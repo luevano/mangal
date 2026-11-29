@@ -124,6 +124,9 @@ func serverDownload(ctx context.Context, args Args) error {
 	if args.AnilistID != 0 || args.PreferProviderMetadata {
 		return errors.New("--anilist-id and --prefer-provider-metadata don't go to a server, its download uses its bindings and settings: mangal bind, or --local")
 	}
+	if args.Open {
+		return errors.New("--open opens files on this machine, a server's downloads are on the server: --local")
+	}
 	job, err := rc.Jobs().Download(ctx, core.DownloadReq{Provider: args.Provider, MangaID: args.ID, Query: args.Query,
 		Selector: args.MangaSelector, Chapters: args.ChapterSelector, Origin: "mangal inline"})
 	if err != nil {

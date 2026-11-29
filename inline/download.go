@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
@@ -21,6 +22,9 @@ import (
 
 // download is client.Download, swapped in tests.
 var download = client.Download
+
+// read is client.ReadChapter (the TUI's read), swapped in tests.
+var read = client.ReadChapter
 
 func RunDownload(ctx context.Context, args Args) error {
 	if args.Server != nil {
@@ -118,7 +122,29 @@ func runDownload(ctx context.Context, args Args) (client.Results, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	if args.Open {
+		printErr = errors.Join(printErr, openChapters(ctx, c, args, results))
+	}
 	return results, printErr
+}
+
+// openChapters opens the downloaded chapters as the TUI's read does: the default app, the read
+// history and the progress syncs.
+func openChapters(ctx context.Context, c *libmangal.Client, args Args, results client.Results) error {
+	var errs []error
+	for _, r := range results {
+		if !r.Succeed() {
+			continue
+		}
+		args.status("opening chapter %s", stringutil.FormatFloat32(r.Chapter.Info().Number))
+		if err := read(ctx, c, r.Down.Path(), r.Chapter); err != nil {
+			errs = append(errs, fmt.Errorf("open chapter %s: %w", r.Chapter, err))
+		}
+	}
+	if args.Status != nil {
+		args.Status.Clear()
+	}
+	return errors.Join(errs...)
 }
 
 // printEvent prints a download event: the chapters' paths (or json) on stdout, the rest
