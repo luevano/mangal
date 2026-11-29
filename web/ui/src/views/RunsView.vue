@@ -2,9 +2,11 @@
 import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import LoadState from '@/components/LoadState.vue'
+import SortTh from '@/components/SortTh.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
 import { useLoad } from '@/composables/useLoad'
+import { useTable } from '@/composables/useTable'
 import { date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useWatches } from '@/stores/watches'
@@ -12,14 +14,23 @@ import { useWatches } from '@/stores/watches'
 crumbs(() => [{ title: 'Watches', to: { name: 'watches' } }, { title: 'Check runs' }])
 const watches = useWatches()
 const { data, loading, error } = useLoad(() => ok(client.GET('/v1/runs', { params: { query: { limit: 0 } } })), [() => watches.runsVersion])
-const pager = usePager(data, 100)
+const table = useTable(data, {
+  run: { sort: (r) => r.id },
+  kind: { sort: (r) => r.kind, filter: (r) => r.kind },
+  started: { sort: (r) => r.started },
+  finished: { sort: (r) => r.finished },
+  watches: { sort: (r) => r.watches },
+  new: { sort: (r) => r.new_chapters },
+  errors: { sort: (r) => r.errors }
+})
+const pager = usePager(table.rows, 100)
 </script>
 
 <template>
   <h4>Check runs</h4>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.length" empty-text="No checks yet." />
   <table v-if="data?.length" class="table table-sm">
-    <thead><tr><th>Run</th><th>Kind</th><th>Started</th><th>Finished</th><th class="text-end">Watches</th><th class="text-end">New</th><th class="text-end">Errors</th></tr></thead>
+    <thead><tr><SortTh :t="table" col="run">Run</SortTh><SortTh :t="table" col="kind">Kind</SortTh><SortTh :t="table" col="started">Started</SortTh><SortTh :t="table" col="finished">Finished</SortTh><SortTh :t="table" col="watches" class="text-end">Watches</SortTh><SortTh :t="table" col="new" class="text-end">New</SortTh><SortTh :t="table" col="errors" class="text-end">Errors</SortTh></tr></thead>
     <tbody>
       <tr v-for="r in pager.items.value" :key="r.id">
         <td><RouterLink :to="{ name: 'run', params: { id: r.id } }">#{{ r.id }}</RouterLink></td>

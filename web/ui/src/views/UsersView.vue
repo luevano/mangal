@@ -3,7 +3,9 @@ import { computed, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import FormModal from '@/components/FormModal.vue'
 import LoadState from '@/components/LoadState.vue'
+import SortTh from '@/components/SortTh.vue'
 import { useLoad } from '@/composables/useLoad'
+import { useTable } from '@/composables/useTable'
 import { useAction } from '@/composables/useAction'
 import { ago, date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
@@ -21,6 +23,25 @@ const roles = computed(() => permissions.data.value?.roles ?? [])
 const isAdmin = computed(() => st.allows('GET /v1/users'))
 const users = useLoad(() => (isAdmin.value ? ok(client.GET('/v1/users')) : Promise.resolve([] as User[])))
 const tokens = useLoad(() => ok(client.GET('/v1/tokens')))
+const userTable = useTable(
+  users.data,
+  {
+    name: { sort: (u) => u.name },
+    role: { sort: (u) => u.role, filter: (u) => u.role },
+    login: { sort: (u) => u.last_login }
+  },
+  'users.'
+)
+const tokenTable = useTable(
+  tokens.data,
+  {
+    name: { sort: (t) => t.name },
+    role: { sort: (t) => t.role, filter: (t) => t.role },
+    made: { sort: (t) => t.created },
+    used: { sort: (t) => t.last_used }
+  },
+  'tokens.'
+)
 const admins = computed(() => (users.data.value ?? []).filter((u) => u.admin).length)
 
 // withImplied adds what the permissions imply, and read
@@ -190,9 +211,9 @@ async function copySecret() {
   <LoadState :loading="users.loading.value && !users.data.value" :error="users.error.value" :empty="users.data.value && !users.data.value.length" empty-text="No users." />
   <div v-if="users.data.value?.length" class="table-responsive">
     <table class="table table-sm align-middle" data-test="users-table">
-      <thead><tr><th>Name</th><th>Role</th><th class="d-none d-md-table-cell">Last login</th><th /></tr></thead>
+      <thead><tr><SortTh :t="userTable" col="name">Name</SortTh><SortTh :t="userTable" col="role">Role</SortTh><SortTh :t="userTable" col="login" class="d-none d-md-table-cell">Last login</SortTh><th /></tr></thead>
       <tbody>
-        <tr v-for="u in users.data.value" :key="u.name">
+        <tr v-for="u in userTable.rows.value" :key="u.name">
           <td>
             {{ u.name }}<span v-if="u.name === st.me?.name" class="badge text-bg-secondary ms-1">you</span>
             <span v-if="!u.password" class="badge text-bg-warning ms-1" title="Only mangal on the server's machine is this user: no login until it gets a password">no password</span>
@@ -224,9 +245,9 @@ async function copySecret() {
   <div class="mb-2"><button class="btn btn-sm btn-outline-primary" data-test="token-add" @click="open('token')">Make a token</button></div>
   <LoadState :loading="tokens.loading.value && !tokens.data.value" :error="tokens.error.value" :empty="tokens.data.value && !tokens.data.value.length" empty-text="No API tokens." />
   <table v-if="tokens.data.value?.length" class="table table-sm align-middle" data-test="tokens-table">
-    <thead><tr><th>Name</th><th>Role</th><th class="d-none d-md-table-cell">Made</th><th class="d-none d-md-table-cell">Last used</th><th /></tr></thead>
+    <thead><tr><SortTh :t="tokenTable" col="name">Name</SortTh><SortTh :t="tokenTable" col="role">Role</SortTh><SortTh :t="tokenTable" col="made" class="d-none d-md-table-cell">Made</SortTh><SortTh :t="tokenTable" col="used" class="d-none d-md-table-cell">Last used</SortTh><th /></tr></thead>
     <tbody>
-      <tr v-for="t in tokens.data.value" :key="t.name">
+      <tr v-for="t in tokenTable.rows.value" :key="t.name">
         <td>{{ t.name }}</td>
         <td><span class="badge text-bg-light" :title="t.scopes.join(', ')">{{ t.role }}</span></td>
         <td class="d-none d-md-table-cell small">{{ date(t.created) }}<template v-if="t.owner"> · {{ t.owner }}'s</template></td>

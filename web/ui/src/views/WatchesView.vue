@@ -7,7 +7,9 @@ import FormModal from '@/components/FormModal.vue'
 import LiveLog from '@/components/LiveLog.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
+import SortTh from '@/components/SortTh.vue'
 import { usePager } from '@/composables/usePager'
+import { useTable } from '@/composables/useTable'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { ago, num } from '@/composables/format'
@@ -37,7 +39,15 @@ const shown = computed(() => {
 })
 
 const providers = useLoad(() => ok(client.GET('/v1/providers')))
-const pager = usePager(shown, 100)
+const providerName = (id: string) => providers.data.value?.find((p) => p.id === id)?.name ?? id
+const table = useTable(shown, {
+  title: { sort: (w) => w.title },
+  provider: { sort: (w) => providerName(w.provider), filter: (w) => w.provider, label: providerName },
+  last: { sort: (w) => w.last_downloaded },
+  checked: { sort: (w) => w.last_checked },
+  next: { sort: (w) => w.next_check }
+})
+const pager = usePager(table.rows, 100)
 
 function setEnabled(w: Watch, enabled: boolean) {
   action.run(() => ok(client.PATCH('/v1/watches/{id}', { params: { path: { id: w.id } }, body: { enabled } })), `${w.title} ${enabled ? 'resumed' : 'paused'}`).then(() => watches.load())
@@ -86,7 +96,14 @@ function submitAdd() {
   <LoadState :loading="!watches.loaded" :error="watches.error" :empty="watches.loaded && !shown.length" empty-text="No watches." />
   <table v-if="shown.length" class="table table-sm table-hover" data-test="watches-table">
     <thead>
-      <tr><th>Title</th><th class="d-none d-md-table-cell">Provider</th><th>Last</th><th class="d-none d-lg-table-cell">Checked</th><th class="d-none d-lg-table-cell">Next</th><th></th></tr>
+      <tr>
+        <SortTh :t="table" col="title">Title</SortTh>
+        <SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh>
+        <SortTh :t="table" col="last">Last</SortTh>
+        <SortTh :t="table" col="checked" class="d-none d-lg-table-cell">Checked</SortTh>
+        <SortTh :t="table" col="next" class="d-none d-lg-table-cell">Next</SortTh>
+        <th></th>
+      </tr>
     </thead>
     <tbody>
       <tr v-for="w in pager.items.value" :key="w.id" :class="{ 'text-secondary': !w.enabled }">

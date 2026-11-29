@@ -7,8 +7,10 @@ import { coverURL } from '@/api/urls'
 import LoadState from '@/components/LoadState.vue'
 import MetaIDs from '@/components/MetaIDs.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
+import SortTh from '@/components/SortTh.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
+import { useTable } from '@/composables/useTable'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -44,7 +46,9 @@ const filters = computed(() => ({
 }))
 
 watch(filters, (f) => {
-  const query: Record<string, string> = {}
+  // the table's sort and column filters stay
+  const query: Record<string, string | (string | null)[] | null> = {}
+  for (const [k, v] of Object.entries(route.query)) if (!(k in f)) query[k] = v
   for (const [k, v] of Object.entries(f)) if (v !== undefined && k !== 'limit') query[k] = String(v)
   router.replace({ query })
 })
@@ -54,6 +58,18 @@ const { data, loading, error } = useLoad(
   [filters, () => changes.version, () => jobs.finished]
 )
 const providers = useLoad(() => ok(client.GET('/v1/providers')))
+const providerName = (id: string) => providers.data.value?.find((p) => p.id === id)?.name ?? id
+
+// the server pages the library: the columns sort and filter the page loaded
+const table = useTable(
+  computed(() => data.value?.mangas),
+  {
+    title: { sort: (m) => m.title },
+    chapters: { sort: (m) => m.chapters },
+    status: { sort: (m) => m.status, filter: (m) => m.status },
+    sources: { filter: (m) => m.sources?.map((s) => s.provider), label: providerName }
+  }
+)
 
 function setFilter() {
   offset.value = 0
@@ -122,15 +138,15 @@ function planAll(title: string, path: string, body: object = {}) {
     <thead>
       <tr>
         <th style="width: 56px"></th>
-        <th>Title</th>
-        <th class="text-end">Chapters</th>
-        <th class="d-none d-md-table-cell">Status</th>
-        <th class="d-none d-lg-table-cell">Sources</th>
+        <SortTh :t="table" col="title">Title</SortTh>
+        <SortTh :t="table" col="chapters" class="text-end">Chapters</SortTh>
+        <SortTh :t="table" col="status" class="d-none d-md-table-cell">Status</SortTh>
+        <SortTh :t="table" col="sources" class="d-none d-lg-table-cell">Sources</SortTh>
         <th class="d-none d-lg-table-cell">Ids</th>
       </tr>
     </thead>
     <tbody>
-      <tr v-for="m in data.mangas" :key="m.id" class="clickable" @click="router.push({ name: 'library-manga', params: { id: m.id } })">
+      <tr v-for="m in table.rows.value" :key="m.id" class="clickable" @click="router.push({ name: 'library-manga', params: { id: m.id } })">
         <td><img :src="coverURL(m.id)" class="cover-thumb" loading="lazy" alt="" @error="($event.target as HTMLImageElement).style.visibility = 'hidden'" /></td>
         <td>
           <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }" class="text-decoration-none" @click.stop>{{ m.title }}</RouterLink>
@@ -140,7 +156,7 @@ function planAll(title: string, path: string, body: object = {}) {
         <td class="text-end">{{ m.chapters }}</td>
         <td class="d-none d-md-table-cell small">{{ m.status }}</td>
         <td class="d-none d-lg-table-cell small">
-          <span v-for="s in m.sources" :key="s.provider + s.manga_id" class="badge me-1" :class="s.current ? 'text-bg-primary' : 'text-bg-dark'" :title="s.provider"><SiteIcon :provider="s.provider" /> {{ providers.data.value?.find((p) => p.id === s.provider)?.name ?? s.provider }}</span>
+          <span v-for="s in m.sources" :key="s.provider + s.manga_id" class="badge me-1" :class="s.current ? 'text-bg-primary' : 'text-bg-dark'" :title="s.provider"><SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}</span>
         </td>
         <td class="d-none d-lg-table-cell"><MetaIDs :ids="m.metadata_ids" /></td>
       </tr>

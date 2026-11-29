@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { Read } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
+import SortTh from '@/components/SortTh.vue'
 import { useLoad } from '@/composables/useLoad'
+import { useTable } from '@/composables/useTable'
 import { date, num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
@@ -22,6 +24,14 @@ const { data, loading, error } = useLoad(
   () => ok(client.GET('/v1/history', { params: { query: { limit: pageSize, offset: offset.value } } })),
   [offset, () => changes.version]
 )
+// the server pages the history: the columns sort and filter the page loaded
+const table = useTable(computed(() => data.value?.reads), {
+  manga: { sort: (r) => r.manga_title },
+  chapter: { sort: (r) => r.chapter },
+  provider: { sort: (r) => r.provider, filter: (r) => r.provider },
+  times: { sort: (r) => r.count },
+  last: { sort: (r) => r.last }
+})
 
 function forget(r: Read) {
   plan.open({ title: `Forget the reads of ${r.manga_title}`, verb: 'Forget', run: change('POST', '/history/clear', { provider: r.provider, manga_id: r.manga_id }) })
@@ -38,9 +48,9 @@ function clearAll() {
   </div>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.reads.length" empty-text="Nothing read yet." />
   <table v-if="data?.reads.length" class="table table-sm">
-    <thead><tr><th>Manga</th><th>Chapter</th><th class="d-none d-md-table-cell">Provider</th><th>Times</th><th class="d-none d-md-table-cell">Last</th><th></th></tr></thead>
+    <thead><tr><SortTh :t="table" col="manga">Manga</SortTh><SortTh :t="table" col="chapter">Chapter</SortTh><SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh><SortTh :t="table" col="times">Times</SortTh><SortTh :t="table" col="last" class="d-none d-md-table-cell">Last</SortTh><th></th></tr></thead>
     <tbody>
-      <tr v-for="r in data.reads" :key="`${r.provider}${r.manga_id}${r.chapter}`">
+      <tr v-for="r in table.rows.value" :key="`${r.provider}${r.manga_id}${r.chapter}`">
         <td>
           <RouterLink v-if="r.library_manga" :to="{ name: 'library-manga', params: { id: r.library_manga } }">{{ r.manga_title }}</RouterLink>
           <RouterLink v-else :to="{ name: 'provider-manga', params: { provider: r.provider, manga: r.manga_id } }">{{ r.manga_title }}</RouterLink>

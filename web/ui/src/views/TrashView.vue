@@ -3,9 +3,11 @@ import { computed } from 'vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import LoadState from '@/components/LoadState.vue'
+import SortTh from '@/components/SortTh.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
 import { useLoad } from '@/composables/useLoad'
+import { useTable } from '@/composables/useTable'
 import { size, plural } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
@@ -17,7 +19,12 @@ const changes = useChanges()
 const plan = usePlan()
 const st = useStatus()
 const { data, loading, error } = useLoad(() => ok(client.GET('/v1/library/trash')), [() => changes.version])
-const pager = usePager(computed(() => data.value?.batches), 100)
+const table = useTable(computed(() => data.value?.batches), {
+  batch: { sort: (b) => b.name },
+  files: { sort: (b) => b.files },
+  size: { sort: (b) => b.size }
+})
+const pager = usePager(table.rows, 100)
 
 function empty() {
   plan.open({ title: 'Empty the trash', verb: 'Empty', run: change('POST', '/library/trash/empty') })
@@ -33,7 +40,7 @@ function empty() {
   <template v-if="data?.batches.length">
     <p class="small text-secondary">{{ plural(data.files, 'file') }}, {{ size(data.size) }}. Undoing an operation brings its files back; emptying the trash can't be undone.</p>
     <table class="table table-sm">
-      <thead><tr><th>Batch</th><th class="text-end">Files</th><th class="text-end">Size</th></tr></thead>
+      <thead><tr><SortTh :t="table" col="batch">Batch</SortTh><SortTh :t="table" col="files" class="text-end">Files</SortTh><SortTh :t="table" col="size" class="text-end">Size</SortTh></tr></thead>
       <tbody>
         <tr v-for="b in pager.items.value" :key="b.path">
           <td class="mono small">{{ b.name }}</td>

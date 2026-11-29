@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from 'vitest'
+import { reactive, ref } from 'vue'
+import type { LocationQuery } from 'vue-router'
+
+const route = reactive<{ query: LocationQuery }>({ query: {} })
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({ replace: (to: { query: LocationQuery }) => (route.query = to.query) })
+}))
+
+const { compare, useTable } = await import('../useTable')
+
+interface W {
+  title: string
+  provider: string
+  last?: number
+  sources: string[]
+}
+
+const list = ref<W[]>([
+  { title: 'b 10', provider: 'mangadex', last: 3, sources: ['mangadex'] },
+  { title: 'b 9', provider: 'mangapill', sources: ['mangapill', 'mangadex'] },
+  { title: 'A', provider: 'mangadex', last: 12, sources: [] }
+])
+
+function table(prefix = '') {
+  return useTable(
+    list,
+    {
+      title: { sort: (w) => w.title },
+      last: { sort: (w) => w.last },
+      provider: { sort: (w) => w.provider, filter: (w) => w.provider, label: (v) => v.toUpperCase() },
+      sources: { filter: (w) => w.sources }
+    },
+    prefix
+  )
+}
+
+describe('useTable', () => {
+  it('sorts by a column, inverted by a second click, numbers as numbers and empty last', () => {
+    route.query = {}
+    const t = table()
+    expect(t.rows.value.map((w) => w.title)).toEqual(['b 10', 'b 9', 'A'])
+    t.toggleSort('title')
+    expect(route.query.sort).toBe('title')
+    expect(t.rows.value.map((w) => w.title)).toEqual(['A', 'b 9', 'b 10'])
+    t.toggleSort('title')
+    expect(route.query.sort).toBe('-title')
+    expect(t.rows.value.map((w) => w.title)).toEqual(['b 10', 'b 9', 'A'])
+    t.toggleSort('last')
+    expect(t.rows.value.map((w) => w.last)).toEqual([3, 12, undefined])
+    t.toggleSort('last')
+    expect(t.rows.value.map((w) => w.last)).toEqual([12, 3, undefined])
+    expect(t.sorted.value).toEqual({ col: 'last', desc: true })
+    expect(compare(2, 10)).toBeLessThan(0)
+  })
+
+  it('filters by the values ticked, kept in the query, with every other filter', () => {
+    route.query = { other: 'x' }
+    const t = table('w.')
+    expect(t.values('provider')).toEqual([
+      { value: 'mangadex', count: 2 },
+      { value: 'mangapill', count: 1 }
+    ])
+    t.setHidden('provider', ['mangadex'])
+    expect(route.query).toEqual({ other: 'x', 'w.hide.provider': ['mangadex'] })
+    expect(t.rows.value.map((w) => w.title)).toEqual(['b 9'])
+    // a list column passes a row with any shown value; an empty one is "(none)"
+    t.setHidden('provider', [])
+    t.setHidden('sources', ['mangadex'])
+    expect(t.rows.value.map((w) => w.title)).toEqual(['b 9', 'A'])
+    expect(t.values('sources').map((v) => v.value)).toEqual(['mangadex', 'mangapill', ''])
+    // the other columns' values follow the filters, the column's own stay to tick back
+    t.setHidden('sources', ['mangadex', 'mangapill', ''])
+    expect(t.rows.value).toEqual([])
+    expect(t.values('provider')).toEqual([])
+    expect(t.values('sources').map((v) => v.count)).toEqual([2, 1, 1])
+    t.setHidden('sources', [])
+    expect(route.query).toEqual({ other: 'x' })
+    expect(t.rows.value).toHaveLength(3)
+  })
+})

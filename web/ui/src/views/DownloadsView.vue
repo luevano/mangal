@@ -4,10 +4,12 @@ import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { Job } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
+import SortTh from '@/components/SortTh.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
+import { useTable } from '@/composables/useTable'
 import { date, num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
@@ -22,6 +24,13 @@ onMounted(() => jobs.load())
 const sorted = computed(() => [...jobs.list].sort((a, b) => b.id - a.id))
 const pager = usePager(sorted, 50)
 const recent = useLoad(() => ok(client.GET('/v1/library/downloads', { params: { query: { limit: 50 } } })), [() => jobs.finished])
+const table = useTable(computed(() => recent.data.value?.downloads), {
+  manga: { sort: (d) => d.manga_title },
+  chapter: { sort: (d) => d.chapter },
+  provider: { sort: (d) => d.provider, filter: (d) => d.provider },
+  format: { sort: (d) => d.format, filter: (d) => d.format },
+  when: { sort: (d) => d.downloaded }
+})
 
 const statusClass: Record<string, string> = { running: 'text-bg-info', waiting: 'text-bg-info', queued: 'text-bg-secondary', done: 'text-bg-success', failed: 'text-bg-danger', cancelled: 'text-bg-dark' }
 
@@ -81,9 +90,9 @@ function clearQueue() {
   <h6 class="mt-4">Downloaded lately</h6>
   <LoadState :loading="recent.loading.value && !recent.data.value" :error="recent.error.value" :empty="recent.data.value && !recent.data.value.downloads.length" empty-text="Nothing downloaded yet." />
   <table v-if="recent.data.value?.downloads.length" class="table table-sm">
-    <thead><tr><th>Manga</th><th>Chapter</th><th class="d-none d-md-table-cell">Provider</th><th class="d-none d-md-table-cell">Format</th><th>When</th></tr></thead>
+    <thead><tr><SortTh :t="table" col="manga">Manga</SortTh><SortTh :t="table" col="chapter">Chapter</SortTh><SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh><SortTh :t="table" col="format" class="d-none d-md-table-cell">Format</SortTh><SortTh :t="table" col="when">When</SortTh></tr></thead>
     <tbody>
-      <tr v-for="d in recent.data.value.downloads" :key="d.path">
+      <tr v-for="d in table.rows.value" :key="d.path">
         <td>
           <RouterLink v-if="d.provider && d.manga_id" :to="{ name: 'provider-manga', params: { provider: d.provider, manga: d.manga_id } }">{{ d.manga_title }}</RouterLink>
           <span v-else>{{ d.manga_title }}</span>

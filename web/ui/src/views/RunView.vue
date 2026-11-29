@@ -4,10 +4,12 @@ import { RouterLink, useRoute } from 'vue-router'
 import client, { ok } from '@/api/client'
 import LiveLog from '@/components/LiveLog.vue'
 import LoadState from '@/components/LoadState.vue'
+import SortTh from '@/components/SortTh.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
+import { useTable } from '@/composables/useTable'
 import { date, num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
@@ -21,7 +23,13 @@ const st = useStatus()
 const run = useLoad(() => ok(client.GET('/v1/runs/{id}', { params: { path: { id: id.value } } })), [id, () => watches.runsVersion])
 crumbs(() => [{ title: 'Watches', to: { name: 'watches' } }, { title: 'Check runs', to: { name: 'runs' } }, { title: `#${id.value}` }])
 const live = computed(() => watches.live.filter((e) => e.run === id.value))
-const pager = usePager(computed(() => run.data.value?.results), 100)
+const table = useTable(computed(() => run.data.value?.results), {
+  watch: { sort: (r) => r.title },
+  provider: { sort: (r) => r.provider, filter: (r) => r.provider },
+  status: { sort: (r) => r.status, filter: (r) => r.status },
+  chapters: { sort: (r) => r.chapters?.length ?? 0 }
+})
+const pager = usePager(table.rows, 100)
 
 function cancel() {
   action.run(() => ok(client.POST('/v1/runs/{id}/cancel', { params: { path: { id: id.value } } })), 'Cancelling')
@@ -39,7 +47,7 @@ function cancel() {
       {{ date(run.data.value.started) }} → {{ date(run.data.value.finished) || 'running' }} · {{ run.data.value.watches }} watches · {{ run.data.value.new_chapters }} new · {{ run.data.value.errors }} errors
     </p>
     <table v-if="run.data.value.results?.length" class="table table-sm">
-      <thead><tr><th>Watch</th><th>Provider</th><th>Status</th><th>Chapters</th></tr></thead>
+      <thead><tr><SortTh :t="table" col="watch">Watch</SortTh><SortTh :t="table" col="provider">Provider</SortTh><SortTh :t="table" col="status">Status</SortTh><SortTh :t="table" col="chapters">Chapters</SortTh></tr></thead>
       <tbody>
         <tr v-for="r in pager.items.value" :key="r.id">
           <td><RouterLink v-if="r.watch" :to="{ name: 'watch', params: { id: r.watch } }">{{ r.title }}</RouterLink><span v-else>{{ r.title }}</span></td>

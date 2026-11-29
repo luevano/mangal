@@ -4,9 +4,11 @@ import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { Op } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
+import SortTh from '@/components/SortTh.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
 import { useLoad } from '@/composables/useLoad'
+import { useTable } from '@/composables/useTable'
 import { date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
@@ -19,7 +21,13 @@ const changes = useChanges()
 const plan = usePlan()
 const st = useStatus()
 const { data, loading, error } = useLoad(() => ok(client.GET('/v1/ops', { params: { query: { limit: 0 } } })), [() => changes.version])
-const pager = usePager(data, 100)
+const table = useTable(data, {
+  id: { sort: (o) => o.id },
+  kind: { sort: (o) => o.kind, filter: (o) => o.kind },
+  summary: { sort: (o) => o.summary },
+  when: { sort: (o) => o.started }
+})
+const pager = usePager(table.rows, 100)
 
 function undo(o: Op) {
   plan.open({ title: `Undo ${o.kind} #${o.id}`, verb: 'Undo', run: change('POST', `/ops/${o.id}/undo`) })
@@ -31,7 +39,7 @@ function undo(o: Op) {
   <p class="small text-secondary">The journal: every library change, newest first. Undo restores the snapshot and the files.</p>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.length" empty-text="No operations yet." />
   <table v-if="data?.length" class="table table-sm" data-test="ops-table">
-    <thead><tr><th>#</th><th>Kind</th><th>Summary</th><th class="d-none d-md-table-cell">When</th><th></th></tr></thead>
+    <thead><tr><SortTh :t="table" col="id">#</SortTh><SortTh :t="table" col="kind">Kind</SortTh><SortTh :t="table" col="summary">Summary</SortTh><SortTh :t="table" col="when" class="d-none d-md-table-cell">When</SortTh><th></th></tr></thead>
     <tbody>
       <tr v-for="o in pager.items.value" :key="o.id" :class="{ 'table-active': String(o.id) === String(route.query.op) }">
         <td>{{ o.id }}</td>
