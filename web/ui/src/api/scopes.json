@@ -2,6 +2,7 @@
   "DELETE /v1/accounts/clients/{source}": "admin",
   "DELETE /v1/bindings": "manage",
   "DELETE /v1/jobs/{id}": "download",
+  "DELETE /v1/me/token": "public",
   "DELETE /v1/tokens/{name}": "tokens",
   "DELETE /v1/users/{name}": "admin",
   "DELETE /v1/watch-runs/{id}": "manage",

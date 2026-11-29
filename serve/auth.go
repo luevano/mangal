@@ -75,6 +75,8 @@ type identity struct {
 	Scopes []string
 	// Owner is the user who made the token, empty for the server's.
 	Owner string
+	// Device is what the token is the login of, empty for the other tokens.
+	Device string
 }
 
 func (id identity) has(scope string) bool { return slices.Contains(id.Scopes, scope) }
@@ -307,7 +309,7 @@ func (a *Auth) bearer(r *http.Request, token string) (identity, error) {
 	hash := HashToken(token)
 	for _, t := range tokens {
 		if subtle.ConstantTimeCompare([]byte(hash), []byte(t.Hash)) == 1 {
-			id := identity{Name: t.Name, Kind: KindToken, Scopes: core.TokenScopes(t), Owner: t.Owner}
+			id := identity{Name: t.Name, Kind: KindToken, Scopes: core.TokenScopes(t), Owner: t.Owner, Device: t.Device}
 			if t.Owner != "" {
 				// never more than its owner has now (a removed owner: nothing), a device's login
 				// what they have now

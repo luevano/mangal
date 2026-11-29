@@ -139,6 +139,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove the API token the request is made with
+         * @description Any API token removes itself, no tokens permission needed (mangal connection logout does
+         *     it for a device's login). 400 for a request without a token (a session, the local key).
+         */
+        delete: operations["removeMyToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/permissions": {
         parameters: {
             query?: never;
@@ -2129,6 +2150,8 @@ export interface components {
             name: string;
             /** @description the user an API token belongs to, none for the server's (it has no tracker accounts) */
             owner?: string;
+            /** @description the device login an API token is (POST /auth/device, tui@<device>), none for the other tokens */
+            device?: string;
             /**
              * @description a user, an API token, the server's own CLI and TUI (local), or serve.auth none
              * @enum {string}
@@ -3524,6 +3547,25 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Me"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeMyToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

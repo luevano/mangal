@@ -841,6 +841,14 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 	LogoutMyAccount(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RemoveMyToken Remove the API token the request is made with
+	//
+	// Any API token removes itself, no tokens permission needed (mangal connection logout does
+	// it for a device's login). 400 for a request without a token (a session, the local key).
+	//
+	// Corresponds with DELETE /v1/me/token (the `RemoveMyToken` operationId).
+	RemoveMyToken(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMetadataSources The metadata sources mangas are bound or linked to (AniList, Kitsu, MyAnimeList, MangaUpdates)
 	//
 	// Corresponds with GET /v1/metadata/sources (the `ListMetadataSources` operationId).
@@ -3010,6 +3018,24 @@ func (c *Client) LoginMyAccount(ctx context.Context, source LoginMyAccountParams
 // Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 func (c *Client) LogoutMyAccount(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLogoutMyAccountRequest(c.Server, source)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveMyToken Remove the API token the request is made with
+//
+// Any API token removes itself, no tokens permission needed (mangal connection logout does
+// it for a device's login). 400 for a request without a token (a session, the local key).
+//
+// Corresponds with DELETE /v1/me/token (the `RemoveMyToken` operationId).
+func (c *Client) RemoveMyToken(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveMyTokenRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -7676,6 +7702,33 @@ func NewLogoutMyAccountRequest(server string, source LogoutMyAccountParamsSource
 	return req, nil
 }
 
+// NewRemoveMyTokenRequest constructs an http.Request for the RemoveMyToken method
+func NewRemoveMyTokenRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/token")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListMetadataSourcesRequest constructs an http.Request for the ListMetadataSources method
 func NewListMetadataSourcesRequest(server string) (*http.Request, error) {
 	var err error
@@ -10494,6 +10547,16 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 	LogoutMyAccountWithResponse(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*LogoutMyAccountResponse, error)
+
+	// RemoveMyTokenWithResponse Remove the API token the request is made with
+	//
+	// Any API token removes itself, no tokens permission needed (mangal connection logout does
+	// it for a device's login). 400 for a request without a token (a session, the local key).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/token (the `RemoveMyToken` operationId).
+	RemoveMyTokenWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RemoveMyTokenResponse, error)
 
 	// ListMetadataSourcesWithResponse The metadata sources mangas are bound or linked to (AniList, Kitsu, MyAnimeList, MangaUpdates)
 	//
@@ -14479,6 +14542,47 @@ func (r LogoutMyAccountResponse) ContentType() string {
 	return ""
 }
 
+type RemoveMyTokenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveMyTokenResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveMyTokenResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveMyTokenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveMyTokenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveMyTokenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMetadataSourcesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -17951,6 +18055,22 @@ func (c *ClientWithResponses) LogoutMyAccountWithResponse(ctx context.Context, s
 	return ParseLogoutMyAccountResponse(rsp)
 }
 
+// RemoveMyTokenWithResponse Remove the API token the request is made with
+//
+// Any API token removes itself, no tokens permission needed (mangal connection logout does
+// it for a device's login). 400 for a request without a token (a session, the local key).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/token (the `RemoveMyToken` operationId).
+func (c *ClientWithResponses) RemoveMyTokenWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RemoveMyTokenResponse, error) {
+	rsp, err := c.RemoveMyToken(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveMyTokenResponse(rsp)
+}
+
 // ListMetadataSourcesWithResponse The metadata sources mangas are bound or linked to (AniList, Kitsu, MyAnimeList, MangaUpdates)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -21176,6 +21296,35 @@ func ParseLogoutMyAccountResponse(rsp *http.Response) (*LogoutMyAccountResponse,
 	}
 
 	response := &LogoutMyAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveMyTokenResponse parses an HTTP response from a RemoveMyTokenWithResponse call
+func ParseRemoveMyTokenResponse(rsp *http.Response) (*RemoveMyTokenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveMyTokenResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

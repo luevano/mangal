@@ -493,6 +493,7 @@
         "addToken",
         "updateToken",
         "removeToken",
+        "removeMyToken",
         "listPermissions"
       ]
     },

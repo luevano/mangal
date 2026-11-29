@@ -268,6 +268,22 @@ func (a *API) RemoveToken(ctx context.Context, request apiv1.RemoveTokenRequestO
 	return apiv1.RemoveToken204Response{}, nil
 }
 
+// RemoveMyToken implements apiv1.StrictServerInterface: any token removes itself.
+func (a *API) RemoveMyToken(ctx context.Context, _ apiv1.RemoveMyTokenRequestObject) (apiv1.RemoveMyTokenResponseObject, error) {
+	id, ok := identityOf(ctx)
+	if !ok {
+		return nil, newAPIError(http.StatusUnauthorized, CodeUnauthorized, "not logged in")
+	}
+	if id.Kind != KindToken {
+		return nil, badRequest("not an API token (%s): nothing to remove", id.Kind)
+	}
+	if err := a.users().RemoveToken(ctx, id.Name); err != nil {
+		return nil, err
+	}
+	a.authChanged()
+	return apiv1.RemoveMyToken204Response{}, nil
+}
+
 // ListPermissions implements apiv1.StrictServerInterface.
 func (a *API) ListPermissions(context.Context, apiv1.ListPermissionsRequestObject) (apiv1.ListPermissionsResponseObject, error) {
 	var out apiv1.ListPermissions200JSONResponse

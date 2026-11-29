@@ -1097,6 +1097,9 @@ type Me struct {
 	// Admin has the admin permission (serve.auth none and local too)
 	Admin bool `json:"admin"`
 
+	// Device the device login an API token is (POST /auth/device, tui@<device>), none for the other tokens
+	Device *string `json:"device,omitempty"`
+
 	// HideUnavailable serve.hide_unavailable, the web UI hides the actions the scopes don't allow
 	HideUnavailable bool `json:"hide_unavailable"`
 

@@ -124,7 +124,7 @@ var Features = []Feature{
 		NotApplicable: map[Mode]string{ModeWeb: cliEnough, ModeAPI: cliEnough, ModeTUI: cliEnough, ModeScript: cliEnough}},
 	{Name: "paths", CLI: []string{"path"}, NotApplicable: map[Mode]string{ModeWeb: cliEnough, ModeAPI: cliEnough, ModeTUI: cliEnough, ModeScript: cliEnough}},
 	{Name: "formats", API: []string{"listFormats"}, Script: "api", CLI: []string{"formats"}, NotApplicable: map[Mode]string{ModeWeb: "downloads use download.format (the config)", ModeTUI: "the chapters' f popup lists them"}},
-	{Name: "logins", Web: []string{"login", "users"}, API: []string{"login", "loginDevice", "logout", "getMe", "listUsers", "addUser", "updateUser", "removeUser", "endUserLogins", "listTokens", "addToken", "updateToken", "removeToken", "listPermissions"}, Script: "api",
+	{Name: "logins", Web: []string{"login", "users"}, API: []string{"login", "loginDevice", "logout", "getMe", "listUsers", "addUser", "updateUser", "removeUser", "endUserLogins", "listTokens", "addToken", "updateToken", "removeToken", "removeMyToken", "listPermissions"}, Script: "api",
 		TUI: "K (home): users and API tokens after the accounts", TUIKey: "K",
 		CLI: []string{"user add", "user passwd", "user perms", "user logout", "user rm", "user ls", "token add", "token ls", "token rm"}},
 	{Name: "remote server", CLI: []string{"connection ls", "connection add", "connection rm", "connection use", "connection login", "connection logout", "connection status"},

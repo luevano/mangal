@@ -411,6 +411,19 @@ func TestDeviceLogin(t *testing.T) {
 	if code != http.StatusCreated || laptop.Token.Name != "tui@laptop" {
 		t.Errorf("another device: %d %+v", code, laptop.Token)
 	}
+	// it says its device and removes itself (no tokens permission), the others stay
+	if code, who := me(laptop.Secret); code != http.StatusOK || deref(who.Device) != "tui@laptop" {
+		t.Errorf("the device: %d %+v", code, who)
+	}
+	if rec := do(h, "DELETE", "/api/v1/me/token", "", from, "Bearer "+laptop.Secret, nil); rec.Code != http.StatusNoContent {
+		t.Errorf("remove itself: %d %s", rec.Code, rec.Body)
+	}
+	if got := tokens("reader"); !slices.Equal(got, []string{"tui@box"}) {
+		t.Errorf("after removing itself: %v", got)
+	}
+	if rec := do(h, "DELETE", "/api/v1/me/token", "", from, "Basic "+base64.StdEncoding.EncodeToString([]byte("reader:correct horse")), nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("a password has no token to remove: %d", rec.Code)
+	}
 
 	// another user on that device: theirs, and neither takes the other's
 	code, other := login("other", "battery staple", "box")

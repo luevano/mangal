@@ -137,6 +137,20 @@ paths:
                 $ref: '#/components/schemas/Me'
         default:
           $ref: '#/components/responses/Error'
+  /v1/me/token:
+    delete:
+      summary: Remove the API token the request is made with
+      description: |
+        Any API token removes itself, no tokens permission needed (mangal connection logout does
+        it for a device's login). 400 for a request without a token (a session, the local key).
+      operationId: removeMyToken
+      tags: [v1, auth]
+      x-mangal-scope: public
+      responses:
+        '204':
+          description: removed
+        default:
+          $ref: '#/components/responses/Error'
   /v1/permissions:
     get:
       summary: Every permission and role, with what it allows
@@ -2910,6 +2924,9 @@ components:
         owner:
           type: string
           description: the user an API token belongs to, none for the server's (it has no tracker accounts)
+        device:
+          type: string
+          description: the device login an API token is (POST /auth/device, tui@<device>), none for the other tokens
         kind:
           type: string
           enum: [user, token, local, none]

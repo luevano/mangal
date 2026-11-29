@@ -215,6 +215,9 @@ func meOf(id identity) apiv1.Me {
 	if id.Owner != "" {
 		me.Owner = &id.Owner
 	}
+	if id.Device != "" {
+		me.Device = &id.Device
+	}
 	return me
 }
 
