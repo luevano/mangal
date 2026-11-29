@@ -19,6 +19,7 @@ const (
 	applyNewScreens
 	applyCLI
 	applyIcons
+	applyTheme
 )
 
 // effects by key, or by prefix for the ones ending in a dot.
@@ -27,6 +28,7 @@ var effects = []struct {
 	effect effect
 }{
 	{"icons", applyIcons},
+	{"theme", applyTheme},
 	{"tui.skip_home", applyRestart},
 	{"tui.chapter.", applyNewScreens},
 	{"cli.", applyCLI},
@@ -59,6 +61,8 @@ func (e effect) hint() string {
 		return "only for the CLI"
 	case applyIcons:
 		return "some screens show the new icons once reopened"
+	case applyTheme:
+		return "inputs and forms take the new colors once reopened"
 	default:
 		return ""
 	}

@@ -17,7 +17,7 @@ import (
 var _ list.DefaultItem = item{}
 
 // sections in the order shown, the others after them by name.
-var sections = []string{"download", "read", "providers", "metadata", "notification", "watch", "health", "jobs", "serve", "connection", "connections", "remote", "script", "web", "tui", "cache", "data", "log", "auth", "icons", "cli"}
+var sections = []string{"download", "read", "providers", "metadata", "notification", "watch", "health", "jobs", "serve", "connection", "connections", "remote", "script", "web", "tui", "cache", "data", "log", "auth", "icons", "theme", "cli"}
 
 // summaries say what each section holds, on the section list.
 var summaries = map[string]string{
@@ -41,6 +41,7 @@ var summaries = map[string]string{
 	"log":          "how long log files are kept",
 	"auth":         "where logins and secrets are kept",
 	"icons":        "the icon set",
+	"theme":        "colors for a dark or light terminal",
 	"cli":          "command line output",
 }
 

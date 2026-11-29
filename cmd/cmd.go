@@ -17,6 +17,7 @@ import (
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/meta"
 	"github.com/luevano/mangal/v5/path"
+	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/tui"
 	"github.com/luevano/mangal/v5/util"
@@ -260,6 +261,7 @@ func setup(cmd *cobra.Command, _ []string) error {
 		Compress:     config.Log.Compress.Get(),
 	})
 	icon.SetType(config.Icons.Get())
+	color.SetTheme(config.Theme.Get())
 	// the servers (serve, web) show the log on stderr, the journal of a service: the same
 	// lines as the log file from here on, the database upgrades and migrations below
 	// included (serve.Run and serve.RunWeb keep it)

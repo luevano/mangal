@@ -12,10 +12,10 @@ var (
 	Accent     = lipgloss.Color("#EB5E28")
 	Secondary  = LightDark(lipgloss.Color("#A49FA5"), lipgloss.Color("#777777"))
 	Background = lipgloss.Color("#252422")
-	Success    = lipgloss.Color("#7EC699")
-	Warning    = lipgloss.Color("#EBCA89")
-	Error      = lipgloss.Color("#E05252")
-	Loading    = lipgloss.Color("#A49FA5")
+	Success    = LightDark(lipgloss.Color("#2E8B57"), lipgloss.Color("#7EC699"))
+	Warning    = LightDark(lipgloss.Color("#A8790A"), lipgloss.Color("#EBCA89"))
+	Error      = LightDark(lipgloss.Color("#C62828"), lipgloss.Color("#E05252"))
+	Loading    = LightDark(lipgloss.Color("#6E6A6F"), lipgloss.Color("#A49FA5"))
 	Viewport   = lipgloss.Color("#008080")
 
 	// Available only as colors
@@ -34,10 +34,25 @@ var (
 // default when it's unknown, as in lipgloss.
 var light atomic.Bool
 
+// fixed is a theme that isn't "auto": SetDark doesn't change it.
+var fixed atomic.Bool
+
 // SetDark sets whether the terminal's background is dark, for the LightDark colors. The
-// TUI sets it from tea.BackgroundColorMsg, the CLI from lipgloss.HasDarkBackground.
+// TUI sets it from tea.BackgroundColorMsg, the CLI from lipgloss.HasDarkBackground. A
+// "dark" or "light" theme (SetTheme) ignores it.
 func SetDark(dark bool) {
-	light.Store(!dark)
+	if !fixed.Load() {
+		light.Store(!dark)
+	}
+}
+
+// SetTheme is the config's theme: "dark" or "light" colors, else ("auto") the ones for the
+// terminal's background, as SetDark sets it.
+func SetTheme(theme string) {
+	fixed.Store(theme == "dark" || theme == "light")
+	if fixed.Load() {
+		light.Store(theme == "light")
+	}
 }
 
 // IsDark is whether the terminal's background is dark (the default).

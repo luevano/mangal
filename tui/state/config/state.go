@@ -574,19 +574,24 @@ func (s *state) set(ctx context.Context, key string, value any) (cmd tea.Cmd, ok
 		notice = fmt.Sprintf("%s saved, but others can read the config file (mode %o): chmod 600 it", key, mode)
 		warn = true
 	}
+	var detect tea.Cmd
 	switch effectOf(key) {
 	case applyReload:
 		s.reload()
 	case applyIcons:
 		icon.SetType(mconfig.Icons.Get())
+	case applyTheme:
+		color.SetTheme(mconfig.Theme.Get())
+		// back to auto: the terminal's background again
+		detect = tea.RequestBackgroundColor
 	}
 	if mconfig.Applies(key) == "restart" && s.err == "" {
 		notice, warn = key+" saved: mangal reads it when it starts, restart mangal (and a running mangal serve) to use it", true
 	}
 	if warn {
-		return base.NotifyWarning(notice), true
+		return tea.Batch(base.NotifyWarning(notice), detect), true
 	}
-	return base.Notify(notice), true
+	return tea.Batch(base.Notify(notice), detect), true
 }
 
 func (s *state) config() (core.Config, error) {

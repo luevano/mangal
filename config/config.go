@@ -302,6 +302,8 @@ func ValidateWebhookURL(s string) error {
 	return nil
 }
 
+var Theme = oneOfEntry("theme", "auto", "Colors for a dark or a light terminal background: auto (detects it), dark or light.", "auto", "dark", "light")
+
 var Icons = enumEntry("icons", icon.TypeASCII, "Icon format to use (nerd needs a Nerd Font).", icon.TypeString, []string{"ascii", "nerd"})
 
 var Cache = configCache{
