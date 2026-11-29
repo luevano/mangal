@@ -207,6 +207,17 @@
       ]
     },
     {
+      "name": "tracking",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "listLibraryTracking",
+        "setLibraryTracking",
+        "removeLibraryTracking"
+      ]
+    },
+    {
       "name": "dismiss a link pick",
       "api": [
         "dismissLinkPick"

@@ -211,6 +211,27 @@ func (e TrackerAccountLogin) Valid() bool {
 	}
 }
 
+// Defines values for TrackerParam.
+const (
+	TrackerParamAnilist     TrackerParam = "anilist"
+	TrackerParamKitsu       TrackerParam = "kitsu"
+	TrackerParamMyanimelist TrackerParam = "myanimelist"
+)
+
+// Valid indicates whether the value is a known member of the TrackerParam enum.
+func (e TrackerParam) Valid() bool {
+	switch e {
+	case TrackerParamAnilist:
+		return true
+	case TrackerParamKitsu:
+		return true
+	case TrackerParamMyanimelist:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListHistoryParamsSort.
 const (
 	ListHistoryParamsSortChapter       ListHistoryParamsSort = "chapter"
@@ -277,6 +298,48 @@ func (e ListLibraryMangasParamsSort) Valid() bool {
 	case ListLibraryMangasParamsSortStatus:
 		return true
 	case ListLibraryMangasParamsSortTitle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoveLibraryTrackingParamsTracker.
+const (
+	RemoveLibraryTrackingParamsTrackerAnilist     RemoveLibraryTrackingParamsTracker = "anilist"
+	RemoveLibraryTrackingParamsTrackerKitsu       RemoveLibraryTrackingParamsTracker = "kitsu"
+	RemoveLibraryTrackingParamsTrackerMyanimelist RemoveLibraryTrackingParamsTracker = "myanimelist"
+)
+
+// Valid indicates whether the value is a known member of the RemoveLibraryTrackingParamsTracker enum.
+func (e RemoveLibraryTrackingParamsTracker) Valid() bool {
+	switch e {
+	case RemoveLibraryTrackingParamsTrackerAnilist:
+		return true
+	case RemoveLibraryTrackingParamsTrackerKitsu:
+		return true
+	case RemoveLibraryTrackingParamsTrackerMyanimelist:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetLibraryTrackingParamsTracker.
+const (
+	SetLibraryTrackingParamsTrackerAnilist     SetLibraryTrackingParamsTracker = "anilist"
+	SetLibraryTrackingParamsTrackerKitsu       SetLibraryTrackingParamsTracker = "kitsu"
+	SetLibraryTrackingParamsTrackerMyanimelist SetLibraryTrackingParamsTracker = "myanimelist"
+)
+
+// Valid indicates whether the value is a known member of the SetLibraryTrackingParamsTracker enum.
+func (e SetLibraryTrackingParamsTracker) Valid() bool {
+	switch e {
+	case SetLibraryTrackingParamsTrackerAnilist:
+		return true
+	case SetLibraryTrackingParamsTrackerKitsu:
+		return true
+	case SetLibraryTrackingParamsTrackerMyanimelist:
 		return true
 	default:
 		return false
@@ -1690,6 +1753,12 @@ type TrackerLoginResponse struct {
 	Waiting *bool `json:"waiting,omitempty"`
 }
 
+// Tracking defines model for Tracking.
+type Tracking = core.Track
+
+// TrackingRequest defines model for TrackingRequest.
+type TrackingRequest = core.TrackReq
+
 // Trash defines model for Trash.
 type Trash struct {
 	Batches []TrashBatch `json:"batches"`
@@ -1801,6 +1870,9 @@ type ProviderParam = string
 
 // ProviderPathParam defines model for ProviderPathParam.
 type ProviderPathParam = string
+
+// TrackerParam defines model for TrackerParam.
+type TrackerParam string
 
 // VolumeNumberParam defines model for VolumeNumberParam.
 type VolumeNumberParam = float32
@@ -2031,6 +2103,12 @@ type GetLibrarySourceURLParams struct {
 	Refresh *bool `form:"refresh,omitempty" json:"refresh,omitempty"`
 }
 
+// RemoveLibraryTrackingParamsTracker defines parameters for RemoveLibraryTracking.
+type RemoveLibraryTrackingParamsTracker string
+
+// SetLibraryTrackingParamsTracker defines parameters for SetLibraryTracking.
+type SetLibraryTrackingParamsTracker string
+
 // MarkLibraryMangasParams defines parameters for MarkLibraryMangas.
 type MarkLibraryMangasParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -2258,6 +2336,9 @@ type HoldLibraryMangaJSONRequestBody = HoldRequest
 
 // RetitleLibraryMangaJSONRequestBody defines body for RetitleLibraryManga for application/json ContentType.
 type RetitleLibraryMangaJSONRequestBody = RetitleRequest
+
+// SetLibraryTrackingJSONRequestBody defines body for SetLibraryTracking for application/json ContentType.
+type SetLibraryTrackingJSONRequestBody = TrackingRequest
 
 // MarkLibraryMangasJSONRequestBody defines body for MarkLibraryMangas for application/json ContentType.
 type MarkLibraryMangasJSONRequestBody = MarkRequest

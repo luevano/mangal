@@ -469,3 +469,50 @@ fetch(location.pathname, {method: 'POST', headers: {'Content-Type': 'application
   .then(function (r) { return r.text(); })
   .then(function (t) { document.open(); document.write(t); document.close(); });
 </script></body></html>`
+
+// ListLibraryTracking implements apiv1.StrictServerInterface.
+func (a *API) ListLibraryTracking(ctx context.Context, request apiv1.ListLibraryTrackingRequestObject) (apiv1.ListLibraryTrackingResponseObject, error) {
+	if _, err := trackerUser(ctx); err != nil {
+		return nil, err
+	}
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := c.Tracking.Of(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.ListLibraryTracking200JSONResponse(list), nil
+}
+
+// SetLibraryTracking implements apiv1.StrictServerInterface.
+func (a *API) SetLibraryTracking(ctx context.Context, request apiv1.SetLibraryTrackingRequestObject) (apiv1.SetLibraryTrackingResponseObject, error) {
+	if _, err := trackerUser(ctx); err != nil {
+		return nil, err
+	}
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tr, err := c.Tracking.Set(ctx, request.Id, string(request.Tracker), deref(request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SetLibraryTracking200JSONResponse(tr), nil
+}
+
+// RemoveLibraryTracking implements apiv1.StrictServerInterface.
+func (a *API) RemoveLibraryTracking(ctx context.Context, request apiv1.RemoveLibraryTrackingRequestObject) (apiv1.RemoveLibraryTrackingResponseObject, error) {
+	if _, err := trackerUser(ctx); err != nil {
+		return nil, err
+	}
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.Tracking.Off(ctx, request.Id, string(request.Tracker)); err != nil {
+		return nil, err
+	}
+	return apiv1.RemoveLibraryTracking204Response{}, nil
+}

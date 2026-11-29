@@ -92,6 +92,7 @@ var Features = []Feature{
 	{Name: "source urls", Web: []string{"library-manga"}, API: []string{"getLibrarySourceURL", "lookupSourceURLs"}, Script: "api", CLI: []string{"library urls"}, TUI: "o (library manga)", TUIKey: "o"},
 	{Name: "get unavailable chapters elsewhere", Web: []string{"provider-manga"}, API: []string{"fillProviderManga"}, Script: "api", CLI: []string{"library fill"}, TUI: "alt+g (chapters)", TUIKey: "alt+g"},
 	{Name: "links", Web: []string{"library-manga"}, API: []string{"linkLibraryManga", "getLibraryLinks"}, Script: "api", CLI: []string{"library bind"}, TUI: "A (library, library manga)", TUIKey: "A", Change: KindLink},
+	{Name: "tracking", Web: []string{"library-manga"}, API: []string{"listLibraryTracking", "setLibraryTracking", "removeLibraryTracking"}, Script: "api", CLI: []string{"library track"}, TUI: "alt+k (library manga)", TUIKey: "alt+k"},
 	{Name: "dismiss a link pick", API: []string{"dismissLinkPick"}, Script: "api", CLI: []string{"library bind"}, TUI: "d (links, a pick)", TUIKey: "d", Change: KindDismissPick,
 		NotApplicable: map[Mode]string{ModeWeb: "the health page's dismiss hides a pick's finding"}},
 	{Name: "backup links", Web: []string{"library"}, API: []string{"fillBackupLinks"}, Script: "api", CLI: []string{"library bind"}, TUI: "B (library, links)", TUIKey: "B", Change: KindBackups},

@@ -228,7 +228,7 @@ func trackerIntID(bindings storage.Bindings, manga int64, code metadata.IDCode) 
 //
 // Saved, the row stays even when the sync fails: synced says whether it was sent (false
 // when the tracker is off or the user isn't logged in), syncErr why it failed.
-func SetTrack(ctx context.Context, user string, manga int64, code metadata.IDCode, progress *int, started *string) (synced bool, syncErr, err error) {
+func SetTrack(ctx context.Context, st storage.Storage, user string, manga int64, code metadata.IDCode, progress *int, started *string) (synced bool, syncErr, err error) {
 	if TrackerKey(code) == "" {
 		return false, nil, fmt.Errorf("%q isn't a tracker", code)
 	}
@@ -240,10 +240,6 @@ func SetTrack(ctx context.Context, user string, manga int64, code metadata.IDCod
 		if startDate, err = time.ParseInLocation(time.DateOnly, *started, time.Local); err != nil {
 			return false, nil, fmt.Errorf("start date %q isn't YYYY-MM-DD", *started)
 		}
-	}
-	st, err := cache.Storage()
-	if err != nil {
-		return false, nil, err
 	}
 	id, err := trackerIntID(st.Bindings(), manga, code)
 	if err != nil {

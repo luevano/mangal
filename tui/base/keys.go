@@ -141,6 +141,10 @@ var (
 	KeyRunAll     = util.Bind("run all", "u")
 	KeyRunMissing = util.Bind("run missing", "C")
 
+	// a library manga's tracking (library manga): K is the accounts, the trackers' logins;
+	// alt+k was free everywhere
+	KeyTracking = util.Bind("tracking", "alt+k")
+
 	// a manga by its id instead of a title (mangas, re-link/move search: a toggle;
 	// providers: open the search by id); alt: it works while typing, i is info (old)
 	KeyByID = util.Bind("search by id", "alt+i")
@@ -206,7 +210,7 @@ func Keys() (old, newer []key.Binding) {
 		KeyNotInLibrary, KeyNextMatch, KeyPrevMatch, KeyLevel, KeyNarrow,
 		KeyLogFiles, KeyPrevPeriod, KeyNextPeriod, KeyApplyFix, KeyNetwork, KeyDismiss, KeyShowDismissed,
 		KeyRename, KeyChapterFiles, KeyFallback, KeyReadHistory, KeySettingsHistory, KeyClearAll, KeyByID, KeyRetitle, KeyFill,
-		KeyJobs, KeyRunAll, KeyRunMissing, KeyBeUser,
+		KeyJobs, KeyRunAll, KeyRunMissing, KeyBeUser, KeyTracking,
 	}
 }
 

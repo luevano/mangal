@@ -440,6 +440,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your tracking of a library manga
+         * @description One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on, logged in), nothing is sent for the others.
+         */
+        get: operations["listLibraryTracking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/tracking/{tracker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Track a library manga on a tracker, or change it
+         * @description The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+         */
+        put: operations["setLibraryTracking"];
+        post?: never;
+        /** Stop tracking a library manga on a tracker (nothing is sent there) */
+        delete: operations["removeLibraryTracking"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/hold": {
         parameters: {
             query?: never;
@@ -2092,6 +2133,39 @@ export interface components {
             /** @description false when the server has no API client for it yet (an admin sets it, PUT /v1/accounts/clients/{source}) */
             ready: boolean;
         };
+        Tracking: {
+            /** @enum {string} */
+            tracker: "anilist" | "kitsu" | "myanimelist";
+            name: string;
+            /** @description its master switch (read.history.<tracker>), off nothing syncs there */
+            enabled: boolean;
+            /** @description your account there, none when you aren't logged in */
+            account?: string;
+            /** @description the manga's id there, none when it isn't linked (it can't be tracked then) */
+            id?: string;
+            tracked: boolean;
+            /**
+             * Format: date
+             * @description the start date, none until the next read sets it
+             */
+            started?: string;
+            /** @description the chapters read */
+            progress: number;
+            /** @description the highest chapter in your read history of the manga */
+            suggestion: number;
+            /** Format: date-time */
+            updated?: string;
+            /** @description the change was sent to the tracker (a PUT's answer) */
+            synced?: boolean;
+            /** @description why sending it failed (it's saved) */
+            error?: string;
+        };
+        TrackingRequest: {
+            /** @description the chapters read, none keeps it */
+            progress?: number;
+            /** @description the start date (YYYY-MM-DD), none keeps it, empty clears it */
+            started?: string;
+        };
         APIClient: {
             /** @enum {string} */
             source: "anilist" | "myanimelist";
@@ -3389,6 +3463,7 @@ export interface components {
         /** @description check, sources, urls, scan or health */
         KindParam: string;
         IDParam: number;
+        TrackerParam: "anilist" | "kitsu" | "myanimelist";
         /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
         ApplyParam: boolean;
         /** @description at most this many (0 for all) */
@@ -4022,6 +4097,79 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LibraryLinks"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listLibraryTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description one per tracker */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracking"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setLibraryTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+                tracker: components["parameters"]["TrackerParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TrackingRequest"];
+            };
+        };
+        responses: {
+            /** @description the tracking after */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracking"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeLibraryTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+                tracker: components["parameters"]["TrackerParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description not tracked there anymore */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

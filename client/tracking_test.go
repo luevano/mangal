@@ -90,7 +90,7 @@ func TestMarkDownloaded(t *testing.T) {
 	if fake.progress != nil {
 		t.Fatalf("untracked, synced %v", fake.progress)
 	}
-	if _, _, err := SetTrack(context.Background(), localUserT(t), manga, metadata.IDCodeAnilist, new(0), new("2026-01-02")); err != nil {
+	if _, _, err := SetTrack(context.Background(), testStorage(t), localUserT(t), manga, metadata.IDCodeAnilist, new(0), new("2026-01-02")); err != nil {
 		t.Fatal(err)
 	}
 	fake.entries = nil
@@ -122,6 +122,15 @@ func TestMarkDownloaded(t *testing.T) {
 	}
 }
 
+func testStorage(t *testing.T) storage.Storage {
+	t.Helper()
+	st, err := cache.Storage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
+}
+
 func localUserT(t *testing.T) string {
 	t.Helper()
 	user, err := cache.LocalUser()
@@ -145,7 +154,7 @@ func TestTrackRead(t *testing.T) {
 		t.Fatalf("untracked: %v %v %v", synced, err, fake.progress)
 	}
 	// no kitsu id: it can't be tracked there
-	if _, _, err := SetTrack(ctx, user, manga, metadata.IDCodeKitsu, nil, nil); !errors.Is(err, ErrNoTrackerID) {
+	if _, _, err := SetTrack(ctx, testStorage(t), user, manga, metadata.IDCodeKitsu, nil, nil); !errors.Is(err, ErrNoTrackerID) {
 		t.Errorf("no kitsu id: %v", err)
 	}
 	// turned on without values: the suggestion, synced as a read
@@ -153,7 +162,7 @@ func TestTrackRead(t *testing.T) {
 	if err := st.History().Of(user).Record(storage.Read{Provider: "p", MangaID: "berserk", Chapter: 4.5, LibraryManga: manga, Last: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if synced, syncErr, err := SetTrack(ctx, user, manga, metadata.IDCodeAnilist, nil, nil); err != nil || syncErr != nil || !synced || len(fake.progress) != 1 || fake.progress[0] != 4 {
+	if synced, syncErr, err := SetTrack(ctx, testStorage(t), user, manga, metadata.IDCodeAnilist, nil, nil); err != nil || syncErr != nil || !synced || len(fake.progress) != 1 || fake.progress[0] != 4 {
 		t.Fatalf("on: %t %v %v %v", synced, syncErr, err, fake.progress)
 	}
 	// a read: the start date is set and sent, an older chapter doesn't lower it
@@ -169,7 +178,7 @@ func TestTrackRead(t *testing.T) {
 		t.Errorf("again: %v %v", synced, fake.progress)
 	}
 	// explicit values are set exactly, lower too
-	if synced, _, err := SetTrack(ctx, user, manga, metadata.IDCodeAnilist, new(1), new("2025-12-01")); err != nil || !synced || len(fake.entries) != 2 || *fake.entries[1].Progress != 1 || fake.entries[1].StartDate.Format(time.DateOnly) != "2025-12-01" {
+	if synced, _, err := SetTrack(ctx, testStorage(t), user, manga, metadata.IDCodeAnilist, new(1), new("2025-12-01")); err != nil || !synced || len(fake.entries) != 2 || *fake.entries[1].Progress != 1 || fake.entries[1].StartDate.Format(time.DateOnly) != "2025-12-01" {
 		t.Errorf("exact: %v %+v", err, fake.entries)
 	}
 	list, _ := st.Tracking().Of(user).List(manga)
@@ -185,7 +194,7 @@ func TestTrackRead(t *testing.T) {
 		t.Errorf("off: %v %v", synced, fake.progress)
 	}
 	// a bad date
-	if _, _, err := SetTrack(ctx, user, manga, metadata.IDCodeAnilist, nil, new("12/01/2025")); err == nil {
+	if _, _, err := SetTrack(ctx, testStorage(t), user, manga, metadata.IDCodeAnilist, nil, new("12/01/2025")); err == nil {
 		t.Error("bad date taken")
 	}
 }

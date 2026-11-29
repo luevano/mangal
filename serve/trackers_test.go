@@ -14,9 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/auth/oauth"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
@@ -280,5 +282,40 @@ func TestTrackerCallback(t *testing.T) {
 	}
 	if rec := callback("GET", "/oauth/mal/callback?code=good&state=myanimelist-carol-unguessable", ""); rec.Code != http.StatusBadRequest {
 		t.Errorf("expired callback %d %s", rec.Code, rec.Body)
+	}
+}
+
+// TestV1Tracking: a library manga's tracking per tracker, on with exact values, off; a
+// tracker without an id can't be turned on.
+func TestV1Tracking(t *testing.T) {
+	s, _ := newReaderServer(t)
+	if err := s.src.library.RememberMangaDir("/lib", "One-Punch Man", libmangal.MangaDirInfo{MetadataIDs: []metadata.ID{{Code: metadata.IDCodeAnilist, Raw: "21087"}}}); err != nil {
+		t.Fatal(err)
+	}
+	var list []core.Track
+	if code := s.call(t, "GET", "/api/v1/library/mangas/1/tracking", "", &list); code != http.StatusOK || len(list) != 3 ||
+		list[0].Tracker != "anilist" || list[0].ID != "21087" || list[0].Tracked || list[1].ID != "" {
+		t.Fatalf("list %d %+v", code, list)
+	}
+	var tr core.Track
+	if code := s.call(t, "PUT", "/api/v1/library/mangas/1/tracking/anilist", `{"progress":5,"started":"2026-01-02"}`, &tr); code != http.StatusOK ||
+		!tr.Tracked || tr.Progress != 5 || tr.Started != "2026-01-02" || tr.Synced {
+		t.Fatalf("set %d %+v", code, tr)
+	}
+	var e ErrorResponse
+	if code := s.call(t, "PUT", "/api/v1/library/mangas/1/tracking/kitsu", `{}`, &e); code != http.StatusBadRequest || !strings.Contains(e.Error, "link it first") {
+		t.Errorf("no kitsu id %d %+v", code, e)
+	}
+	if code := s.call(t, "PUT", "/api/v1/library/mangas/1/tracking/anilist", `{"started":"02/01/2026"}`, &e); code != http.StatusBadRequest {
+		t.Errorf("bad date %d %+v", code, e)
+	}
+	if code := s.call(t, "GET", "/api/v1/library/mangas/9/tracking", "", &e); code != http.StatusNotFound {
+		t.Errorf("no manga %d", code)
+	}
+	if code := s.call(t, "DELETE", "/api/v1/library/mangas/1/tracking/anilist", "", nil); code != http.StatusNoContent {
+		t.Errorf("off %d", code)
+	}
+	if code := s.call(t, "GET", "/api/v1/library/mangas/1/tracking", "", &list); code != http.StatusOK || list[0].Tracked {
+		t.Errorf("after off %d %+v", code, list)
 	}
 }

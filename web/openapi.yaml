@@ -572,6 +572,71 @@ paths:
                 $ref: '#/components/schemas/LibraryLinks'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/tracking:
+    get:
+      summary: Your tracking of a library manga
+      description: >-
+        One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start
+        date, the chapters read and the read history's suggestion. Your reads of a manga sync
+        only to the trackers it's tracked on (read.history.* on, logged in), nothing is sent
+        for the others.
+      operationId: listLibraryTracking
+      tags: [v1, library]
+      x-mangal-scope: progress
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      responses:
+        '200':
+          description: one per tracker
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tracking'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/tracking/{tracker}:
+    put:
+      summary: Track a library manga on a tracker, or change it
+      description: >-
+        The values given are set exactly on the tracker (lower ones too); tracked anew
+        without them, the chapters read are the read history's suggestion, synced as a read
+        (never lowering the tracker's). The manga needs an id there (a binding or a link).
+        Saved even when the sync fails (error).
+      operationId: setLibraryTracking
+      tags: [v1, library]
+      x-mangal-scope: progress
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - $ref: '#/components/parameters/TrackerParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackingRequest'
+      responses:
+        '200':
+          description: the tracking after
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tracking'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      summary: Stop tracking a library manga on a tracker (nothing is sent there)
+      operationId: removeLibraryTracking
+      tags: [v1, library]
+      x-mangal-scope: progress
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - $ref: '#/components/parameters/TrackerParam'
+      responses:
+        '204':
+          description: not tracked there anymore
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/hold:
     post:
       summary: Mark a library manga on hold or as needing another provider
@@ -2594,6 +2659,13 @@ components:
         type: integer
         format: int64
         minimum: 1
+    TrackerParam:
+      name: tracker
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [anilist, kitsu, myanimelist]
     ApplyParam:
       name: apply
       in: query
@@ -2861,6 +2933,61 @@ components:
         ready:
           type: boolean
           description: false when the server has no API client for it yet (an admin sets it, PUT /v1/accounts/clients/{source})
+    Tracking:
+      type: object
+      x-go-type: core.Track
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [tracker, name, enabled, tracked, progress, suggestion]
+      properties:
+        tracker:
+          type: string
+          enum: [anilist, kitsu, myanimelist]
+        name:
+          type: string
+        enabled:
+          type: boolean
+          description: its master switch (read.history.<tracker>), off nothing syncs there
+        account:
+          type: string
+          description: your account there, none when you aren't logged in
+        id:
+          type: string
+          description: the manga's id there, none when it isn't linked (it can't be tracked then)
+        tracked:
+          type: boolean
+        started:
+          type: string
+          format: date
+          description: the start date, none until the next read sets it
+        progress:
+          type: integer
+          description: the chapters read
+        suggestion:
+          type: integer
+          description: the highest chapter in your read history of the manga
+        updated:
+          type: string
+          format: date-time
+        synced:
+          type: boolean
+          description: the change was sent to the tracker (a PUT's answer)
+        error:
+          type: string
+          description: why sending it failed (it's saved)
+    TrackingRequest:
+      type: object
+      x-go-type: core.TrackReq
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      properties:
+        progress:
+          type: integer
+          minimum: 0
+          description: the chapters read, none keeps it
+        started:
+          type: string
+          description: the start date (YYYY-MM-DD), none keeps it, empty clears it
     APIClient:
       type: object
       required: [source, name, configured, secret, redirectUrl, registerUrl]

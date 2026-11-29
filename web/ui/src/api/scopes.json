@@ -2,6 +2,7 @@
   "DELETE /v1/accounts/clients/{source}": "admin",
   "DELETE /v1/bindings": "manage",
   "DELETE /v1/jobs/{id}": "download",
+  "DELETE /v1/library/mangas/{id}/tracking/{tracker}": "progress",
   "DELETE /v1/me/token": "public",
   "DELETE /v1/tokens/{name}": "tokens",
   "DELETE /v1/users/{name}": "admin",
@@ -35,6 +36,7 @@
   "GET /v1/library/mangas/{id}/pages": "read",
   "GET /v1/library/mangas/{id}/pages/{page}": "read",
   "GET /v1/library/mangas/{id}/source-url": "read",
+  "GET /v1/library/mangas/{id}/tracking": "progress",
   "GET /v1/library/mangas/{id}/zip": "read",
   "GET /v1/library/trash": "manage",
   "GET /v1/logs": "admin",
@@ -115,6 +117,7 @@
   "PUT /v1/bindings": "manage",
   "PUT /v1/config/{key}": "admin",
   "PUT /v1/jobs/kinds/{kind}/settings": "admin",
+  "PUT /v1/library/mangas/{id}/tracking/{tracker}": "progress",
   "PUT /v1/providers/{provider}/mirror": "admin",
   "PUT /v1/reader/position": "progress"
 }

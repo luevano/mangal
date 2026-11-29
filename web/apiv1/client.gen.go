@@ -649,6 +649,36 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/source-url (the `GetLibrarySourceURL` operationId).
 	GetLibrarySourceURL(ctx context.Context, id IDParam, params *GetLibrarySourceURLParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListLibraryTracking Your tracking of a library manga
+	//
+	// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on, logged in), nothing is sent for the others.
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/tracking (the `ListLibraryTracking` operationId).
+	ListLibraryTracking(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveLibraryTracking Stop tracking a library manga on a tracker (nothing is sent there)
+	//
+	// Corresponds with DELETE /v1/library/mangas/{id}/tracking/{tracker} (the `RemoveLibraryTracking` operationId).
+	RemoveLibraryTracking(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLibraryTrackingWithBody Track a library manga on a tracker, or change it
+	//
+	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/tracking/{tracker} (the `SetLibraryTracking` operationId).
+	SetLibraryTrackingWithBody(ctx context.Context, id IDParam, tracker SetLibraryTrackingParamsTracker, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLibraryTracking Track a library manga on a tracker, or change it
+	//
+	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/tracking/{tracker} (the `SetLibraryTracking` operationId).
+	SetLibraryTracking(ctx context.Context, id IDParam, tracker SetLibraryTrackingParamsTracker, body SetLibraryTrackingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetLibraryMangaZip Every downloaded chapter of a library manga in one zip
 	//
 	// Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
@@ -2566,6 +2596,76 @@ func (c *Client) ScanLibraryManga(ctx context.Context, id IDParam, reqEditors ..
 // Corresponds with GET /v1/library/mangas/{id}/source-url (the `GetLibrarySourceURL` operationId).
 func (c *Client) GetLibrarySourceURL(ctx context.Context, id IDParam, params *GetLibrarySourceURLParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetLibrarySourceURLRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLibraryTracking Your tracking of a library manga
+//
+// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on, logged in), nothing is sent for the others.
+//
+// Corresponds with GET /v1/library/mangas/{id}/tracking (the `ListLibraryTracking` operationId).
+func (c *Client) ListLibraryTracking(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLibraryTrackingRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveLibraryTracking Stop tracking a library manga on a tracker (nothing is sent there)
+//
+// Corresponds with DELETE /v1/library/mangas/{id}/tracking/{tracker} (the `RemoveLibraryTracking` operationId).
+func (c *Client) RemoveLibraryTracking(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveLibraryTrackingRequest(c.Server, id, tracker)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryTrackingWithBody Track a library manga on a tracker, or change it
+//
+// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/tracking/{tracker} (the `SetLibraryTracking` operationId).
+func (c *Client) SetLibraryTrackingWithBody(ctx context.Context, id IDParam, tracker SetLibraryTrackingParamsTracker, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryTrackingRequestWithBody(c.Server, id, tracker, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryTracking Track a library manga on a tracker, or change it
+//
+// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/tracking/{tracker} (the `SetLibraryTracking` operationId).
+func (c *Client) SetLibraryTracking(ctx context.Context, id IDParam, tracker SetLibraryTrackingParamsTracker, body SetLibraryTrackingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryTrackingRequest(c.Server, id, tracker, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6903,6 +7003,135 @@ func NewGetLibrarySourceURLRequest(server string, id IDParam, params *GetLibrary
 	return req, nil
 }
 
+// NewListLibraryTrackingRequest constructs an http.Request for the ListLibraryTracking method
+func NewListLibraryTrackingRequest(server string, id IDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/tracking", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveLibraryTrackingRequest constructs an http.Request for the RemoveLibraryTracking method
+func NewRemoveLibraryTrackingRequest(server string, id IDParam, tracker RemoveLibraryTrackingParamsTracker) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "tracker", tracker, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/tracking/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetLibraryTrackingRequest calls the generic SetLibraryTracking builder with application/json body
+func NewSetLibraryTrackingRequest(server string, id IDParam, tracker SetLibraryTrackingParamsTracker, body SetLibraryTrackingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetLibraryTrackingRequestWithBody(server, id, tracker, "application/json", bodyReader)
+}
+
+// NewSetLibraryTrackingRequestWithBody constructs an http.Request for the SetLibraryTracking method, with any body, and a specified content type
+func NewSetLibraryTrackingRequestWithBody(server string, id IDParam, tracker SetLibraryTrackingParamsTracker, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "tracker", tracker, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/tracking/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetLibraryMangaZipRequest constructs an http.Request for the GetLibraryMangaZip method
 func NewGetLibraryMangaZipRequest(server string, id IDParam) (*http.Request, error) {
 	var err error
@@ -10404,6 +10633,40 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/source-url (the `GetLibrarySourceURL` operationId).
 	GetLibrarySourceURLWithResponse(ctx context.Context, id IDParam, params *GetLibrarySourceURLParams, reqEditors ...RequestEditorFn) (*GetLibrarySourceURLResponse, error)
 
+	// ListLibraryTrackingWithResponse Your tracking of a library manga
+	//
+	// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on, logged in), nothing is sent for the others.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/tracking (the `ListLibraryTracking` operationId).
+	ListLibraryTrackingWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*ListLibraryTrackingResponse, error)
+
+	// RemoveLibraryTrackingWithResponse Stop tracking a library manga on a tracker (nothing is sent there)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/library/mangas/{id}/tracking/{tracker} (the `RemoveLibraryTracking` operationId).
+	RemoveLibraryTrackingWithResponse(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, reqEditors ...RequestEditorFn) (*RemoveLibraryTrackingResponse, error)
+
+	// SetLibraryTrackingWithBodyWithResponse Track a library manga on a tracker, or change it
+	//
+	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/tracking/{tracker} (the `SetLibraryTracking` operationId).
+	SetLibraryTrackingWithBodyWithResponse(ctx context.Context, id IDParam, tracker SetLibraryTrackingParamsTracker, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryTrackingResponse, error)
+
+	// SetLibraryTrackingWithResponse Track a library manga on a tracker, or change it
+	//
+	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/tracking/{tracker} (the `SetLibraryTracking` operationId).
+	SetLibraryTrackingWithResponse(ctx context.Context, id IDParam, tracker SetLibraryTrackingParamsTracker, body SetLibraryTrackingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryTrackingResponse, error)
+
 	// GetLibraryMangaZipWithResponse Every downloaded chapter of a library manga in one zip
 	//
 	// Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
@@ -13835,6 +14098,143 @@ func (r GetLibrarySourceURLResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetLibrarySourceURLResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListLibraryTrackingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Tracking
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListLibraryTrackingResponse) GetJSON200() *[]Tracking {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListLibraryTrackingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLibraryTrackingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLibraryTrackingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLibraryTrackingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLibraryTrackingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveLibraryTrackingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveLibraryTrackingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveLibraryTrackingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveLibraryTrackingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveLibraryTrackingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveLibraryTrackingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetLibraryTrackingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Tracking
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetLibraryTrackingResponse) GetJSON200() *Tracking {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetLibraryTrackingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetLibraryTrackingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetLibraryTrackingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetLibraryTrackingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetLibraryTrackingResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -17755,6 +18155,64 @@ func (c *ClientWithResponses) GetLibrarySourceURLWithResponse(ctx context.Contex
 	return ParseGetLibrarySourceURLResponse(rsp)
 }
 
+// ListLibraryTrackingWithResponse Your tracking of a library manga
+//
+// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on, logged in), nothing is sent for the others.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/mangas/{id}/tracking (the `ListLibraryTracking` operationId).
+func (c *ClientWithResponses) ListLibraryTrackingWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*ListLibraryTrackingResponse, error) {
+	rsp, err := c.ListLibraryTracking(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLibraryTrackingResponse(rsp)
+}
+
+// RemoveLibraryTrackingWithResponse Stop tracking a library manga on a tracker (nothing is sent there)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/library/mangas/{id}/tracking/{tracker} (the `RemoveLibraryTracking` operationId).
+func (c *ClientWithResponses) RemoveLibraryTrackingWithResponse(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, reqEditors ...RequestEditorFn) (*RemoveLibraryTrackingResponse, error) {
+	rsp, err := c.RemoveLibraryTracking(ctx, id, tracker, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveLibraryTrackingResponse(rsp)
+}
+
+// SetLibraryTrackingWithBodyWithResponse Track a library manga on a tracker, or change it
+//
+// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/tracking/{tracker} (the `SetLibraryTracking` operationId).
+func (c *ClientWithResponses) SetLibraryTrackingWithBodyWithResponse(ctx context.Context, id IDParam, tracker SetLibraryTrackingParamsTracker, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryTrackingResponse, error) {
+	rsp, err := c.SetLibraryTrackingWithBody(ctx, id, tracker, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryTrackingResponse(rsp)
+}
+
+// SetLibraryTrackingWithResponse Track a library manga on a tracker, or change it
+//
+// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/tracking/{tracker} (the `SetLibraryTracking` operationId).
+func (c *ClientWithResponses) SetLibraryTrackingWithResponse(ctx context.Context, id IDParam, tracker SetLibraryTrackingParamsTracker, body SetLibraryTrackingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryTrackingResponse, error) {
+	rsp, err := c.SetLibraryTracking(ctx, id, tracker, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryTrackingResponse(rsp)
+}
+
 // GetLibraryMangaZipWithResponse Every downloaded chapter of a library manga in one zip
 //
 // Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
@@ -20829,6 +21287,101 @@ func ParseGetLibrarySourceURLResponse(rsp *http.Response) (*GetLibrarySourceURLR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest SourceURL
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListLibraryTrackingResponse parses an HTTP response from a ListLibraryTrackingWithResponse call
+func ParseListLibraryTrackingResponse(rsp *http.Response) (*ListLibraryTrackingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLibraryTrackingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Tracking
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveLibraryTrackingResponse parses an HTTP response from a RemoveLibraryTrackingWithResponse call
+func ParseRemoveLibraryTrackingResponse(rsp *http.Response) (*RemoveLibraryTrackingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveLibraryTrackingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetLibraryTrackingResponse parses an HTTP response from a SetLibraryTrackingWithResponse call
+func ParseSetLibraryTrackingResponse(rsp *http.Response) (*SetLibraryTrackingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetLibraryTrackingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Tracking
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
