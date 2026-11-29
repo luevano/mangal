@@ -629,7 +629,7 @@ type DownloadRequest struct {
 	// ChapterRefs the chapters (as the provider lists them), instead of a selector
 	ChapterRefs *[]ChapterRef `json:"chapter_refs,omitempty"`
 
-	// Chapters a chapter selector as `mangal inline -c` takes (all, first, last, 12, 10-20, 30-, @title@, ...); this or chapter_refs is needed
+	// Chapters a chapter selector as `mangal inline -c` takes (all, first, last, 12, 10-20, 30-, lists like 1,3,5-7, @word@ in the title, new, unread); this or chapter_refs is needed
 	Chapters *string `json:"chapters,omitempty"`
 
 	// Format removed, sending one answers 400 (never the wrong format). Downloads use the server's download.format; an admin changes it, then download again

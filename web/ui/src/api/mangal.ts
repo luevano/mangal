@@ -2836,7 +2836,7 @@ export interface components {
             query?: string;
             /** @description the manga selector of the search (exact by default) */
             selector?: string;
-            /** @description a chapter selector as `mangal inline -c` takes (all, first, last, 12, 10-20, 30-, @title@, ...); this or chapter_refs is needed */
+            /** @description a chapter selector as `mangal inline -c` takes (all, first, last, 12, 10-20, 30-, lists like 1,3,5-7, @word@ in the title, new, unread); this or chapter_refs is needed */
             chapters?: string;
             /** @description the chapters (as the provider lists them), instead of a selector */
             chapter_refs?: components["schemas"]["ChapterRef"][];
