@@ -353,7 +353,6 @@ func TestDeviceLogin(t *testing.T) {
 	addUser(t, s, "reader", "correct horse", ScopeRead, ScopeProgress)
 	addUser(t, s, "other", "battery staple", ScopeRead)
 	s.api.Auth.Tokens = cache.ServeTokens
-	t.Cleanup(func() { _ = cache.SetServeTokens(nil) })
 	users := storage.Users{DB: s.svc.Watches.DB}
 	h := s.handler(t)
 	const from = "192.0.2.9:1"
@@ -521,7 +520,6 @@ func TestTokenLastUsed(t *testing.T) {
 	s := newTestServer(t, "s3cret")
 	s.api.Users = core.NewUsersOf(storage.Users{DB: s.svc.Watches.DB})
 	s.api.Auth.Tokens = cache.ServeTokens
-	t.Cleanup(func() { _ = cache.SetServeTokens(nil) })
 	addUser(t, s, "david", "correct horse", Scopes...)
 	h := s.handler(t)
 	admin := "Basic " + base64.StdEncoding.EncodeToString([]byte("david:correct horse"))

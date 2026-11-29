@@ -201,10 +201,14 @@ func newTestServer(t *testing.T, token string) *testServer {
 	}
 	srv.Config.Handler = withKey(key, app)
 	srv.Start()
+	// the tokens made through the API are saved in the package's one cache (TestMain):
+	// each test server starts and ends with none, a token one test makes isn't the next's
+	_ = cache.SetServeTokens(nil)
 	t.Cleanup(func() {
 		cancel()
 		api.Wait()
 		srv.Close()
+		_ = cache.SetServeTokens(nil)
 	})
 	return &testServer{Server: srv, api: api, svc: svc, src: src, key: key}
 }
