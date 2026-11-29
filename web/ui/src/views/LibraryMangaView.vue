@@ -11,6 +11,7 @@ import MetadataPicker from '@/components/MetadataPicker.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
+import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import MetaIDs from '@/components/MetaIDs.vue'
 import { useLoad } from '@/composables/useLoad'
@@ -300,6 +301,10 @@ function watchSource(provider: string, mangaID: string) {
           </li>
           <li v-if="!detail.data.value.bindings.length" class="list-group-item text-secondary small">No bindings.</li>
         </ul>
+        <template v-if="st.allows('GET /v1/library/mangas/{id}/tracking')">
+          <h6 class="mt-3">Tracking</h6>
+          <TrackingPanel :manga="manga.id" />
+        </template>
       </div>
     </div>
   </template>
