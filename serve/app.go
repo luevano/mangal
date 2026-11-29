@@ -130,6 +130,7 @@ func (a *API) NewApp(opts AppOptions) (*echo.Echo, error) {
 	g.POST("/api/health/fix", a.legacyHealthFix, a.need(ScopeManage))
 	g.GET("/api/events", a.legacyEvents, a.need(ScopeRead))
 	a.registerOPDS(e)
+	a.registerTrackerCallbacks(e)
 
 	if opts.Web {
 		if a.Browser == nil {

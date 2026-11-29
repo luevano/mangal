@@ -2,13 +2,16 @@ package serve
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
-	"github.com/luevano/mangal/v5/log"
+	"html/template"
 	"net/http"
+	neturl "net/url"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/labstack/echo/v5"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/auth/oauth"
 	"github.com/luevano/mangal/v5/client"
@@ -16,22 +19,42 @@ import (
 	"github.com/luevano/mangal/v5/client/kitsu"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
-// trackerLoginFor is how long a started login waits for its paste.
-const trackerLoginFor = 10 * time.Minute
+// trackerLoginFor is how long a started login waits for its paste; an ended one is kept
+// trackerLoginKept for the clients waiting on it. trackerWaitFor is how long a wait for it
+// answers at most (under a reverse proxy's timeout), the client asks again.
+var (
+	trackerLoginFor  = 10 * time.Minute
+	trackerLoginKept = time.Minute
+	trackerWaitFor   = 25 * time.Second
+)
 
 // trackerLogins are the logins started through the API waiting for their paste, by user
-// and tracker: the login runs on (oauth.Manual) between the two requests.
+// and tracker: the login runs on (oauth.Manual) between the requests. The paste comes from
+// the user, or from the server's callback (redirect mode server) matching the state of the
+// login's authorize url.
 type trackerLogins struct {
 	mu      sync.Mutex
 	pending map[string]*trackerLogin
+	// login replaces the trackers' logins in tests
+	login func(source string) trackerLoginFunc
 }
 
+type trackerLoginFunc func(context.Context, string, oauth.Manual) (metadata.User, error)
+
 type trackerLogin struct {
-	paste  chan string
-	done   chan trackerResult
+	user, source string
+	// state is the authorize url's, used is true once the callback took it
+	state string
+	used  bool
+	paste chan string
+	// ended is closed when the login ends, res is set then; kept is until when it's kept
+	ended  chan struct{}
+	res    trackerResult
+	kept   time.Time
 	cancel context.CancelFunc
 }
 
@@ -40,18 +63,54 @@ type trackerResult struct {
 	err  error
 }
 
+func (l *trackerLogin) isEnded() bool {
+	select {
+	case <-l.ended:
+		return true
+	default:
+		return false
+	}
+}
+
+// send pastes into the login and is how it ended (at once if it ended already).
+func (l *trackerLogin) send(ctx context.Context, paste string) (metadata.User, error) {
+	select {
+	case l.paste <- paste:
+	case <-l.ended:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	select {
+	case <-l.ended:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	if l.res.err != nil {
+		return nil, unprocessable(l.res.err)
+	}
+	return l.res.user, nil
+}
+
 // start starts the login of the user's tracker (a started one is dropped) and is its
 // authorize url.
 func (t *trackerLogins) start(ctx context.Context, user, source string) (string, error) {
-	login := map[string]func(context.Context, string, oauth.Manual) (metadata.User, error){
+	login := map[string]trackerLoginFunc{
 		"anilist":     anilist.LoginFor,
 		"myanimelist": myanimelist.LoginFor,
 	}[source]
+	if t.login != nil {
+		login = t.login(source)
+	}
 	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), trackerLoginFor)
-	l := &trackerLogin{paste: make(chan string), done: make(chan trackerResult, 1), cancel: cancel}
+	l := &trackerLogin{user: user, source: source, paste: make(chan string), ended: make(chan struct{}), cancel: cancel}
 	t.mu.Lock()
 	if t.pending == nil {
 		t.pending = map[string]*trackerLogin{}
+	}
+	for key, old := range t.pending {
+		if old.isEnded() && time.Now().After(old.kept) {
+			delete(t.pending, key)
+		}
 	}
 	if old := t.pending[user+"/"+source]; old != nil {
 		old.cancel()
@@ -63,44 +122,97 @@ func (t *trackerLogins) start(ctx context.Context, user, source string) (string,
 	go func() {
 		defer cancel()
 		u, err := login(lctx, user, oauth.Manual{Show: func(u string) { url <- u }, Pasted: l.paste})
-		l.done <- trackerResult{u, err}
+		l.res = trackerResult{u, err}
+		t.mu.Lock()
+		l.kept = time.Now().Add(trackerLoginKept)
+		t.mu.Unlock()
+		close(l.ended)
 	}()
 	select {
 	case u := <-url:
+		if parsed, err := neturl.Parse(u); err == nil {
+			t.mu.Lock()
+			l.state = parsed.Query().Get("state")
+			t.mu.Unlock()
+		}
 		return u, nil
-	case r := <-l.done:
+	case <-l.ended:
 		t.drop(user, source, l)
-		return "", unprocessable(r.err)
+		return "", unprocessable(l.res.err)
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
 }
 
+// get is the user's started login of the tracker, nil if none (or it ended a while ago).
+func (t *trackerLogins) get(user, source string) *trackerLogin {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	l := t.pending[user+"/"+source]
+	if l != nil && l.isEnded() && time.Now().After(l.kept) {
+		return nil
+	}
+	return l
+}
+
+func errNoLogin(source string) error {
+	return badRequest("no login of %s started (or it waited too long): start it again", source)
+}
+
 // finish sends the paste to the user's started login and is how it ended.
 func (t *trackerLogins) finish(ctx context.Context, user, source, paste string) (metadata.User, error) {
-	t.mu.Lock()
-	l := t.pending[user+"/"+source]
-	t.mu.Unlock()
+	l := t.get(user, source)
 	if l == nil {
-		return nil, badRequest("no login of %s started (or it waited too long): start it again", source)
+		return nil, errNoLogin(source)
 	}
-	defer t.drop(user, source, l)
+	return l.send(ctx, paste)
+}
+
+// wait is how the user's started login ended, nil and no error when it still runs after
+// trackerWaitFor.
+func (t *trackerLogins) wait(ctx context.Context, user, source string) (metadata.User, error) {
+	l := t.get(user, source)
+	if l == nil {
+		return nil, errNoLogin(source)
+	}
+	timer := time.NewTimer(trackerWaitFor)
+	defer timer.Stop()
 	select {
-	case l.paste <- paste:
-	case r := <-l.done:
-		return nil, unprocessable(r.err)
+	case <-l.ended:
+	case <-timer.C:
+		return nil, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	select {
-	case r := <-l.done:
-		if r.err != nil {
-			return nil, unprocessable(r.err)
+	if l.res.err != nil {
+		return nil, unprocessable(l.res.err)
+	}
+	return l.res.user, nil
+}
+
+// errStateUsed is a callback whose login took a callback already, ended or was started
+// again.
+var errStateUsed = errors.New("this login already got its answer, ended or was started again: start it again in mangal")
+
+// byState is the running login of the tracker whose authorize url has the state, taken
+// (single use): nil when none has it.
+func (t *trackerLogins) byState(source, state string) (*trackerLogin, error) {
+	if state == "" {
+		return nil, nil
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, l := range t.pending {
+		if l.source != source || subtle.ConstantTimeCompare([]byte(l.state), []byte(state)) != 1 || l.isEnded() && time.Now().After(l.kept) {
+			continue
 		}
-		return r.user, nil
-	case <-ctx.Done():
-		return nil, ctx.Err()
+		if l.used || l.isEnded() {
+			return nil, errStateUsed
+		}
+		l.used = true
+		return l, nil
 	}
+	return nil, nil
 }
 
 func (t *trackerLogins) drop(user, source string, l *trackerLogin) {
@@ -164,6 +276,15 @@ func (a *API) LoginMyAccount(ctx context.Context, request apiv1.LoginMyAccountRe
 		if err != nil {
 			return nil, unprocessable(err)
 		}
+	case deref(b.Wait):
+		if u, err = a.trackers.wait(ctx, user, source); err != nil {
+			return nil, err
+		}
+		if u == nil {
+			return apiv1.LoginMyAccount200JSONResponse{Waiting: new(true)}, nil
+		}
+		// logged in (and logged) when it ended
+		return apiv1.LoginMyAccount200JSONResponse{Account: new(u.Name())}, nil
 	case deref(b.Paste) == "":
 		url, err := a.trackers.start(ctx, user, source)
 		if err != nil {
@@ -202,11 +323,8 @@ func toAPIClient(c core.APIClient) apiv1.APIClient {
 	if c.ID != "" {
 		o.Id = &c.ID
 	}
-	if c.Source == "anilist" {
-		o.Redirect = new(apiv1.APIClientRedirectLocal)
-		if c.Pin {
-			*o.Redirect = apiv1.APIClientRedirectPin
-		}
+	if c.Redirect != "" {
+		o.Redirect = new(apiv1.APIClientRedirect(c.Redirect))
 	}
 	return o
 }
@@ -269,3 +387,85 @@ func (a *API) setAPIClient(ctx context.Context, source, id string, secret *strin
 	}
 	return nil
 }
+
+// trackerCallbacks are the trackers' redirects in mode server (metadata.<source>.redirect),
+// by the path of serve.url they come back to.
+var trackerCallbacks = map[string]struct{ source, name string }{
+	oauth.AnilistCallbackPath:     {"anilist", "AniList"},
+	oauth.MyAnimeListCallbackPath: {"myanimelist", "MyAnimeList"},
+}
+
+// registerTrackerCallbacks serves the trackers' redirects. Public: the browser coming back
+// may have no session, the login's unguessable state (single use) is what ties the answer
+// to the user who started it.
+func (a *API) registerTrackerCallbacks(e *echo.Echo) {
+	for path, t := range trackerCallbacks {
+		e.GET(path, a.trackerCallback(t.source, t.name))
+		e.POST(path, a.trackerCallback(t.source, t.name))
+	}
+}
+
+// the tracker's answers a login takes, as a paste
+var callbackParams = []string{"code", "state", "error", "error_description", "access_token", "token_type", "expires_in"}
+
+func (a *API) trackerCallback(source, name string) echo.HandlerFunc {
+	return func(c *echo.Context) error {
+		r := c.Request()
+		h := c.Response().Header()
+		// the code is in the address: kept out of other sites and caches
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Cache-Control", "no-store")
+		// AniList's implicit grant sends the token in the fragment, only the browser sees it
+		if r.Method == http.MethodGet && r.URL.RawQuery == "" {
+			return c.HTML(http.StatusOK, postFragment)
+		}
+		answer := neturl.Values{}
+		for _, k := range callbackParams {
+			if v := c.FormValue(k); v != "" {
+				answer.Set(k, v)
+			}
+		}
+		page := func(status int, title, message, code string) error {
+			var b strings.Builder
+			if err := callbackPage.Execute(&b, map[string]string{"Title": title, "Message": message, "Code": code}); err != nil {
+				return err
+			}
+			return c.HTML(status, b.String())
+		}
+		l, err := a.trackers.byState(source, answer.Get("state"))
+		switch {
+		case err != nil:
+			return page(http.StatusBadRequest, name+" login", err.Error(), "")
+		case l == nil && answer.Get("error") != "":
+			return page(http.StatusBadRequest, name+" login", name+" answered: "+answer.Get("error")+" "+answer.Get("error_description"), "")
+		case l == nil && answer.Get("code") != "":
+			// a login of another mangal using the same API client (one redirect URL per client)
+			return page(http.StatusOK, name+" login", "No login started on this server waits for this answer. If you started it in another mangal (mangal "+source+" login), paste this code there:", answer.Get("code"))
+		case l == nil:
+			return page(http.StatusBadRequest, name+" login", "No login started on this server waits for this answer: start it again in mangal.", "")
+		}
+		u, err := l.send(r.Context(), answer.Encode())
+		if err != nil {
+			return page(http.StatusBadRequest, name+" login", "The login failed: "+err.Error(), "")
+		}
+		log.Info("%s logged into %s as %q (the server's callback)", l.user, source, u.Name())
+		return page(http.StatusOK, name+" login", "Logged in to "+name+" as "+u.Name()+", you can close this tab.", "")
+	}
+}
+
+var callbackPage = template.Must(template.New("callback").Parse(`<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.Title}}</title>
+<style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:3rem auto;padding:0 1rem}code{font-size:1.1rem;word-break:break-all;user-select:all}</style></head>
+<body><h1>{{.Title}}</h1><p>{{.Message}}</p>{{if .Code}}<p><code>{{.Code}}</code></p>{{end}}</body></html>`))
+
+// postFragment sends the fragment (the implicit grant's token) back as a POST: out of the
+// browser's history and the request log
+const postFragment = `<!doctype html>
+<html><head><meta charset="utf-8"><title>Logging in</title></head><body>Logging in...
+<script>
+var hash = location.hash.substring(1);
+history.replaceState(null, '', location.pathname);
+fetch(location.pathname, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: hash})
+  .then(function (r) { return r.text(); })
+  .then(function (t) { document.open(); document.write(t); document.close(); });
+</script></body></html>`

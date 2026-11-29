@@ -15,8 +15,9 @@ import (
 
 // Defines values for APIClientRedirect.
 const (
-	APIClientRedirectLocal APIClientRedirect = "local"
-	APIClientRedirectPin   APIClientRedirect = "pin"
+	APIClientRedirectLocal  APIClientRedirect = "local"
+	APIClientRedirectPin    APIClientRedirect = "pin"
+	APIClientRedirectServer APIClientRedirect = "server"
 )
 
 // Valid indicates whether the value is a known member of the APIClientRedirect enum.
@@ -25,6 +26,8 @@ func (e APIClientRedirect) Valid() bool {
 	case APIClientRedirectLocal:
 		return true
 	case APIClientRedirectPin:
+		return true
+	case APIClientRedirectServer:
 		return true
 	default:
 		return false
@@ -259,7 +262,7 @@ type APIClient struct {
 	Id   *string `json:"id,omitempty"`
 	Name string  `json:"name"`
 
-	// Redirect AniList only, metadata.anilist.redirect (pin when the browser isn't on the server's machine)
+	// Redirect metadata.anilist.redirect / metadata.myanimelist.redirect (pin is AniList's only; server needs serve.url, the browser comes back to the server by itself)
 	Redirect *APIClientRedirect `json:"redirect,omitempty"`
 
 	// RedirectUrl the redirect URL the client must be registered with
@@ -273,7 +276,7 @@ type APIClient struct {
 	Source APIClientSource `json:"source"`
 }
 
-// APIClientRedirect AniList only, metadata.anilist.redirect (pin when the browser isn't on the server's machine)
+// APIClientRedirect metadata.anilist.redirect / metadata.myanimelist.redirect (pin is AniList's only; server needs serve.url, the browser comes back to the server by itself)
 type APIClientRedirect string
 
 // APIClientSource defines model for APIClient.Source.
@@ -1564,6 +1567,9 @@ type TrackerLogin struct {
 	Name     *string `json:"name,omitempty"`
 	Password *string `json:"password,omitempty"`
 	Paste    *string `json:"paste,omitempty"`
+
+	// Wait wait for the started login to end (in the browser, or by a paste)
+	Wait *bool `json:"wait,omitempty"`
 }
 
 // TrackerLoginResponse defines model for TrackerLoginResponse.
@@ -1573,6 +1579,9 @@ type TrackerLoginResponse struct {
 
 	// Url the authorize url to open (the login started)
 	Url *string `json:"url,omitempty"`
+
+	// Waiting the started login still runs (wait), ask again
+	Waiting *bool `json:"waiting,omitempty"`
 }
 
 // Trash defines model for Trash.

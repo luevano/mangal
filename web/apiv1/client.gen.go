@@ -820,7 +820,7 @@ type ClientInterface interface {
 
 	// LoginMyAccountWithBody Log into your account of a tracker
 	//
-	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. Kitsu: name and password (not kept).
+	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -829,7 +829,7 @@ type ClientInterface interface {
 
 	// LoginMyAccount Log into your account of a tracker
 	//
-	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. Kitsu: name and password (not kept).
+	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2969,7 +2969,7 @@ func (c *Client) ListMyAccounts(ctx context.Context, reqEditors ...RequestEditor
 
 // LoginMyAccountWithBody Log into your account of a tracker
 //
-// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. Kitsu: name and password (not kept).
+// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
 //
 // Takes any type of body and a specified content type.
 //
@@ -2988,7 +2988,7 @@ func (c *Client) LoginMyAccountWithBody(ctx context.Context, source LoginMyAccou
 
 // LoginMyAccount Log into your account of a tracker
 //
-// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. Kitsu: name and password (not kept).
+// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10472,7 +10472,7 @@ type ClientWithResponsesInterface interface {
 
 	// LoginMyAccountWithBodyWithResponse Log into your account of a tracker
 	//
-	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. Kitsu: name and password (not kept).
+	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -10481,7 +10481,7 @@ type ClientWithResponsesInterface interface {
 
 	// LoginMyAccountWithResponse Log into your account of a tracker
 	//
-	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. Kitsu: name and password (not kept).
+	// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17910,7 +17910,7 @@ func (c *ClientWithResponses) ListMyAccountsWithResponse(ctx context.Context, re
 
 // LoginMyAccountWithBodyWithResponse Log into your account of a tracker
 //
-// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. Kitsu: name and password (not kept).
+// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -17925,7 +17925,7 @@ func (c *ClientWithResponses) LoginMyAccountWithBodyWithResponse(ctx context.Con
 
 // LoginMyAccountWithResponse Log into your account of a tracker
 //
-// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. Kitsu: name and password (not kept).
+// AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

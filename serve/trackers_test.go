@@ -1,13 +1,21 @@
 package serve
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"net"
 	"net/http"
+	"net/http/httptest"
+	neturl "net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/auth/oauth"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web/apiv1"
@@ -92,6 +100,25 @@ func TestAPIClients(t *testing.T) {
 	if l := list()["anilist"]; deref(l.Id) != "123" || !l.Secret || deref(l.Redirect) != "pin" || l.RedirectUrl != "https://anilist.co/api/v2/oauth/pin" {
 		t.Errorf("anilist %+v", l)
 	}
+	// server needs serve.url, then the clients' redirect URLs are its callbacks
+	if res := call(admin, "PUT", "/api/v1/config/metadata.anilist.redirect", `{"value":"server"}`); res.StatusCode != http.StatusBadRequest {
+		t.Errorf("server without serve.url %d", res.StatusCode)
+	}
+	for _, kv := range [][2]string{{"serve.url", "https://mangal.example/"}, {"metadata.anilist.redirect", "server"}, {"metadata.myanimelist.redirect", "server"}} {
+		if res := call(admin, "PUT", "/api/v1/config/"+kv[0], `{"value":"`+kv[1]+`"}`); res.StatusCode != http.StatusOK {
+			t.Fatalf("%s %d", kv[0], res.StatusCode)
+		}
+	}
+	if l := list(); deref(l["anilist"].Redirect) != "server" || l["anilist"].RedirectUrl != "https://mangal.example/oauth/al/callback" ||
+		deref(l["myanimelist"].Redirect) != "server" || l["myanimelist"].RedirectUrl != "https://mangal.example/oauth/mal/callback" {
+		t.Errorf("server %+v", l)
+	}
+	if res := call(manager, "PUT", "/api/v1/config/serve.url", `{"value":"https://evil.example"}`); res.StatusCode != http.StatusForbidden {
+		t.Errorf("manager sets serve.url %d", res.StatusCode)
+	}
+	if res := call(admin, "PUT", "/api/v1/config/serve.url", `{"value":"mangal.example"}`); res.StatusCode != http.StatusBadRequest {
+		t.Errorf("bad serve.url %d", res.StatusCode)
+	}
 	rec := do(h, "GET", "/api/v1/me/accounts", "", "192.0.2.1:1", admin, nil)
 	if !strings.Contains(rec.Body.String(), `"ready":true`) {
 		t.Errorf("not ready: %s", rec.Body)
@@ -105,5 +132,131 @@ func TestAPIClients(t *testing.T) {
 	}
 	if res := call(admin, "PUT", "/api/v1/accounts/clients/kitsu", `{"id":"1"}`); res.StatusCode != http.StatusBadRequest {
 		t.Errorf("kitsu %d", res.StatusCode)
+	}
+}
+
+type fakeTrackerUser string
+
+func (u fakeTrackerUser) String() string            { return string(u) }
+func (u fakeTrackerUser) ID() int                   { return 1 }
+func (u fakeTrackerUser) Name() string              { return string(u) }
+func (u fakeTrackerUser) About() string             { return "" }
+func (u fakeTrackerUser) Avatar() string            { return "" }
+func (u fakeTrackerUser) URL() string               { return "" }
+func (u fakeTrackerUser) Source() metadata.IDSource { return metadata.IDSourceAnilist }
+
+// TestTrackerCallback: the server's callback (redirect mode server) needs no login, finishes
+// the login whose state it has (its user's and tracker's, once), the others stay; an
+// unknown state shows the code to paste; a wait answers how the login ended; an expired
+// login's state is refused.
+func TestTrackerCallback(t *testing.T) {
+	s := newTestServer(t, "")
+	s.api.trackers.login = func(source string) trackerLoginFunc {
+		return func(ctx context.Context, user string, m oauth.Manual) (metadata.User, error) {
+			m.Show("https://tracker.example/authorize?state=" + source + "-" + user + "-unguessable")
+			select {
+			case p := <-m.Pasted:
+				v, _ := neturl.ParseQuery(p)
+				if p == "good" || v.Get("code") == "good" || v.Get("access_token") == "tok" {
+					return fakeTrackerUser(user + "-" + source), nil
+				}
+				return nil, errors.New("bad answer")
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+	}
+	saved := trackerWaitFor
+	trackerWaitFor = 50 * time.Millisecond
+	t.Cleanup(func() { trackerWaitFor = saved })
+	for _, u := range []string{"alice", "bob", "carol", "dave"} {
+		addUser(t, s, u, "a long password", ScopeRead, ScopeProgress)
+	}
+	h := s.handler(t)
+	// no credentials and no local key: a browser without a session
+	anon, err := s.api.NewApp(AppOptions{Guard: s.api.Auth.guard(&net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 6977})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	login := func(user, source, body string) apiv1.TrackerLoginResponse {
+		t.Helper()
+		rec := do(h, "POST", "/api/v1/me/accounts/"+source+"/login", body, "192.0.2.1:1", basic(user, "a long password"), nil)
+		var r apiv1.TrackerLoginResponse
+		_ = json.Unmarshal(rec.Body.Bytes(), &r)
+		if rec.Code != http.StatusOK && body != `{"wait":true}` {
+			t.Fatalf("%s %s %s: %d %s", user, source, body, rec.Code, rec.Body)
+		}
+		return r
+	}
+	callback := func(method, path, body string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Host, req.RemoteAddr = "127.0.0.1:6977", "192.0.2.9:1"
+		if body != "" {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		rec := httptest.NewRecorder()
+		anon.ServeHTTP(rec, req)
+		return rec
+	}
+
+	if r := login("alice", "anilist", `{}`); !strings.Contains(deref(r.Url), "state=anilist-alice-") {
+		t.Fatalf("alice %+v", r)
+	}
+	login("bob", "anilist", `{}`)
+	if r := login("alice", "anilist", `{"wait":true}`); !deref(r.Waiting) {
+		t.Errorf("alice not waiting %+v", r)
+	}
+
+	// unknown state, another tracker's: the code to paste, nobody logged in
+	for _, path := range []string{"/oauth/al/callback?code=good&state=nobody", "/oauth/mal/callback?code=good&state=anilist-alice-unguessable"} {
+		rec := callback("GET", path, "")
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "<code>good</code>") || rec.Header().Get("Referrer-Policy") != "no-referrer" {
+			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
+		}
+	}
+	if r := login("alice", "anilist", `{"wait":true}`); !deref(r.Waiting) {
+		t.Errorf("alice logged in by a wrong callback %+v", r)
+	}
+
+	// alice's state finishes alice's login only, once
+	rec := callback("GET", "/oauth/al/callback?code=good&state=anilist-alice-unguessable", "")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Logged in to AniList as alice-anilist") {
+		t.Errorf("callback %d %s", rec.Code, rec.Body)
+	}
+	if r := login("alice", "anilist", `{"wait":true}`); deref(r.Account) != "alice-anilist" {
+		t.Errorf("alice wait %+v", r)
+	}
+	if rec := callback("GET", "/oauth/al/callback?code=good&state=anilist-alice-unguessable", ""); rec.Code != http.StatusBadRequest || strings.Contains(rec.Body.String(), "<code>") {
+		t.Errorf("again %d %s", rec.Code, rec.Body)
+	}
+	if r := login("bob", "anilist", `{"wait":true}`); !deref(r.Waiting) {
+		t.Errorf("bob %+v", r)
+	}
+	// the paste still finishes
+	if r := login("bob", "anilist", `{"paste":"good"}`); deref(r.Account) != "bob-anilist" {
+		t.Errorf("bob paste %+v", r)
+	}
+
+	// AniList's implicit grant: the fragment comes back as a POST
+	login("dave", "anilist", `{}`)
+	if rec := callback("GET", "/oauth/al/callback", ""); !strings.Contains(rec.Body.String(), "method: 'POST'") {
+		t.Errorf("fragment page %s", rec.Body)
+	}
+	if rec := callback("POST", "/oauth/al/callback", "access_token=tok&state=anilist-dave-unguessable"); !strings.Contains(rec.Body.String(), "as dave-anilist") {
+		t.Errorf("implicit %d %s", rec.Code, rec.Body)
+	}
+
+	// an expired login's state
+	savedFor := trackerLoginFor
+	trackerLoginFor = 10 * time.Millisecond
+	t.Cleanup(func() { trackerLoginFor = savedFor })
+	login("carol", "myanimelist", `{}`)
+	rec = do(h, "POST", "/api/v1/me/accounts/myanimelist/login", `{"wait":true}`, "192.0.2.1:1", basic("carol", "a long password"), nil)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expired wait %d %s", rec.Code, rec.Body)
+	}
+	if rec := callback("GET", "/oauth/mal/callback?code=good&state=myanimelist-carol-unguessable", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("expired callback %d %s", rec.Code, rec.Body)
 	}
 }

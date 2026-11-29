@@ -184,7 +184,7 @@ export interface paths {
         put?: never;
         /**
          * Log into your account of a tracker
-         * @description AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. Kitsu: name and password (not kept).
+         * @description AniList and MyAnimeList: without paste it starts the login and answers its authorize url (open it, allow mangal); then send what the page ends on (AniList's code, or the address MyAnimeList sends you to) as paste. With wait it answers how the started login ended (account, or the error) once it does, waiting when it still runs after a while: ask again. A login ends by itself when the tracker comes back to the server (metadata.anilist.redirect / metadata.myanimelist.redirect = server, at serve.url). Kitsu: name and password (not kept).
          */
         post: operations["loginMyAccount"];
         delete?: never;
@@ -2082,10 +2082,10 @@ export interface components {
             /** @description a client secret is saved (it's never answered) */
             secret: boolean;
             /**
-             * @description AniList only, metadata.anilist.redirect (pin when the browser isn't on the server's machine)
+             * @description metadata.anilist.redirect / metadata.myanimelist.redirect (pin is AniList's only; server needs serve.url, the browser comes back to the server by itself)
              * @enum {string}
              */
-            redirect?: "local" | "pin";
+            redirect?: "local" | "pin" | "server";
             /** @description the redirect URL the client must be registered with */
             redirectUrl: string;
             /** @description where the client is registered */
@@ -2098,6 +2098,8 @@ export interface components {
         };
         TrackerLogin: {
             paste?: string;
+            /** @description wait for the started login to end (in the browser, or by a paste) */
+            wait?: boolean;
             name?: string;
             password?: string;
         };
@@ -2106,6 +2108,8 @@ export interface components {
             url?: string;
             /** @description the account logged in */
             account?: string;
+            /** @description the started login still runs (wait), ask again */
+            waiting?: boolean;
         };
         Permissions: {
             permissions: {
