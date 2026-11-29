@@ -137,7 +137,7 @@ function runNetwork() {
 
 <template>
   <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-    <h4 class="me-auto mb-0">Health</h4>
+    <span class="me-auto" />
     <div class="form-check form-switch mb-0">
       <input id="hall" v-model="all" class="form-check-input" type="checkbox" />
       <label class="form-check-label small" for="hall">dismissed too</label>

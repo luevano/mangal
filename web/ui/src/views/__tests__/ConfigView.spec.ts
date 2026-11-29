@@ -135,6 +135,24 @@ describe('ConfigView', () => {
     expect(writeText).toHaveBeenCalledWith('download.skip_if_exists')
   })
 
+  it('closes a section from its header, remembered in this browser', async () => {
+    localStorage.clear()
+    let { w } = await render(writer)
+    const toggle = () => w.find('[data-test="toggle-download"]')
+    const table = () => w.find('[data-test="section-download"] table')
+    expect(toggle().attributes('aria-expanded')).toBe('true')
+    await toggle().trigger('click')
+    expect(toggle().attributes('aria-expanded')).toBe('false')
+    expect(table().isVisible()).toBe(false)
+    expect(w.find('[data-test="section-log"] table').isVisible()).toBe(true)
+    w.unmount()
+    ;({ w } = await render(writer))
+    expect(toggle().attributes('aria-expanded')).toBe('false')
+    await toggle().trigger('click')
+    expect(table().isVisible()).toBe(true)
+    localStorage.clear()
+  })
+
   it('edits for an admin, read only for a writer and a reader', async () => {
     const { w, sent } = await render(admin)
     await w.find('[data-test="edit-download.skip_if_exists"]').trigger('change')

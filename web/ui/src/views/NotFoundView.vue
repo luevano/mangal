@@ -5,5 +5,6 @@ crumbs(() => [{ title: 'Not found' }])
 </script>
 
 <template>
+  <h4>Not found</h4>
   <p>Nothing here. <RouterLink :to="{ name: 'library' }">Library</RouterLink></p>
 </template>

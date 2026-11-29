@@ -182,7 +182,6 @@ async function copySecret() {
 
 <template>
   <template v-if="isAdmin">
-  <h4>Users</h4>
   <p class="small text-secondary">
     Who logs in (the web UI, OPDS readers). A new password ends the user's logins, new permissions apply to them at once. Also from the
     server: <code>mangal user</code>, the TUI's accounts screen.

@@ -72,7 +72,7 @@ function submitAdd() {
 
 <template>
   <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-    <h4 class="me-auto mb-0">Watches <small class="text-secondary fs-6">{{ watches.list.length }}</small></h4>
+    <span class="me-auto small text-secondary">{{ watches.list.length }} watches</span>
     <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'runs' }">Check runs</RouterLink>
     <button v-if="st.allows('POST /v1/watches')" class="btn btn-sm btn-outline-primary" @click="addOpen = true">Add</button>
     <button v-if="st.allows('POST /v1/check')" class="btn btn-sm btn-primary" :disabled="action.busy.value" @click="check([])">Check all</button>

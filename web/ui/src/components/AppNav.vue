@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import StatusBadge from './StatusBadge.vue'
 import NotificationBell from './NotificationBell.vue'
 import { useStatus, type Operation } from '@/stores/status'
@@ -23,20 +23,26 @@ const links: { name: string; title: string; icon: string; op?: Operation }[] = [
   // an admin's users and tokens, or your own tokens (the tokens permission)
   { name: 'users', title: 'Users', icon: 'bi-people', op: 'GET /v1/tokens' }
 ]
+// a page under a tab (a manga in the library, the check runs) keeps that tab selected
+const route = useRoute()
+const inTab = (name: string) => route.path === `/${name}` || route.path.startsWith(`/${name}/`)
 const shown = computed(() => links.filter((l) => !l.op || st.allows(l.op)))
+// the collapsed menu hides the tabs: the page's tab is named next to the brand
+const here = computed(() => shown.value.find((l) => inTab(l.name)))
 </script>
 
 <template>
-  <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
+  <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom app-tabs">
     <div class="container-fluid">
       <RouterLink class="navbar-brand" :to="{ name: 'library' }">mangal</RouterLink>
+      <span v-if="here" class="navbar-text d-lg-none me-auto" data-test="nav-here"><i class="bi me-1" :class="here.icon" />{{ here.title }}</span>
       <button class="navbar-toggler" type="button" aria-label="Menu" @click="open = !open">
         <span class="navbar-toggler-icon" />
       </button>
       <div class="collapse navbar-collapse" :class="{ show: open }">
         <ul class="navbar-nav me-auto">
           <li v-for="l in shown" :key="l.name" class="nav-item">
-            <RouterLink class="nav-link" active-class="active" :to="{ name: l.name }" :data-test="`nav-${l.name}`" @click="open = false">
+            <RouterLink class="nav-link" :class="{ active: inTab(l.name) }" :to="{ name: l.name }" :data-test="`nav-${l.name}`" @click="open = false">
               <i class="bi me-1" :class="l.icon" />{{ l.title }}
             </RouterLink>
           </li>

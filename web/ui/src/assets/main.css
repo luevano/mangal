@@ -57,3 +57,36 @@ body {
   vertical-align: -0.125em;
   flex-shrink: 0;
 }
+
+/* the nav's active entry is a tab joined to the page (it names the page, no heading repeats it) */
+.app-tabs .nav-link {
+  border: 1px solid transparent;
+  border-radius: var(--bs-border-radius);
+}
+.app-tabs .nav-link.active {
+  background: var(--bs-body-bg);
+  border-color: var(--bs-border-color);
+}
+@media (min-width: 992px) {
+  .app-tabs {
+    padding-bottom: 0;
+  }
+  .app-tabs .navbar-collapse {
+    align-self: stretch;
+    align-items: center;
+  }
+  .app-tabs .navbar-nav {
+    align-self: stretch;
+    align-items: flex-end;
+  }
+  .app-tabs .nav-link {
+    border-bottom: 0;
+    border-radius: var(--bs-border-radius) var(--bs-border-radius) 0 0;
+    margin-bottom: -1px;
+  }
+}
+
+/* the card tables' stripes: a visible step from the rows between, in both themes */
+.card > .table-striped {
+  --bs-table-striped-bg: var(--bs-secondary-bg);
+}

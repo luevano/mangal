@@ -72,7 +72,7 @@ function planAll(title: string, path: string, body: object = {}) {
 
 <template>
   <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-    <h4 class="me-auto mb-0">Library <small v-if="data" class="text-secondary fs-6">{{ data.total }}</small></h4>
+    <span class="me-auto small text-secondary"><template v-if="data">{{ data.total }} manga</template></span>
     <RouterLink v-if="st.allows('GET /v1/library/duplicates')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'duplicates' }">Duplicates</RouterLink>
     <RouterLink v-if="st.allows('GET /v1/library/trash')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'trash' }">Trash</RouterLink>
     <RouterLink v-if="st.allows('GET /v1/ops')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'ops' }">Operations</RouterLink>

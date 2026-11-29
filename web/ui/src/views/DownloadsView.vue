@@ -41,7 +41,7 @@ function clearQueue() {
 
 <template>
   <div class="d-flex align-items-center mb-2">
-    <h4 class="me-auto mb-0">Downloads <small class="text-secondary fs-6">{{ jobs.running }} running · {{ jobs.queued }} queued</small></h4>
+    <span class="me-auto small text-secondary">{{ jobs.running }} running · {{ jobs.queued }} queued</span>
     <RouterLink class="btn btn-sm btn-outline-secondary me-2" :to="{ name: 'jobs' }" data-test="to-jobs"><i class="bi bi-list-task me-1" />Jobs</RouterLink>
     <button v-if="st.allows('POST /v1/jobs/clear')" class="btn btn-sm btn-outline-danger" :disabled="!jobs.queued" @click="clearQueue">Clear the queue</button>
   </div>

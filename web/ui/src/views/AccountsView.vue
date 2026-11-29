@@ -147,12 +147,11 @@ const pasteHint: Record<string, string> = {
 </script>
 
 <template>
-  <h4>Accounts</h4>
-  <template v-if="st.allows('GET /v1/me/accounts')">
-    <h5>Your trackers</h5>
-    <p class="small text-secondary">Your reads sync to your own accounts (read.history.anilist, .kitsu, .myanimelist say which).</p>
-    <LoadState :loading="mine.loading.value && !mine.data.value" :error="mine.error.value" />
-    <table v-if="mine.data.value?.length" class="table table-sm align-middle" data-test="my-accounts">
+  <section v-if="st.allows('GET /v1/me/accounts')" class="card mb-4" data-test="section-trackers">
+    <h6 class="card-header mb-0">Your trackers</h6>
+    <p class="small text-secondary px-3 pt-2 mb-2">Your reads sync to your own accounts (read.history.anilist, .kitsu, .myanimelist say which).</p>
+    <LoadState class="mx-3" :loading="mine.loading.value && !mine.data.value" :error="mine.error.value" />
+    <table v-if="mine.data.value?.length" class="table table-sm table-striped align-middle mb-0" data-test="my-accounts">
       <thead><tr><th>Tracker</th><th>Account</th><th class="d-none d-md-table-cell">Expires</th><th /></tr></thead>
       <tbody>
         <tr v-for="t in mine.data.value" :key="t.source">
@@ -171,7 +170,7 @@ const pasteHint: Record<string, string> = {
       </tbody>
     </table>
 
-    <div v-if="loggingIn" class="card card-body mb-3" data-test="tracker-login">
+    <div v-if="loggingIn" class="card-body border-top" data-test="tracker-login">
       <template v-if="loggingIn === 'kitsu'">
         <div class="row g-2">
           <div class="col-12 col-md-5"><input v-model="name" class="form-control form-control-sm" placeholder="Kitsu email or name" autocomplete="username" /></div>
@@ -194,16 +193,16 @@ const pasteHint: Record<string, string> = {
       </template>
       <div class="mt-2"><button class="btn btn-sm btn-link px-0" @click="cancel">Cancel</button></div>
     </div>
-  </template>
+  </section>
 
-  <template v-if="st.allows('GET /v1/accounts/clients')">
-    <h5 class="mt-4">API clients</h5>
-    <p class="small text-secondary">
+  <section v-if="st.allows('GET /v1/accounts/clients')" class="card mb-4" data-test="section-clients">
+    <h6 class="card-header mb-0">API clients</h6>
+    <p class="small text-secondary px-3 pt-2 mb-2">
       Every user's AniList and MyAnimeList login goes through the server's API client: register your own at the tracker (none ships with mangal) and set it here. The client ID isn't secret, the
       secret is never shown again.
     </p>
-    <LoadState :loading="clients.loading.value && !clients.data.value" :error="clients.error.value" />
-    <table v-if="clients.data.value?.length" class="table table-sm align-middle" data-test="api-clients">
+    <LoadState class="mx-3" :loading="clients.loading.value && !clients.data.value" :error="clients.error.value" />
+    <table v-if="clients.data.value?.length" class="table table-sm align-middle mb-0" data-test="api-clients">
       <thead><tr><th>Tracker</th><th>Client</th><th /></tr></thead>
       <tbody>
         <template v-for="c in clients.data.value" :key="c.source">
@@ -261,13 +260,13 @@ const pasteHint: Record<string, string> = {
         </template>
       </tbody>
     </table>
-  </template>
+  </section>
 
-  <template v-if="st.allows('GET /v1/accounts')">
-    <h5 class="mt-4">The server's accounts</h5>
-    <p class="small text-secondary">As last checked (no request here). Logins happen in the TUI or the CLI (<code>mangal accounts</code>).<template v-if="st.allows('GET /v1/users')"> Who logs into mangal: <RouterLink :to="{ name: 'users' }">Users</RouterLink>.</template></p>
-    <LoadState :loading="server.loading.value && !server.data.value" :error="server.error.value" :empty="server.data.value && !server.data.value.length" empty-text="No accounts." />
-    <table v-if="server.data.value?.length" class="table table-sm">
+  <section v-if="st.allows('GET /v1/accounts')" class="card mb-4" data-test="section-server">
+    <h6 class="card-header mb-0">The server's accounts</h6>
+    <p class="small text-secondary px-3 pt-2 mb-2">As last checked (no request here). Logins happen in the TUI or the CLI (<code>mangal accounts</code>).<template v-if="st.allows('GET /v1/users')"> Who logs into mangal: <RouterLink :to="{ name: 'users' }">Users</RouterLink>.</template></p>
+    <LoadState class="mx-3" :loading="server.loading.value && !server.data.value" :error="server.error.value" :empty="server.data.value && !server.data.value.length" empty-text="No accounts." />
+    <table v-if="server.data.value?.length" class="table table-sm table-striped mb-0">
       <thead><tr><th>Service</th><th>Provider</th><th>User</th><th>Status</th><th class="d-none d-md-table-cell">Expires</th><th class="d-none d-md-table-cell">Checked</th></tr></thead>
       <tbody>
         <tr v-for="a in server.data.value" :key="a.service + (a.provider ?? '')">
@@ -283,5 +282,17 @@ const pasteHint: Record<string, string> = {
         </tr>
       </tbody>
     </table>
-  </template>
+  </section>
 </template>
+
+<style scoped>
+/* the tables run edge to edge in their card: their first and last cells line up with the header */
+.card > .table th:first-child,
+.card > .table td:first-child {
+  padding-left: 1rem;
+}
+.card > .table th:last-child,
+.card > .table td:last-child {
+  padding-right: 1rem;
+}
+</style>

@@ -41,9 +41,7 @@ const editing = ref<JobKind>()
 </script>
 
 <template>
-  <div class="d-flex align-items-center mb-3">
-    <h4 class="me-auto mb-0">Jobs <small class="text-secondary fs-6">the maintenance jobs; mangal serve runs their schedules</small></h4>
-  </div>
+  <p class="small text-secondary mb-2">The maintenance jobs; mangal serve runs their schedules.</p>
   <RouterLink :to="{ name: 'downloads' }" class="card mb-3 text-decoration-none" data-test="downloads-card">
     <div class="card-body py-2 d-flex align-items-center gap-2">
       <i class="bi bi-download" />

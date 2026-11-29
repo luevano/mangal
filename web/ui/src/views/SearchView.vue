@@ -36,6 +36,7 @@ function open(id: string, p = provider.value) {
 </script>
 
 <template>
+  <h4>Search</h4>
   <MultiSearch v-if="multi" storage-key="mangal.search.providers" :query="q" @search="(s) => router.replace({ query: { q: s } })" @pick="(p, m) => open(m.id, p)" />
   <template v-else>
   <form class="input-group mb-3" style="max-width: 32rem" @submit.prevent="submit">

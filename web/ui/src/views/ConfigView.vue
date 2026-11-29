@@ -39,6 +39,26 @@ const sections = computed(() => {
   return [...by.entries()].sort(([a], [b]) => a.localeCompare(b))
 })
 
+// the sections closed in this browser (all open by default, and without the storage)
+const closedKey = 'mangal.config.closed'
+function storedClosed(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(closedKey) ?? '[]')
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+const closed = reactive(new Set(storedClosed()))
+function toggle(s: string) {
+  if (!closed.delete(s)) closed.add(s)
+  try {
+    localStorage.setItem(closedKey, JSON.stringify([...closed]))
+  } catch {
+    // private mode: not remembered
+  }
+}
+
 // the key inside its section (image_format under download), the full one on hover and copy
 function shortKey(e: ConfigEntry, section: string): string {
   return e.key.startsWith(section + '.') ? e.key.slice(section.length + 1) : e.key
@@ -162,7 +182,6 @@ async function undo(c: ConfigChange) {
 </script>
 
 <template>
-  <h4>Config</h4>
   <p class="small text-secondary">
     Every setting of the server: <b>mangal.toml</b> ones are this server's machine,
     <b>database</b> ones are shared by every mangal using its data. Secrets are masked and set from
@@ -176,12 +195,31 @@ async function undo(c: ConfigChange) {
     placeholder="filter"
   />
   <LoadState :loading="loading && !data" :error="error" />
-  <section v-for="[s, entries] in sections" :key="s" class="card mb-4" :data-test="`section-${s}`">
-    <h6 class="card-header d-flex align-items-baseline gap-2 mb-0">
-      <span class="mono">{{ s }}</span>
-      <span class="small text-secondary fw-normal">{{ entries.length }}</span>
+  <section
+    v-for="([s, entries], i) in sections"
+    :key="s"
+    class="card mb-4"
+    :data-test="`section-${s}`"
+  >
+    <h6 class="card-header p-0 mb-0">
+      <button
+        type="button"
+        class="btn w-100 d-flex align-items-baseline gap-2 text-start fw-semibold px-3 py-2 border-0 rounded-0"
+        :aria-expanded="!closed.has(s)"
+        :aria-controls="`config-section-${i}`"
+        :data-test="`toggle-${s}`"
+        @click="toggle(s)"
+      >
+        <i class="bi small" :class="closed.has(s) ? 'bi-chevron-right' : 'bi-chevron-down'" />
+        <span class="mono">{{ s }}</span>
+        <span class="small text-secondary fw-normal">{{ entries.length }}</span>
+      </button>
     </h6>
-    <table class="table table-sm small align-middle mb-0">
+    <table
+      v-show="!closed.has(s)"
+      :id="`config-section-${i}`"
+      class="table table-sm table-striped small align-middle mb-0"
+    >
       <tbody>
         <tr v-for="e in entries" :key="e.key" :data-test="`key-${e.key}`">
           <td class="mono text-break ps-3" style="width: 25%" :title="e.key">

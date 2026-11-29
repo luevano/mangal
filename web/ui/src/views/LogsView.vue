@@ -65,7 +65,6 @@ const levelClass: Record<string, string> = { error: 'text-danger', warn: 'text-w
 </script>
 
 <template>
-  <h4>Logs</h4>
   <form class="row g-2 mb-2" @submit.prevent>
     <div class="col-6 col-md-2"><input v-model.lazy.trim="since" class="form-control form-control-sm" placeholder="since (30m, 7d)" title="since" /></div>
     <div class="col-6 col-md-2">

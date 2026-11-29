@@ -33,7 +33,7 @@ function clearAll() {
 
 <template>
   <div class="d-flex align-items-center mb-2">
-    <h4 class="me-auto mb-0">Read history</h4>
+    <span class="me-auto" />
     <button v-if="st.allows('POST /v1/history/clear')" class="btn btn-sm btn-outline-danger" :disabled="!data?.total" @click="clearAll">Clear all</button>
   </div>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.reads.length" empty-text="Nothing read yet." />

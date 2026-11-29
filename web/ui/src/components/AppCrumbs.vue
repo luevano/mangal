@@ -1,14 +1,18 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useCrumbs } from '@/stores/crumbs'
 const c = useCrumbs()
+// the last crumb is the page itself: its own heading shows it, the trail leads to its parents
+const parents = computed(() => c.list.slice(0, -1))
 </script>
 
 <template>
-  <nav v-if="c.list.length" aria-label="breadcrumb">
+  <h1 v-if="c.list.length" class="visually-hidden">{{ c.list[c.list.length - 1]!.title }}</h1>
+  <nav v-if="parents.length" aria-label="breadcrumb">
     <ol class="breadcrumb small mb-2" data-test="crumbs">
-      <li v-for="(cr, i) in c.list" :key="i" class="breadcrumb-item" :class="{ active: i === c.list.length - 1 }">
-        <RouterLink v-if="cr.to && i < c.list.length - 1" :to="cr.to">{{ cr.title }}</RouterLink>
+      <li v-for="(cr, i) in parents" :key="i" class="breadcrumb-item">
+        <RouterLink v-if="cr.to" :to="cr.to">{{ cr.title }}</RouterLink>
         <span v-else>{{ cr.title }}</span>
       </li>
     </ol>
