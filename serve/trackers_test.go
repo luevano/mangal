@@ -132,6 +132,9 @@ func TestAPIClients(t *testing.T) {
 		deref(l["myanimelist"].Redirect) != "server" || l["myanimelist"].RedirectUrl != "https://mangal.example/oauth/mal/callback" {
 		t.Errorf("server %+v", l)
 	}
+	if res := call(admin, "PUT", "/api/v1/config/serve.url", `{"value":""}`); res.StatusCode != http.StatusBadRequest {
+		t.Errorf("serve.url cleared while used %d", res.StatusCode)
+	}
 	if res := call(manager, "PUT", "/api/v1/config/serve.url", `{"value":"https://evil.example"}`); res.StatusCode != http.StatusForbidden {
 		t.Errorf("manager sets serve.url %d", res.StatusCode)
 	}

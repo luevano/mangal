@@ -290,6 +290,24 @@ func ValidateServeURL(s string) error {
 	return nil
 }
 
+// CheckServeURL refuses a value of key (as Parse returns it) that leaves a login's server
+// redirect without serve.url: a redirect set to server while serve.url is empty, or
+// serve.url cleared while a redirect is server.
+func CheckServeURL(key string, raw any) error {
+	redirects := []*entry[string, string]{Metadata.Anilist.Redirect, Metadata.MyAnimeList.Redirect}
+	if key == Serve.URL.Key && raw == "" {
+		for _, r := range redirects {
+			if r.Get() == "server" {
+				return fmt.Errorf("serve.url is used by %s = server: set that to local first", r.Key)
+			}
+		}
+	}
+	if raw == "server" && Serve.URL.Get() == "" && slices.ContainsFunc(redirects, func(r *entry[string, string]) bool { return r.Key == key }) {
+		return fmt.Errorf("%s = server needs serve.url: set it first to the address the server is reached at", key)
+	}
+	return nil
+}
+
 // ValidateWebhookURL checks a Discord webhook url, empty is fine (none).
 func ValidateWebhookURL(s string) error {
 	if s == "" {

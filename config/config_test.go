@@ -648,3 +648,29 @@ func TestServeURL(t *testing.T) {
 		t.Error("serve.url applies now, serve.port on restart")
 	}
 }
+
+// TestCheckServeURL: a server redirect needs serve.url, which can't be cleared while one uses it.
+func TestCheckServeURL(t *testing.T) {
+	t.Cleanup(func() { _ = Serve.URL.Set(""); _ = Metadata.MyAnimeList.Redirect.Set("local") })
+	if err := CheckServeURL("metadata.myanimelist.redirect", "server"); err == nil {
+		t.Error("server without serve.url accepted")
+	}
+	if err := Serve.URL.Set("https://mangal.example"); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckServeURL("metadata.myanimelist.redirect", "server"); err != nil {
+		t.Error(err)
+	}
+	if err := CheckServeURL("serve.url", ""); err != nil {
+		t.Errorf("no redirect uses it: %v", err)
+	}
+	if err := Metadata.MyAnimeList.Redirect.Set("server"); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckServeURL("serve.url", ""); err == nil || !strings.Contains(err.Error(), "metadata.myanimelist.redirect") {
+		t.Errorf("cleared while used: %v", err)
+	}
+	if err := CheckServeURL("serve.url", "https://other.example"); err != nil {
+		t.Error(err)
+	}
+}

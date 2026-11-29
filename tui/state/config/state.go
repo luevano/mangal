@@ -560,6 +560,10 @@ func (s *state) set(ctx context.Context, key string, value any) (cmd tea.Cmd, ok
 		s.err = errorText(key, err)
 		return nil, false
 	}
+	if err := mconfig.CheckServeURL(key, raw); err != nil {
+		s.err = errorText(key, err)
+		return nil, false
+	}
 	// in Update: viper isn't safe for concurrent use, and the screens read it to render
 	if err := mconfig.Set(key, raw); err != nil {
 		s.err = errorText(key, err)

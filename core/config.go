@@ -178,8 +178,8 @@ func (localConfig) Set(ctx context.Context, key string, value any) (ConfigEntry,
 	if err != nil {
 		return ConfigEntry{}, invalid("%s", err)
 	}
-	if (key == "metadata.anilist.redirect" || key == "metadata.myanimelist.redirect") && raw == "server" && config.Serve.URL.Get() == "" {
-		return ConfigEntry{}, invalid("%s = server needs serve.url: set it first to the address the server is reached at", key)
+	if err := config.CheckServeURL(key, raw); err != nil {
+		return ConfigEntry{}, invalid("%s", err)
 	}
 	if config.StoredIn(key) == config.StoredFile {
 		if err := config.CreateFile(); err != nil {
@@ -243,6 +243,11 @@ func (localConfig) Undo(ctx context.Context, id int64) (ConfigEntry, error) {
 		old, _ = config.Default(change.Key)
 	} else if err := json.Unmarshal([]byte(*change.Old), &old); err != nil {
 		return ConfigEntry{}, fmt.Errorf("settings change %d: %w", id, err)
+	}
+	if raw, err := config.Parse(change.Key, old); err == nil {
+		if err := config.CheckServeURL(change.Key, raw); err != nil {
+			return ConfigEntry{}, invalid("%s", err)
+		}
 	}
 	if err := config.WriteKeyBy(change.Key, old, fmt.Sprintf("%s (undo of change %d)", whoOf(ctx), id)); err != nil {
 		return ConfigEntry{}, err
