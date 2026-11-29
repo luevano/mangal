@@ -247,15 +247,27 @@ func TrackerSource(source metadata.IDSource) string {
 }
 
 // TrackerLogin logs the token's user into the tracker: AniList and MyAnimeList without
-// Paste answer the address to open, then Paste is what the page ends on; Kitsu takes Name
-// and Password (not kept).
-func (c *Client) TrackerLogin(ctx context.Context, source string, login apiv1.TrackerLogin) (authorize string, err error) {
+// Paste answer the address to open (Url), then Paste is what the page ends on, or Wait
+// how the login ended (Account, Waiting while it runs); Kitsu takes Name and Password
+// (not kept).
+func (c *Client) TrackerLogin(ctx context.Context, source string, login apiv1.TrackerLogin) (apiv1.TrackerLoginResponse, error) {
 	r, err := c.API.LoginMyAccountWithResponse(ctx, apiv1.LoginMyAccountParamsSource(source), login)
 	if err != nil {
-		return "", fmt.Errorf("mangal serve: %w", err)
+		return apiv1.TrackerLoginResponse{}, fmt.Errorf("mangal serve: %w", err)
 	}
 	answered, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
-	return deref(answered.Url), err
+	return apiv1.TrackerLoginResponse(answered), err
+}
+
+// TrackerWait waits for the user's started login of the tracker to end (in the browser,
+// through the server's callback, or a paste) and is the account logged in.
+func (c *Client) TrackerWait(ctx context.Context, source string) (string, error) {
+	for {
+		r, err := c.TrackerLogin(ctx, source, apiv1.TrackerLogin{Wait: new(true)})
+		if err != nil || !deref(r.Waiting) {
+			return deref(r.Account), err
+		}
+	}
 }
 
 // TrackerLogout logs the token's user out of the tracker.
@@ -279,7 +291,7 @@ func (a remoteAccounts) APIClients(ctx context.Context) ([]core.APIClient, error
 	out := make([]core.APIClient, len(list))
 	for i, c := range list {
 		out[i] = core.APIClient{Source: string(c.Source), Name: c.Name, ID: deref(c.Id), Secret: c.Secret,
-			Pin: deref(c.Redirect) == apiv1.APIClientRedirectPin, RedirectURL: c.RedirectUrl, RegisterURL: c.RegisterUrl}
+			Pin: deref(c.Redirect) == apiv1.APIClientRedirectPin, Redirect: string(deref(c.Redirect)), RedirectURL: c.RedirectUrl, RegisterURL: c.RegisterUrl}
 	}
 	return out, nil
 }

@@ -12,18 +12,26 @@ import (
 	"github.com/luevano/mangal/v5/tui/model/huhform"
 	"github.com/luevano/mangal/v5/tui/util"
 	"github.com/luevano/mangal/v5/web/apiv1"
+	"github.com/samber/lo"
 	"github.com/skratchdot/open-golang/open"
 )
 
 // A remote TUI logs its user into their trackers on the server, as the web UI: AniList and
-// MyAnimeList answer an address to open, what its page ends on is pasted; Kitsu takes a
-// name and password. The other accounts are set on the server's machine.
+// MyAnimeList answer an address to open, what its page ends on is pasted (or the login ends
+// by itself through the server's callback, waited for); Kitsu takes a name and password. The other accounts are set on the server's machine.
 
 // trackerStartedMsg is a login started, waiting for its paste.
 type trackerStartedMsg struct{ source, url string }
 
 // trackerDoneMsg reloads the accounts and says what changed.
 type trackerDoneMsg struct{ notice string }
+
+// trackerWaitMsg is how a wait for a started login answered: the account when it ended
+// (in the browser), nothing while it runs.
+type trackerWaitMsg struct {
+	source, account string
+	err             error
+}
 
 // apiClientMsg is the server's API client of a tracker, its form opens.
 type apiClientMsg core.APIClient
@@ -94,9 +102,18 @@ func (s *state) trackerLogin(ctx context.Context, r *base.Remote, entry core.Acc
 		return s.openForm(formTrackerPassword, name, password)
 	}
 	return base.Load(ctx, "Starting the login", func(ctx context.Context) (trackerStartedMsg, error) {
-		url, err := r.Client.TrackerLogin(ctx, source, apiv1.TrackerLogin{})
-		return trackerStartedMsg{source: source, url: url}, err
+		started, err := r.Client.TrackerLogin(ctx, source, apiv1.TrackerLogin{})
+		return trackerStartedMsg{source: source, url: lo.FromPtr(started.Url)}, err
 	}, func(m trackerStartedMsg) tea.Msg { return m })
+}
+
+// trackerWait waits once for the started login (a long request), the paste form stays.
+func trackerWait(ctx context.Context, source string) tea.Cmd {
+	rc := base.CurrentRemote.Client
+	return func() tea.Msg {
+		r, err := rc.TrackerLogin(ctx, source, apiv1.TrackerLogin{Wait: new(true)})
+		return trackerWaitMsg{source: source, account: lo.FromPtr(r.Account), err: err}
+	}
 }
 
 func (s *state) trackerLoginCmd(ctx context.Context, source string, login apiv1.TrackerLogin) tea.Cmd {
@@ -125,7 +142,20 @@ func (s *state) updateTracker(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) 
 			// the address is on the screen and copied if no browser opens
 			_ = open.Start(msg.url)
 			return base.NotificationMsg{Message: util.CopyNotice(msg.url, "Copied the login address")}
-		}), true
+		}, trackerWait(ctx, msg.source)), true
+	case trackerWaitMsg:
+		// the paste form was left or sent: its own answer says how it went
+		if s.formKind != formTrackerPaste || s.target != msg.source {
+			return nil, true
+		}
+		if msg.err == nil && msg.account == "" {
+			return trackerWait(ctx, msg.source), true
+		}
+		s.formKind, s.inputting = formNone, false
+		if msg.err != nil {
+			return func() tea.Msg { return msg.err }, true
+		}
+		return func() tea.Msg { return trackerDoneMsg{notice: "Logged in as " + msg.account} }, true
 	case apiClientMsg:
 		s.target, s.loginURL = msg.Source, "register it at "+msg.RegisterURL+" with the redirect URL "+msg.RedirectURL
 		hint := "(optional)"
