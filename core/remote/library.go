@@ -85,7 +85,7 @@ func (l remoteLibrary) Manga(ctx context.Context, id int64) (storage.Manga, erro
 }
 
 func (l remoteLibrary) MangaBySource(ctx context.Context, provider, mangaID string) (storage.Manga, bool, error) {
-	mangas, err := l.list(ctx, &apiv1.ListLibraryMangasParams{Provider: &provider})
+	mangas, err := l.list(ctx, &apiv1.ListLibraryMangasParams{Provider: &[]string{provider}})
 	if err != nil {
 		return storage.Manga{}, false, err
 	}

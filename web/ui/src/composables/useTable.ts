@@ -10,14 +10,20 @@ export interface Column<T> {
   filter?: (r: T) => string | string[] | null | undefined
   // a filter value as shown (a provider's name for its id)
   label?: (v: string) => string
+  // every value it can have, for a table the server filters (its rows are a page)
+  all?: () => string[] | undefined
 }
 
 export interface Table<T> {
   rows: Ref<T[]>
   cols: Record<string, Column<T>>
   sorted: Ref<{ col: string; desc: boolean } | undefined>
+  // what the server sorts and filters by: sort=-col, each column's hidden values (none: undefined)
+  server: Ref<{ sort?: string; hide: Record<string, string[] | undefined> }>
+  // a column filter hides something
+  filtering: Ref<boolean>
   toggleSort(col: string): void
-  values(col: string): { value: string; count: number }[]
+  values(col: string): { value: string; count?: number }[]
   hidden(col: string): string[]
   setHidden(col: string, values: string[]): void
 }
@@ -46,8 +52,9 @@ function valuesOf<T>(c: Column<T>, r: T): string[] {
 // useTable sorts a list by a column (a header click, again to invert) and filters it by the
 // values of its columns (a checkbox per value present, Excel's way), in the browser; the state
 // is in the route's query (sort=-col, hide.col=value per hidden value; a prefix tells two tables
-// apart), so a reload or a shared link keeps it.
-export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Column<T>>, prefix = ''): Table<T> {
+// apart), so a reload or a shared link keeps it. With server, the server sorts and filters (the
+// view sends server's params): the rows are the list as it is.
+export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Column<T>>, prefix = '', server = false): Table<T> {
   const route = useRoute()
   const router = useRouter()
   const sortKey = `${prefix}sort`
@@ -92,17 +99,32 @@ export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Co
     return (list_.value ?? []).filter((r) => hides.every((h) => valuesOf(h.c, r).some((v) => !h.hide.has(v))))
   }
 
-  function values(col: string) {
+  function values(col: string): { value: string; count?: number }[] {
     const c = cols[col]
     if (!c?.filter) return []
+    const byLabel = (a: { value: string }, b: { value: string }) => compare(c.label?.(a.value) ?? a.value, c.label?.(b.value) ?? b.value)
+    if (server) {
+      // the page's counts aren't the list's: none shown
+      const vs = new Set([...(c.all?.() ?? []), ...(list_.value ?? []).flatMap((r) => valuesOf(c, r)), ...hidden(col)])
+      return [...vs].map((value) => ({ value })).sort(byLabel)
+    }
     const counts = new Map<string, number>()
     for (const r of passing(col)) for (const v of new Set(valuesOf(c, r))) counts.set(v, (counts.get(v) ?? 0) + 1)
     // a hidden value stays listed (to tick it back) even when nothing else has it
     for (const v of hidden(col)) if (!counts.has(v)) counts.set(v, 0)
-    return [...counts.entries()].map(([value, count]) => ({ value, count })).sort((a, b) => compare(c.label?.(a.value) ?? a.value, c.label?.(b.value) ?? b.value))
+    return [...counts.entries()].map(([value, count]) => ({ value, count })).sort(byLabel)
   }
 
+  const serverParams = computed(() => {
+    const s = sorted.value
+    const hide: Record<string, string[] | undefined> = {}
+    for (const c of Object.keys(cols)) if (cols[c]!.filter) hide[c] = hidden(c).length ? hidden(c) : undefined
+    return { sort: s && `${s.desc ? '-' : ''}${s.col}`, hide }
+  })
+  const filtering = computed(() => Object.values(serverParams.value.hide).some((h) => h))
+
   const rows = computed(() => {
+    if (server) return list_.value ?? []
     const out = passing()
     const s = sorted.value
     if (!s) return out
@@ -118,5 +140,5 @@ export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Co
       .map((x) => x.r)
   })
 
-  return { rows, cols, sorted, toggleSort, values, hidden, setHidden }
+  return { rows, cols, sorted, server: serverParams, filtering, toggleSort, values, hidden, setHidden }
 }

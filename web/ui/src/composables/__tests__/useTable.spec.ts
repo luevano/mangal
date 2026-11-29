@@ -79,4 +79,18 @@ describe('useTable', () => {
     expect(route.query).toEqual({ other: 'x' })
     expect(t.rows.value).toHaveLength(3)
   })
+
+  it('leaves the sorting and filtering to the server: its params, every value it can have', () => {
+    route.query = {}
+    const t = useTable(list, { title: { sort: (w) => w.title }, sources: { filter: (w) => w.sources, all: () => ['mangadex', 'weebcentral'] } }, '', true)
+    expect(t.server.value).toEqual({ sort: undefined, hide: { sources: undefined } })
+    t.toggleSort('title')
+    t.toggleSort('title')
+    t.setHidden('sources', ['gone'])
+    expect(t.server.value).toEqual({ sort: '-title', hide: { sources: ['gone'] } })
+    expect(t.filtering.value).toBe(true)
+    // the rows as the server sent them, the values without the page's counts
+    expect(t.rows.value.map((w) => w.title)).toEqual(['b 10', 'b 9', 'A'])
+    expect(t.values('sources')).toEqual([{ value: 'gone' }, { value: 'mangadex' }, { value: 'mangapill' }, { value: 'weebcentral' }, { value: '' }])
+  })
 })

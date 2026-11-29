@@ -2382,6 +2382,8 @@ export interface components {
             /** @description how many match, before limit and offset */
             total: number;
             mangas: components["schemas"]["LibraryManga"][];
+            /** @description the providers of every manga's sources, before the filters (empty for a manga without one), for a provider filter to pick from */
+            providers: string[];
             /** @description the ids of the mangas (of all, not only this page) whose folder is gone, with missing=true */
             missing?: number[];
         };
@@ -2990,6 +2992,8 @@ export interface components {
         ReadList: {
             total: number;
             reads: components["schemas"]["Read"][];
+            /** @description the providers of the reads (of the manga_id), before the provider filters, for one to pick from */
+            providers: string[];
         };
         ChapterPages: {
             /** @description the chapter's format, libmangal's (CBZ, ZIP, EPUB, TAR, TARGZ, Images, PDF), ONLINE for a provider's */
@@ -3916,8 +3920,14 @@ export interface operations {
                 q?: string;
                 /** @description publication status (finished, releasing, hiatus, cancelled, not_yet_released; unknown for none) */
                 status?: string;
-                /** @description only the mangas with a source of this provider */
-                provider?: string;
+                /** @description only the mangas with a source of this provider (an empty one for none), several for any of them */
+                provider?: string[];
+                /** @description not the mangas of these statuses (as status), the web tables' column filter */
+                hide_status?: string[];
+                /** @description not the mangas whose sources are all of these providers (an empty one for none), the web tables' column filter */
+                hide_provider?: string[];
+                /** @description the column the list is sorted by (by title by default), a leading - for descending; the ones without one go last */
+                sort?: "title" | "-title" | "chapters" | "-chapters" | "status" | "-status";
                 /** @description only the mangas sharing a metadata id with another */
                 duplicates?: boolean;
                 /** @description only the watched mangas (true) or the others (false) */
@@ -5694,10 +5704,14 @@ export interface operations {
     listHistory: {
         parameters: {
             query?: {
-                /** @description a provider id */
-                provider?: components["parameters"]["ProviderParam"];
+                /** @description a provider id, several for any of them */
+                provider?: string[];
                 /** @description a provider's manga id (with provider) */
                 manga_id?: components["parameters"]["MangaIDParam"];
+                /** @description not the reads of these providers, the web tables' column filter */
+                hide_provider?: string[];
+                /** @description the column the reads are sorted by (last read first by default), a leading - for descending */
+                sort?: "manga" | "-manga" | "chapter" | "-chapter" | "provider" | "-provider" | "times" | "-times" | "last" | "-last";
                 /** @description at most this many (0 for all) */
                 limit?: components["parameters"]["LimitParam"];
                 /** @description skip this many first */

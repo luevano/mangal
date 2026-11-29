@@ -1,8 +1,10 @@
 package serve
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,6 +16,7 @@ import (
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiv1"
+	"github.com/maruel/natural"
 )
 
 func toAPILibraryManga(m storage.Manga, watched bool) apiv1.LibraryManga {
@@ -104,14 +107,23 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 	}
 	q := strings.ToLower(deref(p.Q))
 	var list []apiv1.LibraryManga
+	providers := map[string]bool{}
 	for _, m := range mangas {
 		_, isWatched := watched[m.ID]
+		provs := sourceProviders(m)
+		for _, s := range provs {
+			providers[s] = true
+		}
 		switch {
 		case q != "" && !mangaMatches(m, q):
 			continue
 		case p.Status != nil && !statusMatches(m.Status, *p.Status):
 			continue
-		case deref(p.Provider) != "" && !hasSource(m, *p.Provider):
+		case p.HideStatus != nil && slices.ContainsFunc(*p.HideStatus, func(s string) bool { return statusMatches(m.Status, s) }):
+			continue
+		case p.Provider != nil && !slices.ContainsFunc(provs, func(s string) bool { return slices.Contains(*p.Provider, s) }):
+			continue
+		case p.HideProvider != nil && !slices.ContainsFunc(provs, func(s string) bool { return !slices.Contains(*p.HideProvider, s) }):
 			continue
 		case deref(p.Duplicates) && !duplicates[m.ID]:
 			continue
@@ -120,7 +132,16 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 		}
 		list = append(list, toAPILibraryManga(m, isWatched))
 	}
-	out := apiv1.ListLibraryMangas200JSONResponse{Total: len(list), Mangas: orEmpty(page(list, p.Limit, p.Offset))}
+	err = sortBy(list, string(deref(p.Sort)), map[string]sortCol[apiv1.LibraryManga]{
+		"title":    textCol(func(m apiv1.LibraryManga) string { return m.Title }),
+		"chapters": numCol(func(m apiv1.LibraryManga) int { return m.Chapters }),
+		"status":   textCol(func(m apiv1.LibraryManga) string { return deref(m.Status) }),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := apiv1.ListLibraryMangas200JSONResponse{Total: len(list), Mangas: orEmpty(page(list, p.Limit, p.Offset)),
+		Providers: slices.Sorted(maps.Keys(providers))}
 	if deref(p.Missing) {
 		out.Missing = &ml.Missing
 	}
@@ -146,13 +167,62 @@ func statusMatches(status, want string) bool {
 	return strings.EqualFold(status, want)
 }
 
-func hasSource(m storage.Manga, provider string) bool {
-	for _, s := range m.Sources {
-		if s.Provider == provider {
-			return true
-		}
+// sourceProviders are the providers of m's sources, an empty one when it has none.
+func sourceProviders(m storage.Manga) []string {
+	if len(m.Sources) == 0 {
+		return []string{""}
 	}
-	return false
+	provs := make([]string, len(m.Sources))
+	for i, s := range m.Sources {
+		provs[i] = s.Provider
+	}
+	return provs
+}
+
+// sortCol is a column a list sorts by: cmp orders two rows, empty ones go last both ways.
+type sortCol[T any] struct {
+	cmp   func(a, b T) int
+	empty func(T) bool
+}
+
+// textCol sorts by text as the web tables do: any case, the numbers in it as numbers.
+func textCol[T any](f func(T) string) sortCol[T] {
+	return sortCol[T]{
+		cmp:   func(a, b T) int { return natural.Compare(strings.ToLower(f(a)), strings.ToLower(f(b))) },
+		empty: func(r T) bool { return f(r) == "" },
+	}
+}
+
+func numCol[T any, N cmp.Ordered](f func(T) N) sortCol[T] {
+	return sortCol[T]{cmp: func(a, b T) int { return cmp.Compare(f(a), f(b)) }}
+}
+
+// sortBy sorts list by a sort parameter: a column of cols, a leading - for descending;
+// rows alike keep their order, none keeps the list's.
+func sortBy[T any](list []T, sort string, cols map[string]sortCol[T]) error {
+	if sort == "" {
+		return nil
+	}
+	desc := strings.HasPrefix(sort, "-")
+	c, ok := cols[strings.TrimPrefix(sort, "-")]
+	if !ok {
+		return badRequest("can't sort by %q", sort)
+	}
+	slices.SortStableFunc(list, func(a, b T) int {
+		if c.empty != nil {
+			if ea, eb := c.empty(a), c.empty(b); ea != eb {
+				if ea {
+					return 1
+				}
+				return -1
+			}
+		}
+		if desc {
+			return c.cmp(b, a)
+		}
+		return c.cmp(a, b)
+	})
+	return nil
 }
 
 // GetLibraryManga implements apiv1.StrictServerInterface.

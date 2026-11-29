@@ -56,7 +56,7 @@ function blur(e: FocusEvent) {
         <label v-for="v in values" :key="v.value" class="form-check d-flex gap-2 mb-0 small">
           <input class="form-check-input" type="checkbox" :checked="!hidden.has(v.value)" :data-test="`filter-value-${v.value}`" @change="tick(v.value, ($event.target as HTMLInputElement).checked)" />
           <span class="form-check-label me-auto">{{ label(v.value) }}</span>
-          <span class="text-secondary">{{ v.count }}</span>
+          <span v-if="v.count !== undefined" class="text-secondary">{{ v.count }}</span>
         </label>
       </div>
     </span>

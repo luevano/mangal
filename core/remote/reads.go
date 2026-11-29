@@ -40,7 +40,11 @@ func (c *Client) Ops(ctx context.Context, limit int) ([]storage.Op, error) {
 // History is the token's user's read chapters on the server (of the provider, of its
 // manga when mangaID is set), last read first.
 func (c *Client) History(ctx context.Context, provider, mangaID string) ([]storage.Read, error) {
-	r, err := c.API.ListHistoryWithResponse(ctx, &apiv1.ListHistoryParams{Provider: opt(provider), MangaId: opt(mangaID)})
+	params := &apiv1.ListHistoryParams{MangaId: opt(mangaID)}
+	if provider != "" {
+		params.Provider = &[]string{provider}
+	}
+	r, err := c.API.ListHistoryWithResponse(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("mangal serve: %w", err)
 	}

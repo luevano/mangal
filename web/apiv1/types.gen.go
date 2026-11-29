@@ -211,6 +211,78 @@ func (e TrackerAccountLogin) Valid() bool {
 	}
 }
 
+// Defines values for ListHistoryParamsSort.
+const (
+	ListHistoryParamsSortChapter       ListHistoryParamsSort = "chapter"
+	ListHistoryParamsSortLast          ListHistoryParamsSort = "last"
+	ListHistoryParamsSortManga         ListHistoryParamsSort = "manga"
+	ListHistoryParamsSortMinusChapter  ListHistoryParamsSort = "-chapter"
+	ListHistoryParamsSortMinusLast     ListHistoryParamsSort = "-last"
+	ListHistoryParamsSortMinusManga    ListHistoryParamsSort = "-manga"
+	ListHistoryParamsSortMinusProvider ListHistoryParamsSort = "-provider"
+	ListHistoryParamsSortMinusTimes    ListHistoryParamsSort = "-times"
+	ListHistoryParamsSortProvider      ListHistoryParamsSort = "provider"
+	ListHistoryParamsSortTimes         ListHistoryParamsSort = "times"
+)
+
+// Valid indicates whether the value is a known member of the ListHistoryParamsSort enum.
+func (e ListHistoryParamsSort) Valid() bool {
+	switch e {
+	case ListHistoryParamsSortChapter:
+		return true
+	case ListHistoryParamsSortLast:
+		return true
+	case ListHistoryParamsSortManga:
+		return true
+	case ListHistoryParamsSortMinusChapter:
+		return true
+	case ListHistoryParamsSortMinusLast:
+		return true
+	case ListHistoryParamsSortMinusManga:
+		return true
+	case ListHistoryParamsSortMinusProvider:
+		return true
+	case ListHistoryParamsSortMinusTimes:
+		return true
+	case ListHistoryParamsSortProvider:
+		return true
+	case ListHistoryParamsSortTimes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListLibraryMangasParamsSort.
+const (
+	ListLibraryMangasParamsSortChapters      ListLibraryMangasParamsSort = "chapters"
+	ListLibraryMangasParamsSortMinusChapters ListLibraryMangasParamsSort = "-chapters"
+	ListLibraryMangasParamsSortMinusStatus   ListLibraryMangasParamsSort = "-status"
+	ListLibraryMangasParamsSortMinusTitle    ListLibraryMangasParamsSort = "-title"
+	ListLibraryMangasParamsSortStatus        ListLibraryMangasParamsSort = "status"
+	ListLibraryMangasParamsSortTitle         ListLibraryMangasParamsSort = "title"
+)
+
+// Valid indicates whether the value is a known member of the ListLibraryMangasParamsSort enum.
+func (e ListLibraryMangasParamsSort) Valid() bool {
+	switch e {
+	case ListLibraryMangasParamsSortChapters:
+		return true
+	case ListLibraryMangasParamsSortMinusChapters:
+		return true
+	case ListLibraryMangasParamsSortMinusStatus:
+		return true
+	case ListLibraryMangasParamsSortMinusTitle:
+		return true
+	case ListLibraryMangasParamsSortStatus:
+		return true
+	case ListLibraryMangasParamsSortTitle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginMyAccountParamsSource.
 const (
 	LoginMyAccountParamsSourceAnilist     LoginMyAccountParamsSource = "anilist"
@@ -1012,6 +1084,9 @@ type LibraryMangaList struct {
 	// Missing the ids of the mangas (of all, not only this page) whose folder is gone, with missing=true
 	Missing *[]int64 `json:"missing,omitempty"`
 
+	// Providers the providers of every manga's sources, before the filters (empty for a manga without one), for a provider filter to pick from
+	Providers []string `json:"providers"`
+
 	// Total how many match, before limit and offset
 	Total int `json:"total"`
 }
@@ -1387,8 +1462,10 @@ type Read struct {
 
 // ReadList defines model for ReadList.
 type ReadList struct {
-	Reads []Read `json:"reads"`
-	Total int    `json:"total"`
+	// Providers the providers of the reads (of the manga_id), before the provider filters, for one to pick from
+	Providers []string `json:"providers"`
+	Reads     []Read   `json:"reads"`
+	Total     int      `json:"total"`
 }
 
 // ReadRequest a chapter of a provider's manga, or of a library manga (a scanned folder without a source has no manga_id; it's synced, not in the history)
@@ -1803,11 +1880,17 @@ type FixHealthFindingParams struct {
 
 // ListHistoryParams defines parameters for ListHistory.
 type ListHistoryParams struct {
-	// Provider a provider id
-	Provider *ProviderParam `form:"provider,omitempty" json:"provider,omitempty"`
+	// Provider a provider id, several for any of them
+	Provider *[]string `form:"provider,omitempty" json:"provider,omitempty"`
 
 	// MangaId a provider's manga id (with provider)
 	MangaId *MangaIDParam `form:"manga_id,omitempty" json:"manga_id,omitempty"`
+
+	// HideProvider not the reads of these providers, the web tables' column filter
+	HideProvider *[]string `form:"hide_provider,omitempty" json:"hide_provider,omitempty"`
+
+	// Sort the column the reads are sorted by (last read first by default), a leading - for descending
+	Sort *ListHistoryParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Limit at most this many (0 for all)
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1815,6 +1898,9 @@ type ListHistoryParams struct {
 	// Offset skip this many first
 	Offset *OffsetParam `form:"offset,omitempty" json:"offset,omitempty"`
 }
+
+// ListHistoryParamsSort defines parameters for ListHistory.
+type ListHistoryParamsSort string
 
 // ClearHistoryParams defines parameters for ClearHistory.
 type ClearHistoryParams struct {
@@ -1875,8 +1961,17 @@ type ListLibraryMangasParams struct {
 	// Status publication status (finished, releasing, hiatus, cancelled, not_yet_released; unknown for none)
 	Status *string `form:"status,omitempty" json:"status,omitempty"`
 
-	// Provider only the mangas with a source of this provider
-	Provider *string `form:"provider,omitempty" json:"provider,omitempty"`
+	// Provider only the mangas with a source of this provider (an empty one for none), several for any of them
+	Provider *[]string `form:"provider,omitempty" json:"provider,omitempty"`
+
+	// HideStatus not the mangas of these statuses (as status), the web tables' column filter
+	HideStatus *[]string `form:"hide_status,omitempty" json:"hide_status,omitempty"`
+
+	// HideProvider not the mangas whose sources are all of these providers (an empty one for none), the web tables' column filter
+	HideProvider *[]string `form:"hide_provider,omitempty" json:"hide_provider,omitempty"`
+
+	// Sort the column the list is sorted by (by title by default), a leading - for descending; the ones without one go last
+	Sort *ListLibraryMangasParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Duplicates only the mangas sharing a metadata id with another
 	Duplicates *bool `form:"duplicates,omitempty" json:"duplicates,omitempty"`
@@ -1893,6 +1988,9 @@ type ListLibraryMangasParams struct {
 	// Offset skip this many first
 	Offset *OffsetParam `form:"offset,omitempty" json:"offset,omitempty"`
 }
+
+// ListLibraryMangasParamsSort defines parameters for ListLibraryMangas.
+type ListLibraryMangasParamsSort string
 
 // GetChapterFileParams defines parameters for GetChapterFile.
 type GetChapterFileParams struct {

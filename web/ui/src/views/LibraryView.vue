@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
+import type { operations } from '@/api/mangal'
+import type { LibraryManga } from '@/api/schemas'
 import { coverURL } from '@/api/urls'
 import LoadState from '@/components/LoadState.vue'
 import MetaIDs from '@/components/MetaIDs.vue'
@@ -10,7 +12,7 @@ import SiteIcon from '@/components/SiteIcon.vue'
 import SortTh from '@/components/SortTh.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
-import { useTable } from '@/composables/useTable'
+import { useTable, type Table } from '@/composables/useTable'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -53,29 +55,37 @@ watch(filters, (f) => {
   router.replace({ query })
 })
 
-const { data, loading, error } = useLoad(
-  () => ok(client.GET('/v1/library/mangas', { params: { query: filters.value } })),
-  [filters, () => changes.version, () => jobs.finished]
-)
 const providers = useLoad(() => ok(client.GET('/v1/providers')))
 const providerName = (id: string) => providers.data.value?.find((p) => p.id === id)?.name ?? id
+const statuses = ['releasing', 'finished', 'hiatus', 'cancelled', 'not_yet_released', 'unknown']
 
-// the server pages the library: the columns sort and filter the page loaded
-const table = useTable(
+// the server sorts and filters the whole library by the columns, and pages it
+const table: Table<LibraryManga> = useTable(
   computed(() => data.value?.mangas),
   {
     title: { sort: (m) => m.title },
     chapters: { sort: (m) => m.chapters },
-    status: { sort: (m) => m.status, filter: (m) => m.status },
-    sources: { filter: (m) => m.sources?.map((s) => s.provider), label: providerName }
-  }
+    status: { sort: (m) => m.status, filter: (m) => m.status ?? 'unknown', all: () => statuses },
+    sources: { filter: (m) => m.sources?.map((s) => s.provider), label: providerName, all: () => data.value?.providers }
+  },
+  '',
+  true
+)
+type LibrarySort = NonNullable<operations['listLibraryMangas']['parameters']['query']>['sort']
+const params = computed(() => {
+  const { sort, hide } = table.server.value
+  return { ...filters.value, provider: provider.value ? [provider.value] : undefined, sort: sort as LibrarySort, hide_status: hide.status, hide_provider: hide.sources }
+})
+watch(() => JSON.stringify(table.server.value), () => (offset.value = 0))
+
+const { data, loading, error } = useLoad(
+  () => ok(client.GET('/v1/library/mangas', { params: { query: params.value } })),
+  [params, () => changes.version, () => jobs.finished]
 )
 
 function setFilter() {
   offset.value = 0
 }
-
-const statuses = ['releasing', 'finished', 'hiatus', 'cancelled', 'not_yet_released', 'unknown']
 
 function scan() {
   action.run(() => ok(client.POST('/v1/library/scan', { body: { statuses: true } })), (j) => `Scan queued (job ${j.id})`)
@@ -134,7 +144,7 @@ function planAll(title: string, path: string, body: object = {}) {
 
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.mangas.length" empty-text="No mangas match." />
 
-  <table v-if="data?.mangas.length" class="table table-sm table-hover" data-test="library-table">
+  <table v-if="data?.mangas.length || table.filtering.value" class="table table-sm table-hover" data-test="library-table">
     <thead>
       <tr>
         <th style="width: 56px"></th>

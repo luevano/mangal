@@ -468,9 +468,31 @@ paths:
             type: string
         - name: provider
           in: query
-          description: only the mangas with a source of this provider
+          description: only the mangas with a source of this provider (an empty one for none), several for any of them
+          schema:
+            type: array
+            items:
+              type: string
+        - name: hide_status
+          in: query
+          description: not the mangas of these statuses (as status), the web tables' column filter
+          schema:
+            type: array
+            items:
+              type: string
+        - name: hide_provider
+          in: query
+          description: not the mangas whose sources are all of these providers (an empty one for none), the web tables' column filter
+          schema:
+            type: array
+            items:
+              type: string
+        - name: sort
+          in: query
+          description: the column the list is sorted by (by title by default), a leading - for descending; the ones without one go last
           schema:
             type: string
+            enum: [title, -title, chapters, -chapters, status, -status]
         - name: duplicates
           in: query
           description: only the mangas sharing a metadata id with another
@@ -2053,8 +2075,27 @@ paths:
       tags: [v1, history]
       x-mangal-scope: read
       parameters:
-        - $ref: '#/components/parameters/ProviderParam'
+        - name: provider
+          in: query
+          description: a provider id, several for any of them
+          schema:
+            type: array
+            items:
+              type: string
         - $ref: '#/components/parameters/MangaIDParam'
+        - name: hide_provider
+          in: query
+          description: not the reads of these providers, the web tables' column filter
+          schema:
+            type: array
+            items:
+              type: string
+        - name: sort
+          in: query
+          description: the column the reads are sorted by (last read first by default), a leading - for descending
+          schema:
+            type: string
+            enum: [manga, -manga, chapter, -chapter, provider, -provider, times, -times, last, -last]
         - $ref: '#/components/parameters/LimitParam'
         - $ref: '#/components/parameters/OffsetParam'
       responses:
@@ -3352,7 +3393,7 @@ components:
           type: boolean
     LibraryMangaList:
       type: object
-      required: [total, mangas]
+      required: [total, mangas, providers]
       properties:
         total:
           type: integer
@@ -3361,6 +3402,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LibraryManga'
+        providers:
+          type: array
+          description: the providers of every manga's sources, before the filters (empty for a manga without one), for a provider filter to pick from
+          items:
+            type: string
         missing:
           type: array
           description: the ids of the mangas (of all, not only this page) whose folder is gone, with missing=true
@@ -4528,7 +4574,7 @@ components:
           format: date-time
     ReadList:
       type: object
-      required: [total, reads]
+      required: [total, reads, providers]
       properties:
         total:
           type: integer
@@ -4536,6 +4582,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Read'
+        providers:
+          type: array
+          description: the providers of the reads (of the manga_id), before the provider filters, for one to pick from
+          items:
+            type: string
 
     ChapterPages:
       type: object

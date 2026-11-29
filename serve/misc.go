@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 
@@ -341,12 +342,17 @@ func (a *API) ListHistory(ctx context.Context, request apiv1.ListHistoryRequestO
 		return nil, err
 	}
 	p := request.Params
-	reads, err := svc.History.List(ctx, deref(p.Provider), deref(p.MangaId))
+	reads, err := svc.History.List(ctx, "", deref(p.MangaId))
 	if err != nil {
 		return nil, err
 	}
 	list := make([]apiv1.Read, 0, len(reads))
+	providers := map[string]bool{}
 	for _, r := range reads {
+		providers[r.Provider] = true
+		if p.Provider != nil && !slices.Contains(*p.Provider, r.Provider) || slices.Contains(deref(p.HideProvider), r.Provider) {
+			continue
+		}
 		read := apiv1.Read{Provider: r.Provider, MangaId: r.MangaID, MangaTitle: r.MangaTitle, Volume: r.Volume, Chapter: r.Chapter,
 			ChapterTitle: r.ChapterTitle, Count: r.Count, First: r.First, Last: r.Last}
 		if r.ChapterURL != "" {
@@ -357,7 +363,18 @@ func (a *API) ListHistory(ctx context.Context, request apiv1.ListHistoryRequestO
 		}
 		list = append(list, read)
 	}
-	return apiv1.ListHistory200JSONResponse{Total: len(list), Reads: page(list, p.Limit, p.Offset)}, nil
+	err = sortBy(list, string(deref(p.Sort)), map[string]sortCol[apiv1.Read]{
+		"manga":    textCol(func(r apiv1.Read) string { return r.MangaTitle }),
+		"chapter":  numCol(func(r apiv1.Read) float32 { return r.Chapter }),
+		"provider": textCol(func(r apiv1.Read) string { return r.Provider }),
+		"times":    numCol(func(r apiv1.Read) int { return r.Count }),
+		"last":     numCol(func(r apiv1.Read) int64 { return r.Last.UnixNano() }),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.ListHistory200JSONResponse{Total: len(list), Reads: page(list, p.Limit, p.Offset),
+		Providers: slices.Sorted(maps.Keys(providers))}, nil
 }
 
 func toAPIConfig(e core.ConfigEntry) apiv1.ConfigEntry {

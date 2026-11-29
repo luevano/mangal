@@ -508,3 +508,90 @@ func TestDownloadFilterChecked(t *testing.T) {
 		t.Errorf("error %q", e.Error)
 	}
 }
+
+// TestV1ListSortFilter: the library and the history sort by a column and filter by several
+// providers, or hide some (the web tables' column filters), over the whole list.
+func TestV1ListSortFilter(t *testing.T) {
+	s, _, _ := newHealthServer(t)
+	for _, d := range []storage.Download{
+		{Provider: "other", MangaID: "b", MangaTitle: "Berserk", Chapter: 1},
+		{Provider: "third", MangaID: "a", MangaTitle: "Akira", Chapter: 1},
+		{Provider: "third", MangaID: "a", MangaTitle: "Akira", Chapter: 2},
+		{Provider: "other", MangaID: "a", MangaTitle: "Akira", Chapter: 3},
+	} {
+		d.Path, d.Format = fmt.Sprintf("/lib/%s/%g.cbz", d.MangaTitle, d.Chapter), "CBZ"
+		if err := s.src.library.RecordDownload("/lib", d.MangaTitle, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	titles := func(path string) []string {
+		t.Helper()
+		var list apiv1.LibraryMangaList
+		if code := s.call(t, "GET", path, "", &list); code != http.StatusOK {
+			t.Fatalf("%s: %d", path, code)
+		}
+		if !slices.Equal(list.Providers, []string{"fake", "other", "third"}) {
+			t.Errorf("%s: providers %v", path, list.Providers)
+		}
+		var out []string
+		for _, m := range list.Mangas {
+			out = append(out, m.Title)
+		}
+		return out
+	}
+	for path, want := range map[string][]string{
+		"/api/v1/library/mangas":                                         {"Akira", "Berserk", "One-Punch Man"},
+		"/api/v1/library/mangas?sort=-title":                             {"One-Punch Man", "Berserk", "Akira"},
+		"/api/v1/library/mangas?sort=-chapters&limit=2":                  {"Akira", "One-Punch Man"},
+		"/api/v1/library/mangas?sort=chapters":                           {"Berserk", "Akira", "One-Punch Man"},
+		"/api/v1/library/mangas?provider=fake&provider=third":            {"Akira", "One-Punch Man"},
+		"/api/v1/library/mangas?provider=other&sort=-title":              {"Berserk", "Akira"},
+		"/api/v1/library/mangas?hide_provider=other":                     {"Akira", "One-Punch Man"},
+		"/api/v1/library/mangas?hide_provider=other&hide_provider=third": {"One-Punch Man"},
+		"/api/v1/library/mangas?hide_status=unknown":                     nil,
+	} {
+		if got := titles(path); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", path, got, want)
+		}
+	}
+	if code := s.call(t, "GET", "/api/v1/library/mangas?sort=path", "", nil); code != http.StatusBadRequest {
+		t.Errorf("sort by an unknown column: %d", code)
+	}
+
+	h := storage.History{DB: s.src.library.DB}.Of(localUser())
+	now := time.Now()
+	for i, r := range []storage.Read{
+		{Provider: "fake", MangaID: "opm", MangaTitle: "One-Punch Man", Chapter: 2},
+		{Provider: "other", MangaID: "b", MangaTitle: "Berserk", Chapter: 10},
+		{Provider: "third", MangaID: "a", MangaTitle: "Akira", Chapter: 1},
+	} {
+		r.Last = now.Add(time.Duration(i) * time.Minute)
+		if err := h.Record(r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reads := func(path string) []string {
+		t.Helper()
+		var list apiv1.ReadList
+		if code := s.call(t, "GET", path, "", &list); code != http.StatusOK || !slices.Equal(list.Providers, []string{"fake", "other", "third"}) {
+			t.Fatalf("%s: %d %v", path, code, list.Providers)
+		}
+		var out []string
+		for _, r := range list.Reads {
+			out = append(out, r.MangaTitle)
+		}
+		return out
+	}
+	for path, want := range map[string][]string{
+		"/api/v1/history":                                {"Akira", "Berserk", "One-Punch Man"},
+		"/api/v1/history?sort=manga":                     {"Akira", "Berserk", "One-Punch Man"},
+		"/api/v1/history?sort=-chapter":                  {"Berserk", "One-Punch Man", "Akira"},
+		"/api/v1/history?sort=last":                      {"One-Punch Man", "Berserk", "Akira"},
+		"/api/v1/history?provider=fake&provider=other":   {"Berserk", "One-Punch Man"},
+		"/api/v1/history?hide_provider=fake&sort=-manga": {"Berserk", "Akira"},
+	} {
+		if got := reads(path); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", path, got, want)
+		}
+	}
+}

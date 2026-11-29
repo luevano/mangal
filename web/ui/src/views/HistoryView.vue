@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
+import type { operations } from '@/api/mangal'
 import type { Read } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
 import SortTh from '@/components/SortTh.vue'
 import { useLoad } from '@/composables/useLoad'
-import { useTable } from '@/composables/useTable'
+import { useTable, type Table } from '@/composables/useTable'
 import { date, num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
@@ -20,18 +21,23 @@ const plan = usePlan()
 const st = useStatus()
 const offset = ref(0)
 const pageSize = 100
-const { data, loading, error } = useLoad(
-  () => ok(client.GET('/v1/history', { params: { query: { limit: pageSize, offset: offset.value } } })),
-  [offset, () => changes.version]
+// the server sorts and filters the whole history by the columns, and pages it
+const table: Table<Read> = useTable(
+  computed(() => data.value?.reads),
+  {
+    manga: { sort: (r) => r.manga_title },
+    chapter: { sort: (r) => r.chapter },
+    provider: { sort: (r) => r.provider, filter: (r) => r.provider, all: () => data.value?.providers },
+    times: { sort: (r) => r.count },
+    last: { sort: (r) => r.last }
+  },
+  '',
+  true
 )
-// the server pages the history: the columns sort and filter the page loaded
-const table = useTable(computed(() => data.value?.reads), {
-  manga: { sort: (r) => r.manga_title },
-  chapter: { sort: (r) => r.chapter },
-  provider: { sort: (r) => r.provider, filter: (r) => r.provider },
-  times: { sort: (r) => r.count },
-  last: { sort: (r) => r.last }
-})
+type HistorySort = NonNullable<operations['listHistory']['parameters']['query']>['sort']
+const params = computed(() => ({ limit: pageSize, offset: offset.value, sort: table.server.value.sort as HistorySort, hide_provider: table.server.value.hide.provider }))
+watch(() => JSON.stringify(table.server.value), () => (offset.value = 0))
+const { data, loading, error } = useLoad(() => ok(client.GET('/v1/history', { params: { query: params.value } })), [params, () => changes.version])
 
 function forget(r: Read) {
   plan.open({ title: `Forget the reads of ${r.manga_title}`, verb: 'Forget', run: change('POST', '/history/clear', { provider: r.provider, manga_id: r.manga_id }) })
@@ -47,7 +53,7 @@ function clearAll() {
     <button v-if="st.allows('POST /v1/history/clear')" class="btn btn-sm btn-outline-danger" :disabled="!data?.total" @click="clearAll">Clear all</button>
   </div>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.reads.length" empty-text="Nothing read yet." />
-  <table v-if="data?.reads.length" class="table table-sm">
+  <table v-if="data?.reads.length || table.filtering.value" class="table table-sm">
     <thead><tr><SortTh :t="table" col="manga">Manga</SortTh><SortTh :t="table" col="chapter">Chapter</SortTh><SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh><SortTh :t="table" col="times">Times</SortTh><SortTh :t="table" col="last" class="d-none d-md-table-cell">Last</SortTh><th></th></tr></thead>
     <tbody>
       <tr v-for="r in table.rows.value" :key="`${r.provider}${r.manga_id}${r.chapter}`">
