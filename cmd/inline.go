@@ -42,7 +42,7 @@ func init() {
 	f.StringVar(&inlineArgs.ID, "id", "", "The manga's id, instead of a --query")
 	f.StringVarP(&inlineArgs.Provider, "provider", "p", "", "Provider id to use")
 	f.StringVarP(&inlineArgs.MangaSelector, "manga-selector", "m", "all", "Manga selector (all|first|last|id|exact|closest|<index>)")
-	f.StringVarP(&inlineArgs.ChapterSelector, "chapter-selector", "c", "all", "Chapter selector (all|first|last|<num>|[from]-[to])")
+	f.StringVarP(&inlineArgs.ChapterSelector, "chapter-selector", "c", "all", "Chapter selector (all|first|last|new|unread|<num>|[from]-[to]|@substr@, or a comma separated list of them)")
 	f.IntVarP(&inlineArgs.AnilistID, "anilist-id", "a", 0, "Anilist ID to search for metadata")
 	f.BoolVar(&inlineArgs.PreferProviderMetadata, "prefer-provider-metadata", false, "Prefer provider metadata if valid (skips --search-metadata)")
 

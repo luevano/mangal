@@ -9,11 +9,22 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/util/sanitize"
 )
 
 // acquire is the provider's client (client.AcquireByID). Swapped in tests.
 var acquire = client.AcquireByID
+
+// localLibrary is this machine's library, for the new and unread chapter selectors.
+// Swapped in tests.
+var localLibrary = func() (core.Library, error) {
+	c, err := core.Default()
+	if err != nil {
+		return nil, err
+	}
+	return c.Library, nil
+}
 
 // search gets the provider's client, searches the query and picks the mangas with the
 // manga selector.
@@ -67,7 +78,17 @@ func chapters(ctx context.Context, c *libmangal.Client, args Args, manga mangada
 	if reason := client.NoChaptersReason(); len(all) == 0 && reason != "" {
 		return nil, fmt.Errorf("chapters of %q: %w: %s", manga, selector.ErrNoChapters, reason)
 	}
-	selected, err := selector.Chapters(args.ChapterSelector, all)
+	lookup := func() (selector.Known, error) {
+		lib, err := localLibrary()
+		if args.Server != nil {
+			lib, err = args.Server.Services().Library, nil
+		}
+		if err != nil {
+			return selector.Known{}, err
+		}
+		return core.KnownChapters(ctx, lib, c.Info(), manga)()
+	}
+	selected, err := selector.ChaptersWith(args.ChapterSelector, all, lookup)
 	if err != nil {
 		return nil, fmt.Errorf("chapters of %q: %w", manga, err)
 	}

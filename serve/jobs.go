@@ -79,7 +79,7 @@ func (a *API) jobService(ctx context.Context) (core.Jobs, error) {
 	if err != nil {
 		return nil, err
 	}
-	return core.NewJobs(m, core.JobsOptions{Find: c.Env().ProviderChapters}), nil
+	return core.NewJobs(m, core.JobsOptions{Find: c.Env().ProviderChapters, Library: c.Library}), nil
 }
 
 // ListJobs implements apiv1.StrictServerInterface: the active ones first, then the newest.

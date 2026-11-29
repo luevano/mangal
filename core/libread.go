@@ -2,13 +2,17 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/mangadata"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/afero"
@@ -97,6 +101,26 @@ type ChapterFiles struct {
 	Read []float32 `json:"read,omitempty"`
 	// Errors are what couldn't be looked up, the rest is there anyway.
 	Errors []string `json:"errors,omitempty"`
+}
+
+// KnownChapters is what lib knows of the provider's manga's chapters, for the new and
+// unread chapter selectors. Anything it couldn't look up is an error: new would pick
+// every chapter.
+func KnownChapters(ctx context.Context, lib Library, provider libmangal.ProviderInfo, manga mangadata.Manga) selector.Lookup {
+	return func() (selector.Known, error) {
+		files, err := lib.ChapterFiles(ctx, ChapterFilesReq{Provider: provider, MangaID: manga.Info().ID, MetadataIDs: storage.MangaMetadataIDs(manga)})
+		if err == nil && len(files.Errors) > 0 {
+			err = errors.New(strings.Join(files.Errors, "; "))
+		}
+		if err != nil {
+			return selector.Known{}, fmt.Errorf("library of %q: %w", manga, err)
+		}
+		known := selector.Known{Read: files.Read}
+		for _, d := range files.Downloads {
+			known.Downloaded = append(known.Downloaded, d.Chapter)
+		}
+		return known, nil
+	}
 }
 
 // MangaScan is a library manga reconciled with its folder.

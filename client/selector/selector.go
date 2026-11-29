@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/lithammer/fuzzysearch/fuzzy"
 	"github.com/luevano/libmangal/mangadata"
@@ -117,11 +119,86 @@ func Mangas(sel, query string, mangas []mangadata.Manga) ([]int, error) {
 	}
 }
 
-// Chapters returns the chapters the selector picks: all, first, last, a chapter number
-// or a range of numbers ([from]-[to], both included). The chapters are in ascending order.
+// Known is what the library and the read history know of a manga's chapters, for the
+// new and unread selectors.
+type Known struct {
+	// Downloaded are the numbers of the chapters in the library.
+	Downloaded []float32
+	// Read are the numbers of the chapters read.
+	Read []float32
+}
+
+// Lookup gets Known, called only when a selector needs it.
+type Lookup func() (Known, error)
+
+// Chapters is ChaptersWith without a Lookup: new and unread are invalid.
 func Chapters(sel string, chapters []mangadata.Chapter) ([]mangadata.Chapter, error) {
+	return ChaptersWith(sel, chapters, nil)
+}
+
+// ChaptersWith returns the chapters the selector picks, in their order: all, first, last,
+// a chapter number, a range of numbers ([from]-[to], both included), @substr@ (titles
+// containing substr, any case), new (numbers above the library's last), unread (not in
+// the read history) or a comma separated list of those (their union).
+func ChaptersWith(sel string, chapters []mangadata.Chapter, lookup Lookup) ([]mangadata.Chapter, error) {
+	if lookup != nil {
+		lookup = sync.OnceValues(lookup)
+	}
+	parts := splitList(sel)
+	picked := make([]bool, len(chapters))
+	found := false
+	for _, part := range parts {
+		indexes, err := chaptersOf(part, chapters, lookup)
+		// a number or range of the list without chapters doesn't fail the others
+		if errors.Is(err, ErrNoChapters) && len(parts) > 1 {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, i := range indexes {
+			picked[i] = true
+			found = true
+		}
+	}
+	if !found {
+		if len(chapters) == 0 {
+			return nil, ErrNoChapters
+		}
+		return nil, fmt.Errorf("%w match %q", ErrNoChapters, sel)
+	}
+	var selected []mangadata.Chapter
+	for i, ch := range chapters {
+		if picked[i] {
+			selected = append(selected, ch)
+		}
+	}
+	return selected, nil
+}
+
+// splitList splits the selector at the commas outside of @substr@.
+func splitList(sel string) []string {
+	var parts []string
+	inside, from := false, 0
+	for i, r := range sel {
+		switch {
+		case r == '@':
+			inside = !inside
+		case r == ',' && !inside:
+			parts = append(parts, sel[from:i])
+			from = i + 1
+		}
+	}
+	return append(parts, sel[from:])
+}
+
+// chaptersOf is the indexes of the chapters a selector without a list picks.
+func chaptersOf(sel string, chapters []mangadata.Chapter, lookup Lookup) ([]int, error) {
+	if trimmed := strings.TrimSpace(sel); len(trimmed) >= 2 && strings.HasPrefix(trimmed, "@") && strings.HasSuffix(trimmed, "@") {
+		return substring(trimmed, chapters)
+	}
 	sel = strings.ReplaceAll(sel, " ", "")
-	fail := func(format string, a ...any) ([]mangadata.Chapter, error) {
+	fail := func(format string, a ...any) ([]int, error) {
 		return nil, &Error{What: "chapter", Selector: sel, Reason: fmt.Sprintf(format, a...)}
 	}
 	if len(chapters) == 0 {
@@ -129,11 +206,11 @@ func Chapters(sel string, chapters []mangadata.Chapter) ([]mangadata.Chapter, er
 	}
 
 	first, last := chapters[0].Info().Number, chapters[len(chapters)-1].Info().Number
-	between := func(from, to float32) ([]mangadata.Chapter, error) {
-		var selected []mangadata.Chapter
-		for _, ch := range chapters {
-			if n := ch.Info().Number; n >= from && n <= to {
-				selected = append(selected, ch)
+	where := func(keep func(mangadata.Chapter) bool) ([]int, error) {
+		var selected []int
+		for i, ch := range chapters {
+			if keep(ch) {
+				selected = append(selected, i)
 			}
 		}
 		if len(selected) == 0 {
@@ -141,14 +218,34 @@ func Chapters(sel string, chapters []mangadata.Chapter) ([]mangadata.Chapter, er
 		}
 		return selected, nil
 	}
+	always := func(mangadata.Chapter) bool { return true }
+	between := func(from, to float32) ([]int, error) {
+		return where(func(ch mangadata.Chapter) bool { n := ch.Info().Number; return n >= from && n <= to })
+	}
 
 	switch sel {
 	case "all":
-		return chapters, nil
+		return where(always)
 	case "first":
-		return chapters[:1], nil
+		return []int{0}, nil
 	case "last":
-		return chapters[len(chapters)-1:], nil
+		return []int{len(chapters) - 1}, nil
+	case "new", "unread":
+		if lookup == nil {
+			return fail("needs the library, not available here")
+		}
+		known, err := lookup()
+		if err != nil {
+			return nil, fmt.Errorf("chapter selector %q: %w", sel, err)
+		}
+		if sel == "unread" {
+			return where(func(ch mangadata.Chapter) bool { return !slices.Contains(known.Read, ch.Info().Number) })
+		}
+		if len(known.Downloaded) == 0 {
+			return where(always)
+		}
+		latest := slices.Max(known.Downloaded)
+		return where(func(ch mangadata.Chapter) bool { return ch.Info().Number > latest })
 	}
 
 	if !strings.Contains(sel, "-") {
@@ -187,6 +284,24 @@ func Chapters(sel string, chapters []mangadata.Chapter) ([]mangadata.Chapter, er
 		return fail("'from' (%s) greater than 'to' (%s)", stringutil.FormatFloat32(from), stringutil.FormatFloat32(to))
 	}
 	return between(from, to)
+}
+
+// substring is the chapters whose title contains the @substr@'s substr, in any case.
+func substring(sel string, chapters []mangadata.Chapter) ([]int, error) {
+	substr := strings.ToLower(sel[1 : len(sel)-1])
+	if strings.TrimSpace(substr) == "" {
+		return nil, &Error{What: "chapter", Selector: sel, Reason: "nothing between the @"}
+	}
+	var selected []int
+	for i, ch := range chapters {
+		if strings.Contains(strings.ToLower(ch.Info().Title), substr) {
+			selected = append(selected, i)
+		}
+	}
+	if len(selected) == 0 {
+		return nil, fmt.Errorf("%w match %q", ErrNoChapters, sel)
+	}
+	return selected, nil
 }
 
 func parseNumber(s string) (float32, error) {

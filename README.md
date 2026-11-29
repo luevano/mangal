@@ -456,6 +456,10 @@ Works exactly like the `json` option but needs to select only one manga and has 
 mangal inline download -p mango-mangapill -q "Tengoku Daimakyou" -m exact -c 10-15 -f CBZ -d "/custom/manga/root/path"
 ```
 
+The chapter selector (`-c`) is `all`, `first`, `last`, a number, a range (`10-15`, `-5`, `30-`),
+`@substr@` (titles containing it), `new` (after the last one in the library), `unread`, or a
+comma separated list of those (`1,3,5-7`).
+
 For more, use the `-h` flag.
 
 #### Web

@@ -83,6 +83,8 @@ type JobsOptions struct {
 	Find func(ctx context.Context, provider, id, query, sel string) (*libmangal.Client, mangadata.Manga, []mangadata.Chapter, func(), error)
 	// Finally runs once each download ends (the TUI's desktop notification).
 	Finally func(ctx context.Context, j jobs.Job)
+	// Library is for the new and unread chapter selectors, they're invalid when nil.
+	Library Library
 }
 
 // NewJobs are the jobs of the process's manager m.
@@ -153,7 +155,11 @@ func (l localJobs) resolve(ctx context.Context, req DownloadReq) (*DownloadHave,
 	defer release()
 	var chapters []mangadata.Chapter
 	if req.Chapters != "" {
-		if chapters, err = selector.Chapters(req.Chapters, all); err != nil {
+		var lookup selector.Lookup
+		if l.opts.Library != nil {
+			lookup = KnownChapters(ctx, l.opts.Library, c.Info(), manga)
+		}
+		if chapters, err = selector.ChaptersWith(req.Chapters, all, lookup); err != nil {
 			return nil, invalid("chapters: %s", err)
 		}
 		if len(chapters) == 0 {
