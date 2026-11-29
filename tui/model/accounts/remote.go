@@ -36,9 +36,35 @@ type trackerWaitMsg struct {
 // apiClientMsg is the server's API client of a tracker, its form opens.
 type apiClientMsg core.APIClient
 
-// remoteClient is true on a remote server's AniList or MyAnimeList row, for an admin: the
-// server's API client every user's login goes through.
+// clientsMsg are the server's API clients.
+type clientsMsg []core.APIClient
+
+// loadClients loads a remote server's API clients, for an admin; nothing otherwise.
+func (s *state) loadClients(ctx context.Context) tea.Cmd {
+	if base.CurrentRemote == nil || !base.Can(core.ScopeAdmin) {
+		return nil
+	}
+	accounts := base.CurrentRemote.Client.Services().Accounts
+	return base.Load(ctx, "Loading the API clients", func(ctx context.Context) (clientsMsg, error) {
+		return accounts.APIClients(ctx)
+	}, func(m clientsMsg) tea.Msg { return m })
+}
+
+// selectedClient is the API client of the selected row.
+func (s *state) selectedClient() (core.APIClient, bool) {
+	ref, ok := s.selectedRef()
+	if !ok || ref.kind != rowClient {
+		return core.APIClient{}, false
+	}
+	return s.clients[ref.i], true
+}
+
+// remoteClient is true on a remote server's AniList or MyAnimeList row or API client row,
+// for an admin: the server's API client every user's login goes through.
 func (s *state) remoteClient() bool {
+	if _, ok := s.selectedClient(); ok {
+		return true
+	}
 	entry, ok := s.selected()
 	return ok && base.CurrentRemote != nil && base.Can(core.ScopeAdmin) &&
 		(entry.Metadata == metadata.IDSourceAnilist || entry.Metadata == metadata.IDSourceMyAnimeList)
@@ -46,6 +72,9 @@ func (s *state) remoteClient() bool {
 
 // apiClientForm loads the server's API client of the row's tracker, then opens its form.
 func (s *state) apiClientForm(ctx context.Context) tea.Cmd {
+	if c, ok := s.selectedClient(); ok {
+		return func() tea.Msg { return apiClientMsg(c) }
+	}
 	entry, _ := s.selected()
 	source := remote.TrackerSource(entry.Metadata)
 	accounts := base.CurrentRemote.Client.Services().Accounts
@@ -163,8 +192,12 @@ func (s *state) updateTracker(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) 
 			hint = "enter keeps the saved one, - for none"
 		}
 		return s.openForm(formAPIClient, huhform.Text("Client ID", msg.ID, "empty removes the client", nil), huhform.Secret("Client secret", "", hint, nil)), true
+	case clientsMsg:
+		s.clients = msg
+		s.setRows()
+		return nil, true
 	case trackerDoneMsg:
-		return tea.Batch(base.Notify(msg.notice), s.load(ctx, false)), true
+		return tea.Batch(base.Notify(msg.notice), s.load(ctx, false), s.loadClients(ctx)), true
 	}
 	return nil, false
 }

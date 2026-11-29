@@ -33,7 +33,7 @@ func run(s *state, cmd tea.Cmd) []string {
 	return notes
 }
 
-// TestUsersRows: the users and tokens are rows after the accounts: n adds (a user, a
+// TestUsersRows: the users and tokens are sections after the accounts: n adds (a user, a
 // token on the tokens' rows), e the permissions, d removes on the second press.
 func TestUsersRows(t *testing.T) {
 	data, err := storage.OpenData(filepath.Join(t.TempDir(), storage.FilenameData))
@@ -44,8 +44,12 @@ func TestUsersRows(t *testing.T) {
 	s := loaded()
 	s.usersSvc = core.NewUsersOf(storage.Users{DB: data})
 	run(s, s.loadUsers(context.Background()))
-	if v := s.View(); !strings.Contains(v, "mangal users") || !strings.Contains(v, "API tokens") {
-		t.Fatalf("no placeholders:\n%s", v)
+	// each in its own section, as the web Accounts and Users pages
+	v := s.View()
+	for _, want := range []string{"Trackers", "Providers and services", "Users", "no users", "API tokens", "no API tokens", "Last login"} {
+		if !strings.Contains(v, want) {
+			t.Fatalf("no %q:\n%s", want, v)
+		}
 	}
 
 	// down to the users' placeholder: n opens the user form

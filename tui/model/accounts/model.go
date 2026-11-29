@@ -19,7 +19,6 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	mconfig "github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
-	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/anilist"
@@ -58,7 +57,9 @@ type state struct {
 	target, confirm string
 	// loginURL is what a remote tracker login opened (remote.go)
 	loginURL string
-	width    int
+	// clients are a remote server's API clients, for an admin (remote.go)
+	clients []core.APIClient
+	width   int
 }
 
 type loadedMsg []core.Account
@@ -66,22 +67,8 @@ type loadedMsg []core.Account
 // New is the accounts screen, refresh fetches them the first time instead of using the
 // cached ones.
 func New(refresh bool) base.State {
-	t := table.New(
-		table.WithColumns([]table.Column{
-			{Title: "Service", Width: 13},
-			{Title: "User", Width: 16},
-			{Title: "Status", Width: 14},
-			{Title: "Renews/expires", Width: 15},
-			{Title: "Notes", Width: 38},
-			{Title: "Checked", Width: 10},
-		}),
-		table.WithFocused(true),
-		table.WithStyles(table.Styles{
-			Header:   style.Bold.Accent,
-			Cell:     style.Normal.Base,
-			Selected: style.Normal.Background.Background(color.Accent),
-		}),
-	)
+	// moves the cursor through every section's rows (sections in users.go)
+	t := table.New(table.WithColumns(accountCols), table.WithFocused(true))
 	util.TableKeys(&t.KeyMap)
 	util.FitTable(&t, style.Normal.Base)
 	return &state{
@@ -154,7 +141,7 @@ func (s *state) KeyMap() help.KeyMap {
 }
 
 func (s *state) Init(ctx context.Context) tea.Cmd {
-	return tea.Batch(s.load(ctx, s.refresh), s.loadUsers(ctx))
+	return tea.Batch(s.load(ctx, s.refresh), s.loadUsers(ctx), s.loadClients(ctx))
 }
 
 func (s *state) load(ctx context.Context, refresh bool) tea.Cmd {
@@ -189,7 +176,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		return nil
 	case base.RestoredMsg:
 		// e.g. after a login
-		return tea.Batch(s.load(ctx, false), s.loadUsers(ctx))
+		return tea.Batch(s.load(ctx, false), s.loadUsers(ctx), s.loadClients(ctx))
 	case tea.KeyPressMsg:
 		if s.inputting {
 			return s.updateSecret(ctx, msg)
@@ -233,11 +220,11 @@ func copyCmd(url string) tea.Cmd {
 }
 
 func (s *state) selected() (core.Account, bool) {
-	i := s.table.Cursor()
-	if i < 0 || i >= len(s.entries) {
+	ref, ok := s.selectedRef()
+	if !ok || ref.kind != rowAccount {
 		return core.Account{}, false
 	}
-	return s.entries[i], true
+	return s.entries[ref.i], true
 }
 
 func (s *state) login(ctx context.Context) tea.Cmd {
@@ -324,15 +311,15 @@ func (s *state) View() string {
 		return ""
 	}
 	if s.formKind == formTrackerPaste || s.formKind == formAPIClient {
-		return lipgloss.JoinVertical(lipgloss.Left, s.table.View(), " ", lipgloss.NewStyle().Width(s.width).Render(s.loginURL), " ", s.form.View())
+		return lipgloss.JoinVertical(lipgloss.Left, s.tablesView(), " ", lipgloss.NewStyle().Width(s.width).Render(s.loginURL), " ", s.form.View())
 	}
 	if s.formKind != formNone {
-		return lipgloss.JoinVertical(lipgloss.Left, s.table.View(), " ", s.form.View())
+		return lipgloss.JoinVertical(lipgloss.Left, s.tablesView(), " ", s.form.View())
 	}
 	if s.inputting {
-		return lipgloss.JoinVertical(lipgloss.Left, s.table.View(), " ", s.secret.View())
+		return lipgloss.JoinVertical(lipgloss.Left, s.tablesView(), " ", s.secret.View())
 	}
-	return s.table.View()
+	return s.tablesView()
 }
 
 func accountRow(e core.Account) table.Row {

@@ -11,16 +11,21 @@ import (
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/theme/color"
+	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/huhform"
 	"github.com/luevano/mangal/v5/tui/util"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
-// The users who log into mangal serve and its API tokens are rows after the accounts:
-// n adds one (a token on the tokens' rows), e changes a user's permissions, i its
-// password, o ends its logins, d removes (pressed twice).
+// The rows are in sections, as the web Accounts and Users pages: the trackers, the
+// server's API clients (remote, admin), the other accounts, the users and the API tokens.
+// One cursor goes through them all. On the users' rows n adds one (a token on the tokens'
+// rows), e changes a user's permissions, i its password, o ends its logins, d removes
+// (pressed twice).
 
 type rowKind int
 
@@ -30,6 +35,7 @@ const (
 	rowNoUsers
 	rowToken
 	rowNoTokens
+	rowClient
 )
 
 type rowRef struct {
@@ -65,34 +71,79 @@ type tokenMadeMsg struct {
 	secret string
 }
 
-// refs are the rows: the accounts, the users, the tokens (a placeholder when none).
+// section is a titled table of rows.
+type section struct {
+	title string
+	cols  []table.Column
+	refs  []rowRef
+}
+
+// sections are the rows by section, in their order on the screen; empty ones are left out.
+func (s *state) sections() []section {
+	remote := base.CurrentRemote != nil
+	trackers := section{title: "Trackers", cols: accountCols}
+	others := section{title: "Providers and services", cols: accountCols}
+	if remote {
+		trackers.title, others.title = "Your trackers", "The server's accounts"
+	}
+	for i, e := range s.entries {
+		if e.Metadata != 0 {
+			trackers.refs = append(trackers.refs, rowRef{rowAccount, i})
+		} else {
+			others.refs = append(others.refs, rowRef{rowAccount, i})
+		}
+	}
+	clients := section{title: "API clients", cols: clientCols}
+	for i := range s.clients {
+		clients.refs = append(clients.refs, rowRef{rowClient, i})
+	}
+	users := section{title: "Users", cols: userCols}
+	tokens := section{title: "API tokens", cols: tokenCols}
+	if s.usersLoaded {
+		showUsers, showTokens := usersShown()
+		if showUsers {
+			for i := range s.users {
+				users.refs = append(users.refs, rowRef{rowUser, i})
+			}
+			if len(s.users) == 0 {
+				users.refs = append(users.refs, rowRef{rowNoUsers, 0})
+			}
+		}
+		if showTokens {
+			for i := range s.tokens {
+				tokens.refs = append(tokens.refs, rowRef{rowToken, i})
+			}
+			if len(s.tokens) == 0 {
+				tokens.refs = append(tokens.refs, rowRef{rowNoTokens, 0})
+			}
+		}
+	}
+	return slices.DeleteFunc([]section{trackers, clients, others, users, tokens}, func(sec section) bool { return len(sec.refs) == 0 })
+}
+
+// refs are the rows in the cursor's order.
 func (s *state) refs() []rowRef {
-	refs := make([]rowRef, 0, len(s.entries)+len(s.users)+len(s.tokens)+2)
-	for i := range s.entries {
-		refs = append(refs, rowRef{rowAccount, i})
-	}
-	if !s.usersLoaded {
-		return refs
-	}
-	users, tokens := usersShown()
-	if users {
-		for i := range s.users {
-			refs = append(refs, rowRef{rowUser, i})
-		}
-		if len(s.users) == 0 {
-			refs = append(refs, rowRef{rowNoUsers, 0})
-		}
-	}
-	if tokens {
-		for i := range s.tokens {
-			refs = append(refs, rowRef{rowToken, i})
-		}
-		if len(s.tokens) == 0 {
-			refs = append(refs, rowRef{rowNoTokens, 0})
-		}
+	var refs []rowRef
+	for _, sec := range s.sections() {
+		refs = append(refs, sec.refs...)
 	}
 	return refs
 }
+
+var (
+	accountCols = []table.Column{
+		{Title: "Service", Width: 13},
+		{Title: "User", Width: 16},
+		{Title: "Status", Width: 14},
+		{Title: "Renews/expires", Width: 15},
+		{Title: "Notes", Width: 38},
+		{Title: "Checked", Width: 10},
+	}
+	userCols  = []table.Column{{Title: "Name", Width: 20}, {Title: "Role", Width: 18}, {Title: "Last login", Width: 60}}
+	tokenCols = []table.Column{{Title: "Name", Width: 20}, {Title: "Role", Width: 18}, {Title: "Made", Width: 40}}
+	// shortcut: a redirect URL wider than Notes is cut, its form shows it whole
+	clientCols = []table.Column{{Title: "Tracker", Width: 13}, {Title: "Client", Width: 24}, {Title: "Notes", Width: 60}}
+)
 
 // usersShown says whether the users and the tokens are listed: on a remote server, only
 // what the permissions may see (nothing is asked that would be refused).
@@ -109,50 +160,96 @@ func (s *state) selectedRef() (rowRef, bool) {
 	return refs[i], true
 }
 
+// row is the cells of a row in its section's columns.
+func (s *state) row(r rowRef) table.Row {
+	switch r.kind {
+	case rowAccount:
+		return accountRow(s.entries[r.i])
+	case rowUser:
+		u := s.users[r.i]
+		last := "never logged in"
+		switch {
+		case !u.Password:
+			last = "no password: only this machine"
+		case !u.LastLogin.IsZero():
+			last = u.LastLogin.Format(time.DateTime)
+		}
+		if u.Local && base.CurrentRemote != nil {
+			last += ", the server's machine's user"
+		} else if u.Local {
+			last += ", this machine's user"
+		}
+		return table.Row{u.Name, u.Role, last}
+	case rowNoUsers:
+		notes := "none: " + s.keys.add.Help().Key + " adds one (the web UI's login)"
+		if s.usersErr != "" {
+			notes = s.usersErr
+		}
+		return table.Row{"no users", "", notes}
+	case rowToken:
+		t := s.tokens[r.i]
+		made := t.Created.Format(time.DateOnly)
+		if t.Owner != "" {
+			made += ", " + t.Owner + "'s"
+		}
+		return table.Row{t.Name, core.RoleOf(t.Scopes), made}
+	case rowNoTokens:
+		return table.Row{"no API tokens", "", "none: " + s.keys.add.Help().Key + " here makes one (for programs)"}
+	case rowClient:
+		c := s.clients[r.i]
+		id, notes := c.ID, "redirect "+c.Redirect
+		if id == "" {
+			id = "none"
+		}
+		if c.Secret {
+			notes = "secret saved, " + notes
+		}
+		return table.Row{c.Name, id, notes}
+	}
+	return nil
+}
+
 func (s *state) setRows() {
 	var rows []table.Row
 	for _, r := range s.refs() {
-		switch r.kind {
-		case rowAccount:
-			rows = append(rows, accountRow(s.entries[r.i]))
-		case rowUser:
-			u := s.users[r.i]
-			last := "never logged in"
-			switch {
-			case !u.Password:
-				last = "no password: only this machine"
-			case !u.LastLogin.IsZero():
-				last = "last login " + u.LastLogin.Format(time.DateTime)
-			}
-			if u.Local && base.CurrentRemote != nil {
-				last += ", the server's machine's user"
-			} else if u.Local {
-				last += ", this machine's user"
-			}
-			rows = append(rows, table.Row{"mangal user", u.Name, u.Role, "", last, ""})
-		case rowNoUsers:
-			notes := "none: " + s.keys.add.Help().Key + " adds one (the web UI's login)"
-			if s.usersErr != "" {
-				notes = s.usersErr
-			}
-			rows = append(rows, table.Row{"mangal users", "", "", "", notes, ""})
-		case rowToken:
-			t := s.tokens[r.i]
-			made := "made " + t.Created.Format(time.DateOnly)
-			if t.Owner != "" {
-				made += ", " + t.Owner + "'s"
-			}
-			rows = append(rows, table.Row{"API token", t.Name, core.RoleOf(t.Scopes), "", made, ""})
-		case rowNoTokens:
-			rows = append(rows, table.Row{"API tokens", "", "", "", "none: " + s.keys.add.Help().Key + " here makes one (for programs)", ""})
-		}
+		rows = append(rows, s.row(r))
 	}
+	// the cursor's table: its rows are drawn by View in their sections
 	s.table.SetRows(rows)
 	s.table.SetHeight(len(rows) + 1)
 	// no rows left the cursor at -1
 	if s.table.Cursor() < 0 {
 		s.table.SetCursor(0)
 	}
+}
+
+// tablesView draws the sections, each a titled table, the cursor's row selected.
+func (s *state) tablesView() string {
+	cursor := s.table.Cursor()
+	var parts []string
+	start := 0
+	for _, sec := range s.sections() {
+		rows := make([]table.Row, len(sec.refs))
+		for i, r := range sec.refs {
+			rows[i] = s.row(r)
+		}
+		styles := table.Styles{Header: style.Bold.Accent, Cell: style.Normal.Base, Selected: style.Normal.Base}
+		inside := cursor >= start && cursor < start+len(rows)
+		if inside {
+			styles.Selected = style.Normal.Background.Background(color.Accent)
+		}
+		t := table.New(table.WithColumns(sec.cols), table.WithRows(rows), table.WithStyles(styles), table.WithHeight(len(rows)+1))
+		util.FitTable(&t, style.Normal.Base)
+		if inside {
+			t.SetCursor(cursor - start)
+		}
+		if len(parts) != 0 {
+			parts = append(parts, " ")
+		}
+		parts = append(parts, style.Bold.Base.Render(sec.title), t.View())
+		start += len(rows)
+	}
+	return lipgloss.JoinVertical(lipgloss.Left, parts...)
 }
 
 func (s *state) usersService() core.Users {
@@ -474,6 +571,8 @@ func (s *state) usersKeys() []key.Binding {
 		return []key.Binding{s.keys.add, s.keys.edit, s.keys.remove}
 	case rowNoUsers, rowNoTokens:
 		return []key.Binding{s.keys.add}
+	case rowClient:
+		return []key.Binding{s.keys.client}
 	}
 	return nil
 }

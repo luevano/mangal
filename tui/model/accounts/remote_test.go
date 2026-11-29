@@ -114,7 +114,7 @@ func TestRemoteTrackerLogin(t *testing.T) {
 	}
 }
 
-// TestRemoteAPIClient: e on a tracker sets the server's API client, for an admin only; the
+// TestRemoteAPIClient: e on a tracker or its API clients row sets the server's API client, for an admin only; the
 // form has the client id, an empty secret keeps the saved one.
 func TestRemoteAPIClient(t *testing.T) {
 	var put map[string]any
@@ -158,6 +158,22 @@ func TestRemoteAPIClient(t *testing.T) {
 	}
 	settle(press(s, "enter"))
 	if put["id"] != "12" || put["secret"] != nil {
+		t.Errorf("put %v", put)
+	}
+
+	// the API clients are a section of their own, e on a row opens its form too
+	settle(s.loadClients(ctx))
+	if v := s.View(); !strings.Contains(v, "API clients") || !strings.Contains(v, "secret saved, redirect pin") {
+		t.Fatalf("no clients section:\n%s", v)
+	}
+	press(s, "down")
+	put = nil
+	settle(press(s, "e"))
+	if s.formKind != formAPIClient {
+		t.Fatalf("form %d on the client row", s.formKind)
+	}
+	settle(press(s, "enter"))
+	if put["id"] != "12" {
 		t.Errorf("put %v", put)
 	}
 }
