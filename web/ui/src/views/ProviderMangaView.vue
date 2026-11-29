@@ -201,7 +201,7 @@ function unbind(b: Binding) {
         <button class="btn btn-sm btn-primary" :disabled="!selected.size || action.busy.value" data-test="download-selected" @click="download(selectorRanges())">Download {{ selected.size || '' }}</button>
       </template>
     </div>
-    <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="chapters.data.value && !chapters.data.value.length" empty-text="No chapters." />
+    <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="chapters.data.value && !chapters.data.value.length" empty-text="No chapters. Unavailable ones (external, licensed, 0 pages) are hidden unless providers.filter.show_unavailable_chapters is on." />
     <table v-if="chapters.data.value?.length" class="table table-sm table-hover" data-test="provider-chapters">
       <thead><tr><th style="width: 2rem"></th><th>#</th><th>Title</th><th>Vol</th><th></th><th></th></tr></thead>
       <tbody>

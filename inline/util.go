@@ -64,6 +64,9 @@ func chapters(ctx context.Context, c *libmangal.Client, args Args, manga mangada
 	if err != nil {
 		return nil, err
 	}
+	if reason := client.NoChaptersReason(); len(all) == 0 && reason != "" {
+		return nil, fmt.Errorf("chapters of %q: %w: %s", manga, selector.ErrNoChapters, reason)
+	}
 	selected, err := selector.Chapters(args.ChapterSelector, all)
 	if err != nil {
 		return nil, fmt.Errorf("chapters of %q: %w", manga, err)

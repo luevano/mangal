@@ -7,7 +7,17 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/progress"
+	"github.com/luevano/mangal/v5/config"
 )
+
+// NoChaptersReason is why a manga may list no chapters: the unavailable ones are hidden (all
+// of a MangaDex manga's can be external, e.g. MangaPlus). Empty when they're shown.
+func NoChaptersReason() string {
+	if config.Providers.Filter.ShowUnavailableChapters.Get() {
+		return ""
+	}
+	return fmt.Sprintf("the unavailable ones (external, 0 pages) are hidden (%s)", config.Providers.Filter.ShowUnavailableChapters.Key)
+}
 
 // MangaChapters are the chapters of every volume of the manga, in order.
 func MangaChapters(ctx context.Context, client *libmangal.Client, manga mangadata.Manga) ([]mangadata.Chapter, error) {

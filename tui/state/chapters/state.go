@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -221,7 +222,11 @@ func (s *state) Resize(size base.Size) tea.Cmd {
 
 func (s *state) Init(ctx context.Context) tea.Cmd {
 	s.updateSubtitleFormats()
-	return tea.Batch(s.formats.Init(), s.refresh(ctx, true), s.watchedCmd(ctx))
+	var empty tea.Cmd
+	if reason := client.NoChaptersReason(); len(s.List.Items()) == 0 && reason != "" {
+		empty = base.Notify("No chapters: " + reason)
+	}
+	return tea.Batch(s.formats.Init(), s.refresh(ctx, true), s.watchedCmd(ctx), empty)
 }
 
 type watchedMsg []watch.Watch
