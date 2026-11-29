@@ -439,7 +439,7 @@ var commandClass = map[string]string{
 
 	"serve": connThisMachine, "serve token": connThisMachine, "connection ls": connThisMachine, "connection add": connThisMachine, "connection rm": connThisMachine,
 	"connection use": connThisMachine, "connection status": connThisMachine, "connection login": connThisMachine, "connection logout": connThisMachine,
-	"config write": connThisMachine, "config clean": connThisMachine, "config export": connThisMachine, "config import": connThisMachine,
+	"config write": connThisMachine, "config edit": connThisMachine, "config clean": connThisMachine, "config export": connThisMachine, "config import": connThisMachine,
 	"path": connThisMachine, "cache clear": connThisMachine, "version": connThisMachine, "templates funcs": connThisMachine,
 	"templates exec": connThisMachine, "formats": connThisMachine, "script doc": connThisMachine, "providers new": connThisMachine,
 	"anilist": connThisMachine, "anilist login": connFollows, "kitsu": connThisMachine, "myanimelist": connThisMachine,
