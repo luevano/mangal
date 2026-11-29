@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onUnmounted, ref } from 'vue'
 import client, { ok } from '@/api/client'
+import { errorMessage } from '@/api/errors'
+import { useToasts } from '@/stores/toasts'
 import LoadState from '@/components/LoadState.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
@@ -26,17 +28,59 @@ const name = ref('')
 const password = ref('')
 
 function open(t: TrackerAccount) {
+  stopWaiting()
   loggingIn.value = t.source as Source
   url.value = paste.value = name.value = password.value = ''
+}
+
+function cancel() {
+  stopWaiting()
+  loggingIn.value = undefined
 }
 
 async function start() {
   const source = loggingIn.value!
   const r = await run(() => ok(client.POST('/v1/me/accounts/{source}/login', { params: { path: { source } }, body: {} })))
-  if (r?.url) url.value = r.url
+  if (r?.url) {
+    url.value = r.url
+    wait(source)
+  }
 }
 
+// the started login ends by itself when the tracker comes back to the server (its redirect
+// mode server): waited for (each wait answers within a while), the paste stays the fallback
+let waiting: AbortController | undefined
+
+function stopWaiting() {
+  waiting?.abort()
+  waiting = undefined
+}
+
+async function wait(source: Source) {
+  stopWaiting()
+  const ctl = (waiting = new AbortController())
+  const still = () => !ctl.signal.aborted && loggingIn.value === source
+  try {
+    while (still()) {
+      const r = await ok(client.POST('/v1/me/accounts/{source}/login', { params: { path: { source } }, body: { wait: true }, signal: ctl.signal }))
+      if (r.waiting) continue
+      if (!still()) return
+      useToasts().push('success', `Logged in as ${r.account}`)
+      loggingIn.value = undefined
+      mine.load()
+    }
+  } catch (e) {
+    if (!still()) return
+    useToasts().push('danger', errorMessage(e), 8000)
+    url.value = ''
+  }
+}
+
+onUnmounted(stopWaiting)
+
 async function finish() {
+  // the paste's answer says how the login went
+  stopWaiting()
   const source = loggingIn.value!
   const body = source === 'kitsu' ? { name: name.value.trim(), password: password.value } : { paste: paste.value.trim() }
   const r = await run(
@@ -91,8 +135,8 @@ async function removeClient(c: APIClient) {
   mine.load()
 }
 
-async function setRedirect(value: string) {
-  await run(() => ok(client.PUT('/v1/config/{key}', { params: { path: { key: 'metadata.anilist.redirect' } }, body: { value } })), `AniList logins: ${value}`)
+async function setRedirect(c: APIClient, value: string) {
+  await run(() => ok(client.PUT('/v1/config/{key}', { params: { path: { key: `metadata.${c.source}.redirect` } }, body: { value } })), `${c.name} logins: ${value}`)
   clients.load()
 }
 
@@ -138,14 +182,17 @@ const pasteHint: Record<string, string> = {
       <template v-else>
         <p v-if="!url" class="mb-2"><button class="btn btn-sm btn-primary" :disabled="busy" data-test="login-start" @click="start">Get the login link</button></p>
         <template v-else>
-          <p class="small mb-2">1. <a :href="url" target="_blank" rel="noopener noreferrer">Open the login page</a> and allow mangal. 2. Paste {{ mine.data.value?.find((t) => t.source === loggingIn)?.login === 'code' ? pasteHint.code : pasteHint.address }}:</p>
+          <p class="small mb-2">
+            1. <a :href="url" target="_blank" rel="noopener noreferrer">Open the login page</a> and allow mangal: when it comes back to this server, this ends by itself. 2. Else paste
+            {{ mine.data.value?.find((t) => t.source === loggingIn)?.login === 'code' ? pasteHint.code : pasteHint.address }}:
+          </p>
           <div class="input-group input-group-sm">
             <input v-model="paste" class="form-control" autocomplete="off" spellcheck="false" data-test="login-paste" />
             <button class="btn btn-primary" :disabled="busy || !paste.trim()" @click="finish">Log in</button>
           </div>
         </template>
       </template>
-      <div class="mt-2"><button class="btn btn-sm btn-link px-0" @click="loggingIn = undefined">Cancel</button></div>
+      <div class="mt-2"><button class="btn btn-sm btn-link px-0" @click="cancel">Cancel</button></div>
     </div>
   </template>
 
@@ -175,12 +222,13 @@ const pasteHint: Record<string, string> = {
                   :value="c.redirect"
                   :disabled="busy || !st.allows('PUT /v1/config/{key}')"
                   :data-test="`redirect-${c.source}`"
-                  @change="setRedirect(($event.target as HTMLSelectElement).value)"
+                  @change="setRedirect(c, ($event.target as HTMLSelectElement).value)"
                 >
-                  <option value="pin">pin: AniList shows a code to paste (a server behind a proxy)</option>
+                  <option value="server">server: back to this server at serve.url, logins finish by themselves</option>
+                  <option v-if="c.source === 'anilist'" value="pin">pin: AniList shows a code to paste</option>
                   <option value="local">local: back to mangal on the server's machine</option>
                 </select>
-                <span class="text-secondary"> (metadata.anilist.redirect; AniList takes one redirect URL per client)</span>
+                <span class="text-secondary"> (metadata.{{ c.source }}.redirect, server needs serve.url; one redirect URL per client)</span>
               </div>
             </td>
             <td class="text-end text-nowrap">
