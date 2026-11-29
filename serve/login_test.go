@@ -466,8 +466,8 @@ func TestDeviceLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.api.authChanged()
-	if code, _ := me(again.Secret); code != http.StatusUnauthorized {
-		t.Errorf("after a new password: %d", code)
+	if rec := do(h, "GET", "/api/v1/status", "", from, "Bearer "+again.Secret, nil); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "login ended") {
+		t.Errorf("after a new password: %d %s", rec.Code, rec.Body)
 	}
 	if err := users.EndSessions("reader"); err != nil {
 		t.Fatal(err)

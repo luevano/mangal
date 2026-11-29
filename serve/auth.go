@@ -321,7 +321,8 @@ func (a *Auth) bearer(r *http.Request, token string) (identity, error) {
 					id.Scopes = core.CapScopes(id.Scopes, userIdentity(u).Scopes)
 				}
 				if len(id.Scopes) == 0 || (t.Device != "" && t.Generation != u.Generation) {
-					break
+					web.LogRefused(r, "login ended")
+					return identity{}, fmt.Errorf("%w: the login ended (a new password, or the account changed): log in again", errUnauthorized)
 				}
 			}
 			a.tokenUsed(r, t.Hash)
@@ -329,7 +330,7 @@ func (a *Auth) bearer(r *http.Request, token string) (identity, error) {
 		}
 	}
 	web.LogRefused(r, "wrong API token")
-	return identity{}, fmt.Errorf("%w: wrong API token", errUnauthorized)
+	return identity{}, fmt.Errorf("%w: wrong API token, or the login ended (a new password, or the token was removed): log in again", errUnauthorized)
 }
 
 // password is the user of a basic auth request (OPDS readers, scripts).
