@@ -100,7 +100,7 @@ func TestMyAnimeListCodeGrant(t *testing.T) {
 		tokens.mu.Lock()
 		tokens.verifier = challenge
 		tokens.mu.Unlock()
-		cb := base + myAnimeListCallbackPath
+		cb := base + MyAnimeListCallbackPath
 		if code := get(t, cb+"?state=other&code=evil"); code != http.StatusBadRequest {
 			t.Errorf("wrong state: %d", code)
 		}
@@ -129,7 +129,7 @@ func TestMyAnimeListCodeGrant(t *testing.T) {
 
 	// denied in the browser
 	o, _ = testMALLogin(t, func(base string) {
-		get(t, base+myAnimeListCallbackPath+"?state="+malAuthURL(t, base).Get("state")+"&error=access_denied")
+		get(t, base+MyAnimeListCallbackPath+"?state="+malAuthURL(t, base).Get("state")+"&error=access_denied")
 	})
 	if err := o.Authorize(context.Background()); err == nil {
 		t.Error("no error when denied")
@@ -173,5 +173,36 @@ func TestMyAnimeListManual(t *testing.T) {
 	}
 	if len(bad) != 2 || !errors.Is(bad[0], ErrBadPaste) || !errors.Is(bad[1], ErrInvalidState) {
 		t.Errorf("bad pastes %v", bad)
+	}
+}
+
+// a server's callback as redirect: no callback server, the pasted code is exchanged
+func TestMyAnimeListRedirectTo(t *testing.T) {
+	tokens := newMALTokens(t)
+	const to = "https://mangal.example/oauth/mal/callback"
+	o, _ := NewMyAnimeListLoginOption("id", "")
+	o.RedirectTo = to
+	o.server.listen = func() (net.Listener, error) {
+		t.Error("callback server started")
+		return nil, errors.New("no")
+	}
+	pasted := make(chan string, 1)
+	var shown string
+	err := o.AuthorizeManual(context.Background(), Manual{Pasted: pasted, Show: func(u string) {
+		shown = u
+		q, _ := url.Parse(u)
+		tokens.mu.Lock()
+		tokens.verifier = q.Query().Get("code_challenge")
+		tokens.mu.Unlock()
+		pasted <- "the-code"
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(shown)
+	tokens.mu.Lock()
+	defer tokens.mu.Unlock()
+	if u.Query().Get("redirect_uri") != to || tokens.form.Get("redirect_uri") != to || o.Token().AccessToken != "exchanged" {
+		t.Errorf("shown %q, exchanged with %v, token %+v", shown, tokens.form, o.Token())
 	}
 }

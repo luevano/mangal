@@ -72,7 +72,7 @@ func TestImplicitGrant(t *testing.T) {
 		if state == "" {
 			t.Error("no state in the login url")
 		}
-		cb := base + anilistCallbackPath
+		cb := base + AnilistCallbackPath
 		// the page that resends the fragment
 		if code := get(t, cb); code != http.StatusOK {
 			t.Errorf("resend page: %d", code)
@@ -114,8 +114,8 @@ func TestCodeGrant(t *testing.T) {
 
 	o, _ := testLogin(t, "secret", func(base string) {
 		state := loginState(t, base)
-		get(t, base+anilistCallbackPath+"?state=other&code=evil")
-		get(t, base+anilistCallbackPath+"?state="+state+"&code=the-code")
+		get(t, base+AnilistCallbackPath+"?state=other&code=evil")
+		get(t, base+AnilistCallbackPath+"?state="+state+"&code=the-code")
 	})
 	if err := o.Authorize(context.Background()); err != nil {
 		t.Fatal(err)
@@ -126,7 +126,7 @@ func TestCodeGrant(t *testing.T) {
 
 	// denied in the browser
 	o, _ = testLogin(t, "secret", func(base string) {
-		get(t, base+anilistCallbackPath+"?state="+loginState(t, base)+"&error=access_denied")
+		get(t, base+AnilistCallbackPath+"?state="+loginState(t, base)+"&error=access_denied")
 	})
 	if err := o.Authorize(context.Background()); err == nil {
 		t.Error("no error when denied")
@@ -239,5 +239,38 @@ func TestManualNoServer(t *testing.T) {
 	})
 	if err != nil || o.Token().AccessToken != "tok" || !errors.Is(told, busy) {
 		t.Errorf("got %v, token %+v, told %v", err, o.Token(), told)
+	}
+}
+
+// a server's callback as redirect: no callback server, the code (what the server's page
+// shows, or what it sends) is exchanged with that redirect
+func TestAnilistRedirectTo(t *testing.T) {
+	var redirect string
+	tokens := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		redirect = r.FormValue("redirect_uri")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"access_token":"from-server","token_type":"Bearer","expires_in":3600}`))
+	}))
+	defer tokens.Close()
+	endpoint := anilist.OAuthEndpoint
+	anilist.OAuthEndpoint.TokenURL = tokens.URL
+	defer func() { anilist.OAuthEndpoint = endpoint }()
+
+	const to = "https://mangal.example/oauth/al/callback"
+	o, _ := NewAnilistLoginOption("id", "secret")
+	o.Pin, o.RedirectTo = true, to
+	o.server.listen = func() (net.Listener, error) {
+		t.Error("callback server started")
+		return nil, errors.New("no")
+	}
+	pasted := make(chan string, 1)
+	var shown string
+	err := o.AuthorizeManual(context.Background(), Manual{Pasted: pasted, Show: func(u string) { shown = u; pasted <- "the-code" }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ := url.Parse(shown)
+	if u.Query().Get("redirect_uri") != to || redirect != to || o.RedirectURL() != to || o.Token().AccessToken != "from-server" {
+		t.Errorf("shown %q, exchanged with %q, token %+v", shown, redirect, o.Token())
 	}
 }

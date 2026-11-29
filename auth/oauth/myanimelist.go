@@ -14,8 +14,9 @@ const (
 	MyAnimeListServerLoginURL    = MyAnimeListServerBaseURL + "login"
 	MyAnimeListServerCallbackURL = MyAnimeListServerBaseURL + "callback"
 
-	myAnimeListLoginPath    = "/oauth/mal/login"
-	myAnimeListCallbackPath = "/oauth/mal/callback"
+	myAnimeListLoginPath = "/oauth/mal/login"
+	// MyAnimeListCallbackPath is the callback's path, also a server's (RedirectTo).
+	MyAnimeListCallbackPath = "/oauth/mal/callback"
 )
 
 // MyAnimeListLoginOption logs in to MyAnimeList with an OAuth2 code grant with PKCE.
@@ -28,6 +29,11 @@ type MyAnimeListLoginOption struct {
 
 	// ClientSecret is the application's secret, empty for the App Type "other".
 	ClientSecret string
+
+	// RedirectTo is a server's callback (its MyAnimeListCallbackPath) as redirect, the API
+	// client's App Redirect URL: no callback server here, only a paste finishes the login
+	// (the server's callback sends it). Only AuthorizeManual.
+	RedirectTo string
 
 	token *oauth2.Token
 
@@ -44,7 +50,16 @@ func NewMyAnimeListLoginOption(clientID, clientSecret string) (*MyAnimeListLogin
 }
 
 func (o *MyAnimeListLoginOption) getOAuthConfig() *oauth2.Config {
-	return myanimelist.OAuthConfig(o.ClientID, o.ClientSecret, MyAnimeListServerCallbackURL)
+	return myanimelist.OAuthConfig(o.ClientID, o.ClientSecret, o.RedirectURL())
+}
+
+// RedirectURL is the redirect URL the MyAnimeList API client must have: the callback
+// server's, RedirectTo when set.
+func (o *MyAnimeListLoginOption) RedirectURL() string {
+	if o.RedirectTo != "" {
+		return o.RedirectTo
+	}
+	return MyAnimeListServerCallbackURL
 }
 
 // String the name of the login option, for logging purposes.
@@ -80,9 +95,10 @@ func (o *MyAnimeListLoginOption) authorize(ctx context.Context, manual *Manual) 
 		loginURL: MyAnimeListServerLoginURL,
 		authURL:  o.authURL,
 		handler: func(ctx context.Context, state string, done func(result)) http.Handler {
-			return codeGrantHandler(ctx, myAnimeListLoginPath, myAnimeListCallbackPath, o.authURL(state), o.exchange, state, done)
+			return codeGrantHandler(ctx, myAnimeListLoginPath, MyAnimeListCallbackPath, o.authURL(state), o.exchange, state, done)
 		},
-		paste: o.paste,
+		paste:    o.paste,
+		noServer: o.RedirectTo != "",
 	}, o.server, manual)
 	if err != nil {
 		return err

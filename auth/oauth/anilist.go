@@ -19,8 +19,9 @@ const (
 	AnilistServerLoginURL    = AnilistServerBaseURL + "login"
 	AnilistServerCallbackURL = AnilistServerBaseURL + "callback"
 
-	anilistLoginPath    = "/oauth/al/login"
-	anilistCallbackPath = "/oauth/al/callback"
+	anilistLoginPath = "/oauth/al/login"
+	// AnilistCallbackPath is the callback's path, also a server's (RedirectTo).
+	AnilistCallbackPath = "/oauth/al/callback"
 )
 
 // AnilistLoginOption logs in to AniList with OAuth2.
@@ -45,6 +46,11 @@ type AnilistLoginOption struct {
 	// taken). The API client's redirect URL must be the pin URL. Only AuthorizeManual.
 	Pin bool
 
+	// RedirectTo is a server's callback (its AnilistCallbackPath) as redirect, the API
+	// client's redirect URL: no callback server here, only a paste finishes the login (the
+	// server's callback sends it). It wins over Pin. Only AuthorizeManual.
+	RedirectTo string
+
 	token *oauth2.Token
 
 	server server
@@ -66,8 +72,11 @@ func (o *AnilistLoginOption) getOAuthConfig() *oauth2.Config {
 }
 
 // RedirectURL is the redirect URL the AniList API client must have: the callback server's,
-// or the pin page's with Pin.
+// the pin page's with Pin, RedirectTo when set.
 func (o *AnilistLoginOption) RedirectURL() string {
+	if o.RedirectTo != "" {
+		return o.RedirectTo
+	}
 	if o.Pin {
 		return anilist.OAuthPinURL
 	}
@@ -122,7 +131,7 @@ func (o *AnilistLoginOption) authorize(ctx context.Context, manual *Manual) erro
 		authURL:  o.authURL,
 		handler:  o.handler,
 		paste:    o.paste,
-		noServer: o.Pin,
+		noServer: o.Pin || o.RedirectTo != "",
 	}, o.server, manual)
 	if err != nil {
 		return err
@@ -135,7 +144,7 @@ func (o *AnilistLoginOption) handler(ctx context.Context, state string, done fun
 	if o.implicit() {
 		return o.implicitGrantHandler(state, done)
 	}
-	return codeGrantHandler(ctx, anilistLoginPath, anilistCallbackPath, o.authURL(state), o.exchange, state, done)
+	return codeGrantHandler(ctx, anilistLoginPath, AnilistCallbackPath, o.authURL(state), o.exchange, state, done)
 }
 
 func (o *AnilistLoginOption) exchange(ctx context.Context, code string) (*oauth2.Token, error) {
@@ -172,7 +181,7 @@ func (o *AnilistLoginOption) implicitGrantHandler(state string, done func(result
 		done(result{token: anilist.ImplicitToken(accessToken, expiresIn)})
 		return writeErr
 	})
-	return loginServer(anilistLoginPath, anilist.ImplicitGrantURL(o.ClientID, state), anilistCallbackPath, func(c *echo.Context) error {
+	return loginServer(anilistLoginPath, anilist.ImplicitGrantURL(o.ClientID, state), AnilistCallbackPath, func(c *echo.Context) error {
 		// the token comes in the url fragment, which only the browser sees: a page resends
 		// it as url params
 		if c.Request().URL.RawQuery == "" {
