@@ -127,6 +127,29 @@ func TestLibrary(t *testing.T) {
 	}
 }
 
+// a download into another folder (-d) leaves the source with the library manga that has its
+// downloads; a library manga without any gives it up
+func TestDownloadElsewhereKeepsTheSource(t *testing.T) {
+	library := Library{DB: openData(t)}
+	src := libmangal.MangaDirInfo{Provider: "mango-mangadex", Manga: mangadata.MangaInfo{ID: "dg", Title: "Dark Gathering"}}
+	if err := library.RememberMangaDir("/stale", "Dark Gathering", src); err != nil {
+		t.Fatal(err)
+	}
+	for _, parent := range []string{"/lib", "/other"} {
+		if err := library.RememberMangaDir(parent, "Dark Gathering", src); err != nil {
+			t.Fatal(err)
+		}
+		dl := Download{Path: parent + "/Dark Gathering/1.cbz", Provider: "mango-mangadex", MangaID: "dg", MangaTitle: "Dark Gathering", Chapter: 1, Format: "CBZ"}
+		if err := library.RecordDownload(parent, "Dark Gathering", dl); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m, ok, err := library.MangaBySource("mango-mangadex", "dg")
+	if err != nil || !ok || m.Parent != "/lib" {
+		t.Errorf("source on %+v (%t, %v), want the /lib one", m, ok, err)
+	}
+}
+
 func openData(t *testing.T) *DB {
 	t.Helper()
 	_, data := openBoth(t)

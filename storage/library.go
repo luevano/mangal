@@ -254,8 +254,12 @@ func mangaFor(tx *sql.Tx, parent, dir string, src Source) (int64, error) {
 	if src.Provider == "" || src.MangaID == "" {
 		return id, nil
 	}
+	// a library manga with downloads keeps its source: a download into another folder (-d)
+	// doesn't take it
 	_, err = tx.Exec(`INSERT INTO library_sources (provider, manga_id, manga, title) VALUES (?, ?, ?, ?)
-ON CONFLICT (provider, manga_id) DO UPDATE SET manga = excluded.manga, title = excluded.title`, src.Provider, src.MangaID, id, src.Title)
+ON CONFLICT (provider, manga_id) DO UPDATE SET manga = CASE WHEN EXISTS (SELECT 1 FROM downloads d
+	JOIN library_chapters c ON c.id = d.chapter_id WHERE c.manga = library_sources.manga) THEN manga ELSE excluded.manga END,
+	title = excluded.title`, src.Provider, src.MangaID, id, src.Title)
 	if err != nil || src.URL == "" {
 		return id, err
 	}
