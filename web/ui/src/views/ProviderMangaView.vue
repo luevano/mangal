@@ -11,6 +11,7 @@ import MetadataPicker from '@/components/MetadataPicker.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
+import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
@@ -189,6 +190,11 @@ function unbind(b: Binding) {
             <a v-if="st.allows('DELETE /v1/bindings')" href="#" class="text-reset ms-1" title="Unbind" @click.prevent="unbind(b)"><i class="bi bi-x" /></a>
           </span>
         </div>
+        <template v-if="st.allows('GET /v1/providers/{provider}/tracking')">
+          <h6 class="mt-3">Tracking</h6>
+          <!-- the ids come from the bindings: a new one reloads it -->
+          <TrackingPanel :key="pm.data.value.bindings.map((b) => b.source + b.id).join()" :provider="provider" :manga-id="mangaID" />
+        </template>
       </div>
     </div>
 

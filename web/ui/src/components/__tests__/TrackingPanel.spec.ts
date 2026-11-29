@@ -56,4 +56,43 @@ describe('TrackingPanel', () => {
     await flushPromises()
     expect(sent[2]).toEqual({ method: 'DELETE', url: expect.stringContaining('/v1/library/mangas/4/tracking/anilist') })
   })
+
+  it("a provider's manga: pending, what the trackers have on demand, send now", async () => {
+    setActivePinia(createPinia())
+    const urls: string[] = []
+    vi.stubGlobal('fetch', async (input: Request) => {
+      urls.push(`${input.method} ${input.url}`)
+      if (input.method === 'POST') return Response.json({ sent: 1, pending: 0 })
+      const remote = input.url.includes('remote=true')
+      return Response.json([
+        { tracker: 'anilist', name: 'AniList', enabled: true, account: 'david', id: '19', tracked: true, progress: 3, suggestion: 3, pending: true, ...(remote ? { remote: { found: true, progress: 5, started: '2025-01-02', status: 'CURRENT' } } : {}) },
+        { tracker: 'kitsu', name: 'Kitsu', enabled: true, tracked: false, progress: 0, suggestion: 3 },
+        { tracker: 'myanimelist', name: 'MyAnimeList', enabled: true, tracked: false, progress: 0, suggestion: 3 }
+      ])
+    })
+    const NativeRequest = globalThis.Request
+    vi.stubGlobal(
+      'Request',
+      class extends NativeRequest {
+        constructor(input: RequestInfo | URL, init?: RequestInit) {
+          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        }
+      }
+    )
+    vi.resetModules()
+    const { default: TrackingPanel } = await import('../TrackingPanel.vue')
+    const w = mount(TrackingPanel, { props: { provider: 'mango-x', mangaId: 'm 1' } })
+    await flushPromises()
+    expect(urls[0]).toBe('GET http://localhost/api/v1/providers/mango-x/tracking?manga_id=m%201')
+    expect(w.find('[data-test=tracking-anilist] [data-test=tracking-pending]').exists()).toBe(true)
+    expect(w.find('[data-test=tracking-kitsu]').text()).toContain('Bind first')
+    expect(w.find('[data-test=tracking-there]').exists()).toBe(false)
+    await w.find('[data-test=tracking-remote]').trigger('click')
+    await flushPromises()
+    expect(urls[1]).toContain('remote=true')
+    expect(w.find('[data-test=tracking-anilist] [data-test=tracking-there]').text()).toBe('There: 5 read since 2025-01-02 (current)')
+    await w.find('[data-test=tracking-sync]').trigger('click')
+    await flushPromises()
+    expect(urls[2]).toBe('POST http://localhost/api/v1/providers/mango-x/tracking/sync?manga_id=m%201')
+  })
 })

@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/web"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
@@ -313,10 +314,13 @@ func (a *API) loader(id string) (libmangal.ProviderLoader, error) {
 	return loader, nil
 }
 
+// browserLoaders are the browser's providers, swapped in tests.
+var browserLoaders = (*web.Server).Loaders
+
 // loaders are the installed providers: the browser's, else the core's.
 func (a *API) loaders() ([]libmangal.ProviderLoader, error) {
 	if a.Browser != nil {
-		return a.Browser.Loaders(), nil
+		return browserLoaders(a.Browser), nil
 	}
 	c, err := a.services(context.Background())
 	if err != nil {

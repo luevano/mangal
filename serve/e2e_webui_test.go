@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,6 +131,30 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustElementR(".modal-footer button", "Cancel").MustClick()
 
+	// tracking: on for a library manga and for a provider's manga outside the library, pending
+	// while nobody's logged into the tracker
+	step().MustElement("[data-test=tracking-anilist]").MustElementR("div", "id 30002")
+	step().MustElement("#track-anilist").MustClick()
+	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-save]").MustClick()
+	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-pending]")
+	step().MustElement("[data-test=tracking-sync]").MustClick()
+	step().MustElementR(".toast", "Sent 0, 1 pending")
+	if err := (storage.Bindings{DB: s.src.library.DB}).Set(storage.Binding{Provider: "reader", MangaID: "m", Source: metadata.IDCodeAnilist, ID: "19"}); err != nil {
+		t.Fatal(err)
+	}
+	step().MustNavigate(s.URL + "/#/providers/reader/manga/m")
+	step().MustElement("[data-test=tracking-anilist]").MustElementR("div", "id 19")
+	if txt := step().MustElement("[data-test=tracking-kitsu]").MustText(); !strings.Contains(txt, "Bind first") {
+		t.Errorf("kitsu %q", txt)
+	}
+	step().MustElement("#track-anilist").MustClick()
+	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-save]").MustClick()
+	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-pending]")
+	step().MustElement("[data-test=tracking-remote]").MustClick()
+	if n := len(page.MustElements("[data-test=tracking-there]")); n != 0 {
+		t.Errorf("%d trackers asked, nobody's logged in", n)
+	}
+
 	// merge the duplicates through the plan dialog, then undo it
 	step().MustNavigate(s.URL + "/#/library/duplicates")
 	step().MustElement("[data-test=merge-into-first]").MustClick()
@@ -229,6 +254,9 @@ func newE2EServer(t *testing.T) *testServer {
 		t.Fatal(err)
 	}
 	s.api.Browser = browser
+	// its provider manga page: the reader's manga, no site asked
+	browserLoaders = func(*web.Server) []libmangal.ProviderLoader { return []libmangal.ProviderLoader{readerLoader{}} }
+	t.Cleanup(func() { browserLoaders = (*web.Server).Loaders })
 	srv := httptest.NewUnstartedServer(nil)
 	app, err := s.api.NewApp(AppOptions{Web: true, Guard: s.api.Auth.guard(srv.Listener.Addr())})
 	if err != nil {
