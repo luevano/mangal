@@ -47,8 +47,8 @@ var scriptCmd = &cobra.Command{
 	Use:   "script",
 	Short: "Useful for custom process with Lua",
 	Long: `script, useful for custom process with Lua. On a server (the connection) the provider is the
-server's, browsed through it; its mangal.api is the server's API, its download_chapter refuses
-(it writes on this machine). Locally mangal.api is the running mangal serve of this config, else
+server's, browsed through it; its mangal.api is the server's API, its download_chapter is a
+download job there, waited for (its paths are the server's). Locally mangal.api is the running mangal serve of this config, else
 the API in this process with script.api_scopes (--write adds download and manage): its downloads
 run in this process, the script waits for them at the end (ctrl+c cancels).`,
 	GroupID: groupMode,

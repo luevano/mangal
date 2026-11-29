@@ -13,8 +13,9 @@ import (
 	lua "github.com/yuin/gopher-lua"
 )
 
-// Lib is the mangal library, client and connect may be nil (their functions then raise an error).
-func Lib(state *lua.LState, lmclient *libmangal.Client, sdkOptions *sdk.Options, connect api.Connect) *luadoc.Lib {
+// Lib is the mangal library, client and connect may be nil (their functions then raise an
+// error); download is client.Lib's.
+func Lib(state *lua.LState, lmclient *libmangal.Client, download client.Download, sdkOptions *sdk.Options, connect api.Connect) *luadoc.Lib {
 	return &luadoc.Lib{
 		Name:        meta.AppName,
 		Description: meta.AppName + " scripting mode utilities",
@@ -22,14 +23,14 @@ func Lib(state *lua.LState, lmclient *libmangal.Client, sdkOptions *sdk.Options,
 			sdk.Lib(state, sdkOptions),
 			prompt.Lib(),
 			json.Lib(),
-			client.Lib(lmclient),
+			client.Lib(lmclient, download),
 			anilist.Lib(),
 			api.Lib(connect),
 		},
 	}
 }
 
-func Preload(state *lua.LState, client *libmangal.Client, sdkOptions *sdk.Options, connect api.Connect) {
-	lib := Lib(state, client, sdkOptions, connect)
+func Preload(state *lua.LState, client *libmangal.Client, download client.Download, sdkOptions *sdk.Options, connect api.Connect) {
+	lib := Lib(state, client, download, sdkOptions, connect)
 	state.PreloadModule(lib.Name, lib.Loader())
 }

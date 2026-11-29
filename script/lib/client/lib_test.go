@@ -69,7 +69,7 @@ func run(t *testing.T, client *libmangal.Client, script string) (lua.LValue, err
 	t.Helper()
 	state := lua.NewState()
 	t.Cleanup(state.Close)
-	state.PreloadModule(libName, Lib(client).Loader())
+	state.PreloadModule(libName, Lib(client, nil).Loader())
 	if err := state.DoString(script); err != nil {
 		return nil, err
 	}

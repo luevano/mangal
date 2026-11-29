@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"fmt"
 
 	luadoc "github.com/luevano/gopher-luadoc"
@@ -24,7 +25,12 @@ const (
 	pageWithImageTypeName     = libName + "_page_with_image"
 )
 
-func Lib(client *libmangal.Client) *luadoc.Lib {
+// Download downloads the chapter of the client's provider somewhere else than this
+// machine (a server).
+type Download func(ctx context.Context, c *libmangal.Client, chapter mangadata.Chapter) (*metadata.DownloadedChapter, error)
+
+// Lib is the module over client; download, when set, is download_chapter's.
+func Lib(client *libmangal.Client, download Download) *luadoc.Lib {
 	classManga := &luadoc.Class{
 		Name:        mangaTypeName,
 		Description: "",
@@ -281,8 +287,8 @@ func Lib(client *libmangal.Client) *luadoc.Lib {
 			},
 			{
 				Name:        "download_chapter",
-				Description: "Download chapter",
-				Value:       newDownloadChapter(client),
+				Description: "Download chapter; on a server connection it is the server's download (its paths, no pages count)",
+				Value:       newDownloadChapter(client, download),
 				Params: []*luadoc.Param{
 					{
 						Name: "chapter",
@@ -480,13 +486,19 @@ func downloadedChapterInfo(state *lua.LState) int {
 	return 1
 }
 
-func newDownloadChapter(client *libmangal.Client) lua.LGFunction {
+func newDownloadChapter(client *libmangal.Client, download Download) lua.LGFunction {
 	if client == nil {
 		return missingClientError
 	}
 
 	return func(state *lua.LState) int {
 		chapter := util.Check[mangadata.Chapter](state, 1)
+		if download != nil {
+			downChap, err := download(state.Context(), client, chapter)
+			util.Must(state, err)
+			util.Push(state, downChap, downloadedChapterTypeName)
+			return 1
+		}
 		if name := config.Server(); name != "" {
 			util.Must(state, fmt.Errorf("download_chapter writes on this machine and this runs on %s: mangal.api.post(\"/downloads\", ...) downloads there", name))
 		}

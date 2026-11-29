@@ -1,21 +1,27 @@
 package script
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/luaprovider/util"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/provider/loader"
 	"github.com/luevano/mangal/v5/script/lib"
 	"github.com/luevano/mangal/v5/script/lib/api"
+	libclient "github.com/luevano/mangal/v5/script/lib/client"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -71,7 +77,11 @@ func Run(ctx context.Context, args Args, script io.Reader) error {
 	state.SetContext(ctx)
 
 	addVarsTable(state, args.Variables)
-	lib.Preload(state, c, sdkOptions, args.API)
+	var download libclient.Download
+	if args.Server != nil {
+		download = serverDownload(args.Server)
+	}
+	lib.Preload(state, c, download, sdkOptions, args.API)
 	return run(state, script)
 }
 
@@ -110,4 +120,35 @@ func run(state *lua.LState, script io.Reader) error {
 		return fmt.Errorf("run script: %w", util.GoError(err))
 	}
 	return nil
+}
+
+// serverDownload is download_chapter on the server: its download job (the chapter's ref,
+// as inline's), waited for; the paths are the server's. A cancelled script cancels it.
+func serverDownload(rc *remote.Client) libclient.Download {
+	return func(ctx context.Context, c *libmangal.Client, chapter mangadata.Chapter) (*metadata.DownloadedChapter, error) {
+		job, err := rc.Jobs().Download(ctx, core.DownloadReq{Provider: c.Info().ID, MangaID: chapter.Volume().Manga().Info().ID,
+			ChapterRefs: []core.ChapterRef{core.ChapterRefOf(chapter)}, Origin: "mangal script"})
+		if err != nil {
+			return nil, err
+		}
+		job, err = rc.WaitJob(ctx, job)
+		if err != nil {
+			if ctx.Err() != nil {
+				_, _ = rc.Jobs().Cancel(context.WithoutCancel(ctx), job.ID)
+			}
+			return nil, err
+		}
+		if len(job.Results) == 0 {
+			return nil, fmt.Errorf("the server's download (job %d): %s", job.ID, cmp.Or(job.Error, job.Status.String()))
+		}
+		r := job.Results[0]
+		switch {
+		case r.Error != "":
+			return nil, fmt.Errorf("download chapter %s on %s: %s", r.Title, remote.Name(rc.URL), r.Error)
+		case r.Unavailable != "":
+			return nil, fmt.Errorf("chapter %s is unavailable: %s", r.Title, r.Unavailable)
+		}
+		return &metadata.DownloadedChapter{Number: r.Chapter, Title: r.Title, Directory: filepath.Dir(r.Path), Filename: filepath.Base(r.Path),
+			Skipped: r.Skipped, ChapterStatus: metadata.DownloadStatus(r.Status)}, nil
+	}
 }

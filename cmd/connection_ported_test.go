@@ -41,7 +41,7 @@ func fakeAPI(t *testing.T, answers map[string]string) *[]string {
 			return
 		}
 		// the jobs' endpoints
-		if strings.HasSuffix(key, "/library/urls") || strings.HasSuffix(key, "/library/scan") {
+		if strings.HasSuffix(key, "/library/urls") || strings.HasSuffix(key, "/library/scan") || key == "POST /downloads" {
 			w.WriteHeader(http.StatusAccepted)
 		}
 		_, _ = w.Write([]byte(answer))
@@ -164,9 +164,11 @@ func TestScanCheckOnAServer(t *testing.T) {
 	}
 }
 
-// a script on a server: its providers, its API, nothing written on this machine
+// a script on a server: its providers, its API and downloads, nothing written on this machine
 func TestScriptOnAServer(t *testing.T) {
 	asked := fakeAPI(t, map[string]string{
+		"POST /downloads": `{"id":4,"kind":"download","title":"Frieren: chapter 1","status":"done","providers":["p"],"added":"2026-11-01T00:00:00Z",
+			"results":[{"chapter":1,"title":"One","path":"/srv/manga/Frieren/One.cbz","status":"new"}]}`,
 		"GET /providers":            `[{"id":"p","name":"P","version":"1"}]`,
 		"GET /providers/p/search":   `[{"id":"m1","title":"Frieren"}]`,
 		"GET /providers/p/chapters": `[{"number":1,"title":"One","url":"https://x/1","volume":1}]`,
@@ -178,9 +180,9 @@ local mangas = mangal.client.search_mangas("Frieren")
 assert(mangas[1]:info().title == "Frieren")
 assert(mangal.api.get("/library/mangas").mangas[1].title == "Berserk")
 local chapters = mangal.client.volume_chapters(mangal.client.manga_volumes(mangas[1])[1])
-local ok, e = pcall(mangal.client.download_chapter, chapters[1])
-assert(not ok and string.find(tostring(e), "writes on this machine"), tostring(e))
-ok, e = pcall(mangal.anilist.bind_title_with_id, "Frieren", 1)
+local down = mangal.client.download_chapter(chapters[1]):info()
+assert(down.path == "/srv/manga/Frieren/One.cbz" and down.status == "new", down.path)
+local ok, e = pcall(mangal.anilist.bind_title_with_id, "Frieren", 1)
 assert(not ok and string.find(tostring(e), "writes on this machine"), tostring(e))
 `); err != nil {
 		t.Fatal(err)
@@ -193,6 +195,9 @@ assert(not ok and string.find(tostring(e), "writes on this machine"), tostring(e
 	scriptArgs.Provider = "p"
 	if _, err := run(t, scriptCmd); err != nil {
 		t.Fatalf("%v\n%v", err, *asked)
+	}
+	if got := strings.Join(*asked, "\n"); !strings.Contains(got, `"chapter_refs":[{"number":1,"title":"One","url":"https://x/1"}],"manga_id":"m1","provider":"p"`) {
+		t.Errorf("asked:\n%s", got)
 	}
 }
 
