@@ -3,6 +3,7 @@ package logs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/search"
 	"github.com/luevano/mangal/v5/tui/util"
@@ -83,6 +85,41 @@ func logDir(t *testing.T) string {
 }
 
 func view(s base.State) string { return ansi.Strip(s.View()) }
+
+// followed ticks the viewer until it shows every want (the follow reads in its own time).
+func followed(v *viewer, want ...string) string {
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		got := view(v)
+		all := true
+		for _, w := range want {
+			all = all && strings.Contains(got, w)
+		}
+		if all || time.Now().After(deadline) {
+			return got
+		}
+		for _, msg := range base.Drain(v.tick(ctx)) {
+			v.Update(ctx, msg)
+		}
+	}
+}
+
+// localCore makes base.Services this machine's over dir's logs (and a data db of its own).
+func localCore(t *testing.T, dir string) {
+	t.Helper()
+	data, err := storage.OpenData(filepath.Join(t.TempDir(), storage.FilenameData))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { data.Close() })
+	c, err := core.New(ctx, core.Env{Storage: storage.Storage{Data: data}, LogDir: func() string { return dir }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := base.Core
+	base.Core = func() (*core.Core, error) { return c, nil }
+	t.Cleanup(func() { base.Core = old })
+}
 
 func TestFiles(t *testing.T) {
 	dir := logDir(t)
@@ -260,9 +297,7 @@ func TestViewerFollows(t *testing.T) {
 	f.Close()
 	// the next file of the period
 	writeFile(t, dir, "2026-10-13.1.log", "2026-10-13T12:00:00.000 INFO  in the next file\n")
-	// one read, the tick it starts isn't run
-	v.Update(ctx, v.tick(ctx)())
-	got := view(v)
+	got := followed(v, "new one", "in the next file")
 	if !strings.Contains(got, "new one") || !strings.Contains(got, "in the next file") {
 		t.Errorf("followed:\n%s", got)
 	}
@@ -320,12 +355,13 @@ func periodDir(t *testing.T) string {
 }
 
 func TestCurrentLog(t *testing.T) {
-	// ctrl+l
-	if v, ok := New().(*viewer); !ok || !v.main || v.kind != kindPeriod || v.period != "" {
+	dir := periodDir(t)
+	// ctrl+l: the services' logs
+	localCore(t, dir)
+	if v, ok := New().(*viewer); !ok || !v.main || v.kind != kindPeriod || v.period != "" || v.host != "" {
 		t.Fatalf("New: %#v", v)
 	}
-	dir := periodDir(t)
-	v := newMain(dir, nil)
+	v := New().(*viewer)
 	v.Resize(base.Size{Width: 80, Height: 20})
 	run(v, v.Init(ctx))
 	followEvery = time.Millisecond
@@ -359,8 +395,7 @@ func TestCurrentLog(t *testing.T) {
 	f.WriteString("2026-10-13T23:59:00.000 INFO  late one\n")
 	f.Close()
 	writeFile(t, dir, "2026-10-14.log", "2026-10-14T00:01:00.000 INFO  tomorrow\n")
-	v.Update(ctx, v.tick(ctx)())
-	got = view(v)
+	got = followed(v, "late one", "tomorrow")
 	if !strings.Contains(got, "late one") || !strings.Contains(got, "tomorrow") {
 		t.Errorf("followed:\n%s", got)
 	}
@@ -451,7 +486,15 @@ type serverLogs struct {
 	entries, follow []log.Entry
 }
 
-func (l serverLogs) Entries(_ context.Context, _ core.LogQuery, fn func(log.Entry) error) error {
+// Files are a server's: no period, the one still written.
+func (l serverLogs) Files(context.Context) ([]log.File, error) {
+	return []log.File{{Name: "2026-10-27.log", Closed: true}, {Name: "2026-10-28.log"}}, nil
+}
+
+func (l serverLogs) Entries(_ context.Context, q core.LogQuery, fn func(log.Entry) error) error {
+	if len(q.Files) != 1 || q.Files[0] != "2026-10-28.log" {
+		return fmt.Errorf("files %v", q.Files)
+	}
 	for _, e := range l.entries {
 		_ = fn(e)
 	}
@@ -501,7 +544,7 @@ func TestServerLog(t *testing.T) {
 	for _, e := range v.entries {
 		got = append(got, e.Message)
 	}
-	if strings.Join(got, ",") != "one,two,three" || v.Title().Text != "Logs · nas.lan:6977" || v.periods() {
-		t.Errorf("entries %v, title %q", got, v.Title().Text)
+	if strings.Join(got, ",") != "one,two,three" || v.Title().Text != "Logs · nas.lan:6977" || v.periods() || v.Subtitle() != "following" {
+		t.Errorf("entries %v, title %q, subtitle %q", got, v.Title().Text, v.Subtitle())
 	}
 }

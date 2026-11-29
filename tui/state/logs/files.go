@@ -15,6 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/dustin/go-humanize"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -79,17 +80,29 @@ type files struct {
 	size   base.Size
 }
 
-// New is the Logs screen: the current log, this session's entries when the log file isn't
-// written; the server's log on a remote.
+// New is the Logs screen: the services' current log (a server's on a remote), this
+// session's entries when this machine's log file isn't written.
 func New() base.State {
-	if base.CurrentRemote != nil {
-		return newServer()
-	}
 	dir := log.Dir()
 	if dir == "" {
 		dir = path.Logs()
 	}
-	return newMain(dir, log.FileError())
+	svc, err := base.Services()
+	if err != nil {
+		// no services (the storage can't open): this machine's log files still
+		return newMain(dir, log.FileError())
+	}
+	if r := base.CurrentRemote; r != nil {
+		v := newPeriod("", "")
+		v.logs, v.host = svc.Logs, r.Host()
+		if !r.Has(core.ScopeAdmin) && !r.ShowAll {
+			v.refusal = "the server's log needs the admin permission on " + r.Host()
+		}
+		return v
+	}
+	v := newMain(dir, log.FileError())
+	v.logs = svc.Logs
+	return v
 }
 
 // newMain is the viewer ctrl+l opens: the current period of dir, this session's entries

@@ -198,8 +198,7 @@ func TestFollowNarrow(t *testing.T) {
 	run(v, v.Update(ctx, press("G")))
 	appendLine(t, dir, "2026-10-13.log", "2026-10-13T11:00:00.000 INFO  something else")
 	appendLine(t, dir, "2026-10-13.log", "2026-10-13T11:01:00.000 WARN  mangadex: again")
-	v.Update(ctx, v.tick(ctx)())
-	got := view(v)
+	got := followed(v, "mangadex: again")
 	if strings.Contains(got, "something else") || !strings.Contains(got, "mangadex: again") || !v.follow || len(v.matches) != 3 {
 		t.Errorf("follow narrowed, %d matches:\n%s", len(v.matches), got)
 	}
@@ -208,8 +207,7 @@ func TestFollowNarrow(t *testing.T) {
 	run(v, v.Update(ctx, press("G")))
 	appendLine(t, dir, "2026-10-13.log", "2026-10-13T11:02:00.000 INFO  another thing")
 	appendLine(t, dir, "2026-10-13.log", "2026-10-13T11:03:00.000 INFO  mangadex: once more")
-	v.Update(ctx, v.tick(ctx)())
-	got = view(v)
+	got = followed(v, "another thing", "once more")
 	if !strings.Contains(got, "another thing") || !strings.Contains(got, "once more") || len(v.matches) != 4 || len(v.shown) != 8 {
 		t.Errorf("follow, %d matches:\n%s", len(v.matches), got)
 	}

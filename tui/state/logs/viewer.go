@@ -43,8 +43,6 @@ const (
 	kindSearch
 	// every file of a period, in order
 	kindPeriod
-	// the server's log on a remote: its latest entries, then its log events
-	kindServer
 )
 
 type viewerKeys struct {
@@ -56,12 +54,15 @@ var _ base.State = (*viewer)(nil)
 
 // viewer is a pager of log entries: this session's, a file's (and the next ones, when it's
 // the newest), a period's (and the next ones, when it's the current one) or a search's
-// through every file.
+// through every file. The entries are the logs' (this machine's of dir, or a server's).
 type viewer struct {
 	kind  kind
 	dir   string
+	logs  core.Logs
 	file  log.File
 	query string
+	// host is the server's whose log it is, "" for this machine's; refusal why it can't be read
+	host, refusal string
 	// main is the window ctrl+l opens ("Logs"), note is said in its subtitle
 	main bool
 	note string
@@ -71,12 +72,9 @@ type viewer struct {
 	stamps                []string
 	// followable: new entries come (this session, the newest file), follow shows them
 	followable, follow bool
-	tail               *log.Tail
-	// followed is the file the tail reads, as of its last read
+	// followed is the file of the latest entry followed
 	followed string
-	// tailMu: a follow of before the window was left may still be reading
-	tailMu *sync.Mutex
-	// stream has the server's new entries (kindServer)
+	// stream has the new entries of the logs, while followed
 	stream *stream
 	gen    int
 
@@ -143,7 +141,7 @@ func newSession() *viewer {
 
 func newFile(dir string, f log.File, newest bool) *viewer {
 	v := newViewer(kindFile)
-	v.dir, v.file = dir, f
+	v.dir, v.logs, v.file = dir, logsOf(dir), f
 	v.followable, v.follow = newest, newest
 	return v
 }
@@ -151,25 +149,20 @@ func newFile(dir string, f log.File, newest bool) *viewer {
 // newPeriod is the main viewer of a period of dir, "" for the current one (followed).
 func newPeriod(dir, period string) *viewer {
 	v := newViewer(kindPeriod)
-	v.main, v.dir, v.period = true, dir, period
+	v.main, v.dir, v.logs, v.period = true, dir, logsOf(dir), period
 	v.followable, v.follow = period == "", period == ""
 	return v
 }
 
-// newServer is the main viewer of the server's log, followed.
-func newServer() *viewer {
-	v := newViewer(kindServer)
-	v.main, v.followable, v.follow = true, true, true
-	return v
-}
-
-// stream keeps the server's new entries until a tick takes them; after is the last
-// entry read before, the ones up to it are dropped (the stream starts first).
+// stream keeps the logs' new entries until a tick takes them; after is the last entry read
+// before, the ones up to it are dropped (the stream starts first), file the latest's.
 type stream struct {
 	mu      sync.Mutex
 	entries []log.Entry
 	after   *log.Entry
+	file    string
 	err     error
+	cancel  func()
 }
 
 func (st *stream) seen(e log.Entry) bool {
@@ -181,6 +174,7 @@ func (st *stream) add(e log.Entry) error {
 	defer st.mu.Unlock()
 	if !st.seen(e) {
 		keepLast(&st.entries)(e)
+		st.file = e.File
 	}
 	return nil
 }
@@ -193,17 +187,24 @@ func (st *stream) skip(last log.Entry) {
 	st.entries = slices.DeleteFunc(st.entries, st.seen)
 }
 
-func (st *stream) take() ([]log.Entry, error) {
+func (st *stream) take() ([]log.Entry, string, error) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	entries := st.entries
 	st.entries = nil
-	return entries, st.err
+	return entries, st.file, st.err
+}
+
+// skipRead drops what the stream got of the entries read (none for a nil stream).
+func (st *stream) skipRead(entries []log.Entry) {
+	if st != nil && len(entries) > 0 {
+		st.skip(entries[len(entries)-1])
+	}
 }
 
 func newSearch(dir, query string) *viewer {
 	v := newViewer(kindSearch)
-	v.dir, v.query = dir, query
+	v.dir, v.logs, v.query = dir, logsOf(dir), query
 	v.matcher = newMatcher(query)
 	return v
 }
@@ -223,8 +224,8 @@ func (v *viewer) Key() string {
 
 func (v *viewer) Title() base.Title {
 	switch {
-	case v.kind == kindServer:
-		return base.Title{Text: "Logs · " + base.CurrentRemote.Host()}
+	case v.main && v.host != "":
+		return base.Title{Text: "Logs · " + v.host}
 	case v.main && v.period != "":
 		return base.Title{Text: "Logs · " + v.period}
 	case v.main:
@@ -258,7 +259,7 @@ func (v *viewer) Subtitle() string {
 		parts = append(parts, v.note)
 	case v.kind == kindSearch:
 		parts = append(parts, stringutil.Quantify(len(v.entries), "entry", "entries")+" in every file")
-	case v.kind == kindPeriod && v.period == "" && v.following() != "":
+	case v.periods() && v.period == "" && v.following() != "":
 		parts = append(parts, v.following())
 	case v.kind == kindFile && v.followed != "" && v.followed != v.file.Name:
 		parts = append(parts, "now in "+v.followed)
@@ -342,7 +343,7 @@ func (v *viewer) KeyMap() help.KeyMap {
 }
 
 // periods: the files and the periods can be shown, the main viewer of this machine's log.
-func (v *viewer) periods() bool { return v.main && v.kind != kindServer }
+func (v *viewer) periods() bool { return v.main && v.host == "" }
 
 // stepPeriod is the period d (1, -1) after the shown one, "" for the current one; ok is
 // false past the ends.
@@ -375,7 +376,7 @@ func (v *viewer) stepPeriod(d int) (string, bool) {
 func (v *viewer) showPeriod(ctx context.Context, period string) tea.Cmd {
 	v.period = period
 	v.followable, v.follow = period == "", period == ""
-	v.loaded, v.tail, v.tailMu, v.followed = false, nil, nil, ""
+	v.loaded, v.followed = false, ""
 	v.current, v.top = -1, 0
 	v.setEntries(nil, true)
 	return v.start(ctx)
@@ -402,98 +403,117 @@ func (v *viewer) height() int {
 	return max(1, h)
 }
 
-// entriesMsg are entries loaded (replace) or followed (by tail).
+// entriesMsg are entries loaded (replace) or followed (from stream).
 type entriesMsg struct {
 	gen     int
 	entries []log.Entry
 	replace bool
-	tail    *log.Tail
-	// followed is the tail's file after the read
+	// followed is the file of the latest entry followed
 	followed string
-	// stream is the server's, note why it stopped
+	// stream is the follow's, note why it stopped
 	stream *stream
 	note   string
 }
 
-// periodMsg is a period loaded: its entries, the tail that follows it (the current one),
-// the periods of the files.
+// periodMsg is a period loaded: its entries, the periods of the files.
 type periodMsg struct {
 	gen                   int
 	entries               []log.Entry
-	tail                  *log.Tail
 	stamps                []string
 	period, currentPeriod string
-	followed              string
 	// unreadable: the current period's dir can't be read, this session's entries instead
 	unreadable error
 }
 
-type tickMsg struct{ gen int }
+// followMsg is a tick of the follow: what its stream has is taken in Update (a tick
+// dropped loses nothing).
+type followMsg struct {
+	gen    int
+	stream *stream
+}
 
 func (v *viewer) Init(ctx context.Context) tea.Cmd {
 	return v.start(ctx)
 }
 
-// start loads the entries, then follows them.
+// start loads the entries, then follows them: the follow starts first, what it gets of
+// the entries read is dropped.
 func (v *viewer) start(ctx context.Context) tea.Cmd {
 	v.gen++
 	gen := v.gen
+	if v.loaded && !v.followable {
+		// read already, nothing comes
+		return nil
+	}
+	if v.stream != nil {
+		v.stream.cancel()
+	}
+	v.stream = nil
 	if v.kind == kindSession {
 		v.setEntries(log.Recent(), true)
 		return v.tick(ctx)
 	}
-	if v.loaded && v.kind != kindServer {
-		// the file was read, the tail goes on from where it was
-		return v.tick(ctx)
+	if v.refusal != "" {
+		v.followable, v.follow, v.note = false, false, v.refusal
+		return nil
+	}
+	if v.followable {
+		v.stream = v.startFollow(ctx)
 	}
 	if v.kind == kindPeriod {
 		return v.loadPeriod(ctx, gen)
-	}
-	if v.kind == kindServer {
-		return v.loadServer(ctx, gen)
 	}
 	label := "Reading " + v.file.Name
 	if v.kind == kindSearch {
 		label = "Searching the logs"
 	}
-	if v.followable {
-		v.tail, v.tailMu = log.NewTailAt(v.dir, v.file), &sync.Mutex{}
-	}
-	tail, file, dir, m, search := v.tail, v.file, v.dir, v.matcher, v.kind == kindSearch
+	logs, file, m, search, st := v.logs, v.file, v.matcher, v.kind == kindSearch, v.stream
 	return base.Load(ctx, label, func(ctx context.Context) ([]log.Entry, error) {
 		var entries []log.Entry
 		add := keepLast(&entries)
-		switch {
-		case tail != nil:
-			return entries, tail.Next(log.Filter{}, add)
-		case search:
+		if search {
 			if m == nil {
 				return nil, nil
 			}
-			return entries, logsOf(dir).Entries(ctx, core.LogQuery{}, func(e log.Entry) error {
+			return entries, logs.Entries(ctx, core.LogQuery{}, func(e log.Entry) error {
 				if !m.match(e.Message) {
 					return nil
 				}
 				return add(e)
 			})
-		default:
-			return entries, logsOf(dir).Entries(ctx, core.LogQuery{Files: []string{file.Name}}, add)
 		}
-	}, func(entries []log.Entry) tea.Msg {
-		msg := entriesMsg{gen: gen, entries: entries, replace: true}
-		if tail != nil {
-			msg.followed = tail.Following()
-		}
-		return msg
-	})
+		err := logs.Entries(ctx, core.LogQuery{Files: []string{file.Name}}, add)
+		st.skipRead(entries)
+		return entries, err
+	}, func(entries []log.Entry) tea.Msg { return entriesMsg{gen: gen, entries: entries, replace: true} })
 }
 
-// logsOf are the logs of the directory. The current period's tail stays local: it reads
-// on from where it was.
+// startFollow follows the logs while ctx (this showing of the window) lasts, or until
+// another follow replaces it.
+func (v *viewer) startFollow(ctx context.Context) *stream {
+	ctx, cancel := context.WithCancel(ctx)
+	st := &stream{cancel: cancel}
+	logs := v.logs
+	go func() {
+		defer cancel()
+		release, ok := base.Track(ctx)
+		if !ok {
+			return
+		}
+		defer release()
+		err := logs.Follow(ctx, core.LogQuery{}, st.add)
+		st.mu.Lock()
+		st.err = err
+		st.mu.Unlock()
+	}()
+	return st
+}
+
+// logsOf are this machine's logs of the directory.
 func logsOf(dir string) core.Logs { return core.NewLogs(func() string { return dir }) }
 
 // scanFiles tells add the entries of the files, none for none.
-func scanFiles(ctx context.Context, dir string, files []log.File, add func(log.Entry) error) error {
+func scanFiles(ctx context.Context, logs core.Logs, files []log.File, add func(log.Entry) error) error {
 	if len(files) == 0 {
 		return nil
 	}
@@ -501,7 +521,7 @@ func scanFiles(ctx context.Context, dir string, files []log.File, add func(log.E
 	for i, f := range files {
 		names[i] = f.Name
 	}
-	return logsOf(dir).Entries(ctx, core.LogQuery{Files: names}, add)
+	return logs.Entries(ctx, core.LogQuery{Files: names}, add)
 }
 
 // keepLast adds the entries to a slice that keeps about the last maxEntries.
@@ -515,17 +535,17 @@ func keepLast(entries *[]log.Entry) func(log.Entry) error {
 	}
 }
 
-// loadPeriod reads the files of the period, the current one with a tail that follows it.
+// loadPeriod reads the files of the period, the current one followed.
 func (v *viewer) loadPeriod(ctx context.Context, gen int) tea.Cmd {
-	dir, period := v.dir, v.period
+	logs, period, st, local := v.logs, v.period, v.stream, v.host == ""
 	label := "Reading the current log"
 	if period != "" {
 		label = "Reading the log of " + period
 	}
 	return base.Load(ctx, label, func(ctx context.Context) (periodMsg, error) {
 		msg := periodMsg{gen: gen, period: period}
-		files, err := logsOf(dir).Files(ctx)
-		if err != nil && period == "" {
+		files, err := logs.Files(ctx)
+		if err != nil && period == "" && local {
 			msg.unreadable = err
 			return msg, nil
 		}
@@ -542,6 +562,14 @@ func (v *viewer) loadPeriod(ctx context.Context, gen int) tea.Cmd {
 				msg.currentPeriod = s
 			}
 		}
+		if msg.currentPeriod == "" {
+			// a server's files don't say their period: the one still written
+			for _, f := range files {
+				if !f.Closed {
+					msg.currentPeriod = stampOf(f.Name)
+				}
+			}
+		}
 		stamp := period
 		if stamp == "" {
 			stamp = msg.currentPeriod
@@ -552,63 +580,10 @@ func (v *viewer) loadPeriod(ctx context.Context, gen int) tea.Cmd {
 				picked = append(picked, f)
 			}
 		}
-		add := keepLast(&msg.entries)
-		if period != "" {
-			return msg, scanFiles(ctx, dir, picked, add)
-		}
-		// the current period: the compressed files (the tail skips them), then a tail from
-		// the first one written, or from the next file that comes
-		first := slices.IndexFunc(picked, func(f log.File) bool { return !f.Compressed })
-		if first < 0 {
-			first = len(picked)
-		}
-		if err := scanFiles(ctx, dir, picked[:first], add); err != nil {
-			return msg, err
-		}
-		if first < len(picked) {
-			msg.tail = log.NewTailAt(dir, picked[first])
-		} else if msg.tail, err = log.NewTail(dir); err != nil {
-			return msg, err
-		}
-		err = msg.tail.Next(log.Filter{}, add)
-		msg.followed = msg.tail.Following()
+		err = scanFiles(ctx, logs, picked, keepLast(&msg.entries))
+		st.skipRead(msg.entries)
 		return msg, err
 	}, func(msg periodMsg) tea.Msg { return msg })
-}
-
-// loadServer reads the server's latest entries and follows its log from then on, while
-// ctx (this showing of the window) lasts.
-func (v *viewer) loadServer(ctx context.Context, gen int) tea.Cmd {
-	r := base.CurrentRemote
-	if !r.Has(core.ScopeAdmin) && !r.ShowAll {
-		v.followable, v.follow, v.note = false, false, "the server's log needs the admin permission on "+r.Host()
-		return nil
-	}
-	svc, err := base.Services()
-	if err != nil {
-		return func() tea.Msg { return err }
-	}
-	st := &stream{}
-	v.stream = st
-	go func() {
-		release, ok := base.Track(ctx)
-		if !ok {
-			return
-		}
-		defer release()
-		err := svc.Logs.Follow(ctx, core.LogQuery{}, st.add)
-		st.mu.Lock()
-		st.err = err
-		st.mu.Unlock()
-	}()
-	return base.Load(ctx, "Reading the server's log", func(ctx context.Context) ([]log.Entry, error) {
-		var entries []log.Entry
-		err := svc.Logs.Entries(ctx, core.LogQuery{}, keepLast(&entries))
-		if len(entries) > 0 {
-			st.skip(entries[len(entries)-1])
-		}
-		return entries, err
-	}, func(entries []log.Entry) tea.Msg { return entriesMsg{gen: gen, entries: entries, replace: true} })
 }
 
 // sameEntries: this session's entries didn't change (the ring only adds at the end).
@@ -621,32 +596,15 @@ func (v *viewer) tick(ctx context.Context) tea.Cmd {
 	if !v.followable {
 		return nil
 	}
-	gen, tail, mu, st := v.gen, v.tail, v.tailMu, v.stream
+	gen, st := v.gen, v.stream
 	return tea.Tick(followEvery, func(time.Time) tea.Msg {
 		if ctx.Err() != nil {
 			return nil
 		}
-		if st != nil {
-			entries, err := st.take()
-			msg := entriesMsg{gen: gen, entries: entries, stream: st}
-			if err != nil {
-				msg.note = "following the server's log: " + err.Error()
-			}
-			return msg
-		}
-		if tail == nil {
+		if st == nil {
 			return entriesMsg{gen: gen, entries: log.Recent(), replace: true}
 		}
-		mu.Lock()
-		defer mu.Unlock()
-		var entries []log.Entry
-		if err := tail.Next(log.Filter{}, func(e log.Entry) error {
-			entries = append(entries, e)
-			return nil
-		}); err != nil {
-			log.Warn("logs: follow: %s", err)
-		}
-		return entriesMsg{gen: gen, entries: entries, tail: tail, followed: tail.Following()}
+		return followMsg{gen: gen, stream: st}
 	})
 }
 
@@ -662,15 +620,26 @@ func (v *viewer) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			v.kind, v.note = kindSession, "no log file: "+msg.unreadable.Error()
 			return v.start(ctx)
 		}
-		v.stamps, v.currentPeriod, v.tail, v.followed = msg.stamps, msg.currentPeriod, msg.tail, msg.followed
-		if msg.tail != nil {
-			v.tailMu = &sync.Mutex{}
-		}
+		v.stamps, v.currentPeriod = msg.stamps, msg.currentPeriod
 		return v.Update(ctx, entriesMsg{gen: msg.gen, entries: msg.entries, replace: true})
+	case followMsg:
+		if msg.stream != v.stream {
+			return nil
+		}
+		entries, file, err := msg.stream.take()
+		m := entriesMsg{gen: msg.gen, entries: entries, stream: msg.stream, followed: file}
+		if err != nil {
+			what := "the log"
+			if v.host != "" {
+				what = "the server's log"
+			}
+			m.note = "following " + what + ": " + err.Error()
+		}
+		return v.Update(ctx, m)
 	case entriesMsg:
-		// what a tail read is added even from an older follow: the tail moved past it; not
-		// another tail's (another period)
-		if (msg.replace && msg.gen != v.gen) || (!msg.replace && (msg.tail != v.tail || msg.stream != v.stream)) {
+		// what the follow got is added even from an older load; not another follow's
+		// (another period)
+		if (msg.replace && msg.gen != v.gen) || (!msg.replace && msg.stream != v.stream) {
 			return nil
 		}
 		if msg.note != "" {
