@@ -12,7 +12,8 @@ import (
 
 // trackingTable: a row is a library manga a user tracks on a tracker (AniList, Kitsu,
 // MyAnimeList), with the start date (YYYY-MM-DD, empty for none) and the chapters read.
-// seeded is set once the mangas read before it were tracked (SeedTracking).
+// It's the history topic of the revisions; tracking_seeded is set once the mangas read
+// before it were tracked (SeedTracking).
 const trackingTable = `CREATE TABLE tracking (
 	user     TEXT NOT NULL DEFAULT '',
 	manga    INTEGER NOT NULL REFERENCES library_mangas (id) ON DELETE CASCADE,
@@ -23,6 +24,9 @@ const trackingTable = `CREATE TABLE tracking (
 	PRIMARY KEY (user, manga, source)
 ) WITHOUT ROWID;
 CREATE INDEX tracking_manga ON tracking (manga);
+CREATE TRIGGER rev_tracking_insert AFTER INSERT ON tracking BEGIN UPDATE revisions SET rev = rev + 1 WHERE topic = 'history'; END;
+CREATE TRIGGER rev_tracking_update AFTER UPDATE ON tracking BEGIN UPDATE revisions SET rev = rev + 1 WHERE topic = 'history'; END;
+CREATE TRIGGER rev_tracking_delete AFTER DELETE ON tracking BEGIN UPDATE revisions SET rev = rev + 1 WHERE topic = 'history'; END;
 INSERT INTO settings_meta (name, value) VALUES ('tracking_seeded', 0)`
 
 // Tracking is the library mangas each user tracks, in the data database. User empty is

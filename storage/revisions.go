@@ -11,7 +11,7 @@ const (
 	RevSettings = "settings"
 	// RevLibrary: the library's mangas and downloads.
 	RevLibrary = "library"
-	// RevHistory: the reads.
+	// RevHistory: the reads and the tracking.
 	RevHistory = "history"
 	// RevJournal: the library operations (started, finished, undone).
 	RevJournal = "journal"
