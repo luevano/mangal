@@ -188,8 +188,12 @@ func (s *state) checked() []libmangal.ProviderInfo {
 // screen releases it), a close all then leaves it to them.
 func (s *state) loadCmd(ctx context.Context, i *item, byID bool) tea.Cmd {
 	return base.Load(ctx, fmt.Sprintf("Loading provider %q", i.loader), func(ctx context.Context) (loadedMsg, error) {
+		svc, err := base.Services()
+		if err != nil {
+			return loadedMsg{}, err
+		}
 		isNew := client.Get(i.loader) == nil
-		c, release, err := client.Hold(ctx, i.loader)
+		c, release, err := svc.Providers.Hold(ctx, i.loader.Info().ID)
 		if err != nil {
 			return loadedMsg{}, err
 		}

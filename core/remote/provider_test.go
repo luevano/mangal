@@ -2,9 +2,12 @@ package remote
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/luevano/mangal/v5/core"
 )
 
 // TestProvider: a server's provider browsed through its endpoints, the chapters listed
@@ -63,5 +66,29 @@ func TestProvider(t *testing.T) {
 	}
 	if img, err := p.GetPageImage(ctx, pages[0]); err != nil || string(img) != "img" {
 		t.Errorf("image %q %v", img, err)
+	}
+}
+
+// TestProvidersService: the server's providers to browse, held here, its mirror set there.
+func TestProvidersService(t *testing.T) {
+	c, asked := fakeServer(t, map[string]string{
+		"GET /api/v1/providers":          `[{"id":"p","name":"P","version":"1"}]`,
+		"PUT /api/v1/providers/p/mirror": `{"id":"p","name":"P","version":"1"}`,
+	})
+	p := c.Services().Providers
+	loaders, problems, err := p.Loaders(t.Context())
+	if err != nil || len(loaders) != 1 || problems != nil {
+		t.Fatalf("loaders %v %v %v", loaders, problems, err)
+	}
+	if _, _, err := p.Hold(t.Context(), "q"); !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("another provider: %v", err)
+	}
+	cl, release, err := p.Hold(t.Context(), "p")
+	if err != nil || cl.Info().ID != "p" {
+		t.Fatalf("hold %v %v", cl, err)
+	}
+	release()
+	if err := p.SetMirror(t.Context(), "p", "https://m.example/"); err != nil || (*asked)[len(*asked)-1] != "PUT /api/v1/providers/p/mirror" {
+		t.Errorf("mirror %v, asked %v", err, *asked)
 	}
 }

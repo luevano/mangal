@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
@@ -342,4 +343,27 @@ func (remoteConfig) ImportPlan(context.Context, []byte) ([]config.ImportChange, 
 
 func (remoteConfig) Import(context.Context, []config.ImportChange) (int64, error) {
 	return 0, unsupported("importing settings into the server")
+}
+
+func (p remoteProviders) Loaders(ctx context.Context) ([]libmangal.ProviderLoader, []error, error) {
+	loaders, err := p.c.Loaders(ctx)
+	return loaders, nil, err
+}
+
+// Hold is this process' client of the server's provider: it browses through the server.
+func (p remoteProviders) Hold(ctx context.Context, id string) (*libmangal.Client, func(), error) {
+	loaders, err := p.c.Loaders(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	l, _, ok := libmangal.FindLoader(loaders, id)
+	if !ok {
+		_, host, _ := strings.Cut(p.c.URL, "://")
+		return nil, nil, &core.NotFoundError{What: fmt.Sprintf("no provider %q on %s", id, host)}
+	}
+	return client.Hold(ctx, l)
+}
+
+func (p remoteProviders) SetMirror(ctx context.Context, id, mirror string) error {
+	return p.c.SetMirror(ctx, id, mirror)
 }

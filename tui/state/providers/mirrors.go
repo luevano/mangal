@@ -13,7 +13,6 @@ import (
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/util"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 var _ base.State = (*mirrorsState)(nil)
@@ -81,31 +80,21 @@ func (s *mirrorsState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			// the default, no need to keep it in the config
 			mirror = ""
 		}
+		id, name, where := s.info.ID, s.info.Name, ""
 		if r := base.CurrentRemote; r != nil {
-			id := s.info.ID
-			return base.Load(ctx, "", func(ctx context.Context) (struct{}, error) {
-				return struct{}{}, r.Client.SetMirror(ctx, id, mirror)
-			}, func(struct{}) tea.Msg {
-				base.ReloadProviders()
-				return tea.Sequence(base.Back, base.Notify(fmt.Sprintf("%s prefers %s on %s", s.info.Name, i.url, r.Host())))()
-			})
+			where = " on " + r.Host()
 		}
-		// in Update, the providers list reads the config to render
-		if err := config.SetMirror(s.info.ID, mirror); err != nil {
-			return func() tea.Msg { return fmt.Errorf("set the mirror of %s: %w", s.info.Name, err) }
-		}
-		return tea.Sequence(
-			func() tea.Msg {
-				// the choice wins over the mirror that last worked
-				if err := cache.DeleteMirror(s.info.ID); err != nil {
-					return err
-				}
-				// the loaded providers keep the options they were loaded with
-				base.ReloadProviders()
-				return base.Back()
-			},
-			base.Notify(fmt.Sprintf("%s prefers %s", s.info.Name, i.url)),
-		)
+		return base.Load(ctx, "", func(ctx context.Context) (struct{}, error) {
+			svc, err := base.Services()
+			if err != nil {
+				return struct{}{}, err
+			}
+			return struct{}{}, svc.Providers.SetMirror(ctx, id, mirror)
+		}, func(struct{}) tea.Msg {
+			// the loaded providers keep the options they were loaded with
+			base.ReloadProviders()
+			return tea.Sequence(base.Back, base.Notify(fmt.Sprintf("%s prefers %s%s", name, i.url, where)))()
+		})
 	}
 	return s.List.Update(msg)
 }
