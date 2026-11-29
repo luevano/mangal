@@ -388,6 +388,48 @@ func (e LogoutMyAccountParamsSource) Valid() bool {
 	}
 }
 
+// Defines values for RemoveProviderTrackingParamsTracker.
+const (
+	RemoveProviderTrackingParamsTrackerAnilist     RemoveProviderTrackingParamsTracker = "anilist"
+	RemoveProviderTrackingParamsTrackerKitsu       RemoveProviderTrackingParamsTracker = "kitsu"
+	RemoveProviderTrackingParamsTrackerMyanimelist RemoveProviderTrackingParamsTracker = "myanimelist"
+)
+
+// Valid indicates whether the value is a known member of the RemoveProviderTrackingParamsTracker enum.
+func (e RemoveProviderTrackingParamsTracker) Valid() bool {
+	switch e {
+	case RemoveProviderTrackingParamsTrackerAnilist:
+		return true
+	case RemoveProviderTrackingParamsTrackerKitsu:
+		return true
+	case RemoveProviderTrackingParamsTrackerMyanimelist:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetProviderTrackingParamsTracker.
+const (
+	SetProviderTrackingParamsTrackerAnilist     SetProviderTrackingParamsTracker = "anilist"
+	SetProviderTrackingParamsTrackerKitsu       SetProviderTrackingParamsTracker = "kitsu"
+	SetProviderTrackingParamsTrackerMyanimelist SetProviderTrackingParamsTracker = "myanimelist"
+)
+
+// Valid indicates whether the value is a known member of the SetProviderTrackingParamsTracker enum.
+func (e SetProviderTrackingParamsTracker) Valid() bool {
+	switch e {
+	case SetProviderTrackingParamsTrackerAnilist:
+		return true
+	case SetProviderTrackingParamsTrackerKitsu:
+		return true
+	case SetProviderTrackingParamsTrackerMyanimelist:
+		return true
+	default:
+		return false
+	}
+}
+
 // APIClient defines model for APIClient.
 type APIClient struct {
 	// Configured an API client is saved
@@ -1731,6 +1773,9 @@ type TrackerAccount struct {
 // TrackerAccountLogin what the login asks for
 type TrackerAccountLogin string
 
+// TrackerEntry your list entry of the manga on the tracker (remote)
+type TrackerEntry = core.TrackerEntry
+
 // TrackerLogin defines model for TrackerLogin.
 type TrackerLogin struct {
 	Name     *string `json:"name,omitempty"`
@@ -1758,6 +1803,9 @@ type Tracking = core.Track
 
 // TrackingRequest defines model for TrackingRequest.
 type TrackingRequest = core.TrackReq
+
+// TrackingSync defines model for TrackingSync.
+type TrackingSync = core.TrackSync
 
 // Trash defines model for Trash.
 type Trash struct {
@@ -1873,6 +1921,9 @@ type ProviderPathParam = string
 
 // TrackerParam defines model for TrackerParam.
 type TrackerParam string
+
+// TrackingRemoteParam defines model for TrackingRemoteParam.
+type TrackingRemoteParam = bool
 
 // VolumeNumberParam defines model for VolumeNumberParam.
 type VolumeNumberParam = float32
@@ -2103,6 +2154,12 @@ type GetLibrarySourceURLParams struct {
 	Refresh *bool `form:"refresh,omitempty" json:"refresh,omitempty"`
 }
 
+// ListLibraryTrackingParams defines parameters for ListLibraryTracking.
+type ListLibraryTrackingParams struct {
+	// Remote add what each tracker has (remote), a request to each one the manga has an id on and you're logged into
+	Remote *TrackingRemoteParam `form:"remote,omitempty" json:"remote,omitempty"`
+}
+
 // RemoveLibraryTrackingParamsTracker defines parameters for RemoveLibraryTracking.
 type RemoveLibraryTrackingParamsTracker string
 
@@ -2252,6 +2309,39 @@ type SearchProviderParams struct {
 	Id *string `form:"id,omitempty" json:"id,omitempty"`
 }
 
+// ListProviderTrackingParams defines parameters for ListProviderTracking.
+type ListProviderTrackingParams struct {
+	// MangaId the provider's manga id
+	MangaId MangaIDRequiredParam `form:"manga_id" json:"manga_id"`
+
+	// Remote add what each tracker has (remote), a request to each one the manga has an id on and you're logged into
+	Remote *TrackingRemoteParam `form:"remote,omitempty" json:"remote,omitempty"`
+}
+
+// SyncProviderTrackingParams defines parameters for SyncProviderTracking.
+type SyncProviderTrackingParams struct {
+	// MangaId the provider's manga id
+	MangaId MangaIDRequiredParam `form:"manga_id" json:"manga_id"`
+}
+
+// RemoveProviderTrackingParams defines parameters for RemoveProviderTracking.
+type RemoveProviderTrackingParams struct {
+	// MangaId the provider's manga id
+	MangaId MangaIDRequiredParam `form:"manga_id" json:"manga_id"`
+}
+
+// RemoveProviderTrackingParamsTracker defines parameters for RemoveProviderTracking.
+type RemoveProviderTrackingParamsTracker string
+
+// SetProviderTrackingParams defines parameters for SetProviderTracking.
+type SetProviderTrackingParams struct {
+	// MangaId the provider's manga id
+	MangaId MangaIDRequiredParam `form:"manga_id" json:"manga_id"`
+}
+
+// SetProviderTrackingParamsTracker defines parameters for SetProviderTracking.
+type SetProviderTrackingParamsTracker string
+
 // GetReaderPositionParams defines parameters for GetReaderPosition.
 type GetReaderPositionParams struct {
 	// Chapter the reader's chapter key
@@ -2378,6 +2468,9 @@ type FillProviderMangaJSONRequestBody = FillRequest
 
 // SetProviderMirrorJSONRequestBody defines body for SetProviderMirror for application/json ContentType.
 type SetProviderMirrorJSONRequestBody = MirrorRequest
+
+// SetProviderTrackingJSONRequestBody defines body for SetProviderTracking for application/json ContentType.
+type SetProviderTrackingJSONRequestBody = TrackingRequest
 
 // PutReaderPositionJSONRequestBody defines body for PutReaderPosition for application/json ContentType.
 type PutReaderPositionJSONRequestBody = ReaderPosition

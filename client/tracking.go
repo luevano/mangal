@@ -10,6 +10,7 @@ import (
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/anilist"
+	"github.com/luevano/mangal/v5/client/internal/logins"
 	"github.com/luevano/mangal/v5/client/kitsu"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/config"
@@ -40,6 +41,23 @@ func TrackerKey(code metadata.IDCode) string {
 	return ""
 }
 
+func init() {
+	// a login sends what waited for it
+	logins.OnLogin = func(ctx context.Context, user, history string) {
+		for _, t := range TrackerSources {
+			if TrackerKey(t.Code) != history || !TrackerEnabled(t.Code) {
+				continue
+			}
+			sent, err := SyncPending(ctx, user, t.Code)
+			if err != nil {
+				log.Warn("send %s's pending tracking to %s: %s", user, t.Name, err)
+			} else if len(sent) > 0 {
+				log.Info("sent %s's pending tracking of %d mangas to %s", user, len(sent), t.Name)
+			}
+		}
+	}
+}
+
 // TrackerEnabled is the tracker's master switch: read.history.<tracker> (and its
 // metadata.<tracker>.enabled, MyAnimeList's API client). Off, nothing syncs there.
 func TrackerEnabled(code metadata.IDCode) bool {
@@ -60,10 +78,17 @@ func TrackerAccount(user string, code metadata.IDCode) (string, error) {
 	return cache.AuthAccount(user, TrackerKey(code))
 }
 
-// TrackerID is the library manga's id on the tracker: its sources' binding, else its own
-// id (Bindings.OfLibraryManga), "" for none.
-func TrackerID(bindings storage.Bindings, manga int64, code metadata.IDCode) (string, error) {
-	list, err := bindings.OfLibraryManga(manga)
+// TrackerID is the manga's id on the tracker, "" for none: a library manga's sources'
+// binding, else its own id (Bindings.OfLibraryManga); a provider's manga outside the
+// library, its binding.
+func TrackerID(bindings storage.Bindings, key storage.TrackKey, code metadata.IDCode) (string, error) {
+	var list []storage.Binding
+	var err error
+	if key.Manga != 0 {
+		list, err = bindings.OfLibraryManga(key.Manga)
+	} else {
+		list, err = bindings.Get(key.Provider, key.MangaID)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -75,9 +100,22 @@ func TrackerID(bindings storage.Bindings, manga int64, code metadata.IDCode) (st
 	return "", nil
 }
 
+// TrackKeyOf is the tracking key of a provider's manga: its library manga when the
+// library has the source, else the source itself.
+func TrackKeyOf(lib storage.Library, provider, mangaID string) (storage.TrackKey, error) {
+	m, ok, err := lib.MangaBySource(provider, mangaID)
+	if err != nil {
+		return storage.TrackKey{}, err
+	}
+	if ok {
+		return storage.TrackKey{Manga: m.ID}, nil
+	}
+	return storage.TrackKey{Provider: provider, MangaID: mangaID}, nil
+}
+
 // trackerAPI is what tracking needs of a tracker's provider.
 type trackerAPI interface {
-	SetMangaProgressContext(ctx context.Context, id, chapterNumber int) error
+	GetListEntryContext(ctx context.Context, id int) (metadata.ListEntryState, bool, error)
 	SetListEntryContext(ctx context.Context, id int, entry metadata.ListEntry) error
 }
 
@@ -122,96 +160,169 @@ func trackerName(code metadata.IDCode) string {
 	return src.Name
 }
 
-// TrackRead counts a read of the library manga's chapter by the user on the trackers it's
-// tracked on, enabled (TrackerEnabled) and logged in: the chapters read go up to it, the
-// start date is set to today when there's none, and that's set on the tracker (whose
-// progress a read never lowers). Untracked, nothing is sent. It's the trackers synced.
-func TrackRead(ctx context.Context, user string, manga int64, chapter float32) ([]string, error) {
+// enabledTrackers are the trackers whose master switch is on (TrackerEnabled).
+func enabledTrackers() []metadata.IDCode {
 	var on []metadata.IDCode
 	for _, t := range TrackerSources {
 		if TrackerEnabled(t.Code) {
 			on = append(on, t.Code)
 		}
 	}
-	return trackRead(ctx, user, manga, chapter, on)
+	return on
 }
 
-func trackRead(ctx context.Context, user string, manga int64, chapter float32, sources []metadata.IDCode) ([]string, error) {
-	if manga == 0 || len(sources) == 0 {
+// TrackRead counts a read of the manga's chapter by the user on the trackers it's tracked
+// on and enabled (TrackerEnabled): the chapters read go up to it, the start date is set to
+// today when there's none, and the row is pending until the tracker has it. Then the
+// user's pending rows are sent (SyncPending). Untracked, nothing is sent. It's the trackers
+// something was sent to.
+func TrackRead(ctx context.Context, user string, key storage.TrackKey, chapter float32) ([]string, error) {
+	return trackRead(ctx, user, key, chapter, enabledTrackers())
+}
+
+func trackRead(ctx context.Context, user string, key storage.TrackKey, chapter float32, sources []metadata.IDCode) ([]string, error) {
+	if (key.Manga == 0 && key.MangaID == "") || len(sources) == 0 {
 		return nil, nil
 	}
 	st, err := cache.Storage()
 	if err != nil {
 		return nil, err
 	}
+	if _, err := st.Tracking().Of(user).Read(key, chapter, time.Now().Format(time.DateOnly), sources...); err != nil {
+		return nil, err
+	}
+	sent, err := SyncPending(ctx, user)
+	return trackerNames(sent), err
+}
+
+// trackerNames are the rows' trackers, once each.
+func trackerNames(rows []storage.Track) []string {
+	var names []string
+	for _, r := range rows {
+		if name := trackerName(r.Source); !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// SyncPending sends the user's pending rows (all their mangas) to the trackers given (the
+// enabled ones when none) where they're logged in, and is the rows sent. A tracker that
+// fails keeps the rest of its rows for the next time, a row without an id there waits for
+// one.
+func SyncPending(ctx context.Context, user string, codes ...metadata.IDCode) ([]storage.Track, error) {
+	if len(codes) == 0 {
+		codes = enabledTrackers()
+	}
+	st, err := cache.Storage()
+	if err != nil {
+		return nil, err
+	}
 	tracking := st.Tracking().Of(user)
-	rows, err := tracking.List(manga)
+	rows, err := tracking.PendingRows()
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	var ready []metadata.IDCode
 	apis := map[metadata.IDCode]trackerAPI{}
+	skip := map[metadata.IDCode]bool{}
+	var sent []storage.Track
 	var errs []error
 	for _, r := range rows {
-		if !slices.Contains(sources, r.Source) {
+		if !slices.Contains(codes, r.Source) || !TrackerEnabled(r.Source) || skip[r.Source] {
 			continue
 		}
-		api, err := trackerFor(ctx, user, r.Source)
-		switch {
-		case err != nil:
-			errs = append(errs, fmt.Errorf("%s: %w", trackerName(r.Source), err))
-		case api == nil:
-			log.Info("%s isn't logged into %s, the read of library manga %d isn't synced there", user, trackerName(r.Source), manga)
-		default:
-			ready = append(ready, r.Source)
+		name := trackerName(r.Source)
+		api := apis[r.Source]
+		if api == nil {
+			if api, err = trackerFor(ctx, user, r.Source); err != nil || api == nil {
+				if err != nil {
+					errs = append(errs, fmt.Errorf("%s: %w", name, err))
+				} else {
+					log.Info("%s isn't logged into %s, its tracking waits", user, name)
+				}
+				skip[r.Source] = true
+				continue
+			}
 			apis[r.Source] = api
 		}
-	}
-	if len(ready) == 0 {
-		return nil, errors.Join(errs...)
-	}
-	changed, err := tracking.Read(manga, chapter, time.Now().Format(time.DateOnly), ready...)
-	if err != nil {
-		return nil, errors.Join(append(errs, err)...)
-	}
-	var synced []string
-	for _, c := range changed {
-		name := trackerName(c.Source)
-		err := func() error {
-			id, err := trackerIntID(st.Bindings(), manga, c.Source)
-			if err != nil {
-				return err
-			}
-			if c.Progressed {
-				if err := apis[c.Source].SetMangaProgressContext(ctx, id, c.Progress); err != nil {
-					return err
-				}
-			}
-			if c.StartedNow {
-				started, _ := time.ParseInLocation(time.DateOnly, c.Started, time.Local)
-				return apis[c.Source].SetListEntryContext(ctx, id, metadata.ListEntry{StartDate: started})
-			}
-			return nil
-		}()
-		if err != nil {
-			log.Warn("sync %s's read of library manga %d to %s: %s", user, manga, name, err)
-			errs = append(errs, fmt.Errorf("set progress on %s: %w", name, err))
-			continue
+		err := send(ctx, tracking, st.Bindings(), api, r)
+		switch {
+		case errors.Is(err, ErrNoTrackerID):
+			log.Info("%s: %s, its tracking waits for one", name, err)
+		case err != nil:
+			log.Warn("send %s's tracking of %s to %s: %s", user, r.TrackKey, name, err)
+			errs = append(errs, fmt.Errorf("send to %s: %w", name, err))
+			skip[r.Source] = true
+		default:
+			sent = append(sent, r)
 		}
-		log.Info("%s: %s's progress of library manga %d is %d (started %s)", name, user, manga, c.Progress, c.Started)
-		synced = append(synced, name)
 	}
-	return synced, errors.Join(errs...)
+	return sent, errors.Join(errs...)
+}
+
+// send sends the pending row to the tracker and saves what the tracker has after (see
+// storage.Pending): typed values are set exactly; a read never lowers the tracker's
+// progress (a higher one there is taken here), and the tracker's start date is kept (and
+// taken here) when it has one.
+func send(ctx context.Context, tracking storage.Tracking, bindings storage.Bindings, api trackerAPI, row storage.Track) error {
+	id, err := trackerIntID(bindings, row.TrackKey, row.Source)
+	if err != nil {
+		return err
+	}
+	after := row
+	var entry metadata.ListEntry
+	write := true
+	if row.Pending&storage.PendingProgress != 0 {
+		entry.Progress = &after.Progress
+	}
+	if row.Pending&storage.PendingStarted != 0 && row.Started != "" {
+		entry.StartDate = localDate(row.Started)
+	}
+	if row.Pending&storage.PendingRead != 0 {
+		remote, found, err := api.GetListEntryContext(ctx, id)
+		if err != nil {
+			return err
+		}
+		if row.Pending&storage.PendingStarted == 0 {
+			switch {
+			case found && !remote.StartDate.IsZero():
+				after.Started = remote.StartDate.Format(time.DateOnly)
+			case row.Started != "":
+				entry.StartDate = localDate(row.Started)
+			}
+		}
+		if entry.Progress == nil {
+			after.Progress = max(row.Progress, remote.Progress)
+			if !found || after.Progress > remote.Progress {
+				entry.Progress = &after.Progress
+			}
+		}
+		write = !found || entry.Progress != nil || !entry.StartDate.IsZero()
+	}
+	if write {
+		if err := api.SetListEntryContext(ctx, id, entry); err != nil {
+			return err
+		}
+	}
+	log.Info("%s: %s %s, %d chapters read (started %s)", trackerName(row.Source), tracking.User, row.TrackKey, after.Progress, after.Started)
+	_, err = tracking.Sent(row, after)
+	return err
+}
+
+// localDate is the YYYY-MM-DD date (valid) as a local time.
+func localDate(date string) time.Time {
+	d, _ := time.ParseInLocation(time.DateOnly, date, time.Local)
+	return d
 }
 
 // trackerIntID is TrackerID as the tracker's integer id, ErrNoTrackerID without one.
-func trackerIntID(bindings storage.Bindings, manga int64, code metadata.IDCode) (int, error) {
-	raw, err := TrackerID(bindings, manga, code)
+func trackerIntID(bindings storage.Bindings, key storage.TrackKey, code metadata.IDCode) (int, error) {
+	raw, err := TrackerID(bindings, key, code)
 	if err != nil {
 		return 0, err
 	}
 	if raw == "" {
-		return 0, fmt.Errorf("library manga %d: %w", manga, ErrNoTrackerID)
+		return 0, fmt.Errorf("%s: %w", key, ErrNoTrackerID)
 	}
 	id, err := strconv.Atoi(raw)
 	if err != nil {
@@ -220,77 +331,93 @@ func trackerIntID(bindings storage.Bindings, manga int64, code metadata.IDCode) 
 	return id, nil
 }
 
-// SetTrack tracks the library manga on the tracker for the user, or changes its row:
-// progress nil keeps the row's (a new row's is the read history's suggestion), started
-// nil keeps it and "" clears it. Explicit values are set exactly on the tracker (lower ones
-// too); a new row without them is synced as a read, never lowering the tracker's. It's
-// ErrNoTrackerID when the manga has no id there.
+// TrackerEntry is the user's list entry of the manga on the tracker, as the tracker has
+// it (found false when it's not in their list); nil api means they aren't logged in.
+func TrackerEntry(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, code metadata.IDCode) (metadata.ListEntryState, bool, error) {
+	id, err := trackerIntID(st.Bindings(), key, code)
+	if err != nil {
+		return metadata.ListEntryState{}, false, err
+	}
+	api, err := trackerFor(ctx, user, code)
+	if err != nil {
+		return metadata.ListEntryState{}, false, err
+	}
+	if api == nil {
+		return metadata.ListEntryState{}, false, fmt.Errorf("not logged into %s", trackerName(code))
+	}
+	return api.GetListEntryContext(ctx, id)
+}
+
+// SetTrack tracks the manga on the tracker for the user, or changes its row: progress nil
+// keeps the row's (a new row's is the read history's suggestion, or the tracker's when
+// it's higher), started nil keeps it (a new row's is the tracker's) and "" clears it here.
+// Explicit values are set exactly on the tracker (lower ones too); a new row is sent as a
+// read (never lowering the tracker's). It's ErrNoTrackerID when the manga has no id there.
 //
-// Saved, the row stays even when the sync fails: synced says whether it was sent (false
-// when the tracker is off or the user isn't logged in), syncErr why it failed.
-func SetTrack(ctx context.Context, st storage.Storage, user string, manga int64, code metadata.IDCode, progress *int, started *string) (synced bool, syncErr, err error) {
+// Saved, the row stays even when the send fails, pending until the tracker has it: synced
+// says whether it was sent (false when the tracker is off or the user isn't logged in),
+// syncErr why it failed.
+func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, code metadata.IDCode, progress *int, started *string) (synced bool, syncErr, err error) {
 	if TrackerKey(code) == "" {
 		return false, nil, fmt.Errorf("%q isn't a tracker", code)
 	}
 	if progress != nil && *progress < 0 {
 		return false, nil, fmt.Errorf("chapters read %d is negative", *progress)
 	}
-	var startDate time.Time
 	if started != nil && *started != "" {
-		if startDate, err = time.ParseInLocation(time.DateOnly, *started, time.Local); err != nil {
+		if _, err := time.ParseInLocation(time.DateOnly, *started, time.Local); err != nil {
 			return false, nil, fmt.Errorf("start date %q isn't YYYY-MM-DD", *started)
 		}
 	}
-	id, err := trackerIntID(st.Bindings(), manga, code)
-	if err != nil {
+	if _, err := trackerIntID(st.Bindings(), key, code); err != nil {
 		return false, nil, err
 	}
 	tracking := st.Tracking().Of(user)
-	rows, err := tracking.List(manga)
+	rows, err := tracking.List(key)
 	if err != nil {
 		return false, nil, err
 	}
-	row := storage.Track{Manga: manga, Source: code}
+	row := storage.Track{TrackKey: key, Source: code}
 	isNew := true
 	for _, r := range rows {
 		if r.Source == code {
 			row, isNew = r, false
 		}
 	}
-	if isNew && progress == nil {
-		if row.Progress, err = st.History().Of(user).Suggestion(manga); err != nil {
-			return false, nil, err
+	if isNew {
+		row.Pending |= storage.PendingRead
+		if progress == nil {
+			if row.Progress, err = st.History().Of(user).Suggestion(key); err != nil {
+				return false, nil, err
+			}
 		}
 	}
 	if progress != nil {
 		row.Progress = *progress
+		row.Pending |= storage.PendingProgress
 	}
 	if started != nil {
 		row.Started = *started
+		if *started != "" {
+			row.Pending |= storage.PendingStarted
+		}
 	}
 	if err := tracking.Set(row); err != nil {
 		return false, nil, err
 	}
-
-	exact := metadata.ListEntry{Progress: progress, StartDate: startDate}
-	if exact.Progress == nil && exact.StartDate.IsZero() && !isNew {
+	if row.Pending == 0 {
 		return false, nil, nil
 	}
 	if !TrackerEnabled(code) {
-		log.Info("%s is off (read.history), %s's tracking of library manga %d isn't synced", trackerName(code), user, manga)
+		log.Info("%s is off (read.history), %s's tracking of %s waits", trackerName(code), user, key)
 		return false, nil, nil
 	}
 	api, err := trackerFor(ctx, user, code)
 	if err != nil || api == nil {
 		return false, err, nil
 	}
-	if exact.Progress == nil && exact.StartDate.IsZero() {
-		syncErr = api.SetMangaProgressContext(ctx, id, row.Progress)
-	} else {
-		syncErr = api.SetListEntryContext(ctx, id, exact)
-	}
-	if syncErr != nil {
-		log.Warn("sync %s's tracking of library manga %d to %s: %s", user, manga, trackerName(code), syncErr)
+	if syncErr = send(ctx, tracking, st.Bindings(), api, row); syncErr != nil {
+		log.Warn("send %s's tracking of %s to %s: %s", user, key, trackerName(code), syncErr)
 		return false, syncErr, nil
 	}
 	return true, nil, nil

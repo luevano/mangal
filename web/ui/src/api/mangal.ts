@@ -214,6 +214,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/tracking/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send your pending tracking now
+         * @description The rows the trackers don't have yet (not logged in then, a failed send), of all your mangas; also sent on your next read and login.
+         */
+        post: operations["syncMyTracking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/accounts/{source}/logout": {
         parameters: {
             query?: never;
@@ -449,7 +469,7 @@ export interface paths {
         };
         /**
          * Your tracking of a library manga
-         * @description One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on, logged in), nothing is sent for the others.
+         * @description One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
          */
         get: operations["listLibraryTracking"];
         put?: never;
@@ -476,6 +496,26 @@ export interface paths {
         post?: never;
         /** Stop tracking a library manga on a tracker (nothing is sent there) */
         delete: operations["removeLibraryTracking"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/tracking/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a library manga's tracking now
+         * @description Checked against the trackers (a higher progress or a start date there is taken, a read never lowers theirs), with your other pending rows.
+         */
+        post: operations["syncLibraryTracking"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1460,6 +1500,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/providers/{provider}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your tracking of a provider's manga
+         * @description As a library manga's (GET /v1/library/mangas/{id}/tracking): its library manga's when the library has it, else the manga's own until it joins the library (its tracking moves there then). Its id on a tracker is its binding.
+         */
+        get: operations["listProviderTracking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/providers/{provider}/tracking/{tracker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Track a provider's manga on a tracker, or change it
+         * @description As a library manga's (PUT /v1/library/mangas/{id}/tracking/{tracker}); the manga needs a binding of the tracker.
+         */
+        put: operations["setProviderTracking"];
+        post?: never;
+        /** Stop tracking a provider's manga on a tracker (nothing is sent there) */
+        delete: operations["removeProviderTracking"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/providers/{provider}/tracking/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a provider's manga's tracking now
+         * @description As a library manga's (POST /v1/library/mangas/{id}/tracking/sync).
+         */
+        post: operations["syncProviderTracking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/providers/{provider}/fill": {
         parameters: {
             query?: never;
@@ -2137,6 +2238,11 @@ export interface components {
             /** @enum {string} */
             tracker: "anilist" | "kitsu" | "myanimelist";
             name: string;
+            /**
+             * Format: int64
+             * @description the library manga tracked, none for a provider's manga outside the library
+             */
+            library_manga?: number;
             /** @description its master switch (read.history.<tracker>), off nothing syncs there */
             enabled: boolean;
             /** @description your account there, none when you aren't logged in */
@@ -2153,11 +2259,34 @@ export interface components {
             progress: number;
             /** @description the highest chapter in your read history of the manga */
             suggestion: number;
+            /** @description the tracker doesn't have it yet (not logged in, a failed send, the tracker off); sent on the next read, login or sync */
+            pending?: boolean;
             /** Format: date-time */
             updated?: string;
+            remote?: components["schemas"]["TrackerEntry"];
+            /** @description why the tracker's entry couldn't be read (remote) */
+            remote_error?: string;
             /** @description the change was sent to the tracker (a PUT's answer) */
             synced?: boolean;
             /** @description why sending it failed (it's saved) */
+            error?: string;
+        };
+        /** @description your list entry of the manga on the tracker (remote) */
+        TrackerEntry: {
+            /** @description false when it's not in your list there */
+            found: boolean;
+            progress: number;
+            /** Format: date */
+            started?: string;
+            /** @description the tracker's own status */
+            status?: string;
+        };
+        TrackingSync: {
+            /** @description rows sent */
+            sent: number;
+            /** @description your rows still pending */
+            pending: number;
+            /** @description why some weren't sent */
             error?: string;
         };
         TrackingRequest: {
@@ -3463,6 +3592,8 @@ export interface components {
         /** @description check, sources, urls, scan or health */
         KindParam: string;
         IDParam: number;
+        /** @description add what each tracker has (remote), a request to each one the manga has an id on and you're logged into */
+        TrackingRemoteParam: boolean;
         TrackerParam: "anilist" | "kitsu" | "myanimelist";
         /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
         ApplyParam: boolean;
@@ -3731,6 +3862,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackerLoginResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    syncMyTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description what was sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingSync"];
                 };
             };
             default: components["responses"]["Error"];
@@ -4103,7 +4255,10 @@ export interface operations {
     };
     listLibraryTracking: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description add what each tracker has (remote), a request to each one the manga has an id on and you're logged into */
+                remote?: components["parameters"]["TrackingRemoteParam"];
+            };
             header?: never;
             path: {
                 id: components["parameters"]["IDParam"];
@@ -4170,6 +4325,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    syncLibraryTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description what was sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingSync"];
+                };
             };
             default: components["responses"]["Error"];
         };
@@ -5488,6 +5666,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderChapter"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listProviderTracking: {
+        parameters: {
+            query: {
+                /** @description the provider's manga id */
+                manga_id: components["parameters"]["MangaIDRequiredParam"];
+                /** @description add what each tracker has (remote), a request to each one the manga has an id on and you're logged into */
+                remote?: components["parameters"]["TrackingRemoteParam"];
+            };
+            header?: never;
+            path: {
+                /** @description a provider id */
+                provider: components["parameters"]["ProviderPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description one per tracker */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracking"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setProviderTracking: {
+        parameters: {
+            query: {
+                /** @description the provider's manga id */
+                manga_id: components["parameters"]["MangaIDRequiredParam"];
+            };
+            header?: never;
+            path: {
+                /** @description a provider id */
+                provider: components["parameters"]["ProviderPathParam"];
+                tracker: components["parameters"]["TrackerParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TrackingRequest"];
+            };
+        };
+        responses: {
+            /** @description the tracking after */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracking"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeProviderTracking: {
+        parameters: {
+            query: {
+                /** @description the provider's manga id */
+                manga_id: components["parameters"]["MangaIDRequiredParam"];
+            };
+            header?: never;
+            path: {
+                /** @description a provider id */
+                provider: components["parameters"]["ProviderPathParam"];
+                tracker: components["parameters"]["TrackerParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description not tracked there anymore */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    syncProviderTracking: {
+        parameters: {
+            query: {
+                /** @description the provider's manga id */
+                manga_id: components["parameters"]["MangaIDRequiredParam"];
+            };
+            header?: never;
+            path: {
+                /** @description a provider id */
+                provider: components["parameters"]["ProviderPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description what was sent */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackingSync"];
                 };
             };
             default: components["responses"]["Error"];

@@ -19,6 +19,7 @@ import (
 	"github.com/luevano/mangal/v5/auth/oauth"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
@@ -317,5 +318,48 @@ func TestV1Tracking(t *testing.T) {
 	}
 	if code := s.call(t, "GET", "/api/v1/library/mangas/1/tracking", "", &list); code != http.StatusOK || list[0].Tracked {
 		t.Errorf("after off %d %+v", code, list)
+	}
+
+	// not logged in: pending, nothing asked of the tracker (remote)
+	if code := s.call(t, "PUT", "/api/v1/library/mangas/1/tracking/anilist", `{}`, &tr); code != http.StatusOK || !tr.Pending || tr.LibraryManga != 1 {
+		t.Errorf("pending %d %+v", code, tr)
+	}
+	if code := s.call(t, "GET", "/api/v1/library/mangas/1/tracking?remote=true", "", &list); code != http.StatusOK || !list[0].Pending || list[0].Remote != nil || list[0].RemoteError != "" {
+		t.Errorf("remote %d %+v", code, list)
+	}
+	var sync core.TrackSync
+	if code := s.call(t, "POST", "/api/v1/library/mangas/1/tracking/sync", "", &sync); code != http.StatusOK || sync.Sent != 0 || sync.Pending != 1 {
+		t.Errorf("sync %d %+v", code, sync)
+	}
+
+	// a provider's manga outside the library: by its source, with its binding's id
+	if err := (storage.Bindings{DB: s.src.library.DB}).Set(storage.Binding{Provider: "fake", MangaID: "monster", Source: metadata.IDCodeKitsu, ID: "77"}); err != nil {
+		t.Fatal(err)
+	}
+	list = nil
+	if code := s.call(t, "GET", "/api/v1/providers/fake/tracking?manga_id=monster", "", &list); code != http.StatusOK || len(list) != 3 ||
+		list[1].ID != "77" || list[1].Tracked || list[1].LibraryManga != 0 {
+		t.Fatalf("provider list %d %+v", code, list)
+	}
+	tr = core.Track{}
+	if code := s.call(t, "PUT", "/api/v1/providers/fake/tracking/kitsu?manga_id=monster", `{"progress":3}`, &tr); code != http.StatusOK || !tr.Tracked || tr.Progress != 3 || !tr.Pending {
+		t.Errorf("provider set %d %+v", code, tr)
+	}
+	if code := s.call(t, "PUT", "/api/v1/providers/fake/tracking/anilist?manga_id=monster", `{}`, &e); code != http.StatusBadRequest || !strings.Contains(e.Error, "bind it first") {
+		t.Errorf("provider unbound %d %+v", code, e)
+	}
+	if code := s.call(t, "POST", "/api/v1/providers/fake/tracking/sync?manga_id=monster", "", &sync); code != http.StatusOK || sync.Pending != 2 {
+		t.Errorf("provider sync %d %+v", code, sync)
+	}
+	if code := s.call(t, "POST", "/api/v1/me/tracking/sync", "", &sync); code != http.StatusOK || sync.Pending != 2 {
+		t.Errorf("my sync %d %+v", code, sync)
+	}
+	// the library manga's source: its library manga's
+	list = nil
+	if code := s.call(t, "GET", "/api/v1/providers/fake/tracking?manga_id=opm", "", &list); code != http.StatusOK || list[0].LibraryManga != 1 || !list[0].Tracked {
+		t.Errorf("provider in the library %d %+v", code, list)
+	}
+	if code := s.call(t, "DELETE", "/api/v1/providers/fake/tracking/kitsu?manga_id=monster", "", nil); code != http.StatusNoContent {
+		t.Errorf("provider off %d", code)
 	}
 }

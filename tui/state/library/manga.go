@@ -17,6 +17,7 @@ import (
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
+	"github.com/luevano/mangal/v5/tui/state/tracking"
 	"github.com/luevano/mangal/v5/tui/state/watches"
 	"github.com/luevano/mangal/v5/tui/util"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -96,6 +97,9 @@ func newMangaState(manga storage.Manga) *mangaState {
 	return s
 }
 
+// key is the manga's tracking key.
+func (s *mangaState) key() storage.TrackKey { return storage.TrackKey{Manga: s.manga.ID} }
+
 func (s *mangaState) keyMap() help.KeyMap {
 	return util.KeyMap{Short: []key.Binding{s.open, s.openURL, s.scan, s.delete, s.watch, s.itsWatch, s.links, s.hold, s.retitle, s.track}}
 }
@@ -161,7 +165,7 @@ func (s *mangaState) header() string {
 	if b != "" {
 		lines = append(lines, "metadata: "+b)
 	}
-	if t := trackingLine(s.tracking, s.track.Help().Key); t != "" {
+	if t := tracking.Line(s.tracking, s.track.Help().Key); t != "" {
 		lines = append(lines, t)
 	}
 	return strings.Join(lines, "\n")
@@ -265,7 +269,7 @@ func (s *mangaState) Resize(size base.Size) tea.Cmd {
 }
 
 func (s *mangaState) Init(ctx context.Context) tea.Cmd {
-	return tea.Batch(s.scanCmd(ctx), s.watchesCmd(ctx), s.bindingsCmd(ctx), trackingCmd(ctx, s.manga.ID))
+	return tea.Batch(s.scanCmd(ctx), s.watchesCmd(ctx), s.bindingsCmd(ctx), tracking.Load(ctx, s.key()))
 }
 
 func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
@@ -281,17 +285,20 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	case mangaBindingsMsg:
 		s.bindings = msg
 		return s.Resize(s.size)
-	case trackingMsg:
-		s.tracking = msg
+	case tracking.Msg:
+		if msg.Key != s.key() {
+			return nil
+		}
+		s.tracking = msg.Tracks
 		return s.Resize(s.size)
 	case base.RestoredMsg:
 		// e.g. paused or bound on its watch's screen, linked (maybe renamed) on its links',
 		// chapters downloaded by a watch meanwhile
-		return tea.Batch(s.watchesCmd(ctx), s.bindingsCmd(ctx), s.mangaCmd(ctx), s.reload(ctx), trackingCmd(ctx, s.manga.ID))
+		return tea.Batch(s.watchesCmd(ctx), s.bindingsCmd(ctx), s.mangaCmd(ctx), s.reload(ctx), tracking.Load(ctx, s.key()))
 	case base.DBChangedMsg:
 		// another process downloaded, deleted, renamed, read or watched
 		if msg.Has(storage.RevLibrary, storage.RevJournal, storage.RevHistory, storage.RevWatches) {
-			return tea.Batch(s.watchesCmd(ctx), s.bindingsCmd(ctx), s.mangaCmd(ctx), s.reload(ctx), trackingCmd(ctx, s.manga.ID))
+			return tea.Batch(s.watchesCmd(ctx), s.bindingsCmd(ctx), s.mangaCmd(ctx), s.reload(ctx), tracking.Load(ctx, s.key()))
 		}
 		return nil
 	case mangaMsg:
@@ -320,7 +327,7 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		case key.Matches(msg, s.retitle):
 			return retitleCmd(s.manga)
 		case key.Matches(msg, s.track):
-			return openTrackingCmd(ctx, s.manga)
+			return tracking.Open(ctx, s.key(), s.manga.Title)
 		case key.Matches(msg, s.hold):
 			holdCmd(s.Confirm, s.View(), s.manga, s.watches)
 			return nil

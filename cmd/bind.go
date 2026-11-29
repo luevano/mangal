@@ -47,8 +47,8 @@ var bindCmd = &cobra.Command{
 	Short: "Bind a manga to its AniList, Kitsu, MyAnimeList or MangaUpdates manga",
 	Long: `Bind a provider's manga (the one the selector picks from a search of the title, or the
 manga with the --id) to metadata sources: the default binding's metadata is what
-its downloads use (ComicInfo.xml, folder names), every bound id is used to sync the reading
-progress. The default is the first bound source in the order AniList, Kitsu, MyAnimeList,
+its downloads use (ComicInfo.xml, folder names), a tracker's bound id is where the reading
+progress syncs once it's tracked there (mangal library track). The default is the first bound source in the order AniList, Kitsu, MyAnimeList,
 MangaUpdates (no progress there, metadata.mangaupdates.enabled);
 the others are its backups, used in that order when the default's metadata can't be fetched.
 Without flags it prints the manga's bindings. Watches, the library and the TUI (A on a

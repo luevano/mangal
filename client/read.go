@@ -14,7 +14,7 @@ import (
 )
 
 // ReadChapter opens the chapter's file at path with the default app, counts the read on the
-// trackers its library manga is tracked on (TrackRead) and records it in the read history
+// trackers its manga is tracked on (TrackRead) and records it in the read history
 // (read.history.local). Nothing is synced for an untracked manga.
 // A chapter that opened is recorded even if the sync failed.
 func ReadChapter(ctx context.Context, c *libmangal.Client, path string, chapter mangadata.Chapter) error {
@@ -25,11 +25,15 @@ func ReadChapter(ctx context.Context, c *libmangal.Client, path string, chapter 
 	}
 	user, err := cache.LocalUser()
 	if err == nil {
-		var libraryManga int64
-		if libraryManga, err = libraryMangaOf(c.Info(), chapter); err != nil {
+		// a manga outside the library is tracked by its source
+		key := storage.TrackKey{Provider: c.Info().ID, MangaID: chapter.Volume().Manga().Info().ID}
+		if key.Manga, err = libraryMangaOf(c.Info(), chapter); err != nil {
 			log.Error("%s", err)
 		}
-		_, err = TrackRead(ctx, user, libraryManga, chapter.Info().Number)
+		if key.Manga != 0 {
+			key.Provider, key.MangaID = "", ""
+		}
+		_, err = TrackRead(ctx, user, key, chapter.Info().Number)
 	}
 	if !config.Read.History.Local.Get() {
 		return err

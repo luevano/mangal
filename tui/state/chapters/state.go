@@ -28,6 +28,7 @@ import (
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/model/metadata"
 	"github.com/luevano/mangal/v5/tui/state/anilist"
+	"github.com/luevano/mangal/v5/tui/state/tracking"
 	"github.com/luevano/mangal/v5/tui/state/watches"
 	"github.com/luevano/mangal/v5/tui/util"
 	"github.com/luevano/mangal/v5/util/afs"
@@ -84,7 +85,8 @@ type keyMap struct {
 	toggleChapterNumber,
 	toggleGroup,
 	toggleDate,
-	fill key.Binding
+	fill,
+	track key.Binding
 }
 
 // filesMsg is where the chapters are downloaded: in the library by number and format,
@@ -133,6 +135,7 @@ func New(client *libmangal.Client, manga mangadata.Manga, volume mangadata.Volum
 			toggleGroup:         base.KeyGroup,
 			toggleDate:          base.KeyDate,
 			fill:                base.KeyFill,
+			track:               base.KeyTracking,
 		},
 	}
 
@@ -165,7 +168,7 @@ func (s *state) keyMap() help.KeyMap {
 	short := []key.Binding{k.toggle, k.read, k.download, k.info}
 	return util.KeyMap{Short: short, Full: [][]key.Binding{
 		short,
-		{k.anilist, k.metadata, k.changeFormat, k.openURL, k.watch, k.jump, k.fill},
+		{k.anilist, k.metadata, k.changeFormat, k.openURL, k.watch, k.jump, k.fill, k.track},
 		{k.selectAll, k.unselectAll},
 		{k.toggleVolumeNumber, k.toggleChapterNumber, k.toggleGroup, k.toggleDate},
 	}}
@@ -358,6 +361,9 @@ func (s *state) updateKey(ctx context.Context, msg tea.KeyPressMsg) tea.Cmd {
 		return anilist.Open(s.client, s.manga)
 	case key.Matches(msg, k.metadata):
 		return metadata.ShowManga(s.manga)
+	case key.Matches(msg, k.track):
+		// its library manga's when the library has it
+		return tracking.Open(ctx, storage.TrackKey{Provider: s.client.Info().ID, MangaID: s.manga.Info().ID}, s.manga.String())
 	case key.Matches(msg, k.watch):
 		// its add screen starts from the metadata's id
 		if cmd, waiting := s.afterLookup(ctx, msg); waiting {

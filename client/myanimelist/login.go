@@ -106,7 +106,7 @@ func loginNew(ctx context.Context, authorize func(*oauth.MyAnimeListLoginOption)
 	if err := cache.SetMyAnimeListAuthData(u.Name(), token); err != nil {
 		return nil, fmt.Errorf("save login of %q: %w", u.Name(), err)
 	}
-	return u, account.LoggedIn(u)
+	return u, account.LoggedIn(ctx, u)
 }
 
 // LoginSaved logs in with the saved login of the user, refreshing it if needed. It returns
@@ -133,7 +133,7 @@ func LoginSaved(ctx context.Context, user string) (metadata.User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("log in %q: %w", user, err)
 	}
-	return u, account.LoggedIn(u)
+	return u, account.LoggedIn(ctx, u)
 }
 
 // Logout is LogoutContext with context.Background.
@@ -191,7 +191,7 @@ func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.U
 		return nil, fmt.Errorf("save login of %q: %w", u.Name(), err)
 	}
 	accounts.Store(u.Name(), p)
-	return u, cache.AddAuthAccount(user, cache.MyAnimeListAuthHistory, u.Name())
+	return u, account.LoggedInFor(ctx, user, u.Name())
 }
 
 // LogoutFor logs the mangal user out of MyAnimeList (the local user: this process too).

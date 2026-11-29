@@ -20,6 +20,7 @@ import (
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
@@ -470,8 +471,8 @@ fetch(location.pathname, {method: 'POST', headers: {'Content-Type': 'application
   .then(function (t) { document.open(); document.write(t); document.close(); });
 </script></body></html>`
 
-// ListLibraryTracking implements apiv1.StrictServerInterface.
-func (a *API) ListLibraryTracking(ctx context.Context, request apiv1.ListLibraryTrackingRequestObject) (apiv1.ListLibraryTrackingResponseObject, error) {
+// tracking is the request's tracking (its user's), refused to a token of nobody's.
+func (a *API) tracking(ctx context.Context) (core.Tracking, error) {
 	if _, err := trackerUser(ctx); err != nil {
 		return nil, err
 	}
@@ -479,7 +480,22 @@ func (a *API) ListLibraryTracking(ctx context.Context, request apiv1.ListLibrary
 	if err != nil {
 		return nil, err
 	}
-	list, err := c.Tracking.Of(ctx, request.Id)
+	return c.Tracking, nil
+}
+
+func libraryKey(id int64) storage.TrackKey { return storage.TrackKey{Manga: id} }
+
+func providerKey(provider, mangaID string) storage.TrackKey {
+	return storage.TrackKey{Provider: provider, MangaID: mangaID}
+}
+
+// ListLibraryTracking implements apiv1.StrictServerInterface.
+func (a *API) ListLibraryTracking(ctx context.Context, request apiv1.ListLibraryTrackingRequestObject) (apiv1.ListLibraryTrackingResponseObject, error) {
+	t, err := a.tracking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := t.Of(ctx, libraryKey(request.Id), deref(request.Params.Remote))
 	if err != nil {
 		return nil, err
 	}
@@ -488,14 +504,11 @@ func (a *API) ListLibraryTracking(ctx context.Context, request apiv1.ListLibrary
 
 // SetLibraryTracking implements apiv1.StrictServerInterface.
 func (a *API) SetLibraryTracking(ctx context.Context, request apiv1.SetLibraryTrackingRequestObject) (apiv1.SetLibraryTrackingResponseObject, error) {
-	if _, err := trackerUser(ctx); err != nil {
-		return nil, err
-	}
-	c, err := a.services(ctx)
+	t, err := a.tracking(ctx)
 	if err != nil {
 		return nil, err
 	}
-	tr, err := c.Tracking.Set(ctx, request.Id, string(request.Tracker), deref(request.Body))
+	tr, err := t.Set(ctx, libraryKey(request.Id), string(request.Tracker), deref(request.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -504,15 +517,89 @@ func (a *API) SetLibraryTracking(ctx context.Context, request apiv1.SetLibraryTr
 
 // RemoveLibraryTracking implements apiv1.StrictServerInterface.
 func (a *API) RemoveLibraryTracking(ctx context.Context, request apiv1.RemoveLibraryTrackingRequestObject) (apiv1.RemoveLibraryTrackingResponseObject, error) {
-	if _, err := trackerUser(ctx); err != nil {
-		return nil, err
-	}
-	c, err := a.services(ctx)
+	t, err := a.tracking(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := c.Tracking.Off(ctx, request.Id, string(request.Tracker)); err != nil {
+	if err := t.Off(ctx, libraryKey(request.Id), string(request.Tracker)); err != nil {
 		return nil, err
 	}
 	return apiv1.RemoveLibraryTracking204Response{}, nil
+}
+
+// SyncLibraryTracking implements apiv1.StrictServerInterface.
+func (a *API) SyncLibraryTracking(ctx context.Context, request apiv1.SyncLibraryTrackingRequestObject) (apiv1.SyncLibraryTrackingResponseObject, error) {
+	t, err := a.tracking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := t.Sync(ctx, libraryKey(request.Id))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SyncLibraryTracking200JSONResponse(out), nil
+}
+
+// ListProviderTracking implements apiv1.StrictServerInterface.
+func (a *API) ListProviderTracking(ctx context.Context, request apiv1.ListProviderTrackingRequestObject) (apiv1.ListProviderTrackingResponseObject, error) {
+	t, err := a.tracking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := t.Of(ctx, providerKey(request.Provider, request.Params.MangaId), deref(request.Params.Remote))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.ListProviderTracking200JSONResponse(list), nil
+}
+
+// SetProviderTracking implements apiv1.StrictServerInterface.
+func (a *API) SetProviderTracking(ctx context.Context, request apiv1.SetProviderTrackingRequestObject) (apiv1.SetProviderTrackingResponseObject, error) {
+	t, err := a.tracking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tr, err := t.Set(ctx, providerKey(request.Provider, request.Params.MangaId), string(request.Tracker), deref(request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SetProviderTracking200JSONResponse(tr), nil
+}
+
+// RemoveProviderTracking implements apiv1.StrictServerInterface.
+func (a *API) RemoveProviderTracking(ctx context.Context, request apiv1.RemoveProviderTrackingRequestObject) (apiv1.RemoveProviderTrackingResponseObject, error) {
+	t, err := a.tracking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := t.Off(ctx, providerKey(request.Provider, request.Params.MangaId), string(request.Tracker)); err != nil {
+		return nil, err
+	}
+	return apiv1.RemoveProviderTracking204Response{}, nil
+}
+
+// SyncProviderTracking implements apiv1.StrictServerInterface.
+func (a *API) SyncProviderTracking(ctx context.Context, request apiv1.SyncProviderTrackingRequestObject) (apiv1.SyncProviderTrackingResponseObject, error) {
+	t, err := a.tracking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := t.Sync(ctx, providerKey(request.Provider, request.Params.MangaId))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SyncProviderTracking200JSONResponse(out), nil
+}
+
+// SyncMyTracking implements apiv1.StrictServerInterface.
+func (a *API) SyncMyTracking(ctx context.Context, _ apiv1.SyncMyTrackingRequestObject) (apiv1.SyncMyTrackingResponseObject, error) {
+	t, err := a.tracking(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := t.Sync(ctx, storage.TrackKey{})
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SyncMyTracking200JSONResponse(out), nil
 }

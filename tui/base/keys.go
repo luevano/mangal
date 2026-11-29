@@ -141,7 +141,7 @@ var (
 	KeyRunAll     = util.Bind("run all", "u")
 	KeyRunMissing = util.Bind("run missing", "C")
 
-	// a library manga's tracking (library manga): K is the accounts, the trackers' logins;
+	// a manga's tracking (library manga, chapters): K is the accounts, the trackers' logins;
 	// alt+k was free everywhere
 	KeyTracking = util.Bind("tracking", "alt+k")
 

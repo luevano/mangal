@@ -218,6 +218,22 @@ paths:
                 $ref: '#/components/schemas/TrackerLoginResponse'
         default:
           $ref: '#/components/responses/Error'
+  /v1/me/tracking/sync:
+    post:
+      summary: Send your pending tracking now
+      description: The rows the trackers don't have yet (not logged in then, a failed send), of all your mangas; also sent on your next read and login.
+      operationId: syncMyTracking
+      tags: [v1, auth]
+      x-mangal-scope: progress
+      responses:
+        '200':
+          description: what was sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingSync'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/me/accounts/{source}/logout:
     post:
       summary: Log out of your account of a tracker (your reads stop syncing there)
@@ -578,13 +594,14 @@ paths:
       description: >-
         One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start
         date, the chapters read and the read history's suggestion. Your reads of a manga sync
-        only to the trackers it's tracked on (read.history.* on, logged in), nothing is sent
-        for the others.
+        only to the trackers it's tracked on (read.history.* on), nothing is sent for the
+        others; a row waits (pending) until the tracker has it.
       operationId: listLibraryTracking
       tags: [v1, library]
       x-mangal-scope: progress
       parameters:
         - $ref: '#/components/parameters/IDParam'
+        - $ref: '#/components/parameters/TrackingRemoteParam'
       responses:
         '200':
           description: one per tracker
@@ -635,6 +652,26 @@ paths:
       responses:
         '204':
           description: not tracked there anymore
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/tracking/sync:
+    post:
+      summary: Send a library manga's tracking now
+      description: >-
+        Checked against the trackers (a higher progress or a start date there is taken, a
+        read never lowers theirs), with your other pending rows.
+      operationId: syncLibraryTracking
+      tags: [v1, library]
+      x-mangal-scope: progress
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      responses:
+        '200':
+          description: what was sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingSync'
         default:
           $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/hold:
@@ -1794,6 +1831,89 @@ paths:
                   $ref: '#/components/schemas/ProviderChapter'
         default:
           $ref: '#/components/responses/Error'
+  /v1/providers/{provider}/tracking:
+    get:
+      summary: Your tracking of a provider's manga
+      description: >-
+        As a library manga's (GET /v1/library/mangas/{id}/tracking): its library manga's when
+        the library has it, else the manga's own until it joins the library (its tracking
+        moves there then). Its id on a tracker is its binding.
+      operationId: listProviderTracking
+      tags: [v1, providers]
+      x-mangal-scope: progress
+      parameters:
+        - $ref: '#/components/parameters/ProviderPathParam'
+        - $ref: '#/components/parameters/MangaIDRequiredParam'
+        - $ref: '#/components/parameters/TrackingRemoteParam'
+      responses:
+        '200':
+          description: one per tracker
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tracking'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/providers/{provider}/tracking/{tracker}:
+    put:
+      summary: Track a provider's manga on a tracker, or change it
+      description: As a library manga's (PUT /v1/library/mangas/{id}/tracking/{tracker}); the manga needs a binding of the tracker.
+      operationId: setProviderTracking
+      tags: [v1, providers]
+      x-mangal-scope: progress
+      parameters:
+        - $ref: '#/components/parameters/ProviderPathParam'
+        - $ref: '#/components/parameters/TrackerParam'
+        - $ref: '#/components/parameters/MangaIDRequiredParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackingRequest'
+      responses:
+        '200':
+          description: the tracking after
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tracking'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      summary: Stop tracking a provider's manga on a tracker (nothing is sent there)
+      operationId: removeProviderTracking
+      tags: [v1, providers]
+      x-mangal-scope: progress
+      parameters:
+        - $ref: '#/components/parameters/ProviderPathParam'
+        - $ref: '#/components/parameters/TrackerParam'
+        - $ref: '#/components/parameters/MangaIDRequiredParam'
+      responses:
+        '204':
+          description: not tracked there anymore
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/providers/{provider}/tracking/sync:
+    post:
+      summary: Send a provider's manga's tracking now
+      description: As a library manga's (POST /v1/library/mangas/{id}/tracking/sync).
+      operationId: syncProviderTracking
+      tags: [v1, providers]
+      x-mangal-scope: progress
+      parameters:
+        - $ref: '#/components/parameters/ProviderPathParam'
+        - $ref: '#/components/parameters/MangaIDRequiredParam'
+      responses:
+        '200':
+          description: what was sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingSync'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/providers/{provider}/fill:
     post:
       summary: Get a provider's manga's unavailable chapters from another provider (a job)
@@ -2659,6 +2779,12 @@ components:
         type: integer
         format: int64
         minimum: 1
+    TrackingRemoteParam:
+      name: remote
+      in: query
+      description: add what each tracker has (remote), a request to each one the manga has an id on and you're logged into
+      schema:
+        type: boolean
     TrackerParam:
       name: tracker
       in: path
@@ -2945,6 +3071,10 @@ components:
           enum: [anilist, kitsu, myanimelist]
         name:
           type: string
+        library_manga:
+          type: integer
+          format: int64
+          description: the library manga tracked, none for a provider's manga outside the library
         enabled:
           type: boolean
           description: its master switch (read.history.<tracker>), off nothing syncs there
@@ -2966,15 +3096,58 @@ components:
         suggestion:
           type: integer
           description: the highest chapter in your read history of the manga
+        pending:
+          type: boolean
+          description: the tracker doesn't have it yet (not logged in, a failed send, the tracker off); sent on the next read, login or sync
         updated:
           type: string
           format: date-time
+        remote:
+          $ref: '#/components/schemas/TrackerEntry'
+        remote_error:
+          type: string
+          description: why the tracker's entry couldn't be read (remote)
         synced:
           type: boolean
           description: the change was sent to the tracker (a PUT's answer)
         error:
           type: string
           description: why sending it failed (it's saved)
+    TrackerEntry:
+      type: object
+      description: your list entry of the manga on the tracker (remote)
+      x-go-type: core.TrackerEntry
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [found, progress]
+      properties:
+        found:
+          type: boolean
+          description: false when it's not in your list there
+        progress:
+          type: integer
+        started:
+          type: string
+          format: date
+        status:
+          type: string
+          description: the tracker's own status
+    TrackingSync:
+      type: object
+      x-go-type: core.TrackSync
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [sent, pending]
+      properties:
+        sent:
+          type: integer
+          description: rows sent
+        pending:
+          type: integer
+          description: your rows still pending
+        error:
+          type: string
+          description: why some weren't sent
     TrackingRequest:
       type: object
       x-go-type: core.TrackReq

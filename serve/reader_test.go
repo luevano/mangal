@@ -168,9 +168,10 @@ func TestV1RecordRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	gotManga := int64(-1)
+	var gotKey storage.TrackKey
 	var gotChapter float32
-	trackRead = func(_ context.Context, _ string, manga int64, chapter float32) ([]string, error) {
-		gotManga, gotChapter = manga, chapter
+	trackRead = func(_ context.Context, _ string, key storage.TrackKey, chapter float32) ([]string, error) {
+		gotKey, gotManga, gotChapter = key, key.Manga, chapter
 		return []string{"Anilist"}, nil
 	}
 	t.Cleanup(func() { trackRead = defaultTrackRead })
@@ -198,6 +199,11 @@ func TestV1RecordRead(t *testing.T) {
 	if code := s.call(t, "POST", "/api/v1/reads", `{"provider":"fake","chapter":3,"library_manga":1}`, &out); code != http.StatusOK ||
 		out.Recorded || out.Note == nil || gotManga != 1 {
 		t.Errorf("scanned %d %+v %v", code, out, gotManga)
+	}
+	// a manga outside the library: tracked by its source
+	if code := s.call(t, "POST", "/api/v1/reads", `{"provider":"fake","manga_id":"other","chapter":4}`, &out); code != http.StatusOK ||
+		!out.Recorded || gotKey != (storage.TrackKey{Provider: "fake", MangaID: "other"}) {
+		t.Errorf("outside the library %d %+v %+v", code, out, gotKey)
 	}
 	var e ErrorResponse
 	if code := s.call(t, "POST", "/api/v1/reads", `{"provider":"fake","chapter":2}`, &e); code != http.StatusBadRequest {

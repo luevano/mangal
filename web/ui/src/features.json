@@ -209,12 +209,19 @@
     {
       "name": "tracking",
       "web": [
-        "library-manga"
+        "library-manga",
+        "provider-manga"
       ],
       "api": [
         "listLibraryTracking",
         "setLibraryTracking",
-        "removeLibraryTracking"
+        "removeLibraryTracking",
+        "syncLibraryTracking",
+        "listProviderTracking",
+        "setProviderTracking",
+        "removeProviderTracking",
+        "syncProviderTracking",
+        "syncMyTracking"
       ]
     },
     {

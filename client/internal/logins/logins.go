@@ -217,14 +217,38 @@ func (a *Account) NotFound(user string) error {
 	return fmt.Errorf("%q: %w", user, ErrUserNotFound)
 }
 
+// OnLogin runs after a mangal user's new login to a service (its History key) was saved,
+// set once at startup: the client sends the user's pending tracking there. It logs its own
+// errors.
+var OnLogin func(ctx context.Context, user, history string)
+
+func loggedIn(ctx context.Context, user, history string) {
+	if OnLogin != nil {
+		OnLogin(ctx, user, history)
+	}
+}
+
 // LoggedIn makes the user the last one, so it logs in on startup again.
-func (a *Account) LoggedIn(u metadata.User) error {
+func (a *Account) LoggedIn(ctx context.Context, u metadata.User) error {
 	if err := a.UpdateUsers(func(h *cache.UserHistory) { h.Add(u.Name()) }); err != nil {
 		return err
 	}
 	if err := a.SetLoggedOut(false); err != nil {
 		return fmt.Errorf("save the login: %w", err)
 	}
+	if local, err := cache.LocalUser(); err == nil {
+		loggedIn(ctx, local, a.History)
+	}
+	return nil
+}
+
+// LoggedInFor saves the account as the mangal user's (another than the local one) login
+// to the service.
+func (a *Account) LoggedInFor(ctx context.Context, user, account string) error {
+	if err := cache.AddAuthAccount(user, a.History, account); err != nil {
+		return err
+	}
+	loggedIn(ctx, user, a.History)
 	return nil
 }
 

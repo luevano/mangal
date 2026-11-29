@@ -404,7 +404,7 @@ func (u Users) Rename(old, name string) error {
 		if err := updateUser(tx, exact, `name = ?, `+endSessions, name); err != nil {
 			return err
 		}
-		for _, table := range []string{"reads", "reader_positions", "tracking"} {
+		for _, table := range []string{"reads", "reader_positions", "tracking", "tracking_sources"} {
 			if _, err := tx.Exec(`UPDATE `+table+` SET user = ? WHERE user = ?`, name, exact); err != nil {
 				return fmt.Errorf("rename user %q: %w", old, err)
 			}
@@ -428,7 +428,7 @@ func (u Users) FirstAdmin() (string, error) {
 func (u Users) ClaimHistory(user string) (int64, error) {
 	var n int64
 	err := u.DB.InTx(func(tx *sql.Tx) error {
-		for _, table := range []string{"reads", "reader_positions", "tracking"} {
+		for _, table := range []string{"reads", "reader_positions", "tracking", "tracking_sources"} {
 			res, err := tx.Exec(`UPDATE OR IGNORE `+table+` SET user = ? WHERE user = ''`, user)
 			if err != nil {
 				return err

@@ -8,6 +8,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
 )
 
@@ -44,7 +45,7 @@ func markDownloaded(ctx context.Context, provider string, results Results, optio
 		log.Error("%s", err)
 		return
 	}
-	synced, err := trackRead(ctx, user, m.ID, last.Chapter.Info().Number, []metadata.IDCode{metadata.IDCodeAnilist})
+	synced, err := trackRead(ctx, user, storage.TrackKey{Manga: m.ID}, last.Chapter.Info().Number, []metadata.IDCode{metadata.IDCodeAnilist})
 	if err != nil {
 		log.Warn("set the anilist progress of %q on download: %s", manga, err)
 	} else if len(synced) > 0 {

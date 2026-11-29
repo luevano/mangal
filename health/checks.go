@@ -1004,8 +1004,8 @@ func checkOldIDs(s *snapshot) []Finding {
 	for _, id := range s.oldIDs {
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "provider", Name: id.Old},
 			Message: fmt.Sprintf("data under the old provider id %s, now %s (%s)", id.Old, id.New, id.Name),
-			Details: []string{fmt.Sprintf("%d library mangas, %d downloads, %d read chapters, %d watches, %d metadata bindings, %d cache entries",
-				id.Sources, id.Downloads, id.Reads, id.Watches, id.Bindings, id.Cache)},
+			Details: []string{fmt.Sprintf("%d library mangas, %d downloads, %d read chapters, %d watches, %d metadata bindings, %d tracked outside the library, %d cache entries",
+				id.Sources, id.Downloads, id.Reads, id.Watches, id.Bindings, id.Tracking, id.Cache)},
 			Fix: Fix{
 				Commands: []string{"mangal migrate"},
 				Note:     "lists what moves to the new id, --apply moves it (moved watches need a re-link)",

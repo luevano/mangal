@@ -286,3 +286,9 @@ func TestReloadsOnOtherProcesses(t *testing.T) {
 		}
 	}
 }
+
+func TestMangaKeys(t *testing.T) {
+	if bad := base.KeyInconsistencies(newMangaState(storage.Manga{ID: 3, Title: "Berserk"}).keyMap()); len(bad) != 0 {
+		t.Errorf("manga keys: %v", bad)
+	}
+}

@@ -28,10 +28,10 @@ func TestLibraryTrack(t *testing.T) {
 		return runCmd(t, libraryTrackCmd, func() error { return libraryTrackCmd.RunE(libraryTrackCmd, args) })
 	}
 	t.Cleanup(func() {
-		for _, f := range []string{"progress", "started", "off"} {
+		for _, f := range []string{"progress", "started", "off", "sync", "remote", "provider", "manga-id"} {
 			libraryTrackCmd.Flags().Lookup(f).Changed = false
 		}
-		libraryTrackArgs.Off = false
+		libraryTrackArgs.Off, libraryTrackArgs.Sync, libraryTrackArgs.Remote, libraryTrackArgs.Provider, libraryTrackArgs.MangaID = false, false, false, "", ""
 	})
 
 	if out, err := run(id); err != nil || !strings.Contains(out, "AniList  not tracked  id 30002") || !strings.Contains(out, "Kitsu  not tracked (no id") {
@@ -39,7 +39,7 @@ func TestLibraryTrack(t *testing.T) {
 	}
 	_ = libraryTrackCmd.Flags().Set("progress", "3")
 	_ = libraryTrackCmd.Flags().Set("started", "2026-01-02")
-	if out, err := run(id, "al"); err != nil || !strings.Contains(out, "AniList  tracked, 3 chapters read  started 2026-01-02") || !strings.Contains(out, "not logged into AniList") {
+	if out, err := run(id, "al"); err != nil || !strings.Contains(out, "AniList  tracked, 3 chapters read  started 2026-01-02  id 30002  pending") || !strings.Contains(out, "not logged into AniList") {
 		t.Fatalf("track: %v\n%s", err, out)
 	}
 	if _, err := run(id, "kt"); err == nil || !strings.Contains(err.Error(), "link it first") {
@@ -50,6 +50,34 @@ func TestLibraryTrack(t *testing.T) {
 	}
 	libraryTrackCmd.Flags().Lookup("progress").Changed = false
 	libraryTrackCmd.Flags().Lookup("started").Changed = false
+	// sent now: still not logged in
+	_ = libraryTrackCmd.Flags().Set("sync", "true")
+	if out, err := run(id); err != nil || !strings.Contains(out, "sent 0, 1 pending") || !strings.Contains(out, "AniList  tracked") {
+		t.Errorf("sync: %v\n%s", err, out)
+	}
+	if out, err := run(); err != nil || !strings.Contains(out, "sent 0, 1 pending") || strings.Contains(out, "AniList") {
+		t.Errorf("sync all: %v\n%s", err, out)
+	}
+	if _, err := run(id, "al"); err == nil {
+		t.Error("sync of one tracker taken")
+	}
+	libraryTrackCmd.Flags().Lookup("sync").Changed, libraryTrackArgs.Sync = false, false
+	if _, err := run(); err == nil {
+		t.Error("no manga taken")
+	}
+	// a provider's manga outside the library
+	_ = libraryTrackCmd.Flags().Set("provider", "p")
+	_ = libraryTrackCmd.Flags().Set("manga-id", "elsewhere")
+	if out, err := run(); err != nil || !strings.Contains(out, "AniList  not tracked (no id: bind it first)") {
+		t.Errorf("provider list: %v\n%s", err, out)
+	}
+	if _, err := run("al"); err == nil || !strings.Contains(err.Error(), "bind it first") {
+		t.Errorf("provider unbound: %v", err)
+	}
+	for _, f := range []string{"provider", "manga-id"} {
+		libraryTrackCmd.Flags().Lookup(f).Changed = false
+	}
+	libraryTrackArgs.Provider, libraryTrackArgs.MangaID = "", ""
 	_ = libraryTrackCmd.Flags().Set("off", "true")
 	if out, err := run(id, "al"); err != nil || !strings.Contains(out, "not tracked on AniList anymore") {
 		t.Fatalf("off: %v\n%s", err, out)

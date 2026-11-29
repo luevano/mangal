@@ -1,0 +1,293 @@
+// Package tracking is a manga's tracking form: per tracker on/off, the start date and the
+// chapters read, for a library manga or a provider's manga (its library manga's when the
+// library has it).
+package tracking
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"charm.land/bubbles/v2/help"
+	tea "charm.land/bubbletea/v2"
+	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/tui/base"
+	"github.com/luevano/mangal/v5/tui/model/huhform"
+	"github.com/luevano/mangal/v5/tui/util"
+)
+
+var _ base.State = (*state)(nil)
+
+// state is the form: per tracker on/off, the start date and the chapters read (the read
+// history's suggestion when it's not tracked yet), what the tracker has in the hints, and
+// a "send now" toggle.
+type state struct {
+	key    storage.TrackKey
+	title  string
+	tracks []core.Track
+	form   *huhform.Form
+	// on, started and read are each tracker's fields
+	on, started, read []*huhform.Field
+	send              *huhform.Field
+}
+
+// Msg is a manga's tracking loaded by Load, nil when it can't be told.
+type Msg struct {
+	Key    storage.TrackKey
+	Tracks []core.Track
+}
+
+type savedMsg struct{ notify string }
+
+// Load loads the manga's tracking (without what the trackers have: no requests).
+func Load(ctx context.Context, key storage.TrackKey) tea.Cmd {
+	return base.Load(ctx, "", func(ctx context.Context) (Msg, error) {
+		c, err := base.Services()
+		if err != nil {
+			return Msg{}, err
+		}
+		if c.Tracking == nil {
+			return Msg{Key: key}, nil
+		}
+		tracks, err := c.Tracking.Of(ctx, key, false)
+		return Msg{Key: key, Tracks: tracks}, err
+	}, func(m Msg) tea.Msg { return m })
+}
+
+// Open opens the manga's tracking form, with what the trackers have.
+func Open(ctx context.Context, key storage.TrackKey, title string) tea.Cmd {
+	return base.Load(ctx, "Asking the trackers", func(ctx context.Context) (base.State, error) {
+		c, err := base.Services()
+		if err != nil {
+			return nil, err
+		}
+		if c.Tracking == nil {
+			return nil, errors.New("tracking isn't available here")
+		}
+		tracks, err := c.Tracking.Of(ctx, key, true)
+		if err != nil {
+			return nil, err
+		}
+		return newState(key, title, tracks), nil
+	}, func(s base.State) tea.Msg { return s })
+}
+
+func validDate(v string) error {
+	if v == "" {
+		return nil
+	}
+	if _, err := time.Parse(time.DateOnly, v); err != nil {
+		return errors.New("YYYY-MM-DD")
+	}
+	return nil
+}
+
+func validCount(v string) error {
+	if n, err := strconv.Atoi(v); err != nil || n < 0 {
+		return errors.New("a number, 0 or more")
+	}
+	return nil
+}
+
+func newState(key storage.TrackKey, title string, tracks []core.Track) *state {
+	s := &state{key: key, title: title, tracks: tracks}
+	var fields []*huhform.Field
+	for _, t := range tracks {
+		read := t.Progress
+		if !t.Tracked {
+			read = t.Suggestion
+		}
+		on := huhform.Toggle(t.Name, t.Tracked, hint(t))
+		started := huhform.Text("  started", t.Started, "YYYY-MM-DD; empty, the next read sets it (or the tracker's)", validDate)
+		chapters := huhform.Text("  chapters read", strconv.Itoa(read), fmt.Sprintf("set exactly there when changed; read history: %d", t.Suggestion), validCount)
+		s.on, s.started, s.read = append(s.on, on), append(s.started, started), append(s.read, chapters)
+		fields = append(fields, on, started, chapters)
+	}
+	s.send = huhform.Toggle("Send now", false, "send the tracked ones now, checked against the trackers (and anything pending)")
+	s.form = huhform.New(append(fields, s.send)...)
+	return s
+}
+
+// hint is what the tracker's toggle says: the account, the id, or why it can't sync, and
+// what the tracker has.
+func hint(t core.Track) string {
+	var parts []string
+	switch {
+	case t.ID == "" && t.LibraryManga == 0:
+		parts = append(parts, "no id: bind it first ("+base.KeyBindings.Help().Key+")")
+	case t.ID == "":
+		parts = append(parts, "no id: link it first ("+base.KeyBindings.Help().Key+" on the manga)")
+	default:
+		parts = append(parts, "id "+t.ID)
+	}
+	switch {
+	case !t.Enabled:
+		parts = append(parts, "off (read.history."+t.Tracker+")")
+	case t.Account == "":
+		parts = append(parts, "not logged in ("+base.KeyAccounts.Help().Key+" logs in)")
+	default:
+		parts = append(parts, "as "+t.Account)
+	}
+	if t.Pending {
+		parts = append(parts, "pending")
+	}
+	switch r := t.Remote; {
+	case t.RemoteError != "":
+		parts = append(parts, "there: "+t.RemoteError)
+	case r != nil && !r.Found:
+		parts = append(parts, "there: not in the list")
+	case r != nil:
+		p := fmt.Sprintf("there: %d read", r.Progress)
+		if r.Started != "" {
+			p += " since " + r.Started
+		}
+		if r.Status != "" {
+			p += " (" + strings.ToLower(r.Status) + ")"
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, " · ")
+}
+
+func (s *state) Backable() bool               { return true }
+func (s *state) Inputting() bool              { return true }
+func (s *state) KeyMap() help.KeyMap          { return util.KeyMap{Short: s.form.Keys()} }
+func (s *state) Key() string                  { return "tracking/" + s.key.String() }
+func (s *state) Title() base.Title            { return base.Title{Text: s.title + " tracking"} }
+func (s *state) Status() string               { return "" }
+func (s *state) Resize(base.Size) tea.Cmd     { return nil }
+func (s *state) Init(context.Context) tea.Cmd { return s.form.Focus(0) }
+func (s *state) View() string                 { return s.form.View() }
+func (s *state) Subtitle() string {
+	return "your reads sync only to the trackers it's tracked on"
+}
+
+// change is a tracker's change: off, or on with what's set (nil: kept).
+type change struct {
+	tracker string
+	name    string
+	off     bool
+	req     core.TrackReq
+}
+
+// changes are the trackers changed, valid once the form is. A tracker turned on gets only
+// the values changed from what the form showed: the rest syncs as a read, never lowering.
+func (s *state) changes() []change {
+	var out []change
+	for i, t := range s.tracks {
+		c := change{tracker: t.Tracker, name: t.Name}
+		on := s.on[i].On()
+		if !on {
+			if t.Tracked {
+				c.off = true
+				out = append(out, c)
+			}
+			continue
+		}
+		shown := t.Progress
+		if !t.Tracked {
+			shown = t.Suggestion
+		}
+		if n, _ := strconv.Atoi(s.read[i].Value()); n != shown {
+			c.req.Progress = &n
+		}
+		if v := s.started[i].Value(); v != t.Started {
+			c.req.Started = &v
+		}
+		if t.Tracked && c.req.Progress == nil && c.req.Started == nil {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case savedMsg:
+		return tea.Sequence(base.Back, base.Notify(msg.notify))
+	case tea.KeyPressMsg:
+		if base.Busy(ctx) {
+			return nil
+		}
+	}
+	submitted, cmd := s.form.Update(msg)
+	if !submitted {
+		return cmd
+	}
+	changes, send := s.changes(), s.send.On()
+	if len(changes) == 0 && !send {
+		return tea.Sequence(base.Back, base.Notify("Nothing changed"))
+	}
+	key := s.key
+	return base.Load(ctx, "Saving", func(ctx context.Context) (savedMsg, error) {
+		c, err := base.Services()
+		if err != nil {
+			return savedMsg{}, err
+		}
+		var notes []string
+		var errs []error
+		for _, ch := range changes {
+			if ch.off {
+				if err := c.Tracking.Off(ctx, key, ch.tracker); err != nil {
+					errs = append(errs, err)
+					continue
+				}
+				notes = append(notes, ch.name+" off")
+				continue
+			}
+			t, err := c.Tracking.Set(ctx, key, ch.tracker, ch.req)
+			switch {
+			case err != nil:
+				errs = append(errs, err)
+			case t.Error != "":
+				notes = append(notes, fmt.Sprintf("%s saved, not sent: %s", t.Name, t.Error))
+			case t.Synced:
+				notes = append(notes, fmt.Sprintf("%s %d (sent)", t.Name, t.Progress))
+			default:
+				notes = append(notes, fmt.Sprintf("%s %d (pending)", t.Name, t.Progress))
+			}
+		}
+		if send {
+			r, err := c.Tracking.Sync(ctx, key)
+			switch {
+			case err != nil:
+				errs = append(errs, err)
+			case r.Error != "":
+				notes = append(notes, fmt.Sprintf("sent %d, %d pending: %s", r.Sent, r.Pending, r.Error))
+			default:
+				notes = append(notes, fmt.Sprintf("sent %d, %d pending", r.Sent, r.Pending))
+			}
+		}
+		return savedMsg{notify: "Tracking: " + strings.Join(notes, ", ")}, errors.Join(errs...)
+	}, func(msg savedMsg) tea.Msg { return msg })
+}
+
+// Line is the manga's tracking for a header, "" when it can't be told; key is the form's.
+func Line(tracks []core.Track, key string) string {
+	if tracks == nil {
+		return ""
+	}
+	var parts []string
+	for _, t := range tracks {
+		if !t.Tracked {
+			continue
+		}
+		p := fmt.Sprintf("%s %d", t.Name, t.Progress)
+		if t.Started != "" {
+			p += " since " + t.Started
+		}
+		if t.Pending {
+			p += " (pending)"
+		}
+		parts = append(parts, p)
+	}
+	if len(parts) == 0 {
+		return "tracking: none, reads aren't synced (" + key + ")"
+	}
+	return "tracking: " + strings.Join(parts, ", ") + " (" + key + ")"
+}

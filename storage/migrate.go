@@ -22,6 +22,8 @@ type OldID struct {
 	Watches, WatchRuns int
 	// Bindings is how many metadata bindings use the old id.
 	Bindings int
+	// Tracking is how many trackings of mangas outside the library use the old id.
+	Tracking int
 	// Cache is how many cache entries use the old id (dropped when migrating).
 	Cache int
 }
@@ -71,23 +73,30 @@ func FindOldIDs(cache, data *DB, loaders []libmangal.ProviderLoader) ([]OldID, e
 		if err := data.QueryRow(`SELECT count(*) FROM metadata_bindings WHERE provider = ?`, id).Scan(&old.Bindings); err != nil {
 			return nil, fmt.Errorf("count the metadata bindings of %s: %w", id, err)
 		}
+		if err := data.QueryRow(`SELECT count(*) FROM tracking_sources WHERE provider = ?`, id).Scan(&old.Tracking); err != nil {
+			return nil, fmt.Errorf("count the tracking of %s: %w", id, err)
+		}
 		n, err := countProviderRows(cache, id)
 		if err != nil {
 			return nil, fmt.Errorf("count the cache of %s: %w", id, err)
 		}
 		old.Cache = n
-		if old.Sources+old.Downloads+old.Reads+old.Watches+old.WatchRuns+old.Bindings+old.Cache != 0 {
+		if old.Sources+old.Downloads+old.Reads+old.Watches+old.WatchRuns+old.Bindings+old.Tracking+old.Cache != 0 {
 			oldIDs = append(oldIDs, old)
 		}
 	}
 	return oldIDs, nil
 }
 
-// MigrateOldIDs moves the library sources, downloads, reads, watches and metadata bindings of each old id to its new id and drops
+// MigrateOldIDs moves the library sources, downloads, reads, watches, metadata bindings and tracking of each old id to its new id and drops
 // its cache entries (they're rebuilt under the new id).
 func MigrateOldIDs(cache, data *DB, oldIDs []OldID) error {
 	err := data.InTx(func(tx *sql.Tx) error {
 		for _, id := range oldIDs {
+			// before the sources: a source moving to the new id takes the new id's tracking
+			if err := migrateTracking(tx, id.Old, id.New); err != nil {
+				return fmt.Errorf("migrate %s: %w", id.Old, err)
+			}
 			// a source already under the new id wins
 			if _, err := tx.Exec(`DELETE FROM library_sources WHERE provider = ? AND manga_id IN (SELECT manga_id FROM library_sources WHERE provider = ?)`, id.Old, id.New); err != nil {
 				return fmt.Errorf("migrate %s: %w", id.Old, err)

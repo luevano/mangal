@@ -67,7 +67,7 @@ func LoginSaved(ctx context.Context, user string) (metadata.User, error) {
 	if err != nil {
 		return nil, fmt.Errorf("log in %q: %w", user, err)
 	}
-	return u, account.LoggedIn(u)
+	return u, account.LoggedIn(ctx, u)
 }
 
 // Pin is the config's pin login (metadata.anilist.redirect), see oauth.AnilistLoginOption.Pin.
@@ -148,7 +148,7 @@ func loginNew(ctx context.Context, id, secret string, pin bool, authorize func(*
 	if err := cache.SetAnilistClient(id, secret); err != nil {
 		mlog.Warn("save the anilist client: %s", err)
 	}
-	return u, account.LoggedIn(u)
+	return u, account.LoggedIn(ctx, u)
 }
 
 // Client is the AniList API client of the last new login, an empty id if none.
@@ -226,7 +226,7 @@ func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.U
 		return nil, fmt.Errorf("save login of %q: %w", u.Name(), err)
 	}
 	accounts.Store(u.Name(), p)
-	return u, cache.AddAuthAccount(user, cache.AnilistAuthHistory, u.Name())
+	return u, account.LoggedInFor(ctx, user, u.Name())
 }
 
 // LogoutFor logs the mangal user out of AniList (the local user: this process too).

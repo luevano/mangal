@@ -340,7 +340,12 @@ func (a *API) RecordRead(ctx context.Context, request apiv1.RecordReadRequestObj
 		out.Recorded = true
 	}
 	if b.Sync == nil || *b.Sync {
-		synced, err := trackRead(ctx, core.HistoryUser(ctx), libraryManga, b.Chapter)
+		// a manga outside the library is tracked by its source
+		key := storage.TrackKey{Manga: libraryManga}
+		if libraryManga == 0 {
+			key.Provider, key.MangaID = provider, mangaID
+		}
+		synced, err := trackRead(ctx, core.HistoryUser(ctx), key, b.Chapter)
 		out.Synced = append(out.Synced, synced...)
 		if err != nil {
 			out.Error = new(err.Error())

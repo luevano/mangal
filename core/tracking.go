@@ -8,47 +8,82 @@ import (
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/storage"
 )
 
-// Tracking is the ctx's user's (HistoryUser) tracking of the library mangas: their reads
-// sync to the trackers (AniList, Kitsu, MyAnimeList) a manga is tracked on, nothing is sent
-// for the others.
+// Tracking is the ctx's user's (HistoryUser) tracking of their mangas: their reads sync to
+// the trackers (AniList, Kitsu, MyAnimeList) a manga is tracked on, nothing is sent for the
+// others. A manga is a library manga (key.Manga) or a provider's manga (key.Provider and
+// key.MangaID): its library manga when the library has the source, else tracked by the
+// source until it joins the library.
 type Tracking interface {
-	// Of is the manga's tracking, one per tracker.
-	Of(ctx context.Context, manga int64) ([]Track, error)
+	// Of is the manga's tracking, one per tracker; remote adds what the trackers have
+	// (a request to each tracker it has an id on and the user is logged into).
+	Of(ctx context.Context, key storage.TrackKey, remote bool) ([]Track, error)
 	// Set tracks the manga on the tracker (anilist, kitsu, myanimelist) or changes it.
-	Set(ctx context.Context, manga int64, tracker string, req TrackReq) (Track, error)
+	Set(ctx context.Context, key storage.TrackKey, tracker string, req TrackReq) (Track, error)
 	// Off stops tracking it there; nothing is sent to the tracker.
-	Off(ctx context.Context, manga int64, tracker string) error
+	Off(ctx context.Context, key storage.TrackKey, tracker string) error
+	// Sync sends the manga's tracking now, checked against the trackers (a higher progress
+	// or a start date there is taken), with the user's other pending rows; the zero key
+	// sends only those.
+	Sync(ctx context.Context, key storage.TrackKey) (TrackSync, error)
 }
 
-// Track is a library manga's tracking on a tracker.
+// Track is a manga's tracking on a tracker.
 type Track struct {
 	// Tracker is anilist, kitsu or myanimelist, Name its name.
 	Tracker string `json:"tracker"`
 	Name    string `json:"name"`
+	// LibraryManga is the library manga tracked, 0 for a provider's manga outside it.
+	LibraryManga int64 `json:"library_manga,omitempty"`
 	// Enabled is its master switch (read.history.<tracker>): off, nothing syncs there.
 	Enabled bool `json:"enabled"`
 	// Account is the user's account there, "" when they aren't logged in.
 	Account string `json:"account,omitempty"`
-	// ID is the manga's id there (a binding, else its own), "" when it isn't linked: it
-	// can't be tracked then.
+	// ID is the manga's id there (a binding, else a library manga's own), "" when it isn't
+	// linked: it can't be tracked then.
 	ID      string `json:"id,omitempty"`
 	Tracked bool   `json:"tracked"`
 	// Started is the start date (YYYY-MM-DD), "" for none (the next read sets it).
 	Started string `json:"started,omitempty"`
 	// Progress is the chapters read, Suggestion the highest chapter in the read history.
-	Progress   int       `json:"progress"`
-	Suggestion int       `json:"suggestion"`
-	Updated    time.Time `json:"updated,omitzero"`
+	Progress   int `json:"progress"`
+	Suggestion int `json:"suggestion"`
+	// Pending is true while the tracker doesn't have the row yet (not logged in, a failed
+	// send, the tracker off): it's sent on the next read, login or Sync.
+	Pending bool      `json:"pending,omitempty"`
+	Updated time.Time `json:"updated,omitzero"`
+	// Remote is what the tracker has (Of with remote), RemoteError why it couldn't be read.
+	Remote      *TrackerEntry `json:"remote,omitempty"`
+	RemoteError string        `json:"remote_error,omitempty"`
 	// Synced is true when Set sent it to the tracker, Error why that failed.
 	Synced bool   `json:"synced,omitempty"`
 	Error  string `json:"error,omitempty"`
 }
 
+// TrackerEntry is the user's list entry of a manga on a tracker.
+type TrackerEntry struct {
+	// Found is false when the manga isn't in their list there.
+	Found    bool `json:"found"`
+	Progress int  `json:"progress"`
+	// Started is the start date (YYYY-MM-DD), "" for none.
+	Started string `json:"started,omitempty"`
+	// Status is the tracker's own (CURRENT, reading, current, ...).
+	Status string `json:"status,omitempty"`
+}
+
+// TrackSync is what a Sync sent: rows sent, rows still pending and why.
+type TrackSync struct {
+	Sent    int    `json:"sent"`
+	Pending int    `json:"pending"`
+	Error   string `json:"error,omitempty"`
+}
+
 // TrackReq is how Set tracks a manga: values given are set exactly on the tracker (lower
-// ones too); a manga tracked anew without them gets the read history's suggestion, synced
-// as a read (never lowering the tracker's).
+// ones too); a manga tracked anew without them gets the read history's suggestion (or the
+// tracker's progress when higher, and its start date), sent as a read (never lowering
+// the tracker's).
 type TrackReq struct {
 	// Progress is the chapters read, nil keeps it.
 	Progress *int `json:"progress,omitempty"`
@@ -70,32 +105,60 @@ type localTracking struct {
 	core *Core
 }
 
-func (t *localTracking) Of(ctx context.Context, manga int64) ([]Track, error) {
-	if _, err := t.core.manga(manga); err != nil {
+// key is the stored key of the manga: a provider's manga is its library manga when the
+// library has it.
+func (t *localTracking) key(key storage.TrackKey) (storage.TrackKey, error) {
+	if key.Manga != 0 {
+		_, err := t.core.manga(key.Manga)
+		return storage.TrackKey{Manga: key.Manga}, err
+	}
+	if key.Provider == "" || key.MangaID == "" {
+		return key, invalid("a library manga, or a provider and manga id, is needed")
+	}
+	return client.TrackKeyOf(t.core.env.Storage.Library(), key.Provider, key.MangaID)
+}
+
+func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote bool) ([]Track, error) {
+	key, err := t.key(key)
+	if err != nil {
 		return nil, err
 	}
 	st := t.core.env.Storage
 	user := HistoryUser(ctx)
-	rows, err := st.Tracking().Of(user).List(manga)
+	rows, err := st.Tracking().Of(user).List(key)
 	if err != nil {
 		return nil, err
 	}
-	suggestion, err := st.History().Of(user).Suggestion(manga)
+	suggestion, err := st.History().Of(user).Suggestion(key)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Track, 0, len(client.TrackerSources))
 	for _, src := range client.TrackerSources {
-		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, Enabled: client.TrackerEnabled(src.Code), Suggestion: suggestion}
+		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, LibraryManga: key.Manga, Enabled: client.TrackerEnabled(src.Code), Suggestion: suggestion}
 		if tr.Account, err = client.TrackerAccount(user, src.Code); err != nil {
 			return nil, err
 		}
-		if tr.ID, err = client.TrackerID(st.Bindings(), manga, src.Code); err != nil {
+		if tr.ID, err = client.TrackerID(st.Bindings(), key, src.Code); err != nil {
 			return nil, err
 		}
 		for _, r := range rows {
 			if r.Source == src.Code {
-				tr.Tracked, tr.Started, tr.Progress, tr.Updated = true, r.Started, r.Progress, r.Updated
+				tr.Tracked, tr.Started, tr.Progress, tr.Pending, tr.Updated = true, r.Started, r.Progress, r.Pending != 0, r.Updated
+			}
+		}
+		if remote && tr.Enabled && tr.Account != "" && tr.ID != "" {
+			e, found, err := client.TrackerEntry(ctx, st, user, key, src.Code)
+			if err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				tr.RemoteError = err.Error()
+			} else {
+				tr.Remote = &TrackerEntry{Found: found, Progress: e.Progress, Status: e.Status}
+				if !e.StartDate.IsZero() {
+					tr.Remote.Started = e.StartDate.Format(time.DateOnly)
+				}
 			}
 		}
 		out = append(out, tr)
@@ -103,7 +166,7 @@ func (t *localTracking) Of(ctx context.Context, manga int64) ([]Track, error) {
 	return out, nil
 }
 
-func (t *localTracking) Set(ctx context.Context, manga int64, tracker string, req TrackReq) (Track, error) {
+func (t *localTracking) Set(ctx context.Context, key storage.TrackKey, tracker string, req TrackReq) (Track, error) {
 	code, err := TrackerCode(tracker)
 	if err != nil {
 		return Track{}, err
@@ -116,18 +179,22 @@ func (t *localTracking) Set(ctx context.Context, manga int64, tracker string, re
 			return Track{}, invalid("start date %q isn't YYYY-MM-DD", *req.Started)
 		}
 	}
-	if _, err := t.core.manga(manga); err != nil {
+	if key, err = t.key(key); err != nil {
 		return Track{}, err
 	}
-	synced, syncErr, err := client.SetTrack(ctx, t.core.env.Storage, HistoryUser(ctx), manga, code, req.Progress, req.Started)
+	synced, syncErr, err := client.SetTrack(ctx, t.core.env.Storage, HistoryUser(ctx), key, code, req.Progress, req.Started)
 	if errors.Is(err, client.ErrNoTrackerID) {
 		src, _ := client.MetadataSourceOf(code)
-		return Track{}, invalid("library manga %d has no %s id: link it first (TUI A, mangal library bind)", manga, src.Name)
+		how := "link it first (TUI A, mangal library bind)"
+		if key.Manga == 0 {
+			how = "bind it first (mangal bind)"
+		}
+		return Track{}, invalid("%s has no %s id: %s", key, src.Name, how)
 	}
 	if err != nil {
 		return Track{}, err
 	}
-	list, err := t.Of(ctx, manga)
+	list, err := t.Of(ctx, key, false)
 	if err != nil {
 		return Track{}, err
 	}
@@ -140,16 +207,42 @@ func (t *localTracking) Set(ctx context.Context, manga int64, tracker string, re
 			return tr, nil
 		}
 	}
-	return Track{}, fmt.Errorf("tracking of library manga %d on %s is gone", manga, code)
+	return Track{}, fmt.Errorf("tracking of %s on %s is gone", key, code)
 }
 
-func (t *localTracking) Off(ctx context.Context, manga int64, tracker string) error {
+func (t *localTracking) Off(ctx context.Context, key storage.TrackKey, tracker string) error {
 	code, err := TrackerCode(tracker)
 	if err != nil {
 		return err
 	}
-	if _, err := t.core.manga(manga); err != nil {
+	if key, err = t.key(key); err != nil {
 		return err
 	}
-	return t.core.env.Storage.Tracking().Of(HistoryUser(ctx)).Remove(manga, code)
+	return t.core.env.Storage.Tracking().Of(HistoryUser(ctx)).Remove(key, code)
+}
+
+func (t *localTracking) Sync(ctx context.Context, key storage.TrackKey) (TrackSync, error) {
+	tracking := t.core.env.Storage.Tracking().Of(HistoryUser(ctx))
+	if key != (storage.TrackKey{}) {
+		var err error
+		if key, err = t.key(key); err != nil {
+			return TrackSync{}, err
+		}
+		if err := tracking.Resend(key); err != nil {
+			return TrackSync{}, err
+		}
+	}
+	sent, syncErr := client.SyncPending(ctx, HistoryUser(ctx))
+	if ctx.Err() != nil {
+		return TrackSync{}, ctx.Err()
+	}
+	left, err := tracking.PendingRows()
+	if err != nil {
+		return TrackSync{}, err
+	}
+	out := TrackSync{Sent: len(sent), Pending: len(left)}
+	if syncErr != nil {
+		out.Error = syncErr.Error()
+	}
+	return out, nil
 }
