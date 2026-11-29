@@ -118,6 +118,12 @@ func setAPIClient(cmd *cobra.Command, source, name string, clear bool, secretLab
 		successf(cmd, "removed the %s API client", name)
 		return nil
 	}
+	if rc != nil {
+		// only an admin reads the server's clients: refused before asking for the secret
+		if _, err := accounts.APIClients(ctx); err != nil {
+			return err
+		}
+	}
 	in := bufio.NewReader(cmd.InOrStdin())
 	id, err := prompt(cmd, in, name+" client ID: ")
 	if err != nil {

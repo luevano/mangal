@@ -229,3 +229,17 @@ func TestMoveOnAServer(t *testing.T) {
 		t.Errorf("asked:\n%s", got)
 	}
 }
+
+// a server's API client: refused before the id and the secret are asked
+func TestAPIClientRefusedFirst(t *testing.T) {
+	asked := fakeAPI(t, nil)
+	in := strings.NewReader("my-id\ns3cret\n")
+	anilistClientCmd.SetIn(in)
+	t.Cleanup(func() { anilistClientCmd.SetIn(nil) })
+	if _, err := run(t, anilistClientCmd); err == nil || !strings.Contains(err.Error(), "not for you") {
+		t.Errorf("anilist client: %v", err)
+	}
+	if in.Len() == 0 || strings.Contains(strings.Join(*asked, "\n"), "PUT") {
+		t.Errorf("asked anyway: %q", *asked)
+	}
+}
