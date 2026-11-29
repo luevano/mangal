@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -244,5 +246,13 @@ func TestWriteKeyFallsBack(t *testing.T) {
 	}
 	if file := readConfig(t); !strings.Contains(file, "0.0.0.0") {
 		t.Errorf("file:\n%s", file)
+	}
+	// the comment is lost in the file, the backup keeps it
+	backups, _ := filepath.Glob(Path + ".*.bak")
+	if len(backups) != 1 {
+		t.Fatalf("backups %v", backups)
+	}
+	if data, _ := os.ReadFile(backups[0]); string(data) != "# gone\nserve = { port = 7000 }\n" {
+		t.Errorf("backup:\n%s", data)
 	}
 }

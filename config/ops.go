@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/adrg/xdg"
 	"github.com/luevano/mangal/v5/log"
@@ -477,8 +478,16 @@ func WriteKeyBy(key string, value any, who string) error {
 		}
 	}
 	if err != nil {
-		// TODO: drop the fallback once the editor has seen enough files
-		log.Warn("config: couldn't edit %q in place (%s), the file is re-serialised (its comments are lost)", key, err)
+		// kept for what the in-place editor can't do (inline tables, YAML/JSON files): it loses
+		// the comments, so the file is backed up first
+		backup, berr := backupPath(time.Now())
+		if berr == nil {
+			berr = afs.WriteFileAtomic(backup, data, 0o600)
+		}
+		if berr != nil {
+			return fmt.Errorf("write config key %q: back up before re-serialising: %w", key, berr)
+		}
+		log.Warn("config: couldn't edit %q in place (%s), the file is re-serialised (its comments are lost; the old one is %s)", key, err, backup)
 		if err := rewriteKey(key, raw); err != nil {
 			return fmt.Errorf("write config key %q: %w", key, err)
 		}
