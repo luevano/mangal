@@ -78,8 +78,9 @@ var startupPrefixes = []string{"data.path", "cache.path", "log.", "auth.", "serv
 var reloadPrefixes = []string{"providers.", "metadata.", "cache.", "download.user_agent", "download.mode_dir_decimal", "download.mode_file_decimal"}
 
 // Startup is true for a key read once when mangal starts: a change needs a restart.
+// serve.url is read by each login.
 func Startup(key string) bool {
-	return StoredIn(key) == StoredFile && hasPrefix(key, startupPrefixes)
+	return StoredIn(key) == StoredFile && hasPrefix(key, startupPrefixes) && key != "serve.url"
 }
 
 func hasPrefix(key string, prefixes []string) bool {

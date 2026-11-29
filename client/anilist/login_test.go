@@ -182,3 +182,25 @@ func TestResetLoginDropsTheSession(t *testing.T) {
 		t.Error("still logged in after the logout elsewhere")
 	}
 }
+
+// TestLoginServer: redirect mode server comes back to serve.url's callback, needs
+// serve.url, and only a paste (the code the server's page shows) finishes it here.
+func TestLoginServer(t *testing.T) {
+	t.Setenv("MANGAL_METADATA_ANILIST_REDIRECT", "server")
+	if _, err := LoginManual(context.Background(), "the-id", "s", false, oauth.Manual{Show: func(string) {}}); err == nil || !strings.Contains(err.Error(), "serve.url") {
+		t.Errorf("without serve.url: %v", err)
+	}
+	t.Setenv("MANGAL_SERVE_URL", "https://mangal.example/")
+	if u, err := RedirectURL(); u != "https://mangal.example/oauth/al/callback" || err != nil {
+		t.Errorf("redirect url %q %v", u, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	var shown string
+	_, err := LoginManual(ctx, "the-id", "s", false, oauth.Manual{Pasted: make(chan string), Show: func(u string) { shown = u; cancel() }})
+	if !errors.Is(err, context.Canceled) || !strings.Contains(shown, "redirect_uri=https%3A%2F%2Fmangal.example%2Foauth%2Fal%2Fcallback") {
+		t.Errorf("shown %q, %v", shown, err)
+	}
+	if _, err := LoginNew(context.Background(), "the-id", ""); !errors.Is(err, oauth.ErrNeedsPaste) {
+		t.Errorf("LoginNew with server: %v", err)
+	}
+}

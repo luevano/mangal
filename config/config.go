@@ -270,6 +270,26 @@ func oneOfEntry(key, def, description string, values ...string) *entry[string, s
 
 var webhookPath = regexp.MustCompile(`/api/webhooks/\d+/[\w-]+`)
 
+// ValidateServeURL checks serve.url: an absolute http(s) address without a query or a
+// fragment, empty is fine (not set).
+func ValidateServeURL(s string) error {
+	if s == "" {
+		return nil
+	}
+	u, err := url.Parse(s)
+	switch {
+	case err != nil:
+		return fmt.Errorf("%q isn't an address: %w", s, err)
+	case u.Scheme != "http" && u.Scheme != "https" || u.Host == "":
+		return fmt.Errorf("%q isn't an http or https address (https://mangal.example)", s)
+	case u.User != nil:
+		return fmt.Errorf("%q has a user in it", s)
+	case u.RawQuery != "" || u.Fragment != "" || strings.ContainsAny(s, "?#"):
+		return fmt.Errorf("%q has a query or a fragment", s)
+	}
+	return nil
+}
+
 // ValidateWebhookURL checks a Discord webhook url, empty is fine (none).
 func ValidateWebhookURL(s string) error {
 	if s == "" {
@@ -315,7 +335,7 @@ var Metadata = configMetadata{
 		TagRankMin: intEntry("metadata.anilist.tag_rank_min", anilist.DefaultTagRankMin, 1, 100,
 			"Lowest AniList tag rank (how relevant the tag is to the manga, 1 to 100) kept in the tags, 1 keeps them all. Applies to metadata fetched after the change."),
 		Redirect: oneOfEntry("metadata.anilist.redirect", "local",
-			`Where AniList sends the login back, the redirect URL your Anilist API client is registered with: "local" (mangal's callback server, `+"http://localhost:6969/oauth/al/callback"+`) or "pin" (AniList's page `+anilist.OAuthPinURL+` shows the code to paste into mangal anilist login: headless, ssh, or the port taken).`, "local", "pin"),
+			`Where AniList sends the login back, the redirect URL your Anilist API client is registered with: "local" (mangal's callback server, `+"http://localhost:6969/oauth/al/callback"+`), "pin" (AniList's page `+anilist.OAuthPinURL+` shows the code to paste into mangal anilist login: headless, ssh, or the port taken) or "server" (a mangal serve at serve.url, its /oauth/al/callback: the logins started there finish by themselves, the others get the code to paste; needs serve.url).`, "local", "pin", "server"),
 	},
 	Kitsu: configMetadataKitsu{
 		Enabled: boolEntry("metadata.kitsu.enabled", true,
@@ -324,6 +344,8 @@ var Metadata = configMetadata{
 	MyAnimeList: configMetadataMyAnimeList{
 		Enabled: boolEntry("metadata.myanimelist.enabled", true,
 			"Search MyAnimeList for metadata when Anilist and Kitsu find none (or fail). Only with a MyAnimeList API client (mangal myanimelist client)."),
+		Redirect: oneOfEntry("metadata.myanimelist.redirect", "local",
+			`Where MyAnimeList sends the login back, the App Redirect URL your MyAnimeList API client is registered with: "local" (mangal's callback server, `+"http://localhost:6969/oauth/mal/callback"+`) or "server" (a mangal serve at serve.url, its /oauth/mal/callback: the logins started there finish by themselves, the others get the code to paste; needs serve.url).`, "local", "server"),
 	},
 	MangaUpdates: configMetadataMangaUpdates{
 		Enabled: boolEntry("metadata.mangaupdates.enabled", true,
@@ -547,6 +569,13 @@ var Watch = configWatch{
 }
 
 var Serve = configServe{
+	URL: reg(entry[string, string]{
+		Key:         "serve.url",
+		Description: "The address people reach `mangal serve` at, e.g. https://mangal.example (the reverse proxy's): AniList and MyAnimeList logins with metadata.anilist.redirect / metadata.myanimelist.redirect = server come back to it. Empty when not set.",
+		Unmarshal:   func(raw string) (string, error) { return strings.TrimRight(strings.TrimSpace(raw), "/"), nil },
+		Marshal:     func(s string) (string, error) { return s, nil },
+		Validate:    ValidateServeURL,
+	}),
 	Host: stringEntry("serve.host", "127.0.0.1", "Address `mangal serve` listens on: 127.0.0.1 only accepts local connections (a reverse proxy on the same machine), 0.0.0.0 every interface."),
 	Port: intEntry("serve.port", 6977, 1, 65535, "Port `mangal serve` (and `mangal web`) listens on, one per instance."),
 	Web:  boolEntry("serve.web", true, "Serve the web UI on the `mangal serve` port (`mangal serve --web=false` for only the API); it asks to log in."),

@@ -625,3 +625,26 @@ func TestUseServer(t *testing.T) {
 		t.Errorf("back on local %v", got)
 	}
 }
+
+func TestServeURL(t *testing.T) {
+	for _, good := range []string{"", "https://mangal.example", "http://192.0.2.1:6977/mangal/"} {
+		if _, err := Parse("serve.url", good); err != nil {
+			t.Errorf("%q: %v", good, err)
+		}
+	}
+	for _, bad := range []string{"mangal.example", "ftp://mangal.example", "https://", "https://mangal.example/?a=1", "https://mangal.example/#x", "https://u:p@mangal.example", "/mangal"} {
+		if _, err := Parse("serve.url", bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if err := Serve.URL.Set("https://mangal.example/ "); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = Serve.URL.Set("") })
+	if got := Serve.URL.Get(); got != "https://mangal.example" {
+		t.Errorf("got %q", got)
+	}
+	if Startup("serve.url") || !Startup("serve.port") {
+		t.Error("serve.url applies now, serve.port on restart")
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"github.com/luevano/libmangal/metadata/myanimelist"
 	"github.com/luevano/mangal/v5/auth/oauth"
 	"github.com/luevano/mangal/v5/client/internal/logins"
+	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/util/cache"
 	"golang.org/x/oauth2"
 )
@@ -38,9 +39,31 @@ func withLogin(ctx context.Context, login func(*myanimelist.MyAnimeList) error) 
 	})
 }
 
+// ServerRedirect is the redirect of metadata.myanimelist.redirect = "server": serve.url's
+// callback (oauth.MyAnimeListLoginOption.RedirectTo), "" in local mode.
+func ServerRedirect() (string, error) {
+	if config.Metadata.MyAnimeList.Redirect.Get() != "server" {
+		return "", nil
+	}
+	return logins.ServerCallback("metadata.myanimelist.redirect", oauth.MyAnimeListCallbackPath)
+}
+
+// RedirectURL is the App Redirect URL the MyAnimeList API client must be registered with
+// in the configured mode.
+func RedirectURL() (string, error) {
+	if to, err := ServerRedirect(); err != nil || to != "" {
+		return to, err
+	}
+	return oauth.MyAnimeListServerCallbackURL, nil
+}
+
 // LoginNew authorizes mangal with the configured MyAnimeList API client in the browser,
-// logs in and saves the login.
+// logs in and saves the login. Not with the server login, which needs a paste
+// (LoginManual).
 func LoginNew(ctx context.Context) (metadata.User, error) {
+	if config.Metadata.MyAnimeList.Redirect.Get() == "server" {
+		return nil, fmt.Errorf("metadata.myanimelist.redirect is server, log in with mangal myanimelist login: %w", oauth.ErrNeedsPaste)
+	}
 	return loginNew(ctx, func(o *oauth.MyAnimeListLoginOption) error {
 		return o.Authorize(oauthContext(ctx))
 	})
@@ -64,6 +87,9 @@ func loginNew(ctx context.Context, authorize func(*oauth.MyAnimeListLoginOption)
 	}
 	option, err := oauth.NewMyAnimeListLoginOption(id, secret)
 	if err != nil {
+		return nil, err
+	}
+	if option.RedirectTo, err = ServerRedirect(); err != nil {
 		return nil, err
 	}
 	if err := authorize(option); err != nil {
@@ -144,6 +170,9 @@ func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.U
 	}
 	option, err := oauth.NewMyAnimeListLoginOption(id, secret)
 	if err != nil {
+		return nil, err
+	}
+	if option.RedirectTo, err = ServerRedirect(); err != nil {
 		return nil, err
 	}
 	if err := option.AuthorizeManual(oauthContext(ctx), manual); err != nil {

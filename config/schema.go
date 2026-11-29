@@ -45,7 +45,8 @@ type configMetadataAnilist struct {
 }
 
 type configMetadataMyAnimeList struct {
-	Enabled *entry[bool, bool]
+	Enabled  *entry[bool, bool]
+	Redirect *entry[string, string]
 }
 
 type configMetadataKitsu struct {
@@ -224,6 +225,8 @@ type configJobsHealth struct {
 }
 
 type configServe struct {
+	// URL is the address people reach the server at, "" when not set.
+	URL  *entry[string, string]
 	Host *entry[string, string]
 	Port *entry[int64, int]
 	Web  *entry[bool, bool]

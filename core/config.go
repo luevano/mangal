@@ -178,6 +178,9 @@ func (localConfig) Set(ctx context.Context, key string, value any) (ConfigEntry,
 	if err != nil {
 		return ConfigEntry{}, invalid("%s", err)
 	}
+	if (key == "metadata.anilist.redirect" || key == "metadata.myanimelist.redirect") && raw == "server" && config.Serve.URL.Get() == "" {
+		return ConfigEntry{}, invalid("%s = server needs serve.url: set it first to the address the server is reached at", key)
+	}
 	if config.StoredIn(key) == config.StoredFile {
 		if err := config.CreateFile(); err != nil {
 			return ConfigEntry{}, err

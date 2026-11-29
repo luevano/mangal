@@ -6,11 +6,11 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal/metadata"
-	lmanilist "github.com/luevano/libmangal/metadata/anilist"
 	"github.com/luevano/mangal/v5/auth/oauth"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/myanimelist"
+	"github.com/luevano/mangal/v5/config"
 )
 
 // Accounts are the accounts mangal can use, logged in or not: the metadata logins and the
@@ -35,6 +35,8 @@ type APIClient struct {
 	Secret bool
 	// Pin is AniList's metadata.anilist.redirect = "pin".
 	Pin bool
+	// Redirect is its metadata.<source>.redirect: local, pin (AniList) or server.
+	Redirect string
 	// RedirectURL is what the client must be registered with, RegisterURL where.
 	RedirectURL, RegisterURL string
 }
@@ -95,16 +97,23 @@ func (localAccounts) APIClients(context.Context) ([]APIClient, error) {
 	if err != nil {
 		return nil, err
 	}
-	redirect := oauth.AnilistServerCallbackURL
-	if anilist.Pin() {
-		redirect = lmanilist.OAuthPinURL
-	}
 	return []APIClient{
-		{Source: "anilist", Name: "AniList", ID: alID, Secret: alSecret != "", Pin: anilist.Pin(), RedirectURL: redirect,
+		{Source: "anilist", Name: "AniList", ID: alID, Secret: alSecret != "", Pin: anilist.Pin(),
+			Redirect: config.Metadata.Anilist.Redirect.Get(), RedirectURL: redirectURL(anilist.RedirectURL, oauth.AnilistCallbackPath),
 			RegisterURL: "https://anilist.co/settings/developer"},
-		{Source: "myanimelist", Name: "MyAnimeList", ID: malID, Secret: malSecret != "", RedirectURL: oauth.MyAnimeListServerCallbackURL,
+		{Source: "myanimelist", Name: "MyAnimeList", ID: malID, Secret: malSecret != "",
+			Redirect: config.Metadata.MyAnimeList.Redirect.Get(), RedirectURL: redirectURL(myanimelist.RedirectURL, oauth.MyAnimeListCallbackPath),
 			RegisterURL: "https://myanimelist.net/apiconfig"},
 	}, nil
+}
+
+// redirectURL is the mode's redirect URL, a placeholder of serve.url's while it's not set.
+func redirectURL(get func() (string, error), path string) string {
+	u, err := get()
+	if err != nil {
+		return "<serve.url>" + path
+	}
+	return u
 }
 
 func (localAccounts) SetAPIClient(_ context.Context, source, id string, secret *string) error {

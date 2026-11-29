@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal/metadata"
+	lmanilist "github.com/luevano/libmangal/metadata/anilist"
 	"github.com/luevano/mangal/v5/auth/oauth"
 	"github.com/luevano/mangal/v5/client/internal/logins"
 	"github.com/luevano/mangal/v5/config"
@@ -74,12 +75,33 @@ func Pin() bool {
 	return config.Metadata.Anilist.Redirect.Get() == "pin"
 }
 
+// ServerRedirect is the redirect of metadata.anilist.redirect = "server": serve.url's
+// callback (oauth.AnilistLoginOption.RedirectTo), "" in the other modes.
+func ServerRedirect() (string, error) {
+	if config.Metadata.Anilist.Redirect.Get() != "server" {
+		return "", nil
+	}
+	return logins.ServerCallback("metadata.anilist.redirect", oauth.AnilistCallbackPath)
+}
+
+// RedirectURL is the redirect URL the AniList API client must be registered with in the
+// configured mode.
+func RedirectURL() (string, error) {
+	switch to, err := ServerRedirect(); {
+	case err != nil || to != "":
+		return to, err
+	case Pin():
+		return lmanilist.OAuthPinURL, nil
+	}
+	return oauth.AnilistServerCallbackURL, nil
+}
+
 // LoginNew authorizes mangal with the AniList API client (in the browser), logs in and
-// saves the login. An empty secret is an implicit grant. Not with the pin login, which
-// needs a paste (LoginManual).
+// saves the login. An empty secret is an implicit grant. Not with the pin or server
+// login, which need a paste (LoginManual).
 func LoginNew(ctx context.Context, id, secret string) (metadata.User, error) {
-	if Pin() {
-		return nil, fmt.Errorf("metadata.anilist.redirect is pin, log in with mangal anilist login: %w", oauth.ErrNeedsPaste)
+	if mode := config.Metadata.Anilist.Redirect.Get(); mode != "local" {
+		return nil, fmt.Errorf("metadata.anilist.redirect is %s, log in with mangal anilist login: %w", mode, oauth.ErrNeedsPaste)
 	}
 	return loginNew(ctx, id, secret, false, func(o *oauth.AnilistLoginOption) error {
 		return o.Authorize(ctx)
@@ -105,6 +127,11 @@ func loginNew(ctx context.Context, id, secret string, pin bool, authorize func(*
 		return nil, err
 	}
 	option.Pin = pin
+	if !pin {
+		if option.RedirectTo, err = ServerRedirect(); err != nil {
+			return nil, err
+		}
+	}
 	if err := authorize(option); err != nil {
 		return nil, fmt.Errorf("authorize: %w", err)
 	}
@@ -180,6 +207,9 @@ func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.U
 		return nil, err
 	}
 	option.Pin = Pin()
+	if option.RedirectTo, err = ServerRedirect(); err != nil {
+		return nil, err
+	}
 	if err := option.AuthorizeManual(ctx, manual); err != nil {
 		return nil, fmt.Errorf("authorize: %w", err)
 	}

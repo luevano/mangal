@@ -10,12 +10,23 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/config"
 	mlog "github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // ErrUserNotFound is a user of the history without a saved login (it's removed from the history).
 var ErrUserNotFound = errors.New("saved login not found")
+
+// ServerCallback is the callback at path of the mangal serve at serve.url, the redirect of
+// a tracker's "server" mode (its key in the errors).
+func ServerCallback(key, path string) (string, error) {
+	base := config.Serve.URL.Get()
+	if base == "" {
+		return "", fmt.Errorf("%s is server but serve.url isn't set: set it to the address the server is reached at", key)
+	}
+	return base + path, nil
+}
 
 // ExpiredError is a saved login that expired, or the service rejected.
 type ExpiredError struct {
