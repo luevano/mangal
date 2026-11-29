@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -366,51 +365,4 @@ func SetBound(bindings storage.Bindings, provider, mangaID string, manga mangada
 		}
 	}
 	return nil
-}
-
-// boundSyncs are the manga's bindings of the sources options syncs, and the options
-// without them (libmangal syncs the rest, finding the id from the manga's metadata).
-func boundSyncs(bindings storage.Bindings, provider string, chapter mangadata.Chapter, options libmangal.ReadOptions) ([]storage.Binding, libmangal.ReadOptions, error) {
-	all, err := bindings.Get(provider, chapter.Volume().Manga().Info().ID)
-	if err != nil {
-		return nil, options, err
-	}
-	enabled := map[metadata.IDCode]*bool{
-		metadata.IDCodeAnilist:     &options.SaveAnilist,
-		metadata.IDCodeKitsu:       &options.SaveKitsu,
-		metadata.IDCodeMyAnimeList: &options.SaveMyAnimeList,
-	}
-	var bound []storage.Binding
-	for _, b := range all {
-		if on := enabled[b.Source]; on != nil && *on {
-			*on = false
-			bound = append(bound, b)
-		}
-	}
-	return bound, options, nil
-}
-
-// syncBound sets the reading progress of the chapter on each binding's source, with its id.
-func syncBound(ctx context.Context, c metadataProvider, chapter mangadata.Chapter, bound []storage.Binding) error {
-	progress := int(math.Trunc(float64(chapter.Info().Number)))
-	var errs []error
-	for _, b := range bound {
-		src, _ := MetadataSourceOf(b.Source)
-		err := func() error {
-			id, err := strconv.Atoi(b.ID)
-			if err != nil {
-				return fmt.Errorf("id %q isn't an integer", b.ID)
-			}
-			p, err := c.GetMetadataProvider(src.Source)
-			if err != nil {
-				return err
-			}
-			return p.SetMangaProgressContext(ctx, id, progress)
-		}()
-		if err != nil {
-			log.Warn("set the progress on %s (bound %s): %s", src.Name, b.ID, err)
-			errs = append(errs, fmt.Errorf("set progress on %s: %w", src.Name, err))
-		}
-	}
-	return errors.Join(errs...)
 }

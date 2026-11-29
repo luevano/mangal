@@ -230,43 +230,6 @@ func TestApplyBinding(t *testing.T) {
 	}
 }
 
-func TestReadSyncsBoundIDs(t *testing.T) {
-	ctx := context.Background()
-	bindings := openBindings(t)
-	ani := &fakeMetaProvider{src: srcAnilist}
-	kitsu := &fakeMetaProvider{src: srcKitsu}
-	providers := newFakeMetaProviders(t, ani, kitsu)
-	for _, b := range []storage.Binding{
-		{Provider: "p", MangaID: "2", Source: metadata.IDCodeKitsu, ID: "11"},
-		{Provider: "p", MangaID: "2", Source: metadata.IDCodeAnilist, ID: "30013"},
-		{Provider: "p", MangaID: "2", Source: metadata.IDCodeMyAnimeList, ID: "13"},
-	} {
-		if err := bindings.Set(b); err != nil {
-			t.Fatal(err)
-		}
-	}
-	chapter := bindChapter{manga: &bindManga{id: "2"}, number: 12.5}
-
-	// MyAnimeList's sync is off: neither synced here nor left to libmangal
-	bound, rest, err := boundSyncs(bindings, "p", chapter, libmangal.ReadOptions{SaveAnilist: true, SaveKitsu: true})
-	if err != nil || len(bound) != 2 || rest != (libmangal.ReadOptions{}) {
-		t.Fatalf("bound %+v, rest %+v, %v", bound, rest, err)
-	}
-	if err := syncBound(ctx, providers, chapter, bound); err != nil {
-		t.Fatal(err)
-	}
-	if ani.progress[30013] != 12 || kitsu.progress[11] != 12 || len(ani.progress)+len(kitsu.progress) != 2 {
-		t.Errorf("progress anilist %v, kitsu %v", ani.progress, kitsu.progress)
-	}
-
-	// an unbound manga is left to libmangal
-	other := bindChapter{manga: &bindManga{id: "9"}, number: 1}
-	bound, rest, err = boundSyncs(bindings, "p", other, libmangal.ReadOptions{SaveAnilist: true})
-	if err != nil || len(bound) != 0 || !rest.SaveAnilist {
-		t.Errorf("unbound: %+v, %+v, %v", bound, rest, err)
-	}
-}
-
 // a rate limited binding (the shared sentinel, no delay) stops: no fallback to the next
 func TestFirstBoundRateLimited(t *testing.T) {
 	failed.at = map[string]time.Time{}

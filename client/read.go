@@ -2,15 +2,11 @@ package client
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
-	"github.com/luevano/mangal/v5/client/anilist"
-	"github.com/luevano/mangal/v5/client/kitsu"
-	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
@@ -59,37 +55,10 @@ func libraryMangaOf(provider libmangal.ProviderInfo, chapter mangadata.Chapter) 
 	return m.ID, nil
 }
 
-// readOptions are the configured ones, without the progress syncs of the metadata providers
-// that aren't logged in (not an error: syncing is on by default, a login isn't).
-func readOptions(ctx context.Context) libmangal.ReadOptions {
-	options := config.ReadOptions()
-	if options.SaveAnilist && !loggedIn(ctx, anilist.EnsureLogin, anilist.Anilist) {
-		log.Info("not logged into Anilist, its reading progress isn't synced")
-		options.SaveAnilist = false
-	}
-	if options.SaveKitsu && !loggedIn(ctx, kitsu.EnsureLogin, kitsu.Kitsu) {
-		log.Info("not logged into Kitsu, its reading progress isn't synced")
-		options.SaveKitsu = false
-	}
-	// the client id is saved with the logins, config.ReadOptions can't tell
-	options.SaveMyAnimeList = options.SaveMyAnimeList && myanimelist.Configured()
-	if options.SaveMyAnimeList && !loggedIn(ctx, myanimelist.EnsureLogin, myanimelist.MyAnimeList) {
-		log.Info("not logged into MyAnimeList, its reading progress isn't synced")
-		options.SaveMyAnimeList = false
-	}
-	return options
-}
-
 func loggedIn(ctx context.Context, ensure func(context.Context) error, provider func() (*metadata.ProviderWithCache, error)) bool {
 	_ = ensure(ctx)
 	p, err := provider()
 	return err == nil && p.Authenticated()
-}
-
-// openFailed is a ReadChapterContext error from opening the file, not from the sync.
-func openFailed(err error) bool {
-	var openErr *libmangal.OpenError
-	return errors.As(err, &openErr)
 }
 
 func recordRead(provider libmangal.ProviderInfo, chapter mangadata.Chapter, providerDirs bool, at time.Time) error {

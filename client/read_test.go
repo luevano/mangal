@@ -1,8 +1,6 @@
 package client
 
 import (
-	"errors"
-	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -58,22 +56,5 @@ func TestRecordRead(t *testing.T) {
 	if r.Provider != "mango-new" || r.MangaID != "berserk" || r.MangaTitle != "Berserk" || r.Volume != 2 || r.Chapter != 3 ||
 		r.ChapterTitle != "The Brand" || r.ChapterURL != "https://x/3" || r.LibraryManga == 0 || r.Count != 2 || r.Last.Unix() != 100 {
 		t.Errorf("got %+v", r)
-	}
-}
-
-func TestOpenFailed(t *testing.T) {
-	path := "/tmp/ch 1.pdf"
-	for _, c := range []struct {
-		err  error
-		want bool
-	}{
-		{nil, false},
-		{&libmangal.OpenError{Path: path, Err: errors.New("exit status 4")}, true},
-		{fmt.Errorf("open %s: %w", path, errors.New("a message alike")), false},
-		{errors.Join(errors.New("set progress on anilist: unauthorized")), false},
-	} {
-		if got := openFailed(c.err); got != c.want {
-			t.Errorf("%v: got %t", c.err, got)
-		}
 	}
 }
