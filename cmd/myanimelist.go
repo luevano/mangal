@@ -31,8 +31,9 @@ func init() {
 
 const myAnimeListSetup = `MyAnimeList needs the client ID of a MyAnimeList API client: register one at
 https://myanimelist.net/apiconfig (App Type "other", App Redirect URL
-` + oauth.MyAnimeListServerCallbackURL + `) and save its ID with
-"mangal myanimelist client" (the secret only for other App Types).`
+` + oauth.MyAnimeListServerCallbackURL + `, or serve.url's /oauth/mal/callback with
+metadata.myanimelist.redirect = "server") and save its ID with "mangal myanimelist client"
+(the secret only for other App Types).`
 
 var myAnimeListCmd = &cobra.Command{
 	Use:   "myanimelist",
@@ -53,13 +54,27 @@ var myAnimeListLoginCmd = &cobra.Command{
 
 The authorize address is printed: open it in any browser and allow mangal. A browser on
 this machine comes back to mangal by itself; on another machine the page it ends up on
-won't load, paste its address (it has the code) here.
+won't load, paste its address (it has the code) here. With metadata.myanimelist.redirect
+= "server" the server's page shows the code to paste.
+
+On a server connection the login is the server's: the address is printed, the login ends by
+itself when MyAnimeList comes back to the server (redirect mode server), or paste the
+address the page ends on; ctrl+c cancels.
 
 ` + myAnimeListSetup,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
+		if done, err := remoteTrackerLogin(cmd, "myanimelist", "MyAnimeList", myAnimeListLoginArgs.Browser, false); done {
+			return err
+		}
 		in := bufio.NewReader(cmd.InOrStdin())
-		user, err := myanimelist.LoginManual(cmd.Context(), manualLogin(cmd, in, myAnimeListLoginArgs.Browser))
+		manual := manualLogin(cmd, in, myAnimeListLoginArgs.Browser)
+		if server, err := myanimelist.ServerRedirect(); err != nil {
+			return err
+		} else if server != "" {
+			manual.Show = serverShow(cmd.ErrOrStderr(), myAnimeListLoginArgs.Browser)
+		}
+		user, err := myanimelist.LoginManual(cmd.Context(), manual)
 		if err != nil {
 			return fmt.Errorf("myanimelist login: %w", err)
 		}

@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -11,6 +12,8 @@ import (
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/tui/base"
 	anilistViewer "github.com/luevano/mangal/v5/tui/model/anilist"
+	"github.com/luevano/mangal/v5/web/apiv1"
+	"github.com/samber/lo"
 	"github.com/skratchdot/open-golang/open"
 	"github.com/spf13/cobra"
 )
@@ -60,10 +63,20 @@ won't load, paste its address (it has the token after #access_token=, or the cod
 With --pin (or metadata.anilist.redirect = "pin") there's no callback server: the API
 client's redirect URL must be ` + lmanilist.OAuthPinURL + ` instead, AniList
 shows the code (the token without a secret) on that page, paste it here. For when the
-browser is on another machine, or mangal's port is taken. AniList allows one redirect URL
-per client: use one client per mode.`,
+browser is on another machine, or mangal's port is taken. With metadata.anilist.redirect
+= "server" the redirect URL is serve.url's /oauth/al/callback: a login started on that
+server ends there by itself, this one gets the code to paste on its page. AniList allows
+one redirect URL per client: use one client per mode.
+
+On a server connection the login is the server's (its API client, no --id, --secret or
+--pin): the address is printed, the login ends by itself when AniList comes back to the
+server (redirect mode server), or paste what the page shows; ctrl+c cancels.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
+		if done, err := remoteTrackerLogin(cmd, "anilist", "Anilist", anilistLoginArgs.Browser,
+			anilistLoginArgs.ID != "" || anilistLoginArgs.Secret != "" || anilistLoginArgs.Pin); done {
+			return err
+		}
 		in := bufio.NewReader(cmd.InOrStdin())
 		id, secret := anilistLoginArgs.ID, anilistLoginArgs.Secret
 		if id == "" {
@@ -100,12 +113,19 @@ per client: use one client per mode.`,
 		pin := anilistLoginArgs.Pin || anilist.Pin()
 		manual := manualLogin(cmd, in, anilistLoginArgs.Browser)
 		out := cmd.ErrOrStderr()
-		if pin {
+		server, err := anilist.ServerRedirect()
+		if err != nil && !pin {
+			return err
+		}
+		switch {
+		case pin:
 			manual.Show = func(authURL string) {
 				showAuthURL(out, authURL, anilistLoginArgs.Browser)
 				fmt.Fprintln(out, "AniList then shows a code: paste it here and press enter:")
 			}
-		} else {
+		case server != "":
+			manual.Show = serverShow(out, anilistLoginArgs.Browser)
+		default:
 			manual.NoServer = func(err error) {
 				fmt.Fprintf(out, "The callback server can't start (%s): paste the address the browser ends up on,\nor log in with --pin (a client with the redirect URL %s).\n", err, lmanilist.OAuthPinURL)
 			}
@@ -127,11 +147,68 @@ kept with the logins; without a secret the login is an implicit grant. Both are 
 secret without echo, or read from stdin a line each. On a server it's the server's client,
 every user's login goes through (admin). Its redirect URL must be
 ` + oauth.AnilistServerCallbackURL + `, or ` + lmanilist.OAuthPinURL + `
-with metadata.anilist.redirect = "pin" (a server behind a proxy: the browser isn't on its machine).`,
+with metadata.anilist.redirect = "pin", or serve.url's /oauth/al/callback with "server" (a
+server behind a proxy: the browser isn't on its machine); the one to register is printed.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		return setAPIClient(cmd, "anilist", "Anilist", anilistClientArgs.Clear, "Client secret (empty for an implicit grant): ")
 	},
+}
+
+// remoteTrackerLogin logs the connection's user into the tracker on its server (the
+// server's API client: no client flags), done is false without a connection. It waits for
+// the login to end in the browser (the server's callback) and takes a paste meanwhile.
+func remoteTrackerLogin(cmd *cobra.Command, source, name string, browser, clientFlags bool) (done bool, err error) {
+	rc, err := connectRemote(cmd)
+	if err != nil || rc == nil {
+		return err != nil, err
+	}
+	sayOn(cmd, rc.URL)
+	if clientFlags {
+		return true, errors.New("on a server its API client is used (mangal " + source + " client), --id, --secret and --pin are this machine's")
+	}
+	ctx := ctxOf(cmd)
+	started, err := rc.TrackerLogin(ctx, source, apiv1.TrackerLogin{})
+	if err != nil {
+		return true, fmt.Errorf("%s login: %w", source, err)
+	}
+	out := cmd.ErrOrStderr()
+	showAuthURL(out, lo.FromPtr(started.Url), browser)
+	fmt.Fprintln(out, "Waiting for the login to finish in the browser. Or paste the code (or the address")
+	fmt.Fprintln(out, "the page ends on) and press enter:")
+	type result struct {
+		account string
+		err     error
+	}
+	results := make(chan result, 2)
+	go func() {
+		account, err := rc.TrackerWait(ctx, source)
+		results <- result{account, err}
+	}()
+	go func() {
+		// one paste: a bad one ends the server's login
+		line, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
+		if line = strings.TrimSpace(line); line == "" {
+			return
+		}
+		r, err := rc.TrackerLogin(ctx, source, apiv1.TrackerLogin{Paste: &line})
+		results <- result{lo.FromPtr(r.Account), err}
+	}()
+	r := <-results
+	if r.err != nil {
+		return true, fmt.Errorf("%s login: %w", source, r.err)
+	}
+	cmd.Printf("logged in to %s as %q\n", name, r.account)
+	return true, nil
+}
+
+// serverShow is Manual.Show of a login coming back to a mangal serve (redirect mode
+// server) that isn't this process: its page shows the code to paste.
+func serverShow(out io.Writer, browser bool) func(string) {
+	return func(authURL string) {
+		showAuthURL(out, authURL, browser)
+		fmt.Fprintln(out, "The server's page then shows a code: paste it here and press enter:")
+	}
 }
 
 // manualLogin prints the authorize address (and opens it with browser) and takes the
