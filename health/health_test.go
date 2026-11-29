@@ -616,6 +616,17 @@ func TestRunNetworkChecks(t *testing.T) {
 		!slices.Equal(g2.Fix.Commands, []string{"mangal watch check 1 --gaps", "mangal watch set 1 --skip 4"}) || !g2.Network || g2.Key != "G2/manga/1" {
 		t.Errorf("G2 %+v", g2)
 	}
+	// G1 leaves the fix to G2, which knows what the provider has
+	if g1, ok := find(report, want{check: "G1", kind: "manga", id: 1}); ok {
+		t.Errorf("G1 not asked for: %+v", g1)
+	}
+	gaps, err := c.Run(context.Background(), Options{Network: true, Only: []string{"G1", "G2"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g1, ok := find(gaps, want{check: "G1", kind: "manga", id: 1}); !ok || len(g1.Fix.Commands) != 0 || g1.Fix.Note != "G2 has the fix: which ones the provider has" {
+		t.Errorf("G1 %+v", g1)
+	}
 	// the challenged provider isn't asked for chapters
 	for _, a := range *asked {
 		if strings.HasPrefix(a, "chapters mango-weebcentral") {

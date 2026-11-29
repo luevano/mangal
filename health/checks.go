@@ -724,7 +724,13 @@ func checkGaps(s *snapshot) []Finding {
 			f.Fix.TUI = tuiWatches + ": fill gaps"
 		}
 		if s.network && s.running["G2"] {
-			f.Fix.Note += "; G2 says which ones the provider has"
+			if r, ok := s.chapters[m.ID]; ok && r.err == nil && len(ws) != 0 {
+				// G2 knows which ones the provider has: its fix, not a check that may find none
+				f.Fix.Commands = nil
+				f.Fix.Note = "G2 has the fix: which ones the provider has"
+			} else {
+				f.Fix.Note += "; G2 says which ones the provider has"
+			}
 		}
 		out = append(out, f)
 	}
