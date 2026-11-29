@@ -310,6 +310,9 @@ func (s *state) readRemoteCmd(ctx context.Context, i *item) tea.Cmd {
 		if err := openFile(path); err != nil {
 			return readMsg{}, fmt.Errorf("open %s: %w", path, err)
 		}
+		if config.Incognito {
+			return readMsg{}, nil
+		}
 		err = rc.RecordRead(ctx, storage.Read{Provider: provider, MangaID: manga.ID, MangaTitle: manga.Title, Volume: volume,
 			Chapter: info.Number, ChapterTitle: info.Title, ChapterURL: info.URL, LibraryManga: libraryManga})
 		if err != nil {

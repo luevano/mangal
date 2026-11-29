@@ -45,9 +45,10 @@ const (
 const configKeyAnnotation = "mangal.config_key"
 
 var rootArgs = struct {
-	Config  string
-	Debug   bool
-	Verbose bool
+	Config    string
+	Debug     bool
+	Verbose   bool
+	Incognito bool
 }{}
 
 // loadErr is the error loading the config, before the command runs.
@@ -70,6 +71,7 @@ func init() {
 	f.StringVar(&rootArgs.Config, "config", config.Path, "Config file path")
 	f.BoolVar(&rootArgs.Debug, "debug", false, "Log debug messages (every request and page downloaded)")
 	f.BoolVarP(&rootArgs.Verbose, "verbose", "v", false, "Print what long commands are doing as lines on stderr (a terminal shows one changing line without it)")
+	f.BoolVar(&rootArgs.Incognito, "incognito", false, "For this run, no read history and no progress synced (Anilist, Kitsu, MyAnimeList)")
 
 	rootCmd.AddGroup(&cobra.Group{
 		ID:    groupMode,
@@ -195,6 +197,14 @@ func setup(cmd *cobra.Command, _ []string) error {
 	}
 	if err := bindFlags(cmd.Flags()); err != nil {
 		return err
+	}
+	if rootArgs.Incognito {
+		if teesLog(cmd) {
+			return errors.New("--incognito is for a run of the TUI, CLI or a script: a server records its users' reads (the web reader has its own incognito)")
+		}
+		if err := config.SetIncognito(); err != nil {
+			return err
+		}
 	}
 	config.Who = cmd.CommandPath()
 	if !cmd.HasParent() {

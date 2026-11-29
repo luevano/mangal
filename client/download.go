@@ -90,7 +90,9 @@ func (e Event) String() string {
 // (EventBusy) while a watch check or another download has it; each chapter waits
 // (EventBusy) while a library operation runs (see Ops.Lock).
 func Download(ctx context.Context, client *libmangal.Client, chapters []mangadata.Chapter, options libmangal.DownloadOptions, onEvent func(Event)) Results {
-	return downloadWith(ctx, client, chapters, options, onEvent, downloadChapter)
+	results := downloadWith(ctx, client, chapters, options, onEvent, downloadChapter)
+	markDownloaded(ctx, client.Info().ID, results, options)
+	return results
 }
 
 // downloadWith is Download getting each chapter with get.
@@ -262,6 +264,9 @@ func DownloadChapter(ctx context.Context, client *libmangal.Client, chapter mang
 	})
 	if err != nil && ctx.Err() == nil && lockedCtx.Err() != nil {
 		err = fmt.Errorf("download stopped: %w", context.Cause(lockedCtx))
+	}
+	if err == nil {
+		markDownloaded(ctx, client.Info().ID, Results{{Chapter: chapter, Down: down}}, options)
 	}
 	return down, err
 }

@@ -22,10 +22,11 @@ type configRead struct {
 }
 
 type configReadHistory struct {
-	Anilist     *entry[bool, bool]
-	Local       *entry[bool, bool]
-	Kitsu       *entry[bool, bool]
-	MyAnimeList *entry[bool, bool]
+	Anilist           *entry[bool, bool]
+	Local             *entry[bool, bool]
+	Kitsu             *entry[bool, bool]
+	MyAnimeList       *entry[bool, bool]
+	AnilistOnDownload *entry[bool, bool]
 }
 
 type configMetadata struct {
