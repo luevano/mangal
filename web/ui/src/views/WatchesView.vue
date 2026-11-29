@@ -114,7 +114,7 @@ function submitAdd() {
           <span v-if="w.provider_missing" class="badge text-bg-danger ms-1">no provider</span>
           <span v-if="w.last_error" class="badge text-bg-danger ms-1" :title="w.last_error">error{{ w.failures ? ` ×${w.failures}` : '' }}</span>
         </td>
-        <td class="d-none d-md-table-cell small">{{ w.provider }}</td>
+        <td class="d-none d-md-table-cell small" :title="w.provider">{{ providerName(w.provider) }}</td>
         <td>{{ num(w.last_downloaded) }}</td>
         <td class="d-none d-lg-table-cell small">{{ ago(w.last_checked) }}</td>
         <td class="d-none d-lg-table-cell small">{{ ago(w.next_check) }}</td>
