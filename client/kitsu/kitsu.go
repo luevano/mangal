@@ -127,6 +127,15 @@ func client() (*kitsu.Kitsu, error) {
 	return kitsu_, nil
 }
 
+// IDsBySlugs maps Kitsu slugs to their ids, unknown ones left out.
+func IDsBySlugs(ctx context.Context, slugs []string) (map[string]int, error) {
+	k, err := client()
+	if err != nil {
+		return nil, err
+	}
+	return k.IDsBySlugs(ctx, slugs)
+}
+
 // EnsureLogin logs into Kitsu with the saved user once per process (see CheckLogin).
 // A cancelled attempt is tried again by the next call.
 func EnsureLogin(ctx context.Context) error {

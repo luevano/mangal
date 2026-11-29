@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/luevano/libmangal"
@@ -138,7 +139,33 @@ func providerLinks(ctx context.Context, src storage.Source) ([]metadata.ID, erro
 	if meta == nil {
 		return nil, nil
 	}
-	return meta.ExtraIDs(), nil
+	return kitsuSlugIDs(ctx, meta.ExtraIDs())
+}
+
+// kitsuSlugIDs swaps a Kitsu link given as a slug (MangaDex has both) for its id, or drops
+// it when Kitsu doesn't know it or isn't enabled: a slug is never linked as the id.
+func kitsuSlugIDs(ctx context.Context, ids []metadata.ID) ([]metadata.ID, error) {
+	i := slices.IndexFunc(ids, func(id metadata.ID) bool { return id.Code == metadata.IDCodeKitsu })
+	if i < 0 {
+		return ids, nil
+	}
+	if _, err := strconv.Atoi(ids[i].Raw); err == nil {
+		return ids, nil
+	}
+	ids = slices.Clone(ids)
+	slug := ids[i].Raw
+	ids = slices.Delete(ids, i, i+1)
+	if !config.Metadata.Kitsu.Enabled.Get() {
+		return ids, nil
+	}
+	found, err := kitsu.IDsBySlugs(ctx, []string{slug})
+	if err != nil {
+		return nil, fmt.Errorf("kitsu slug %q: %w", slug, err)
+	}
+	if id, ok := found[slug]; ok {
+		ids = append(ids, metadata.ID{Raw: strconv.Itoa(id), Code: metadata.IDCodeKitsu, Source: metadata.IDSourceKitsu})
+	}
+	return ids, nil
 }
 
 // LibraryStatuses fills in the publication status of library mangas from AniList: the
