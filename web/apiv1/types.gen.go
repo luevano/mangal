@@ -623,6 +623,9 @@ type DownloadList struct {
 
 // DownloadRequest defines model for DownloadRequest.
 type DownloadRequest struct {
+	// AnilistId the AniList manga whose metadata the chapters get (`mangal inline --anilist-id`), kept as it is (no search, no binding); needs the manage permission (as binding)
+	AnilistId *int `json:"anilist_id,omitempty"`
+
 	// ChapterRefs the chapters (as the provider lists them), instead of a selector
 	ChapterRefs *[]ChapterRef `json:"chapter_refs,omitempty"`
 
@@ -631,9 +634,12 @@ type DownloadRequest struct {
 
 	// Format removed, sending one answers 400 (never the wrong format). Downloads use the server's download.format; an admin changes it, then download again
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
-	Format   *string `json:"format,omitempty"`
-	MangaId  *string `json:"manga_id,omitempty"`
-	Provider string  `json:"provider"`
+	Format  *string `json:"format,omitempty"`
+	MangaId *string `json:"manga_id,omitempty"`
+
+	// PreferProviderMetadata the provider's own metadata when it's valid (`mangal inline --prefer-provider-metadata`), kept as it is (no search, no binding); needs the manage permission (as binding)
+	PreferProviderMetadata *bool  `json:"prefer_provider_metadata,omitempty"`
+	Provider               string `json:"provider"`
 
 	// Query a search, when the provider can't get a manga by id (or without manga_id)
 	Query *string `json:"query,omitempty"`

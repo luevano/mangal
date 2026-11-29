@@ -4268,6 +4268,12 @@ components:
           description: the chapters (as the provider lists them), instead of a selector
           items:
             $ref: '#/components/schemas/ChapterRef'
+        anilist_id:
+          type: integer
+          description: the AniList manga whose metadata the chapters get (`mangal inline --anilist-id`), kept as it is (no search, no binding); needs the manage permission (as binding)
+        prefer_provider_metadata:
+          type: boolean
+          description: the provider's own metadata when it's valid (`mangal inline --prefer-provider-metadata`), kept as it is (no search, no binding); needs the manage permission (as binding)
         format:
           type: string
           deprecated: true

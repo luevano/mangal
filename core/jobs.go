@@ -31,6 +31,10 @@ type DownloadReq struct {
 	Read bool `json:"read,omitempty"`
 	// Origin is who starts it: the TUI screen's window key, "api: user kid".
 	Origin string `json:"origin,omitempty"`
+	// AnilistID and PreferProviderMetadata choose the manga's metadata (inline's flags,
+	// client.ChosenMetadata): it's kept, no search, no binding.
+	AnilistID              int  `json:"anilist_id,omitempty"`
+	PreferProviderMetadata bool `json:"prefer_provider_metadata,omitempty"`
 	// Have are the client, manga and chapters a local frontend already has: the local jobs
 	// download them as they are (the manga's metadata searched or bound already, not
 	// searched again), a remote service goes by the fields above.
@@ -111,6 +115,7 @@ func (l localJobs) downloadSpec(ctx context.Context, req DownloadReq) (jobs.Spec
 		}
 	}
 	options := DownloadOptions(req.Read)
+	chosen := false
 	if have != nil {
 		options.SearchMetadata = false
 	} else {
@@ -118,8 +123,13 @@ func (l localJobs) downloadSpec(ctx context.Context, req DownloadReq) (jobs.Spec
 		if have, err = l.resolve(ctx, req); err != nil {
 			return jobs.Spec{}, err
 		}
+		if chosen, err = client.ChosenMetadata(ctx, have.Client, have.Manga, req.AnilistID, req.PreferProviderMetadata); err != nil {
+			return jobs.Spec{}, err
+		}
 		// a bound manga gets its metadata now, a search would replace it
-		if bound, err := client.ApplyBinding(ctx, have.Client, have.Manga); err != nil {
+		if chosen {
+			options.SearchMetadata = false
+		} else if bound, err := client.ApplyBinding(ctx, have.Client, have.Manga); err != nil {
 			log.Warn("binding of %q: %s", have.Manga, err)
 		} else if bound {
 			options.SearchMetadata = false
@@ -128,6 +138,10 @@ func (l localJobs) downloadSpec(ctx context.Context, req DownloadReq) (jobs.Spec
 	title := fmt.Sprintf("%s: %s", have.Manga.Info().Title, chaptersTitle(have.Chapters))
 	spec := jobs.DownloadSpec(have.Client, have.Manga, have.Chapters, options, title, req.Origin)
 	spec.Read = req.Read
+	if chosen {
+		run := spec.Run
+		spec.Run = func(ctx context.Context, p *jobs.Progress) error { return run(client.WithoutBinding(ctx), p) }
+	}
 	if options.Directory == path.Temp() {
 		run := spec.Run
 		spec.Run = func(ctx context.Context, p *jobs.Progress) error {

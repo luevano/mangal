@@ -59,8 +59,12 @@ func TestServerDownload(t *testing.T) {
 	if got := (*asked)[0]; !strings.Contains(got, `"selector":"first"`) || !strings.Contains(got, `"chapters":"last"`) || !strings.Contains(got, `"query":"M"`) {
 		t.Errorf("asked %s", got)
 	}
-	if err := RunDownload(t.Context(), Args{Server: rc, Provider: "p", Query: "M", AnilistID: 3}); err == nil || !strings.Contains(err.Error(), "--local") {
-		t.Errorf("--anilist-id: %v", err)
+	// the chosen metadata goes to the server
+	stdout(t, func() {
+		_ = RunDownload(t.Context(), Args{Server: rc, Provider: "p", Query: "M", ChapterSelector: "last", AnilistID: 3, PreferProviderMetadata: true})
+	})
+	if got := (*asked)[len(*asked)-1]; !strings.Contains(got, `"anilist_id":3`) || !strings.Contains(got, `"prefer_provider_metadata":true`) {
+		t.Errorf("asked %v", *asked)
 	}
 }
 

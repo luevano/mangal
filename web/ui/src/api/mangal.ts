@@ -2840,6 +2840,10 @@ export interface components {
             chapters?: string;
             /** @description the chapters (as the provider lists them), instead of a selector */
             chapter_refs?: components["schemas"]["ChapterRef"][];
+            /** @description the AniList manga whose metadata the chapters get (`mangal inline --anilist-id`), kept as it is (no search, no binding); needs the manage permission (as binding) */
+            anilist_id?: number;
+            /** @description the provider's own metadata when it's valid (`mangal inline --prefer-provider-metadata`), kept as it is (no search, no binding); needs the manage permission (as binding) */
+            prefer_provider_metadata?: boolean;
             /**
              * @deprecated
              * @description removed, sending one answers 400 (never the wrong format). Downloads use the server's download.format; an admin changes it, then download again

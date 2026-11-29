@@ -9,7 +9,6 @@ import (
 	"os"
 
 	"github.com/luevano/libmangal"
-	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/config"
@@ -64,41 +63,21 @@ func runDownload(ctx context.Context, args Args) (client.Results, error) {
 		return nil, err
 	}
 
-	useMangaMetadata := false
-	if args.PreferProviderMetadata {
-		_, useMangaMetadata = providerMetadata(manga)
+	// --prefer-provider-metadata or --anilist-id: that metadata, no search, no binding
+	chosen, err := client.ChosenMetadata(ctx, c, manga, args.AnilistID, args.PreferProviderMetadata)
+	if err != nil {
+		return nil, err
 	}
-
-	// Take the download options from the config and apply necessary changes
 	downloadOptions := config.DownloadOptions()
-	if useMangaMetadata || args.AnilistID != 0 {
-		// Re-searching would replace the set metadata here, and so would a bound one
+	if chosen {
 		downloadOptions.SearchMetadata = false
 		ctx = client.WithoutBinding(ctx)
 	}
-	if downloadOptions.SearchMetadata || (!useMangaMetadata && args.AnilistID != 0) {
+	if downloadOptions.SearchMetadata {
 		if err := anilist.EnsureLogin(ctx); err != nil {
 			// the search goes on without the login
 			log.Debug("anilist login: %s", err)
 		}
-	}
-
-	// If AnilistID is provided via argument, then search for it and replace the manga metadata,
-	// error out as it is expected to find some metadata (given the id).
-	// Otherwise, if prefer provider metadata is true and the metadata is valid, libmangal will search for metadata.
-	if !useMangaMetadata && args.AnilistID != 0 {
-		ani, err := c.GetMetadataProvider(metadata.IDSourceAnilist)
-		if err != nil {
-			return nil, err
-		}
-		meta, found, err := ani.SearchByIDContext(ctx, args.AnilistID)
-		if err != nil {
-			return nil, fmt.Errorf("get anilist manga %d: %w", args.AnilistID, err)
-		}
-		if !found {
-			return nil, fmt.Errorf("anilist manga %d (from the argument) not found", args.AnilistID)
-		}
-		manga.SetMetadata(meta)
 	}
 
 	var printErr error

@@ -259,6 +259,13 @@ func (a *API) StartDownload(ctx context.Context, request apiv1.StartDownloadRequ
 	if b.Format != nil {
 		return nil, badRequest("format: no per-download format, downloads use the server's download.format (%s): an admin changes it, then download again", config.DownloadOptions().Format)
 	}
+	anilistID, preferProvider := deref(b.AnilistId), deref(b.PreferProviderMetadata)
+	if anilistID != 0 || preferProvider {
+		// the chosen metadata overrides the bindings: who may bind
+		if who, _ := identityOf(ctx); !who.has(ScopeManage) {
+			return nil, newAPIError(http.StatusForbidden, CodeForbidden, "anilist_id and prefer_provider_metadata need the manage permission (as binding), %s has %s", who, strings.Join(who.Scopes, ", "))
+		}
+	}
 	m, err := a.jobs()
 	if err != nil {
 		return nil, err
@@ -275,7 +282,8 @@ func (a *API) StartDownload(ctx context.Context, request apiv1.StartDownloadRequ
 		refs = append(refs, core.ChapterRef{Number: r.Number, Title: deref(r.Title), URL: deref(r.Url)})
 	}
 	j, err := svc.Download(ctx, core.DownloadReq{Provider: b.Provider, MangaID: deref(b.MangaId), Query: deref(b.Query),
-		Selector: deref(b.Selector), Chapters: deref(b.Chapters), ChapterRefs: refs, Origin: jobOrigin(ctx)})
+		Selector: deref(b.Selector), Chapters: deref(b.Chapters), ChapterRefs: refs, Origin: jobOrigin(ctx),
+		AnilistID: anilistID, PreferProviderMetadata: preferProvider})
 	if err != nil {
 		if !errors.Is(err, core.ErrNotFound) && !errors.Is(err, core.ErrInvalid) {
 			err = unprocessable(err)

@@ -147,6 +147,29 @@ func WithoutBinding(ctx context.Context) context.Context {
 	return context.WithValue(ctx, withoutBindingKey{}, true)
 }
 
+// ChosenMetadata sets the manga's metadata a download asks for: the provider's own when
+// preferProvider and it's valid, else the AniList manga anilistID (an error when it can't be
+// had). chosen is true when it did: the download then keeps it, no search, no binding
+// (WithoutBinding).
+func ChosenMetadata(ctx context.Context, c *libmangal.Client, manga mangadata.Manga, anilistID int, preferProvider bool) (chosen bool, err error) {
+	if preferProvider {
+		err := metadata.Validate(manga.Metadata())
+		if err == nil {
+			return true, nil
+		}
+		log.Warn("manga %q: provider metadata is preferred but it's not valid: %s", manga, err)
+	}
+	if anilistID == 0 {
+		return false, nil
+	}
+	meta, err := BoundMetadata(ctx, c, metadata.IDCodeAnilist, strconv.Itoa(anilistID))
+	if err != nil {
+		return false, err
+	}
+	manga.SetMetadata(meta)
+	return true, nil
+}
+
 func bindingsOff(ctx context.Context) bool {
 	off, _ := ctx.Value(withoutBindingKey{}).(bool)
 	return off

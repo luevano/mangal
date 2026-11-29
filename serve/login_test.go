@@ -197,6 +197,7 @@ func TestAPITokens(t *testing.T) {
 		return []cache.ServeTokenEntry{
 			{Name: "claude", Hash: HashToken("r3ad"), Scopes: []string{ScopeRead}},
 			{Name: "phone", Hash: HashToken("pr0g"), Scopes: []string{ScopeRead, ScopeProgress}},
+			{Name: "downloader", Hash: HashToken("d0wn"), Scopes: []string{ScopeRead, ScopeBrowse, ScopeDownload}},
 			// today's permissions; kid's own token, capped at what kid has
 			{Name: "reader", Hash: HashToken("r3ader"), Perms: []string{ScopeRead}},
 			{Name: "kids", Hash: HashToken("k1d"), Perms: []string{ScopeRead, ScopeBrowse, ScopeDownload}, Owner: "kid"},
@@ -224,6 +225,9 @@ func TestAPITokens(t *testing.T) {
 		// kid's token has no more than kid (no download), a removed owner's nothing
 		{"POST", "/api/v1/downloads", `{"provider":"fake","manga_id":"m","chapters":"1"}`, "Bearer k1d", http.StatusForbidden},
 		{"GET", "/api/v1/watches", "", "Bearer g0ne", http.StatusUnauthorized},
+		// the chosen metadata overrides the bindings: manage, as binding
+		{"POST", "/api/v1/downloads", `{"provider":"fake","manga_id":"m","chapters":"1","anilist_id":3}`, "Bearer d0wn", http.StatusForbidden},
+		{"POST", "/api/v1/downloads", `{"provider":"fake","manga_id":"m","chapters":"1","prefer_provider_metadata":true}`, "Bearer d0wn", http.StatusForbidden},
 		{"POST", "/api/v1/history/clear?apply=1", `{"expect":"x"}`, "Bearer r3ad", http.StatusForbidden},
 		{"POST", "/api/v1/history/clear?apply=1", `{"expect":"x"}`, "Bearer " + testLocalKey, http.StatusConflict},
 		{"POST", "/api/check", `{"dry_run":true}`, "Bearer r3ad", http.StatusForbidden},
