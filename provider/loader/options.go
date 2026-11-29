@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	luaoptions "github.com/luevano/luaprovider/lib/options"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/meta"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/util/netguard"
 	"github.com/luevano/mangoplus"
@@ -28,6 +30,23 @@ const HTTPTimeout = time.Minute
 // HTTPClient is a new client with HTTPTimeout, its requests logged with --debug.
 func HTTPClient() *http.Client {
 	return &http.Client{Timeout: HTTPTimeout, Transport: DebugTransport(nil)}
+}
+
+// mangaDexUserAgent sends mangal's own User-Agent instead of a browser one to MangaDex, which
+// answers spoofed ones with a challenge page (covers in the web UI and downloads, 2026-11).
+type mangaDexUserAgent struct{ next http.RoundTripper }
+
+func (t mangaDexUserAgent) RoundTrip(req *http.Request) (*http.Response, error) {
+	host := req.URL.Hostname()
+	if (host == "mangadex.org" || strings.HasSuffix(host, ".mangadex.org")) && strings.HasPrefix(req.Header.Get("User-Agent"), "Mozilla/") {
+		req = req.Clone(req.Context())
+		req.Header.Set("User-Agent", meta.AppName+"/"+meta.Version)
+	}
+	next := t.next
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	return next.RoundTrip(req)
 }
 
 // Guard is the private address guard from the config (providers.allow_private_addresses,
@@ -53,7 +72,10 @@ func Guard() *netguard.Guard {
 // ProviderHTTPClient is HTTPClient through Guard: the client of the providers and of what
 // fetches their urls.
 func ProviderHTTPClient() *http.Client {
-	return Guard().Client(HTTPClient())
+	// outside the guard, which only guards the transports it knows
+	client := Guard().Client(HTTPClient())
+	client.Transport = mangaDexUserAgent{client.Transport}
+	return client
 }
 
 // DebugTransport is next (nil: http.DefaultTransport) logging every request at debug level
