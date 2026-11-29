@@ -87,7 +87,9 @@ func (m *model) viewHeader() string {
 	}
 
 	if m.notification != "" {
-		width := m.size.Width - lipgloss.Width(header.String())
+		// the rest of this line (the breadcrumb is above it), inside the header's padding
+		h := header.String()
+		width := m.size.Width - m.styles.header.GetHorizontalPadding() - lipgloss.Width(h[strings.LastIndexByte(h, '\n')+1:])
 		header.WriteString(m.styles.notification.MaxWidth(width).Render(m.notificationHeader()))
 	}
 

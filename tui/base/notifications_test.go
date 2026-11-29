@@ -76,3 +76,16 @@ func TestNotificationTimeout(t *testing.T) {
 		t.Errorf("shown %q, hidden %d after its timeout", m.notification, m.notificationsHidden)
 	}
 }
+
+func TestNotificationHistoryFits(t *testing.T) {
+	m := newTestModel(t, &fakeState{title: "Home"})
+	long := "download Frieren chapter 12: get page 3: https://uploads.mangadex.org/data/" + strings.Repeat("abcdef0123", 12) + ".png: 502 Bad Gateway"
+	m.Update(NotificationMsg{Message: long})
+	m.Update(NotificationMsg{Message: "a warning that is long enough to need more than one line in an 80 column terminal, " + strings.Repeat("word ", 20), Warning: true})
+	m.Update(press(m, util.KeyPress("alt+l"))())
+	for i, l := range strings.Split(m.View().Content, "\n") {
+		if w := ansi.StringWidth(l); w > 80 {
+			t.Errorf("line %d is %d wide: %q", i, w, ansi.Strip(l))
+		}
+	}
+}
