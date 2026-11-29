@@ -16,6 +16,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/util/cache"
 )
 
 func TestResolve(t *testing.T) {
@@ -216,5 +217,54 @@ func TestLoginAddress(t *testing.T) {
 	}
 	if asked {
 		t.Error("the password was sent")
+	}
+}
+
+// a device's login is removed on the server, then here; a pasted token only here; an
+// unreachable server doesn't keep it here
+func TestLogout(t *testing.T) {
+	var deleted []string
+	device := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method + " " + r.URL.Path {
+		case "GET /api/v1/auth/me":
+			if device {
+				_, _ = w.Write([]byte(`{"name":"tui@box","kind":"token","device":"tui@box","scopes":["read"],"admin":false,"hide_unavailable":false}`))
+			} else {
+				_, _ = w.Write([]byte(`{"name":"script","kind":"token","scopes":["read"],"admin":false,"hide_unavailable":false}`))
+			}
+		case "DELETE /api/v1/me/token":
+			deleted = append(deleted, r.Header.Get("Authorization"))
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	logout := func(url string) string {
+		t.Helper()
+		if err := cache.SetRemoteToken(url, "t0ken"); err != nil {
+			t.Fatal(err)
+		}
+		notice, err := Logout(t.Context(), url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if token, _ := cache.RemoteToken(url); token != "" {
+			t.Errorf("%s: still saved", url)
+		}
+		return notice
+	}
+	if n := logout(srv.URL); !strings.Contains(n, "removed there") || !slices.Equal(deleted, []string{"Bearer t0ken"}) {
+		t.Errorf("device: %q %v", n, deleted)
+	}
+	device = false
+	if n := logout(srv.URL); !strings.Contains(n, "stays valid") || len(deleted) != 1 {
+		t.Errorf("pasted: %q %v", n, deleted)
+	}
+	srv.Close()
+	if n := logout(srv.URL); !strings.Contains(n, "until the next login") {
+		t.Errorf("unreachable: %q", n)
 	}
 }

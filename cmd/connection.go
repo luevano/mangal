@@ -16,7 +16,6 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
 	"github.com/luevano/mangal/v5/meta"
-	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 )
@@ -346,25 +345,21 @@ func loginUser(cmd *cobra.Command, in *bufio.Reader, url, user string) error {
 var connectionLogoutCmd = &cobra.Command{
 	Use:   "logout [name|address]",
 	Short: "Forget the saved token of a mangal serve",
-	Long:  `Forget the token saved for the address (the connection's by default); it stays valid on the server ("mangal token rm" there).`,
-	Args:  cobra.MaximumNArgs(1),
+	Long: `Forget the token saved for the address (the connection's by default). A device's login
+(mangal connection login --user) is removed on the server first; when the server can't be
+reached it's still forgotten here, its copy there stays until the next login. A pasted API
+token stays valid on the server ("mangal token rm" there).`,
+	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		url, err := connectionArg(cmd, args)
 		if err != nil {
 			return err
 		}
-		token, err := cache.RemoteToken(url)
+		notice, err := remote.Logout(ctxOf(cmd), url, remoteWarn(cmd))
 		if err != nil {
 			return err
 		}
-		if token == "" {
-			cmd.Printf("no token saved for %s\n", url)
-			return nil
-		}
-		if err := cache.SetRemoteToken(url, ""); err != nil {
-			return err
-		}
-		cmd.Printf("forgot the token of %s\n", url)
+		cmd.Println(notice)
 		return nil
 	},
 }

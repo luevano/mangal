@@ -221,6 +221,50 @@ func SaveToken(ctx context.Context, url, token string, warn func(string)) (who s
 	return fmt.Sprintf("%s (%s)", me.Name, strings.Join(me.Scopes, ", ")), nil
 }
 
+// Logout forgets the token saved for url, removing it on the server first when it's a
+// device's login (Login's); notice says what became of the server's copy. An unreachable
+// server doesn't stop it: its copy stays until the next login.
+func Logout(ctx context.Context, url string, warn func(string)) (notice string, err error) {
+	token, err := cache.RemoteToken(url)
+	if err != nil {
+		return "", err
+	}
+	if token == "" {
+		return "no token saved for " + url, nil
+	}
+	removed, err := removeOwnDevice(ctx, url, token, warn)
+	switch {
+	case errors.Is(err, ErrUnauthorized):
+		notice = "forgot the token of " + url + " (the server no longer takes it)"
+	case err != nil:
+		notice = fmt.Sprintf("forgot the token of %s; the server couldn't remove it (%s), its copy stays until the next login", url, err)
+	case removed:
+		notice = "logged out of " + url + ": its device token was removed there and forgotten here"
+	default:
+		notice = "forgot the token of " + url + "; it stays valid on the server (mangal token rm there)"
+	}
+	return notice, cache.SetRemoteToken(url, "")
+}
+
+// removeOwnDevice removes the token on the server if it's a device's login.
+func removeOwnDevice(ctx context.Context, url, token string, warn func(string)) (removed bool, err error) {
+	c, err := Open(url, token, warn)
+	if err != nil {
+		return false, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
+	defer cancel()
+	me, err := c.Me(ctx)
+	if err != nil || me.Kind != "token" || me.Device == nil {
+		return false, err
+	}
+	r, err := c.API.RemoveMyTokenWithResponse(ctx)
+	if err != nil {
+		return false, err
+	}
+	return true, done(r.StatusCode(), r.Body, r.JSONDefault)
+}
+
 // CheckPasswordAddress refuses sending a password to the server at url in the clear: over plain
 // HTTP only to this machine. Asked before the password is, Login checks it too.
 func CheckPasswordAddress(url string) error {

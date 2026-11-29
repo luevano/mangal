@@ -81,14 +81,14 @@ type state struct {
 	login string
 	err   string
 
-	add, remove, logIn, choose key.Binding
+	add, remove, logIn, logOut, choose key.Binding
 }
 
 // New is the picker, why says what's wrong with the connection when the TUI opens at it.
 func New(current, why string) base.State {
 	s := &state{
 		current: current, why: why,
-		add: base.KeyAdd, remove: base.KeyDelete, logIn: base.KeyLogIn,
+		add: base.KeyAdd, remove: base.KeyDelete, logIn: base.KeyLogIn, logOut: base.KeyLogOut,
 		choose: util.Bind("switch", "enter"),
 	}
 	s.Screen = list.NewScreen(list.New(2, 1, "connection", "connections", items(current), func(i item) _list.DefaultItem { return i }), s.keyMap)
@@ -100,7 +100,7 @@ func (s *state) keyMap() help.KeyMap {
 	if s.form != nil {
 		return util.KeyMap{Short: s.form.Keys()}
 	}
-	keys := []key.Binding{s.choose, s.add, s.remove, s.logIn}
+	keys := []key.Binding{s.choose, s.add, s.remove, s.logIn, s.logOut}
 	return util.KeyMap{Short: keys, Full: [][]key.Binding{keys}}
 }
 
@@ -186,6 +186,21 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		name := i.name
 		s.Confirm.AskDelete("Remove", fmt.Sprintf("Remove the connection %s?", name), s.View(), func() tea.Msg { return removeMsg{name: name} })
 		return nil
+	case key.Matches(keyMsg, s.logOut):
+		if i.url == "" {
+			return base.NotifyWarning("This machine has no login")
+		}
+		if i.current {
+			return base.NotifyWarning(i.name + " is in use: switch to another first")
+		}
+		url := i.url
+		return base.Load(ctx, "Logging out of "+remote.Name(url), func(ctx context.Context) (tea.Msg, error) {
+			notice, err := remote.Logout(ctx, url, func(w string) { log.Warn("%s", w) })
+			if err != nil {
+				return nil, err
+			}
+			return savedMsg{notice: strings.ToUpper(notice[:1]) + notice[1:]}, nil
+		}, func(m tea.Msg) tea.Msg { return m })
 	case key.Matches(keyMsg, s.logIn):
 		if i.url == "" {
 			return base.NotifyWarning("This machine has no login")
