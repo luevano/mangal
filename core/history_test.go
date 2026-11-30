@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"math"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -139,5 +141,28 @@ func TestTrackAhead(t *testing.T) {
 	}
 	if r := MarkTrackedReq(storage.TrackKey{Manga: 4}, 12); r.Chapters != "-12" || !r.NoSync || r.LibraryManga != 4 {
 		t.Errorf("req %+v", r)
+	}
+}
+
+// a download recorded without its provider (an adopted folder's) is marked as the manga's
+// current source's chapter, not skipped
+func TestMarkReadAdoptedDownload(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := WithHistoryUser(context.Background(), "ana")
+	m := addManga(t, c, "Overgeared", "mango-mangadex", "o", "Overgeared", 1)
+	root := c.env.Root()
+	path := filepath.Join(root, "Overgeared", "[000002.0] Chapter 2.cbz")
+	if err := os.WriteFile(path, []byte("cbz"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.env.Storage.Library().RecordDownload(root, "Overgeared", storage.Download{Path: path, Chapter: 2, Format: "CBZ", Downloaded: time.Unix(1, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := c.History.Mark(ctx, MarkReadReq{LibraryManga: m.ID, Chapters: "-2", NoSync: true})
+	if err != nil || out.Changed != 2 || out.Skipped != 0 {
+		t.Fatalf("%+v %v", out, err)
+	}
+	if got, _ := c.env.Storage.History().Of("ana").ReadChapters([]string{"mango-mangadex"}, "o", 0); !got[1] || !got[2] {
+		t.Errorf("read %v", got)
 	}
 }

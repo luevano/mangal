@@ -14,7 +14,11 @@ export function markReads(
   unread = false,
   sync = !loadIncognito()
 ): Promise<Result> {
-  return ok(client.POST('/v1/history/mark', { body: { ...target, chapters, unread, sync } }))
+  return ok(client.POST('/v1/history/mark', { body: { ...target, chapters, unread, sync } })).then((r) => {
+    // nothing marked because every chapter was skipped is a failure, not a success
+    if (!r.changed && r.skipped) throw new Error(marked(r, unread))
+    return r
+  })
 }
 
 // numbers is the selector of these chapter numbers.

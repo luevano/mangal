@@ -105,10 +105,21 @@ func (h *localHistory) Mark(ctx context.Context, req MarkReadReq) (MarkedRead, e
 			return cmp.Or(cmp.Compare(a.Volume, b.Volume), cmp.Compare(a.Chapter, b.Chapter))
 		})
 		var known selector.Known
+		// a download recorded without its provider (an adopted folder's) reads as the manga's
+		// current source's chapter; only a manga without a source skips it
+		var current storage.Source
+		if len(m.Sources) != 0 {
+			current = m.Sources[0]
+		}
 		for _, d := range downloads {
 			chapters = append(chapters, &downloadChapter{d})
-			reads = append(reads, storage.Read{Provider: d.Provider, MangaID: d.MangaID, MangaTitle: d.MangaTitle, Volume: d.Volume,
-				Chapter: d.Chapter, ChapterTitle: d.ChapterTitle, ChapterURL: d.ChapterURL, LibraryManga: m.ID})
+			r := storage.Read{Provider: d.Provider, MangaID: d.MangaID, MangaTitle: d.MangaTitle, Volume: d.Volume,
+				Chapter: d.Chapter, ChapterTitle: d.ChapterTitle, ChapterURL: d.ChapterURL, LibraryManga: m.ID}
+			if r.Provider == "" || r.MangaID == "" {
+				r.Provider, r.MangaID = current.Provider, current.MangaID
+				r.MangaTitle = cmp.Or(r.MangaTitle, current.Title, m.Title)
+			}
+			reads = append(reads, r)
 			known.Downloaded = append(known.Downloaded, d.Chapter)
 		}
 		lookup = func() (selector.Known, error) {
