@@ -2,10 +2,13 @@ package storage
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/metadata"
 )
 
 // A manga in the library is its library manga, whichever provider its chapters came from:
@@ -151,3 +154,65 @@ INSERT INTO tracking_sources (user, provider, manga_id, source, started, progres
 	WHERE t.manga = OLD.id
 	ON CONFLICT (user, provider, manga_id, source) DO UPDATE SET ` + trackingMerge + `;
 END`
+
+// sourcesChanged keeps a library manga (0: every one) whole after its sources changed: its
+// downloads get a provider manga (fillOrigins), its own metadata ids the ones its sources
+// have (fillLinks).
+func sourcesChanged(tx *sql.Tx, manga int64) error {
+	if err := fillOrigins(tx, manga); err != nil {
+		return err
+	}
+	return fillLinks(tx, manga)
+}
+
+// fillLinks gives the library manga (0: every one) the metadata ids of its sources'
+// bindings (the current source's first) for the trackers and sites it has none of: its
+// own ids are what tracking, statuses and links read. One it has stays (set by a link,
+// or by hand).
+func fillLinks(tx *sql.Tx, manga int64) error {
+	type row struct {
+		manga int64
+		ids   string
+		b     Binding
+	}
+	rows, err := queryAll(tx, func(rows *sql.Rows) (row, error) {
+		var r row
+		return r, rows.Scan(&r.manga, &r.ids, &r.b.Source, &r.b.ID)
+	}, `SELECT m.id, m.metadata_ids, b.source, b.metadata_id FROM library_mangas m
+JOIN library_sources s ON s.manga = m.id JOIN metadata_bindings b ON b.provider = s.provider AND b.manga_id = s.manga_id
+WHERE ?1 = 0 OR m.id = ?1 ORDER BY m.id, `+currentFirst, manga)
+	if err != nil {
+		return fmt.Errorf("fill the metadata ids: %w", err)
+	}
+	for i := 0; i < len(rows); {
+		j := i
+		for j < len(rows) && rows[j].manga == rows[i].manga {
+			j++
+		}
+		var ids []metadata.ID
+		if err := json.Unmarshal([]byte(rows[i].ids), &ids); err != nil {
+			return fmt.Errorf("fill the metadata ids of library manga %d: %w", rows[i].manga, err)
+		}
+		added := false
+		for _, r := range rows[i:j] {
+			id, ok := r.b.MetadataID()
+			if ok && !slices.ContainsFunc(ids, func(have metadata.ID) bool { return have.Code == id.Code }) {
+				ids, added = append(ids, id), true
+			}
+		}
+		if added {
+			data, err := json.Marshal(ids)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE library_mangas SET metadata_ids = ? WHERE id = ?`, string(data), rows[i].manga); err != nil {
+				return fmt.Errorf("fill the metadata ids of library manga %d: %w", rows[i].manga, err)
+			}
+		}
+		i = j
+	}
+	return nil
+}
+
+// fillLinks0 (5.30.0): every library manga gets its sources' metadata ids it lacks.
+func fillLinks0(tx *sql.Tx) error { return fillLinks(tx, 0) }

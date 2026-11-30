@@ -196,12 +196,13 @@ func (s Bindings) Remove(provider, mangaID string, source metadata.IDCode) (bool
 	return n != 0, nil
 }
 
-// OfLibraryManga is the bindings of the library manga's sources, then its own metadata
-// ids (.libmangal.json) that none of them has, as non-default bindings without a provider.
+// OfLibraryManga is the bindings of the library manga's sources (the current one's first),
+// then its own metadata ids that none of them has, as non-default bindings without a
+// provider. Its own ids win (TrackerID); a source joining fills the ones it lacks.
 func (s Bindings) OfLibraryManga(id int64) ([]Binding, error) {
 	bindings, err := queryAll(s.DB, scanBinding, `SELECT b.provider, b.manga_id, b.source, b.metadata_id, b.updated
 FROM metadata_bindings b JOIN library_sources s ON s.provider = b.provider AND s.manga_id = b.manga_id
-WHERE s.manga = ? ORDER BY b.provider, b.manga_id`, id)
+WHERE s.manga = ? ORDER BY `+currentFirst+`, b.manga_id`, id)
 	if err != nil {
 		return nil, fmt.Errorf("metadata bindings of library manga %d: %w", id, err)
 	}

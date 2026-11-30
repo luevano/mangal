@@ -223,7 +223,7 @@ func (l Library) RememberMangaDir(parent, name string, info libmangal.MangaDirIn
 			return err
 		}
 		// a known source names the downloads recorded without one
-		return fillOrigins(tx, 0)
+		return sourcesChanged(tx, 0)
 	})
 }
 
@@ -483,7 +483,7 @@ func (l Library) RecordFill(parent, dir string, home Source, dl Download) error 
 		if err := recordDownload(tx, dl); err != nil {
 			return err
 		}
-		return fillOrigins(tx, manga)
+		return sourcesChanged(tx, manga)
 	})
 	if err != nil {
 		return fmt.Errorf("record download %s: %w", dl.Path, err)
@@ -904,7 +904,7 @@ func (l Library) Merge(keep, other int64, moved []MergeMove, trashed []string) e
 		if _, err := tx.Exec(`UPDATE library_sources SET manga = ? WHERE manga = ?`, keep, other); err != nil {
 			return err
 		}
-		if err := fillOrigins(tx, keep); err != nil {
+		if err := sourcesChanged(tx, keep); err != nil {
 			return err
 		}
 		if err := moveManga(tx, other, keep); err != nil {
@@ -990,7 +990,7 @@ ON CONFLICT (provider, manga_id) DO UPDATE SET title = excluded.title, moved = e
 			m.Source.Provider, m.Source.MangaID, m.Manga, m.Source.Title, m.Source.URL, unix(m.At)); err != nil {
 			return err
 		}
-		if err := fillOrigins(tx, m.Manga); err != nil {
+		if err := sourcesChanged(tx, m.Manga); err != nil {
 			return err
 		}
 		// on another provider now
@@ -1053,7 +1053,7 @@ ON CONFLICT (provider, manga_id) DO NOTHING`, src.Provider, src.MangaID, manga, 
 	if n, _ := res.RowsAffected(); n == 0 {
 		return false, nil
 	}
-	return true, fillOrigins(tx, manga)
+	return true, sourcesChanged(tx, manga)
 }
 
 // SetSourceURL records the web page of a provider's manga linked to the library (it's

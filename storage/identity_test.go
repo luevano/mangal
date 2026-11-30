@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/metadata"
 )
 
 // a 5.29.3 database: reads keyed by provider manga, an adopted folder's downloads without
@@ -116,5 +117,47 @@ func TestMigrateIdentity(t *testing.T) {
 	}
 	if rows, _ := (Tracking{DB: data, User: "david"}).List(TrackKey{Provider: "mango-mangadex", MangaID: "og"}); len(rows) != 1 {
 		t.Errorf("forgotten tracking: %+v", rows)
+	}
+}
+
+// a library manga's own ids come first, a source fills the ones it lacks; a merge keeps
+// both mangas' tracking (the higher progress)
+func TestLinksAndMergedTracking(t *testing.T) {
+	data := openData(t)
+	lib, bindings, tracking := Library{DB: data}, Bindings{DB: data}, Tracking{DB: data, User: "ana"}
+	for _, dir := range []string{"A", "B"} {
+		if err := lib.RecordDownload("/lib", dir, Download{Path: "/lib/" + dir + "/1.cbz", Provider: "p", MangaID: dir, MangaTitle: dir, Chapter: 1, Format: "CBZ"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, _, _ := lib.MangaByFolder("/lib", "A")
+	b, _, _ := lib.MangaByFolder("/lib", "B")
+	if err := lib.AddMetadataIDs(a.ID, []metadata.ID{{Raw: "1", Source: metadata.IDSourceAnilist, Code: metadata.IDCodeAnilist}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, bd := range []Binding{{Provider: "q", MangaID: "a", Source: metadata.IDCodeAnilist, ID: "2"}, {Provider: "q", MangaID: "a", Source: metadata.IDCodeKitsu, ID: "3"}} {
+		if err := bindings.Set(bd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ok, err := lib.AddSource(a.ID, Source{Provider: "q", MangaID: "a"}); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	a, _, _ = lib.MangaByID(a.ID)
+	if len(a.MetadataIDs) != 2 || a.MetadataIDs[0].Raw != "1" || a.MetadataIDs[1].Raw != "3" {
+		t.Errorf("own ids %+v", a.MetadataIDs)
+	}
+
+	for _, tr := range []Track{{TrackKey: TrackKey{Manga: a.ID}, Source: metadata.IDCodeAnilist, Progress: 3},
+		{TrackKey: TrackKey{Manga: b.ID}, Source: metadata.IDCodeAnilist, Progress: 9, Pending: PendingRead}} {
+		if err := tracking.Set(tr); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := lib.Merge(a.ID, b.ID, nil, []string{"/lib/B/1.cbz"}); err != nil {
+		t.Fatal(err)
+	}
+	if rows, _ := tracking.List(TrackKey{Manga: a.ID}); len(rows) != 1 || rows[0].Progress != 9 || rows[0].Pending != PendingRead {
+		t.Errorf("merged tracking %+v", rows)
 	}
 }

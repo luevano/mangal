@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -342,5 +343,31 @@ func TestTrackSource(t *testing.T) {
 	}
 	if list, _ := st.Tracking().Of(user).List(storage.TrackKey{Manga: m.ID}); len(list) != 1 || list[0].Progress != 2 {
 		t.Errorf("moved %+v", list)
+	}
+}
+
+// the library manga's own id wins over its sources' bindings
+func TestTrackerIDOwnFirst(t *testing.T) {
+	db, err := storage.OpenData(filepath.Join(t.TempDir(), storage.FilenameData))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	lib, bindings := storage.Library{DB: db}, storage.Bindings{DB: db}
+	if err := bindings.Set(storage.Binding{Provider: "p", MangaID: "a", Source: metadata.IDCodeAnilist, ID: "2"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.RecordDownload("/lib", "A", storage.Download{Path: "/lib/A/1.cbz", Provider: "p", MangaID: "a", Chapter: 1, Format: "CBZ"}); err != nil {
+		t.Fatal(err)
+	}
+	m, _, _ := lib.MangaByFolder("/lib", "A")
+	if id, _ := TrackerID(bindings, storage.TrackKey{Manga: m.ID}, metadata.IDCodeAnilist); id != "2" {
+		t.Errorf("from the source: %q", id)
+	}
+	if err := lib.SetLinks(storage.LinkChange{Manga: m.ID, Links: map[metadata.IDCode]string{metadata.IDCodeAnilist: "7"}}); err != nil {
+		t.Fatal(err)
+	}
+	if id, _ := TrackerID(bindings, storage.TrackKey{Manga: m.ID}, metadata.IDCodeAnilist); id != "7" {
+		t.Errorf("own: %q", id)
 	}
 }

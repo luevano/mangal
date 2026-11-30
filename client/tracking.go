@@ -78,9 +78,9 @@ func TrackerAccount(user string, code metadata.IDCode) (string, error) {
 	return cache.AuthAccount(user, TrackerKey(code))
 }
 
-// TrackerID is the manga's id on the tracker, "" for none: a library manga's sources'
-// binding, else its own id (Bindings.OfLibraryManga); a provider's manga outside the
-// library, its binding.
+// TrackerID is the manga's id on the tracker, "" for none: a library manga's own id, else
+// its sources' binding (the current one's first, Bindings.OfLibraryManga); a provider's
+// manga outside the library, its binding.
 func TrackerID(bindings storage.Bindings, key storage.TrackKey, code metadata.IDCode) (string, error) {
 	var list []storage.Binding
 	var err error
@@ -92,9 +92,12 @@ func TrackerID(bindings storage.Bindings, key storage.TrackKey, code metadata.ID
 	if err != nil {
 		return "", err
 	}
-	for _, b := range list {
-		if b.Source == code {
-			return b.ID, nil
+	// the library manga's own id first, then its current source's
+	for _, own := range []bool{true, false} {
+		for _, b := range list {
+			if b.Source == code && (b.Provider == "") == own {
+				return b.ID, nil
+			}
 		}
 	}
 	return "", nil
