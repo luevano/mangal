@@ -15,6 +15,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { bare: true, public: true } },
   { path: '/library', name: 'library', component: () => import('@/views/LibraryView.vue') },
   { path: '/library/duplicates', name: 'duplicates', component: () => import('@/views/DuplicatesView.vue') },
+  { path: '/library/upgrade', name: 'upgrade', component: () => import('@/views/UpgradeView.vue') },
   { path: '/library/trash', name: 'trash', component: () => import('@/views/TrashView.vue') },
   { path: '/library/ops', name: 'ops', component: () => import('@/views/OpsView.vue') },
   { path: '/library/:id(\\d+)', name: 'library-manga', component: () => import('@/views/LibraryMangaView.vue') },

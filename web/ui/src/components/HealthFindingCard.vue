@@ -31,6 +31,7 @@ const pager = usePager(items, 50)
         <RouterLink v-if="f.subject.kind === 'manga' && f.subject.id" :to="{ name: 'library-manga', params: { id: f.subject.id } }" class="fw-semibold">{{ f.subject.name }}</RouterLink>
         <RouterLink v-else-if="f.subject.kind === 'watch' && f.subject.id" :to="{ name: 'watch', params: { id: f.subject.id } }" class="fw-semibold">{{ f.subject.name }}</RouterLink>
         <RouterLink v-else-if="f.check === 'L6'" :to="{ name: 'trash' }" class="fw-semibold">{{ f.subject.name }}</RouterLink>
+        <RouterLink v-else-if="f.check === 'L12'" :to="{ name: 'upgrade' }" class="fw-semibold" data-test="upgrade">{{ f.subject.name }}</RouterLink>
         <span v-else class="fw-semibold">{{ f.subject.name }}</span>
         <span class="me-auto">{{ f.message }}</span>
         <template v-if="f.fix.action && !readonly">

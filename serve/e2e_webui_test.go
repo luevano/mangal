@@ -35,7 +35,7 @@ import (
 // TestWebUI drives the built web UI (npm run build, then go test -tags webui) in a
 // headless browser against a server on a fixture library: library → manga → reader
 // (paged, a page turned, webtoon), then a merge of the duplicates through the plan dialog
-// and its undo. It needs a Chromium (the system's or go-rod's downloaded one), else it's
+// and its undo, the upgrade view (a manga's ranges and chapters, the export). It needs a Chromium (the system's or go-rod's downloaded one), else it's
 // skipped; it never downloads one.
 func TestWebUI(t *testing.T) {
 	bin, ok := launcher.LookPath()
@@ -231,6 +231,30 @@ func TestWebUI(t *testing.T) {
 	}
 	if has, _, _ := page.Has("[data-test=read-next]"); has {
 		t.Error("the adopted folder's chapters read, still a Continue button")
+	}
+
+	// the upgrade: the summary from the library, a manga's ranges and chapters, the export
+	step().MustNavigate(s.URL + "/#/library")
+	step().MustElement("[data-test=upgrade]").MustClick()
+	step().MustElementR("[data-test=upgrade-kinds]", "content hash")
+	step().MustElementR("[data-test=upgrade-kinds]", "no source")
+	step().MustElementR("[data-test=upgrade-open]", "^Berserk$").MustClick()
+	step().MustElementR("[data-test=upgrade-range]", "chapters \\d+: db records the content hash")
+	step().MustElement("[data-test=upgrade-chapters]").MustClick()
+	step().MustElementR("[data-test=upgrade-chapter]", `Chapter \d\.cbz`)
+	// the download: its name and the blob's JSON
+	page.MustEval(`() => {
+		const create = URL.createObjectURL
+		URL.createObjectURL = (b) => { window.__blob = b; return create(b) }
+		HTMLAnchorElement.prototype.click = function () { window.__download = this.download }
+	}`)
+	step().MustElement("[data-test=export]").MustClick()
+	step().MustWait(`() => window.__download !== undefined`)
+	if name := page.MustEval(`() => window.__download`).String(); name != "mangal-upgrade.json" {
+		t.Errorf("export named %q", name)
+	}
+	if n := page.MustEval(`() => window.__blob.text().then(t => JSON.parse(t).mangas.filter(m => m.chapters?.length).length)`).Int(); n != 3 {
+		t.Errorf("export: %d mangas with chapters", n)
 	}
 
 	// the users page (david is an admin): add a user (a reader), make a token
