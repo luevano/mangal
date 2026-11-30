@@ -200,6 +200,7 @@ const (
 	PublicationHiatus         PublicationStatus = "hiatus"
 	PublicationNotYetReleased PublicationStatus = "not_yet_released"
 	PublicationReleasing      PublicationStatus = "releasing"
+	PublicationUnknown        PublicationStatus = "unknown"
 )
 
 // Valid indicates whether the value is a known member of the PublicationStatus enum.
@@ -214,6 +215,8 @@ func (e PublicationStatus) Valid() bool {
 	case PublicationNotYetReleased:
 		return true
 	case PublicationReleasing:
+		return true
+	case PublicationUnknown:
 		return true
 	default:
 		return false
@@ -1195,7 +1198,7 @@ type LibraryManga struct {
 	Path    string          `json:"path"`
 	Sources []LibrarySource `json:"sources"`
 
-	// Status a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); absent when unknown
+	// Status a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); unknown when it's none of them or wasn't looked up
 	Status        *PublicationStatus `json:"status,omitempty"`
 	StatusUpdated *time.Time         `json:"status_updated,omitempty"`
 	Title         string             `json:"title"`
@@ -1418,7 +1421,7 @@ type MetadataResult struct {
 	// Source the source's code
 	Source string `json:"source"`
 
-	// Status a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); absent when unknown
+	// Status a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); unknown when it's none of them or wasn't looked up
 	Status *PublicationStatus `json:"status,omitempty"`
 	Title  string             `json:"title"`
 	Url    string             `json:"url"`
@@ -1618,7 +1621,7 @@ type ProvidersUpdate struct {
 	Providers []ProviderUpdate `json:"providers"`
 }
 
-// PublicationStatus a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); absent when unknown
+// PublicationStatus a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); unknown when it's none of them or wasn't looked up
 type PublicationStatus string
 
 // Read defines model for Read.

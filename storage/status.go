@@ -7,8 +7,9 @@ import (
 	"time"
 )
 
-// The publication statuses of library mangas (Manga.Status), "" for unknown.
+// The publication statuses of library mangas (Manga.Status).
 const (
+	PublicationUnknown        = "unknown"
 	PublicationReleasing      = "releasing"
 	PublicationFinished       = "finished"
 	PublicationHiatus         = "hiatus"
@@ -29,10 +30,13 @@ var publicationStatuses = map[string]string{
 }
 
 // PublicationStatus is the publication status (PublicationReleasing, ...) a status
-// spelled any way stands for, "" when unknown.
+// spelled any way stands for, PublicationUnknown when it's none of them (or empty).
 func PublicationStatus(status string) string {
 	key := strings.NewReplacer(" ", "_", "-", "_").Replace(strings.ToLower(strings.TrimSpace(status)))
-	return publicationStatuses[key]
+	if s, ok := publicationStatuses[key]; ok {
+		return s
+	}
+	return PublicationUnknown
 }
 
 // libraryStatus: the publication status of each library manga (AniList's: FINISHED,
@@ -45,8 +49,11 @@ ALTER TABLE library_mangas ADD COLUMN status_updated INTEGER NOT NULL DEFAULT 0`
 const statusLowercase = `UPDATE library_mangas SET status = lower(status);
 UPDATE library_mangas SET status = '' WHERE status NOT IN ('releasing', 'finished', 'hiatus', 'cancelled', 'not_yet_released')`
 
+// statusUnknown (5.30.0): an unknown status is stored as such, not empty.
+const statusUnknown = `UPDATE library_mangas SET status = 'unknown' WHERE status = ''`
+
 // SetStatuses sets the publication status of library mangas (by id, spelled any way
-// PublicationStatus knows), "" for unknown.
+// PublicationStatus knows).
 func (l Library) SetStatuses(statuses map[int64]string, at time.Time) error {
 	if len(statuses) == 0 {
 		return nil

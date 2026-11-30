@@ -37,8 +37,8 @@ type Manga struct {
 	MetadataIDs []metadata.ID
 	Sources     []Source
 	Chapters    int
-	// Status is the publication status of its AniList manga (PublicationReleasing, ...),
-	// "" when unknown; StatusUpdated is when it was looked up.
+	// Status is the publication status of its AniList manga (PublicationReleasing, ...,
+	// PublicationUnknown); StatusUpdated is when it was looked up.
 	Status        string
 	StatusUpdated time.Time
 	// Hold is a mark that its watches are paused for (HoldHiatus, HoldEnded), "" for none.
@@ -371,7 +371,7 @@ func (l Library) SetLinks(c LinkChange) error {
 		}
 		if al, ok := c.Links[metadata.IDCodeAnilist]; ok && al != oldAnilist {
 			// the status was the old AniList manga's
-			if _, err := tx.Exec(`UPDATE library_mangas SET status = '', status_updated = 0 WHERE id = ?`, c.Manga); err != nil {
+			if _, err := tx.Exec(`UPDATE library_mangas SET status = 'unknown', status_updated = 0 WHERE id = ?`, c.Manga); err != nil {
 				return err
 			}
 		}

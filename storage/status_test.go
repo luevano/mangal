@@ -32,7 +32,7 @@ func TestStatuses(t *testing.T) {
 		t.Errorf("status %q after the same link", m.Status)
 	}
 	_ = library.SetLinks(LinkChange{Manga: m.ID, Links: map[metadata.IDCode]string{metadata.IDCodeAnilist: "1"}})
-	if m, _, _ = library.MangaByID(m.ID); m.Status != "" || !m.StatusUpdated.IsZero() {
+	if m, _, _ = library.MangaByID(m.ID); m.Status != PublicationUnknown || !m.StatusUpdated.IsZero() {
 		t.Errorf("status %q after another link", m.Status)
 	}
 }
@@ -44,7 +44,7 @@ func TestPublicationStatus(t *testing.T) {
 		PublicationHiatus:         {"HIATUS", "on hiatus", "On-Hiatus"},
 		PublicationCancelled:      {"CANCELLED", "canceled", "discontinued"},
 		PublicationNotYetReleased: {"NOT_YET_RELEASED", "not yet released", "not_yet_published", "upcoming", "unreleased"},
-		"":                        {"", "UNKNOWN", "unknown", "dropped"},
+		PublicationUnknown:        {"", "UNKNOWN", "unknown", "dropped"},
 	} {
 		for _, s := range spellings {
 			if got := PublicationStatus(s); got != want {
@@ -86,7 +86,7 @@ func TestMigrateStatusLowercase(t *testing.T) {
 		_ = rows.Scan(&s)
 		got = append(got, s)
 	}
-	if want := []string{"finished", "not_yet_released", "", ""}; !slices.Equal(got, want) {
+	if want := []string{"finished", "not_yet_released", "unknown", "unknown"}; !slices.Equal(got, want) {
 		t.Errorf("statuses %q, want %q", got, want)
 	}
 }

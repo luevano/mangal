@@ -62,7 +62,7 @@ func TestStatusFinder(t *testing.T) {
 		}
 		return "?"
 	}
-	if status("Death Note") != "finished" || status("HxH") != "" || status("Old") != "releasing" {
+	if status("Death Note") != "finished" || status("HxH") != "unknown" || status("Old") != "releasing" {
 		t.Errorf("after the cache: %q %q %q", status("Death Note"), status("HxH"), status("Old"))
 	}
 	mangas, _ = lib.Mangas()

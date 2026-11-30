@@ -3422,9 +3422,9 @@ components:
           description: why it can't be searched (not enabled, no API client)
     PublicationStatus:
       type: string
-      enum: [releasing, finished, hiatus, cancelled, not_yet_released]
-      x-enum-varnames: [PublicationReleasing, PublicationFinished, PublicationHiatus, PublicationCancelled, PublicationNotYetReleased]
-      description: a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); absent when unknown
+      enum: [releasing, finished, hiatus, cancelled, not_yet_released, unknown]
+      x-enum-varnames: [PublicationReleasing, PublicationFinished, PublicationHiatus, PublicationCancelled, PublicationNotYetReleased, PublicationUnknown]
+      description: a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); unknown when it's none of them or wasn't looked up
     MetadataResult:
       type: object
       required: [source, id, title, url, score, bad]

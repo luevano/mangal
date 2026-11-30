@@ -15,7 +15,10 @@ import (
 // StatusLabel is a publication status (storage.Manga.Status) for people: releasing,
 // finished, hiatus, cancelled or not yet released; "" when unknown.
 func StatusLabel(status string) string {
-	return strings.ReplaceAll(storage.PublicationStatus(status), "_", " ")
+	if status = storage.PublicationStatus(status); status == storage.PublicationUnknown {
+		return ""
+	}
+	return strings.ReplaceAll(status, "_", " ")
 }
 
 // StatusDone is true for a manga nothing new comes out of: finished or cancelled.
@@ -75,14 +78,14 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 		}
 		if _, seen := anilist[id]; !seen {
 			age := now.Sub(m.StatusUpdated)
-			if m.Status == "" || age > cachedFresh {
+			if m.Status == storage.PublicationUnknown || age > cachedFresh {
 				cachedIDs = append(cachedIDs, id)
 			}
 			fresh := statusFresh
 			if StatusDone(m.Status) {
 				fresh = statusDoneFresh
 			}
-			if fetch && (m.Status == "" || age > fresh) {
+			if fetch && (m.Status == storage.PublicationUnknown || age > fresh) {
 				fetchIDs = append(fetchIDs, id)
 			}
 		}

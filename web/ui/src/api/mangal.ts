@@ -2452,10 +2452,10 @@ export interface components {
             reason?: string;
         };
         /**
-         * @description a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); absent when unknown
+         * @description a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); unknown when it's none of them or wasn't looked up
          * @enum {string}
          */
-        PublicationStatus: "releasing" | "finished" | "hiatus" | "cancelled" | "not_yet_released";
+        PublicationStatus: "releasing" | "finished" | "hiatus" | "cancelled" | "not_yet_released" | "unknown";
         MetadataResult: {
             /** @description the source's code */
             source: string;
