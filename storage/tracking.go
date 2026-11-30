@@ -29,6 +29,10 @@ CREATE TRIGGER rev_tracking_update AFTER UPDATE ON tracking BEGIN UPDATE revisio
 CREATE TRIGGER rev_tracking_delete AFTER DELETE ON tracking BEGIN UPDATE revisions SET rev = rev + 1 WHERE topic = 'history'; END;
 INSERT INTO settings_meta (name, value) VALUES ('tracking_seeded', 0)`
 
+// trackingCheck: the rows the tracker was never asked about (5.29.2's seeding left them
+// pending 0) get PendingCheck, so the next read of the manga sends them.
+const trackingCheck = `UPDATE tracking SET pending = 8 WHERE pending = 0`
+
 // trackingPending: pending is what the tracker doesn't have yet (Pending bits).
 // tracking_sources are the rows of a provider's manga outside the library: once the source
 // joins the library (a download, a move, an added source) they move to its library manga,
@@ -103,7 +107,14 @@ const (
 	PendingProgress
 	// PendingStarted is a start date typed in: set exactly.
 	PendingStarted
+	// PendingCheck is a row the tracker was never asked about (the upgrade's, from the read
+	// history): the next read of the manga sends it (as PendingRead) even when the chapter
+	// isn't past the progress. Alone it isn't sent.
+	PendingCheck
 )
+
+// sendable are the Pending bits sent on their own.
+const sendable = PendingRead | PendingProgress | PendingStarted
 
 // Track is a manga tracked on a tracker.
 type Track struct {
@@ -135,7 +146,7 @@ func (t Tracking) List(key TrackKey) ([]Track, error) {
 
 // PendingRows are the user's rows the trackers don't have yet.
 func (t Tracking) PendingRows() ([]Track, error) {
-	list, err := queryAll(t.DB, scanTrack, trackSelect+`WHERE user = ? AND pending != 0 ORDER BY source, manga, provider, manga_id`, t.User)
+	list, err := queryAll(t.DB, scanTrack, trackSelect+`WHERE user = ? AND pending & ? != 0 ORDER BY source, manga, provider, manga_id`, t.User, sendable)
 	if err != nil {
 		return nil, fmt.Errorf("pending tracking: %w", err)
 	}
@@ -242,7 +253,7 @@ func (t Tracking) Read(key TrackKey, chapter float32, today string, sources ...m
 				continue
 			}
 			c := TrackRead{Track: tr, Progressed: read > tr.Progress, StartedNow: tr.Started == ""}
-			if !c.Progressed && !c.StartedNow {
+			if !c.Progressed && !c.StartedNow && tr.Pending&PendingCheck == 0 {
 				continue
 			}
 			c.Progress = max(read, tr.Progress)
@@ -354,8 +365,8 @@ func (s Storage) SeedTracking(sources []metadata.IDCode) (int, error) {
 		for _, sd := range seeds {
 			started := time.Unix(sd.first, 0).Format(time.DateOnly)
 			for _, src := range linked[sd.manga] {
-				res, err := tx.Exec(`INSERT OR IGNORE INTO tracking (user, manga, source, started, progress, updated) VALUES (?, ?, ?, ?, ?, ?)`,
-					sd.user, sd.manga, src, started, sd.progress, now)
+				res, err := tx.Exec(`INSERT OR IGNORE INTO tracking (user, manga, source, started, progress, pending, updated) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+					sd.user, sd.manga, src, started, sd.progress, PendingCheck, now)
 				if err != nil {
 					return err
 				}

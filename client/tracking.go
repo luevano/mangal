@@ -384,7 +384,7 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 			row, isNew = r, false
 		}
 	}
-	if isNew {
+	if isNew || row.Pending&storage.PendingCheck != 0 {
 		row.Pending |= storage.PendingRead
 		if progress == nil {
 			if row.Progress, err = st.History().Of(user).Suggestion(key); err != nil {

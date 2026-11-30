@@ -144,7 +144,7 @@ func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote boo
 		}
 		for _, r := range rows {
 			if r.Source == src.Code {
-				tr.Tracked, tr.Started, tr.Progress, tr.Pending, tr.Updated = true, r.Started, r.Progress, r.Pending != 0, r.Updated
+				tr.Tracked, tr.Started, tr.Progress, tr.Pending, tr.Updated = true, r.Started, r.Progress, r.Pending&^storage.PendingCheck != 0, r.Updated
 			}
 		}
 		if remote && tr.Enabled && tr.Account != "" && tr.ID != "" {

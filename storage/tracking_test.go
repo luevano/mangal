@@ -111,6 +111,17 @@ func TestSeedTracking(t *testing.T) {
 	if list, _ := st.Tracking().Of("david").List(TrackKey{Manga: monster.ID}); len(list) != 0 {
 		t.Errorf("monster %+v", list)
 	}
+	// never asked about: not sent alone, a read of a chapter it has already sends it
+	tracking := st.Tracking().Of("david")
+	if rows, err := tracking.PendingRows(); err != nil || len(rows) != 0 {
+		t.Errorf("pending after seeding %+v %v", rows, err)
+	}
+	if changed, err := tracking.Read(TrackKey{Manga: berserk.ID}, 12, "2026-11-30"); err != nil || len(changed) != 1 || changed[0].Progressed || changed[0].Progress != 12 {
+		t.Errorf("read %+v %v", changed, err)
+	}
+	if rows, _ := tracking.PendingRows(); len(rows) != 1 || rows[0].Pending&PendingRead == 0 {
+		t.Errorf("pending after the read %+v", rows)
+	}
 	// once
 	if err := st.Tracking().Of("david").Remove(TrackKey{Manga: berserk.ID}, metadata.IDCodeAnilist); err != nil {
 		t.Fatal(err)
