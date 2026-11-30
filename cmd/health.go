@@ -71,7 +71,9 @@ rest up; "--only L5" lists them), the trash (L6), mangas whose providers are all
 id of the provider's old site (L10, as W13), current sources their provider doesn't have
 any more (L11, --network: each looked up by id, a pause of jobs.delay_min to jobs.delay_max
 between them, not the providers off in jobs.sources.providers; "mangal serve" runs it on its
-own every health.source_check_interval).
+own every health.source_check_interval), chapter records to fill in (L12: a provider manga
+missing though the manga has a source, content hashes, page formats; "library upgrade"),
+history of a provider manga the library has under its new provider id (L13: "migrate").
 Global: expired logins, Lua providers that didn't load, notifications without a Discord
 webhook (A1); the providers the library and the watches use, each asked for one of its
 mangas (A2, --network: answered, Cloudflare challenge, site down, rate limited, account;

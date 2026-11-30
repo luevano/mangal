@@ -216,3 +216,25 @@ WHERE ?1 = 0 OR m.id = ?1 ORDER BY m.id, `+currentFirst, manga)
 
 // fillLinks0 (5.30.0): every library manga gets its sources' metadata ids it lacks.
 func fillLinks0(tx *sql.Tx) error { return fillLinks(tx, 0) }
+
+// Unattached is a provider manga outside the library with history (reads, reader
+// positions, tracking): its own while the library doesn't have it.
+type Unattached struct {
+	Provider, MangaID string
+	Rows              int
+}
+
+// Unattached are the provider mangas outside the library with history.
+func (l Library) Unattached() ([]Unattached, error) {
+	list, err := queryAll(l.DB, func(rows *sql.Rows) (Unattached, error) {
+		var u Unattached
+		return u, rows.Scan(&u.Provider, &u.MangaID, &u.Rows)
+	}, `SELECT provider, manga_id, count(*) FROM (
+	SELECT provider, manga_id FROM reads WHERE library_manga IS NULL
+	UNION ALL SELECT provider, manga_id FROM reader_positions WHERE library_manga IS NULL
+	UNION ALL SELECT provider, manga_id FROM tracking_sources) GROUP BY provider, manga_id ORDER BY provider, manga_id`)
+	if err != nil {
+		return nil, fmt.Errorf("history outside the library: %w", err)
+	}
+	return list, nil
+}

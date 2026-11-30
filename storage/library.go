@@ -239,6 +239,12 @@ func rememberDir(tx *sql.Tx, parent, name string, info libmangal.MangaDirInfo) e
 // downloaded from last (Source.Current).
 const currentFirst = `max(s.moved, coalesce((SELECT max(x.downloaded) FROM downloads x WHERE x.provider = s.provider AND x.manga_id = s.manga_id), 0)) DESC, s.provider`
 
+// FillOrigins gives the downloads of the library manga recorded without a provider manga
+// its source's (see fillOrigins).
+func (l Library) FillOrigins(manga int64) error {
+	return l.DB.InTx(func(tx *sql.Tx) error { return fillOrigins(tx, manga) })
+}
+
 // fillOrigins0 (5.30.0): the downloads of an adopted folder that got a source later
 // (BackfillSources, a watch, a move) get its provider manga.
 func fillOrigins0(tx *sql.Tx) error { return fillOrigins(tx, 0) }

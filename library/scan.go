@@ -18,6 +18,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/library/pages"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/meta"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/afero"
 )
@@ -34,6 +35,10 @@ type ScanResult struct {
 	Unrecognized []string
 	// Sources are the sources found for mangas without any (Library.BackfillSources).
 	Sources storage.Backfill
+	// Hashed are the recorded files whose content hash was read (new, or changed size or
+	// time); Changed the ones whose content changed since it was last read.
+	Hashed  int
+	Changed []string
 }
 
 func (r *ScanResult) add(o ScanResult) {
@@ -44,6 +49,8 @@ func (r *ScanResult) add(o ScanResult) {
 	r.New += o.New
 	r.Missing = append(r.Missing, o.Missing...)
 	r.Unrecognized = append(r.Unrecognized, o.Unrecognized...)
+	r.Hashed += o.Hashed
+	r.Changed = append(r.Changed, o.Changed...)
 }
 
 // Scanner reconciles the library with the files: the files are the truth.
@@ -134,6 +141,9 @@ func (s Scanner) scanManga(m storage.Manga, root string, providerDirs bool, mark
 		report(onProgress, Progress{Phase: "checking the recorded chapters", Done: i + 1, Total: len(recorded), Item: m.Title})
 		info, err := s.FS.Stat(dl.Path)
 		if err == nil {
+			if err := s.refreshHash(dl, &res); err != nil {
+				return res, err
+			}
 			if err := s.refreshPageFormat(dl, dl.Path, info.ModTime()); err != nil {
 				return res, err
 			}
@@ -185,6 +195,11 @@ func (s Scanner) scanManga(m storage.Manga, root string, providerDirs bool, mark
 			Chapter: f.number, ChapterTitle: f.title, ChapterURL: f.url,
 			Format: f.format.String(), Pages: f.pages, Downloaded: f.modTime,
 			PageFormat: s.pageFormat(f.path), PageFormatMTime: f.modTime.Unix(),
+			Writer: meta.AppName + " " + meta.Version, Recorded: storage.RecordedScan,
+		}
+		if h, err := HashFile(s.FS, f.path); err == nil {
+			dl.Hash, dl.Size, dl.MTime = h.Hash, h.Size, h.MTime
+			res.Hashed++
 		}
 		// its Notes line says where it's from (a fill: another provider's manga)
 		if o := f.origin; o.Provider != "" {
@@ -200,6 +215,33 @@ func (s Scanner) scanManga(m storage.Manga, root string, providerDirs bool, mark
 		res.Added++
 	}
 	return res, nil
+}
+
+// refreshHash reads the content hash of the recorded chapter file when it has none, or
+// its size or time changed: a changed content is marked (Download.Changed) and its pages
+// read again.
+func (s Scanner) refreshHash(dl storage.Download, res *ScanResult) error {
+	now, _, err := StatFile(s.FS, dl.Path)
+	if err != nil {
+		return err
+	}
+	if (FileHash{Hash: dl.Hash, Size: dl.Size, MTime: dl.MTime}).Same(now.Size, now.MTime) {
+		return nil
+	}
+	h, err := HashFile(s.FS, dl.Path)
+	if err != nil {
+		return err
+	}
+	res.Hashed++
+	var changed time.Time
+	if dl.Hash != "" && dl.Hash != h.Hash {
+		changed = time.Now()
+		res.Changed = append(res.Changed, dl.Path)
+		if err := s.Library.SetPageFormat(dl.Path, s.pageFormat(dl.Path), h.MTime); err != nil {
+			return err
+		}
+	}
+	return s.Library.SetHash(dl.Path, h.Hash, h.Size, h.MTime, changed)
 }
 
 // refreshPageFormat reads what the pages of the recorded chapter at path are, if it

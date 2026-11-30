@@ -386,3 +386,8 @@ func (b remoteBindings) OfManga(ctx context.Context, id int64) ([]storage.Bindin
 	d, err := remoteLibrary(b).detail(ctx, id)
 	return d.Bindings, err
 }
+
+// TODO: a server endpoint for the upgrade (plan and apply on the server's machine)
+func (l remoteLibrary) Upgrade(context.Context, core.UpgradeReq) (library.UpgradePlan, error) {
+	return library.UpgradePlan{}, unsupported("upgrading the chapters' metadata")
+}

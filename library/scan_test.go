@@ -501,3 +501,42 @@ func TestScanReadsMarkerIDs(t *testing.T) {
 		t.Errorf("ids %+v, want the Kitsu id added, the AniList one kept", m.MetadataIDs)
 	}
 }
+
+// a scan hashes the recorded files once, again only when they change, and marks a changed
+// content
+func TestScanHashes(t *testing.T) {
+	root := t.TempDir()
+	library := newLibrary(t)
+	scanner := Scanner{FS: afero.NewOsFs(), Library: library}
+	path := filepath.Join(root, "Berserk", "[0001.0] One.cbz")
+	touch(t, path)
+	record(t, library, root, "Berserk", "[0001.0] One.cbz", 1, "p")
+	m, _, _ := library.MangaByFolder(root, "Berserk")
+	scan := func() ScanResult {
+		t.Helper()
+		res, err := scanner.ScanManga(m, root, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	if res := scan(); res.Hashed != 1 || len(res.Changed) != 0 {
+		t.Fatalf("first %+v", res)
+	}
+	d, _ := library.Downloads(m.ID)
+	if d[0].Hash == "" || d[0].Size != 1 {
+		t.Fatalf("hash %+v", d[0])
+	}
+	if res := scan(); res.Hashed != 0 {
+		t.Errorf("unchanged hashed again %+v", res)
+	}
+	if err := os.WriteFile(path, []byte("yy"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if res := scan(); res.Hashed != 1 || len(res.Changed) != 1 {
+		t.Errorf("changed %+v", res)
+	}
+	if d, _ := library.Downloads(m.ID); d[0].Changed.IsZero() || d[0].Size != 2 {
+		t.Errorf("changed %+v", d[0])
+	}
+}

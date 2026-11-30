@@ -38,7 +38,45 @@ type Download struct {
 	// scan only reads it again when that changes.
 	PageFormat      string
 	PageFormatMTime int64
+
+	// Writer is the app and version that recorded it ("mangal 5.30.0"; "mangal <5.30.0"
+	// for the ones recorded before), Recorded how: RecordedDownload (written by Writer) or
+	// RecordedScan (a file found, adopted), "" when unknown (before 5.30.0).
+	Writer   string
+	Recorded string
+	// MetaSchema is the chapter metadata schema its files were written with (ChapterSchema
+	// then), 0 for before it was recorded.
+	MetaSchema int
+	// Hash is the file's content hash (sha256, hex; a directory's: of its files in order),
+	// empty until a scan (or the download) reads it; Size and MTime are the file's when
+	// hashed, Changed when a scan found its content changed since.
+	Hash    string
+	Size    int64
+	MTime   int64
+	Changed time.Time
 }
+
+// ChapterSchema is the chapter metadata schema mangal writes and records now: it goes up
+// whenever a chapter's files or rows get a field (or a field changes meaning), so an
+// upgrade knows what an older chapter lacks (library.Upgrade). 1 (5.30.0): the download
+// rows' provider manga, content hash, writer.
+const ChapterSchema = 1
+
+// How a download was recorded (Download.Recorded).
+const (
+	RecordedDownload = "download"
+	RecordedScan     = "scan"
+)
+
+// downloadRecord (5.30.0): who recorded each download and how, its content hash.
+const downloadRecord = `ALTER TABLE downloads ADD COLUMN writer TEXT NOT NULL DEFAULT '';
+ALTER TABLE downloads ADD COLUMN recorded TEXT NOT NULL DEFAULT '';
+ALTER TABLE downloads ADD COLUMN meta_schema INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE downloads ADD COLUMN hash TEXT NOT NULL DEFAULT '';
+ALTER TABLE downloads ADD COLUMN size INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE downloads ADD COLUMN mtime INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE downloads ADD COLUMN changed INTEGER NOT NULL DEFAULT 0;
+UPDATE downloads SET writer = 'mangal <5.30.0'`
 
 // downloadTitles (migration 24): where a download's title is from, when not its provider.
 const downloadTitles = `ALTER TABLE downloads ADD COLUMN title_provider TEXT NOT NULL DEFAULT '';
@@ -51,16 +89,18 @@ ALTER TABLE downloads ADD COLUMN page_format_mtime INTEGER NOT NULL DEFAULT 0`
 
 func recordDownload(tx *sql.Tx, dl Download) error {
 	_, err := tx.Exec(`INSERT INTO downloads (path, chapter_id, provider, manga_id, manga_title, volume, chapter, chapter_title, chapter_url, format, pages, downloaded,
-	title_provider, title_manga_id, title_changed, page_format, page_format_mtime)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	title_provider, title_manga_id, title_changed, page_format, page_format_mtime, writer, recorded, meta_schema, hash, size, mtime, changed)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (path) DO UPDATE SET chapter_id = excluded.chapter_id, provider = excluded.provider, manga_id = excluded.manga_id,
 	manga_title = excluded.manga_title, volume = excluded.volume, chapter = excluded.chapter, chapter_title = excluded.chapter_title,
 	chapter_url = excluded.chapter_url, format = excluded.format,
 	pages = CASE excluded.pages WHEN 0 THEN pages ELSE excluded.pages END, downloaded = excluded.downloaded,
 	title_provider = excluded.title_provider, title_manga_id = excluded.title_manga_id, title_changed = excluded.title_changed,
-	page_format = excluded.page_format, page_format_mtime = excluded.page_format_mtime`,
+	page_format = excluded.page_format, page_format_mtime = excluded.page_format_mtime, writer = excluded.writer, recorded = excluded.recorded,
+	meta_schema = excluded.meta_schema, hash = excluded.hash, size = excluded.size, mtime = excluded.mtime, changed = excluded.changed`,
 		dl.Path, dl.ChapterID, dl.Provider, dl.MangaID, dl.MangaTitle, dl.Volume, dl.Chapter, dl.ChapterTitle, dl.ChapterURL,
-		dl.Format, dl.Pages, dl.Downloaded.Unix(), dl.TitleProvider, dl.TitleMangaID, unix(dl.TitleChanged), dl.PageFormat, dl.PageFormatMTime)
+		dl.Format, dl.Pages, dl.Downloaded.Unix(), dl.TitleProvider, dl.TitleMangaID, unix(dl.TitleChanged), dl.PageFormat, dl.PageFormatMTime,
+		dl.Writer, dl.Recorded, dl.MetaSchema, dl.Hash, dl.Size, dl.MTime, unix(dl.Changed))
 	return err
 }
 
@@ -68,6 +108,16 @@ ON CONFLICT (path) DO UPDATE SET chapter_id = excluded.chapter_id, provider = ex
 func (l Library) SetPageFormat(path, format string, mtime int64) error {
 	if _, err := l.DB.Exec(`UPDATE downloads SET page_format = ?, page_format_mtime = ? WHERE path = ?`, format, mtime, path); err != nil {
 		return fmt.Errorf("page format of %s: %w", path, err)
+	}
+	return nil
+}
+
+// SetHash records the content hash of a chapter file with its size and modification time
+// then; changed marks its content changed since it was last hashed.
+func (l Library) SetHash(path, hash string, size, mtime int64, changed time.Time) error {
+	if _, err := l.DB.Exec(`UPDATE downloads SET hash = ?, size = ?, mtime = ?, changed = CASE WHEN ? = 0 THEN changed ELSE ? END WHERE path = ?`,
+		hash, size, mtime, unix(changed), unix(changed), path); err != nil {
+		return fmt.Errorf("hash of %s: %w", path, err)
 	}
 	return nil
 }
@@ -82,13 +132,15 @@ ORDER BY d.manga_title, d.provider, d.manga_id, d.volume, d.chapter, d.format`, 
 func queryDownloads(db *DB, where string, args ...any) ([]Download, error) {
 	downloads, err := queryAll(db, func(rows *sql.Rows) (Download, error) {
 		var dl Download
-		var downloaded, titleChanged int64
+		var downloaded, titleChanged, changed int64
 		err := rows.Scan(&dl.Path, &dl.ChapterID, &dl.Provider, &dl.MangaID, &dl.MangaTitle, &dl.Volume, &dl.Chapter,
-			&dl.ChapterTitle, &dl.ChapterURL, &dl.Format, &dl.Pages, &downloaded, &dl.TitleProvider, &dl.TitleMangaID, &titleChanged, &dl.PageFormat, &dl.PageFormatMTime)
-		dl.Downloaded, dl.TitleChanged = time.Unix(downloaded, 0), fromUnix(titleChanged)
+			&dl.ChapterTitle, &dl.ChapterURL, &dl.Format, &dl.Pages, &downloaded, &dl.TitleProvider, &dl.TitleMangaID, &titleChanged, &dl.PageFormat, &dl.PageFormatMTime,
+			&dl.Writer, &dl.Recorded, &dl.MetaSchema, &dl.Hash, &dl.Size, &dl.MTime, &changed)
+		dl.Downloaded, dl.TitleChanged, dl.Changed = time.Unix(downloaded, 0), fromUnix(titleChanged), fromUnix(changed)
 		return dl, err
 	}, `SELECT d.path, coalesce(d.chapter_id, 0), d.provider, d.manga_id, d.manga_title, d.volume, d.chapter,
-	d.chapter_title, d.chapter_url, d.format, d.pages, d.downloaded, d.title_provider, d.title_manga_id, d.title_changed, d.page_format, d.page_format_mtime
+	d.chapter_title, d.chapter_url, d.format, d.pages, d.downloaded, d.title_provider, d.title_manga_id, d.title_changed, d.page_format, d.page_format_mtime,
+	d.writer, d.recorded, d.meta_schema, d.hash, d.size, d.mtime, d.changed
 FROM downloads d LEFT JOIN library_chapters c ON c.id = d.chapter_id `+where, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list downloads: %w", err)

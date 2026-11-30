@@ -200,6 +200,10 @@
       ]
     },
     {
+      "name": "chapter metadata upgrade",
+      "not_applicable": "the CLI for now (health points to it)"
+    },
+    {
       "name": "source urls",
       "web": [
         "library-manga"

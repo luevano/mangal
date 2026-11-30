@@ -53,6 +53,8 @@ var checks = []check{
 	{id: "L9", category: Library, needs: []part{partLibrary, partFS}, run: checkUntracked},
 	{id: "L10", category: Library, needs: []part{partLibrary}, wants: []part{partWatches}, run: checkOldSiteSources},
 	{id: "L11", category: Library, needs: []part{partLibrary, partSources}, wants: []part{partWatches}, run: checkSourceGone, network: true},
+	{id: "L12", category: Library, needs: []part{partLibrary}, run: checkChapterRecords},
+	{id: "L13", category: Library, needs: []part{partLibrary}, run: checkUnattached},
 	{id: "A1", category: Global, needs: []part{partAccounts}, wants: []part{partWatches}, run: checkAccounts},
 	{id: "A2", category: Global, needs: []part{partLibrary, partProbes}, wants: []part{partWatches}, run: checkProviders, network: true},
 	{id: "A3", category: Global, needs: []part{partConfig}, run: checkConfig},
@@ -1011,6 +1013,52 @@ func checkOldIDs(s *snapshot) []Finding {
 				Note:     "lists what moves to the new id, --apply moves it (moved watches need a re-link)",
 				TUI:      "home: migrate",
 			}})
+	}
+	return out
+}
+
+// L12: what the library's chapters lack of what mangal records of a chapter now (library
+// upgrade), one summary: a chapter without a provider manga though its manga has a source
+// is a warning (nothing should leave one), the rest info.
+func checkChapterRecords(s *snapshot) []Finding {
+	plan := s.upgrade
+	if len(plan.Kinds) == 0 {
+		return nil
+	}
+	f := Finding{Severity: Info, Subject: Subject{Kind: "library", Name: "library"},
+		Fix: Fix{Commands: []string{"mangal library upgrade"}, Note: "plans it (by kind, then per manga, --chapters for each chapter), --apply fills it in"}}
+	var parts []string
+	for _, k := range plan.Kinds {
+		if k.Kind == library.UpgradeOrigin {
+			f.Severity = Warning
+		}
+		parts = append(parts, fmt.Sprintf("%s: %s", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters")))
+		f.Details = append(f.Details, fmt.Sprintf("%s: %s in %s", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters"), stringutil.Quantify(k.Mangas, "manga", "mangas")))
+	}
+	if plan.Unfillable != 0 {
+		f.Details = append(f.Details, fmt.Sprintf("%s of mangas without a source have no provider manga (link one to give it them: library move, watch add)",
+			stringutil.Quantify(plan.Unfillable, "chapter", "chapters")))
+	}
+	f.Message = "chapter records to fill in: " + strings.Join(parts, "; ")
+	return []Finding{f}
+}
+
+// L13: history (reads, reader positions, tracking) of a provider manga the library has
+// under another provider id: it's the library manga's once the old id is migrated.
+func checkUnattached(s *snapshot) []Finding {
+	var out []Finding
+	for _, u := range s.unattached {
+		key, err := s.resolve(s.providerInfo(u.Provider), u.MangaID)
+		if err != nil || key.Manga == 0 {
+			continue
+		}
+		title := fmt.Sprintf("library manga %d", key.Manga)
+		if i := slices.IndexFunc(s.mangas, func(m storage.Manga) bool { return m.ID == key.Manga }); i >= 0 {
+			title = s.mangas[i].Title
+		}
+		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "provider manga", Name: u.Provider + " " + u.MangaID},
+			Message: fmt.Sprintf("%s of history under %s %q, the library's %s under its new provider id", stringutil.Quantify(u.Rows, "row", "rows"), u.Provider, u.MangaID, title),
+			Fix:     Fix{Commands: []string{"mangal migrate"}, Note: "moves the old provider ids' data (the history joins the library manga)", TUI: "home: migrate"}})
 	}
 	return out
 }

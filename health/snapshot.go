@@ -40,6 +40,11 @@ type snapshot struct {
 	picks []storage.LinkPick
 	// hosts are the sites of the downloads' chapter URLs by provider and manga id
 	hosts map[[2]string][]string
+	// upgrade is what the chapters lack (library upgrade), unattached the provider mangas
+	// outside the library with history, resolve the library's resolver
+	upgrade    library.UpgradePlan
+	unattached []storage.Unattached
+	resolve    func(libmangal.ProviderInfo, string) (storage.TrackKey, error)
 
 	watches       []watch.Watch
 	watchesLoaded bool
@@ -100,6 +105,13 @@ func (s *snapshot) loadLibrary(lib storage.Library) error {
 	if s.hosts, err = lib.ChapterHosts(); err != nil {
 		return err
 	}
+	if s.upgrade, err = library.PlanUpgrade(lib, s.mangas); err != nil {
+		return err
+	}
+	if s.unattached, err = lib.Unattached(); err != nil {
+		return err
+	}
+	s.resolve = lib.Resolve
 	for _, b := range s.allBindings {
 		k := [2]string{b.Provider, b.MangaID}
 		s.bindings[k] = append(s.bindings[k], b)

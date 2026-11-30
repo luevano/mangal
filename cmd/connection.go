@@ -505,9 +505,10 @@ var commandClass = map[string]string{
 // serverRefuses are the commands that can't run on a server, with why: never on this machine
 // while the user believes they're on the server.
 var serverRefuses = map[string]string{
-	"notify webhook": "a webhook is a secret and secrets aren't sent over HTTP: set it on the server's machine",
-	"providers add":  "it installs code on the server's machine, that's a terminal's job there",
-	"providers rm":   "it removes code from the server's machine, that's a terminal's job there",
+	"library upgrade": "it reads the library's files: run it on the server's machine (no API for it yet)",
+	"notify webhook":  "a webhook is a secret and secrets aren't sent over HTTP: set it on the server's machine",
+	"providers add":   "it installs code on the server's machine, that's a terminal's job there",
+	"providers rm":    "it removes code from the server's machine, that's a terminal's job there",
 }
 
 // requestFlags are the flags of server settings a command sends with its request on a
