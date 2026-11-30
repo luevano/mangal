@@ -1,16 +1,18 @@
 import client, { ok } from '@/api/client'
 import type { MarkReadsResult as Result } from '@/api/schemas'
+import { loadIncognito } from '@/reader/reader'
 
 // the manga whose chapters are marked: a library manga, or a provider's manga
 export type MarkTarget = { library_manga: number } | { provider: string; manga_id: string }
 
 // markReads marks the chapters the selector picks ("-12": every one up to 12) read, or
-// unread, in the user's read history; sync false doesn't count it on the trackers.
+// unread, in the user's read history; sync false doesn't count it on the trackers, nor does
+// the reader's incognito (mangal's own history only).
 export function markReads(
   target: MarkTarget,
   chapters: string,
   unread = false,
-  sync = true
+  sync = !loadIncognito()
 ): Promise<Result> {
   return ok(client.POST('/v1/history/mark', { body: { ...target, chapters, unread, sync } }))
 }
