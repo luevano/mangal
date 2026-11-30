@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -79,13 +80,17 @@ func (s *state) askDownload(hovered *item) tea.Cmd {
 }
 
 func (s *state) askRead(ctx context.Context, hovered *item) tea.Cmd {
-	if base.Busy(ctx) {
-		return base.Notify(busyNotice)
-	}
 	if len(s.selected) > 1 {
 		return base.Notify("Can't open for reading more than 1 chapter")
 	}
-	i := s.target(hovered)
+	return s.readItem(ctx, s.target(hovered))
+}
+
+// readItem opens the chapter, downloaded first for reading when it isn't.
+func (s *state) readItem(ctx context.Context, i *item) tea.Cmd {
+	if base.Busy(ctx) {
+		return base.Notify(busyNotice)
+	}
 	if reason := i.unavailable(); reason != "" {
 		return base.Notify("Chapter unavailable: " + reason)
 	}
@@ -343,4 +348,70 @@ func openURLCmd(chapter mangadata.Chapter) tea.Cmd {
 func webURL(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+// markedMsg is a mark done.
+type markedMsg struct {
+	marked core.MarkedRead
+	unread bool
+}
+
+// markCmd marks the toggled chapters, else the hovered one, read or unread in the read
+// history; upTo marks every chapter of the manga numbered up to the toggled (or hovered)
+// one read.
+func (s *state) markCmd(ctx context.Context, hovered *item, unread, upTo bool) tea.Cmd {
+	sel := s.markSelector(hovered, upTo)
+	if sel == "" {
+		return base.Notify("Mark read up to one chapter: toggle one, or none")
+	}
+	req := core.MarkReadReq{Provider: s.client.Info().ID, MangaID: s.manga.Info().ID, Chapters: sel, Unread: unread}
+	return base.Load(ctx, "Marking chapters "+sel, func(ctx context.Context) (markedMsg, error) {
+		svc, err := base.Services()
+		if err != nil {
+			return markedMsg{}, err
+		}
+		m, err := svc.History.Mark(ctx, req)
+		return markedMsg{marked: m, unread: unread}, err
+	}, func(m markedMsg) tea.Msg { return m })
+}
+
+// markSelector is the chapter selector of markCmd, "" for up to several chapters.
+func (s *state) markSelector(hovered *item, upTo bool) string {
+	switch {
+	case upTo && len(s.selected) > 1:
+		return ""
+	case upTo:
+		return "-" + stringutil.FormatFloat32(s.target(hovered).chapter.Info().Number)
+	case len(s.selected) == 0:
+		return stringutil.FormatFloat32(hovered.chapter.Info().Number)
+	}
+	numbers := make([]float32, 0, len(s.selected))
+	for i := range s.selected {
+		numbers = append(numbers, i.chapter.Info().Number)
+	}
+	slices.Sort(numbers)
+	numbers = slices.Compact(numbers)
+	list := make([]string, len(numbers))
+	for i, n := range numbers {
+		list[i] = stringutil.FormatFloat32(n)
+	}
+	return strings.Join(list, ",")
+}
+
+func (s *state) onMarked(ctx context.Context, msg markedMsg) tea.Cmd {
+	s.unselectAll()
+	verb := "read"
+	if msg.unread {
+		verb = "unread"
+	}
+	m := msg.marked
+	note := fmt.Sprintf("Marked %s %s", stringutil.Quantify(m.Changed, "chapter", "chapters"), verb)
+	if len(m.Synced) != 0 {
+		note += ", sent to " + strings.Join(m.Synced, ", ")
+	}
+	notify := base.Notify(note)
+	if m.Error != "" {
+		notify = base.NotifyWarning(note + "; " + m.Error)
+	}
+	return tea.Batch(s.refresh(ctx, false), notify)
 }

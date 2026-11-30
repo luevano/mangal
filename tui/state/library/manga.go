@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
@@ -61,12 +62,18 @@ type mangaState struct {
 	bindings []storage.Binding
 	// tracking is the user's tracking of it, nil until loaded
 	tracking []core.Track
-	size     base.Size
+	// next is the chapter to continue reading with, nil when every one is read
+	next *downloadItem
+	size base.Size
 
-	open, openURL, scan, delete, watch, itsWatch, links, hold, retitle, track key.Binding
+	open, openURL, scan, delete, watch, itsWatch, links, hold, retitle, track, continueReading key.Binding
 }
 
-type downloadsMsg []_list.Item
+// downloadsMsg are the manga's chapters and the one to continue with, nil if none.
+type downloadsMsg struct {
+	items []_list.Item
+	next  *downloadItem
+}
 
 type mangaWatchesMsg []watch.Watch
 
@@ -91,6 +98,8 @@ func newMangaState(manga storage.Manga) *mangaState {
 		hold:     base.KeyHold,
 		retitle:  base.KeyRetitle,
 		track:    base.KeyTracking,
+		// continueReading opens it and marks it read
+		continueReading: base.KeyContinue,
 	}
 	s.Screen = list.NewScreen(list.New(2, 1, "chapter", "chapters", []*downloadItem{}, func(i *downloadItem) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = newDialog()
@@ -101,7 +110,7 @@ func newMangaState(manga storage.Manga) *mangaState {
 func (s *mangaState) key() storage.TrackKey { return storage.TrackKey{Manga: s.manga.ID} }
 
 func (s *mangaState) keyMap() help.KeyMap {
-	return util.KeyMap{Short: []key.Binding{s.open, s.openURL, s.scan, s.delete, s.watch, s.itsWatch, s.links, s.hold, s.retitle, s.track}}
+	return util.KeyMap{Short: []key.Binding{s.open, s.continueReading, s.openURL, s.scan, s.delete, s.watch, s.itsWatch, s.links, s.hold, s.retitle, s.track}}
 }
 
 // watchesCmd loads the manga's watches.
@@ -168,6 +177,9 @@ func (s *mangaState) header() string {
 	if t := tracking.Line(s.tracking, s.track.Help().Key); t != "" {
 		lines = append(lines, t)
 	}
+	if s.next != nil {
+		lines = append(lines, "continue: "+s.next.Title()+" ("+s.continueReading.Help().Key+" reads it)")
+	}
 	return strings.Join(lines, "\n")
 }
 
@@ -209,22 +221,37 @@ func formatBindings(bindings []storage.Binding) string {
 }
 
 func (s *mangaState) reload(ctx context.Context) tea.Cmd {
-	id := s.manga.ID
+	id, sources := s.manga.ID, s.manga.Sources
 	return base.Load(ctx, "", func(ctx context.Context) (downloadsMsg, error) {
-		lib, err := base.Library()
+		svc, err := base.Services()
 		if err != nil {
-			return nil, err
+			return downloadsMsg{}, err
 		}
-		downloads, err := lib.Downloads(ctx, id)
+		downloads, err := svc.Library.Downloads(ctx, id)
 		if err != nil {
-			return nil, err
+			return downloadsMsg{}, err
 		}
-		items := make([]_list.Item, len(downloads))
+		var read []float32
+		for _, src := range sources {
+			reads, err := svc.History.List(ctx, src.Provider, src.MangaID)
+			if err != nil {
+				return downloadsMsg{}, err
+			}
+			for _, r := range reads {
+				read = append(read, r.Chapter)
+			}
+		}
+		var msg downloadsMsg
+		numbers := make([]float32, len(downloads))
 		for i, dl := range downloads {
-			items[i] = &downloadItem{download: dl}
+			msg.items = append(msg.items, &downloadItem{download: dl})
+			numbers[i] = dl.Chapter
 		}
-		return items, nil
-	}, func(items downloadsMsg) tea.Msg { return items })
+		if i := core.NextChapter(numbers, read); i >= 0 {
+			msg.next = msg.items[i].(*downloadItem)
+		}
+		return msg, nil
+	}, func(msg downloadsMsg) tea.Msg { return msg })
 }
 
 // scanCmd reconciles this manga with its folder, the list then shows what's really there.
@@ -278,7 +305,8 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	}
 	switch msg := msg.(type) {
 	case downloadsMsg:
-		return s.List.SetItemsKeep(msg)
+		s.next = msg.next
+		return tea.Batch(s.List.SetItemsKeep(msg.items), s.Resize(s.size))
 	case mangaWatchesMsg:
 		s.watches = msg
 		return s.Resize(s.size)
@@ -350,21 +378,60 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			return nil
 		case key.Matches(msg, s.open):
 			if item, ok := s.List.SelectedItem().(*downloadItem); ok {
-				p := item.download.Path
-				if r := base.CurrentRemote; r != nil {
-					return fetchCmd(ctx, r, s.manga.ID, item)
-				}
-				return func() tea.Msg {
-					if err := open.Start(p); err != nil {
-						return fmt.Errorf("open %s: %w", p, err)
-					}
-					return nil
-				}
+				return s.openCmd(ctx, item)
 			}
+		case key.Matches(msg, s.continueReading):
+			return s.continueCmd(ctx)
 		}
 	}
 	return s.List.Update(msg)
 }
+
+// openCmd opens the chapter's file, the server's fetched first.
+func (s *mangaState) openCmd(ctx context.Context, item *downloadItem) tea.Cmd {
+	if r := base.CurrentRemote; r != nil {
+		return fetchCmd(ctx, r, s.manga.ID, item)
+	}
+	p := item.download.Path
+	return func() tea.Msg {
+		if err := openFile(p); err != nil {
+			return fmt.Errorf("open %s: %w", p, err)
+		}
+		return nil
+	}
+}
+
+// continueCmd opens the chapter to continue with and marks it read (opening a file
+// records no read), not in incognito.
+func (s *mangaState) continueCmd(ctx context.Context) tea.Cmd {
+	item := s.next
+	if item == nil {
+		return base.Notify("Every chapter is read")
+	}
+	for i, li := range s.List.Items() {
+		if li == item {
+			s.List.Select(i)
+		}
+	}
+	if config.Incognito {
+		return s.openCmd(ctx, item)
+	}
+	req := core.MarkReadReq{LibraryManga: s.manga.ID, Chapters: stringutil.FormatFloat32(item.download.Chapter)}
+	return tea.Batch(s.openCmd(ctx, item), base.Load(ctx, "", func(ctx context.Context) (reloadMsg, error) {
+		svc, err := base.Services()
+		if err != nil {
+			return reloadMsg{}, err
+		}
+		m, err := svc.History.Mark(ctx, req)
+		if err == nil && m.Error != "" {
+			return reloadMsg{notify: "read, " + m.Error}, nil
+		}
+		return reloadMsg{}, err
+	}, func(m reloadMsg) tea.Msg { return m }))
+}
+
+// openFile opens a chapter file with the default app. Swapped in tests.
+var openFile = open.Start
 
 // fetchCmd fetches the server's chapter file into the read cache and opens it.
 func fetchCmd(ctx context.Context, r *base.Remote, manga int64, item *downloadItem) tea.Cmd {
@@ -374,7 +441,7 @@ func fetchCmd(ctx context.Context, r *base.Remote, manga int64, item *downloadIt
 		if err != nil {
 			return struct{}{}, err
 		}
-		if err := open.Start(p); err != nil {
+		if err := openFile(p); err != nil {
 			return struct{}{}, fmt.Errorf("open %s: %w", p, err)
 		}
 		return struct{}{}, nil

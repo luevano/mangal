@@ -4,6 +4,9 @@ package chapters
 import (
 	"context"
 	"fmt"
+	"maps"
+	"math"
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -32,6 +35,7 @@ import (
 	"github.com/luevano/mangal/v5/tui/state/watches"
 	"github.com/luevano/mangal/v5/tui/util"
 	"github.com/luevano/mangal/v5/util/afs"
+	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 var _ base.State = (*state)(nil)
@@ -59,6 +63,8 @@ type state struct {
 	// reading is the job downloading readChapter to read, 0 if none
 	reading     int64
 	readChapter mangadata.Chapter
+	// next is the chapter to continue reading with, nil when every one is read
+	next *item
 
 	renderedSep,
 	renderedSubtitleFormats string
@@ -86,7 +92,11 @@ type keyMap struct {
 	toggleGroup,
 	toggleDate,
 	fill,
-	track key.Binding
+	track,
+	markRead,
+	markUnread,
+	markReadUpTo,
+	continueReading key.Binding
 }
 
 // filesMsg is where the chapters are downloaded: in the library by number and format,
@@ -136,6 +146,10 @@ func New(client *libmangal.Client, manga mangadata.Manga, volume mangadata.Volum
 			toggleDate:          base.KeyDate,
 			fill:                base.KeyFill,
 			track:               base.KeyTracking,
+			markRead:            base.KeyMarkRead,
+			markUnread:          base.KeyMarkUnread,
+			markReadUpTo:        base.KeyMarkReadUpTo,
+			continueReading:     base.KeyContinue,
 		},
 	}
 
@@ -169,6 +183,7 @@ func (s *state) keyMap() help.KeyMap {
 	return util.KeyMap{Short: short, Full: [][]key.Binding{
 		short,
 		{k.anilist, k.metadata, k.changeFormat, k.openURL, k.watch, k.jump, k.fill, k.track},
+		{k.continueReading, k.markRead, k.markUnread, k.markReadUpTo},
 		{k.selectAll, k.unselectAll},
 		{k.toggleVolumeNumber, k.toggleChapterNumber, k.toggleGroup, k.toggleDate},
 	}}
@@ -205,6 +220,10 @@ func (s *state) Subtitle() string {
 	if len(s.selected) > 0 {
 		subtitle.WriteString(s.renderedSep)
 		subtitle.WriteString(s.styles.subtitle.Render(fmt.Sprintf("%d selected", len(s.selected))))
+	}
+	if s.next != nil {
+		subtitle.WriteString(s.renderedSep)
+		subtitle.WriteString(s.styles.subtitle.Render("continue: " + stringutil.FormatFloat32(s.next.chapter.Info().Number)))
 	}
 	subtitle.WriteString(s.renderedSubtitleFormats)
 	if len(s.watched) != 0 {
@@ -268,6 +287,8 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		return nil
 	case tuijobs.ChangedMsg:
 		return s.onJobs(ctx, msg)
+	case markedMsg:
+		return s.onMarked(ctx, msg)
 	case readMsg:
 		refresh := s.refresh(ctx, false)
 		if msg.err != nil {
@@ -425,6 +446,18 @@ func (s *state) updateItemKey(ctx context.Context, msg tea.KeyPressMsg) tea.Cmd 
 		return nil
 	case key.Matches(msg, s.keys.read):
 		return s.askRead(ctx, i)
+	case key.Matches(msg, s.keys.continueReading):
+		if s.next == nil {
+			return base.Notify("Every chapter is read")
+		}
+		s.selectItem(s.next)
+		return s.readItem(ctx, s.next)
+	case key.Matches(msg, s.keys.markRead):
+		return s.markCmd(ctx, i, false, false)
+	case key.Matches(msg, s.keys.markUnread):
+		return s.markCmd(ctx, i, true, false)
+	case key.Matches(msg, s.keys.markReadUpTo):
+		return s.markCmd(ctx, i, false, true)
 	case key.Matches(msg, s.keys.download):
 		return s.askDownload(i)
 	case key.Matches(msg, s.keys.openURL):
@@ -502,9 +535,28 @@ func (s *state) refresh(ctx context.Context, scan bool) tea.Cmd {
 func (s *state) setFiles(msg filesMsg) {
 	s.libraryManga = msg.manga
 	readFormat := config.Read.Format.Get()
+	numbers := make([]float32, len(msg.items))
 	for i, it := range msg.items {
 		it.setFiles(msg.downloads[it.chapter.Info().Number], msg.temp[i], readFormat)
 		it.read = msg.read[it.chapter.Info().Number]
+		numbers[i] = it.chapter.Info().Number
+		if it.unavailable() != "" {
+			numbers[i] = float32(math.NaN())
+		}
+	}
+	s.next = nil
+	if i := core.NextChapter(numbers, slices.Collect(maps.Keys(msg.read))); i >= 0 {
+		s.next = msg.items[i]
+	}
+}
+
+// selectItem moves the cursor to the chapter.
+func (s *state) selectItem(it *item) {
+	for i, li := range s.List.Items() {
+		if li == it {
+			s.List.Select(i)
+			return
+		}
 	}
 }
 
@@ -538,7 +590,7 @@ func (s *state) updateSubtitleFormats() {
 func (s *state) updateKeys() {
 	enable := len(s.List.Items()) != 0
 	for _, k := range []*key.Binding{
-		&s.keys.toggle, &s.keys.read, &s.keys.download, &s.keys.openURL, &s.keys.selectAll, &s.keys.unselectAll,
+		&s.keys.toggle, &s.keys.read, &s.keys.download, &s.keys.markRead, &s.keys.markUnread, &s.keys.markReadUpTo, &s.keys.continueReading, &s.keys.openURL, &s.keys.selectAll, &s.keys.unselectAll,
 		&s.keys.toggleVolumeNumber, &s.keys.toggleChapterNumber, &s.keys.toggleGroup, &s.keys.toggleDate,
 	} {
 		k.SetEnabled(enable)

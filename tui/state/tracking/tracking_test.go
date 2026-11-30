@@ -60,3 +60,21 @@ func TestForm(t *testing.T) {
 		t.Errorf("header %q", line)
 	}
 }
+
+// a tracker ahead of the read history offers marking the chapters up to it read
+func TestMarkAhead(t *testing.T) {
+	key := storage.TrackKey{Manga: 3}
+	tracks := []core.Track{
+		{Tracker: "anilist", Name: "AniList", Suggestion: 12, Remote: &core.TrackerEntry{Found: true, Progress: 14}},
+		{Tracker: "kitsu", Name: "Kitsu", Suggestion: 12, Remote: &core.TrackerEntry{Found: true, Progress: 20}},
+	}
+	s := newState(key, "Berserk", tracks)
+	if s.markAhead == nil || s.ahead != 20 || !strings.Contains(s.View(), "Mark 1–20 read") {
+		t.Errorf("mark ahead %d:\n%s", s.ahead, s.View())
+	}
+	tracks[1].Remote.Progress = 5
+	tracks[0].Remote = nil
+	if s := newState(key, "Berserk", tracks); s.markAhead != nil {
+		t.Error("none ahead, offered")
+	}
+}

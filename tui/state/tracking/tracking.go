@@ -33,6 +33,10 @@ type state struct {
 	// on, started and read are each tracker's fields
 	on, started, read []*huhform.Field
 	send              *huhform.Field
+	// markAhead marks the chapters up to ahead read here, nil when no tracker is ahead of
+	// the read history
+	markAhead *huhform.Field
+	ahead     int
 }
 
 // Msg is a manga's tracking loaded by Load, nil when it can't be told.
@@ -119,7 +123,19 @@ func newState(key storage.TrackKey, title string, tracks []core.Track) *state {
 		fields = append(fields, on, started, chapters)
 	}
 	s.send = huhform.Toggle("Send now", false, "send the tracked ones now, checked against the trackers (and anything pending)")
-	s.form = huhform.New(append(fields, s.send)...)
+	fields = append(fields, s.send)
+	var ahead string
+	for _, t := range tracks {
+		if n := t.Ahead(); n > s.ahead {
+			s.ahead, ahead = n, t.Name
+		}
+	}
+	if s.ahead > 0 {
+		s.markAhead = huhform.Toggle(fmt.Sprintf("Mark 1–%d read", s.ahead), false,
+			fmt.Sprintf("%s has %d read: every chapter up to it read in the read history (%d there now)", ahead, s.ahead, tracks[0].Suggestion))
+		fields = append(fields, s.markAhead)
+	}
+	s.form = huhform.New(fields...)
 	return s
 }
 
@@ -228,7 +244,11 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		return cmd
 	}
 	changes, send := s.changes(), s.send.On()
-	if len(changes) == 0 && !send {
+	mark := 0
+	if s.markAhead != nil && s.markAhead.On() {
+		mark = s.ahead
+	}
+	if len(changes) == 0 && !send && mark == 0 {
 		return tea.Sequence(base.Back, base.Notify("Nothing changed"))
 	}
 	key := s.key
@@ -258,6 +278,14 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 				notes = append(notes, fmt.Sprintf("%s %d (sent)", t.Name, t.Progress))
 			default:
 				notes = append(notes, fmt.Sprintf("%s %d (pending)", t.Name, t.Progress))
+			}
+		}
+		if mark > 0 {
+			m, err := c.History.Mark(ctx, core.MarkTrackedReq(key, mark))
+			if err != nil {
+				errs = append(errs, err)
+			} else {
+				notes = append(notes, fmt.Sprintf("%d chapters marked read", m.Changed))
 			}
 		}
 		if send {
