@@ -27,9 +27,18 @@ function get() {
 }
 const list = useLoad(get, [() => props.manga, () => props.provider, () => props.mangaId, remote])
 const form = reactive<Record<string, { on: boolean; started: string; read: number | '' }>>({})
-const shown = (t: Tracking) => (t.tracked ? t.progress : t.suggestion)
+// base is what the form starts from: the row when tracked, else the read history's suggestion
+// and what the tracker has (once asked), so turning it on shows it and saving sends nothing more
+function base(t: Tracking): { read: number; started: string } {
+  if (t.tracked) return { read: t.progress, started: t.started ?? '' }
+  const r = t.remote?.found ? t.remote : undefined
+  return { read: Math.max(t.suggestion, r?.progress ?? 0), started: r?.started ?? '' }
+}
 watch(list.data, (l) => {
-  for (const t of l ?? []) form[t.tracker] = { on: t.tracked, started: t.started ?? '', read: shown(t) }
+  for (const t of l ?? []) {
+    const b = base(t)
+    form[t.tracker] = { on: t.tracked, started: b.started, read: b.read }
+  }
 })
 const anyTracked = computed(() => list.data.value?.some((t) => t.tracked) ?? false)
 const there = (r: NonNullable<Tracking['remote']>) =>
@@ -38,7 +47,8 @@ const there = (r: NonNullable<Tracking['remote']>) =>
 const changed = (t: Tracking) => {
   const f = form[t.tracker]
   if (!f) return false
-  return f.on !== t.tracked || (f.on && (f.read !== shown(t) || f.started !== (t.started ?? '')))
+  const b = base(t)
+  return f.on !== t.tracked || (f.on && (f.read !== b.read || f.started !== b.started))
 }
 
 async function save(t: Tracking) {
@@ -56,9 +66,10 @@ async function save(t: Tracking) {
     )
   } else {
     // only what changed is set exactly, the rest syncs as a read (never lowering)
+    const b = base(t)
     const body: { progress?: number; started?: string } = {}
-    if (f.read !== '' && f.read !== shown(t)) body.progress = Number(f.read)
-    if (f.started !== (t.started ?? '')) body.started = f.started
+    if (f.read !== '' && f.read !== b.read) body.progress = Number(f.read)
+    if (f.started !== b.started) body.started = f.started
     await action.run(
       () =>
         byProvider.value

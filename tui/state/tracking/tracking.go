@@ -93,16 +93,27 @@ func validCount(v string) error {
 	return nil
 }
 
+// startsFrom is what the form starts from: the row when tracked, else the read history's
+// suggestion and what the tracker has (the form asks when it opens), so turning it on and
+// saving sends nothing more than tracking it.
+func startsFrom(t core.Track) (read int, started string) {
+	if t.Tracked {
+		return t.Progress, t.Started
+	}
+	read = t.Suggestion
+	if r := t.Remote; r != nil && r.Found {
+		read, started = max(read, r.Progress), r.Started
+	}
+	return read, started
+}
+
 func newState(key storage.TrackKey, title string, tracks []core.Track) *state {
 	s := &state{key: key, title: title, tracks: tracks}
 	var fields []*huhform.Field
 	for _, t := range tracks {
-		read := t.Progress
-		if !t.Tracked {
-			read = t.Suggestion
-		}
+		read, from := startsFrom(t)
 		on := huhform.Toggle(t.Name, t.Tracked, hint(t))
-		started := huhform.Text("  started", t.Started, "YYYY-MM-DD; empty, the next read sets it (or the tracker's)", validDate)
+		started := huhform.Text("  started", from, "YYYY-MM-DD; empty, the next read sets it (or the tracker's)", validDate)
 		chapters := huhform.Text("  chapters read", strconv.Itoa(read), fmt.Sprintf("set exactly there when changed; read history: %d", t.Suggestion), validCount)
 		s.on, s.started, s.read = append(s.on, on), append(s.started, started), append(s.read, chapters)
 		fields = append(fields, on, started, chapters)
@@ -188,14 +199,11 @@ func (s *state) changes() []change {
 			}
 			continue
 		}
-		shown := t.Progress
-		if !t.Tracked {
-			shown = t.Suggestion
-		}
+		shown, from := startsFrom(t)
 		if n, _ := strconv.Atoi(s.read[i].Value()); n != shown {
 			c.req.Progress = &n
 		}
-		if v := s.started[i].Value(); v != t.Started {
+		if v := s.started[i].Value(); v != from {
 			c.req.Started = &v
 		}
 		if t.Tracked && c.req.Progress == nil && c.req.Started == nil {
