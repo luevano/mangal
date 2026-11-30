@@ -10,6 +10,7 @@ import HoldDialog from '@/components/HoldDialog.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
+import PublicationBadge from '@/components/PublicationBadge.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
@@ -215,7 +216,7 @@ function watchSource(provider: string, mangaID: string) {
         <h4 class="mb-1" data-test="manga-title">{{ manga.title }}</h4>
         <div class="small text-secondary mono mb-2">{{ manga.path }}</div>
         <div class="d-flex flex-wrap gap-1 mb-2">
-          <span v-if="manga.status" class="badge text-bg-info">{{ manga.status }}</span>
+          <PublicationBadge v-if="manga.status" :status="manga.status" />
           <span v-if="detail.data.value.missing" class="badge text-bg-danger">folder missing</span>
           <span v-if="!detail.data.value.marker && !detail.data.value.missing" class="badge text-bg-warning">no marker</span>
           <span v-if="manga.watched" class="badge text-bg-primary">watched</span>

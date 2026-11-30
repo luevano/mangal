@@ -7,6 +7,7 @@ import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
 import LiveLog from '@/components/LiveLog.vue'
 import LoadState from '@/components/LoadState.vue'
+import PublicationBadge from '@/components/PublicationBadge.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { ago, date, num } from '@/composables/format'
@@ -113,7 +114,7 @@ function remove() {
       </dd>
       <dt class="col-sm-3">State</dt>
       <dd class="col-sm-9">
-        {{ w.data.value.hold ? `on hold: ${w.data.value.hold}` : w.data.value.enabled ? 'enabled' : 'paused' }}<span v-if="w.data.value.status"> · {{ w.data.value.status }}</span>
+        {{ w.data.value.hold ? `on hold: ${w.data.value.hold}` : w.data.value.enabled ? 'enabled' : 'paused' }}<PublicationBadge v-if="w.data.value.status" :status="w.data.value.status" class="ms-1" />
         <span v-if="w.data.value.needs_relink" class="badge text-bg-warning ms-1">{{ w.data.value.relink_kind === 'provider' ? 'needs a new provider' : 'needs a re-link' }}</span>
         <div v-if="w.data.value.needs_relink && w.data.value.relink_reason" class="text-warning">{{ w.data.value.relink_reason }}</div>
         <div v-if="w.data.value.coverage && !w.data.value.needs_relink" class="text-warning" data-test="coverage">another provider? {{ w.data.value.coverage }}</div>

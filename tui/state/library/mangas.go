@@ -4,6 +4,7 @@ package library
 import (
 	"context"
 	"fmt"
+	gocolor "image/color"
 	"strconv"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	_list "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -60,14 +62,38 @@ func (i *mangaItem) Title() string {
 	if i.manga.NewProvider != "" {
 		title += " (needs a new provider)"
 	}
+	// last: a style's reset would uncolor what follows
+	if tag := statusTag(i.manga.Status); tag != "" {
+		title += " " + tag
+	}
 	return title
+}
+
+var statusColors = map[string]gocolor.Color{
+	storage.PublicationReleasing:      color.Releasing,
+	storage.PublicationFinished:       color.Finished,
+	storage.PublicationHiatus:         color.Hiatus,
+	storage.PublicationCancelled:      color.Cancelled,
+	storage.PublicationNotYetReleased: color.NotYetReleased,
+}
+
+// statusTag is the publication status as the web shows it: its label on its color, ""
+// when unknown.
+func statusTag(status string) string {
+	label := library.StatusLabel(status)
+	if label == "" {
+		return ""
+	}
+	fg := color.Bright
+	if status == storage.PublicationHiatus {
+		fg = color.Background
+	}
+	return lipgloss.NewStyle().Padding(0, 1).Foreground(fg).Background(statusColors[status]).
+		Render(strings.ToUpper(label[:1]) + label[1:])
 }
 
 func (i *mangaItem) Description() string {
 	parts := []string{fmt.Sprintf("%d chapters", i.manga.Chapters)}
-	if status := library.StatusLabel(i.manga.Status); status != "" {
-		parts = append(parts, status)
-	}
 	if sources := library.SourcesSummary(i.manga.Sources); sources != "" {
 		parts = append(parts, sources)
 	}

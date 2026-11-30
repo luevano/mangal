@@ -62,3 +62,13 @@ export function sourceURL(source: string, id: string): string {
   }
   return ''
 }
+
+// the publication statuses (the API's PublicationStatus) for people, unknown for none
+export const publicationLabels: Record<string, string> = {
+  releasing: 'Releasing',
+  finished: 'Finished',
+  hiatus: 'Hiatus',
+  cancelled: 'Cancelled',
+  not_yet_released: 'Not yet released',
+  unknown: 'Unknown'
+}

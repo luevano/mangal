@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
@@ -290,5 +291,20 @@ func TestReloadsOnOtherProcesses(t *testing.T) {
 func TestMangaKeys(t *testing.T) {
 	if bad := base.KeyInconsistencies(newMangaState(storage.Manga{ID: 3, Title: "Berserk"}).keyMap()); len(bad) != 0 {
 		t.Errorf("manga keys: %v", bad)
+	}
+}
+
+// the publication status is a tag at the title's end, with the web's labels
+func TestStatusTag(t *testing.T) {
+	m := storage.Manga{ID: 3, Title: "Kingdom", Status: storage.PublicationNotYetReleased}
+	title := ansi.Strip((&mangaItem{manga: m}).Title())
+	if !strings.HasSuffix(title, " Not yet released ") {
+		t.Errorf("title %q", title)
+	}
+	if statusTag("") != "" || statusTag("UNKNOWN") != "" {
+		t.Error("a tag for an unknown status")
+	}
+	if !strings.Contains(newMangaState(storage.Manga{ID: 4, Title: "x", Status: storage.PublicationHiatus}).header(), "Hiatus") {
+		t.Error("no status in the header")
 	}
 }

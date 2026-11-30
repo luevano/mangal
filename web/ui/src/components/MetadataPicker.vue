@@ -5,6 +5,7 @@ import { errorMessage } from '@/api/errors'
 import { imageURL } from '@/api/urls'
 import type { MetadataResult, MetadataSource } from '@/api/schemas'
 import { num } from '@/composables/format'
+import PublicationBadge from '@/components/PublicationBadge.vue'
 
 // MetadataPicker is the TUI's metadata search (bindings s, links): search every source at
 // once (or the given ones), one request each, so each fills in as it answers: the closest
@@ -121,7 +122,7 @@ onScopeDispose(() => abort?.abort())
                     <div class="fw-semibold">{{ r.title }}<span v-if="r.year" class="text-secondary fw-normal"> ({{ r.year }})</span></div>
                     <div class="small text-secondary">
                       <span v-if="r.format">{{ r.format.toLowerCase() }}</span>
-                      <span v-if="r.status"> · {{ r.status.replace(/_/g, ' ') }}</span>
+                      <span v-if="r.status"> · <PublicationBadge :status="r.status" /></span>
                       <span v-if="r.chapters"> · {{ num(r.chapters) }} chapters</span>
                       <span v-if="r.authors?.length"> · {{ r.authors.slice(0, 2).join(', ') }}</span>
                     </div>

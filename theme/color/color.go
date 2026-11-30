@@ -21,6 +21,13 @@ var (
 	// Available only as colors
 	Bright = lipgloss.Color("#FEFEFE")
 
+	// Publication status tags' backgrounds, the web's badge colors
+	Releasing      = lipgloss.Color("#198754")
+	Finished       = lipgloss.Color("#0D6EFD")
+	Hiatus         = lipgloss.Color("#FFC107")
+	Cancelled      = lipgloss.Color("#DC3545")
+	NotYetReleased = lipgloss.Color("#6F42C1")
+
 	// Metadata provider colors
 	Provider     = lipgloss.Color("#f26f63")
 	Anilist      = lipgloss.Color("#02A9FF") // #1E2630

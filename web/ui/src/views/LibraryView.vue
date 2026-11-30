@@ -8,8 +8,10 @@ import type { LibraryManga } from '@/api/schemas'
 import { coverURL } from '@/api/urls'
 import LoadState from '@/components/LoadState.vue'
 import MetaIDs from '@/components/MetaIDs.vue'
+import PublicationBadge from '@/components/PublicationBadge.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import SortTh from '@/components/SortTh.vue'
+import { publicationLabels } from '@/composables/format'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
@@ -57,7 +59,7 @@ watch(filters, (f) => {
 
 const providers = useLoad(() => ok(client.GET('/v1/providers')))
 const providerName = (id: string) => providers.data.value?.find((p) => p.id === id)?.name ?? id
-const statuses = ['releasing', 'finished', 'hiatus', 'cancelled', 'not_yet_released', 'unknown']
+const statuses = Object.keys(publicationLabels)
 
 // the server sorts and filters the whole library by the columns, and pages it
 const table: Table<LibraryManga> = useTable(
@@ -65,7 +67,7 @@ const table: Table<LibraryManga> = useTable(
   {
     title: { sort: (m) => m.title },
     chapters: { sort: (m) => m.chapters },
-    status: { sort: (m) => m.status, filter: (m) => m.status ?? 'unknown', all: () => statuses },
+    status: { sort: (m) => m.status, filter: (m) => m.status ?? 'unknown', label: (s) => publicationLabels[s] ?? s, all: () => statuses },
     sources: { filter: (m) => m.sources?.map((s) => s.provider), label: providerName, all: () => data.value?.providers }
   },
   '',
@@ -119,7 +121,7 @@ function planAll(title: string, path: string, body: object = {}) {
     <div class="col-6 col-md-2">
       <select v-model="status" class="form-select form-select-sm" @change="setFilter">
         <option value="">any status</option>
-        <option v-for="s in statuses" :key="s" :value="s">{{ s }}</option>
+        <option v-for="s in statuses" :key="s" :value="s">{{ publicationLabels[s] }}</option>
       </select>
     </div>
     <div class="col-6 col-md-2">
@@ -165,7 +167,7 @@ function planAll(title: string, path: string, body: object = {}) {
           <div v-if="m.dir && m.dir !== m.title" class="small text-secondary">{{ m.dir }}</div>
         </td>
         <td class="text-end">{{ m.chapters }}</td>
-        <td class="d-none d-md-table-cell small">{{ m.status }}</td>
+        <td class="d-none d-md-table-cell"><PublicationBadge :status="m.status" /></td>
         <td class="d-none d-lg-table-cell small">
           <span v-for="s in m.sources" :key="s.provider + s.manga_id" class="badge me-1" :class="s.current ? 'text-bg-primary' : 'text-bg-dark'" :title="s.provider"><SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}</span>
         </td>

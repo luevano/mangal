@@ -168,8 +168,8 @@ func (s *mangaState) header() string {
 		lines = append(lines, watches.Describe(w))
 	}
 	b := formatBindings(s.bindings)
-	if status := library.StatusLabel(s.manga.Status); status != "" {
-		b = strings.TrimPrefix(b+" · "+status, " · ")
+	if tag := statusTag(s.manga.Status); tag != "" {
+		b = strings.TrimPrefix(b+" · "+tag, " · ")
 	}
 	if b != "" {
 		lines = append(lines, "metadata: "+b)
