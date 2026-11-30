@@ -5095,7 +5095,7 @@ components:
           description: "a path, network, security, log or secret key: only an admin sees it"
         kind:
           type: string
-          enum: [string, bool, int, map]
+          enum: [string, bool, int, map, list]
           description: the value's type
         values:
           type: array

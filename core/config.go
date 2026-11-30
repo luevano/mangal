@@ -113,7 +113,7 @@ func NewConfig() Config { return localConfig{} }
 
 type localConfig struct{}
 
-var configKinds = map[config.Kind]string{config.KindString: "string", config.KindBool: "bool", config.KindInt: "int", config.KindMap: "map"}
+var configKinds = map[config.Kind]string{config.KindString: "string", config.KindBool: "bool", config.KindInt: "int", config.KindMap: "map", config.KindList: "list"}
 
 func configEntry(key string) (ConfigEntry, error) {
 	if !config.Exists(key) {

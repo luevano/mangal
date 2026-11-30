@@ -237,6 +237,9 @@ func editTOML(data []byte, key string, raw any) ([]byte, error) {
 		return nil, err
 	}
 	path := strings.Split(key, ".")
+	if list, ok := raw.([]any); ok {
+		return d.editTables(path, list)
+	}
 	var edits []edit
 	if m, ok := raw.(map[string]any); ok {
 		if kv := d.find(path); kv != nil {
@@ -295,6 +298,64 @@ func editTOML(data []byte, key string, raw any) ([]byte, error) {
 		edits = append(edits, e)
 	}
 	return apply(data, edits), nil
+}
+
+// editTables returns the document with the array of tables at path ([[path]]) replaced
+// by list's tables of strings, where its first one was (else at the end); a table of path
+// (an older shape of the key) goes too.
+func (d *tomlDoc) editTables(path []string, list []any) ([]byte, error) {
+	for _, kv := range d.kvs {
+		if len(kv.key) >= len(path) && slices.Equal(kv.key[:len(path)], path) && !slices.Equal(kv.table.path, path) {
+			// a value, or dotted keys of it elsewhere
+			return nil, fmt.Errorf("%w: %s isn't an array of tables", errCantEdit, strings.Join(path, "."))
+		}
+	}
+	var edits []edit
+	for _, t := range d.tables[1:] {
+		if len(t.path) > len(path) && slices.Equal(t.path[:len(path)], path) {
+			return nil, fmt.Errorf("%w: %s has subtables", errCantEdit, strings.Join(t.path, "."))
+		}
+		if !slices.Equal(t.path, path) {
+			continue
+		}
+		edits = append(edits, edit{start: t.start, end: t.insertAt})
+	}
+	var b strings.Builder
+	for n, item := range list {
+		m, ok := item.(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("%w: %s: an entry of type %T", errCantEdit, strings.Join(path, "."), item)
+		}
+		if n > 0 {
+			b.WriteString(d.nl)
+		}
+		b.WriteString("[[" + encodeTOMLKey(path) + "]]" + d.nl)
+		for _, k := range slices.Sorted(maps.Keys(m)) {
+			value, err := encodeTOMLValue(m[k], d.quote)
+			if err != nil {
+				return nil, err
+			}
+			b.WriteString(encodeTOMLKey([]string{k}) + " = " + value + d.nl)
+		}
+	}
+	text := b.String()
+	if len(edits) > 0 {
+		// in the first one's place
+		edits[0].text = text
+		return apply(d.data, edits), nil
+	}
+	if text != "" {
+		at := len(d.data)
+		switch {
+		case at == 0:
+		case d.data[at-1] != '\n':
+			text = d.nl + d.nl + text
+		case at < 2 || d.data[at-2] != '\n':
+			text = d.nl + text
+		}
+		edits = append(edits, edit{start: at, end: at, text: text})
+	}
+	return apply(d.data, edits), nil
 }
 
 // apply applies the edits, inserts at the same offset keep their order.
@@ -651,10 +712,14 @@ func checkTOMLEdit(original, edited []byte, key string, raw any) error {
 }
 
 // normalizeTOML drops the empty tables (a removed map is no table or an empty one) and
-// makes the ints int64.
+// arrays (no array of tables left), and makes the ints int64.
 func normalizeTOML(m map[string]any) {
 	for k, v := range m {
 		switch v := v.(type) {
+		case []any:
+			if len(v) == 0 {
+				delete(m, k)
+			}
 		case map[string]any:
 			normalizeTOML(v)
 			if len(v) == 0 {

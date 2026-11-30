@@ -153,6 +153,7 @@ async function save(e: ConfigEntry, value: unknown) {
 function parse(e: ConfigEntry, s: string): unknown {
   if (e.kind === 'int') return Number(s)
   if (e.kind === 'map') return JSON.parse(s || '{}')
+  if (e.kind === 'list') return JSON.parse(s || '[]')
   return s
 }
 
@@ -307,7 +308,8 @@ async function undo(c: ConfigChange) {
                 v-if="
                   editable(e) &&
                   (e.source.kind === 'file' || e.source.kind === 'db') &&
-                  e.kind !== 'map'
+                  e.kind !== 'map' &&
+                  e.kind !== 'list'
                 "
                 class="btn btn-link btn-sm p-0 ms-1"
                 :disabled="busy"

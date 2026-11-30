@@ -77,6 +77,7 @@ func (e ConfigEntryApplies) Valid() bool {
 const (
 	Bool   ConfigEntryKind = "bool"
 	Int    ConfigEntryKind = "int"
+	List   ConfigEntryKind = "list"
 	Map    ConfigEntryKind = "map"
 	String ConfigEntryKind = "string"
 )
@@ -87,6 +88,8 @@ func (e ConfigEntryKind) Valid() bool {
 	case Bool:
 		return true
 	case Int:
+		return true
+	case List:
 		return true
 	case Map:
 		return true

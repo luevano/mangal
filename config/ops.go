@@ -157,6 +157,8 @@ const (
 	KindInt
 	// KindMap is a table of strings
 	KindMap
+	// KindList is an array of tables ([[key]])
+	KindList
 )
 
 // KindOf the key, KindString for unknown keys.
@@ -645,6 +647,9 @@ func writeInPlace(data []byte) ([]byte, error) {
 		}
 		raw := fields[key].defaultRaw()
 		var edited []byte
+		if l, ok := raw.([]any); ok && len(l) == 0 {
+			continue
+		}
 		if m, ok := raw.(map[string]any); ok {
 			if len(m) == 0 {
 				continue

@@ -23,8 +23,8 @@ type field interface {
 	toRaw(a any) (any, error)
 }
 
-// entry is a config key. Raw is the type stored in the file (string, bool, int64 or
-// map[string]any), Value what the code uses.
+// entry is a config key. Raw is the type stored in the file (string, bool, int64,
+// map[string]any or []any of tables), Value what the code uses.
 type entry[Raw, Value any] struct {
 	Key         string
 	Description string
@@ -35,7 +35,9 @@ type entry[Raw, Value any] struct {
 	Values    []string
 	Unmarshal func(Raw) (Value, error)
 	Marshal   func(Value) (Raw, error)
-	Validate  func(Value) error
+	// Coerce, if set, converts what isn't Raw or Value instead of coerce (an older shape).
+	Coerce   func(any) (Raw, error)
+	Validate func(Value) error
 }
 
 // Get returns the value of the key. Every value is validated at startup (Validate) and by
@@ -65,6 +67,9 @@ func (e *entry[Raw, Value]) raw(a any) (Raw, error) {
 	}
 	if value, ok := a.(Value); ok {
 		return e.Marshal(value)
+	}
+	if e.Coerce != nil {
+		return e.Coerce(a)
 	}
 	return coerce[Raw](a)
 }
@@ -107,14 +112,20 @@ func (e *entry[Raw, Value]) kind() Kind {
 		return KindInt
 	case map[string]any:
 		return KindMap
+	case []any:
+		return KindList
 	default:
 		return KindString
 	}
 }
 
+// isMap is true for a table, and for an array of tables: neither is a commented default.
 func (e *entry[Raw, Value]) isMap() bool {
-	_, ok := any(*new(Raw)).(map[string]any)
-	return ok
+	switch any(*new(Raw)).(type) {
+	case map[string]any, []any:
+		return true
+	}
+	return false
 }
 
 func (e *entry[Raw, Value]) defaultRaw() any {

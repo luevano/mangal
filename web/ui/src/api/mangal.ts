@@ -3340,7 +3340,7 @@ export interface components {
              * @description the value's type
              * @enum {string}
              */
-            kind?: "string" | "bool" | "int" | "map";
+            kind?: "string" | "bool" | "int" | "map" | "list";
             /** @description an enum's accepted values */
             values?: string[];
             /**

@@ -31,7 +31,7 @@ var summaries = map[string]string{
 	"jobs":         "the maintenance jobs: on/off, per-provider settings, the pause between requests",
 	"serve":        "where mangal serve listens",
 	"connection":   "the backend the TUI and the CLI use: local or a server",
-	"connections":  "the servers by name",
+	"connections":  "the servers added, with their nicknames and logins in use",
 	"remote":       "how to reach a server: its token, CA, timeout, read cache",
 	"script":       "mangal.api without a server: its permissions",
 	"web":          "where mangal web listens",
@@ -81,7 +81,7 @@ func fromJSON(v any) any {
 }
 
 // kinds are the API's kinds of a key.
-var kinds = map[string]mconfig.Kind{"string": mconfig.KindString, "bool": mconfig.KindBool, "int": mconfig.KindInt, "map": mconfig.KindMap}
+var kinds = map[string]mconfig.Kind{"string": mconfig.KindString, "bool": mconfig.KindBool, "int": mconfig.KindInt, "map": mconfig.KindMap, "list": mconfig.KindList}
 
 // The key's value, default, description, kind, values and secrecy, as its config says.
 func (i item) raw() (any, error) { return fromJSON(i.e.Value), nil }

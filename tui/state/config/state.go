@@ -494,7 +494,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			return s.change(ctx, k)
 		case key.Matches(msg, s.keys.reset):
 			i := s.itemOf(k)
-			if i.kind() == mconfig.KindMap && !confirmed {
+			if (i.kind() == mconfig.KindMap || i.kind() == mconfig.KindList) && !confirmed {
 				s.confirmReset = k
 				return base.Notify("Press " + s.keys.reset.Help().Key + " again to remove every entry")
 			}
@@ -526,6 +526,9 @@ func (s *state) change(ctx context.Context, key string) tea.Cmd {
 		b, _ := raw.(bool)
 		cmd, _ := s.set(ctx, key, !b)
 		return cmd
+	case mconfig.KindList:
+		s.err = key + " is a list of tables: its own screen or command changes it (connections: ctrl+o)"
+		return nil
 	case mconfig.KindMap:
 		m, _ := raw.(map[string]any)
 		s.mode = mapping
@@ -940,7 +943,7 @@ func (s *state) viewDetails() string {
 	}
 
 	var extra []string
-	if !i.secret() && i.kind() != mconfig.KindMap {
+	if !i.secret() && i.kind() != mconfig.KindMap && i.kind() != mconfig.KindList {
 		if def := i.def(); def != nil {
 			extra = append(extra, fmt.Sprintf("default %v", def))
 		}
