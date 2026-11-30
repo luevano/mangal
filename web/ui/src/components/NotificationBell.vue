@@ -28,7 +28,7 @@ function toggle() {
     <div
       class="dropdown-menu dropdown-menu-end p-0 overflow-auto"
       :class="{ show: open }"
-      style="width: min(32rem, 90vw); max-height: 70vh"
+      style="width: min(32rem, 90vw); max-height: 70vh; right: 0; left: auto"
       data-test="history"
       @keydown.esc="open = false"
     >
