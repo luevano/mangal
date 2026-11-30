@@ -20,6 +20,7 @@ import (
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/notify"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cron"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -288,8 +289,8 @@ func printWatches(out io.Writer, watches []watch.Watch) {
 		if w.LibraryProblem() != "" {
 			title += " (not in library)"
 		}
-		// ongoing is what's expected of a watch
-		if status := library.StatusLabel(w.Status); status != "" && status != "ongoing" {
+		// releasing is what's expected of a watch
+		if status := library.StatusLabel(w.Status); status != "" && w.Status != storage.PublicationReleasing {
 			title += " (" + status + ")"
 		}
 		fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n", w.ID, w.Provider, title, watch.FormatNumber(w.LastDownloaded), watch.FormatTime(w.LastChecked), next, errs)

@@ -5,33 +5,23 @@ import (
 	"fmt"
 	"maps"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/storage"
 )
 
-// StatusLabel is a publication status (storage.Manga.Status) for people: finished,
-// ongoing, hiatus, cancelled or upcoming; "" when unknown.
+// StatusLabel is a publication status (storage.Manga.Status) for people: releasing,
+// finished, hiatus, cancelled or not yet released; "" when unknown.
 func StatusLabel(status string) string {
-	switch metadata.Status(status) {
-	case metadata.StatusFinished:
-		return "finished"
-	case metadata.StatusReleasing:
-		return "ongoing"
-	case metadata.StatusHiatus:
-		return "hiatus"
-	case metadata.StatusCancelled:
-		return "cancelled"
-	case metadata.StatusNotYetReleased:
-		return "upcoming"
-	}
-	return ""
+	return strings.ReplaceAll(storage.PublicationStatus(status), "_", " ")
 }
 
 // StatusDone is true for a manga nothing new comes out of: finished or cancelled.
 func StatusDone(status string) bool {
-	return status == string(metadata.StatusFinished) || status == string(metadata.StatusCancelled)
+	status = storage.PublicationStatus(status)
+	return status == storage.PublicationFinished || status == storage.PublicationCancelled
 }
 
 // How long a looked up status is trusted before a fetch asks again: an ongoing one may
@@ -127,7 +117,7 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 		if meta == nil {
 			continue
 		}
-		status := string(meta.Status())
+		status := storage.PublicationStatus(string(meta.Status()))
 		for _, i := range anilist[id] {
 			mangas[i].Status, mangas[i].StatusUpdated = status, now
 			statuses[mangas[i].ID] = status

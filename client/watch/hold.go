@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -66,10 +65,10 @@ type HoldResult struct {
 // SuggestedHold is the hold mark AniList's publication status suggests: hiatus for
 // HIATUS, ended for FINISHED and CANCELLED, "" otherwise.
 func SuggestedHold(status string) string {
-	switch metadata.Status(status) {
-	case metadata.StatusHiatus:
+	switch storage.PublicationStatus(status) {
+	case storage.PublicationHiatus:
 		return storage.HoldHiatus
-	case metadata.StatusFinished, metadata.StatusCancelled:
+	case storage.PublicationFinished, storage.PublicationCancelled:
 		return storage.HoldEnded
 	}
 	return ""

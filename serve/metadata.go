@@ -10,6 +10,7 @@ import (
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
@@ -106,11 +107,14 @@ func toAPIMetadata(src client.MetadataSource, m lmmeta.Metadata, score float64) 
 	for _, f := range []struct {
 		v string
 		p **string
-	}{{m.Format(), &r.Format}, {strings.ToLower(string(m.Status())), &r.Status}, {m.Cover(), &r.Cover}} {
+	}{{m.Format(), &r.Format}, {m.Cover(), &r.Cover}} {
 		if f.v != "" {
 			v := f.v
 			*f.p = &v
 		}
+	}
+	if s := storage.PublicationStatus(string(m.Status())); s != "" {
+		r.Status = new(apiv1.PublicationStatus(s))
 	}
 	if n := m.Chapters(); n != 0 {
 		r.Chapters = &n

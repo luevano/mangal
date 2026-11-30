@@ -513,7 +513,7 @@ func checkNotWatched(s *snapshot) []Finding {
 		case library.StatusDone(m.Status):
 			done++
 			f.Message = fmt.Sprintf("%s, not watched (fine)", status)
-		case m.Status == string(metadata.StatusHiatus):
+		case m.Status == storage.PublicationHiatus:
 			hiatus++
 			f.Message = "on hiatus, not watched"
 		default:

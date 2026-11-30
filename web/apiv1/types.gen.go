@@ -193,6 +193,33 @@ func (e MeKind) Valid() bool {
 	}
 }
 
+// Defines values for PublicationStatus.
+const (
+	PublicationCancelled      PublicationStatus = "cancelled"
+	PublicationFinished       PublicationStatus = "finished"
+	PublicationHiatus         PublicationStatus = "hiatus"
+	PublicationNotYetReleased PublicationStatus = "not_yet_released"
+	PublicationReleasing      PublicationStatus = "releasing"
+)
+
+// Valid indicates whether the value is a known member of the PublicationStatus enum.
+func (e PublicationStatus) Valid() bool {
+	switch e {
+	case PublicationCancelled:
+		return true
+	case PublicationFinished:
+		return true
+	case PublicationHiatus:
+		return true
+	case PublicationNotYetReleased:
+		return true
+	case PublicationReleasing:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TrackerAccountLogin.
 const (
 	Address  TrackerAccountLogin = "address"
@@ -1168,11 +1195,11 @@ type LibraryManga struct {
 	Path    string          `json:"path"`
 	Sources []LibrarySource `json:"sources"`
 
-	// Status the publication status, empty when unknown
-	Status        *string    `json:"status,omitempty"`
-	StatusUpdated *time.Time `json:"status_updated,omitempty"`
-	Title         string     `json:"title"`
-	Watched       *bool      `json:"watched,omitempty"`
+	// Status a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); absent when unknown
+	Status        *PublicationStatus `json:"status,omitempty"`
+	StatusUpdated *time.Time         `json:"status_updated,omitempty"`
+	Title         string             `json:"title"`
+	Watched       *bool              `json:"watched,omitempty"`
 }
 
 // LibraryMangaDetail defines model for LibraryMangaDetail.
@@ -1392,11 +1419,13 @@ type MetadataResult struct {
 	Score float64 `json:"score"`
 
 	// Source the source's code
-	Source string  `json:"source"`
-	Status *string `json:"status,omitempty"`
-	Title  string  `json:"title"`
-	Url    string  `json:"url"`
-	Year   *int    `json:"year,omitempty"`
+	Source string `json:"source"`
+
+	// Status a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); absent when unknown
+	Status *PublicationStatus `json:"status,omitempty"`
+	Title  string             `json:"title"`
+	Url    string             `json:"url"`
+	Year   *int               `json:"year,omitempty"`
 }
 
 // MetadataSource defines model for MetadataSource.
@@ -1591,6 +1620,9 @@ type ProvidersUpdate struct {
 	Problems  *[]string        `json:"problems,omitempty"`
 	Providers []ProviderUpdate `json:"providers"`
 }
+
+// PublicationStatus a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); absent when unknown
+type PublicationStatus string
 
 // Read defines model for Read.
 type Read struct {
@@ -2123,7 +2155,7 @@ type ListLibraryMangasParams struct {
 	// Q a text the title, the folder or a source's title has (any case)
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Status publication status (finished, releasing, hiatus, cancelled, not_yet_released; unknown for none)
+	// Status publication status (releasing, finished, hiatus, cancelled, not_yet_released, any case; unknown for none)
 	Status *string `form:"status,omitempty" json:"status,omitempty"`
 
 	// Provider only the mangas with a source of this provider (an empty one for none), several for any of them

@@ -1105,7 +1105,7 @@ func TestLiveLogKeepsScroll(t *testing.T) {
 
 func TestHoldKey(t *testing.T) {
 	m := testManager()
-	m.watches[0].Status = "HIATUS"
+	m.watches[0].Status = storage.PublicationHiatus
 	m.watches[2].Hold = storage.HoldEnded
 	s := loaded(t, m)
 	ctx := context.Background()

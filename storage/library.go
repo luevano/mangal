@@ -37,8 +37,8 @@ type Manga struct {
 	MetadataIDs []metadata.ID
 	Sources     []Source
 	Chapters    int
-	// Status is the publication status of its AniList manga (metadata.Status), "" when
-	// unknown; StatusUpdated is when it was looked up.
+	// Status is the publication status of its AniList manga (PublicationReleasing, ...),
+	// "" when unknown; StatusUpdated is when it was looked up.
 	Status        string
 	StatusUpdated time.Time
 	// Hold is a mark that its watches are paused for (HoldHiatus, HoldEnded), "" for none.
@@ -488,7 +488,8 @@ func (l Library) mangas(where string, args ...any) ([]Manga, error) {
 		if err := rows.Scan(&m.ID, &m.Title, &m.Parent, &m.Dir, &ids, &m.Status, &updated, &m.Hold, &m.NewProvider, &m.Chapters); err != nil {
 			return m, err
 		}
-		m.StatusUpdated = fromUnix(updated)
+		// an undo restores a snapshot from before statusLowercase
+		m.Status, m.StatusUpdated = PublicationStatus(m.Status), fromUnix(updated)
 		return m, json.Unmarshal([]byte(ids), &m.MetadataIDs)
 	}, `SELECT m.id, m.title, m.parent, m.dir, m.metadata_ids, m.status, m.status_updated, m.hold, m.new_provider,
 	(SELECT count(*) FROM library_chapters c WHERE c.manga = m.id AND EXISTS (SELECT 1 FROM downloads d WHERE d.chapter_id = c.id))

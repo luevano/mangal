@@ -15,6 +15,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/library/pages"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -193,8 +194,8 @@ func (a *API) opdsLibrary(c *echo.Context) error {
 	for _, m := range mangas[start:min(start+opdsPageSize, len(mangas))] {
 		base := fmt.Sprintf("/opds/mangas/%d", m.ID)
 		content := fmt.Sprintf("%d chapters", m.Chapters)
-		if m.Status != "" {
-			content += ", " + strings.ReplaceAll(m.Status, "_", " ")
+		if status := library.StatusLabel(m.Status); status != "" {
+			content += ", " + status
 		}
 		f.Entries = append(f.Entries, opdsEntry{ID: fmt.Sprintf("urn:mangal:manga:%d", m.ID), Title: m.Title, Updated: opdsTime(m.StatusUpdated),
 			Content: &opdsContent{Type: "text", Text: content},

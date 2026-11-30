@@ -37,7 +37,7 @@ describe('MetadataPicker', () => {
 
   it('gets a partial result whole in its place, keeping its score', async () => {
     const partial: MetadataResult = { source: 'mu', id: '55', title: 'Attack on Titan', url: 'https://www.mangaupdates.com/series/55', score: 0.4, bad: true, partial: true }
-    const whole: MetadataResult = { ...partial, status: 'ongoing', authors: ['Isayama'], score: 1, bad: false, partial: undefined }
+    const whole: MetadataResult = { ...partial, status: 'releasing', authors: ['Isayama'], score: 1, bad: false, partial: undefined }
     const urls: string[] = []
     stubFetch((url) => {
       urls.push(url)

@@ -209,8 +209,8 @@ func init() {
 var libraryLsCmd = &cobra.Command{
 	Use:   "ls",
 	Short: "List the mangas in the library",
-	Long: `List the mangas in the library: id, title, chapters, publication status (finished,
-ongoing, hiatus, cancelled, upcoming; from the AniList metadata already cached, --refresh
+	Long: `List the mangas in the library: id, title, chapters, publication status (releasing,
+finished, hiatus, cancelled, not yet released; from the AniList metadata already cached, --refresh
 asks AniList), hold mark and the need of a new provider ("mangal library hold"), folder
 and sources.`,
 	Args: cobra.NoArgs,

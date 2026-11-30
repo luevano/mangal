@@ -24,8 +24,8 @@ const action = useAction()
 const suggested = computed(() => {
   if (props.coverage && !props.provider) return { mark: 'provider', why: props.coverage }
   if (props.hold) return undefined
-  if (props.status === 'HIATUS') return { mark: 'hiatus', why: 'hiatus on AniList' }
-  if (props.status === 'FINISHED' || props.status === 'CANCELLED') return { mark: 'ended', why: `${props.status.toLowerCase()} on AniList` }
+  if (props.status === 'hiatus') return { mark: 'hiatus', why: 'hiatus on AniList' }
+  if (props.status === 'finished' || props.status === 'cancelled') return { mark: 'ended', why: `${props.status} on AniList` }
   return undefined
 })
 

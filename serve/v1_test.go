@@ -524,6 +524,18 @@ func TestV1ListSortFilter(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// any spelling comes in, the canonical one is stored and answered
+	mangas, _ := s.src.library.Mangas()
+	statuses := map[string]string{"Akira": "FINISHED", "Berserk": "On hiatus"}
+	set := map[int64]string{}
+	for _, m := range mangas {
+		if st, ok := statuses[m.Title]; ok {
+			set[m.ID] = st
+		}
+	}
+	if err := s.src.library.SetStatuses(set, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	titles := func(path string) []string {
 		t.Helper()
 		var list apiv1.LibraryMangaList
@@ -540,19 +552,30 @@ func TestV1ListSortFilter(t *testing.T) {
 		return out
 	}
 	for path, want := range map[string][]string{
-		"/api/v1/library/mangas":                                         {"Akira", "Berserk", "One-Punch Man"},
-		"/api/v1/library/mangas?sort=-title":                             {"One-Punch Man", "Berserk", "Akira"},
-		"/api/v1/library/mangas?sort=-chapters&limit=2":                  {"Akira", "One-Punch Man"},
-		"/api/v1/library/mangas?sort=chapters":                           {"Berserk", "Akira", "One-Punch Man"},
-		"/api/v1/library/mangas?provider=fake&provider=third":            {"Akira", "One-Punch Man"},
-		"/api/v1/library/mangas?provider=other&sort=-title":              {"Berserk", "Akira"},
-		"/api/v1/library/mangas?hide_provider=other":                     {"Akira", "One-Punch Man"},
-		"/api/v1/library/mangas?hide_provider=other&hide_provider=third": {"One-Punch Man"},
-		"/api/v1/library/mangas?hide_status=unknown":                     nil,
+		"/api/v1/library/mangas":                                          {"Akira", "Berserk", "One-Punch Man"},
+		"/api/v1/library/mangas?sort=-title":                              {"One-Punch Man", "Berserk", "Akira"},
+		"/api/v1/library/mangas?sort=-chapters&limit=2":                   {"Akira", "One-Punch Man"},
+		"/api/v1/library/mangas?sort=chapters":                            {"Berserk", "Akira", "One-Punch Man"},
+		"/api/v1/library/mangas?provider=fake&provider=third":             {"Akira", "One-Punch Man"},
+		"/api/v1/library/mangas?provider=other&sort=-title":               {"Berserk", "Akira"},
+		"/api/v1/library/mangas?hide_provider=other":                      {"Akira", "One-Punch Man"},
+		"/api/v1/library/mangas?hide_provider=other&hide_provider=third":  {"One-Punch Man"},
+		"/api/v1/library/mangas?hide_status=unknown":                      {"Akira", "Berserk"},
+		"/api/v1/library/mangas?hide_status=unknown&hide_status=finished": {"Berserk"},
+		"/api/v1/library/mangas?status=finished":                          {"Akira"},
+		"/api/v1/library/mangas?status=HIATUS":                            {"Berserk"},
+		"/api/v1/library/mangas?status=on%20hiatus":                       {"Berserk"},
+		"/api/v1/library/mangas?status=unknown":                           {"One-Punch Man"},
+		"/api/v1/library/mangas?sort=status":                              {"Akira", "Berserk", "One-Punch Man"},
+		"/api/v1/library/mangas?sort=-status":                             {"Berserk", "Akira", "One-Punch Man"},
 	} {
 		if got := titles(path); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", path, got, want)
 		}
+	}
+	var list apiv1.LibraryMangaList
+	if s.call(t, "GET", "/api/v1/library/mangas?status=finished", "", &list); len(list.Mangas) != 1 || deref(list.Mangas[0].Status) != apiv1.PublicationFinished {
+		t.Errorf("finished: %+v", list.Mangas)
 	}
 	if code := s.call(t, "GET", "/api/v1/library/mangas?sort=path", "", nil); code != http.StatusBadRequest {
 		t.Errorf("sort by an unknown column: %d", code)

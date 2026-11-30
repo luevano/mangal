@@ -26,7 +26,7 @@ func toAPILibraryManga(m storage.Manga, watched bool) apiv1.LibraryManga {
 		out.Dir = &m.Dir
 	}
 	if m.Status != "" {
-		out.Status = &m.Status
+		out.Status = new(apiv1.PublicationStatus(m.Status))
 	}
 	out.StatusUpdated = optTime(m.StatusUpdated)
 	if m.Hold != "" {
@@ -135,7 +135,7 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 	err = sortBy(list, string(deref(p.Sort)), map[string]sortCol[apiv1.LibraryManga]{
 		"title":    textCol(func(m apiv1.LibraryManga) string { return m.Title }),
 		"chapters": numCol(func(m apiv1.LibraryManga) int { return m.Chapters }),
-		"status":   textCol(func(m apiv1.LibraryManga) string { return deref(m.Status) }),
+		"status":   textCol(func(m apiv1.LibraryManga) string { return string(deref(m.Status)) }),
 	})
 	if err != nil {
 		return nil, err
@@ -161,10 +161,10 @@ func mangaMatches(m storage.Manga, q string) bool {
 }
 
 func statusMatches(status, want string) bool {
-	if want == "unknown" {
+	if strings.EqualFold(want, "unknown") {
 		return status == ""
 	}
-	return strings.EqualFold(status, want)
+	return status != "" && status == storage.PublicationStatus(want)
 }
 
 // sourceProviders are the providers of m's sources, an empty one when it has none.

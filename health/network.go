@@ -187,7 +187,7 @@ func (c Checker) loadChapters(ctx context.Context, s *snapshot) error {
 	queued := map[int64]int{}
 	if s.running["W12"] || s.running["W15"] {
 		for _, m := range s.unwatched() {
-			if library.StatusDone(m.Status) || m.Status == string(metadata.StatusHiatus) {
+			if library.StatusDone(m.Status) || m.Status == storage.PublicationHiatus {
 				continue
 			}
 			if src, ok := installedSource(s, m); ok {
@@ -636,7 +636,7 @@ func checkSourceGone(s *snapshot) []Finding {
 		switch {
 		case library.StatusDone(m.Status):
 			f.Severity = Info
-			f.Message += fmt.Sprintf(", %s: nothing is lost, its chapters are local", strings.ToLower(m.Status))
+			f.Message += fmt.Sprintf(", %s: nothing is lost, its chapters are local", library.StatusLabel(m.Status))
 			f.Fix.Note = fmt.Sprintf("nothing to do; mangal library move %d <provider> if you want a source to re-download from", m.ID)
 		case w != nil:
 			reason := fmt.Sprintf("its manga isn't on %s any more", r.provider)

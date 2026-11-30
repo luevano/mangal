@@ -125,7 +125,7 @@ func (m metadataResult) StartDate() lmmeta.Date {
 func (m metadataResult) EndDate() lmmeta.Date { return lmmeta.Date{} }
 func (m metadataResult) Publisher() string    { return "" }
 func (m metadataResult) Status() lmmeta.Status {
-	return lmmeta.Status(strings.ToUpper(deref(m.r.Status)))
+	return lmmeta.Status(strings.ToUpper(string(deref(m.r.Status))))
 }
 func (m metadataResult) Format() string        { return deref(m.r.Format) }
 func (m metadataResult) Country() string       { return "" }

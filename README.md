@@ -191,7 +191,7 @@ Only one download per provider runs at a time, across every mangal on the same d
 mangal keeps track of what's downloaded, whichever provider got it: a chapter already in a manga's directory (same number and format) isn't downloaded again, and the reason is shown.
 
 ```sh
-mangal library ls [--refresh]              # the mangas, with their publication status (finished, ongoing, hiatus...; --refresh asks AniList)
+mangal library ls [--refresh]              # the mangas, with their publication status (releasing, finished, hiatus...; --refresh asks AniList)
 mangal library scan                        # check against the files: moved, removed, added by hand, older downloads; lists mangas sharing a metadata id
 mangal library scan --check                # also check the guessed metadata ids of folders without a .libmangal.json
 mangal library scan --mark [--apply]       # also list (--apply: write) a .libmangal.json for folders without one (from the library source, else the provider directory and ids)

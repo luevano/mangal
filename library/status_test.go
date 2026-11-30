@@ -62,7 +62,7 @@ func TestStatusFinder(t *testing.T) {
 		}
 		return "?"
 	}
-	if status("Death Note") != "FINISHED" || status("HxH") != "" || status("Old") != "RELEASING" {
+	if status("Death Note") != "finished" || status("HxH") != "" || status("Old") != "releasing" {
 		t.Errorf("after the cache: %q %q %q", status("Death Note"), status("HxH"), status("Old"))
 	}
 	mangas, _ = lib.Mangas()
@@ -72,7 +72,7 @@ func TestStatusFinder(t *testing.T) {
 	if len(fetchAsk) != 1 || !slices.Equal(fetchAsk[0], []int{30026}) {
 		t.Errorf("fetched %v, want only the unknown one", fetchAsk)
 	}
-	if status("HxH") != "HIATUS" || StatusLabel(status("HxH")) != "hiatus" || !StatusDone(status("Death Note")) {
+	if status("HxH") != "hiatus" || StatusLabel(status("HxH")) != "hiatus" || StatusLabel(storage.PublicationNotYetReleased) != "not yet released" || !StatusDone(status("Death Note")) {
 		t.Errorf("after the fetch: %q", status("HxH"))
 	}
 }

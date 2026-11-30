@@ -2429,6 +2429,11 @@ export interface components {
             /** @description why it can't be searched (not enabled, no API client) */
             reason?: string;
         };
+        /**
+         * @description a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); absent when unknown
+         * @enum {string}
+         */
+        PublicationStatus: "releasing" | "finished" | "hiatus" | "cancelled" | "not_yet_released";
         MetadataResult: {
             /** @description the source's code */
             source: string;
@@ -2437,7 +2442,7 @@ export interface components {
             alternate_titles?: string[];
             year?: number;
             format?: string;
-            status?: string;
+            status?: components["schemas"]["PublicationStatus"];
             chapters?: number;
             cover?: string;
             url: string;
@@ -2592,8 +2597,7 @@ export interface components {
             /** @description the folder's name */
             dir?: string;
             chapters: number;
-            /** @description the publication status, empty when unknown */
-            status?: string;
+            status?: components["schemas"]["PublicationStatus"];
             /** Format: date-time */
             status_updated?: string;
             /** @description its hold mark (hiatus, ended), empty when none */
@@ -3443,7 +3447,7 @@ export interface components {
             library_issue?: string;
             library_elsewhere?: boolean;
             library_note?: string;
-            status?: string;
+            status?: components["schemas"]["PublicationStatus"];
         };
         AddWatchRequest: {
             provider: string;
@@ -4197,7 +4201,7 @@ export interface operations {
             query?: {
                 /** @description a text the title, the folder or a source's title has (any case) */
                 q?: string;
-                /** @description publication status (finished, releasing, hiatus, cancelled, not_yet_released; unknown for none) */
+                /** @description publication status (releasing, finished, hiatus, cancelled, not_yet_released, any case; unknown for none) */
                 status?: string;
                 /** @description only the mangas with a source of this provider (an empty one for none), several for any of them */
                 provider?: string[];

@@ -479,7 +479,7 @@ paths:
             type: string
         - name: status
           in: query
-          description: publication status (finished, releasing, hiatus, cancelled, not_yet_released; unknown for none)
+          description: publication status (releasing, finished, hiatus, cancelled, not_yet_released, any case; unknown for none)
           schema:
             type: string
         - name: provider
@@ -3388,6 +3388,11 @@ components:
         reason:
           type: string
           description: why it can't be searched (not enabled, no API client)
+    PublicationStatus:
+      type: string
+      enum: [releasing, finished, hiatus, cancelled, not_yet_released]
+      x-enum-varnames: [PublicationReleasing, PublicationFinished, PublicationHiatus, PublicationCancelled, PublicationNotYetReleased]
+      description: a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); absent when unknown
     MetadataResult:
       type: object
       required: [source, id, title, url, score, bad]
@@ -3408,7 +3413,7 @@ components:
         format:
           type: string
         status:
-          type: string
+          $ref: '#/components/schemas/PublicationStatus'
         chapters:
           type: integer
         cover:
@@ -3696,8 +3701,7 @@ components:
         chapters:
           type: integer
         status:
-          type: string
-          description: the publication status, empty when unknown
+          $ref: '#/components/schemas/PublicationStatus'
         status_updated:
           type: string
           format: date-time
@@ -5271,7 +5275,7 @@ components:
         library_note:
           type: string
         status:
-          type: string
+          $ref: '#/components/schemas/PublicationStatus'
     AddWatchRequest:
       type: object
       x-go-type: watch.AddRequest

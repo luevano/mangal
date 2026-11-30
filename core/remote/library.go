@@ -352,7 +352,7 @@ var metadataSources = map[lmmeta.IDCode]lmmeta.IDSource{
 
 // mangaOf is the API's library manga as the library's row.
 func mangaOf(m apiv1.LibraryManga) storage.Manga {
-	out := storage.Manga{ID: m.Id, Title: m.Title, Parent: m.Path, Chapters: m.Chapters, Status: deref(m.Status),
+	out := storage.Manga{ID: m.Id, Title: m.Title, Parent: m.Path, Chapters: m.Chapters, Status: string(deref(m.Status)),
 		StatusUpdated: deref(m.StatusUpdated), Hold: deref(m.Hold), NewProvider: deref(m.NewProvider)}
 	if dir := deref(m.Dir); dir != "" && strings.HasSuffix(m.Path, dir) {
 		out.Parent, out.Dir = strings.TrimRight(strings.TrimSuffix(m.Path, dir), `/\`), dir

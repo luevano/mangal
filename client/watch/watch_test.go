@@ -1404,7 +1404,7 @@ func TestListLinksAdoptedFolder(t *testing.T) {
 	if all[0].LibraryManga == 0 || all[0].LibraryProblem() != "" {
 		t.Fatalf("not linked: %+v", all[0])
 	}
-	if all[0].Status != "HIATUS" || all[1].Status != "" {
+	if all[0].Status != storage.PublicationHiatus || all[1].Status != "" {
 		t.Errorf("statuses %q %q, want the library manga's", all[0].Status, all[1].Status)
 	}
 	if stored, _ := e.svc.Watches.Get(w.ID); stored.LibraryManga != all[0].LibraryManga {
