@@ -2318,6 +2318,38 @@ paths:
                 $ref: '#/components/schemas/MarkReadsResult'
         default:
           $ref: '#/components/responses/Error'
+  /v1/history/chapters:
+    get:
+      summary: The chapters of a manga you read
+      description: |
+        A library manga's (read from any provider), or a provider's manga's: its library
+        manga's when the library has it (a source or a download, under the provider's current
+        or an old id), else its own. Each chapter once, by number.
+      operationId: listReadChapters
+      tags: [v1, history]
+      x-mangal-scope: read
+      parameters:
+        - name: library_manga
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: provider
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/MangaIDParam'
+      responses:
+        '200':
+          description: the reads, one per chapter
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Read'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/history/clear:
     post:
       summary: Forget the read history (of a provider, or its manga)
@@ -4975,7 +5007,7 @@ components:
           description: a position was saved (getReaderPosition)
     ReadRequest:
       type: object
-      description: a chapter of a provider's manga, or of a library manga (a scanned folder without a source has no manga_id; it's synced, not in the history)
+      description: a chapter of a library manga (library_manga; provider and manga_id are where it was read from, empty for an adopted folder without a source), or of a provider's manga (its library manga's when the library has it)
       required: [chapter]
       properties:
         provider:
@@ -5032,9 +5064,6 @@ components:
         changed:
           type: integer
           description: the reads added (or forgotten)
-        skipped:
-          type: integer
-          description: the chapters without a provider's manga (a scanned folder's), not in the history
         synced:
           type: array
           description: the trackers the read was sent to

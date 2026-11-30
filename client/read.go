@@ -25,38 +25,29 @@ func ReadChapter(ctx context.Context, c *libmangal.Client, path string, chapter 
 	}
 	user, err := cache.LocalUser()
 	if err == nil {
-		// a manga outside the library is tracked by its source
-		key := storage.TrackKey{Provider: c.Info().ID, MangaID: chapter.Volume().Manga().Info().ID}
-		if key.Manga, err = libraryMangaOf(c.Info(), chapter); err != nil {
-			log.Error("%s", err)
+		var key storage.TrackKey
+		if key, err = resolve(c.Info(), chapter.Volume().Manga().Info().ID); err == nil {
+			_, err = TrackRead(ctx, user, key, chapter.Info().Number)
 		}
-		if key.Manga != 0 {
-			key.Provider, key.MangaID = "", ""
-		}
-		_, err = TrackRead(ctx, user, key, chapter.Info().Number)
 	}
 	if !config.Read.History.Local.Get() {
 		return err
 	}
 	// the chapter was opened either way, a failed record is only logged
-	if rerr := recordRead(c.Info(), chapter, config.Download.Provider.CreateDir.Get(), time.Now()); rerr != nil {
+	if rerr := recordRead(c.Info(), chapter, time.Now()); rerr != nil {
 		log.Error("%s", rerr)
 	}
 	return err
 }
 
-// libraryMangaOf is the library manga the chapter's manga is downloaded into, 0 if none.
-func libraryMangaOf(provider libmangal.ProviderInfo, chapter mangadata.Chapter) (int64, error) {
+// resolve is the manga read: its library manga when the library has the provider's manga
+// (storage.Library.Resolve), else the provider's manga.
+func resolve(provider libmangal.ProviderInfo, mangaID string) (storage.TrackKey, error) {
 	lib, err := cache.Library()
 	if err != nil {
-		return 0, err
+		return storage.TrackKey{}, err
 	}
-	manga := chapter.Volume().Manga()
-	m, ok, err := lib.MangaFor(provider, manga, config.Download.Provider.CreateDir.Get())
-	if err != nil || !ok {
-		return 0, err
-	}
-	return m.ID, nil
+	return lib.Resolve(provider, mangaID)
 }
 
 func loggedIn(ctx context.Context, ensure func(context.Context) error, provider func() (*metadata.ProviderWithCache, error)) bool {
@@ -65,7 +56,7 @@ func loggedIn(ctx context.Context, ensure func(context.Context) error, provider 
 	return err == nil && p.Authenticated()
 }
 
-func recordRead(provider libmangal.ProviderInfo, chapter mangadata.Chapter, providerDirs bool, at time.Time) error {
+func recordRead(provider libmangal.ProviderInfo, chapter mangadata.Chapter, at time.Time) error {
 	lib, err := cache.Library()
 	if err != nil {
 		return err
@@ -74,10 +65,10 @@ func recordRead(provider libmangal.ProviderInfo, chapter mangadata.Chapter, prov
 	if err != nil {
 		return err
 	}
-	return record(history, lib, provider, chapter, providerDirs, at)
+	return record(history, lib, provider, chapter, at)
 }
 
-func record(history storage.History, lib storage.Library, provider libmangal.ProviderInfo, chapter mangadata.Chapter, providerDirs bool, at time.Time) error {
+func record(history storage.History, lib storage.Library, provider libmangal.ProviderInfo, chapter mangadata.Chapter, at time.Time) error {
 	manga := chapter.Volume().Manga()
 	r := storage.Read{
 		Provider:     provider.ID,
@@ -89,11 +80,10 @@ func record(history storage.History, lib storage.Library, provider libmangal.Pro
 		ChapterURL:   chapter.Info().URL,
 		Last:         at,
 	}
-	// not in the library is fine, the read is still recorded
-	if m, ok, err := lib.MangaFor(provider, manga, providerDirs); err != nil {
-		log.Error("library manga of %q: %s", manga, err)
-	} else if ok {
-		r.LibraryManga = m.ID
+	key, err := lib.Resolve(provider, manga.Info().ID)
+	if err != nil {
+		return err
 	}
+	r.LibraryManga = key.Manga
 	return history.Record(r)
 }

@@ -458,7 +458,7 @@ func TestMigratePermsAndReads(t *testing.T) {
 	for _, stmt := range []string{
 		`INSERT INTO serve_users (name, hash, perms, created) VALUES ('david', 'h', 'read,watch,progress,write', 1), ('kid', 'h', 'read,progress', 1)`,
 		`INSERT INTO reads (provider, manga_id, manga_title, volume, chapter, chapter_title, chapter_url, count, first_read, last_read) VALUES ('p', 'm', '', 0, 1, '', '', 1, 1, 1)`,
-		`INSERT INTO reader_positions (chapter, page, updated) VALUES ('c', 4, 1)`,
+		`INSERT INTO reader_positions (chapter, page, updated) VALUES ('p:m:0:1', 4, 1)`,
 	} {
 		if _, err := old.Exec(stmt); err != nil {
 			t.Fatal(err)
@@ -491,10 +491,10 @@ func TestMigratePermsAndReads(t *testing.T) {
 	if reads, _ := (History{DB: data}).Of("kid").List("", ""); len(reads) != 0 {
 		t.Errorf("kid's reads: %+v", reads)
 	}
-	if pos, found, _ := (ReaderPositions{DB: data}).Get("c"); !found || pos.Page != 4 {
+	if pos, found, _ := (ReaderPositions{DB: data}).Get(TrackKey{Provider: "p", MangaID: "m"}, 1); !found || pos.Page != 4 {
 		t.Errorf("the server's position: %+v %v", pos, found)
 	}
-	if _, found, _ := (ReaderPositions{DB: data, User: "kid"}).Get("c"); found {
+	if _, found, _ := (ReaderPositions{DB: data, User: "kid"}).Get(TrackKey{Provider: "p", MangaID: "m"}, 1); found {
 		t.Error("kid has the server's position")
 	}
 }

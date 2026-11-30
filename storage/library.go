@@ -907,16 +907,13 @@ func (l Library) Merge(keep, other int64, moved []MergeMove, trashed []string) e
 		if err := fillOrigins(tx, keep); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`UPDATE reads SET library_manga = ? WHERE library_manga = ?`, keep, other); err != nil {
+		if err := moveManga(tx, other, keep); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(`UPDATE watches SET library_manga = ? WHERE library_manga = ?`, keep, other); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(`UPDATE OR IGNORE link_picks SET manga = ? WHERE manga = ?`, keep, other); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`UPDATE OR IGNORE tracking SET manga = ? WHERE manga = ?`, keep, other); err != nil {
 			return err
 		}
 		var raw string

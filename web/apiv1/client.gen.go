@@ -367,6 +367,15 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/history (the `ListHistory` operationId).
 	ListHistory(ctx context.Context, params *ListHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListReadChapters The chapters of a manga you read
+	//
+	// A library manga's (read from any provider), or a provider's manga's: its library
+	// manga's when the library has it (a source or a download, under the provider's current
+	// or an old id), else its own. Each chapter once, by number.
+	//
+	// Corresponds with GET /v1/history/chapters (the `ListReadChapters` operationId).
+	ListReadChapters(ctx context.Context, params *ListReadChaptersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ClearHistoryWithBody Forget the read history (of a provider, or its manga)
 	//
 	// Takes any type of body and a specified content type.
@@ -1959,6 +1968,25 @@ func (c *Client) GetHealthJob(ctx context.Context, id IDParam, reqEditors ...Req
 // Corresponds with GET /v1/history (the `ListHistory` operationId).
 func (c *Client) ListHistory(ctx context.Context, params *ListHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListHistoryRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListReadChapters The chapters of a manga you read
+//
+// A library manga's (read from any provider), or a provider's manga's: its library
+// manga's when the library has it (a source or a download, under the provider's current
+// or an old id), else its own. Each chapter once, by number.
+//
+// Corresponds with GET /v1/history/chapters (the `ListReadChapters` operationId).
+func (c *Client) ListReadChapters(ctx context.Context, params *ListReadChaptersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListReadChaptersRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5521,6 +5549,84 @@ func NewListHistoryRequest(server string, params *ListHistoryParams) (*http.Requ
 		if params.Offset != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListReadChaptersRequest constructs an http.Request for the ListReadChapters method
+func NewListReadChaptersRequest(server string, params *ListReadChaptersParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/history/chapters")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.LibraryManga != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "library_manga", *params.LibraryManga, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Provider != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "provider", *params.Provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MangaId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "manga_id", *params.MangaId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -10940,6 +11046,17 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/history (the `ListHistory` operationId).
 	ListHistoryWithResponse(ctx context.Context, params *ListHistoryParams, reqEditors ...RequestEditorFn) (*ListHistoryResponse, error)
 
+	// ListReadChaptersWithResponse The chapters of a manga you read
+	//
+	// A library manga's (read from any provider), or a provider's manga's: its library
+	// manga's when the library has it (a source or a download, under the provider's current
+	// or an old id), else its own. Each chapter once, by number.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/history/chapters (the `ListReadChapters` operationId).
+	ListReadChaptersWithResponse(ctx context.Context, params *ListReadChaptersParams, reqEditors ...RequestEditorFn) (*ListReadChaptersResponse, error)
+
 	// ClearHistoryWithBodyWithResponse Forget the read history (of a provider, or its manga)
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -13248,6 +13365,54 @@ func (r ListHistoryResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListHistoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListReadChaptersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Read
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListReadChaptersResponse) GetJSON200() *[]Read {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListReadChaptersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListReadChaptersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListReadChaptersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListReadChaptersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListReadChaptersResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18618,6 +18783,23 @@ func (c *ClientWithResponses) ListHistoryWithResponse(ctx context.Context, param
 	return ParseListHistoryResponse(rsp)
 }
 
+// ListReadChaptersWithResponse The chapters of a manga you read
+//
+// A library manga's (read from any provider), or a provider's manga's: its library
+// manga's when the library has it (a source or a download, under the provider's current
+// or an old id), else its own. Each chapter once, by number.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/history/chapters (the `ListReadChapters` operationId).
+func (c *ClientWithResponses) ListReadChaptersWithResponse(ctx context.Context, params *ListReadChaptersParams, reqEditors ...RequestEditorFn) (*ListReadChaptersResponse, error) {
+	rsp, err := c.ListReadChapters(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListReadChaptersResponse(rsp)
+}
+
 // ClearHistoryWithBodyWithResponse Forget the read history (of a provider, or its manga)
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -21379,6 +21561,39 @@ func ParseListHistoryResponse(rsp *http.Response) (*ListHistoryResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ReadList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListReadChaptersResponse parses an HTTP response from a ListReadChaptersWithResponse call
+func ParseListReadChaptersResponse(rsp *http.Response) (*ListReadChaptersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListReadChaptersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Read
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

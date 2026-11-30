@@ -342,28 +342,16 @@ func (a *API) ListLibraryChapters(ctx context.Context, request apiv1.ListLibrary
 	if err != nil {
 		return nil, err
 	}
-	// the reads of its sources, by chapter number
-	type readKey struct {
-		provider, manga string
-		chapter         float32
+	reads, err := c.History.ReadSet(ctx, storage.TrackKey{Manga: m.ID})
+	if err != nil {
+		return nil, err
 	}
-	reads := map[readKey]storage.Read{}
-	var read []float32
-	for _, s := range m.Sources {
-		list, err := c.History.List(ctx, s.Provider, s.MangaID)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range list {
-			reads[readKey{r.Provider, r.MangaID, r.Chapter}] = r
-			read = append(read, r.Chapter)
-		}
-	}
+	read := slices.Collect(maps.Keys(reads))
 	out := apiv1.ListLibraryChapters200JSONResponse{}
 	numbers := make([]float32, len(downloads))
 	for i, d := range downloads {
 		ch := apiv1.LibraryChapter{Download: toAPIDownload(d)}
-		if r, ok := reads[readKey{d.Provider, d.MangaID, d.Chapter}]; ok {
+		if r, ok := reads[d.Chapter]; ok {
 			ch.Reads, ch.LastRead = r.Count, optTime(r.Last)
 		}
 		out = append(out, ch)

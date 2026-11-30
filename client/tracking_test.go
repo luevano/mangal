@@ -323,7 +323,7 @@ func TestTrackSource(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = st.Bindings().Remove("p", "monster", metadata.IDCodeAnilist) })
-	if got, _ := TrackKeyOf(st.Library(), "p", "monster"); got != key {
+	if got, _ := st.Library().Resolve(libmangal.ProviderInfo{ID: "p"}, "monster"); got != key {
 		t.Errorf("key %+v", got)
 	}
 	if synced, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, nil, nil); err != nil || !synced {
@@ -337,7 +337,7 @@ func TestTrackSource(t *testing.T) {
 	}
 	m, _, _ := st.Library().MangaBySource("p", "monster")
 	t.Cleanup(func() { _ = st.Library().RemoveManga(m.ID) })
-	if got, _ := TrackKeyOf(st.Library(), "p", "monster"); got != (storage.TrackKey{Manga: m.ID}) {
+	if got, _ := st.Library().Resolve(libmangal.ProviderInfo{ID: "p"}, "monster"); got != (storage.TrackKey{Manga: m.ID}) {
 		t.Errorf("key in the library %+v", got)
 	}
 	if list, _ := st.Tracking().Of(user).List(storage.TrackKey{Manga: m.ID}); len(list) != 1 || list[0].Progress != 2 {

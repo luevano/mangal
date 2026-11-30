@@ -82,7 +82,7 @@ var Features = []Feature{
 		CLI: []string{"jobs", "jobs run", "jobs set", "jobs pause", "jobs resume"}, TUI: "alt+j (home, downloads)", TUIKey: "alt+j"},
 	{Name: "read", Web: []string{"read-library", "read-online"}, API: []string{"listChapterPages", "getChapterPage", "getChapterFile", "listProviderPages", "getProviderPage", "recordRead", "getReaderPosition", "putReaderPosition"}, Script: "api", TUI: "r (chapters)", TUIKey: "r",
 		NotApplicable: map[Mode]string{ModeCLI: "reading is interactive (the TUI opens the default app, the web UI has a reader)"}},
-	{Name: "read history", Web: []string{"history"}, API: []string{"listHistory"}, Script: "api", CLI: []string{"history"}, TUI: "alt+h (home)", TUIKey: "alt+h"},
+	{Name: "read history", Web: []string{"history"}, API: []string{"listHistory", "listReadChapters"}, Script: "api", CLI: []string{"history"}, TUI: "alt+h (home)", TUIKey: "alt+h"},
 	{Name: "mark read", Web: []string{"library-manga", "provider-manga"}, API: []string{"markReads"}, Script: "api", CLI: []string{"history mark", "library track"}, TUI: "y, Y, alt+y (chapters)", TUIKey: "y"},
 	{Name: "continue reading", Web: []string{"library-manga", "provider-manga"}, API: []string{"listLibraryChapters", "listProviderChapters"}, Script: "api", TUI: "> (library manga, chapters)", TUIKey: ">",
 		NotApplicable: map[Mode]string{ModeCLI: "reading is interactive (the TUI opens the default app, the web UI has a reader)"}},

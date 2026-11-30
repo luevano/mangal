@@ -112,10 +112,7 @@ func (t *localTracking) key(key storage.TrackKey) (storage.TrackKey, error) {
 		_, err := t.core.manga(key.Manga)
 		return storage.TrackKey{Manga: key.Manga}, err
 	}
-	if key.Provider == "" || key.MangaID == "" {
-		return key, invalid("a library manga, or a provider and manga id, is needed")
-	}
-	return client.TrackKeyOf(t.core.env.Storage.Library(), key.Provider, key.MangaID)
+	return t.core.env.Resolve(key)
 }
 
 func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote bool) ([]Track, error) {

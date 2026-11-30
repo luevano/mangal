@@ -3,6 +3,7 @@ package serve
 import (
 	"archive/zip"
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -298,60 +300,40 @@ var trackRead, defaultTrackRead = client.TrackRead, client.TrackRead
 func (a *API) RecordRead(ctx context.Context, request apiv1.RecordReadRequestObject) (apiv1.RecordReadResponseObject, error) {
 	b := deref(request.Body)
 	provider, mangaID := deref(b.Provider), deref(b.MangaId)
-	if (provider == "" || mangaID == "") && deref(b.LibraryManga) == 0 {
-		return nil, badRequest("provider and manga_id, or library_manga, are needed")
-	}
 	svc, err := a.services(ctx)
 	if err != nil {
 		return nil, err
 	}
-	st := svc.Env().Storage
-	libraryManga := deref(b.LibraryManga)
-	mangas, err := st.Library().Mangas()
+	key, err := svc.Env().Resolve(storage.TrackKey{Manga: deref(b.LibraryManga), Provider: provider, MangaID: mangaID})
 	if err != nil {
 		return nil, err
 	}
-	for _, m := range mangas {
-		if m.ID == libraryManga || (libraryManga == 0 && slices.ContainsFunc(m.Sources, func(s storage.Source) bool {
-			return s.Provider == provider && s.MangaID == mangaID
-		})) {
-			libraryManga = m.ID
-			break
+	if key.Manga != 0 {
+		if _, err := svc.Library.Manga(ctx, key.Manga); err != nil {
+			return nil, err
 		}
 	}
 	out := apiv1.RecordRead200JSONResponse{Synced: []string{}}
-	switch {
-	case !config.Read.History.Local.Get():
+	if !config.Read.History.Local.Get() {
 		out.Note = new("read.history.local is off")
-	case provider == "" || mangaID == "":
-		// the history is by provider and manga id
-		out.Note = new("the chapter has no provider manga (a scanned folder): synced only")
-	default:
-		title := deref(b.MangaTitle)
-		if title == "" {
-			title = mangaID
-		}
-		err := st.History().Of(core.HistoryUser(ctx)).Record(storage.Read{Provider: provider, MangaID: mangaID, MangaTitle: title,
+	} else {
+		title := cmp.Or(deref(b.MangaTitle), mangaID)
+		err := svc.Env().Storage.History().Of(core.HistoryUser(ctx)).Record(storage.Read{Provider: provider, MangaID: mangaID, MangaTitle: title,
 			Volume: deref(b.Volume), Chapter: b.Chapter, ChapterTitle: deref(b.ChapterTitle), ChapterURL: deref(b.ChapterUrl),
-			LibraryManga: libraryManga, Last: time.Now()})
+			LibraryManga: key.Manga, Last: time.Now()})
 		if err != nil {
 			return nil, err
 		}
 		out.Recorded = true
 	}
 	if b.Sync == nil || *b.Sync {
-		// a manga outside the library is tracked by its source
-		key := storage.TrackKey{Manga: libraryManga}
-		if libraryManga == 0 {
-			key.Provider, key.MangaID = provider, mangaID
-		}
 		synced, err := trackRead(ctx, core.HistoryUser(ctx), key, b.Chapter)
 		out.Synced = append(out.Synced, synced...)
 		if err != nil {
 			out.Error = new(err.Error())
 		}
 	}
-	log.Info("read %s %q chapter %g (library manga %d) through the API%s", provider, mangaID, b.Chapter, libraryManga, syncedNote(out.Synced))
+	log.Info("read %s chapter %g (from %s %q) through the API%s", key, b.Chapter, provider, mangaID, syncedNote(out.Synced))
 	return out, nil
 }
 
@@ -377,9 +359,6 @@ func (a *API) MarkReads(ctx context.Context, request apiv1.MarkReadsRequestObjec
 	if out.Synced == nil {
 		out.Synced = []string{}
 	}
-	if m.Skipped != 0 {
-		out.Skipped = &m.Skipped
-	}
 	if m.Error != "" {
 		out.Error = &m.Error
 	}
@@ -393,6 +372,41 @@ func syncedNote(synced []string) string {
 	return " (synced to " + strings.Join(synced, ", ") + ")"
 }
 
+// positionKey is the manga and chapter of the web reader's chapter key: lib:<manga>:<path>
+// (a library manga's file), or <provider>:<manga>:<volume>:<chapter> (read online; its
+// library manga's chapter when the library has it).
+func positionKey(svc *core.Core, key string) (storage.TrackKey, float32, error) {
+	if rest, ok := strings.CutPrefix(key, "lib:"); ok {
+		id, path, _ := strings.Cut(rest, ":")
+		manga, err := strconv.ParseInt(id, 10, 64)
+		if err != nil {
+			return storage.TrackKey{}, 0, badRequest("chapter %q: not a library manga", key)
+		}
+		downloads, err := svc.Env().Storage.Library().Downloads(manga)
+		if err != nil {
+			return storage.TrackKey{}, 0, err
+		}
+		path = libraryPath(path)
+		i := slices.IndexFunc(downloads, func(d storage.Download) bool { return d.Path == path })
+		if i < 0 {
+			return storage.TrackKey{}, 0, newAPIError(http.StatusNotFound, watch.CodeNotFound, "chapter %q isn't in library manga %d", path, manga)
+		}
+		return storage.TrackKey{Manga: manga}, downloads[i].Chapter, nil
+	}
+	provider, rest, _ := strings.Cut(key, ":")
+	i := strings.LastIndex(rest, ":")
+	j := strings.LastIndex(rest[:max(i, 0)], ":")
+	if i < 0 || j <= 0 || provider == "" {
+		return storage.TrackKey{}, 0, badRequest("chapter %q: not a reader chapter key", key)
+	}
+	n, err := strconv.ParseFloat(rest[i+1:], 32)
+	if err != nil {
+		return storage.TrackKey{}, 0, badRequest("chapter %q: %s", key, err)
+	}
+	k, err := svc.Env().Resolve(storage.TrackKey{Provider: provider, MangaID: rest[:j]})
+	return k, float32(n), err
+}
+
 func (a *API) GetReaderPosition(ctx context.Context, request apiv1.GetReaderPositionRequestObject) (apiv1.GetReaderPositionResponseObject, error) {
 	if request.Params.Chapter == "" {
 		return nil, badRequest("chapter is needed")
@@ -401,7 +415,11 @@ func (a *API) GetReaderPosition(ctx context.Context, request apiv1.GetReaderPosi
 	if err != nil {
 		return nil, err
 	}
-	pos, found, err := storage.ReaderPositions{DB: svc.Env().Storage.Data, User: core.HistoryUser(ctx)}.Get(request.Params.Chapter)
+	key, chapter, err := positionKey(svc, request.Params.Chapter)
+	if err != nil {
+		return nil, err
+	}
+	pos, found, err := storage.ReaderPositions{DB: svc.Env().Storage.Data, User: core.HistoryUser(ctx)}.Get(key, chapter)
 	if err != nil {
 		return nil, err
 	}
@@ -421,15 +439,19 @@ func (a *API) PutReaderPosition(ctx context.Context, request apiv1.PutReaderPosi
 	if err != nil {
 		return nil, err
 	}
-	positions := storage.ReaderPositions{DB: svc.Env().Storage.Data, User: core.HistoryUser(ctx)}
-	if err := positions.Set(storage.ReaderPosition{Chapter: b.Chapter, Page: b.Page, Updated: deref(b.Updated)}); err != nil {
-		return nil, err
-	}
-	pos, _, err := positions.Get(b.Chapter)
+	key, chapter, err := positionKey(svc, b.Chapter)
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.PutReaderPosition200JSONResponse{Chapter: pos.Chapter, Page: pos.Page, Updated: new(pos.Updated), Found: new(true)}, nil
+	positions := storage.ReaderPositions{DB: svc.Env().Storage.Data, User: core.HistoryUser(ctx)}
+	if err := positions.Set(storage.ReaderPosition{Manga: key, Chapter: chapter, Page: b.Page, Updated: deref(b.Updated)}); err != nil {
+		return nil, err
+	}
+	pos, _, err := positions.Get(key, chapter)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.PutReaderPosition200JSONResponse{Chapter: b.Chapter, Page: pos.Page, Updated: new(pos.Updated), Found: new(true)}, nil
 }
 
 // GetLibraryMangaZip implements apiv1.StrictServerInterface: the manga's downloaded

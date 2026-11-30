@@ -197,9 +197,6 @@ func printMarked(cmd *cobra.Command, m core.MarkedRead, unread bool) {
 		verb = "unread"
 	}
 	cmd.Printf("marked %s %s (of %d selected)\n", stringutil.Quantify(m.Changed, "chapter", "chapters"), verb, m.Chapters)
-	if m.Skipped != 0 {
-		cmd.PrintErrf("note: %d without a provider's manga (a scanned folder's) aren't in the history\n", m.Skipped)
-	}
 	if len(m.Synced) != 0 {
 		cmd.Printf("sent to %s\n", strings.Join(m.Synced, ", "))
 	}

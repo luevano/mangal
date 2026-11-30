@@ -1331,9 +1331,6 @@ type MarkReadsResult struct {
 	// Error what failed to sync
 	Error *string `json:"error,omitempty"`
 
-	// Skipped the chapters without a provider's manga (a scanned folder's), not in the history
-	Skipped *int `json:"skipped,omitempty"`
-
 	// Synced the trackers the read was sent to
 	Synced []string `json:"synced"`
 }
@@ -1647,7 +1644,7 @@ type ReadList struct {
 	Total     int      `json:"total"`
 }
 
-// ReadRequest a chapter of a provider's manga, or of a library manga (a scanned folder without a source has no manga_id; it's synced, not in the history)
+// ReadRequest a chapter of a library manga (library_manga; provider and manga_id are where it was read from, empty for an adopted folder without a source), or of a provider's manga (its library manga's when the library has it)
 type ReadRequest struct {
 	Chapter      float32 `json:"chapter"`
 	ChapterTitle *string `json:"chapter_title,omitempty"`
@@ -2098,6 +2095,15 @@ type ListHistoryParams struct {
 
 // ListHistoryParamsSort defines parameters for ListHistory.
 type ListHistoryParamsSort string
+
+// ListReadChaptersParams defines parameters for ListReadChapters.
+type ListReadChaptersParams struct {
+	LibraryManga *int64  `form:"library_manga,omitempty" json:"library_manga,omitempty"`
+	Provider     *string `form:"provider,omitempty" json:"provider,omitempty"`
+
+	// MangaId a provider's manga id (with provider)
+	MangaId *MangaIDParam `form:"manga_id,omitempty" json:"manga_id,omitempty"`
+}
 
 // ClearHistoryParams defines parameters for ClearHistory.
 type ClearHistoryParams struct {

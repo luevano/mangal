@@ -22,6 +22,9 @@ type History interface {
 	List(ctx context.Context, provider, mangaID string) ([]storage.Read, error)
 	// Mark marks a manga's chapters read or unread.
 	Mark(ctx context.Context, req MarkReadReq) (MarkedRead, error)
+	// ReadSet is the chapters of the manga read, by number: a library manga's, or a
+	// provider's manga's (its library manga's when the library has it, Env.Resolve).
+	ReadSet(ctx context.Context, key storage.TrackKey) (map[float32]storage.Read, error)
 }
 
 // MarkReadReq marks chapters of a manga read without opening them (a chapter read already
@@ -47,9 +50,6 @@ type MarkedRead struct {
 	// forgotten).
 	Chapters int `json:"chapters"`
 	Changed  int `json:"changed"`
-	// Skipped are the chapters without a provider's manga (a scanned folder's): the
-	// history is by provider and manga.
-	Skipped int `json:"skipped,omitempty"`
 	// Synced are the trackers the read was sent to, Error why sending failed.
 	Synced []string `json:"synced,omitempty"`
 	Error  string   `json:"error,omitempty"`
@@ -83,15 +83,21 @@ func (h *localHistory) List(ctx context.Context, provider, mangaID string) ([]st
 // trackRead is client.TrackRead, swapped in tests.
 var trackRead, defaultTrackRead = client.TrackRead, client.TrackRead
 
+func (h *localHistory) ReadSet(ctx context.Context, key storage.TrackKey) (map[float32]storage.Read, error) {
+	return h.core.env.ReadSet(HistoryUser(ctx), key)
+}
+
 func (h *localHistory) Mark(ctx context.Context, req MarkReadReq) (MarkedRead, error) {
 	st := h.core.env.Storage
 	history := st.History().Of(HistoryUser(ctx))
 	var chapters []mangadata.Chapter
 	var reads []storage.Read
-	var lookup selector.Lookup
-	var key storage.TrackKey
-	switch {
-	case req.LibraryManga != 0:
+	var known selector.Known
+	key, err := h.core.env.Resolve(storage.TrackKey{Manga: req.LibraryManga, Provider: req.Provider, MangaID: req.MangaID})
+	if err != nil {
+		return MarkedRead{}, err
+	}
+	if req.LibraryManga != 0 {
 		m, err := h.core.manga(req.LibraryManga)
 		if err != nil {
 			return MarkedRead{}, err
@@ -104,91 +110,62 @@ func (h *localHistory) Mark(ctx context.Context, req MarkReadReq) (MarkedRead, e
 		slices.SortStableFunc(downloads, func(a, b storage.Download) int {
 			return cmp.Or(cmp.Compare(a.Volume, b.Volume), cmp.Compare(a.Chapter, b.Chapter))
 		})
-		var known selector.Known
-		// a download recorded without its provider (an adopted folder's) reads as the manga's
-		// current source's chapter; only a manga without a source skips it
-		var current storage.Source
-		if len(m.Sources) != 0 {
-			current = m.Sources[0]
-		}
 		for _, d := range downloads {
 			chapters = append(chapters, &downloadChapter{d})
-			r := storage.Read{Provider: d.Provider, MangaID: d.MangaID, MangaTitle: d.MangaTitle, Volume: d.Volume,
-				Chapter: d.Chapter, ChapterTitle: d.ChapterTitle, ChapterURL: d.ChapterURL, LibraryManga: m.ID}
-			if r.Provider == "" || r.MangaID == "" {
-				r.Provider, r.MangaID = current.Provider, current.MangaID
-				r.MangaTitle = cmp.Or(r.MangaTitle, current.Title, m.Title)
-			}
-			reads = append(reads, r)
+			reads = append(reads, storage.Read{Provider: d.Provider, MangaID: d.MangaID, MangaTitle: cmp.Or(d.MangaTitle, m.Title), Volume: d.Volume,
+				Chapter: d.Chapter, ChapterTitle: d.ChapterTitle, ChapterURL: d.ChapterURL, LibraryManga: m.ID})
 			known.Downloaded = append(known.Downloaded, d.Chapter)
 		}
-		lookup = func() (selector.Known, error) {
-			read, err := history.ReadChapters(nil, "", m.ID)
-			if err != nil {
-				return known, err
-			}
-			for _, s := range m.Sources {
-				more, err := history.ReadChapters([]string{s.Provider}, s.MangaID, 0)
-				if err != nil {
-					return known, err
-				}
-				for n := range more {
-					read[n] = true
-				}
-			}
-			for n := range read {
-				known.Read = append(known.Read, n)
-			}
-			return known, nil
-		}
-		key = storage.TrackKey{Manga: m.ID}
-	case req.Provider != "" && req.MangaID != "":
+	} else {
 		cl, manga, list, release, err := h.core.env.ProviderChapters(ctx, req.Provider, req.MangaID, "", "")
 		if err != nil {
 			return MarkedRead{}, err
 		}
 		defer release()
 		info := manga.Info()
-		if key, err = client.TrackKeyOf(st.Library(), cl.Info().ID, info.ID); err != nil {
-			return MarkedRead{}, err
-		}
 		for _, ch := range list {
 			ci := ch.Info()
 			reads = append(reads, storage.Read{Provider: cl.Info().ID, MangaID: info.ID, MangaTitle: info.Title, Volume: ch.Volume().Info().Number,
 				Chapter: ci.Number, ChapterTitle: ci.Title, ChapterURL: ci.URL, LibraryManga: key.Manga})
 		}
-		chapters, lookup = list, KnownChapters(ctx, h.core.Library, cl.Info(), manga)
-		if key.Manga == 0 {
-			key = storage.TrackKey{Provider: cl.Info().ID, MangaID: info.ID}
+		chapters = list
+		files, err := h.core.Library.ChapterFiles(ctx, ChapterFilesReq{Provider: cl.Info(), MangaID: info.ID, MetadataIDs: storage.MangaMetadataIDs(manga)})
+		if err != nil {
+			return MarkedRead{}, err
 		}
-	default:
-		return MarkedRead{}, invalid("a library manga, or a provider and manga id, is needed")
+		for _, d := range files.Downloads {
+			known.Downloaded = append(known.Downloaded, d.Chapter)
+		}
+	}
+	lookup := func() (selector.Known, error) {
+		read, err := history.ReadSet(key)
+		for n := range read {
+			known.Read = append(known.Read, n)
+		}
+		return known, err
 	}
 	picked, err := pickChapters(req.Chapters, chapters, lookup)
 	if err != nil {
 		return MarkedRead{}, err
 	}
 	var selected []storage.Read
-	out := MarkedRead{Chapters: len(picked)}
+	var numbers []float32
 	for i, ch := range chapters {
-		switch {
-		case !slices.Contains(picked, ch):
-		case reads[i].Provider == "" || reads[i].MangaID == "":
-			out.Skipped++
-		default:
+		if slices.Contains(picked, ch) {
 			selected = append(selected, reads[i])
+			numbers = append(numbers, reads[i].Chapter)
 		}
 	}
+	out := MarkedRead{Chapters: len(picked)}
 	if req.Unread {
-		out.Changed, err = history.MarkUnread(selected)
+		out.Changed, err = history.MarkUnread(key, numbers)
 		return out, err
 	}
 	if out.Changed, err = history.MarkRead(selected, h.core.env.Now()); err != nil {
 		return out, err
 	}
 	if len(selected) > 0 && !req.NoSync {
-		top := slices.MaxFunc(selected, func(a, b storage.Read) int { return cmp.Compare(a.Chapter, b.Chapter) }).Chapter
-		synced, err := trackRead(ctx, HistoryUser(ctx), key, top)
+		synced, err := trackRead(ctx, HistoryUser(ctx), key, slices.Max(numbers))
 		out.Synced = synced
 		if err != nil {
 			out.Error = fmt.Sprintf("sync: %s", err)

@@ -3,12 +3,14 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -52,9 +54,13 @@ func TestMarkRead(t *testing.T) {
 	history := c.env.Storage.History().Of("ana")
 	read := func() map[float32]bool {
 		t.Helper()
-		got, err := history.ReadChapters([]string{"mango-mangadex"}, "b", m.ID)
+		set, err := history.ReadSet(storage.TrackKey{Manga: m.ID})
 		if err != nil {
 			t.Fatal(err)
+		}
+		got := map[float32]bool{}
+		for n := range set {
+			got[n] = true
 		}
 		return got
 	}
@@ -89,11 +95,11 @@ func TestMarkRead(t *testing.T) {
 		t.Errorf("reads %+v", reads)
 	}
 
-	// a read of another provider's under the library manga is unread too; nothing is sent
+	// a read through another provider is the library manga's chapter; unread sends nothing
 	if err := history.Record(storage.Read{Provider: "mango-weebcentral", MangaID: "bw", Chapter: 2, LibraryManga: m.ID, Last: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	if out := mark(MarkReadReq{Chapters: "2", Unread: true}); out.Changed != 2 {
+	if out := mark(MarkReadReq{Chapters: "2", Unread: true}); out.Changed != 1 {
 		t.Errorf("unread 2: %+v", out)
 	}
 	if got := read(); len(got) != 2 || got[2] {
@@ -106,7 +112,7 @@ func TestMarkRead(t *testing.T) {
 		t.Errorf("sent after unread or no sync: %+v", sent)
 	}
 	// another user's history is theirs
-	if got, _ := c.env.Storage.History().Of("bob").ReadChapters(nil, "", m.ID); len(got) != 0 {
+	if got, _ := c.env.Storage.History().Of("bob").ReadSet(storage.TrackKey{Manga: m.ID}); len(got) != 0 {
 		t.Errorf("bob's %v", got)
 	}
 
@@ -144,25 +150,54 @@ func TestTrackAhead(t *testing.T) {
 	}
 }
 
-// a download recorded without its provider (an adopted folder's) is marked as the manga's
-// current source's chapter, not skipped
-func TestMarkReadAdoptedDownload(t *testing.T) {
+// an adopted folder without a source is marked (and synced, by its own metadata ids) like
+// any library manga; a provider manga read online, the same manga once it's a source
+func TestMarkReadAdopted(t *testing.T) {
 	c, _ := testCore(t)
 	ctx := WithHistoryUser(context.Background(), "ana")
-	m := addManga(t, c, "Overgeared", "mango-mangadex", "o", "Overgeared", 1)
+	var sent []storage.TrackKey
+	trackRead = func(_ context.Context, _ string, key storage.TrackKey, _ float32) ([]string, error) {
+		sent = append(sent, key)
+		return nil, nil
+	}
+	t.Cleanup(func() { trackRead = defaultTrackRead })
 	root := c.env.Root()
-	path := filepath.Join(root, "Overgeared", "[000002.0] Chapter 2.cbz")
-	if err := os.WriteFile(path, []byte("cbz"), 0o644); err != nil {
+	lib := c.env.Storage.Library()
+	if err := lib.RememberMangaDir(root, "Overgeared", libmangal.MangaDirInfo{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.env.Storage.Library().RecordDownload(root, "Overgeared", storage.Download{Path: path, Chapter: 2, Format: "CBZ", Downloaded: time.Unix(1, 0)}); err != nil {
+	m, _, _ := lib.MangaByFolder(root, "Overgeared")
+	if err := os.MkdirAll(filepath.Join(root, "Overgeared"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	out, err := c.History.Mark(ctx, MarkReadReq{LibraryManga: m.ID, Chapters: "-2", NoSync: true})
-	if err != nil || out.Changed != 2 || out.Skipped != 0 {
+	for _, n := range []float32{1, 2} {
+		path := filepath.Join(root, "Overgeared", fmt.Sprintf("[%06.1f] Chapter.cbz", n))
+		if err := os.WriteFile(path, []byte("cbz"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := lib.RecordDownload(root, "Overgeared", storage.Download{Path: path, Chapter: n, Format: "CBZ", Downloaded: time.Unix(1, 0)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := c.History.Mark(ctx, MarkReadReq{LibraryManga: m.ID, Chapters: "-1"})
+	if err != nil || out.Changed != 1 || len(sent) != 1 || sent[0] != (storage.TrackKey{Manga: m.ID}) {
+		t.Fatalf("%+v %v, sent %v", out, err, sent)
+	}
+	// "continue" is the next unread chapter of the read set
+	if got, _ := c.History.ReadSet(ctx, storage.TrackKey{Manga: m.ID}); len(got) != 1 || NextChapter([]float32{1, 2}, []float32{1}) != 1 {
+		t.Errorf("read %v", got)
+	}
+	// it gets a source: the chapters are that provider manga's, its reads the library manga's
+	if ok, err := lib.AddSource(m.ID, storage.Source{Provider: "mango-mangadex", MangaID: "o", Title: "Overgeared"}); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if got, _ := c.History.ReadSet(ctx, storage.TrackKey{Provider: "mango-mangadex", MangaID: "o"}); len(got) != 1 {
+		t.Errorf("through the source %v", got)
+	}
+	if out, err := c.History.Mark(ctx, MarkReadReq{LibraryManga: m.ID, Chapters: "2", Unread: false, NoSync: true}); err != nil || out.Changed != 1 {
 		t.Fatalf("%+v %v", out, err)
 	}
-	if got, _ := c.env.Storage.History().Of("ana").ReadChapters([]string{"mango-mangadex"}, "o", 0); !got[1] || !got[2] {
-		t.Errorf("read %v", got)
+	if reads, _ := c.env.Storage.History().Of("ana").List("mango-mangadex", "o"); len(reads) != 1 || reads[0].Chapter != 2 || reads[0].LibraryManga != m.ID {
+		t.Errorf("where chapter 2 is from: %+v", reads)
 	}
 }

@@ -14,11 +14,7 @@ export function markReads(
   unread = false,
   sync = !loadIncognito()
 ): Promise<Result> {
-  return ok(client.POST('/v1/history/mark', { body: { ...target, chapters, unread, sync } })).then((r) => {
-    // nothing marked because every chapter was skipped is a failure, not a success
-    if (!r.changed && r.skipped) throw new Error(marked(r, unread))
-    return r
-  })
+  return ok(client.POST('/v1/history/mark', { body: { ...target, chapters, unread, sync } }))
 }
 
 // numbers is the selector of these chapter numbers.
@@ -28,7 +24,6 @@ export const numbers = (list: number[]) => [...new Set(list)].map(String).join('
 export function marked(r: Result, unread = false): string {
   let s = `Marked ${r.changed} ${r.changed === 1 ? 'chapter' : 'chapters'} ${unread ? 'unread' : 'read'}`
   if (r.synced.length) s += `, sent to ${r.synced.join(', ')}`
-  if (r.skipped) s += ` (${r.skipped} without a provider's manga skipped)`
   if (r.error) s += ` (${r.error})`
   return s
 }

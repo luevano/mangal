@@ -1815,6 +1815,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/history/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chapters of a manga you read
+         * @description A library manga's (read from any provider), or a provider's manga's: its library
+         *     manga's when the library has it (a source or a download, under the provider's current
+         *     or an old id), else its own. Each chapter once, by number.
+         */
+        get: operations["listReadChapters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/history/clear": {
         parameters: {
             query?: never;
@@ -3259,7 +3281,7 @@ export interface components {
             /** @description a position was saved (getReaderPosition) */
             found?: boolean;
         };
-        /** @description a chapter of a provider's manga, or of a library manga (a scanned folder without a source has no manga_id; it's synced, not in the history) */
+        /** @description a chapter of a library manga (library_manga; provider and manga_id are where it was read from, empty for an adopted folder without a source), or of a provider's manga (its library manga's when the library has it) */
         ReadRequest: {
             provider?: string;
             manga_id?: string;
@@ -3296,8 +3318,6 @@ export interface components {
             chapters: number;
             /** @description the reads added (or forgotten) */
             changed: number;
-            /** @description the chapters without a provider's manga (a scanned folder's), not in the history */
-            skipped?: number;
             /** @description the trackers the read was sent to */
             synced: string[];
             /** @description what failed to sync */
@@ -6251,6 +6271,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MarkReadsResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listReadChapters: {
+        parameters: {
+            query?: {
+                library_manga?: number;
+                provider?: string;
+                /** @description a provider's manga id (with provider) */
+                manga_id?: components["parameters"]["MangaIDParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the reads, one per chapter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Read"][];
                 };
             };
             default: components["responses"]["Error"];

@@ -53,7 +53,7 @@ func TestContinueReading(t *testing.T) {
 	if len(opened) != 1 || opened[0] != "/dl/Berserk/2.cbz" {
 		t.Errorf("opened %q", opened)
 	}
-	if read, _ := history.ReadChapters([]string{"p"}, "b", 0); !read[2] {
+	if read, _ := history.ReadSet(storage.TrackKey{Manga: m.ID}); read[2].Count != 1 {
 		t.Errorf("not marked read: %v", read)
 	}
 }

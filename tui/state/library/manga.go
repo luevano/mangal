@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -221,7 +223,7 @@ func formatBindings(bindings []storage.Binding) string {
 }
 
 func (s *mangaState) reload(ctx context.Context) tea.Cmd {
-	id, sources := s.manga.ID, s.manga.Sources
+	id := s.manga.ID
 	return base.Load(ctx, "", func(ctx context.Context) (downloadsMsg, error) {
 		svc, err := base.Services()
 		if err != nil {
@@ -231,16 +233,11 @@ func (s *mangaState) reload(ctx context.Context) tea.Cmd {
 		if err != nil {
 			return downloadsMsg{}, err
 		}
-		var read []float32
-		for _, src := range sources {
-			reads, err := svc.History.List(ctx, src.Provider, src.MangaID)
-			if err != nil {
-				return downloadsMsg{}, err
-			}
-			for _, r := range reads {
-				read = append(read, r.Chapter)
-			}
+		reads, err := svc.History.ReadSet(ctx, storage.TrackKey{Manga: id})
+		if err != nil {
+			return downloadsMsg{}, err
 		}
+		read := slices.Collect(maps.Keys(reads))
 		var msg downloadsMsg
 		numbers := make([]float32, len(downloads))
 		for i, dl := range downloads {

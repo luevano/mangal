@@ -54,11 +54,34 @@ func (c *Client) History(ctx context.Context, provider, mangaID string) ([]stora
 	}
 	reads := make([]storage.Read, len(list.Reads))
 	for i, rd := range list.Reads {
-		reads[i] = storage.Read{Provider: rd.Provider, MangaID: rd.MangaId, MangaTitle: rd.MangaTitle, Volume: rd.Volume,
-			Chapter: rd.Chapter, ChapterTitle: rd.ChapterTitle, ChapterURL: deref(rd.ChapterUrl), LibraryManga: deref(rd.LibraryManga),
-			Count: rd.Count, First: rd.First, Last: rd.Last}
+		reads[i] = readOf(rd)
 	}
 	return reads, nil
+}
+
+func readOf(rd apiv1.Read) storage.Read {
+	return storage.Read{Provider: rd.Provider, MangaID: rd.MangaId, MangaTitle: rd.MangaTitle, Volume: rd.Volume,
+		Chapter: rd.Chapter, ChapterTitle: rd.ChapterTitle, ChapterURL: deref(rd.ChapterUrl), LibraryManga: deref(rd.LibraryManga),
+		Count: rd.Count, First: rd.First, Last: rd.Last}
+}
+
+// ReadSet is the chapters of the manga the token's user read (the server resolves a
+// provider's manga to its library manga).
+func (c *Client) ReadSet(ctx context.Context, key storage.TrackKey) (map[float32]storage.Read, error) {
+	params := &apiv1.ListReadChaptersParams{LibraryManga: opt(key.Manga), Provider: opt(key.Provider), MangaId: opt(key.MangaID)}
+	r, err := c.API.ListReadChaptersWithResponse(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("mangal serve: %w", err)
+	}
+	list, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	if err != nil {
+		return nil, err
+	}
+	set := make(map[float32]storage.Read, len(list))
+	for _, rd := range list {
+		set[rd.Chapter] = readOf(rd)
+	}
+	return set, nil
 }
 
 // Services are the core services over the server. What only its machine can do answers an
@@ -76,6 +99,10 @@ func (h history) List(ctx context.Context, provider, mangaID string) ([]storage.
 	return h.c.History(ctx, provider, mangaID)
 }
 
+func (h history) ReadSet(ctx context.Context, key storage.TrackKey) (map[float32]storage.Read, error) {
+	return h.c.ReadSet(ctx, key)
+}
+
 func (h history) Mark(ctx context.Context, req core.MarkReadReq) (core.MarkedRead, error) {
 	body := apiv1.MarkReadsRequest{LibraryManga: opt(req.LibraryManga), Provider: opt(req.Provider), MangaId: opt(req.MangaID), Chapters: req.Chapters,
 		Unread: opt(req.Unread)}
@@ -90,5 +117,5 @@ func (h history) Mark(ctx context.Context, req core.MarkReadReq) (core.MarkedRea
 	if err != nil {
 		return core.MarkedRead{}, err
 	}
-	return core.MarkedRead{Chapters: m.Chapters, Changed: m.Changed, Skipped: deref(m.Skipped), Synced: m.Synced, Error: deref(m.Error)}, nil
+	return core.MarkedRead{Chapters: m.Chapters, Changed: m.Changed, Synced: m.Synced, Error: deref(m.Error)}, nil
 }

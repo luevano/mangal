@@ -318,8 +318,9 @@ func (s *state) readRemoteCmd(ctx context.Context, i *item) tea.Cmd {
 		if config.Incognito {
 			return readMsg{}, nil
 		}
+		// the server resolves the provider's manga to its library manga, as a local read does
 		err = rc.RecordRead(ctx, storage.Read{Provider: provider, MangaID: manga.ID, MangaTitle: manga.Title, Volume: volume,
-			Chapter: info.Number, ChapterTitle: info.Title, ChapterURL: info.URL, LibraryManga: libraryManga})
+			Chapter: info.Number, ChapterTitle: info.Title, ChapterURL: info.URL})
 		if err != nil {
 			err = fmt.Errorf("opened, but the read isn't recorded on the server: %w", err)
 		}

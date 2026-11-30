@@ -44,7 +44,7 @@ func TestRecordRead(t *testing.T) {
 	provider := libmangal.ProviderInfo{ID: "mango-new", History: []libmangal.ProviderAlias{{ID: "mango-old"}}}
 
 	for range 2 {
-		if err := record(history, lib, provider, readChapter{}, true, time.Unix(100, 0)); err != nil {
+		if err := record(history, lib, provider, readChapter{}, time.Unix(100, 0)); err != nil {
 			t.Fatal(err)
 		}
 	}

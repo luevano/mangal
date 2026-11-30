@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -159,7 +160,7 @@ func (l remoteLibrary) ProviderDownloads(ctx context.Context, provider, mangaID 
 }
 
 // ChapterFiles are the downloads of the provider's manga's library manga (MangaFor) and
-// the reads of the provider's manga, the token's user's. Scan isn't done (the server's
+// its reads (ReadSet), the token's user's. Scan isn't done (the server's
 // scans keep the rows).
 func (l remoteLibrary) ChapterFiles(ctx context.Context, req core.ChapterFilesReq) (core.ChapterFiles, error) {
 	var out core.ChapterFiles
@@ -172,16 +173,11 @@ func (l remoteLibrary) ChapterFiles(ctx context.Context, req core.ChapterFilesRe
 			out.Errors = append(out.Errors, fmt.Sprintf("library: %s", err))
 		}
 	}
-	reads, err := l.c.History(ctx, req.Provider.ID, req.MangaID)
+	reads, err := l.c.ReadSet(ctx, storage.TrackKey{Provider: req.Provider.ID, MangaID: req.MangaID})
 	if err != nil {
 		out.Errors = append(out.Errors, fmt.Sprintf("read history: %s", err))
 	}
-	for _, r := range reads {
-		if !slices.Contains(out.Read, r.Chapter) {
-			out.Read = append(out.Read, r.Chapter)
-		}
-	}
-	slices.Sort(out.Read)
+	out.Read = slices.Sorted(maps.Keys(reads))
 	return out, nil
 }
 

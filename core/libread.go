@@ -96,8 +96,8 @@ type ChapterFiles struct {
 	// Downloads are the library manga's chapters: the library is the one answer to "is
 	// it downloaded", whichever provider got it.
 	Downloads []storage.Download `json:"downloads,omitempty"`
-	// Read are the chapter numbers read (under the provider's current or old ids, or of
-	// the library manga from any provider).
+	// Read are the chapter numbers read: of the provider's manga's library manga when the
+	// library has it (History.ReadSet), else of the provider's manga.
 	Read []float32 `json:"read,omitempty"`
 	// Errors are what couldn't be looked up, the rest is there anyway.
 	Errors []string `json:"errors,omitempty"`
@@ -202,11 +202,7 @@ func (l *localLibrary) ChapterFiles(ctx context.Context, req ChapterFilesReq) (C
 			out.Errors = append(out.Errors, fmt.Sprintf("library: %s", err))
 		}
 	}
-	ids := []string{req.Provider.ID}
-	for _, alias := range req.Provider.History {
-		ids = append(ids, alias.ID)
-	}
-	read, err := l.core.env.Storage.History().Of(HistoryUser(ctx)).ReadChapters(ids, req.MangaID, out.Manga.ID)
+	read, err := l.core.env.providerReadSet(HistoryUser(ctx), req.Provider, req.MangaID)
 	if err != nil {
 		out.Errors = append(out.Errors, fmt.Sprintf("read history: %s", err))
 	}

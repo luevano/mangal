@@ -23,6 +23,6 @@ describe('markReads', () => {
     const r = await markReads({ provider: 'mango-x', manga_id: 'm' }, numbers([1, 2.5, 2.5, 10]), true)
     expect(posts).toEqual([{ url: 'http://localhost/api/v1/history/mark', body: { provider: 'mango-x', manga_id: 'm', chapters: '1,2.5,10', unread: true, sync: true } }])
     expect(marked(r, true)).toBe('Marked 2 chapters unread, sent to AniList')
-    expect(marked({ chapters: 2, changed: 1, synced: [], skipped: 1, error: 'sync: down' })).toBe("Marked 1 chapter read (1 without a provider's manga skipped) (sync: down)")
+    expect(marked({ chapters: 2, changed: 1, synced: [], error: 'sync: down' })).toBe('Marked 1 chapter read (sync: down)')
   })
 })

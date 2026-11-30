@@ -155,14 +155,14 @@ func TestUserPositions(t *testing.T) {
 	addUser(t, s, "b", "a long password", ScopeRead, ScopeProgress)
 	h := s.handler(t)
 	put := func(who string, page int) {
-		body := fmt.Sprintf(`{"chapter":"c","page":%d}`, page)
+		body := fmt.Sprintf(`{"chapter":"p:m:0:1","page":%d}`, page)
 		if rec := do(h, "PUT", "/api/v1/reader/position", body, "192.0.2.1:1", who, nil); rec.Code != http.StatusOK {
 			t.Fatalf("put: %d %s", rec.Code, rec.Body)
 		}
 	}
 	get := func(who string) int {
 		var pos apiv1.ReaderPosition
-		rec := do(h, "GET", "/api/v1/reader/position?chapter=c", "", "192.0.2.1:1", who, nil)
+		rec := do(h, "GET", "/api/v1/reader/position?chapter=p:m:0:1", "", "192.0.2.1:1", who, nil)
 		if err := json.Unmarshal(rec.Body.Bytes(), &pos); err != nil {
 			t.Fatalf("get: %d %s", rec.Code, rec.Body)
 		}

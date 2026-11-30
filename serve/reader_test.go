@@ -215,11 +215,14 @@ func TestV1RecordRead(t *testing.T) {
 	if reads, _ := (storage.History{DB: s.src.library.DB}).Of(localUser()).List("fake", "opm"); len(reads) != 1 || reads[0].Count != 2 {
 		t.Errorf("reads %+v", reads)
 	}
-	// a scanned folder's chapter: no manga id, counted for the library manga only
+	// an adopted folder's chapter without a provider manga: the library manga's read
 	gotManga = -1
-	if code := s.call(t, "POST", "/api/v1/reads", `{"provider":"fake","chapter":3,"library_manga":1}`, &out); code != http.StatusOK ||
-		out.Recorded || out.Note == nil || gotManga != 1 {
+	if code := s.call(t, "POST", "/api/v1/reads", `{"chapter":3,"library_manga":1}`, &out); code != http.StatusOK ||
+		!out.Recorded || out.Note != nil || gotManga != 1 {
 		t.Errorf("scanned %d %+v %v", code, out, gotManga)
+	}
+	if set, _ := (storage.History{DB: s.src.library.DB}).Of(localUser()).ReadSet(storage.TrackKey{Manga: 1}); len(set) != 2 || set[3].Count != 1 {
+		t.Errorf("library manga's reads %+v", set)
 	}
 	// a manga outside the library: tracked by its source
 	if code := s.call(t, "POST", "/api/v1/reads", `{"provider":"fake","manga_id":"other","chapter":4}`, &out); code != http.StatusOK ||
@@ -307,17 +310,17 @@ func TestV1ReaderPosition(t *testing.T) {
 			Watches: func(context.Context) (watch.Manager, error) { return m, nil }})
 	}
 	var pos apiv1.ReaderPosition
-	if code := s.call(t, "GET", "/api/v1/reader/position?chapter=lib:1:a.cbz", "", &pos); code != http.StatusOK || pos.Found == nil || *pos.Found {
+	if code := s.call(t, "GET", "/api/v1/reader/position?chapter=p:m:0:1", "", &pos); code != http.StatusOK || pos.Found == nil || *pos.Found {
 		t.Fatalf("none saved: %d %+v", code, pos)
 	}
-	if code := s.call(t, "PUT", "/api/v1/reader/position", `{"chapter":"lib:1:a.cbz","page":5,"updated":"2026-10-15T10:00:00Z"}`, &pos); code != http.StatusOK || pos.Page != 5 {
+	if code := s.call(t, "PUT", "/api/v1/reader/position", `{"chapter":"p:m:0:1","page":5,"updated":"2026-10-15T10:00:00Z"}`, &pos); code != http.StatusOK || pos.Page != 5 {
 		t.Fatalf("put %d %+v", code, pos)
 	}
 	// another device that was offline: its older position doesn't win
-	if code := s.call(t, "PUT", "/api/v1/reader/position", `{"chapter":"lib:1:a.cbz","page":2,"updated":"2026-10-15T09:00:00Z"}`, &pos); code != http.StatusOK || pos.Page != 5 {
+	if code := s.call(t, "PUT", "/api/v1/reader/position", `{"chapter":"p:m:0:1","page":2,"updated":"2026-10-15T09:00:00Z"}`, &pos); code != http.StatusOK || pos.Page != 5 {
 		t.Fatalf("older put %d %+v", code, pos)
 	}
-	if code := s.call(t, "GET", "/api/v1/reader/position?chapter=lib:1:a.cbz", "", &pos); code != http.StatusOK || !*pos.Found || pos.Page != 5 || pos.Updated == nil {
+	if code := s.call(t, "GET", "/api/v1/reader/position?chapter=p:m:0:1", "", &pos); code != http.StatusOK || !*pos.Found || pos.Page != 5 || pos.Updated == nil {
 		t.Fatalf("get %d %+v", code, pos)
 	}
 	if code := s.call(t, "PUT", "/api/v1/reader/position", `{"chapter":"","page":1}`, nil); code != http.StatusBadRequest {

@@ -100,19 +100,6 @@ func TrackerID(bindings storage.Bindings, key storage.TrackKey, code metadata.ID
 	return "", nil
 }
 
-// TrackKeyOf is the tracking key of a provider's manga: its library manga when the
-// library has the source, else the source itself.
-func TrackKeyOf(lib storage.Library, provider, mangaID string) (storage.TrackKey, error) {
-	m, ok, err := lib.MangaBySource(provider, mangaID)
-	if err != nil {
-		return storage.TrackKey{}, err
-	}
-	if ok {
-		return storage.TrackKey{Manga: m.ID}, nil
-	}
-	return storage.TrackKey{Provider: provider, MangaID: mangaID}, nil
-}
-
 // trackerAPI is what tracking needs of a tracker's provider.
 type trackerAPI interface {
 	GetListEntryContext(ctx context.Context, id int) (metadata.ListEntryState, bool, error)

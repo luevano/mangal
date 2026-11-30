@@ -73,26 +73,44 @@ func TestHistory(t *testing.T) {
 		t.Errorf("all, last read first: %+v", all)
 	}
 
-	got, err := history.ReadChapters([]string{"mango-weebcentral", "mango-mangasee"}, "berserk", berserk.ID)
-	if err != nil || len(got) != 4 || !got[1] || !got[2] || !got[3] || !got[4] {
-		t.Errorf("read chapters %v, %v", got, err)
+	got, err := history.ReadSet(TrackKey{Manga: berserk.ID})
+	if _, ok := got[3]; err != nil || len(got) != 3 || got[1].Count != 2 || !ok {
+		t.Errorf("read set %v, %v", got, err)
 	}
-	if got, _ := history.ReadChapters([]string{"mango-weebcentral"}, "berserk", 0); len(got) != 2 {
-		t.Errorf("without the library manga: %v", got)
+	// the old id isn't the library's until it's migrated (or Library.Resolve gets it)
+	if got, _ := history.ReadSet(TrackKey{Provider: "mango-mangasee", MangaID: "berserk"}); len(got) != 1 {
+		t.Errorf("outside the library: %v", got)
+	}
+
+	// a provider manga read outside the library joins it with what it read
+	read("mango-comick", "berserk-ck", 3, 0, 50)
+	read("mango-comick", "berserk-ck", 9, 0, 50)
+	if ok, err := library.AddSource(berserk.ID, Source{Provider: "mango-comick", MangaID: "berserk-ck"}); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	got, _ = history.ReadSet(TrackKey{Manga: berserk.ID})
+	if len(got) != 4 || got[3].Count != 2 || got[3].First.Unix() != 30 || got[3].Last.Unix() != 50 || got[3].Provider != "mango-comick" {
+		t.Errorf("joined: %+v", got)
+	}
+	if got, _ := history.ReadSet(TrackKey{Provider: "mango-comick", MangaID: "berserk-ck"}); len(got) != 0 {
+		t.Errorf("left outside: %v", got)
 	}
 
 	// deleting the library manga keeps the reads
 	if err := library.RemoveManga(berserk.ID); err != nil {
 		t.Fatal(err)
 	}
-	if reads, _ := history.List("mango-mangadex", ""); len(reads) != 1 || reads[0].LibraryManga != 0 {
+	if reads, _ := history.List("mango-comick", ""); len(reads) != 2 || reads[0].LibraryManga != 0 {
 		t.Errorf("after removing the library manga: %+v", reads)
+	}
+	if got, _ := history.ReadSet(TrackKey{Provider: "mango-weebcentral", MangaID: "berserk"}); len(got) != 2 {
+		t.Errorf("back to the provider mangas: %+v", got)
 	}
 
 	if n, err := history.Clear("mango-weebcentral", "vagabond"); err != nil || n != 1 {
 		t.Errorf("clear vagabond: %d, %v", n, err)
 	}
-	if n, err := history.Clear("", ""); err != nil || n != 4 {
+	if n, err := history.Clear("", ""); err != nil || n != 5 {
 		t.Errorf("clear all: %d, %v", n, err)
 	}
 }
@@ -113,7 +131,7 @@ func TestMergeKeepsReads(t *testing.T) {
 	if err := library.Merge(keep.ID, other.ID, nil, []string{"/lib/Berserk (1989)/1.cbz"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := history.ReadChapters(nil, "", keep.ID); !got[5] {
+	if got, _ := history.ReadSet(TrackKey{Manga: keep.ID}); got[5].Count != 1 {
 		t.Errorf("read of the merged manga not under the kept one: %v", got)
 	}
 }
@@ -177,7 +195,7 @@ func TestMarkReadUnread(t *testing.T) {
 		t.Errorf("another user's: %+v", other)
 	}
 
-	if n, err := history.MarkUnread(marks[1:]); err != nil || n != 1 {
+	if n, err := history.MarkUnread(TrackKey{Provider: "p", MangaID: "m"}, []float32{2}); err != nil || n != 1 {
 		t.Fatalf("mark unread: %d, %v", n, err)
 	}
 	if reads, _ := history.List("p", "m"); len(reads) != 1 || reads[0].Chapter != 1 {

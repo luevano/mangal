@@ -225,22 +225,12 @@ func (a *API) GetProviderManga(ctx context.Context, request apiv1.GetProviderMan
 		for _, w := range watches {
 			if w.Provider == provider && w.MangaID == mangaID {
 				out.Watch = &w.ID
-				if w.LibraryManga != 0 {
-					out.Library = &w.LibraryManga
-				}
 			}
 		}
-		if out.Library == nil {
-			mangas, err := st.Library().Mangas()
-			if err != nil {
-				return nil, err
-			}
-			for _, lm := range mangas {
-				if slices.ContainsFunc(lm.Sources, func(s storage.Source) bool { return s.Provider == provider && s.MangaID == mangaID }) {
-					out.Library = &lm.ID
-					break
-				}
-			}
+		if key, err := svc.Env().Resolve(storage.TrackKey{Provider: provider, MangaID: mangaID}); err != nil {
+			return nil, err
+		} else if key.Manga != 0 {
+			out.Library = &key.Manga
 		}
 		return out, nil
 	})
@@ -261,25 +251,23 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		if err != nil {
 			return nil, err
 		}
-		st := svc.Env().Storage
-		provider, mangaID := c.Info().ID, m.Info().ID
-		downloads, err := st.Library().ListDownloads(provider, mangaID)
+		files, err := svc.Library.ChapterFiles(ctx, core.ChapterFilesReq{Provider: c.Info(), MangaID: m.Info().ID, MetadataIDs: storage.MangaMetadataIDs(m)})
 		if err != nil {
 			return nil, err
 		}
 		paths := map[float32]string{}
-		for _, d := range downloads {
+		for _, d := range files.Downloads {
 			paths[d.Chapter] = d.Path
 		}
-		reads, err := st.History().Of(core.HistoryUser(ctx)).List(provider, mangaID)
+		reads, err := svc.History.ReadSet(ctx, storage.TrackKey{Provider: c.Info().ID, MangaID: m.Info().ID})
 		if err != nil {
 			return nil, err
 		}
 		counts := map[float32]int{}
-		read := make([]float32, len(reads))
-		for i, r := range reads {
-			counts[r.Chapter] += r.Count
-			read[i] = r.Chapter
+		var read []float32
+		for n, r := range reads {
+			counts[n] = r.Count
+			read = append(read, n)
 		}
 		out := apiv1.ListProviderChapters200JSONResponse{}
 		numbers := make([]float32, len(chapters))
@@ -346,6 +334,36 @@ func (a *API) ListBindings(ctx context.Context, request apiv1.ListBindingsReques
 	return apiv1.ListBindings200JSONResponse(orEmpty(list)), nil
 }
 
+// ListReadChapters implements apiv1.StrictServerInterface.
+func (a *API) ListReadChapters(ctx context.Context, request apiv1.ListReadChaptersRequestObject) (apiv1.ListReadChaptersResponseObject, error) {
+	svc, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p := request.Params
+	reads, err := svc.History.ReadSet(ctx, storage.TrackKey{Manga: deref(p.LibraryManga), Provider: deref(p.Provider), MangaID: deref(p.MangaId)})
+	if err != nil {
+		return nil, err
+	}
+	out := apiv1.ListReadChapters200JSONResponse{}
+	for _, n := range slices.Sorted(maps.Keys(reads)) {
+		out = append(out, toAPIRead(reads[n]))
+	}
+	return out, nil
+}
+
+func toAPIRead(r storage.Read) apiv1.Read {
+	read := apiv1.Read{Provider: r.Provider, MangaId: r.MangaID, MangaTitle: r.MangaTitle, Volume: r.Volume, Chapter: r.Chapter,
+		ChapterTitle: r.ChapterTitle, Count: r.Count, First: r.First, Last: r.Last}
+	if r.ChapterURL != "" {
+		read.ChapterUrl = &r.ChapterURL
+	}
+	if r.LibraryManga != 0 {
+		read.LibraryManga = &r.LibraryManga
+	}
+	return read
+}
+
 // ListHistory implements apiv1.StrictServerInterface.
 func (a *API) ListHistory(ctx context.Context, request apiv1.ListHistoryRequestObject) (apiv1.ListHistoryResponseObject, error) {
 	svc, err := a.services(ctx)
@@ -364,15 +382,7 @@ func (a *API) ListHistory(ctx context.Context, request apiv1.ListHistoryRequestO
 		if p.Provider != nil && !slices.Contains(*p.Provider, r.Provider) || slices.Contains(deref(p.HideProvider), r.Provider) {
 			continue
 		}
-		read := apiv1.Read{Provider: r.Provider, MangaId: r.MangaID, MangaTitle: r.MangaTitle, Volume: r.Volume, Chapter: r.Chapter,
-			ChapterTitle: r.ChapterTitle, Count: r.Count, First: r.First, Last: r.Last}
-		if r.ChapterURL != "" {
-			read.ChapterUrl = &r.ChapterURL
-		}
-		if r.LibraryManga != 0 {
-			read.LibraryManga = &r.LibraryManga
-		}
-		list = append(list, read)
+		list = append(list, toAPIRead(r))
 	}
 	err = sortBy(list, string(deref(p.Sort)), map[string]sortCol[apiv1.Read]{
 		"manga":    textCol(func(r apiv1.Read) string { return r.MangaTitle }),
