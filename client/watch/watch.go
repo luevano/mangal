@@ -699,7 +699,8 @@ func (s *Service) completeWith(w storage.Watch, since time.Time, view libraryVie
 	full.Hold = w.Hold
 	for _, m := range view.mangas {
 		if m.ID == libraryManga {
-			full.Status, full.Hold = m.Status, cmp.Or(m.Hold, w.Hold)
+			// a stored link has no hold of its own (folded), one only shown has until its next check
+			full.Status, full.Hold = m.Status, storage.FoldHold(m.Hold, w.Hold)
 		}
 	}
 	last, err := s.lastDownloaded(w, libraryManga)
