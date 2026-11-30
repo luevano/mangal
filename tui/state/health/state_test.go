@@ -38,6 +38,8 @@ func TestHints(t *testing.T) {
 			"enter list them (3)"},
 		{health.Finding{Check: "L3", Subject: health.Subject{Kind: "provider", Name: "mango-mangasee"}, Fix: health.Fix{Commands: []string{"mangal migrate"}}},
 			"enter migrate"},
+		{health.Finding{Check: "L12", Subject: health.Subject{Kind: "library", Name: "library"}, Fix: health.Fix{Commands: []string{"mangal library upgrade"}}},
+			"enter upgrade"},
 		{health.Finding{Check: "A1", Subject: health.Subject{Kind: "account", Name: "storage"}, Fix: health.Fix{}}, ""},
 		{health.Finding{Check: "L6", Subject: health.Subject{Kind: "library", Name: "trash"}, Fix: health.Fix{Action: &health.Action{Kind: health.ActionEmptyTrash}}},
 			"enter trash · x empty"},

@@ -131,6 +131,10 @@ var (
 	// library retitle (library manga): t is the trash
 	KeyRetitle = util.Bind("retitle chapters", "alt+t")
 
+	// library upgrade (library, its screens, health's L12): what newer mangals record of a
+	// chapter; alt+s was free everywhere
+	KeyUpgrade = util.Bind("upgrade chapters", "alt+s")
+
 	// a provider manga's unavailable chapters from another provider (chapters)
 	KeyFill = util.Bind("get unavailable elsewhere", "alt+g")
 
@@ -216,7 +220,7 @@ func Keys() (old, newer []key.Binding) {
 		KeyProviderHistory, KeyNextProvider, KeyPickProvider, KeyNext, KeyGroupByProvider, KeyNeedsRelink,
 		KeyNotInLibrary, KeyNextMatch, KeyPrevMatch, KeyLevel, KeyNarrow,
 		KeyLogFiles, KeyPrevPeriod, KeyNextPeriod, KeyApplyFix, KeyNetwork, KeyDismiss, KeyShowDismissed,
-		KeyRename, KeyChapterFiles, KeyFallback, KeyReadHistory, KeySettingsHistory, KeyClearAll, KeyByID, KeyRetitle, KeyFill,
+		KeyRename, KeyChapterFiles, KeyFallback, KeyReadHistory, KeySettingsHistory, KeyClearAll, KeyByID, KeyRetitle, KeyUpgrade, KeyFill,
 		KeyJobs, KeyRunAll, KeyRunMissing, KeyBeUser, KeyTracking, KeyMarkRead, KeyMarkUnread, KeyMarkReadUpTo, KeyContinue,
 	}
 }

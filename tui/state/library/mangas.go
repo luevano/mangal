@@ -115,7 +115,7 @@ type mangasState struct {
 }
 
 type mangasKeyMap struct {
-	confirm, scan, check, merge, move, trash, delete, watch, undo, duplicates, links, backups, rename, hold key.Binding
+	confirm, scan, check, merge, move, trash, delete, watch, undo, duplicates, links, backups, rename, hold, upgrade key.Binding
 }
 
 type mangasLoadedMsg struct {
@@ -172,6 +172,7 @@ func newMangasState() *mangasState {
 			backups:    base.KeyBackups,
 			rename:     base.KeyRename,
 			hold:       base.KeyHold,
+			upgrade:    base.KeyUpgrade,
 		},
 	}
 	s.Screen = list.NewScreen(list.New(2, 1, "manga", "mangas", []*mangaItem{}, func(i *mangaItem) _list.DefaultItem { return i }), s.keyMap)
@@ -182,7 +183,7 @@ func newMangasState() *mangasState {
 func (s *mangasState) keyMap() help.KeyMap {
 	k := s.keys
 	short := []key.Binding{k.confirm, k.scan, k.merge, k.delete, k.trash, k.undo}
-	return util.KeyMap{Short: short, Full: [][]key.Binding{append(short, k.move, k.hold, k.rename, k.check, k.watch, k.duplicates, k.links, k.backups)}}
+	return util.KeyMap{Short: short, Full: [][]key.Binding{append(short, k.move, k.hold, k.rename, k.check, k.watch, k.duplicates, k.links, k.backups, k.upgrade)}}
 }
 
 func (s *mangasState) reload(ctx context.Context) tea.Cmd {
@@ -353,6 +354,8 @@ func (s *mangasState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 		return func() tea.Msg { return newTrashState() }, true
 	case key.Matches(msg, s.keys.undo):
 		return s.undo(ctx), true
+	case key.Matches(msg, s.keys.upgrade):
+		return func() tea.Msg { return NewUpgrade(0, "") }, true
 	case key.Matches(msg, s.keys.rename):
 		return func() tea.Msg { return newRenameState(nil) }, true
 	case key.Matches(msg, s.keys.backups):

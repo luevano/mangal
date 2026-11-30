@@ -101,6 +101,8 @@ func jumpLabel(f health.Finding) string {
 		return "migrate"
 	case f.Check == "L6":
 		return "trash"
+	case f.Check == "L12":
+		return "upgrade"
 	case f.Check == "A1" && f.Subject.Name != "Lua providers" && f.Subject.Name != "storage":
 		return "accounts"
 	case f.Subject.Kind == "watch":
@@ -539,6 +541,8 @@ func (s *state) jump(ctx context.Context, f health.Finding) tea.Cmd {
 		return func() tea.Msg { return newState(&summary) }
 	case what == "migrate":
 		return func() tea.Msg { return migrate.New() }
+	case what == "upgrade":
+		return func() tea.Msg { return tuilibrary.NewUpgrade(0, "") }
 	case what == "rename screen":
 		paths := f.Fix.Action.Paths
 		return func() tea.Msg {
