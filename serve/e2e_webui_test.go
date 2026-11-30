@@ -205,6 +205,34 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 
+	// an adopted folder without a source (only its AniList id, Overgeared's shape): its
+	// chapters marked read on the library manga page are read after a reload
+	adopted := t.TempDir()
+	if err := s.src.library.RememberMangaDir(adopted, "Overgeared", libmangal.MangaDirInfo{MetadataIDs: []metadata.ID{{Code: metadata.IDCodeAnilist, Raw: "117460"}}}); err != nil {
+		t.Fatal(err)
+	}
+	for n := 1; n <= 2; n++ {
+		if err := s.src.library.RecordDownload(adopted, "Overgeared", storage.Download{Path: filepath.Join(adopted, "Overgeared", fmt.Sprintf("[%06d.0] Chapter %d.cbz", n, n)),
+			Chapter: float32(n), ChapterTitle: fmt.Sprint("Chapter ", n), Format: "CBZ", Pages: 3}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	og, _, _ := s.src.library.MangaByFolder(adopted, "Overgeared")
+	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, og.ID))
+	step().MustElementR("[data-test=read-next]", "Continue: chapter 1")
+	step().MustElement("[data-test=select-all]").MustClick()
+	step().MustElementR("[data-test=selection-bar]", "2 selected")
+	step().MustElement("[data-test=mark-selected-read]").MustClick()
+	step().MustElementR(".toast", "Marked 2 chapters read")
+	page.MustReload()
+	step().MustElement("[data-test=chapters-table]")
+	if n := len(step().MustElements("[data-test=chapters-table] .bi-eye-slash")); n < 2 {
+		t.Errorf("%d chapters read after the reload", n)
+	}
+	if has, _, _ := page.Has("[data-test=read-next]"); has {
+		t.Error("the adopted folder's chapters read, still a Continue button")
+	}
+
 	// the users page (david is an admin): add a user (a reader), make a token
 	step().MustElement("[data-test=nav-users]").MustClick()
 	step().MustElement("[data-test=users-table]")
