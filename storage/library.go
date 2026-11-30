@@ -219,7 +219,11 @@ WHERE m.parent = ? AND m.dir != '' ORDER BY m.dir, m.id`, parent)
 func (l Library) RememberMangaDir(parent, name string, info libmangal.MangaDirInfo) error {
 	l.DB.touch()
 	return l.DB.InTx(func(tx *sql.Tx) error {
-		return rememberDir(tx, parent, name, info)
+		if err := rememberDir(tx, parent, name, info); err != nil {
+			return err
+		}
+		// a known source names the downloads recorded without one
+		return fillOrigins(tx, 0)
 	})
 }
 
@@ -229,6 +233,31 @@ func rememberDir(tx *sql.Tx, parent, name string, info libmangal.MangaDirInfo) e
 		return fmt.Errorf("remember manga dir %q: %w", name, err)
 	}
 	return addMetadataIDs(tx, manga, info.MetadataIDs)
+}
+
+// currentFirst orders the sources s of a library manga the current one first: moved to or
+// downloaded from last (Source.Current).
+const currentFirst = `max(s.moved, coalesce((SELECT max(x.downloaded) FROM downloads x WHERE x.provider = s.provider AND x.manga_id = s.manga_id), 0)) DESC, s.provider`
+
+// fillOrigins0 (5.30.0): the downloads of an adopted folder that got a source later
+// (BackfillSources, a watch, a move) get its provider manga.
+func fillOrigins0(tx *sql.Tx) error { return fillOrigins(tx, 0) }
+
+// fillOrigins gives the downloads of the library manga (0: of every one) recorded without
+// their provider's manga (an adopted folder's, a guess from the provider directory) the
+// manga's source: the one of the provider they name, else the current one. A manga without
+// a source keeps them as they are.
+func fillOrigins(tx *sql.Tx, manga int64) error {
+	_, err := tx.Exec(`UPDATE downloads AS d SET (provider, manga_id, manga_title) = (
+	SELECT s.provider, s.manga_id, CASE d.manga_title WHEN '' THEN s.title ELSE d.manga_title END
+	FROM library_chapters c JOIN library_sources s ON s.manga = c.manga WHERE c.id = d.chapter_id
+	ORDER BY s.provider = d.provider DESC, `+currentFirst+` LIMIT 1)
+WHERE (d.provider = '' OR d.manga_id = '') AND d.chapter_id IN (SELECT c.id FROM library_chapters c
+	WHERE (?1 = 0 OR c.manga = ?1) AND EXISTS (SELECT 1 FROM library_sources s WHERE s.manga = c.manga))`, manga)
+	if err != nil {
+		return fmt.Errorf("fill the downloads' provider manga: %w", err)
+	}
+	return nil
 }
 
 // keepURL is an upsert's url: the new one, the known one when the new one is unknown.
@@ -451,7 +480,10 @@ func (l Library) RecordFill(parent, dir string, home Source, dl Download) error 
 		if dl.ChapterID, err = upsertChapter(tx, manga, dl.Chapter, dl.Volume, dl.ChapterTitle); err != nil {
 			return err
 		}
-		return recordDownload(tx, dl)
+		if err := recordDownload(tx, dl); err != nil {
+			return err
+		}
+		return fillOrigins(tx, manga)
 	})
 	if err != nil {
 		return fmt.Errorf("record download %s: %w", dl.Path, err)
@@ -872,6 +904,9 @@ func (l Library) Merge(keep, other int64, moved []MergeMove, trashed []string) e
 		if _, err := tx.Exec(`UPDATE library_sources SET manga = ? WHERE manga = ?`, keep, other); err != nil {
 			return err
 		}
+		if err := fillOrigins(tx, keep); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(`UPDATE reads SET library_manga = ? WHERE library_manga = ?`, keep, other); err != nil {
 			return err
 		}
@@ -921,9 +956,7 @@ func keepCurrent(tx *sql.Tx, keep, other int64) error {
 		return err
 	}
 	_, err := tx.Exec(`UPDATE library_sources SET moved = ?1 WHERE (provider, manga_id) = (
-	SELECT s.provider, s.manga_id FROM library_sources s WHERE s.manga = ?2
-	ORDER BY max(s.moved, coalesce((SELECT max(d.downloaded) FROM downloads d WHERE d.provider = s.provider AND d.manga_id = s.manga_id), 0)) DESC, s.provider
-	LIMIT 1)`, unix(time.Now()), keep)
+	SELECT s.provider, s.manga_id FROM library_sources s WHERE s.manga = ?2 ORDER BY `+currentFirst+` LIMIT 1)`, unix(time.Now()), keep)
 	return err
 }
 
@@ -958,6 +991,9 @@ func (l Library) Move(m MangaMove) error {
 		if _, err := tx.Exec(`INSERT INTO library_sources (provider, manga_id, manga, title, url, moved) VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT (provider, manga_id) DO UPDATE SET title = excluded.title, moved = excluded.moved, gone = 0, url = `+keepURL,
 			m.Source.Provider, m.Source.MangaID, m.Manga, m.Source.Title, m.Source.URL, unix(m.At)); err != nil {
+			return err
+		}
+		if err := fillOrigins(tx, m.Manga); err != nil {
 			return err
 		}
 		// on another provider now
@@ -1017,8 +1053,10 @@ ON CONFLICT (provider, manga_id) DO NOTHING`, src.Provider, src.MangaID, manga, 
 	if err != nil {
 		return false, err
 	}
-	n, _ := res.RowsAffected()
-	return n != 0, nil
+	if n, _ := res.RowsAffected(); n == 0 {
+		return false, nil
+	}
+	return true, fillOrigins(tx, manga)
 }
 
 // SetSourceURL records the web page of a provider's manga linked to the library (it's

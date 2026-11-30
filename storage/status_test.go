@@ -54,10 +54,13 @@ func TestPublicationStatus(t *testing.T) {
 	}
 }
 
+// schema5293 is the data schema of mangal 5.29.3.
+const schema5293 = 36
+
 // the statuses stored before statusLowercase (AniList's) come out lowercase
 func TestMigrateStatusLowercase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FilenameData)
-	n := len(dataMigrations) - 1
+	n := schema5293 - 1
 	old, err := Open(path, dataMigrations[:n])
 	if err != nil {
 		t.Fatal(err)

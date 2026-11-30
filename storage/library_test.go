@@ -680,3 +680,60 @@ INSERT INTO library_sources (provider, manga_id, manga, title) VALUES ('p', 'b',
 		t.Errorf("remembered %+v", m.Sources)
 	}
 }
+
+// an adopted folder's downloads get the source it gets later, the one of the provider
+// directory they name when it has several
+func TestFillOrigins(t *testing.T) {
+	data := openData(t)
+	lib := Library{DB: data}
+	if err := lib.RememberMangaDir("/lib", "Overgeared", libmangal.MangaDirInfo{}); err != nil {
+		t.Fatal(err)
+	}
+	m, _, _ := lib.MangaByFolder("/lib", "Overgeared")
+	for i, provider := range []string{"", "mango-weebcentral"} {
+		if err := lib.RecordFill("/lib", "Overgeared", Source{}, Download{Path: fmt.Sprintf("/lib/Overgeared/%d.cbz", i+1), Provider: provider, Chapter: float32(i + 1), Format: "CBZ"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	origins := func() []string {
+		t.Helper()
+		downloads, err := lib.Downloads(m.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, d := range downloads {
+			out = append(out, d.Provider+"/"+d.MangaID+"/"+d.MangaTitle)
+		}
+		return out
+	}
+	if got := origins(); !slices.Equal(got, []string{"//", "mango-weebcentral//"}) {
+		t.Fatalf("sourceless: %q", got)
+	}
+	// 5.29.3's backfill: sources without their downloads (the migration fills them)
+	if _, err := data.Exec(`INSERT INTO library_sources (provider, manga_id, manga, title, moved) VALUES
+('mango-mangadex', 'md', ?1, 'Overgeared', 5), ('mango-weebcentral', 'wc', ?1, 'Overgeared WC', 0)`, m.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := data.InTx(fillOrigins0); err != nil {
+		t.Fatal(err)
+	}
+	if got := origins(); !slices.Equal(got, []string{"mango-mangadex/md/Overgeared", "mango-weebcentral/wc/Overgeared WC"}) {
+		t.Errorf("filled: %q", got)
+	}
+
+	// a source added later fills a sourceless folder's
+	if err := lib.RememberMangaDir("/lib", "Solo", libmangal.MangaDirInfo{}); err != nil {
+		t.Fatal(err)
+	}
+	solo, _, _ := lib.MangaByFolder("/lib", "Solo")
+	if err := lib.RecordFill("/lib", "Solo", Source{}, Download{Path: "/lib/Solo/1.cbz", Chapter: 1, Format: "CBZ"}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := lib.AddSource(solo.ID, Source{Provider: "mango-mangadex", MangaID: "solo", Title: "Solo"}); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if d, _ := lib.Downloads(solo.ID); len(d) != 1 || d[0].Provider != "mango-mangadex" || d[0].MangaID != "solo" {
+		t.Errorf("added source: %+v", d)
+	}
+}
