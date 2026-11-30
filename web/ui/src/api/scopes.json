@@ -79,6 +79,7 @@
   "POST /v1/health/dismiss": "manage",
   "POST /v1/health/fix": "manage",
   "POST /v1/history/clear": "admin",
+  "POST /v1/history/mark": "progress",
   "POST /v1/jobs/cancel-all": "download",
   "POST /v1/jobs/clear": "admin",
   "POST /v1/jobs/kinds/{kind}/pause": "admin",

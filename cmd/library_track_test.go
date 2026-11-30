@@ -78,6 +78,12 @@ func TestLibraryTrack(t *testing.T) {
 		libraryTrackCmd.Flags().Lookup(f).Changed = false
 	}
 	libraryTrackArgs.Provider, libraryTrackArgs.MangaID = "", ""
+	// not logged in: the tracker can't be asked
+	libraryTrackArgs.MarkRead = true
+	if _, err := run(id, "al"); err == nil || !strings.Contains(err.Error(), "can't be asked") {
+		t.Errorf("mark read: %v", err)
+	}
+	libraryTrackArgs.MarkRead = false
 	_ = libraryTrackCmd.Flags().Set("off", "true")
 	if out, err := run(id, "al"); err != nil || !strings.Contains(out, "not tracked on AniList anymore") {
 		t.Fatalf("off: %v\n%s", err, out)

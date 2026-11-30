@@ -1132,6 +1132,9 @@ type LibraryChapter struct {
 	Download Download   `json:"download"`
 	LastRead *time.Time `json:"last_read,omitempty"`
 
+	// Next the chapter to continue reading with (the first above the highest read)
+	Next *bool `json:"next,omitempty"`
+
 	// Reads how many times it was opened (the read history)
 	Reads int `json:"reads"`
 }
@@ -1271,6 +1274,39 @@ type Manga struct {
 
 // MangaScan mangal's (core.MangaScan), not a stable API
 type MangaScan = core.MangaScan
+
+// MarkReadsRequest a library manga (library_manga), or a provider's manga (provider and manga_id)
+type MarkReadsRequest struct {
+	// Chapters the chapter selector, as mangal inline -c: numbers, ranges, @substr@, lists, new, unread ("-12" is every chapter up to 12)
+	Chapters     string  `json:"chapters"`
+	LibraryManga *int64  `json:"library_manga,omitempty"`
+	MangaId      *string `json:"manga_id,omitempty"`
+	Provider     *string `json:"provider,omitempty"`
+
+	// Sync count the read on the trackers (default true)
+	Sync *bool `json:"sync,omitempty"`
+
+	// Unread mark them unread (default read)
+	Unread *bool `json:"unread,omitempty"`
+}
+
+// MarkReadsResult defines model for MarkReadsResult.
+type MarkReadsResult struct {
+	// Changed the reads added (or forgotten)
+	Changed int `json:"changed"`
+
+	// Chapters the chapters selected
+	Chapters int `json:"chapters"`
+
+	// Error what failed to sync
+	Error *string `json:"error,omitempty"`
+
+	// Skipped the chapters without a provider's manga (a scanned folder's), not in the history
+	Skipped *int `json:"skipped,omitempty"`
+
+	// Synced the trackers the read was sent to
+	Synced []string `json:"synced"`
+}
 
 // MarkRequest defines model for MarkRequest.
 type MarkRequest struct {
@@ -1494,11 +1530,14 @@ type Provider struct {
 
 // ProviderChapter defines model for ProviderChapter.
 type ProviderChapter struct {
-	Downloaded bool    `json:"downloaded"`
-	Number     float32 `json:"number"`
-	Path       *string `json:"path,omitempty"`
-	Reads      int     `json:"reads"`
-	Title      string  `json:"title"`
+	Downloaded bool `json:"downloaded"`
+
+	// Next the chapter to continue reading with (the first above the highest read)
+	Next   *bool   `json:"next,omitempty"`
+	Number float32 `json:"number"`
+	Path   *string `json:"path,omitempty"`
+	Reads  int     `json:"reads"`
+	Title  string  `json:"title"`
 
 	// Unavailable why the chapter can't be downloaded (e.g. "external", "retired"), if it can't
 	Unavailable *string `json:"unavailable,omitempty"`
@@ -2399,6 +2438,9 @@ type FixHealthFindingJSONRequestBody = HealthFixRequest
 
 // ClearHistoryJSONRequestBody defines body for ClearHistory for application/json ContentType.
 type ClearHistoryJSONRequestBody = HistoryClearRequest
+
+// MarkReadsJSONRequestBody defines body for MarkReads for application/json ContentType.
+type MarkReadsJSONRequestBody = MarkReadsRequest
 
 // ClearJobQueueJSONRequestBody defines body for ClearJobQueue for application/json ContentType.
 type ClearJobQueueJSONRequestBody = ClearJobsRequest

@@ -2292,6 +2292,32 @@ paths:
                 $ref: '#/components/schemas/ReadList'
         default:
           $ref: '#/components/responses/Error'
+  /v1/history/mark:
+    post:
+      summary: Mark chapters of a manga read or unread in your read history
+      description: |
+        Read records a read of each chapter selected without opening it (one read already is
+        left as is) and counts the highest one on the trackers, as a read does (sync false
+        doesn't); unread forgets their reads and never lowers the trackers. The chapters are
+        a library manga's downloads, or a provider's manga's chapters.
+      operationId: markReads
+      tags: [v1, history]
+      x-mangal-scope: progress
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkReadsRequest'
+      responses:
+        '200':
+          description: what was marked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarkReadsResult'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/history/clear:
     post:
       summary: Forget the read history (of a provider, or its manga)
@@ -3851,6 +3877,9 @@ components:
         last_read:
           type: string
           format: date-time
+        next:
+          type: boolean
+          description: the chapter to continue reading with (the first above the highest read)
     Duplicate:
       type: object
       required: [source, id, mangas]
@@ -4819,6 +4848,9 @@ components:
         unavailable:
           type: string
           description: why the chapter can't be downloaded (e.g. "external", "retired"), if it can't
+        next:
+          type: boolean
+          description: the chapter to continue reading with (the first above the highest read)
 
     Binding:
       type: object
@@ -4965,6 +4997,48 @@ components:
         sync:
           type: boolean
           description: set the progress on the metadata sources (default true; only for an admin, the accounts are the server's)
+    MarkReadsRequest:
+      type: object
+      description: a library manga (library_manga), or a provider's manga (provider and manga_id)
+      required: [chapters]
+      properties:
+        library_manga:
+          type: integer
+          format: int64
+        provider:
+          type: string
+        manga_id:
+          type: string
+        chapters:
+          type: string
+          description: 'the chapter selector, as mangal inline -c: numbers, ranges, @substr@, lists, new, unread ("-12" is every chapter up to 12)'
+        unread:
+          type: boolean
+          description: mark them unread (default read)
+        sync:
+          type: boolean
+          description: count the read on the trackers (default true)
+    MarkReadsResult:
+      type: object
+      required: [chapters, changed, synced]
+      properties:
+        chapters:
+          type: integer
+          description: the chapters selected
+        changed:
+          type: integer
+          description: the reads added (or forgotten)
+        skipped:
+          type: integer
+          description: the chapters without a provider's manga (a scanned folder's), not in the history
+        synced:
+          type: array
+          description: the trackers the read was sent to
+          items:
+            type: string
+        error:
+          type: string
+          description: what failed to sync
     ReadResponse:
       type: object
       required: [recorded, synced]

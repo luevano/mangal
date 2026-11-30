@@ -3,6 +3,7 @@ package serve
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
 // TestRemoteChanges: core/remote's Changes over this API plan, apply and undo as the local
@@ -130,6 +132,25 @@ func TestRemoteServices(t *testing.T) {
 	}
 	if pd, err := svc.Library.ProviderDownloads(ctx, "fake", "opm"); err != nil || len(pd) != 3 || pd[0].Chapter != 1 {
 		t.Errorf("provider downloads %+v %v", pd, err)
+	}
+	// marked read on the server: the chapters list continues after it
+	if m, err := svc.History.Mark(ctx, core.MarkReadReq{LibraryManga: opm.ID, Chapters: "first", NoSync: true}); err != nil || m.Chapters != 1 || m.Changed != 1 {
+		t.Errorf("mark read %+v %v", m, err)
+	}
+	var chapters apiv1.ListLibraryChapters200JSONResponse
+	if code := s.call(t, "GET", fmt.Sprintf("/api/v1/library/mangas/%d/chapters", opm.ID), "", &chapters); code != http.StatusOK {
+		t.Errorf("chapters %d", code)
+	}
+	for _, c := range chapters {
+		if next := c.Download.Chapter == downloads[1].Chapter; deref(c.Next) != next || (c.Reads == 1) != (c.Download.Chapter == downloads[0].Chapter) {
+			t.Errorf("chapter %g: next %v, reads %d", c.Download.Chapter, deref(c.Next), c.Reads)
+		}
+	}
+	if m, err := svc.History.Mark(ctx, core.MarkReadReq{LibraryManga: opm.ID, Chapters: "first", Unread: true}); err != nil || m.Changed != 1 {
+		t.Errorf("mark unread %+v %v", m, err)
+	}
+	if _, err := svc.History.Mark(ctx, core.MarkReadReq{LibraryManga: opm.ID, Chapters: "x-y"}); !errors.Is(err, core.ErrInvalid) {
+		t.Errorf("a bad selector: %v", err)
 	}
 	if _, err := svc.Library.Trash(ctx); err != nil {
 		t.Errorf("trash: %v", err)

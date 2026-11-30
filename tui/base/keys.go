@@ -145,6 +145,13 @@ var (
 	// alt+k was free everywhere
 	KeyTracking = util.Bind("tracking", "alt+k")
 
+	// the read history without opening a chapter (chapters): y and Y were free everywhere;
+	// continue reads the next chapter, > was free everywhere
+	KeyMarkRead     = util.Bind("mark read", "y")
+	KeyMarkUnread   = util.Bind("mark unread", "Y")
+	KeyMarkReadUpTo = util.Bind("mark read up to here", "alt+y")
+	KeyContinue     = util.Bind("continue reading", ">")
+
 	// a manga by its id instead of a title (mangas, re-link/move search: a toggle;
 	// providers: open the search by id); alt: it works while typing, i is info (old)
 	KeyByID = util.Bind("search by id", "alt+i")
@@ -210,7 +217,7 @@ func Keys() (old, newer []key.Binding) {
 		KeyNotInLibrary, KeyNextMatch, KeyPrevMatch, KeyLevel, KeyNarrow,
 		KeyLogFiles, KeyPrevPeriod, KeyNextPeriod, KeyApplyFix, KeyNetwork, KeyDismiss, KeyShowDismissed,
 		KeyRename, KeyChapterFiles, KeyFallback, KeyReadHistory, KeySettingsHistory, KeyClearAll, KeyByID, KeyRetitle, KeyFill,
-		KeyJobs, KeyRunAll, KeyRunMissing, KeyBeUser, KeyTracking,
+		KeyJobs, KeyRunAll, KeyRunMissing, KeyBeUser, KeyTracking, KeyMarkRead, KeyMarkUnread, KeyMarkReadUpTo, KeyContinue,
 	}
 }
 

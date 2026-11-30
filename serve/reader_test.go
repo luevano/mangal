@@ -16,6 +16,8 @@ import (
 	lmlogger "github.com/luevano/libmangal/logger"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
@@ -62,10 +64,29 @@ func newReaderServer(t *testing.T) (*testServer, afero.Fs) {
 			Loaders: func() ([]libmangal.ProviderLoader, error) {
 				return []libmangal.ProviderLoader{readerLoader{}}, nil
 			},
-			Watches: func(context.Context) (watch.Manager, error) { return m, nil },
+			Watches:          func(context.Context) (watch.Manager, error) { return m, nil },
+			ProviderChapters: readerChapters,
 		})
 	}
 	return s, fsys
+}
+
+// readerChapters are the reader provider's chapters, as core's ProviderChapters.
+func readerChapters(ctx context.Context, _, id, query, sel string) (*libmangal.Client, mangadata.Manga, []mangadata.Chapter, func(), error) {
+	c, release, err := client.Hold(ctx, readerLoader{})
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	manga, err := selector.Find(ctx, client.Searcher(c), id, query, sel)
+	var chapters []mangadata.Chapter
+	if err == nil {
+		chapters, err = client.MangaChapters(ctx, c, manga)
+	}
+	if err != nil {
+		release()
+		return nil, nil, nil, nil, err
+	}
+	return c, manga, chapters, release, nil
 }
 
 func (s *testServer) get(t *testing.T, path string) (int, http.Header, []byte) {
@@ -338,5 +359,27 @@ func TestV1ProviderMangaGone(t *testing.T) {
 	}
 	if code := s.call(t, "GET", "/api/v1/providers/reader/manga?manga_id=m", "", nil); code != http.StatusOK {
 		t.Errorf("there: %d", code)
+	}
+}
+
+// TestV1MarkReads: a provider's chapters marked read, the chapters list continues after
+// them; unread forgets them (core's tests have the tracking).
+func TestV1MarkReads(t *testing.T) {
+	s, _ := newReaderServer(t)
+	var out apiv1.MarkReadsResult
+	if code := s.call(t, "POST", "/api/v1/history/mark", `{"provider":"reader","manga_id":"m","chapters":"-1"}`, &out); code != http.StatusOK || out.Chapters != 1 || out.Changed != 1 {
+		t.Fatalf("mark %d %+v", code, out)
+	}
+	var chapters apiv1.ListProviderChapters200JSONResponse
+	if code := s.call(t, "GET", "/api/v1/providers/reader/chapters?manga_id=m", "", &chapters); code != http.StatusOK || len(chapters) != 2 ||
+		chapters[0].Reads != 1 || deref(chapters[0].Next) || !deref(chapters[1].Next) {
+		t.Errorf("chapters %d %+v", code, chapters)
+	}
+	if code := s.call(t, "POST", "/api/v1/history/mark", `{"provider":"reader","manga_id":"m","chapters":"1","unread":true}`, &out); code != http.StatusOK || out.Changed != 1 {
+		t.Errorf("unread %d %+v", code, out)
+	}
+	var e ErrorResponse
+	if code := s.call(t, "POST", "/api/v1/history/mark", `{"chapters":"1"}`, &e); code != http.StatusBadRequest {
+		t.Errorf("no manga %d %+v", code, e)
 	}
 }

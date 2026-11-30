@@ -355,6 +355,37 @@ func (a *API) RecordRead(ctx context.Context, request apiv1.RecordReadRequestObj
 	return out, nil
 }
 
+// MarkReads implements apiv1.StrictServerInterface.
+func (a *API) MarkReads(ctx context.Context, request apiv1.MarkReadsRequestObject) (apiv1.MarkReadsResponseObject, error) {
+	b := deref(request.Body)
+	svc, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req := core.MarkReadReq{LibraryManga: deref(b.LibraryManga), Provider: deref(b.Provider), MangaID: deref(b.MangaId), Chapters: b.Chapters,
+		Unread: deref(b.Unread), NoSync: b.Sync != nil && !*b.Sync}
+	m, err := svc.History.Mark(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	verb := "read"
+	if req.Unread {
+		verb = "unread"
+	}
+	log.Info("marked %d chapters %s (%s of %s %q, library manga %d) through the API%s", m.Changed, verb, req.Chapters, req.Provider, req.MangaID, req.LibraryManga, syncedNote(m.Synced))
+	out := apiv1.MarkReads200JSONResponse{Chapters: m.Chapters, Changed: m.Changed, Synced: m.Synced}
+	if out.Synced == nil {
+		out.Synced = []string{}
+	}
+	if m.Skipped != 0 {
+		out.Skipped = &m.Skipped
+	}
+	if m.Error != "" {
+		out.Error = &m.Error
+	}
+	return out, nil
+}
+
 func syncedNote(synced []string) string {
 	if len(synced) == 0 {
 		return ""

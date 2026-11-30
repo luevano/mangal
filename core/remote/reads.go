@@ -75,3 +75,20 @@ type history struct{ c *Client }
 func (h history) List(ctx context.Context, provider, mangaID string) ([]storage.Read, error) {
 	return h.c.History(ctx, provider, mangaID)
 }
+
+func (h history) Mark(ctx context.Context, req core.MarkReadReq) (core.MarkedRead, error) {
+	body := apiv1.MarkReadsRequest{LibraryManga: opt(req.LibraryManga), Provider: opt(req.Provider), MangaId: opt(req.MangaID), Chapters: req.Chapters,
+		Unread: opt(req.Unread)}
+	if req.NoSync {
+		body.Sync = new(false)
+	}
+	r, err := h.c.API.MarkReadsWithResponse(ctx, body)
+	if err != nil {
+		return core.MarkedRead{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	m, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	if err != nil {
+		return core.MarkedRead{}, err
+	}
+	return core.MarkedRead{Chapters: m.Chapters, Changed: m.Changed, Skipped: deref(m.Skipped), Synced: m.Synced, Error: deref(m.Error)}, nil
+}

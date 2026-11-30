@@ -90,6 +90,62 @@ ON CONFLICT (user, provider, manga_id, chapter) DO UPDATE SET manga_title = excl
 	return nil
 }
 
+// MarkRead records a read at `at` of each chapter not read yet (a chapter read already is
+// left as is). It's how many were new.
+func (h History) MarkRead(reads []Read, at time.Time) (int, error) {
+	n := 0
+	err := h.DB.InTx(func(tx *sql.Tx) error {
+		for _, r := range reads {
+			var libraryManga sql.NullInt64
+			if r.LibraryManga != 0 {
+				libraryManga = sql.NullInt64{Int64: r.LibraryManga, Valid: true}
+			}
+			res, err := tx.Exec(`INSERT INTO reads (user, provider, manga_id, manga_title, volume, chapter, chapter_title, chapter_url, library_manga, count, first_read, last_read)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?) ON CONFLICT (user, provider, manga_id, chapter) DO NOTHING`,
+				h.User, r.Provider, r.MangaID, r.MangaTitle, r.Volume, r.Chapter, r.ChapterTitle, r.ChapterURL, libraryManga, at.Unix(), at.Unix())
+			if err != nil {
+				return fmt.Errorf("mark %s %s chapter %g read: %w", r.Provider, r.MangaID, r.Chapter, err)
+			}
+			added, _ := res.RowsAffected()
+			n += int(added)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	if n > 0 {
+		h.DB.touch()
+	}
+	return n, nil
+}
+
+// MarkUnread forgets the reads of the chapters: of their provider's manga, and of their
+// library manga (from any provider) when LibraryManga is set. It's how many were
+// forgotten.
+func (h History) MarkUnread(reads []Read) (int, error) {
+	n := 0
+	err := h.DB.InTx(func(tx *sql.Tx) error {
+		for _, r := range reads {
+			res, err := tx.Exec(`DELETE FROM reads WHERE user = ? AND chapter = ? AND ((provider = ? AND manga_id = ?) OR (? != 0 AND library_manga = ?))`,
+				h.User, r.Chapter, r.Provider, r.MangaID, r.LibraryManga, r.LibraryManga)
+			if err != nil {
+				return fmt.Errorf("mark %s %s chapter %g unread: %w", r.Provider, r.MangaID, r.Chapter, err)
+			}
+			gone, _ := res.RowsAffected()
+			n += int(gone)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	if n > 0 {
+		h.DB.touch()
+	}
+	return n, nil
+}
+
 // List lists the reads of a provider and manga, empty for any, last read first.
 func (h History) List(provider, mangaID string) ([]Read, error) {
 	who, args := h.who(provider, mangaID)

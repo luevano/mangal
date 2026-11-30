@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 
@@ -275,12 +276,19 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 			return nil, err
 		}
 		counts := map[float32]int{}
-		for _, r := range reads {
+		read := make([]float32, len(reads))
+		for i, r := range reads {
 			counts[r.Chapter] += r.Count
+			read[i] = r.Chapter
 		}
 		out := apiv1.ListProviderChapters200JSONResponse{}
-		for _, ch := range chapters {
+		numbers := make([]float32, len(chapters))
+		for i, ch := range chapters {
 			info := ch.Info()
+			numbers[i] = info.Number
+			if info.Unavailable != "" {
+				numbers[i] = float32(math.NaN())
+			}
 			pc := apiv1.ProviderChapter{Volume: ch.Volume().Info().Number, Number: info.Number, Title: info.Title, Reads: counts[info.Number]}
 			if info.URL != "" {
 				pc.Url = &info.URL
@@ -292,6 +300,9 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 				pc.Downloaded, pc.Path = true, &p
 			}
 			out = append(out, pc)
+		}
+		if i := core.NextChapter(numbers, read); i >= 0 {
+			out[i].Next = new(true)
 		}
 		return out, nil
 	})

@@ -246,3 +246,18 @@ func (t *localTracking) Sync(ctx context.Context, key storage.TrackKey) (TrackSy
 	}
 	return out, nil
 }
+
+// Ahead is the tracker's chapters read when they're more than the read history's (Of with
+// remote), else 0: what MarkTrackedReq marks read.
+func (t Track) Ahead() int {
+	if t.Remote != nil && t.Remote.Found && t.Remote.Progress > t.Suggestion {
+		return t.Remote.Progress
+	}
+	return 0
+}
+
+// MarkTrackedReq marks every chapter of the manga numbered up to the tracker's progress
+// read, not sent to the trackers (the tracker has them).
+func MarkTrackedReq(key storage.TrackKey, progress int) MarkReadReq {
+	return MarkReadReq{LibraryManga: key.Manga, Provider: key.Provider, MangaID: key.MangaID, Chapters: fmt.Sprintf("-%d", progress), NoSync: true}
+}

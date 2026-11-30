@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/luevano/mangal/v5/core"
@@ -15,6 +16,15 @@ func init() {
 	rootCmd.AddCommand(historyCmd)
 	historyCmd.AddCommand(historyClearCmd)
 	historyClearCmd.Flags().BoolVarP(&historyClearArgs.Yes, "yes", "y", false, "Clear without asking")
+	historyCmd.AddCommand(historyMarkCmd)
+	f := historyMarkCmd.Flags()
+	f.StringVarP(&historyMarkArgs.Chapters, "chapters", "c", "", `The chapters, as mangal inline's: numbers, ranges ("-12" is every chapter up to 12), @substr@, lists, new, unread`)
+	f.BoolVar(&historyMarkArgs.Unread, "unread", false, "Mark them unread: their reads are forgotten (the trackers keep theirs)")
+	f.StringVar(&historyMarkArgs.Provider, "provider", "", "Mark this provider's manga (--manga-id) instead of a library manga")
+	f.StringVar(&historyMarkArgs.MangaID, "manga-id", "", "The --provider's manga")
+	_ = historyMarkCmd.RegisterFlagCompletionFunc("provider", completionProviderIDs)
+	_ = historyMarkCmd.MarkFlagRequired("chapters")
+	historyMarkCmd.MarkFlagsRequiredTogether("provider", "manga-id")
 }
 
 // providerManga are the optional [provider [manga-id]] args, empty for any.
@@ -132,4 +142,68 @@ var historyClearCmd = &cobra.Command{
 		printResultLines(cmd, res.Lines)
 		return nil
 	},
+}
+
+var historyMarkArgs = struct {
+	Chapters string
+	Unread   bool
+	Provider string
+	MangaID  string
+}{}
+
+var historyMarkCmd = &cobra.Command{
+	Use:   "mark (<library-id> | --provider <provider> --manga-id <id>) -c <chapters>",
+	Short: "Mark chapters read or unread",
+	Long: `Mark chapters of a library manga (id from "mangal library ls": its downloaded chapters) or of a
+provider's manga (its chapters on the provider) read without opening them: a chapter read
+already is left as is, and the highest one marked counts as read on the trackers the manga
+is tracked on. --unread forgets their reads; the trackers keep theirs.`,
+	Example: `  mangal history mark 12 -c -40
+  mangal history mark 12 -c 41,43 --unread
+  mangal history mark --provider mango-mangadex --manga-id d64b0768-bebe-433c-b923-99870503c0a3 -c 1-10`,
+	Args: cobra.MaximumNArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		a := historyMarkArgs
+		req := core.MarkReadReq{Provider: a.Provider, MangaID: a.MangaID, Chapters: a.Chapters, Unread: a.Unread}
+		switch {
+		case a.Provider != "" && len(args) > 0:
+			return fmt.Errorf("a library manga or --provider, not both")
+		case len(args) > 0:
+			id, err := parseMangaID(args[0])
+			if err != nil {
+				return err
+			}
+			req.LibraryManga = id
+		case a.Provider == "":
+			return fmt.Errorf("which manga: its id, or --provider and --manga-id")
+		}
+		svc, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		m, err := svc.History.Mark(ctxOf(cmd), req)
+		if err != nil {
+			return err
+		}
+		printMarked(cmd, m, a.Unread)
+		return nil
+	},
+}
+
+// printMarked says what a mark did.
+func printMarked(cmd *cobra.Command, m core.MarkedRead, unread bool) {
+	verb := "read"
+	if unread {
+		verb = "unread"
+	}
+	cmd.Printf("marked %s %s (of %d selected)\n", stringutil.Quantify(m.Changed, "chapter", "chapters"), verb, m.Chapters)
+	if m.Skipped != 0 {
+		cmd.PrintErrf("note: %d without a provider's manga (a scanned folder's) aren't in the history\n", m.Skipped)
+	}
+	if len(m.Synced) != 0 {
+		cmd.Printf("sent to %s\n", strings.Join(m.Synced, ", "))
+	}
+	if m.Error != "" {
+		cmd.PrintErrf("warning: %s\n", m.Error)
+	}
 }

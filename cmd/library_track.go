@@ -16,6 +16,7 @@ var libraryTrackArgs = struct {
 	Off      bool
 	Sync     bool
 	Remote   bool
+	MarkRead bool
 	Provider string
 	MangaID  string
 }{}
@@ -28,6 +29,7 @@ func init() {
 	f.BoolVar(&libraryTrackArgs.Off, "off", false, "Stop tracking it there (nothing is sent to the tracker)")
 	f.BoolVar(&libraryTrackArgs.Sync, "sync", false, "Send the manga's tracking now, checked against the trackers; without a manga, everything pending")
 	f.BoolVar(&libraryTrackArgs.Remote, "remote", false, "List what the trackers have too (a request to each)")
+	f.BoolVar(&libraryTrackArgs.MarkRead, "mark-read", false, "Mark every chapter up to the tracker's chapters read as read in the read history, when the tracker is ahead (asks it)")
 	f.StringVar(&libraryTrackArgs.Provider, "provider", "", "Track this provider's manga (--manga-id) instead of a library manga, in the library or not")
 	f.StringVar(&libraryTrackArgs.MangaID, "manga-id", "", "The --provider's manga to track")
 	_ = libraryTrackCmd.RegisterFlagCompletionFunc("provider", completionProviderIDs)
@@ -35,6 +37,7 @@ func init() {
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "progress")
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "started")
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "sync")
+	libraryTrackCmd.MarkFlagsMutuallyExclusive("mark-read", "off", "sync", "progress", "started")
 }
 
 var libraryTrackCmd = &cobra.Command{
@@ -54,6 +57,8 @@ more each when reading in order), the first read sets the start date when there'
 without them, the chapters read are the read history's highest chapter (or the tracker's
 when higher) and the start date the tracker's, sent without lowering the tracker's. The
 manga needs an id there: link it ("mangal library bind") or bind its source ("mangal bind").
+--mark-read asks the tracker and, when it has more chapters read than the read history,
+marks every chapter up to them read here (mangal history mark).
 
 What the tracker doesn't have yet (not logged in, a failed send) is pending: it's sent on
 your next read, when you log in, or with --sync.`,
@@ -63,6 +68,7 @@ your next read, when you log in, or with --sync.`,
   mangal library track 12 al --progress 40 --started 2026-01-02
   mangal library track 12 mal --off
   mangal library track 12 --sync
+  mangal library track 12 al --mark-read
   mangal library track --sync
   mangal library track --provider mango-mangadex --manga-id d64b0768-bebe-433c-b923-99870503c0a3 al`,
 	Args: cobra.MaximumNArgs(2),
@@ -120,6 +126,9 @@ your next read, when you log in, or with --sync.`,
 			return fmt.Errorf("--sync sends every tracker of the manga, without one")
 		}
 		tracker := args[0]
+		if a.MarkRead {
+			return markTracked(cmd, c.Services, key, tracker)
+		}
 		if a.Off {
 			if err := c.Tracking.Off(ctx, key, tracker); err != nil {
 				return err
@@ -206,4 +215,39 @@ func trackLine(t core.Track) string {
 		fields = append(fields, there)
 	}
 	return strings.Join(fields, "  ")
+}
+
+// markTracked marks the manga's chapters up to the tracker's progress read, when it's ahead
+// of the read history.
+func markTracked(cmd *cobra.Command, c core.Services, key storage.TrackKey, tracker string) error {
+	code, err := core.TrackerCode(tracker)
+	if err != nil {
+		return err
+	}
+	list, err := c.Tracking.Of(cmd.Context(), key, true)
+	if err != nil {
+		return err
+	}
+	for _, t := range list {
+		if t.Tracker != client.TrackerKey(code) {
+			continue
+		}
+		n := t.Ahead()
+		switch {
+		case t.RemoteError != "":
+			return fmt.Errorf("%s: %s", t.Name, t.RemoteError)
+		case t.Remote == nil:
+			return fmt.Errorf("%s can't be asked (off, not logged in or no id): %s", t.Name, trackLine(t))
+		case n == 0:
+			cmd.Printf("%s isn't ahead of the read history (%d there, %d here): nothing to mark\n", t.Name, t.Remote.Progress, t.Suggestion)
+			return nil
+		}
+		m, err := c.History.Mark(cmd.Context(), core.MarkTrackedReq(key, n))
+		if err != nil {
+			return err
+		}
+		printMarked(cmd, m, false)
+		return nil
+	}
+	return fmt.Errorf("no tracker %s", tracker)
 }

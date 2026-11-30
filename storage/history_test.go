@@ -152,3 +152,38 @@ func TestMigrateOldIDsReads(t *testing.T) {
 		t.Errorf("chapter 1: %+v", r)
 	}
 }
+
+func TestMarkReadUnread(t *testing.T) {
+	data := openData(t)
+	history := History{DB: data}.Of("ana")
+	if err := history.Record(Read{Provider: "p", MangaID: "m", Chapter: 1, Last: time.Unix(10, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := history.Record(Read{Provider: "q", MangaID: "other", Chapter: 2, LibraryManga: 0, Last: time.Unix(10, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	marks := []Read{{Provider: "p", MangaID: "m", MangaTitle: "M", Chapter: 1}, {Provider: "p", MangaID: "m", MangaTitle: "M", Chapter: 2}}
+	if n, err := history.MarkRead(marks, time.Unix(50, 0)); err != nil || n != 1 {
+		t.Fatalf("mark read: %d, %v", n, err)
+	}
+	reads, _ := history.List("p", "m")
+	if len(reads) != 2 || reads[0].Chapter != 2 || reads[0].Count != 1 || reads[0].Last.Unix() != 50 {
+		t.Errorf("marked: %+v", reads)
+	}
+	if reads[1].Chapter != 1 || reads[1].Count != 1 || reads[1].Last.Unix() != 10 {
+		t.Errorf("a chapter read already is left as is: %+v", reads[1])
+	}
+	if other, _ := (History{DB: data}).Of("bob").List("p", "m"); len(other) != 0 {
+		t.Errorf("another user's: %+v", other)
+	}
+
+	if n, err := history.MarkUnread(marks[1:]); err != nil || n != 1 {
+		t.Fatalf("mark unread: %d, %v", n, err)
+	}
+	if reads, _ := history.List("p", "m"); len(reads) != 1 || reads[0].Chapter != 1 {
+		t.Errorf("after unread: %+v", reads)
+	}
+	if reads, _ := history.List("q", "other"); len(reads) != 1 {
+		t.Errorf("another manga's: %+v", reads)
+	}
+}

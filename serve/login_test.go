@@ -236,6 +236,8 @@ func TestAPITokens(t *testing.T) {
 		{"POST", "/api/v1/history/clear?apply=1", `{"expect":"x"}`, "Bearer " + testLocalKey, http.StatusConflict},
 		{"POST", "/api/check", `{"dry_run":true}`, "Bearer r3ad", http.StatusForbidden},
 		{"POST", "/api/v1/reads", `{"provider":"fake","chapter":2}`, "Bearer pr0g", http.StatusBadRequest},
+		{"POST", "/api/v1/history/mark", `{"chapters":"1"}`, "Bearer r3ad", http.StatusForbidden},
+		{"POST", "/api/v1/history/mark", `{"chapters":"1"}`, "Bearer pr0g", http.StatusBadRequest},
 		{"POST", "/api/v1/check", `{"dry_run":true}`, "Bearer pr0g", http.StatusForbidden},
 	} {
 		if rec := do(h, tc.method, tc.path, tc.body, remote, tc.authorization, nil); rec.Code != tc.want {

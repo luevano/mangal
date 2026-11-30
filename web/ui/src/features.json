@@ -115,6 +115,27 @@
       ]
     },
     {
+      "name": "mark read",
+      "web": [
+        "library-manga",
+        "provider-manga"
+      ],
+      "api": [
+        "markReads"
+      ]
+    },
+    {
+      "name": "continue reading",
+      "web": [
+        "library-manga",
+        "provider-manga"
+      ],
+      "api": [
+        "listLibraryChapters",
+        "listProviderChapters"
+      ]
+    },
+    {
       "name": "history clear",
       "web": [
         "history"

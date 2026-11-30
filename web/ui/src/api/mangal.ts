@@ -1792,6 +1792,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/history/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark chapters of a manga read or unread in your read history
+         * @description Read records a read of each chapter selected without opening it (one read already is
+         *     left as is) and counts the highest one on the trackers, as a read does (sync false
+         *     doesn't); unread forgets their reads and never lowers the trackers. The chapters are
+         *     a library manga's downloads, or a provider's manga's chapters.
+         */
+        post: operations["markReads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/history/clear": {
         parameters: {
             query?: never;
@@ -2660,6 +2683,8 @@ export interface components {
             reads: number;
             /** Format: date-time */
             last_read?: string;
+            /** @description the chapter to continue reading with (the first above the highest read) */
+            next?: boolean;
         };
         Duplicate: {
             source: string;
@@ -3164,6 +3189,8 @@ export interface components {
             reads: number;
             /** @description why the chapter can't be downloaded (e.g. "external", "retired"), if it can't */
             unavailable?: string;
+            /** @description the chapter to continue reading with (the first above the highest read) */
+            next?: boolean;
         };
         Binding: {
             provider?: string;
@@ -3246,6 +3273,31 @@ export interface components {
             library_manga?: number;
             /** @description set the progress on the metadata sources (default true; only for an admin, the accounts are the server's) */
             sync?: boolean;
+        };
+        /** @description a library manga (library_manga), or a provider's manga (provider and manga_id) */
+        MarkReadsRequest: {
+            /** Format: int64 */
+            library_manga?: number;
+            provider?: string;
+            manga_id?: string;
+            /** @description the chapter selector, as mangal inline -c: numbers, ranges, @substr@, lists, new, unread ("-12" is every chapter up to 12) */
+            chapters: string;
+            /** @description mark them unread (default read) */
+            unread?: boolean;
+            /** @description count the read on the trackers (default true) */
+            sync?: boolean;
+        };
+        MarkReadsResult: {
+            /** @description the chapters selected */
+            chapters: number;
+            /** @description the reads added (or forgotten) */
+            changed: number;
+            /** @description the chapters without a provider's manga (a scanned folder's), not in the history */
+            skipped?: number;
+            /** @description the trackers the read was sent to */
+            synced: string[];
+            /** @description what failed to sync */
+            error?: string;
         };
         ReadResponse: {
             /** @description written to the read history (read.history.local) */
@@ -6170,6 +6222,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    markReads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkReadsRequest"];
+            };
+        };
+        responses: {
+            /** @description what was marked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkReadsResult"];
                 };
             };
             default: components["responses"]["Error"];

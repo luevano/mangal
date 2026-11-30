@@ -381,6 +381,30 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/history/clear (the `ClearHistory` operationId).
 	ClearHistory(ctx context.Context, params *ClearHistoryParams, body ClearHistoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MarkReadsWithBody Mark chapters of a manga read or unread in your read history
+	//
+	// Read records a read of each chapter selected without opening it (one read already is
+	// left as is) and counts the highest one on the trackers, as a read does (sync false
+	// doesn't); unread forgets their reads and never lowers the trackers. The chapters are
+	// a library manga's downloads, or a provider's manga's chapters.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/history/mark (the `MarkReads` operationId).
+	MarkReadsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkReads Mark chapters of a manga read or unread in your read history
+	//
+	// Read records a read of each chapter selected without opening it (one read already is
+	// left as is) and counts the highest one on the trackers, as a read does (sync false
+	// doesn't); unread forgets their reads and never lowers the trackers. The chapters are
+	// a library manga's downloads, or a provider's manga's chapters.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/history/mark (the `MarkReads` operationId).
+	MarkReads(ctx context.Context, body MarkReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ProxyImage An image of a public http(s) url (raster images only)
 	//
 	// Corresponds with GET /v1/image (the `ProxyImage` operationId).
@@ -1969,6 +1993,50 @@ func (c *Client) ClearHistoryWithBody(ctx context.Context, params *ClearHistoryP
 // Corresponds with POST /v1/history/clear (the `ClearHistory` operationId).
 func (c *Client) ClearHistory(ctx context.Context, params *ClearHistoryParams, body ClearHistoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewClearHistoryRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MarkReadsWithBody Mark chapters of a manga read or unread in your read history
+//
+// Read records a read of each chapter selected without opening it (one read already is
+// left as is) and counts the highest one on the trackers, as a read does (sync false
+// doesn't); unread forgets their reads and never lowers the trackers. The chapters are
+// a library manga's downloads, or a provider's manga's chapters.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/history/mark (the `MarkReads` operationId).
+func (c *Client) MarkReadsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkReadsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MarkReads Mark chapters of a manga read or unread in your read history
+//
+// Read records a read of each chapter selected without opening it (one read already is
+// left as is) and counts the highest one on the trackers, as a read does (sync false
+// doesn't); unread forgets their reads and never lowers the trackers. The chapters are
+// a library manga's downloads, or a provider's manga's chapters.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/history/mark (the `MarkReads` operationId).
+func (c *Client) MarkReads(ctx context.Context, body MarkReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkReadsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5531,6 +5599,46 @@ func NewClearHistoryRequestWithBody(server string, params *ClearHistoryParams, c
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMarkReadsRequest calls the generic MarkReads builder with application/json body
+func NewMarkReadsRequest(server string, body MarkReadsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMarkReadsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMarkReadsRequestWithBody constructs an http.Request for the MarkReads method, with any body, and a specified content type
+func NewMarkReadsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/history/mark")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
@@ -10846,6 +10954,30 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/history/clear (the `ClearHistory` operationId).
 	ClearHistoryWithResponse(ctx context.Context, params *ClearHistoryParams, body ClearHistoryJSONRequestBody, reqEditors ...RequestEditorFn) (*ClearHistoryResponse, error)
 
+	// MarkReadsWithBodyWithResponse Mark chapters of a manga read or unread in your read history
+	//
+	// Read records a read of each chapter selected without opening it (one read already is
+	// left as is) and counts the highest one on the trackers, as a read does (sync false
+	// doesn't); unread forgets their reads and never lowers the trackers. The chapters are
+	// a library manga's downloads, or a provider's manga's chapters.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/history/mark (the `MarkReads` operationId).
+	MarkReadsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkReadsResponse, error)
+
+	// MarkReadsWithResponse Mark chapters of a manga read or unread in your read history
+	//
+	// Read records a read of each chapter selected without opening it (one read already is
+	// left as is) and counts the highest one on the trackers, as a read does (sync false
+	// doesn't); unread forgets their reads and never lowers the trackers. The chapters are
+	// a library manga's downloads, or a provider's manga's chapters.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/history/mark (the `MarkReads` operationId).
+	MarkReadsWithResponse(ctx context.Context, body MarkReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkReadsResponse, error)
+
 	// ProxyImageWithResponse An image of a public http(s) url (raster images only)
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -13164,6 +13296,54 @@ func (r ClearHistoryResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ClearHistoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MarkReadsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MarkReadsResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MarkReadsResponse) GetJSON200() *MarkReadsResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MarkReadsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MarkReadsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MarkReadsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MarkReadsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MarkReadsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18464,6 +18644,42 @@ func (c *ClientWithResponses) ClearHistoryWithResponse(ctx context.Context, para
 	return ParseClearHistoryResponse(rsp)
 }
 
+// MarkReadsWithBodyWithResponse Mark chapters of a manga read or unread in your read history
+//
+// Read records a read of each chapter selected without opening it (one read already is
+// left as is) and counts the highest one on the trackers, as a read does (sync false
+// doesn't); unread forgets their reads and never lowers the trackers. The chapters are
+// a library manga's downloads, or a provider's manga's chapters.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/history/mark (the `MarkReads` operationId).
+func (c *ClientWithResponses) MarkReadsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkReadsResponse, error) {
+	rsp, err := c.MarkReadsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkReadsResponse(rsp)
+}
+
+// MarkReadsWithResponse Mark chapters of a manga read or unread in your read history
+//
+// Read records a read of each chapter selected without opening it (one read already is
+// left as is) and counts the highest one on the trackers, as a read does (sync false
+// doesn't); unread forgets their reads and never lowers the trackers. The chapters are
+// a library manga's downloads, or a provider's manga's chapters.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/history/mark (the `MarkReads` operationId).
+func (c *ClientWithResponses) MarkReadsWithResponse(ctx context.Context, body MarkReadsJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkReadsResponse, error) {
+	rsp, err := c.MarkReads(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkReadsResponse(rsp)
+}
+
 // ProxyImageWithResponse An image of a public http(s) url (raster images only)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -21196,6 +21412,39 @@ func ParseClearHistoryResponse(rsp *http.Response) (*ClearHistoryResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMarkReadsResponse parses an HTTP response from a MarkReadsWithResponse call
+func ParseMarkReadsResponse(rsp *http.Response) (*MarkReadsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MarkReadsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MarkReadsResult
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
