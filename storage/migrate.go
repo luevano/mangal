@@ -88,7 +88,8 @@ func FindOldIDs(cache, data *DB, loaders []libmangal.ProviderLoader) ([]OldID, e
 	return oldIDs, nil
 }
 
-// MigrateOldIDs moves the library sources, downloads, reads, watches, metadata bindings and tracking of each old id to its new id and drops
+// MigrateOldIDs moves the library sources, downloads (and their titles' provider), reads, reader positions, watches, metadata bindings and
+// tracking of each old id to its new id and drops
 // its cache entries (they're rebuilt under the new id).
 func MigrateOldIDs(cache, data *DB, oldIDs []OldID) error {
 	err := data.InTx(func(tx *sql.Tx) error {
@@ -105,6 +106,9 @@ func MigrateOldIDs(cache, data *DB, oldIDs []OldID) error {
 				return fmt.Errorf("migrate %s: %w", id.Old, err)
 			}
 			if _, err := tx.Exec(`UPDATE downloads SET provider = ? WHERE provider = ?`, id.New, id.Old); err != nil {
+				return fmt.Errorf("migrate %s: %w", id.Old, err)
+			}
+			if _, err := tx.Exec(`UPDATE downloads SET title_provider = ? WHERE title_provider = ?`, id.New, id.Old); err != nil {
 				return fmt.Errorf("migrate %s: %w", id.Old, err)
 			}
 			if err := migrateReads(tx, id.Old, id.New); err != nil {
