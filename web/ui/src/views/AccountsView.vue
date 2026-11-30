@@ -154,45 +154,49 @@ const pasteHint: Record<string, string> = {
     <table v-if="mine.data.value?.length" class="table table-sm table-striped align-middle mb-0" data-test="my-accounts">
       <thead><tr><th>Tracker</th><th>Account</th><th class="d-none d-md-table-cell">Expires</th><th /></tr></thead>
       <tbody>
-        <tr v-for="t in mine.data.value" :key="t.source">
-          <td>{{ t.name }}</td>
-          <td>
-            <template v-if="t.account">{{ t.account }}<span v-if="t.expired" class="text-danger small"> · expired, log in again</span></template>
-            <span v-else class="text-secondary">not logged in</span>
-            <div v-if="!t.ready" class="small text-secondary">needs the server's API client: an admin sets it<template v-if="st.allows('GET /v1/accounts/clients')"> below</template></div>
-          </td>
-          <td class="d-none d-md-table-cell small">{{ date(t.expires) }}</td>
-          <td class="text-end text-nowrap">
-            <button class="btn btn-sm btn-outline-primary" :disabled="busy || !t.ready" :data-test="`login-${t.source}`" @click="open(t)">Log in</button>
-            <button v-if="t.account" class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" @click="logout(t)">Log out</button>
-          </td>
-        </tr>
+        <template v-for="t in mine.data.value" :key="t.source">
+            <tr>
+            <td>{{ t.name }}</td>
+            <td>
+              <template v-if="t.account">{{ t.account }}<span v-if="t.expired" class="text-danger small"> · expired, log in again</span></template>
+              <span v-else class="text-secondary">not logged in</span>
+              <div v-if="!t.ready" class="small text-secondary">needs the server's API client: an admin sets it<template v-if="st.allows('GET /v1/accounts/clients')"> below</template></div>
+            </td>
+            <td class="d-none d-md-table-cell small">{{ date(t.expires) }}</td>
+            <td class="text-end text-nowrap">
+              <button v-if="!t.account || t.expired" class="btn btn-sm btn-outline-primary" :disabled="busy || !t.ready" :data-test="`login-${t.source}`" @click="open(t)">{{ t.expired ? 'Log in again' : 'Log in' }}</button>
+              <button v-if="t.account" class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" @click="logout(t)">Log out</button>
+            </td>
+          </tr>
+          <tr v-if="loggingIn === t.source" data-test="tracker-login">
+            <td colspan="4">
+            <template v-if="loggingIn === 'kitsu'">
+              <div class="row g-2">
+                <div class="col-12 col-md-5"><input v-model="name" class="form-control form-control-sm" placeholder="Kitsu email or name" autocomplete="username" /></div>
+                <div class="col-12 col-md-5"><input v-model="password" type="password" class="form-control form-control-sm" placeholder="password (not kept)" autocomplete="current-password" /></div>
+                <div class="col-12 col-md-2"><button class="btn btn-sm btn-primary w-100" :disabled="busy || !name.trim() || !password" @click="finish">Log in</button></div>
+              </div>
+            </template>
+            <template v-else>
+              <p v-if="!url" class="mb-2"><button class="btn btn-sm btn-primary" :disabled="busy" data-test="login-start" @click="start">Get the login link</button></p>
+              <template v-else>
+                <p class="small mb-2">
+                  1. <a :href="url" target="_blank" rel="noopener noreferrer">Open the login page</a> and allow mangal: when it comes back to this server, this ends by itself. 2. Else paste
+                  {{ mine.data.value?.find((t) => t.source === loggingIn)?.login === 'code' ? pasteHint.code : pasteHint.address }}:
+                </p>
+                <div class="input-group input-group-sm">
+                  <input v-model="paste" class="form-control" autocomplete="off" spellcheck="false" data-test="login-paste" />
+                  <button class="btn btn-primary" :disabled="busy || !paste.trim()" @click="finish">Log in</button>
+                </div>
+              </template>
+            </template>
+            <div class="mt-2"><button class="btn btn-sm btn-link px-0" @click="cancel">Cancel</button></div>
+            </td>
+          </tr>
+        </template>
       </tbody>
     </table>
 
-    <div v-if="loggingIn" class="card-body border-top" data-test="tracker-login">
-      <template v-if="loggingIn === 'kitsu'">
-        <div class="row g-2">
-          <div class="col-12 col-md-5"><input v-model="name" class="form-control form-control-sm" placeholder="Kitsu email or name" autocomplete="username" /></div>
-          <div class="col-12 col-md-5"><input v-model="password" type="password" class="form-control form-control-sm" placeholder="password (not kept)" autocomplete="current-password" /></div>
-          <div class="col-12 col-md-2"><button class="btn btn-sm btn-primary w-100" :disabled="busy || !name.trim() || !password" @click="finish">Log in</button></div>
-        </div>
-      </template>
-      <template v-else>
-        <p v-if="!url" class="mb-2"><button class="btn btn-sm btn-primary" :disabled="busy" data-test="login-start" @click="start">Get the login link</button></p>
-        <template v-else>
-          <p class="small mb-2">
-            1. <a :href="url" target="_blank" rel="noopener noreferrer">Open the login page</a> and allow mangal: when it comes back to this server, this ends by itself. 2. Else paste
-            {{ mine.data.value?.find((t) => t.source === loggingIn)?.login === 'code' ? pasteHint.code : pasteHint.address }}:
-          </p>
-          <div class="input-group input-group-sm">
-            <input v-model="paste" class="form-control" autocomplete="off" spellcheck="false" data-test="login-paste" />
-            <button class="btn btn-primary" :disabled="busy || !paste.trim()" @click="finish">Log in</button>
-          </div>
-        </template>
-      </template>
-      <div class="mt-2"><button class="btn btn-sm btn-link px-0" @click="cancel">Cancel</button></div>
-    </div>
   </section>
 
   <section v-if="st.allows('GET /v1/accounts/clients')" class="card mb-4" data-test="section-clients">
