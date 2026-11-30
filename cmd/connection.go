@@ -232,16 +232,16 @@ var connectionLsCmd = &cobra.Command{
 				return err
 			}
 			if len(logins) == 0 && token == "" {
-				fmt.Fprintln(w, "|- not logged in")
+				fmt.Fprintln(w, "  └─ not logged in")
 				continue
 			}
 			tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-			for _, l := range logins {
+			for i, l := range logins {
 				used := ""
 				if from == l.Name {
 					used = "\tused"
 				}
-				fmt.Fprintf(tw, "|- %s\t%s\t%s%s\n", l.Name, cmp.Or(l.Role, "?"), cmp.Or(l.TokenName, "(saved by 5.29.2: who it is isn't known)"), used)
+				fmt.Fprintf(tw, "  %s %s\t%s\t%s%s\n", branch(i == len(logins)-1), l.Name, cmp.Or(l.Role, "?"), cmp.Or(l.TokenName, "(saved by 5.29.2: who it is isn't known)"), used)
 			}
 			if err := tw.Flush(); err != nil {
 				return err
@@ -561,4 +561,12 @@ func checkConnection(cmd *cobra.Command) (warnings []string, err error) {
 		}
 	}
 	return warnings, nil
+}
+
+// branch draws a login under its connection in ls: the last one closes the tree.
+func branch(last bool) string {
+	if last {
+		return "└─"
+	}
+	return "├─"
 }

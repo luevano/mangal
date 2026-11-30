@@ -86,7 +86,7 @@ func TestRows(t *testing.T) {
 	t.Cleanup(func() { _ = cache.SetRemoteLogins(url, nil) })
 	rows := items(url, "kid")
 	if len(rows) != 4 || rows[0].Title() != "local" || rows[1].Title() != url+"  (in use)" ||
-		rows[2].Title() != "|- david" || rows[2].Description() != "   admin · tui@box" || rows[3].Title() != "|- kid  (used)  (in use)" {
+		rows[2].Title() != "  ├─ david" || rows[2].Description() != "   admin · tui@box" || rows[3].Title() != "  └─ kid  (used)  (in use)" {
 		for _, r := range rows {
 			t.Logf("%q %q", r.Title(), r.Description())
 		}
@@ -222,7 +222,7 @@ func TestAddForm(t *testing.T) {
 	if s.form != nil {
 		t.Error("the form stays")
 	}
-	if rows := items("", ""); len(rows) != 3 || rows[1].Title() != "home" || rows[2].Title() != "|- david  (used)" {
+	if rows := items("", ""); len(rows) != 3 || rows[1].Title() != "home" || rows[2].Title() != "  └─ david  (used)" {
 		t.Errorf("%+v", rows)
 	}
 	// no login: added alone

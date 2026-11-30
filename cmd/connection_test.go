@@ -195,7 +195,7 @@ func TestConnectionCommands(t *testing.T) {
 	if _, err := run(t, connectionAddCmd, url); err == nil {
 		t.Error("added twice")
 	}
-	if out, _ := run(t, connectionLsCmd); !strings.Contains(out, url+"\n|- not logged in") {
+	if out, _ := run(t, connectionLsCmd); !strings.Contains(out, url+"\n  └─ not logged in") {
 		t.Errorf("ls before a login: %q", out)
 	}
 	if out, err := runIn(connectionLoginCmd, "pw\n", url); err != nil || !strings.Contains(out, "logged in to "+url+" as david") {
@@ -204,7 +204,7 @@ func TestConnectionCommands(t *testing.T) {
 	if !strings.Contains(strings.Join(*asked, "\n"), `"device":"box"`) {
 		t.Errorf("not logged in as the device: %v", *asked)
 	}
-	if out, err := run(t, connectionLsCmd); err != nil || !strings.Contains(out, "local  this machine  in use\n"+url+"\n|- david  reader  tui@box  used\n") {
+	if out, err := run(t, connectionLsCmd); err != nil || !strings.Contains(out, "local  this machine  in use\n"+url+"\n  └─ david  reader  tui@box  used\n") {
 		t.Errorf("ls: %q %v", out, err)
 	}
 	connectionArgs.User = "kid"
@@ -218,7 +218,7 @@ func TestConnectionCommands(t *testing.T) {
 	if out, err := run(t, connectionRenameCmd, url, "home"); err != nil || !strings.Contains(out, "renamed "+url+" to home") || config.Connection.Get() != "home" {
 		t.Errorf("rename: %q %v %q", out, err, config.Connection.Get())
 	}
-	if out, _ := run(t, connectionLsCmd); !strings.Contains(out, "home  "+url+"  in use\n|- david") {
+	if out, _ := run(t, connectionLsCmd); !strings.Contains(out, "home  "+url+"  in use\n  └─ david") {
 		t.Errorf("ls after the rename: %q", out)
 	}
 	if _, err := run(t, connectionRmCmd, "home"); err == nil {

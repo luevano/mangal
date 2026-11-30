@@ -35,6 +35,8 @@ type item struct {
 	// login is the login's row (Name "" for the connection's, none for "not logged in")
 	login         remote.SavedLogin
 	isLogin, none bool
+	// last: the connection's last login, the tree closes on it
+	last bool
 	// current: the connection in use (on a login's row: and it's that login), used: the
 	// login the connection uses
 	current, used bool
@@ -47,9 +49,12 @@ func (i item) FilterValue() string { return i.conn.Label() + " " + i.login.Name 
 func (i item) Title() string {
 	switch {
 	case i.none:
-		return "|- not logged in"
+		return "  └─ not logged in"
 	case i.isLogin:
-		title := "|- " + i.login.Name
+		title := "  ├─ " + i.login.Name
+		if i.last {
+			title = "  └─ " + i.login.Name
+		}
 		if i.used {
 			title += "  (used)"
 		}
@@ -106,8 +111,8 @@ func items(current, login string) []item {
 		if len(logins) == 0 {
 			rows = append(rows, item{conn: c, none: true})
 		}
-		for _, l := range logins {
-			rows = append(rows, item{conn: c, login: l, isLogin: true, used: l.Name == from, current: on && l.Name == login})
+		for j, l := range logins {
+			rows = append(rows, item{conn: c, login: l, isLogin: true, last: j == len(logins)-1, used: l.Name == from, current: on && l.Name == login})
 		}
 	}
 	return rows
