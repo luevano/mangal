@@ -3,6 +3,7 @@ package storage
 import (
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -66,6 +67,47 @@ func (h HealthIgnores) Undismiss(check, subject string) (bool, error) {
 	}
 	n, _ := res.RowsAffected()
 	return n != 0, nil
+}
+
+// migrateIgnores moves the dismissed findings whose subject key names the old provider id
+// (L11's manga/5/<provider>/<manga id>, provider/<id>, provider manga/<id> <manga id>) to
+// the new id; one dismissed under the new id already wins.
+func migrateIgnores(tx *sql.Tx, oldID, newID string) error {
+	rows, err := queryAll(tx, func(rows *sql.Rows) ([2]string, error) {
+		var r [2]string
+		return r, rows.Scan(&r[0], &r[1])
+	}, `SELECT check_id, subject FROM health_ignores WHERE subject LIKE '%' || ? || '%'`, oldID)
+	if err != nil {
+		return fmt.Errorf("migrate the dismissed findings: %w", err)
+	}
+	for _, r := range rows {
+		subject := migratedSubject(r[1], oldID, newID)
+		if subject == r[1] {
+			continue
+		}
+		if _, err := tx.Exec(`UPDATE OR IGNORE health_ignores SET subject = ? WHERE check_id = ? AND subject = ?`, subject, r[0], r[1]); err != nil {
+			return fmt.Errorf("migrate the dismissed finding %s %s: %w", r[0], r[1], err)
+		}
+		if _, err := tx.Exec(`DELETE FROM health_ignores WHERE check_id = ? AND subject = ?`, r[0], r[1]); err != nil {
+			return fmt.Errorf("migrate the dismissed finding %s %s: %w", r[0], r[1], err)
+		}
+	}
+	return nil
+}
+
+// migratedSubject is the subject key with the provider id old as new: a part (after the
+// kind) that is old, or starts with old and a space (a provider manga's name).
+func migratedSubject(subject, oldID, newID string) string {
+	parts := strings.Split(subject, "/")
+	for i := 1; i < len(parts); i++ {
+		switch {
+		case parts[i] == oldID:
+			parts[i] = newID
+		case strings.HasPrefix(parts[i], oldID+" "):
+			parts[i] = newID + strings.TrimPrefix(parts[i], oldID)
+		}
+	}
+	return strings.Join(parts, "/")
 }
 
 // forgetSubject drops the dismissed findings of a subject that's gone (e.g. "manga/5"):

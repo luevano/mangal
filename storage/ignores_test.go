@@ -3,7 +3,9 @@ package storage
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
@@ -74,5 +76,45 @@ func TestRemovedMangaForgetsDismissals(t *testing.T) {
 	}
 	if again := add("Vagabond"); again != id {
 		t.Logf("id %d not reused (%d)", id, again)
+	}
+}
+
+// TestMigrateOldIDsIgnores: dismissals naming an old provider id move to the new one, one
+// under the new id wins.
+func TestMigrateOldIDsIgnores(t *testing.T) {
+	cache, data := openBoth(t)
+	st := Storage{Cache: cache, Data: data}
+	ignores := HealthIgnores{DB: data}
+	// FindOldIDs lists an old id with data
+	if err := st.Bindings().Set(Binding{Provider: "mango-mangasee", MangaID: "berserk", Source: "al", ID: "1", Updated: time.Unix(1, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	for _, i := range []HealthIgnore{
+		{Check: "L11", Subject: "manga/5/mango-mangasee/berserk", Message: "old"},
+		{Check: "W7", Subject: "provider/mango-mangasee", Message: "old"},
+		{Check: "W7", Subject: "provider/mango-weebcentral", Message: "new"},
+		{Check: "L13", Subject: "provider manga/mango-mangasee berserk"},
+		{Check: "M1", Subject: "manga/7"},
+	} {
+		i.Dismissed = time.Unix(1, 0)
+		if err := ignores.Dismiss(i); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldIDs, err := st.FindOldIDs([]libmangal.ProviderLoader{loader{weebCentral}})
+	if err != nil || len(oldIDs) != 1 {
+		t.Fatalf("%+v, %v", oldIDs, err)
+	}
+	if err := st.MigrateOldIDs(oldIDs); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := ignores.List()
+	var got []string
+	for _, i := range list {
+		got = append(got, i.Check+" "+i.Subject+" "+i.Message)
+	}
+	want := []string{"L11 manga/5/mango-weebcentral/berserk old", "L13 provider manga/mango-weebcentral berserk ", "M1 manga/7 ", "W7 provider/mango-weebcentral new"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q", got)
 	}
 }
