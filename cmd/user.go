@@ -313,7 +313,7 @@ var userRolesCmd = &cobra.Command{
 			return err
 		}
 		if rc != nil {
-			sayOn(cmd, rc.URL)
+			sayOn(cmd, rc)
 			if roles, perms, err = rc.Permissions(ctxOf(cmd)); err != nil {
 				return err
 			}

@@ -81,7 +81,7 @@ func Lib(connect Connect) *luadoc.Lib {
 		Funcs: []*luadoc.Func{
 			{
 				Name:        "connect",
-				Description: "Uses this server from now on (url, token: the token saved for it by mangal connection login when none)",
+				Description: "Uses this server from now on (url, token: the login of its connection when none)",
 				Value:       a.connectTo,
 				Params:      []*luadoc.Param{{Name: "server", Description: "{url = ..., token = ...}", Type: luadoc.Any}},
 			},

@@ -8,7 +8,6 @@ import (
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
-	"github.com/luevano/mangal/v5/core/remote"
 	"github.com/luevano/mangal/v5/path"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
@@ -141,7 +140,7 @@ searches the title on each and lists the candidates, to run again with one --fro
 			if err := c.rc.ApplyFill(ctx, req, "cli"); err != nil {
 				return err
 			}
-			cmd.Printf("started the download on %s (mangal jobs lists it)\n", remote.Name(c.rc.URL))
+			cmd.Printf("started the download on %s (mangal jobs lists it)\n", c.rc.Name())
 			return nil
 		}
 		// the job the TUI and serve queue, run here

@@ -3,11 +3,10 @@
 package connections
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"maps"
 	"os"
-	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -28,70 +27,125 @@ import (
 	"github.com/luevano/mangal/v5/tui/util"
 )
 
-// item is a row: this machine, or a named server.
+// item is a row: this machine, a connection, or one of its logins (none: "not logged in")
+// under it.
 type item struct {
-	name, url string
-	current   bool
-	token     bool
+	// conn is the connection, zero for this machine
+	conn config.Conn
+	// login is the login's row (Name "" for the connection's, none for "not logged in")
+	login         remote.SavedLogin
+	isLogin, none bool
+	// current: the connection in use (on a login's row: and it's that login), used: the
+	// login the connection uses
+	current, used bool
+	// remoteToken: the connection key's remote.token is what it sends
+	remoteToken bool
 }
 
-func (i item) FilterValue() string { return i.name }
+func (i item) FilterValue() string { return i.conn.Label() + " " + i.login.Name }
 
 func (i item) Title() string {
-	if i.current {
-		return i.name + "  (in use)"
+	switch {
+	case i.none:
+		return "|- not logged in"
+	case i.isLogin:
+		title := "|- " + i.login.Name
+		if i.used {
+			title += "  (used)"
+		}
+		if i.current {
+			title += "  (in use)"
+		}
+		return title
+	case i.conn.Address == "":
+		return mark(config.LocalConnection, i.current)
 	}
-	return i.name
+	return mark(i.conn.Label(), i.current)
+}
+
+func mark(title string, current bool) string {
+	if current {
+		return title + "  (in use)"
+	}
+	return title
 }
 
 func (i item) Description() string {
 	switch {
-	case i.name == config.LocalConnection:
+	case i.none:
+		return "   i logs in"
+	case i.isLogin:
+		return "   " + cmp.Or(i.login.Role, "?") + " · " + cmp.Or(i.login.TokenName, "saved by 5.29.2: who it is isn't known")
+	case i.conn.Address == "":
 		return "this machine"
-	case i.token:
-		return i.url + ", token saved"
+	case i.remoteToken:
+		return i.conn.Address + " · remote.token"
 	}
-	return i.url + ", no token"
+	return i.conn.Address
 }
 
-// items are this machine, then the servers by name, with the one in use marked.
-func items(current string) []item {
-	rows := []item{{name: config.LocalConnection, current: current == ""}}
-	conns := config.Connections.Get()
-	for _, name := range slices.Sorted(maps.Keys(conns)) {
-		url, err := remote.NormalizeURL(conns[name])
+// items are this machine, then each connection with its logins under it; the connection in
+// use is current (an ad-hoc address too), with login (its login's name) the row in use.
+func items(current, login string) []item {
+	rows := []item{{current: current == ""}}
+	conns := remote.Connections()
+	if current != "" && !remote.IsAdded(current) {
+		conns = append(conns, config.Conn{Address: current})
+	}
+	for _, c := range conns {
+		on := c.Address == current
+		_, from, err := remote.Token(c, "")
 		if err != nil {
-			url = conns[name]
+			log.Warn("tui: the logins of %s: %s", c.Label(), err)
 		}
-		_, from, err := remote.Token(url)
+		rows = append(rows, item{conn: c, current: on, remoteToken: from == "remote.token"})
+		logins, err := remote.Logins(c.Address)
 		if err != nil {
-			log.Warn("tui: the token of %s: %s", name, err)
+			log.Warn("tui: the logins of %s: %s", c.Label(), err)
 		}
-		rows = append(rows, item{name: name, url: url, current: url == current, token: from != ""})
+		if len(logins) == 0 {
+			rows = append(rows, item{conn: c, none: true})
+		}
+		for _, l := range logins {
+			rows = append(rows, item{conn: c, login: l, isLogin: true, used: l.Name == from, current: on && l.Name == login})
+		}
 	}
 	return rows
 }
 
+// form is what the form fills.
+type form int
+
+const (
+	formAdd form = iota + 1
+	formLogin
+	formRename
+)
+
 type state struct {
 	list.Screen
-	// current is the server in use, "" for this machine; why is why the TUI opened here
-	current, why string
-	// form is what's being filled: a new connection, or a login
-	form  *huhform.Form
-	login string
-	err   string
+	// current is the address in use, "" for this machine; login its login's name; why is
+	// why the TUI opened here
+	current, login, why string
+	// form is what's being filled: a new connection, a login, a nickname; of the connection
+	// target (its address)
+	form   *huhform.Form
+	kind   form
+	target string
+	err    string
 
-	add, remove, logIn, logOut, choose key.Binding
+	add, remove, logIn, logOut, rename, choose key.Binding
 }
 
-// New is the picker, why says what's wrong with the connection when the TUI opens at it.
-func New(current, why string) base.State {
+// New is the picker on the address in use ("" this machine) with that login; why says
+// what's wrong with the connection when the TUI opens at it.
+func New(current, login, why string) base.State {
 	s := &state{
-		current: current, why: why,
-		add: base.KeyAdd, remove: base.KeyDelete, logIn: base.KeyLogIn, logOut: base.KeyLogOut,
+		current: current, login: login, why: why,
+		add: base.KeyAdd, remove: base.KeyDelete, logIn: base.KeyLogIn, logOut: base.KeyLogOut, rename: base.KeyRename,
 		choose: util.Bind("switch", "enter"),
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "connection", "connections", items(current), func(i item) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, "connection", "connections", items(current, login), func(i item) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = confirm.NewDialog(40, color.Warning)
 	return s
 }
@@ -100,7 +154,7 @@ func (s *state) keyMap() help.KeyMap {
 	if s.form != nil {
 		return util.KeyMap{Short: s.form.Keys()}
 	}
-	keys := []key.Binding{s.choose, s.add, s.remove, s.logIn, s.logOut}
+	keys := []key.Binding{s.choose, s.add, s.remove, s.logIn, s.logOut, s.rename}
 	return util.KeyMap{Short: keys, Full: [][]key.Binding{keys}}
 }
 
@@ -115,7 +169,11 @@ func (s *state) Subtitle() string {
 	if s.current == "" {
 		return "on this machine"
 	}
-	return "on " + remote.Name(s.current)
+	on := "on " + remote.Name(s.current)
+	if s.login != "" {
+		on += " as " + s.login
+	}
+	return on
 }
 
 func (s *state) Backable() bool { return s.form == nil && s.Screen.Backable() }
@@ -123,7 +181,7 @@ func (s *state) Backable() bool { return s.form == nil && s.Screen.Backable() }
 func (s *state) Inputting() bool { return s.form != nil || s.Screen.Inputting() }
 
 func (s *state) reload() tea.Cmd {
-	rows := items(s.current)
+	rows := items(s.current, s.login)
 	listItems := make([]_list.Item, len(rows))
 	for n, r := range rows {
 		listItems[n] = r
@@ -131,13 +189,15 @@ func (s *state) reload() tea.Cmd {
 	return s.List.SetItemsKeep(listItems)
 }
 
-// savedMsg says the connection list changed.
+// savedMsg says the connections changed: the form, if any, is done.
 type savedMsg struct{ notice string }
 
-// loggedInMsg is a token checked and saved.
-type loggedInMsg struct{ notice string }
+type removeMsg struct{ conn config.Conn }
 
-type removeMsg struct{ name string }
+func warn(w string) { log.Warn("%s", w) }
+
+// sentence is the notice with a capital.
+func sentence(notice string) string { return strings.ToUpper(notice[:1]) + notice[1:] }
 
 func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	if cmd, ok := s.Answer(msg); ok {
@@ -145,15 +205,17 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	}
 	switch msg := msg.(type) {
 	case savedMsg:
-		return tea.Batch(s.reload(), base.Notify(msg.notice))
-	case loggedInMsg:
 		s.form = nil
 		return tea.Batch(s.reload(), base.Notify(msg.notice))
 	case removeMsg:
-		if err := remote.RemoveConnection(msg.name); err != nil {
-			return func() tea.Msg { return err }
-		}
-		return tea.Batch(s.reload(), base.Notify("Removed "+msg.name+", its saved token stays until a log out"))
+		conn := msg.conn
+		return base.Load(ctx, "Removing "+conn.Label(), func(ctx context.Context) (tea.Msg, error) {
+			notices, err := remote.Remove(ctx, conn.Address, warn)
+			if err != nil {
+				return nil, err
+			}
+			return savedMsg{notice: strings.Join(append([]string{"Removed " + conn.Label()}, notices...), "; ")}, nil
+		}, func(m tea.Msg) tea.Msg { return m })
 	case loginErrMsg:
 		s.err = msg.err.Error()
 		return nil
@@ -166,69 +228,113 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		return s.List.Update(msg)
 	}
 	i, selected := s.List.SelectedItem().(item)
+	label := i.conn.Label()
 	switch {
 	case key.Matches(keyMsg, s.add):
 		s.openAdd()
 		return s.form.Focus(0)
 	case !selected:
 	case key.Matches(keyMsg, s.choose):
-		if i.current && s.why == "" {
-			return base.Notify("Already on " + i.name)
+		if i.conn.Address == "" {
+			if s.current == "" && s.why == "" {
+				return base.Notify("Already on this machine")
+			}
+			return base.SwitchTo(config.LocalConnection, "")
 		}
-		return base.SwitchTo(i.name)
+		if s.why == "" && i.conn.Address == s.current && (!i.isLogin || i.login.Name == s.login) {
+			return base.Notify("Already on " + label)
+		}
+		if !remote.IsAdded(i.conn.Address) {
+			return base.SwitchTo(i.conn.Address, "")
+		}
+		return base.SwitchTo(label, i.login.Name)
+	case i.conn.Address == "" && (key.Matches(keyMsg, s.remove) || key.Matches(keyMsg, s.rename)):
+		return base.NotifyWarning("This machine is always there, as local")
+	case i.conn.Address == "" && (key.Matches(keyMsg, s.logIn) || key.Matches(keyMsg, s.logOut)):
+		return base.NotifyWarning("This machine has no login")
+	case !remote.IsAdded(i.conn.Address) && (key.Matches(keyMsg, s.remove) || key.Matches(keyMsg, s.rename) || key.Matches(keyMsg, s.logIn) || key.Matches(keyMsg, s.logOut)):
+		return base.NotifyWarning(i.conn.Address + " isn't added: n adds it")
 	case key.Matches(keyMsg, s.remove):
-		switch {
-		case i.url == "":
-			return base.NotifyWarning("This machine can't be removed")
-		case i.current:
-			return base.NotifyWarning(i.name + " is in use: switch to another first")
+		if i.conn.Address == s.current {
+			return base.NotifyWarning(label + " is in use: switch to another first")
 		}
-		name := i.name
-		s.Confirm.AskDelete("Remove", fmt.Sprintf("Remove the connection %s?", name), s.View(), func() tea.Msg { return removeMsg{name: name} })
+		conn := i.conn
+		s.Confirm.AskDelete("Remove", fmt.Sprintf("Log out of %s and remove it?", label), s.View(), func() tea.Msg { return removeMsg{conn: conn} })
 		return nil
 	case key.Matches(keyMsg, s.logOut):
-		if i.url == "" {
-			return base.NotifyWarning("This machine has no login")
+		user := i.login.Name
+		if !i.isLogin {
+			l, ok, err := remote.Used(i.conn, "")
+			if err != nil || !ok {
+				return base.NotifyWarning(label + " has no login to log out")
+			}
+			user = l.Name
 		}
-		if i.current {
-			return base.NotifyWarning(i.name + " is in use: switch to another first")
+		if i.conn.Address == s.current && user == s.login {
+			return base.NotifyWarning(user + " is the login in use: switch to another first")
 		}
-		url := i.url
-		return base.Load(ctx, "Logging out of "+remote.Name(url), func(ctx context.Context) (tea.Msg, error) {
-			notice, err := remote.Logout(ctx, url, func(w string) { log.Warn("%s", w) })
+		address := i.conn.Address
+		return base.Load(ctx, "Logging out "+user+" of "+label, func(ctx context.Context) (tea.Msg, error) {
+			notice, err := remote.Logout(ctx, address, user, warn)
 			if err != nil {
 				return nil, err
 			}
-			return savedMsg{notice: strings.ToUpper(notice[:1]) + notice[1:]}, nil
+			return savedMsg{notice: sentence(notice)}, nil
 		}, func(m tea.Msg) tea.Msg { return m })
 	case key.Matches(keyMsg, s.logIn):
-		if i.url == "" {
-			return base.NotifyWarning("This machine has no login")
-		}
-		s.err, s.login = "", i.url
-		host, _ := os.Hostname()
-		s.form = huhform.New(huhform.Text("User", "", "empty to paste an API token (from mangal token add on "+i.name+")", nil),
-			huhform.Secret("Password or token", "", "the password isn't kept, the server answers with this device's token", nil),
-			huhform.Text("Device", host, "this device's name there, its token is tui@<device> (with a user)", func(v string) error {
-				if v == "" {
-					return nil
-				}
-				return core.CheckDeviceName(v)
-			}))
+		s.open(formLogin, i.conn.Address, loginFields(label)...)
 		s.form.SetSubmit("log in")
+		return s.form.Focus(0)
+	case key.Matches(keyMsg, s.rename):
+		s.open(formRename, i.conn.Address, huhform.Text("Name", i.conn.Name, "a nickname, empty: it goes by its address", validName))
+		s.form.SetSubmit("rename")
 		return s.form.Focus(0)
 	}
 	return s.List.Update(msg)
 }
 
+// validName accepts a nickname, or none.
+func validName(v string) error {
+	if v == "" {
+		return nil
+	}
+	return config.ValidConnectionName(v)
+}
+
+func (s *state) open(kind form, target string, fields ...*huhform.Field) {
+	s.err, s.kind, s.target = "", kind, target
+	s.form = huhform.New(fields...)
+}
+
+// loginFields are a login's: user, password or token, device; server "": the add form's,
+// where the login is optional.
+func loginFields(server string) []*huhform.Field {
+	host, _ := os.Hostname()
+	user := "empty to paste an API token (from mangal token add on " + server + ")"
+	if server == "" {
+		user = "optional: empty with no password adds it without a login, empty with a token logs in with that API token"
+	}
+	return []*huhform.Field{
+		huhform.Text("User", "", user, nil),
+		huhform.Secret("Password or token", "", "the password isn't kept, the server answers with this device's token", nil),
+		huhform.Text("Device", host, "this device's name there, its token is tui@<device> (with a user)", func(v string) error {
+			if v == "" {
+				return nil
+			}
+			return core.CheckDeviceName(v)
+		}),
+	}
+}
+
+// openAdd asks for a server and, optionally, a login: with one it's added once the login
+// works.
 func (s *state) openAdd() {
-	s.err, s.login = "", ""
-	name := huhform.Text("Name", "", "lowercase, e.g. nas", config.ValidConnectionName)
 	address := huhform.Text("Address", "", "https://mangal.example.com, http://nas.lan:6977", func(v string) error {
 		_, err := remote.NormalizeURL(v)
 		return err
 	})
-	s.form = huhform.New(name, address)
+	name := huhform.Text("Name", "", "a nickname (optional), else it goes by its address", validName)
+	s.open(formAdd, "", append([]*huhform.Field{address, name}, loginFields("")...)...)
 	s.form.SetSubmit("add")
 }
 
@@ -241,52 +347,70 @@ func (s *state) updateForm(ctx context.Context, msg tea.Msg) tea.Cmd {
 	if !submitted {
 		return cmd
 	}
-	if s.login != "" {
-		return s.saveToken(ctx)
-	}
-	name, address := s.form.Fields[0].Value(), s.form.Fields[1].Value()
-	if err := remote.AddConnection(name, address); err != nil {
-		s.err = err.Error()
-		return nil
-	}
-	s.form, s.err = nil, ""
-	return tea.Batch(s.reload(), base.Notify("Added "+name))
+	return s.updateFormSubmit(ctx)
 }
 
-// loginErrMsg is why a login wasn't saved, shown under the form.
+// loginErrMsg is why the form's work wasn't done, shown under it.
 type loginErrMsg struct{ err error }
 
-func (s *state) saveToken(ctx context.Context) tea.Cmd {
-	url, user, secret, device := s.login, s.form.Fields[0].Value(), s.form.Fields[1].Raw(), s.form.Fields[2].Value()
-	warn := func(w string) { log.Warn("%s", w) }
-	if user == "" {
-		secret = strings.TrimSpace(secret)
-		if secret == "" {
-			s.err = "no token: nothing saved"
+// updateFormSubmit does the submitted form's work: a login, a new connection (with its
+// login, if given), a nickname.
+func (s *state) updateFormSubmit(ctx context.Context) tea.Cmd {
+	f, target := s.form.Fields, s.target
+	switch s.kind {
+	case formRename:
+		old := remote.Name(target)
+		conn, err := remote.Rename(target, f[0].Value())
+		if err != nil {
+			s.err = err.Error()
 			return nil
 		}
-		return base.Load(ctx, "Checking the token on "+remote.Name(url), func(ctx context.Context) (tea.Msg, error) {
-			who, err := remote.SaveToken(ctx, url, secret, warn)
-			if err != nil {
-				return loginErrMsg{err: err}, nil
-			}
-			return loggedInMsg{notice: "Saved the token " + who + " for " + remote.Name(url)}, nil
-		}, func(m tea.Msg) tea.Msg { return m })
+		if r := base.CurrentRemote; r != nil && r.Client != nil && r.URL == target {
+			r.Client.Conn = conn.Label()
+		}
+		return func() tea.Msg { return savedMsg{notice: "Renamed " + old + " to " + conn.Label()} }
+	case formLogin:
+		cr := remote.Credentials{User: f[0].Value(), Secret: f[1].Raw(), Device: f[2].Value()}
+		if err := cr.Check(target); err != nil {
+			s.err = err.Error()
+			return nil
+		}
+		return s.send(ctx, "Logging in to "+remote.Name(target), func(ctx context.Context) (string, error) {
+			conn, l, err := remote.Login(ctx, target, cr, warn)
+			return "Logged in to " + conn.Label() + " as " + l.Name, err
+		})
 	}
-	if err := remote.CheckPasswordAddress(url); err != nil {
+	address, name := f[0].Value(), f[1].Value()
+	url, err := remote.NormalizeURL(address)
+	if err != nil {
 		s.err = err.Error()
 		return nil
 	}
-	if secret == "" {
-		s.err = "no password: nothing saved"
-		return nil
+	var cr *remote.Credentials
+	if f[2].Value() != "" || f[3].Raw() != "" {
+		cr = &remote.Credentials{User: f[2].Value(), Secret: f[3].Raw(), Device: f[4].Value()}
+		if err := cr.Check(url); err != nil {
+			s.err = err.Error()
+			return nil
+		}
 	}
-	return base.Load(ctx, "Logging in to "+remote.Name(url), func(ctx context.Context) (tea.Msg, error) {
-		who, err := remote.Login(ctx, url, user, secret, device, warn)
+	return s.send(ctx, "Adding "+url, func(ctx context.Context) (string, error) {
+		conn, l, err := remote.Add(ctx, url, name, cr, warn)
+		if cr == nil {
+			return "Added " + conn.Label() + ": i logs in", err
+		}
+		return "Added " + conn.Label() + ", logged in as " + l.Name, err
+	})
+}
+
+// send runs the login, its refusal stays under the form.
+func (s *state) send(ctx context.Context, label string, login func(context.Context) (string, error)) tea.Cmd {
+	return base.Load(ctx, label, func(ctx context.Context) (tea.Msg, error) {
+		notice, err := login(ctx)
 		if err != nil {
 			return loginErrMsg{err: err}, nil
 		}
-		return loggedInMsg{notice: "Logged in as " + user + ", saved this device's token " + who + " for " + remote.Name(url)}, nil
+		return savedMsg{notice: notice}, nil
 	}, func(m tea.Msg) tea.Msg { return m })
 }
 

@@ -2,12 +2,13 @@ package cmd
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
@@ -42,7 +43,7 @@ func connectRemote(cmd *cobra.Command) (*remote.Client, error) {
 
 // sayOn tells where a command acts, before its plan or answer: a saved connection makes every
 // later command act there. On stderr, stdout stays what scripts read.
-func sayOn(cmd *cobra.Command, url string) { cmd.PrintErrf("on %s\n", remote.Name(url)) }
+func sayOn(cmd *cobra.Command, rc *remote.Client) { cmd.PrintErrf("on %s\n", rc.Name()) }
 
 // newServices are the command's services: this machine's core, or the connection's server.
 func newServices(cmd *cobra.Command) (core.Services, error) {
@@ -51,7 +52,7 @@ func newServices(cmd *cobra.Command) (core.Services, error) {
 		return core.Services{}, err
 	}
 	if rc != nil {
-		sayOn(cmd, rc.URL)
+		sayOn(cmd, rc)
 		return rc.Services(), nil
 	}
 	c, err := newCore()
@@ -76,7 +77,7 @@ func newBackend(cmd *cobra.Command) (backend, error) {
 		return backend{}, err
 	}
 	if rc != nil {
-		sayOn(cmd, rc.URL)
+		sayOn(cmd, rc)
 		return backend{Services: rc.Services(), rc: rc}, nil
 	}
 	app, err := newCore()
@@ -126,7 +127,7 @@ func usersOf(cmd *cobra.Command) (core.Users, bool, error) {
 		return nil, false, err
 	}
 	if rc != nil {
-		sayOn(cmd, rc.URL)
+		sayOn(cmd, rc)
 		return rc.Services().Users, true, nil
 	}
 	return core.NewUsers(), false, nil
@@ -134,12 +135,12 @@ func usersOf(cmd *cobra.Command) (core.Users, bool, error) {
 
 func init() {
 	f := rootCmd.PersistentFlags()
-	f.StringVar(&remoteArgs.Remote, "remote", "", "For this run, the `mangal serve` to use (a name from connections or an address), instead of the connection")
+	f.StringVar(&remoteArgs.Remote, "remote", "", "For this run, the `mangal serve` to use (a connection's name or address), instead of the connection")
 	f.BoolVar(&remoteArgs.Local, "local", false, "For this run, this machine, instead of the connection")
 	rootCmd.MarkFlagsMutuallyExclusive("remote", "local")
 
 	rootCmd.AddCommand(connectionCmd)
-	connectionCmd.AddCommand(connectionLsCmd, connectionAddCmd, connectionRmCmd, connectionUseCmd, connectionStatusCmd, connectionLoginCmd, connectionLogoutCmd)
+	connectionCmd.AddCommand(connectionLsCmd, connectionAddCmd, connectionLoginCmd, connectionLogoutCmd, connectionUseCmd, connectionRenameCmd, connectionRmCmd, connectionStatusCmd)
 }
 
 var connectionCmd = &cobra.Command{
@@ -147,215 +148,200 @@ var connectionCmd = &cobra.Command{
 	Aliases: []string{"remote"},
 	Short:   "Pick the backend the TUI and the CLI use: this machine or a mangal serve",
 	Long: `A frontend (the TUI, the CLI) has one connection: local (this machine) or a mangal serve.
-"mangal connection use nas" saves it for every later run (the key connection, MANGAL_CONNECTION
-for one process), --remote <name|address> and --local are for one run. mangal serve itself
-ignores it. "mangal connection login" logs in with a user and password, the server answers with
-this device's token, or saves an API token ("mangal token add <name> --perms ..." there): per
-address (with auth.keyring in the OS keyring). remote.token (MANGAL_REMOTE_TOKEN) is sent only to
-the connection. Over plain HTTP to another machine a password is refused, a token can be read on
-the way: a warning says so, use HTTPS (remote.ca_file for a private CA).`,
+A connection is a server's address, with a nickname if you give it one (else it goes by its
+address), and any number of logins there: one per user, or a pasted API token. It uses one of
+them, the one it was last logged in or switched to.
+
+  mangal connection add <address> [--name N]      add a server (no login)
+  mangal connection login <connection> [--user U] log in to it (another user: another login)
+  mangal connection use <connection|local> [--user U]
+
+"use" saves it for every later run (the key connection, MANGAL_CONNECTION for one process),
+--remote <connection> and --local are for one run; <connection> is a nickname or an address.
+mangal serve itself ignores it. The logins are saved apart from mangal.toml (with auth.keyring
+in the OS keyring). remote.token (MANGAL_REMOTE_TOKEN) is sent only to the connection key's
+server. Over plain HTTP to another machine a password is refused, a token can be read on the
+way: a warning says so, use HTTPS (remote.ca_file for a private CA).`,
 }
 
-// connectionArg is the server of the command's argument (a name or an address), else the
-// connection's, normalized.
-func connectionArg(cmd *cobra.Command, args []string) (string, error) {
-	url, err := remoteTarget(cmd).Address()
+var connectionArgs = struct {
+	User, Device, Name string
+}{}
+
+func init() {
+	for _, c := range []*cobra.Command{connectionLoginCmd, connectionLogoutCmd, connectionUseCmd} {
+		c.Flags().StringVarP(&connectionArgs.User, "user", "u", "", "The login: a user, or an API token's name")
+	}
+	connectionLoginCmd.Flags().Lookup("user").Usage = "Log in as this user (asked on a terminal, empty for an API token)"
+	connectionLoginCmd.Flags().StringVar(&connectionArgs.Device, "device", "", "This device's name there, its token is tui@<device> (the hostname by default)")
+	connectionAddCmd.Flags().StringVar(&connectionArgs.Name, "name", "", "A nickname for it (else it goes by its address)")
+}
+
+// connectionOf is the connection of the command's argument, else the one in use (an
+// address not added too).
+func connectionOf(cmd *cobra.Command, args []string) (config.Conn, error) {
+	conn, err := remoteTarget(cmd).Connection()
 	if len(args) == 1 {
-		url, err = remote.Resolve(args[0])
+		conn, err = remote.Lookup(args[0])
 	}
-	if err != nil {
-		return "", err
+	if err == nil && conn.Address == "" {
+		err = errors.New("that's this machine: a connection's name or address is needed")
 	}
-	if url == "" {
-		return "", errors.New("that's this machine, a server's name or address is needed")
-	}
-	return url, nil
+	return conn, err
 }
 
 var connectionLsCmd = &cobra.Command{
 	Use:   "ls",
-	Short: "List the connections, the one in use marked",
+	Short: "List the connections with their logins, the ones in use marked",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		current, err := remoteTarget(cmd).Address()
+		current, err := remoteTarget(cmd).Connection()
 		if err != nil {
 			return err
 		}
-		mark := func(on bool) string {
+		inUse := func(on bool) string {
 			if on {
-				return "*"
+				return "  in use"
 			}
-			return " "
+			return ""
 		}
-		cmd.Printf("%s local  this machine\n", mark(current == ""))
-		conns := config.Connections.Get()
-		seen := false
-		for _, name := range slices.Sorted(maps.Keys(conns)) {
-			url, err := remote.NormalizeURL(conns[name])
-			if err != nil {
-				cmd.Printf("  %s  %s\n", name, err)
-				continue
+		w := cmd.OutOrStdout()
+		fmt.Fprintf(w, "local  this machine%s\n", inUse(current.Address == ""))
+		conns := remote.Connections()
+		if current.Address != "" && !remote.IsAdded(current.Address) {
+			conns = append(conns, current)
+		}
+		for _, c := range conns {
+			line := c.Label()
+			if c.Name != "" {
+				line += "  " + c.Address
 			}
-			seen = seen || url == current
-			_, from, err := remote.Token(url)
+			if !remote.IsAdded(c.Address) {
+				line += "  (not added)"
+			}
+			token, from, err := remote.Token(c, "")
 			if err != nil {
 				return err
 			}
-			if from == "" {
-				from = "no token"
-			} else {
-				from = "token: " + from
+			if from == "remote.token" {
+				line += "  remote.token"
 			}
-			cmd.Printf("%s %s  %s  %s\n", mark(url == current), name, url, from)
-		}
-		if current != "" && !seen {
-			cmd.Printf("* %s\n", current)
+			fmt.Fprintln(w, line+inUse(c.Address == current.Address))
+			logins, err := remote.Logins(c.Address)
+			if err != nil {
+				return err
+			}
+			if len(logins) == 0 && token == "" {
+				fmt.Fprintln(w, "|- not logged in")
+				continue
+			}
+			tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+			for _, l := range logins {
+				used := ""
+				if from == l.Name {
+					used = "\tused"
+				}
+				fmt.Fprintf(tw, "|- %s\t%s\t%s%s\n", l.Name, cmp.Or(l.Role, "?"), cmp.Or(l.TokenName, "(saved by 5.29.2: who it is isn't known)"), used)
+			}
+			if err := tw.Flush(); err != nil {
+				return err
+			}
 		}
 		return nil
 	},
 }
 
 var connectionAddCmd = &cobra.Command{
-	Use:     "add <name> <address>",
-	Short:   "Name a mangal serve",
-	Example: `  mangal connection add nas https://mangal.example.com`,
-	Args:    cobra.ExactArgs(2),
+	Use:   "add <address>",
+	Short: "Add a mangal serve as a connection (no login yet)",
+	Long: `Add the mangal serve at the address as a connection, once it answers. It goes by its
+address, or by --name's nickname. Then mangal connection login logs in to it.`,
+	Example: `  mangal connection add https://mangal.example.com
+  mangal connection add http://nas.lan:6977 --name nas`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		name := args[0]
-		if err := remote.AddConnection(name, args[1]); err != nil {
+		conn, _, err := remote.Add(ctxOf(cmd), args[0], connectionArgs.Name, nil, remoteWarn(cmd))
+		if err != nil {
 			return err
 		}
-		url, _ := remote.Resolve(name)
-		cmd.Printf("added %s: %s (mangal connection use %s switches to it)\n", name, url, name)
+		label := conn.Label()
+		if conn.Name != "" {
+			label += " (" + conn.Address + ")"
+		}
+		cmd.Printf("added %s: mangal connection login %s logs in\n", label, remote.ShellArg(conn.Label()))
 		return nil
 	},
 }
 
-var connectionRmCmd = &cobra.Command{
-	Use:   "rm <name>",
-	Short: "Forget a connection's name, its saved token stays until logout",
-	Args:  cobra.ExactArgs(1),
-	RunE: func(cmd *cobra.Command, args []string) error {
-		name := args[0]
-		if err := remote.RemoveConnection(name); err != nil {
-			return err
+// askLogin asks for the login's user (on a terminal, unless --user), and its password or API
+// token; --device's name is checked.
+func askLogin(cmd *cobra.Command, url string) (remote.Credentials, error) {
+	in := bufio.NewReader(cmd.InOrStdin())
+	cr := remote.Credentials{User: connectionArgs.User, Device: connectionArgs.Device}
+	var err error
+	if _, tty := terminal(cmd.InOrStdin()); tty && cr.User == "" {
+		if cr.User, err = readLine(cmd, in, "User on "+url+" (empty for an API token): ", false); err != nil {
+			return cr, err
 		}
-		cmd.Printf("removed %s\n", name)
-		return nil
-	},
-}
-
-var connectionUseCmd = &cobra.Command{
-	Use:   "use <local|name|address>",
-	Short: "Use this backend from now on, every later run too",
-	Args:  cobra.ExactArgs(1),
-	RunE: func(cmd *cobra.Command, args []string) error {
-		if err := remote.UseConnection(args[0]); err != nil {
-			return err
+	}
+	if cr.User == "" {
+		cr.Secret, err = readSecret(cmd, in, "API token for "+url+": ")
+		return cr, err
+	}
+	if err := remote.CheckPasswordAddress(url); err != nil {
+		return cr, err
+	}
+	if cmd.Flags().Changed("device") {
+		if err := core.CheckDeviceName(cr.Device); err != nil {
+			return cr, err
 		}
-		cmd.Printf("now on %s\n", config.Connection.Get())
-		if name, set := config.EnvVar(config.Connection.Key); set {
-			cmd.PrintErrf("warning: %s overrides it in this environment\n", name)
-		}
-		return nil
-	},
-}
-
-var connectionLoginArgs = struct {
-	User   string
-	Device string
-}{}
-
-func init() {
-	connectionLoginCmd.Flags().StringVarP(&connectionLoginArgs.User, "user", "u", "", "Log in as this user (asked on a terminal, empty for an API token)")
-	connectionLoginCmd.Flags().StringVar(&connectionLoginArgs.Device, "device", "", "This device's name there, its token is tui@<device> (the hostname by default)")
+	}
+	cr.Secret, err = readSecret(cmd, in, "Password of "+cr.User+": ")
+	return cr, err
 }
 
 var connectionLoginCmd = &cobra.Command{
-	Use:   "login [name|address]",
-	Short: "Log in to a mangal serve, or save an API token of it",
-	Long: `Log in to the mangal serve (the connection by default). With a user and password, once: the
-server answers with this device's token (tui@<hostname>, or --device's name; the user's
-permissions of the moment, no tokens permission needed; logging in again replaces it; it ends with
-the user's logins) and the password isn't kept. A password is refused over plain HTTP except to this machine. With an empty user, an
-API token is asked for, checked there and saved for that address. Without a terminal, stdin's line
-is the token, or the password with --user.`,
-	Example: `  mangal connection login nas
-  mangal connection login nas --user david
-  mangal connection login nas --user david --device wsl-tui
-  echo "$TOKEN" | mangal connection login http://nas.lan:6977`,
-	Args: cobra.MaximumNArgs(1),
+	Use:   "login <connection>",
+	Short: "Log in to a connection: adds the login, or refreshes it; it's the one used from now on",
+	Long: `Log in to the connection (its nickname or address; added with mangal connection add) with a
+user and password, once: the server answers with this device's token (tui@<hostname>, or
+--device's name; the user's permissions of the moment; it ends with the user's logins) and the
+password isn't kept. A password is refused over plain HTTP except to this machine. With an empty
+user, an API token is asked for and checked there. Without a terminal, stdin's line is the token,
+or the password with --user. Each user (or token) is a login of its own: logging in again as
+one replaces its login, as another adds one. The connection uses the new login from then on.`,
+	Example: `  mangal connection login nas --user david
+  mangal connection login https://mangal.example.com --user kid --device living-room
+  echo "$TOKEN" | mangal connection login nas`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		url, err := connectionArg(cmd, args)
+		conn, err := remote.Added(args[0])
 		if err != nil {
 			return err
 		}
-		in := bufio.NewReader(cmd.InOrStdin())
-		user := connectionLoginArgs.User
-		if _, tty := terminal(cmd.InOrStdin()); tty && user == "" {
-			if user, err = readLine(cmd, in, "User on "+url+" (empty for an API token): ", false); err != nil {
-				return err
-			}
-		}
-		if user != "" {
-			return loginUser(cmd, in, url, user)
-		}
-		token, err := readSecret(cmd, in, "API token for "+url+": ")
+		cr, err := askLogin(cmd, conn.Address)
 		if err != nil {
 			return err
 		}
-		if token == "" {
-			return errors.New("no token: nothing saved")
-		}
-		who, err := remote.SaveToken(ctxOf(cmd), url, token, remoteWarn(cmd))
+		conn, l, err := remote.Login(ctxOf(cmd), conn.Address, cr, remoteWarn(cmd))
 		if err != nil {
 			return err
 		}
-		cmd.Printf("saved the token %s for %s\n", who, url)
+		cmd.Printf("logged in to %s as %s (%s, %s)\n", conn.Label(), l.Name, l.Role, l.TokenName)
 		return nil
 	},
 }
 
-// loginUser logs the user in with the password asked for, saving this device's token.
-func loginUser(cmd *cobra.Command, in *bufio.Reader, url, user string) error {
-	if err := remote.CheckPasswordAddress(url); err != nil {
-		return err
-	}
-	device := connectionLoginArgs.Device
-	if cmd.Flags().Changed("device") {
-		if err := core.CheckDeviceName(device); err != nil {
-			return err
-		}
-	}
-	password, err := readSecret(cmd, in, "Password of "+user+": ")
-	if err != nil {
-		return err
-	}
-	if password == "" {
-		return errors.New("no password: nothing saved")
-	}
-	who, err := remote.Login(ctxOf(cmd), url, user, password, device, remoteWarn(cmd))
-	if err != nil {
-		return err
-	}
-	cmd.Printf("logged in as %s, saved this device's token %s for %s\n", user, who, url)
-	return nil
-}
-
 var connectionLogoutCmd = &cobra.Command{
-	Use:   "logout [name|address]",
-	Short: "Forget the saved token of a mangal serve",
-	Long: `Forget the token saved for the address (the connection's by default). A device's login
-(mangal connection login --user) is removed on the server first; when the server can't be
-reached it's still forgotten here, its copy there stays until the next login. A pasted API
-token stays valid on the server ("mangal token rm" there).`,
-	Args: cobra.MaximumNArgs(1),
+	Use:   "logout <connection>",
+	Short: "Drop one login of a connection (--user's, else the one it uses)",
+	Long: `Forget a login of the connection: --user's (a user, or an API token's name), else the one it
+uses. A device's login (a user's) is removed on the server first; when the server can't be
+reached it's still forgotten here, its copy there stays until the next login. A pasted API token
+stays valid on the server ("mangal token rm" there). The connection and its other logins stay.`,
+	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		url, err := connectionArg(cmd, args)
-		if err != nil {
-			return err
-		}
-		notice, err := remote.Logout(ctxOf(cmd), url, remoteWarn(cmd))
+		notice, err := remote.Logout(ctxOf(cmd), args[0], connectionArgs.User, remoteWarn(cmd))
 		if err != nil {
 			return err
 		}
@@ -364,8 +350,74 @@ token stays valid on the server ("mangal token rm" there).`,
 	},
 }
 
+var connectionUseCmd = &cobra.Command{
+	Use:   "use <connection|local>",
+	Short: "Use this backend from now on (with --user's login), every later run too",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		if err := remote.Use(args[0], connectionArgs.User); err != nil {
+			return err
+		}
+		on := config.Connection.Get()
+		if conn, err := remote.Lookup(on); err == nil && conn.Address != "" {
+			if l, ok, err := remote.Used(conn, ""); err == nil && ok {
+				on += " as " + l.Name
+			}
+		}
+		cmd.Printf("now on %s\n", on)
+		if name, set := config.EnvVar(config.Connection.Key); set {
+			cmd.PrintErrf("warning: %s overrides it in this environment\n", name)
+		}
+		return nil
+	},
+}
+
+var connectionRenameCmd = &cobra.Command{
+	Use:   "rename <connection> <name>",
+	Short: "Give a connection a nickname (\"\" goes back to its address)",
+	Args:  cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		old, err := remote.Added(args[0])
+		if err != nil {
+			return err
+		}
+		conn, err := remote.Rename(old.Address, args[1])
+		if err != nil {
+			return err
+		}
+		cmd.Printf("renamed %s to %s\n", old.Label(), conn.Label())
+		if env, set := config.EnvVar(config.Connection.Key); set && strings.EqualFold(config.Connection.Get(), old.Label()) {
+			cmd.PrintErrf("warning: %s still says %s\n", env, old.Label())
+		}
+		return nil
+	},
+}
+
+var connectionRmCmd = &cobra.Command{
+	Use:   "rm <connection>",
+	Short: "Log out of a connection and forget it",
+	Long: `Log every login of the connection out (as connection logout: a device's token is removed on the
+server, best effort) and forget it. Refused for the one in use.`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		conn, err := remote.Added(args[0])
+		if err != nil {
+			return err
+		}
+		notices, err := remote.Remove(ctxOf(cmd), conn.Address, remoteWarn(cmd))
+		for _, n := range notices {
+			cmd.Println(n)
+		}
+		if err != nil {
+			return err
+		}
+		cmd.Printf("removed %s\n", conn.Label())
+		return nil
+	},
+}
+
 var connectionStatusCmd = &cobra.Command{
-	Use:   "status [name|address]",
+	Use:   "status [connection]",
 	Short: "Show the backend the commands use and who the server takes the token for",
 	Args:  cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -375,25 +427,28 @@ var connectionStatusCmd = &cobra.Command{
 				return nil
 			}
 		}
-		url, err := connectionArg(cmd, args)
+		conn, err := connectionOf(cmd, args)
 		if err != nil {
 			return err
 		}
-		token, from, err := remote.Token(url)
+		token, from, err := remote.Token(conn, "")
 		if err != nil {
 			return err
 		}
 		if from == "" {
 			from = "none (mangal connection login)"
 		}
-		cmd.Printf("server: %s (%s)\ntoken: %s\n", url, remote.Name(url), from)
-		rc, err := remote.Open(url, token, remoteWarn(cmd))
+		rc, err := remote.Open(conn.Address, token, remoteWarn(cmd))
 		if err != nil {
 			return err
 		}
+		if remote.IsAdded(conn.Address) {
+			rc.Conn = conn.Label()
+		}
+		cmd.Printf("server: %s (%s)\nlogin: %s\n", conn.Address, rc.Name(), from)
 		st, err := rc.Status(ctxOf(cmd))
 		if err != nil {
-			return fmt.Errorf("%s: %w", url, err)
+			return fmt.Errorf("%s: %w", conn.Address, err)
 		}
 		version := "?"
 		if st.Version != nil {
@@ -402,7 +457,7 @@ var connectionStatusCmd = &cobra.Command{
 		cmd.Printf("mangal %s, API %s\n", version, st.ApiVersion)
 		me, err := rc.Me(ctxOf(cmd))
 		if err != nil {
-			return fmt.Errorf("%s: %w", url, err)
+			return fmt.Errorf("%s: %w", conn.Address, err)
 		}
 		cmd.Printf("as: %s %s (%s)\n", me.Kind, me.Name, strings.Join(me.Scopes, ", "))
 		return nil
@@ -437,7 +492,7 @@ var commandClass = map[string]string{
 	"user logout": connFollows, "user rm": connFollows, "user ls": connFollows, "user roles": connFollows,
 	"token add": connFollows, "token perms": connFollows, "token ls": connFollows, "token rm": connFollows,
 
-	"serve": connThisMachine, "serve token": connThisMachine, "connection ls": connThisMachine, "connection add": connThisMachine, "connection rm": connThisMachine,
+	"serve": connThisMachine, "serve token": connThisMachine, "connection ls": connThisMachine, "connection add": connThisMachine, "connection rm": connThisMachine, "connection rename": connThisMachine,
 	"connection use": connThisMachine, "connection status": connThisMachine, "connection login": connThisMachine, "connection logout": connThisMachine,
 	"config write": connThisMachine, "config edit": connThisMachine, "config clean": connThisMachine, "config export": connThisMachine, "config import": connThisMachine,
 	"path": connThisMachine, "cache clear": connThisMachine, "version": connThisMachine, "templates funcs": connThisMachine,

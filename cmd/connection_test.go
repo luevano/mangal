@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -46,14 +47,14 @@ func TestEveryCommandHasAClass(t *testing.T) {
 func resetConnection(t *testing.T) {
 	t.Cleanup(func() {
 		_ = config.Set(config.Connection.Key, config.LocalConnection)
-		_ = config.Set(config.Connections.Key, map[string]string{})
+		_ = config.Set(config.Connections.Key, []config.Conn{})
 	})
 }
 
 func onServer(t *testing.T) {
 	t.Helper()
 	resetConnection(t)
-	if err := config.Set(config.Connections.Key, map[string]string{"nas": "http://nas.lan:6977"}); err != nil {
+	if err := config.Set(config.Connections.Key, []config.Conn{{Address: "http://nas.lan:6977", Name: "nas"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := config.Set(config.Connection.Key, "nas"); err != nil {
@@ -158,5 +159,92 @@ func TestRequestFlagsOnAServer(t *testing.T) {
 	if filter == nil || filter.Language == nil || *filter.Language != "es-la" || filter.ShowUnavailableChapters == nil || !*filter.ShowUnavailableChapters ||
 		filter.NSFW != nil || search == nil || *search {
 		t.Errorf("filter %+v, search %v", filter, search)
+	}
+}
+
+// add adds the server alone (by its address), login adds a login and uses it, ls shows the
+// tree, use picks a login, rename gives it a nickname, logout and rm; each refuses what isn't
+// there
+func TestConnectionCommands(t *testing.T) {
+	old := config.Path
+	config.Path = filepath.Join(t.TempDir(), "mangal.toml")
+	t.Cleanup(func() { config.Path = old })
+	resetConnection(t)
+	asked := fakeAPI(t, map[string]string{
+		"POST /auth/device": `{"secret":"s3cret","token":{"name":"tui@box"}}`,
+		"GET /auth/me":      `{"name":"tui@box","kind":"token","device":"box","owner":"david","scopes":["read","progress"],"admin":false,"hide_unavailable":false}`,
+		"DELETE /me/token":  "",
+	})
+	url := remoteArgs.Remote
+	remoteArgs.Remote = ""
+	t.Cleanup(func() { connectionArgs.User, connectionArgs.Device, connectionArgs.Name = "", "", "" })
+	runIn := func(c *cobra.Command, in string, args ...string) (string, error) {
+		t.Helper()
+		c.SetIn(strings.NewReader(in))
+		t.Cleanup(func() { c.SetIn(nil) })
+		return run(t, c, args...)
+	}
+
+	connectionArgs.User, connectionArgs.Device = "david", "box"
+	if _, err := runIn(connectionLoginCmd, "pw\n", url); err == nil || !strings.Contains(err.Error(), "add it first: mangal connection add "+url) {
+		t.Errorf("login before add: %v", err)
+	}
+	if out, err := run(t, connectionAddCmd, url); err != nil || !strings.Contains(out, "added "+url) {
+		t.Fatalf("add: %q %v", out, err)
+	}
+	if _, err := run(t, connectionAddCmd, url); err == nil {
+		t.Error("added twice")
+	}
+	if out, _ := run(t, connectionLsCmd); !strings.Contains(out, url+"\n|- not logged in") {
+		t.Errorf("ls before a login: %q", out)
+	}
+	if out, err := runIn(connectionLoginCmd, "pw\n", url); err != nil || !strings.Contains(out, "logged in to "+url+" as david") {
+		t.Fatalf("login: %q %v", out, err)
+	}
+	if !strings.Contains(strings.Join(*asked, "\n"), `"device":"box"`) {
+		t.Errorf("not logged in as the device: %v", *asked)
+	}
+	if out, err := run(t, connectionLsCmd); err != nil || !strings.Contains(out, "local  this machine  in use\n"+url+"\n|- david  reader  tui@box  used\n") {
+		t.Errorf("ls: %q %v", out, err)
+	}
+	connectionArgs.User = "kid"
+	if _, err := run(t, connectionUseCmd, url); err == nil {
+		t.Error("used a login that isn't there")
+	}
+	connectionArgs.User = "david"
+	if out, err := run(t, connectionUseCmd, url); err != nil || !strings.Contains(out, "now on "+url+" as david") {
+		t.Errorf("use: %q %v", out, err)
+	}
+	if out, err := run(t, connectionRenameCmd, url, "home"); err != nil || !strings.Contains(out, "renamed "+url+" to home") || config.Connection.Get() != "home" {
+		t.Errorf("rename: %q %v %q", out, err, config.Connection.Get())
+	}
+	if out, _ := run(t, connectionLsCmd); !strings.Contains(out, "home  "+url+"  in use\n|- david") {
+		t.Errorf("ls after the rename: %q", out)
+	}
+	if _, err := run(t, connectionRmCmd, "home"); err == nil {
+		t.Error("removed the one in use")
+	}
+	if _, err := run(t, configSetCmd, config.Connection.Key, "local"); err == nil || !strings.Contains(err.Error(), "mangal connection use") {
+		t.Errorf("config set connection: %v", err)
+	}
+	if _, err := run(t, connectionUseCmd, "local"); err != nil {
+		t.Fatal(err)
+	}
+	connectionArgs.User = ""
+	if out, err := run(t, connectionLogoutCmd, "home"); err != nil || !strings.Contains(out, "logged out david on home") {
+		t.Errorf("logout: %q %v", out, err)
+	}
+	if _, err := run(t, connectionLogoutCmd, "home"); err == nil {
+		t.Error("logged out twice")
+	}
+	if out, err := run(t, connectionRmCmd, "home"); err != nil || !strings.Contains(out, "removed home") {
+		t.Errorf("rm: %q %v", out, err)
+	}
+	if len(config.Connections.Get()) != 0 {
+		t.Errorf("still there: %v", config.Connections.Get())
+	}
+	connectionArgs.Name = "nas"
+	if out, err := run(t, connectionAddCmd, url); err != nil || !strings.Contains(out, "added nas ("+url+")") {
+		t.Errorf("add --name: %q %v", out, err)
 	}
 }

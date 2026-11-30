@@ -344,7 +344,7 @@ func TestSwitchAsksWhileJobsRun(t *testing.T) {
 	if cmd := press(m, keyMsg("y")); cmd == nil {
 		t.Fatal("y didn't end it")
 	}
-	if !m.quitting || m.switchTo == nil || *m.switchTo != "nas" {
+	if !m.quitting || m.switchTo == nil || m.switchTo.Value != "nas" {
 		t.Errorf("quitting %v, to %v", m.quitting, m.switchTo)
 	}
 }

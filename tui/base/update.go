@@ -58,7 +58,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 	case jumpMsg:
 		return m.jumpToKey(msg.key)
 	case SwitchMsg:
-		m.switchTo = &msg.Value
+		m.switchTo = &msg
 		return m.quit()
 	case activityMsg:
 		return m.onActivity(msg.msg)

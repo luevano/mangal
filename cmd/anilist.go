@@ -163,7 +163,7 @@ func remoteTrackerLogin(cmd *cobra.Command, source, name string, browser, client
 	if err != nil || rc == nil {
 		return err != nil, err
 	}
-	sayOn(cmd, rc.URL)
+	sayOn(cmd, rc)
 	if clientFlags {
 		return true, errors.New("on a server its API client is used (mangal " + source + " client), --id, --secret and --pin are this machine's")
 	}

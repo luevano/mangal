@@ -345,11 +345,12 @@ func UpdateServeTokens(change func([]ServeTokenEntry) ([]ServeTokenEntry, error)
 	return SetServeTokens(tokens)
 }
 
-// authOwnerRemote keeps `mangal connection login`'s API tokens, by the server's address.
+// authOwnerRemote keeps the logins on the servers (loginsKey) and, from 5.29.2 and before,
+// one API token by the server's address.
 const authOwnerRemote = "remote"
 
-// RemoteToken is the API token saved for the server at the (normalized) address, empty if
-// none.
+// RemoteToken is the API token 5.29.2 saved for the server at the (normalized) address,
+// empty if none: the connections' logins take it (SetRemoteToken removes it then).
 func RemoteToken(address string) (string, error) {
 	return getString(authOwnerRemote, address)
 }
@@ -357,4 +358,51 @@ func RemoteToken(address string) (string, error) {
 // SetRemoteToken saves the API token of the server at the address, empty removes it.
 func SetRemoteToken(address, token string) error {
 	return setString(authOwnerRemote, address, token)
+}
+
+// RemoteLogin is a login on a server: its token and who it is there, saved with it so
+// they're known without asking the server.
+type RemoteLogin struct {
+	Token string `json:"token"`
+	// User owns the token there (none for the server's tokens), TokenName is its name
+	// (tui@box for a device's login), Role the permissions it had then (core.RoleOf); all
+	// empty for a token 5.29.2 saved.
+	User      string `json:"user,omitempty"`
+	TokenName string `json:"token_name,omitempty"`
+	Role      string `json:"role,omitempty"`
+}
+
+// addresses always have a colon, the old tokens' keys are the bare address
+func loginsKey(address string) string { return "logins/" + address }
+
+// RemoteLogins are the logins saved for the server at the (normalized) address, by the
+// name they go by (a user, an API token's name).
+func RemoteLogins(address string) (map[string]RemoteLogin, error) {
+	st, err := Storage()
+	if err != nil {
+		return nil, err
+	}
+	logins := map[string]RemoteLogin{}
+	if _, err := st.AuthStore(authOwnerRemote, keyring).Get(loginsKey(address), &logins); err != nil {
+		return nil, fmt.Errorf("read the logins of %s: %w", address, err)
+	}
+	return logins, nil
+}
+
+// SetRemoteLogins saves the logins of the server at the address, none removes them.
+func SetRemoteLogins(address string, logins map[string]RemoteLogin) error {
+	st, err := Storage()
+	if err != nil {
+		return err
+	}
+	kv := st.AuthStore(authOwnerRemote, keyring)
+	if len(logins) == 0 {
+		err = kv.Delete(loginsKey(address))
+	} else {
+		err = kv.Set(loginsKey(address), logins)
+	}
+	if err != nil {
+		return fmt.Errorf("save the logins of %s: %w", address, err)
+	}
+	return nil
 }

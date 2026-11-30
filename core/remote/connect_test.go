@@ -22,7 +22,7 @@ import (
 func TestResolve(t *testing.T) {
 	config.Reset()
 	t.Cleanup(config.Reset)
-	if err := config.Set(config.Connections.Key, map[string]string{"nas": "http://nas.lan:6977/"}); err != nil {
+	if err := config.Set(config.Connections.Key, []config.Conn{{Address: "http://nas.lan:6977/", Name: "nas"}, {Address: "https://Two.lan"}}); err != nil {
 		t.Fatal(err)
 	}
 	for value, want := range map[string]string{
@@ -30,6 +30,7 @@ func TestResolve(t *testing.T) {
 		"local":           "",
 		"nas":             "http://nas.lan:6977",
 		"NAS":             "http://nas.lan:6977",
+		"https://two.lan": "https://two.lan",
 		"https://x.lan/":  "https://x.lan",
 		"http://x.lan:80": "http://x.lan",
 	} {
@@ -48,12 +49,21 @@ func TestResolve(t *testing.T) {
 	if got := Name("https://other.lan:1"); got != "other.lan:1" {
 		t.Errorf("name %q", got)
 	}
+	if got := Name("https://two.lan"); got != "https://two.lan" {
+		t.Errorf("no nickname: %q", got)
+	}
+	if c, err := Lookup("http://nas.lan:6977"); err != nil || c.Name != "nas" {
+		t.Errorf("by address: %+v %v", c, err)
+	}
+	if _, err := Added("http://other.lan"); err == nil || !strings.Contains(err.Error(), "mangal connection add http://other.lan") {
+		t.Errorf("not added: %v", err)
+	}
 }
 
 func TestTarget(t *testing.T) {
 	config.Reset()
 	t.Cleanup(config.Reset)
-	config.Set(config.Connections.Key, map[string]string{"nas": "http://nas.lan:6977"})
+	config.Set(config.Connections.Key, []config.Conn{{Address: "http://nas.lan:6977", Name: "nas"}})
 	config.Set(config.Connection.Key, "nas")
 	for _, tc := range []struct {
 		target Target
@@ -73,10 +83,10 @@ func TestTarget(t *testing.T) {
 func TestTokenOnlyToTheConnection(t *testing.T) {
 	config.Reset()
 	t.Cleanup(config.Reset)
-	config.Set(config.Connections.Key, map[string]string{"nas": "http://nas.lan:6977"})
+	config.Set(config.Connections.Key, []config.Conn{{Address: "http://nas.lan:6977", Name: "nas"}})
 	config.Set(config.Connection.Key, "nas")
 	config.Set(config.Remote.Token.Key, "secret")
-	if token, from, err := Token("http://nas.lan:6977"); err != nil || token != "secret" || from != "remote.token" {
+	if token, from, err := Token(config.Conn{Address: "http://nas.lan:6977", Name: "nas"}, ""); err != nil || token != "secret" || from != "remote.token" {
 		t.Errorf("%q %q %v", token, from, err)
 	}
 	// nas isn't the connection any more: its saved token (none here) or nothing
@@ -201,7 +211,7 @@ func TestLoginAddress(t *testing.T) {
 	defer srv.Close()
 	// the fake server's address as another machine's, through a proxy nothing goes to
 	t.Setenv("HTTP_PROXY", srv.URL)
-	if _, err := Login(t.Context(), "http://nas.lan:6977", "david", "the password", "", nil); err == nil || !strings.Contains(err.Error(), "plain HTTP") {
+	if _, _, err := Add(t.Context(), "http://nas.lan:6977", "", &Credentials{User: "david", Secret: "the password"}, nil); err == nil || !strings.Contains(err.Error(), "plain HTTP") {
 		t.Errorf("over plain HTTP: %v", err)
 	}
 	c, err := New(Options{URL: "http://nas.lan:6977"})
@@ -242,17 +252,22 @@ func TestLogout(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
+	tempConfig(t)
+	if err := config.Set(config.Connections.Key, []config.Conn{{Address: srv.URL}}); err != nil {
+		t.Fatal(err)
+	}
+	// 5.29.2's token by address: the connection's login "token"
 	logout := func(url string) string {
 		t.Helper()
 		if err := cache.SetRemoteToken(url, "t0ken"); err != nil {
 			t.Fatal(err)
 		}
-		notice, err := Logout(t.Context(), url, nil)
+		notice, err := Logout(t.Context(), url, "", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if token, _ := cache.RemoteToken(url); token != "" {
-			t.Errorf("%s: still saved", url)
+		if logins, _ := Logins(url); len(logins) != 0 {
+			t.Errorf("%s: still saved: %+v", url, logins)
 		}
 		return notice
 	}

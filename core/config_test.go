@@ -118,3 +118,12 @@ func TestOwnConfig(t *testing.T) {
 		}
 	}
 }
+
+// the connection keys have one way to change: the connection commands
+func TestConnectionKeysRefused(t *testing.T) {
+	for _, key := range []string{config.Connection.Key, config.Connections.Key} {
+		if _, err := (localConfig{}).Set(context.Background(), key, "local"); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s: %v", key, err)
+		}
+	}
+}

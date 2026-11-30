@@ -10,7 +10,6 @@ import (
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
-	"github.com/luevano/mangal/v5/core/remote"
 	"github.com/luevano/mangal/v5/theme/style"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
@@ -23,7 +22,7 @@ func configOf(cmd *cobra.Command, key string) (core.Config, bool, error) {
 	if err != nil || rc == nil || (key != "" && config.Side(key) == config.SideClient) {
 		return core.NewConfig(), false, err
 	}
-	sayOn(cmd, rc.URL)
+	sayOn(cmd, rc)
 	return rc.Services().Config, true, nil
 }
 
@@ -275,11 +274,6 @@ providers' settings, providers.<id>.<key>).`,
 	ValidArgsFunction: completionConfigKeys,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		key, value := args[0], args[1]
-		if key == config.Connection.Key {
-			if _, err := remote.Resolve(value); err != nil {
-				return err
-			}
-		}
 		cfg, onServer, err := configOf(cmd, key)
 		if err != nil {
 			return err

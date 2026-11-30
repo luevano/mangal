@@ -78,7 +78,7 @@ func kindsOf(cmd *cobra.Command) (_ core.JobKinds, onServer bool, err error) {
 		return nil, false, err
 	}
 	if rc != nil {
-		sayOn(cmd, rc.URL)
+		sayOn(cmd, rc)
 		return rc.Kinds(), true, nil
 	}
 	kinds, err := newKinds(nil)

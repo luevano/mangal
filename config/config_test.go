@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -552,13 +553,15 @@ func TestSizeEntry(t *testing.T) {
 }
 
 func TestConnectionNames(t *testing.T) {
-	for _, name := range []string{"", "local", "a:b", "a/b", "a.b", "a b", "NAS"} {
+	for _, name := range []string{"", "local", "Local", "a:b", "a/b", " nas"} {
 		if ValidConnectionName(name) == nil {
 			t.Errorf("%q is accepted", name)
 		}
 	}
-	if err := ValidConnectionName("nas-2"); err != nil {
-		t.Error(err)
+	for _, name := range []string{"nas-2", "My NAS", "nas.home"} {
+		if err := ValidConnectionName(name); err != nil {
+			t.Error(err)
+		}
 	}
 	if Side(Connection.Key) != SideClient || Side(Connections.Key) != SideClient || !IsRisky(Connection.Key) || !IsRisky(Connections.Key) {
 		t.Error("the connection keys are the client's and hidden over HTTP")
@@ -672,5 +675,46 @@ func TestCheckServeURL(t *testing.T) {
 	}
 	if err := CheckServeURL("serve.url", "https://other.example"); err != nil {
 		t.Error(err)
+	}
+}
+
+// the connections are [[connections]] tables, written in place; 5.29.2's table of names
+// reads as connections with those nicknames and is replaced on the next write
+func TestConnectionsTables(t *testing.T) {
+	reset(t)
+	writeConfig(t, "# mine\nicons = 'ascii' # plain\n\n[connections]\nnas = 'http://nas.lan:6977'\n\n[tui]\n# keep\nskip_home = true\n")
+	if err := Load(Path); err != nil {
+		t.Fatal(err)
+	}
+	if got := Connections.Get(); !slices.Equal(got, []Conn{{Address: "http://nas.lan:6977", Name: "nas"}}) {
+		t.Fatalf("5.29.2's: %+v", got)
+	}
+	conns := []Conn{{Address: "http://nas.lan:6977", Name: "nas", User: "david"}, {Address: "https://mangal.example.com"}}
+	if err := Connections.Write(conns); err != nil {
+		t.Fatal(err)
+	}
+	file := readConfig(t)
+	for _, want := range []string{"# mine", "icons = 'ascii' # plain", "[[connections]]\naddress = 'http://nas.lan:6977'\nname = 'nas'\nuser = 'david'\n\n[[connections]]\naddress = 'https://mangal.example.com'\n", "# keep\nskip_home = true"} {
+		if !strings.Contains(file, want) {
+			t.Errorf("no %q in:\n%s", want, file)
+		}
+	}
+	if strings.Contains(file, "\n[connections]") {
+		t.Errorf("the old table stays:\n%s", file)
+	}
+	if err := Load(Path); err != nil {
+		t.Fatal(err)
+	}
+	if got := Connections.Get(); !slices.Equal(got, conns) {
+		t.Errorf("read back: %+v", got)
+	}
+	if err := Connections.Write([]Conn{}); err != nil {
+		t.Fatal(err)
+	}
+	if file := readConfig(t); strings.Contains(file, "connections") || !strings.Contains(file, "skip_home = true") {
+		t.Errorf("none left:\n%s", file)
+	}
+	if err := Write(); err != nil {
+		t.Fatal(err)
 	}
 }

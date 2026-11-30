@@ -144,7 +144,7 @@ func serverDownload(rc *remote.Client) libclient.Download {
 		r := job.Results[0]
 		switch {
 		case r.Error != "":
-			return nil, fmt.Errorf("download chapter %s on %s: %s", r.Title, remote.Name(rc.URL), r.Error)
+			return nil, fmt.Errorf("download chapter %s on %s: %s", r.Title, rc.Name(), r.Error)
 		case r.Unavailable != "":
 			return nil, fmt.Errorf("chapter %s is unavailable: %s", r.Title, r.Unavailable)
 		}

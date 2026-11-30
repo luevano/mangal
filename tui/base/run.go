@@ -26,20 +26,29 @@ func RunStandalone(ctx context.Context, state State) error {
 	return run(ctx, newModel(ctx, state, true, nil))
 }
 
-// SwitchMsg asks to switch the TUI to the connection (local, a name, an address).
-type SwitchMsg struct{ Value string }
+// SwitchMsg asks to switch the TUI to the connection (local, a name, an address), with
+// User's login there ("" the one it uses).
+type SwitchMsg struct{ Value, User string }
+
+// label is "nas", "nas as kid".
+func (m SwitchMsg) label() string {
+	if m.User == "" {
+		return m.Value
+	}
+	return m.Value + " as " + m.User
+}
 
 // SwitchTo asks to switch the TUI to the connection: the screens belong to the backend, so it
 // ends the program (asking first if that cancels this process' downloads) and the tui package
 // starts it again on the other: Run's SwitchError.
-func SwitchTo(value string) tea.Cmd {
-	return func() tea.Msg { return SwitchMsg{Value: value} }
+func SwitchTo(value, user string) tea.Cmd {
+	return func() tea.Msg { return SwitchMsg{Value: value, User: user} }
 }
 
 // SwitchError is Run ending to switch to the connection.
-type SwitchError struct{ Value string }
+type SwitchError struct{ SwitchMsg }
 
-func (e *SwitchError) Error() string { return "switch to " + e.Value }
+func (e *SwitchError) Error() string { return "switch to " + e.label() }
 
 // NewConnections makes the connections' picker (set by the tui package), nil disables its key.
 var NewConnections func() State
@@ -61,7 +70,7 @@ func run(ctx context.Context, m *model) error {
 	_, err := p.Run()
 	m.shutdown(shutdownTimeout)
 	if m.switchTo != nil && m.quitting {
-		return &SwitchError{Value: *m.switchTo}
+		return &SwitchError{SwitchMsg: *m.switchTo}
 	}
 	// killed by ctrl+c from outside (the signal cancels ctx): nothing to report
 	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {

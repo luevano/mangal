@@ -39,7 +39,7 @@ MangaPlus secret set.`,
 		}
 		accounts := core.NewAccounts()
 		if rc != nil {
-			sayOn(cmd, rc.URL)
+			sayOn(cmd, rc)
 			accounts = rc.Services().Accounts
 		}
 		if accountsArgs.Plain || !term.IsTerminal(int(os.Stdout.Fd())) {

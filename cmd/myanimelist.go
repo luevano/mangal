@@ -107,7 +107,7 @@ func setAPIClient(cmd *cobra.Command, source, name string, clear bool, secretLab
 	}
 	accounts := core.NewAccounts()
 	if rc != nil {
-		sayOn(cmd, rc.URL)
+		sayOn(cmd, rc)
 		accounts = rc.Services().Accounts
 	}
 	ctx := cmd.Context()

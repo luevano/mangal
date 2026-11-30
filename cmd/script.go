@@ -76,7 +76,7 @@ run in this process, the script waits for them at the end (ctrl+c cancels).`,
 			return err
 		}
 		if args.Server != nil {
-			sayOn(cmd, args.Server.URL)
+			sayOn(cmd, args.Server)
 		}
 		var done func() error
 		args.API, done = scriptAPI(cmd, scriptAPIArgs.Server, scriptAPIArgs.Write)

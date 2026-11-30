@@ -63,7 +63,7 @@ server's, with an admin's token.`,
 			return err
 		}
 		if rc != nil {
-			sayOn(cmd, rc.URL)
+			sayOn(cmd, rc)
 			return updateRemoteProviders(cmd, rc)
 		}
 		dir, err := path.Ensure(path.Providers())
@@ -111,7 +111,7 @@ var providersLsCmd = &cobra.Command{
 		}
 		var loaders []libmangal.ProviderLoader
 		if rc != nil {
-			sayOn(cmd, rc.URL)
+			sayOn(cmd, rc)
 			if loaders, err = rc.Loaders(ctxOf(cmd)); err != nil {
 				return err
 			}

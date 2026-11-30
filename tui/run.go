@@ -43,24 +43,24 @@ func Run(ctx context.Context, t remote.Target) error {
 		if !ok {
 			return err
 		}
-		t, notices = switchTo(t, sw.Value)
+		t, notices = switchTo(t, sw.SwitchMsg)
 	}
 }
 
-// switchTo is the target after a switch to value, saved when nothing overrides the key.
-func switchTo(t remote.Target, value string) (remote.Target, []string) {
-	next := remote.Target{Remote: value, Warn: t.Warn}
-	if value == config.LocalConnection {
+// switchTo is the target after a switch, saved when nothing overrides the key.
+func switchTo(t remote.Target, to base.SwitchMsg) (remote.Target, []string) {
+	next := remote.Target{Remote: to.Value, User: to.User, Warn: t.Warn}
+	if to.Value == config.LocalConnection {
 		next = remote.Target{Local: true, Warn: t.Warn}
 	}
 	if t.Remote != "" || t.Local {
-		return next, []string{"On " + value + " for this session: --remote or --local chose this run, the saved connection stays."}
+		return next, []string{"On " + to.Value + " for this session: --remote or --local chose this run, the saved connection stays."}
 	}
 	if env, set := config.EnvVar(config.Connection.Key); set {
-		return next, []string{"On " + value + " for this session: " + env + " is set, the saved connection stays."}
+		return next, []string{"On " + to.Value + " for this session: " + env + " is set, the saved connection stays."}
 	}
-	if err := remote.UseConnection(value); err != nil {
-		return next, []string{"On " + value + " for this session, it isn't saved: " + err.Error()}
+	if err := remote.Use(to.Value, to.User); err != nil {
+		return next, []string{"On " + to.Value + " for this session, it isn't saved: " + err.Error()}
 	}
 	return remote.Target{Warn: t.Warn}, nil
 }
@@ -87,7 +87,7 @@ func runOn(ctx context.Context, t remote.Target, notices []string) error {
 	setScreens()
 	base.LocalHeader = len(config.Connections.Get()) > 0 || localServe()
 
-	url, err := t.Address()
+	conn, err := t.Connection()
 	var rc *remote.Client
 	if err == nil {
 		rc, err = remote.Connect(ctx, t)
@@ -96,7 +96,7 @@ func runOn(ctx context.Context, t remote.Target, notices []string) error {
 		err = UseServer(ctx, rc)
 	}
 	if err != nil {
-		return runDetached(ctx, url, err, notices)
+		return runDetached(ctx, conn.Address, err, notices)
 	}
 	if rc != nil {
 		base.CurrentActivity = jobs.StartRemote(ctx, rc.Jobs())
@@ -129,7 +129,8 @@ func startLocal(ctx context.Context) (base.Activity, string) {
 	return jobs.StartServed(ctx, rc.Jobs()), ""
 }
 
-// runDetached is the picker alone, with why the connection doesn't work: nothing else opens.
+// runDetached is the picker alone, with why the connection (its address) doesn't work:
+// nothing else opens.
 func runDetached(ctx context.Context, url string, why error, notices []string) error {
 	log.Warn("tui: %s", why)
 	base.LocalHeader = false
@@ -140,7 +141,7 @@ func runDetached(ctx context.Context, url string, why error, notices []string) e
 	if url == "" {
 		url = "?"
 	}
-	return base.Run(ctx, connections.New(url, util.ErrorTree(why)), notices...)
+	return base.Run(ctx, connections.New(url, "", util.ErrorTree(why)), notices...)
 }
 
 // localServe is true when a mangal serve of this config has its discovery file.
@@ -155,11 +156,14 @@ func setScreens() {
 	base.NewDownloads = downloads.New
 	base.NewLogs = logs.New
 	base.NewConnections = func() base.State {
-		current := ""
+		current, login := "", ""
 		if r := base.CurrentRemote; r != nil {
 			current = r.URL
+			if r.Client != nil {
+				login = r.Client.Login
+			}
 		}
-		return connections.New(current, "")
+		return connections.New(current, login, "")
 	}
 }
 

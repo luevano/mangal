@@ -146,7 +146,7 @@ func inlineRunArgs(cmd *cobra.Command) (inline.Args, error) {
 		return args, err
 	}
 	if args.Server, err = connectRemote(cmd); err == nil && args.Server != nil {
-		sayOn(cmd, args.Server.URL)
+		sayOn(cmd, args.Server)
 		args.Filter, args.SearchMetadata = requestFilter(cmd)
 	}
 	return args, err

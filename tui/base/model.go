@@ -53,7 +53,7 @@ type model struct {
 	standalone bool
 	quitting   bool
 	// switchTo is the connection a switch goes to once the program ends
-	switchTo *string
+	switchTo *SwitchMsg
 
 	size Size
 

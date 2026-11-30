@@ -79,7 +79,12 @@ func (r *Remote) Host() string {
 }
 
 // Name is how to call the server: its connection's name, else its host.
-func (r *Remote) Name() string { return remote.Name(r.URL) }
+func (r *Remote) Name() string {
+	if r.Client != nil {
+		return r.Client.Name()
+	}
+	return remote.Name(r.URL)
+}
 
 // CanConfig is true when a setting of the server's can be asked to change: for an admin, or
 // the server refuses (serve.hide_unavailable false).

@@ -14,7 +14,6 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
-	"github.com/luevano/mangal/v5/core/remote"
 	"github.com/luevano/mangal/v5/util/sanitize"
 )
 
@@ -130,7 +129,7 @@ func serverDownload(ctx context.Context, args Args) error {
 	if err != nil {
 		return err
 	}
-	args.status("downloading %s on %s", job.Title, remote.Name(rc.URL))
+	args.status("downloading %s on %s", job.Title, rc.Name())
 	job, err = rc.WaitJob(ctx, job)
 	if err != nil {
 		if ctx.Err() != nil {

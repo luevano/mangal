@@ -4,6 +4,7 @@
 package remote
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -118,8 +119,10 @@ type Options struct {
 
 // Client is a server's API.
 type Client struct {
-	// URL is the server's address, normalized (NormalizeURL).
-	URL string
+	// URL is the server's address, normalized (NormalizeURL), Conn the connection's label
+	// (its nickname or address; Connect's, "" for an address no connection has), Login
+	// the name of the login it uses there ("" for none, remote.token).
+	URL, Conn, Login string
 	// HTTP sends the requests: the CA file, the timeout, redirects only on the same
 	// address. It doesn't add the token.
 	HTTP *http.Client
@@ -160,6 +163,9 @@ func NormalizeURL(raw string) (string, error) {
 	u.RawPath, u.RawQuery, u.Fragment, u.RawFragment, u.ForceQuery = "", "", "", "", false
 	return u.String(), nil
 }
+
+// Name is how to call the server: its connection's name, else its host.
+func (c *Client) Name() string { return cmp.Or(c.Conn, Name(c.URL)) }
 
 // New is the client of the server, nothing is sent yet.
 func New(o Options) (*Client, error) {

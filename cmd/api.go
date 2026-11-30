@@ -233,7 +233,14 @@ func scriptAPI(cmd *cobra.Command, given string, write bool) (connect api.Connec
 			return find()
 		}
 		url = strings.TrimSuffix(url, "/")
-		token, client, err := serverClient(cmd, url, token)
+		var conn config.Conn
+		if token == "" {
+			var err error
+			if conn, err = remote.Lookup(url); err != nil {
+				return api.Conn{}, err
+			}
+		}
+		token, client, err := serverClient(cmd, conn, url, token)
 		return api.Conn{URL: url, Token: token, HTTP: client}, err
 	}
 	return connect, func() error {
@@ -244,12 +251,12 @@ func scriptAPI(cmd *cobra.Command, given string, write bool) (connect api.Connec
 	}
 }
 
-// serverClient is the token (the one saved for url when empty) and the client of a
+// serverClient is the token (the connection's login's, when empty) and the client of a
 // server, with the remote.* settings.
-func serverClient(cmd *cobra.Command, url, token string) (string, *http.Client, error) {
+func serverClient(cmd *cobra.Command, conn config.Conn, url, token string) (string, *http.Client, error) {
 	if token == "" {
 		var err error
-		if token, _, err = remote.Token(url); err != nil {
+		if token, _, err = remote.Token(conn, ""); err != nil {
 			return "", nil, err
 		}
 	}
@@ -268,13 +275,13 @@ func apiServer(cmd *cobra.Command, given string) (server, key string, client *ht
 	if given != "" {
 		return strings.TrimSuffix(given, "/"), "", http.DefaultClient, nil
 	}
-	url, err := remoteTarget(cmd).Address()
+	conn, err := remoteTarget(cmd).Connection()
 	if err != nil {
 		return "", "", nil, err
 	}
-	if url != "" {
-		token, client, err := serverClient(cmd, url, "")
-		return url, token, client, err
+	if conn.Address != "" {
+		token, client, err := serverClient(cmd, conn, conn.Address, "")
+		return conn.Address, token, client, err
 	}
 	data := watch.DataDB()
 	d, found, err := watch.ReadDiscovery(watch.DiscoveryPath(data))

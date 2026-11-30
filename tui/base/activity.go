@@ -118,7 +118,7 @@ func (m *model) viewQuitAsk(behind string) string {
 	var b strings.Builder
 	title, yes := "Quit?", " quit · "
 	if m.switchTo != nil {
-		title, yes = "Switch to "+*m.switchTo+"?", " switch · "
+		title, yes = "Switch to "+m.switchTo.label()+"?", " switch · "
 	}
 	b.WriteString(lipgloss.NewStyle().Bold(true).Render(title))
 	b.WriteString("\n")

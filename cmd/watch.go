@@ -47,7 +47,7 @@ func newWatchManager(cmd *cobra.Command) (watch.Manager, error) {
 		return nil, err
 	}
 	if rc != nil {
-		sayOn(cmd, rc.URL)
+		sayOn(cmd, rc)
 		return rc.Watches(), nil
 	}
 	m, err := watch.Connect(cmd.Context(), notify.Watches())

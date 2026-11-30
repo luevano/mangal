@@ -44,6 +44,9 @@ func fakeAPI(t *testing.T, answers map[string]string) *[]string {
 		if strings.HasSuffix(key, "/library/urls") || strings.HasSuffix(key, "/library/scan") || key == "POST /downloads" {
 			w.WriteHeader(http.StatusAccepted)
 		}
+		if key == "POST /auth/device" {
+			w.WriteHeader(http.StatusCreated)
+		}
 		_, _ = w.Write([]byte(answer))
 	}))
 	t.Cleanup(srv.Close)
