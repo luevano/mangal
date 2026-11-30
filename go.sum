@@ -240,8 +240,8 @@ github.com/lucasb-eyer/go-colorful v1.4.1 h1:1EO+WB73+EH8EVbzlrG3KLAfEypQWVHIBql
 github.com/lucasb-eyer/go-colorful v1.4.1/go.mod h1:R4dSotOR9KMtayYi1e77YzuveK+i7ruzyGqttikkLy0=
 github.com/luevano/gopher-luadoc v0.3.7 h1:f9l+tynLJnz93HYGBPou79Um5y390veXTqAxMarOGqM=
 github.com/luevano/gopher-luadoc v0.3.7/go.mod h1:j97VNp6HTJLHiF3p+v2Z0SZOX7RchqD5MJnpzTU753Q=
-github.com/luevano/libmangal v0.34.1 h1:ro+QHAFzaFdz4AeEi9LzmnwVXi8BWXuMxVeKiL/e2lU=
-github.com/luevano/libmangal v0.34.1/go.mod h1:8EAeHt9FjE7IzTCe6hrcwMQ7GXmG3WX/0gR1IrYgtpg=
+github.com/luevano/libmangal v0.34.2 h1:uk3cJNmzCGJVqRIsz7OXP9G6q45nqWySLUReTSYlCSc=
+github.com/luevano/libmangal v0.34.2/go.mod h1:8EAeHt9FjE7IzTCe6hrcwMQ7GXmG3WX/0gR1IrYgtpg=
 github.com/luevano/luaprovider v0.20.2 h1:dt7WMyysi9160+p2cmDuBotyFgZ3zs09Or8micQvpg0=
 github.com/luevano/luaprovider v0.20.2/go.mod h1:BqGPgVhxGxaHZBuc/zHNka1gh35XnjXExxnBimW8VB8=
 github.com/luevano/mangodex v0.5.6 h1:9QTNLbmq7VnXQMTuLTVfSUl8vIgU3JMDVm16xHWOg7o=
