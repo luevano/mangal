@@ -105,6 +105,9 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 			apiv1.DeleteRequest{Manga: ch.Manga, Chapter: opt(ch.Chapter), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.EmptyTrashReq:
 		resp, err = sent(api.EmptyTrashWithResponse(ctx, &apiv1.EmptyTrashParams{Apply: p}, f))
+	case core.UpgradeReq:
+		resp, err = sent(api.UpgradeLibraryWithResponse(ctx, &apiv1.UpgradeLibraryParams{Apply: p},
+			apiv1.UpgradeRequest{Manga: opt(ch.Manga), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.MigrateReq:
 		resp, err = sent(api.MigrateLibraryWithResponse(ctx, &apiv1.MigrateLibraryParams{Apply: p}, f))
 	case core.UndoReq:

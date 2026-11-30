@@ -251,3 +251,21 @@ func TestAPIClientRefusedFirst(t *testing.T) {
 		t.Errorf("asked anyway: %q", *asked)
 	}
 }
+
+// an upgrade is planned and applied by the server
+func TestLibraryUpgradeOnAServer(t *testing.T) {
+	asked := fakeAPI(t, map[string]string{
+		"GET /library/mangas/12/upgrade": `{"schema":1,"kinds":[{"kind":"hash","what":"db records the content hash (db only)","chapters":2,"mangas":1}],"up_to_date":0,
+			"mangas":[{"id":12,"title":"T","kinds":[{"kind":"hash","what":"db records the content hash (db only)","chapters":2,"ranges":"1-2"}]}]}`,
+		"POST /library/upgrade": `{"applied":false,"plan":{"kind":"upgrade","summary":"upgrade 2 chapters of \"T\"","hash":"h","lines":["a line"]}}`,
+	})
+	if err := libraryUpgradeCmd.Flags().Set("apply", "true"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { libraryUpgradeArgs.Apply = false })
+	out, _ := run(t, libraryUpgradeCmd, "12")
+	got := strings.Join(*asked, "\n")
+	if !strings.Contains(out, "chapters 1-2: db records the content hash") || !strings.Contains(got, `POST /library/upgrade`) || !strings.Contains(got, `"manga":12`) {
+		t.Errorf("out:\n%s\nasked:\n%s", out, got)
+	}
+}

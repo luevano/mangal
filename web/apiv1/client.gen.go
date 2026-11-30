@@ -719,6 +719,13 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/library/mangas/{id}/tracking/{tracker} (the `SetLibraryTracking` operationId).
 	SetLibraryTracking(ctx context.Context, id IDParam, tracker SetLibraryTrackingParamsTracker, body SetLibraryTrackingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetLibraryMangaUpgrade What a library manga's chapters lack of the chapter metadata schema
+	//
+	// Its kinds of change with the chapters as ranges, and each chapter's gains (mangal library upgrade <id>).
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/upgrade (the `GetLibraryMangaUpgrade` operationId).
+	GetLibraryMangaUpgrade(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetLibraryMangaZip Every downloaded chapter of a library manga in one zip
 	//
 	// Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
@@ -854,6 +861,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/library/trash/empty (the `EmptyTrash` operationId).
 	EmptyTrash(ctx context.Context, params *EmptyTrashParams, body EmptyTrashJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetLibraryUpgrade What the library's chapters lack of the chapter metadata schema
+	//
+	// By kind of change, and the mangas affected with their chapters per kind as ranges (mangal library upgrade). With chapters, every chapter's gains too (field, before, after): the export.
+	//
+	// Corresponds with GET /v1/library/upgrade (the `GetLibraryUpgrade` operationId).
+	GetLibraryUpgrade(ctx context.Context, params *GetLibraryUpgradeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpgradeLibraryWithBody Upgrade the chapters of the library, or of a library manga
+	//
+	// Fills in what the chapters lack (mangal library upgrade --apply); only the database changes, undo restores its snapshot.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/upgrade (the `UpgradeLibrary` operationId).
+	UpgradeLibraryWithBody(ctx context.Context, params *UpgradeLibraryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpgradeLibrary Upgrade the chapters of the library, or of a library manga
+	//
+	// Fills in what the chapters lack (mangal library upgrade --apply); only the database changes, undo restores its snapshot.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/upgrade (the `UpgradeLibrary` operationId).
+	UpgradeLibrary(ctx context.Context, params *UpgradeLibraryParams, body UpgradeLibraryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LookupSourceURLsWithBody Look the web pages of the library's sources up (a job)
 	//
@@ -2840,6 +2872,23 @@ func (c *Client) SetLibraryTracking(ctx context.Context, id IDParam, tracker Set
 	return c.Client.Do(req)
 }
 
+// GetLibraryMangaUpgrade What a library manga's chapters lack of the chapter metadata schema
+//
+// Its kinds of change with the chapters as ranges, and each chapter's gains (mangal library upgrade <id>).
+//
+// Corresponds with GET /v1/library/mangas/{id}/upgrade (the `GetLibraryMangaUpgrade` operationId).
+func (c *Client) GetLibraryMangaUpgrade(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLibraryMangaUpgradeRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetLibraryMangaZip Every downloaded chapter of a library manga in one zip
 //
 // Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
@@ -3146,6 +3195,61 @@ func (c *Client) EmptyTrashWithBody(ctx context.Context, params *EmptyTrashParam
 // Corresponds with POST /v1/library/trash/empty (the `EmptyTrash` operationId).
 func (c *Client) EmptyTrash(ctx context.Context, params *EmptyTrashParams, body EmptyTrashJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEmptyTrashRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLibraryUpgrade What the library's chapters lack of the chapter metadata schema
+//
+// By kind of change, and the mangas affected with their chapters per kind as ranges (mangal library upgrade). With chapters, every chapter's gains too (field, before, after): the export.
+//
+// Corresponds with GET /v1/library/upgrade (the `GetLibraryUpgrade` operationId).
+func (c *Client) GetLibraryUpgrade(ctx context.Context, params *GetLibraryUpgradeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLibraryUpgradeRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpgradeLibraryWithBody Upgrade the chapters of the library, or of a library manga
+//
+// Fills in what the chapters lack (mangal library upgrade --apply); only the database changes, undo restores its snapshot.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/upgrade (the `UpgradeLibrary` operationId).
+func (c *Client) UpgradeLibraryWithBody(ctx context.Context, params *UpgradeLibraryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpgradeLibraryRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpgradeLibrary Upgrade the chapters of the library, or of a library manga
+//
+// Fills in what the chapters lack (mangal library upgrade --apply); only the database changes, undo restores its snapshot.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/upgrade (the `UpgradeLibrary` operationId).
+func (c *Client) UpgradeLibrary(ctx context.Context, params *UpgradeLibraryParams, body UpgradeLibraryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpgradeLibraryRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7579,6 +7683,40 @@ func NewSetLibraryTrackingRequestWithBody(server string, id IDParam, tracker Set
 	return req, nil
 }
 
+// NewGetLibraryMangaUpgradeRequest constructs an http.Request for the GetLibraryMangaUpgrade method
+func NewGetLibraryMangaUpgradeRequest(server string, id IDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/upgrade", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetLibraryMangaZipRequest constructs an http.Request for the GetLibraryMangaZip method
 func NewGetLibraryMangaZipRequest(server string, id IDParam) (*http.Request, error) {
 	var err error
@@ -8103,6 +8241,127 @@ func NewEmptyTrashRequestWithBody(server string, params *EmptyTrashParams, conte
 	}
 
 	operationPath := fmt.Sprintf("/v1/library/trash/empty")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetLibraryUpgradeRequest constructs an http.Request for the GetLibraryUpgrade method
+func NewGetLibraryUpgradeRequest(server string, params *GetLibraryUpgradeParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/upgrade")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Chapters != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "chapters", *params.Chapters, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpgradeLibraryRequest calls the generic UpgradeLibrary builder with application/json body
+func NewUpgradeLibraryRequest(server string, params *UpgradeLibraryParams, body UpgradeLibraryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpgradeLibraryRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewUpgradeLibraryRequestWithBody constructs an http.Request for the UpgradeLibrary method, with any body, and a specified content type
+func NewUpgradeLibraryRequestWithBody(server string, params *UpgradeLibraryParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/upgrade")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -11452,6 +11711,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/library/mangas/{id}/tracking/{tracker} (the `SetLibraryTracking` operationId).
 	SetLibraryTrackingWithResponse(ctx context.Context, id IDParam, tracker SetLibraryTrackingParamsTracker, body SetLibraryTrackingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryTrackingResponse, error)
 
+	// GetLibraryMangaUpgradeWithResponse What a library manga's chapters lack of the chapter metadata schema
+	//
+	// Its kinds of change with the chapters as ranges, and each chapter's gains (mangal library upgrade <id>).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/upgrade (the `GetLibraryMangaUpgrade` operationId).
+	GetLibraryMangaUpgradeWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*GetLibraryMangaUpgradeResponse, error)
+
 	// GetLibraryMangaZipWithResponse Every downloaded chapter of a library manga in one zip
 	//
 	// Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
@@ -11591,6 +11859,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/library/trash/empty (the `EmptyTrash` operationId).
 	EmptyTrashWithResponse(ctx context.Context, params *EmptyTrashParams, body EmptyTrashJSONRequestBody, reqEditors ...RequestEditorFn) (*EmptyTrashResponse, error)
+
+	// GetLibraryUpgradeWithResponse What the library's chapters lack of the chapter metadata schema
+	//
+	// By kind of change, and the mangas affected with their chapters per kind as ranges (mangal library upgrade). With chapters, every chapter's gains too (field, before, after): the export.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/upgrade (the `GetLibraryUpgrade` operationId).
+	GetLibraryUpgradeWithResponse(ctx context.Context, params *GetLibraryUpgradeParams, reqEditors ...RequestEditorFn) (*GetLibraryUpgradeResponse, error)
+
+	// UpgradeLibraryWithBodyWithResponse Upgrade the chapters of the library, or of a library manga
+	//
+	// Fills in what the chapters lack (mangal library upgrade --apply); only the database changes, undo restores its snapshot.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/upgrade (the `UpgradeLibrary` operationId).
+	UpgradeLibraryWithBodyWithResponse(ctx context.Context, params *UpgradeLibraryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpgradeLibraryResponse, error)
+
+	// UpgradeLibraryWithResponse Upgrade the chapters of the library, or of a library manga
+	//
+	// Fills in what the chapters lack (mangal library upgrade --apply); only the database changes, undo restores its snapshot.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/upgrade (the `UpgradeLibrary` operationId).
+	UpgradeLibraryWithResponse(ctx context.Context, params *UpgradeLibraryParams, body UpgradeLibraryJSONRequestBody, reqEditors ...RequestEditorFn) (*UpgradeLibraryResponse, error)
 
 	// LookupSourceURLsWithBodyWithResponse Look the web pages of the library's sources up (a job)
 	//
@@ -15222,6 +15517,54 @@ func (r SetLibraryTrackingResponse) ContentType() string {
 	return ""
 }
 
+type GetLibraryMangaUpgradeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpgradePlan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLibraryMangaUpgradeResponse) GetJSON200() *UpgradePlan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetLibraryMangaUpgradeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLibraryMangaUpgradeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLibraryMangaUpgradeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLibraryMangaUpgradeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLibraryMangaUpgradeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // GetLibraryMangaZipResponse200Headers the declared response headers of an HTTP 200 response for GetLibraryMangaZip
 type GetLibraryMangaZipResponse200Headers struct {
 	ContentDisposition *string
@@ -15696,6 +16039,102 @@ func (r EmptyTrashResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r EmptyTrashResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetLibraryUpgradeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UpgradePlan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLibraryUpgradeResponse) GetJSON200() *UpgradePlan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetLibraryUpgradeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLibraryUpgradeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLibraryUpgradeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLibraryUpgradeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLibraryUpgradeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpgradeLibraryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpgradeLibraryResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpgradeLibraryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpgradeLibraryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpgradeLibraryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpgradeLibraryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpgradeLibraryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19495,6 +19934,21 @@ func (c *ClientWithResponses) SetLibraryTrackingWithResponse(ctx context.Context
 	return ParseSetLibraryTrackingResponse(rsp)
 }
 
+// GetLibraryMangaUpgradeWithResponse What a library manga's chapters lack of the chapter metadata schema
+//
+// Its kinds of change with the chapters as ranges, and each chapter's gains (mangal library upgrade <id>).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/mangas/{id}/upgrade (the `GetLibraryMangaUpgrade` operationId).
+func (c *ClientWithResponses) GetLibraryMangaUpgradeWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*GetLibraryMangaUpgradeResponse, error) {
+	rsp, err := c.GetLibraryMangaUpgrade(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLibraryMangaUpgradeResponse(rsp)
+}
+
 // GetLibraryMangaZipWithResponse Every downloaded chapter of a library manga in one zip
 //
 // Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
@@ -19741,6 +20195,51 @@ func (c *ClientWithResponses) EmptyTrashWithResponse(ctx context.Context, params
 		return nil, err
 	}
 	return ParseEmptyTrashResponse(rsp)
+}
+
+// GetLibraryUpgradeWithResponse What the library's chapters lack of the chapter metadata schema
+//
+// By kind of change, and the mangas affected with their chapters per kind as ranges (mangal library upgrade). With chapters, every chapter's gains too (field, before, after): the export.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/upgrade (the `GetLibraryUpgrade` operationId).
+func (c *ClientWithResponses) GetLibraryUpgradeWithResponse(ctx context.Context, params *GetLibraryUpgradeParams, reqEditors ...RequestEditorFn) (*GetLibraryUpgradeResponse, error) {
+	rsp, err := c.GetLibraryUpgrade(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLibraryUpgradeResponse(rsp)
+}
+
+// UpgradeLibraryWithBodyWithResponse Upgrade the chapters of the library, or of a library manga
+//
+// Fills in what the chapters lack (mangal library upgrade --apply); only the database changes, undo restores its snapshot.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/upgrade (the `UpgradeLibrary` operationId).
+func (c *ClientWithResponses) UpgradeLibraryWithBodyWithResponse(ctx context.Context, params *UpgradeLibraryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpgradeLibraryResponse, error) {
+	rsp, err := c.UpgradeLibraryWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpgradeLibraryResponse(rsp)
+}
+
+// UpgradeLibraryWithResponse Upgrade the chapters of the library, or of a library manga
+//
+// Fills in what the chapters lack (mangal library upgrade --apply); only the database changes, undo restores its snapshot.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/upgrade (the `UpgradeLibrary` operationId).
+func (c *ClientWithResponses) UpgradeLibraryWithResponse(ctx context.Context, params *UpgradeLibraryParams, body UpgradeLibraryJSONRequestBody, reqEditors ...RequestEditorFn) (*UpgradeLibraryResponse, error) {
+	rsp, err := c.UpgradeLibrary(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpgradeLibraryResponse(rsp)
 }
 
 // LookupSourceURLsWithBodyWithResponse Look the web pages of the library's sources up (a job)
@@ -22868,6 +23367,39 @@ func ParseSetLibraryTrackingResponse(rsp *http.Response) (*SetLibraryTrackingRes
 	return response, nil
 }
 
+// ParseGetLibraryMangaUpgradeResponse parses an HTTP response from a GetLibraryMangaUpgradeWithResponse call
+func ParseGetLibraryMangaUpgradeResponse(rsp *http.Response) (*GetLibraryMangaUpgradeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLibraryMangaUpgradeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpgradePlan
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetLibraryMangaZipResponse parses an HTTP response from a GetLibraryMangaZipWithResponse call
 func ParseGetLibraryMangaZipResponse(rsp *http.Response) (*GetLibraryMangaZipResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -23180,6 +23712,72 @@ func ParseEmptyTrashResponse(rsp *http.Response) (*EmptyTrashResponse, error) {
 	}
 
 	response := &EmptyTrashResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetLibraryUpgradeResponse parses an HTTP response from a GetLibraryUpgradeWithResponse call
+func ParseGetLibraryUpgradeResponse(rsp *http.Response) (*GetLibraryUpgradeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLibraryUpgradeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpgradePlan
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpgradeLibraryResponse parses an HTTP response from a UpgradeLibraryWithResponse call
+func ParseUpgradeLibraryResponse(rsp *http.Response) (*UpgradeLibraryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpgradeLibraryResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

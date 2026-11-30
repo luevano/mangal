@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 
 	"github.com/luevano/mangal/v5/core"
@@ -44,49 +43,62 @@ Chapters of a manga without a source can't get a provider manga: link one (libra
 watch add).`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		var req core.UpgradeReq
+		var manga int64
 		if len(args) == 1 {
 			id, err := parseMangaID(args[0])
 			if err != nil {
 				return err
 			}
-			req.Manga = id
+			manga = id
 		}
-		req.Apply = libraryUpgradeArgs.Apply
 		st := newStatus(cmd)
 		defer st.Done()
 		c, err := newServices(cmd)
 		if err != nil {
 			return err
 		}
-		plan, err := c.Library.Upgrade(changeCtx(cmd, st), req)
+		ctx := changeCtx(cmd, st)
+		export := libraryUpgradeArgs.JSON || libraryUpgradeArgs.Out != ""
+		plan, err := c.Library.Upgrade(ctx, manga, export || libraryUpgradeArgs.Chapters)
 		st.Clear()
 		if err != nil {
 			return err
 		}
-		if libraryUpgradeArgs.JSON || libraryUpgradeArgs.Out != "" {
+		if export {
 			data, err := json.MarshalIndent(plan, "", "  ")
 			if err != nil {
 				return err
 			}
 			if libraryUpgradeArgs.Out != "" {
-				return os.WriteFile(libraryUpgradeArgs.Out, append(data, '\n'), 0o644)
+				err = os.WriteFile(libraryUpgradeArgs.Out, append(data, '\n'), 0o644)
+			} else {
+				cmd.Println(string(data))
 			}
-			cmd.Println(string(data))
+			if err != nil || !libraryUpgradeArgs.Apply {
+				return err
+			}
+		} else {
+			printUpgrade(cmd, plan, manga)
+		}
+		if !libraryUpgradeArgs.Apply || len(plan.Kinds) == 0 {
 			return nil
 		}
-		printUpgrade(cmd, plan, req)
+		res, err := c.Changes.Apply(ctx, core.UpgradeReq{Manga: manga}, applyOpts(st))
+		st.Done()
+		undoHint(cmd, res.Snapshot, err)
+		if err != nil {
+			return err
+		}
+		if !export {
+			printResultLines(cmd, res.Lines)
+		}
 		return nil
 	},
 }
 
-func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, req core.UpgradeReq) {
-	verb := "would"
-	if req.Apply {
-		verb = "did"
-	}
+func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 	for _, k := range plan.Kinds {
-		cmd.Printf("%s: %s in %s (%s)\n", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters"), stringutil.Quantify(k.Mangas, "manga", "mangas"), verb)
+		cmd.Printf("%s: %s in %s\n", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters"), stringutil.Quantify(k.Mangas, "manga", "mangas"))
 	}
 	if plan.Unfillable != 0 {
 		cmd.Printf("no provider manga to give (no source): %s\n", stringutil.Quantify(plan.Unfillable, "chapter", "chapters"))
@@ -107,23 +119,17 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, req core.Upgrade
 				}
 				cmd.Printf("  %s  %s  (%s)\n", stringutil.FormatFloat32(ch.Chapter), strings.Join(gains, ", "), ch.Path)
 			}
-			if len(m.Unfillable) != 0 {
-				cmd.Printf("  no source: chapters %s\n", ranges(m.Unfillable))
+			if m.UnfillableRanges != "" {
+				cmd.Printf("  no source: chapters %s\n", m.UnfillableRanges)
 			}
 		}
-	case req.Manga != 0:
+	case manga != 0:
 		for _, m := range plan.Mangas {
-			byKind := map[string][]float32{}
-			for _, ch := range m.Chapters {
-				for _, c := range ch.Changes {
-					byKind[c.Kind] = append(byKind[c.Kind], ch.Chapter)
-				}
+			for _, k := range m.Kinds {
+				cmd.Printf("chapters %s: %s\n", k.Ranges, k.What)
 			}
-			for _, k := range plan.Kinds {
-				cmd.Printf("chapters %s: %s\n", ranges(byKind[k.Kind]), k.What)
-			}
-			if len(m.Unfillable) != 0 {
-				cmd.Printf("chapters %s: no source to give them a provider manga\n", ranges(m.Unfillable))
+			if m.UnfillableRanges != "" {
+				cmd.Printf("chapters %s: no source to give them a provider manga\n", m.UnfillableRanges)
 			}
 		}
 	default:
@@ -132,12 +138,9 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, req core.Upgrade
 				cmd.Printf("+ %d more\n", len(plan.Mangas)-i)
 				break
 			}
-			kinds := m.Kinds()
 			var parts []string
-			for _, k := range plan.Kinds {
-				if n := kinds[k.Kind]; n != 0 {
-					parts = append(parts, fmt.Sprintf("%s %d", k.Kind, n))
-				}
+			for _, k := range m.Kinds {
+				parts = append(parts, fmt.Sprintf("%s %d", k.Kind, k.Chapters))
 			}
 			if len(m.Unfillable) != 0 {
 				parts = append(parts, fmt.Sprintf("no source %d", len(m.Unfillable)))
@@ -145,28 +148,7 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, req core.Upgrade
 			cmd.Printf("%d  %s  %s\n", m.ID, m.Title, strings.Join(parts, ", "))
 		}
 	}
-	if !req.Apply && len(plan.Kinds) != 0 {
+	if !libraryUpgradeArgs.Apply && len(plan.Kinds) != 0 {
 		cmd.Println("\n--apply upgrades them")
 	}
-}
-
-// ranges are the chapter numbers as ranges of consecutive whole numbers: 1-198, 200.5.
-func ranges(numbers []float32) string {
-	numbers = slices.Clone(numbers)
-	slices.Sort(numbers)
-	numbers = slices.Compact(numbers)
-	var parts []string
-	for i := 0; i < len(numbers); {
-		j := i
-		for j+1 < len(numbers) && numbers[j+1] == numbers[j]+1 {
-			j++
-		}
-		part := stringutil.FormatFloat32(numbers[i])
-		if j > i {
-			part += "-" + stringutil.FormatFloat32(numbers[j])
-		}
-		parts = append(parts, part)
-		i = j + 1
-	}
-	return strings.Join(parts, ", ")
 }

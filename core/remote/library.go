@@ -387,7 +387,17 @@ func (b remoteBindings) OfManga(ctx context.Context, id int64) ([]storage.Bindin
 	return d.Bindings, err
 }
 
-// TODO: a server endpoint for the upgrade (plan and apply on the server's machine)
-func (l remoteLibrary) Upgrade(context.Context, core.UpgradeReq) (library.UpgradePlan, error) {
-	return library.UpgradePlan{}, unsupported("upgrading the chapters' metadata")
+func (l remoteLibrary) Upgrade(ctx context.Context, manga int64, chapters bool) (library.UpgradePlan, error) {
+	if manga != 0 {
+		r, err := l.c.API.GetLibraryMangaUpgradeWithResponse(ctx, manga)
+		if err != nil {
+			return library.UpgradePlan{}, fmt.Errorf("mangal serve: %w", err)
+		}
+		return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	}
+	r, err := l.c.API.GetLibraryUpgradeWithResponse(ctx, &apiv1.GetLibraryUpgradeParams{Chapters: opt(chapters)})
+	if err != nil {
+		return library.UpgradePlan{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
 }

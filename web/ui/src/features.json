@@ -201,6 +201,11 @@
     },
     {
       "name": "chapter metadata upgrade",
+      "api": [
+        "getLibraryUpgrade",
+        "getLibraryMangaUpgrade",
+        "upgradeLibrary"
+      ],
       "not_applicable": "the CLI for now (health points to it)"
     },
     {

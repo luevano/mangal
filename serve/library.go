@@ -406,6 +406,32 @@ func (a *API) ListDuplicates(ctx context.Context, _ apiv1.ListDuplicatesRequestO
 	return out, nil
 }
 
+// GetLibraryUpgrade implements apiv1.StrictServerInterface.
+func (a *API) GetLibraryUpgrade(ctx context.Context, request apiv1.GetLibraryUpgradeRequestObject) (apiv1.GetLibraryUpgradeResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := c.Library.Upgrade(ctx, 0, deref(request.Params.Chapters))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.GetLibraryUpgrade200JSONResponse(plan), nil
+}
+
+// GetLibraryMangaUpgrade implements apiv1.StrictServerInterface.
+func (a *API) GetLibraryMangaUpgrade(ctx context.Context, request apiv1.GetLibraryMangaUpgradeRequestObject) (apiv1.GetLibraryMangaUpgradeResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := c.Library.Upgrade(ctx, request.Id, true)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.GetLibraryMangaUpgrade200JSONResponse(plan), nil
+}
+
 // GetTrash implements apiv1.StrictServerInterface.
 func (a *API) GetTrash(ctx context.Context, _ apiv1.GetTrashRequestObject) (apiv1.GetTrashResponseObject, error) {
 	c, err := a.services(ctx)

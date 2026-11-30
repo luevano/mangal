@@ -4,9 +4,11 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/luevano/mangal/v5/storage"
+	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/afero"
 )
 
@@ -67,21 +69,54 @@ type ChapterUpgrade struct {
 // MangaUpgrade is a library manga's chapters to upgrade (only those), and the chapters
 // that can't be (Unfillable: no provider manga to give them, the manga has no source).
 type MangaUpgrade struct {
-	ID         int64            `json:"id"`
-	Title      string           `json:"title"`
-	Chapters   []ChapterUpgrade `json:"chapters"`
-	Unfillable []float32        `json:"unfillable,omitempty"`
+	ID    int64  `json:"id"`
+	Title string `json:"title"`
+	// Kinds are its chapters per kind, as ranges.
+	Kinds []KindRange `json:"kinds"`
+	// Chapters are nil in a summary (UpgradePlan.Summary).
+	Chapters         []ChapterUpgrade `json:"chapters,omitempty"`
+	Unfillable       []float32        `json:"unfillable,omitempty"`
+	UnfillableRanges string           `json:"unfillable_ranges,omitempty"`
 }
 
-// Kinds counts the manga's chapters per kind.
-func (m MangaUpgrade) Kinds() map[string]int {
-	out := map[string]int{}
+// KindRange is how many chapters of a manga a kind upgrades, which as ranges (1-198, 200.5).
+type KindRange struct {
+	Kind     string `json:"kind"`
+	What     string `json:"what"`
+	Chapters int    `json:"chapters"`
+	Ranges   string `json:"ranges"`
+}
+
+// kindChapters are the manga's chapter numbers per kind.
+func (m MangaUpgrade) kindChapters() map[string][]float32 {
+	out := map[string][]float32{}
 	for _, ch := range m.Chapters {
 		for _, c := range ch.Changes {
-			out[c.Kind]++
+			out[c.Kind] = append(out[c.Kind], ch.Chapter)
 		}
 	}
 	return out
+}
+
+// Ranges are the chapter numbers as ranges of consecutive whole numbers: 1-198, 200.5.
+func Ranges(numbers []float32) string {
+	numbers = slices.Clone(numbers)
+	slices.Sort(numbers)
+	numbers = slices.Compact(numbers)
+	var parts []string
+	for i := 0; i < len(numbers); {
+		j := i
+		for j+1 < len(numbers) && numbers[j+1] == numbers[j]+1 {
+			j++
+		}
+		part := stringutil.FormatFloat32(numbers[i])
+		if j > i {
+			part += "-" + stringutil.FormatFloat32(numbers[j])
+		}
+		parts = append(parts, part)
+		i = j + 1
+	}
+	return strings.Join(parts, ", ")
 }
 
 // KindCount is how many chapters of how many mangas a kind upgrades.
@@ -104,16 +139,34 @@ type UpgradePlan struct {
 	Unfillable int `json:"unfillable,omitempty"`
 }
 
+// Summary is the plan without each manga's chapters (their kinds' ranges stay).
+func (p UpgradePlan) Summary() UpgradePlan {
+	p.Mangas = slices.Clone(p.Mangas)
+	for i := range p.Mangas {
+		p.Mangas[i].Chapters = nil
+	}
+	return p
+}
+
+// ChapterCount is how many chapters the plan upgrades.
+func (p UpgradePlan) ChapterCount() int {
+	n := 0
+	for _, m := range p.Mangas {
+		n += len(m.Chapters)
+	}
+	return n
+}
+
 // PlanUpgrade is what the library mangas' chapters lack of the chapter metadata schema.
 func PlanUpgrade(lib storage.Library, mangas []storage.Manga) (UpgradePlan, error) {
-	plan := UpgradePlan{Schema: storage.ChapterSchema}
+	plan := UpgradePlan{Schema: storage.ChapterSchema, Kinds: []KindCount{}, Mangas: []MangaUpgrade{}}
 	counts := map[string]*KindCount{}
 	for _, m := range mangas {
 		downloads, err := lib.Downloads(m.ID)
 		if err != nil {
 			return plan, err
 		}
-		mu := MangaUpgrade{ID: m.ID, Title: m.Title}
+		mu := MangaUpgrade{ID: m.ID, Title: m.Title, Kinds: []KindRange{}}
 		for _, d := range downloads {
 			var changes []FieldChange
 			if d.Provider == "" || d.MangaID == "" {
@@ -142,13 +195,20 @@ func PlanUpgrade(lib storage.Library, mangas []storage.Manga) (UpgradePlan, erro
 			plan.UpToDate++
 			continue
 		}
-		for kind, n := range mu.Kinds() {
-			c := counts[kind]
-			if c == nil {
-				c = &KindCount{Kind: kind, What: UpgradeWhat(kind)}
-				counts[kind] = c
+		mu.UnfillableRanges = Ranges(mu.Unfillable)
+		byKind := mu.kindChapters()
+		for _, k := range upgradeKinds {
+			numbers := byKind[k.id]
+			if len(numbers) == 0 {
+				continue
 			}
-			c.Chapters += n
+			mu.Kinds = append(mu.Kinds, KindRange{Kind: k.id, What: UpgradeWhat(k.id), Chapters: len(numbers), Ranges: Ranges(numbers)})
+			c := counts[k.id]
+			if c == nil {
+				c = &KindCount{Kind: k.id, What: UpgradeWhat(k.id)}
+				counts[k.id] = c
+			}
+			c.Chapters += len(numbers)
 			c.Mangas++
 		}
 		plan.Mangas = append(plan.Mangas, mu)
@@ -165,11 +225,10 @@ func PlanUpgrade(lib storage.Library, mangas []storage.Manga) (UpgradePlan, erro
 }
 
 // ApplyUpgrade gives the planned chapters what they lack. Only the database changes (no
-// kind rewrites files yet): nothing needs undoing, a chapter keeps its writer.
+// kind rewrites files yet), a chapter keeps its writer.
 func ApplyUpgrade(fsys afero.Fs, lib storage.Library, plan UpgradePlan, onProgress func(Progress)) error {
 	for _, m := range plan.Mangas {
-		kinds := m.Kinds()
-		if kinds[UpgradeOrigin] > 0 {
+		if len(m.kindChapters()[UpgradeOrigin]) > 0 {
 			if err := lib.FillOrigins(m.ID); err != nil {
 				return err
 			}

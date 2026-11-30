@@ -49,9 +49,11 @@ type Library interface {
 	Duplicates(ctx context.Context) ([]library.Duplicate, error)
 	Scan(ctx context.Context, opts ScanOptions) (ScanReport, error)
 	ScanManga(ctx context.Context, id int64) (MangaScan, error)
-	// Upgrade plans (or applies) what the chapters of a library manga (0: of every one)
-	// lack of the chapter metadata schema (library.PlanUpgrade).
-	Upgrade(ctx context.Context, req UpgradeReq) (library.UpgradePlan, error)
+	// Upgrade is what the chapters of a library manga (0: of every one) lack of the
+	// chapter metadata schema (library.PlanUpgrade): every manga's chapters with
+	// chapters or a manga, else a summary (library.UpgradePlan.Summary). UpgradeReq
+	// applies it.
+	Upgrade(ctx context.Context, manga int64, chapters bool) (library.UpgradePlan, error)
 	CheckIDs(ctx context.Context) ([]library.IDCheck, error)
 	// SourceURL is the web page of the library manga's source: the recorded one, else
 	// (or with refresh) looked up on its provider and recorded.
@@ -233,31 +235,12 @@ func (l *localLibrary) Trash(context.Context) ([]library.TrashBatch, error) {
 	return library.Trash(l.core.env.FS, l.core.env.Root())
 }
 
-// UpgradeReq is a library upgrade: of a library manga (0: every one), planned or applied.
-type UpgradeReq struct {
-	Manga int64 `json:"manga,omitempty"`
-	Apply bool  `json:"apply,omitempty"`
-}
-
-func (l *localLibrary) Upgrade(ctx context.Context, req UpgradeReq) (library.UpgradePlan, error) {
-	var mangas []storage.Manga
-	if req.Manga != 0 {
-		m, err := l.core.manga(req.Manga)
-		if err != nil {
-			return library.UpgradePlan{}, err
-		}
-		mangas = []storage.Manga{m}
-	} else {
-		var err error
-		if mangas, err = l.lib().Mangas(); err != nil {
-			return library.UpgradePlan{}, err
-		}
-	}
-	plan, err := library.PlanUpgrade(l.lib(), mangas)
-	if err != nil || !req.Apply {
+func (l *localLibrary) Upgrade(_ context.Context, manga int64, chapters bool) (library.UpgradePlan, error) {
+	plan, err := l.core.planUpgrade(manga)
+	if err != nil || chapters || manga != 0 {
 		return plan, err
 	}
-	return plan, library.ApplyUpgrade(l.core.env.FS, l.lib(), plan, progressOf(ctx))
+	return plan.Summary(), nil
 }
 
 // ScanManga reconciles the library manga with its folder (a missing one is looked for

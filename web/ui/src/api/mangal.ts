@@ -957,6 +957,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the library's chapters lack of the chapter metadata schema
+         * @description By kind of change, and the mangas affected with their chapters per kind as ranges (mangal library upgrade). With chapters, every chapter's gains too (field, before, after): the export.
+         */
+        get: operations["getLibraryUpgrade"];
+        put?: never;
+        /**
+         * Upgrade the chapters of the library, or of a library manga
+         * @description Fills in what the chapters lack (mangal library upgrade --apply); only the database changes, undo restores its snapshot.
+         */
+        post: operations["upgradeLibrary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a library manga's chapters lack of the chapter metadata schema
+         * @description Its kinds of change with the chapters as ranges, and each chapter's gains (mangal library upgrade <id>).
+         */
+        get: operations["getLibraryMangaUpgrade"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/migrate": {
         parameters: {
             query?: never;
@@ -2789,6 +2833,61 @@ export interface components {
             force?: boolean;
             /** @description empty-trash for an irreversible plan, force-undo for a forced undo */
             confirm?: string;
+        };
+        UpgradeRequest: components["schemas"]["ApplyFields"] & {
+            /**
+             * Format: int64
+             * @description the library manga to upgrade, none for every one
+             */
+            manga?: number;
+        };
+        UpgradePlan: {
+            /** @description the chapter metadata schema the chapters are upgraded to */
+            schema: number;
+            kinds: {
+                /** @description origin, hash or pages */
+                kind: string;
+                what: string;
+                /** @description it rewrites the files */
+                file?: boolean;
+                chapters: number;
+                mangas: number;
+            }[];
+            mangas: components["schemas"]["MangaUpgrade"][];
+            /** @description the mangas with nothing to gain */
+            up_to_date: number;
+            /** @description the chapters that can't get a provider manga (their manga has no source) */
+            unfillable?: number;
+        };
+        MangaUpgrade: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            kinds: {
+                kind: string;
+                what: string;
+                chapters: number;
+                /** @description the chapters as ranges (1-198, 200.5) */
+                ranges: string;
+            }[];
+            /** @description none in the library-wide summary */
+            chapters?: {
+                path: string;
+                /** Format: float */
+                chapter: number;
+                /** @description the mangal that recorded it ("mangal 5.30.0", "mangal <5.30.0") */
+                writer?: string;
+                changes: {
+                    kind: string;
+                    field: string;
+                    file?: boolean;
+                    before: string;
+                    /** @description empty when it's read from the file on apply */
+                    after?: string;
+                }[];
+            }[];
+            unfillable?: number[];
+            unfillable_ranges?: string;
         };
         MergeRequest: components["schemas"]["ApplyFields"] & {
             /** Format: int64 */
@@ -4981,6 +5080,73 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getLibraryUpgrade: {
+        parameters: {
+            query?: {
+                /** @description every manga's chapters with what each gains */
+                chapters?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the upgrade plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradePlan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    upgradeLibrary: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UpgradeRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getLibraryMangaUpgrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the upgrade plan of the manga */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradePlan"];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };

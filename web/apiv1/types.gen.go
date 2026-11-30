@@ -1308,6 +1308,38 @@ type Manga struct {
 // MangaScan mangal's (core.MangaScan), not a stable API
 type MangaScan = core.MangaScan
 
+// MangaUpgrade defines model for MangaUpgrade.
+type MangaUpgrade struct {
+	// Chapters none in the library-wide summary
+	Chapters *[]struct {
+		Changes []struct {
+			// After empty when it's read from the file on apply
+			After  *string `json:"after,omitempty"`
+			Before string  `json:"before"`
+			Field  string  `json:"field"`
+			File   *bool   `json:"file,omitempty"`
+			Kind   string  `json:"kind"`
+		} `json:"changes"`
+		Chapter float32 `json:"chapter"`
+		Path    string  `json:"path"`
+
+		// Writer the mangal that recorded it ("mangal 5.30.0", "mangal <5.30.0")
+		Writer *string `json:"writer,omitempty"`
+	} `json:"chapters,omitempty"`
+	Id    int64 `json:"id"`
+	Kinds []struct {
+		Chapters int    `json:"chapters"`
+		Kind     string `json:"kind"`
+
+		// Ranges the chapters as ranges (1-198, 200.5)
+		Ranges string `json:"ranges"`
+		What   string `json:"what"`
+	} `json:"kinds"`
+	Title            string     `json:"title"`
+	Unfillable       *[]float32 `json:"unfillable,omitempty"`
+	UnfillableRanges *string    `json:"unfillable_ranges,omitempty"`
+}
+
 // MarkReadsRequest a library manga (library_manga), or a provider's manga (provider and manga_id)
 type MarkReadsRequest struct {
 	// Chapters the chapter selector, as mangal inline -c: numbers, ranges, @substr@, lists, new, unread ("-12" is every chapter up to 12)
@@ -1896,6 +1928,24 @@ type TrashBatch struct {
 	Size  int64  `json:"size"`
 }
 
+// UpgradePlan defines model for UpgradePlan.
+type UpgradePlan = library.UpgradePlan
+
+// UpgradeRequest defines model for UpgradeRequest.
+type UpgradeRequest struct {
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force *bool `json:"force,omitempty"`
+
+	// Manga the library manga to upgrade, none for every one
+	Manga *int64 `json:"manga,omitempty"`
+}
+
 // User defines model for User.
 type User struct {
 	// Admin has the admin permission (manages the users, tokens, settings)
@@ -2291,6 +2341,18 @@ type EmptyTrashParams struct {
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
 }
 
+// GetLibraryUpgradeParams defines parameters for GetLibraryUpgrade.
+type GetLibraryUpgradeParams struct {
+	// Chapters every manga's chapters with what each gains
+	Chapters *bool `form:"chapters,omitempty" json:"chapters,omitempty"`
+}
+
+// UpgradeLibraryParams defines parameters for UpgradeLibrary.
+type UpgradeLibraryParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // ListLogsParams defines parameters for ListLogs.
 type ListLogsParams struct {
 	// Since a time (RFC 3339) or a duration ago (30m, 7d)
@@ -2539,6 +2601,9 @@ type ScanLibraryJSONRequestBody = ScanRequest
 
 // EmptyTrashJSONRequestBody defines body for EmptyTrash for application/json ContentType.
 type EmptyTrashJSONRequestBody = ApplyFields
+
+// UpgradeLibraryJSONRequestBody defines body for UpgradeLibrary for application/json ContentType.
+type UpgradeLibraryJSONRequestBody = UpgradeRequest
 
 // LookupSourceURLsJSONRequestBody defines body for LookupSourceURLs for application/json ContentType.
 type LookupSourceURLsJSONRequestBody = SourceURLsRequest

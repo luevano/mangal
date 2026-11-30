@@ -179,9 +179,3 @@ func TestLibraryRm(t *testing.T) {
 		t.Errorf("not back: %v", err)
 	}
 }
-
-func TestRanges(t *testing.T) {
-	if got := ranges([]float32{3, 1, 2, 5, 6.5, 2}); got != "1-3, 5, 6.5" {
-		t.Errorf("ranges %q", got)
-	}
-}

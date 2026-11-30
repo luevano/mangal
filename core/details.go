@@ -33,6 +33,7 @@ var detailTypes = map[Kind][2]reflect.Type{
 	KindHealthFix:   {reflect.TypeFor[health.FixResult](), reflect.TypeFor[health.FixResult]()},
 	KindDismissPick: {reflect.TypeFor[storage.LinkPick]()},
 	KindRetitle:     {reflect.TypeFor[RetitleDetail](), reflect.TypeFor[int]()},
+	KindUpgrade:     {reflect.TypeFor[library.UpgradePlan](), reflect.TypeFor[int]()},
 }
 
 // decodeDetail is the kind's detail (plan 0, result 1) in raw, nil when there's none.

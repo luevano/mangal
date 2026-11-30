@@ -1179,6 +1179,67 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/upgrade:
+    get:
+      summary: What the library's chapters lack of the chapter metadata schema
+      description: >-
+        By kind of change, and the mangas affected with their chapters per kind as ranges (mangal
+        library upgrade). With chapters, every chapter's gains too (field, before, after): the export.
+      operationId: getLibraryUpgrade
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - name: chapters
+          in: query
+          description: every manga's chapters with what each gains
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: the upgrade plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpgradePlan'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      summary: Upgrade the chapters of the library, or of a library manga
+      description: Fills in what the chapters lack (mangal library upgrade --apply); only the database changes, undo restores its snapshot.
+      operationId: upgradeLibrary
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpgradeRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/upgrade:
+    get:
+      summary: What a library manga's chapters lack of the chapter metadata schema
+      description: Its kinds of change with the chapters as ranges, and each chapter's gains (mangal library upgrade <id>).
+      operationId: getLibraryMangaUpgrade
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      responses:
+        '200':
+          description: the upgrade plan of the manga
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpgradePlan'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/migrate:
     post:
       summary: Migrate the library's old provider ids
@@ -4072,6 +4133,116 @@ components:
         confirm:
           type: string
           description: empty-trash for an irreversible plan, force-undo for a forced undo
+    UpgradeRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          properties:
+            manga:
+              type: integer
+              format: int64
+              description: the library manga to upgrade, none for every one
+    UpgradePlan:
+      type: object
+      x-go-type: library.UpgradePlan
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/library
+      required: [schema, kinds, mangas, up_to_date]
+      properties:
+        schema:
+          type: integer
+          description: the chapter metadata schema the chapters are upgraded to
+        kinds:
+          type: array
+          items:
+            type: object
+            required: [kind, what, chapters, mangas]
+            properties:
+              kind:
+                type: string
+                description: origin, hash or pages
+              what:
+                type: string
+              file:
+                type: boolean
+                description: it rewrites the files
+              chapters:
+                type: integer
+              mangas:
+                type: integer
+        mangas:
+          type: array
+          items:
+            $ref: '#/components/schemas/MangaUpgrade'
+        up_to_date:
+          type: integer
+          description: the mangas with nothing to gain
+        unfillable:
+          type: integer
+          description: the chapters that can't get a provider manga (their manga has no source)
+    MangaUpgrade:
+      type: object
+      required: [id, title, kinds]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        kinds:
+          type: array
+          items:
+            type: object
+            required: [kind, what, chapters, ranges]
+            properties:
+              kind:
+                type: string
+              what:
+                type: string
+              chapters:
+                type: integer
+              ranges:
+                type: string
+                description: the chapters as ranges (1-198, 200.5)
+        chapters:
+          type: array
+          description: none in the library-wide summary
+          items:
+            type: object
+            required: [path, chapter, changes]
+            properties:
+              path:
+                type: string
+              chapter:
+                type: number
+                format: float
+              writer:
+                type: string
+                description: the mangal that recorded it ("mangal 5.30.0", "mangal <5.30.0")
+              changes:
+                type: array
+                items:
+                  type: object
+                  required: [kind, field, before]
+                  properties:
+                    kind:
+                      type: string
+                    field:
+                      type: string
+                    file:
+                      type: boolean
+                    before:
+                      type: string
+                    after:
+                      type: string
+                      description: empty when it's read from the file on apply
+        unfillable:
+          type: array
+          items:
+            type: number
+            format: float
+        unfillable_ranges:
+          type: string
     MergeRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'
