@@ -17,6 +17,7 @@ import MetaIDs from '@/components/MetaIDs.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { openLookedUp } from '@/composables/openLookedUp'
+import { markReads, marked, numbers } from '@/composables/markReads'
 import { date, num, sourceNames } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
@@ -75,16 +76,32 @@ crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: manga.valu
 const sorted = computed(() =>
   [...(chapters.data.value ?? [])].sort((a, b) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter)
 )
-// the chapter after the last one read, else the first
 const pager = usePager(sorted, 100)
-const next = computed<LibraryChapter | undefined>(() => {
-  const list = sorted.value
-  let last = -1
-  list.forEach((c, i) => {
-    if (c.reads > 0) last = i
-  })
-  return list[last + 1] ?? list[0]
-})
+// continue: the first chapter above the highest read (the server's), none when all are read
+const next = computed<LibraryChapter | undefined>(() => sorted.value.find((c) => c.next))
+
+// read marks: of the selected chapters, a row's, or up to a row's ("-12")
+const canMark = computed(() => st.allows('POST /v1/history/mark'))
+const selected = ref(new Set<string>())
+const allSelected = computed(() => sorted.value.length > 0 && sorted.value.every((c) => selected.value.has(c.download.path)))
+function toggle(c: LibraryChapter) {
+  const s = new Set(selected.value)
+  if (!s.delete(c.download.path)) s.add(c.download.path)
+  selected.value = s
+}
+function toggleAll() {
+  selected.value = allSelected.value ? new Set() : new Set(sorted.value.map((c) => c.download.path))
+}
+// trackingKey reloads the tracking panel: a mark read counts there
+const trackingKey = ref(0)
+async function markChapters(sel: string, unread = false) {
+  if (await action.run(() => markReads({ library_manga: id.value }, sel, unread), (r) => marked(r, unread))) {
+    selected.value = new Set()
+    chapters.load()
+    trackingKey.value++
+  }
+}
+const markSelected = (unread: boolean) => markChapters(numbers(sorted.value.filter((c) => selected.value.has(c.download.path)).map((c) => c.download.chapter)), unread)
 
 function read(c: LibraryChapter) {
   router.push({ name: 'read-library', params: { id: id.value }, query: { path: c.download.path } })
@@ -207,7 +224,9 @@ function watchSource(provider: string, mangaID: string) {
           <MetaIDs :ids="manga.metadata_ids" />
         </div>
         <div class="d-flex flex-wrap gap-2">
-          <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" @click="read(next)"><i class="bi bi-book" /> Read {{ num(next.download.chapter) }}</button>
+          <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" title="The first chapter above the highest read" @click="read(next)">
+            <i class="bi bi-book" /> Continue: chapter {{ num(next.download.chapter) }}<span v-if="next.download.chapter_title"> ({{ next.download.chapter_title }})</span>
+          </button>
           <button v-if="st.allows('POST /v1/library/links')" class="btn btn-sm btn-outline-primary" @click="openLinks">Links</button>
           <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
           <button v-if="st.allows('POST /v1/library/move')" class="btn btn-sm btn-outline-primary" @click="moveOpen = true">Move</button>
@@ -225,10 +244,19 @@ function watchSource(provider: string, mangaID: string) {
     <div class="row g-3">
       <div class="col-12 col-xl-8">
         <h6>Chapters</h6>
+        <div v-if="selected.size" class="d-flex flex-wrap align-items-center gap-2 mb-2" data-test="selection-bar">
+          <span class="small">{{ selected.size }} selected:</span>
+          <button class="btn btn-sm btn-outline-primary py-0" :disabled="action.busy.value" data-test="mark-selected-read" @click="markSelected(false)"><i class="bi bi-check2-circle me-1" />Mark read</button>
+          <button class="btn btn-sm btn-outline-secondary py-0" :disabled="action.busy.value" data-test="mark-selected-unread" @click="markSelected(true)"><i class="bi bi-eye-slash me-1" />Mark unread</button>
+          <button class="btn btn-sm btn-link py-0" @click="selected = new Set()">Unselect</button>
+        </div>
         <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!sorted.length" empty-text="No chapters downloaded." />
         <table v-if="sorted.length" class="table table-sm table-hover" data-test="chapters-table">
           <thead>
             <tr>
+              <th v-if="canMark" style="width: 2rem">
+                <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" />
+              </th>
               <th>#</th>
               <th>Title</th>
               <th class="d-none d-md-table-cell">Provider</th>
@@ -239,7 +267,8 @@ function watchSource(provider: string, mangaID: string) {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="c in pager.items.value" :key="c.download.path">
+            <tr v-for="c in pager.items.value" :key="c.download.path" :class="{ 'table-active': selected.has(c.download.path) }">
+              <td v-if="canMark"><input class="form-check-input" type="checkbox" data-test="select-chapter" :checked="selected.has(c.download.path)" @change="toggle(c)" /></td>
               <td>{{ num(c.download.chapter) }}<span v-if="c.download.volume" class="text-secondary small"> v{{ num(c.download.volume) }}</span></td>
               <td><a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a></td>
               <td class="d-none d-md-table-cell small">{{ c.download.provider }}</td>
@@ -250,6 +279,12 @@ function watchSource(provider: string, mangaID: string) {
               </td>
               <td class="text-end text-nowrap">
                 <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" @click="read(c)"><i class="bi bi-book" /></button>
+                <template v-if="canMark">
+                  <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(String(c.download.chapter), !!c.reads)">
+                    <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
+                  </button>
+                  <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${c.download.chapter}`)"><i class="bi bi-check2-all" /></button>
+                </template>
                 <a class="btn btn-sm btn-link py-0" title="Download the file" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
                 <button v-if="st.allows('POST /v1/library/delete')" class="btn btn-sm btn-link text-danger py-0" title="Delete" @click="deleteChapter(c)"><i class="bi bi-trash" /></button>
               </td>
@@ -303,7 +338,7 @@ function watchSource(provider: string, mangaID: string) {
         </ul>
         <template v-if="st.allows('GET /v1/library/mangas/{id}/tracking')">
           <h6 class="mt-3">Tracking</h6>
-          <TrackingPanel :manga="manga.id" />
+          <TrackingPanel :key="trackingKey" :manga="manga.id" @marked="chapters.load()" />
         </template>
       </div>
     </div>

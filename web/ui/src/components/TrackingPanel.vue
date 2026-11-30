@@ -6,12 +6,17 @@ import SiteIcon from '@/components/SiteIcon.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import LoadState from '@/components/LoadState.vue'
+import { markReads, marked } from '@/composables/markReads'
+import { useStatus } from '@/stores/status'
 
 // a manga's tracking: per tracker on/off, the start date and the chapters read (the read
 // history's suggestion when it's not tracked yet); reads sync only where it's on. A library
 // manga (manga), or a provider's manga (provider, mangaId): its library manga's when the
 // library has it, else its own until it joins the library.
 const props = defineProps<{ manga?: number; provider?: string; mangaId?: string }>()
+// marked: chapters were marked read here (the tracker's count applied)
+const emit = defineEmits<{ marked: [] }>()
+const st = useStatus()
 const codes: Record<string, string> = { anilist: 'al', kitsu: 'kt', myanimelist: 'mal' }
 const action = useAction()
 // remote asks the trackers what they have (a request each), on demand
@@ -81,6 +86,19 @@ async function save(t: Tracking) {
   list.load()
 }
 
+// ahead is the tracker's chapters read when it has more than the read history, else 0
+const ahead = (t: Tracking) => (t.remote?.found && t.remote.progress > t.suggestion ? t.remote.progress : 0)
+
+// markAhead marks every chapter up to the tracker's count read here, not sent back (it has them)
+async function markAhead(t: Tracking) {
+  const n = ahead(t)
+  const target = byProvider.value ? { provider: props.provider!, manga_id: props.mangaId! } : { library_manga: props.manga! }
+  if (await action.run(() => markReads(target, `-${n}`, false, false), (r) => marked(r))) {
+    list.load()
+    emit('marked')
+  }
+}
+
 async function sendNow() {
   await action.run(
     () =>
@@ -123,6 +141,16 @@ async function sendNow() {
         </div>
         <div v-if="t.remote_error" class="text-secondary" data-test="tracking-there">There: {{ t.remote_error }}</div>
         <div v-else-if="t.remote" class="text-secondary" data-test="tracking-there">{{ there(t.remote) }}</div>
+        <button
+          v-if="ahead(t) && st.allows('POST /v1/history/mark')"
+          class="btn btn-sm btn-outline-primary py-0 mt-1"
+          :disabled="action.busy.value"
+          data-test="tracking-mark-ahead"
+          :title="`${t.name} has ${ahead(t)} read, the read history ${t.suggestion}: every chapter up to ${ahead(t)} read here`"
+          @click="markAhead(t)"
+        >
+          <i class="bi bi-check2-all me-1" />Mark 1–{{ ahead(t) }} read
+        </button>
         <div v-if="form[t.tracker]?.on" class="row g-2 mt-1">
           <div class="col-6">
             <label class="form-label mb-0" :for="`started-${t.tracker}`">Started</label>

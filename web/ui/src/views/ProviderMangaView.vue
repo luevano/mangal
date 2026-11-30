@@ -16,6 +16,7 @@ import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { num, sourceNames } from '@/composables/format'
+import { markReads, marked, numbers } from '@/composables/markReads'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -62,6 +63,27 @@ function toggle(c: ProviderChapter) {
   else s.add(key(c))
   selected.value = s
 }
+const available = computed(() => (chapters.data.value ?? []).filter((c) => !c.unavailable))
+const allSelected = computed(() => available.value.length > 0 && available.value.every((c) => selected.value.has(key(c))))
+function toggleAll() {
+  selected.value = allSelected.value ? new Set() : new Set(available.value.map(key))
+}
+// continue: the first chapter above the highest read (the server's), none when all are read
+const next = computed(() => chapters.data.value?.find((c) => c.next))
+
+// read marks: of the selected chapters, a row's, or up to a row's ("-12")
+const canMark = computed(() => st.allows('POST /v1/history/mark'))
+const canSelect = computed(() => canMark.value || st.allows('POST /v1/downloads'))
+const trackingKey = ref(0)
+async function markChapters(sel: string, unread = false) {
+  if (await action.run(() => markReads({ provider: provider.value, manga_id: mangaID.value }, sel, unread), (r) => marked(r, unread))) {
+    selected.value = new Set()
+    chapters.load()
+    trackingKey.value++
+  }
+}
+const markSelected = (unread: boolean) => markChapters(numbers((chapters.data.value ?? []).filter((c) => selected.value.has(key(c))).map((c) => c.number)), unread)
+
 // selectMissing skips the unavailable chapters, saying how many when there are any.
 function selectMissing() {
   const missing = (chapters.data.value ?? []).filter((c) => !c.downloaded)
@@ -182,6 +204,9 @@ function unbind(b: Binding) {
           <RouterLink v-if="pm.data.value.watch" class="btn btn-sm btn-outline-secondary" :to="{ name: 'watch', params: { id: pm.data.value.watch } }">Watched</RouterLink>
           <button v-else-if="st.allows('POST /v1/watches')" class="btn btn-sm btn-outline-primary" @click="watchIt">Watch</button>
           <button v-if="st.allows('PUT /v1/bindings')" class="btn btn-sm btn-outline-primary" data-test="bind" @click="openBind()">Bind</button>
+          <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" title="The first chapter above the highest read" @click="read(next)">
+            <i class="bi bi-book" /> Continue: chapter {{ num(next.number) }}<span v-if="next.title"> ({{ next.title }})</span>
+          </button>
         </div>
         <div class="d-flex flex-wrap gap-1">
           <span v-for="b in pm.data.value.bindings" :key="b.source" class="badge text-bg-secondary">
@@ -193,7 +218,7 @@ function unbind(b: Binding) {
         <template v-if="st.allows('GET /v1/providers/{provider}/tracking')">
           <h6 class="mt-3">Tracking</h6>
           <!-- the ids come from the bindings: a new one reloads it -->
-          <TrackingPanel :key="pm.data.value.bindings.map((b) => b.source + b.id).join()" :provider="provider" :manga-id="mangaID" />
+          <TrackingPanel :key="pm.data.value.bindings.map((b) => b.source + b.id).join() + trackingKey" :provider="provider" :manga-id="mangaID" @marked="chapters.load()" />
         </template>
       </div>
     </div>
@@ -207,12 +232,28 @@ function unbind(b: Binding) {
         <button class="btn btn-sm btn-primary" :disabled="!selected.size || action.busy.value" data-test="download-selected" @click="download(selectorRanges())">Download {{ selected.size || '' }}</button>
       </template>
     </div>
+    <div v-if="selected.size && canMark" class="d-flex flex-wrap align-items-center gap-2 mb-2" data-test="selection-bar">
+      <span class="small">{{ selected.size }} selected:</span>
+      <button class="btn btn-sm btn-outline-primary py-0" :disabled="action.busy.value" data-test="mark-selected-read" @click="markSelected(false)"><i class="bi bi-check2-circle me-1" />Mark read</button>
+      <button class="btn btn-sm btn-outline-secondary py-0" :disabled="action.busy.value" data-test="mark-selected-unread" @click="markSelected(true)"><i class="bi bi-eye-slash me-1" />Mark unread</button>
+    </div>
     <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="chapters.data.value && !chapters.data.value.length" empty-text="No chapters. Unavailable ones (external, licensed, 0 pages) are hidden unless providers.filter.show_unavailable_chapters is on." />
     <table v-if="chapters.data.value?.length" class="table table-sm table-hover" data-test="provider-chapters">
-      <thead><tr><th style="width: 2rem"></th><th>#</th><th>Title</th><th>Vol</th><th></th><th></th></tr></thead>
+      <thead>
+        <tr>
+          <th style="width: 2rem">
+            <input v-if="canSelect" class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" />
+          </th>
+          <th>#</th>
+          <th>Title</th>
+          <th>Vol</th>
+          <th></th>
+          <th></th>
+        </tr>
+      </thead>
       <tbody>
         <tr v-for="c in pager.items.value" :key="key(c)" :class="{ 'table-active': selected.has(key(c)), 'text-secondary': c.unavailable }">
-          <td><input v-if="st.allows('POST /v1/downloads')" class="form-check-input" type="checkbox" :checked="selected.has(key(c))" :disabled="!!c.unavailable" @change="toggle(c)" /></td>
+          <td><input v-if="canSelect" class="form-check-input" type="checkbox" data-test="select-chapter" :checked="selected.has(key(c))" :disabled="!!c.unavailable" @change="toggle(c)" /></td>
           <td>{{ num(c.number) }}</td>
           <td v-if="c.unavailable" data-test="unavailable" :title="`Chapter unavailable: ${c.unavailable}`">{{ c.title }} [{{ c.unavailable }}]</td>
           <td v-else><a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.title }}</a></td>
@@ -224,6 +265,12 @@ function unbind(b: Binding) {
           <td class="text-end text-nowrap">
             <button v-if="!c.unavailable" class="btn btn-sm btn-link py-0" :title="c.downloaded ? 'Read (downloaded)' : 'Read online'" data-test="read-online" @click="read(c)"><i class="bi bi-book" /></button>
             <button v-if="!c.downloaded && !c.unavailable && st.allows('POST /v1/downloads')" class="btn btn-sm btn-link py-0" title="Download" @click="download([num(c.number)])"><i class="bi bi-download" /></button>
+            <template v-if="canMark">
+              <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(String(c.number), !!c.reads)">
+                <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
+              </button>
+              <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.number)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${c.number}`)"><i class="bi bi-check2-all" /></button>
+            </template>
           </td>
         </tr>
       </tbody>

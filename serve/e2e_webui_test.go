@@ -131,6 +131,20 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustElementR(".modal-footer button", "Cancel").MustClick()
 
+	// read marks: every chapter ticked and marked unread, continue at the first; marked read
+	// up to it, nothing to continue
+	step().MustElement("[data-test=select-all]").MustClick()
+	step().MustElementR("[data-test=selection-bar]", "1 selected")
+	step().MustElement("[data-test=mark-selected-unread]").MustClick()
+	step().MustElementR(".toast", "Marked [01] chapters? unread")
+	step().MustElementR("[data-test=read-next]", "Continue: chapter 1 \\(Chapter 1\\)")
+	step().MustElement("[data-test=mark-up-to]").MustClick()
+	step().MustElementR(".toast", "Marked 1 chapter read")
+	step().MustElement("[data-test=chapters-table] .bi-eye-slash")
+	if has, _, _ := page.Has("[data-test=read-next]"); has {
+		t.Error("every chapter read, still a Continue button")
+	}
+
 	// tracking: on for a library manga and for a provider's manga outside the library, pending
 	// while nobody's logged into the tracker
 	step().MustElement("[data-test=tracking-anilist]").MustElementR("div", "id 30002")
@@ -154,6 +168,19 @@ func TestWebUI(t *testing.T) {
 	if n := len(page.MustElements("[data-test=tracking-there]")); n != 0 {
 		t.Errorf("%d trackers asked, nobody's logged in", n)
 	}
+
+	// a provider's manga: chapter 1 ticked and marked read, continue at 2; both marked unread
+	step().MustElementR("[data-test=read-next]", "Continue: chapter 1")
+	step().MustElement("[data-test=provider-chapters] [data-test=select-chapter]").MustClick()
+	step().MustElementR("[data-test=selection-bar]", "1 selected")
+	step().MustElement("[data-test=mark-selected-read]").MustClick()
+	step().MustElementR(".toast", "Marked 1 chapter read")
+	step().MustElementR("[data-test=read-next]", "Continue: chapter 2")
+	step().MustElement("[data-test=select-all]").MustClick()
+	step().MustElementR("[data-test=selection-bar]", "2 selected")
+	step().MustElement("[data-test=mark-selected-unread]").MustClick()
+	step().MustElementR(".toast", "Marked 1 chapter unread")
+	step().MustElementR("[data-test=read-next]", "Continue: chapter 1")
 
 	// merge the duplicates through the plan dialog, then undo it
 	step().MustNavigate(s.URL + "/#/library/duplicates")
@@ -247,6 +274,8 @@ func newE2EServer(t *testing.T) *testServer {
 			Loaders:    func() ([]libmangal.ProviderLoader, error) { return nil, nil },
 			Watches:    func(context.Context) (watch.Manager, error) { return m, nil },
 			Metadata:   func(context.Context, []metadata.ID) (metadata.Metadata, error) { return nil, nil },
+			// the provider manga page's marks
+			ProviderChapters: readerChapters,
 		})
 	}
 	browser, err := web.NewBrowser(io.Discard)

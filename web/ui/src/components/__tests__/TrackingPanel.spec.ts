@@ -95,4 +95,37 @@ describe('TrackingPanel', () => {
     await flushPromises()
     expect(urls[2]).toBe('POST http://localhost/api/v1/providers/mango-x/tracking/sync?manga_id=m%201')
   })
+
+  it('a tracker ahead of the read history: mark the chapters up to it read, not sent back', async () => {
+    setActivePinia(createPinia())
+    const posts: { url: string; body: unknown }[] = []
+    vi.stubGlobal('fetch', async (input: Request) => {
+      if (input.method === 'POST') {
+        posts.push({ url: input.url, body: await input.json() })
+        return Response.json({ chapters: 14, changed: 2, synced: [] })
+      }
+      return Response.json([{ tracker: 'anilist', name: 'AniList', enabled: true, account: 'david', id: '19', tracked: true, progress: 12, suggestion: 12, remote: { found: true, progress: 14 } }])
+    })
+    const NativeRequest = globalThis.Request
+    vi.stubGlobal(
+      'Request',
+      class extends NativeRequest {
+        constructor(input: RequestInfo | URL, init?: RequestInit) {
+          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        }
+      }
+    )
+    vi.resetModules()
+    const { useStatus } = await import('@/stores/status')
+    useStatus().me = { name: 'david', kind: 'user', scopes: ['read', 'progress'], admin: false, hide_unavailable: true }
+    const { default: TrackingPanel } = await import('../TrackingPanel.vue')
+    const w = mount(TrackingPanel, { props: { manga: 4 } })
+    await flushPromises()
+    const button = w.find('[data-test=tracking-mark-ahead]')
+    expect(button.text()).toBe('Mark 1–14 read')
+    await button.trigger('click')
+    await flushPromises()
+    expect(posts).toEqual([{ url: 'http://localhost/api/v1/history/mark', body: { library_manga: 4, chapters: '-14', unread: false, sync: false } }])
+    expect(w.emitted('marked')).toHaveLength(1)
+  })
 })
