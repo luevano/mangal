@@ -26,7 +26,7 @@ const table = useTable(data, {
   kind: { sort: (o) => o.kind, filter: (o) => o.kind },
   summary: { sort: (o) => o.summary },
   when: { sort: (o) => o.started }
-})
+}, '', false, '-id')
 const pager = usePager(table.rows, 100)
 
 function undo(o: Op) {

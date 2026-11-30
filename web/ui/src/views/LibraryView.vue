@@ -69,7 +69,8 @@ const table: Table<LibraryManga> = useTable(
     sources: { filter: (m) => m.sources?.map((s) => s.provider), label: providerName, all: () => data.value?.providers }
   },
   '',
-  true
+  true,
+  'title'
 )
 type LibrarySort = NonNullable<operations['listLibraryMangas']['parameters']['query']>['sort']
 const params = computed(() => {

@@ -30,7 +30,7 @@ const table = useTable(computed(() => recent.data.value?.downloads), {
   provider: { sort: (d) => d.provider, filter: (d) => d.provider },
   format: { sort: (d) => d.format, filter: (d) => d.format },
   when: { sort: (d) => d.downloaded }
-})
+}, '', false, '-when')
 
 const statusClass: Record<string, string> = { running: 'text-bg-info', waiting: 'text-bg-info', queued: 'text-bg-secondary', done: 'text-bg-success', failed: 'text-bg-danger', cancelled: 'text-bg-dark' }
 

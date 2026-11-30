@@ -34,7 +34,8 @@ const table: Table<Read> = useTable(
     last: { sort: (r) => r.last }
   },
   '',
-  true
+  true,
+  '-last'
 )
 type HistorySort = NonNullable<operations['listHistory']['parameters']['query']>['sort']
 const params = computed(() => ({ limit: pageSize, offset: offset.value, sort: table.server.value.sort as HistorySort, hide_provider: table.server.value.hide.provider }))

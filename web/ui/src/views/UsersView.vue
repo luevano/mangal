@@ -30,7 +30,9 @@ const userTable = useTable(
     role: { sort: (u) => u.role, filter: (u) => u.role },
     login: { sort: (u) => u.last_login }
   },
-  'users.'
+  'users.',
+  false,
+  'name'
 )
 const tokenTable = useTable(
   tokens.data,
@@ -40,7 +42,9 @@ const tokenTable = useTable(
     made: { sort: (t) => t.created },
     used: { sort: (t) => t.last_used }
   },
-  'tokens.'
+  'tokens.',
+  false,
+  'name'
 )
 const admins = computed(() => (users.data.value ?? []).filter((u) => u.admin).length)
 

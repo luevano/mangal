@@ -46,7 +46,7 @@ const table = useTable(shown, {
   last: { sort: (w) => w.last_downloaded },
   checked: { sort: (w) => w.last_checked },
   next: { sort: (w) => w.next_check }
-})
+}, '', false, 'title')
 const pager = usePager(table.rows, 100)
 
 function setEnabled(w: Watch, enabled: boolean) {

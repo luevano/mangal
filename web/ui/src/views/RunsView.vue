@@ -22,7 +22,7 @@ const table = useTable(data, {
   watches: { sort: (r) => r.watches },
   new: { sort: (r) => r.new_chapters },
   errors: { sort: (r) => r.errors }
-})
+}, '', false, '-started')
 const pager = usePager(table.rows, 100)
 </script>
 

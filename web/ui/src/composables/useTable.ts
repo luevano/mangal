@@ -53,16 +53,18 @@ function valuesOf<T>(c: Column<T>, r: T): string[] {
 // values of its columns (a checkbox per value present, Excel's way), in the browser; the state
 // is in the route's query (sort=-col, hide.col=value per hidden value; a prefix tells two tables
 // apart), so a reload or a shared link keeps it. With server, the server sorts and filters (the
-// view sends server's params): the rows are the list as it is.
-export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Column<T>>, prefix = '', server = false): Table<T> {
+// view sends server's params): the rows are the list as it is. defaultSort (col, -col for
+// descending) is the order without a sort in the query, shown like a chosen one.
+export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Column<T>>, prefix = '', server = false, defaultSort = ''): Table<T> {
   const route = useRoute()
   const router = useRouter()
   const sortKey = `${prefix}sort`
   const hideKey = (col: string) => `${prefix}hide.${col}`
 
   const sorted = computed(() => {
-    const s = route.query[sortKey]
-    if (typeof s !== 'string' || !s) return undefined
+    const q = route.query[sortKey]
+    const s = typeof q === 'string' && q ? q : defaultSort
+    if (!s) return undefined
     const desc = s.startsWith('-')
     const col = desc ? s.slice(1) : s
     return cols[col]?.sort ? { col, desc } : undefined

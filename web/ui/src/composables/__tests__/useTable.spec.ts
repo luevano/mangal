@@ -55,6 +55,16 @@ describe('useTable', () => {
     expect(compare(2, 10)).toBeLessThan(0)
   })
 
+  it('shows the default order as sorted, and a click on its column inverts it', () => {
+    route.query = {}
+    const t = useTable(list, { title: { sort: (w) => w.title } }, '', false, '-title')
+    expect(t.sorted.value).toEqual({ col: 'title', desc: true })
+    expect(t.rows.value.map((w) => w.title)).toEqual(['b 10', 'b 9', 'A'])
+    t.toggleSort('title')
+    expect(route.query.sort).toBe('title')
+    expect(t.rows.value.map((w) => w.title)).toEqual(['A', 'b 9', 'b 10'])
+  })
+
   it('filters by the values ticked, kept in the query, with every other filter', () => {
     route.query = { other: 'x' }
     const t = table('w.')
