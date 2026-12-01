@@ -100,7 +100,7 @@ type Watch struct {
 	// when unknown.
 	Status string `json:"status,omitempty"`
 	// Hold is its hold mark (storage.HoldHiatus, HoldEnded): its library manga's, else its
-	// own; empty when it isn't on hold. A watch on hold is paused.
+	// own (storage.FoldHold); empty when it isn't on hold. A watch on hold is paused.
 	Hold string `json:"hold,omitempty"`
 }
 
@@ -699,7 +699,8 @@ func (s *Service) completeWith(w storage.Watch, since time.Time, view libraryVie
 	full.Hold = w.Hold
 	for _, m := range view.mangas {
 		if m.ID == libraryManga {
-			// a stored link has no hold of its own (folded), one only shown has until its next check
+			// the manga's applies: a stored link has none of its own unless it differs (health
+			// W16), one only shown keeps its own until its next check
 			full.Status, full.Hold = m.Status, storage.FoldHold(m.Hold, w.Hold)
 		}
 	}

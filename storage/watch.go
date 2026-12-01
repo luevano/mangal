@@ -66,7 +66,8 @@ type Watch struct {
 	// wrong. A check that finds the manga keeps it.
 	RelinkKind string `json:"relink_kind,omitempty"`
 	// Hold is the watch's own hold mark (HoldHiatus, HoldEnded), for a watch without a
-	// library manga: one with a library manga has the manga's (watch.Watch.Hold).
+	// library manga: one with a library manga has the manga's (watch.Watch.Hold), its own
+	// only stays when it differs from the manga's (HoldConflict).
 	Hold string `json:"own_hold,omitempty"`
 	// Coverage is what its last check found missing on the provider (the library has
 	// chapters the provider doesn't, see watch.Coverage), "" when nothing was.

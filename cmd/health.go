@@ -50,7 +50,8 @@ their source (W12, --network), manga ids of a provider's old site (W13: the down
 chapter URLs are all on it, e.g. MangaSee slugs on Weeb Central), not on hold but on
 hiatus or ended on AniList (W14: "mangal watch hold"), the provider missing the library's
 chapters (W15: its last check found it; --network, the unwatched mangas' providers too;
-see watch.coverage_min).
+see watch.coverage_min), a hold of its own other than its library manga's (W16: the
+manga's applies meanwhile, "mangal library hold" either one).
 Gaps: chapters missing between the first and last downloaded (G1, whole numbers only, not
 up to a watch's --from or in its skip list), which of them the provider has (G2,
 --network), chapters to retry (G3).

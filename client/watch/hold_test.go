@@ -270,6 +270,25 @@ func TestHoldWithoutLibraryManga(t *testing.T) {
 	if res.Manga != 0 || res.Watches[0].Hold != storage.HoldEnded || res.Watches[0].Watch.Hold != storage.HoldEnded {
 		t.Errorf("own hold %+v", res)
 	}
+	// in a library manga with another hold (joining didn't decide): the manga's applies
+	e.own(t, "p", m, 1)
+	joined, _, _ := e.svc.Library.MangaBySource("p", "new")
+	if _, err := e.svc.Library.DB.Exec(`UPDATE library_mangas SET hold = 'hiatus' WHERE id = ?`, joined.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.Library.DB.Exec(`UPDATE watches SET hold = 'ended' WHERE id = ?`, w.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.svc.Get(ctx, w.ID); got.LibraryManga != joined.ID || got.Hold != storage.HoldHiatus || got.Watch.Hold != storage.HoldEnded || got.Scheduled() {
+		t.Errorf("conflict %+v", got)
+	}
+	// the manga's hold set again settles it: the watch's own is cleared
+	if _, err := e.svc.Hold(ctx, HoldOptions{Manga: joined.ID, Mark: storage.HoldEnded, NoCheck: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := e.svc.Get(ctx, w.ID); got.Hold != storage.HoldEnded || got.Watch.Hold != "" {
+		t.Errorf("settled %+v", got)
+	}
 	// a library manga without watches gets the provider mark itself
 	e.own(t, "q", &fakeManga{info: mangadata.MangaInfo{ID: "x", Title: "X"}}, 1)
 	lm, _, _ := e.svc.Library.MangaBySource("q", "x")

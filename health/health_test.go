@@ -702,7 +702,13 @@ func TestHoldChecks(t *testing.T) {
 		{ID: 13, Provider: "mango-mangadex", MangaID: "d", Title: "Moving", Enabled: true, Added: now,
 			NeedsRelink: true, RelinkKind: storage.RelinkProvider, RelinkReason: "only has 60-63"},
 	}}
-	report, err := c.Run(context.Background(), Options{Only: []string{"W1", "W3", "W5", "W14", "W15"}})
+	// its own ended, its library manga's hiatus applies
+	conflict := watch.Watch{Hold: storage.HoldHiatus}
+	conflict.Watch = storage.Watch{ID: 14, Provider: "mango-mangadex", MangaID: "e", Title: "Torn", Added: now, LibraryManga: 3, Hold: storage.HoldEnded}
+	same := watch.Watch{Hold: storage.HoldEnded}
+	same.Watch = storage.Watch{ID: 15, Provider: "mango-mangadex", MangaID: "f", Title: "Same", Added: now, LibraryManga: 4, Hold: storage.HoldEnded}
+	c.Watches = fakeManager{list: append(c.Watches.(fakeManager).list, conflict, same)}
+	report, err := c.Run(context.Background(), Options{Only: []string{"W1", "W3", "W5", "W14", "W15", "W16"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -711,6 +717,7 @@ func TestHoldChecks(t *testing.T) {
 		{"W14", Info, "watch", 11, "mangal watch hold 11 hiatus", "hiatus on AniList: put it on hold (hiatus)?"},
 		{"W15", Warning, "watch", 12, "mangal watch hold 12 provider", "another provider? the provider has 3"},
 		{"W1", Error, "watch", 13, "mangal watch move 13 <provider>", "needs a new provider, not checked: only has 60-63"},
+		{"W16", Warning, "watch", 14, "mangal library hold 3 ended --no-check", "watch 14: ended, its library manga: hiatus"},
 	} {
 		f, ok := find(report, w)
 		switch {
@@ -728,7 +735,10 @@ func TestHoldChecks(t *testing.T) {
 	if f, _ := find(report, want{check: "W14", kind: "watch", id: 11}); f.Fix.Action.Kind != ActionHold || f.Fix.Action.Mark != storage.HoldHiatus {
 		t.Errorf("W14 action %+v", f.Fix.Action)
 	}
-	for _, w := range []want{{check: "W14", kind: "watch", id: 10}, {check: "W5", kind: "watch", id: 11}} {
+	if f, _ := find(report, want{check: "W16", kind: "watch", id: 14}); f.Fix.Action.Mark != storage.HoldHiatus || !slices.Contains(f.Fix.Commands, "mangal library hold 3 hiatus --no-check") {
+		t.Errorf("W16 %+v", f.Fix)
+	}
+	for _, w := range []want{{check: "W14", kind: "watch", id: 10}, {check: "W5", kind: "watch", id: 11}, {check: "W16", kind: "watch", id: 15}} {
 		if f, ok := find(report, w); ok {
 			t.Errorf("unexpected %+v", f)
 		}

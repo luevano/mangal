@@ -337,11 +337,14 @@ func (r HealthFixReq) planWatch(ctx context.Context, c *Core) (*prepared, error)
 			fix.Plan = []string{fmt.Sprintf("clear the marks of watch %d %s (%s): it resumes", w.ID, w.Title, w.Provider)}
 		case watch.MarkProvider:
 			fix.Plan = []string{fmt.Sprintf("mark watch %d %s (%s) as needing a new provider: not checked until re-linked", w.ID, w.Title, w.Provider)}
+		case w.Hold:
+			fix.Plan = []string{fmt.Sprintf("keep watch %d %s (%s) on hold (%s): its own hold is cleared", w.ID, w.Title, w.Provider, a.Mark)}
 		default:
 			fix.Plan = []string{fmt.Sprintf("put watch %d %s (%s) on hold (%s): checked once more, then paused", w.ID, w.Title, w.Provider, a.Mark)}
 		}
 		apply = func(ctx context.Context) (string, error) {
-			res, err := m.Hold(ctx, watch.HoldOptions{Watch: w.ID, Mark: a.Mark, Reason: a.Reason})
+			// one on hold already got its last chapters
+			res, err := m.Hold(ctx, watch.HoldOptions{Watch: w.ID, Mark: a.Mark, Reason: a.Reason, NoCheck: w.Hold != ""})
 			if err != nil {
 				return "", err
 			}

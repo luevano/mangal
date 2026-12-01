@@ -79,8 +79,9 @@ func TestHold(t *testing.T) {
 	}
 }
 
-// TestHoldJoin: a watch's own hold folds into the library manga it joins (ended wins),
-// a forgotten manga leaves its hold to its watches, the migration folds the existing.
+// TestHoldJoin: a watch's own hold folds into the library manga it joins when the manga
+// has none or the same, a different one stays on both; a forgotten manga leaves its hold
+// to its watches without one; the migration folds the existing the same way.
 func TestHoldJoin(t *testing.T) {
 	data := openData(t)
 	library, watches := Library{DB: data}, Watches{DB: data}
@@ -107,28 +108,71 @@ func TestHoldJoin(t *testing.T) {
 		t.Errorf("left %+v", got)
 	}
 
-	// what's stored twice before the migration folds
-	if err := library.RecordDownload("/lib", "Guts", Download{Path: "/lib/Guts/1.cbz", Provider: "p", MangaID: "g", MangaTitle: "Guts", Chapter: 1, Format: "CBZ"}); err != nil {
+	// joining a manga with another hold: both stay
+	if err := library.RecordDownload("/lib", "Guts", Download{Path: "/lib/Guts/1.cbz", Provider: "q", MangaID: "g", MangaTitle: "Guts", Chapter: 1, Format: "CBZ"}); err != nil {
 		t.Fatal(err)
 	}
 	g, _, _ := library.MangaByFolder("/lib", "Guts")
 	if err := library.SetHold([]int64{g.ID}, HoldHiatus); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := data.Exec(`DROP TRIGGER hold_join; DROP TRIGGER hold_join_insert; DROP TRIGGER hold_leave;
-		UPDATE watches SET library_manga = ?, hold = 'ended' WHERE id = ?`, g.ID, w.ID); err != nil {
+	if _, err := data.Exec(`UPDATE watches SET library_manga = ? WHERE id = ?`, g.ID, w.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = watches.Get(w.ID); got.Hold != HoldEnded {
+		t.Errorf("conflict, watch %+v", got)
+	}
+	if g, _, _ = library.MangaByID(g.ID); g.Hold != HoldHiatus || !HoldConflict(g.Hold, got.Hold) || FoldHold(g.Hold, got.Hold) != HoldHiatus {
+		t.Errorf("conflict, manga %+v", g)
+	}
+	// forgotten, the watch keeps its own
+	if err := library.RemoveMangas(g.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = watches.Get(w.ID); got.Hold != HoldEnded {
+		t.Errorf("left with its own %+v", got)
+	}
+
+	// what's stored twice before the migration: the same hold folds, another stays
+	w2, err := watches.Add(Watch{Provider: "p", MangaID: "c", Title: "Claymore"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{"Same", "Other"} {
+		if err := library.RecordDownload("/lib", dir, Download{Path: "/lib/" + dir + "/1.cbz", Provider: "r", MangaID: dir, MangaTitle: dir, Chapter: 1, Format: "CBZ"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	same, _, _ := library.MangaByFolder("/lib", "Same")
+	other, _, _ := library.MangaByFolder("/lib", "Other")
+	if err := library.SetHold([]int64{same.ID, other.ID}, HoldHiatus); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := data.Exec(`DROP TRIGGER hold_join; DROP TRIGGER hold_join_insert; DROP TRIGGER hold_leave`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := data.Exec(`UPDATE watches SET library_manga = ?, hold = 'hiatus' WHERE id = ?`, same.ID, w2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := data.Exec(`UPDATE watches SET library_manga = ?, hold = 'ended' WHERE id = ?`, other.ID, w.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := data.Exec(holdJoin); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ = watches.Get(w.ID); got.Hold != "" {
-		t.Errorf("migrated %+v", got)
+	if got, _ = watches.Get(w2.ID); got.Hold != "" {
+		t.Errorf("migrated the same %+v", got)
 	}
-	if g, _, _ = library.MangaByID(g.ID); g.Hold != HoldEnded {
-		t.Errorf("migrated manga %+v", g)
+	if got, _ = watches.Get(w.ID); got.Hold != HoldEnded {
+		t.Errorf("migrated another %+v", got)
 	}
-	if FoldHold(HoldHiatus, "") != HoldHiatus || FoldHold("", HoldHiatus) != HoldHiatus || FoldHold(HoldHiatus, HoldEnded) != HoldEnded || FoldHold("", "") != "" {
+	if other, _, _ = library.MangaByID(other.ID); other.Hold != HoldHiatus {
+		t.Errorf("migrated manga %+v", other)
+	}
+	if FoldHold(HoldHiatus, "") != HoldHiatus || FoldHold("", HoldHiatus) != HoldHiatus || FoldHold(HoldHiatus, HoldEnded) != HoldHiatus || FoldHold("", "") != "" {
 		t.Error("FoldHold")
+	}
+	if HoldConflict(HoldHiatus, HoldHiatus) || HoldConflict("", HoldEnded) || HoldConflict(HoldEnded, "") {
+		t.Error("HoldConflict")
 	}
 }

@@ -27,29 +27,35 @@ func ValidHold(hold string) bool {
 	return hold == "" || slices.Contains(HoldMarks, hold)
 }
 
-// FoldHold is the hold of a library manga with a watch that has one of its own: ended
-// wins (a manga on hiatus may end, an ended one doesn't go on hiatus), else whichever
-// is set. holdJoin folds a watch's hold into its library manga the same way.
+// FoldHold is the hold that applies to a watch with a hold of its own in a library manga:
+// the manga's (it's the identity), the watch's only when the manga has none.
 func FoldHold(manga, watch string) string {
-	if manga == HoldEnded || watch == HoldEnded {
-		return HoldEnded
-	}
 	return cmp.Or(manga, watch)
 }
 
+// HoldConflict is true when a watch in a library manga has a hold of its own other than
+// the manga's: hold_join didn't decide between them, health W16 asks.
+func HoldConflict(manga, watch string) bool {
+	return manga != "" && watch != "" && manga != watch
+}
+
 // holdJoin (migration 42): a hold is the library manga's. A watch's own hold (set while
-// it was outside the library) folds into the library manga it joins (FoldHold), and a
-// library manga forgotten leaves its hold to its watches; the existing ones fold now.
-const holdJoin = `CREATE TRIGGER hold_join AFTER UPDATE OF library_manga ON watches WHEN NEW.library_manga IS NOT NULL AND NEW.hold != '' BEGIN
-UPDATE library_mangas SET hold = CASE WHEN hold = 'ended' THEN hold ELSE NEW.hold END WHERE id = NEW.library_manga;
+// it was outside the library) folds into the library manga it joins when the manga has
+// none or the same (the watch's is cleared); a different one stays on both (HoldConflict).
+// A library manga forgotten leaves its hold to its watches without one of their own; the
+// existing ones fold now.
+const holdJoin = `CREATE TRIGGER hold_join AFTER UPDATE OF library_manga ON watches WHEN NEW.library_manga IS NOT NULL AND NEW.hold != ''
+AND (SELECT hold FROM library_mangas WHERE id = NEW.library_manga) IN ('', NEW.hold) BEGIN
+UPDATE library_mangas SET hold = NEW.hold WHERE id = NEW.library_manga;
 UPDATE watches SET hold = '' WHERE id = NEW.id;
 END;
-CREATE TRIGGER hold_join_insert AFTER INSERT ON watches WHEN NEW.library_manga IS NOT NULL AND NEW.hold != '' BEGIN
-UPDATE library_mangas SET hold = CASE WHEN hold = 'ended' THEN hold ELSE NEW.hold END WHERE id = NEW.library_manga;
+CREATE TRIGGER hold_join_insert AFTER INSERT ON watches WHEN NEW.library_manga IS NOT NULL AND NEW.hold != ''
+AND (SELECT hold FROM library_mangas WHERE id = NEW.library_manga) IN ('', NEW.hold) BEGIN
+UPDATE library_mangas SET hold = NEW.hold WHERE id = NEW.library_manga;
 UPDATE watches SET hold = '' WHERE id = NEW.id;
 END;
 CREATE TRIGGER hold_leave BEFORE DELETE ON library_mangas WHEN OLD.hold != '' BEGIN
-UPDATE watches SET hold = OLD.hold WHERE library_manga = OLD.id;
+UPDATE watches SET hold = OLD.hold WHERE library_manga = OLD.id AND hold = '';
 END;
 UPDATE watches SET library_manga = library_manga WHERE library_manga IS NOT NULL AND hold != ''`
 

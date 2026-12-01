@@ -33,6 +33,7 @@ var checks = []check{
 	{id: "W13", category: Watches, needs: []part{partWatches, partLibrary}, run: checkOldSiteWatches},
 	{id: "W14", category: Watches, needs: []part{partWatches}, run: checkHoldSuggested},
 	{id: "W15", category: Watches, needs: []part{partWatches}, wants: []part{partLibrary, partChapters}, run: checkCoverage},
+	{id: "W16", category: Watches, needs: []part{partWatches}, run: checkHoldConflict},
 	{id: "G1", category: Gaps, needs: []part{partLibrary, partWatches}, run: checkGaps},
 	{id: "G2", category: Gaps, needs: []part{partLibrary, partWatches, partChapters}, run: checkGapsConfirmed, network: true},
 	{id: "G3", category: Gaps, needs: []part{partWatches}, run: checkRetry},
@@ -275,6 +276,28 @@ func checkHoldSuggested(s *snapshot) []Finding {
 				Note:     "checks it once more for the last chapters, then pauses it; dismiss it if it's still publishing",
 				TUI:      tuiWatches + ": hold",
 				Action:   &Action{Kind: ActionHold, Watch: w.ID, Mark: mark},
+			}})
+	}
+	return out
+}
+
+// W16: watches with a hold of their own other than their library manga's: joining didn't
+// decide (ended may be wrong), the manga's applies meanwhile.
+func checkHoldConflict(s *snapshot) []Finding {
+	var out []Finding
+	for _, w := range s.watches {
+		own := w.Watch.Hold
+		if w.LibraryManga == 0 || !storage.HoldConflict(w.Hold, own) {
+			continue
+		}
+		out = append(out, Finding{Severity: Warning, Subject: watchSubject(w),
+			Message: fmt.Sprintf("watch %d: %s, its library manga: %s", w.ID, own, w.Hold),
+			Details: []string{fmt.Sprintf("library manga %d's hold (%s) applies meanwhile", w.LibraryManga, w.Hold)},
+			Fix: Fix{
+				Commands: []string{fmt.Sprintf("mangal library hold %d %s --no-check", w.LibraryManga, w.Hold), fmt.Sprintf("mangal library hold %d %s --no-check", w.LibraryManga, own)},
+				Note:     fmt.Sprintf("keep the library manga's (%s) or take the watch's (%s): either clears the watch's own", w.Hold, own),
+				TUI:      tuiWatches + ": hold",
+				Action:   &Action{Kind: ActionHold, Watch: w.ID, Mark: w.Hold},
 			}})
 	}
 	return out

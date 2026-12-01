@@ -629,6 +629,10 @@ func (s *state) apply(ctx context.Context, f health.Finding) tea.Cmd {
 		case watch.MarkProvider:
 			message, label = fmt.Sprintf("Mark %s as needing a new provider? It's not checked until it's re-linked.", f.Subject.Name), "Marking"
 		default:
+			if f.Check == "W16" {
+				message, label = fmt.Sprintf("Keep %s on its library manga's hold (%s)? Its own hold is cleared.", f.Subject.Name, a.Mark), "Holding"
+				break
+			}
 			message = fmt.Sprintf("Put %s on hold (%s)? It's checked once more for the last chapters, then paused.", f.Subject.Name, a.Mark)
 			label = "Checking once more, then holding"
 		}
