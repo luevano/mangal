@@ -115,6 +115,9 @@ const (
 	// ActionBackups gives the library Manga the backup Links (those it still has no id
 	// of); a summary's (Mangas) gives each of its items theirs.
 	ActionBackups = "backups"
+	// ActionSources links the library Manga, or each of Mangas, to the MangaDex manga with
+	// its AniList id (core.SourcesReq); a pick's (IDs) the one chosen.
+	ActionSources = "sources"
 	// ActionHold marks the Watch (its library manga) with Mark (watch.HoldOptions: hiatus,
 	// ended, provider with Reason, "" clears).
 	ActionHold = "hold"
@@ -222,7 +225,7 @@ type Report struct {
 
 // Options of a run.
 type Options struct {
-	// Network also runs the checks that make requests (W12, G2, A2, M2, M5, L11, M1's
+	// Network also runs the checks that make requests (W12, G2, A2, M2, M5, L11, L14, M1's
 	// AniList lookups) and fetches the publication statuses.
 	Network bool
 	// Only runs these categories or checks (ids), all when empty.
@@ -325,6 +328,9 @@ type Checker struct {
 	// Backups are the Kitsu and MyAnimeList ids mangas linked to AniList can get
 	// (library.BackupFinder), M2 and M5's suggestions; nil skips M2.
 	Backups func(ctx context.Context, mangas []storage.Manga) ([]library.Backup, error)
+	// FindSources searches MangaDex for the library mangas without a source by their
+	// AniList id (library.SourceFinder: saves the picks M3 shows), L14; nil skips it.
+	FindSources func(ctx context.Context, mangas []storage.Manga) ([]library.SourceFind, error)
 	// MyAnimeList is true when M2 suggests MyAnimeList ids (metadata.myanimelist.enabled).
 	MyAnimeList bool
 	// Parallel is how many providers the network checks ask at once, 1 when 0.
@@ -372,14 +378,16 @@ const (
 	partIDChecks
 	partSearch
 	partBackups
-	// partSources is what the providers said of the library's current sources (network)
+	// partSources is what the providers said of the library's current sources (network),
+	// partSourceFinds what MangaDex has of the mangas without one (network)
 	partSources
+	partSourceFinds
 )
 
 var partNames = map[part]string{partLibrary: "the library", partWatches: "the watches", partOldIDs: "the old provider ids",
 	partAccounts: "the accounts", partConfig: "the config file", partFS: "the folders", partRenames: "the rename plan", partProbes: "the providers' answers",
 	partChapters: "the providers' chapters", partIDChecks: "the id checks", partSearch: "the AniList search", partBackups: "the backup ids",
-	partSources: "the library sources' lookups"}
+	partSources: "the library sources' lookups", partSourceFinds: "the MangaDex search by AniList id"}
 
 // check is one check over the snapshot.
 type check struct {
@@ -474,7 +482,7 @@ func (c Checker) Run(ctx context.Context, opts Options) (Report, error) {
 	if needed[partLibrary] && failed[partLibrary] == nil {
 		report.links, report.sources = s.linked(), s.currentSources()
 	}
-	for p := partLibrary; p <= partSources; p++ {
+	for p := partLibrary; p <= partSourceFinds; p++ {
 		if err := failed[p]; err != nil {
 			report.Errors = append(report.Errors, fmt.Sprintf("load %s: %s", partNames[p], err))
 		}
@@ -829,6 +837,13 @@ func (c Checker) load(ctx context.Context, needed map[part]bool, network bool, r
 	if needed[partBackups] && network && failed[partLibrary] == nil {
 		if err := c.loadBackups(ctx, s); err != nil {
 			failed[partBackups] = err
+		}
+	}
+	if needed[partSourceFinds] && network {
+		if failed[partLibrary] != nil {
+			failed[partSourceFinds] = errors.New("needs the library")
+		} else if err := c.loadSourceFinds(ctx, s); err != nil {
+			failed[partSourceFinds] = err
 		}
 	}
 	if needed[partSources] && network {

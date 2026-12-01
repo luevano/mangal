@@ -89,6 +89,13 @@ func NewWith(m watch.Manager) (Checker, error) {
 			}
 			return finder.Find(ctx, mangas)
 		},
+		FindSources: func(ctx context.Context, mangas []storage.Manga) ([]library.SourceFind, error) {
+			finder, err := client.LibrarySources()
+			if err != nil {
+				return nil, err
+			}
+			return finder.Find(ctx, mangas)
+		},
 		MyAnimeList:  config.Metadata.MyAnimeList.Enabled.Get(),
 		Ignores:      storage.HealthIgnores{DB: st.Data}.List,
 		FS:           afs.Afero,

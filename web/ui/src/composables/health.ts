@@ -6,7 +6,7 @@ import { sourceNames } from '@/composables/format'
 export function choiceList(f: HealthFinding): string[] {
   const a = f.fix.action
   if (!a) return []
-  if ((a.kind === 'link' || a.kind === 'pick') && a.ids && a.ids.length > 1) return a.ids
+  if ((a.kind === 'link' || a.kind === 'pick' || a.kind === 'sources') && a.ids && a.ids.length > 1) return a.ids
   if (a.kind === 'merge' && a.mangas && a.mangas.length > 1) return a.mangas.map(String)
   return []
 }
@@ -14,6 +14,8 @@ export function choiceList(f: HealthFinding): string[] {
 export function choiceLabel(f: HealthFinding, choice: string): string {
   const a = f.fix.action
   if (a?.kind === 'merge') return `keep ${choice}${choice === String(a.mangas?.[0]) ? ' (suggested)' : ''}`
+  // a pick of MangaDex mangas: its details are the candidates, in the ids' order
+  if (a?.kind === 'sources') return f.details?.[a.ids?.indexOf(choice) ?? -1] ?? choice
   return `${sourceNames[a?.source ?? ''] ?? a?.source ?? ''} ${choice}`
 }
 
@@ -42,6 +44,8 @@ export function applyLabel(f: HealthFinding): string {
       return 'Rename'
     case 'empty-trash':
       return 'Empty the trash'
+    case 'sources':
+      return a.ids && a.ids.length > 1 ? 'Link the one picked' : 'Link to MangaDex'
   }
   return 'Fix'
 }

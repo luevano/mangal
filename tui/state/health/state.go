@@ -158,6 +158,14 @@ func applyLabel(f health.Finding) string {
 		return "rename"
 	case health.ActionEmptyTrash:
 		return "empty"
+	case health.ActionSources:
+		switch {
+		case len(a.IDs) > 1:
+			return "pick " + strings.Join(a.IDs, " or ")
+		case len(a.Mangas) > 1:
+			return fmt.Sprintf("link %d to MangaDex", len(a.Mangas))
+		}
+		return "link to MangaDex"
 	case health.ActionBackups:
 		if len(a.Mangas) > 1 {
 			return fmt.Sprintf("set the backup ids of %d", len(a.Mangas))

@@ -105,6 +105,7 @@
   "POST /v1/library/picks/dismiss": "manage",
   "POST /v1/library/rename": "admin",
   "POST /v1/library/scan": "manage",
+  "POST /v1/library/sources": "manage",
   "POST /v1/library/trash/empty": "admin",
   "POST /v1/library/upgrade": "manage",
   "POST /v1/library/urls": "manage",

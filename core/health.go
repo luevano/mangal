@@ -52,6 +52,8 @@ func (r HealthFixReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return r.planWatch(ctx, c)
 	case health.ActionBackups:
 		return r.planBackups(ctx, c)
+	case health.ActionSources:
+		return r.planSources(ctx, c)
 	case health.ActionMark:
 		return r.planMark(ctx, c)
 	case health.ActionForget:
@@ -208,6 +210,45 @@ func (r HealthFixReq) wrap(ctx context.Context, c *Core, inner Change, nothing s
 		}
 	}
 	return &wrapped, nil
+}
+
+// planSources links the library manga (a pick's: the candidate chosen), or the
+// summary's, to its MangaDex manga by AniList id: a SourcesReq of those still without a
+// source.
+func (r HealthFixReq) planSources(ctx context.Context, c *Core) (*prepared, error) {
+	a := r.Finding.Fix.Action
+	ids := a.Mangas
+	if a.Manga != 0 {
+		ids = []int64{a.Manga}
+	}
+	req := SourcesReq{}
+	if len(a.IDs) != 0 {
+		req.Choice = r.Choice
+		switch {
+		case req.Choice == "" && len(a.IDs) == 1:
+			req.Choice = a.IDs[0]
+		case req.Choice == "":
+			return nil, fmt.Errorf("%w: choose one of %s", health.ErrChoice, strings.Join(a.IDs, ", "))
+		case !slices.Contains(a.IDs, req.Choice):
+			return nil, fmt.Errorf("%w: %s isn't one of %s", health.ErrChoice, req.Choice, strings.Join(a.IDs, ", "))
+		}
+	}
+	for _, id := range ids {
+		m, ok, err := existing(c, id)
+		if err != nil {
+			return nil, err
+		}
+		if ok && len(m.Sources) == 0 {
+			req.Mangas = append(req.Mangas, id)
+		}
+	}
+	if len(req.Mangas) == 0 {
+		return gone(r.Finding, "they have a source already, or are gone"), nil
+	}
+	return r.wrap(ctx, c, req, "nothing to link any more", func(res OpResult) string {
+		n, _ := res.Detail.(int)
+		return "linked " + stringutil.Quantify(n, "manga", "mangas") + " to MangaDex"
+	})
 }
 
 // planBackups gives the library manga, or each of the summary's items, the backup links

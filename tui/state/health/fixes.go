@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -43,6 +44,8 @@ type fixMsg struct {
 	f       health.Finding
 	watch   bool
 	applied int64
+	// choice is the fix's choice (a pick's id), "" when it has none
+	choice string
 }
 
 func fix(label string, f health.Finding, watch bool, applied int64) tea.Cmd {
@@ -51,7 +54,7 @@ func fix(label string, f health.Finding, watch bool, applied int64) tea.Cmd {
 
 // fixFinding plans the finding's fix (core.HealthFixReq), applies it with apply when
 // there's something to do.
-func fixFinding(ctx context.Context, f health.Finding, apply bool, status func(string)) (health.FixResult, error) {
+func fixFinding(ctx context.Context, f health.Finding, choice string, apply bool, status func(string)) (health.FixResult, error) {
 	changes, err := base.Changes()
 	if err != nil {
 		return health.FixResult{}, err
@@ -61,7 +64,7 @@ func fixFinding(ctx context.Context, f health.Finding, apply bool, status func(s
 	} else {
 		status = func(string) {}
 	}
-	plan, err := changes.Plan(ctx, core.HealthFixReq{Finding: f})
+	plan, err := changes.Plan(ctx, core.HealthFixReq{Finding: f, Choice: choice})
 	if err != nil {
 		return health.FixResult{}, err
 	}
@@ -78,7 +81,7 @@ func fixFinding(ctx context.Context, f health.Finding, apply bool, status func(s
 // runFix applies the fix, changedMsg after it.
 func (s *state) runFix(ctx context.Context, msg fixMsg) tea.Cmd {
 	return base.LoadWithStatus(ctx, msg.label, func(ctx context.Context, status func(string)) (changedMsg, error) {
-		res, err := fixFinding(ctx, msg.f, true, status)
+		res, err := fixFinding(ctx, msg.f, msg.choice, true, status)
 		if err != nil {
 			return changedMsg{}, err
 		}
@@ -92,8 +95,9 @@ func (s *state) runFix(ctx context.Context, msg fixMsg) tea.Cmd {
 
 // fixPlannedMsg is a finding's fix planned again, to confirm.
 type fixPlannedMsg struct {
-	f   health.Finding
-	res health.FixResult
+	f      health.Finding
+	res    health.FixResult
+	choice string
 }
 
 // applyLibrary asks to apply a library fix (mark, forget, scan, rename, backups, empty the trash),
@@ -121,14 +125,33 @@ func (s *state) applyLibrary(ctx context.Context, f health.Finding) (tea.Cmd, bo
 			libChange("Scanning the library", scanLibrary))
 	case health.ActionBackups:
 		return base.Load(ctx, "Planning the links", func(ctx context.Context) (fixPlannedMsg, error) {
-			res, err := fixFinding(ctx, f, false, nil)
+			res, err := fixFinding(ctx, f, "", false, nil)
 			return fixPlannedMsg{f: f, res: res}, err
 		}, func(msg fixPlannedMsg) tea.Msg { return msg }), true
 	case health.ActionRename:
 		return base.Load(ctx, "Planning the renames", func(ctx context.Context) (fixPlannedMsg, error) {
-			res, err := fixFinding(ctx, f, false, nil)
+			res, err := fixFinding(ctx, f, "", false, nil)
 			return fixPlannedMsg{f: f, res: res}, err
 		}, func(msg fixPlannedMsg) tea.Msg { return msg }), true
+	case health.ActionSources:
+		plan := func(choice string) tea.Cmd {
+			return base.Load(ctx, "Searching MangaDex", func(ctx context.Context) (fixPlannedMsg, error) {
+				res, err := fixFinding(ctx, f, choice, false, nil)
+				return fixPlannedMsg{f: f, res: res, choice: choice}, err
+			}, func(msg fixPlannedMsg) tea.Msg { return msg })
+		}
+		if len(a.IDs) < 2 {
+			return plan(""), true
+		}
+		var choices []confirm.Choice
+		for i, id := range a.IDs[:min(len(a.IDs), maxChoices)] {
+			label := id
+			if i < len(f.Details) {
+				label = f.Details[i]
+			}
+			choices = append(choices, confirm.Choice{Key: strconv.Itoa(i + 1), Label: label, Cmd: plan(id)})
+		}
+		s.Confirm.Choose("Pick", f.Message+"\n\nWhich one? (the plan comes next; none: dismiss it)", s.View(), choices...)
 	case health.ActionEmptyTrash:
 		message := f.Message
 		return base.PlanChange(ctx, "Checking the undos", core.EmptyTrashReq{}, func(p core.Plan) tea.Msg {
@@ -166,10 +189,14 @@ func (s *state) askPlanned(msg fixPlannedMsg) tea.Cmd {
 		return base.Notify(capitalize(msg.res.Message))
 	}
 	title, question, label := "Rename", "Rename?", "Renaming"
-	if msg.res.Kind == health.ActionBackups {
+	switch msg.res.Kind {
+	case health.ActionBackups:
 		title, question, label = "Link", "Set these links?", "Linking"
+	case health.ActionSources:
+		title, question, label = "Link", "Link these sources?", "Linking"
 	}
-	s.Confirm.Ask(title, strings.Join(append(msg.res.Plan, "", question), "\n"), s.View(), fix(label, msg.f, false, 0))
+	apply := func() tea.Msg { return fixMsg{label: label, f: msg.f, choice: msg.choice} }
+	s.Confirm.Ask(title, strings.Join(append(msg.res.Plan, "", question), "\n"), s.View(), apply)
 	return nil
 }
 

@@ -182,6 +182,17 @@ func (a *API) DismissLinkPick(ctx context.Context, request apiv1.DismissLinkPick
 	return apiv1.DismissLinkPick200JSONResponse{ChangeJSONResponse: resp}, nil
 }
 
+// LinkLibrarySources implements apiv1.StrictServerInterface.
+func (a *API) LinkLibrarySources(ctx context.Context, request apiv1.LinkLibrarySourcesRequestObject) (apiv1.LinkLibrarySourcesResponseObject, error) {
+	b := deref(request.Body)
+	resp, err := changeResponse(a.change(ctx, core.SourcesReq{Mangas: deref(b.Mangas), Choice: deref(b.Choice)},
+		deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.LinkLibrarySources200JSONResponse{ChangeJSONResponse: resp}, nil
+}
+
 // FillBackupLinks implements apiv1.StrictServerInterface.
 func (a *API) FillBackupLinks(ctx context.Context, request apiv1.FillBackupLinksRequestObject) (apiv1.FillBackupLinksResponseObject, error) {
 	b := deref(request.Body)
@@ -343,7 +354,7 @@ func (a *API) loaders() ([]libmangal.ProviderLoader, error) {
 // migrate, empty trash, clear history, settings, ...) need admin.
 var manageKinds = []core.Kind{core.KindMerge, core.KindMove, core.KindLink, core.KindBackups, core.KindMark,
 	core.KindForget, core.KindDelete, core.KindRetitle, core.KindHealthFix, core.KindBind, core.KindUnbind,
-	core.KindDismissPick, core.KindUpgrade, "scan"}
+	core.KindDismissPick, core.KindUpgrade, core.KindSources, "scan"}
 
 // canUndo refuses undoing an operation that isn't manage's to whoever isn't an admin.
 func (a *API) canUndo(ctx context.Context, id int64) error {

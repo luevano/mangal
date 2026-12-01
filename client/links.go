@@ -1,6 +1,7 @@
 package client
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,16 +9,19 @@ import (
 	"strconv"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
 	"github.com/luevano/mangal/v5/client/mangaupdates"
 	"github.com/luevano/mangal/v5/client/myanimelist"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/provider/manager"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/template"
+	"github.com/luevano/mangal/v5/util/cache"
 	mango "github.com/luevano/mangoprovider"
 )
 
@@ -96,6 +100,46 @@ func LibraryBackups() (library.BackupFinder, error) {
 		finder.KitsuIDs = kitsuIDs
 	}
 	return finder, nil
+}
+
+// LibrarySources finds MangaDex's manga of the library mangas without a source by their
+// AniList id (library.SourceFinder): searches and chapter lists through its shared client
+// (its throttle), the titles from the cached AniList metadata.
+func LibrarySources() (library.SourceFinder, error) {
+	lib, err := cache.Library()
+	if err != nil {
+		return library.SourceFinder{}, err
+	}
+	return library.SourceFinder{
+		Library: lib,
+		Search: func(ctx context.Context, query string) (libmangal.ProviderInfo, []mangadata.Manga, error) {
+			cl, _, release, err := HoldByID(ctx, mangaDexID)
+			if err != nil {
+				return libmangal.ProviderInfo{}, nil, err
+			}
+			defer release()
+			mangas, err := cl.SearchMangasContext(ctx, query)
+			if err != nil {
+				return cl.Info(), nil, fmt.Errorf("search %q: %w", query, err)
+			}
+			return cl.Info(), mangas, nil
+		},
+		Chapters: func(ctx context.Context, id string) (int, error) {
+			cl, _, release, err := HoldByID(ctx, mangaDexID)
+			if err != nil {
+				return 0, err
+			}
+			defer release()
+			m, found, err := selector.ByID(ctx, Searcher(cl), id, "")
+			if err != nil || !found {
+				return 0, cmp.Or(err, fmt.Errorf("manga %q not found", id))
+			}
+			chapters, err := MangaChapters(ctx, cl, m)
+			return len(chapters), err
+		},
+		Language: config.Providers.Filter.Language.Get(),
+		Metadata: anilist.MetadataByIDsCached,
+	}, nil
 }
 
 // kitsuIDs maps AniList ids to Kitsu ids with Kitsu's mappings (cached).

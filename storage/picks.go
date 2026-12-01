@@ -41,7 +41,18 @@ type LinkCandidate struct {
 	ID string `json:"id"`
 	// From is where it comes from: a provider id (its links), or kitsu (Kitsu's mapping).
 	From string `json:"from"`
+	// Title, Chapters (in Language, -1 when they couldn't be listed) and Hint (colored,
+	// doujinshi, ... from its tags and title) tell apart a PickSource's provider mangas.
+	Title    string `json:"title,omitempty"`
+	Chapters int    `json:"chapters,omitempty"`
+	Language string `json:"language,omitempty"`
+	Hint     string `json:"hint,omitempty"`
 }
+
+// PickSource is the LinkPick.Source of a library manga without a source whose AniList id
+// several of a provider's mangas link (MangaDex's colored and normal versions): the
+// candidates are that provider's (From) manga ids, one becomes its source when picked.
+const PickSource metadata.IDCode = "source"
 
 // FromKitsu is LinkCandidate.From of an id Kitsu maps the AniList id to.
 const FromKitsu = "kitsu"
@@ -78,7 +89,7 @@ func (l Library) SetLinkPick(p LinkPick) (LinkPick, error) {
 		if err != nil {
 			return err
 		}
-		p.Dismissed = p.Dismissed || found && old.Dismissed && slices.Equal(old.Candidates, p.Candidates)
+		p.Dismissed = p.Dismissed || found && old.Dismissed && slices.Equal(old.IDs(), p.IDs())
 		_, err = tx.Exec(`INSERT INTO link_picks (manga, source, anilist, candidates, found, dismissed) VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT (manga, source) DO UPDATE SET anilist = excluded.anilist, candidates = excluded.candidates, found = excluded.found, dismissed = excluded.dismissed`,
 			p.Manga, p.Source, p.AniList, string(data), unix(p.Found), p.Dismissed)

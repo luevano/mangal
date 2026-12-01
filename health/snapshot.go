@@ -79,6 +79,8 @@ type snapshot struct {
 	fromMAL  map[int64]string
 	backups  map[int64]library.Backup
 	mal      bool
+	// sourceFinds are what MangaDex has of the mangas without a source (L14)
+	sourceFinds []library.SourceFind
 	// sources are what L11's lookups found of the library mangas' current sources, noByID
 	// the providers that can't look mangas up by id (how many sources weren't asked)
 	sources map[int64]sourceResult

@@ -300,7 +300,7 @@ func (r BackupsReq) prepare(c *Core, backups []library.Backup, found string, lin
 const KindDismissPick Kind = "dismiss-pick"
 
 // DismissPickReq dismisses the library manga's pick of the source (the ids its sources
-// disagree on): nothing is linked and it isn't asked again until other ids are found.
+// disagree on, or storage.PickSource's MangaDex mangas): nothing is linked and it isn't asked again until other ids are found.
 // It isn't journaled, nothing is lost: linking one of the ids later settles it.
 type DismissPickReq struct {
 	Manga  int64         `json:"manga"`
@@ -315,6 +315,9 @@ func (r DismissPickReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	src, ok := client.MetadataSourceOf(r.Source)
+	if r.Source == storage.PickSource {
+		src.Name, ok = "MangaDex source", true
+	}
 	if !ok {
 		return nil, invalid("no metadata source %q", r.Source)
 	}

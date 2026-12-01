@@ -1,0 +1,166 @@
+package core
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/storage"
+	stringutil "github.com/luevano/mangal/v5/util/string"
+)
+
+// SourcesReq links the library mangas without a source (Mangas, none: every one) to the
+// MangaDex manga whose own AniList link is theirs, as library move does: one found is
+// linked, several are a pick (saved, never chosen), none is listed. Choice links the pick's
+// candidate with that MangaDex id (one manga in Mangas).
+type SourcesReq struct {
+	Mangas []int64 `json:"mangas,omitempty"`
+	Choice string  `json:"choice,omitempty"`
+}
+
+func (SourcesReq) Kind() Kind { return KindSources }
+
+// SourceResult is a library manga without a source and what its AniList id found.
+type SourceResult struct {
+	Manga   int64  `json:"manga"`
+	Title   string `json:"title"`
+	AniList string `json:"anilist"`
+	// Provider and To are the manga linked (one found, or the Choice), empty when none.
+	Provider string              `json:"provider,omitempty"`
+	To       mangadata.MangaInfo `json:"to,omitzero"`
+	// Candidates are the mangas to pick from (several found), Dismissed when that pick was.
+	Candidates []storage.LinkCandidate `json:"candidates,omitempty"`
+	Dismissed  bool                    `json:"dismissed,omitempty"`
+	// Err is why it can't be linked (the search failed, the manga is another's already).
+	Err string `json:"error,omitempty"`
+}
+
+// SourcesDetail is a SourcesReq's plan: each manga's result and how many of each.
+type SourcesDetail struct {
+	Results                     []SourceResult `json:"results"`
+	Linked, Picks, None, Failed int
+}
+
+// Summary is "2 linked, 1 to pick, 3 not on MangaDex".
+func (d SourcesDetail) Summary() string {
+	parts := []string{fmt.Sprintf("%d linked", d.Linked), fmt.Sprintf("%d to pick", d.Picks), fmt.Sprintf("%d not on MangaDex", d.None)}
+	if d.Failed != 0 {
+		parts = append(parts, fmt.Sprintf("%d failed", d.Failed))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
+	if r.Choice != "" && len(r.Mangas) != 1 {
+		return nil, invalid("a choice is for one manga")
+	}
+	lib := c.env.Storage.Library()
+	var mangas []storage.Manga
+	if len(r.Mangas) == 0 {
+		var err error
+		if mangas, err = lib.Mangas(); err != nil {
+			return nil, err
+		}
+	}
+	for _, id := range r.Mangas {
+		m, err := c.manga(id)
+		if err != nil {
+			return nil, err
+		}
+		if len(m.Sources) != 0 || library.AniListOf(m) == "" {
+			return nil, invalid("library manga %d has a source or no AniList id", id)
+		}
+		mangas = append(mangas, m)
+	}
+	finder, err := c.env.SourceFinder()
+	if err != nil {
+		return nil, err
+	}
+	finder.Library, finder.OnProgress = lib, progressOf(ctx)
+	finds, err := finder.Find(ctx, mangas)
+	if err != nil {
+		return nil, err
+	}
+	mover, err := c.mover(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var d SourcesDetail
+	var plans []library.MovePlan
+	// grouped: linked, picks, none, failed
+	groups := make([][]string, 4)
+	for _, f := range finds {
+		res := SourceResult{Manga: f.Manga.ID, Title: f.Manga.Title, AniList: f.AniList, Err: f.Err}
+		to := f.Match()
+		if r.Choice != "" {
+			i := slices.IndexFunc(f.Found, func(m mangadata.Manga) bool { return m.Info().ID == r.Choice })
+			if i < 0 {
+				return nil, invalid("%s isn't a MangaDex manga with AniList %s", r.Choice, f.AniList)
+			}
+			to = f.Found[i]
+		}
+		head := fmt.Sprintf("%d %s", f.Manga.ID, f.Manga.Title)
+		switch {
+		case res.Err != "":
+		case to != nil:
+			mp, err := mover.PlanMove(ctx, f.Manga, f.Provider, to, library.MoveOptions{})
+			if err != nil {
+				res.Err = err.Error()
+				break
+			}
+			res.Provider, res.To = f.Provider.ID, mp.To
+			plans = append(plans, mp)
+			d.Linked++
+			groups[0] = append(groups[0], fmt.Sprintf("%s: link MangaDex %q (%s)", head, mp.To.Title, mp.To.ID))
+			if mp.Dir != mp.From {
+				groups[0] = append(groups[0], "  folder to "+c.rel(mp.Dir))
+			}
+			if mp.Watch != nil {
+				groups[0] = append(groups[0], fmt.Sprintf("  watch %d re-linked", mp.Watch.ID))
+			}
+		case f.Pick != nil:
+			res.Candidates, res.Dismissed = f.Pick.Candidates, f.Pick.Dismissed
+			d.Picks++
+			what := "pick one"
+			if f.Pick.Dismissed {
+				what = "dismissed pick"
+			}
+			groups[1] = append(groups[1], fmt.Sprintf("%s: %s, %d MangaDex mangas have AniList %s:", head, what, len(f.Found), f.AniList))
+			for _, c := range f.Pick.Candidates {
+				groups[1] = append(groups[1], fmt.Sprintf("  %s  mangal library move %d %s --id %s", library.CandidateLine(c), f.Manga.ID, c.From, c.ID))
+			}
+		default:
+			d.None++
+			groups[2] = append(groups[2], fmt.Sprintf("%s: no MangaDex manga with AniList %s, link one: mangal library move %d <provider>", head, f.AniList, f.Manga.ID))
+		}
+		if res.Err != "" {
+			d.Failed++
+			groups[3] = append(groups[3], fmt.Sprintf("%s: %s", head, res.Err))
+		}
+		d.Results = append(d.Results, res)
+	}
+	lines := append([]string{d.Summary()}, slices.Concat(groups...)...)
+	summary := "link " + stringutil.Quantify(len(plans), "manga", "mangas") + " to MangaDex by AniList id"
+	return &prepared{
+		plan:   Plan{Summary: summary, Lines: lines, Nothing: len(plans) == 0, Detail: d},
+		tables: append(append([]string{}, libraryTables...), watchTables...),
+		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
+			n := 0
+			defer func() { res.Detail = n }()
+			return c.journaled(ctx, "move", summary, res, func(j library.Journal) error {
+				mover.Journal = j
+				for i, mp := range plans {
+					report(ctx, library.Progress{Phase: "linking", Done: i + 1, Total: len(plans), Item: mp.Manga.Title})
+					if err := mover.ApplyMoveContext(ctx, mp); err != nil {
+						return err
+					}
+					n++
+				}
+				return nil
+			})
+		},
+	}, nil
+}

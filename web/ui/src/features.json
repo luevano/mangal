@@ -191,6 +191,15 @@
       ]
     },
     {
+      "name": "link sources by AniList id",
+      "web": [
+        "health"
+      ],
+      "api": [
+        "linkLibrarySources"
+      ]
+    },
+    {
       "name": "retitle",
       "web": [
         "library-manga"

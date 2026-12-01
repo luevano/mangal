@@ -76,6 +76,9 @@ type Env struct {
 	// BackupFinder finds the Kitsu and MyAnimeList links of mangas linked to AniList (its
 	// Files are the Env's).
 	BackupFinder func() (library.BackupFinder, error)
+	// SourceFinder finds MangaDex's manga of the library mangas without a source by their
+	// AniList id (its Library is the Env's).
+	SourceFinder func() (library.SourceFinder, error)
 	// Checker is the health checker over the watches (health.NewWith).
 	Checker func(watch.Manager) (health.Checker, error)
 	// AllChapters finds a provider's manga (selector.Find's id, query and selector) and
@@ -156,6 +159,9 @@ func (e Env) withDefaults() (Env, error) {
 	}
 	if e.BackupFinder == nil {
 		e.BackupFinder = client.LibraryBackups
+	}
+	if e.SourceFinder == nil {
+		e.SourceFinder = client.LibrarySources
 	}
 	if e.Checker == nil {
 		e.Checker = health.NewWith

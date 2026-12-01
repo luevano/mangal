@@ -56,6 +56,7 @@ var checks = []check{
 	{id: "L11", category: Library, needs: []part{partLibrary, partSources}, wants: []part{partWatches}, run: checkSourceGone, network: true},
 	{id: "L12", category: Library, needs: []part{partLibrary}, run: checkChapterRecords},
 	{id: "L13", category: Library, needs: []part{partLibrary}, run: checkUnattached},
+	{id: "L14", category: Library, needs: []part{partLibrary, partSourceFinds}, run: checkSourcesByAniList, network: true},
 	{id: "A1", category: Global, needs: []part{partAccounts}, wants: []part{partWatches}, run: checkAccounts},
 	{id: "A2", category: Global, needs: []part{partLibrary, partProbes}, wants: []part{partWatches}, run: checkProviders, network: true},
 	{id: "A3", category: Global, needs: []part{partConfig}, run: checkConfig},
@@ -929,7 +930,14 @@ func checkDisagreements(s *snapshot) []Finding {
 	}
 	for _, p := range s.picks {
 		m, ok := byID[p.Manga]
-		if !ok {
+		switch {
+		case !ok:
+			continue
+		case p.Source == storage.PickSource:
+			// linking a source settles it
+			if len(m.Sources) == 0 {
+				out = append(out, sourcePick(m, p))
+			}
 			continue
 		}
 		name, flag := linkNames[p.Source], linkFlags[p.Source]

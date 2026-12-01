@@ -25,7 +25,7 @@ func init() {
 	rootCmd.AddCommand(healthCmd)
 	f := healthCmd.Flags()
 	f.BoolVarP(&healthArgs.JSON, "json", "j", false, "Print the report as JSON")
-	f.BoolVar(&healthArgs.Network, "network", false, "Also run the checks that make requests (W12, G2, A2, M2, M5, M1's AniList lookups) and look the publication statuses up on AniList")
+	f.BoolVar(&healthArgs.Network, "network", false, "Also run the checks that make requests (W12, G2, A2, M2, M5, L11, L14, M1's AniList lookups) and look the publication statuses up on AniList")
 	f.BoolVar(&healthArgs.All, "all", false, "Also show the dismissed findings")
 	f.StringArrayVar(&healthArgs.Dismiss, "dismiss", nil, "Dismiss the finding with this key (fine as it is: hidden from then on), repeatable")
 	f.StringArrayVar(&healthArgs.Undismiss, "undismiss", nil, "Bring back the dismissed finding with this key, repeatable")
@@ -74,7 +74,9 @@ any more (L11, --network: each looked up by id, a pause of jobs.delay_min to job
 between them, not the providers off in jobs.sources.providers; "mangal serve" runs it on its
 own every health.source_check_interval), chapter records to fill in (L12: a provider manga
 missing though the manga has a source, content hashes, page formats; "library upgrade"),
-history of a provider manga the library has under its new provider id (L13: "migrate").
+history of a provider manga the library has under its new provider id (L13: "migrate"),
+mangas without a source that MangaDex has (one manga linking their AniList id) or doesn't
+(L14, --network: "library move --anilist"; several are M3's picks).
 Global: expired logins, Lua providers that didn't load, notifications without a Discord
 webhook (A1); the providers the library and the watches use, each asked for one of its
 mangas (A2, --network: answered, Cloudflare challenge, site down, rate limited, account;

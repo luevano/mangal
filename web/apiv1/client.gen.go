@@ -839,6 +839,24 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/scan (the `ScanLibrary` operationId).
 	ScanLibrary(ctx context.Context, body ScanLibraryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// LinkLibrarySourcesWithBody Link the library mangas without a source to the MangaDex manga with their AniList id
+	//
+	// One MangaDex manga linking the manga's AniList id becomes its source (as a move); several are a pick (choice links one, for one manga), none is listed (mangal library move --anilist).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/sources (the `LinkLibrarySources` operationId).
+	LinkLibrarySourcesWithBody(ctx context.Context, params *LinkLibrarySourcesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LinkLibrarySources Link the library mangas without a source to the MangaDex manga with their AniList id
+	//
+	// One MangaDex manga linking the manga's AniList id becomes its source (as a move); several are a pick (choice links one, for one manga), none is listed (mangal library move --anilist).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/sources (the `LinkLibrarySources` operationId).
+	LinkLibrarySources(ctx context.Context, params *LinkLibrarySourcesParams, body LinkLibrarySourcesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetTrash What's in the trash
 	//
 	// Corresponds with GET /v1/library/trash (the `GetTrash` operationId).
@@ -3142,6 +3160,44 @@ func (c *Client) ScanLibraryWithBody(ctx context.Context, contentType string, bo
 // Corresponds with POST /v1/library/scan (the `ScanLibrary` operationId).
 func (c *Client) ScanLibrary(ctx context.Context, body ScanLibraryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewScanLibraryRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LinkLibrarySourcesWithBody Link the library mangas without a source to the MangaDex manga with their AniList id
+//
+// One MangaDex manga linking the manga's AniList id becomes its source (as a move); several are a pick (choice links one, for one manga), none is listed (mangal library move --anilist).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/sources (the `LinkLibrarySources` operationId).
+func (c *Client) LinkLibrarySourcesWithBody(ctx context.Context, params *LinkLibrarySourcesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLinkLibrarySourcesRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LinkLibrarySources Link the library mangas without a source to the MangaDex manga with their AniList id
+//
+// One MangaDex manga linking the manga's AniList id becomes its source (as a move); several are a pick (choice links one, for one manga), none is listed (mangal library move --anilist).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/sources (the `LinkLibrarySources` operationId).
+func (c *Client) LinkLibrarySources(ctx context.Context, params *LinkLibrarySourcesParams, body LinkLibrarySourcesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLinkLibrarySourcesRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8193,6 +8249,73 @@ func NewScanLibraryRequestWithBody(server string, contentType string, body io.Re
 	return req, nil
 }
 
+// NewLinkLibrarySourcesRequest calls the generic LinkLibrarySources builder with application/json body
+func NewLinkLibrarySourcesRequest(server string, params *LinkLibrarySourcesParams, body LinkLibrarySourcesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLinkLibrarySourcesRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewLinkLibrarySourcesRequestWithBody constructs an http.Request for the LinkLibrarySources method, with any body, and a specified content type
+func NewLinkLibrarySourcesRequestWithBody(server string, params *LinkLibrarySourcesParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/sources")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetTrashRequest constructs an http.Request for the GetTrash method
 func NewGetTrashRequest(server string) (*http.Request, error) {
 	var err error
@@ -11834,6 +11957,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/library/scan (the `ScanLibrary` operationId).
 	ScanLibraryWithResponse(ctx context.Context, body ScanLibraryJSONRequestBody, reqEditors ...RequestEditorFn) (*ScanLibraryResponse, error)
+
+	// LinkLibrarySourcesWithBodyWithResponse Link the library mangas without a source to the MangaDex manga with their AniList id
+	//
+	// One MangaDex manga linking the manga's AniList id becomes its source (as a move); several are a pick (choice links one, for one manga), none is listed (mangal library move --anilist).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/sources (the `LinkLibrarySources` operationId).
+	LinkLibrarySourcesWithBodyWithResponse(ctx context.Context, params *LinkLibrarySourcesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LinkLibrarySourcesResponse, error)
+
+	// LinkLibrarySourcesWithResponse Link the library mangas without a source to the MangaDex manga with their AniList id
+	//
+	// One MangaDex manga linking the manga's AniList id becomes its source (as a move); several are a pick (choice links one, for one manga), none is listed (mangal library move --anilist).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/sources (the `LinkLibrarySources` operationId).
+	LinkLibrarySourcesWithResponse(ctx context.Context, params *LinkLibrarySourcesParams, body LinkLibrarySourcesJSONRequestBody, reqEditors ...RequestEditorFn) (*LinkLibrarySourcesResponse, error)
 
 	// GetTrashWithResponse What's in the trash
 	//
@@ -15943,6 +16084,54 @@ func (r ScanLibraryResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ScanLibraryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LinkLibrarySourcesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LinkLibrarySourcesResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r LinkLibrarySourcesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r LinkLibrarySourcesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LinkLibrarySourcesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LinkLibrarySourcesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LinkLibrarySourcesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -20154,6 +20343,36 @@ func (c *ClientWithResponses) ScanLibraryWithResponse(ctx context.Context, body 
 	return ParseScanLibraryResponse(rsp)
 }
 
+// LinkLibrarySourcesWithBodyWithResponse Link the library mangas without a source to the MangaDex manga with their AniList id
+//
+// One MangaDex manga linking the manga's AniList id becomes its source (as a move); several are a pick (choice links one, for one manga), none is listed (mangal library move --anilist).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/sources (the `LinkLibrarySources` operationId).
+func (c *ClientWithResponses) LinkLibrarySourcesWithBodyWithResponse(ctx context.Context, params *LinkLibrarySourcesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LinkLibrarySourcesResponse, error) {
+	rsp, err := c.LinkLibrarySourcesWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLinkLibrarySourcesResponse(rsp)
+}
+
+// LinkLibrarySourcesWithResponse Link the library mangas without a source to the MangaDex manga with their AniList id
+//
+// One MangaDex manga linking the manga's AniList id becomes its source (as a move); several are a pick (choice links one, for one manga), none is listed (mangal library move --anilist).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/sources (the `LinkLibrarySources` operationId).
+func (c *ClientWithResponses) LinkLibrarySourcesWithResponse(ctx context.Context, params *LinkLibrarySourcesParams, body LinkLibrarySourcesJSONRequestBody, reqEditors ...RequestEditorFn) (*LinkLibrarySourcesResponse, error) {
+	rsp, err := c.LinkLibrarySources(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLinkLibrarySourcesResponse(rsp)
+}
+
 // GetTrashWithResponse What's in the trash
 //
 // Returns a wrapper object for the known response body format(s).
@@ -23657,6 +23876,39 @@ func ParseScanLibraryResponse(rsp *http.Response) (*ScanLibraryResponse, error) 
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLinkLibrarySourcesResponse parses an HTTP response from a LinkLibrarySourcesWithResponse call
+func ParseLinkLibrarySourcesResponse(rsp *http.Response) (*LinkLibrarySourcesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LinkLibrarySourcesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

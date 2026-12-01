@@ -1062,6 +1062,26 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/sources:
+    post:
+      summary: Link the library mangas without a source to the MangaDex manga with their AniList id
+      description: One MangaDex manga linking the manga's AniList id becomes its source (as a move); several are a pick (choice links one, for one manga), none is listed (mangal library move --anilist).
+      operationId: linkLibrarySources
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourcesRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/backups:
     post:
       summary: Fill the Kitsu, MyAnimeList and MangaUpdates links of mangas linked to AniList
@@ -4325,6 +4345,20 @@ components:
             source:
               type: string
               description: the metadata source's code (al, kt, mal, mu)
+    SourcesRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          properties:
+            mangas:
+              type: array
+              description: the library mangas without a source, none for every one
+              items:
+                type: integer
+                format: int64
+            choice:
+              type: string
+              description: the MangaDex id of the pick's candidate to link (one manga)
     BackupsRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'
@@ -4534,7 +4568,7 @@ components:
       properties:
         kind:
           type: string
-          description: link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold
+          description: link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold, sources
         manga:
           type: integer
           format: int64

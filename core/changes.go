@@ -35,11 +35,12 @@ const (
 	KindBind         Kind = "bind"
 	KindUnbind       Kind = "unbind"
 	KindUpgrade      Kind = "upgrade"
+	KindSources      Kind = "sources"
 )
 
 // Kinds are every kind of change.
 var Kinds = []Kind{KindMerge, KindMove, KindLink, KindBackups, KindMark, KindRename, KindForget, KindDelete,
-	KindEmptyTrash, KindMigrate, KindHistoryClear, KindUndo, KindBind, KindUnbind, KindHealthFix, KindDismissPick, KindRetitle, KindUpgrade}
+	KindEmptyTrash, KindMigrate, KindHistoryClear, KindUndo, KindBind, KindUnbind, KindHealthFix, KindDismissPick, KindRetitle, KindUpgrade, KindSources}
 
 // Change is a typed request for a change (MergeReq, MoveReq, ...).
 type Change interface {

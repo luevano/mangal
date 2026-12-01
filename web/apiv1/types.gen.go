@@ -969,7 +969,7 @@ type HealthAction struct {
 	// Ids the ids to link (a choice when several)
 	Ids *[]string `json:"ids,omitempty"`
 
-	// Kind link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold
+	// Kind link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold, sources
 	Kind    string  `json:"kind"`
 	Manga   *int64  `json:"manga,omitempty"`
 	MangaId *string `json:"manga_id,omitempty"`
@@ -1801,6 +1801,24 @@ type SourceURLsRequest struct {
 	All *bool `json:"all,omitempty"`
 }
 
+// SourcesRequest defines model for SourcesRequest.
+type SourcesRequest struct {
+	// Choice the MangaDex id of the pick's candidate to link (one manga)
+	Choice *string `json:"choice,omitempty"`
+
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force *bool `json:"force,omitempty"`
+
+	// Mangas the library mangas without a source, none for every one
+	Mangas *[]int64 `json:"mangas,omitempty"`
+}
+
 // Status defines model for Status.
 type Status struct {
 	Address    *string `json:"address,omitempty"`
@@ -2335,6 +2353,12 @@ type RenameLibraryParams struct {
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
 }
 
+// LinkLibrarySourcesParams defines parameters for LinkLibrarySources.
+type LinkLibrarySourcesParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // EmptyTrashParams defines parameters for EmptyTrash.
 type EmptyTrashParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -2598,6 +2622,9 @@ type RenameLibraryJSONRequestBody = RenameRequest
 
 // ScanLibraryJSONRequestBody defines body for ScanLibrary for application/json ContentType.
 type ScanLibraryJSONRequestBody = ScanRequest
+
+// LinkLibrarySourcesJSONRequestBody defines body for LinkLibrarySources for application/json ContentType.
+type LinkLibrarySourcesJSONRequestBody = SourcesRequest
 
 // EmptyTrashJSONRequestBody defines body for EmptyTrash for application/json ContentType.
 type EmptyTrashJSONRequestBody = ApplyFields

@@ -852,6 +852,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link the library mangas without a source to the MangaDex manga with their AniList id
+         * @description One MangaDex manga linking the manga's AniList id becomes its source (as a move); several are a pick (choice links one, for one manga), none is listed (mangal library move --anilist).
+         */
+        post: operations["linkLibrarySources"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/backups": {
         parameters: {
             query?: never;
@@ -2934,6 +2954,12 @@ export interface components {
             /** @description the metadata source's code (al, kt, mal, mu) */
             source: string;
         };
+        SourcesRequest: components["schemas"]["ApplyFields"] & {
+            /** @description the library mangas without a source, none for every one */
+            mangas?: number[];
+            /** @description the MangaDex id of the pick's candidate to link (one manga) */
+            choice?: string;
+        };
         BackupsRequest: components["schemas"]["ApplyFields"] & {
             mangas?: number[];
             replace?: number[];
@@ -3021,7 +3047,7 @@ export interface components {
         };
         /** @description the fix the TUI and health/fix apply (health.Action) */
         HealthAction: {
-            /** @description link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold */
+            /** @description link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold, sources */
             kind: string;
             /** Format: int64 */
             manga?: number;
@@ -4956,6 +4982,26 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DismissPickRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    linkLibrarySources: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SourcesRequest"];
             };
         };
         responses: {

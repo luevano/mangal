@@ -90,6 +90,9 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 	case core.BackupsReq:
 		resp, err = sent(api.FillBackupLinksWithResponse(ctx, &apiv1.FillBackupLinksParams{Apply: p},
 			apiv1.BackupsRequest{Mangas: optList(ch.Mangas), Replace: optList(ch.Replace), ReplaceAll: opt(ch.ReplaceAll), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+	case core.SourcesReq:
+		resp, err = sent(api.LinkLibrarySourcesWithResponse(ctx, &apiv1.LinkLibrarySourcesParams{Apply: p},
+			apiv1.SourcesRequest{Mangas: optList(ch.Mangas), Choice: opt(ch.Choice), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.MarkReq:
 		resp, err = sent(api.MarkLibraryMangasWithResponse(ctx, &apiv1.MarkLibraryMangasParams{Apply: p},
 			apiv1.MarkRequest{Mangas: optList(ch.Mangas), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
