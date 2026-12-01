@@ -63,6 +63,9 @@ func TestRanges(t *testing.T) {
 	if got := Ranges([]float32{5, 1, 2, 3, 200.5, 3, 7, 8}); got != "1-3, 5, 7-8, 200.5" {
 		t.Errorf("got %q", got)
 	}
+	if got := Ranges([]float32{1, 2, 2.5, 3, 3.5, 5, 85.5, 7, 7.5}); got != "1-3 (+2 extras), 5, 7, 7.5, 85.5" {
+		t.Errorf("extras %q", got)
+	}
 	if got := Ranges(nil); got != "" {
 		t.Errorf("got %q", got)
 	}

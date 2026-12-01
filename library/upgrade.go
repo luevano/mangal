@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"github.com/luevano/libmangal"
+	"math"
 	"net/url"
 	"slices"
 	"strings"
@@ -104,25 +105,72 @@ func (m MangaUpgrade) kindChapters() map[string][]float32 {
 	return out
 }
 
-// Ranges are the chapter numbers as ranges of consecutive whole numbers: 1-198, 200.5.
+// Ranges are the chapter numbers as ranges of consecutive whole numbers, the extras (12.5)
+// inside one counted with it, the others on their own: "1-79 (+12 extras), 85.5, 200".
 func Ranges(numbers []float32) string {
 	numbers = slices.Clone(numbers)
 	slices.Sort(numbers)
 	numbers = slices.Compact(numbers)
-	var parts []string
-	for i := 0; i < len(numbers); {
+	var whole, extra []float32
+	for _, n := range numbers {
+		if n == float32(math.Trunc(float64(n))) {
+			whole = append(whole, n)
+		} else {
+			extra = append(extra, n)
+		}
+	}
+	type run struct {
+		from, to float32
+		extras   int
+	}
+	var runs []run
+	for i := 0; i < len(whole); {
 		j := i
-		for j+1 < len(numbers) && numbers[j+1] == numbers[j]+1 {
+		for j+1 < len(whole) && whole[j+1] == whole[j]+1 {
 			j++
 		}
-		part := stringutil.FormatFloat32(numbers[i])
-		if j > i {
-			part += "-" + stringutil.FormatFloat32(numbers[j])
-		}
-		parts = append(parts, part)
+		runs = append(runs, run{from: whole[i], to: whole[j]})
 		i = j + 1
 	}
-	return strings.Join(parts, ", ")
+	var parts []struct {
+		at   float32
+		text string
+	}
+	for _, e := range extra {
+		floor := float32(math.Trunc(float64(e)))
+		if i := slices.IndexFunc(runs, func(r run) bool { return r.from < r.to && floor >= r.from && floor <= r.to }); i >= 0 {
+			runs[i].extras++
+			continue
+		}
+		parts = append(parts, struct {
+			at   float32
+			text string
+		}{e, stringutil.FormatFloat32(e)})
+	}
+	for _, r := range runs {
+		text := stringutil.FormatFloat32(r.from)
+		if r.to > r.from {
+			text += "-" + stringutil.FormatFloat32(r.to)
+		}
+		if r.extras > 0 {
+			text += fmt.Sprintf(" (+%s)", stringutil.Quantify(r.extras, "extra", "extras"))
+		}
+		parts = append(parts, struct {
+			at   float32
+			text string
+		}{r.from, text})
+	}
+	slices.SortFunc(parts, func(a, b struct {
+		at   float32
+		text string
+	}) int {
+		return cmp.Compare(a.at, b.at)
+	})
+	texts := make([]string, len(parts))
+	for i, p := range parts {
+		texts[i] = p.text
+	}
+	return strings.Join(texts, ", ")
 }
 
 // KindCount is how many chapters of how many mangas a kind upgrades.
