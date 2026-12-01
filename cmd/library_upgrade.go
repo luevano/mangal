@@ -21,7 +21,7 @@ var libraryUpgradeArgs = struct {
 func init() {
 	libraryCmd.AddCommand(libraryUpgradeCmd)
 	f := libraryUpgradeCmd.Flags()
-	f.BoolVarP(&libraryUpgradeArgs.Chapters, "chapters", "v", false, "List every chapter with what it gains")
+	f.BoolVar(&libraryUpgradeArgs.Chapters, "chapters", false, "List every chapter with what it gains")
 	f.BoolVarP(&libraryUpgradeArgs.JSON, "json", "j", false, "Print everything (every manga, chapter and field, before and after) as JSON")
 	f.StringVar(&libraryUpgradeArgs.Out, "out", "", "Write the JSON to this file instead")
 	f.IntVar(&libraryUpgradeArgs.Top, "top", 20, "How many mangas the library-wide plan lists")
