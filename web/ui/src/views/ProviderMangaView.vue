@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import client, { ok, fetchJSON } from '@/api/client'
 import { errorMessage, mangaGone } from '@/api/errors'
@@ -11,10 +11,12 @@ import MetadataPicker from '@/components/MetadataPicker.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
+import SortTh from '@/components/SortTh.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
+import { useTable, type Table } from '@/composables/useTable'
 import { num, sourceNames } from '@/composables/format'
 import { markReads, marked, numbers } from '@/composables/markReads'
 import { crumbs } from '@/stores/crumbs'
@@ -55,15 +57,35 @@ const providerName = computed(() => info.data.value?.name ?? provider.value)
 crumbs(() => [{ title: 'Providers', to: { name: 'providers' } }, { title: providerName.value }, { title: pm.data.value?.manga.title ?? mangaID.value }])
 
 const selected = ref(new Set<string>())
-const pager = usePager(computed(() => chapters.data.value), 100)
 const key = (c: ProviderChapter) => `${c.volume}/${c.number}`
+// the shown order and filters, in the query with a prefix; marks and downloads go by chapter
+// number whatever the order
+const table: Table<ProviderChapter> = useTable(
+  computed(() => chapters.data.value),
+  {
+    number: { sort: (c) => c.number },
+    title: { sort: (c) => c.title },
+    volume: { sort: (c) => c.volume, filter: (c) => (c.volume ? num(c.volume) : '') },
+    downloaded: { sort: (c) => !!c.downloaded, filter: (c) => (c.downloaded ? 'downloaded' : 'not downloaded') },
+    read: { sort: (c) => c.reads, filter: (c) => (c.reads ? 'read' : 'unread') }
+  },
+  'ch.',
+  false,
+  'number'
+)
+const pager = usePager(table.rows, 100)
+// the selection is of the rows shown: a filter drops the ones it hides
+watch(table.rows, (rows) => {
+  const shown = new Set(rows.map(key))
+  if ([...selected.value].some((k) => !shown.has(k))) selected.value = new Set([...selected.value].filter((k) => shown.has(k)))
+})
 function toggle(c: ProviderChapter) {
   const s = new Set(selected.value)
   if (s.has(key(c))) s.delete(key(c))
   else s.add(key(c))
   selected.value = s
 }
-const available = computed(() => (chapters.data.value ?? []).filter((c) => !c.unavailable))
+const available = computed(() => table.rows.value.filter((c) => !c.unavailable))
 const allSelected = computed(() => available.value.length > 0 && available.value.every((c) => selected.value.has(key(c))))
 function toggleAll() {
   selected.value = allSelected.value ? new Set() : new Set(available.value.map(key))
@@ -86,7 +108,7 @@ const markSelected = (unread: boolean) => markChapters(numbers((chapters.data.va
 
 // selectMissing skips the unavailable chapters, saying how many when there are any.
 function selectMissing() {
-  const missing = (chapters.data.value ?? []).filter((c) => !c.downloaded)
+  const missing = table.rows.value.filter((c) => !c.downloaded)
   const available = missing.filter((c) => !c.unavailable)
   selected.value = new Set(available.map(key))
   const skipped = missing.length - available.length
@@ -244,10 +266,11 @@ function unbind(b: Binding) {
           <th style="width: 2rem">
             <input v-if="canSelect" class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" />
           </th>
-          <th>#</th>
-          <th>Title</th>
-          <th>Vol</th>
-          <th></th>
+          <SortTh :t="table" col="number">#</SortTh>
+          <SortTh :t="table" col="title">Title</SortTh>
+          <SortTh :t="table" col="volume">Vol</SortTh>
+          <SortTh :t="table" col="downloaded"><i class="bi bi-download" title="Downloaded" /></SortTh>
+          <SortTh :t="table" col="read"><i class="bi bi-check2" title="Read" /></SortTh>
           <th></th>
         </tr>
       </thead>
@@ -258,10 +281,8 @@ function unbind(b: Binding) {
           <td v-if="c.unavailable" data-test="unavailable" :title="`Chapter unavailable: ${c.unavailable}`">{{ c.title }} [{{ c.unavailable }}]</td>
           <td v-else><a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.title }}</a></td>
           <td class="small">{{ num(c.volume) || '' }}</td>
-          <td class="text-nowrap">
-            <i v-if="c.downloaded" class="bi bi-download text-success me-1" title="downloaded" />
-            <i v-if="c.reads" class="bi bi-check2 text-success" :title="`read ${c.reads}×`" />
-          </td>
+          <td><i v-if="c.downloaded" class="bi bi-download text-success" title="downloaded" /></td>
+          <td><i v-if="c.reads" class="bi bi-check2 text-success" :title="`read ${c.reads}×`" /></td>
           <td class="text-end text-nowrap">
             <button v-if="!c.unavailable" class="btn btn-sm btn-link py-0" :title="c.downloaded ? 'Read (downloaded)' : 'Read online'" data-test="read-online" @click="read(c)"><i class="bi bi-book" /></button>
             <button v-if="!c.downloaded && !c.unavailable && st.allows('POST /v1/downloads')" class="btn btn-sm btn-link py-0" title="Download" @click="download([num(c.number)])"><i class="bi bi-download" /></button>

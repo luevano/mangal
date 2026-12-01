@@ -220,10 +220,24 @@ func TestWebUI(t *testing.T) {
 	og, _, _ := s.src.library.MangaByFolder(adopted, "Overgeared")
 	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, og.ID))
 	step().MustElementR("[data-test=read-next]", "Continue: chapter 1")
+	// sorted descending, chapter 1's "up to here" still marks chapter 1 only (by number, not
+	// by position); the unread filter then shows chapter 2 alone
+	step().MustElement("[data-test=sort-number]").MustClick()
+	step().MustElementR("[data-test=chapters-table] tbody tr:first-child td:nth-child(2)", "^2$")
+	step().MustElement("[data-test=chapters-table] tbody tr:nth-child(2) [data-test=mark-up-to]").MustClick()
+	step().MustElementR(".toast", "Marked 1 chapter read")
+	step().MustElementR("[data-test=read-next]", "Continue: chapter 2")
+	step().MustElement("[data-test=filter-read]").MustClick()
+	step().MustElement("[data-test=filter-value-read]").MustClick()
+	if n := len(step().MustElements("[data-test=chapters-table] tbody tr")); n != 1 {
+		t.Errorf("%d unread chapters shown", n)
+	}
 	step().MustElement("[data-test=select-all]").MustClick()
-	step().MustElementR("[data-test=selection-bar]", "2 selected")
+	step().MustElementR("[data-test=selection-bar]", "1 selected")
 	step().MustElement("[data-test=mark-selected-read]").MustClick()
-	step().MustElementR(".toast", "Marked 2 chapters read")
+	step().MustElementR(".toast", "Marked 1 chapter read")
+	step().MustElement("[data-test=filter-read]").MustClick()
+	step().MustElement("[data-test=filter-all]").MustClick()
 	page.MustReload()
 	step().MustElement("[data-test=chapters-table]")
 	if n := len(step().MustElements("[data-test=chapters-table] .bi-eye-slash")); n < 2 {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
@@ -12,11 +12,13 @@ import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
+import SortTh from '@/components/SortTh.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import MetaIDs from '@/components/MetaIDs.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
+import { useTable, type Table } from '@/composables/useTable'
 import { openLookedUp } from '@/composables/openLookedUp'
 import { markReads, marked, numbers } from '@/composables/markReads'
 import { date, num, sourceNames } from '@/composables/format'
@@ -77,21 +79,42 @@ crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: manga.valu
 const sorted = computed(() =>
   [...(chapters.data.value ?? [])].sort((a, b) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter)
 )
-const pager = usePager(sorted, 100)
+// the shown order and filters, in the query with a prefix; marks go by chapter number whatever the order
+const table: Table<LibraryChapter> = useTable(
+  sorted,
+  {
+    // volumes are small: volume then chapter, the default (sorted's) order
+    number: { sort: (c) => c.download.volume * 1e6 + c.download.chapter },
+    title: { sort: (c) => c.download.chapter_title },
+    provider: { sort: (c) => c.download.provider, filter: (c) => c.download.provider, label: providerName },
+    format: { sort: (c) => c.download.format, filter: (c) => c.download.format },
+    downloaded: { sort: (c) => c.download.downloaded },
+    read: { sort: (c) => c.reads, filter: (c) => (c.reads ? 'read' : 'unread') }
+  },
+  'ch.',
+  false,
+  'number'
+)
+const pager = usePager(table.rows, 100)
 // continue: the first chapter above the highest read (the server's), none when all are read
 const next = computed<LibraryChapter | undefined>(() => sorted.value.find((c) => c.next))
 
 // read marks: of the selected chapters, a row's, or up to a row's ("-12")
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
 const selected = ref(new Set<string>())
-const allSelected = computed(() => sorted.value.length > 0 && sorted.value.every((c) => selected.value.has(c.download.path)))
+const allSelected = computed(() => table.rows.value.length > 0 && table.rows.value.every((c) => selected.value.has(c.download.path)))
+// the selection is of the rows shown: a filter drops the ones it hides
+watch(table.rows, (rows) => {
+  const shown = new Set(rows.map((c) => c.download.path))
+  if ([...selected.value].some((p) => !shown.has(p))) selected.value = new Set([...selected.value].filter((p) => shown.has(p)))
+})
 function toggle(c: LibraryChapter) {
   const s = new Set(selected.value)
   if (!s.delete(c.download.path)) s.add(c.download.path)
   selected.value = s
 }
 function toggleAll() {
-  selected.value = allSelected.value ? new Set() : new Set(sorted.value.map((c) => c.download.path))
+  selected.value = allSelected.value ? new Set() : new Set(table.rows.value.map((c) => c.download.path))
 }
 // trackingKey reloads the tracking panel: a mark read counts there
 const trackingKey = ref(0)
@@ -258,12 +281,12 @@ function watchSource(provider: string, mangaID: string) {
               <th v-if="canMark" style="width: 2rem">
                 <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" />
               </th>
-              <th>#</th>
-              <th>Title</th>
-              <th class="d-none d-md-table-cell">Provider</th>
-              <th class="d-none d-md-table-cell">Format</th>
-              <th class="d-none d-lg-table-cell">Downloaded</th>
-              <th>Read</th>
+              <SortTh :t="table" col="number">#</SortTh>
+              <SortTh :t="table" col="title">Title</SortTh>
+              <SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh>
+              <SortTh :t="table" col="format" class="d-none d-md-table-cell">Format</SortTh>
+              <SortTh :t="table" col="downloaded" class="d-none d-lg-table-cell">Downloaded</SortTh>
+              <SortTh :t="table" col="read">Read</SortTh>
               <th></th>
             </tr>
           </thead>
