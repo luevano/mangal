@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -24,6 +25,10 @@ type SourceFinder struct {
 	// a pick's candidates; nil leaves them out.
 	Chapters func(ctx context.Context, id string) (int, error)
 	Language string
+	// InPlace says the manga's folder is in the provider's directory, so linking it moves
+	// no folder to another provider's (David, 2026-12-01: only those link by themselves);
+	// nil takes every one.
+	InPlace func(m storage.Manga, provider libmangal.ProviderInfo) bool
 	// Metadata is the cached AniList metadata of the mangas (their other titles), nil
 	// searches their own title only.
 	Metadata   func(ctx context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error)
@@ -40,6 +45,9 @@ type SourceFind struct {
 	Found    []mangadata.Manga
 	// Pick is the saved pick of several (Dismissed when neither was wanted), nil otherwise.
 	Pick *storage.LinkPick
+	// Elsewhere is the provider directory its folder is in when that isn't the provider's:
+	// what was found isn't linked nor picked, the manga is linked there by hand.
+	Elsewhere string
 	// Err is why the search failed.
 	Err string
 }
@@ -102,6 +110,10 @@ func (f SourceFinder) Find(ctx context.Context, mangas []storage.Manga) ([]Sourc
 				return nil, ctx.Err()
 			}
 			t.Err = err.Error()
+			continue
+		}
+		if len(t.Found) != 0 && f.InPlace != nil && !f.InPlace(t.Manga, t.Provider) {
+			t.Elsewhere, t.Found = filepath.Base(t.Manga.Parent), nil
 			continue
 		}
 		if err := f.savePick(ctx, t); err != nil {

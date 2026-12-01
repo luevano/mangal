@@ -42,6 +42,14 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 		m := f.Match()
 		switch {
 		case f.Err != "" || len(f.Found) > 1:
+		case f.Elsewhere != "":
+			none.Items = append(none.Items, Finding{Severity: Info, Subject: mangaSubject(f.Manga), Network: true,
+				Message: fmt.Sprintf("its folder is under %s: MangaDex isn't linked by itself", f.Elsewhere),
+				Fix: Fix{
+					Commands: []string{fmt.Sprintf("mangal library move %d %s", f.Manga.ID, f.Elsewhere)},
+					Note:     "search it on its folder's provider",
+					TUI:      tuiLibrary + ": move",
+				}})
 		case m != nil:
 			ids = append(ids, f.Manga.ID)
 			link.Items = append(link.Items, Finding{Severity: Info, Subject: mangaSubject(f.Manga), Network: true,
@@ -70,7 +78,7 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 		out = append(out, link)
 	}
 	if len(none.Items) != 0 {
-		none.Message = fmt.Sprintf("%s without a source: no MangaDex manga with their AniList id", stringutil.Quantify(len(none.Items), "manga", "mangas"))
+		none.Message = fmt.Sprintf("%s without a source to link by hand: no MangaDex manga with their AniList id, or their folder is another provider's", stringutil.Quantify(len(none.Items), "manga", "mangas"))
 		none.Fix = Fix{Note: "they work through their own ids; to link one: mangal library move <id> <provider> (--only L14 lists them)"}
 		out = append(out, none)
 	}

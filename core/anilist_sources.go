@@ -42,11 +42,16 @@ type SourceResult struct {
 type SourcesDetail struct {
 	Results                     []SourceResult `json:"results"`
 	Linked, Picks, None, Failed int
+	// Elsewhere: found, but the folder is under another provider's directory (not linked)
+	Elsewhere int
 }
 
 // Summary is "2 linked, 1 to pick, 3 not on MangaDex".
 func (d SourcesDetail) Summary() string {
 	parts := []string{fmt.Sprintf("%d linked", d.Linked), fmt.Sprintf("%d to pick", d.Picks), fmt.Sprintf("%d not on MangaDex", d.None)}
+	if d.Elsewhere != 0 {
+		parts = append(parts, fmt.Sprintf("%d in another provider's folder", d.Elsewhere))
+	}
 	if d.Failed != 0 {
 		parts = append(parts, fmt.Sprintf("%d failed", d.Failed))
 	}
@@ -90,8 +95,8 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	var d SourcesDetail
 	var plans []library.MovePlan
-	// grouped: linked, picks, none, failed
-	groups := make([][]string, 4)
+	// grouped: linked, picks, none, elsewhere, failed
+	groups := make([][]string, 5)
 	for _, f := range finds {
 		res := SourceResult{Manga: f.Manga.ID, Title: f.Manga.Title, AniList: f.AniList, Err: f.Err}
 		to := f.Match()
@@ -105,6 +110,9 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		head := fmt.Sprintf("%d %s", f.Manga.ID, f.Manga.Title)
 		switch {
 		case res.Err != "":
+		case f.Elsewhere != "":
+			d.Elsewhere++
+			groups[3] = append(groups[3], fmt.Sprintf("%s: its folder is under %s, not MangaDex's: link it there by hand: mangal library move %d %s", head, f.Elsewhere, f.Manga.ID, f.Elsewhere))
 		case to != nil:
 			mp, err := mover.PlanMove(ctx, f.Manga, f.Provider, to, library.MoveOptions{})
 			if err != nil {
@@ -138,7 +146,7 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 		if res.Err != "" {
 			d.Failed++
-			groups[3] = append(groups[3], fmt.Sprintf("%s: %s", head, res.Err))
+			groups[4] = append(groups[4], fmt.Sprintf("%s: %s", head, res.Err))
 		}
 		d.Results = append(d.Results, res)
 	}

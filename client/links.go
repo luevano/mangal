@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strconv"
 
@@ -138,6 +139,16 @@ func LibrarySources() (library.SourceFinder, error) {
 			return len(chapters), err
 		},
 		Language: config.Providers.Filter.Language.Get(),
+		InPlace: func(m storage.Manga, provider libmangal.ProviderInfo) bool {
+			if !config.Download.Provider.CreateDir.Get() {
+				return true
+			}
+			dir := filepath.Base(m.Parent)
+			if dir == template.Provider(provider) {
+				return true
+			}
+			return slices.ContainsFunc(library.OldInfos(provider), func(old libmangal.ProviderInfo) bool { return dir == template.Provider(old) })
+		},
 		Metadata: anilist.MetadataByIDsCached,
 	}, nil
 }

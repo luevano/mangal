@@ -134,6 +134,12 @@ func TestFindSources(t *testing.T) {
 	if _, ok, _ := lib.LinkPick(two.ID, storage.PickSource); ok {
 		t.Error("pick kept")
 	}
+	// a manga whose folder is another provider's: found, neither linked nor picked
+	finder.InPlace = func(m storage.Manga, _ libmangal.ProviderInfo) bool { return m.ID != one.ID }
+	if finds, _ = finder.Find(ctx, []storage.Manga{one}); finds[0].Match() != nil || finds[0].Pick != nil || finds[0].Elsewhere == "" {
+		t.Errorf("elsewhere %+v", finds[0])
+	}
+	finder.InPlace = nil
 	// a manga with a source isn't searched
 	if finds, _ = finder.Find(ctx, nil); finds != nil {
 		t.Errorf("nothing %+v", finds)
