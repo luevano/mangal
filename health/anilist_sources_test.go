@@ -87,7 +87,7 @@ func TestSourcesByAniList(t *testing.T) {
 			pick = f
 		}
 	}
-	if len(link.Items) != 1 || link.Fix.Action == nil || !slices.Equal(link.Fix.Action.Mangas, []int64{sourceless[0].ID}) || link.Fix.Commands[0] != "mangal library move --anilist --apply" {
+	if len(link.Items) != 1 || link.Fix.Action == nil || !slices.Equal(link.Fix.Action.Mangas, []int64{sourceless[0].ID}) || link.Fix.Commands[0] != "mangal library source --anilist --apply" {
 		t.Errorf("link %+v", link)
 	}
 	if item := link.Items[0]; item.Fix.Action.Kind != ActionSources || !strings.HasSuffix(item.Fix.Commands[0], "mango-mangadex --id one") {
@@ -97,7 +97,7 @@ func TestSourcesByAniList(t *testing.T) {
 		t.Errorf("none %+v", none)
 	}
 	if pick.Subject.ID != sourceless[1].ID || !slices.Equal(pick.Fix.Action.IDs, []string{"a", "b"}) || len(pick.Fix.Commands) != 2 ||
-		!strings.Contains(pick.Details[1], "official colored, 5 chapters (en)") || !strings.Contains(pick.Fix.Note, "--anilist --dismiss") {
+		!strings.Contains(pick.Details[1], "official colored, 5 chapters (en)") || !strings.Contains(pick.Fix.Note, "source --anilist 5 --dismiss") {
 		t.Errorf("pick %+v", pick)
 	}
 	// offline, the saved pick only

@@ -91,7 +91,7 @@ var Features = []Feature{
 	{Name: "library scan", Web: []string{"library"}, API: []string{"scanLibrary", "scanLibraryManga"}, Script: "api", CLI: []string{"library scan"}, TUI: "u, S (library)", TUIKey: "u"},
 	{Name: "merge", Web: []string{"duplicates", "library-manga"}, API: []string{"mergeLibraryMangas", "listDuplicates"}, Script: "api", CLI: []string{"library merge"}, TUI: "J (library, health)", TUIKey: "J", Change: KindMerge},
 	{Name: "move", Web: []string{"library-manga"}, API: []string{"moveLibraryManga"}, Script: "api", CLI: []string{"library move"}, TUI: "X (library)", TUIKey: "X", Change: KindMove},
-	{Name: "link sources by AniList id", Web: []string{"health"}, API: []string{"linkLibrarySources"}, Script: "api", CLI: []string{"library move"}, TUI: "x (health L14, M3)", TUIKey: "x", Change: KindSources},
+	{Name: "link sources by AniList id", Web: []string{"health"}, API: []string{"linkLibrarySources"}, Script: "api", CLI: []string{"library source"}, TUI: "x (health L14, M3)", TUIKey: "x", Change: KindSources},
 	{Name: "retitle", Web: []string{"library-manga"}, API: []string{"retitleLibraryManga"}, Script: "api", CLI: []string{"library retitle"}, TUI: "alt+t (library manga)", TUIKey: "alt+t", Change: KindRetitle},
 	{Name: "chapter metadata upgrade", Web: []string{"upgrade"}, API: []string{"getLibraryUpgrade", "getLibraryMangaUpgrade", "upgradeLibrary"}, Script: "api", CLI: []string{"library upgrade"},
 		TUI: "alt+s (library, health L12)", TUIKey: "alt+s", Change: KindUpgrade},

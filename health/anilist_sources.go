@@ -73,7 +73,7 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 	if len(ids) != 0 {
 		link.Message = fmt.Sprintf("%s without a source: MangaDex has their AniList id", stringutil.Quantify(len(ids), "manga", "mangas"))
 		link.Details = []string{"each MangaDex manga links that AniList id itself; linking moves the folder to its provider directory, as library move"}
-		link.Fix = Fix{Commands: []string{"mangal library move --anilist --apply"}, Note: "links them all; --only L14 lists them, each with its command",
+		link.Fix = Fix{Commands: []string{"mangal library source --anilist --apply"}, Note: "links them all; --only L14 lists them, each with its command",
 			TUI: "health: link", Action: &Action{Kind: ActionSources, Mangas: ids}}
 		out = append(out, link)
 	}
@@ -89,7 +89,7 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 func sourcePick(m storage.Manga, p storage.LinkPick) Finding {
 	f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: "pick-" + string(p.Source),
 		Message: fmt.Sprintf("no source: %d MangaDex mangas have its AniList id %s, pick one", len(p.Candidates), p.AniList),
-		Fix: Fix{TUI: "health: pick", Note: fmt.Sprintf("neither: mangal library move %d --anilist --dismiss (asked again when others are found)", m.ID),
+		Fix: Fix{TUI: "health: pick", Note: fmt.Sprintf("neither: mangal library source --anilist %d --dismiss (asked again when others are found)", m.ID),
 			Action: &Action{Kind: ActionSources, Manga: m.ID, IDs: p.IDs()}}}
 	for _, c := range p.Candidates {
 		f.Details = append(f.Details, library.CandidateLine(c))

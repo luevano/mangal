@@ -193,8 +193,6 @@ func init() {
 	libraryMoveCmd.Flags().BoolVar(&libraryMoveArgs.Full, "full", false, "Fully migrate: adopt the new provider's title and the folder name it gives")
 	libraryMoveCmd.Flags().StringVar(&libraryMoveArgs.ID, "id", "", "The manga's id, instead of a title query")
 	libraryMoveCmd.Flags().StringVarP(&libraryMoveArgs.Selector, "manga-selector", "m", "exact", "Manga selector of the search (first|last|exact|closest|<index>)")
-	libraryMoveCmd.Flags().BoolVar(&libraryMoveArgs.AniList, "anilist", false, "Move the library mangas without a source (or those of the ids) to the MangaDex manga with their AniList id")
-	libraryMoveCmd.Flags().BoolVar(&libraryMoveArgs.Dismiss, "dismiss", false, "With --anilist and one id: link none of the MangaDex mangas to pick from (asked again when others are found)")
 	libraryCmd.AddCommand(libraryTrashCmd)
 	libraryTrashCmd.AddCommand(libraryTrashEmptyCmd)
 	libraryTrashEmptyCmd.Flags().BoolVarP(&libraryTrashEmptyArgs.Yes, "yes", "y", false, "Empty it without asking")
@@ -591,14 +589,13 @@ Only lists what would happen unless --apply is set.`,
 }
 
 var libraryMoveArgs = struct {
-	ID               string
-	Apply, Full      bool
-	Selector         string
-	AniList, Dismiss bool
+	ID          string
+	Apply, Full bool
+	Selector    string
 }{}
 
 var libraryMoveCmd = &cobra.Command{
-	Use:   "move (<id> <provider> [title] | --anilist [id]...)",
+	Use:   "move <id> <provider> [title]",
 	Short: "Move a library manga to another provider",
 	Long: `Move the library manga (id from "mangal library ls") to a manga of another provider: the
 one with the --id, or the one the manga selector picks from a search of the title
@@ -612,35 +609,16 @@ new manga's title and the folder name the manga name template gives it (unchange
 the template uses the AniList title). A manga that's another library manga's already is
 an error: merge them instead.
 
---anilist moves the library mangas without a source that have an AniList id (all, or
-those of the ids) to MangaDex's manga whose own AniList link is theirs, searched by their
-titles (one search each, MangaDex's throttle): exactly one is moved to as above; several
-(colored and normal versions, duplicates) are never chosen, they're listed as a pick
-(also in "mangal health", M3) with a move command each, --dismiss keeps neither; none is
-listed with "mangal library move <id> <provider>" to link one by hand.
+A library manga without a source gets one by its AniList id with "mangal library source".
 
 Only lists what would happen unless --apply is set.`,
 	Example: `  mangal library move 12 mango-mangapill
   mangal library move 12 mango-weebcentral "Dungeon Odyssey" --apply
   mangal library move 12 mango-weebcentral --full
-  mangal library move 12 mango-mangadex --id 7c145eb7-2ee0-4a82-8d5c-bbb7ba0a4d42
-  mangal library move --anilist
-  mangal library move --anilist 40 41 --apply
-  mangal library move --anilist 40 --dismiss`,
-	Args: func(cmd *cobra.Command, args []string) error {
-		if libraryMoveArgs.AniList {
-			return nil
-		}
-		return cobra.MinimumNArgs(2)(cmd, args)
-	},
+  mangal library move 12 mango-mangadex --id 7c145eb7-2ee0-4a82-8d5c-bbb7ba0a4d42`,
+	Args:              cobra.MinimumNArgs(2),
 	ValidArgsFunction: completionMoveArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		if libraryMoveArgs.AniList {
-			return moveByAniList(cmd, args)
-		}
-		if libraryMoveArgs.Dismiss {
-			return errors.New("--dismiss goes with --anilist")
-		}
 		st := newStatus(cmd)
 		defer st.Done()
 		ctx := st.Context(cmd.Context())
@@ -702,63 +680,6 @@ Only lists what would happen unless --apply is set.`,
 		cmd.Println("moved")
 		return nil
 	},
-}
-
-// moveByAniList is library move --anilist: a SourcesReq.
-func moveByAniList(cmd *cobra.Command, args []string) error {
-	if libraryMoveArgs.ID != "" || libraryMoveArgs.Full {
-		return errors.New("--id and --full don't go with --anilist")
-	}
-	ids, err := parseIDs(args)
-	if err != nil {
-		return err
-	}
-	st := newStatus(cmd)
-	defer st.Done()
-	c, err := newServices(cmd)
-	if err != nil {
-		return err
-	}
-	ctx := changeCtx(cmd, st)
-	if libraryMoveArgs.Dismiss {
-		if len(ids) != 1 || libraryMoveArgs.Apply {
-			return errors.New("--dismiss is for one id, without --apply")
-		}
-		plan, err := c.Changes.Plan(ctx, core.DismissPickReq{Manga: ids[0], Source: storage.PickSource})
-		if err != nil {
-			return err
-		}
-		if plan.Nothing {
-			return errors.New(plan.Lines[0])
-		}
-		if _, err := c.Changes.ApplyPlan(ctx, plan, applyOpts(st)); err != nil {
-			return err
-		}
-		cmd.Println("dismissed, no MangaDex manga linked")
-		return nil
-	}
-	plan, err := c.Changes.Plan(ctx, core.SourcesReq{Mangas: ids})
-	st.Done()
-	if err != nil {
-		return err
-	}
-	printLines(cmd, plan.Lines)
-	switch {
-	case plan.Nothing:
-		return nil
-	case !libraryMoveArgs.Apply:
-		cmd.Println("run with --apply to link them")
-		return nil
-	}
-	res, err := c.Changes.ApplyPlan(ctx, plan, applyOpts(st))
-	st.Done()
-	undoHint(cmd, res.Snapshot, err)
-	if err != nil {
-		return err
-	}
-	n, _ := res.Detail.(int)
-	cmd.Printf("linked %s\n", stringutil.Quantify(n, "manga", "mangas"))
-	return nil
 }
 
 var libraryTrashCmd = &cobra.Command{

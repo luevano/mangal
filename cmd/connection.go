@@ -480,7 +480,7 @@ var commandClass = map[string]string{
 	"library rename": connFollows, "library mark": connFollows, "library merge": connFollows, "library rm": connFollows,
 	"library trash": connFollows, "library trash empty": connFollows, "library undo": connFollows, "library ls": connFollows,
 	"library downloads": connFollows, "library scan": connFollows, "library hold": connFollows,
-	"library bind": connFollows, "library fill": connFollows, "library retitle": connFollows, "library track": connFollows, "library urls": connFollows, "library move": connFollows,
+	"library bind": connFollows, "library fill": connFollows, "library retitle": connFollows, "library track": connFollows, "library urls": connFollows, "library move": connFollows, "library source": connFollows,
 	"library upgrade": connFollows,
 	"migrate":         connFollows, "history": connFollows, "history clear": connFollows, "history mark": connFollows, "health": connFollows, "health fix": connFollows,
 	"providers up": connFollows, "providers ls": connFollows, "logs": connFollows, "accounts": connFollows, "api": connFollows, "web": connFollows,
