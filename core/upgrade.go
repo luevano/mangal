@@ -33,7 +33,11 @@ func (c *Core) planUpgrade(manga int64) (library.UpgradePlan, error) {
 			return library.UpgradePlan{}, err
 		}
 	}
-	return library.PlanUpgrade(c.env.Storage.Library(), mangas)
+	loaders, err := c.env.Loaders()
+	if err != nil {
+		return library.UpgradePlan{}, err
+	}
+	return library.PlanUpgrade(c.env.Storage.Library(), mangas, library.SiteProviders(loaders))
 }
 
 func (r UpgradeReq) plan(ctx context.Context, c *Core) (*prepared, error) {

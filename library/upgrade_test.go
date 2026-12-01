@@ -1,6 +1,8 @@
 package library
 
 import (
+	"context"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -30,7 +32,7 @@ func TestUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	mangas, _ := lib.Mangas()
-	plan, err := PlanUpgrade(lib, mangas)
+	plan, err := PlanUpgrade(lib, mangas, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +50,7 @@ func TestUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	mangas, _ = lib.Mangas()
-	plan, _ = PlanUpgrade(lib, mangas)
+	plan, _ = PlanUpgrade(lib, mangas, nil)
 	if len(plan.Kinds) != 0 || plan.Unfillable != 1 || plan.UpToDate != 1 {
 		t.Errorf("after %+v", plan)
 	}
@@ -63,5 +65,63 @@ func TestRanges(t *testing.T) {
 	}
 	if got := Ranges(nil); got != "" {
 		t.Errorf("got %q", got)
+	}
+}
+
+type siteLoader struct{ info libmangal.ProviderInfo }
+
+func (l siteLoader) String() string               { return l.info.ID }
+func (l siteLoader) Info() libmangal.ProviderInfo { return l.info }
+func (l siteLoader) Load(context.Context) (libmangal.Provider, error) {
+	return nil, nil
+}
+
+// a chapter keeps the provider of the site it came from, whatever folder it's in; its
+// manga id comes only from the manga's source on that provider
+func TestUpgradeSite(t *testing.T) {
+	site := SiteProviders([]libmangal.ProviderLoader{
+		siteLoader{libmangal.ProviderInfo{ID: "mango-mangadex", Website: "https://mangadex.org/"}},
+		siteLoader{libmangal.ProviderInfo{ID: "mango-weebcentral", Website: "https://weebcentral.com",
+			History: []libmangal.ProviderAlias{{ID: "mango-mangasee", Website: "https://mangasee123.com"}}}},
+	})
+	if site("https://mangadex.org/chapter/x") != "mango-mangadex" || site("https://www.mangasee123.com/read/y") != "mango-weebcentral" || site("https://other.org/z") != "" {
+		t.Fatal("site providers")
+	}
+	root := t.TempDir()
+	lib := newLibrary(t)
+	if err := lib.RememberMangaDir(root, "Fragrant", libmangal.MangaDirInfo{}); err != nil {
+		t.Fatal(err)
+	}
+	for i, u := range []string{"https://mangadex.org/chapter/1", "https://mangapill.com/chapters/2"} {
+		path := filepath.Join(root, "Fragrant", fmt.Sprintf("%d.cbz", i+1))
+		writeCBZ(t, path, "1")
+		if err := lib.RecordDownload(root, "Fragrant", storage.Download{Path: path, Provider: "mango-mangapill", Chapter: float32(i + 1), ChapterURL: u, Format: "CBZ"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m, _, _ := lib.MangaByFolder(root, "Fragrant")
+	if _, err := lib.DB.Exec(`INSERT INTO library_sources (provider, manga_id, manga, title) VALUES ('mango-mangadex', 'md', ?, 'Fragrant')`, m.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.FillOrigins(m.ID); err != nil {
+		t.Fatal(err)
+	}
+	m, _, _ = lib.MangaByFolder(root, "Fragrant")
+	plan, err := PlanUpgrade(lib, []storage.Manga{m}, func(u string) string {
+		return map[string]string{"https://mangadex.org/chapter/1": "mango-mangadex", "https://mangapill.com/chapters/2": "mango-mangapill"}[u]
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Kinds[0].Kind != UpgradeSite || plan.Kinds[0].Chapters != 1 || plan.Unfillable != 1 {
+		t.Fatalf("plan %+v", plan.Kinds)
+	}
+	if err := ApplyUpgrade(afero.NewOsFs(), lib, plan, nil); err != nil {
+		t.Fatal(err)
+	}
+	d, _ := lib.Downloads(m.ID)
+	slices.SortFunc(d, func(a, b storage.Download) int { return int(a.Chapter - b.Chapter) })
+	if d[0].Provider != "mango-mangadex" || d[0].MangaID != "md" || d[1].Provider != "mango-mangapill" || d[1].MangaID != "" {
+		t.Errorf("origins %+v / %+v", d[0], d[1])
 	}
 }

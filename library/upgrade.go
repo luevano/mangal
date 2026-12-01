@@ -3,6 +3,8 @@ package library
 import (
 	"cmp"
 	"fmt"
+	"github.com/luevano/libmangal"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -17,6 +19,9 @@ import (
 // only get a newer writer or schema number is up to date, and a file is rewritten only
 // for a kind that changes it (File).
 const (
+	// UpgradeSite: the row's provider is the one of the site it was downloaded from (its
+	// chapter URL), not the folder it sits in.
+	UpgradeSite = "site"
 	// UpgradeOrigin: the row gets the provider manga of its library manga's source.
 	UpgradeOrigin = "origin"
 	// UpgradeHash: the row gets the file's content hash.
@@ -30,6 +35,7 @@ var upgradeKinds = []struct {
 	id, what string
 	file     bool
 }{
+	{UpgradeSite, "db records the provider of the site it came from", false},
 	{UpgradeOrigin, "db fills the provider manga", false},
 	{UpgradeHash, "db records the content hash", false},
 	{UpgradePages, "db reads the page format", false},
@@ -157,8 +163,37 @@ func (p UpgradePlan) ChapterCount() int {
 	return n
 }
 
-// PlanUpgrade is what the library mangas' chapters lack of the chapter metadata schema.
-func PlanUpgrade(lib storage.Library, mangas []storage.Manga) (UpgradePlan, error) {
+// SiteProviders maps a chapter URL to the provider whose site it is (its website, mirrors
+// and old ones), "" for none of them.
+func SiteProviders(loaders []libmangal.ProviderLoader) func(chapterURL string) string {
+	hosts := map[string]string{}
+	add := func(id, site string) {
+		if u, err := url.Parse(site); err == nil && u.Host != "" {
+			hosts[strings.TrimPrefix(u.Host, "www.")] = id
+		}
+	}
+	for _, l := range loaders {
+		info := l.Info()
+		add(info.ID, info.Website)
+		for _, m := range info.Mirrors {
+			add(info.ID, m)
+		}
+		for _, old := range OldInfos(info) {
+			add(info.ID, old.Website)
+		}
+	}
+	return func(chapterURL string) string {
+		u, err := url.Parse(chapterURL)
+		if err != nil {
+			return ""
+		}
+		return hosts[strings.TrimPrefix(u.Host, "www.")]
+	}
+}
+
+// PlanUpgrade is what the library mangas' chapters lack of the chapter metadata schema;
+// siteProvider (SiteProviders, nil for none) tells a chapter's provider by its URL.
+func PlanUpgrade(lib storage.Library, mangas []storage.Manga, siteProvider func(string) string) (UpgradePlan, error) {
 	plan := UpgradePlan{Schema: storage.ChapterSchema, Kinds: []KindCount{}, Mangas: []MangaUpgrade{}}
 	counts := map[string]*KindCount{}
 	for _, m := range mangas {
@@ -169,14 +204,24 @@ func PlanUpgrade(lib storage.Library, mangas []storage.Manga) (UpgradePlan, erro
 		mu := MangaUpgrade{ID: m.ID, Title: m.Title, Kinds: []KindRange{}}
 		for _, d := range downloads {
 			var changes []FieldChange
-			if d.Provider == "" || d.MangaID == "" {
-				if len(m.Sources) == 0 {
+			// the chapter keeps the provider it came from; the folder follows the manga's current source
+			provider := d.Provider
+			if siteProvider != nil {
+				if p := siteProvider(d.ChapterURL); p != "" && p != d.Provider {
+					provider = p
+					after := p
+					if i := slices.IndexFunc(m.Sources, func(s storage.Source) bool { return s.Provider == p }); i >= 0 {
+						after += " " + m.Sources[i].MangaID
+					}
+					changes = append(changes, FieldChange{Kind: UpgradeSite, Field: "provider", Before: d.Provider + " " + d.MangaID, After: after})
+				}
+			}
+			if provider == d.Provider && (d.Provider == "" || d.MangaID == "") {
+				i := slices.IndexFunc(m.Sources, func(s storage.Source) bool { return d.Provider == "" || s.Provider == d.Provider })
+				if i < 0 {
 					mu.Unfillable = append(mu.Unfillable, d.Chapter)
 				} else {
-					src := m.Sources[0]
-					if i := slices.IndexFunc(m.Sources, func(s storage.Source) bool { return s.Provider == d.Provider }); i >= 0 {
-						src = m.Sources[i]
-					}
+					src := m.Sources[i]
 					changes = append(changes, FieldChange{Kind: UpgradeOrigin, Field: "provider manga", Before: d.Provider + " " + d.MangaID, After: src.Provider + " " + src.MangaID})
 				}
 			}
@@ -237,6 +282,11 @@ func ApplyUpgrade(fsys afero.Fs, lib storage.Library, plan UpgradePlan, onProgre
 			report(onProgress, Progress{Phase: "upgrading the chapters", Done: i + 1, Total: len(m.Chapters), Item: m.Title})
 			for _, c := range ch.Changes {
 				switch c.Kind {
+				case UpgradeSite:
+					provider, mangaID, _ := strings.Cut(c.After, " ")
+					if err := lib.SetOrigin(ch.Path, provider, mangaID); err != nil {
+						return err
+					}
 				case UpgradeHash:
 					h, err := HashFile(fsys, ch.Path)
 					if err != nil {

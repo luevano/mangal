@@ -250,18 +250,30 @@ func (l Library) FillOrigins(manga int64) error {
 func fillOrigins0(tx *sql.Tx) error { return fillOrigins(tx, 0) }
 
 // fillOrigins gives the downloads of the library manga (0: of every one) recorded without
-// their provider's manga (an adopted folder's, a guess from the provider directory) the
-// manga's source: the one of the provider they name, else the current one. A manga without
-// a source keeps them as they are.
+// their provider's manga the manga's source on their own provider; a download that names no
+// provider at all (an adopted folder's) gets the current source. A download keeps the
+// provider it came from (David, 2026-12-01): one on a provider the manga has no source on
+// keeps an empty manga id, and the manga's folder follows its current source alone.
 func fillOrigins(tx *sql.Tx, manga int64) error {
 	_, err := tx.Exec(`UPDATE downloads AS d SET (provider, manga_id, manga_title) = (
 	SELECT s.provider, s.manga_id, CASE d.manga_title WHEN '' THEN s.title ELSE d.manga_title END
 	FROM library_chapters c JOIN library_sources s ON s.manga = c.manga WHERE c.id = d.chapter_id
-	ORDER BY s.provider = d.provider DESC, `+currentFirst+` LIMIT 1)
+	AND (d.provider = '' OR s.provider = d.provider)
+	ORDER BY `+currentFirst+` LIMIT 1)
 WHERE (d.provider = '' OR d.manga_id = '') AND d.chapter_id IN (SELECT c.id FROM library_chapters c
-	WHERE (?1 = 0 OR c.manga = ?1) AND EXISTS (SELECT 1 FROM library_sources s WHERE s.manga = c.manga))`, manga)
+	WHERE (?1 = 0 OR c.manga = ?1) AND EXISTS (SELECT 1 FROM library_sources s WHERE s.manga = c.manga
+	AND (d.provider = '' OR s.provider = d.provider)))`, manga)
 	if err != nil {
 		return fmt.Errorf("fill the downloads' provider manga: %w", err)
+	}
+	return nil
+}
+
+// SetOrigin records where the download came from: its provider and that provider's manga
+// ("" when the library manga has no source there).
+func (l Library) SetOrigin(path, provider, mangaID string) error {
+	if _, err := l.DB.Exec(`UPDATE downloads SET provider = ?, manga_id = ? WHERE path = ?`, provider, mangaID, path); err != nil {
+		return fmt.Errorf("set the origin of %s: %w", path, err)
 	}
 	return nil
 }

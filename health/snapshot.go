@@ -107,7 +107,7 @@ func (s *snapshot) loadLibrary(lib storage.Library) error {
 	if s.hosts, err = lib.ChapterHosts(); err != nil {
 		return err
 	}
-	if s.upgrade, err = library.PlanUpgrade(lib, s.mangas); err != nil {
+	if s.upgrade, err = library.PlanUpgrade(lib, s.mangas, library.SiteProviders(s.loaders)); err != nil {
 		return err
 	}
 	if s.unattached, err = lib.Unattached(); err != nil {
