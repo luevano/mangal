@@ -170,7 +170,7 @@ func (s *state) updateTracker(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) 
 		return tea.Batch(form, func() tea.Msg {
 			// the address is on the screen and copied if no browser opens
 			_ = open.Start(msg.url)
-			return base.NotificationMsg{Message: util.CopyNotice(msg.url, "Copied the login address")}
+			return base.NotificationMsg{Message: util.CopyNotice(msg.url, "Copied the login address"), Transient: true}
 		}, trackerWait(ctx, msg.source)), true
 	case trackerWaitMsg:
 		// the paste form was left or sent: its own answer says how it went

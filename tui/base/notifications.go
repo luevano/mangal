@@ -2,12 +2,11 @@ package base
 
 import (
 	"fmt"
-	"strings"
 	"time"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/luevano/mangal/v5/theme/color"
+	"github.com/luevano/mangal/v5/log"
 )
 
 // The readable time of a notification, the same rule as the web UI's (stores/toasts.ts):
@@ -25,14 +24,9 @@ const (
 	levelError   = "error"
 )
 
-// TODO: this session's last notificationsKept only, in memory; persist them if they're
-// wanted across runs.
-const notificationsKept = 200
-
-type notification struct {
-	at          time.Time
-	level, text string
-}
+// NewNotifications makes the notifications screen (set by the tui package), nil disables
+// its key and keeps none (a standalone window, a test).
+var NewNotifications func() State
 
 // readableDuration is how long text stays: the rule, or at least asked when longer.
 func readableDuration(text, level string, asked time.Duration) time.Duration {
@@ -44,25 +38,40 @@ func readableDuration(text, level string, asked time.Duration) time.Duration {
 }
 
 // notify shows message to the right of the title and status, at least for duration (the
-// readable time when longer), and keeps it in the notification history. One replaced
-// while shown is counted in the header's hint.
-func (m *model) notify(message, level string, duration time.Duration) tea.Cmd {
-	m.remember(level, message)
+// readable time when longer), and keeps it in the user's notifications unless transient (UI
+// feedback). One replaced while shown is counted in the header's hint.
+func (m *model) notify(message, level string, duration time.Duration, transient bool) tea.Cmd {
+	var keep tea.Cmd
+	if !transient {
+		keep = m.keep(level, message)
+	}
 	if m.notification != "" {
 		m.notificationsHidden++
 	}
 	m.notification = message
 	m.notificationID++
 	id := m.notificationID
-	return tea.Tick(readableDuration(message, level, duration), func(time.Time) tea.Msg {
+	return tea.Batch(keep, tea.Tick(readableDuration(message, level, duration), func(time.Time) tea.Msg {
 		return notificationTimeoutMsg{id: id}
-	})
+	}))
 }
 
-func (m *model) remember(level, text string) {
-	m.notifications = append(m.notifications, notification{at: time.Now(), level: level, text: text})
-	if n := len(m.notifications); n > notificationsKept {
-		m.notifications = m.notifications[n-notificationsKept:]
+// keep adds the notification to the user's (core.Notifications: this machine's data, or the
+// server's).
+func (m *model) keep(level, text string) tea.Cmd {
+	if NewNotifications == nil {
+		return nil
+	}
+	ctx := m.root
+	return func() tea.Msg {
+		s, err := Services()
+		if err == nil && s.Notifications != nil {
+			_, err = s.Notifications.Add(ctx, level, text)
+		}
+		if err != nil {
+			log.Warn("tui: keep the notification: %s", err)
+		}
+		return nil
 	}
 }
 
@@ -75,20 +84,7 @@ func (m *model) notificationHeader() string {
 	return fmt.Sprintf("(+%d, %s) %s", m.notificationsHidden, m.keyMap.notifications.Help().Key, m.notification)
 }
 
-// notificationHistory is this session's notifications, newest first.
-func (m *model) notificationHistory() string {
-	if len(m.notifications) == 0 {
-		return "No notifications yet."
-	}
-	var b strings.Builder
-	for i := len(m.notifications) - 1; i >= 0; i-- {
-		n := m.notifications[i]
-		fmt.Fprintf(&b, "%s  %-7s  %s\n", n.at.Format(time.TimeOnly), n.level, n.text)
-	}
-	return b.String()
-}
-
 func (m *model) showNotifications() tea.Cmd {
 	m.notificationsHidden = 0
-	return Viewport("Notifications", m.notificationHistory(), color.Viewport)
+	return m.pushState(NewNotifications())
 }

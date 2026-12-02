@@ -496,7 +496,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			i := s.itemOf(k)
 			if (i.kind() == mconfig.KindMap || i.kind() == mconfig.KindList) && !confirmed {
 				s.confirmReset = k
-				return base.Notify("Press " + s.keys.reset.Help().Key + " again to remove every entry")
+				return base.Flash("Press " + s.keys.reset.Help().Key + " again to remove every entry")
 			}
 			cmd, _ := s.set(ctx, k, i.def())
 			return cmd

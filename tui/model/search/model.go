@@ -79,7 +79,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			// Remove all surrounding whitespace
 			q := strings.TrimSpace(m.input.Value())
 			if q == "" {
-				return base.Notify("Can't search whitespace only")
+				return base.Flash("Can't search whitespace only")
 			}
 
 			m.state = searched

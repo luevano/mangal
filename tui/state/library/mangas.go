@@ -377,7 +377,7 @@ func (s *mangasState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 		return nil, false
 	}
 	if key.Matches(msg, s.keys.delete) && base.Busy(ctx) {
-		return base.Notify(busyNotice), true
+		return base.Flash(busyNotice), true
 	}
 	switch {
 	case key.Matches(msg, s.keys.confirm):
@@ -550,7 +550,7 @@ func (s *mangasState) merge(ctx context.Context, item *mangaItem) tea.Cmd {
 		return base.Notify("merge cancelled")
 	case base.Busy(ctx):
 		// nothing marked: the merge isn't on
-		return base.Notify(busyNotice)
+		return base.Flash(busyNotice)
 	}
 	s.keep = keepID
 	var keep storage.Manga

@@ -89,9 +89,9 @@ func (s *Screen) SetByID(on bool) {
 func (s *Screen) ToggleByID() tea.Cmd {
 	s.SetByID(!s.ByID)
 	if s.ByID {
-		return base.Notify("Searching by id")
+		return base.Flash("Searching by id")
 	}
-	return base.Notify("Searching by title")
+	return base.Flash("Searching by title")
 }
 
 // MangaQuery is the manga id or the title a query is: an id when searching by id, or

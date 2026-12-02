@@ -69,7 +69,6 @@ type model struct {
 	notificationID int
 	// notificationsHidden were replaced while shown
 	notificationsHidden int
-	notifications       []notification
 
 	inViewport bool
 	// viewportConfigKey is the config key of the error shown in the viewport

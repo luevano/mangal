@@ -250,7 +250,7 @@ func (s *renameState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 	switch {
 	case key.Matches(msg, k.chapters), key.Matches(msg, k.fallback), key.Matches(msg, k.refresh):
 		if base.Busy(ctx) {
-			return base.Notify(busyNotice), true
+			return base.Flash(busyNotice), true
 		}
 		switch {
 		case key.Matches(msg, k.chapters):
@@ -332,7 +332,7 @@ func (s *renameState) info() string {
 // ask asks to rename the selected ones.
 func (s *renameState) ask(ctx context.Context) tea.Cmd {
 	if base.Busy(ctx) {
-		return base.Notify(busyNotice)
+		return base.Flash(busyNotice)
 	}
 	renames := s.selected()
 	folders, files := client.RenameCounts(renames)

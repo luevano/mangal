@@ -93,7 +93,7 @@ func (s *trashState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			return base.Notify("the trash is empty")
 		}
 		if base.Busy(ctx) {
-			return base.Notify(busyNotice)
+			return base.Flash(busyNotice)
 		}
 		return PlanEmptyTrash(ctx)
 	case TrashCheckedMsg:

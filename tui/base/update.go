@@ -42,7 +42,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		m.viewportConfigKey = msg.ConfigKey
 		return cmd
 	case viewport.NotificationMsg:
-		return m.notify(msg.Message, levelInfo, 0)
+		return m.notify(msg.Message, levelInfo, 0, true)
 	case viewport.BackMsg:
 		return m.hideViewport()
 	case BackMsg:
@@ -96,9 +96,9 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 	case LookupDoneMsg:
 		return m.onLookupDone(msg)
 	case NotificationMsg:
-		return m.notify(msg.Message, msg.level(), 0)
+		return m.notify(msg.Message, msg.level(), 0, msg.Transient)
 	case NotificationWithDurationMsg:
-		return m.notify(msg.Message, msg.level(), msg.Duration)
+		return m.notify(msg.Message, msg.level(), msg.Duration, msg.Transient)
 	case notificationTimeoutMsg:
 		if msg.id == m.notificationID {
 			m.notification = ""
@@ -110,9 +110,8 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		log.Error("%s", msg)
-		m.remember(levelError, msg.Error())
 		show := ShowViewportMsg{Title: "Error", Content: util.ErrorTree(msg), Color: color.Error, ConfigKey: configKeyOf(msg)}
-		return func() tea.Msg { return show }
+		return tea.Batch(m.keep(levelError, msg.Error()), func() tea.Msg { return show })
 	}
 
 	// everything else is the State's, even while the viewport is shown
@@ -187,7 +186,7 @@ func (m *model) updateKeybinds() {
 	m.keyMap.config.SetEnabled(NewConfigWindow != nil && !m.standalone && !m.inViewport && !inputting && !inConfig)
 	m.keyMap.configFix.SetEnabled(NewConfigWindow != nil && !m.standalone && m.inViewport && m.viewportConfigKey != "")
 	m.keyMap.windows.SetEnabled(!m.standalone && !m.inViewport && !inputting)
-	m.keyMap.notifications.SetEnabled(!m.inViewport && !inputting)
+	m.keyMap.notifications.SetEnabled(NewNotifications != nil && !m.standalone && !m.inViewport && !inputting)
 	m.keyMap.downloads.SetEnabled(NewDownloads != nil && !m.standalone && !m.inViewport && !inputting)
 	m.keyMap.connections.SetEnabled(NewConnections != nil && !m.standalone && !m.inViewport && !inputting)
 }

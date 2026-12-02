@@ -722,7 +722,7 @@ func (v *viewer) key(ctx context.Context, msg tea.KeyPressMsg) tea.Cmd {
 			sb.WriteString(v.entries[i].String())
 			sb.WriteByte('\n')
 		}
-		return base.Notify(util.CopyNotice(sb.String(), "Copied "+stringutil.Quantify(len(v.shown), "entry", "entries")))
+		return base.Flash(util.CopyNotice(sb.String(), "Copied "+stringutil.Quantify(len(v.shown), "entry", "entries")))
 	case key.Matches(msg, k.up):
 		v.scroll(-1)
 	case key.Matches(msg, k.down):

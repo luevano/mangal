@@ -19,6 +19,7 @@ import (
 	"github.com/luevano/mangal/v5/tui/state/downloads"
 	"github.com/luevano/mangal/v5/tui/state/home"
 	"github.com/luevano/mangal/v5/tui/state/logs"
+	"github.com/luevano/mangal/v5/tui/state/notifications"
 	"github.com/luevano/mangal/v5/tui/state/watches"
 	"github.com/luevano/mangal/v5/util"
 	"github.com/luevano/mangal/v5/util/cache"
@@ -136,7 +137,7 @@ func runDetached(ctx context.Context, url string, why error, notices []string) e
 	base.LocalHeader = false
 	base.Core = func() (*core.Core, error) { return nil, errDetached }
 	watches.Connect = func(context.Context) (watch.Manager, error) { return nil, errDetached }
-	base.NewConfigWindow, base.NewDownloads, base.NewLogs, base.NewConnections = nil, nil, nil, nil
+	base.NewConfigWindow, base.NewDownloads, base.NewLogs, base.NewConnections, base.NewNotifications = nil, nil, nil, nil, nil
 	// none's in use: not local either
 	if url == "" {
 		url = "?"
@@ -155,6 +156,7 @@ func setScreens() {
 	base.NewConfigWindow = configwindow.New
 	base.NewDownloads = downloads.New
 	base.NewLogs = logs.New
+	base.NewNotifications = notifications.New
 	base.NewConnections = func() base.State {
 		current, login := "", ""
 		if r := base.CurrentRemote; r != nil {
@@ -193,7 +195,7 @@ func UseServer(ctx context.Context, rc *remote.Client) error {
 		since = *st.EventSeq
 	}
 	r.Events = func(ctx context.Context, fn func([]string)) {
-		err := rc.Events(ctx, []string{"library", "history", "settings", "watches"}, since, func(e remote.Event) {
+		err := rc.Events(ctx, []string{"library", "history", "settings", "watches", "notifications"}, since, func(e remote.Event) {
 			if rev, ok := serverTopics[e.Topic]; ok && e.Kind == "changed" {
 				if rev == storage.RevSettings {
 					r.RefreshConfig(ctx)
@@ -214,4 +216,5 @@ func UseServer(ctx context.Context, rc *remote.Client) error {
 // serverTopics are the topics of the server's "changed" events as the data database's.
 var serverTopics = map[string]string{
 	"library": storage.RevLibrary, "history": storage.RevHistory, "settings": storage.RevSettings, "watches": storage.RevWatches,
+	"notifications": storage.RevNotifications,
 }

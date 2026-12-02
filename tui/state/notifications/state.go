@@ -1,0 +1,173 @@
+// Package notifications is the TUI's notifications: what it (and the web UI) told the user,
+// newest first, kept in their data (a server's when connected to one).
+package notifications
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"charm.land/bubbles/v2/help"
+	"charm.land/bubbles/v2/key"
+	_list "charm.land/bubbles/v2/list"
+	tea "charm.land/bubbletea/v2"
+	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/theme/color"
+	"github.com/luevano/mangal/v5/tui/base"
+	"github.com/luevano/mangal/v5/tui/model/confirm"
+	"github.com/luevano/mangal/v5/tui/model/list"
+	"github.com/luevano/mangal/v5/tui/util"
+	"github.com/luevano/mangal/v5/util/sanitize"
+)
+
+const when = "2006-01-02 15:04:05"
+
+type item struct{ n storage.Notification }
+
+func (i *item) FilterValue() string { return i.n.Text }
+
+func (i *item) Title() string {
+	text, _, _ := strings.Cut(sanitize.Text(i.n.Text), "\n")
+	if !i.n.Read {
+		return "• " + text
+	}
+	return text
+}
+
+func (i *item) Description() string {
+	read := "unread"
+	if i.n.Read {
+		read = "read"
+	}
+	return fmt.Sprintf("%s · %s · %s", i.n.At.Format(when), i.n.Level, read)
+}
+
+type state struct {
+	list.Screen
+	keys keyMap
+}
+
+type keyMap struct {
+	open, read, unread, remove, clearAll key.Binding
+}
+
+type loadedMsg []_list.Item
+
+// changedMsg is a change done: reload.
+type changedMsg struct{}
+
+// New is the notifications.
+func New() base.State {
+	s := &state{keys: keyMap{
+		open:     util.Bind("full text", "enter"),
+		read:     base.KeyMarkRead,
+		unread:   base.KeyMarkUnread,
+		remove:   base.KeyDelete,
+		clearAll: base.KeyClearAll,
+	}}
+	s.Screen = list.NewScreen(list.New(2, 1, "notification", "notifications", []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
+	s.Confirm = confirm.NewDialog(40, color.Warning)
+	return s
+}
+
+func (s *state) keyMap() help.KeyMap {
+	return util.KeyMap{Short: []key.Binding{s.keys.open, s.keys.read, s.keys.unread, s.keys.remove, s.keys.clearAll}}
+}
+
+func (s *state) Key() string       { return "notifications" }
+func (s *state) Title() base.Title { return base.Title{Text: "Notifications"} }
+func (s *state) Subtitle() string {
+	return fmt.Sprintf("the last %d, the web UI's too; • is unread", storage.NotificationsKept)
+}
+
+func (s *state) Init(ctx context.Context) tea.Cmd { return s.reload(ctx) }
+
+func notifications() (core.Notifications, error) {
+	c, err := base.Services()
+	if err != nil {
+		return nil, err
+	}
+	return c.Notifications, nil
+}
+
+func (s *state) reload(ctx context.Context) tea.Cmd {
+	return base.Load(ctx, "", func(ctx context.Context) (loadedMsg, error) {
+		n, err := notifications()
+		if err != nil {
+			return nil, err
+		}
+		list, err := n.List(ctx, false)
+		if err != nil {
+			return nil, err
+		}
+		items := make(loadedMsg, len(list))
+		for i, x := range list {
+			items[i] = &item{n: x}
+		}
+		return items, nil
+	}, func(items loadedMsg) tea.Msg { return items })
+}
+
+// change does f on the notifications, then reloads.
+func (s *state) change(ctx context.Context, f func(context.Context, core.Notifications) error) tea.Cmd {
+	return base.Load(ctx, "", func(ctx context.Context) (changedMsg, error) {
+		n, err := notifications()
+		if err != nil {
+			return changedMsg{}, err
+		}
+		return changedMsg{}, f(ctx, n)
+	}, func(msg changedMsg) tea.Msg { return msg })
+}
+
+func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
+	if cmd, ok := s.Answer(msg); ok {
+		return cmd
+	}
+	switch msg := msg.(type) {
+	case loadedMsg:
+		return s.List.SetItemsKeep(msg)
+	case changedMsg, base.RestoredMsg:
+		return s.reload(ctx)
+	case base.DBChangedMsg:
+		if msg.Has(storage.RevNotifications) {
+			return s.reload(ctx)
+		}
+		return nil
+	case tea.KeyPressMsg:
+		if s.List.Filtering() {
+			break
+		}
+		if key.Matches(msg, s.keys.clearAll) {
+			if len(s.List.Items()) == 0 {
+				return base.Flash("No notifications")
+			}
+			s.Confirm.AskDelete("Clear", "Clear every notification?", s.View(), s.change(ctx, func(ctx context.Context, n core.Notifications) error {
+				_, err := n.Clear(ctx, core.NotificationsPick{All: true})
+				return err
+			}))
+			return nil
+		}
+		i, ok := s.List.SelectedItem().(*item)
+		if !ok {
+			break
+		}
+		pick := core.NotificationsPick{IDs: []int64{i.n.ID}}
+		switch {
+		case key.Matches(msg, s.keys.open):
+			return base.Viewport(i.n.At.Format(when)+" "+i.n.Level, sanitize.Text(i.n.Text), color.Viewport)
+		case key.Matches(msg, s.keys.read), key.Matches(msg, s.keys.unread):
+			read := key.Matches(msg, s.keys.read)
+			return s.change(ctx, func(ctx context.Context, n core.Notifications) error {
+				_, err := n.Mark(ctx, pick, read)
+				return err
+			})
+		case key.Matches(msg, s.keys.remove):
+			return s.change(ctx, func(ctx context.Context, n core.Notifications) error {
+				_, err := n.Clear(ctx, pick)
+				return err
+			})
+		}
+	}
+	return s.List.Update(msg)
+}

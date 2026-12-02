@@ -77,7 +77,7 @@ const busyNotice = "Wait for the running library work, then try again"
 
 func (msg actionMsg) run(ctx context.Context) tea.Cmd {
 	if base.Busy(ctx) {
-		return base.Notify(busyNotice)
+		return base.Flash(busyNotice)
 	}
 	return base.LoadWithStatus(ctx, msg.label, func(ctx context.Context, status func(string)) (reloadMsg, error) {
 		return msg.do(ctx, status)

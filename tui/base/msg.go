@@ -15,8 +15,10 @@ type BackToHomeMsg struct{}
 
 type NotificationMsg struct {
 	Message string
-	// Warning shows it longer, as a warning in the history
+	// Warning shows it longer, as a warning in the notifications
 	Warning bool
+	// Transient is UI feedback (copied, a form's check): shown, not kept in the notifications
+	Transient bool
 }
 
 func (n NotificationMsg) level() string {

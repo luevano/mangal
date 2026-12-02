@@ -173,7 +173,7 @@ func (s *upgradeState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		switch {
 		case key.Matches(msg, s.keys.upgrade):
 			if base.Busy(ctx) {
-				return base.Notify(busyNotice)
+				return base.Flash(busyNotice)
 			}
 			return base.PlanChange(ctx, "Planning the upgrade", core.UpgradeReq{Manga: s.manga}, func(p core.Plan) tea.Msg { return upgradePlannedMsg{plan: p} })
 		case s.manga != 0 && key.Matches(msg, s.keys.expand):

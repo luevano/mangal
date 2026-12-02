@@ -1,12 +1,17 @@
 package base
 
 import (
+	"context"
 	"errors"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/charmbracelet/x/ansi"
+	tea "charm.land/bubbletea/v2"
+	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/util"
 )
 
@@ -29,37 +34,53 @@ func TestReadableDuration(t *testing.T) {
 	}
 }
 
-func TestNotificationHistory(t *testing.T) {
-	m := newTestModel(t, &fakeState{title: "Home"})
-	m.Update(NotificationMsg{Message: "first"})
-	m.Update(NotificationMsg{Message: "second", Warning: true})
-	m.Update(errors.New("broke"))
+// every notification but a transient one is kept in the user's, alt+l opens them
+func TestNotificationsKept(t *testing.T) {
+	data, err := storage.OpenData(filepath.Join(t.TempDir(), storage.FilenameData))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { data.Close() })
+	c, err := core.New(context.Background(), core.Env{Storage: storage.Storage{Data: data}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldCore, oldNew := Core, NewNotifications
+	t.Cleanup(func() { Core, NewNotifications = oldCore, oldNew })
+	Core = func() (*core.Core, error) { return c, nil }
+	NewNotifications = func() State { return &fakeState{title: "Notifications"} }
 
-	// first was replaced while shown: the header says so
-	if h := m.notificationHeader(); h != "(+1, alt+l) second" {
+	m := newModel(core.WithHistoryUser(context.Background(), "u"), &fakeState{title: "Home"}, false, nil)
+	m.Init()
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	t.Cleanup(func() { m.shutdown(time.Second) })
+	for _, msg := range []tea.Msg{NotificationMsg{Message: "first"}, NotificationMsg{Message: "copied", Transient: true},
+		NotificationMsg{Message: "second", Warning: true}, errors.New("broke")} {
+		_, cmd := m.Update(msg)
+		Drain(cmd)
+	}
+	// replaced while shown: the header says so
+	if h := m.notificationHeader(); h != "(+2, alt+l) second" {
 		t.Errorf("header %q", h)
 	}
-	lines := strings.Split(strings.TrimSpace(m.notificationHistory()), "\n")
-	if len(lines) != 3 {
-		t.Fatalf("history %q", lines)
+	list, err := storage.Notifications{DB: data, User: "u"}.List(false)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for i, want := range []string{"error    broke", "warning  second", "info     first"} {
-		if !strings.HasSuffix(lines[i], want) {
-			t.Errorf("line %d %q, want …%q", i, lines[i], want)
-		}
+	var got []string
+	for _, n := range list {
+		got = append(got, n.Level+" "+n.Text)
+	}
+	if want := []string{"error broke", "warning second", "info first"}; !slices.Equal(got, want) {
+		t.Errorf("kept %q, want %q", got, want)
 	}
 
-	m.Update(BackMsg{Steps: 1}) // closes the error viewport
-	cmd := press(m, util.KeyPress("alt+l"))
-	if cmd == nil {
-		t.Fatal("alt+l opened nothing")
-	}
-	m.Update(cmd())
-	if !m.inViewport || !strings.Contains(ansi.Strip(m.View().Content), "Notifications") {
-		t.Errorf("alt+l didn't show the notifications")
+	press(m, util.KeyPress("alt+l"))
+	if m.state.Title().Text != "Notifications" {
+		t.Errorf("alt+l opened %q", m.state.Title().Text)
 	}
 	if m.notificationsHidden != 0 {
-		t.Errorf("hidden %d after opening the history", m.notificationsHidden)
+		t.Errorf("hidden %d after opening them", m.notificationsHidden)
 	}
 }
 
@@ -74,18 +95,5 @@ func TestNotificationTimeout(t *testing.T) {
 	m.Update(notificationTimeoutMsg{id: m.notificationID})
 	if m.notification != "" || m.notificationsHidden != 0 {
 		t.Errorf("shown %q, hidden %d after its timeout", m.notification, m.notificationsHidden)
-	}
-}
-
-func TestNotificationHistoryFits(t *testing.T) {
-	m := newTestModel(t, &fakeState{title: "Home"})
-	long := "download Frieren chapter 12: get page 3: https://uploads.mangadex.org/data/" + strings.Repeat("abcdef0123", 12) + ".png: 502 Bad Gateway"
-	m.Update(NotificationMsg{Message: long})
-	m.Update(NotificationMsg{Message: "a warning that is long enough to need more than one line in an 80 column terminal, " + strings.Repeat("word ", 20), Warning: true})
-	m.Update(press(m, util.KeyPress("alt+l"))())
-	for i, l := range strings.Split(m.View().Content, "\n") {
-		if w := ansi.StringWidth(l); w > 80 {
-			t.Errorf("line %d is %d wide: %q", i, w, ansi.Strip(l))
-		}
 	}
 }
