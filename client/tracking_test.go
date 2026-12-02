@@ -503,12 +503,11 @@ func TestTrackListEntry(t *testing.T) {
 	if r := row(); r.Pending != 0 || r.Status != metadata.ListDropped || r.Score != 85 || !r.Private || r.Started != "" || r.Finished != "" {
 		t.Errorf("row %+v", r)
 	}
-	// per tracker: Kitsu has no rereading, MyAnimeList no private entries, scores in range
+	// per tracker: MyAnimeList has no private entries, scores in range
 	for _, bad := range []struct {
 		code metadata.IDCode
 		edit TrackEdit
 	}{
-		{metadata.IDCodeKitsu, TrackEdit{Status: new(metadata.ListRereading)}},
 		{metadata.IDCodeMyAnimeList, TrackEdit{Private: new(true)}},
 		{metadata.IDCodeMyAnimeList, TrackEdit{Score: new(11)}},
 		{metadata.IDCodeKitsu, TrackEdit{Score: new(1)}},

@@ -35,7 +35,7 @@ func init() {
 	f.IntVar(&libraryTrackArgs.Progress, "progress", 0, "The chapters read, set exactly on the tracker (default: kept; tracked anew, the read history's highest chapter or the tracker's)")
 	f.StringVar(&libraryTrackArgs.Started, "started", "", "The start date (YYYY-MM-DD), set on the tracker (default: kept; tracked anew, the tracker's; empty clears it there too, the next read sets it)")
 	f.StringVar(&libraryTrackArgs.Finished, "finished", "", "The finish date (YYYY-MM-DD), set on the tracker (default: kept; empty clears it there too)")
-	f.StringVar(&libraryTrackArgs.Status, "status", "", "The status: reading, completed, on_hold, dropped, plan_to_read or rereading (not on Kitsu)")
+	f.StringVar(&libraryTrackArgs.Status, "status", "", "The status: reading, completed, on_hold, dropped, plan_to_read or rereading")
 	f.StringVar(&libraryTrackArgs.Score, "score", "", "The score as your score format there shows it (the list shows the choices; 0 or - for none)")
 	f.BoolVar(&libraryTrackArgs.Private, "private", false, "Hide it from others there (AniList, Kitsu); --private=false shows it")
 	f.BoolVar(&libraryTrackArgs.OnTracker, "on-tracker", false, "With --off: remove it from your list on the tracker too")

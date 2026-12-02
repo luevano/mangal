@@ -3398,7 +3398,7 @@ components:
           description: hidden from others there
         statuses:
           type: array
-          description: the tracker's statuses (Kitsu has no rereading)
+          description: the tracker's statuses
           items:
             $ref: '#/components/schemas/ListStatus'
         score_format:

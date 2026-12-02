@@ -147,11 +147,9 @@ func TrackerScoreFormat(user string, code metadata.IDCode) metadata.ScoreFormat 
 	return metadata.ScoreAnilist100
 }
 
-// TrackerStatuses are the list statuses of the tracker: Kitsu has no rereading.
-func TrackerStatuses(code metadata.IDCode) []metadata.ListStatus {
-	if code == metadata.IDCodeKitsu {
-		return slices.DeleteFunc(slices.Clone(metadata.ListStatuses), func(s metadata.ListStatus) bool { return s == metadata.ListRereading })
-	}
+// TrackerStatuses are the list statuses of the tracker: every tracker has them all (Kitsu's
+// rereading is reading again, reconsuming).
+func TrackerStatuses(metadata.IDCode) []metadata.ListStatus {
 	return metadata.ListStatuses
 }
 

@@ -2488,7 +2488,7 @@ export interface components {
             score_label: string;
             /** @description hidden from others there */
             private?: boolean;
-            /** @description the tracker's statuses (Kitsu has no rereading) */
+            /** @description the tracker's statuses */
             statuses: components["schemas"]["ListStatus"][];
             /** @description your score format there (as your account had it the last time it was used), e.g. anilist/POINT_10, kitsu/simple, myanimelist */
             score_format: string;
