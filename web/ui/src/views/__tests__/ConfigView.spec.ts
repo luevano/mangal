@@ -164,7 +164,7 @@ describe('ConfigView', () => {
     localStorage.clear()
   })
 
-  it('edits for an admin, read only (but their own) for a writer and a reader', async () => {
+  it('edits for an admin, read only for a writer and a reader', async () => {
     const { w, sent } = await render(admin)
     await w.find('[data-test="edit-download.skip_if_exists"]').trigger('change')
     await flushPromises()
@@ -175,16 +175,15 @@ describe('ConfigView', () => {
     for (const me of [writer, reader]) {
       const r = await render(me)
       expect(r.w.find('[data-test="key-download.skip_if_exists"]').text()).toContain('true')
-      // only their own user setting
-      expect(r.w.findAll('[data-test^="edit-"]').map((e) => e.attributes('data-test'))).toEqual(['edit-read.history.kitsu'])
+      expect(r.w.find('[data-test^="edit-"]').exists()).toBe(false)
       expect(r.w.find('select').exists()).toBe(false)
       expect(r.w.text()).not.toContain('reset to default')
       expect(r.w.find('[data-test=history] button').exists()).toBe(false)
     }
   })
 
-  it('lets a reader (read only) change only their own user settings', async () => {
-    const { w, sent } = await render(reader)
+  it('lets a reader change only their own user settings', async () => {
+    const { w, sent } = await render({ ...reader, scopes: ['read', 'progress'] })
     const badge = w.find('[data-test="stored-read.history.kitsu"]')
     expect(badge.text()).toBe('user')
     expect(badge.attributes('title')).toContain('applies to you only')

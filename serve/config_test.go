@@ -169,12 +169,12 @@ func TestV1ConfigAdmin(t *testing.T) {
 	}
 }
 
-// TestV1UserSettings: a user setting is listed with each user's own value; a reader (read only) changes
+// TestV1UserSettings: a user setting is listed with each user's own value; a reader changes
 // only theirs (PUT /v1/me/settings), not the server's settings, and sees no admin key; an
 // admin's change through either endpoint is only theirs.
 func TestV1UserSettings(t *testing.T) {
 	s, _, _ := newHealthServer(t)
-	addUser(t, s, "reader", "a long password", ScopeRead)
+	addUser(t, s, "reader", "a long password", ScopeRead, ScopeProgress)
 	addUser(t, s, "admin", "a long password", Scopes...)
 	h := s.handler(t)
 	as := func(user string) func(method, path, body string, out any) int {
