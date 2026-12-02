@@ -251,6 +251,9 @@ func TestIDLookupPerManga(t *testing.T) {
 		// 2 the site doesn't have
 		{"gone", func(s *fakeSite) libmangal.Provider { return listProvider{lookupProvider{site: s}} },
 			fakeSite{mangas: mangasOf(nil, "a", 0, 8)}, chapters(0, 10), map[string]int{"lookup": 3, "list": 1}, 8},
+		// a removed manga: its first, last and middle chapters asked, the rest gone without asking
+		{"removed manga", func(s *fakeSite) libmangal.Provider { return listProvider{lookupProvider{site: s}} },
+			fakeSite{mangas: map[string]string{}}, chapters(0, 90), map[string]int{"lookup": 3}, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			site := tt.site

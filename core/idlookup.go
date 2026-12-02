@@ -189,6 +189,10 @@ type idLookup struct {
 	noTitles, noLists bool
 }
 
+// goneProbes are the chapters of a library manga asked, none found, before the rest count as
+// gone without a request each.
+const goneProbes = 3
+
 // pathID is a chapter's manga id.
 type pathID struct{ path, id string }
 
@@ -233,8 +237,18 @@ func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter
 			take(id, list, "")
 		}
 	}
+	// the first, last and middle chapters asked in a row without an answer: the site has
+	// none of them any more (a removed manga), the rest aren't asked one by one
+	gone := 0
 	for len(pending) > 0 {
-		chapterURL := pending[0].ChapterURL
+		if gone == goneProbes {
+			for _, ch := range pending {
+				progress(ch)
+			}
+			missing += len(pending)
+			break
+		}
+		chapterURL := pending[[]int{0, len(pending) - 1, len(pending) / 2}[gone]].ChapterURL
 		id, ok, err := l.cl.ChapterMangaIDContext(ctx, chapterURL)
 		if err != nil {
 			return found, missing, err
@@ -244,8 +258,10 @@ func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter
 		}
 		take(id, nil, sameURL(chapterURL))
 		if id == "" {
+			gone++
 			continue
 		}
+		gone = 0
 		list, err := l.list(ctx, id)
 		if err != nil {
 			return found, missing, err
