@@ -26,7 +26,8 @@ func TestKeys(t *testing.T) {
 
 // d forgets the manga's reads (asks with the plan, d or y), the undo brings them back
 func TestClear(t *testing.T) {
-	ctx := context.Background()
+	// a pinned user: else HistoryUser opens the real data db (cache.LocalUser)
+	ctx := core.WithHistoryUser(context.Background(), storage.DefaultUser)
 	dir := t.TempDir()
 	data, err := storage.OpenData(filepath.Join(dir, storage.FilenameData))
 	if err != nil {
