@@ -90,7 +90,8 @@ function text(e: ConfigEntry): string {
 // only an admin changes the settings, everyone else sees them read only; a user setting is
 // each user's own, changed by them
 const canSet = computed(() => st.allows('PUT /v1/config/{key}'))
-const canSetMine = computed(() => st.allows('PUT /v1/me/settings/{key}'))
+// every user setting needs progress (config.UserSettings' Perm), a read-only token hasn't it
+const canSetMine = computed(() => st.allows('PUT /v1/me/settings/{key}') && st.scopes.includes('progress'))
 function editable(e: ConfigEntry): boolean {
   return !e.secret && (e.stored === 'user' ? canSetMine.value : canSet.value)
 }
