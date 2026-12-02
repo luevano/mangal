@@ -128,7 +128,7 @@ var Features = []Feature{
 	{Name: "config", Web: []string{"config"}, API: []string{"listConfig", "setConfig", "setMySetting"}, Script: "api", CLI: []string{"config get", "config set", "config info", "config write", "config edit", "config clean", "config export", "config import"}, TUI: ", (anywhere)"},
 	{Name: "config history", Web: []string{"config"}, API: []string{"listConfigHistory", "undoConfigChange"}, Script: "api", CLI: []string{"config history", "config undo"}, TUI: "alt+h (config)", TUIKey: "alt+h"},
 	{Name: "notifications", Web: []string{"notifications"}, API: []string{"listNotifications", "countUnreadNotifications", "markNotifications", "clearNotifications"},
-		Script: "api", TUI: "alt+l (anywhere)", NotApplicable: map[Mode]string{ModeCLI: "a command prints its result; the notifications are the TUI's and the web UI's"}},
+		Script: "api", TUI: "alt+l (anywhere)", CLI: []string{"notifications", "notifications read", "notifications unread", "notifications clear"}},
 	{Name: "logs", Web: []string{"logs"}, API: []string{"listLogs", "listLogFiles"}, Script: "api", CLI: []string{"logs"}, TUI: "ctrl+l (anywhere)"},
 	{Name: "cache", CLI: []string{"cache clear"},
 		NotApplicable: map[Mode]string{ModeWeb: cliEnough, ModeAPI: cliEnough, ModeTUI: cliEnough, ModeScript: cliEnough}},
