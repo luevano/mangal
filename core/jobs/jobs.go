@@ -127,6 +127,8 @@ type Job struct {
 	MangaID string
 	// Origin is the window key of the screen that started it.
 	Origin string
+	// User is the serve login that started it, "" for none (the process's own work).
+	User string
 	// Read is a download for reading.
 	Read   bool
 	Status Status
@@ -157,6 +159,7 @@ type Spec struct {
 	Providers []string
 	MangaID   string
 	Origin    string
+	User      string
 	Read      bool
 	// Chapters are a download's, Run gets the ones to download from Progress.Batch.
 	Chapters []mangadata.Chapter
@@ -213,6 +216,15 @@ type Manager struct {
 	evSeq   uint64
 	closed  bool
 	now     func() time.Time
+	// notify is told each job that ended (SetNotify)
+	notify func(Job)
+}
+
+// SetNotify tells f each job that ends from now on (core.NotifyJobs).
+func (m *Manager) SetNotify(f func(Job)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.notify = f
 }
 
 // New is a manager whose jobs run with ctx (cancelled: they stop).
@@ -264,6 +276,7 @@ func (m *Manager) Add(spec Spec) Job {
 		Providers: providers,
 		MangaID:   spec.MangaID,
 		Origin:    spec.Origin,
+		User:      spec.User,
 		Read:      spec.Read,
 		Status:    Queued,
 		Added:     m.now(),
@@ -368,10 +381,13 @@ func (m *Manager) runJob(ctx context.Context, e *entry) {
 	m.trimLocked()
 	m.scheduleLocked()
 	m.changedLocked()
-	finally := e.finally
+	finally, notify := e.finally, m.notify
 	m.mu.Unlock()
 	if finally != nil {
 		finally(m.ctx, job)
+	}
+	if notify != nil {
+		notify(job)
 	}
 }
 

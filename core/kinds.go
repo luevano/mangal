@@ -723,6 +723,7 @@ func (k *localKinds) Run(ctx context.Context, kind jobs.Kind, all bool) (Job, er
 		return Job{}, err
 	}
 	spec.Origin = cmp.Or(spec.Origin, k.opts.Origin)
+	spec.User = RequestUser(ctx)
 	return JobOf(k.m.Add(spec)), nil
 }
 

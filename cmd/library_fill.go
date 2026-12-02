@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"time"
+
 	"context"
 	"errors"
 	"fmt"
@@ -145,6 +147,11 @@ searches the title on each and lists the candidates, to run again with one --fro
 		}
 		// the job the TUI and serve queue, run here
 		manager := jobs.New(ctx)
+		// waits for the job's notification too
+		defer manager.Shutdown(10 * time.Second)
+		if c, err := core.Default(); err == nil {
+			core.NotifyJobs(manager, c)
+		}
 		id := manager.Add(plan.Job("cli")).ID
 		var job jobs.Job
 		for {

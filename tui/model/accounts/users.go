@@ -417,7 +417,7 @@ func (s *state) updateUsersKeys(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 		case key.Matches(msg, s.keys.remove):
 			if !confirmed || pending != "user/"+u.Name {
 				s.confirm = "user/" + u.Name
-				return base.Flash(fmt.Sprintf("Press %s again to remove the user %s", s.keys.remove.Help().Key, u.Name)), true
+				return base.Notify(fmt.Sprintf("Press %s again to remove the user %s", s.keys.remove.Help().Key, u.Name)), true
 			}
 			return s.userAction(ctx, "Removing the user", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
 				return done("Removed the user " + u.Name), svc.Remove(ctx, u.Name)
@@ -438,7 +438,7 @@ func (s *state) updateUsersKeys(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 		case key.Matches(msg, s.keys.remove):
 			if !confirmed || pending != "token/"+t.Name {
 				s.confirm = "token/" + t.Name
-				return base.Flash(fmt.Sprintf("Press %s again to remove the API token %s", s.keys.remove.Help().Key, t.Name)), true
+				return base.Notify(fmt.Sprintf("Press %s again to remove the API token %s", s.keys.remove.Help().Key, t.Name)), true
 			}
 			return s.userAction(ctx, "Removing the token", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
 				return done("Removed the API token " + t.Name), svc.RemoveToken(ctx, t.Name)
@@ -552,8 +552,7 @@ func (s *state) updateUsers(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) {
 	case tokenMadeMsg:
 		notice := util.CopyNotice(msg.secret, fmt.Sprintf("API token %s: %s (copied; it isn't shown again)", msg.token.Name, msg.secret))
 		return tea.Batch(func() tea.Msg {
-			// the secret is shown once: never kept
-			return base.NotificationWithDurationMsg{NotificationMsg: base.NotificationMsg{Message: notice, Transient: true}, Duration: time.Minute}
+			return base.NotificationWithDurationMsg{Message: notice, Duration: time.Minute}
 		}, s.loadUsers(ctx)), true
 	}
 	return nil, false

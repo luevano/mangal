@@ -83,3 +83,10 @@ func TestActions(t *testing.T) {
 		t.Errorf("cleared: %+v", list)
 	}
 }
+
+func TestServerTag(t *testing.T) {
+	i := &item{n: storage.Notification{At: time.Unix(0, 0), Level: storage.LevelSuccess, Text: "Berserk: 2 new chapters", Server: true}}
+	if d := i.Description(); !strings.Contains(d, "success · server · unread") {
+		t.Errorf("description %q", d)
+	}
+}

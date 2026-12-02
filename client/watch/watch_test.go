@@ -247,6 +247,12 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = data.Close() })
+	// a reader and a manager: whom the checks notify
+	for _, u := range []storage.User{{Name: "reader", Perms: []string{"read", "progress"}}, {Name: "manager", Perms: []string{"read", "manage"}}} {
+		if err := (storage.Users{DB: data}).Add(u); err != nil {
+			t.Fatal(err)
+		}
+	}
 	e := &env{sources: map[string]*fakeSource{}, notifier: &fakeNotifier{}, now: time.Unix(1_000_000, 0)}
 	e.svc = &Service{
 		Watches: storage.Watches{DB: data},
@@ -409,9 +415,15 @@ func TestCheck(t *testing.T) {
 	if !slices.Equal(events, []EventKind{EventStart, EventStatus, EventFound, EventChapter, EventChapter, EventDone}) {
 		t.Errorf("events %v", events)
 	}
-	// one notification for the manga
+	// one notification for the manga, and each user's copy
 	if len(e.notifier.news) != 1 || len(e.notifier.errs) != 0 || *e.notifier.news[0].Newest() != 66 || *e.notifier.news[0].From != 65 {
 		t.Errorf("notified %+v / %+v", e.notifier.news, e.notifier.errs)
+	}
+	for _, user := range []string{"reader", "manager"} {
+		kept, err := storage.Notifications{DB: e.svc.Watches.DB, User: user}.List(false)
+		if err != nil || len(kept) != 1 || !kept[0].Server || kept[0].Text != r.Title+": 2 new chapters" {
+			t.Errorf("%s's notifications %+v %v", user, kept, err)
+		}
 	}
 	w, _ = e.svc.Get(ctx, w.ID)
 	if *w.LastNew != 66 || !w.LastNewAt.Equal(e.now) || !w.LastChecked.Equal(e.now) || *w.LastDownloaded != 66 || !w.NextCheck.Equal(e.tick(e.now, 1)) {
@@ -563,6 +575,14 @@ func TestCheckFailures(t *testing.T) {
 	}
 	if len(e.notifier.news) != 2 || len(e.notifier.errs) != 2 {
 		t.Errorf("notified %d new, %d errors", len(e.notifier.news), len(e.notifier.errs))
+	}
+	// the failed checks are the manager's only
+	count := func(user, level string) int {
+		kept, _ := storage.Notifications{DB: e.svc.Watches.DB, User: user}.List(false)
+		return len(slices.DeleteFunc(kept, func(n storage.Notification) bool { return n.Level != level }))
+	}
+	if count("reader", storage.LevelError) != 0 || count("manager", storage.LevelError) != 2 || count("reader", storage.LevelSuccess) != 2 {
+		t.Errorf("errors: reader %d, manager %d; reader's new %d", count("reader", storage.LevelError), count("manager", storage.LevelError), count("reader", storage.LevelSuccess))
 	}
 
 	// backoff: after 3 failures in a row it skips ticks, 4 failures = 4 ticks

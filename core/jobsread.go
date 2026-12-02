@@ -200,8 +200,10 @@ func (l localJobs) ClearQueue(_ context.Context, provider string) (int, error) {
 
 func (l localJobs) CancelAll(context.Context) (int, error) { return l.m.CancelAll(), nil }
 
-func (l localJobs) Check(_ context.Context, w watch.Manager, req CheckReq) (Job, error) {
-	return JobOf(l.m.Add(jobs.CheckSpec(w, req.IDs, req.Providers, req.Options, req.Title, req.Origin, req.Summary))), nil
+func (l localJobs) Check(ctx context.Context, w watch.Manager, req CheckReq) (Job, error) {
+	spec := jobs.CheckSpec(w, req.IDs, req.Providers, req.Options, req.Title, req.Origin, req.Summary)
+	spec.User = RequestUser(ctx)
+	return JobOf(l.m.Add(spec)), nil
 }
 
 func (l localJobs) core() (*Core, error) {
@@ -219,11 +221,12 @@ func (l localJobs) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) 
 	return c.PlanFill(ctx, req)
 }
 
-func (l localJobs) Fill(_ context.Context, _ FillReq, plan FillPlan, origin string) error {
+func (l localJobs) Fill(ctx context.Context, _ FillReq, plan FillPlan, origin string) error {
 	if plan.Nothing() {
 		return ErrNothingToDo
 	}
 	spec := plan.Job(origin)
+	spec.User = RequestUser(ctx)
 	spec.Finally = l.opts.Finally
 	l.m.Add(spec)
 	return nil

@@ -9,7 +9,7 @@ import (
 )
 
 func toAPINotification(n storage.Notification) apiv1.Notification {
-	return apiv1.Notification{Id: n.ID, At: n.At, Level: apiv1.NotificationLevel(n.Level), Text: n.Text, Read: n.Read}
+	return apiv1.Notification{Id: n.ID, At: n.At, Level: apiv1.NotificationLevel(n.Level), Text: n.Text, Server: n.Server, Read: n.Read}
 }
 
 func notificationsPick(ids *[]int64, all *bool) core.NotificationsPick {
@@ -31,20 +31,6 @@ func (a *API) ListNotifications(ctx context.Context, request apiv1.ListNotificat
 		out[i] = toAPINotification(n)
 	}
 	return out, nil
-}
-
-// AddNotification implements apiv1.StrictServerInterface.
-func (a *API) AddNotification(ctx context.Context, request apiv1.AddNotificationRequestObject) (apiv1.AddNotificationResponseObject, error) {
-	svc, err := a.services(ctx)
-	if err != nil {
-		return nil, err
-	}
-	b := deref(request.Body)
-	n, err := svc.Notifications.Add(ctx, string(b.Level), b.Text)
-	if err != nil {
-		return nil, err
-	}
-	return apiv1.AddNotification200JSONResponse(toAPINotification(n)), nil
 }
 
 // CountUnreadNotifications implements apiv1.StrictServerInterface.

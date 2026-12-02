@@ -998,48 +998,36 @@ type ClientInterface interface {
 
 	// ListNotifications Your notifications, newest first (each user has their own, the last 500)
 	//
-	// What the TUI and the web UI told you: results of actions and live events. The
-	// notifications topic of the events says when they changed.
+	// The server keeps them: the results of what you did (a change applied or failed, a
+	// job you started), and its own (server true): a watch's new chapters for everyone,
+	// its own jobs' failures and findings for the managers. The notifications topic of
+	// the events says when they changed.
 	//
 	// Corresponds with GET /v1/notifications (the `ListNotifications` operationId).
 	ListNotifications(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddNotificationWithBody Keep a notification, unread (the oldest past 500 is dropped)
-	//
-	// Takes any type of body and a specified content type.
-	//
-	// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
-	AddNotificationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// AddNotification Keep a notification, unread (the oldest past 500 is dropped)
-	//
-	// Takes a body of the `application/json` content type.
-	//
-	// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
-	AddNotification(ctx context.Context, body AddNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ClearNotificationsWithBody Remove notifications
+	// ClearNotificationsWithBody Remove your notifications
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
 	ClearNotificationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ClearNotifications Remove notifications
+	// ClearNotifications Remove your notifications
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
 	ClearNotifications(ctx context.Context, body ClearNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// MarkNotificationsWithBody Mark notifications read or unread
+	// MarkNotificationsWithBody Mark your notifications read or unread
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/notifications/mark (the `MarkNotifications` operationId).
 	MarkNotificationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// MarkNotifications Mark notifications read or unread
+	// MarkNotifications Mark your notifications read or unread
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3595,8 +3583,10 @@ func (c *Client) SearchMetadata(ctx context.Context, source string, params *Sear
 
 // ListNotifications Your notifications, newest first (each user has their own, the last 500)
 //
-// What the TUI and the web UI told you: results of actions and live events. The
-// notifications topic of the events says when they changed.
+// The server keeps them: the results of what you did (a change applied or failed, a
+// job you started), and its own (server true): a watch's new chapters for everyone,
+// its own jobs' failures and findings for the managers. The notifications topic of
+// the events says when they changed.
 //
 // Corresponds with GET /v1/notifications (the `ListNotifications` operationId).
 func (c *Client) ListNotifications(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3611,41 +3601,7 @@ func (c *Client) ListNotifications(ctx context.Context, params *ListNotification
 	return c.Client.Do(req)
 }
 
-// AddNotificationWithBody Keep a notification, unread (the oldest past 500 is dropped)
-//
-// Takes any type of body and a specified content type.
-//
-// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
-func (c *Client) AddNotificationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAddNotificationRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// AddNotification Keep a notification, unread (the oldest past 500 is dropped)
-//
-// Takes a body of the `application/json` content type.
-//
-// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
-func (c *Client) AddNotification(ctx context.Context, body AddNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAddNotificationRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ClearNotificationsWithBody Remove notifications
+// ClearNotificationsWithBody Remove your notifications
 //
 // Takes any type of body and a specified content type.
 //
@@ -3662,7 +3618,7 @@ func (c *Client) ClearNotificationsWithBody(ctx context.Context, contentType str
 	return c.Client.Do(req)
 }
 
-// ClearNotifications Remove notifications
+// ClearNotifications Remove your notifications
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3679,7 +3635,7 @@ func (c *Client) ClearNotifications(ctx context.Context, body ClearNotifications
 	return c.Client.Do(req)
 }
 
-// MarkNotificationsWithBody Mark notifications read or unread
+// MarkNotificationsWithBody Mark your notifications read or unread
 //
 // Takes any type of body and a specified content type.
 //
@@ -3696,7 +3652,7 @@ func (c *Client) MarkNotificationsWithBody(ctx context.Context, contentType stri
 	return c.Client.Do(req)
 }
 
-// MarkNotifications Mark notifications read or unread
+// MarkNotifications Mark your notifications read or unread
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9238,46 +9194,6 @@ func NewListNotificationsRequest(server string, params *ListNotificationsParams)
 	return req, nil
 }
 
-// NewAddNotificationRequest calls the generic AddNotification builder with application/json body
-func NewAddNotificationRequest(server string, body AddNotificationJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewAddNotificationRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewAddNotificationRequestWithBody constructs an http.Request for the AddNotification method, with any body, and a specified content type
-func NewAddNotificationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/notifications")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewClearNotificationsRequest calls the generic ClearNotifications builder with application/json body
 func NewClearNotificationsRequest(server string, body ClearNotificationsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -12532,50 +12448,38 @@ type ClientWithResponsesInterface interface {
 
 	// ListNotificationsWithResponse Your notifications, newest first (each user has their own, the last 500)
 	//
-	// What the TUI and the web UI told you: results of actions and live events. The
-	// notifications topic of the events says when they changed.
+	// The server keeps them: the results of what you did (a change applied or failed, a
+	// job you started), and its own (server true): a watch's new chapters for everyone,
+	// its own jobs' failures and findings for the managers. The notifications topic of
+	// the events says when they changed.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/notifications (the `ListNotifications` operationId).
 	ListNotificationsWithResponse(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*ListNotificationsResponse, error)
 
-	// AddNotificationWithBodyWithResponse Keep a notification, unread (the oldest past 500 is dropped)
-	//
-	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
-	AddNotificationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddNotificationResponse, error)
-
-	// AddNotificationWithResponse Keep a notification, unread (the oldest past 500 is dropped)
-	//
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
-	AddNotificationWithResponse(ctx context.Context, body AddNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*AddNotificationResponse, error)
-
-	// ClearNotificationsWithBodyWithResponse Remove notifications
+	// ClearNotificationsWithBodyWithResponse Remove your notifications
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
 	ClearNotificationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClearNotificationsResponse, error)
 
-	// ClearNotificationsWithResponse Remove notifications
+	// ClearNotificationsWithResponse Remove your notifications
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
 	ClearNotificationsWithResponse(ctx context.Context, body ClearNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*ClearNotificationsResponse, error)
 
-	// MarkNotificationsWithBodyWithResponse Mark notifications read or unread
+	// MarkNotificationsWithBodyWithResponse Mark your notifications read or unread
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/notifications/mark (the `MarkNotifications` operationId).
 	MarkNotificationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkNotificationsResponse, error)
 
-	// MarkNotificationsWithResponse Mark notifications read or unread
+	// MarkNotificationsWithResponse Mark your notifications read or unread
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17345,54 +17249,6 @@ func (r ListNotificationsResponse) ContentType() string {
 	return ""
 }
 
-type AddNotificationResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *Notification
-	// JSONDefault the response for an HTTP default `application/json` response
-	JSONDefault *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AddNotificationResponse) GetJSON200() *Notification {
-	return r.JSON200
-}
-
-// GetJSONDefault returns the response for an HTTP default `application/json` response
-func (r AddNotificationResponse) GetJSONDefault() *Error {
-	return r.JSONDefault
-}
-
-// GetBody returns the raw response body bytes
-func (r AddNotificationResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r AddNotificationResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r AddNotificationResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AddNotificationResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type ClearNotificationsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21343,8 +21199,10 @@ func (c *ClientWithResponses) SearchMetadataWithResponse(ctx context.Context, so
 
 // ListNotificationsWithResponse Your notifications, newest first (each user has their own, the last 500)
 //
-// What the TUI and the web UI told you: results of actions and live events. The
-// notifications topic of the events says when they changed.
+// The server keeps them: the results of what you did (a change applied or failed, a
+// job you started), and its own (server true): a watch's new chapters for everyone,
+// its own jobs' failures and findings for the managers. The notifications topic of
+// the events says when they changed.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -21357,33 +21215,7 @@ func (c *ClientWithResponses) ListNotificationsWithResponse(ctx context.Context,
 	return ParseListNotificationsResponse(rsp)
 }
 
-// AddNotificationWithBodyWithResponse Keep a notification, unread (the oldest past 500 is dropped)
-//
-// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
-func (c *ClientWithResponses) AddNotificationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddNotificationResponse, error) {
-	rsp, err := c.AddNotificationWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAddNotificationResponse(rsp)
-}
-
-// AddNotificationWithResponse Keep a notification, unread (the oldest past 500 is dropped)
-//
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
-func (c *ClientWithResponses) AddNotificationWithResponse(ctx context.Context, body AddNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*AddNotificationResponse, error) {
-	rsp, err := c.AddNotification(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAddNotificationResponse(rsp)
-}
-
-// ClearNotificationsWithBodyWithResponse Remove notifications
+// ClearNotificationsWithBodyWithResponse Remove your notifications
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21396,7 +21228,7 @@ func (c *ClientWithResponses) ClearNotificationsWithBodyWithResponse(ctx context
 	return ParseClearNotificationsResponse(rsp)
 }
 
-// ClearNotificationsWithResponse Remove notifications
+// ClearNotificationsWithResponse Remove your notifications
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21409,7 +21241,7 @@ func (c *ClientWithResponses) ClearNotificationsWithResponse(ctx context.Context
 	return ParseClearNotificationsResponse(rsp)
 }
 
-// MarkNotificationsWithBodyWithResponse Mark notifications read or unread
+// MarkNotificationsWithBodyWithResponse Mark your notifications read or unread
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21422,7 +21254,7 @@ func (c *ClientWithResponses) MarkNotificationsWithBodyWithResponse(ctx context.
 	return ParseMarkNotificationsResponse(rsp)
 }
 
-// MarkNotificationsWithResponse Mark notifications read or unread
+// MarkNotificationsWithResponse Mark your notifications read or unread
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -25232,39 +25064,6 @@ func ParseListNotificationsResponse(rsp *http.Response) (*ListNotificationsRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []Notification
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSONDefault = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseAddNotificationResponse parses an HTTP response from a AddNotificationWithResponse call
-func ParseAddNotificationResponse(rsp *http.Response) (*AddNotificationResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &AddNotificationResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Notification
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

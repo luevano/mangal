@@ -89,7 +89,7 @@ func (s *state) Update(_ context.Context, msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		return func() tea.Msg {
-			return base.NotificationMsg{Message: util.CopyNotice(row[1], fmt.Sprintf("Copied the %s path", row[0])), Transient: true}
+			return base.NotificationMsg{Message: util.CopyNotice(row[1], fmt.Sprintf("Copied the %s path", row[0]))}
 		}
 	}
 	var cmd tea.Cmd

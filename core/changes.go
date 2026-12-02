@@ -293,7 +293,9 @@ func (c *changes) Apply(ctx context.Context, ch Change, opts ApplyOpts) (OpResul
 	if ch == nil {
 		return OpResult{}, invalid("no change")
 	}
-	return c.apply(ctx, ch, nil, opts)
+	res, err := c.apply(ctx, ch, nil, opts)
+	c.core.notifyApplied(ctx, ch.Kind(), res, err)
+	return res, err
 }
 
 func (c *changes) ApplyPlan(ctx context.Context, p Plan, opts ApplyOpts) (OpResult, error) {
@@ -303,7 +305,9 @@ func (c *changes) ApplyPlan(ctx context.Context, p Plan, opts ApplyOpts) (OpResu
 	if opts.Expect == "" {
 		opts.Expect = p.Hash
 	}
-	return c.apply(ctx, p.Change, p.prep, opts)
+	res, err := c.apply(ctx, p.Change, p.prep, opts)
+	c.core.notifyApplied(ctx, p.Change.Kind(), res, err)
+	return res, err
 }
 
 // apply locks the library, checks the plan (prep, nil to plan now) is still the one

@@ -89,7 +89,7 @@ func (s *state) askRead(ctx context.Context, hovered *item) tea.Cmd {
 // readItem opens the chapter, downloaded first for reading when it isn't.
 func (s *state) readItem(ctx context.Context, i *item) tea.Cmd {
 	if base.Busy(ctx) {
-		return base.Flash(busyNotice)
+		return base.Notify(busyNotice)
 	}
 	if reason := i.unavailable(); reason != "" {
 		return base.Notify("Chapter unavailable: " + reason)

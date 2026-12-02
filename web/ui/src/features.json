@@ -515,7 +515,6 @@
       ],
       "api": [
         "listNotifications",
-        "addNotification",
         "countUnreadNotifications",
         "markNotifications",
         "clearNotifications"

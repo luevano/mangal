@@ -215,7 +215,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 
 func copyCmd(url string) tea.Cmd {
 	return func() tea.Msg {
-		return base.NotificationMsg{Message: util.CopyNotice(url, "Copied "+url), Transient: true}
+		return base.NotificationMsg{Message: util.CopyNotice(url, "Copied "+url)}
 	}
 }
 

@@ -2456,8 +2456,10 @@ paths:
     get:
       summary: Your notifications, newest first (each user has their own, the last 500)
       description: |
-        What the TUI and the web UI told you: results of actions and live events. The
-        notifications topic of the events says when they changed.
+        The server keeps them: the results of what you did (a change applied or failed, a
+        job you started), and its own (server true): a watch's new chapters for everyone,
+        its own jobs' failures and findings for the managers. The notifications topic of
+        the events says when they changed.
       operationId: listNotifications
       tags: [v1, notifications]
       x-mangal-scope: read
@@ -2478,26 +2480,6 @@ paths:
                   $ref: '#/components/schemas/Notification'
         default:
           $ref: '#/components/responses/Error'
-    post:
-      summary: Keep a notification, unread (the oldest past 500 is dropped)
-      operationId: addNotification
-      tags: [v1, notifications]
-      x-mangal-scope: progress
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NotificationRequest'
-      responses:
-        '200':
-          description: the notification kept
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Notification'
-        default:
-          $ref: '#/components/responses/Error'
   /v1/notifications/unread:
     get:
       summary: How many of your notifications are unread
@@ -2515,10 +2497,10 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/notifications/mark:
     post:
-      summary: Mark notifications read or unread
+      summary: Mark your notifications read or unread
       operationId: markNotifications
       tags: [v1, notifications]
-      x-mangal-scope: progress
+      x-mangal-scope: read
       requestBody:
         required: true
         content:
@@ -2536,10 +2518,10 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/notifications/clear:
     post:
-      summary: Remove notifications
+      summary: Remove your notifications
       operationId: clearNotifications
       tags: [v1, notifications]
-      x-mangal-scope: progress
+      x-mangal-scope: read
       requestBody:
         required: true
         content:
@@ -5300,7 +5282,7 @@ components:
           type: integer
     Notification:
       type: object
-      required: [id, at, level, text, read]
+      required: [id, at, level, text, server, read]
       properties:
         id:
           type: integer
@@ -5312,19 +5294,14 @@ components:
           $ref: '#/components/schemas/NotificationLevel'
         text:
           type: string
+        server:
+          type: boolean
+          description: the server's (what it did or found), not a result of your own work
         read:
           type: boolean
     NotificationLevel:
       type: string
       enum: [info, success, warning, error]
-    NotificationRequest:
-      type: object
-      required: [level, text]
-      properties:
-        level:
-          $ref: '#/components/schemas/NotificationLevel'
-        text:
-          type: string
     NotificationsPick:
       type: object
       description: the notifications with the ids, or all of them (all true)

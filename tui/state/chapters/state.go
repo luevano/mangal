@@ -488,7 +488,7 @@ func (s *state) selectAll() tea.Cmd {
 	if skipped == 0 {
 		return nil
 	}
-	return base.Flash(fmt.Sprintf("Selected %d chapters (%d unavailable skipped)", len(s.selected), skipped))
+	return base.Notify(fmt.Sprintf("Selected %d chapters (%d unavailable skipped)", len(s.selected), skipped))
 }
 
 // refresh finds where the chapters are downloaded, scan checks the library against the

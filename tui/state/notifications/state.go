@@ -1,5 +1,5 @@
-// Package notifications is the TUI's notifications: what it (and the web UI) told the user,
-// newest first, kept in their data (a server's when connected to one).
+// Package notifications is the user's notifications, newest first: the results of what they
+// did and the server's (core keeps them, in this machine's data or the server's).
 package notifications
 
 import (
@@ -40,6 +40,9 @@ func (i *item) Description() string {
 	if i.n.Read {
 		read = "read"
 	}
+	if i.n.Server {
+		read = "server · " + read
+	}
 	return fmt.Sprintf("%s · %s · %s", i.n.At.Format(when), i.n.Level, read)
 }
 
@@ -78,7 +81,7 @@ func (s *state) keyMap() help.KeyMap {
 func (s *state) Key() string       { return "notifications" }
 func (s *state) Title() base.Title { return base.Title{Text: "Notifications"} }
 func (s *state) Subtitle() string {
-	return fmt.Sprintf("the last %d, the web UI's too; • is unread", storage.NotificationsKept)
+	return fmt.Sprintf("the last %d: your actions' results and the server's; • is unread", storage.NotificationsKept)
 }
 
 func (s *state) Init(ctx context.Context) tea.Cmd { return s.reload(ctx) }
@@ -140,7 +143,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 		if key.Matches(msg, s.keys.clearAll) {
 			if len(s.List.Items()) == 0 {
-				return base.Flash("No notifications")
+				return base.Notify("No notifications")
 			}
 			s.Confirm.AskDelete("Clear", "Clear every notification?", s.View(), s.change(ctx, func(ctx context.Context, n core.Notifications) error {
 				_, err := n.Clear(ctx, core.NotificationsPick{All: true})

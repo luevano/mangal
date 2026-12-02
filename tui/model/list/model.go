@@ -82,7 +82,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		items := slices.Clone(m.Items())
 		slices.Reverse(items)
 		m.replace(items)
-		return base.Flash("Reversed")
+		return base.Notify("Reversed")
 	}
 	list, cmd := m.Model.Update(msg)
 	m.Model = list

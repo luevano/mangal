@@ -2,17 +2,20 @@ package core
 
 import (
 	"context"
-	"slices"
+	"errors"
 	"strings"
 
+	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 )
 
-// Notifications are the ctx's user's notifications (HistoryUser): what the TUI and the web
-// UI told them, results of actions and live events, the last storage.NotificationsKept.
+// Notifications are the ctx's user's notifications: the results of what they did (a change
+// applied or failed, a job they started), and the server's (a watch's new chapters, its
+// own jobs), the last storage.NotificationsKept. Core keeps them, the frontends only show
+// them.
 type Notifications interface {
-	// Add keeps a notification, unread.
-	Add(ctx context.Context, level, text string) (storage.Notification, error)
 	// List is the notifications, newest first: only the unread ones with unread.
 	List(ctx context.Context, unread bool) ([]storage.Notification, error)
 	// Unread is how many are unread.
@@ -29,9 +32,6 @@ type NotificationsPick struct {
 	All bool    `json:"all,omitempty"`
 }
 
-// NotificationLevels are the levels a notification has.
-var NotificationLevels = []string{storage.LevelInfo, storage.LevelSuccess, storage.LevelWarning, storage.LevelError}
-
 // ids are the pick's ids for storage, nil for all; an empty pick is invalid (never all).
 func (p NotificationsPick) ids() ([]int64, error) {
 	if p.All {
@@ -43,22 +43,120 @@ func (p NotificationsPick) ids() ([]int64, error) {
 	return p.IDs, nil
 }
 
+// RequestUser is the login whose request ctx is (WithHistoryUser), "" for none.
+func RequestUser(ctx context.Context) string {
+	user, _ := ctx.Value(historyUserKey{}).(string)
+	return user
+}
+
+// user is whose notifications ctx's are: the request's login, else this machine's user
+// (as cache.LocalUser, over the env's data).
+func (c *Core) user(ctx context.Context) string {
+	if user := RequestUser(ctx); user != "" {
+		return user
+	}
+	if user := config.Auth.User.Get(); user != "" {
+		return user
+	}
+	if admin, err := c.env.Storage.Users().FirstAdmin(); err == nil && admin != "" {
+		return admin
+	}
+	return storage.DefaultUser
+}
+
+// notify keeps a notification of ctx's work: the request's user's, the server's own for
+// the managers (Env.Server, no login), else this machine's user's.
+func (c *Core) notify(ctx context.Context, level, text string) {
+	c.notifyUser(RequestUser(ctx), level, text)
+}
+
+// notifyUser keeps a notification for user, "" for whoever runs this: the managers on a
+// server, else this machine's user.
+func (c *Core) notifyUser(user, level, text string) {
+	var err error
+	switch {
+	case user == "" && c.env.Server:
+		err = storage.NotifyUsers(c.env.Storage.Data, ScopeManage, level, text, c.env.Now())
+	default:
+		if user == "" {
+			user = c.user(context.Background())
+		}
+		_, err = c.notifications(user).Add(level, text, c.env.Now())
+	}
+	if err != nil {
+		log.Warn("%s", err)
+	}
+}
+
+func (c *Core) notifications(user string) storage.Notifications {
+	return storage.Notifications{DB: c.env.Storage.Data, User: user}
+}
+
+// notifyApplied keeps the result of a change applied: done, or why it failed (not a plan
+// that changed, nothing to do or a bad request: the caller is told those at once).
+func (c *Core) notifyApplied(ctx context.Context, kind Kind, res OpResult, err error) {
+	text := res.Summary
+	if text == "" {
+		text = string(kind)
+	}
+	switch {
+	case err == nil:
+		c.notify(ctx, storage.LevelSuccess, capitalize(text))
+	case errors.Is(err, ErrPlanChanged), errors.Is(err, ErrNothingToDo), errors.Is(err, ErrInvalid), errors.Is(err, context.Canceled):
+	default:
+		c.notify(ctx, storage.LevelError, capitalize(text)+": "+err.Error())
+	}
+}
+
+// NotifyJobs keeps a notification of each job of m that ends, through c: a job someone
+// started (jobs.Job.User) is theirs; the rest are this machine's user's, or on a server
+// (Env.Server) its own, for the managers: only failures and what found something.
+// Cancelled jobs and downloads for reading aren't notified.
+func NotifyJobs(m *jobs.Manager, c *Core) {
+	m.SetNotify(func(j jobs.Job) {
+		level, text := JobNotice(j)
+		own := j.User == "" && c.env.Server
+		if text == "" || own && level != storage.LevelError && len(j.Lines) == 0 {
+			return
+		}
+		c.notifyUser(j.User, level, text)
+	})
+}
+
+// JobNotice is the level and text of a job that ended, "" for none.
+func JobNotice(j jobs.Job) (level, text string) {
+	switch {
+	case j.Read || j.Status == jobs.Cancelled:
+		return "", ""
+	case j.Status == jobs.Failed:
+		msg := "failed"
+		if j.Err != nil {
+			msg = j.Err.Error()
+		}
+		return storage.LevelError, capitalize(j.Title) + ": " + msg
+	case j.Status != jobs.Done:
+		return "", ""
+	case j.Kind == jobs.KindDownload:
+		return storage.LevelSuccess, withMessage("Downloaded "+j.Title, j.Message)
+	case j.Kind == jobs.KindCheck && j.Message != "":
+		return storage.LevelInfo, capitalize(j.Message)
+	}
+	return storage.LevelInfo, withMessage(capitalize(j.Title), j.Message)
+}
+
+func withMessage(text, message string) string {
+	if message == "" {
+		return text
+	}
+	return text + ": " + message
+}
+
 type localNotifications struct {
 	core *Core
 }
 
 func (n *localNotifications) of(ctx context.Context) storage.Notifications {
-	return storage.Notifications{DB: n.core.env.Storage.Data, User: HistoryUser(ctx)}
-}
-
-func (n *localNotifications) Add(ctx context.Context, level, text string) (storage.Notification, error) {
-	if !slices.Contains(NotificationLevels, level) {
-		return storage.Notification{}, invalid("level %q: one of %s", level, strings.Join(NotificationLevels, ", "))
-	}
-	if strings.TrimSpace(text) == "" {
-		return storage.Notification{}, invalid("a notification needs a text")
-	}
-	return n.of(ctx).Add(level, text, n.core.env.Now())
+	return n.core.notifications(n.core.user(ctx))
 }
 
 func (n *localNotifications) List(ctx context.Context, unread bool) ([]storage.Notification, error) {
@@ -83,4 +181,11 @@ func (n *localNotifications) Clear(ctx context.Context, pick NotificationsPick) 
 		return 0, err
 	}
 	return n.of(ctx).Clear(ids)
+}
+
+func capitalize(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }

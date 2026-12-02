@@ -42,7 +42,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		m.viewportConfigKey = msg.ConfigKey
 		return cmd
 	case viewport.NotificationMsg:
-		return m.notify(msg.Message, levelInfo, 0, true)
+		return m.notify(msg.Message, levelInfo, 0)
 	case viewport.BackMsg:
 		return m.hideViewport()
 	case BackMsg:
@@ -96,9 +96,9 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 	case LookupDoneMsg:
 		return m.onLookupDone(msg)
 	case NotificationMsg:
-		return m.notify(msg.Message, msg.level(), 0, msg.Transient)
+		return m.notify(msg.Message, msg.level(), 0)
 	case NotificationWithDurationMsg:
-		return m.notify(msg.Message, msg.level(), msg.Duration, msg.Transient)
+		return m.notify(msg.Message, msg.level(), msg.Duration)
 	case notificationTimeoutMsg:
 		if msg.id == m.notificationID {
 			m.notification = ""
@@ -111,7 +111,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 		}
 		log.Error("%s", msg)
 		show := ShowViewportMsg{Title: "Error", Content: util.ErrorTree(msg), Color: color.Error, ConfigKey: configKeyOf(msg)}
-		return tea.Batch(m.keep(levelError, msg.Error()), func() tea.Msg { return show })
+		return func() tea.Msg { return show }
 	}
 
 	// everything else is the State's, even while the viewport is shown

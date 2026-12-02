@@ -6,7 +6,6 @@ import (
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/luevano/mangal/v5/log"
 )
 
 // The readable time of a notification, the same rule as the web UI's (stores/toasts.ts):
@@ -25,7 +24,7 @@ const (
 )
 
 // NewNotifications makes the notifications screen (set by the tui package), nil disables
-// its key and keeps none (a standalone window, a test).
+// its key.
 var NewNotifications func() State
 
 // readableDuration is how long text stays: the rule, or at least asked when longer.
@@ -38,41 +37,18 @@ func readableDuration(text, level string, asked time.Duration) time.Duration {
 }
 
 // notify shows message to the right of the title and status, at least for duration (the
-// readable time when longer), and keeps it in the user's notifications unless transient (UI
-// feedback). One replaced while shown is counted in the header's hint.
-func (m *model) notify(message, level string, duration time.Duration, transient bool) tea.Cmd {
-	var keep tea.Cmd
-	if !transient {
-		keep = m.keep(level, message)
-	}
+// readable time when longer). One replaced while shown is counted in the header's hint.
+// It isn't kept: what's worth keeping core keeps (the notifications screen).
+func (m *model) notify(message, level string, duration time.Duration) tea.Cmd {
 	if m.notification != "" {
 		m.notificationsHidden++
 	}
 	m.notification = message
 	m.notificationID++
 	id := m.notificationID
-	return tea.Batch(keep, tea.Tick(readableDuration(message, level, duration), func(time.Time) tea.Msg {
+	return tea.Tick(readableDuration(message, level, duration), func(time.Time) tea.Msg {
 		return notificationTimeoutMsg{id: id}
-	}))
-}
-
-// keep adds the notification to the user's (core.Notifications: this machine's data, or the
-// server's).
-func (m *model) keep(level, text string) tea.Cmd {
-	if NewNotifications == nil {
-		return nil
-	}
-	ctx := m.root
-	return func() tea.Msg {
-		s, err := Services()
-		if err == nil && s.Notifications != nil {
-			_, err = s.Notifications.Add(ctx, level, text)
-		}
-		if err != nil {
-			log.Warn("tui: keep the notification: %s", err)
-		}
-		return nil
-	}
+	})
 }
 
 // notificationHeader is the notification shown, with how many it replaced before they

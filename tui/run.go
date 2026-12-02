@@ -109,6 +109,10 @@ func runOn(ctx context.Context, t remote.Target, notices []string) error {
 	}
 	var notice string
 	base.CurrentActivity, notice = startLocal(ctx)
+	// the jobs run here are notified in this machine's data
+	if c, err := base.Core(); err == nil {
+		core.NotifyJobs(jobs.Manager(), c)
+	}
 	if notice != "" {
 		notices = append(notices, notice)
 	}

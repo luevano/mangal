@@ -1928,13 +1928,14 @@ export interface paths {
         };
         /**
          * Your notifications, newest first (each user has their own, the last 500)
-         * @description What the TUI and the web UI told you: results of actions and live events. The
-         *     notifications topic of the events says when they changed.
+         * @description The server keeps them: the results of what you did (a change applied or failed, a
+         *     job you started), and its own (server true): a watch's new chapters for everyone,
+         *     its own jobs' failures and findings for the managers. The notifications topic of
+         *     the events says when they changed.
          */
         get: operations["listNotifications"];
         put?: never;
-        /** Keep a notification, unread (the oldest past 500 is dropped) */
-        post: operations["addNotification"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1967,7 +1968,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark notifications read or unread */
+        /** Mark your notifications read or unread */
         post: operations["markNotifications"];
         delete?: never;
         options?: never;
@@ -1984,7 +1985,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Remove notifications */
+        /** Remove your notifications */
         post: operations["clearNotifications"];
         delete?: never;
         options?: never;
@@ -3474,14 +3475,12 @@ export interface components {
             at: string;
             level: components["schemas"]["NotificationLevel"];
             text: string;
+            /** @description the server's (what it did or found), not a result of your own work */
+            server: boolean;
             read: boolean;
         };
         /** @enum {string} */
         NotificationLevel: "info" | "success" | "warning" | "error";
-        NotificationRequest: {
-            level: components["schemas"]["NotificationLevel"];
-            text: string;
-        };
         /** @description the notifications with the ids, or all of them (all true) */
         NotificationsPick: {
             ids?: number[];
@@ -6656,31 +6655,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Notification"][];
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    addNotification: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotificationRequest"];
-            };
-        };
-        responses: {
-            /** @description the notification kept */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Notification"];
                 };
             };
             default: components["responses"]["Error"];

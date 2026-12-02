@@ -129,6 +129,10 @@ func Run(ctx context.Context, args Args, out io.Writer) error {
 		ctx:     ctx,
 	}
 	api.watchDB(ctx)
+	// the services now: the jobs are notified from the first one on
+	if _, err := api.services(ctx); err != nil {
+		log.Warn("%s", err)
+	}
 	app, err := api.NewApp(AppOptions{Web: args.Web, Guard: auth.guard(listener.Addr())})
 	if err != nil {
 		return err

@@ -316,7 +316,7 @@ func (a *API) ScanLibrary(ctx context.Context, request apiv1.ScanLibraryRequestO
 	}
 	b := deref(request.Body)
 	opts := core.ScanOptions{Check: deref(b.Check), Statuses: deref(b.Statuses)}
-	job := m.Add(jobs.Spec{Kind: jobs.KindScan, Title: "library scan", Origin: "api", Run: func(ctx context.Context, p *jobs.Progress) error {
+	job := m.Add(jobs.Spec{Kind: jobs.KindScan, Title: "library scan", Origin: "api", User: core.RequestUser(ctx), Run: func(ctx context.Context, p *jobs.Progress) error {
 		root, err := c.Library.Root(ctx)
 		if err != nil {
 			return err
@@ -353,7 +353,7 @@ func (a *API) LookupSourceURLs(ctx context.Context, request apiv1.LookupSourceUR
 		return nil, err
 	}
 	opts := core.SourceURLsOptions{All: deref(deref(request.Body).All)}
-	job := m.Add(jobs.Spec{Kind: jobs.KindSourceURLs, Title: "source urls", Origin: "api", Run: func(ctx context.Context, p *jobs.Progress) error {
+	job := m.Add(jobs.Spec{Kind: jobs.KindSourceURLs, Title: "source urls", Origin: "api", User: core.RequestUser(ctx), Run: func(ctx context.Context, p *jobs.Progress) error {
 		p.Running("looking up the source addresses")
 		ctx = core.WithProgress(ctx, func(pr library.Progress) {
 			p.Step(pr.Done, pr.Total)

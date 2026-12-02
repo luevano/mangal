@@ -99,6 +99,9 @@ type Env struct {
 	LogDir func() string
 	// Now is the clock.
 	Now func() time.Time
+	// Server is mangal serve's: work without a login (its schedule) is its own, notified
+	// to the managers.
+	Server bool
 }
 
 func (e Env) withDefaults() (Env, error) {

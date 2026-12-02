@@ -1563,17 +1563,14 @@ type Notification struct {
 	Id    int64             `json:"id"`
 	Level NotificationLevel `json:"level"`
 	Read  bool              `json:"read"`
-	Text  string            `json:"text"`
+
+	// Server the server's (what it did or found), not a result of your own work
+	Server bool   `json:"server"`
+	Text   string `json:"text"`
 }
 
 // NotificationLevel defines model for NotificationLevel.
 type NotificationLevel string
-
-// NotificationRequest defines model for NotificationRequest.
-type NotificationRequest struct {
-	Level NotificationLevel `json:"level"`
-	Text  string            `json:"text"`
-}
 
 // NotificationsCount defines model for NotificationsCount.
 type NotificationsCount struct {
@@ -2703,9 +2700,6 @@ type LookupSourceURLsJSONRequestBody = SourceURLsRequest
 
 // LoginMyAccountJSONRequestBody defines body for LoginMyAccount for application/json ContentType.
 type LoginMyAccountJSONRequestBody = TrackerLogin
-
-// AddNotificationJSONRequestBody defines body for AddNotification for application/json ContentType.
-type AddNotificationJSONRequestBody = NotificationRequest
 
 // ClearNotificationsJSONRequestBody defines body for ClearNotifications for application/json ContentType.
 type ClearNotificationsJSONRequestBody = NotificationsPick

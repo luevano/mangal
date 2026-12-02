@@ -231,6 +231,9 @@ everything. The providers off for the kind (jobs.<kind>.providers) are skipped.`
 		}
 		m := jobs.New(ctx)
 		defer m.Shutdown(10 * time.Second)
+		if c, err := core.Default(); err == nil {
+			core.NotifyJobs(m, c)
+		}
 		kinds, err := newKinds(m)
 		if err != nil {
 			return err

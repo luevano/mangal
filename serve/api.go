@@ -156,7 +156,7 @@ func (a *API) services(ctx context.Context) (*core.Core, error) {
 	newCore := a.Core
 	if newCore == nil {
 		newCore = func(m watch.Manager) (*core.Core, error) {
-			return core.New(ctx, core.Env{Watches: func(context.Context) (watch.Manager, error) { return a.Manager(), nil }, Checker: a.Health})
+			return core.New(ctx, core.Env{Watches: func(context.Context) (watch.Manager, error) { return a.Manager(), nil }, Checker: a.Health, Server: true})
 		}
 	}
 	c, err := newCore(a.Manager())
@@ -164,6 +164,9 @@ func (a *API) services(ctx context.Context) (*core.Core, error) {
 		return nil, err
 	}
 	a.core = c
+	if a.Jobs != nil {
+		core.NotifyJobs(a.Jobs, c)
+	}
 	return c, nil
 }
 

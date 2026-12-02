@@ -54,6 +54,10 @@ func NewLocal(ctx context.Context, perms []string) (*Local, error) {
 	}
 	go api.Events.forwardWatches(ctx, svc)
 	api.watchDB(ctx)
+	// the services now: the jobs are notified from the first one on
+	if _, err := api.services(ctx); err != nil {
+		log.Warn("%s", err)
+	}
 	return newLocal(ctx, stop, api, scopes)
 }
 

@@ -189,15 +189,16 @@ func TestRemoteServices(t *testing.T) {
 	if e, err := svc.Config.Get(ctx, "download.format"); err != nil || e.Key != "download.format" {
 		t.Errorf("config key %+v %v", e, err)
 	}
-	// the TUI's notifications kept on the server
-	added, err := svc.Notifications.Add(ctx, storage.LevelWarning, "Queued Berserk")
-	if err != nil || added.ID == 0 {
-		t.Fatalf("add notification %+v %v", added, err)
+	// the scan's failure above is the local key's user's notification, kept by the server
+	kept, err := svc.Notifications.List(ctx, true)
+	if err != nil || len(kept) != 1 || kept[0].Level != storage.LevelError {
+		t.Fatalf("notifications %+v %v", kept, err)
 	}
+	added := kept[0]
 	if n, err := svc.Notifications.Mark(ctx, core.NotificationsPick{IDs: []int64{added.ID}}, true); err != nil || n != 1 {
 		t.Errorf("mark %d %v", n, err)
 	}
-	if list, err := svc.Notifications.List(ctx, false); err != nil || len(list) != 1 || !list[0].Read || list[0].Level != storage.LevelWarning {
+	if list, err := svc.Notifications.List(ctx, false); err != nil || len(list) != 1 || !list[0].Read {
 		t.Errorf("notifications %+v %v", list, err)
 	}
 	if n, err := svc.Notifications.Unread(ctx); err != nil || n != 0 {

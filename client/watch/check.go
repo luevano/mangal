@@ -797,6 +797,7 @@ func (s *Service) finish(ctx context.Context, w storage.Watch, r *Result) {
 }
 
 func (s *Service) notify(ctx context.Context, r Result) {
+	s.keep(r)
 	if s.Notifier == nil {
 		return
 	}
@@ -812,5 +813,22 @@ func (s *Service) notify(ctx context.Context, r Result) {
 		if err := s.Notifier.Error(ctx, r); err != nil {
 			s.warn(err)
 		}
+	}
+}
+
+// keep notifies the users (storage.NotifyUsers): new chapters everyone with read, a failed
+// check the managers.
+func (s *Service) keep(r Result) {
+	if n := r.New(); n > 0 {
+		s.notifyUsers("read", storage.LevelSuccess, fmt.Sprintf("%s: %s", r.Title, stringutil.Quantify(n, "new chapter", "new chapters")))
+	}
+	if r.Error != "" && r.Relink == "" {
+		s.notifyUsers("manage", storage.LevelError, fmt.Sprintf("%s: check failed: %s", r.Title, r.Error))
+	}
+}
+
+func (s *Service) notifyUsers(perm, level, text string) {
+	if err := storage.NotifyUsers(s.Watches.DB, perm, level, text, s.now()); err != nil {
+		s.warn(err)
 	}
 }

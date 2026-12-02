@@ -34,14 +34,6 @@ func NotifyWarning(message string) tea.Cmd {
 	}
 }
 
-// Flash shows UI feedback (a key's prompt, a toggle's state, a copy) the time it takes to
-// read it, without keeping it in the notifications.
-func Flash(message string) tea.Cmd {
-	return func() tea.Msg {
-		return NotificationMsg{Message: message, Transient: true}
-	}
-}
-
 // NotifyWithDuration sends a notification shown at least for duration.
 func NotifyWithDuration(message string, duration time.Duration) tea.Cmd {
 	return func() tea.Msg {

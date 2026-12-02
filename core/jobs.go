@@ -141,6 +141,7 @@ func (l localJobs) Download(ctx context.Context, req DownloadReq) (Job, error) {
 	if err != nil {
 		return Job{}, err
 	}
+	spec.User = RequestUser(ctx)
 	return JobOf(l.m.Add(spec)), nil
 }
 
