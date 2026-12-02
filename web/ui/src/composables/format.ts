@@ -5,13 +5,14 @@ export function num(n?: number | null): string {
   return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100)
 }
 
+// size is go-humanize's Bytes (1000-based, kB), what the TUI and CLI show
 export function size(bytes?: number): string {
   if (!bytes) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  const units = ['B', 'kB', 'MB', 'GB', 'TB']
   let i = 0
   let n = bytes
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024
+  while (n >= 1000 && i < units.length - 1) {
+    n /= 1000
     i++
   }
   return `${n < 10 && i > 0 ? n.toFixed(1) : Math.round(n)} ${units[i]}`

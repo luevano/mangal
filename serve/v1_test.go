@@ -70,14 +70,16 @@ func TestV1ReadEndpoints(t *testing.T) {
 		t.Errorf("no mangas %d %+v", code, mangas)
 	}
 	var detail apiv1.LibraryMangaDetail
-	if code := s.call(t, "GET", "/api/v1/library/mangas/1", "", &detail); code != http.StatusOK || detail.Manga.Id != 1 || !detail.Missing {
+	if code := s.call(t, "GET", "/api/v1/library/mangas/1", "", &detail); code != http.StatusOK || detail.Manga.Id != 1 || !detail.Missing ||
+		detail.Manga.Size == nil || *detail.Manga.Size != 7000 {
 		t.Errorf("manga %d %+v", code, detail)
 	}
 	if code := s.call(t, "GET", "/api/v1/library/mangas/99", "", nil); code != http.StatusNotFound {
 		t.Errorf("missing manga %d", code)
 	}
 	var chapters []apiv1.LibraryChapter
-	if code := s.call(t, "GET", "/api/v1/library/mangas/1/chapters", "", &chapters); code != http.StatusOK || len(chapters) != 3 {
+	if code := s.call(t, "GET", "/api/v1/library/mangas/1/chapters", "", &chapters); code != http.StatusOK || len(chapters) != 3 ||
+		chapters[2].Download.Size == nil || *chapters[2].Download.Size != int64(chapters[2].Download.Chapter)*1000 {
 		t.Errorf("chapters %d %+v", code, chapters)
 	}
 	var downloads apiv1.DownloadList

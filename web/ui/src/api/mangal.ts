@@ -2866,6 +2866,11 @@ export interface components {
             /** @description the folder's name */
             dir?: string;
             chapters: number;
+            /**
+             * Format: int64
+             * @description the bytes of its chapter files as recorded (each download's size); absent when unknown
+             */
+            size?: number;
             status?: components["schemas"]["PublicationStatus"];
             /** Format: date-time */
             status_updated?: string;
@@ -2945,6 +2950,11 @@ export interface components {
             title_changed?: string;
             /** @description what the file's pages are by their names (webp, jpeg, png..., mixed); absent when unknown, as for a PDF */
             page_format?: string;
+            /**
+             * Format: int64
+             * @description the file's size in bytes (a directory's, of its files) as last recorded by its download, a scan or a change mangal made to it; absent when unknown
+             */
+            size?: number;
         };
         DownloadList: {
             total: number;
@@ -3539,6 +3549,11 @@ export interface components {
             url?: string;
             downloaded: boolean;
             path?: string;
+            /**
+             * Format: int64
+             * @description the size in bytes of the file at path, as recorded (Download.size); absent when unknown
+             */
+            size?: number;
             reads: number;
             /** @description why the chapter can't be downloaded (e.g. "external", "retired"), if it can't */
             unavailable?: string;

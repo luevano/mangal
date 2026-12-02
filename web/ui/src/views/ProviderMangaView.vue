@@ -17,7 +17,7 @@ import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { useTable, type Table } from '@/composables/useTable'
-import { num, sourceNames } from '@/composables/format'
+import { num, size, sourceNames } from '@/composables/format'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
@@ -67,6 +67,7 @@ const table: Table<ProviderChapter> = useTable(
     title: { sort: (c) => c.title },
     volume: { sort: (c) => c.volume, filter: (c) => (c.volume ? num(c.volume) : '') },
     downloaded: { sort: (c) => !!c.downloaded, filter: (c) => (c.downloaded ? 'downloaded' : 'not downloaded') },
+    size: { sort: (c) => c.size },
     read: { sort: (c) => c.reads, filter: (c) => (c.reads ? 'read' : 'unread') }
   },
   'ch.',
@@ -270,6 +271,7 @@ function unbind(b: Binding) {
           <SortTh :t="table" col="title">Title</SortTh>
           <SortTh :t="table" col="volume">Vol</SortTh>
           <SortTh :t="table" col="downloaded"><i class="bi bi-download" title="Downloaded" /></SortTh>
+          <SortTh :t="table" col="size" class="d-none d-md-table-cell">Size</SortTh>
           <SortTh :t="table" col="read"><i class="bi bi-check2" title="Read" /></SortTh>
           <th></th>
         </tr>
@@ -282,6 +284,7 @@ function unbind(b: Binding) {
           <td v-else><a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.title }}</a></td>
           <td class="small">{{ num(c.volume) || '' }}</td>
           <td><i v-if="c.downloaded" class="bi bi-download text-success" title="downloaded" /></td>
+          <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.size ? size(c.size) : '' }}</td>
           <td><i v-if="c.reads" class="bi bi-check2 text-success" :title="`read ${c.reads}×`" /></td>
           <td class="text-end text-nowrap">
             <button v-if="!c.unavailable" class="btn btn-sm btn-link py-0" :title="c.downloaded ? 'Read (downloaded)' : 'Read online'" data-test="read-online" @click="read(c)"><i class="bi bi-book" /></button>

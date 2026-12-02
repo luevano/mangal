@@ -104,6 +104,7 @@ type filesMsg struct {
 	// manga is the library manga, 0 if none
 	manga     int64
 	downloads map[float32]map[libmangal.Format]string
+	sizes     map[float32]int64
 	read      storage.ReadSet
 	items     []*item
 	temp      []map[libmangal.Format]string
@@ -523,7 +524,7 @@ func (s *state) refresh(ctx context.Context, scan bool) tea.Cmd {
 		for _, e := range files.Errors {
 			log.Error("%q: %s", manga, e)
 		}
-		msg.downloads, msg.read = downloadPaths(files.Downloads), files.Read
+		msg.downloads, msg.sizes, msg.read = downloadPaths(files.Downloads), downloadSizes(files.Downloads), files.Read
 		if files.Found {
 			msg.manga = files.Manga.ID
 		}
@@ -536,7 +537,7 @@ func (s *state) setFiles(msg filesMsg) {
 	readFormat := config.Read.Format.Get()
 	positions := make([]selector.Position, len(msg.items))
 	for i, it := range msg.items {
-		it.setFiles(msg.downloads[it.chapter.Info().Number], msg.temp[i], readFormat)
+		it.setFiles(msg.downloads[it.chapter.Info().Number], msg.sizes[it.chapter.Info().Number], msg.temp[i], readFormat)
 		positions[i] = selector.PositionOf(it.chapter)
 		it.read = msg.read.Has(positions[i].Volume, positions[i].Number)
 		if it.unavailable() != "" {

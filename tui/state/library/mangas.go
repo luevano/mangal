@@ -24,6 +24,7 @@ import (
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/state/watches"
 	"github.com/luevano/mangal/v5/tui/util"
+	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 var _ base.State = (*mangasState)(nil)
@@ -94,6 +95,9 @@ func statusTag(status string) string {
 
 func (i *mangaItem) Description() string {
 	parts := []string{fmt.Sprintf("%d chapters", i.manga.Chapters)}
+	if i.manga.Size > 0 {
+		parts = append(parts, stringutil.HumanSize(i.manga.Size))
+	}
 	if sources := library.SourcesSummary(i.manga.Sources); sources != "" {
 		parts = append(parts, sources)
 	}

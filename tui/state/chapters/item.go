@@ -8,6 +8,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/theme/style"
+	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 var _ list.DefaultItem = (*item)(nil)
@@ -136,7 +137,7 @@ func (i *item) toggle() {
 }
 
 // setFiles sets where the chapter is downloaded, and renders it.
-func (i *item) setFiles(downloaded, temp map[libmangal.Format]string, readFormat libmangal.Format) {
+func (i *item) setFiles(downloaded map[libmangal.Format]string, size int64, temp map[libmangal.Format]string, readFormat libmangal.Format) {
 	i.downloaded, i.temp = downloaded, temp
 	i.setReadFormat(readFormat)
 
@@ -154,6 +155,10 @@ func (i *item) setFiles(downloaded, temp map[libmangal.Format]string, readFormat
 		}
 		formats.WriteString(" ")
 		formats.WriteString(i.styles.format.Render(format.String()))
+	}
+	if size > 0 {
+		formats.WriteString(" ")
+		formats.WriteString(stringutil.HumanSize(size))
 	}
 	i.renderedDownloadedFormats = formats.String()
 }

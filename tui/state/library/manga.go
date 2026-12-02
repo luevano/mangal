@@ -52,6 +52,9 @@ func (i *downloadItem) Description() string {
 	if i.download.Pages != 0 {
 		desc += fmt.Sprintf(" · %d pages", i.download.Pages)
 	}
+	if i.download.Size > 0 {
+		desc += " · " + stringutil.HumanSize(i.download.Size)
+	}
 	return desc + " · " + i.download.Path
 }
 
@@ -280,7 +283,12 @@ func (s *mangaState) onScanned(ctx context.Context, msg mangaScannedMsg) tea.Cmd
 
 func (s *mangaState) Key() string       { return fmt.Sprintf("library/%d", s.manga.ID) }
 func (s *mangaState) Title() base.Title { return base.Title{Text: s.manga.Title} }
-func (s *mangaState) Subtitle() string  { return s.manga.Path() }
+func (s *mangaState) Subtitle() string {
+	if s.manga.Size > 0 {
+		return s.manga.Path() + " · " + stringutil.HumanSize(s.manga.Size)
+	}
+	return s.manga.Path()
+}
 func (s *mangaState) Resize(size base.Size) tea.Cmd {
 	s.size = size
 	s.Confirm.Resize(size)

@@ -46,7 +46,7 @@ func newHealthServer(t *testing.T) (*testServer, chan struct{}, *[]string) {
 	s := newTestServer(t, "")
 	for _, n := range []float32{1, 2, 4} {
 		if err := s.src.library.RecordDownload("/lib", "One-Punch Man", storage.Download{Path: fmt.Sprintf("/lib/One-Punch Man/%g.cbz", n),
-			Provider: "fake", MangaID: "opm", MangaTitle: "One-Punch Man", Chapter: n, Format: "CBZ"}); err != nil {
+			Provider: "fake", MangaID: "opm", MangaTitle: "One-Punch Man", Chapter: n, Format: "CBZ", Size: int64(n) * 1000}); err != nil {
 			t.Fatal(err)
 		}
 	}

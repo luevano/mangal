@@ -896,6 +896,9 @@ type Download struct {
 	Path       string  `json:"path"`
 	Provider   string  `json:"provider"`
 
+	// Size the file's size in bytes (a directory's, of its files) as last recorded by its download, a scan or a change mangal made to it; absent when unknown
+	Size *int64 `json:"size,omitempty"`
+
 	// TitleChanged when the chapter got that title
 	TitleChanged *time.Time `json:"title_changed,omitempty"`
 
@@ -1298,7 +1301,10 @@ type LibraryManga struct {
 	NewProvider *string `json:"new_provider,omitempty"`
 
 	// Path the folder
-	Path    string          `json:"path"`
+	Path string `json:"path"`
+
+	// Size the bytes of its chapter files as recorded (each download's size); absent when unknown
+	Size    *int64          `json:"size,omitempty"`
 	Sources []LibrarySource `json:"sources"`
 
 	// Status a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); unknown when it's none of them or wasn't looked up
@@ -1759,7 +1765,10 @@ type ProviderChapter struct {
 	Number float32 `json:"number"`
 	Path   *string `json:"path,omitempty"`
 	Reads  int     `json:"reads"`
-	Title  string  `json:"title"`
+
+	// Size the size in bytes of the file at path, as recorded (Download.size); absent when unknown
+	Size  *int64 `json:"size,omitempty"`
+	Title string `json:"title"`
 
 	// Unavailable why the chapter can't be downloaded (e.g. "external", "retired"), if it can't
 	Unavailable *string `json:"unavailable,omitempty"`

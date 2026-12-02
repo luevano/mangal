@@ -21,7 +21,7 @@ import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
 import { openLookedUp } from '@/composables/openLookedUp'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
-import { date, num, sourceNames } from '@/composables/format'
+import { date, num, size, sourceNames } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -88,6 +88,7 @@ const table: Table<LibraryChapter> = useTable(
     title: { sort: (c) => c.download.chapter_title },
     provider: { sort: (c) => c.download.provider, filter: (c) => c.download.provider, label: providerName },
     format: { sort: (c) => c.download.format, filter: (c) => c.download.format },
+    size: { sort: (c) => c.download.size },
     downloaded: { sort: (c) => c.download.downloaded },
     read: { sort: (c) => c.reads, filter: (c) => (c.reads ? 'read' : 'unread') }
   },
@@ -237,7 +238,7 @@ function watchSource(provider: string, mangaID: string) {
       </div>
       <div class="col">
         <h4 class="mb-1" data-test="manga-title">{{ manga.title }}</h4>
-        <div class="small text-secondary mono mb-2">{{ manga.path }}</div>
+        <div class="small text-secondary mono mb-2">{{ manga.path }}<span v-if="manga.size" data-test="manga-size"> · {{ size(manga.size) }}</span></div>
         <div class="d-flex flex-wrap gap-1 mb-2">
           <PublicationBadge v-if="manga.status" :status="manga.status" />
           <span v-if="detail.data.value.missing" class="badge text-bg-danger">folder missing</span>
@@ -285,6 +286,7 @@ function watchSource(provider: string, mangaID: string) {
               <SortTh :t="table" col="title">Title</SortTh>
               <SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh>
               <SortTh :t="table" col="format" class="d-none d-md-table-cell">Format</SortTh>
+              <SortTh :t="table" col="size" class="d-none d-md-table-cell">Size</SortTh>
               <SortTh :t="table" col="downloaded" class="d-none d-lg-table-cell">Downloaded</SortTh>
               <SortTh :t="table" col="read">Read</SortTh>
               <th></th>
@@ -297,6 +299,7 @@ function watchSource(provider: string, mangaID: string) {
               <td><a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a></td>
               <td class="d-none d-md-table-cell small">{{ c.download.provider }}</td>
               <td class="d-none d-md-table-cell small">{{ c.download.format }}<span v-if="c.download.page_format" class="text-secondary" data-test="page-format"> ({{ c.download.page_format }})</span></td>
+              <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.download.size ? size(c.download.size) : '' }}</td>
               <td class="d-none d-lg-table-cell small">{{ date(c.download.downloaded) }}</td>
               <td>
                 <span v-if="c.reads" class="text-success" :title="`read ${c.reads}×, last ${date(c.last_read)}`"><i class="bi bi-check2" />{{ c.reads > 1 ? c.reads : '' }}</span>

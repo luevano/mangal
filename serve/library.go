@@ -34,6 +34,9 @@ func toAPILibraryManga(m storage.Manga, watched bool) apiv1.LibraryManga {
 	if m.NewProvider != "" {
 		out.NewProvider = &m.NewProvider
 	}
+	if m.Size > 0 {
+		out.Size = &m.Size
+	}
 	for _, id := range m.MetadataIDs {
 		out.MetadataIds = append(out.MetadataIds, apiv1.MetadataID{Source: string(id.Code), Id: id.Raw})
 	}
@@ -323,6 +326,9 @@ func toAPIDownload(d storage.Download) apiv1.Download {
 	}
 	if d.PageFormat != "" {
 		out.PageFormat = &d.PageFormat
+	}
+	if d.Size > 0 {
+		out.Size = &d.Size
 	}
 	return out
 }

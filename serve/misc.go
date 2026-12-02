@@ -256,9 +256,9 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		if err != nil {
 			return nil, err
 		}
-		paths := map[float32]string{}
+		paths := map[float32]storage.Download{}
 		for _, d := range files.Downloads {
-			paths[d.Chapter] = d.Path
+			paths[d.Chapter] = d
 		}
 		reads, err := svc.History.ReadSet(ctx, storage.TrackKey{Provider: c.Info().ID, MangaID: m.Info().ID})
 		if err != nil {
@@ -280,8 +280,11 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 			if info.Unavailable != "" {
 				pc.Unavailable = &info.Unavailable
 			}
-			if p, ok := paths[info.Number]; ok {
-				pc.Downloaded, pc.Path = true, &p
+			if d, ok := paths[info.Number]; ok {
+				pc.Downloaded, pc.Path = true, &d.Path
+				if d.Size > 0 {
+					pc.Size = &d.Size
+				}
 			}
 			out = append(out, pc)
 		}

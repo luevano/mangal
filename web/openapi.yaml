@@ -4095,6 +4095,10 @@ components:
           description: the folder's name
         chapters:
           type: integer
+        size:
+          type: integer
+          format: int64
+          description: the bytes of its chapter files as recorded (each download's size); absent when unknown
         status:
           $ref: '#/components/schemas/PublicationStatus'
         status_updated:
@@ -4254,6 +4258,10 @@ components:
         page_format:
           type: string
           description: what the file's pages are by their names (webp, jpeg, png..., mixed); absent when unknown, as for a PDF
+        size:
+          type: integer
+          format: int64
+          description: the file's size in bytes (a directory's, of its files) as last recorded by its download, a scan or a change mangal made to it; absent when unknown
     DownloadList:
       type: object
       required: [total, downloads]
@@ -5403,6 +5411,10 @@ components:
           type: boolean
         path:
           type: string
+        size:
+          type: integer
+          format: int64
+          description: the size in bytes of the file at path, as recorded (Download.size); absent when unknown
         reads:
           type: integer
         unavailable:

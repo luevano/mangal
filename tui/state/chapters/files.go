@@ -26,6 +26,16 @@ func downloadPaths(downloads []storage.Download) map[float32]map[libmangal.Forma
 	return paths
 }
 
+// downloadSizes are the bytes of the library manga's chapter files by number, the formats'
+// together.
+func downloadSizes(downloads []storage.Download) map[float32]int64 {
+	sizes := map[float32]int64{}
+	for _, dl := range downloads {
+		sizes[dl.Chapter] += dl.Size
+	}
+	return sizes
+}
+
 // tempFiles are the chapters read without download_on_read, by format, from the temp dir.
 func tempFiles(fsys afero.Fs, c *libmangal.Client, temp string, chapters []mangadata.Chapter) []map[libmangal.Format]string {
 	files := make([]map[libmangal.Format]string, len(chapters))

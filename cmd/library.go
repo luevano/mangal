@@ -152,7 +152,11 @@ var libraryDownloadsCmd = &cobra.Command{
 
 		if mangaID != "" {
 			for _, dl := range downloads {
-				cmd.Printf("vol %g ch %g  %s  %s  %d pages  %s\n", dl.Volume, dl.Chapter, dl.ChapterTitle, dl.Format, dl.Pages, dl.Path)
+				size := ""
+				if dl.Size > 0 {
+					size = stringutil.HumanSize(dl.Size) + "  "
+				}
+				cmd.Printf("vol %g ch %g  %s  %s  %d pages  %s%s\n", dl.Volume, dl.Chapter, dl.ChapterTitle, dl.Format, dl.Pages, size, dl.Path)
 			}
 			return nil
 		}
@@ -160,6 +164,7 @@ var libraryDownloadsCmd = &cobra.Command{
 		type manga struct {
 			provider, id, title string
 			chapters            int
+			size                int64
 			last                time.Time
 		}
 		var mangas []*manga
@@ -169,12 +174,17 @@ var libraryDownloadsCmd = &cobra.Command{
 			}
 			m := mangas[len(mangas)-1]
 			m.chapters++
+			m.size += dl.Size
 			if dl.Downloaded.After(m.last) {
 				m.last = dl.Downloaded
 			}
 		}
 		for _, m := range mangas {
-			cmd.Printf("%s  %s %s  %d chapters, last %s\n", m.title, m.provider, m.id, m.chapters, m.last.Format(time.DateOnly))
+			size := ""
+			if m.size > 0 {
+				size = ", " + stringutil.HumanSize(m.size)
+			}
+			cmd.Printf("%s  %s %s  %d chapters%s, last %s\n", m.title, m.provider, m.id, m.chapters, size, m.last.Format(time.DateOnly))
 		}
 		return nil
 	},
@@ -209,7 +219,7 @@ func init() {
 var libraryLsCmd = &cobra.Command{
 	Use:   "ls",
 	Short: "List the mangas in the library",
-	Long: `List the mangas in the library: id, title, chapters, publication status (releasing,
+	Long: `List the mangas in the library: id, title, chapters, size, publication status (releasing,
 finished, hiatus, cancelled, not yet released; from the AniList metadata already cached, --refresh
 asks AniList), hold mark and the need of a new provider ("mangal library hold"), folder
 and sources.`,
@@ -237,6 +247,9 @@ and sources.`,
 		}
 		for _, m := range mangas {
 			line := fmt.Sprintf("%d  %s  %d chapters  ", m.ID, m.Title, m.Chapters)
+			if m.Size > 0 {
+				line += stringutil.HumanSize(m.Size) + "  "
+			}
 			if status := library.StatusLabel(m.Status); status != "" {
 				line += status + "  "
 			}

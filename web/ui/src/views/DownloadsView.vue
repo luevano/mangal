@@ -10,7 +10,7 @@ import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { useTable } from '@/composables/useTable'
-import { date, num } from '@/composables/format'
+import { date, num, size } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useJobs, activeStatuses, finishedStatuses } from '@/stores/jobs'
@@ -29,6 +29,7 @@ const table = useTable(computed(() => recent.data.value?.downloads), {
   chapter: { sort: (d) => d.chapter },
   provider: { sort: (d) => d.provider, filter: (d) => d.provider },
   format: { sort: (d) => d.format, filter: (d) => d.format },
+  size: { sort: (d) => d.size },
   when: { sort: (d) => d.downloaded }
 }, '', false, '-when')
 
@@ -90,7 +91,7 @@ function clearQueue() {
   <h6 class="mt-4">Downloaded lately</h6>
   <LoadState :loading="recent.loading.value && !recent.data.value" :error="recent.error.value" :empty="recent.data.value && !recent.data.value.downloads.length" empty-text="Nothing downloaded yet." />
   <table v-if="recent.data.value?.downloads.length" class="table table-sm">
-    <thead><tr><SortTh :t="table" col="manga">Manga</SortTh><SortTh :t="table" col="chapter">Chapter</SortTh><SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh><SortTh :t="table" col="format" class="d-none d-md-table-cell">Format</SortTh><SortTh :t="table" col="when">When</SortTh></tr></thead>
+    <thead><tr><SortTh :t="table" col="manga">Manga</SortTh><SortTh :t="table" col="chapter">Chapter</SortTh><SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh><SortTh :t="table" col="format" class="d-none d-md-table-cell">Format</SortTh><SortTh :t="table" col="size" class="d-none d-md-table-cell">Size</SortTh><SortTh :t="table" col="when">When</SortTh></tr></thead>
     <tbody>
       <tr v-for="d in table.rows.value" :key="d.path">
         <td>
@@ -100,6 +101,7 @@ function clearQueue() {
         <td>{{ num(d.chapter) }} <span class="small text-secondary">{{ d.chapter_title }}</span></td>
         <td class="d-none d-md-table-cell small">{{ d.provider }}</td>
         <td class="d-none d-md-table-cell small">{{ d.format }}</td>
+        <td class="d-none d-md-table-cell small text-nowrap">{{ d.size ? size(d.size) : '' }}</td>
         <td class="small">{{ date(d.downloaded) }}</td>
       </tr>
     </tbody>

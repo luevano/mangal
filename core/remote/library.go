@@ -348,7 +348,7 @@ var metadataSources = map[lmmeta.IDCode]lmmeta.IDSource{
 // mangaOf is the API's library manga as the library's row.
 func mangaOf(m apiv1.LibraryManga) storage.Manga {
 	out := storage.Manga{ID: m.Id, Title: m.Title, Parent: m.Path, Chapters: m.Chapters, Status: string(deref(m.Status)),
-		StatusUpdated: deref(m.StatusUpdated), Hold: deref(m.Hold), NewProvider: deref(m.NewProvider)}
+		StatusUpdated: deref(m.StatusUpdated), Hold: deref(m.Hold), NewProvider: deref(m.NewProvider), Size: deref(m.Size)}
 	if dir := deref(m.Dir); dir != "" && strings.HasSuffix(m.Path, dir) {
 		out.Parent, out.Dir = strings.TrimRight(strings.TrimSuffix(m.Path, dir), `/\`), dir
 	}
@@ -367,7 +367,7 @@ func downloadOf(d apiv1.Download) storage.Download {
 	return storage.Download{Path: d.Path, Provider: d.Provider, MangaID: d.MangaId, MangaTitle: d.MangaTitle,
 		Volume: d.Volume, Chapter: d.Chapter, ChapterTitle: d.ChapterTitle, ChapterURL: deref(d.ChapterUrl),
 		Format: d.Format, Pages: d.Pages, Downloaded: d.Downloaded, TitleProvider: deref(d.TitleProvider),
-		TitleMangaID: deref(d.TitleMangaId), TitleChanged: deref(d.TitleChanged), PageFormat: deref(d.PageFormat)}
+		TitleMangaID: deref(d.TitleMangaId), TitleChanged: deref(d.TitleChanged), PageFormat: deref(d.PageFormat), Size: deref(d.Size)}
 }
 
 // remoteBindings are the server's bindings (core.Bindings).
