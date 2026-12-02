@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
-	"strings"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
@@ -47,11 +46,12 @@ func NewFill(ctx context.Context, c *libmangal.Client, manga mangadata.Manga, ch
 }
 
 // Chapter is src, From's chapter, as Manga's: the title (its file name and ComicInfo.xml
-// Title) and volume, Manga's series metadata with a ComicInfo.xml Notes line saying where
-// it's from (library.Origin); its URL (ComicInfo.xml Web) and pages are src's.
+// Title) and volume, Manga's series metadata; its URL (ComicInfo.xml Web) and pages are
+// src's. Its download notes where it's from (library.Origin) in the ComicInfo.xml Notes.
 func (f Fill) Chapter(src mangadata.Chapter, title string, volume mangadata.VolumeInfo) mangadata.Chapter {
 	info := src.Info()
-	origin := library.Origin{Provider: f.From.ID, MangaID: src.Volume().Manga().Info().ID, ChapterURL: info.URL,
+	srcManga := src.Volume().Manga().Info()
+	origin := library.Origin{Provider: f.From.ID, MangaID: srcManga.ID, MangaURL: srcManga.URL, ChapterURL: info.URL,
 		TitleProvider: f.Provider.ID, TitleMangaID: f.Manga.Info().ID}
 	info.Title = title
 	return fillChapter{src: src, info: info, volume: fillVolume{info: volume, manga: fillManga{Manga: f.Manga, origin: origin}}}
@@ -77,41 +77,10 @@ func (v fillVolume) String() string             { return stringutil.FormatFloat3
 func (v fillVolume) Info() mangadata.VolumeInfo { return v.info }
 func (v fillVolume) Manga() mangadata.Manga     { return v.manga }
 
-// fillManga is the manga with its metadata noted (the ComicInfo.xml Notes).
+// fillManga is the manga with where its chapters come from.
 type fillManga struct {
 	mangadata.Manga
 	origin library.Origin
-}
-
-func (m fillManga) Metadata() metadata.Metadata {
-	meta := m.Manga.Metadata()
-	if metadata.Validate(meta) != nil {
-		return meta
-	}
-	return notedMetadata{Metadata: meta, origin: m.origin}
-}
-
-func (m fillManga) SetMetadata(meta metadata.Metadata) {
-	if n, ok := meta.(notedMetadata); ok {
-		meta = n.Metadata
-	}
-	m.Manga.SetMetadata(meta)
-}
-
-type notedMetadata struct {
-	metadata.Metadata
-	origin library.Origin
-}
-
-func (m notedMetadata) Notes() string {
-	return library.SetNotesLine(strings.TrimSpace(m.Metadata.Notes()), m.origin)
-}
-
-func (m notedMetadata) AgeRating() string {
-	if r, ok := m.Metadata.(metadata.AgeRated); ok {
-		return r.AgeRating()
-	}
-	return ""
 }
 
 // DownloadFill downloads the chapters (Fill.Chapter's) with the client, From's, as
@@ -139,6 +108,9 @@ func (f Fill) download(ctx context.Context, client *libmangal.Client, chapter ma
 		}
 	}
 	options.Directory, options.CreateProviderDir, options.CreateMangaDir = f.Folder, false, false
+	if c, ok := chapter.(fillChapter); ok {
+		options.ComicInfoXMLOptions.NotesFooter = notesFooter(c.volume.manga.origin)
+	}
 	down, err := client.DownloadChapterContext(ctx, chapter, options)
 	if err != nil && options.Strict && metadata.Validate(manga.Metadata()) != nil {
 		return nil, fmt.Errorf("no valid metadata, bind the manga (mangal bind, or A in the TUI) or set download.metadata.strict = false: %w", err)

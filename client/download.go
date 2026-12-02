@@ -313,6 +313,8 @@ func downloadChapter(ctx context.Context, client *libmangal.Client, chapter mang
 			options.SearchMetadata = false
 		}
 	}
+	manga := chapter.Volume().Manga().Info()
+	options.ComicInfoXMLOptions.NotesFooter = notesFooter(libfiles.Origin{Provider: client.Info().ID, MangaID: manga.ID, MangaURL: manga.URL, ChapterURL: chapter.Info().URL})
 	down, err := client.DownloadChapterContext(ctx, chapter, options)
 	if err != nil && options.Strict && metadata.Validate(chapter.Volume().Manga().Metadata()) != nil {
 		return nil, fmt.Errorf("no valid metadata, bind the manga (mangal bind, or A in the TUI) or set download.metadata.strict = false: %w", err)
@@ -329,6 +331,12 @@ func downloadChapter(ctx context.Context, client *libmangal.Client, chapter mang
 		log.Error("%s", err)
 	}
 	return down, nil
+}
+
+// notesFooter is what a chapter's ComicInfo.xml Notes end with after libmangal's line:
+// mangal's name and version, and where the chapter came from (libfiles.ParseNotes).
+func notesFooter(o libfiles.Origin) string {
+	return meta.AppName + " " + meta.Version + "\n" + o.NotesLine()
 }
 
 func recordDownload(client *libmangal.Client, chapter mangadata.Chapter, options libmangal.DownloadOptions, down *metadata.DownloadedChapter) error {

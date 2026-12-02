@@ -10,8 +10,8 @@ import (
 // manga and chapter the file was downloaded from and, when another source gave it its
 // title (a fill or a retitle), that provider's manga.
 type Origin struct {
-	Provider, MangaID, ChapterURL string
-	TitleProvider, TitleMangaID   string
+	Provider, MangaID, MangaURL, ChapterURL string
+	TitleProvider, TitleMangaID             string
 }
 
 // notesPrefix starts the Notes line mangal owns.
@@ -19,13 +19,13 @@ const notesPrefix = "mangal:"
 
 func (o Origin) pairs() [][2]string {
 	return [][2]string{
-		{"provider", o.Provider}, {"manga_id", o.MangaID}, {"chapter_url", o.ChapterURL},
+		{"provider", o.Provider}, {"manga_id", o.MangaID}, {"manga_url", o.MangaURL}, {"chapter_url", o.ChapterURL},
 		{"title_provider", o.TitleProvider}, {"title_manga_id", o.TitleMangaID},
 	}
 }
 
 // NotesLine is the origin as one Notes line: "mangal: key=value ...", in the order
-// provider, manga_id, chapter_url, title_provider, title_manga_id, empty values left out;
+// provider, manga_id, manga_url, chapter_url, title_provider, title_manga_id, empty values left out;
 // a value with a space, quote or control character is a Go quoted string.
 func (o Origin) NotesLine() string {
 	line := notesPrefix
@@ -51,7 +51,7 @@ func ParseNotes(notes string) (Origin, bool) {
 		}
 		var o Origin
 		fields := map[string]*string{
-			"provider": &o.Provider, "manga_id": &o.MangaID, "chapter_url": &o.ChapterURL,
+			"provider": &o.Provider, "manga_id": &o.MangaID, "manga_url": &o.MangaURL, "chapter_url": &o.ChapterURL,
 			"title_provider": &o.TitleProvider, "title_manga_id": &o.TitleMangaID,
 		}
 		for rest = strings.TrimSpace(rest); rest != ""; rest = strings.TrimSpace(rest) {

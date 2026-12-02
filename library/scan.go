@@ -571,7 +571,8 @@ func (s Scanner) readZip(f *chapterFile) {
 			f.number, f.hasNumber = info.Number, true
 		}
 		f.title, f.series, f.url = info.Title, info.Series, info.Web
-		f.origin, _ = ParseNotes(info.Notes)
+		// new downloads note it after libmangal's line, older fills before it
+		f.origin, _ = ParseNotes(info.NotesFooter + "\n" + info.Notes)
 	}
 }
 

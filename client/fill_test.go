@@ -14,6 +14,7 @@ import (
 	"github.com/luevano/libmangal/logger"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	appmeta "github.com/luevano/mangal/v5/meta"
 	"github.com/luevano/mangal/v5/util/cache"
 )
 
@@ -112,7 +113,7 @@ func TestDownloadFill(t *testing.T) {
 			comicInfo = string(b)
 		}
 	}
-	for _, want := range []string{"<Title>Lie Low</Title>", "<Web>https://mangapill.com/chapters/1</Web>", "<Notes>mangal: provider=mango-mangapill manga_id=mp chapter_url=https://mangapill.com/chapters/1 title_provider=mango-mangadex title_manga_id=md&#xA;", "<Series>Dark Gathering</Series>"} {
+	for _, want := range []string{"<Title>Lie Low</Title>", "<Web>https://mangapill.com/chapters/1</Web>", "https://github.com/luevano/libmangal&#xA;mangal " + appmeta.Version + "&#xA;mangal: provider=mango-mangapill manga_id=mp chapter_url=https://mangapill.com/chapters/1 title_provider=mango-mangadex title_manga_id=md</Notes>", "<Series>Dark Gathering</Series>"} {
 		if !strings.Contains(comicInfo, want) {
 			t.Errorf("ComicInfo.xml without %q:\n%s", want, comicInfo)
 		}
