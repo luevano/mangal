@@ -494,10 +494,14 @@ func (a *API) SetConfig(ctx context.Context, request apiv1.SetConfigRequestObjec
 }
 
 // SetMySetting implements apiv1.StrictServerInterface: one of the user's own settings
-// (config.UserSettings), anyone with progress; any other key isn't one.
+// (config.UserSettings), by anyone with the setting's permission; any other key isn't one.
 func (a *API) SetMySetting(ctx context.Context, request apiv1.SetMySettingRequestObject) (apiv1.SetMySettingResponseObject, error) {
-	if _, ok := config.UserSettingOf(request.Key); !ok {
+	s, ok := config.UserSettingOf(request.Key)
+	if !ok {
 		return nil, newAPIError(http.StatusNotFound, "not_found", "no user setting %q", request.Key)
+	}
+	if who, ok := identityOf(ctx); ok && !slices.Contains(who.Scopes, s.Perm) {
+		return nil, newAPIError(http.StatusForbidden, "forbidden", "%s needs the %s permission", s.Key, s.Perm)
 	}
 	body := deref(request.Body)
 	if body.Value == nil {

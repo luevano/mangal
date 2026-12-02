@@ -995,7 +995,8 @@ type ClientInterface interface {
 	// SetMySettingWithBody Set one of your own settings
 	//
 	// A user setting (stored user in GET /v1/config, read.history.*): each user has their
-	// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+	// own, this changes only yours. Each needs its own permission (the read.history ones:
+	// progress), a 403 without it. Any other key is a 404 here (PUT /v1/config/{key}).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1005,7 +1006,8 @@ type ClientInterface interface {
 	// SetMySetting Set one of your own settings
 	//
 	// A user setting (stored user in GET /v1/config, read.history.*): each user has their
-	// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+	// own, this changes only yours. Each needs its own permission (the read.history ones:
+	// progress), a 403 without it. Any other key is a 404 here (PUT /v1/config/{key}).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3614,7 +3616,8 @@ func (c *Client) LogoutMyAccount(ctx context.Context, source LogoutMyAccountPara
 // SetMySettingWithBody Set one of your own settings
 //
 // A user setting (stored user in GET /v1/config, read.history.*): each user has their
-// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+// own, this changes only yours. Each needs its own permission (the read.history ones:
+// progress), a 403 without it. Any other key is a 404 here (PUT /v1/config/{key}).
 //
 // Takes any type of body and a specified content type.
 //
@@ -3634,7 +3637,8 @@ func (c *Client) SetMySettingWithBody(ctx context.Context, key string, contentTy
 // SetMySetting Set one of your own settings
 //
 // A user setting (stored user in GET /v1/config, read.history.*): each user has their
-// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+// own, this changes only yours. Each needs its own permission (the read.history ones:
+// progress), a 403 without it. Any other key is a 404 here (PUT /v1/config/{key}).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12850,7 +12854,8 @@ type ClientWithResponsesInterface interface {
 	// SetMySettingWithBodyWithResponse Set one of your own settings
 	//
 	// A user setting (stored user in GET /v1/config, read.history.*): each user has their
-	// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+	// own, this changes only yours. Each needs its own permission (the read.history ones:
+	// progress), a 403 without it. Any other key is a 404 here (PUT /v1/config/{key}).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -12860,7 +12865,8 @@ type ClientWithResponsesInterface interface {
 	// SetMySettingWithResponse Set one of your own settings
 	//
 	// A user setting (stored user in GET /v1/config, read.history.*): each user has their
-	// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+	// own, this changes only yours. Each needs its own permission (the read.history ones:
+	// progress), a 403 without it. Any other key is a 404 here (PUT /v1/config/{key}).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21789,7 +21795,8 @@ func (c *ClientWithResponses) LogoutMyAccountWithResponse(ctx context.Context, s
 // SetMySettingWithBodyWithResponse Set one of your own settings
 //
 // A user setting (stored user in GET /v1/config, read.history.*): each user has their
-// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+// own, this changes only yours. Each needs its own permission (the read.history ones:
+// progress), a 403 without it. Any other key is a 404 here (PUT /v1/config/{key}).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21805,7 +21812,8 @@ func (c *ClientWithResponses) SetMySettingWithBodyWithResponse(ctx context.Conte
 // SetMySettingWithResponse Set one of your own settings
 //
 // A user setting (stored user in GET /v1/config, read.history.*): each user has their
-// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+// own, this changes only yours. Each needs its own permission (the read.history ones:
+// progress), a 403 without it. Any other key is a 404 here (PUT /v1/config/{key}).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

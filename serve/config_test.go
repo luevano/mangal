@@ -175,6 +175,7 @@ func TestV1ConfigAdmin(t *testing.T) {
 func TestV1UserSettings(t *testing.T) {
 	s, _, _ := newHealthServer(t)
 	addUser(t, s, "reader", "a long password", ScopeRead, ScopeProgress)
+	addUser(t, s, "viewer", "a long password", ScopeRead)
 	addUser(t, s, "admin", "a long password", Scopes...)
 	h := s.handler(t)
 	as := func(user string) func(method, path, body string, out any) int {
@@ -206,6 +207,10 @@ func TestV1UserSettings(t *testing.T) {
 		return nil, ""
 	}
 
+	// a setting needs its permission: read.history.* are progress's
+	if code := as("viewer")("PUT", "/api/v1/me/settings/read.history.kitsu", `{"value": false}`, nil); code != http.StatusForbidden {
+		t.Errorf("viewer without progress set a read setting: %d", code)
+	}
 	if code := asReader("PUT", "/api/v1/me/settings/read.history.kitsu", `{"value": false}`, nil); code != http.StatusOK {
 		t.Fatalf("reader's own %d", code)
 	}

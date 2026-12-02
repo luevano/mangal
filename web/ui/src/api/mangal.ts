@@ -225,7 +225,8 @@ export interface paths {
         /**
          * Set one of your own settings
          * @description A user setting (stored user in GET /v1/config, read.history.*): each user has their
-         *     own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+         *     own, this changes only yours. Each needs its own permission (the read.history ones:
+         *     progress), a 403 without it. Any other key is a 404 here (PUT /v1/config/{key}).
          */
         put: operations["setMySetting"];
         post?: never;

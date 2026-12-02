@@ -424,7 +424,23 @@ func (l localUsers) SetPerms(_ context.Context, name string, perms []string) err
 	if err != nil {
 		return err
 	}
-	return notFound(st.SetPermsChecked(name, perms, keepsAdmin(name, perms, false)))
+	if err := notFound(st.SetPermsChecked(name, perms, keepsAdmin(name, perms, false))); err != nil {
+		return err
+	}
+	return resetUserSettings(storage.Storage{Data: st.DB}.UserSettings(name), perms)
+}
+
+// resetUserSettings unsets the user's own settings they no longer have the permission of:
+// the default applies again.
+func resetUserSettings(settings storage.UserSettings, perms []string) error {
+	for _, s := range config.UserSettings {
+		if !slices.Contains(perms, s.Perm) {
+			if err := settings.Set(s.Key, nil); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (l localUsers) Rename(_ context.Context, name, to string) error {

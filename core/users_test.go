@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/util/cache"
 	"slices"
 	"sync"
 	"testing"
@@ -199,5 +201,43 @@ func TestPermissions(t *testing.T) {
 	}
 	if got := CapScopes(Scopes, []string{ScopeRead, ScopeBrowse}); !slices.Equal(got, []string{ScopeRead, ScopeBrowse}) {
 		t.Errorf("cap: %v", got)
+	}
+}
+
+// TestSetPermsResetsUserSettings: losing a setting's permission resets the user's own value
+// to the default; keeping it keeps the value.
+func TestSetPermsResetsUserSettings(t *testing.T) {
+	ctx := context.Background()
+	u := NewUsers()
+	for _, name := range []string{"owner", "viewer"} {
+		if _, err := u.Add(ctx, name, "correct horse", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		_ = u.SetPerms(ctx, "viewer", Scopes)
+		_ = u.Remove(ctx, "viewer")
+		_ = u.Remove(ctx, "owner")
+	})
+	st, err := cache.Storage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := st.UserSettings("viewer")
+	off := "false"
+	if err := settings.Set(config.UserReadKitsu.Key, &off); err != nil {
+		t.Fatal(err)
+	}
+	if err := u.SetPerms(ctx, "viewer", []string{ScopeRead, ScopeProgress, ScopeBrowse}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := settings.Get(config.UserReadKitsu.Key); !ok {
+		t.Error("kept progress, lost the setting")
+	}
+	if err := u.SetPerms(ctx, "viewer", []string{ScopeRead}); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok, _ := settings.Get(config.UserReadKitsu.Key); ok {
+		t.Errorf("lost progress, kept %s", v)
 	}
 }

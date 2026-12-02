@@ -10,18 +10,24 @@ type UserSetting struct {
 	Key         string
 	Default     bool
 	Description string
+	// Perm is the permission it needs (core.Scope*): without it the user can't change it,
+	// and losing it resets theirs to the default.
+	Perm string
 }
 
+// permProgress is core.ScopeProgress: recording your reads.
+const permProgress = "progress"
+
 var (
-	UserReadLocal   = UserSetting{"read.history.local", true, "Save your reads in your read history."}
+	UserReadLocal   = UserSetting{"read.history.local", true, "Save your reads in your read history.", permProgress}
 	UserReadAnilist = UserSetting{"read.history.anilist", true,
-		"Sync your reading progress to AniList, for the mangas you track there (if you're logged in)."}
+		"Sync your reading progress to AniList, for the mangas you track there (if you're logged in).", permProgress}
 	UserReadKitsu = UserSetting{"read.history.kitsu", true,
-		"Sync your reading progress to Kitsu, for the mangas you track there (if you're logged in)."}
+		"Sync your reading progress to Kitsu, for the mangas you track there (if you're logged in).", permProgress}
 	UserReadMyAnimeList = UserSetting{"read.history.myanimelist", true,
-		"Sync your reading progress to MyAnimeList, for the mangas you track there (if you're logged in)."}
+		"Sync your reading progress to MyAnimeList, for the mangas you track there (if you're logged in).", permProgress}
 	UserReadAnilistOnDownload = UserSetting{"read.history.anilist_on_download", false,
-		"Set your AniList reading progress when you download chapters too, as if read (tracked mangas, if you're logged in; never lowers it)."}
+		"Set your AniList reading progress when you download chapters too, as if read (tracked mangas, if you're logged in; never lowers it).", permProgress}
 )
 
 // UserSettings are every user setting.
