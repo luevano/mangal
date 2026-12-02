@@ -1377,7 +1377,8 @@ type ClientInterface interface {
 
 	// AddUserWithBody Add a user
 	//
-	// No perms makes the first user an admin, the others readers (read, progress).
+	// No perms makes the first user an admin, the others readers (read, progress). Every
+	// user has progress, whatever the perms (an API token can go without).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1386,7 +1387,8 @@ type ClientInterface interface {
 
 	// AddUser Add a user
 	//
-	// No perms makes the first user an admin, the others readers (read, progress).
+	// No perms makes the first user an admin, the others readers (read, progress). Every
+	// user has progress, whatever the perms (an API token can go without).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -4518,7 +4520,8 @@ func (c *Client) ListUsers(ctx context.Context, reqEditors ...RequestEditorFn) (
 
 // AddUserWithBody Add a user
 //
-// No perms makes the first user an admin, the others readers (read, progress).
+// No perms makes the first user an admin, the others readers (read, progress). Every
+// user has progress, whatever the perms (an API token can go without).
 //
 // Takes any type of body and a specified content type.
 //
@@ -4537,7 +4540,8 @@ func (c *Client) AddUserWithBody(ctx context.Context, contentType string, body i
 
 // AddUser Add a user
 //
-// No perms makes the first user an admin, the others readers (read, progress).
+// No perms makes the first user an admin, the others readers (read, progress). Every
+// user has progress, whatever the perms (an API token can go without).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13296,7 +13300,8 @@ type ClientWithResponsesInterface interface {
 
 	// AddUserWithBodyWithResponse Add a user
 	//
-	// No perms makes the first user an admin, the others readers (read, progress).
+	// No perms makes the first user an admin, the others readers (read, progress). Every
+	// user has progress, whatever the perms (an API token can go without).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13305,7 +13310,8 @@ type ClientWithResponsesInterface interface {
 
 	// AddUserWithResponse Add a user
 	//
-	// No perms makes the first user an admin, the others readers (read, progress).
+	// No perms makes the first user an admin, the others readers (read, progress). Every
+	// user has progress, whatever the perms (an API token can go without).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22549,7 +22555,8 @@ func (c *ClientWithResponses) ListUsersWithResponse(ctx context.Context, reqEdit
 
 // AddUserWithBodyWithResponse Add a user
 //
-// No perms makes the first user an admin, the others readers (read, progress).
+// No perms makes the first user an admin, the others readers (read, progress). Every
+// user has progress, whatever the perms (an API token can go without).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22564,7 +22571,8 @@ func (c *ClientWithResponses) AddUserWithBodyWithResponse(ctx context.Context, c
 
 // AddUserWithResponse Add a user
 //
-// No perms makes the first user an admin, the others readers (read, progress).
+// No perms makes the first user an admin, the others readers (read, progress). Every
+// user has progress, whatever the perms (an API token can go without).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

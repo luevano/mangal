@@ -303,7 +303,8 @@ paths:
     post:
       summary: Add a user
       description: |
-        No perms makes the first user an admin, the others readers (read, progress).
+        No perms makes the first user an admin, the others readers (read, progress). Every
+        user has progress, whatever the perms (an API token can go without).
       operationId: addUser
       tags: [v1, auth]
       x-mangal-scope: admin
@@ -3295,6 +3296,7 @@ components:
           description: a role (reader, downloader, manager, admin); perms are added to its
         perms:
           type: array
+          description: progress is always added (every user has it)
           items:
             type: string
     UserChange:
@@ -3313,6 +3315,7 @@ components:
           description: a role (reader, downloader, manager, admin); perms are added to its
         perms:
           type: array
+          description: progress is always added (every user has it)
           items:
             type: string
     Token:

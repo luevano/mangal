@@ -234,10 +234,56 @@ func TestSetPermsResetsUserSettings(t *testing.T) {
 	if _, ok, _ := settings.Get(config.UserReadKitsu.Key); !ok {
 		t.Error("kept progress, lost the setting")
 	}
+	// a user always keeps progress; were it lost, the setting would go
 	if err := u.SetPerms(ctx, "viewer", []string{ScopeRead}); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := settings.Get(config.UserReadKitsu.Key); !ok {
+		t.Error("read only took progress, the setting went")
+	}
+	if err := resetUserSettings(settings, []string{ScopeRead}); err != nil {
 		t.Fatal(err)
 	}
 	if v, ok, _ := settings.Get(config.UserReadKitsu.Key); ok {
 		t.Errorf("lost progress, kept %s", v)
 	}
+}
+
+// TestUserScopes: every user has progress (none stays none), a token not.
+func TestUserScopes(t *testing.T) {
+	for _, tc := range []struct {
+		in, want []string
+	}{
+		{nil, nil},
+		{[]string{ScopeRead}, []string{ScopeRead, ScopeProgress}},
+		{[]string{ScopeBrowse}, []string{ScopeRead, ScopeProgress, ScopeBrowse}},
+		{[]string{ScopeAdmin}, Scopes},
+	} {
+		if got, err := UserScopes(tc.in); err != nil || !slices.Equal(got, tc.want) {
+			t.Errorf("%v: %v %v", tc.in, got, err)
+		}
+	}
+	ctx := context.Background()
+	u := NewUsers()
+	for _, name := range []string{"boss", "newbie"} {
+		if _, err := u.Add(ctx, name, "correct horse", []string{ScopeAdmin}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		_ = u.Remove(ctx, "newbie")
+		_ = u.Remove(ctx, "boss")
+	})
+	if err := u.SetPerms(ctx, "newbie", []string{ScopeRead}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := u.List(ctx)
+	if i := slices.IndexFunc(list, func(x User) bool { return x.Name == "newbie" }); i < 0 || !slices.Equal(list[i].Perms, []string{ScopeRead, ScopeProgress}) || list[i].Role != "reader" {
+		t.Errorf("newbie %+v", list)
+	}
+	tok, _, err := u.AddToken(ctx, "opds", "newbie", []string{ScopeRead})
+	if err != nil || !slices.Equal(tok.Scopes, []string{ScopeRead}) {
+		t.Errorf("read-only token %+v %v", tok, err)
+	}
+	_ = u.RemoveToken(ctx, "opds")
 }

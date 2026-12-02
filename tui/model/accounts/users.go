@@ -317,9 +317,15 @@ func roleFields(perms []string, role string, tokens bool) []*huhform.Field {
 		}
 	}
 	choice := huhform.Choice("Role", roleOptions(), role, "")
+	hint := "for custom: " + strings.Join(core.Scopes, ", ")
+	if tokens {
+		// a user always has progress (core.UserScopes)
+		listed = strings.Join(slices.DeleteFunc(strings.Split(listed, ","), func(p string) bool { return p == core.ScopeProgress }), ",")
+		hint = "for custom: " + strings.Join(slices.DeleteFunc(slices.Clone(core.Scopes), func(p string) bool { return p == core.ScopeProgress }), ", ") + " (progress always)"
+	}
 	fields := []*huhform.Field{
 		choice,
-		huhform.Text("Permissions", listed, "for custom: "+strings.Join(core.Scopes, ", "), func(v string) error {
+		huhform.Text("Permissions", listed, hint, func(v string) error {
 			if choice.Choice() != custom {
 				return nil
 			}

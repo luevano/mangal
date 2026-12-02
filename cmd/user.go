@@ -55,7 +55,8 @@ var userAddCmd = &cobra.Command{
 	Use:   "add <name>",
 	Short: "Add a user",
 	Long: `Add a user; the password is asked twice (without echo), or read from stdin (one line).
-The first user is an admin, the others readers unless --role or --perms say.`,
+The first user is an admin, the others readers unless --role or --perms say. Every user has
+progress (their own reads and trackers), whatever the permissions given.`,
 	Example: `  mangal user add david
   mangal user add kid
   mangal user add friend --role downloader --perms tokens
@@ -124,9 +125,11 @@ func init() {
 var userPermsCmd = &cobra.Command{
 	Use:   "perms <name> [permissions]",
 	Short: "Set a user's role or permissions (their logins get them at once)",
+	Long: `Set a user's role or permissions (their logins get them at once). Every user keeps
+progress (their own reads and trackers); an API token can go without (mangal token perms).`,
 	Example: `  mangal user perms kid --role downloader
   mangal user perms friend --role reader --perms tokens
-  mangal user perms guest read,progress`,
+  mangal user perms guest read`,
 	Args: cobra.RangeArgs(1, 2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		perms := userPermsArgs.Perms

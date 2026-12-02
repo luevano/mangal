@@ -285,7 +285,8 @@ export interface paths {
         put?: never;
         /**
          * Add a user
-         * @description No perms makes the first user an admin, the others readers (read, progress).
+         * @description No perms makes the first user an admin, the others readers (read, progress). Every
+         *     user has progress, whatever the perms (an API token can go without).
          */
         post: operations["addUser"];
         delete?: never;
@@ -2413,6 +2414,7 @@ export interface components {
             password: string;
             /** @description a role (reader, downloader, manager, admin); perms are added to its */
             role?: string;
+            /** @description progress is always added (every user has it) */
             perms?: string[];
         };
         UserChange: {
@@ -2423,6 +2425,7 @@ export interface components {
             password?: string;
             /** @description a role (reader, downloader, manager, admin); perms are added to its */
             role?: string;
+            /** @description progress is always added (every user has it) */
             perms?: string[];
         };
         Token: {

@@ -250,3 +250,34 @@ func TestRenameUser(t *testing.T) {
 		t.Errorf("teen logs in: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// TestUsersAlwaysProgress: a user stored without progress has it, an admin can't take it
+// away; a read-only token of theirs still can't record reads.
+func TestUsersAlwaysProgress(t *testing.T) {
+	s := newTestServer(t, "")
+	s.api.Users = core.NewUsersOf(storage.Users{DB: s.svc.Watches.DB})
+	addUser(t, s, "old", "a long password", ScopeRead)
+	h := s.handler(t)
+	old := basic("old", "a long password")
+	pos := `{"chapter":"p:m:0:1","page":2}`
+	if rec := do(h, "PUT", "/api/v1/reader/position", pos, "192.0.2.1:1", old, nil); rec.Code != http.StatusOK {
+		t.Errorf("a user without progress stored: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "PATCH", "/api/v1/users/old", `{"perms":["read"]}`, "192.0.2.1:1", "Bearer "+testLocalKey, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("perms %d %s", rec.Code, rec.Body)
+	}
+	var users []apiv1.User
+	rec := do(h, "GET", "/api/v1/users", "", "192.0.2.1:1", "Bearer "+testLocalKey, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &users); err != nil || len(users) != 1 || !slices.Equal(users[0].Perms, []string{ScopeRead, ScopeProgress}) {
+		t.Errorf("perms read: %d %s", rec.Code, rec.Body)
+	}
+	secret := "0pds"
+	s.api.Auth.Tokens = func() ([]cache.ServeTokenEntry, error) {
+		return []cache.ServeTokenEntry{{Name: "opds", Hash: HashToken(secret), Perms: []string{ScopeRead}, Owner: "old"}}, nil
+	}
+	for _, call := range [][3]string{{"PUT", "/api/v1/reader/position", pos}, {"POST", "/api/v1/reads", `{"provider":"p","manga_id":"m","chapter":1}`}} {
+		if rec := do(h, call[0], call[1], call[2], "192.0.2.1:1", "Bearer "+secret, nil); rec.Code != http.StatusForbidden {
+			t.Errorf("read-only token %s %s: %d %s", call[0], call[1], rec.Code, rec.Body)
+		}
+	}
+}

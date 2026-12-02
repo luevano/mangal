@@ -1631,9 +1631,11 @@ type NewTokenResponse struct {
 
 // NewUser defines model for NewUser.
 type NewUser struct {
-	Name     string    `json:"name"`
-	Password string    `json:"password"`
-	Perms    *[]string `json:"perms,omitempty"`
+	Name     string `json:"name"`
+	Password string `json:"password"`
+
+	// Perms progress is always added (every user has it)
+	Perms *[]string `json:"perms,omitempty"`
 
 	// Role a role (reader, downloader, manager, admin); perms are added to its
 	Role *string `json:"role,omitempty"`
@@ -2150,9 +2152,11 @@ type UserChange struct {
 	Local *bool `json:"local,omitempty"`
 
 	// Name a new name (their history, tokens and auth.user follow)
-	Name     *string   `json:"name,omitempty"`
-	Password *string   `json:"password,omitempty"`
-	Perms    *[]string `json:"perms,omitempty"`
+	Name     *string `json:"name,omitempty"`
+	Password *string `json:"password,omitempty"`
+
+	// Perms progress is always added (every user has it)
+	Perms *[]string `json:"perms,omitempty"`
 
 	// Role a role (reader, downloader, manager, admin); perms are added to its
 	Role *string `json:"role,omitempty"`

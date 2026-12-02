@@ -308,9 +308,21 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=user-add]").MustClick()
 	step().MustElement("[data-test=u-name]").MustInput("guest")
 	step().MustElement("[data-test=u-password]").MustInput("battery staple")
+	// a user always has progress, a token can go without
+	progressBox := func() (checked, disabled bool) {
+		step().MustElement("[data-test=show-all]").MustClick()
+		box := step().MustElement("#perm-progress")
+		return box.MustProperty("checked").Bool(), box.MustProperty("disabled").Bool()
+	}
+	if checked, disabled := progressBox(); !checked || !disabled {
+		t.Errorf("a user's progress: checked %v, disabled %v", checked, disabled)
+	}
 	step().MustElement("[data-test=form-submit]").MustClick()
 	step().MustElementR("[data-test=users-table] td", "^guest$")
 	step().MustElement("[data-test=token-add]").MustClick()
+	if checked, disabled := progressBox(); checked || disabled {
+		t.Errorf("a token's progress: checked %v, disabled %v", checked, disabled)
+	}
 	step().MustElement("[data-test=u-name]").MustInput("script")
 	step().MustElement("[data-test=form-submit]").MustClick()
 	if secret := step().MustElement("[data-test=token-secret]").MustProperty("value").String(); len(secret) != 48 {

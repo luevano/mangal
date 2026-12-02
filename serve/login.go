@@ -307,7 +307,7 @@ func (a *API) LoginDevice(ctx context.Context, request apiv1.LoginDeviceRequestO
 		}
 		return nil, err
 	}
-	t, secret, err := core.DeviceToken(u.Name, request.Body.Device, u.Generation, u.Perms)
+	t, secret, err := core.DeviceToken(u.Name, request.Body.Device, u.Generation, userIdentity(u).Scopes)
 	if err != nil {
 		return nil, err
 	}

@@ -42,7 +42,7 @@ type Permission struct {
 // Permissions are every permission, from the least to the most.
 var Permissions = []Permission{
 	{ScopeRead, "Browse the library and read the downloaded chapters (web reader, OPDS, files); see the watches, the jobs, the everyday settings and whether the server is fine. Nothing changes, no site is contacted.", nil},
-	{ScopeProgress, "Keep your own reading position and read history (the server's AniList/Kitsu/MyAnimeList are only synced for admins).", nil},
+	{ScopeProgress, "Keep your own reading position and read history, synced to your own AniList/Kitsu/MyAnimeList. Every user has it; an API token can go without (read-only).", nil},
 	{ScopeBrowse, "Search the providers and metadata sites and read chapters online: the server contacts the sites for you.", nil},
 	{ScopeDownload, "Download chapters from a provider with the server's settings (where, names, format); retry and cancel your own downloads.", []string{ScopeBrowse}},
 	{ScopeManage, "Run the watches and fix the library one manga at a time: retitle, merge, move to another provider, links, fill, mark, trash; scan, health checks and fixes, run a job now, undo those; see and cancel anyone's jobs.", []string{ScopeDownload}},
@@ -164,6 +164,15 @@ func NormalizeScopes(scopes []string) ([]string, error) {
 		}
 	}
 	return sorted, nil
+}
+
+// UserScopes are a user's permissions (NormalizeScopes): every user has progress, their own
+// reads are always theirs to record; none stays none (a user without permissions has none).
+func UserScopes(perms []string) ([]string, error) {
+	if len(perms) == 0 {
+		return nil, nil
+	}
+	return NormalizeScopes(append(slices.Clone(perms), ScopeProgress))
 }
 
 // MigrateScopes are the permissions of before 5.28 in today's (storage.MigratePerms).
@@ -303,7 +312,7 @@ func (l localUsers) store() (storage.Users, error) {
 }
 
 func userOf(u storage.User) User {
-	perms, _ := NormalizeScopes(u.Perms)
+	perms, _ := UserScopes(u.Perms)
 	if perms == nil {
 		perms = []string{}
 	}
@@ -365,7 +374,7 @@ func (l localUsers) Add(ctx context.Context, name, password string, perms []stri
 			perms = []string{ScopeAdmin}
 		}
 	}
-	if perms, err = NormalizeScopes(perms); err != nil {
+	if perms, err = UserScopes(perms); err != nil {
 		return User{}, err
 	}
 	hash, err := HashPassword(password)
@@ -413,7 +422,7 @@ func keepsAdmin(name string, perms []string, removing bool) func([]storage.User)
 }
 
 func (l localUsers) SetPerms(_ context.Context, name string, perms []string) error {
-	perms, err := NormalizeScopes(perms)
+	perms, err := UserScopes(perms)
 	if err != nil {
 		return err
 	}
@@ -527,7 +536,7 @@ func (l localUsers) Tokens(context.Context) ([]Token, error) {
 			// a device's login has its user's permissions now
 			scopes = nil
 			if j := slices.IndexFunc(users, func(u storage.User) bool { return strings.EqualFold(u.Name, t.Owner) }); j >= 0 {
-				scopes, _ = NormalizeScopes(users[j].Perms)
+				scopes, _ = UserScopes(users[j].Perms)
 			}
 		}
 		use := uses[t.Hash]

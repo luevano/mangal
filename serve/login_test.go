@@ -471,13 +471,15 @@ func TestDeviceLogin(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.api.authChanged()
-	if code, who := me(again.Secret); code != http.StatusOK || slices.Contains(who.Scopes, ScopeProgress) {
+	if code, who := me(again.Secret); code != http.StatusOK || slices.Contains(who.Scopes, ScopeDownload) {
 		t.Errorf("fewer permissions: %d %+v", code, who)
 	}
-	if rec := do(h, "GET", "/api/v1/me/accounts", "", from, "Bearer "+again.Secret, nil); rec.Code != http.StatusForbidden {
+	if rec := do(h, "GET", "/api/v1/providers/fake/search?q=a", "", from, "Bearer "+again.Secret, nil); rec.Code != http.StatusForbidden {
 		t.Errorf("what its user no longer may: %d", rec.Code)
 	}
-	if got, _ := core.NewUsersOf(users).Tokens(t.Context()); !slices.ContainsFunc(got, func(tk core.Token) bool { return tk.Name == "tui@box" && slices.Equal(tk.Scopes, []string{ScopeRead}) }) {
+	if got, _ := core.NewUsersOf(users).Tokens(t.Context()); !slices.ContainsFunc(got, func(tk core.Token) bool {
+		return tk.Name == "tui@box" && slices.Equal(tk.Scopes, []string{ScopeRead, ScopeProgress})
+	}) {
 		t.Errorf("listed with its user's permissions: %+v", got)
 	}
 	hash, err := core.HashPassword("a new password")

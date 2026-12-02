@@ -48,9 +48,12 @@ const tokenTable = useTable(
 )
 const admins = computed(() => (users.data.value ?? []).filter((u) => u.admin).length)
 
-// withImplied adds what the permissions imply, and read
+// always are the permissions a token or a user can't go without: a user always has progress
+const always = computed(() => (form.value === 'token' ? ['read'] : ['read', 'progress']))
+
+// withImplied adds what the permissions imply, and the always ones
 function withImplied(list: string[]): string[] {
-  const out = new Set(list.length ? ['read', ...list] : [])
+  const out = new Set(list.length ? [...always.value, ...list] : [])
   let grew = true
   while (grew) {
     grew = false
@@ -289,7 +292,7 @@ async function copySecret() {
       <button type="button" class="btn btn-link btn-sm px-0 mt-1" data-test="show-all" @click="showAll = !showAll">{{ showAll ? 'Hide' : 'Show all' }} permissions</button>
       <div v-if="showAll">
         <div v-for="p in permissions.data.value?.permissions ?? []" :key="p.name" class="form-check">
-          <input :id="`perm-${p.name}`" class="form-check-input" type="checkbox" :checked="perms.includes(p.name)" :disabled="p.name === 'read'" @change="togglePerm(p.name, ($event.target as HTMLInputElement).checked)" />
+          <input :id="`perm-${p.name}`" class="form-check-input" type="checkbox" :checked="perms.includes(p.name)" :disabled="always.includes(p.name)" @change="togglePerm(p.name, ($event.target as HTMLInputElement).checked)" />
           <label class="form-check-label" :for="`perm-${p.name}`">{{ p.name }} <span class="small text-secondary">· {{ p.line }}</span></label>
         </div>
       </div>

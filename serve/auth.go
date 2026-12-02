@@ -361,7 +361,7 @@ func (a *Auth) password(r *http.Request, name, password string) (identity, error
 }
 
 func userIdentity(u storage.User) identity {
-	scopes, _ := NormalizeScopes(u.Perms)
+	scopes, _ := core.UserScopes(u.Perms)
 	return identity{Name: u.Name, Kind: KindUser, Scopes: scopes}
 }
 
