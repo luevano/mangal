@@ -131,3 +131,12 @@ func TestUpgradeSite(t *testing.T) {
 		t.Errorf("origins %+v / %+v", d[0], d[1])
 	}
 }
+
+// a range after "chapters" reads as a count: one chapter is "chapter 117"
+func TestChaptersLabel(t *testing.T) {
+	for ranges, want := range map[string]string{"117": "chapter 117", "12.5": "chapter 12.5", "1-79, 117": "chapters 1-79, 117", "1-2": "chapters 1-2", "1-79 (+2 extras)": "chapters 1-79 (+2 extras)"} {
+		if got := ChaptersLabel(ranges); got != want {
+			t.Errorf("%q: %q, want %q", ranges, got, want)
+		}
+	}
+}

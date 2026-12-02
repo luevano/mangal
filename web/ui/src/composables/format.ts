@@ -36,6 +36,12 @@ export function ago(s?: string): string {
   return sec >= 0 ? `${unit[0]}${unit[1]} ago` : `in ${unit[0]}${unit[1]}`
 }
 
+// chaptersLabel is library ranges after their word: "chapter 117" for one chapter,
+// "chapters 1-79, 117" for more (library.ChaptersLabel)
+export function chaptersLabel(ranges: string): string {
+  return /^-?\d+(\.\d+)?$/.test(ranges.trim()) ? `chapter ${ranges}` : `chapters ${ranges}`
+}
+
 export function plural(n: number, one: string, many = one + 's'): string {
   return `${n} ${n === 1 ? one : many}`
 }

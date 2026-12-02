@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -113,6 +114,15 @@ func (m MangaUpgrade) kindChapters() map[string][]float32 {
 		}
 	}
 	return out
+}
+
+// ChaptersLabel is Ranges' ranges after their word: "chapter 117" for one chapter,
+// "chapters 1-79, 117" for more.
+func ChaptersLabel(ranges string) string {
+	if _, err := strconv.ParseFloat(ranges, 32); err == nil {
+		return "chapter " + ranges
+	}
+	return "chapters " + ranges
 }
 
 // Ranges are the chapter numbers as ranges of consecutive whole numbers, the extras (12.5)

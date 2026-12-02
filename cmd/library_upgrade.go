@@ -124,16 +124,16 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 				cmd.Printf("  %s  %s  (%s)\n", stringutil.FormatFloat32(ch.Chapter), strings.Join(gains, ", "), ch.Path)
 			}
 			for _, p := range m.NoSourceID {
-				cmd.Printf("  no source id on %s: chapters %s\n", siteName(p.Provider), p.Ranges)
+				cmd.Printf("  no source id on %s: %s\n", siteName(p.Provider), library.ChaptersLabel(p.Ranges))
 			}
 		}
 	case manga != 0:
 		for _, m := range plan.Mangas {
 			for _, k := range m.Kinds {
-				cmd.Printf("chapters %s: %s\n", k.Ranges, k.What)
+				cmd.Printf("%s: %s\n", library.ChaptersLabel(k.Ranges), k.What)
 			}
 			for _, p := range m.NoSourceID {
-				cmd.Printf("chapters %s: no source id on %s\n", p.Ranges, siteName(p.Provider))
+				cmd.Printf("%s: no source id on %s\n", library.ChaptersLabel(p.Ranges), siteName(p.Provider))
 			}
 		}
 	default:

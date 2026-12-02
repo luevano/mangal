@@ -8,6 +8,7 @@ import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
 import { useLoad } from '@/composables/useLoad'
+import { chaptersLabel } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useChanges } from '@/stores/changes'
@@ -117,8 +118,8 @@ async function exportJSON() {
           <div v-if="o.error" class="text-danger">{{ o.error }}</div>
           <div v-else-if="!o.manga" class="text-secondary">loading…</div>
           <template v-else>
-            <div v-for="k in o.manga.kinds" :key="k.kind" data-test="upgrade-range">chapters {{ k.ranges }}: {{ k.what }}</div>
-            <div v-if="o.manga.unfillable_ranges" class="text-warning">chapters {{ o.manga.unfillable_ranges }}: no source to give them a provider manga</div>
+            <div v-for="k in o.manga.kinds" :key="k.kind" data-test="upgrade-range">{{ chaptersLabel(k.ranges) }}: {{ k.what }}</div>
+            <div v-if="o.manga.unfillable_ranges" class="text-warning">{{ chaptersLabel(o.manga.unfillable_ranges) }}: no source to give them a provider manga</div>
             <button v-if="o.manga.chapters?.length" class="btn btn-sm btn-link px-0" data-test="upgrade-chapters" @click="o.chapters = !o.chapters">
               {{ o.chapters ? 'hide' : 'show' }} the {{ o.manga.chapters.length }} chapters
             </button>

@@ -145,11 +145,11 @@ func (s *upgradeState) items() []_list.Item {
 			}
 		} else {
 			for _, k := range m.Kinds {
-				items = append(items, &upgradeItem{title: "chapters " + k.Ranges, desc: k.What})
+				items = append(items, &upgradeItem{title: library.ChaptersLabel(k.Ranges), desc: k.What})
 			}
 		}
 		if m.UnfillableRanges != "" {
-			items = append(items, &upgradeItem{title: "chapters " + m.UnfillableRanges, desc: "no source to give them a provider manga (library move, watch add)"})
+			items = append(items, &upgradeItem{title: library.ChaptersLabel(m.UnfillableRanges), desc: "no source to give them a provider manga (library move, watch add)"})
 		}
 	}
 	return items
