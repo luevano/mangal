@@ -118,7 +118,7 @@ func (c *Core) cantLookUp(ctx context.Context, provider string) string {
 	}
 	defer release()
 	if _, _, err := cl.ChapterMangaIDContext(ctx, ""); errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) {
-		return "the site can't tell a chapter's manga"
+		return "the provider has no way to find a manga from one of its chapters' URLs"
 	}
 	return ""
 }
@@ -152,7 +152,7 @@ func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound
 		}
 		missing += miss
 		if errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) && len(found) == 0 {
-			return nil, fmt.Sprintf("%s: skipped, the site can't tell a chapter's manga", pr.Provider), false
+			return nil, fmt.Sprintf("%s: skipped, the provider has no way to find a manga from one of its chapters' URLs", pr.Provider), false
 		}
 		if err != nil && !errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) {
 			return found, idsLine(pr, len(found), missing, requests.Load(), err), true
