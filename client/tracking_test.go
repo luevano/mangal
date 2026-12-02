@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -29,16 +30,24 @@ type fakeTracker struct {
 	// loggedOut trackers aren't logged in
 	loggedOut map[metadata.IDCode]bool
 	removed   []int
+	// missing are the ids the tracker has no manga for (a 404 on a write)
+	missing map[int]bool
 }
 
-func (f *fakeTracker) GetListEntryContext(context.Context, int) (metadata.ListEntryState, bool, error) {
+func (f *fakeTracker) GetListEntryContext(_ context.Context, id int) (metadata.ListEntryState, bool, error) {
 	f.gets++
+	if f.missing[id] {
+		return metadata.ListEntryState{}, false, fmt.Errorf("manga %d: %w", id, metadata.ErrNotFound)
+	}
 	return f.entry, f.found, f.err
 }
 
 func (f *fakeTracker) SetListEntryContext(_ context.Context, id int, entry metadata.ListEntry) error {
 	if f.err != nil {
 		return f.err
+	}
+	if f.missing[id] {
+		return fmt.Errorf("manga %d: %w", id, metadata.ErrNotFound)
 	}
 	f.entries = append(f.entries, entry)
 	f.ids = append(f.ids, id)
@@ -400,6 +409,15 @@ func TestTrackPerUser(t *testing.T) {
 	}
 	if _, _, err := SetTrack(ctx, st, "ana", key, metadata.IDCodeAnilist, TrackEdit{ID: new("x")}); err == nil {
 		t.Error("id x taken")
+	}
+	// an id the tracker has no manga for: refused, nothing kept, nothing left pending
+	fake.missing = map[int]bool{12345: true}
+	sent := len(fake.ids)
+	if _, _, err := SetTrack(ctx, st, "ana", key, metadata.IDCodeAnilist, TrackEdit{ID: new("12345")}); !errors.Is(err, metadata.ErrNotFound) {
+		t.Errorf("id 12345: %v, want the tracker's not found", err)
+	}
+	if list, _ := st.Tracking().Of("ana").List(key); len(list) != 1 || list[0].ID != "" || list[0].Pending != 0 || len(fake.ids) != sent {
+		t.Errorf("kept %+v, sent %v", list, fake.ids[sent:])
 	}
 	// not in the list at the new id: written there
 	fake.entry, fake.found = metadata.ListEntryState{}, false

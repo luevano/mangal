@@ -115,6 +115,12 @@ type trackerAPI interface {
 	User() metadata.User
 }
 
+// refused is true for a tracker's answer sending again won't change (no such manga, an
+// invalid value): the edit is dropped, not left pending.
+func refused(err error) bool {
+	return errors.Is(err, metadata.ErrNotFound) || errors.Is(err, metadata.ErrRejected)
+}
+
 // tracker is trackerFor, saving the user's score format there (TrackerScoreFormat).
 func tracker(ctx context.Context, user string, code metadata.IDCode) (trackerAPI, error) {
 	api, err := trackerFor(ctx, user, code)
@@ -259,7 +265,7 @@ func trackerNames(rows []storage.Track) []string {
 // SyncPending sends the user's pending rows (all their mangas) to the trackers given (the
 // enabled ones when none) where they're logged in, and is the rows sent. A tracker that
 // fails keeps the rest of its rows for the next time, a row without an id there waits for
-// one.
+// one, a row the tracker refuses (refused) is dropped.
 func SyncPending(ctx context.Context, user string, codes ...metadata.IDCode) ([]storage.Track, error) {
 	enabled := enabledTrackers(user)
 	if len(codes) == 0 {
@@ -300,6 +306,14 @@ func SyncPending(ctx context.Context, user string, codes ...metadata.IDCode) ([]
 		switch {
 		case errors.Is(err, ErrNoTrackerID):
 			log.Info("%s: %s, its tracking waits for one", name, err)
+		case refused(err):
+			// nothing to retry: no longer pending, the tracker's other rows still go
+			log.Warn("%s refused %s's tracking of %s, dropped: %s", name, user, r.TrackKey, err)
+			errs = append(errs, fmt.Errorf("%s refused %s: %w", name, r.TrackKey, err))
+			r.Pending = 0
+			if err := tracking.Set(r); err != nil {
+				errs = append(errs, err)
+			}
 		case err != nil:
 			log.Warn("send %s's tracking of %s to %s: %s", user, r.TrackKey, name, err)
 			errs = append(errs, fmt.Errorf("send to %s: %w", name, err))
@@ -537,6 +551,7 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 			row, isNew = r, false
 		}
 	}
+	before := row
 	newID := false
 	if id := edit.ID; id != nil {
 		// the manga's own id is followed, not copied: a new binding moves it
@@ -601,6 +616,17 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 		return false, err, nil
 	}
 	if syncErr = send(ctx, tracking, st.Bindings(), api, row); syncErr != nil {
+		if refused(syncErr) {
+			// nothing to retry: the edit isn't kept
+			undo := tracking.Set(before)
+			if isNew {
+				undo = tracking.Remove(key, code)
+			}
+			if undo != nil {
+				log.Warn("undo %s's refused tracking of %s: %s", user, key, undo)
+			}
+			return false, nil, fmt.Errorf("%s refused it: %w", trackerName(code), syncErr)
+		}
 		log.Warn("send %s's tracking of %s to %s: %s", user, key, trackerName(code), syncErr)
 		return false, syncErr, nil
 	}
