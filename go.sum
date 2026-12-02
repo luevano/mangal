@@ -248,8 +248,8 @@ github.com/luevano/mangodex v0.5.6 h1:9QTNLbmq7VnXQMTuLTVfSUl8vIgU3JMDVm16xHWOg7
 github.com/luevano/mangodex v0.5.6/go.mod h1:FgQufALQS1+YOegUmNhmfyIUpRk7Vj3MNjQGo8bmk5g=
 github.com/luevano/mangoplus v0.7.7 h1:bJAFuvE4ti1ANVy3TyU9qEeGQPzgokUyDOH/ko6j2As=
 github.com/luevano/mangoplus v0.7.7/go.mod h1:SGJ2B4p76QFpwD6THHjcFxEvV/s95965USDeB1CzB48=
-github.com/luevano/mangoprovider v0.25.5 h1:C04uqSg6k8T/uRcLOftRxQdX3nOgtGoeFJbsqoww2as=
-github.com/luevano/mangoprovider v0.25.5/go.mod h1:lH7dm+j1gN2mXiRQIwSWr9dMmDYTO+UAjSSnEZm2JSo=
+github.com/luevano/mangoprovider v0.25.6 h1:hslBEeNadP2ois10tOcwFJIkzepIsMmrnACIwKvTDfo=
+github.com/luevano/mangoprovider v0.25.6/go.mod h1:lH7dm+j1gN2mXiRQIwSWr9dMmDYTO+UAjSSnEZm2JSo=
 github.com/maruel/natural v1.3.0 h1:VsmCsBmEyrR46RomtgHs5hbKADGRVtliHTyCOLFBpsg=
 github.com/maruel/natural v1.3.0/go.mod h1:v+Rfd79xlw1AgVBjbO0BEQmptqb5HvL/k9GRHB7ZKEg=
 github.com/mattn/go-colorable v0.1.9/go.mod h1:u6P/XSegPjTcexA+o6vUJrdnUu04hMope9wVRipJSqc=
