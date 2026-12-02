@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -67,7 +68,8 @@ type ConfigEntry struct {
 	Values []string `json:"values,omitempty"`
 	// Env is the environment variable that sets it for this run, "" when it isn't set.
 	Env string `json:"env,omitempty"`
-	// Stored is where the value is kept: "file" (mangal.toml) or "db" (the data database).
+	// Stored is where the value is kept: "file" (mangal.toml), "db" (the data database) or
+	// "user" (the data database, each user's own: the value is the ctx's user's, HistoryUser).
 	Stored string `json:"stored"`
 	// Source is where the value comes from in this process: a flag, the environment, the
 	// stored value or the default.
@@ -193,10 +195,10 @@ func (ownConfig) Set(ctx context.Context, key string, value any) (ConfigEntry, e
 	return setKey(ctx, key, value)
 }
 
-func (localConfig) List(context.Context) ([]ConfigEntry, error) {
+func (localConfig) List(ctx context.Context) ([]ConfigEntry, error) {
 	LoadProviderSettings()
 	keys := config.ListedKeys()
-	entries := make([]ConfigEntry, 0, len(keys))
+	entries := make([]ConfigEntry, 0, len(keys)+len(config.UserSettings))
 	for _, key := range keys {
 		e, err := configEntry(key)
 		if err != nil {
@@ -204,17 +206,63 @@ func (localConfig) List(context.Context) ([]ConfigEntry, error) {
 		}
 		entries = append(entries, e)
 	}
+	for _, s := range config.UserSettings {
+		e, err := userEntry(ctx, s)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, e)
+	}
+	slices.SortFunc(entries, func(a, b ConfigEntry) int { return strings.Compare(a.Key, b.Key) })
 	return entries, nil
 }
 
-func (localConfig) Get(_ context.Context, key string) (ConfigEntry, error) {
+func (localConfig) Get(ctx context.Context, key string) (ConfigEntry, error) {
+	if s, ok := config.UserSettingOf(key); ok {
+		return userEntry(ctx, s)
+	}
 	LoadProviderSettings()
 	return configEntry(key)
 }
 
 func (localConfig) Set(ctx context.Context, key string, value any) (ConfigEntry, error) {
+	if s, ok := config.UserSettingOf(key); ok {
+		return setUserKey(ctx, s, value)
+	}
 	LoadProviderSettings()
 	return setKey(ctx, key, value)
+}
+
+// userEntry is the ctx's user's value of the user setting.
+func userEntry(ctx context.Context, s config.UserSetting) (ConfigEntry, error) {
+	value, set, err := client.UserSettingValue(HistoryUser(ctx), s)
+	if err != nil {
+		return ConfigEntry{}, err
+	}
+	e := ConfigEntry{Key: s.Key, Value: value, Default: s.Default, Description: s.Description, Kind: "bool",
+		Stored: config.StoredUser, Source: config.Source{Kind: "default"}, Applies: "now", Side: config.SideServer}
+	if set {
+		e.Source.Kind = config.StoredUser
+	}
+	return e, nil
+}
+
+// setUserKey sets the ctx's user's value of the user setting.
+func setUserKey(ctx context.Context, s config.UserSetting, value any) (ConfigEntry, error) {
+	v, ok := value.(bool)
+	if text, isText := value.(string); isText {
+		var err error
+		if v, err = strconv.ParseBool(strings.TrimSpace(text)); err == nil {
+			ok = true
+		}
+	}
+	if !ok {
+		return ConfigEntry{}, invalid("%s: %v isn't true or false", s.Key, value)
+	}
+	if err := client.SetUserSetting(HistoryUser(ctx), s, v); err != nil {
+		return ConfigEntry{}, err
+	}
+	return userEntry(ctx, s)
 }
 
 func setKey(ctx context.Context, key string, value any) (ConfigEntry, error) {

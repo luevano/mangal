@@ -218,6 +218,36 @@ paths:
                 $ref: '#/components/schemas/TrackerLoginResponse'
         default:
           $ref: '#/components/responses/Error'
+  /v1/me/settings/{key}:
+    put:
+      summary: Set one of your own settings
+      description: |
+        A user setting (stored user in GET /v1/config, read.history.*): each user has their
+        own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+      operationId: setMySetting
+      tags: [v1, config]
+      x-mangal-scope: progress
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfigSetRequest'
+      responses:
+        '200':
+          description: your setting as set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigEntry'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/me/tracking/sync:
     post:
       summary: Send your pending tracking now
@@ -595,7 +625,7 @@ paths:
       description: >-
         One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start
         date, the chapters read and the read history's suggestion. Your reads of a manga sync
-        only to the trackers it's tracked on (read.history.* on), nothing is sent for the
+        only to the trackers it's tracked on (your read.history.* on), nothing is sent for the
         others; a row waits (pending) until the tracker has it.
       operationId: listLibraryTracking
       tags: [v1, library]
@@ -620,7 +650,7 @@ paths:
       description: >-
         The values given are set exactly on the tracker (lower ones too); tracked anew
         without them, the chapters read are the read history's suggestion, synced as a read
-        (never lowering the tracker's). The manga needs an id there (a binding or a link).
+        (never lowering the tracker's). The manga needs an id there (a binding or a link, or your own: id).
         Saved even when the sync fails (error).
       operationId: setLibraryTracking
       tags: [v1, library]
@@ -2077,8 +2107,8 @@ paths:
     post:
       summary: Record a chapter read in the web reader
       description: |
-        Records it in the read history (read.history.local) and sets the reading progress
-        on AniList, Kitsu and MyAnimeList (read.history.*, logged in; the manga's bindings,
+        Records it in the read history (your read.history.local) and sets the reading progress
+        on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
         else the library manga's ids), like the TUI's read. The reader skips it in incognito.
       operationId: recordRead
       tags: [v1, reader]
@@ -2631,8 +2661,8 @@ paths:
       description: |
         `applies` says when the server uses it: now, reload (the providers load again)
         or restart (then the status's restart_needed lists it until serve restarts).
-        Secret keys aren't set over HTTP (403). Every key is a server-wide setting:
-       
+        Secret keys aren't set over HTTP (403). A user setting (stored user) is the admin's
+        own (PUT /v1/me/settings/{key}).
       operationId: setConfig
       tags: [v1, config]
       x-mangal-scope: admin
@@ -3318,13 +3348,16 @@ components:
           description: the library manga tracked, none for a provider's manga outside the library
         enabled:
           type: boolean
-          description: its master switch (read.history.<tracker>), off nothing syncs there
+          description: your switch of it (your read.history.<tracker>), off nothing of yours syncs there
         account:
           type: string
           description: your account there, none when you aren't logged in
         id:
           type: string
-          description: the manga's id there, none when it isn't linked (it can't be tracked then)
+          description: the manga's id there (its binding or link), none when it isn't linked
+        own_id:
+          type: string
+          description: your own id of the manga there, used instead of the manga's; with neither it can't be tracked
         tracked:
           type: boolean
         started:
@@ -3402,6 +3435,9 @@ components:
         started:
           type: string
           description: the start date (YYYY-MM-DD), none keeps it, empty clears it
+        id:
+          type: string
+          description: your own id of the manga there (search the tracker, GET /v1/metadata/{source}/search), used instead of the manga's and sent anew; none keeps it, empty goes back to the manga's
     APIClient:
       type: object
       required: [source, name, configured, secret, redirectUrl, registerUrl]
@@ -5493,8 +5529,8 @@ components:
           description: when a change applies in the server, now, when the providers load again (reload) or restart
         stored:
           type: string
-          enum: [file, db]
-          description: where the value is stored, mangal.toml of the server (file) or the database (db)
+          enum: [file, db, user]
+          description: where the value is stored, mangal.toml of the server (file), the database (db), or the database as each user's own (user, the value is yours; PUT /v1/me/settings/{key})
         source:
           $ref: '#/components/schemas/ConfigSource'
         provider:
@@ -5526,8 +5562,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [run, flag, env, file, db, default]
-          description: where the server's value comes from
+          enum: [run, flag, env, file, db, user, default]
+          description: where the server's value comes from (user, your own setting)
         name:
           type: string
           description: the flag or environment variable

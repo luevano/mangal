@@ -414,24 +414,6 @@ func TestDescriptions(t *testing.T) {
 	}
 }
 
-func TestKitsuKeys(t *testing.T) {
-	reset(t)
-	if !Metadata.Kitsu.Enabled.Get() || Read.History.Kitsu.Get() || ReadOptions().SaveKitsu {
-		t.Fatal("kitsu defaults: enabled, no sync")
-	}
-	useMem(t, map[string]string{"read.history.kitsu": "true"})
-	if !ReadOptions().SaveKitsu {
-		t.Error("read.history.kitsu doesn't sync")
-	}
-	// no provider to sync to
-	if err := Metadata.Kitsu.Enabled.Set(false); err != nil {
-		t.Fatal(err)
-	}
-	if ReadOptions().SaveKitsu {
-		t.Error("syncs to a disabled kitsu")
-	}
-}
-
 func TestKindsAndValues(t *testing.T) {
 	for key, want := range map[string]Kind{
 		Download.Metadata.Strict.Key: KindBool,
@@ -572,7 +554,7 @@ func TestConnectionNames(t *testing.T) {
 func TestSidesAndStorage(t *testing.T) {
 	sides := map[string]string{"read.format": SideClient, "read.download_on_read": SideClient, "tui.skip_home": SideClient,
 		"log.rotate": SideBoth, "data.path": SideBoth, "cache.path": SideBoth, "auth.keyring": SideBoth,
-		"download.format": SideServer, "serve.port": SideServer, "auth.user": SideServer, "providers.path": SideServer, "read.history.local": SideServer}
+		"download.format": SideServer, "serve.port": SideServer, "auth.user": SideServer, "providers.path": SideServer}
 	for key, want := range sides {
 		if got := Side(key); got != want {
 			t.Errorf("%s: %s, want %s", key, got, want)

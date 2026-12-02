@@ -314,8 +314,8 @@ func (a *API) RecordRead(ctx context.Context, request apiv1.RecordReadRequestObj
 		}
 	}
 	out := apiv1.RecordRead200JSONResponse{Synced: []string{}}
-	if !config.Read.History.Local.Get() {
-		out.Note = new("read.history.local is off")
+	if !client.UserSetting(core.HistoryUser(ctx), config.UserReadLocal) {
+		out.Note = new("your read.history.local is off")
 	} else {
 		title := cmp.Or(deref(b.MangaTitle), mangaID)
 		err := svc.Env().Storage.History().Of(core.HistoryUser(ctx)).Record(storage.Read{Provider: provider, MangaID: mangaID, MangaTitle: title,

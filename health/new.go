@@ -333,13 +333,14 @@ func savedLogins() []Login {
 	if l, ok, err := anilist.SavedLogin(); err == nil && ok {
 		add("AniList", l.User, "mangal anilist login", l.Expires, l.Expired(), true)
 	}
-	read := config.ReadOptions()
+	// the saved logins are the local user's: their switches
+	user, _ := cache.LocalUser()
 	// kitsu and myanimelist refresh their tokens: only a rejected refresh is a problem
 	if l, ok, err := kitsu.SavedLogin(); err == nil && ok && l.Expired() {
-		add("Kitsu", l.User, "mangal kitsu", l.Expires, true, read.SaveKitsu)
+		add("Kitsu", l.User, "mangal kitsu", l.Expires, true, client.TrackerEnabled(user, metadata.IDCodeKitsu))
 	}
 	if l, ok, err := myanimelist.SavedLogin(); err == nil && ok && l.Expired() {
-		add("MyAnimeList", l.User, "mangal myanimelist login", l.Expires, true, read.SaveMyAnimeList)
+		add("MyAnimeList", l.User, "mangal myanimelist login", l.Expires, true, client.TrackerEnabled(user, metadata.IDCodeMyAnimeList))
 	}
 	return logins
 }

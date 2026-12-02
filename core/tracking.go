@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/luevano/libmangal/metadata"
@@ -37,13 +38,16 @@ type Track struct {
 	Name    string `json:"name"`
 	// LibraryManga is the library manga tracked, 0 for a provider's manga outside it.
 	LibraryManga int64 `json:"library_manga,omitempty"`
-	// Enabled is its master switch (read.history.<tracker>): off, nothing syncs there.
+	// Enabled is the user's switch of it (their read.history.<tracker>): off, nothing of
+	// theirs syncs there.
 	Enabled bool `json:"enabled"`
 	// Account is the user's account there, "" when they aren't logged in.
 	Account string `json:"account,omitempty"`
 	// ID is the manga's id there (a binding, else a library manga's own), "" when it isn't
-	// linked: it can't be tracked then.
+	// linked; OwnID the user's own id of it there, used instead. Without either it can't be
+	// tracked.
 	ID      string `json:"id,omitempty"`
+	OwnID   string `json:"own_id,omitempty"`
 	Tracked bool   `json:"tracked"`
 	// Started is the start date (YYYY-MM-DD), "" for none (the next read sets it).
 	Started string `json:"started,omitempty"`
@@ -89,6 +93,9 @@ type TrackReq struct {
 	Progress *int `json:"progress,omitempty"`
 	// Started is the start date (YYYY-MM-DD), nil keeps it, "" clears it here.
 	Started *string `json:"started,omitempty"`
+	// ID is the user's own id of the manga there (used instead of the manga's, sent anew),
+	// nil keeps it, "" goes back to the manga's.
+	ID *string `json:"id,omitempty"`
 }
 
 // TrackerCode is the tracker's source code (anilist/al, kitsu/kt, myanimelist/mal), an
@@ -132,7 +139,7 @@ func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote boo
 	}
 	out := make([]Track, 0, len(client.TrackerSources))
 	for _, src := range client.TrackerSources {
-		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, LibraryManga: key.Manga, Enabled: client.TrackerEnabled(src.Code), Suggestion: suggestion}
+		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, LibraryManga: key.Manga, Enabled: client.TrackerEnabled(user, src.Code), Suggestion: suggestion}
 		if tr.Account, err = client.TrackerAccount(user, src.Code); err != nil {
 			return nil, err
 		}
@@ -141,11 +148,11 @@ func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote boo
 		}
 		for _, r := range rows {
 			if r.Source == src.Code {
-				tr.Tracked, tr.Started, tr.Progress, tr.Pending, tr.Updated = true, r.Started, r.Progress, r.Pending&^storage.PendingCheck != 0, r.Updated
+				tr.Tracked, tr.Started, tr.Progress, tr.Pending, tr.Updated, tr.OwnID = true, r.Started, r.Progress, r.Pending&^storage.PendingCheck != 0, r.Updated, r.ID
 			}
 		}
-		if remote && tr.Enabled && tr.Account != "" && tr.ID != "" {
-			e, found, err := client.TrackerEntry(ctx, st, user, key, src.Code)
+		if remote && tr.Enabled && tr.Account != "" && (tr.ID != "" || tr.OwnID != "") {
+			e, found, err := client.TrackerEntry(ctx, st, user, key, src.Code, tr.OwnID)
 			if err != nil {
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
@@ -179,14 +186,19 @@ func (t *localTracking) Set(ctx context.Context, key storage.TrackKey, tracker s
 	if key, err = t.key(key); err != nil {
 		return Track{}, err
 	}
-	synced, syncErr, err := client.SetTrack(ctx, t.core.env.Storage, HistoryUser(ctx), key, code, req.Progress, req.Started)
+	if req.ID != nil && *req.ID != "" {
+		if n, err := strconv.Atoi(*req.ID); err != nil || n <= 0 {
+			return Track{}, invalid("id %q isn't a positive integer", *req.ID)
+		}
+	}
+	synced, syncErr, err := client.SetTrack(ctx, t.core.env.Storage, HistoryUser(ctx), key, code, req.Progress, req.Started, req.ID)
 	if errors.Is(err, client.ErrNoTrackerID) {
 		src, _ := client.MetadataSourceOf(code)
 		how := "link it first (TUI A, mangal library bind)"
 		if key.Manga == 0 {
 			how = "bind it first (mangal bind)"
 		}
-		return Track{}, invalid("%s has no %s id: %s", key, src.Name, how)
+		return Track{}, invalid("%s has no %s id: %s, or pick your own", key, src.Name, how)
 	}
 	if err != nil {
 		return Track{}, err

@@ -214,6 +214,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set one of your own settings
+         * @description A user setting (stored user in GET /v1/config, read.history.*): each user has their
+         *     own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+         */
+        put: operations["setMySetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/tracking/sync": {
         parameters: {
             query?: never;
@@ -470,7 +491,7 @@ export interface paths {
         };
         /**
          * Your tracking of a library manga
-         * @description One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
+         * @description One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
          */
         get: operations["listLibraryTracking"];
         put?: never;
@@ -491,7 +512,7 @@ export interface paths {
         get?: never;
         /**
          * Track a library manga on a tracker, or change it
-         * @description The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+         * @description The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link, or your own: id). Saved even when the sync fails (error).
          */
         put: operations["setLibraryTracking"];
         post?: never;
@@ -1694,8 +1715,8 @@ export interface paths {
         put?: never;
         /**
          * Record a chapter read in the web reader
-         * @description Records it in the read history (read.history.local) and sets the reading progress
-         *     on AniList, Kitsu and MyAnimeList (read.history.*, logged in; the manga's bindings,
+         * @description Records it in the read history (your read.history.local) and sets the reading progress
+         *     on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
          *     else the library manga's ids), like the TUI's read. The reader skips it in incognito.
          */
         post: operations["recordRead"];
@@ -2068,7 +2089,8 @@ export interface paths {
          * Set a key where it's stored (mangal.toml or the database; not secrets)
          * @description `applies` says when the server uses it: now, reload (the providers load again)
          *     or restart (then the status's restart_needed lists it until serve restarts).
-         *     Secret keys aren't set over HTTP (403). Every key is a server-wide setting:
+         *     Secret keys aren't set over HTTP (403). A user setting (stored user) is the admin's
+         *     own (PUT /v1/me/settings/{key}).
          */
         put: operations["setConfig"];
         post?: never;
@@ -2429,12 +2451,14 @@ export interface components {
              * @description the library manga tracked, none for a provider's manga outside the library
              */
             library_manga?: number;
-            /** @description its master switch (read.history.<tracker>), off nothing syncs there */
+            /** @description your switch of it (your read.history.<tracker>), off nothing of yours syncs there */
             enabled: boolean;
             /** @description your account there, none when you aren't logged in */
             account?: string;
-            /** @description the manga's id there, none when it isn't linked (it can't be tracked then) */
+            /** @description the manga's id there (its binding or link), none when it isn't linked */
             id?: string;
+            /** @description your own id of the manga there, used instead of the manga's; with neither it can't be tracked */
+            own_id?: string;
             tracked: boolean;
             /**
              * Format: date
@@ -2480,6 +2504,8 @@ export interface components {
             progress?: number;
             /** @description the start date (YYYY-MM-DD), none keeps it, empty clears it */
             started?: string;
+            /** @description your own id of the manga there (search the tracker, GET /v1/metadata/{source}/search), used instead of the manga's and sent anew; none keeps it, empty goes back to the manga's */
+            id?: string;
         };
         APIClient: {
             /** @enum {string} */
@@ -3593,10 +3619,10 @@ export interface components {
              */
             applies: "now" | "reload" | "restart";
             /**
-             * @description where the value is stored, mangal.toml of the server (file) or the database (db)
+             * @description where the value is stored, mangal.toml of the server (file), the database (db), or the database as each user's own (user, the value is yours; PUT /v1/me/settings/{key})
              * @enum {string}
              */
-            stored: "file" | "db";
+            stored: "file" | "db" | "user";
             source: components["schemas"]["ConfigSource"];
             /** @description the provider of a provider's setting (providers.<id>.<key>) */
             provider?: string;
@@ -3619,10 +3645,10 @@ export interface components {
         };
         ConfigSource: {
             /**
-             * @description where the server's value comes from
+             * @description where the server's value comes from (user, your own setting)
              * @enum {string}
              */
-            kind: "run" | "flag" | "env" | "file" | "db" | "default";
+            kind: "run" | "flag" | "env" | "file" | "db" | "user" | "default";
             /** @description the flag or environment variable */
             name?: string;
         };
@@ -4182,6 +4208,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TrackerLoginResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setMySetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfigSetRequest"];
+            };
+        };
+        responses: {
+            /** @description your setting as set */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigEntry"];
                 };
             };
             default: components["responses"]["Error"];

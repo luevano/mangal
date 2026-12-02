@@ -265,7 +265,7 @@ func migrateReads(tx *sql.Tx, oldID, newID string) error {
 			return err
 		}
 	}
-	_, err := tx.Exec(attachAll)
+	_, err := tx.Exec(attachAll(trackCopyNow))
 	return err
 }
 

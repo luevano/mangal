@@ -12,11 +12,19 @@ import (
 )
 
 // markDownloaded counts the highest chapter downloaded as a read on AniList
-// (read.history.anilist_on_download, off in incognito) when its library manga is tracked
+// (the local user's read.history.anilist_on_download, off in incognito) when its library manga is tracked
 // there (TrackRead). Reads to the temp dir aren't downloads. A failed sync is only logged,
 // the chapters are downloaded.
 func markDownloaded(ctx context.Context, provider string, results Results, options libmangal.DownloadOptions) {
-	if !config.Read.History.AnilistOnDownload.Get() || options.Directory == path.Temp() || ctx.Err() != nil {
+	if options.Directory == path.Temp() || ctx.Err() != nil {
+		return
+	}
+	user, err := cache.LocalUser()
+	if err != nil {
+		log.Error("%s", err)
+		return
+	}
+	if !UserSetting(user, config.UserReadAnilistOnDownload) {
 		return
 	}
 	var last *Result
@@ -37,11 +45,6 @@ func markDownloaded(ctx context.Context, provider string, results Results, optio
 	key, err := lib.Resolve(libmangal.ProviderInfo{ID: provider}, manga.Info().ID)
 	if ok := key.Manga != 0; err != nil || !ok {
 		log.Info("%q isn't in the library, its progress isn't set on download (%v)", manga, err)
-		return
-	}
-	user, err := cache.LocalUser()
-	if err != nil {
-		log.Error("%s", err)
 		return
 	}
 	synced, err := trackRead(ctx, user, key, last.Chapter.Info().Number, []metadata.IDCode{metadata.IDCodeAnilist})

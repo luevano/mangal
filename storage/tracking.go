@@ -61,6 +61,17 @@ const trackingJoin = `INSERT INTO tracking (user, manga, source, started, progre
 		started = CASE WHEN started = '' THEN excluded.started ELSE started END, pending = pending | excluded.pending, updated = max(updated, excluded.updated);
 DELETE FROM tracking_sources WHERE provider = NEW.provider AND manga_id = NEW.manga_id;`
 
+// trackingIDs: a user's own id of the manga on the tracker (tracker_id, empty: the
+// manga's binding), kept when its tracking moves (the library manga's own first).
+var trackingIDs = `ALTER TABLE tracking ADD COLUMN tracker_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE tracking_sources ADD COLUMN tracker_id TEXT NOT NULL DEFAULT '';
+DROP TRIGGER attach_source;
+DROP TRIGGER attach_source_update;
+DROP TRIGGER attach_download;
+DROP TRIGGER attach_download_update;
+DROP TRIGGER detach_manga;
+` + identityTriggers(trackCopyNow)
+
 // Tracking is the mangas each user tracks, in the data database. User empty is the
 // server's own, as in History.
 type Tracking struct {
@@ -126,9 +137,11 @@ type Track struct {
 	Progress int
 	Pending  Pending
 	Updated  time.Time
+	// ID is the user's own id of the manga there, "" for the manga's (its binding).
+	ID string
 }
 
-const trackColumns = `source, started, progress, pending, updated`
+const trackColumns = `source, started, progress, pending, updated, tracker_id`
 
 // trackSelect selects the rows of both tables (key columns first), the condition and order to add
 const trackSelect = `SELECT * FROM (SELECT user, manga, '' AS provider, '' AS manga_id, ` + trackColumns + ` FROM tracking
@@ -157,7 +170,7 @@ func scanTrack(rows *sql.Rows) (Track, error) {
 	var tr Track
 	var user string
 	var updated int64
-	err := rows.Scan(&user, &tr.Manga, &tr.Provider, &tr.MangaID, &tr.Source, &tr.Started, &tr.Progress, &tr.Pending, &updated)
+	err := rows.Scan(&user, &tr.Manga, &tr.Provider, &tr.MangaID, &tr.Source, &tr.Started, &tr.Progress, &tr.Pending, &updated, &tr.ID)
 	tr.Updated = time.Unix(updated, 0)
 	return tr, err
 }
@@ -167,13 +180,13 @@ func (t Tracking) Set(tr Track) error {
 	t.DB.touch()
 	var err error
 	if tr.Manga != 0 {
-		_, err = t.DB.Exec(`INSERT INTO tracking (user, manga, source, started, progress, pending, updated) VALUES (?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (user, manga, source) DO UPDATE SET started = excluded.started, progress = excluded.progress, pending = excluded.pending, updated = excluded.updated`,
-			t.User, tr.Manga, tr.Source, tr.Started, tr.Progress, tr.Pending, unix(time.Now()))
+		_, err = t.DB.Exec(`INSERT INTO tracking (user, manga, source, started, progress, pending, updated, tracker_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (user, manga, source) DO UPDATE SET started = excluded.started, progress = excluded.progress, pending = excluded.pending, updated = excluded.updated, tracker_id = excluded.tracker_id`,
+			t.User, tr.Manga, tr.Source, tr.Started, tr.Progress, tr.Pending, unix(time.Now()), tr.ID)
 	} else {
-		_, err = t.DB.Exec(`INSERT INTO tracking_sources (user, provider, manga_id, source, started, progress, pending, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (user, provider, manga_id, source) DO UPDATE SET started = excluded.started, progress = excluded.progress, pending = excluded.pending, updated = excluded.updated`,
-			t.User, tr.Provider, tr.MangaID, tr.Source, tr.Started, tr.Progress, tr.Pending, unix(time.Now()))
+		_, err = t.DB.Exec(`INSERT INTO tracking_sources (user, provider, manga_id, source, started, progress, pending, updated, tracker_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (user, provider, manga_id, source) DO UPDATE SET started = excluded.started, progress = excluded.progress, pending = excluded.pending, updated = excluded.updated, tracker_id = excluded.tracker_id`,
+			t.User, tr.Provider, tr.MangaID, tr.Source, tr.Started, tr.Progress, tr.Pending, unix(time.Now()), tr.ID)
 	}
 	if err != nil {
 		return fmt.Errorf("track %s on %s: %w", tr.TrackKey, tr.Source, err)
@@ -306,11 +319,11 @@ func (h History) Suggestion(key TrackKey) (int, error) {
 	return int(math.Trunc(n.Float64)), nil
 }
 
-// SeedTracking tracks the library mangas each user read so far on the sources (the
-// trackers whose read.history key is on) that have an id for them (a binding or the
+// SeedTracking tracks the library mangas each user read so far on their sources (the
+// trackers their read.history turns on) that have an id for them (a binding or the
 // manga's own, Bindings.OfLibraryManga): progress the highest chapter read, started the
 // date of the first read. It runs once per database, it's how many were tracked.
-func (s Storage) SeedTracking(sources []metadata.IDCode) (int, error) {
+func (s Storage) SeedTracking(sources func(user string) []metadata.IDCode) (int, error) {
 	var done int
 	if err := s.Data.QueryRow(`SELECT value FROM settings_meta WHERE name = 'tracking_seeded'`).Scan(&done); err != nil {
 		return 0, fmt.Errorf("track the mangas read: %w", err)
@@ -334,9 +347,13 @@ func (s Storage) SeedTracking(sources []metadata.IDCode) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("track the mangas read: %w", err)
 	}
-	// the ids are looked up before the transaction: the process has one connection
+	// the ids and settings are looked up before the transaction: the process has one connection
 	linked := map[int64][]metadata.IDCode{}
+	on := map[string][]metadata.IDCode{}
 	for _, sd := range seeds {
+		if _, ok := on[sd.user]; !ok {
+			on[sd.user] = sources(sd.user)
+		}
 		if _, ok := linked[sd.manga]; ok {
 			continue
 		}
@@ -346,7 +363,7 @@ func (s Storage) SeedTracking(sources []metadata.IDCode) (int, error) {
 		}
 		linked[sd.manga] = []metadata.IDCode{}
 		for _, b := range bindings {
-			if slices.Contains(sources, b.Source) && !slices.Contains(linked[sd.manga], b.Source) {
+			if !slices.Contains(linked[sd.manga], b.Source) {
 				linked[sd.manga] = append(linked[sd.manga], b.Source)
 			}
 		}
@@ -365,6 +382,9 @@ func (s Storage) SeedTracking(sources []metadata.IDCode) (int, error) {
 		for _, sd := range seeds {
 			started := time.Unix(sd.first, 0).Format(time.DateOnly)
 			for _, src := range linked[sd.manga] {
+				if !slices.Contains(on[sd.user], src) {
+					continue
+				}
 				res, err := tx.Exec(`INSERT OR IGNORE INTO tracking (user, manga, source, started, progress, pending, updated) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 					sd.user, sd.manga, src, started, sd.progress, PendingCheck, now)
 				if err != nil {

@@ -168,3 +168,81 @@ func TestV1ConfigAdmin(t *testing.T) {
 		t.Errorf("the same undo again: %d", code)
 	}
 }
+
+// TestV1UserSettings: a user setting is listed with each user's own value; a reader changes
+// only theirs (PUT /v1/me/settings), not the server's settings, and sees no admin key; an
+// admin's change through either endpoint is only theirs.
+func TestV1UserSettings(t *testing.T) {
+	s, _, _ := newHealthServer(t)
+	addUser(t, s, "reader", "a long password", ScopeRead, ScopeProgress)
+	addUser(t, s, "admin", "a long password", Scopes...)
+	h := s.handler(t)
+	as := func(user string) func(method, path, body string, out any) int {
+		auth := "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":a long password"))
+		return func(method, path, body string, out any) int {
+			t.Helper()
+			rec := do(h, method, path, body, "127.0.0.1:1", auth, nil)
+			if out != nil && rec.Code == http.StatusOK {
+				if err := json.Unmarshal(rec.Body.Bytes(), out); err != nil {
+					t.Fatal(err)
+				}
+			}
+			return rec.Code
+		}
+	}
+	asReader, asAdmin := as("reader"), as("admin")
+	value := func(call func(string, string, string, any) int, key string) (any, apiv1.ConfigEntryStored) {
+		t.Helper()
+		var all []apiv1.ConfigEntry
+		if code := call("GET", "/api/v1/config", "", &all); code != http.StatusOK {
+			t.Fatalf("config %d", code)
+		}
+		for _, e := range all {
+			if e.Key == key {
+				return e.Value, e.Stored
+			}
+		}
+		t.Fatalf("%s not listed", key)
+		return nil, ""
+	}
+
+	if code := asReader("PUT", "/api/v1/me/settings/read.history.kitsu", `{"value": false}`, nil); code != http.StatusOK {
+		t.Fatalf("reader's own %d", code)
+	}
+	if v, stored := value(asReader, "read.history.kitsu"); v != false || stored != "user" {
+		t.Errorf("reader's kitsu %v %s", v, stored)
+	}
+	if v, _ := value(asAdmin, "read.history.kitsu"); v != true {
+		t.Errorf("admin's kitsu %v, the reader's change leaked", v)
+	}
+	// not the server's settings, not through the admin endpoint, not a server key here
+	if code := asReader("PUT", "/api/v1/config/download.format", `{"value": "pdf"}`, nil); code != http.StatusForbidden {
+		t.Errorf("reader set download.format: %d", code)
+	}
+	if code := asReader("PUT", "/api/v1/config/read.history.kitsu", `{"value": true}`, nil); code != http.StatusForbidden {
+		t.Errorf("reader through setConfig: %d", code)
+	}
+	if code := asReader("PUT", "/api/v1/me/settings/download.format", `{"value": "pdf"}`, nil); code != http.StatusNotFound {
+		t.Errorf("server key as a user setting: %d", code)
+	}
+	if code := asReader("PUT", "/api/v1/me/settings/read.history.local", `{"value": "maybe"}`, nil); code != http.StatusBadRequest {
+		t.Errorf("bad value: %d", code)
+	}
+	var some []apiv1.ConfigEntry
+	asReader("GET", "/api/v1/config", "", &some)
+	for _, e := range some {
+		if config.IsRisky(e.Key) {
+			t.Errorf("the reader sees %s", e.Key)
+		}
+	}
+	// the admin's change, either way, is theirs
+	if code := asAdmin("PUT", "/api/v1/config/read.history.local", `{"value": false}`, nil); code != http.StatusOK {
+		t.Fatalf("admin's own %d", code)
+	}
+	if v, _ := value(asReader, "read.history.local"); v != true {
+		t.Errorf("reader's local %v after the admin's change", v)
+	}
+	if v, _ := value(asAdmin, "read.history.local"); v != false {
+		t.Errorf("admin's local %v", v)
+	}
+}

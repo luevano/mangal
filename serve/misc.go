@@ -470,10 +470,11 @@ func restartNeeded(ctx context.Context) []string {
 // Only an admin (scope admin); secrets aren't set over HTTP.
 func (a *API) SetConfig(ctx context.Context, request apiv1.SetConfigRequestObject) (apiv1.SetConfigResponseObject, error) {
 	key := request.Key
-	if !config.Exists(key) {
+	_, user := config.UserSettingOf(key)
+	if !config.Exists(key) && !user {
 		core.LoadProviderSettings()
 	}
-	if !config.Exists(key) || config.IsRisky(key) && !seesRisky(ctx) {
+	if !user && (!config.Exists(key) || config.IsRisky(key) && !seesRisky(ctx)) {
 		return nil, noConfigKey(key)
 	}
 	if config.IsSecret(key) {
@@ -492,6 +493,26 @@ func (a *API) SetConfig(ctx context.Context, request apiv1.SetConfigRequestObjec
 	}
 	log.Info("config %s = %v set through the API (applies: %s)", key, e.Value, e.Applies)
 	return apiv1.SetConfig200JSONResponse(toAPIConfig(e)), nil
+}
+
+// SetMySetting implements apiv1.StrictServerInterface: one of the user's own settings
+// (config.UserSettings), anyone with progress; any other key isn't one.
+func (a *API) SetMySetting(ctx context.Context, request apiv1.SetMySettingRequestObject) (apiv1.SetMySettingResponseObject, error) {
+	if _, ok := config.UserSettingOf(request.Key); !ok {
+		return nil, newAPIError(http.StatusNotFound, "not_found", "no user setting %q", request.Key)
+	}
+	body := deref(request.Body)
+	if body.Value == nil {
+		return nil, badRequest("value is needed")
+	}
+	e, err := core.NewConfig().Set(ctx, request.Key, body.Value)
+	if errors.Is(err, core.ErrInvalid) {
+		return nil, badRequest("%w", err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SetMySetting200JSONResponse(toAPIConfig(e)), nil
 }
 
 // ListConfigHistory implements apiv1.StrictServerInterface.

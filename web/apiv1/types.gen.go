@@ -125,6 +125,7 @@ func (e ConfigEntrySide) Valid() bool {
 const (
 	ConfigEntryStoredDb   ConfigEntryStored = "db"
 	ConfigEntryStoredFile ConfigEntryStored = "file"
+	ConfigEntryStoredUser ConfigEntryStored = "user"
 )
 
 // Valid indicates whether the value is a known member of the ConfigEntryStored enum.
@@ -133,6 +134,8 @@ func (e ConfigEntryStored) Valid() bool {
 	case ConfigEntryStoredDb:
 		return true
 	case ConfigEntryStoredFile:
+		return true
+	case ConfigEntryStoredUser:
 		return true
 	default:
 		return false
@@ -147,6 +150,7 @@ const (
 	ConfigSourceKindFile    ConfigSourceKind = "file"
 	ConfigSourceKindFlag    ConfigSourceKind = "flag"
 	ConfigSourceKindRun     ConfigSourceKind = "run"
+	ConfigSourceKindUser    ConfigSourceKind = "user"
 )
 
 // Valid indicates whether the value is a known member of the ConfigSourceKind enum.
@@ -163,6 +167,8 @@ func (e ConfigSourceKind) Valid() bool {
 	case ConfigSourceKindFlag:
 		return true
 	case ConfigSourceKindRun:
+		return true
+	case ConfigSourceKindUser:
 		return true
 	default:
 		return false
@@ -772,7 +778,7 @@ type ConfigEntry struct {
 	Side   *ConfigEntrySide `json:"side,omitempty"`
 	Source ConfigSource     `json:"source"`
 
-	// Stored where the value is stored, mangal.toml of the server (file) or the database (db)
+	// Stored where the value is stored, mangal.toml of the server (file), the database (db), or the database as each user's own (user, the value is yours; PUT /v1/me/settings/{key})
 	Stored ConfigEntryStored `json:"stored"`
 
 	// Value the value (masked for a secret)
@@ -791,7 +797,7 @@ type ConfigEntryKind string
 // ConfigEntrySide client: each machine keeps its own (the TUI's look, the serve it uses), a frontend on a server shows its own; both: every mangal process has its own (log, data and cache paths), a frontend on a server shows its own and the server's; server: what the server runs with
 type ConfigEntrySide string
 
-// ConfigEntryStored where the value is stored, mangal.toml of the server (file) or the database (db)
+// ConfigEntryStored where the value is stored, mangal.toml of the server (file), the database (db), or the database as each user's own (user, the value is yours; PUT /v1/me/settings/{key})
 type ConfigEntryStored string
 
 // ConfigSetRequest defines model for ConfigSetRequest.
@@ -802,14 +808,14 @@ type ConfigSetRequest struct {
 
 // ConfigSource defines model for ConfigSource.
 type ConfigSource struct {
-	// Kind where the server's value comes from
+	// Kind where the server's value comes from (user, your own setting)
 	Kind ConfigSourceKind `json:"kind"`
 
 	// Name the flag or environment variable
 	Name *string `json:"name,omitempty"`
 }
 
-// ConfigSourceKind where the server's value comes from
+// ConfigSourceKind where the server's value comes from (user, your own setting)
 type ConfigSourceKind string
 
 // Count defines model for Count.
@@ -2777,6 +2783,9 @@ type LookupSourceURLsJSONRequestBody = SourceURLsRequest
 
 // LoginMyAccountJSONRequestBody defines body for LoginMyAccount for application/json ContentType.
 type LoginMyAccountJSONRequestBody = TrackerLogin
+
+// SetMySettingJSONRequestBody defines body for SetMySetting for application/json ContentType.
+type SetMySettingJSONRequestBody = ConfigSetRequest
 
 // ClearNotificationsJSONRequestBody defines body for ClearNotifications for application/json ContentType.
 type ClearNotificationsJSONRequestBody = NotificationsPick

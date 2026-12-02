@@ -125,7 +125,7 @@ var Features = []Feature{
 	{Name: "accounts", Web: []string{"accounts"}, API: []string{"listAccounts", "listMyAccounts", "loginMyAccount", "logoutMyAccount"}, Script: "api", CLI: []string{"accounts", "anilist", "anilist login", "kitsu", "myanimelist", "myanimelist login", "myanimelist client", "notify webhook"}, TUI: "K (home)", TUIKey: "K"},
 	{Name: "tracker API clients", Web: []string{"accounts"}, API: []string{"listAPIClients", "setAPIClient", "removeAPIClient"}, Script: "api", CLI: []string{"anilist client", "myanimelist client"},
 		TUI: "e (accounts on a server, the AniList and MyAnimeList login screens)", TUIKey: "e"},
-	{Name: "config", Web: []string{"config"}, API: []string{"listConfig", "setConfig"}, Script: "api", CLI: []string{"config get", "config set", "config info", "config write", "config edit", "config clean", "config export", "config import"}, TUI: ", (anywhere)"},
+	{Name: "config", Web: []string{"config"}, API: []string{"listConfig", "setConfig", "setMySetting"}, Script: "api", CLI: []string{"config get", "config set", "config info", "config write", "config edit", "config clean", "config export", "config import"}, TUI: ", (anywhere)"},
 	{Name: "config history", Web: []string{"config"}, API: []string{"listConfigHistory", "undoConfigChange"}, Script: "api", CLI: []string{"config history", "config undo"}, TUI: "alt+h (config)", TUIKey: "alt+h"},
 	{Name: "notifications", Web: []string{"notifications"}, API: []string{"listNotifications", "countUnreadNotifications", "markNotifications", "clearNotifications"},
 		Script: "api", TUI: "alt+l (anywhere)", NotApplicable: map[Mode]string{ModeCLI: "a command prints its result; the notifications are the TUI's and the web UI's"}},

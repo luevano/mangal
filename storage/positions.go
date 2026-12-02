@@ -163,7 +163,7 @@ CREATE INDEX reader_positions_manga ON reader_positions (library_manga)`); err !
 			return err
 		}
 	}
-	if _, err := tx.Exec(`DROP TABLE reader_positions_v1;` + identityTriggers + `;` + attachAll); err != nil {
+	if _, err := tx.Exec(`DROP TABLE reader_positions_v1;` + identityTriggers(trackCopyV1) + `;` + attachAll(trackCopyV1)); err != nil {
 		return err
 	}
 	return nil

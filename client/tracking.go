@@ -45,7 +45,7 @@ func init() {
 	// a login sends what waited for it
 	logins.OnLogin = func(ctx context.Context, user, history string) {
 		for _, t := range TrackerSources {
-			if TrackerKey(t.Code) != history || !TrackerEnabled(t.Code) {
+			if TrackerKey(t.Code) != history || !TrackerEnabled(user, t.Code) {
 				continue
 			}
 			sent, err := SyncPending(ctx, user, t.Code)
@@ -58,17 +58,18 @@ func init() {
 	}
 }
 
-// TrackerEnabled is the tracker's master switch: read.history.<tracker> (and its
-// metadata.<tracker>.enabled, MyAnimeList's API client). Off, nothing syncs there.
-func TrackerEnabled(code metadata.IDCode) bool {
-	o := config.ReadOptions()
+// TrackerEnabled is the user's switch of the tracker: their read.history.<tracker> (and
+// the server's metadata.<tracker>.enabled, MyAnimeList's API client). Off, nothing of
+// theirs syncs there.
+func TrackerEnabled(user string, code metadata.IDCode) bool {
 	switch code {
 	case metadata.IDCodeAnilist:
-		return o.SaveAnilist
+		return UserSetting(user, config.UserReadAnilist)
 	case metadata.IDCodeKitsu:
-		return o.SaveKitsu
+		// without the provider libmangal would fail the sync
+		return config.Metadata.Kitsu.Enabled.Get() && UserSetting(user, config.UserReadKitsu)
 	case metadata.IDCodeMyAnimeList:
-		return o.SaveMyAnimeList && myanimelist.Configured()
+		return config.Metadata.MyAnimeList.Enabled.Get() && myanimelist.Configured() && UserSetting(user, config.UserReadMyAnimeList)
 	}
 	return false
 }
@@ -150,11 +151,11 @@ func trackerName(code metadata.IDCode) string {
 	return src.Name
 }
 
-// enabledTrackers are the trackers whose master switch is on (TrackerEnabled).
-func enabledTrackers() []metadata.IDCode {
+// enabledTrackers are the trackers the user's switch is on of (TrackerEnabled).
+func enabledTrackers(user string) []metadata.IDCode {
 	var on []metadata.IDCode
 	for _, t := range TrackerSources {
-		if TrackerEnabled(t.Code) {
+		if TrackerEnabled(user, t.Code) {
 			on = append(on, t.Code)
 		}
 	}
@@ -167,7 +168,7 @@ func enabledTrackers() []metadata.IDCode {
 // user's pending rows are sent (SyncPending). Untracked, nothing is sent. It's the trackers
 // something was sent to.
 func TrackRead(ctx context.Context, user string, key storage.TrackKey, chapter float32) ([]string, error) {
-	return trackRead(ctx, user, key, chapter, enabledTrackers())
+	return trackRead(ctx, user, key, chapter, enabledTrackers(user))
 }
 
 func trackRead(ctx context.Context, user string, key storage.TrackKey, chapter float32, sources []metadata.IDCode) ([]string, error) {
@@ -201,8 +202,9 @@ func trackerNames(rows []storage.Track) []string {
 // fails keeps the rest of its rows for the next time, a row without an id there waits for
 // one.
 func SyncPending(ctx context.Context, user string, codes ...metadata.IDCode) ([]storage.Track, error) {
+	enabled := enabledTrackers(user)
 	if len(codes) == 0 {
-		codes = enabledTrackers()
+		codes = enabled
 	}
 	st, err := cache.Storage()
 	if err != nil {
@@ -218,7 +220,7 @@ func SyncPending(ctx context.Context, user string, codes ...metadata.IDCode) ([]
 	var sent []storage.Track
 	var errs []error
 	for _, r := range rows {
-		if !slices.Contains(codes, r.Source) || !TrackerEnabled(r.Source) || skip[r.Source] {
+		if !slices.Contains(codes, r.Source) || !slices.Contains(enabled, r.Source) || skip[r.Source] {
 			continue
 		}
 		name := trackerName(r.Source)
@@ -255,7 +257,7 @@ func SyncPending(ctx context.Context, user string, codes ...metadata.IDCode) ([]
 // progress (a higher one there is taken here), and the tracker's start date is kept (and
 // taken here) when it has one.
 func send(ctx context.Context, tracking storage.Tracking, bindings storage.Bindings, api trackerAPI, row storage.Track) error {
-	id, err := trackerIntID(bindings, row.TrackKey, row.Source)
+	id, err := trackerIntID(bindings, row.TrackKey, row.Source, row.ID)
 	if err != nil {
 		return err
 	}
@@ -305,11 +307,14 @@ func localDate(date string) time.Time {
 	return d
 }
 
-// trackerIntID is TrackerID as the tracker's integer id, ErrNoTrackerID without one.
-func trackerIntID(bindings storage.Bindings, key storage.TrackKey, code metadata.IDCode) (int, error) {
-	raw, err := TrackerID(bindings, key, code)
-	if err != nil {
-		return 0, err
+// trackerIntID is the user's own id (own, a row's ID), else TrackerID, as the tracker's
+// integer id; ErrNoTrackerID without one.
+func trackerIntID(bindings storage.Bindings, key storage.TrackKey, code metadata.IDCode, own string) (int, error) {
+	raw, err := own, error(nil)
+	if raw == "" {
+		if raw, err = TrackerID(bindings, key, code); err != nil {
+			return 0, err
+		}
 	}
 	if raw == "" {
 		return 0, fmt.Errorf("%s: %w", key, ErrNoTrackerID)
@@ -322,9 +327,9 @@ func trackerIntID(bindings storage.Bindings, key storage.TrackKey, code metadata
 }
 
 // TrackerEntry is the user's list entry of the manga on the tracker, as the tracker has
-// it (found false when it's not in their list); nil api means they aren't logged in.
-func TrackerEntry(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, code metadata.IDCode) (metadata.ListEntryState, bool, error) {
-	id, err := trackerIntID(st.Bindings(), key, code)
+// it (found false when it's not in their list), by their own id (own) or the manga's.
+func TrackerEntry(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, code metadata.IDCode, own string) (metadata.ListEntryState, bool, error) {
+	id, err := trackerIntID(st.Bindings(), key, code, own)
 	if err != nil {
 		return metadata.ListEntryState{}, false, err
 	}
@@ -342,12 +347,14 @@ func TrackerEntry(ctx context.Context, st storage.Storage, user string, key stor
 // keeps the row's (a new row's is the read history's suggestion, or the tracker's when
 // it's higher), started nil keeps it (a new row's is the tracker's) and "" clears it here.
 // Explicit values are set exactly on the tracker (lower ones too); a new row is sent as a
-// read (never lowering the tracker's). It's ErrNoTrackerID when the manga has no id there.
+// read (never lowering the tracker's). id nil keeps the user's own id of the manga there,
+// "" goes back to the manga's (its binding), another is theirs from now on: the row is
+// sent as a read again, to that id. It's ErrNoTrackerID when there's no id.
 //
 // Saved, the row stays even when the send fails, pending until the tracker has it: synced
 // says whether it was sent (false when the tracker is off or the user isn't logged in),
 // syncErr why it failed.
-func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, code metadata.IDCode, progress *int, started *string) (synced bool, syncErr, err error) {
+func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, code metadata.IDCode, progress *int, started, id *string) (synced bool, syncErr, err error) {
 	if TrackerKey(code) == "" {
 		return false, nil, fmt.Errorf("%q isn't a tracker", code)
 	}
@@ -359,8 +366,10 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 			return false, nil, fmt.Errorf("start date %q isn't YYYY-MM-DD", *started)
 		}
 	}
-	if _, err := trackerIntID(st.Bindings(), key, code); err != nil {
-		return false, nil, err
+	if id != nil && *id != "" {
+		if n, err := strconv.Atoi(*id); err != nil || n <= 0 {
+			return false, nil, fmt.Errorf("id %q isn't a positive integer", *id)
+		}
 	}
 	tracking := st.Tracking().Of(user)
 	rows, err := tracking.List(key)
@@ -373,6 +382,23 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 		if r.Source == code {
 			row, isNew = r, false
 		}
+	}
+	newID := false
+	if id != nil {
+		// the manga's own id is followed, not copied: a new binding moves it
+		own := *id
+		if bound, err := TrackerID(st.Bindings(), key, code); err != nil {
+			return false, nil, err
+		} else if own == bound {
+			own = ""
+		}
+		newID, row.ID = own != row.ID, own
+	}
+	if _, err := trackerIntID(st.Bindings(), key, code, row.ID); err != nil {
+		return false, nil, err
+	}
+	if newID && !isNew {
+		row.Pending |= storage.PendingRead
 	}
 	if isNew || row.Pending&storage.PendingCheck != 0 {
 		row.Pending |= storage.PendingRead
@@ -398,7 +424,7 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 	if row.Pending == 0 {
 		return false, nil, nil
 	}
-	if !TrackerEnabled(code) {
+	if !TrackerEnabled(user, code) {
 		log.Info("%s is off (read.history), %s's tracking of %s waits", trackerName(code), user, key)
 		return false, nil, nil
 	}

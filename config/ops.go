@@ -290,7 +290,15 @@ var retired = map[string]string{
 	"web.host":                "mangal web uses serve.host",
 	"remote.url":              "connection takes the address or a name now, see mangal connection",
 	"web.port":                "mangal web uses serve.port",
+	// each user's own now (UserSettings), started from the old value
+	"read.history.anilist":             userRetired,
+	"read.history.kitsu":               userRetired,
+	"read.history.myanimelist":         userRetired,
+	"read.history.local":               userRetired,
+	"read.history.anilist_on_download": userRetired,
 }
+
+const userRetired = "each user's own setting now, in the database (mangal config set changes yours)"
 
 // RetiredValue is the value of a retired key in the loaded config file (or its environment
 // variable), to move it elsewhere. Empty if unset.

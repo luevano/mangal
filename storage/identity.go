@@ -74,10 +74,21 @@ const (
 const trackingMerge = `progress = max(progress, excluded.progress),
 	started = CASE WHEN started = '' THEN excluded.started ELSE started END, pending = pending | excluded.pending, updated = max(updated, excluded.updated)`
 
+// trackCopy are the columns of a tracking row a move copies (after user and the manga) and
+// how two rows merge.
+type trackCopy struct{ cols, merge string }
+
+var (
+	// trackCopyV1 is before trackingIDs, for the migrations before it
+	trackCopyV1  = trackCopy{"source, started, progress, pending, updated", trackingMerge}
+	trackCopyNow = trackCopy{trackCopyV1.cols + ", tracker_id", trackingMerge + `,
+	tracker_id = CASE WHEN tracker_id = '' THEN excluded.tracker_id ELSE tracker_id END`}
+)
+
 // attachSQL moves what the provider mangas outside the library have (reads, positions,
 // tracking; cond picks them, over the columns of x) to the library manga that has them
 // now, and links their watches to it.
-func attachSQL(cond func(x string) string) string {
+func attachSQL(tc trackCopy, cond func(x string) string) string {
 	owner := func(x string) string { return ownerSQL(x+".provider", x+".manga_id") }
 	return `INSERT INTO reads (user, library_manga, ` + readColumns + `)
 	SELECT * FROM (SELECT x.user, ` + owner("x") + ` AS lm, ` + prefixed("x.", readColumns) + ` FROM reads x
@@ -89,10 +100,10 @@ INSERT INTO reader_positions (user, library_manga, ` + positionColumns + `)
 		WHERE x.library_manga IS NULL AND ` + cond("x") + `) WHERE lm IS NOT NULL
 	` + onLibraryPosition + ` DO UPDATE SET ` + positionMerge + `;
 DELETE FROM reader_positions AS x WHERE x.library_manga IS NULL AND ` + cond("x") + ` AND ` + owner("x") + ` IS NOT NULL;
-INSERT INTO tracking (user, manga, source, started, progress, pending, updated)
-	SELECT * FROM (SELECT x.user, ` + owner("x") + ` AS lm, x.source, x.started, x.progress, x.pending, x.updated FROM tracking_sources x
+INSERT INTO tracking (user, manga, ` + tc.cols + `)
+	SELECT * FROM (SELECT x.user, ` + owner("x") + ` AS lm, ` + prefixed("x.", tc.cols) + ` FROM tracking_sources x
 		WHERE ` + cond("x") + `) WHERE lm IS NOT NULL
-	ON CONFLICT (user, manga, source) DO UPDATE SET ` + trackingMerge + `;
+	ON CONFLICT (user, manga, source) DO UPDATE SET ` + tc.merge + `;
 DELETE FROM tracking_sources AS x WHERE ` + cond("x") + ` AND ` + owner("x") + ` IS NOT NULL;
 UPDATE watches AS x SET library_manga = ` + owner("x") + ` WHERE ` + cond("x") + ` AND ` + owner("x") + ` IS NOT NULL
 	AND x.library_manga IS NOT ` + owner("x") + `;`
@@ -107,12 +118,14 @@ func prefixed(prefix, columns string) string {
 }
 
 // attachNew is attachSQL in a trigger: the provider manga of the row (NEW).
-var attachNew = attachSQL(func(x string) string {
-	return x + ".provider = NEW.provider AND " + x + ".manga_id = NEW.manga_id"
-})
+func attachNew(tc trackCopy) string {
+	return attachSQL(tc, func(x string) string {
+		return x + ".provider = NEW.provider AND " + x + ".manga_id = NEW.manga_id"
+	})
+}
 
 // attachAll is attachSQL over every provider manga.
-var attachAll = attachSQL(func(string) string { return "1" })
+func attachAll(tc trackCopy) string { return attachSQL(tc, func(string) string { return "1" }) }
 
 // moveManga moves what library manga from has (reads, positions, tracking) to library
 // manga to, merged with what to has.
@@ -124,8 +137,8 @@ func moveManga(tx *sql.Tx, from, to int64) error {
 		`INSERT INTO reader_positions (user, library_manga, ` + positionColumns + `) SELECT user, ?2, ` + positionColumns + ` FROM reader_positions WHERE library_manga = ?1
 	` + onLibraryPosition + ` DO UPDATE SET ` + positionMerge,
 		`DELETE FROM reader_positions WHERE library_manga = ?1`,
-		`INSERT INTO tracking (user, manga, source, started, progress, pending, updated) SELECT user, ?2, source, started, progress, pending, updated FROM tracking WHERE manga = ?1
-	ON CONFLICT (user, manga, source) DO UPDATE SET ` + trackingMerge,
+		`INSERT INTO tracking (user, manga, ` + trackCopyNow.cols + `) SELECT user, ?2, ` + trackCopyNow.cols + ` FROM tracking WHERE manga = ?1
+	ON CONFLICT (user, manga, source) DO UPDATE SET ` + trackCopyNow.merge,
 		`DELETE FROM tracking WHERE manga = ?1`,
 	} {
 		if _, err := tx.Exec(stmt, from, to); err != nil {
@@ -138,22 +151,24 @@ func moveManga(tx *sql.Tx, from, to int64) error {
 // identityTriggers keep the history attached: a provider manga joining the library (a
 // source, a download) brings what it had; a library manga forgotten leaves its reads to
 // the provider mangas they're from, its tracking to its current source.
-var identityTriggers = `DROP TRIGGER IF EXISTS tracking_sources_join;
+func identityTriggers(tc trackCopy) string {
+	return `DROP TRIGGER IF EXISTS tracking_sources_join;
 DROP TRIGGER IF EXISTS tracking_sources_rejoin;
-CREATE TRIGGER attach_source AFTER INSERT ON library_sources BEGIN ` + attachNew + ` END;
-CREATE TRIGGER attach_source_update AFTER UPDATE OF provider, manga_id, manga ON library_sources BEGIN ` + attachNew + ` END;
-CREATE TRIGGER attach_download AFTER INSERT ON downloads WHEN NEW.provider != '' AND NEW.manga_id != '' BEGIN ` + attachNew + ` END;
-CREATE TRIGGER attach_download_update AFTER UPDATE OF provider, manga_id ON downloads WHEN NEW.provider != '' AND NEW.manga_id != '' BEGIN ` + attachNew + ` END;
+CREATE TRIGGER attach_source AFTER INSERT ON library_sources BEGIN ` + attachNew(tc) + ` END;
+CREATE TRIGGER attach_source_update AFTER UPDATE OF provider, manga_id, manga ON library_sources BEGIN ` + attachNew(tc) + ` END;
+CREATE TRIGGER attach_download AFTER INSERT ON downloads WHEN NEW.provider != '' AND NEW.manga_id != '' BEGIN ` + attachNew(tc) + ` END;
+CREATE TRIGGER attach_download_update AFTER UPDATE OF provider, manga_id ON downloads WHEN NEW.provider != '' AND NEW.manga_id != '' BEGIN ` + attachNew(tc) + ` END;
 CREATE TRIGGER detach_manga BEFORE DELETE ON library_mangas BEGIN
 INSERT INTO reads (user, library_manga, ` + readColumns + `) SELECT user, NULL, ` + readColumns + ` FROM reads
 	WHERE library_manga = OLD.id AND provider != '' AND manga_id != '' ` + onProviderRead + ` DO UPDATE SET ` + readMerge + `;
 DELETE FROM reads WHERE library_manga = OLD.id;
-INSERT INTO tracking_sources (user, provider, manga_id, source, started, progress, pending, updated)
-	SELECT t.user, s.provider, s.manga_id, t.source, t.started, t.progress, t.pending, t.updated FROM tracking t
+INSERT INTO tracking_sources (user, provider, manga_id, ` + tc.cols + `)
+	SELECT t.user, s.provider, s.manga_id, ` + prefixed("t.", tc.cols) + ` FROM tracking t
 	JOIN (SELECT s.provider, s.manga_id FROM library_sources s WHERE s.manga = OLD.id ORDER BY ` + currentFirst + ` LIMIT 1) s
 	WHERE t.manga = OLD.id
-	ON CONFLICT (user, provider, manga_id, source) DO UPDATE SET ` + trackingMerge + `;
+	ON CONFLICT (user, provider, manga_id, source) DO UPDATE SET ` + tc.merge + `;
 END`
+}
 
 // sourcesChanged keeps a library manga (0: every one) whole after its sources changed: its
 // downloads get a provider manga (fillOrigins), its own metadata ids the ones its sources

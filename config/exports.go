@@ -34,27 +34,12 @@ func DownloadOptions() libmangal.DownloadOptions {
 	return o
 }
 
-func ReadOptions() libmangal.ReadOptions {
-	o := libmangal.DefaultReadOptions()
-	o.SaveAnilist = Read.History.Anilist.Get()
-	// without the provider libmangal would fail the sync
-	o.SaveKitsu = Read.History.Kitsu.Get() && Metadata.Kitsu.Enabled.Get()
-	// MyAnimeList needs its saved API client too, see client.TrackerEnabled
-	o.SaveMyAnimeList = Read.History.MyAnimeList.Get() && Metadata.MyAnimeList.Enabled.Get()
-	return o
-}
-
-// Incognito is a run that records no read history and syncs no progress (--incognito).
+// Incognito is a run that records no read history and syncs no progress (--incognito):
+// every user's read.history settings read as off.
 var Incognito bool
 
-// SetIncognito makes this run incognito: the read.history keys off for the run, not saved.
+// SetIncognito makes this run incognito, nothing saved.
 func SetIncognito() error {
 	Incognito = true
-	h := Read.History
-	for _, e := range []*entry[bool, bool]{h.Local, h.Anilist, h.Kitsu, h.MyAnimeList, h.AnilistOnDownload} {
-		if err := e.Set(false); err != nil {
-			return err
-		}
-	}
 	return nil
 }

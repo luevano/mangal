@@ -74,6 +74,9 @@ func completionConfigKeys(_ *cobra.Command, args []string, toComplete string) ([
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 	keys := config.Keys()
+	for _, s := range config.UserSettings {
+		keys = append(keys, s.Key)
+	}
 
 	filtered := lo.Filter(keys, func(key string, _ int) bool {
 		return strings.HasPrefix(key, toComplete)

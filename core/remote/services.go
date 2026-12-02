@@ -300,6 +300,15 @@ func (cf remoteConfig) Get(ctx context.Context, key string) (core.ConfigEntry, e
 }
 
 func (cf remoteConfig) Set(ctx context.Context, key string, value any) (core.ConfigEntry, error) {
+	if _, ok := config.UserSettingOf(key); ok {
+		// the login's own, not the server's
+		r, err := cf.c.API.SetMySettingWithResponse(ctx, key, apiv1.ConfigSetRequest{Value: value})
+		if err != nil {
+			return core.ConfigEntry{}, fmt.Errorf("mangal serve: %w", err)
+		}
+		e, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+		return configOf(e), err
+	}
 	r, err := cf.c.API.SetConfigWithResponse(ctx, key, apiv1.ConfigSetRequest{Value: value})
 	if err != nil {
 		return core.ConfigEntry{}, fmt.Errorf("mangal serve: %w", err)

@@ -100,7 +100,9 @@ func TestSeedTracking(t *testing.T) {
 	}
 
 	// MyAnimeList is on but nothing has its id; Kitsu is off
-	n, err := st.SeedTracking([]metadata.IDCode{metadata.IDCodeAnilist, metadata.IDCodeMyAnimeList})
+	n, err := st.SeedTracking(func(string) []metadata.IDCode {
+		return []metadata.IDCode{metadata.IDCodeAnilist, metadata.IDCodeMyAnimeList}
+	})
 	if err != nil || n != 1 {
 		t.Fatalf("seeded %d, %v", n, err)
 	}
@@ -126,7 +128,7 @@ func TestSeedTracking(t *testing.T) {
 	if err := st.Tracking().Of("david").Remove(TrackKey{Manga: berserk.ID}, metadata.IDCodeAnilist); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := st.SeedTracking([]metadata.IDCode{metadata.IDCodeAnilist}); err != nil || n != 0 {
+	if n, err := st.SeedTracking(func(string) []metadata.IDCode { return []metadata.IDCode{metadata.IDCodeAnilist} }); err != nil || n != 0 {
 		t.Errorf("seeded again %d, %v", n, err)
 	}
 }

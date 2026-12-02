@@ -339,16 +339,7 @@ var CLI = configCLI{
 }
 
 var Read = configRead{
-	Format: enumEntry("read.format", libmangal.FormatPDF, "Format to read chapters in.", libmangal.FormatString, libmangal.FormatStrings()),
-	History: configReadHistory{
-		Anilist: boolEntry("read.history.anilist", true, "Sync to Anilist reading history if logged in."),
-		Local:   boolEntry("read.history.local", true, "Save to local history."),
-		Kitsu:   boolEntry("read.history.kitsu", false, "Sync to Kitsu reading history if logged in."),
-		MyAnimeList: boolEntry("read.history.myanimelist", false,
-			"Sync to MyAnimeList reading history if logged in (mangal myanimelist)."),
-		AnilistOnDownload: boolEntry("read.history.anilist_on_download", false,
-			"Set the Anilist reading progress when chapters are downloaded too, as if read (if logged in; never lowers it)."),
-	},
+	Format:         enumEntry("read.format", libmangal.FormatPDF, "Format to read chapters in.", libmangal.FormatString, libmangal.FormatStrings()),
 	DownloadOnRead: boolEntry("read.download_on_read", false, "Download chapter to the configured directory when opening for reading."),
 }
 

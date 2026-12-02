@@ -238,7 +238,7 @@ var configGetCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if onServer {
+		if _, user := config.UserSettingOf(args[0]); onServer || user {
 			e, err := cfg.Get(ctxOf(cmd), args[0])
 			if err != nil {
 				return err
@@ -269,7 +269,8 @@ var configSetCmd = &cobra.Command{
 	Long: `Set the value of the config key where it's stored: the config file (created if there's
 none; only that key changes, the rest of the file, comments and order, stays as it is) or
 the data database (the settings that are the same for every mangal using it, and the
-providers' settings, providers.<id>.<key>).`,
+providers' settings, providers.<id>.<key>). A user setting (read.history.*) is yours: it
+changes only your user's (auth.user, or your login on a server).`,
 	Args:              cobra.ExactArgs(2),
 	ValidArgsFunction: completionConfigKeys,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -309,8 +310,11 @@ func restartNotice(cmd *cobra.Command, key string) {
 }
 
 func storedText(stored string) string {
-	if stored == string(config.StoredDB) {
+	switch stored {
+	case string(config.StoredDB):
 		return "in the database (shared by every mangal using it)"
+	case config.StoredUser:
+		return "in the database, yours (each user has their own)"
 	}
 	return "in mangal.toml (this machine)"
 }
@@ -327,6 +331,8 @@ func sourceText(src config.Source) string {
 		return "mangal.toml"
 	case "db":
 		return "the database"
+	case config.StoredUser:
+		return "your setting"
 	}
 	return "the default"
 }

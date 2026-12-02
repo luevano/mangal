@@ -262,7 +262,8 @@ type ClientInterface interface {
 	//
 	// `applies` says when the server uses it: now, reload (the providers load again)
 	// or restart (then the status's restart_needed lists it until serve restarts).
-	// Secret keys aren't set over HTTP (403). Every key is a server-wide setting:
+	// Secret keys aren't set over HTTP (403). A user setting (stored user) is the admin's
+	// own (PUT /v1/me/settings/{key}).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -273,7 +274,8 @@ type ClientInterface interface {
 	//
 	// `applies` says when the server uses it: now, reload (the providers load again)
 	// or restart (then the status's restart_needed lists it until serve restarts).
-	// Secret keys aren't set over HTTP (403). Every key is a server-wide setting:
+	// Secret keys aren't set over HTTP (403). A user setting (stored user) is the admin's
+	// own (PUT /v1/me/settings/{key}).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -685,7 +687,7 @@ type ClientInterface interface {
 
 	// ListLibraryTracking Your tracking of a library manga
 	//
-	// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
+	// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
 	//
 	// Corresponds with GET /v1/library/mangas/{id}/tracking (the `ListLibraryTracking` operationId).
 	ListLibraryTracking(ctx context.Context, id IDParam, params *ListLibraryTrackingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -704,7 +706,7 @@ type ClientInterface interface {
 
 	// SetLibraryTrackingWithBody Track a library manga on a tracker, or change it
 	//
-	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link, or your own: id). Saved even when the sync fails (error).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -713,7 +715,7 @@ type ClientInterface interface {
 
 	// SetLibraryTracking Track a library manga on a tracker, or change it
 	//
-	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link, or your own: id). Saved even when the sync fails (error).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -961,6 +963,26 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 	LogoutMyAccount(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMySettingWithBody Set one of your own settings
+	//
+	// A user setting (stored user in GET /v1/config, read.history.*): each user has their
+	// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/settings/{key} (the `SetMySetting` operationId).
+	SetMySettingWithBody(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMySetting Set one of your own settings
+	//
+	// A user setting (stored user in GET /v1/config, read.history.*): each user has their
+	// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/settings/{key} (the `SetMySetting` operationId).
+	SetMySetting(ctx context.Context, key string, body SetMySettingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoveMyToken Remove the API token the request is made with
 	//
@@ -1228,8 +1250,8 @@ type ClientInterface interface {
 
 	// RecordReadWithBody Record a chapter read in the web reader
 	//
-	// Records it in the read history (read.history.local) and sets the reading progress
-	// on AniList, Kitsu and MyAnimeList (read.history.*, logged in; the manga's bindings,
+	// Records it in the read history (your read.history.local) and sets the reading progress
+	// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
 	// else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 	//
 	// Takes any type of body and a specified content type.
@@ -1239,8 +1261,8 @@ type ClientInterface interface {
 
 	// RecordRead Record a chapter read in the web reader
 	//
-	// Records it in the read history (read.history.local) and sets the reading progress
-	// on AniList, Kitsu and MyAnimeList (read.history.*, logged in; the manga's bindings,
+	// Records it in the read history (your read.history.local) and sets the reading progress
+	// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
 	// else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 	//
 	// Takes a body of the `application/json` content type.
@@ -1839,7 +1861,8 @@ func (c *Client) UndoConfigChange(ctx context.Context, id int64, reqEditors ...R
 //
 // `applies` says when the server uses it: now, reload (the providers load again)
 // or restart (then the status's restart_needed lists it until serve restarts).
-// Secret keys aren't set over HTTP (403). Every key is a server-wide setting:
+// Secret keys aren't set over HTTP (403). A user setting (stored user) is the admin's
+// own (PUT /v1/me/settings/{key}).
 //
 // Takes any type of body and a specified content type.
 //
@@ -1860,7 +1883,8 @@ func (c *Client) SetConfigWithBody(ctx context.Context, key string, contentType 
 //
 // `applies` says when the server uses it: now, reload (the providers load again)
 // or restart (then the status's restart_needed lists it until serve restarts).
-// Secret keys aren't set over HTTP (403). Every key is a server-wide setting:
+// Secret keys aren't set over HTTP (403). A user setting (stored user) is the admin's
+// own (PUT /v1/me/settings/{key}).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2852,7 +2876,7 @@ func (c *Client) GetLibrarySourceURL(ctx context.Context, id IDParam, params *Ge
 
 // ListLibraryTracking Your tracking of a library manga
 //
-// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
+// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
 //
 // Corresponds with GET /v1/library/mangas/{id}/tracking (the `ListLibraryTracking` operationId).
 func (c *Client) ListLibraryTracking(ctx context.Context, id IDParam, params *ListLibraryTrackingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -2901,7 +2925,7 @@ func (c *Client) RemoveLibraryTracking(ctx context.Context, id IDParam, tracker 
 
 // SetLibraryTrackingWithBody Track a library manga on a tracker, or change it
 //
-// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link, or your own: id). Saved even when the sync fails (error).
 //
 // Takes any type of body and a specified content type.
 //
@@ -2920,7 +2944,7 @@ func (c *Client) SetLibraryTrackingWithBody(ctx context.Context, id IDParam, tra
 
 // SetLibraryTracking Track a library manga on a tracker, or change it
 //
-// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link, or your own: id). Saved even when the sync fails (error).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3489,6 +3513,46 @@ func (c *Client) LoginMyAccount(ctx context.Context, source LoginMyAccountParams
 // Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 func (c *Client) LogoutMyAccount(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLogoutMyAccountRequest(c.Server, source)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMySettingWithBody Set one of your own settings
+//
+// A user setting (stored user in GET /v1/config, read.history.*): each user has their
+// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/settings/{key} (the `SetMySetting` operationId).
+func (c *Client) SetMySettingWithBody(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMySettingRequestWithBody(c.Server, key, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMySetting Set one of your own settings
+//
+// A user setting (stored user in GET /v1/config, read.history.*): each user has their
+// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/settings/{key} (the `SetMySetting` operationId).
+func (c *Client) SetMySetting(ctx context.Context, key string, body SetMySettingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMySettingRequest(c.Server, key, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4135,8 +4199,8 @@ func (c *Client) PutReaderPosition(ctx context.Context, body PutReaderPositionJS
 
 // RecordReadWithBody Record a chapter read in the web reader
 //
-// Records it in the read history (read.history.local) and sets the reading progress
-// on AniList, Kitsu and MyAnimeList (read.history.*, logged in; the manga's bindings,
+// Records it in the read history (your read.history.local) and sets the reading progress
+// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
 // else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 //
 // Takes any type of body and a specified content type.
@@ -4156,8 +4220,8 @@ func (c *Client) RecordReadWithBody(ctx context.Context, contentType string, bod
 
 // RecordRead Record a chapter read in the web reader
 //
-// Records it in the read history (read.history.local) and sets the reading progress
-// on AniList, Kitsu and MyAnimeList (read.history.*, logged in; the manga's bindings,
+// Records it in the read history (your read.history.local) and sets the reading progress
+// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
 // else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 //
 // Takes a body of the `application/json` content type.
@@ -8972,6 +9036,53 @@ func NewLogoutMyAccountRequest(server string, source LogoutMyAccountParamsSource
 	return req, nil
 }
 
+// NewSetMySettingRequest calls the generic SetMySetting builder with application/json body
+func NewSetMySettingRequest(server string, key string, body SetMySettingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetMySettingRequestWithBody(server, key, "application/json", bodyReader)
+}
+
+// NewSetMySettingRequestWithBody constructs an http.Request for the SetMySetting method, with any body, and a specified content type
+func NewSetMySettingRequestWithBody(server string, key string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "key", key, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/settings/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRemoveMyTokenRequest constructs an http.Request for the RemoveMyToken method
 func NewRemoveMyTokenRequest(server string) (*http.Request, error) {
 	var err error
@@ -11662,7 +11773,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// `applies` says when the server uses it: now, reload (the providers load again)
 	// or restart (then the status's restart_needed lists it until serve restarts).
-	// Secret keys aren't set over HTTP (403). Every key is a server-wide setting:
+	// Secret keys aren't set over HTTP (403). A user setting (stored user) is the admin's
+	// own (PUT /v1/me/settings/{key}).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -11673,7 +11785,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// `applies` says when the server uses it: now, reload (the providers load again)
 	// or restart (then the status's restart_needed lists it until serve restarts).
-	// Secret keys aren't set over HTTP (403). Every key is a server-wide setting:
+	// Secret keys aren't set over HTTP (403). A user setting (stored user) is the admin's
+	// own (PUT /v1/me/settings/{key}).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -12143,7 +12256,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListLibraryTrackingWithResponse Your tracking of a library manga
 	//
-	// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
+	// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -12168,7 +12281,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetLibraryTrackingWithBodyWithResponse Track a library manga on a tracker, or change it
 	//
-	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link, or your own: id). Saved even when the sync fails (error).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -12177,7 +12290,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetLibraryTrackingWithResponse Track a library manga on a tracker, or change it
 	//
-	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+	// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link, or your own: id). Saved even when the sync fails (error).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -12441,6 +12554,26 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 	LogoutMyAccountWithResponse(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*LogoutMyAccountResponse, error)
+
+	// SetMySettingWithBodyWithResponse Set one of your own settings
+	//
+	// A user setting (stored user in GET /v1/config, read.history.*): each user has their
+	// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/settings/{key} (the `SetMySetting` operationId).
+	SetMySettingWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMySettingResponse, error)
+
+	// SetMySettingWithResponse Set one of your own settings
+	//
+	// A user setting (stored user in GET /v1/config, read.history.*): each user has their
+	// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/settings/{key} (the `SetMySetting` operationId).
+	SetMySettingWithResponse(ctx context.Context, key string, body SetMySettingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMySettingResponse, error)
 
 	// RemoveMyTokenWithResponse Remove the API token the request is made with
 	//
@@ -12754,8 +12887,8 @@ type ClientWithResponsesInterface interface {
 
 	// RecordReadWithBodyWithResponse Record a chapter read in the web reader
 	//
-	// Records it in the read history (read.history.local) and sets the reading progress
-	// on AniList, Kitsu and MyAnimeList (read.history.*, logged in; the manga's bindings,
+	// Records it in the read history (your read.history.local) and sets the reading progress
+	// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
 	// else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -12765,8 +12898,8 @@ type ClientWithResponsesInterface interface {
 
 	// RecordReadWithResponse Record a chapter read in the web reader
 	//
-	// Records it in the read history (read.history.local) and sets the reading progress
-	// on AniList, Kitsu and MyAnimeList (read.history.*, logged in; the manga's bindings,
+	// Records it in the read history (your read.history.local) and sets the reading progress
+	// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
 	// else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -17010,6 +17143,54 @@ func (r LogoutMyAccountResponse) ContentType() string {
 	return ""
 }
 
+type SetMySettingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConfigEntry
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetMySettingResponse) GetJSON200() *ConfigEntry {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetMySettingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetMySettingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetMySettingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetMySettingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetMySettingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RemoveMyTokenResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -19809,7 +19990,8 @@ func (c *ClientWithResponses) UndoConfigChangeWithResponse(ctx context.Context, 
 //
 // `applies` says when the server uses it: now, reload (the providers load again)
 // or restart (then the status's restart_needed lists it until serve restarts).
-// Secret keys aren't set over HTTP (403). Every key is a server-wide setting:
+// Secret keys aren't set over HTTP (403). A user setting (stored user) is the admin's
+// own (PUT /v1/me/settings/{key}).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -19826,7 +20008,8 @@ func (c *ClientWithResponses) SetConfigWithBodyWithResponse(ctx context.Context,
 //
 // `applies` says when the server uses it: now, reload (the providers load again)
 // or restart (then the status's restart_needed lists it until serve restarts).
-// Secret keys aren't set over HTTP (403). Every key is a server-wide setting:
+// Secret keys aren't set over HTTP (403). A user setting (stored user) is the admin's
+// own (PUT /v1/me/settings/{key}).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -20644,7 +20827,7 @@ func (c *ClientWithResponses) GetLibrarySourceURLWithResponse(ctx context.Contex
 
 // ListLibraryTrackingWithResponse Your tracking of a library manga
 //
-// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
+// One per tracker (AniList, Kitsu, MyAnimeList): whether you track it there, the start date, the chapters read and the read history's suggestion. Your reads of a manga sync only to the trackers it's tracked on (your read.history.* on), nothing is sent for the others; a row waits (pending) until the tracker has it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -20687,7 +20870,7 @@ func (c *ClientWithResponses) RemoveLibraryTrackingWithResponse(ctx context.Cont
 
 // SetLibraryTrackingWithBodyWithResponse Track a library manga on a tracker, or change it
 //
-// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link, or your own: id). Saved even when the sync fails (error).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -20702,7 +20885,7 @@ func (c *ClientWithResponses) SetLibraryTrackingWithBodyWithResponse(ctx context
 
 // SetLibraryTrackingWithResponse Track a library manga on a tracker, or change it
 //
-// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link). Saved even when the sync fails (error).
+// The values given are set exactly on the tracker (lower ones too); tracked anew without them, the chapters read are the read history's suggestion, synced as a read (never lowering the tracker's). The manga needs an id there (a binding or a link, or your own: id). Saved even when the sync fails (error).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21163,6 +21346,38 @@ func (c *ClientWithResponses) LogoutMyAccountWithResponse(ctx context.Context, s
 		return nil, err
 	}
 	return ParseLogoutMyAccountResponse(rsp)
+}
+
+// SetMySettingWithBodyWithResponse Set one of your own settings
+//
+// A user setting (stored user in GET /v1/config, read.history.*): each user has their
+// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/settings/{key} (the `SetMySetting` operationId).
+func (c *ClientWithResponses) SetMySettingWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMySettingResponse, error) {
+	rsp, err := c.SetMySettingWithBody(ctx, key, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMySettingResponse(rsp)
+}
+
+// SetMySettingWithResponse Set one of your own settings
+//
+// A user setting (stored user in GET /v1/config, read.history.*): each user has their
+// own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/settings/{key} (the `SetMySetting` operationId).
+func (c *ClientWithResponses) SetMySettingWithResponse(ctx context.Context, key string, body SetMySettingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMySettingResponse, error) {
+	rsp, err := c.SetMySetting(ctx, key, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMySettingResponse(rsp)
 }
 
 // RemoveMyTokenWithResponse Remove the API token the request is made with
@@ -21699,8 +21914,8 @@ func (c *ClientWithResponses) PutReaderPositionWithResponse(ctx context.Context,
 
 // RecordReadWithBodyWithResponse Record a chapter read in the web reader
 //
-// Records it in the read history (read.history.local) and sets the reading progress
-// on AniList, Kitsu and MyAnimeList (read.history.*, logged in; the manga's bindings,
+// Records it in the read history (your read.history.local) and sets the reading progress
+// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
 // else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -21716,8 +21931,8 @@ func (c *ClientWithResponses) RecordReadWithBodyWithResponse(ctx context.Context
 
 // RecordReadWithResponse Record a chapter read in the web reader
 //
-// Records it in the read history (read.history.local) and sets the reading progress
-// on AniList, Kitsu and MyAnimeList (read.history.*, logged in; the manga's bindings,
+// Records it in the read history (your read.history.local) and sets the reading progress
+// on AniList, Kitsu and MyAnimeList (your read.history.*, logged in; the manga's bindings,
 // else the library manga's ids), like the TUI's read. The reader skips it in incognito.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -24912,6 +25127,39 @@ func ParseLogoutMyAccountResponse(rsp *http.Response) (*LogoutMyAccountResponse,
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetMySettingResponse parses an HTTP response from a SetMySettingWithResponse call
+func ParseSetMySettingResponse(rsp *http.Response) (*SetMySettingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetMySettingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConfigEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
