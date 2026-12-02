@@ -128,4 +128,55 @@ describe('TrackingPanel', () => {
     expect(posts).toEqual([{ url: 'http://localhost/api/v1/history/mark', body: { library_manga: 4, chapters: '-14', unread: false, sync: false } }])
     expect(w.emitted('marked')).toHaveLength(1)
   })
+
+  it('your own id: picked from the search, or typed without browse; back to the manga\'s', async () => {
+    setActivePinia(createPinia())
+    const puts: { url: string; body: unknown }[] = []
+    vi.stubGlobal('fetch', async (input: Request) => {
+      if (input.method === 'PUT') {
+        puts.push({ url: input.url, body: await input.json() })
+        return Response.json({ tracker: 'myanimelist', name: 'MyAnimeList', enabled: true, own_id: '55', tracked: true, progress: 3, suggestion: 3, synced: true })
+      }
+      if (input.url.includes('/v1/metadata/sources')) return Response.json([{ code: 'mal', name: 'MyAnimeList', enabled: true }])
+      if (input.url.includes('/search')) return Response.json([{ id: '55', title: 'Berserk', url: 'https://myanimelist.net/manga/55', score: 1 }])
+      return Response.json([
+        { tracker: 'anilist', name: 'AniList', enabled: true, id: '19', own_id: '20', tracked: true, progress: 3, suggestion: 3 },
+        { tracker: 'myanimelist', name: 'MyAnimeList', enabled: false, tracked: false, progress: 0, suggestion: 3 }
+      ])
+    })
+    const NativeRequest = globalThis.Request
+    vi.stubGlobal(
+      'Request',
+      class extends NativeRequest {
+        constructor(input: RequestInfo | URL, init?: RequestInit) {
+          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        }
+      }
+    )
+    vi.resetModules()
+    const { useStatus } = await import('@/stores/status')
+    useStatus().me = { name: 'ana', kind: 'user', scopes: ['read', 'progress', 'browse'], admin: false, hide_unavailable: true }
+    const { default: TrackingPanel } = await import('../TrackingPanel.vue')
+    const w = mount(TrackingPanel, { props: { manga: 4, title: 'Berserk' } })
+    await flushPromises()
+    expect(w.find('[data-test=tracking-anilist] [data-test=tracking-own-id]').text()).toBe('your id 20')
+    expect(w.find('[data-test=tracking-myanimelist]').text()).toContain('off (your read.history.myanimelist)')
+    // MyAnimeList has no id: picked from its search
+    expect((w.find('#track-myanimelist').element as HTMLInputElement).disabled).toBe(true)
+    await w.find('[data-test=tracking-myanimelist] [data-test=tracking-pick-id]').trigger('click')
+    await flushPromises()
+    await w.find('[data-test=metadata-pick]').trigger('click')
+    await flushPromises()
+    expect(puts[0]).toEqual({ url: 'http://localhost/api/v1/library/mangas/4/tracking/myanimelist', body: { id: '55' } })
+    // AniList back to the manga's
+    await w.find('[data-test=tracking-anilist] [data-test=tracking-manga-id]').trigger('click')
+    await flushPromises()
+    expect(puts[1]).toEqual({ url: 'http://localhost/api/v1/library/mangas/4/tracking/anilist', body: { id: '' } })
+    // without browse the id is typed
+    useStatus().me = { name: 'ana', kind: 'user', scopes: ['read', 'progress'], admin: false, hide_unavailable: true }
+    vi.stubGlobal('prompt', () => ' 77 ')
+    await w.find('[data-test=tracking-anilist] [data-test=tracking-pick-id]').trigger('click')
+    await flushPromises()
+    expect(puts[2]!.body).toEqual({ id: '77' })
+  })
 })

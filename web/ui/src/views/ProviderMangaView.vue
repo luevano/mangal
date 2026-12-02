@@ -240,7 +240,7 @@ function unbind(b: Binding) {
         <template v-if="st.allows('GET /v1/providers/{provider}/tracking')">
           <h6 class="mt-3">Tracking</h6>
           <!-- the ids come from the bindings: a new one reloads it -->
-          <TrackingPanel :key="pm.data.value.bindings.map((b) => b.source + b.id).join() + trackingKey" :provider="provider" :manga-id="mangaID" @marked="chapters.load()" />
+          <TrackingPanel :key="pm.data.value.bindings.map((b) => b.source + b.id).join() + trackingKey" :provider="provider" :manga-id="mangaID" :title="pm.data.value.manga.title" @marked="chapters.load()" />
         </template>
       </div>
     </div>

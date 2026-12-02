@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
-import type { Tracking } from '@/api/schemas'
+import type { MetadataResult, Tracking } from '@/api/schemas'
+import MetadataPicker from '@/components/MetadataPicker.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
@@ -12,8 +13,9 @@ import { useStatus } from '@/stores/status'
 // a manga's tracking: per tracker on/off, the start date and the chapters read (the read
 // history's suggestion when it's not tracked yet); reads sync only where it's on. A library
 // manga (manga), or a provider's manga (provider, mangaId): its library manga's when the
-// library has it, else its own until it joins the library.
-const props = defineProps<{ manga?: number; provider?: string; mangaId?: string }>()
+// library has it, else its own until it joins the library. Your tracking can use your own id
+// of the manga on a tracker (searched for title), instead of the manga's.
+const props = defineProps<{ manga?: number; provider?: string; mangaId?: string; title?: string }>()
 // marked: chapters were marked read here (the tracker's count applied)
 const emit = defineEmits<{ marked: [] }>()
 const st = useStatus()
@@ -99,6 +101,36 @@ async function markAhead(t: Tracking) {
   }
 }
 
+// pickFor is the tracker whose id is being searched
+const pickFor = ref<Tracking>()
+const canSearch = computed(() => st.allows('GET /v1/metadata/{source}/search'))
+
+// setID makes id your own id there ('' or the manga's: the manga's again), tracking it
+async function setID(t: Tracking, id: string) {
+  pickFor.value = undefined
+  const body = { id: id === t.id ? '' : id }
+  const provider = { path: { provider: props.provider!, tracker: t.tracker }, query: { manga_id: props.mangaId! } }
+  const library = { path: { id: props.manga!, tracker: t.tracker } }
+  await action.run(
+    () =>
+      byProvider.value
+        ? ok(client.PUT('/v1/providers/{provider}/tracking/{tracker}', { params: provider, body }))
+        : ok(client.PUT('/v1/library/mangas/{id}/tracking/{tracker}', { params: library, body })),
+    (r) => (r.error ? `${r.name}: saved, not sent (${r.error})` : `${r.name}: ${r.own_id ? `your id ${r.own_id}` : `the manga's id ${r.id}`}${r.synced ? ', sent' : ''}`)
+  )
+  list.load()
+}
+const picked = (r: MetadataResult) => pickFor.value && setID(pickFor.value, r.id)
+// pickID searches the tracker, or without browse (the server won't ask the sites) takes the id typed
+function pickID(t: Tracking) {
+  if (canSearch.value) {
+    pickFor.value = t
+    return
+  }
+  const id = window.prompt(`Your ${t.name} id of it (the number in its ${t.name} address)`, t.own_id || t.id || '')?.trim()
+  if (id) setID(t, id)
+}
+
 async function sendNow() {
   await action.run(
     () =>
@@ -126,16 +158,23 @@ async function sendNow() {
       <li v-for="t in list.data.value" :key="t.tracker" class="list-group-item small" :data-test="`tracking-${t.tracker}`">
         <div v-if="form[t.tracker]" class="d-flex align-items-center gap-2">
           <div class="form-check form-switch mb-0 me-auto">
-            <input :id="`track-${t.tracker}`" v-model="form[t.tracker]!.on" class="form-check-input" type="checkbox" role="switch" :disabled="!t.id && !t.tracked" />
+            <input :id="`track-${t.tracker}`" v-model="form[t.tracker]!.on" class="form-check-input" type="checkbox" role="switch" :disabled="!t.id && !t.own_id && !t.tracked" />
             <label class="form-check-label" :for="`track-${t.tracker}`"><SiteIcon :source="codes[t.tracker]" /> {{ t.name }}</label>
           </div>
           <span v-if="t.pending" class="badge text-bg-warning" data-test="tracking-pending" title="The tracker doesn't have it yet: sent on the next read, login or Send now">pending</span>
           <button v-if="changed(t)" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="tracking-save" @click="save(t)">Save</button>
         </div>
         <div class="text-secondary">
-          <span v-if="!t.id">No id: {{ t.library_manga ? 'Links (or a binding)' : 'Bind' }} first</span>
+          <span v-if="t.own_id" data-test="tracking-own-id" title="your own id: only your tracking uses it">your id {{ t.own_id }}</span>
+          <span v-else-if="!t.id">No id: {{ t.library_manga ? 'Links (or a binding)' : 'Bind' }} first, or pick yours</span>
           <span v-else>id {{ t.id }}</span>
-          <span v-if="!t.enabled"> · off (read.history.{{ t.tracker }})</span>
+          <button class="btn btn-link btn-sm p-0 ms-1 align-baseline" :disabled="action.busy.value" data-test="tracking-pick-id" :title="`Your own id of it on ${t.name}: search it (or type the id)`" @click="pickID(t)">
+            {{ t.own_id || t.id ? 'change' : 'pick yours' }}
+          </button>
+          <button v-if="t.own_id && t.id" class="btn btn-link btn-sm p-0 ms-1 align-baseline" :disabled="action.busy.value" data-test="tracking-manga-id" :title="`Back to the manga's id ${t.id} (its link or binding)`" @click="setID(t, '')">
+            use the manga's ({{ t.id }})
+          </button>
+          <span v-if="!t.enabled"> · off (your read.history.{{ t.tracker }})</span>
           <span v-else-if="!t.account"> · not logged in (Accounts)</span>
           <span v-else> · as {{ t.account }}</span>
         </div>
@@ -163,5 +202,14 @@ async function sendNow() {
         </div>
       </li>
     </ul>
+    <MetadataPicker
+      :open="!!pickFor"
+      :title="`Your ${pickFor?.name ?? ''} id of ${title ?? 'the manga'}`"
+      :query="title"
+      :source="pickFor && codes[pickFor.tracker]"
+      :sources="pickFor && [codes[pickFor.tracker]!]"
+      @close="pickFor = undefined"
+      @pick="picked"
+    />
   </template>
 </template>

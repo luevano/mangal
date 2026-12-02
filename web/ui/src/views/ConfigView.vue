@@ -87,10 +87,12 @@ function text(e: ConfigEntry): string {
       : JSON.stringify(e.value)
 }
 
-// only an admin changes the settings, everyone else sees them read only
+// only an admin changes the settings, everyone else sees them read only; a user setting is
+// each user's own, changed by them
 const canSet = computed(() => st.allows('PUT /v1/config/{key}'))
+const canSetMine = computed(() => st.allows('PUT /v1/me/settings/{key}'))
 function editable(e: ConfigEntry): boolean {
-  return !e.secret && canSet.value
+  return !e.secret && (e.stored === 'user' ? canSetMine.value : canSet.value)
 }
 
 // an enum's value as listed (the file may have it in another case)
@@ -100,8 +102,10 @@ function enumValue(e: ConfigEntry): string {
 }
 
 function storedLabel(e: ConfigEntry): string {
-  return e.stored === 'db' ? 'database' : 'mangal.toml'
+  return e.stored === 'user' ? 'user' : e.stored === 'db' ? 'database' : 'mangal.toml'
 }
+
+const userTitle = 'a user setting: it applies to you only, each user has their own'
 
 function sourceLabel(e: ConfigEntry): string {
   switch (e.source.kind) {
@@ -112,6 +116,8 @@ function sourceLabel(e: ConfigEntry): string {
       return 'set for this run'
     case 'default':
       return 'default'
+    case 'user':
+      return 'yours'
   }
   return 'stored'
 }
@@ -134,8 +140,11 @@ async function save(e: ConfigEntry, value: unknown) {
     )
   )
     return
+  const params = { path: { key: e.key } }
   const r = await run(() =>
-    ok(client.PUT('/v1/config/{key}', { params: { path: { key: e.key } }, body: { value } }))
+    e.stored === 'user'
+      ? ok(client.PUT('/v1/me/settings/{key}', { params, body: { value } }))
+      : ok(client.PUT('/v1/config/{key}', { params, body: { value } }))
   )
   if (!r) return
   delete drafts[e.key]
@@ -187,7 +196,8 @@ async function undo(c: ConfigChange) {
     Every setting of the server: <b>mangal.toml</b> ones are this server's machine,
     <b>database</b> ones are shared by every mangal using its data. Secrets are masked and set from
     the accounts or <code>mangal config set</code>. Only an admin changes them and sees the paths,
-    network, security and log settings.
+    network, security and log settings. <b>user</b> ones are yours: they apply to you only, and you
+    change them.
   </p>
   <input
     v-model="filter"
@@ -281,9 +291,13 @@ async function undo(c: ConfigChange) {
           <td class="text-secondary">
             {{ e.description }}
             <div class="mt-1">
-              <span class="badge text-bg-light border me-1" title="where it's stored">{{
-                storedLabel(e)
-              }}</span>
+              <span
+                class="badge me-1"
+                :class="e.stored === 'user' ? 'text-bg-primary' : 'text-bg-light border'"
+                :title="e.stored === 'user' ? userTitle : `where it's stored`"
+                :data-test="`stored-${e.key}`"
+                >{{ storedLabel(e) }}</span
+              >
               <span
                 class="badge me-1"
                 :class="
@@ -307,7 +321,9 @@ async function undo(c: ConfigChange) {
               <button
                 v-if="
                   editable(e) &&
-                  (e.source.kind === 'file' || e.source.kind === 'db') &&
+                  (e.source.kind === 'file' ||
+                    e.source.kind === 'db' ||
+                    e.source.kind === 'user') &&
                   e.kind !== 'map' &&
                   e.kind !== 'list'
                 "

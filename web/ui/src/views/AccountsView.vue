@@ -149,7 +149,7 @@ const pasteHint: Record<string, string> = {
 <template>
   <section v-if="st.allows('GET /v1/me/accounts')" class="card mb-4" data-test="section-trackers">
     <h6 class="card-header mb-0">Your trackers</h6>
-    <p class="small text-secondary px-3 pt-2 mb-2">Your reads sync to your own accounts (read.history.anilist, .kitsu, .myanimelist say which).</p>
+    <p class="small text-secondary px-3 pt-2 mb-2">Your reads sync to your own accounts (your read.history.anilist, .kitsu, .myanimelist settings say which, on Config).</p>
     <LoadState class="mx-3" :loading="mine.loading.value && !mine.data.value" :error="mine.error.value" />
     <table v-if="mine.data.value?.length" class="table table-sm table-striped align-middle mb-0" data-test="my-accounts">
       <thead><tr><th>Tracker</th><th>Account</th><th class="d-none d-md-table-cell">Expires</th><th /></tr></thead>

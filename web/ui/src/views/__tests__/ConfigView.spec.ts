@@ -41,6 +41,17 @@ const entries: ConfigEntry[] = [
     source: { kind: 'db' },
     kind: 'string',
     provider: 'mango-mangaplus'
+  },
+  {
+    key: 'read.history.kitsu',
+    value: true,
+    default: true,
+    description: 'kitsu',
+    secret: false,
+    applies: 'now',
+    stored: 'user',
+    source: { kind: 'default' },
+    kind: 'bool'
   }
 ]
 const history: ConfigChange[] = [
@@ -169,6 +180,21 @@ describe('ConfigView', () => {
       expect(r.w.text()).not.toContain('reset to default')
       expect(r.w.find('[data-test=history] button').exists()).toBe(false)
     }
+  })
+
+  it('lets a reader change only their own user settings', async () => {
+    const { w, sent } = await render({ ...reader, scopes: ['read', 'progress'] })
+    const badge = w.find('[data-test="stored-read.history.kitsu"]')
+    expect(badge.text()).toBe('user')
+    expect(badge.attributes('title')).toContain('applies to you only')
+    expect(w.findAll('[data-test^="edit-"]').map((e) => e.attributes('data-test'))).toEqual([
+      'edit-read.history.kitsu'
+    ])
+    await w.find('[data-test="edit-read.history.kitsu"]').trigger('change')
+    await flushPromises()
+    const put = sent.find((s) => s.method === 'PUT')
+    expect(put?.url).toContain('/v1/me/settings/read.history.kitsu')
+    expect(put?.body).toEqual({ value: false })
   })
 
   it('undoes a change from the history', async () => {

@@ -170,6 +170,12 @@ func TestWebUI(t *testing.T) {
 	if n := len(page.MustElements("[data-test=tracking-there]")); n != 0 {
 		t.Errorf("%d trackers asked, nobody's logged in", n)
 	}
+	// your own id: picked from the tracker's search, then back to the manga's
+	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-pick-id]").MustClick()
+	step().MustElementR("[data-test=metadata-result]", "Berserk \\(1989\\)").MustElement("[data-test=metadata-pick]").MustClick()
+	step().MustElementR("[data-test=tracking-anilist] [data-test=tracking-own-id]", "your id 30002")
+	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-manga-id]").MustClick()
+	step().MustElementR("[data-test=tracking-anilist] div", "id 19")
 
 	// a provider's manga: chapter 1 ticked and marked read, continue at 2; both marked unread
 	step().MustElementR("[data-test=read-next]", "Continue: chapter 1")

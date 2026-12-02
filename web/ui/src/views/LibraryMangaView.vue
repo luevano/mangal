@@ -362,7 +362,7 @@ function watchSource(provider: string, mangaID: string) {
         </ul>
         <template v-if="st.allows('GET /v1/library/mangas/{id}/tracking')">
           <h6 class="mt-3">Tracking</h6>
-          <TrackingPanel :key="trackingKey" :manga="manga.id" @marked="chapters.load()" />
+          <TrackingPanel :key="trackingKey" :manga="manga.id" :title="manga.title" @marked="chapters.load()" />
         </template>
       </div>
     </div>
