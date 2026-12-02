@@ -112,7 +112,7 @@ function selectMissing() {
   const available = missing.filter((c) => !c.unavailable)
   selected.value = new Set(available.map(key))
   const skipped = missing.length - available.length
-  if (skipped) useToasts().push('info', `Selected ${available.length} chapters (${skipped} unavailable skipped)`)
+  if (skipped) useToasts().flash('info', `Selected ${available.length} chapters (${skipped} unavailable skipped)`)
 }
 
 // selectorRanges are the chapter selectors (from-to) of the runs of selected chapters, in

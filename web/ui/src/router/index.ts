@@ -20,6 +20,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/library/ops', name: 'ops', component: () => import('@/views/OpsView.vue') },
   { path: '/library/:id(\\d+)', name: 'library-manga', component: () => import('@/views/LibraryMangaView.vue') },
   { path: '/history', name: 'history', component: () => import('@/views/HistoryView.vue') },
+  { path: '/notifications', name: 'notifications', component: () => import('@/views/NotificationsView.vue') },
   { path: '/watches', name: 'watches', component: () => import('@/views/WatchesView.vue') },
   { path: '/watches/runs', name: 'runs', component: () => import('@/views/RunsView.vue') },
   { path: '/watches/runs/:id(\\d+)', name: 'run', component: () => import('@/views/RunView.vue') },

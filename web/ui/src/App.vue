@@ -12,6 +12,7 @@ import { useEvents } from '@/stores/events'
 import { useJobs } from '@/stores/jobs'
 import { useWatches } from '@/stores/watches'
 import { useChanges } from '@/stores/changes'
+import { useNotifications } from '@/stores/notifications'
 import { usePlan } from '@/stores/plan'
 
 const route = useRoute()
@@ -20,6 +21,7 @@ const st = useStatus()
 const events = useEvents()
 const jobs = useJobs()
 const watches = useWatches()
+const notifications = useNotifications()
 let timer: ReturnType<typeof setInterval> | undefined
 
 // a finished plan dialog doesn't follow to another page
@@ -44,6 +46,7 @@ async function startSession() {
     events.reconnect()
   }
   jobs.load()
+  notifications.count()
 }
 
 // the login ended (logged out, a new password): back to the login page
@@ -58,6 +61,7 @@ onMounted(async () => {
   jobs.listen()
   watches.listen()
   useChanges().listen()
+  notifications.listen()
   st.onLoginChange(startSession)
   await router.isReady()
   await startSession()

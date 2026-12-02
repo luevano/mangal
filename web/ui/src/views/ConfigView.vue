@@ -67,10 +67,10 @@ function shortKey(e: ConfigEntry, section: string): string {
 async function copyKey(key: string) {
   try {
     await navigator.clipboard.writeText(key)
-    toasts.push('success', `copied ${key}`)
+    toasts.flash('success', `copied ${key}`)
   } catch {
     // not over plain HTTP off localhost: the full key is the cell's title
-    toasts.push('warning', `couldn't copy: ${key}`)
+    toasts.flash('warning', `couldn't copy: ${key}`)
   }
 }
 
@@ -162,7 +162,7 @@ async function saveDraft(e: ConfigEntry) {
   try {
     value = parse(e, drafts[e.key] ?? '')
   } catch {
-    toasts.push('danger', `${e.key}: not a JSON object`)
+    toasts.flash('danger', `${e.key}: not a JSON object`)
     return
   }
   await save(e, value)

@@ -35,7 +35,8 @@ import (
 // TestWebUI drives the built web UI (npm run build, then go test -tags webui) in a
 // headless browser against a server on a fixture library: library → manga → reader
 // (paged, a page turned, webtoon), then a merge of the duplicates through the plan dialog
-// and its undo, the upgrade view (a manga's ranges and chapters, the export). It needs a Chromium (the system's or go-rod's downloaded one), else it's
+// and its undo, the upgrade view (a manga's ranges and chapters, the export), the
+// notifications. It needs a Chromium (the system's or go-rod's downloaded one), else it's
 // skipped; it never downloads one.
 func TestWebUI(t *testing.T) {
 	bin, ok := launcher.LookPath()
@@ -144,6 +145,15 @@ func TestWebUI(t *testing.T) {
 	if has, _, _ := page.Has("[data-test=read-next]"); has {
 		t.Error("every chapter read, still a Continue button")
 	}
+
+	// the toasts of the marks are notifications: the bell counts them, its page lists them,
+	// mark all read empties the count
+	step().MustElementR("[data-test=bell] [data-test=unread]", "^[1-9]")
+	step().MustElement("[data-test=bell]").MustClick()
+	step().MustElementR("[data-test=notification]", "Marked 1 chapter read")
+	step().MustElement("[data-test=mark-all-read]").MustClick()
+	step().MustWait(`() => !document.querySelector('[data-test=bell] [data-test=unread]')`)
+	page.MustNavigateBack()
 
 	// tracking: on for a library manga and for a provider's manga outside the library, pending
 	// while nobody's logged into the tracker
