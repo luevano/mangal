@@ -1,0 +1,59 @@
+<script setup lang="ts">
+import { computed, reactive, watch as whenChanged } from 'vue'
+import { change } from '@/api/changes'
+import FormModal from '@/components/FormModal.vue'
+import MultiSearch from '@/components/MultiSearch.vue'
+import { useStatus } from '@/stores/status'
+import { usePlan } from '@/stores/plan'
+
+// sets the site manga of a library manga's chapters from a provider (mangal library
+// origin): the paths, else those without a manga id. The manga is picked from a search of
+// that provider (the title, run when it opens) or typed as an id; the site can also be
+// asked for each chapter's (library ids), where it can tell.
+const props = defineProps<{ open: boolean; manga: number; title: string; provider: string; paths?: string[] }>()
+const emit = defineEmits<{ close: [] }>()
+const plan = usePlan()
+const st = useStatus()
+
+const form = reactive({ manga_id: '', picked: '' })
+whenChanged(
+  () => props.open,
+  () => Object.assign(form, { manga_id: '', picked: '' })
+)
+const what = computed(() => (props.paths?.length ? `${props.paths.length} chapter${props.paths.length === 1 ? '' : 's'}` : 'the chapters without a manga id'))
+
+function submit() {
+  const body: Record<string, unknown> = { provider: props.provider, manga_id: form.manga_id }
+  // a picked manga isn't asked of the site again
+  if (form.picked) body.title = form.picked
+  if (props.paths?.length) body.paths = props.paths
+  emit('close')
+  plan.open({ title: `Set the ${props.provider} manga of ${what.value} of ${props.title}`, verb: 'Set', run: change('POST', `/library/mangas/${props.manga}/origin`, body) })
+}
+
+function lookUp() {
+  emit('close')
+  plan.open({ title: `Look up the ${props.provider} manga ids of ${props.title}`, verb: 'Look up', run: change('POST', '/library/ids', { manga: props.manga, providers: [props.provider] }) })
+}
+</script>
+
+<template>
+  <FormModal :title="`Set source manga: ${title}`" :open="open" submit-text="Plan" :disabled="!form.manga_id" size="lg" @close="emit('close')" @submit="submit">
+    <p class="small text-secondary">
+      The {{ provider }} manga {{ what }} came from: only their records change (no source added, nothing moved, no watch touched), library undo reverts it.
+    </p>
+    <MultiSearch
+      storage-key="mangal.origin.providers"
+      :query="title"
+      :only="provider"
+      :picked="`${provider}/${form.manga_id}`"
+      cols="col-6 col-md-4 col-lg-3"
+      @pick="(_p, m) => Object.assign(form, { manga_id: m.id, picked: m.title })"
+    />
+    <label class="form-label small mb-0">Manga id</label>
+    <input v-model.trim="form.manga_id" class="form-control form-control-sm mb-2" placeholder="the site's manga id" data-test="origin-id" @input="form.picked = ''" />
+    <button v-if="st.allows('POST /v1/library/ids')" type="button" class="btn btn-sm btn-link px-0" data-test="origin-look-up" @click="lookUp">
+      or ask {{ provider }} for each chapter's manga (where it can tell)
+    </button>
+  </FormModal>
+</template>

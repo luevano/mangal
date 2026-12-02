@@ -666,6 +666,24 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/links (the `GetLibraryLinks` operationId).
 	GetLibraryLinks(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetLibraryChapterOriginWithBody Give chosen chapters of a library manga the site manga they came from
+	//
+	// Sets the provider manga id (downloads.manga_id) of the library manga's chapters that came from the provider: the paths, else those the chapter selector picks of the provider's, else the provider's chapters without one (mangal library origin). Nothing else changes (no source added, no file moved, no watch touched); undo restores the database snapshot. The manga is manga_id (asked of the site once unless title is given, a manga picked from a search) or the one the selector picks from a search of query (the library title by default), one request.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/origin (the `SetLibraryChapterOrigin` operationId).
+	SetLibraryChapterOriginWithBody(ctx context.Context, id IDParam, params *SetLibraryChapterOriginParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLibraryChapterOrigin Give chosen chapters of a library manga the site manga they came from
+	//
+	// Sets the provider manga id (downloads.manga_id) of the library manga's chapters that came from the provider: the paths, else those the chapter selector picks of the provider's, else the provider's chapters without one (mangal library origin). Nothing else changes (no source added, no file moved, no watch touched); undo restores the database snapshot. The manga is manga_id (asked of the site once unless title is given, a manga picked from a search) or the one the selector picks from a search of query (the library title by default), one request.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/origin (the `SetLibraryChapterOrigin` operationId).
+	SetLibraryChapterOrigin(ctx context.Context, id IDParam, params *SetLibraryChapterOriginParams, body SetLibraryChapterOriginJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListChapterPages The pages of a downloaded chapter, read from its file (no extraction)
 	//
 	// CBZ, ZIP, EPUB, TAR, TAR.GZ and folders of images have pages; a PDF has none (`pdf`),
@@ -2849,6 +2867,44 @@ func (c *Client) HoldLibraryManga(ctx context.Context, id IDParam, body HoldLibr
 // Corresponds with GET /v1/library/mangas/{id}/links (the `GetLibraryLinks` operationId).
 func (c *Client) GetLibraryLinks(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetLibraryLinksRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryChapterOriginWithBody Give chosen chapters of a library manga the site manga they came from
+//
+// Sets the provider manga id (downloads.manga_id) of the library manga's chapters that came from the provider: the paths, else those the chapter selector picks of the provider's, else the provider's chapters without one (mangal library origin). Nothing else changes (no source added, no file moved, no watch touched); undo restores the database snapshot. The manga is manga_id (asked of the site once unless title is given, a manga picked from a search) or the one the selector picks from a search of query (the library title by default), one request.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/origin (the `SetLibraryChapterOrigin` operationId).
+func (c *Client) SetLibraryChapterOriginWithBody(ctx context.Context, id IDParam, params *SetLibraryChapterOriginParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryChapterOriginRequestWithBody(c.Server, id, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLibraryChapterOrigin Give chosen chapters of a library manga the site manga they came from
+//
+// Sets the provider manga id (downloads.manga_id) of the library manga's chapters that came from the provider: the paths, else those the chapter selector picks of the provider's, else the provider's chapters without one (mangal library origin). Nothing else changes (no source added, no file moved, no watch touched); undo restores the database snapshot. The manga is manga_id (asked of the site once unless title is given, a manga picked from a search) or the one the selector picks from a search of query (the library title by default), one request.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/origin (the `SetLibraryChapterOrigin` operationId).
+func (c *Client) SetLibraryChapterOrigin(ctx context.Context, id IDParam, params *SetLibraryChapterOriginParams, body SetLibraryChapterOriginJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLibraryChapterOriginRequest(c.Server, id, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7690,6 +7746,80 @@ func NewGetLibraryLinksRequest(server string, id IDParam) (*http.Request, error)
 	return req, nil
 }
 
+// NewSetLibraryChapterOriginRequest calls the generic SetLibraryChapterOrigin builder with application/json body
+func NewSetLibraryChapterOriginRequest(server string, id IDParam, params *SetLibraryChapterOriginParams, body SetLibraryChapterOriginJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetLibraryChapterOriginRequestWithBody(server, id, params, "application/json", bodyReader)
+}
+
+// NewSetLibraryChapterOriginRequestWithBody constructs an http.Request for the SetLibraryChapterOrigin method, with any body, and a specified content type
+func NewSetLibraryChapterOriginRequestWithBody(server string, id IDParam, params *SetLibraryChapterOriginParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/origin", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListChapterPagesRequest constructs an http.Request for the ListChapterPages method
 func NewListChapterPagesRequest(server string, id IDParam, params *ListChapterPagesParams) (*http.Request, error) {
 	var err error
@@ -12499,6 +12629,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/links (the `GetLibraryLinks` operationId).
 	GetLibraryLinksWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*GetLibraryLinksResponse, error)
 
+	// SetLibraryChapterOriginWithBodyWithResponse Give chosen chapters of a library manga the site manga they came from
+	//
+	// Sets the provider manga id (downloads.manga_id) of the library manga's chapters that came from the provider: the paths, else those the chapter selector picks of the provider's, else the provider's chapters without one (mangal library origin). Nothing else changes (no source added, no file moved, no watch touched); undo restores the database snapshot. The manga is manga_id (asked of the site once unless title is given, a manga picked from a search) or the one the selector picks from a search of query (the library title by default), one request.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/origin (the `SetLibraryChapterOrigin` operationId).
+	SetLibraryChapterOriginWithBodyWithResponse(ctx context.Context, id IDParam, params *SetLibraryChapterOriginParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryChapterOriginResponse, error)
+
+	// SetLibraryChapterOriginWithResponse Give chosen chapters of a library manga the site manga they came from
+	//
+	// Sets the provider manga id (downloads.manga_id) of the library manga's chapters that came from the provider: the paths, else those the chapter selector picks of the provider's, else the provider's chapters without one (mangal library origin). Nothing else changes (no source added, no file moved, no watch touched); undo restores the database snapshot. The manga is manga_id (asked of the site once unless title is given, a manga picked from a search) or the one the selector picks from a search of query (the library title by default), one request.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/origin (the `SetLibraryChapterOrigin` operationId).
+	SetLibraryChapterOriginWithResponse(ctx context.Context, id IDParam, params *SetLibraryChapterOriginParams, body SetLibraryChapterOriginJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryChapterOriginResponse, error)
+
 	// ListChapterPagesWithResponse The pages of a downloaded chapter, read from its file (no extraction)
 	//
 	// CBZ, ZIP, EPUB, TAR, TAR.GZ and folders of images have pages; a PDF has none (`pdf`),
@@ -16161,6 +16309,54 @@ func (r GetLibraryLinksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetLibraryLinksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetLibraryChapterOriginResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetLibraryChapterOriginResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetLibraryChapterOriginResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetLibraryChapterOriginResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetLibraryChapterOriginResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetLibraryChapterOriginResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetLibraryChapterOriginResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21184,6 +21380,36 @@ func (c *ClientWithResponses) GetLibraryLinksWithResponse(ctx context.Context, i
 	return ParseGetLibraryLinksResponse(rsp)
 }
 
+// SetLibraryChapterOriginWithBodyWithResponse Give chosen chapters of a library manga the site manga they came from
+//
+// Sets the provider manga id (downloads.manga_id) of the library manga's chapters that came from the provider: the paths, else those the chapter selector picks of the provider's, else the provider's chapters without one (mangal library origin). Nothing else changes (no source added, no file moved, no watch touched); undo restores the database snapshot. The manga is manga_id (asked of the site once unless title is given, a manga picked from a search) or the one the selector picks from a search of query (the library title by default), one request.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/origin (the `SetLibraryChapterOrigin` operationId).
+func (c *ClientWithResponses) SetLibraryChapterOriginWithBodyWithResponse(ctx context.Context, id IDParam, params *SetLibraryChapterOriginParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLibraryChapterOriginResponse, error) {
+	rsp, err := c.SetLibraryChapterOriginWithBody(ctx, id, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryChapterOriginResponse(rsp)
+}
+
+// SetLibraryChapterOriginWithResponse Give chosen chapters of a library manga the site manga they came from
+//
+// Sets the provider manga id (downloads.manga_id) of the library manga's chapters that came from the provider: the paths, else those the chapter selector picks of the provider's, else the provider's chapters without one (mangal library origin). Nothing else changes (no source added, no file moved, no watch touched); undo restores the database snapshot. The manga is manga_id (asked of the site once unless title is given, a manga picked from a search) or the one the selector picks from a search of query (the library title by default), one request.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/origin (the `SetLibraryChapterOrigin` operationId).
+func (c *ClientWithResponses) SetLibraryChapterOriginWithResponse(ctx context.Context, id IDParam, params *SetLibraryChapterOriginParams, body SetLibraryChapterOriginJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLibraryChapterOriginResponse, error) {
+	rsp, err := c.SetLibraryChapterOrigin(ctx, id, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLibraryChapterOriginResponse(rsp)
+}
+
 // ListChapterPagesWithResponse The pages of a downloaded chapter, read from its file (no extraction)
 //
 // CBZ, ZIP, EPUB, TAR, TAR.GZ and folders of images have pages; a PDF has none (`pdf`),
@@ -24684,6 +24910,39 @@ func ParseGetLibraryLinksResponse(rsp *http.Response) (*GetLibraryLinksResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest LibraryLinks
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetLibraryChapterOriginResponse parses an HTTP response from a SetLibraryChapterOriginWithResponse call
+func ParseSetLibraryChapterOriginResponse(rsp *http.Response) (*SetLibraryChapterOriginResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetLibraryChapterOriginResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

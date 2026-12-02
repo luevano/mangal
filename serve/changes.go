@@ -156,6 +156,18 @@ func (a *API) RetitleLibraryManga(ctx context.Context, request apiv1.RetitleLibr
 	return apiv1.RetitleLibraryManga200JSONResponse{ChangeJSONResponse: resp}, nil
 }
 
+// SetLibraryChapterOrigin implements apiv1.StrictServerInterface.
+func (a *API) SetLibraryChapterOrigin(ctx context.Context, request apiv1.SetLibraryChapterOriginRequestObject) (apiv1.SetLibraryChapterOriginResponseObject, error) {
+	b := deref(request.Body)
+	req := core.OriginReq{Manga: request.Id, Provider: b.Provider, MangaID: deref(b.MangaId), Title: deref(b.Title), Query: deref(b.Query),
+		Selector: deref(b.Selector), Chapters: deref(b.Chapters), Paths: deref(b.Paths)}
+	resp, err := changeResponse(a.change(ctx, req, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SetLibraryChapterOrigin200JSONResponse{ChangeJSONResponse: resp}, nil
+}
+
 // LinkLibraryManga implements apiv1.StrictServerInterface.
 func (a *API) LinkLibraryManga(ctx context.Context, request apiv1.LinkLibraryMangaRequestObject) (apiv1.LinkLibraryMangaResponseObject, error) {
 	b := deref(request.Body)
@@ -364,7 +376,7 @@ func (a *API) loaders() ([]libmangal.ProviderLoader, error) {
 // migrate, empty trash, clear history, settings, ...) need admin.
 var manageKinds = []core.Kind{core.KindMerge, core.KindMove, core.KindLink, core.KindBackups, core.KindMark,
 	core.KindForget, core.KindDelete, core.KindRetitle, core.KindHealthFix, core.KindBind, core.KindUnbind,
-	core.KindDismissPick, core.KindUpgrade, core.KindSources, core.KindIDLookup, "scan"}
+	core.KindDismissPick, core.KindUpgrade, core.KindSources, core.KindIDLookup, core.KindOrigin, "scan"}
 
 // canUndo refuses undoing an operation that isn't manage's to whoever isn't an admin.
 func (a *API) canUndo(ctx context.Context, id int64) error {

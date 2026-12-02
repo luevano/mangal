@@ -755,6 +755,35 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/origin:
+    post:
+      summary: Give chosen chapters of a library manga the site manga they came from
+      description: >-
+        Sets the provider manga id (downloads.manga_id) of the library manga's chapters that
+        came from the provider: the paths, else those the chapter selector picks of the
+        provider's, else the provider's chapters without one (mangal library origin). Nothing
+        else changes (no source added, no file moved, no watch touched); undo restores the
+        database snapshot. The manga is manga_id (asked of the site once unless title is
+        given, a manga picked from a search) or the one the selector picks from a search of
+        query (the library title by default), one request.
+      operationId: setLibraryChapterOrigin
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OriginRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/source-url:
     get:
       summary: The web page of a library manga's source
@@ -4628,6 +4657,35 @@ components:
             full:
               type: boolean
               description: adopt the new provider's title and folder name
+    OriginRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          required: [provider]
+          properties:
+            provider:
+              type: string
+              description: the provider the chapters came from (their recorded one)
+            manga_id:
+              type: string
+              description: the site's manga, else a search of query
+            title:
+              type: string
+              description: the manga's title when it was picked from a search (manga_id isn't asked of the site then)
+            query:
+              type: string
+              description: the search without manga_id, the library title when empty
+            selector:
+              type: string
+              description: the manga selector of the search (exact by default)
+            chapters:
+              type: string
+              description: the chapter selector of the provider's chapters (as mangal inline -c, v2:5 too); without it and paths, those without a manga id
+            paths:
+              type: array
+              items:
+                type: string
+              description: the chapter files, instead of chapters
     RetitleRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'

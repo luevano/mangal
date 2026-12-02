@@ -99,6 +99,7 @@
   "POST /v1/library/ids": "manage",
   "POST /v1/library/links": "manage",
   "POST /v1/library/mangas/{id}/hold": "manage",
+  "POST /v1/library/mangas/{id}/origin": "manage",
   "POST /v1/library/mangas/{id}/retitle": "manage",
   "POST /v1/library/mangas/{id}/scan": "manage",
   "POST /v1/library/mangas/{id}/tracking/sync": "progress",

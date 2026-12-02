@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -37,7 +38,14 @@ func (c *Core) planUpgrade(manga int64) (library.UpgradePlan, error) {
 	if err != nil {
 		return library.UpgradePlan{}, err
 	}
-	return library.PlanUpgrade(c.env.Storage.Library(), mangas, library.SiteProviders(loaders))
+	plan, err := library.PlanUpgrade(c.env.Storage.Library(), mangas, library.SiteProviders(loaders))
+	for _, m := range plan.Mangas {
+		for i, p := range m.NoSourceID {
+			_, _, ok := libmangal.FindLoader(loaders, p.Provider)
+			m.NoSourceID[i].NotInstalled = !ok
+		}
+	}
+	return plan, err
 }
 
 func (r UpgradeReq) plan(ctx context.Context, c *Core) (*prepared, error) {

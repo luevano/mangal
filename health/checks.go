@@ -1050,12 +1050,11 @@ func checkOldIDs(s *snapshot) []Finding {
 
 // L12: what the library's chapters lack of what mangal records of a chapter now (library
 // upgrade), one summary: a chapter without a provider manga though its manga has a source
-// is a warning (nothing should leave one), the rest info.
+// is a warning (nothing should leave one), the rest info. Its items are the chapters
+// without a source id per manga and provider, each fixed by setting their site manga
+// (library origin); a provider that isn't installed never can, its chapters aren't listed.
 func checkChapterRecords(s *snapshot) []Finding {
 	plan := s.upgrade
-	if len(plan.Kinds) == 0 {
-		return nil
-	}
 	f := Finding{Severity: Info, Subject: Subject{Kind: "library", Name: "library"},
 		Fix: Fix{Commands: []string{"mangal library upgrade"}, Note: "plans it (by kind, then per manga, --chapters for each chapter), --apply fills it in"}}
 	var parts []string
@@ -1066,9 +1065,29 @@ func checkChapterRecords(s *snapshot) []Finding {
 		parts = append(parts, fmt.Sprintf("%s: %s", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters")))
 		f.Details = append(f.Details, fmt.Sprintf("%s: %s in %s", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters"), stringutil.Quantify(k.Mangas, "manga", "mangas")))
 	}
-	if plan.Unfillable != 0 {
-		f.Details = append(f.Details, fmt.Sprintf("%s have no source id: their manga has no source on the site they came from (link one to give it them: library move, watch add)",
-			stringutil.Quantify(plan.Unfillable, "chapter", "chapters")))
+	noID := 0
+	for _, m := range plan.Mangas {
+		for _, p := range m.NoSourceID {
+			if !s.installed(p.Provider) {
+				continue
+			}
+			noID += p.Chapters
+			f.Items = append(f.Items, Finding{Severity: Info, Subject: Subject{Kind: "manga", ID: m.ID, Name: m.Title}, Part: p.Provider,
+				Message: fmt.Sprintf("%s from %s: no source id", library.ChaptersLabel(p.Ranges), p.Provider),
+				Fix: Fix{
+					Commands: []string{fmt.Sprintf("mangal library origin %d %s", m.ID, p.Provider), fmt.Sprintf("mangal library ids %d --provider %s", m.ID, p.Provider)},
+					Note:     "set their manga on the site: one picked from a search of the title (or --id), or, where the site can tell, looked up from each chapter",
+					TUI:      "health L12: set source manga",
+				}})
+		}
+	}
+	if noID != 0 {
+		parts = append(parts, "no source id: "+stringutil.Quantify(noID, "chapter", "chapters"))
+		f.Details = append(f.Details, fmt.Sprintf("%s have no source id: their manga has no source on the site they came from (set their site manga: library origin, library ids)",
+			stringutil.Quantify(noID, "chapter", "chapters")))
+	}
+	if len(parts) == 0 {
+		return nil
 	}
 	f.Message = "chapter records to fill in: " + strings.Join(parts, "; ")
 	return []Finding{f}

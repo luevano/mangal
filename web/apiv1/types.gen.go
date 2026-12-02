@@ -1717,6 +1717,39 @@ type Op struct {
 // OpResult defines model for OpResult.
 type OpResult = core.OpResult
 
+// OriginRequest defines model for OriginRequest.
+type OriginRequest struct {
+	// Chapters the chapter selector of the provider's chapters (as mangal inline -c, v2:5 too); without it and paths, those without a manga id
+	Chapters *string `json:"chapters,omitempty"`
+
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force *bool `json:"force,omitempty"`
+
+	// MangaId the site's manga, else a search of query
+	MangaId *string `json:"manga_id,omitempty"`
+
+	// Paths the chapter files, instead of chapters
+	Paths *[]string `json:"paths,omitempty"`
+
+	// Provider the provider the chapters came from (their recorded one)
+	Provider string `json:"provider"`
+
+	// Query the search without manga_id, the library title when empty
+	Query *string `json:"query,omitempty"`
+
+	// Selector the manga selector of the search (exact by default)
+	Selector *string `json:"selector,omitempty"`
+
+	// Title the manga's title when it was picked from a search (manga_id isn't asked of the site then)
+	Title *string `json:"title,omitempty"`
+}
+
 // PatchWatchRequest defines model for PatchWatchRequest.
 type PatchWatchRequest = watch.PatchRequest
 
@@ -2467,6 +2500,12 @@ type GetChapterFileParams struct {
 	Inline *bool `form:"inline,omitempty" json:"inline,omitempty"`
 }
 
+// SetLibraryChapterOriginParams defines parameters for SetLibraryChapterOrigin.
+type SetLibraryChapterOriginParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // ListChapterPagesParams defines parameters for ListChapterPages.
 type ListChapterPagesParams struct {
 	// Path the chapter's file, as the manga's chapters list it (download.path)
@@ -2814,6 +2853,9 @@ type LinkLibraryMangaJSONRequestBody = LinkRequest
 
 // HoldLibraryMangaJSONRequestBody defines body for HoldLibraryManga for application/json ContentType.
 type HoldLibraryMangaJSONRequestBody = HoldRequest
+
+// SetLibraryChapterOriginJSONRequestBody defines body for SetLibraryChapterOrigin for application/json ContentType.
+type SetLibraryChapterOriginJSONRequestBody = OriginRequest
 
 // RetitleLibraryMangaJSONRequestBody defines body for RetitleLibraryManga for application/json ContentType.
 type RetitleLibraryMangaJSONRequestBody = RetitleRequest

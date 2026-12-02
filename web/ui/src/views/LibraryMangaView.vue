@@ -8,6 +8,7 @@ import type { LibraryChapter, LibrarySource, MetadataResult } from '@/api/schema
 import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
+import OriginDialog from '@/components/OriginDialog.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
@@ -126,6 +127,10 @@ async function markChapters(sel: string, unread = false) {
     trackingKey.value++
   }
 }
+// the site manga of the selected chapters, all from one provider (library origin)
+const originOpen = ref(false)
+const selectedChapters = computed(() => sorted.value.filter((c) => selected.value.has(c.download.path)))
+const selectedProviders = computed(() => [...new Set(selectedChapters.value.map((c) => c.download.provider))])
 const markSelected = (unread: boolean) => markChapters(numbers(sorted.value.filter((c) => selected.value.has(c.download.path)).map((c) => chapter(c.download.volume, c.download.chapter))), unread)
 
 function read(c: LibraryChapter) {
@@ -273,6 +278,16 @@ function watchSource(provider: string, mangaID: string) {
           <span class="small">{{ selected.size }} selected:</span>
           <button class="btn btn-sm btn-outline-primary py-0" :disabled="action.busy.value" data-test="mark-selected-read" @click="markSelected(false)"><i class="bi bi-check2-circle me-1" />Mark read</button>
           <button class="btn btn-sm btn-outline-secondary py-0" :disabled="action.busy.value" data-test="mark-selected-unread" @click="markSelected(true)"><i class="bi bi-eye-slash me-1" />Mark unread</button>
+          <button
+            v-if="st.allows('POST /v1/library/mangas/{id}/origin')"
+            class="btn btn-sm btn-outline-primary py-0"
+            :disabled="selectedProviders.length !== 1 || !selectedProviders[0]"
+            :title="selectedProviders.length === 1 ? `The ${selectedProviders[0]} manga they came from` : 'Select the chapters of one provider'"
+            data-test="origin-selected"
+            @click="originOpen = true"
+          >
+            Set source manga…
+          </button>
           <button class="btn btn-sm btn-link py-0" @click="selected = new Set()">Unselect</button>
         </div>
         <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!sorted.length" empty-text="No chapters downloaded." />
@@ -421,6 +436,15 @@ function watchSource(provider: string, mangaID: string) {
     <label class="form-label small mb-0">or a search</label>
     <input v-model.trim="retitle.query" class="form-control form-control-sm mb-2" :placeholder="manga?.title" />
   </FormModal>
+
+  <OriginDialog
+    :open="originOpen"
+    :manga="id"
+    :title="manga?.title ?? ''"
+    :provider="selectedProviders[0] ?? ''"
+    :paths="selectedChapters.map((c) => c.download.path)"
+    @close="originOpen = false"
+  />
 
   <FormModal title="Merge" :open="mergeOpen" submit-text="Plan" :disabled="!mergeOther" size="lg" @close="mergeOpen = false" @submit="planMerge">
     <input v-model.trim="mergeQ" class="form-control form-control-sm mb-2" placeholder="find the other manga" />

@@ -231,6 +231,16 @@
       ]
     },
     {
+      "name": "chapter source manga",
+      "web": [
+        "library-manga",
+        "health"
+      ],
+      "api": [
+        "setLibraryChapterOrigin"
+      ]
+    },
+    {
       "name": "source urls",
       "web": [
         "library-manga"

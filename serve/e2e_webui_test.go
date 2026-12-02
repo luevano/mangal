@@ -300,6 +300,21 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR("[data-test=plan-lines]", "other: \\d+ chapters? in \\d+ mangas? \\(can't be looked up: not installed\\)")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 
+	// a manga's selected chapters get a typed site manga (the site isn't installed: not checked)
+	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, og.ID))
+	step().MustElement("[data-test=select-all]").MustClick()
+	step().MustElement("[data-test=origin-selected]").MustClick()
+	step().MustElement("[data-test=origin-id]").MustInput("x1")
+	step().MustElement("[data-test=form-submit]").MustClick()
+	step().MustElementR("[data-test=plan-lines]", "chapters 1-2 → other manga x1")
+	step().MustElementR("[data-test=plan-lines]", "isn't checked")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	if dls, _ := s.src.library.Downloads(og.ID); len(dls) != 2 || dls[0].MangaID != "x1" || dls[1].MangaID != "x1" {
+		t.Errorf("origin set %+v", dls)
+	}
+
 	// the users page (david is an admin): add a user (a reader), make a token
 	step().MustElement("[data-test=nav-users]").MustClick()
 	step().MustElement("[data-test=users-table]")

@@ -173,6 +173,7 @@ var remoteGates = map[string]gate{
 	"library/:bindings":                   {feature: "links"},
 	"library/:hold / new provider":        {perm: core.ScopeManage, feature: "hold marks"},
 	"library/:retitle chapters":           {perm: core.ScopeManage, feature: "retitle"},
+	"library/:set source manga":           {perm: core.ScopeManage, feature: "chapter source manga"},
 
 	"trash:empty": {perm: core.ScopeAdmin, feature: "empty the trash"},
 
@@ -182,6 +183,9 @@ var remoteGates = map[string]gate{
 	"health:apply fix":            {perm: core.ScopeManage, feature: "health fix"},
 	"health:merge":                {perm: core.ScopeManage, feature: "merge"},
 	"health:look up manga ids":    {perm: core.ScopeManage, feature: "chapter manga id lookup"},
+	"health:set source manga":     {perm: core.ScopeManage, feature: "chapter source manga"},
+	"health/:look up manga ids":   {perm: core.ScopeManage, feature: "chapter manga id lookup"},
+	"health/:set source manga":    {perm: core.ScopeManage, feature: "chapter source manga"},
 	"health:dismiss":              {perm: core.ScopeManage, feature: "health"},
 	"health/:apply fix":           {perm: core.ScopeManage, feature: "health fix"},
 	"health/:merge":               {perm: core.ScopeManage, feature: "merge"},

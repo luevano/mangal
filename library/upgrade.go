@@ -95,6 +95,8 @@ type ProviderRange struct {
 	Provider string `json:"provider"`
 	Chapters int    `json:"chapters"`
 	Ranges   string `json:"ranges"`
+	// NotInstalled is true when the provider isn't installed: they can't get a manga id.
+	NotInstalled bool `json:"not_installed,omitempty"`
 }
 
 // KindRange is how many chapters of a manga a kind upgrades, which as ranges (1-198, 200.5).

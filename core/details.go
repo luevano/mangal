@@ -36,6 +36,7 @@ var detailTypes = map[Kind][2]reflect.Type{
 	KindUpgrade:     {reflect.TypeFor[library.UpgradePlan](), reflect.TypeFor[int]()},
 	KindSources:     {reflect.TypeFor[SourcesDetail](), reflect.TypeFor[int]()},
 	KindIDLookup:    {reflect.TypeFor[library.IDLookupPlan](), reflect.TypeFor[int]()},
+	KindOrigin:      {reflect.TypeFor[OriginDetail](), reflect.TypeFor[int]()},
 }
 
 // decodeDetail is the kind's detail (plan 0, result 1) in raw, nil when there's none.

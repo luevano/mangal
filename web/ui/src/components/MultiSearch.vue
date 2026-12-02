@@ -8,8 +8,9 @@ import SiteIcon from '@/components/SiteIcon.vue'
 import { storedProviders, storeProviders, useMultiSearch } from '@/composables/multiSearch'
 
 // searches the ticked providers at once (remembered per browser under storageKey), each
-// provider's results filling in as it answers; a card click picks the manga
-const props = defineProps<{ storageKey: string; query?: string; exclude?: string; picked?: string; cols?: string }>()
+// provider's results filling in as it answers; a card click picks the manga. only: that
+// provider alone, without the ticks
+const props = defineProps<{ storageKey: string; query?: string; exclude?: string; only?: string; picked?: string; cols?: string }>()
 const emit = defineEmits<{ search: [q: string]; pick: [provider: string, manga: Manga] }>()
 
 const providers = ref<Provider[]>([])
@@ -19,7 +20,7 @@ const input = ref(props.query ?? '')
 const { results, search } = useMultiSearch()
 // covers that failed to load show the placeholder
 const broken = reactive(new Set<string>())
-const listed = computed(() => providers.value.filter((p) => p.id !== props.exclude))
+const listed = computed(() => providers.value.filter((p) => p.id !== props.exclude && (!props.only || p.id === props.only)))
 
 onMounted(async () => {
   try {
@@ -28,8 +29,9 @@ onMounted(async () => {
     loadError.value = errorMessage(e)
     return
   }
-  const stored = storedProviders(props.storageKey)
+  const stored = props.only ? undefined : storedProviders(props.storageKey)
   for (const p of listed.value) if (!stored || stored.includes(p.id)) ticked.add(p.id)
+  if (props.only && !listed.value.length) loadError.value = `${props.only} isn't installed`
   if (input.value.trim()) submit()
 })
 
@@ -60,7 +62,7 @@ function submit() {
     <button class="btn btn-primary" type="button" :disabled="!ticked.size" data-test="multi-submit" @click="submit">Search</button>
   </div>
   <div v-if="loadError" class="alert alert-danger">{{ loadError }}</div>
-  <div class="d-flex flex-wrap gap-3 mb-3 small" data-test="multi-providers">
+  <div v-if="!only" class="d-flex flex-wrap gap-3 mb-3 small" data-test="multi-providers">
     <label v-for="p in listed" :key="p.id" class="form-check mb-0">
       <input class="form-check-input" type="checkbox" :checked="ticked.has(p.id)" :data-test="`tick-${p.id}`" @change="toggle(p.id)" />
       <span class="form-check-label">{{ p.name }}</span>

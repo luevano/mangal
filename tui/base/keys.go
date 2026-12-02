@@ -137,6 +137,9 @@ var (
 	// library ids (its screens): the sites' manga of the chapters without a source id;
 	// alt+e was free everywhere
 	KeyLookUpIDs = util.Bind("look up manga ids", "alt+e")
+	// library origin (library manga, health's L12): the site manga of chosen chapters;
+	// alt+x was free everywhere
+	KeySetOrigin = util.Bind("set source manga", "alt+x")
 
 	// a provider manga's unavailable chapters from another provider (chapters)
 	KeyFill = util.Bind("get unavailable elsewhere", "alt+g")
@@ -227,7 +230,7 @@ func Keys() (old, newer []key.Binding) {
 		KeyProviderHistory, KeyNextProvider, KeyPickProvider, KeyNext, KeyGroupByProvider, KeyNeedsRelink,
 		KeyNotInLibrary, KeyNextMatch, KeyPrevMatch, KeyLevel, KeyNarrow,
 		KeyLogFiles, KeyPrevPeriod, KeyNextPeriod, KeyApplyFix, KeyNetwork, KeyDismiss, KeyShowDismissed,
-		KeyRename, KeyChapterFiles, KeyFallback, KeyReadHistory, KeySettingsHistory, KeyClearAll, KeyByID, KeyRetitle, KeyUpgrade, KeyLookUpIDs, KeyFill,
+		KeyRename, KeyChapterFiles, KeyFallback, KeyReadHistory, KeySettingsHistory, KeyClearAll, KeyByID, KeyRetitle, KeyUpgrade, KeyLookUpIDs, KeySetOrigin, KeyFill,
 		KeyJobs, KeyRunAll, KeyRunMissing, KeyBeUser, KeyTracking, KeyMarkRead, KeyMarkUnread, KeyMarkReadUpTo, KeyContinue,
 		KeyUpdateProviders,
 	}

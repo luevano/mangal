@@ -288,3 +288,19 @@ func TestLibraryIDsOnAServer(t *testing.T) {
 		t.Errorf("asked:\n%s", got)
 	}
 }
+
+// library origin plans on the server, the search or id going with the request
+func TestLibraryOriginOnAServer(t *testing.T) {
+	asked := fakeAPI(t, map[string]string{
+		"POST /library/mangas/12/origin": `{"plan":{"kind":"origin","summary":"give","hash":"h","lines":["chapter 117 → q \"B\" (b)"],"nothing":false,"detail":{"provider":"q","manga_id":"b","title":"B","paths":["/x"]}}}`,
+	})
+	libraryOriginArgs.ID = "b"
+	t.Cleanup(func() { libraryOriginArgs.ID = "" })
+	out, err := run(t, libraryOriginCmd, "12", "q")
+	if err != nil || !strings.Contains(out, `chapter 117 → q "B" (b)`) || !strings.Contains(out, "--apply") {
+		t.Errorf("%q, %v", out, err)
+	}
+	if got := strings.Join(*asked, "\n"); !strings.Contains(got, `POST /library/mangas/12/origin {"manga_id":"b","provider":"q","selector":"exact"}`) {
+		t.Errorf("asked:\n%s", got)
+	}
+}

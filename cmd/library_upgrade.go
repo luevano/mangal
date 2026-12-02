@@ -124,7 +124,7 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 				cmd.Printf("  %s  %s  (%s)\n", stringutil.FormatFloat32(ch.Chapter), strings.Join(gains, ", "), ch.Path)
 			}
 			for _, p := range m.NoSourceID {
-				cmd.Printf("  no source id on %s: %s\n", siteName(p.Provider), library.ChaptersLabel(p.Ranges))
+				cmd.Printf("  no source id on %s: %s\n", noSourceSite(p), library.ChaptersLabel(p.Ranges))
 			}
 		}
 	case manga != 0:
@@ -133,7 +133,7 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 				cmd.Printf("%s: %s\n", library.ChaptersLabel(k.Ranges), k.What)
 			}
 			for _, p := range m.NoSourceID {
-				cmd.Printf("%s: no source id on %s\n", library.ChaptersLabel(p.Ranges), siteName(p.Provider))
+				cmd.Printf("%s: no source id on %s\n", library.ChaptersLabel(p.Ranges), noSourceSite(p))
 			}
 		}
 	default:
@@ -147,7 +147,7 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 				parts = append(parts, fmt.Sprintf("%s %d", k.Kind, k.Chapters))
 			}
 			for _, p := range m.NoSourceID {
-				parts = append(parts, fmt.Sprintf("no source id %s %d", siteName(p.Provider), p.Chapters))
+				parts = append(parts, fmt.Sprintf("no source id %s %d", noSourceSite(p), p.Chapters))
 			}
 			cmd.Printf("%d  %s  %s\n", m.ID, m.Title, strings.Join(parts, ", "))
 		}
@@ -162,17 +162,26 @@ func noSourceID(plan library.UpgradePlan) string {
 	counts := map[string]int{}
 	for _, m := range plan.Mangas {
 		for _, p := range m.NoSourceID {
-			counts[p.Provider] += p.Chapters
+			counts[noSourceSite(p)] += p.Chapters
 		}
 	}
 	providers := slices.Collect(maps.Keys(counts))
 	slices.SortFunc(providers, func(a, b string) int { return cmp.Or(counts[b]-counts[a], strings.Compare(a, b)) })
 	parts := make([]string, len(providers))
 	for i, p := range providers {
-		parts[i] = fmt.Sprintf("%s %s", siteName(p), humanize.Comma(int64(counts[p])))
+		parts[i] = fmt.Sprintf("%s %s", p, humanize.Comma(int64(counts[p])))
 	}
 	return stringutil.Quantify(plan.Unfillable, "chapter", "chapters") + " (" + strings.Join(parts, ", ") + ")"
 }
 
 // siteName is the provider a chapter came from, "unknown site" for none recorded.
 func siteName(provider string) string { return cmp.Or(provider, "unknown site") }
+
+// noSourceSite is the site of chapters without a source id, marked when it isn't installed:
+// they never get one.
+func noSourceSite(p library.ProviderRange) string {
+	if p.NotInstalled && p.Provider != "" {
+		return p.Provider + " (provider not installed)"
+	}
+	return siteName(p.Provider)
+}

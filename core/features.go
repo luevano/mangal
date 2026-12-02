@@ -95,6 +95,8 @@ var Features = []Feature{
 		TUI: "alt+s (library, health L12)", TUIKey: "alt+s", Change: KindUpgrade},
 	{Name: "chapter manga id lookup", Web: []string{"upgrade", "health"}, API: []string{"getLibraryIDs", "lookupLibraryIDs"}, Script: "api", CLI: []string{"library ids"},
 		TUI: "alt+e (library upgrade, health L12)", TUIKey: "alt+e", Change: KindIDLookup},
+	{Name: "chapter source manga", Web: []string{"library-manga", "health"}, API: []string{"setLibraryChapterOrigin"}, Script: "api", CLI: []string{"library origin"},
+		TUI: "alt+x (library manga, health L12)", TUIKey: "alt+x", Change: KindOrigin},
 	{Name: "source urls", Web: []string{"library-manga"}, API: []string{"getLibrarySourceURL", "lookupSourceURLs"}, Script: "api", CLI: []string{"library urls"}, TUI: "o (library manga)", TUIKey: "o"},
 	{Name: "get unavailable chapters elsewhere", Web: []string{"provider-manga"}, API: []string{"fillProviderManga"}, Script: "api", CLI: []string{"library fill"}, TUI: "alt+g (chapters)", TUIKey: "alt+g"},
 	{Name: "links", Web: []string{"library-manga"}, API: []string{"linkLibraryManga", "getLibraryLinks"}, Script: "api", CLI: []string{"library bind"}, TUI: "A (library, library manga)", TUIKey: "A", Change: KindLink},

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import HealthFindingCard from '../HealthFindingCard.vue'
 import type { HealthFinding } from '@/api/schemas'
@@ -57,5 +57,41 @@ describe('HealthFindingCard', () => {
     await w.find('[data-test=look-up-ids]').trigger('click')
     await vi.waitFor(() => expect(usePlan().plan?.lines).toEqual(['q: 2 chapters in 1 manga']))
     expect(sent).toEqual(['POST /api/v1/library/ids {}'])
+  })
+
+  it("sets the site manga of an L12 item's chapters from a search of its provider", async () => {
+    setActivePinia(createPinia())
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (input: string | Request, init?: RequestInit) => {
+      const req = typeof input === 'string' ? new Request(input, init) : input
+      const body = req.method === 'POST' ? ' ' + (await req.text()) : ''
+      sent.push(`${req.method} ${req.url.replace('http://localhost', '')}${body}`)
+      if (req.url.endsWith('/v1/providers')) return Response.json([{ id: 'q', name: 'Q' }, { id: 'r', name: 'R' }])
+      if (req.url.includes('/search')) return Response.json([{ id: 'b', title: 'Berserk B' }])
+      return Response.json({ plan: { kind: 'origin', summary: 's', hash: 'h', lines: ['chapter 117 → q "Berserk B" (b)'], nothing: false } })
+    })
+    const NativeRequest = globalThis.Request
+    vi.stubGlobal(
+      'Request',
+      class extends NativeRequest {
+        constructor(input: RequestInfo | URL, init?: RequestInit) {
+          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        }
+      }
+    )
+    vi.resetModules()
+    const { default: Card } = await import('../HealthFindingCard.vue')
+    const item = finding({ check: 'L12', part: 'q', subject: { kind: 'manga', id: 5, name: 'Berserk' }, message: 'chapter 117 from q: no source id' })
+    const w = mount(Card, { props: { finding: item }, global: { plugins: [router] } })
+    await w.find('[data-test=set-origin]').trigger('click')
+    await flushPromises()
+    // only the chapters' provider, searched for the title right away
+    expect(w.find('[data-test=multi-providers]').exists()).toBe(false)
+    expect(sent.filter((x) => x.includes('/search'))).toEqual(['GET /api/v1/providers/q/search?q=Berserk'])
+    await w.find('[data-test=multi-result]').trigger('click')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(sent[sent.length - 1]).toBe('POST /api/v1/library/mangas/5/origin {"provider":"q","manga_id":"b","title":"Berserk B"}')
+    expect(usePlan().plan?.lines).toEqual(['chapter 117 → q "Berserk B" (b)'])
   })
 })

@@ -82,13 +82,25 @@ func (s *state) hint(f health.Finding) string {
 	if a := f.Fix.Action; a != nil && a.Kind == health.ActionMerge {
 		parts = append(parts, s.keys.merge.Help().Key+" merge")
 	}
+	if f.Check == "L12" && len(f.Items) != 0 {
+		parts = append(parts, s.keys.upgrade.Help().Key+" upgrade")
+	}
 	if f.Check == "L12" {
 		parts = append(parts, s.keys.ids.Help().Key+" look up ids")
+	}
+	if noSourceID(f) {
+		parts = append(parts, s.keys.origin.Help().Key+" set source manga")
 	}
 	if len(parts) == 0 && len(f.Fix.Commands) != 0 {
 		parts = append(parts, f.Fix.Commands[0])
 	}
 	return strings.Join(parts, " · ")
+}
+
+// noSourceID is true for an L12 item: a manga's chapters of a provider (Part) without a
+// source id.
+func noSourceID(f health.Finding) bool {
+	return f.Check == "L12" && f.Subject.Kind == "manga" && f.Part != ""
 }
 
 // jumpLabel is where enter goes from the finding, "" when nowhere.
@@ -104,7 +116,7 @@ func jumpLabel(f health.Finding) string {
 		return "migrate"
 	case f.Check == "L6":
 		return "trash"
-	case f.Check == "L12":
+	case f.Check == "L12" && !noSourceID(f):
 		return "upgrade"
 	case f.Check == "A1" && f.Subject.Name != "Lua providers" && f.Subject.Name != "storage":
 		return "accounts"
@@ -205,7 +217,7 @@ type state struct {
 }
 
 type keyMap struct {
-	jump, apply, merge, ids, info, network, refresh, next, dismiss, showAll key.Binding
+	jump, apply, merge, ids, origin, upgrade, info, network, refresh, next, dismiss, showAll key.Binding
 }
 
 // loadedMsg is a finished run.
@@ -256,6 +268,8 @@ func newState(summary *health.Finding) *state {
 			apply:   base.KeyApplyFix,
 			merge:   base.KeyMerge,
 			ids:     base.KeyLookUpIDs,
+			origin:  base.KeySetOrigin,
+			upgrade: base.KeyUpgrade,
 			info:    base.KeyInfo,
 			network: base.KeyNetwork,
 			refresh: base.KeyRefresh,
@@ -276,11 +290,14 @@ func newState(summary *health.Finding) *state {
 
 func (s *state) keyMap() help.KeyMap {
 	k := s.keys
+	if s.summary != nil && s.summary.Check == "L12" {
+		return util.KeyMap{Short: []key.Binding{k.jump, k.origin, k.ids, k.info, k.dismiss}}
+	}
 	if s.summary != nil {
 		return util.KeyMap{Short: []key.Binding{k.jump, k.apply, k.info, k.dismiss}}
 	}
 	short := []key.Binding{k.jump, k.apply, k.merge, k.network, k.next, k.dismiss}
-	return util.KeyMap{Short: short, Full: [][]key.Binding{append(short, k.ids, k.info, k.refresh, k.showAll)}}
+	return util.KeyMap{Short: short, Full: [][]key.Binding{append(short, k.ids, k.upgrade, k.info, k.refresh, k.showAll)}}
 }
 
 func (s *state) Key() string {
@@ -511,7 +528,21 @@ func (s *state) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd, bo
 		if f.Check != "L12" {
 			return base.Notify("Not the chapter records (L12)"), true
 		}
-		return base.PlanChange(ctx, "Planning the id lookup", core.IDLookupReq{}, func(p core.Plan) tea.Msg { return idsPlannedMsg{plan: p} }), true
+		req := core.IDLookupReq{}
+		if noSourceID(f) {
+			req = core.IDLookupReq{Manga: f.Subject.ID, Providers: []string{f.Part}}
+		}
+		return base.PlanChange(ctx, "Planning the id lookup", req, func(p core.Plan) tea.Msg { return idsPlannedMsg{plan: p} }), true
+	case key.Matches(msg, s.keys.upgrade) && f.Check == "L12":
+		return func() tea.Msg { return tuilibrary.NewUpgrade(0, "") }, true
+	case key.Matches(msg, s.keys.origin):
+		if !noSourceID(f) {
+			return base.Notify("Not a manga's chapters without a source id (L12's)"), true
+		}
+		provider := f.Part
+		return loadManga(ctx, f.Subject.ID, func(m storage.Manga) (tea.Msg, error) {
+			return pushMsg{state: tuilibrary.NewOrigin(m, provider, nil)}, nil
+		}), true
 	}
 	return nil, false
 }

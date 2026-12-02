@@ -7,6 +7,7 @@ import { usePager } from '@/composables/usePager'
 import { applyLabel, choiceList, choiceLabel } from '@/composables/health'
 import { change } from '@/api/changes'
 import { usePlan } from '@/stores/plan'
+import OriginDialog from '@/components/OriginDialog.vue'
 
 // HealthFindingCard is a finding with its fix (the TUI's x and its choices) and, for a
 // summary, its items, paged (the TUI's enter on a summary). readonly: without the fix and
@@ -23,8 +24,15 @@ const open = ref(false)
 const items = computed(() => (open.value ? f.value.items : undefined))
 const pager = usePager(items, 50)
 
-// L12's chapters without a source id: their sites tell their manga (the Upgrade page has them by site)
+// L12's chapters without a source id: their sites tell their manga (the Upgrade page has them by site);
+// an item is a manga's of one provider (part), its site manga set from a search there
+const noSourceID = computed(() => f.value.check === 'L12' && f.value.subject.kind === 'manga' && !!f.value.part)
+const originOpen = ref(false)
 function lookUpIDs() {
+  if (noSourceID.value) {
+    usePlan().open({ title: `Look up the ${f.value.part} manga ids of ${f.value.subject.name}`, verb: 'Look up', run: change('POST', '/library/ids', { manga: f.value.subject.id, providers: [f.value.part] }) })
+    return
+  }
   usePlan().open({ title: "Look up the manga ids of every site's chapters", verb: 'Look up', run: change('POST', '/library/ids') })
 }
 </script>
@@ -47,6 +55,7 @@ function lookUpIDs() {
           </select>
           <button class="btn btn-sm btn-outline-primary py-0" data-test="fix" :title="label" @click="emit('fix', f, choices.length > 1 ? choice : undefined)">{{ label }}</button>
         </template>
+        <button v-if="noSourceID && !readonly" class="btn btn-sm btn-outline-primary py-0" data-test="set-origin" title="Pick the site manga they came from" @click="originOpen = true">Set source manga…</button>
         <button v-if="f.check === 'L12' && !readonly" class="btn btn-sm btn-outline-primary py-0" data-test="look-up-ids" title="Ask the sites the manga of the chapters without a source id" @click="lookUpIDs">Look up ids</button>
         <button v-if="f.items?.length" class="btn btn-sm btn-outline-secondary py-0" data-test="items" @click="open = !open">{{ open ? 'hide' : 'list' }} them ({{ f.items.length }})</button>
         <template v-if="!readonly">
@@ -61,6 +70,7 @@ function lookUpIDs() {
       <div v-if="f.fix.commands?.length && !f.fix.action" class="small">
         <code v-for="c in f.fix.commands" :key="c" class="me-3 d-inline-block">{{ c }}</code>
       </div>
+      <OriginDialog v-if="noSourceID" :open="originOpen" :manga="f.subject.id ?? 0" :title="f.subject.name ?? ''" :provider="f.part ?? ''" @close="originOpen = false" />
       <div v-if="items?.length" class="ms-3 mt-2">
         <HealthFindingCard v-for="it in pager.items.value" :key="it.key" :finding="it" nested :readonly="readonly" @fix="(x, c) => emit('fix', x, c)" @dismiss="(x, u) => emit('dismiss', x, u)" />
         <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />

@@ -17,6 +17,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/state/tracking"
@@ -30,6 +31,8 @@ var _ base.State = (*mangaState)(nil)
 
 type downloadItem struct {
 	download storage.Download
+	// selected is toggled on, for setting the site manga of several chapters
+	selected bool
 }
 
 func (i *downloadItem) FilterValue() string { return i.download.ChapterTitle }
@@ -39,6 +42,9 @@ func (i *downloadItem) Title() string {
 	title := stringutil.FormatFloat32(i.download.Chapter)
 	if i.download.ChapterTitle != "" {
 		title += " - " + i.download.ChapterTitle
+	}
+	if i.selected {
+		title += " " + icon.Mark.Colored()
 	}
 	return title
 }
@@ -70,7 +76,7 @@ type mangaState struct {
 	next *downloadItem
 	size base.Size
 
-	open, openURL, scan, delete, watch, itsWatch, links, hold, retitle, track, continueReading key.Binding
+	open, openURL, scan, delete, watch, itsWatch, links, hold, retitle, track, continueReading, toggle, origin key.Binding
 }
 
 // downloadsMsg are the manga's chapters and the one to continue with, nil if none.
@@ -102,6 +108,8 @@ func newMangaState(manga storage.Manga) *mangaState {
 		hold:     base.KeyHold,
 		retitle:  base.KeyRetitle,
 		track:    base.KeyTracking,
+		toggle:   base.KeyToggle,
+		origin:   base.KeySetOrigin,
 		// continueReading opens it and marks it read
 		continueReading: base.KeyContinue,
 	}
@@ -114,7 +122,7 @@ func newMangaState(manga storage.Manga) *mangaState {
 func (s *mangaState) key() storage.TrackKey { return storage.TrackKey{Manga: s.manga.ID} }
 
 func (s *mangaState) keyMap() help.KeyMap {
-	return util.KeyMap{Short: []key.Binding{s.open, s.continueReading, s.openURL, s.scan, s.delete, s.watch, s.itsWatch, s.links, s.hold, s.retitle, s.track}}
+	return util.KeyMap{Short: []key.Binding{s.open, s.continueReading, s.openURL, s.scan, s.delete, s.watch, s.itsWatch, s.links, s.hold, s.retitle, s.track, s.toggle, s.origin}}
 }
 
 // watchesCmd loads the manga's watches.
@@ -357,6 +365,13 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			return linksCmd(s.manga)
 		case key.Matches(msg, s.retitle):
 			return retitleCmd(s.manga)
+		case key.Matches(msg, s.toggle):
+			if item, ok := s.List.SelectedItem().(*downloadItem); ok {
+				item.selected = !item.selected
+			}
+			return nil
+		case key.Matches(msg, s.origin):
+			return s.originCmd()
 		case key.Matches(msg, s.track):
 			return tracking.Open(ctx, s.key(), s.manga.Title)
 		case key.Matches(msg, s.hold):
@@ -388,6 +403,35 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 	}
 	return s.List.Update(msg)
+}
+
+// originCmd opens the search for the site manga of the selected chapters (the one under
+// the cursor when none is), all from one provider.
+func (s *mangaState) originCmd() tea.Cmd {
+	var chosen []storage.Download
+	for _, it := range s.List.Items() {
+		if item, ok := it.(*downloadItem); ok && item.selected {
+			chosen = append(chosen, item.download)
+		}
+	}
+	if item, ok := s.List.SelectedItem().(*downloadItem); ok && len(chosen) == 0 {
+		chosen = append(chosen, item.download)
+	}
+	if len(chosen) == 0 {
+		return nil
+	}
+	paths := make([]string, len(chosen))
+	for i, d := range chosen {
+		if d.Provider != chosen[0].Provider {
+			return base.Notify("The selected chapters came from several providers: select one's")
+		}
+		paths[i] = d.Path
+	}
+	if chosen[0].Provider == "" {
+		return base.Notify("No provider recorded for the chapter")
+	}
+	m, provider := s.manga, chosen[0].Provider
+	return func() tea.Msg { return NewOrigin(m, provider, paths) }
 }
 
 // openCmd opens the chapter's file, the server's fetched first.

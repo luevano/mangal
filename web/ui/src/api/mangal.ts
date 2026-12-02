@@ -588,6 +588,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/origin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give chosen chapters of a library manga the site manga they came from
+         * @description Sets the provider manga id (downloads.manga_id) of the library manga's chapters that came from the provider: the paths, else those the chapter selector picks of the provider's, else the provider's chapters without one (mangal library origin). Nothing else changes (no source added, no file moved, no watch touched); undo restores the database snapshot. The manga is manga_id (asked of the site once unless title is given, a manga picked from a search) or the one the selector picks from a search of query (the library title by default), one request.
+         */
+        post: operations["setLibraryChapterOrigin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/source-url": {
         parameters: {
             query?: never;
@@ -3140,6 +3160,22 @@ export interface components {
             /** @description adopt the new provider's title and folder name */
             full?: boolean;
         };
+        OriginRequest: components["schemas"]["ApplyFields"] & {
+            /** @description the provider the chapters came from (their recorded one) */
+            provider: string;
+            /** @description the site's manga, else a search of query */
+            manga_id?: string;
+            /** @description the manga's title when it was picked from a search (manga_id isn't asked of the site then) */
+            title?: string;
+            /** @description the search without manga_id, the library title when empty */
+            query?: string;
+            /** @description the manga selector of the search (exact by default) */
+            selector?: string;
+            /** @description the chapter selector of the provider's chapters (as mangal inline -c, v2:5 too); without it and paths, those without a manga id */
+            chapters?: string;
+            /** @description the chapter files, instead of chapters */
+            paths?: string[];
+        };
         RetitleRequest: components["schemas"]["ApplyFields"] & {
             /** @description the provider to take the titles from, the library manga's current source's when empty */
             provider?: string;
@@ -4888,6 +4924,28 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RetitleRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    setLibraryChapterOrigin: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OriginRequest"];
             };
         };
         responses: {
