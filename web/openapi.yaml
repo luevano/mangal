@@ -226,7 +226,7 @@ paths:
         own, this changes only yours. Any other key is a 404 here (PUT /v1/config/{key}).
       operationId: setMySetting
       tags: [v1, config]
-      x-mangal-scope: progress
+      x-mangal-scope: read
       parameters:
         - name: key
           in: path

@@ -239,9 +239,7 @@ func (s *state) serverRefusal(i item) string {
 	case i.secret():
 		return "a secret isn't set over HTTP: mangal config set on the server"
 	case i.e.Stored == mconfig.StoredUser:
-		if !s.remote.Has(core.ScopeProgress) {
-			return "your setting: changing it needs the progress permission on " + s.remote.Name()
-		}
+		// your own: anyone may change it
 	case !s.remote.CanConfig():
 		return "this is " + s.remote.Name() + "'s setting: changing it needs the admin permission there"
 	}
