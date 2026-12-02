@@ -260,9 +260,9 @@ func fillOrigins(tx *sql.Tx, manga int64) error {
 	FROM library_chapters c JOIN library_sources s ON s.manga = c.manga WHERE c.id = d.chapter_id
 	AND (d.provider = '' OR s.provider = d.provider)
 	ORDER BY `+currentFirst+` LIMIT 1)
-WHERE (d.provider = '' OR d.manga_id = '') AND d.chapter_id IN (SELECT c.id FROM library_chapters c
-	WHERE (?1 = 0 OR c.manga = ?1) AND EXISTS (SELECT 1 FROM library_sources s WHERE s.manga = c.manga
-	AND (d.provider = '' OR s.provider = d.provider)))`, manga)
+WHERE (d.provider = '' OR d.manga_id = '') AND EXISTS (SELECT 1 FROM library_chapters c
+	JOIN library_sources s ON s.manga = c.manga WHERE c.id = d.chapter_id AND (?1 = 0 OR c.manga = ?1)
+	AND (d.provider = '' OR s.provider = d.provider))`, manga)
 	if err != nil {
 		return fmt.Errorf("fill the downloads' provider manga: %w", err)
 	}
