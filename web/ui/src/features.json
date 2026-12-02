@@ -220,6 +220,10 @@
       ]
     },
     {
+      "name": "chapter manga id lookup",
+      "not_applicable": "a one-off command, the CLI is enough"
+    },
+    {
       "name": "source urls",
       "web": [
         "library-manga"

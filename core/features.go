@@ -95,6 +95,8 @@ var Features = []Feature{
 	{Name: "retitle", Web: []string{"library-manga"}, API: []string{"retitleLibraryManga"}, Script: "api", CLI: []string{"library retitle"}, TUI: "alt+t (library manga)", TUIKey: "alt+t", Change: KindRetitle},
 	{Name: "chapter metadata upgrade", Web: []string{"upgrade"}, API: []string{"getLibraryUpgrade", "getLibraryMangaUpgrade", "upgradeLibrary"}, Script: "api", CLI: []string{"library upgrade"},
 		TUI: "alt+s (library, health L12)", TUIKey: "alt+s", Change: KindUpgrade},
+	{Name: "chapter manga id lookup", CLI: []string{"library ids"}, Change: KindIDLookup,
+		NotApplicable: map[Mode]string{ModeTUI: cliEnough, ModeWeb: cliEnough, ModeAPI: cliEnough, ModeScript: cliEnough}},
 	{Name: "source urls", Web: []string{"library-manga"}, API: []string{"getLibrarySourceURL", "lookupSourceURLs"}, Script: "api", CLI: []string{"library urls"}, TUI: "o (library manga)", TUIKey: "o"},
 	{Name: "get unavailable chapters elsewhere", Web: []string{"provider-manga"}, API: []string{"fillProviderManga"}, Script: "api", CLI: []string{"library fill"}, TUI: "alt+g (chapters)", TUIKey: "alt+g"},
 	{Name: "links", Web: []string{"library-manga"}, API: []string{"linkLibraryManga", "getLibraryLinks"}, Script: "api", CLI: []string{"library bind"}, TUI: "A (library, library manga)", TUIKey: "A", Change: KindLink},

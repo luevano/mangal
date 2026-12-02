@@ -509,6 +509,7 @@ var serverRefuses = map[string]string{
 	"notify webhook": "a webhook is a secret and secrets aren't sent over HTTP: set it on the server's machine",
 	"providers add":  "it installs code on the server's machine, that's a terminal's job there",
 	"providers rm":   "it removes code from the server's machine, that's a terminal's job there",
+	"library ids":    "a one-off command, not in the API: run it on the server's machine",
 }
 
 // requestFlags are the flags of server settings a command sends with its request on a
