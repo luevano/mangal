@@ -371,9 +371,10 @@ export interface paths {
          *     events come first, after `since` or Last-Event-ID. A subscriber too far behind is
          *     disconnected (it reconnects from its last seq). GET /api/events stays the watch
          *     events only, as watch.LiveEvent (older clients). The health topic needs manage, the
-         *     log admin: left out for who hasn't. library, history, settings and watches send a
-         *     "changed" event when another process (the CLI, the TUI, a watch check) or this server
-         *     changed them: reload what shows them. A stream ends when its login does (logout, a new
+         *     log admin: left out for who hasn't. library, history, settings, watches and
+         *     notifications send a "changed" event when another process (the CLI, the TUI, a watch
+         *     check) or this server changed them: reload what shows them (notifications: any user's
+         *     changed, each reloads their own). A stream ends when its login does (logout, a new
          *     password, the user or token removed) or its permissions change, and every 15 minutes
          *     (connect again with Last-Event-ID: nothing is missed); 20 open per user or token (429).
          */
@@ -1918,6 +1919,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your notifications, newest first (each user has their own, the last 500)
+         * @description What the TUI and the web UI told you: results of actions and live events. The
+         *     notifications topic of the events says when they changed.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        /** Keep a notification, unread (the oldest past 500 is dropped) */
+        post: operations["addNotification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/unread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many of your notifications are unread */
+        get: operations["countUnreadNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark notifications read or unread */
+        post: operations["markNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove notifications */
+        post: operations["clearNotifications"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/config": {
         parameters: {
             query?: never;
@@ -2635,12 +2709,12 @@ export interface components {
             seq: number;
             /** Format: date-time */
             time: string;
-            /** @description watch, job, op, health, log, library, history, settings or watches */
+            /** @description watch, job, op, health, log, library, history, settings, watches or notifications */
             topic: string;
             /**
              * @description watch and health: the watch.LiveEvent kind; job: added, changed, removed; op
              *     (an operation of the journal, by any process): started, done, undone; log: the
-             *     level; library, history, settings, watches: changed
+             *     level; library, history, settings, watches, notifications: changed
              */
             kind: string;
             message?: string;
@@ -3392,6 +3466,35 @@ export interface components {
             /** @description in pixels, when known (a library page whose header could be read) */
             width?: number;
             height?: number;
+        };
+        Notification: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            level: components["schemas"]["NotificationLevel"];
+            text: string;
+            read: boolean;
+        };
+        /** @enum {string} */
+        NotificationLevel: "info" | "success" | "warning" | "error";
+        NotificationRequest: {
+            level: components["schemas"]["NotificationLevel"];
+            text: string;
+        };
+        /** @description the notifications with the ids, or all of them (all true) */
+        NotificationsPick: {
+            ids?: number[];
+            all?: boolean;
+        };
+        /** @description the notifications with the ids, or all of them (all true), marked read (or unread) */
+        NotificationsMarkRequest: {
+            ids?: number[];
+            all?: boolean;
+            read: boolean;
+        };
+        NotificationsCount: {
+            count: number;
         };
         ReaderPosition: {
             /** @description the reader's chapter key */
@@ -6531,6 +6634,126 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                /** @description only the unread ones */
+                unread?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the notifications */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notification"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addNotification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationRequest"];
+            };
+        };
+        responses: {
+            /** @description the notification kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notification"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    countUnreadNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsCount"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    markNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationsMarkRequest"];
+            };
+        };
+        responses: {
+            /** @description how many changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsCount"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    clearNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationsPick"];
+            };
+        };
+        responses: {
+            /** @description how many were removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationsCount"];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };

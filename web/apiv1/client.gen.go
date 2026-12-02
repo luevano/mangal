@@ -300,9 +300,10 @@ type ClientInterface interface {
 	// events come first, after `since` or Last-Event-ID. A subscriber too far behind is
 	// disconnected (it reconnects from its last seq). GET /api/events stays the watch
 	// events only, as watch.LiveEvent (older clients). The health topic needs manage, the
-	// log admin: left out for who hasn't. library, history, settings and watches send a
-	// "changed" event when another process (the CLI, the TUI, a watch check) or this server
-	// changed them: reload what shows them. A stream ends when its login does (logout, a new
+	// log admin: left out for who hasn't. library, history, settings, watches and
+	// notifications send a "changed" event when another process (the CLI, the TUI, a watch
+	// check) or this server changed them: reload what shows them (notifications: any user's
+	// changed, each reloads their own). A stream ends when its login does (logout, a new
 	// password, the user or token removed) or its permissions change, and every 15 minutes
 	// (connect again with Last-Event-ID: nothing is missed); 20 open per user or token (429).
 	//
@@ -994,6 +995,61 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/metadata/{source}/search (the `SearchMetadata` operationId).
 	SearchMetadata(ctx context.Context, source string, params *SearchMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListNotifications Your notifications, newest first (each user has their own, the last 500)
+	//
+	// What the TUI and the web UI told you: results of actions and live events. The
+	// notifications topic of the events says when they changed.
+	//
+	// Corresponds with GET /v1/notifications (the `ListNotifications` operationId).
+	ListNotifications(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddNotificationWithBody Keep a notification, unread (the oldest past 500 is dropped)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
+	AddNotificationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddNotification Keep a notification, unread (the oldest past 500 is dropped)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
+	AddNotification(ctx context.Context, body AddNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClearNotificationsWithBody Remove notifications
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
+	ClearNotificationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClearNotifications Remove notifications
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
+	ClearNotifications(ctx context.Context, body ClearNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkNotificationsWithBody Mark notifications read or unread
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/notifications/mark (the `MarkNotifications` operationId).
+	MarkNotificationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkNotifications Mark notifications read or unread
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/notifications/mark (the `MarkNotifications` operationId).
+	MarkNotifications(ctx context.Context, body MarkNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CountUnreadNotifications How many of your notifications are unread
+	//
+	// Corresponds with GET /v1/notifications/unread (the `CountUnreadNotifications` operationId).
+	CountUnreadNotifications(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSpec This spec
 	//
@@ -1871,9 +1927,10 @@ func (c *Client) StartDownload(ctx context.Context, body StartDownloadJSONReques
 // events come first, after `since` or Last-Event-ID. A subscriber too far behind is
 // disconnected (it reconnects from its last seq). GET /api/events stays the watch
 // events only, as watch.LiveEvent (older clients). The health topic needs manage, the
-// log admin: left out for who hasn't. library, history, settings and watches send a
-// "changed" event when another process (the CLI, the TUI, a watch check) or this server
-// changed them: reload what shows them. A stream ends when its login does (logout, a new
+// log admin: left out for who hasn't. library, history, settings, watches and
+// notifications send a "changed" event when another process (the CLI, the TUI, a watch
+// check) or this server changed them: reload what shows them (notifications: any user's
+// changed, each reloads their own). A stream ends when its login does (logout, a new
 // password, the user or token removed) or its permissions change, and every 15 minutes
 // (connect again with Last-Event-ID: nothing is missed); 20 open per user or token (429).
 //
@@ -3526,6 +3583,141 @@ func (c *Client) GetMetadataIcon(ctx context.Context, source string, reqEditors 
 // Corresponds with GET /v1/metadata/{source}/search (the `SearchMetadata` operationId).
 func (c *Client) SearchMetadata(ctx context.Context, source string, params *SearchMetadataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSearchMetadataRequest(c.Server, source, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListNotifications Your notifications, newest first (each user has their own, the last 500)
+//
+// What the TUI and the web UI told you: results of actions and live events. The
+// notifications topic of the events says when they changed.
+//
+// Corresponds with GET /v1/notifications (the `ListNotifications` operationId).
+func (c *Client) ListNotifications(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListNotificationsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddNotificationWithBody Keep a notification, unread (the oldest past 500 is dropped)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
+func (c *Client) AddNotificationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddNotificationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddNotification Keep a notification, unread (the oldest past 500 is dropped)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
+func (c *Client) AddNotification(ctx context.Context, body AddNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddNotificationRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClearNotificationsWithBody Remove notifications
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
+func (c *Client) ClearNotificationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClearNotificationsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClearNotifications Remove notifications
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
+func (c *Client) ClearNotifications(ctx context.Context, body ClearNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClearNotificationsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MarkNotificationsWithBody Mark notifications read or unread
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/notifications/mark (the `MarkNotifications` operationId).
+func (c *Client) MarkNotificationsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkNotificationsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MarkNotifications Mark notifications read or unread
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/notifications/mark (the `MarkNotifications` operationId).
+func (c *Client) MarkNotifications(ctx context.Context, body MarkNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkNotificationsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CountUnreadNotifications How many of your notifications are unread
+//
+// Corresponds with GET /v1/notifications/unread (the `CountUnreadNotifications` operationId).
+func (c *Client) CountUnreadNotifications(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCountUnreadNotificationsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -8992,6 +9184,207 @@ func NewSearchMetadataRequest(server string, source string, params *SearchMetada
 	return req, nil
 }
 
+// NewListNotificationsRequest constructs an http.Request for the ListNotifications method
+func NewListNotificationsRequest(server string, params *ListNotificationsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notifications")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Unread != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unread", *params.Unread, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddNotificationRequest calls the generic AddNotification builder with application/json body
+func NewAddNotificationRequest(server string, body AddNotificationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddNotificationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAddNotificationRequestWithBody constructs an http.Request for the AddNotification method, with any body, and a specified content type
+func NewAddNotificationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notifications")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewClearNotificationsRequest calls the generic ClearNotifications builder with application/json body
+func NewClearNotificationsRequest(server string, body ClearNotificationsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewClearNotificationsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewClearNotificationsRequestWithBody constructs an http.Request for the ClearNotifications method, with any body, and a specified content type
+func NewClearNotificationsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notifications/clear")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMarkNotificationsRequest calls the generic MarkNotifications builder with application/json body
+func NewMarkNotificationsRequest(server string, body MarkNotificationsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMarkNotificationsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMarkNotificationsRequestWithBody constructs an http.Request for the MarkNotifications method, with any body, and a specified content type
+func NewMarkNotificationsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notifications/mark")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCountUnreadNotificationsRequest constructs an http.Request for the CountUnreadNotifications method
+func NewCountUnreadNotificationsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/notifications/unread")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetSpecRequest constructs an http.Request for the GetSpec method
 func NewGetSpecRequest(server string) (*http.Request, error) {
 	var err error
@@ -11351,9 +11744,10 @@ type ClientWithResponsesInterface interface {
 	// events come first, after `since` or Last-Event-ID. A subscriber too far behind is
 	// disconnected (it reconnects from its last seq). GET /api/events stays the watch
 	// events only, as watch.LiveEvent (older clients). The health topic needs manage, the
-	// log admin: left out for who hasn't. library, history, settings and watches send a
-	// "changed" event when another process (the CLI, the TUI, a watch check) or this server
-	// changed them: reload what shows them. A stream ends when its login does (logout, a new
+	// log admin: left out for who hasn't. library, history, settings, watches and
+	// notifications send a "changed" event when another process (the CLI, the TUI, a watch
+	// check) or this server changed them: reload what shows them (notifications: any user's
+	// changed, each reloads their own). A stream ends when its login does (logout, a new
 	// password, the user or token removed) or its permissions change, and every 15 minutes
 	// (connect again with Last-Event-ID: nothing is missed); 20 open per user or token (429).
 	//
@@ -12135,6 +12529,65 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/metadata/{source}/search (the `SearchMetadata` operationId).
 	SearchMetadataWithResponse(ctx context.Context, source string, params *SearchMetadataParams, reqEditors ...RequestEditorFn) (*SearchMetadataResponse, error)
+
+	// ListNotificationsWithResponse Your notifications, newest first (each user has their own, the last 500)
+	//
+	// What the TUI and the web UI told you: results of actions and live events. The
+	// notifications topic of the events says when they changed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/notifications (the `ListNotifications` operationId).
+	ListNotificationsWithResponse(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*ListNotificationsResponse, error)
+
+	// AddNotificationWithBodyWithResponse Keep a notification, unread (the oldest past 500 is dropped)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
+	AddNotificationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddNotificationResponse, error)
+
+	// AddNotificationWithResponse Keep a notification, unread (the oldest past 500 is dropped)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
+	AddNotificationWithResponse(ctx context.Context, body AddNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*AddNotificationResponse, error)
+
+	// ClearNotificationsWithBodyWithResponse Remove notifications
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
+	ClearNotificationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClearNotificationsResponse, error)
+
+	// ClearNotificationsWithResponse Remove notifications
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
+	ClearNotificationsWithResponse(ctx context.Context, body ClearNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*ClearNotificationsResponse, error)
+
+	// MarkNotificationsWithBodyWithResponse Mark notifications read or unread
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/notifications/mark (the `MarkNotifications` operationId).
+	MarkNotificationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkNotificationsResponse, error)
+
+	// MarkNotificationsWithResponse Mark notifications read or unread
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/notifications/mark (the `MarkNotifications` operationId).
+	MarkNotificationsWithResponse(ctx context.Context, body MarkNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkNotificationsResponse, error)
+
+	// CountUnreadNotificationsWithResponse How many of your notifications are unread
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/notifications/unread (the `CountUnreadNotifications` operationId).
+	CountUnreadNotificationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CountUnreadNotificationsResponse, error)
 
 	// GetSpecWithResponse This spec
 	//
@@ -16844,6 +17297,246 @@ func (r SearchMetadataResponse) ContentType() string {
 	return ""
 }
 
+type ListNotificationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Notification
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListNotificationsResponse) GetJSON200() *[]Notification {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListNotificationsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListNotificationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListNotificationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListNotificationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListNotificationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddNotificationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Notification
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddNotificationResponse) GetJSON200() *Notification {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddNotificationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddNotificationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddNotificationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddNotificationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddNotificationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ClearNotificationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NotificationsCount
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ClearNotificationsResponse) GetJSON200() *NotificationsCount {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ClearNotificationsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ClearNotificationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClearNotificationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClearNotificationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClearNotificationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MarkNotificationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NotificationsCount
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MarkNotificationsResponse) GetJSON200() *NotificationsCount {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MarkNotificationsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MarkNotificationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MarkNotificationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MarkNotificationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MarkNotificationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CountUnreadNotificationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *NotificationsCount
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CountUnreadNotificationsResponse) GetJSON200() *NotificationsCount {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CountUnreadNotificationsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CountUnreadNotificationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CountUnreadNotificationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CountUnreadNotificationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CountUnreadNotificationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetSpecResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -19280,9 +19973,10 @@ func (c *ClientWithResponses) StartDownloadWithResponse(ctx context.Context, bod
 // events come first, after `since` or Last-Event-ID. A subscriber too far behind is
 // disconnected (it reconnects from its last seq). GET /api/events stays the watch
 // events only, as watch.LiveEvent (older clients). The health topic needs manage, the
-// log admin: left out for who hasn't. library, history, settings and watches send a
-// "changed" event when another process (the CLI, the TUI, a watch check) or this server
-// changed them: reload what shows them. A stream ends when its login does (logout, a new
+// log admin: left out for who hasn't. library, history, settings, watches and
+// notifications send a "changed" event when another process (the CLI, the TUI, a watch
+// check) or this server changed them: reload what shows them (notifications: any user's
+// changed, each reloads their own). A stream ends when its login does (logout, a new
 // password, the user or token removed) or its permissions change, and every 15 minutes
 // (connect again with Last-Event-ID: nothing is missed); 20 open per user or token (429).
 //
@@ -20645,6 +21339,113 @@ func (c *ClientWithResponses) SearchMetadataWithResponse(ctx context.Context, so
 		return nil, err
 	}
 	return ParseSearchMetadataResponse(rsp)
+}
+
+// ListNotificationsWithResponse Your notifications, newest first (each user has their own, the last 500)
+//
+// What the TUI and the web UI told you: results of actions and live events. The
+// notifications topic of the events says when they changed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/notifications (the `ListNotifications` operationId).
+func (c *ClientWithResponses) ListNotificationsWithResponse(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*ListNotificationsResponse, error) {
+	rsp, err := c.ListNotifications(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListNotificationsResponse(rsp)
+}
+
+// AddNotificationWithBodyWithResponse Keep a notification, unread (the oldest past 500 is dropped)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
+func (c *ClientWithResponses) AddNotificationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddNotificationResponse, error) {
+	rsp, err := c.AddNotificationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddNotificationResponse(rsp)
+}
+
+// AddNotificationWithResponse Keep a notification, unread (the oldest past 500 is dropped)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/notifications (the `AddNotification` operationId).
+func (c *ClientWithResponses) AddNotificationWithResponse(ctx context.Context, body AddNotificationJSONRequestBody, reqEditors ...RequestEditorFn) (*AddNotificationResponse, error) {
+	rsp, err := c.AddNotification(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddNotificationResponse(rsp)
+}
+
+// ClearNotificationsWithBodyWithResponse Remove notifications
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
+func (c *ClientWithResponses) ClearNotificationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ClearNotificationsResponse, error) {
+	rsp, err := c.ClearNotificationsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClearNotificationsResponse(rsp)
+}
+
+// ClearNotificationsWithResponse Remove notifications
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/notifications/clear (the `ClearNotifications` operationId).
+func (c *ClientWithResponses) ClearNotificationsWithResponse(ctx context.Context, body ClearNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*ClearNotificationsResponse, error) {
+	rsp, err := c.ClearNotifications(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClearNotificationsResponse(rsp)
+}
+
+// MarkNotificationsWithBodyWithResponse Mark notifications read or unread
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/notifications/mark (the `MarkNotifications` operationId).
+func (c *ClientWithResponses) MarkNotificationsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkNotificationsResponse, error) {
+	rsp, err := c.MarkNotificationsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkNotificationsResponse(rsp)
+}
+
+// MarkNotificationsWithResponse Mark notifications read or unread
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/notifications/mark (the `MarkNotifications` operationId).
+func (c *ClientWithResponses) MarkNotificationsWithResponse(ctx context.Context, body MarkNotificationsJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkNotificationsResponse, error) {
+	rsp, err := c.MarkNotifications(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkNotificationsResponse(rsp)
+}
+
+// CountUnreadNotificationsWithResponse How many of your notifications are unread
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/notifications/unread (the `CountUnreadNotifications` operationId).
+func (c *ClientWithResponses) CountUnreadNotificationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CountUnreadNotificationsResponse, error) {
+	rsp, err := c.CountUnreadNotifications(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCountUnreadNotificationsResponse(rsp)
 }
 
 // GetSpecWithResponse This spec
@@ -24398,6 +25199,171 @@ func ParseSearchMetadataResponse(rsp *http.Response) (*SearchMetadataResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []MetadataResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListNotificationsResponse parses an HTTP response from a ListNotificationsWithResponse call
+func ParseListNotificationsResponse(rsp *http.Response) (*ListNotificationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListNotificationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Notification
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddNotificationResponse parses an HTTP response from a AddNotificationWithResponse call
+func ParseAddNotificationResponse(rsp *http.Response) (*AddNotificationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddNotificationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Notification
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseClearNotificationsResponse parses an HTTP response from a ClearNotificationsWithResponse call
+func ParseClearNotificationsResponse(rsp *http.Response) (*ClearNotificationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClearNotificationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationsCount
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMarkNotificationsResponse parses an HTTP response from a MarkNotificationsWithResponse call
+func ParseMarkNotificationsResponse(rsp *http.Response) (*MarkNotificationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MarkNotificationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationsCount
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCountUnreadNotificationsResponse parses an HTTP response from a CountUnreadNotificationsWithResponse call
+func ParseCountUnreadNotificationsResponse(rsp *http.Response) (*CountUnreadNotificationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CountUnreadNotificationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest NotificationsCount
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

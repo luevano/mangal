@@ -433,9 +433,10 @@ paths:
         events come first, after `since` or Last-Event-ID. A subscriber too far behind is
         disconnected (it reconnects from its last seq). GET /api/events stays the watch
         events only, as watch.LiveEvent (older clients). The health topic needs manage, the
-        log admin: left out for who hasn't. library, history, settings and watches send a
-        "changed" event when another process (the CLI, the TUI, a watch check) or this server
-        changed them: reload what shows them. A stream ends when its login does (logout, a new
+        log admin: left out for who hasn't. library, history, settings, watches and
+        notifications send a "changed" event when another process (the CLI, the TUI, a watch
+        check) or this server changed them: reload what shows them (notifications: any user's
+        changed, each reloads their own). A stream ends when its login does (logout, a new
         password, the user or token removed) or its permissions change, and every 15 minutes
         (connect again with Last-Event-ID: nothing is missed); 20 open per user or token (429).
       operationId: getEvents
@@ -447,7 +448,7 @@ paths:
           description: comma separated, every topic when empty
           schema:
             type: string
-            example: watch,job,op,health,log,library,history,settings,watches
+            example: watch,job,op,health,log,library,history,settings,watches,notifications
         - name: since
           in: query
           description: the seq of the last event seen
@@ -2451,6 +2452,110 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /v1/notifications:
+    get:
+      summary: Your notifications, newest first (each user has their own, the last 500)
+      description: |
+        What the TUI and the web UI told you: results of actions and live events. The
+        notifications topic of the events says when they changed.
+      operationId: listNotifications
+      tags: [v1, notifications]
+      x-mangal-scope: read
+      parameters:
+        - name: unread
+          in: query
+          description: only the unread ones
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: the notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Notification'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      summary: Keep a notification, unread (the oldest past 500 is dropped)
+      operationId: addNotification
+      tags: [v1, notifications]
+      x-mangal-scope: progress
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationRequest'
+      responses:
+        '200':
+          description: the notification kept
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/notifications/unread:
+    get:
+      summary: How many of your notifications are unread
+      operationId: countUnreadNotifications
+      tags: [v1, notifications]
+      x-mangal-scope: read
+      responses:
+        '200':
+          description: the count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationsCount'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/notifications/mark:
+    post:
+      summary: Mark notifications read or unread
+      operationId: markNotifications
+      tags: [v1, notifications]
+      x-mangal-scope: progress
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationsMarkRequest'
+      responses:
+        '200':
+          description: how many changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationsCount'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/notifications/clear:
+    post:
+      summary: Remove notifications
+      operationId: clearNotifications
+      tags: [v1, notifications]
+      x-mangal-scope: progress
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationsPick'
+      responses:
+        '200':
+          description: how many were removed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationsCount'
+        default:
+          $ref: '#/components/responses/Error'
+
   /v1/config:
     get:
       summary: The config, secrets masked
@@ -3736,13 +3841,13 @@ components:
           format: date-time
         topic:
           type: string
-          description: watch, job, op, health, log, library, history, settings or watches
+          description: watch, job, op, health, log, library, history, settings, watches or notifications
         kind:
           type: string
           description: |
             watch and health: the watch.LiveEvent kind; job: added, changed, removed; op
             (an operation of the journal, by any process): started, done, undone; log: the
-            level; library, history, settings, watches: changed
+            level; library, history, settings, watches, notifications: changed
         message:
           type: string
         data:
@@ -5192,6 +5297,64 @@ components:
           type: integer
           description: in pixels, when known (a library page whose header could be read)
         height:
+          type: integer
+    Notification:
+      type: object
+      required: [id, at, level, text, read]
+      properties:
+        id:
+          type: integer
+          format: int64
+        at:
+          type: string
+          format: date-time
+        level:
+          $ref: '#/components/schemas/NotificationLevel'
+        text:
+          type: string
+        read:
+          type: boolean
+    NotificationLevel:
+      type: string
+      enum: [info, success, warning, error]
+    NotificationRequest:
+      type: object
+      required: [level, text]
+      properties:
+        level:
+          $ref: '#/components/schemas/NotificationLevel'
+        text:
+          type: string
+    NotificationsPick:
+      type: object
+      description: the notifications with the ids, or all of them (all true)
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+        all:
+          type: boolean
+    NotificationsMarkRequest:
+      type: object
+      description: the notifications with the ids, or all of them (all true), marked read (or unread)
+      required: [read]
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+        all:
+          type: boolean
+        read:
+          type: boolean
+    NotificationsCount:
+      type: object
+      required: [count]
+      properties:
+        count:
           type: integer
     ReaderPosition:
       type: object

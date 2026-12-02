@@ -32,15 +32,17 @@ const (
 	TopicHistory  = "history"
 	TopicSettings = "settings"
 	TopicWatches  = "watches"
+	// any user's notifications changed: each reloads their own
+	TopicNotifications = "notifications"
 )
 
 // Topics are every topic.
-var Topics = []string{TopicWatch, TopicJob, TopicOp, TopicHealth, TopicLog, TopicLibrary, TopicHistory, TopicSettings, TopicWatches}
+var Topics = []string{TopicWatch, TopicJob, TopicOp, TopicHealth, TopicLog, TopicLibrary, TopicHistory, TopicSettings, TopicWatches, TopicNotifications}
 
 // dbTopics are the events of the database's revisions (storage.Rev*).
 var dbTopics = map[string]string{
 	storage.RevLibrary: TopicLibrary, storage.RevJournal: TopicLibrary, storage.RevHistory: TopicHistory,
-	storage.RevSettings: TopicSettings, storage.RevWatches: TopicWatches,
+	storage.RevSettings: TopicSettings, storage.RevWatches: TopicWatches, storage.RevNotifications: TopicNotifications,
 }
 
 // dbChanged applies what changed in the data database (core.DBWatcher): the logins, and

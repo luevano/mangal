@@ -193,6 +193,30 @@ func (e MeKind) Valid() bool {
 	}
 }
 
+// Defines values for NotificationLevel.
+const (
+	NotificationLevelError   NotificationLevel = "error"
+	NotificationLevelInfo    NotificationLevel = "info"
+	NotificationLevelSuccess NotificationLevel = "success"
+	NotificationLevelWarning NotificationLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the NotificationLevel enum.
+func (e NotificationLevel) Valid() bool {
+	switch e {
+	case NotificationLevelError:
+		return true
+	case NotificationLevelInfo:
+		return true
+	case NotificationLevelSuccess:
+		return true
+	case NotificationLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PublicationStatus.
 const (
 	PublicationCancelled      PublicationStatus = "cancelled"
@@ -1533,6 +1557,42 @@ type NewUser struct {
 	Role *string `json:"role,omitempty"`
 }
 
+// Notification defines model for Notification.
+type Notification struct {
+	At    time.Time         `json:"at"`
+	Id    int64             `json:"id"`
+	Level NotificationLevel `json:"level"`
+	Read  bool              `json:"read"`
+	Text  string            `json:"text"`
+}
+
+// NotificationLevel defines model for NotificationLevel.
+type NotificationLevel string
+
+// NotificationRequest defines model for NotificationRequest.
+type NotificationRequest struct {
+	Level NotificationLevel `json:"level"`
+	Text  string            `json:"text"`
+}
+
+// NotificationsCount defines model for NotificationsCount.
+type NotificationsCount struct {
+	Count int `json:"count"`
+}
+
+// NotificationsMarkRequest the notifications with the ids, or all of them (all true), marked read (or unread)
+type NotificationsMarkRequest struct {
+	All  *bool    `json:"all,omitempty"`
+	Ids  *[]int64 `json:"ids,omitempty"`
+	Read bool     `json:"read"`
+}
+
+// NotificationsPick the notifications with the ids, or all of them (all true)
+type NotificationsPick struct {
+	All *bool    `json:"all,omitempty"`
+	Ids *[]int64 `json:"ids,omitempty"`
+}
+
 // Op defines model for Op.
 type Op struct {
 	Error      *string    `json:"error,omitempty"`
@@ -2409,6 +2469,12 @@ type SearchMetadataParams struct {
 	Q string `form:"q" json:"q"`
 }
 
+// ListNotificationsParams defines parameters for ListNotifications.
+type ListNotificationsParams struct {
+	// Unread only the unread ones
+	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
+}
+
 // ListOpsParams defines parameters for ListOps.
 type ListOpsParams struct {
 	// Limit at most this many (0 for all)
@@ -2637,6 +2703,15 @@ type LookupSourceURLsJSONRequestBody = SourceURLsRequest
 
 // LoginMyAccountJSONRequestBody defines body for LoginMyAccount for application/json ContentType.
 type LoginMyAccountJSONRequestBody = TrackerLogin
+
+// AddNotificationJSONRequestBody defines body for AddNotification for application/json ContentType.
+type AddNotificationJSONRequestBody = NotificationRequest
+
+// ClearNotificationsJSONRequestBody defines body for ClearNotifications for application/json ContentType.
+type ClearNotificationsJSONRequestBody = NotificationsPick
+
+// MarkNotificationsJSONRequestBody defines body for MarkNotifications for application/json ContentType.
+type MarkNotificationsJSONRequestBody = NotificationsMarkRequest
 
 // UndoOpJSONRequestBody defines body for UndoOp for application/json ContentType.
 type UndoOpJSONRequestBody = ApplyFields

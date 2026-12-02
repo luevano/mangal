@@ -211,17 +211,18 @@ type Services struct {
 	// Changes plans and applies the destructive changes.
 	Changes Changes
 	// Library reads the library.
-	Library   Library
-	History   History
-	Bindings  Bindings
-	Journal   Journal
-	Health    Health
-	Logs      Logs
-	Providers Providers
-	Config    Config
-	Accounts  Accounts
-	Users     Users
-	Tracking  Tracking
+	Library       Library
+	History       History
+	Bindings      Bindings
+	Journal       Journal
+	Health        Health
+	Logs          Logs
+	Providers     Providers
+	Config        Config
+	Accounts      Accounts
+	Users         Users
+	Tracking      Tracking
+	Notifications Notifications
 	// Watches are the watches: the running mangal serve's, else the local service.
 	Watches func(ctx context.Context) (watch.Manager, error)
 }
@@ -253,6 +254,7 @@ func New(_ context.Context, env Env) (*Core, error) {
 	c.Accounts = NewAccounts()
 	c.Users = NewUsers()
 	c.Tracking = &localTracking{core: c}
+	c.Notifications = &localNotifications{core: c}
 	c.Watches = env.Watches
 	return c, nil
 }

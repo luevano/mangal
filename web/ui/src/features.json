@@ -509,6 +509,19 @@
       ]
     },
     {
+      "name": "notifications",
+      "web": [
+        "notifications"
+      ],
+      "api": [
+        "listNotifications",
+        "addNotification",
+        "countUnreadNotifications",
+        "markNotifications",
+        "clearNotifications"
+      ]
+    },
+    {
       "name": "logs",
       "web": [
         "logs"
