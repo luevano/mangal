@@ -68,3 +68,38 @@ func TestNotifications(t *testing.T) {
 		t.Errorf("another user's: %+v", theirs)
 	}
 }
+
+// a server notification is a copy for each user with the permission (admins have them all)
+func TestNotifyUsers(t *testing.T) {
+	db, err := OpenData(filepath.Join(t.TempDir(), FilenameData))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	users := Users{DB: db}
+	for name, perms := range map[string][]string{"reader": {"read", "progress"}, "manager": {"read", "manage"}, "boss": {"admin"}} {
+		if err := users.Add(User{Name: name, Perms: perms}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := NotifyUsers(db, "read", LevelInfo, "2 new chapters of Berserk", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := NotifyUsers(db, "manage", LevelError, "library scan: drive not mounted", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for user, want := range map[string]int{"reader": 1, "manager": 2, "boss": 2} {
+		list, err := Notifications{DB: db, User: user}.List(false)
+		if err != nil || len(list) != want || !list[0].Server {
+			t.Errorf("%s: %+v %v", user, list, err)
+		}
+	}
+	// each reads their own copy
+	reader := Notifications{DB: db, User: "reader"}
+	if n, _ := reader.Mark(nil, true); n != 1 {
+		t.Errorf("marked %d", n)
+	}
+	if n, _ := (Notifications{DB: db, User: "manager"}).Unread(); n != 2 {
+		t.Errorf("manager's unread %d", n)
+	}
+}
