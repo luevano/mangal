@@ -13,10 +13,13 @@ import (
 
 	"charm.land/bubbles/v2/help"
 	tea "charm.land/bubbletea/v2"
+	lmmeta "github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/huhform"
+	"github.com/luevano/mangal/v5/tui/state/anilist"
 	"github.com/luevano/mangal/v5/tui/util"
 )
 
@@ -30,9 +33,11 @@ type state struct {
 	title  string
 	tracks []core.Track
 	form   *huhform.Form
-	// on, started and read are each tracker's fields
-	on, started, read []*huhform.Field
-	send              *huhform.Field
+	// on, id, started and read are each tracker's fields
+	on, id, started, read []*huhform.Field
+	// ownIDs are each tracker's own id of the user as picked (TrackReq.ID), "" for the manga's
+	ownIDs []string
+	send   *huhform.Field
 	// markAhead marks the chapters up to ahead read here, nil when no tracker is ahead of
 	// the read history
 	markAhead *huhform.Field
@@ -46,6 +51,12 @@ type Msg struct {
 }
 
 type savedMsg struct{ notify string }
+
+// idPickedMsg is the id picked for the i-th tracker.
+type idPickedMsg struct {
+	i  int
+	id string
+}
 
 // Load loads the manga's tracking (without what the trackers have: no requests).
 func Load(ctx context.Context, key storage.TrackKey) tea.Cmd {
@@ -114,13 +125,16 @@ func startsFrom(t core.Track) (read int, started string) {
 func newState(key storage.TrackKey, title string, tracks []core.Track) *state {
 	s := &state{key: key, title: title, tracks: tracks}
 	var fields []*huhform.Field
-	for _, t := range tracks {
+	for i, t := range tracks {
 		read, from := startsFrom(t)
 		on := huhform.Toggle(t.Name, t.Tracked, hint(t))
+		id := huhform.Action("  id", idDisplay(t, t.OwnID), "enter: search "+t.Name+" for your own id (a number is that id); the manga's again follows its link",
+			util.Bind("search the tracker", "enter"), func() tea.Cmd { return s.searchID(i) })
 		started := huhform.Text("  started", from, "YYYY-MM-DD; empty, the next read sets it (or the tracker's)", validDate)
 		chapters := huhform.Text("  chapters read", strconv.Itoa(read), fmt.Sprintf("set exactly there when changed; read history: %d", t.Suggestion), validCount)
-		s.on, s.started, s.read = append(s.on, on), append(s.started, started), append(s.read, chapters)
-		fields = append(fields, on, started, chapters)
+		s.on, s.id, s.started, s.read = append(s.on, on), append(s.id, id), append(s.started, started), append(s.read, chapters)
+		s.ownIDs = append(s.ownIDs, t.OwnID)
+		fields = append(fields, on, id, started, chapters)
 	}
 	s.send = huhform.Toggle("Send now", false, "send the tracked ones now, checked against the trackers (and anything pending)")
 	fields = append(fields, s.send)
@@ -139,21 +153,51 @@ func newState(key storage.TrackKey, title string, tracks []core.Track) *state {
 	return s
 }
 
+// idDisplay is the id the user's tracking uses there: own, else the manga's.
+func idDisplay(t core.Track, own string) string {
+	switch {
+	case own != "":
+		return own + " (yours)"
+	case t.ID != "":
+		return t.ID + " (the manga's)"
+	}
+	return "none"
+}
+
+// searchID opens the search of the i-th tracker's manga, the pick is the user's id there.
+func (s *state) searchID(i int) tea.Cmd {
+	t := s.tracks[i]
+	code, err := core.TrackerCode(t.Tracker)
+	if err != nil {
+		return func() tea.Msg { return err }
+	}
+	src, _ := client.MetadataSourceOf(code)
+	p, err := base.MetadataSearcher(src)
+	if err != nil {
+		return func() tea.Msg { return err }
+	}
+	title := s.title
+	return func() tea.Msg {
+		return anilist.NewPick(src, p, title, func(meta lmmeta.Metadata) tea.Cmd {
+			return func() tea.Msg { return idPickedMsg{i: i, id: meta.ID().Raw} }
+		})
+	}
+}
+
 // hint is what the tracker's toggle says: the account, the id, or why it can't sync, and
 // what the tracker has.
 func hint(t core.Track) string {
 	var parts []string
 	switch {
+	case t.OwnID != "":
 	case t.ID == "" && t.LibraryManga == 0:
-		parts = append(parts, "no id: bind it first ("+base.KeyBindings.Help().Key+")")
+		parts = append(parts, "no id: bind it first ("+base.KeyBindings.Help().Key+") or pick yours")
 	case t.ID == "":
-		parts = append(parts, "no id: link it first ("+base.KeyBindings.Help().Key+" on the manga)")
-	default:
-		parts = append(parts, "id "+t.ID)
+		parts = append(parts, "no id: link it first ("+base.KeyBindings.Help().Key+" on the manga) or pick yours")
 	}
 	switch {
 	case !t.Enabled:
-		parts = append(parts, "off (read.history."+t.Tracker+")")
+		parts = append(parts, "off (your read.history."+t.Tracker+")")
 	case t.Account == "":
 		parts = append(parts, "not logged in ("+base.KeyAccounts.Help().Key+" logs in)")
 	default:
@@ -222,7 +266,10 @@ func (s *state) changes() []change {
 		if v := s.started[i].Value(); v != from {
 			c.req.Started = &v
 		}
-		if t.Tracked && c.req.Progress == nil && c.req.Started == nil {
+		if s.ownIDs[i] != t.OwnID {
+			c.req.ID = &s.ownIDs[i]
+		}
+		if t.Tracked && c.req.Progress == nil && c.req.Started == nil && c.req.ID == nil {
 			continue
 		}
 		out = append(out, c)
@@ -234,6 +281,16 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case savedMsg:
 		return tea.Sequence(base.Back, base.Notify(msg.notify))
+	case idPickedMsg:
+		t := s.tracks[msg.i]
+		if msg.id == t.ID {
+			// the manga's: followed, not copied
+			msg.id = ""
+		}
+		s.ownIDs[msg.i] = msg.id
+		s.id[msg.i].SetDisplay(idDisplay(t, msg.id))
+		s.on[msg.i].SetOn(true)
+		return nil
 	case tea.KeyPressMsg:
 		if base.Busy(ctx) {
 			return nil

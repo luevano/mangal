@@ -120,6 +120,9 @@ func (i item) Title() string {
 	if i.isDefault() {
 		title += "  (default)"
 	}
+	if i.e.Stored == mconfig.StoredUser {
+		title += "  (user)"
+	}
 	switch {
 	case i.e.Env != "" && i.server:
 		title += "  (from " + i.e.Env + " on the server)"

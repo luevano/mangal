@@ -1,6 +1,7 @@
 package tracking
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -51,6 +52,15 @@ func TestForm(t *testing.T) {
 	s.on[0].SetOn(false)
 	if c := s.changes(); len(c) != 1 || !c[0].off {
 		t.Errorf("off %+v", c)
+	}
+
+	// MyAnimeList (no id) with an id picked: on, sent as the user's; the manga's id picked
+	// on AniList follows the manga (no own id), nothing to change
+	s = newState(key, "Berserk", tracks)
+	s.Update(context.Background(), idPickedMsg{i: 2, id: "55"})
+	s.Update(context.Background(), idPickedMsg{i: 0, id: "30002"})
+	if c := s.changes(); len(c) != 1 || c[0].tracker != "myanimelist" || c[0].req.ID == nil || *c[0].req.ID != "55" || !strings.Contains(s.View(), "55 (yours)") {
+		t.Errorf("own id %+v", c)
 	}
 
 	if line := Line(tracks, "alt+k"); line != "tracking: AniList 10 since 2026-01-02 (pending) (alt+k)" {

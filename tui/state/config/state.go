@@ -238,6 +238,10 @@ func (s *state) serverRefusal(i item) string {
 	switch {
 	case i.secret():
 		return "a secret isn't set over HTTP: mangal config set on the server"
+	case i.e.Stored == mconfig.StoredUser:
+		if !s.remote.Has(core.ScopeProgress) {
+			return "your setting: changing it needs the progress permission on " + s.remote.Name()
+		}
 	case !s.remote.CanConfig():
 		return "this is " + s.remote.Name() + "'s setting: changing it needs the admin permission there"
 	}
@@ -1014,9 +1018,12 @@ func serverDetails(e core.ConfigEntry) []string {
 	case "reload":
 		out = append(out, "applies once the server loads its providers again")
 	}
-	if e.Stored == string(mconfig.StoredDB) {
+	switch e.Stored {
+	case string(mconfig.StoredDB):
 		out = append(out, "stored in the server's database")
-	} else {
+	case mconfig.StoredUser:
+		out = append(out, userLabel)
+	default:
 		out = append(out, "stored in the server's mangal.toml")
 	}
 	if e.Source.Kind == "env" || e.Source.Kind == "flag" {
@@ -1028,10 +1035,16 @@ func serverDetails(e core.ConfigEntry) []string {
 	return out
 }
 
+// userLabel explains a user setting.
+const userLabel = "a user setting: it applies to you only, each user has their own"
+
 // storedLabel says where this machine's key is stored.
 func storedLabel(e core.ConfigEntry) string {
-	if e.Stored == string(mconfig.StoredDB) {
+	switch e.Stored {
+	case string(mconfig.StoredDB):
 		return "stored in the database (shared)"
+	case mconfig.StoredUser:
+		return userLabel
 	}
 	return "stored in mangal.toml (this machine)"
 }

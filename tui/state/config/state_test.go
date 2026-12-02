@@ -14,9 +14,11 @@ import (
 	"github.com/luevano/mangal/v5/tui/util"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/luevano/mangal/v5/client"
 	mconfig "github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/tui/base"
+	"github.com/luevano/mangal/v5/util/cache"
 )
 
 func TestMain(m *testing.M) {
@@ -273,10 +275,19 @@ func TestSecretMasked(t *testing.T) {
 	}
 }
 
+// listedKeys are the keys the screen lists: the config's and the user settings.
+func listedKeys() []string {
+	keys := mconfig.ListedKeys()
+	for _, u := range mconfig.UserSettings {
+		keys = append(keys, u.Key)
+	}
+	return keys
+}
+
 func TestEveryKeyListed(t *testing.T) {
 	s, _, _ := newTest(t, "icons")
 	s.Filter("")
-	if got, want := len(s.list.Items()), len(mconfig.ListedKeys()); got != want {
+	if got, want := len(s.list.Items()), len(listedKeys()); got != want {
 		t.Errorf("%d items, %d keys", got, want)
 	}
 	first, _ := s.list.Items()[0].(item)
@@ -313,17 +324,17 @@ func TestSectionsExpand(t *testing.T) {
 		t.Errorf("expanded download: %v", rows)
 	}
 	press(s, "enter")
-	if got := len(visible(s)); got != len(sectionItems(mconfig.ListedKeys())) {
+	if got := len(visible(s)); got != len(sectionItems(listedKeys())) {
 		t.Errorf("collapsed again: %d rows", got)
 	}
 
 	// E expands every section, again collapses them all
 	press(s, "E")
-	if got := len(visible(s)); got != len(sectionItems(mconfig.ListedKeys()))+len(mconfig.ListedKeys()) {
+	if got := len(visible(s)); got != len(sectionItems(listedKeys()))+len(listedKeys()) {
 		t.Errorf("expanded all: %d rows", got)
 	}
 	press(s, "E")
-	if got := len(visible(s)); got != len(sectionItems(mconfig.ListedKeys())) {
+	if got := len(visible(s)); got != len(sectionItems(listedKeys())) {
 		t.Errorf("collapsed all: %d rows", got)
 	}
 }
@@ -332,7 +343,7 @@ func TestSearchCollapsedSections(t *testing.T) {
 	s, _, _ := newTest(t, "")
 	// / lists every key, the collapsed sections' too (the list filters them as typed)
 	press(s, "/")
-	if !s.searching || len(s.list.Items()) != len(mconfig.ListedKeys()) {
+	if !s.searching || len(s.list.Items()) != len(listedKeys()) {
 		t.Fatalf("searching %t, %d rows", s.searching, len(s.list.Items()))
 	}
 	press(s, "esc")
@@ -396,5 +407,28 @@ func TestEverySectionListed(t *testing.T) {
 		if summaries[name] == "" {
 			t.Errorf("section %q has no summary", name)
 		}
+	}
+}
+
+// a user setting is tagged and changes only the local user's
+func TestUserSetting(t *testing.T) {
+	s, _, _ := newTest(t, "read.history.kitsu")
+	user, err := cache.LocalUser()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.SetUserSetting(user, mconfig.UserReadKitsu, true) })
+	if i := s.itemOf("read.history.kitsu"); !strings.Contains(i.Title(), "(user)") {
+		t.Errorf("title %q", i.Title())
+	}
+	if !strings.Contains(s.View(), "applies to you only") {
+		t.Error("no user setting line")
+	}
+	press(s, "enter")
+	if v, set, err := client.UserSettingValue(user, mconfig.UserReadKitsu); v || !set || err != nil || s.err != "" {
+		t.Errorf("toggled: %t %t %v %s", v, set, err, s.err)
+	}
+	if v, _, _ := client.UserSettingValue("someone else", mconfig.UserReadKitsu); !v {
+		t.Error("another user's changed")
 	}
 }
