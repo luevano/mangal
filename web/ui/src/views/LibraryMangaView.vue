@@ -20,7 +20,7 @@ import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
 import { openLookedUp } from '@/composables/openLookedUp'
-import { markReads, marked, numbers } from '@/composables/markReads'
+import { chapter, markReads, marked, numbers } from '@/composables/markReads'
 import { date, num, sourceNames } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
@@ -79,7 +79,7 @@ crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: manga.valu
 const sorted = computed(() =>
   [...(chapters.data.value ?? [])].sort((a, b) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter)
 )
-// the shown order and filters, in the query with a prefix; marks go by chapter number whatever the order
+// the shown order and filters, in the query with a prefix; marks go by chapter (and volume) whatever the order
 const table: Table<LibraryChapter> = useTable(
   sorted,
   {
@@ -125,7 +125,7 @@ async function markChapters(sel: string, unread = false) {
     trackingKey.value++
   }
 }
-const markSelected = (unread: boolean) => markChapters(numbers(sorted.value.filter((c) => selected.value.has(c.download.path)).map((c) => c.download.chapter)), unread)
+const markSelected = (unread: boolean) => markChapters(numbers(sorted.value.filter((c) => selected.value.has(c.download.path)).map((c) => chapter(c.download.volume, c.download.chapter))), unread)
 
 function read(c: LibraryChapter) {
   router.push({ name: 'read-library', params: { id: id.value }, query: { path: c.download.path } })
@@ -304,10 +304,10 @@ function watchSource(provider: string, mangaID: string) {
               <td class="text-end text-nowrap">
                 <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" @click="read(c)"><i class="bi bi-book" /></button>
                 <template v-if="canMark">
-                  <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(String(c.download.chapter), !!c.reads)">
+                  <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
                     <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
                   </button>
-                  <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${c.download.chapter}`)"><i class="bi bi-check2-all" /></button>
+                  <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
                 </template>
                 <a class="btn btn-sm btn-link py-0" title="Download the file" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
                 <button v-if="st.allows('POST /v1/library/delete')" class="btn btn-sm btn-link text-danger py-0" title="Delete" @click="deleteChapter(c)"><i class="bi bi-trash" /></button>

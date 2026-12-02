@@ -18,7 +18,7 @@ import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { useTable, type Table } from '@/composables/useTable'
 import { num, sourceNames } from '@/composables/format'
-import { markReads, marked, numbers } from '@/composables/markReads'
+import { chapter, markReads, marked, numbers } from '@/composables/markReads'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -104,7 +104,7 @@ async function markChapters(sel: string, unread = false) {
     trackingKey.value++
   }
 }
-const markSelected = (unread: boolean) => markChapters(numbers((chapters.data.value ?? []).filter((c) => selected.value.has(key(c))).map((c) => c.number)), unread)
+const markSelected = (unread: boolean) => markChapters(numbers((chapters.data.value ?? []).filter((c) => selected.value.has(key(c))).map((c) => chapter(c.volume, c.number))), unread)
 
 // selectMissing skips the unavailable chapters, saying how many when there are any.
 function selectMissing() {
@@ -287,10 +287,10 @@ function unbind(b: Binding) {
             <button v-if="!c.unavailable" class="btn btn-sm btn-link py-0" :title="c.downloaded ? 'Read (downloaded)' : 'Read online'" data-test="read-online" @click="read(c)"><i class="bi bi-book" /></button>
             <button v-if="!c.downloaded && !c.unavailable && st.allows('POST /v1/downloads')" class="btn btn-sm btn-link py-0" title="Download" @click="download([num(c.number)])"><i class="bi bi-download" /></button>
             <template v-if="canMark">
-              <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(String(c.number), !!c.reads)">
+              <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.volume, c.number), !!c.reads)">
                 <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
               </button>
-              <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.number)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${c.number}`)"><i class="bi bi-check2-all" /></button>
+              <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.number)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.volume, c.number)}`)"><i class="bi bi-check2-all" /></button>
             </template>
           </td>
         </tr>

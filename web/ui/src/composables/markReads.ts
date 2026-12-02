@@ -5,7 +5,8 @@ import { loadIncognito } from '@/reader/reader'
 // the manga whose chapters are marked: a library manga, or a provider's manga
 export type MarkTarget = { library_manga: number } | { provider: string; manga_id: string }
 
-// markReads marks the chapters the selector picks ("-12": every one up to 12) read, or
+// markReads marks the chapters the selector picks ("-12": every one up to 12, "-v2:5" up to
+// volume 2's 5) read, or
 // unread, in the user's read history; sync false doesn't count it on the trackers, nor does
 // the reader's incognito (mangal's own history only).
 export function markReads(
@@ -17,8 +18,11 @@ export function markReads(
   return ok(client.POST('/v1/history/mark', { body: { ...target, chapters, unread, sync } }))
 }
 
-// numbers is the selector of these chapter numbers.
-export const numbers = (list: number[]) => [...new Set(list)].map(String).join(',')
+// numbers is the selector of these chapters (numbers, or chapter()'s).
+export const numbers = (list: (number | string)[]) => [...new Set(list.map(String))].join(',')
+
+// chapter is the selector of a chapter of a volume ("v2:5"), the number alone without one.
+export const chapter = (volume: number, number: number) => (volume ? `v${volume}:${number}` : String(number))
 
 // marked says what a mark did, for a toast.
 export function marked(r: Result, unread = false): string {
