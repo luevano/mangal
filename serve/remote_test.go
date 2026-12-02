@@ -189,6 +189,26 @@ func TestRemoteServices(t *testing.T) {
 	if e, err := svc.Config.Get(ctx, "download.format"); err != nil || e.Key != "download.format" {
 		t.Errorf("config key %+v %v", e, err)
 	}
+	// the TUI's notifications kept on the server
+	added, err := svc.Notifications.Add(ctx, storage.LevelWarning, "Queued Berserk")
+	if err != nil || added.ID == 0 {
+		t.Fatalf("add notification %+v %v", added, err)
+	}
+	if n, err := svc.Notifications.Mark(ctx, core.NotificationsPick{IDs: []int64{added.ID}}, true); err != nil || n != 1 {
+		t.Errorf("mark %d %v", n, err)
+	}
+	if list, err := svc.Notifications.List(ctx, false); err != nil || len(list) != 1 || !list[0].Read || list[0].Level != storage.LevelWarning {
+		t.Errorf("notifications %+v %v", list, err)
+	}
+	if n, err := svc.Notifications.Unread(ctx); err != nil || n != 0 {
+		t.Errorf("unread %d %v", n, err)
+	}
+	if n, err := svc.Notifications.Clear(ctx, core.NotificationsPick{All: true}); err != nil || n != 1 {
+		t.Errorf("clear %d %v", n, err)
+	}
+	if _, err := svc.Notifications.Clear(ctx, core.NotificationsPick{}); !errors.Is(err, core.ErrInvalid) {
+		t.Errorf("an empty pick: %v", err)
+	}
 }
 
 // TestRemoteJobs: core/remote's Jobs list, cancel and remove the server's jobs, their
