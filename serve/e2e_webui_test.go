@@ -146,15 +146,6 @@ func TestWebUI(t *testing.T) {
 		t.Error("every chapter read, still a Continue button")
 	}
 
-	// the toasts of the marks are notifications: the bell counts them, its page lists them,
-	// mark all read empties the count
-	step().MustElementR("[data-test=bell] [data-test=unread]", "^[1-9]")
-	step().MustElement("[data-test=bell]").MustClick()
-	step().MustElementR("[data-test=notification]", "Marked 1 chapter read")
-	step().MustElement("[data-test=mark-all-read]").MustClick()
-	step().MustWait(`() => !document.querySelector('[data-test=bell] [data-test=unread]')`)
-	page.MustNavigateBack()
-
 	// tracking: on for a library manga and for a provider's manga outside the library, pending
 	// while nobody's logged into the tracker
 	step().MustElementR("[data-test=tracking-anilist] div", "id 30002")
@@ -215,6 +206,16 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("%d mangas after the undo", len(list.Mangas))
 	}
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+
+	// the merge and its undo are david's notifications (the server keeps them): the bell
+	// lists them, mark all read empties its count, View all opens the page
+	step().MustElementR("[data-test=bell] [data-test=unread]", "^[1-9]")
+	step().MustElement("[data-test=bell]").MustClick()
+	step().MustElementR("[data-test=bell-item]", "[Mm]erge")
+	step().MustElement("[data-test=bell-mark-all]").MustClick()
+	step().MustWait(`() => !document.querySelector('[data-test=bell] [data-test=unread]')`)
+	step().MustElement("[data-test=bell-all]").MustClick()
+	step().MustElementR("[data-test=notification]", "[Mm]erge")
 
 	// an adopted folder without a source (only its AniList id, Overgeared's shape): its
 	// chapters marked read on the library manga page are read after a reload
@@ -355,6 +356,8 @@ func newE2EServer(t *testing.T) *testServer {
 			ProviderChapters: readerChapters,
 		})
 	}
+	// the live "changed" events of the fixture's data (the notifications' among them)
+	s.api.watchData(t.Context(), s.src.library.DB)
 	browser, err := web.NewBrowser(io.Discard)
 	if err != nil {
 		t.Fatal(err)

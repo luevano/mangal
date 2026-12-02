@@ -54,11 +54,11 @@ const sourceKey = (s: LibrarySource) => `${s.provider} ${s.manga_id}`
 async function openSource(s: LibrarySource, refresh = false) {
   const name = providerName(s.provider)
   if (s.gone && !refresh) {
-    useToasts().flash('warning', `"${s.title}" isn't on ${name} any more (found ${date(s.gone)}), it may have been removed; ↻ asks again`, 8000)
+    useToasts().push('warning', `"${s.title}" isn't on ${name} any more (found ${date(s.gone)}), it may have been removed; ↻ asks again`, 8000)
     return
   }
   looking.value = sourceKey(s)
-  const toast = useToasts().flash('info', `Looking up the address on ${name}…`, 0)
+  const toast = useToasts().push('info', `Looking up the address on ${name}…`, 0)
   try {
     await action.run(() =>
       openLookedUp(async () => {

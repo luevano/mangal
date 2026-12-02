@@ -7,8 +7,8 @@ import { useStatus } from '@/stores/status'
 import type { Notification } from '@/api/schemas'
 
 const list: Notification[] = [
-  { id: 2, at: '2026-12-02T10:00:00Z', level: 'error', text: 'Berserk: not found', read: false },
-  { id: 1, at: '2026-12-01T10:00:00Z', level: 'success', text: 'Queued: One Piece', read: true }
+  { id: 2, at: '2026-12-02T10:00:00Z', level: 'error', text: 'Berserk: not found', server: false, read: false },
+  { id: 1, at: '2026-12-01T10:00:00Z', level: 'success', text: 'Berserk: 2 new chapters', server: true, read: true }
 ]
 
 async function render() {
@@ -33,7 +33,7 @@ async function render() {
   const { default: NotificationsView } = await import('../NotificationsView.vue')
   const pinia = createPinia()
   setActivePinia(pinia)
-  useStatus().me = { name: 'r', kind: 'user', scopes: ['read', 'progress'], admin: false, hide_unavailable: true }
+  useStatus().me = { name: 'r', kind: 'token', scopes: ['read'], admin: false, hide_unavailable: true }
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push('/notifications')
   const w = mount(NotificationsView, { global: { plugins: [pinia, router] } })
@@ -47,8 +47,9 @@ describe('NotificationsView', () => {
   it('lists them newest first; marks and clears the selected ones, or all', async () => {
     const { w, sent } = await render()
     const rows = w.findAll('[data-test=notification]')
-    expect(rows.map((r) => r.text())).toEqual([expect.stringContaining('Berserk: not found'), expect.stringContaining('Queued: One Piece')])
+    expect(rows.map((r) => r.text())).toEqual([expect.stringContaining('Berserk: not found'), expect.stringContaining('Berserk: 2 new chapters')])
     expect(rows[0]!.classes()).toContain('fw-semibold')
+    expect(rows[1]!.text()).toContain('server')
 
     await w.findAll('[data-test=select-notification]')[0]!.setValue(true)
     await w.find('[data-test=mark-selected-read]').trigger('click')

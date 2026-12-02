@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { useNotifications } from './notifications'
 
 export interface Toast {
   id: number
@@ -21,19 +20,13 @@ export function readableMs(kind: Toast['kind'], text: string) {
 }
 
 export const useToasts = defineStore('toasts', () => {
+  // shown only: the server keeps the notifications (stores/notifications)
   const list = ref<Toast[]>([])
   const timers = new Map<number, { timer?: ReturnType<typeof setTimeout>; left: number; since: number }>()
   let next = 1
 
-  // push shows a result of an action and keeps it in the user's notifications
+  // ms is at least the readable time, 0 keeps it until dismissed
   function push(kind: Toast['kind'], text: string, ms?: number) {
-    useNotifications().add(kind === 'danger' ? 'error' : kind, text)
-    return flash(kind, text, ms)
-  }
-
-  // flash only shows it (UI feedback: copied, a form's check); ms is at least the readable
-  // time, 0 keeps it until dismissed
-  function flash(kind: Toast['kind'], text: string, ms?: number) {
     const id = next++
     list.value.push({ id, kind, text })
     if (ms !== 0) {
@@ -65,5 +58,5 @@ export const useToasts = defineStore('toasts', () => {
     t.timer = setTimeout(() => dismiss(id), Math.max(t.left, 0))
   }
 
-  return { list, push, flash, dismiss, pause, resume }
+  return { list, push, dismiss, pause, resume }
 })

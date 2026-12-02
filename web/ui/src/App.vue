@@ -46,7 +46,7 @@ async function startSession() {
     events.reconnect()
   }
   jobs.load()
-  notifications.count()
+  notifications.load()
 }
 
 // the login ended (logged out, a new password): back to the login page

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-
 import { readableMs, toastMax, toastMin, toastPerChar, useToasts } from '../toasts'
 
 describe('toasts', () => {

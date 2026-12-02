@@ -8,17 +8,25 @@ import { useStatus } from './status'
 // the notifications picked: the ids, or all of them
 export type NotificationsPick = { ids: number[] } | { all: true }
 
-// the user's notifications, kept on the server (the last 500, the TUI's too): the bell's
-// unread count, and version for the page to reload; the notifications topic says when
-// another tab or a TUI changed them.
+// how many the bell lists
+export const bellSize = 10
+
+// the user's notifications, kept by the server (the last 500): the bell's latest and unread
+// count, version for the page to reload; the notifications topic says when they changed (a
+// job done, a watch's new chapters, another tab).
 export const useNotifications = defineStore('notifications', () => {
   const unread = ref(0)
+  const latest = ref<Notification[]>([])
+  const total = ref(0)
   const version = ref(0)
 
-  async function count() {
-    if (!useStatus().allows('GET /v1/notifications/unread')) return
+  async function load() {
+    if (!useStatus().allows('GET /v1/notifications')) return
     try {
-      unread.value = (await ok(client.GET('/v1/notifications/unread'))).count
+      const [list, count] = await Promise.all([ok(client.GET('/v1/notifications')), ok(client.GET('/v1/notifications/unread'))])
+      latest.value = list.slice(0, bellSize)
+      total.value = list.length
+      unread.value = count.count
     } catch {
       // the status says when the server is down
     }
@@ -26,18 +34,7 @@ export const useNotifications = defineStore('notifications', () => {
 
   function changed() {
     version.value++
-    return count()
-  }
-
-  // add keeps a notification; without the permission it's a toast only
-  async function add(level: Notification['level'], text: string) {
-    if (!useStatus().allows('POST /v1/notifications')) return
-    try {
-      await ok(client.POST('/v1/notifications', { body: { level, text } }))
-      await changed()
-    } catch {
-      // the toast was shown, the server down or the login gone: nothing more to tell
-    }
+    return load()
   }
 
   async function mark(pick: NotificationsPick, read: boolean) {
@@ -56,5 +53,5 @@ export const useNotifications = defineStore('notifications', () => {
     off = useEvents().on('notifications', changed)
   }
 
-  return { unread, version, count, add, mark, clear, listen }
+  return { unread, latest, total, version, load, mark, clear, listen }
 })

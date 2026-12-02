@@ -2,15 +2,26 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import type { Notification } from '@/api/schemas'
 
-describe('notifications', () => {
+const list: Notification[] = Array.from({ length: 12 }, (_, i) => ({
+  id: 12 - i,
+  at: '2026-12-02T10:00:00Z',
+  level: i === 0 ? 'error' : 'success',
+  text: `notification ${12 - i}`,
+  server: i === 1,
+  read: i > 2
+}))
+
+describe('notification bell', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('keeps a pushed toast, not a flashed one; the bell counts the server’s unread', async () => {
+  it('lists the server’s latest 10, a click marks one read, mark all read, view all', async () => {
     const sent: { url: string; body: unknown }[] = []
     vi.stubGlobal('fetch', async (input: Request) => {
-      if (input.method === 'POST') sent.push({ url: input.url, body: JSON.parse(await input.text()) })
-      return new Response(JSON.stringify(input.url.endsWith('/unread') ? { count: 3 } : {}), { headers: { 'Content-Type': 'application/json' } })
+      if (input.method === 'POST') sent.push({ url: input.url.replace('http://localhost/api', ''), body: JSON.parse(await input.text()) })
+      const out = input.url.endsWith('/unread') ? { count: 3 } : input.url.endsWith('/v1/notifications') ? list : { count: 1 }
+      return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } })
     })
     const NativeRequest = globalThis.Request
     vi.stubGlobal(
@@ -22,22 +33,31 @@ describe('notifications', () => {
       }
     )
     vi.resetModules()
-    const { useToasts } = await import('../toasts')
     const { useStatus } = await import('../status')
     const { default: NotificationBell } = await import('@/components/NotificationBell.vue')
     const pinia = createPinia()
     setActivePinia(pinia)
-    useStatus().me = { name: 'r', kind: 'user', scopes: ['read', 'progress'], admin: false, hide_unavailable: true }
-    const t = useToasts()
-    t.flash('success', 'copied')
-    t.push('danger', 'not found')
-    await flushPromises()
-    expect(t.list.map((x) => x.text)).toEqual(['copied', 'not found'])
-    expect(sent).toEqual([{ url: 'http://localhost/api/v1/notifications', body: { level: 'error', text: 'not found' } }])
-
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/n', name: 'notifications', component: { template: '<div/>' } }] })
+    // a read-only login has its own
+    useStatus().me = { name: 'r', kind: 'token', scopes: ['read'], admin: false, hide_unavailable: true }
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/n', name: 'notifications', component: { template: '<div/>' } }] })
     const w = mount(NotificationBell, { global: { plugins: [pinia, router] } })
+    await w.find('[data-test=bell]').trigger('click')
     await flushPromises()
     expect(w.find('[data-test=unread]').text()).toBe('3')
+    const items = w.findAll('[data-test=bell-item]')
+    expect(items).toHaveLength(10)
+    expect(items[0]!.text()).toContain('notification 12')
+    expect(items[1]!.text()).toContain('server')
+    expect(w.find('[data-test=bell-more]').text()).toBe('+ 2 more')
+    expect(w.find('[data-test=bell-all]').attributes('href')).toBe('/n')
+
+    await items[0]!.trigger('click')
+    await items[5]!.trigger('click') // read already
+    await w.find('[data-test=bell-mark-all]').trigger('click')
+    await flushPromises()
+    expect(sent).toEqual([
+      { url: '/v1/notifications/mark', body: { ids: [12], read: true } },
+      { url: '/v1/notifications/mark', body: { all: true, read: true } }
+    ])
   })
 })

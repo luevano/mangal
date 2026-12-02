@@ -26,6 +26,8 @@ const table: Table<Notification> = useTable(
     at: { sort: (x) => x.at },
     level: { sort: (x) => x.level, filter: (x) => x.level },
     text: { sort: (x) => x.text },
+    // the server's (a watch's new chapters, its own jobs) or the results of yours
+    from: { sort: (x) => x.server, filter: (x) => (x.server ? 'server' : 'yours') },
     read: { sort: (x) => x.read, filter: (x) => (x.read ? 'read' : 'unread') }
   },
   '',
@@ -87,6 +89,7 @@ const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : 
         <SortTh :t="table" col="at">When</SortTh>
         <SortTh :t="table" col="level">Level</SortTh>
         <SortTh :t="table" col="text">Text</SortTh>
+        <SortTh :t="table" col="from" class="d-none d-md-table-cell">From</SortTh>
         <SortTh :t="table" col="read" class="d-none d-md-table-cell">Read</SortTh>
       </tr>
     </thead>
@@ -96,6 +99,7 @@ const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : 
         <td class="small text-nowrap">{{ date(x.at) }}</td>
         <td><span class="badge" :class="`text-bg-${badge(x.level)}`">{{ x.level }}</span></td>
         <td class="text-break">{{ x.text }}</td>
+        <td class="d-none d-md-table-cell small">{{ x.server ? 'server' : 'yours' }}</td>
         <td class="d-none d-md-table-cell small">{{ x.read ? 'read' : 'unread' }}</td>
       </tr>
     </tbody>

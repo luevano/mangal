@@ -100,8 +100,7 @@ describe('TrackingPanel', () => {
     setActivePinia(createPinia())
     const posts: { url: string; body: unknown }[] = []
     vi.stubGlobal('fetch', async (input: Request) => {
-      // the success toast's notification aside
-      if (input.method === 'POST' && !input.url.endsWith('/v1/notifications')) {
+      if (input.method === 'POST') {
         posts.push({ url: input.url, body: await input.json() })
         return Response.json({ chapters: 14, changed: 2, synced: [] })
       }
