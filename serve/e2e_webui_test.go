@@ -271,7 +271,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR("[data-test=upgrade-kinds]", "content hash")
 	step().MustElementR("[data-test=upgrade-kinds]", "no source")
 	step().MustElementR("[data-test=upgrade-open]", "^Berserk$").MustClick()
-	step().MustElementR("[data-test=upgrade-range]", "chapters \\d+: db records the content hash")
+	step().MustElementR("[data-test=upgrade-range]", "chapters? [\\d, -]+: db records the content hash")
 	step().MustElement("[data-test=upgrade-chapters]").MustClick()
 	step().MustElementR("[data-test=upgrade-chapter]", `Chapter \d\.cbz`)
 	// the download: its name and the blob's JSON
@@ -290,16 +290,14 @@ func TestWebUI(t *testing.T) {
 	}
 
 	// the chapters without a source id by site: one site's lookup through the plan dialog
-	// (the site isn't installed: skipped, said in the result's lines)
+	// (the site isn't installed: listed in the plan, nothing to look up)
 	if _, err := s.src.library.DB.Exec(`UPDATE downloads SET provider = 'other', manga_id = '', chapter_url = 'https://other/c/' || chapter`); err != nil {
 		t.Fatal(err)
 	}
 	page.MustReload()
 	step().MustElementR("[data-test=ids-provider]", "other")
 	step().MustElement("[data-test=ids-one]").MustClick()
-	step().MustElementR("[data-test=plan-lines]", "other: \\d+ chapters? in \\d+ mangas?")
-	step().MustElement("[data-test=plan-apply]").MustClick()
-	step().MustElementR("[data-test=plan-done]", "other: skipped")
+	step().MustElementR("[data-test=plan-lines]", "other: \\d+ chapters? in \\d+ mangas? \\(can't be looked up: not installed\\)")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 
 	// the users page (david is an admin): add a user (a reader), make a token
