@@ -18,16 +18,24 @@ crumbs(() => [{ title: 'Notifications' }])
 const st = useStatus()
 const n = useNotifications()
 const action = useAction()
-// every one (the server keeps the last 500): sorted and filtered here
+// every one (the server keeps the last 500): sorted and filtered here, the text too
 const { data, loading, error } = useLoad(() => ok(client.GET('/v1/notifications')), [() => n.version])
+const text = ref('')
+const shown = computed(() => {
+  const q = text.value.trim().toLowerCase()
+  const list = data.value?.notifications
+  return q ? list?.filter((x) => x.text.toLowerCase().includes(q)) : list
+})
+// the audience as the column says it: yours, or the server's for a group
+const fromLabel = (a: string) => (a === 'yours' ? 'yours' : `server: ${a}`)
 const table: Table<Notification> = useTable(
-  data,
+  shown,
   {
     at: { sort: (x) => x.at },
     level: { sort: (x) => x.level, filter: (x) => x.level },
+    category: { sort: (x) => x.category, filter: (x) => x.category },
     text: { sort: (x) => x.text },
-    // the server's (a watch's new chapters, its own jobs) or the results of yours
-    from: { sort: (x) => x.server, filter: (x) => (x.server ? 'server' : 'yours') },
+    from: { sort: (x) => x.audience, filter: (x) => x.audience, label: fromLabel },
     read: { sort: (x) => x.read, filter: (x) => (x.read ? 'read' : 'unread') }
   },
   '',
@@ -76,11 +84,12 @@ const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : 
       <button class="btn btn-sm btn-link py-0" @click="selected = new Set()">Unselect</button>
     </template>
     <span class="me-auto" />
+    <input v-model="text" type="search" class="form-control form-control-sm w-auto" placeholder="Filter the text" aria-label="Filter the text" data-test="text-filter" />
     <button class="btn btn-sm btn-outline-primary" :disabled="action.busy.value || !n.unread" data-test="mark-all-read" @click="mark({ all: true }, true)">Mark all read</button>
-    <button class="btn btn-sm btn-outline-danger" :disabled="action.busy.value || !data?.length" data-test="clear-all" @click="clearAll">Clear all</button>
+    <button class="btn btn-sm btn-outline-danger" :disabled="action.busy.value || !data?.notifications.length" data-test="clear-all" @click="clearAll">Clear all</button>
   </div>
-  <LoadState :loading="loading && !data" :error="error" :empty="data && !data.length" empty-text="No notifications." />
-  <table v-if="data?.length" class="table table-sm" data-test="notifications">
+  <LoadState :loading="loading && !data" :error="error" :empty="data && !data.notifications.length" empty-text="No notifications." />
+  <table v-if="data?.notifications.length" class="table table-sm" data-test="notifications">
     <thead>
       <tr>
         <th v-if="canChange" style="width: 1px">
@@ -88,6 +97,7 @@ const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : 
         </th>
         <SortTh :t="table" col="at">When</SortTh>
         <SortTh :t="table" col="level">Level</SortTh>
+        <SortTh :t="table" col="category">About</SortTh>
         <SortTh :t="table" col="text">Text</SortTh>
         <SortTh :t="table" col="from" class="d-none d-md-table-cell">From</SortTh>
         <SortTh :t="table" col="read" class="d-none d-md-table-cell">Read</SortTh>
@@ -98,8 +108,9 @@ const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : 
         <td v-if="canChange"><input class="form-check-input" type="checkbox" data-test="select-notification" :checked="selected.has(x.id)" @change="toggle(x)" /></td>
         <td class="small text-nowrap">{{ date(x.at) }}</td>
         <td><span class="badge" :class="`text-bg-${badge(x.level)}`">{{ x.level }}</span></td>
+        <td class="small">{{ x.category }}</td>
         <td class="text-break">{{ x.text }}</td>
-        <td class="d-none d-md-table-cell small">{{ x.server ? 'server' : 'yours' }}</td>
+        <td class="d-none d-md-table-cell small">{{ fromLabel(x.audience) }}</td>
         <td class="d-none d-md-table-cell small">{{ x.read ? 'read' : 'unread' }}</td>
       </tr>
     </tbody>

@@ -7,8 +7,9 @@ import { useStatus } from '@/stores/status'
 import type { Notification } from '@/api/schemas'
 
 const list: Notification[] = [
-  { id: 2, at: '2026-12-02T10:00:00Z', level: 'error', text: 'Berserk: not found', server: false, read: false },
-  { id: 1, at: '2026-12-01T10:00:00Z', level: 'success', text: 'Berserk: 2 new chapters', server: true, read: true }
+  { id: 2, at: '2026-12-02T10:00:00Z', level: 'error', category: 'download', audience: 'yours', text: 'Berserk: not found', read: false },
+  { id: 1, at: '2026-12-01T10:00:00Z', level: 'success', category: 'watch', audience: 'everyone', text: 'Berserk: 2 new chapters', read: true },
+  { id: 0, at: '2026-11-30T10:00:00Z', level: 'error', category: 'health', audience: 'managers', text: 'W1: the provider is gone', read: true }
 ]
 
 async function render() {
@@ -16,7 +17,7 @@ async function render() {
   vi.stubGlobal('fetch', async (input: Request) => {
     if (input.method === 'POST') sent.push({ url: input.url, body: JSON.parse(await input.text()) })
     let out: unknown = { count: 1 }
-    if (input.method === 'GET' && input.url.endsWith('/v1/notifications')) out = list
+    if (input.method === 'GET' && input.url.endsWith('/v1/notifications')) out = { total: list.length, notifications: list }
     return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } })
   })
   const NativeRequest = globalThis.Request
@@ -46,10 +47,35 @@ describe('NotificationsView', () => {
 
   it('lists them newest first; marks and clears the selected ones, or all', async () => {
     const { w, sent } = await render()
-    const rows = w.findAll('[data-test=notification]')
-    expect(rows.map((r) => r.text())).toEqual([expect.stringContaining('Berserk: not found'), expect.stringContaining('Berserk: 2 new chapters')])
+    let rows = w.findAll('[data-test=notification]')
+    expect(rows.map((r) => r.text())).toEqual([expect.stringContaining('Berserk: not found'), expect.stringContaining('Berserk: 2 new chapters'), expect.stringContaining('W1')])
     expect(rows[0]!.classes()).toContain('fw-semibold')
-    expect(rows[1]!.text()).toContain('server')
+    expect(rows[1]!.text()).toContain('server: everyone')
+
+    // filters: the text, a category hidden, the server's for the managers only
+    await w.find('[data-test=text-filter]').setValue('berserk')
+    expect(w.findAll('[data-test=notification]')).toHaveLength(2)
+    await w.find('[data-test=text-filter]').setValue('')
+    await w.find('[data-test=filter-category]').trigger('click')
+    await w.find('[data-test="filter-value-health"]').setValue(false)
+    await flushPromises()
+    expect(w.findAll('[data-test=notification]').map((r) => r.text())).not.toContainEqual(expect.stringContaining('W1'))
+    await w.find('[data-test="filter-value-health"]').setValue(true)
+    await flushPromises()
+    await w.find('[data-test=filter-from]').trigger('click')
+    for (const a of ['yours', 'everyone']) {
+      await w.find(`[data-test="filter-value-${a}"]`).setValue(false)
+      await flushPromises()
+    }
+    await flushPromises()
+    rows = w.findAll('[data-test=notification]')
+    expect(rows.map((r) => r.text())).toEqual([expect.stringContaining('W1')])
+    for (const a of ['yours', 'everyone']) {
+      await w.find(`[data-test="filter-value-${a}"]`).setValue(true)
+      await flushPromises()
+    }
+    await flushPromises()
+    rows = w.findAll('[data-test=notification]')
 
     await w.findAll('[data-test=select-notification]')[0]!.setValue(true)
     await w.find('[data-test=mark-selected-read]').trigger('click')
@@ -61,7 +87,7 @@ describe('NotificationsView', () => {
     await flushPromises()
     expect(sent.map((s) => [s.url.replace('http://localhost/api', ''), s.body])).toEqual([
       ['/v1/notifications/mark', { ids: [2], read: true }],
-      ['/v1/notifications/clear', { ids: [2, 1] }],
+      ['/v1/notifications/clear', { ids: [2, 1, 0] }],
       ['/v1/notifications/clear', { all: true }]
     ])
   })

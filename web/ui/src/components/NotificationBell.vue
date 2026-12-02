@@ -46,7 +46,7 @@ const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : 
           <span class="text-primary" :class="{ invisible: x.read }" title="unread">●</span>
           <span class="text-secondary text-nowrap">{{ new Date(x.at).toLocaleString() }}</span>
           <span class="badge align-self-start" :class="`text-bg-${badge(x.level)}`">{{ x.level }}</span>
-          <span v-if="x.server" class="badge align-self-start text-bg-secondary">server</span>
+          <span v-if="x.audience !== 'yours'" class="badge align-self-start text-bg-secondary" :title="`the server's, for ${x.audience}`">server</span>
           <span class="text-break">{{ x.text }}</span>
         </li>
       </ul>

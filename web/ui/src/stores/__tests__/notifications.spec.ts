@@ -9,7 +9,8 @@ const list: Notification[] = Array.from({ length: 12 }, (_, i) => ({
   at: '2026-12-02T10:00:00Z',
   level: i === 0 ? 'error' : 'success',
   text: `notification ${12 - i}`,
-  server: i === 1,
+  category: i === 1 ? 'watch' : 'download',
+  audience: i === 1 ? 'everyone' : 'yours',
   read: i > 2
 }))
 
@@ -20,7 +21,8 @@ describe('notification bell', () => {
     const sent: { url: string; body: unknown }[] = []
     vi.stubGlobal('fetch', async (input: Request) => {
       if (input.method === 'POST') sent.push({ url: input.url.replace('http://localhost/api', ''), body: JSON.parse(await input.text()) })
-      const out = input.url.endsWith('/unread') ? { count: 3 } : input.url.endsWith('/v1/notifications') ? list : { count: 1 }
+      const url = new URL(input.url)
+      const out = url.pathname.endsWith('/unread') ? { count: 3 } : url.pathname.endsWith('/v1/notifications') ? { total: list.length, notifications: list.slice(0, Number(url.searchParams.get('limit'))) } : { count: 1 }
       return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } })
     })
     const NativeRequest = globalThis.Request
