@@ -586,7 +586,7 @@ type ClientInterface interface {
 
 	// LookupLibraryIDsWithBody Look up the provider manga of the chapters without one
 	//
-	// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+	// Per library manga, finds the site's manga its chapters belong to (by title where the site supports it, else one chapter's lookup) and gives that id to every chapter the manga's chapter list holds, so a few requests per manga (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -595,7 +595,7 @@ type ClientInterface interface {
 
 	// LookupLibraryIDs Look up the provider manga of the chapters without one
 	//
-	// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+	// Per library manga, finds the site's manga its chapters belong to (by title where the site supports it, else one chapter's lookup) and gives that id to every chapter the manga's chapter list holds, so a few requests per manga (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2659,7 +2659,7 @@ func (c *Client) GetLibraryIDs(ctx context.Context, params *GetLibraryIDsParams,
 
 // LookupLibraryIDsWithBody Look up the provider manga of the chapters without one
 //
-// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+// Per library manga, finds the site's manga its chapters belong to (by title where the site supports it, else one chapter's lookup) and gives that id to every chapter the manga's chapter list holds, so a few requests per manga (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2678,7 +2678,7 @@ func (c *Client) LookupLibraryIDsWithBody(ctx context.Context, params *LookupLib
 
 // LookupLibraryIDs Look up the provider manga of the chapters without one
 //
-// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+// Per library manga, finds the site's manga its chapters belong to (by title where the site supports it, else one chapter's lookup) and gives that id to every chapter the manga's chapter list holds, so a few requests per manga (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12407,7 +12407,7 @@ type ClientWithResponsesInterface interface {
 
 	// LookupLibraryIDsWithBodyWithResponse Look up the provider manga of the chapters without one
 	//
-	// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+	// Per library manga, finds the site's manga its chapters belong to (by title where the site supports it, else one chapter's lookup) and gives that id to every chapter the manga's chapter list holds, so a few requests per manga (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -12416,7 +12416,7 @@ type ClientWithResponsesInterface interface {
 
 	// LookupLibraryIDsWithResponse Look up the provider manga of the chapters without one
 	//
-	// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+	// Per library manga, finds the site's manga its chapters belong to (by title where the site supports it, else one chapter's lookup) and gives that id to every chapter the manga's chapter list holds, so a few requests per manga (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21020,7 +21020,7 @@ func (c *ClientWithResponses) GetLibraryIDsWithResponse(ctx context.Context, par
 
 // LookupLibraryIDsWithBodyWithResponse Look up the provider manga of the chapters without one
 //
-// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+// Per library manga, finds the site's manga its chapters belong to (by title where the site supports it, else one chapter's lookup) and gives that id to every chapter the manga's chapter list holds, so a few requests per manga (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21035,7 +21035,7 @@ func (c *ClientWithResponses) LookupLibraryIDsWithBodyWithResponse(ctx context.C
 
 // LookupLibraryIDsWithResponse Look up the provider manga of the chapters without one
 //
-// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+// Per library manga, finds the site's manga its chapters belong to (by title where the site supports it, else one chapter's lookup) and gives that id to every chapter the manga's chapter list holds, so a few requests per manga (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

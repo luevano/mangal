@@ -1043,7 +1043,7 @@ export interface paths {
         put?: never;
         /**
          * Look up the provider manga of the chapters without one
-         * @description Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+         * @description Per library manga, finds the site's manga its chapters belong to (by title where the site supports it, else one chapter's lookup) and gives that id to every chapter the manga's chapter list holds, so a few requests per manga (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
          */
         post: operations["lookupLibraryIDs"];
         delete?: never;
