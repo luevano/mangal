@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -282,5 +283,28 @@ func TestPermissions(t *testing.T) {
 	}
 	if info, _ := os.Stat(filepath.Join(shared, FilenameData)); info.Mode().Perm() != 0o600 {
 		t.Errorf("data %v", info.Mode())
+	}
+}
+
+// TestMigrateBackup: an existing database is copied to backups/ before it's migrated, a new
+// one isn't.
+func TestMigrateBackup(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FilenameData)
+	migs := []Migration{sqlMigration(`CREATE TABLE a (x)`), sqlMigration(`CREATE TABLE b (x)`)}
+	db, err := open(path, migs[:1], "NORMAL", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if _, err := os.Stat(filepath.Join(filepath.Dir(path), "backups")); !os.IsNotExist(err) {
+		t.Fatalf("a new database was backed up: %v", err)
+	}
+	if db, err = open(path, migs, "NORMAL", true); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	snaps, err := Snapshots(filepath.Join(filepath.Dir(path), "backups"))
+	if err != nil || len(snaps) != 1 || !strings.HasSuffix(snaps[0], "-schema1.sqlite") {
+		t.Fatalf("backups %v, %v", snaps, err)
 	}
 }

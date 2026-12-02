@@ -12,6 +12,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -211,12 +213,13 @@ func (db *DB) writtenSince(m Mark) (string, error) {
 
 // Open opens (creating it if needed) the database at path and applies the migrations.
 func Open(path string, migrations []Migration) (*DB, error) {
-	return open(path, migrations, "NORMAL")
+	return open(path, migrations, "NORMAL", false)
 }
 
 // open with the synchronous mode: NORMAL can lose the last commits on an OS crash (never
-// corrupts), FULL syncs every commit.
-func open(path string, migrations []Migration, synchronous string) (*DB, error) {
+// corrupts), FULL syncs every commit. backup copies the database into backups/ before
+// migrating an existing one.
+func open(path string, migrations []Migration, synchronous string, backup bool) (*DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
@@ -231,7 +234,7 @@ func open(path string, migrations []Migration, synchronous string) (*DB, error) 
 	sqlDB.SetMaxOpenConns(1)
 
 	db := &DB{DB: sqlDB, Path: path, activity: new(atomic.Int64)}
-	if err := db.migrate(migrations); err != nil {
+	if err := db.migrate(migrations, backup); err != nil {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("migrate %s: %w", path, err)
 	}
@@ -280,10 +283,24 @@ func queryAll[T any](q querier, scan func(*sql.Rows) (T, error), query string, a
 	return all, rows.Err()
 }
 
-func (db *DB) migrate(migrations []Migration) error {
+func (db *DB) migrate(migrations []Migration, backup bool) error {
+	// an upgrade can take minutes: said before it starts, with a copy to go back to
+	var current int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&current); err == nil && current > 0 && current < len(migrations) {
+		msg := fmt.Sprintf("%s: migrating schema %d -> %d", db.Path, current, len(migrations))
+		if backup {
+			path, err := db.backup(current)
+			if err != nil {
+				return fmt.Errorf("back up before migrating: %w", err)
+			}
+			msg += fmt.Sprintf(", the old database is copied to %s (to go back: stop mangal, copy it over %s, run the old mangal)", path, db.Path)
+		}
+		log.Info("%s", msg)
+	}
 	busy := 0
 	from := -1
 	for {
+		start := time.Now()
 		version, done, err := db.migrateOne(migrations)
 		if from < 0 && err == nil {
 			from = version
@@ -296,6 +313,9 @@ func (db *DB) migrate(migrations []Migration) error {
 			time.Sleep(100 * time.Millisecond)
 			continue
 		}
+		if err == nil && !done && from > 0 {
+			log.Info("%s: step %d/%d%s done in %s", db.Path, version+1, len(migrations), stepName(migrations[version]), time.Since(start).Round(time.Millisecond))
+		}
 		if err == nil && done && from > 0 && version > from {
 			// a new file isn't news, an upgrade is (the start of a new mangal)
 			log.Info("%s: schema %d -> %d", db.Path, from, version)
@@ -304,6 +324,36 @@ func (db *DB) migrate(migrations []Migration) error {
 			return err
 		}
 	}
+}
+
+// stepName is " (name)" of a named migration func, "" for an sqlMigration.
+func stepName(m Migration) string {
+	name := runtime.FuncForPC(reflect.ValueOf(m).Pointer()).Name()
+	name = name[strings.LastIndex(name, ".")+1:]
+	if name == "" || strings.HasPrefix(name, "func") {
+		return ""
+	}
+	return " (" + name + ")"
+}
+
+// backup copies the database (VACUUM INTO, secrets included: it's the one to go back to)
+// into backups/ next to it as a snapshot named after its schema, pruned like the others.
+func (db *DB) backup(schema int) (string, error) {
+	dir := filepath.Join(filepath.Dir(db.Path), "backups")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, fmt.Sprintf("%s%s-schema%d.sqlite", SnapshotPrefix, time.Now().UTC().Format("20060102-150405"), schema))
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return "", err
+	}
+	_ = f.Close()
+	if _, err := db.Exec(`VACUUM INTO ?`, path); err != nil {
+		_ = os.Remove(path)
+		return "", err
+	}
+	return path, nil
 }
 
 // migrateOne applies the next migration, if any, and is the version before it. The version
@@ -372,7 +422,7 @@ func OpenData(path string) (*DB, error) {
 		return nil, err
 	}
 	// logins and the library: worth a sync per commit, WSL crashes do happen
-	return open(path, dataMigrations, "FULL")
+	return open(path, dataMigrations, "FULL", true)
 }
 
 // makePrivate makes the database (and its directory, when it's mangal's: data.path may
