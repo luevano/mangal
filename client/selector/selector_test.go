@@ -133,10 +133,54 @@ type titled struct {
 	mangadata.Chapter
 	number float32
 	title  string
+	volume float32
 }
 
 func (c titled) Info() mangadata.ChapterInfo {
 	return mangadata.ChapterInfo{Number: c.number, Title: c.title}
+}
+
+func (c titled) Volume() mangadata.Volume { return volume(c.volume) }
+
+type volume float32
+
+func (v volume) Info() mangadata.VolumeInfo { return mangadata.VolumeInfo{Number: float32(v)} }
+func (v volume) String() string             { return "" }
+func (v volume) Manga() mangadata.Manga     { return nil }
+
+// chapters with the same numbers in volumes 1 and 2 (5 without one), as their positions
+func TestChapterVolumes(t *testing.T) {
+	var chapters []mangadata.Chapter
+	for _, p := range []Position{{1, 1}, {1, 2}, {2, 1}, {2, 2}, {0, 3}} {
+		chapters = append(chapters, titled{number: p.Number, volume: p.Volume})
+	}
+	read := func(v, n float32) bool { return v == 1 || n == 3 }
+	tests := []struct {
+		sel  string
+		want []Position
+	}{
+		{"1", []Position{{1, 1}, {2, 1}}},
+		{"v2:1", []Position{{2, 1}}},
+		{"v2:1,v1:2", []Position{{1, 2}, {2, 1}}},
+		{"-v2:1", []Position{{1, 1}, {1, 2}, {2, 1}, {0, 3}}[:3]},
+		{"v1:2-v2:2", []Position{{1, 2}, {2, 1}, {2, 2}}},
+		{"1-2", []Position{{1, 1}, {1, 2}, {2, 1}, {2, 2}}},
+		{"unread", []Position{{2, 1}, {2, 2}}},
+		{"v3:1", nil},
+	}
+	for _, tt := range tests {
+		got, err := ChaptersWith(tt.sel, chapters, func() (Known, error) { return Known{Read: read}, nil })
+		var positions []Position
+		for _, c := range got {
+			positions = append(positions, PositionOf(c))
+		}
+		if !slices.Equal(positions, tt.want) || (err == nil) != (tt.want != nil) {
+			t.Errorf("ChaptersWith(%q) = %v, %v; want %v", tt.sel, positions, err, tt.want)
+		}
+	}
+	if p, v, err := ParsePosition("v2:1.5"); !v || err != nil || p != (Position{2, 1.5}) || p.String() != "v2:1.5" || (Position{0, 3}).String() != "3" {
+		t.Errorf("ParsePosition = %v %t %v", p, v, err)
+	}
 }
 
 func TestChaptersWith(t *testing.T) {
@@ -147,7 +191,7 @@ func TestChaptersWith(t *testing.T) {
 	lookups := 0
 	lookup := func() (Known, error) {
 		lookups++
-		return Known{Downloaded: []float32{1, 3}, Read: []float32{1, 2, 4}}, nil
+		return Known{Downloaded: []float32{1, 3}, Read: func(_, n float32) bool { return n == 1 || n == 2 || n == 4 }}, nil
 	}
 	tests := []struct {
 		sel  string

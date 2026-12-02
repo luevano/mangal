@@ -1918,7 +1918,8 @@ export interface paths {
          * The chapters of a manga you read
          * @description A library manga's (read from any provider), or a provider's manga's: its library
          *     manga's when the library has it (a source or a download, under the provider's current
-         *     or an old id), else its own. Each chapter once, by number.
+         *     or an old id), else its own. Each chapter once per volume, by number and volume; a
+         *     read with any_volume counts for the chapter in every volume.
          */
         get: operations["listReadChapters"];
         put?: never;
@@ -3518,6 +3519,8 @@ export interface components {
             chapter_url?: string;
             /** Format: int64 */
             library_manga?: number;
+            /** @description the read counts for the chapter in every volume (recorded before reads had their volume, or of a chapter without one) */
+            any_volume?: boolean;
             count: number;
             /** Format: date-time */
             first: string;
@@ -6732,7 +6735,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description the reads, one per chapter */
+            /** @description the reads, one per chapter and volume */
             200: {
                 headers: {
                     [name: string]: unknown;

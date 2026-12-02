@@ -38,7 +38,7 @@ func TestLibraryRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	files, err := c.Library.ChapterFiles(ctx, ChapterFilesReq{Provider: libmangal.ProviderInfo{ID: "p"}, MangaID: "a"})
-	if err != nil || !files.Found || files.Manga.ID != a.ID || len(files.Downloads) != 2 || !slices.Equal(files.Read, []float32{2}) || len(files.Errors) != 0 {
+	if err != nil || !files.Found || files.Manga.ID != a.ID || len(files.Downloads) != 2 || len(files.Read) != 1 || !files.Read.Has(0, 2) || len(files.Errors) != 0 {
 		t.Fatalf("%+v %v", files, err)
 	}
 	if files, _ := c.Library.ChapterFiles(ctx, ChapterFilesReq{Provider: libmangal.ProviderInfo{ID: "p"}, MangaID: "x"}); files.Found {

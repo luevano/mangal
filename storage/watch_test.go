@@ -491,10 +491,10 @@ func TestMigratePermsAndReads(t *testing.T) {
 	if reads, _ := (History{DB: data}).Of("kid").List("", ""); len(reads) != 0 {
 		t.Errorf("kid's reads: %+v", reads)
 	}
-	if pos, found, _ := (ReaderPositions{DB: data}).Get(TrackKey{Provider: "p", MangaID: "m"}, 1); !found || pos.Page != 4 {
+	if pos, found, _ := (ReaderPositions{DB: data}).Get(TrackKey{Provider: "p", MangaID: "m"}, 0, 1); !found || pos.Page != 4 {
 		t.Errorf("the server's position: %+v %v", pos, found)
 	}
-	if _, found, _ := (ReaderPositions{DB: data, User: "kid"}).Get(TrackKey{Provider: "p", MangaID: "m"}, 1); found {
+	if _, found, _ := (ReaderPositions{DB: data, User: "kid"}).Get(TrackKey{Provider: "p", MangaID: "m"}, 0, 1); found {
 		t.Error("kid has the server's position")
 	}
 }

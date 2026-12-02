@@ -374,7 +374,8 @@ type ClientInterface interface {
 	//
 	// A library manga's (read from any provider), or a provider's manga's: its library
 	// manga's when the library has it (a source or a download, under the provider's current
-	// or an old id), else its own. Each chapter once, by number.
+	// or an old id), else its own. Each chapter once per volume, by number and volume; a
+	// read with any_volume counts for the chapter in every volume.
 	//
 	// Corresponds with GET /v1/history/chapters (the `ListReadChapters` operationId).
 	ListReadChapters(ctx context.Context, params *ListReadChaptersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2107,7 +2108,8 @@ func (c *Client) ListHistory(ctx context.Context, params *ListHistoryParams, req
 //
 // A library manga's (read from any provider), or a provider's manga's: its library
 // manga's when the library has it (a source or a download, under the provider's current
-// or an old id), else its own. Each chapter once, by number.
+// or an old id), else its own. Each chapter once per volume, by number and volume; a
+// read with any_volume counts for the chapter in every volume.
 //
 // Corresponds with GET /v1/history/chapters (the `ListReadChapters` operationId).
 func (c *Client) ListReadChapters(ctx context.Context, params *ListReadChaptersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11942,7 +11944,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// A library manga's (read from any provider), or a provider's manga's: its library
 	// manga's when the library has it (a source or a download, under the provider's current
-	// or an old id), else its own. Each chapter once, by number.
+	// or an old id), else its own. Each chapter once per volume, by number and volume; a
+	// read with any_volume counts for the chapter in every volume.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -20241,7 +20244,8 @@ func (c *ClientWithResponses) ListHistoryWithResponse(ctx context.Context, param
 //
 // A library manga's (read from any provider), or a provider's manga's: its library
 // manga's when the library has it (a source or a download, under the provider's current
-// or an old id), else its own. Each chapter once, by number.
+// or an old id), else its own. Each chapter once per volume, by number and volume; a
+// read with any_volume counts for the chapter in every volume.
 //
 // Returns a wrapper object for the known response body format(s).
 //

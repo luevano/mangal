@@ -26,15 +26,6 @@ func downloadPaths(downloads []storage.Download) map[float32]map[libmangal.Forma
 	return paths
 }
 
-// readSet are the chapter numbers read.
-func readSet(read []float32) map[float32]bool {
-	set := make(map[float32]bool, len(read))
-	for _, n := range read {
-		set[n] = true
-	}
-	return set
-}
-
 // tempFiles are the chapters read without download_on_read, by format, from the temp dir.
 func tempFiles(fsys afero.Fs, c *libmangal.Client, temp string, chapters []mangadata.Chapter) []map[libmangal.Format]string {
 	files := make([]map[libmangal.Format]string, len(chapters))

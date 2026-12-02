@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -101,9 +100,9 @@ type ChapterFiles struct {
 	// Downloads are the library manga's chapters: the library is the one answer to "is
 	// it downloaded", whichever provider got it.
 	Downloads []storage.Download `json:"downloads,omitempty"`
-	// Read are the chapter numbers read: of the provider's manga's library manga when the
+	// Read are the chapters read: of the provider's manga's library manga when the
 	// library has it (History.ReadSet), else of the provider's manga.
-	Read []float32 `json:"read,omitempty"`
+	Read storage.ReadSet `json:"read,omitempty"`
 	// Errors are what couldn't be looked up, the rest is there anyway.
 	Errors []string `json:"errors,omitempty"`
 }
@@ -120,7 +119,7 @@ func KnownChapters(ctx context.Context, lib Library, provider libmangal.Provider
 		if err != nil {
 			return selector.Known{}, fmt.Errorf("library of %q: %w", manga, err)
 		}
-		known := selector.Known{Read: files.Read}
+		known := selector.Known{Read: files.Read.Has}
 		for _, d := range files.Downloads {
 			known.Downloaded = append(known.Downloaded, d.Chapter)
 		}
@@ -211,7 +210,7 @@ func (l *localLibrary) ChapterFiles(ctx context.Context, req ChapterFilesReq) (C
 	if err != nil {
 		out.Errors = append(out.Errors, fmt.Sprintf("read history: %s", err))
 	}
-	out.Read = slices.Sorted(maps.Keys(read))
+	out.Read = read
 	return out, nil
 }
 

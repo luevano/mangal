@@ -10,8 +10,9 @@ import (
 
 // History is the chapters read, in the data database.
 //
-// A chapter is one row per user, manga and chapter number (like the library's chapters):
-// the library manga's, else (outside the library) the provider manga's. Opening it again
+// A chapter is one row per user, manga, chapter number and volume: the library manga's,
+// else (outside the library) the provider manga's. A read whose volume isn't known
+// counts for the chapter in every volume (AnyVolume). Opening it again
 // counts it and moves its last read. Each user of `mangal
 // serve` has their own; User empty is the server's own (its admins, the CLI, the TUI).
 type History struct {
@@ -52,6 +53,10 @@ type Read struct {
 	// (empty for a chapter of an adopted folder without a source).
 	LibraryManga int64
 
+	// AnyVolume is a read that counts for the chapter in every volume: one recorded before
+	// reads had their volume (5.31.0), or of a chapter without a volume.
+	AnyVolume bool
+
 	// Count is how many times it was opened.
 	Count int
 	// First and Last are when it was first and last opened.
@@ -89,7 +94,7 @@ func (r Read) key() (TrackKey, error) {
 // readInsert inserts a read (user, library manga, then readColumns) keyed by its library
 // manga, else by the one that has its provider manga (ownerSQL), else by the provider manga.
 var readInsert = `INSERT INTO reads (user, library_manga, ` + readColumns + `)
-SELECT ?1, coalesce(?2, ` + ownerSQLArgs + `), ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10, ?10 WHERE 1 `
+SELECT ?1, coalesce(?2, ` + ownerSQLArgs + `), ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1, ?10, ?10, ?11 WHERE 1 `
 
 var ownerSQLArgs = ownerSQL("?3", "?4")
 
@@ -98,8 +103,26 @@ func readArgs(user string, r Read, at time.Time) []any {
 	if r.LibraryManga != 0 {
 		libraryManga = sql.NullInt64{Int64: r.LibraryManga, Valid: true}
 	}
-	return []any{user, libraryManga, r.Provider, r.MangaID, r.MangaTitle, r.Volume, r.Chapter, r.ChapterTitle, r.ChapterURL, at.Unix()}
+	return []any{user, libraryManga, r.Provider, r.MangaID, r.MangaTitle, r.Volume, r.Chapter, r.ChapterTitle, r.ChapterURL, at.Unix(), r.volumeKey()}
 }
+
+// volumeKey is the volume the read is keyed by, 0 for any.
+func (r Read) volumeKey() float32 {
+	if r.AnyVolume {
+		return 0
+	}
+	return r.Volume
+}
+
+// Of says if the read counts for the chapter of the volume (0: none): its own volume, or
+// any when either has none.
+func (r Read) Of(volume float32) bool {
+	return r.volumeKey() == 0 || volume == 0 || r.Volume == volume
+}
+
+// volumeMatch is the condition on reads that count for the chapter of the volume (Of),
+// with its arg.
+const volumeMatch = `(volume_key = 0 OR ?2 = 0 OR volume_key = ?2)`
 
 // Record records a read of the chapter at r.Last (Count, First are ignored): of its library
 // manga (LibraryManga, else the one that has its provider's manga), else of its provider's
@@ -148,15 +171,17 @@ func (h History) MarkRead(reads []Read, at time.Time) (int, error) {
 	return n, nil
 }
 
-// MarkUnread forgets the reads of the chapters of the manga. It's how many were forgotten.
-func (h History) MarkUnread(key TrackKey, chapters []float32) (int, error) {
+// MarkUnread forgets the reads of the chapters (Volume and Chapter) of the manga, every
+// read that counts for them (Read.Of). It's how many were forgotten.
+func (h History) MarkUnread(key TrackKey, chapters []Read) (int, error) {
 	n := 0
 	err := h.DB.InTx(func(tx *sql.Tx) error {
 		for _, ch := range chapters {
 			cond, args := readsOf(key)
-			res, err := tx.Exec(`DELETE FROM reads WHERE user = ? AND chapter = ? AND `+cond, append([]any{h.User, ch}, args...)...)
+			res, err := tx.Exec(`DELETE FROM reads WHERE chapter = ?1 AND `+volumeMatch+` AND user = ?3 AND `+cond,
+				append([]any{ch.Chapter, ch.Volume, h.User}, args...)...)
 			if err != nil {
-				return fmt.Errorf("mark %s chapter %g unread: %w", key, ch, err)
+				return fmt.Errorf("mark %s chapter %g (volume %g) unread: %w", key, ch.Chapter, ch.Volume, err)
 			}
 			gone, _ := res.RowsAffected()
 			n += int(gone)
@@ -183,25 +208,48 @@ func readsOf(key TrackKey) (string, []any) {
 const readSelect = `SELECT ` + readColumnsOut + ` FROM reads `
 
 const readColumnsOut = `provider, manga_id, manga_title, volume, chapter, chapter_title, chapter_url,
-	coalesce(library_manga, 0), count, first_read, last_read`
+	coalesce(library_manga, 0), count, first_read, last_read, volume_key = 0`
 
 // List lists the reads of a provider and manga (where they were read from), empty for any,
 // last read first.
 func (h History) List(provider, mangaID string) ([]Read, error) {
 	who, args := h.who(provider, mangaID)
 	reads, err := queryAll(h.DB, scanRead, readSelect+`WHERE (?1 = '' OR provider = ?1) AND (?2 = '' OR manga_id = ?2)`+who+`
-ORDER BY last_read DESC, provider, manga_id, chapter DESC`, args...)
+ORDER BY last_read DESC, provider, manga_id, chapter DESC, volume DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list reads: %w", err)
 	}
 	return reads, nil
 }
 
+// ReadSet is a manga's reads by chapter number, one per volume (or for any volume).
+type ReadSet map[float32][]Read
+
+// Get is the read of the chapter of the volume (0: none): the one of its volume, else one
+// that counts for it (Read.Of).
+func (s ReadSet) Get(volume, chapter float32) (Read, bool) {
+	var found *Read
+	for i, r := range s[chapter] {
+		if r.Of(volume) && (found == nil || !r.AnyVolume && r.Volume == volume) {
+			found = &s[chapter][i]
+		}
+	}
+	if found == nil {
+		return Read{}, false
+	}
+	return *found, true
+}
+
+// Has says if the chapter of the volume is read.
+func (s ReadSet) Has(volume, chapter float32) bool {
+	_, ok := s.Get(volume, chapter)
+	return ok
+}
+
 // ReadSet is the chapters of the manga read (its library manga's from any provider, or a
-// provider's manga outside the library), by number. It's the one answer to "which
-// chapters did the user read". A provider's manga's old provider ids (not migrated yet)
-// count too.
-func (h History) ReadSet(key TrackKey, oldIDs ...string) (map[float32]Read, error) {
+// provider's manga outside the library). It's the one answer to "which chapters did the
+// user read". A provider's manga's old provider ids (not migrated yet) count too.
+func (h History) ReadSet(key TrackKey, oldIDs ...string) (ReadSet, error) {
 	cond, args := readsOf(key)
 	if key.Manga == 0 && len(oldIDs) > 0 {
 		cond = `library_manga IS NULL AND provider IN (SELECT value FROM json_each(?)) AND manga_id = ?`
@@ -213,9 +261,9 @@ func (h History) ReadSet(key TrackKey, oldIDs ...string) (map[float32]Read, erro
 	if err != nil {
 		return nil, fmt.Errorf("reads of %s: %w", key, err)
 	}
-	set := make(map[float32]Read, len(reads))
+	set := make(ReadSet, len(reads))
 	for _, r := range reads {
-		set[r.Chapter] = r
+		set[r.Chapter] = append(set[r.Chapter], r)
 	}
 	return set, nil
 }
@@ -230,7 +278,7 @@ func scanRead(rows *sql.Rows) (Read, error) {
 	var r Read
 	var first, last int64
 	err := rows.Scan(&r.Provider, &r.MangaID, &r.MangaTitle, &r.Volume, &r.Chapter, &r.ChapterTitle, &r.ChapterURL,
-		&r.LibraryManga, &r.Count, &first, &last)
+		&r.LibraryManga, &r.Count, &first, &last, &r.AnyVolume)
 	r.First, r.Last = time.Unix(first, 0), time.Unix(last, 0)
 	return r, err
 }
@@ -302,3 +350,23 @@ CREATE TABLE reader_positions_users (
 INSERT INTO reader_positions_users (chapter, page, updated) SELECT chapter, page, updated FROM reader_positions;
 DROP TABLE reader_positions;
 ALTER TABLE reader_positions_users RENAME TO reader_positions`
+
+// readVolumes (5.31.0): reads and reader positions are keyed by the chapter's volume too
+// (volume_key, 0 for any volume), so chapters with the same number in different volumes
+// are read apart. The ones before don't know theirs: they count for every volume.
+var readVolumes = `ALTER TABLE reads ADD COLUMN volume_key REAL NOT NULL DEFAULT 0;
+DROP INDEX reads_library;
+DROP INDEX reads_provider;
+CREATE UNIQUE INDEX reads_library ON reads (user, library_manga, chapter, volume_key) WHERE library_manga IS NOT NULL;
+CREATE UNIQUE INDEX reads_provider ON reads (user, provider, manga_id, chapter, volume_key) WHERE library_manga IS NULL;
+ALTER TABLE reader_positions ADD COLUMN volume_key REAL NOT NULL DEFAULT 0;
+DROP INDEX reader_positions_library;
+DROP INDEX reader_positions_provider;
+CREATE UNIQUE INDEX reader_positions_library ON reader_positions (user, library_manga, chapter, volume_key) WHERE library_manga IS NOT NULL;
+CREATE UNIQUE INDEX reader_positions_provider ON reader_positions (user, provider, manga_id, chapter, volume_key) WHERE library_manga IS NULL;
+DROP TRIGGER attach_source;
+DROP TRIGGER attach_source_update;
+DROP TRIGGER attach_download;
+DROP TRIGGER attach_download_update;
+DROP TRIGGER detach_manga;
+` + identityTriggers(trackCopyNow)

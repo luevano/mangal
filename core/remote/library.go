@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -177,7 +176,7 @@ func (l remoteLibrary) ChapterFiles(ctx context.Context, req core.ChapterFilesRe
 	if err != nil {
 		out.Errors = append(out.Errors, fmt.Sprintf("read history: %s", err))
 	}
-	out.Read = slices.Sorted(maps.Keys(reads))
+	out.Read = reads
 	return out, nil
 }
 

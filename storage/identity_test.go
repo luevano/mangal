@@ -58,7 +58,7 @@ func TestMigrateIdentity(t *testing.T) {
 		t.Errorf("Solo: %+v", d)
 	}
 
-	read := func(key TrackKey) map[float32]Read {
+	read := func(key TrackKey) ReadSet {
 		t.Helper()
 		set, err := history.ReadSet(key)
 		if err != nil {
@@ -66,15 +66,15 @@ func TestMigrateIdentity(t *testing.T) {
 		}
 		return set
 	}
-	if got := read(TrackKey{Manga: 1}); len(got) != 1 || got[1].Count != 1 {
+	if got := read(TrackKey{Manga: 1}); len(got) != 1 || got[1][0].Count != 1 {
 		t.Errorf("Overgeared: %+v", got)
 	}
-	if got := read(TrackKey{Manga: 2}); len(got) != 1 || got[1].Provider != "mango-comick" {
+	if got := read(TrackKey{Manga: 2}); len(got) != 1 || got[1][0].Provider != "mango-comick" {
 		t.Errorf("Solo (by the read's library manga): %+v", got)
 	}
 	// two sources' reads of chapter 5 merged; the old id's (a download of it) attached
 	got := read(TrackKey{Manga: 3})
-	if r := got[5]; len(got) != 2 || r.Count != 3 || r.First.Unix() != 5 || r.Last.Unix() != 30 || r.Provider != "mango-mangadex" || r.ChapterTitle != "md" {
+	if r := got[5][0]; len(got) != 2 || r.Count != 3 || r.First.Unix() != 5 || r.Last.Unix() != 30 || r.Provider != "mango-mangadex" || r.ChapterTitle != "md" {
 		t.Errorf("Berserk: %+v", got)
 	}
 	if got := read(TrackKey{Provider: "x", MangaID: "y"}); len(got) != 1 {
@@ -92,10 +92,10 @@ func TestMigrateIdentity(t *testing.T) {
 	}
 
 	// the later of the two positions of Overgeared 2
-	if pos, found, _ := positions.Get(TrackKey{Manga: 1}, 2); !found || pos.Page != 3 {
+	if pos, found, _ := positions.Get(TrackKey{Manga: 1}, 0, 2); !found || pos.Page != 3 {
 		t.Errorf("Overgeared position: %+v, %v", pos, found)
 	}
-	if pos, found, _ := positions.Get(TrackKey{Provider: "x", MangaID: "y"}, 1); !found || pos.Page != 2 {
+	if pos, found, _ := positions.Get(TrackKey{Provider: "x", MangaID: "y"}, 0, 1); !found || pos.Page != 2 {
 		t.Errorf("provider position: %+v, %v", pos, found)
 	}
 	var n int

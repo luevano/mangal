@@ -218,8 +218,8 @@ func TestReadMarks(t *testing.T) {
 	provider := libmangal.ProviderInfo{ID: "mango-new", History: []libmangal.ProviderAlias{{ID: "mango-old"}}}
 	manga, list := chapters(2)
 	files, err := testCore(t, db).Library.ChapterFiles(t.Context(), core.ChapterFilesReq{Provider: provider, MangaID: manga.Info().ID})
-	read := readSet(files.Read)
-	if err != nil || !read[1] || read[2] {
+	read := files.Read
+	if err != nil || !read.Has(0, 1) || read.Has(0, 2) {
 		t.Fatalf("read %v, %v", read, err)
 	}
 
@@ -397,27 +397,27 @@ func TestMarkAndContinue(t *testing.T) {
 	list[2] = fakeChapter{volume: fakeVolume{manga}, number: 3, unavailable: "retired"}
 	s := New(nil, manga, nil, list).(*state)
 	items := s.items()
-	if got := s.markSelector(items[1], false); got != "2" {
+	if got := s.markSelector(items[1], false); got != "v1:2" {
 		t.Errorf("hovered: %q", got)
 	}
-	if got := s.markSelector(items[1], true); got != "-2" {
+	if got := s.markSelector(items[1], true); got != "-v1:2" {
 		t.Errorf("up to the hovered: %q", got)
 	}
 	s.Update(context.Background(), press(" "))
 	s.List.Select(3)
 	s.Update(context.Background(), press(" "))
-	if got := s.markSelector(items[1], false); got != "1,4" {
+	if got := s.markSelector(items[1], false); got != "v1:1,v1:4" {
 		t.Errorf("toggled: %q", got)
 	}
 	if got := s.markSelector(items[1], true); got != "" {
 		t.Errorf("up to two: %q", got)
 	}
 
-	s.setFiles(filesMsg{read: readSet([]float32{2}), items: items, temp: make([]map[libmangal.Format]string, len(items))})
+	s.setFiles(filesMsg{read: storage.ReadSet{2: {{Chapter: 2}}}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
 	if s.next != items[3] || !strings.Contains(s.Subtitle(), "continue: 4") {
 		t.Errorf("continue after 2, the unavailable 3 skipped: %v %q", s.next, s.Subtitle())
 	}
-	s.setFiles(filesMsg{read: readSet([]float32{4}), items: items, temp: make([]map[libmangal.Format]string, len(items))})
+	s.setFiles(filesMsg{read: storage.ReadSet{4: {{Chapter: 4}}}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
 	if s.next != nil || strings.Contains(s.Subtitle(), "continue") {
 		t.Errorf("every chapter read: %v %q", s.next, s.Subtitle())
 	}

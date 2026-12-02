@@ -11,6 +11,7 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
@@ -344,18 +345,17 @@ func (a *API) ListLibraryChapters(ctx context.Context, request apiv1.ListLibrary
 	if err != nil {
 		return nil, err
 	}
-	read := slices.Collect(maps.Keys(reads))
 	out := apiv1.ListLibraryChapters200JSONResponse{}
-	numbers := make([]float32, len(downloads))
+	positions := make([]selector.Position, len(downloads))
 	for i, d := range downloads {
 		ch := apiv1.LibraryChapter{Download: toAPIDownload(d)}
-		if r, ok := reads[d.Chapter]; ok {
+		if r, ok := reads.Get(d.Volume, d.Chapter); ok {
 			ch.Reads, ch.LastRead = r.Count, optTime(r.Last)
 		}
 		out = append(out, ch)
-		numbers[i] = d.Chapter
+		positions[i] = selector.Position{Volume: d.Volume, Number: d.Chapter}
 	}
-	if i := core.NextChapter(numbers, read); i >= 0 {
+	if i := core.NextChapter(positions, reads); i >= 0 {
 		out[i].Next = new(true)
 	}
 	return out, nil

@@ -62,12 +62,13 @@ func (c *Client) History(ctx context.Context, provider, mangaID string) ([]stora
 func readOf(rd apiv1.Read) storage.Read {
 	return storage.Read{Provider: rd.Provider, MangaID: rd.MangaId, MangaTitle: rd.MangaTitle, Volume: rd.Volume,
 		Chapter: rd.Chapter, ChapterTitle: rd.ChapterTitle, ChapterURL: deref(rd.ChapterUrl), LibraryManga: deref(rd.LibraryManga),
-		Count: rd.Count, First: rd.First, Last: rd.Last}
+		Count: rd.Count, First: rd.First, Last: rd.Last, AnyVolume: rd.AnyVolume == nil || *rd.AnyVolume}
 }
 
 // ReadSet is the chapters of the manga the token's user read (the server resolves a
-// provider's manga to its library manga).
-func (c *Client) ReadSet(ctx context.Context, key storage.TrackKey) (map[float32]storage.Read, error) {
+// provider's manga to its library manga). A server before 5.31.0 doesn't say which reads
+// count for any volume: all of them do.
+func (c *Client) ReadSet(ctx context.Context, key storage.TrackKey) (storage.ReadSet, error) {
 	params := &apiv1.ListReadChaptersParams{LibraryManga: opt(key.Manga), Provider: opt(key.Provider), MangaId: opt(key.MangaID)}
 	r, err := c.API.ListReadChaptersWithResponse(ctx, params)
 	if err != nil {
@@ -77,9 +78,9 @@ func (c *Client) ReadSet(ctx context.Context, key storage.TrackKey) (map[float32
 	if err != nil {
 		return nil, err
 	}
-	set := make(map[float32]storage.Read, len(list))
+	set := make(storage.ReadSet, len(list))
 	for _, rd := range list {
-		set[rd.Chapter] = readOf(rd)
+		set[rd.Chapter] = append(set[rd.Chapter], readOf(rd))
 	}
 	return set, nil
 }
@@ -99,7 +100,7 @@ func (h history) List(ctx context.Context, provider, mangaID string) ([]storage.
 	return h.c.History(ctx, provider, mangaID)
 }
 
-func (h history) ReadSet(ctx context.Context, key storage.TrackKey) (map[float32]storage.Read, error) {
+func (h history) ReadSet(ctx context.Context, key storage.TrackKey) (storage.ReadSet, error) {
 	return h.c.ReadSet(ctx, key)
 }
 

@@ -221,7 +221,7 @@ func TestV1RecordRead(t *testing.T) {
 		!out.Recorded || out.Note != nil || gotManga != 1 {
 		t.Errorf("scanned %d %+v %v", code, out, gotManga)
 	}
-	if set, _ := (storage.History{DB: s.src.library.DB}).Of(localUser()).ReadSet(storage.TrackKey{Manga: 1}); len(set) != 2 || set[3].Count != 1 {
+	if set, _ := (storage.History{DB: s.src.library.DB}).Of(localUser()).ReadSet(storage.TrackKey{Manga: 1}); len(set) != 2 || set[3][0].Count != 1 {
 		t.Errorf("library manga's reads %+v", set)
 	}
 	// a manga outside the library: tracked by its source

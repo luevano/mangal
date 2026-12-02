@@ -11,25 +11,49 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/storage"
 )
 
+// readSet is the reads of the chapters (volume, number), old ones (any volume) with volume -1.
+func readSet(read ...selector.Position) storage.ReadSet {
+	set := storage.ReadSet{}
+	for _, p := range read {
+		set[p.Number] = append(set[p.Number], storage.Read{Volume: max(p.Volume, 0), Chapter: p.Number, AnyVolume: p.Volume < 0})
+	}
+	return set
+}
+
 func TestNextChapter(t *testing.T) {
 	nan := float32(math.NaN())
+	n := func(numbers ...float32) []selector.Position {
+		var ps []selector.Position
+		for _, n := range numbers {
+			ps = append(ps, selector.Position{Number: n})
+		}
+		return ps
+	}
+	// volumes 1 and 2 with chapters 1 and 2 each
+	vols := []selector.Position{{Volume: 1, Number: 1}, {Volume: 1, Number: 2}, {Volume: 2, Number: 1}, {Volume: 2, Number: 2}}
 	for _, tc := range []struct {
-		numbers, read []float32
-		want          int
+		chapters []selector.Position
+		read     storage.ReadSet
+		want     int
 	}{
-		{[]float32{1, 2, 3}, nil, 0},
-		{[]float32{3, 2, 1}, nil, 2},
-		{[]float32{1, 2, 3}, []float32{1}, 1},
-		{[]float32{1, 2, 2.5, 3}, []float32{2, 1}, 2},
-		{[]float32{1, 2, 3}, []float32{5}, -1},
-		{[]float32{1, nan, 3}, []float32{1}, 2},
+		{n(1, 2, 3), nil, 0},
+		{n(3, 2, 1), nil, 2},
+		{n(1, 2, 3), readSet(n(1)...), 1},
+		{n(1, 2, 2.5, 3), readSet(n(2, 1)...), 2},
+		{n(1, 2, 3), readSet(n(5)...), -1},
+		{n(1, nan, 3), readSet(n(1)...), 2},
 		{nil, nil, -1},
+		{vols, readSet(vols[1]), 2},
+		{vols, readSet(vols[2]), 3},
+		// an old read counts by number only, as before
+		{vols, readSet(selector.Position{Volume: -1, Number: 1}), 1},
 	} {
-		if got := NextChapter(tc.numbers, tc.read); got != tc.want {
-			t.Errorf("NextChapter(%v, %v) = %d, want %d", tc.numbers, tc.read, got, tc.want)
+		if got := NextChapter(tc.chapters, tc.read); got != tc.want {
+			t.Errorf("NextChapter(%v, %v) = %d, want %d", tc.chapters, tc.read, got, tc.want)
 		}
 	}
 }
@@ -184,7 +208,7 @@ func TestMarkReadAdopted(t *testing.T) {
 		t.Fatalf("%+v %v, sent %v", out, err, sent)
 	}
 	// "continue" is the next unread chapter of the read set
-	if got, _ := c.History.ReadSet(ctx, storage.TrackKey{Manga: m.ID}); len(got) != 1 || NextChapter([]float32{1, 2}, []float32{1}) != 1 {
+	if got, _ := c.History.ReadSet(ctx, storage.TrackKey{Manga: m.ID}); len(got) != 1 || NextChapter([]selector.Position{{Number: 1}, {Number: 2}}, got) != 1 {
 		t.Errorf("read %v", got)
 	}
 	// it gets a source: the chapters are that provider manga's, its reads the library manga's
@@ -199,5 +223,56 @@ func TestMarkReadAdopted(t *testing.T) {
 	}
 	if reads, _ := c.env.Storage.History().Of("ana").List("mango-mangadex", "o"); len(reads) != 1 || reads[0].Chapter != 2 || reads[0].LibraryManga != m.ID {
 		t.Errorf("where chapter 2 is from: %+v", reads)
+	}
+}
+
+// chapters 1 and 2 in volumes 1 and 2: marks, mark up to here and continue go by volume
+func TestMarkReadVolumes(t *testing.T) {
+	c, _ := testCore(t)
+	trackRead = func(context.Context, string, storage.TrackKey, float32) ([]string, error) { return nil, nil }
+	t.Cleanup(func() { trackRead = defaultTrackRead })
+	ctx := WithHistoryUser(context.Background(), "ana")
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk")
+	root := c.env.Root()
+	var positions []selector.Position
+	for _, p := range []selector.Position{{Volume: 1, Number: 1}, {Volume: 1, Number: 2}, {Volume: 2, Number: 1}, {Volume: 2, Number: 2}} {
+		err := c.env.Storage.Library().RecordDownload(root, "Berserk", storage.Download{Path: filepath.Join(root, "Berserk", p.String()+".cbz"),
+			Provider: "p", MangaID: "b", MangaTitle: "Berserk", Volume: p.Volume, Chapter: p.Number, Format: "CBZ"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		positions = append(positions, p)
+	}
+	key := storage.TrackKey{Manga: m.ID}
+	state := func() (read []selector.Position, next int) {
+		t.Helper()
+		set, err := c.History.ReadSet(ctx, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range positions {
+			if set.Has(p.Volume, p.Number) {
+				read = append(read, p)
+			}
+		}
+		return read, NextChapter(positions, set)
+	}
+	mark := func(sel string, unread bool) {
+		t.Helper()
+		if _, err := c.History.Mark(ctx, MarkReadReq{LibraryManga: m.ID, Chapters: sel, Unread: unread}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mark("v1:1", false)
+	if read, next := state(); len(read) != 1 || read[0] != positions[0] || next != 1 {
+		t.Fatalf("volume 1's chapter 1 only: %v, next %d", read, next)
+	}
+	mark("-v2:1", false)
+	if read, next := state(); len(read) != 3 || next != 3 {
+		t.Fatalf("up to volume 2's chapter 1: %v, next %d", read, next)
+	}
+	mark("v1:2", true)
+	if read, next := state(); len(read) != 2 || read[1] != positions[2] || next != 3 {
+		t.Fatalf("volume 1's chapter 2 unread, volume 2's left: %v, next %d", read, next)
 	}
 }

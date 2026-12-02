@@ -18,7 +18,7 @@ func init() {
 	historyClearCmd.Flags().BoolVarP(&historyClearArgs.Yes, "yes", "y", false, "Clear without asking")
 	historyCmd.AddCommand(historyMarkCmd)
 	f := historyMarkCmd.Flags()
-	f.StringVarP(&historyMarkArgs.Chapters, "chapters", "c", "", `The chapters, as mangal inline's: numbers, ranges ("-12" is every chapter up to 12), @substr@, lists, new, unread`)
+	f.StringVarP(&historyMarkArgs.Chapters, "chapters", "c", "", `The chapters, as mangal inline's: numbers (v2:5: volume 2's 5), ranges ("-12" is every chapter up to 12, "-v2:5" up to volume 2's 5), @substr@, lists, new, unread`)
 	f.BoolVar(&historyMarkArgs.Unread, "unread", false, "Mark them unread: their reads are forgotten (the trackers keep theirs)")
 	f.StringVar(&historyMarkArgs.Provider, "provider", "", "Mark this provider's manga (--manga-id) instead of a library manga")
 	f.StringVar(&historyMarkArgs.MangaID, "manga-id", "", "The --provider's manga")

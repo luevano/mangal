@@ -2,6 +2,7 @@ package serve
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -263,21 +264,16 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		if err != nil {
 			return nil, err
 		}
-		counts := map[float32]int{}
-		var read []float32
-		for n, r := range reads {
-			counts[n] = r.Count
-			read = append(read, n)
-		}
 		out := apiv1.ListProviderChapters200JSONResponse{}
-		numbers := make([]float32, len(chapters))
+		positions := make([]selector.Position, len(chapters))
 		for i, ch := range chapters {
 			info := ch.Info()
-			numbers[i] = info.Number
+			positions[i] = selector.PositionOf(ch)
+			read, _ := reads.Get(positions[i].Volume, info.Number)
 			if info.Unavailable != "" {
-				numbers[i] = float32(math.NaN())
+				positions[i].Number = float32(math.NaN())
 			}
-			pc := apiv1.ProviderChapter{Volume: ch.Volume().Info().Number, Number: info.Number, Title: info.Title, Reads: counts[info.Number]}
+			pc := apiv1.ProviderChapter{Volume: positions[i].Volume, Number: info.Number, Title: info.Title, Reads: read.Count}
 			if info.URL != "" {
 				pc.Url = &info.URL
 			}
@@ -289,7 +285,7 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 			}
 			out = append(out, pc)
 		}
-		if i := core.NextChapter(numbers, read); i >= 0 {
+		if i := core.NextChapter(positions, reads); i >= 0 {
 			out[i].Next = new(true)
 		}
 		return out, nil
@@ -347,14 +343,16 @@ func (a *API) ListReadChapters(ctx context.Context, request apiv1.ListReadChapte
 	}
 	out := apiv1.ListReadChapters200JSONResponse{}
 	for _, n := range slices.Sorted(maps.Keys(reads)) {
-		out = append(out, toAPIRead(reads[n]))
+		for _, r := range slices.SortedFunc(slices.Values(reads[n]), func(a, b storage.Read) int { return cmp.Compare(a.Volume, b.Volume) }) {
+			out = append(out, toAPIRead(r))
+		}
 	}
 	return out, nil
 }
 
 func toAPIRead(r storage.Read) apiv1.Read {
 	read := apiv1.Read{Provider: r.Provider, MangaId: r.MangaID, MangaTitle: r.MangaTitle, Volume: r.Volume, Chapter: r.Chapter,
-		ChapterTitle: r.ChapterTitle, Count: r.Count, First: r.First, Last: r.Last}
+		ChapterTitle: r.ChapterTitle, Count: r.Count, First: r.First, Last: r.Last, AnyVolume: new(r.AnyVolume)}
 	if r.ChapterURL != "" {
 		read.ChapterUrl = &r.ChapterURL
 	}

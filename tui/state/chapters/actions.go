@@ -1,6 +1,7 @@
 package chapters
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -15,6 +16,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
@@ -382,19 +384,20 @@ func (s *state) markSelector(hovered *item, upTo bool) string {
 	case upTo && len(s.selected) > 1:
 		return ""
 	case upTo:
-		return "-" + stringutil.FormatFloat32(s.target(hovered).chapter.Info().Number)
+		return "-" + selector.PositionOf(s.target(hovered).chapter).String()
 	case len(s.selected) == 0:
-		return stringutil.FormatFloat32(hovered.chapter.Info().Number)
+		return selector.PositionOf(hovered.chapter).String()
 	}
-	numbers := make([]float32, 0, len(s.selected))
+	positions := make([]selector.Position, 0, len(s.selected))
 	for i := range s.selected {
-		numbers = append(numbers, i.chapter.Info().Number)
+		positions = append(positions, selector.PositionOf(i.chapter))
 	}
-	slices.Sort(numbers)
-	numbers = slices.Compact(numbers)
-	list := make([]string, len(numbers))
-	for i, n := range numbers {
-		list[i] = stringutil.FormatFloat32(n)
+	slices.SortFunc(positions, func(a, b selector.Position) int {
+		return cmp.Or(cmp.Compare(a.Volume, b.Volume), cmp.Compare(a.Number, b.Number))
+	})
+	list := make([]string, 0, len(positions))
+	for _, p := range slices.Compact(positions) {
+		list = append(list, p.String())
 	}
 	return strings.Join(list, ",")
 }

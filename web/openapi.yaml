@@ -2440,7 +2440,8 @@ paths:
       description: |
         A library manga's (read from any provider), or a provider's manga's: its library
         manga's when the library has it (a source or a download, under the provider's current
-        or an old id), else its own. Each chapter once, by number.
+        or an old id), else its own. Each chapter once per volume, by number and volume; a
+        read with any_volume counts for the chapter in every volume.
       operationId: listReadChapters
       tags: [v1, history]
       x-mangal-scope: read
@@ -2457,7 +2458,7 @@ paths:
         - $ref: '#/components/parameters/MangaIDParam'
       responses:
         '200':
-          description: the reads, one per chapter
+          description: the reads, one per chapter and volume
           content:
             application/json:
               schema:
@@ -5360,6 +5361,9 @@ components:
         library_manga:
           type: integer
           format: int64
+        any_volume:
+          type: boolean
+          description: the read counts for the chapter in every volume (recorded before reads had their volume, or of a chapter without one)
         count:
           type: integer
         first:

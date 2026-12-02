@@ -71,7 +71,7 @@ type knownLibrary struct {
 
 func (l knownLibrary) ChapterFiles(_ context.Context, req core.ChapterFilesReq) (core.ChapterFiles, error) {
 	*l.reqs = append(*l.reqs, req)
-	return core.ChapterFiles{Found: true, Downloads: []storage.Download{{Chapter: 1}}, Read: []float32{1, 2}}, nil
+	return core.ChapterFiles{Found: true, Downloads: []storage.Download{{Chapter: 1}}, Read: storage.ReadSet{1: {{Chapter: 1}}, 2: {{Chapter: 2}}}}, nil
 }
 
 func TestChaptersNewUnread(t *testing.T) {

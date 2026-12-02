@@ -4,9 +4,7 @@ package chapters
 import (
 	"context"
 	"fmt"
-	"maps"
 	"math"
-	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -16,6 +14,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -105,7 +104,7 @@ type filesMsg struct {
 	// manga is the library manga, 0 if none
 	manga     int64
 	downloads map[float32]map[libmangal.Format]string
-	read      map[float32]bool
+	read      storage.ReadSet
 	items     []*item
 	temp      []map[libmangal.Format]string
 }
@@ -524,7 +523,7 @@ func (s *state) refresh(ctx context.Context, scan bool) tea.Cmd {
 		for _, e := range files.Errors {
 			log.Error("%q: %s", manga, e)
 		}
-		msg.downloads, msg.read = downloadPaths(files.Downloads), readSet(files.Read)
+		msg.downloads, msg.read = downloadPaths(files.Downloads), files.Read
 		if files.Found {
 			msg.manga = files.Manga.ID
 		}
@@ -535,17 +534,17 @@ func (s *state) refresh(ctx context.Context, scan bool) tea.Cmd {
 func (s *state) setFiles(msg filesMsg) {
 	s.libraryManga = msg.manga
 	readFormat := config.Read.Format.Get()
-	numbers := make([]float32, len(msg.items))
+	positions := make([]selector.Position, len(msg.items))
 	for i, it := range msg.items {
 		it.setFiles(msg.downloads[it.chapter.Info().Number], msg.temp[i], readFormat)
-		it.read = msg.read[it.chapter.Info().Number]
-		numbers[i] = it.chapter.Info().Number
+		positions[i] = selector.PositionOf(it.chapter)
+		it.read = msg.read.Has(positions[i].Volume, positions[i].Number)
 		if it.unavailable() != "" {
-			numbers[i] = float32(math.NaN())
+			positions[i].Number = float32(math.NaN())
 		}
 	}
 	s.next = nil
-	if i := core.NextChapter(numbers, slices.Collect(maps.Keys(msg.read))); i >= 0 {
+	if i := core.NextChapter(positions, msg.read); i >= 0 {
 		s.next = msg.items[i]
 	}
 }

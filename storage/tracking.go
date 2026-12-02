@@ -88,7 +88,7 @@ DROP TRIGGER attach_source_update;
 DROP TRIGGER attach_download;
 DROP TRIGGER attach_download_update;
 DROP TRIGGER detach_manga;
-` + identityTriggers(trackCopyNow)
+` + identityTriggers(trackCopyV3)
 
 // Tracking is the mangas each user tracks, in the data database. User empty is the
 // server's own, as in History.

@@ -34,14 +34,14 @@ func (e Env) providerInfo(id string) libmangal.ProviderInfo {
 // ReadSet is the user's reads of the manga (History.ReadSet): a provider's manga is
 // resolved (Resolve), outside the library its reads under the provider's old ids count too
 // (until they're migrated).
-func (e Env) ReadSet(user string, key storage.TrackKey) (map[float32]storage.Read, error) {
+func (e Env) ReadSet(user string, key storage.TrackKey) (storage.ReadSet, error) {
 	if key.Manga != 0 {
 		return e.Storage.History().Of(user).ReadSet(key)
 	}
 	return e.providerReadSet(user, e.providerInfo(key.Provider), key.MangaID)
 }
 
-func (e Env) providerReadSet(user string, provider libmangal.ProviderInfo, mangaID string) (map[float32]storage.Read, error) {
+func (e Env) providerReadSet(user string, provider libmangal.ProviderInfo, mangaID string) (storage.ReadSet, error) {
 	key, err := e.Storage.Library().Resolve(provider, mangaID)
 	if err != nil {
 		return nil, err

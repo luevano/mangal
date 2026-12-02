@@ -1793,6 +1793,8 @@ type PublicationStatus string
 
 // Read defines model for Read.
 type Read struct {
+	// AnyVolume the read counts for the chapter in every volume (recorded before reads had their volume, or of a chapter without one)
+	AnyVolume    *bool     `json:"any_volume,omitempty"`
 	Chapter      float32   `json:"chapter"`
 	ChapterTitle string    `json:"chapter_title"`
 	ChapterUrl   *string   `json:"chapter_url,omitempty"`

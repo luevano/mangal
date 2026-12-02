@@ -74,7 +74,7 @@ func TestHistory(t *testing.T) {
 	}
 
 	got, err := history.ReadSet(TrackKey{Manga: berserk.ID})
-	if _, ok := got[3]; err != nil || len(got) != 3 || got[1].Count != 2 || !ok {
+	if _, ok := got[3]; err != nil || len(got) != 3 || got[1][0].Count != 2 || !ok {
 		t.Errorf("read set %v, %v", got, err)
 	}
 	// the old id isn't the library's until it's migrated (or Library.Resolve gets it)
@@ -89,7 +89,7 @@ func TestHistory(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	got, _ = history.ReadSet(TrackKey{Manga: berserk.ID})
-	if len(got) != 4 || got[3].Count != 2 || got[3].First.Unix() != 30 || got[3].Last.Unix() != 50 || got[3].Provider != "mango-comick" {
+	if len(got) != 4 || got[3][0].Count != 2 || got[3][0].First.Unix() != 30 || got[3][0].Last.Unix() != 50 || got[3][0].Provider != "mango-comick" {
 		t.Errorf("joined: %+v", got)
 	}
 	if got, _ := history.ReadSet(TrackKey{Provider: "mango-comick", MangaID: "berserk-ck"}); len(got) != 0 {
@@ -131,7 +131,7 @@ func TestMergeKeepsReads(t *testing.T) {
 	if err := library.Merge(keep.ID, other.ID, nil, []string{"/lib/Berserk (1989)/1.cbz"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := history.ReadSet(TrackKey{Manga: keep.ID}); got[5].Count != 1 {
+	if got, _ := history.ReadSet(TrackKey{Manga: keep.ID}); got[5][0].Count != 1 {
 		t.Errorf("read of the merged manga not under the kept one: %v", got)
 	}
 }
@@ -195,7 +195,7 @@ func TestMarkReadUnread(t *testing.T) {
 		t.Errorf("another user's: %+v", other)
 	}
 
-	if n, err := history.MarkUnread(TrackKey{Provider: "p", MangaID: "m"}, []float32{2}); err != nil || n != 1 {
+	if n, err := history.MarkUnread(TrackKey{Provider: "p", MangaID: "m"}, []Read{{Chapter: 2}}); err != nil || n != 1 {
 		t.Fatalf("mark unread: %d, %v", n, err)
 	}
 	if reads, _ := history.List("p", "m"); len(reads) != 1 || reads[0].Chapter != 1 {
@@ -203,5 +203,72 @@ func TestMarkReadUnread(t *testing.T) {
 	}
 	if reads, _ := history.List("q", "other"); len(reads) != 1 {
 		t.Errorf("another manga's: %+v", reads)
+	}
+}
+
+// reads before readVolumes count for every volume; new ones only for their own
+func TestReadVolumes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FilenameData)
+	old, err := Open(path, dataMigrations[:len(dataMigrations)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Exec(`INSERT INTO reads (user, provider, manga_id, manga_title, volume, chapter, chapter_title, chapter_url, count, first_read, last_read)
+VALUES ('ana', 'p', 'm', 'M', 2, 1, 'one', '', 3, 10, 20);
+INSERT INTO reader_positions (user, provider, manga_id, chapter, page, updated) VALUES ('ana', 'p', 'm', 1, 4, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	data, err := OpenData(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer data.Close()
+	history, key := History{DB: data}.Of("ana"), TrackKey{Provider: "p", MangaID: "m"}
+	set, err := history.ReadSet(key)
+	if r, ok := set.Get(7, 1); err != nil || !ok || !r.AnyVolume || r.Volume != 2 || r.Count != 3 || r.ChapterTitle != "one" || r.Last.Unix() != 20 {
+		t.Fatalf("old read, any volume: %+v %t %v", r, ok, err)
+	}
+	if pos, found, _ := (ReaderPositions{DB: data, User: "ana"}).Get(key, 7, 1); !found || pos.Page != 4 {
+		t.Errorf("old position, any volume: %+v %t", pos, found)
+	}
+
+	read := func(volume, chapter float32) {
+		t.Helper()
+		if err := history.Record(Read{Provider: "p", MangaID: "m", Volume: volume, Chapter: chapter, Last: time.Unix(30, 0)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(5, 5)
+	set, _ = history.ReadSet(key)
+	if !set.Has(5, 5) || set.Has(6, 5) || !set.Has(0, 5) {
+		t.Errorf("volume 5's chapter 5 is read, volume 6's isn't, one without a volume is: %+v", set)
+	}
+	read(6, 5)
+	read(6, 5)
+	set, _ = history.ReadSet(key)
+	if r, _ := set.Get(6, 5); len(set[5]) != 2 || r.Count != 2 || r.Volume != 6 {
+		t.Errorf("volume 6 read apart: %+v", set)
+	}
+	// an old read of chapter 1 and a new one of volume 3's: each volume gets its own first
+	read(3, 1)
+	set, _ = history.ReadSet(key)
+	if r, _ := set.Get(3, 1); r.AnyVolume || r.Count != 1 {
+		t.Errorf("volume 3's own: %+v", r)
+	}
+	if r, _ := set.Get(4, 1); !r.AnyVolume {
+		t.Errorf("volume 4: the old read: %+v", r)
+	}
+
+	if n, err := history.MarkUnread(key, []Read{{Volume: 5, Chapter: 5}}); err != nil || n != 1 {
+		t.Fatalf("unread volume 5's: %d %v", n, err)
+	}
+	set, _ = history.ReadSet(key)
+	if set.Has(5, 5) || !set.Has(6, 5) {
+		t.Errorf("after unread of volume 5's: %+v", set)
+	}
+	// marking read leaves a read volume as is, adds the other
+	if n, err := history.MarkRead([]Read{{Provider: "p", MangaID: "m", Volume: 6, Chapter: 5}, {Provider: "p", MangaID: "m", Volume: 5, Chapter: 5}}, time.Unix(40, 0)); err != nil || n != 1 {
+		t.Fatalf("mark read: %d %v", n, err)
 	}
 }

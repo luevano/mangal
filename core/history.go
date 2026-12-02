@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/storage"
+	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // History is the read history of the ctx's user (HistoryUser); clearing it is a Change
@@ -22,9 +22,9 @@ type History interface {
 	List(ctx context.Context, provider, mangaID string) ([]storage.Read, error)
 	// Mark marks a manga's chapters read or unread.
 	Mark(ctx context.Context, req MarkReadReq) (MarkedRead, error)
-	// ReadSet is the chapters of the manga read, by number: a library manga's, or a
+	// ReadSet is the chapters of the manga read: a library manga's, or a
 	// provider's manga's (its library manga's when the library has it, Env.Resolve).
-	ReadSet(ctx context.Context, key storage.TrackKey) (map[float32]storage.Read, error)
+	ReadSet(ctx context.Context, key storage.TrackKey) (storage.ReadSet, error)
 }
 
 // MarkReadReq marks chapters of a manga read without opening them (a chapter read already
@@ -35,8 +35,9 @@ type MarkReadReq struct {
 	LibraryManga int64  `json:"library_manga,omitempty"`
 	Provider     string `json:"provider,omitempty"`
 	MangaID      string `json:"manga_id,omitempty"`
-	// Chapters is the chapter selector (mangal inline's -c: numbers, ranges, @substr@,
-	// lists, new, unread): "-N" is every chapter up to N.
+	// Chapters is the chapter selector (mangal inline's -c: numbers, v<volume>:<number>,
+	// ranges, @substr@, lists, new, unread): "-N" is every chapter up to N (-v<volume>:<N>:
+	// up to that volume's).
 	Chapters string `json:"chapters"`
 	Unread   bool   `json:"unread,omitempty"`
 	// NoSync doesn't count the reads on the trackers. Marking read counts as reading the
@@ -55,17 +56,25 @@ type MarkedRead struct {
 	Error  string   `json:"error,omitempty"`
 }
 
-// NextChapter is the index of the chapter to continue reading with: the first one
-// numbered above the highest read (the lowest numbered when none is read), -1 when there's
+// NextChapter is the index of the chapter to continue reading with: the first one after
+// the last read (selector.Position order; the first when none is read), -1 when there's
 // none. A NaN number (an unavailable chapter) is skipped.
-func NextChapter(numbers, read []float32) int {
-	top := float32(math.Inf(-1))
-	for _, n := range read {
-		top = max(top, n)
+func NextChapter(chapters []selector.Position, read storage.ReadSet) int {
+	top := selector.Position{Number: float32(math.Inf(-1))}
+	for _, reads := range read {
+		for _, r := range reads {
+			p := selector.Position{Number: r.Chapter}
+			if !r.AnyVolume {
+				p.Volume = r.Volume
+			}
+			if top.Before(p) {
+				top = p
+			}
+		}
 	}
 	next := -1
-	for i, n := range numbers {
-		if n > top && (next < 0 || n < numbers[next]) {
+	for i, p := range chapters {
+		if top.Before(p) && (next < 0 || p.Before(chapters[next])) {
 			next = i
 		}
 	}
@@ -83,7 +92,7 @@ func (h *localHistory) List(ctx context.Context, provider, mangaID string) ([]st
 // trackRead is client.TrackRead, swapped in tests.
 var trackRead, defaultTrackRead = client.TrackRead, client.TrackRead
 
-func (h *localHistory) ReadSet(ctx context.Context, key storage.TrackKey) (map[float32]storage.Read, error) {
+func (h *localHistory) ReadSet(ctx context.Context, key storage.TrackKey) (storage.ReadSet, error) {
 	return h.core.env.ReadSet(HistoryUser(ctx), key)
 }
 
@@ -139,9 +148,7 @@ func (h *localHistory) Mark(ctx context.Context, req MarkReadReq) (MarkedRead, e
 	}
 	lookup := func() (selector.Known, error) {
 		read, err := history.ReadSet(key)
-		for n := range read {
-			known.Read = append(known.Read, n)
-		}
+		known.Read = read.Has
 		return known, err
 	}
 	picked, err := pickChapters(req.Chapters, chapters, lookup)
@@ -158,7 +165,7 @@ func (h *localHistory) Mark(ctx context.Context, req MarkReadReq) (MarkedRead, e
 	}
 	out := MarkedRead{Chapters: len(picked)}
 	if req.Unread {
-		out.Changed, err = history.MarkUnread(key, numbers)
+		out.Changed, err = history.MarkUnread(key, selected)
 		return out, err
 	}
 	if out.Changed, err = history.MarkRead(selected, h.core.env.Now()); err != nil {
@@ -174,10 +181,11 @@ func (h *localHistory) Mark(ctx context.Context, req MarkReadReq) (MarkedRead, e
 	return out, nil
 }
 
-// pickChapters are the chapters the selector picks. "-N" is every one up to N without the
-// selector's range checks: a tracker's count is often past the last chapter listed.
+// pickChapters are the chapters the selector picks. "-N" (or -v<volume>:<N>) is every one
+// up to it without the selector's range checks: a tracker's count is often past the last
+// chapter listed.
 func pickChapters(sel string, chapters []mangadata.Chapter, lookup selector.Lookup) ([]mangadata.Chapter, error) {
-	n, err := strconv.ParseFloat(strings.TrimPrefix(strings.TrimSpace(sel), "-"), 32)
+	to, _, err := selector.ParsePosition(strings.TrimPrefix(strings.TrimSpace(sel), "-"))
 	if !strings.HasPrefix(strings.TrimSpace(sel), "-") || err != nil {
 		picked, err := selector.ChaptersWith(sel, chapters, lookup)
 		if err != nil {
@@ -187,12 +195,12 @@ func pickChapters(sel string, chapters []mangadata.Chapter, lookup selector.Look
 	}
 	var picked []mangadata.Chapter
 	for _, ch := range chapters {
-		if ch.Info().Number <= float32(n) {
+		if !to.Before(selector.PositionOf(ch)) {
 			picked = append(picked, ch)
 		}
 	}
 	if len(picked) == 0 {
-		return nil, invalid("no chapter up to %g", n)
+		return nil, invalid("no chapter up to %s", to)
 	}
 	return picked, nil
 }
@@ -205,5 +213,13 @@ func (c *downloadChapter) Info() mangadata.ChapterInfo {
 	return mangadata.ChapterInfo{Title: c.d.ChapterTitle, URL: c.d.ChapterURL, Number: c.d.Chapter}
 }
 
-// Volume isn't needed by the selectors.
-func (c *downloadChapter) Volume() mangadata.Volume { return nil }
+func (c *downloadChapter) Volume() mangadata.Volume { return downloadVolume(c.d.Volume) }
+
+// downloadVolume is a library chapter's volume, for the selectors.
+type downloadVolume float32
+
+func (v downloadVolume) String() string { return stringutil.FormatFloat32(float32(v)) }
+func (v downloadVolume) Info() mangadata.VolumeInfo {
+	return mangadata.VolumeInfo{Number: float32(v)}
+}
+func (v downloadVolume) Manga() mangadata.Manga { return nil }

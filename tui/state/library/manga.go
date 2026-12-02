@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -13,6 +11,7 @@ import (
 	_list "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -237,14 +236,13 @@ func (s *mangaState) reload(ctx context.Context) tea.Cmd {
 		if err != nil {
 			return downloadsMsg{}, err
 		}
-		read := slices.Collect(maps.Keys(reads))
 		var msg downloadsMsg
-		numbers := make([]float32, len(downloads))
+		positions := make([]selector.Position, len(downloads))
 		for i, dl := range downloads {
 			msg.items = append(msg.items, &downloadItem{download: dl})
-			numbers[i] = dl.Chapter
+			positions[i] = selector.Position{Volume: dl.Volume, Number: dl.Chapter}
 		}
-		if i := core.NextChapter(numbers, read); i >= 0 {
+		if i := core.NextChapter(positions, reads); i >= 0 {
 			msg.next = msg.items[i].(*downloadItem)
 		}
 		return msg, nil

@@ -38,7 +38,7 @@ var ErrNoChapters = errors.New("no chapters")
 
 var (
 	idQueryRegex  = regexp.MustCompile(`(?i)^\s*m((anga)?[-_]?)?id\s*:\s*(.*\S)\s*$`)
-	chapterRegex  = regexp.MustCompile(`^(?P<from>\d+(\.\d+)?)?-(?P<to>\d+(\.\d+)?)?$`)
+	chapterRegex  = regexp.MustCompile(`^(?P<from>(v\d+(\.\d+)?:)?\d+(\.\d+)?)?-(?P<to>(v\d+(\.\d+)?:)?\d+(\.\d+)?)?$`)
 	chapterFromID = chapterRegex.SubexpIndex("from")
 	chapterToID   = chapterRegex.SubexpIndex("to")
 )
@@ -124,8 +124,50 @@ func Mangas(sel, query string, mangas []mangadata.Manga) ([]int, error) {
 type Known struct {
 	// Downloaded are the numbers of the chapters in the library.
 	Downloaded []float32
-	// Read are the numbers of the chapters read.
-	Read []float32
+	// Read says if the chapter of the volume (0: none) is read, nil for none read.
+	Read func(volume, number float32) bool
+}
+
+// Position is where a chapter is: its volume (0: none) and number.
+type Position struct{ Volume, Number float32 }
+
+// PositionOf is the chapter's.
+func PositionOf(ch mangadata.Chapter) Position {
+	p := Position{Number: ch.Info().Number}
+	if v := ch.Volume(); v != nil {
+		p.Volume = v.Info().Number
+	}
+	return p
+}
+
+// Before says if p comes before q: by volume when both have a different one, else by
+// number.
+func (p Position) Before(q Position) bool {
+	if p.Volume != 0 && q.Volume != 0 && p.Volume != q.Volume {
+		return p.Volume < q.Volume
+	}
+	return p.Number < q.Number
+}
+
+// String is its selector: v<volume>:<number>, the number alone without a volume.
+func (p Position) String() string {
+	if p.Volume == 0 {
+		return stringutil.FormatFloat32(p.Number)
+	}
+	return "v" + stringutil.FormatFloat32(p.Volume) + ":" + stringutil.FormatFloat32(p.Number)
+}
+
+// ParsePosition parses a chapter: <number>, or v<volume>:<number> (volume true).
+func ParsePosition(s string) (p Position, volume bool, err error) {
+	if v, n, ok := strings.Cut(s, ":"); ok && strings.HasPrefix(v, "v") {
+		if p.Volume, err = parseNumber(v[1:]); err != nil {
+			return p, false, err
+		}
+		p.Number, err = parseNumber(n)
+		return p, true, err
+	}
+	p.Number, err = parseNumber(s)
+	return p, false, err
 }
 
 // Lookup gets Known, called only when a selector needs it.
@@ -137,7 +179,8 @@ func Chapters(sel string, chapters []mangadata.Chapter) ([]mangadata.Chapter, er
 }
 
 // ChaptersWith returns the chapters the selector picks, in their order: all, first, last,
-// a chapter number, a range of numbers ([from]-[to], both included), @substr@ (titles
+// a chapter number (v<volume>:<number>: of that volume only), a range of numbers
+// ([from]-[to], both included; with volumes, in volume order), @substr@ (titles
 // containing substr, any case), new (numbers above the library's last), unread (not in
 // the read history) or a comma separated list of those (their union).
 func ChaptersWith(sel string, chapters []mangadata.Chapter, lookup Lookup) ([]mangadata.Chapter, error) {
@@ -239,7 +282,10 @@ func chaptersOf(sel string, chapters []mangadata.Chapter, lookup Lookup) ([]int,
 			return nil, fmt.Errorf("chapter selector %q: %w", sel, err)
 		}
 		if sel == "unread" {
-			return where(func(ch mangadata.Chapter) bool { return !slices.Contains(known.Read, ch.Info().Number) })
+			return where(func(ch mangadata.Chapter) bool {
+				p := PositionOf(ch)
+				return known.Read == nil || !known.Read(p.Volume, p.Number)
+			})
 		}
 		if len(known.Downloaded) == 0 {
 			return where(always)
@@ -249,9 +295,13 @@ func chaptersOf(sel string, chapters []mangadata.Chapter, lookup Lookup) ([]int,
 	}
 
 	if !strings.Contains(sel, "-") {
-		number, err := parseNumber(sel)
+		p, volume, err := ParsePosition(sel)
+		number := p.Number
 		if err != nil {
 			return fail("not a selector or a chapter number")
+		}
+		if volume {
+			return where(func(ch mangadata.Chapter) bool { return PositionOf(ch) == p })
 		}
 		if number < first || number > last {
 			return fail("chapter number %s out of range (%s, %s)", stringutil.FormatFloat32(number), stringutil.FormatFloat32(first), stringutil.FormatFloat32(last))
@@ -269,11 +319,19 @@ func chaptersOf(sel string, chapters []mangadata.Chapter, lookup Lookup) ([]int,
 		return fail("no 'from' or 'to'")
 	}
 	from, to := first, last
+	fromP, fromV, _ := ParsePosition(fromS)
+	toP, toV, _ := ParsePosition(toS)
+	if fromV || toV {
+		return where(func(ch mangadata.Chapter) bool {
+			p := PositionOf(ch)
+			return (fromS == "" || !p.Before(fromP)) && (toS == "" || !toP.Before(p))
+		})
+	}
 	if fromS != "" {
-		from, _ = parseNumber(fromS)
+		from = fromP.Number
 	}
 	if toS != "" {
-		to, _ = parseNumber(toS)
+		to = toP.Number
 	}
 	switch {
 	case from > last:

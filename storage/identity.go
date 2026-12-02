@@ -42,8 +42,12 @@ func (l Library) Resolve(provider libmangal.ProviderInfo, mangaID string) (Track
 	return TrackKey{Provider: provider.ID, MangaID: mangaID}, nil
 }
 
-// readColumns are a read's columns after its key (user, library_manga).
-const readColumns = `provider, manga_id, manga_title, volume, chapter, chapter_title, chapter_url, count, first_read, last_read`
+// readColumns are a read's columns after its key (user, library_manga); the V1 ones
+// before readVolumes, for the migrations before it.
+const (
+	readColumnsV1 = `provider, manga_id, manga_title, volume, chapter, chapter_title, chapter_url, count, first_read, last_read`
+	readColumns   = readColumnsV1 + `, volume_key`
+)
 
 // readMerge merges two reads of a chapter: the opens add up, where it's from is the later one's.
 const readMerge = `count = count + excluded.count, first_read = min(first_read, excluded.first_read), last_read = max(last_read, excluded.last_read),
@@ -55,18 +59,33 @@ const readMerge = `count = count + excluded.count, first_read = min(first_read, 
 	chapter_url = CASE WHEN excluded.last_read > last_read THEN excluded.chapter_url ELSE chapter_url END`
 
 const (
-	onLibraryRead  = `ON CONFLICT (user, library_manga, chapter) WHERE library_manga IS NOT NULL`
-	onProviderRead = `ON CONFLICT (user, provider, manga_id, chapter) WHERE library_manga IS NULL`
+	onLibraryReadV1  = `ON CONFLICT (user, library_manga, chapter) WHERE library_manga IS NOT NULL`
+	onProviderReadV1 = `ON CONFLICT (user, provider, manga_id, chapter) WHERE library_manga IS NULL`
+	onLibraryRead    = `ON CONFLICT (user, library_manga, chapter, volume_key) WHERE library_manga IS NOT NULL`
+	onProviderRead   = `ON CONFLICT (user, provider, manga_id, chapter, volume_key) WHERE library_manga IS NULL`
 )
 
-const positionColumns = `provider, manga_id, chapter, page, updated`
+const (
+	positionColumnsV1 = `provider, manga_id, chapter, page, updated`
+	positionColumns   = positionColumnsV1 + `, volume_key`
+)
 
 // positionMerge keeps the later position.
 const positionMerge = `page = CASE WHEN excluded.updated > updated THEN excluded.page ELSE page END, updated = max(updated, excluded.updated)`
 
 const (
-	onLibraryPosition  = `ON CONFLICT (user, library_manga, chapter) WHERE library_manga IS NOT NULL`
-	onProviderPosition = `ON CONFLICT (user, provider, manga_id, chapter) WHERE library_manga IS NULL`
+	onLibraryPositionV1  = `ON CONFLICT (user, library_manga, chapter) WHERE library_manga IS NOT NULL`
+	onProviderPositionV1 = `ON CONFLICT (user, provider, manga_id, chapter) WHERE library_manga IS NULL`
+	onLibraryPosition    = `ON CONFLICT (user, library_manga, chapter, volume_key) WHERE library_manga IS NOT NULL`
+	onProviderPosition   = `ON CONFLICT (user, provider, manga_id, chapter, volume_key) WHERE library_manga IS NULL`
+)
+
+// historyCols are the reads' and positions' columns and conflict targets of a schema.
+type historyCols struct{ reads, onLibraryRead, onProviderRead, positions, onLibraryPosition, onProviderPosition string }
+
+var (
+	historyV1  = historyCols{readColumnsV1, onLibraryReadV1, onProviderReadV1, positionColumnsV1, onLibraryPositionV1, onProviderPositionV1}
+	historyNow = historyCols{readColumns, onLibraryRead, onProviderRead, positionColumns, onLibraryPosition, onProviderPosition}
 )
 
 // trackingMerge merges two trackings of a manga on a tracker: the higher progress and the
@@ -75,18 +94,22 @@ const trackingMerge = `progress = max(progress, excluded.progress),
 	started = CASE WHEN started = '' THEN excluded.started ELSE started END, pending = pending | excluded.pending, updated = max(updated, excluded.updated)`
 
 // trackCopy are the columns of a tracking row a move copies (after user and the manga) and
-// how two rows merge.
-type trackCopy struct{ cols, merge string }
+// how two rows merge, with the history's columns of the same schema.
+type trackCopy struct {
+	cols, merge string
+	h           historyCols
+}
 
 var (
-	// trackCopyV1 is before trackingIDs, trackCopyV2 before trackingEntries, for the
-	// migrations before them
-	trackCopyV1 = trackCopy{"source, started, progress, pending, updated", trackingMerge}
+	// trackCopyV1 is before trackingIDs, trackCopyV2 before trackingEntries, trackCopyV3
+	// before readVolumes, for the migrations before them
+	trackCopyV1 = trackCopy{"source, started, progress, pending, updated", trackingMerge, historyV1}
 	trackCopyV2 = trackCopy{trackCopyV1.cols + ", tracker_id", trackingMerge + `,
-	tracker_id = CASE WHEN tracker_id = '' THEN excluded.tracker_id ELSE tracker_id END`}
-	trackCopyNow = trackCopy{trackCopyV2.cols + ", status, score, finished, private", trackCopyV2.merge + `,
+	tracker_id = CASE WHEN tracker_id = '' THEN excluded.tracker_id ELSE tracker_id END`, historyV1}
+	trackCopyV3 = trackCopy{trackCopyV2.cols + ", status, score, finished, private", trackCopyV2.merge + `,
 	status = CASE WHEN status = '' THEN excluded.status ELSE status END, score = CASE WHEN score = 0 THEN excluded.score ELSE score END,
-	finished = CASE WHEN finished = '' THEN excluded.finished ELSE finished END, private = max(private, excluded.private)`}
+	finished = CASE WHEN finished = '' THEN excluded.finished ELSE finished END, private = max(private, excluded.private)`, historyV1}
+	trackCopyNow = trackCopy{trackCopyV3.cols, trackCopyV3.merge, historyNow}
 )
 
 // attachSQL moves what the provider mangas outside the library have (reads, positions,
@@ -94,15 +117,15 @@ var (
 // now, and links their watches to it.
 func attachSQL(tc trackCopy, cond func(x string) string) string {
 	owner := func(x string) string { return ownerSQL(x+".provider", x+".manga_id") }
-	return `INSERT INTO reads (user, library_manga, ` + readColumns + `)
-	SELECT * FROM (SELECT x.user, ` + owner("x") + ` AS lm, ` + prefixed("x.", readColumns) + ` FROM reads x
+	return `INSERT INTO reads (user, library_manga, ` + tc.h.reads + `)
+	SELECT * FROM (SELECT x.user, ` + owner("x") + ` AS lm, ` + prefixed("x.", tc.h.reads) + ` FROM reads x
 		WHERE x.library_manga IS NULL AND ` + cond("x") + `) WHERE lm IS NOT NULL
-	` + onLibraryRead + ` DO UPDATE SET ` + readMerge + `;
+	` + tc.h.onLibraryRead + ` DO UPDATE SET ` + readMerge + `;
 DELETE FROM reads AS x WHERE x.library_manga IS NULL AND ` + cond("x") + ` AND ` + owner("x") + ` IS NOT NULL;
-INSERT INTO reader_positions (user, library_manga, ` + positionColumns + `)
-	SELECT * FROM (SELECT x.user, ` + owner("x") + ` AS lm, ` + prefixed("x.", positionColumns) + ` FROM reader_positions x
+INSERT INTO reader_positions (user, library_manga, ` + tc.h.positions + `)
+	SELECT * FROM (SELECT x.user, ` + owner("x") + ` AS lm, ` + prefixed("x.", tc.h.positions) + ` FROM reader_positions x
 		WHERE x.library_manga IS NULL AND ` + cond("x") + `) WHERE lm IS NOT NULL
-	` + onLibraryPosition + ` DO UPDATE SET ` + positionMerge + `;
+	` + tc.h.onLibraryPosition + ` DO UPDATE SET ` + positionMerge + `;
 DELETE FROM reader_positions AS x WHERE x.library_manga IS NULL AND ` + cond("x") + ` AND ` + owner("x") + ` IS NOT NULL;
 INSERT INTO tracking (user, manga, ` + tc.cols + `)
 	SELECT * FROM (SELECT x.user, ` + owner("x") + ` AS lm, ` + prefixed("x.", tc.cols) + ` FROM tracking_sources x
@@ -163,8 +186,8 @@ CREATE TRIGGER attach_source_update AFTER UPDATE OF provider, manga_id, manga ON
 CREATE TRIGGER attach_download AFTER INSERT ON downloads WHEN NEW.provider != '' AND NEW.manga_id != '' BEGIN ` + attachNew(tc) + ` END;
 CREATE TRIGGER attach_download_update AFTER UPDATE OF provider, manga_id ON downloads WHEN NEW.provider != '' AND NEW.manga_id != '' BEGIN ` + attachNew(tc) + ` END;
 CREATE TRIGGER detach_manga BEFORE DELETE ON library_mangas BEGIN
-INSERT INTO reads (user, library_manga, ` + readColumns + `) SELECT user, NULL, ` + readColumns + ` FROM reads
-	WHERE library_manga = OLD.id AND provider != '' AND manga_id != '' ` + onProviderRead + ` DO UPDATE SET ` + readMerge + `;
+INSERT INTO reads (user, library_manga, ` + tc.h.reads + `) SELECT user, NULL, ` + tc.h.reads + ` FROM reads
+	WHERE library_manga = OLD.id AND provider != '' AND manga_id != '' ` + tc.h.onProviderRead + ` DO UPDATE SET ` + readMerge + `;
 DELETE FROM reads WHERE library_manga = OLD.id;
 INSERT INTO tracking_sources (user, provider, manga_id, ` + tc.cols + `)
 	SELECT t.user, s.provider, s.manga_id, ` + prefixed("t.", tc.cols) + ` FROM tracking t

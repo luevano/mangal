@@ -372,39 +372,43 @@ func syncedNote(synced []string) string {
 	return " (synced to " + strings.Join(synced, ", ") + ")"
 }
 
-// positionKey is the manga and chapter of the web reader's chapter key: lib:<manga>:<path>
-// (a library manga's file), or <provider>:<manga>:<volume>:<chapter> (read online; its
-// library manga's chapter when the library has it).
-func positionKey(svc *core.Core, key string) (storage.TrackKey, float32, error) {
+// positionKey is the manga, volume (0: none) and chapter of the web reader's chapter key:
+// lib:<manga>:<path> (a library manga's file), or <provider>:<manga>:<volume>:<chapter>
+// (read online; its library manga's chapter when the library has it).
+func positionKey(svc *core.Core, key string) (storage.TrackKey, float32, float32, error) {
 	if rest, ok := strings.CutPrefix(key, "lib:"); ok {
 		id, path, _ := strings.Cut(rest, ":")
 		manga, err := strconv.ParseInt(id, 10, 64)
 		if err != nil {
-			return storage.TrackKey{}, 0, badRequest("chapter %q: not a library manga", key)
+			return storage.TrackKey{}, 0, 0, badRequest("chapter %q: not a library manga", key)
 		}
 		downloads, err := svc.Env().Storage.Library().Downloads(manga)
 		if err != nil {
-			return storage.TrackKey{}, 0, err
+			return storage.TrackKey{}, 0, 0, err
 		}
 		path = libraryPath(path)
 		i := slices.IndexFunc(downloads, func(d storage.Download) bool { return d.Path == path })
 		if i < 0 {
-			return storage.TrackKey{}, 0, newAPIError(http.StatusNotFound, watch.CodeNotFound, "chapter %q isn't in library manga %d", path, manga)
+			return storage.TrackKey{}, 0, 0, newAPIError(http.StatusNotFound, watch.CodeNotFound, "chapter %q isn't in library manga %d", path, manga)
 		}
-		return storage.TrackKey{Manga: manga}, downloads[i].Chapter, nil
+		return storage.TrackKey{Manga: manga}, downloads[i].Volume, downloads[i].Chapter, nil
 	}
 	provider, rest, _ := strings.Cut(key, ":")
 	i := strings.LastIndex(rest, ":")
 	j := strings.LastIndex(rest[:max(i, 0)], ":")
 	if i < 0 || j <= 0 || provider == "" {
-		return storage.TrackKey{}, 0, badRequest("chapter %q: not a reader chapter key", key)
+		return storage.TrackKey{}, 0, 0, badRequest("chapter %q: not a reader chapter key", key)
 	}
 	n, err := strconv.ParseFloat(rest[i+1:], 32)
+	var v float64
+	if err == nil && rest[j+1:i] != "" {
+		v, err = strconv.ParseFloat(rest[j+1:i], 32)
+	}
 	if err != nil {
-		return storage.TrackKey{}, 0, badRequest("chapter %q: %s", key, err)
+		return storage.TrackKey{}, 0, 0, badRequest("chapter %q: %s", key, err)
 	}
 	k, err := svc.Env().Resolve(storage.TrackKey{Provider: provider, MangaID: rest[:j]})
-	return k, float32(n), err
+	return k, float32(v), float32(n), err
 }
 
 func (a *API) GetReaderPosition(ctx context.Context, request apiv1.GetReaderPositionRequestObject) (apiv1.GetReaderPositionResponseObject, error) {
@@ -415,11 +419,11 @@ func (a *API) GetReaderPosition(ctx context.Context, request apiv1.GetReaderPosi
 	if err != nil {
 		return nil, err
 	}
-	key, chapter, err := positionKey(svc, request.Params.Chapter)
+	key, volume, chapter, err := positionKey(svc, request.Params.Chapter)
 	if err != nil {
 		return nil, err
 	}
-	pos, found, err := storage.ReaderPositions{DB: svc.Env().Storage.Data, User: core.HistoryUser(ctx)}.Get(key, chapter)
+	pos, found, err := storage.ReaderPositions{DB: svc.Env().Storage.Data, User: core.HistoryUser(ctx)}.Get(key, volume, chapter)
 	if err != nil {
 		return nil, err
 	}
@@ -439,15 +443,15 @@ func (a *API) PutReaderPosition(ctx context.Context, request apiv1.PutReaderPosi
 	if err != nil {
 		return nil, err
 	}
-	key, chapter, err := positionKey(svc, b.Chapter)
+	key, volume, chapter, err := positionKey(svc, b.Chapter)
 	if err != nil {
 		return nil, err
 	}
 	positions := storage.ReaderPositions{DB: svc.Env().Storage.Data, User: core.HistoryUser(ctx)}
-	if err := positions.Set(storage.ReaderPosition{Manga: key, Chapter: chapter, Page: b.Page, Updated: deref(b.Updated)}); err != nil {
+	if err := positions.Set(storage.ReaderPosition{Manga: key, Volume: volume, Chapter: chapter, Page: b.Page, Updated: deref(b.Updated)}); err != nil {
 		return nil, err
 	}
-	pos, _, err := positions.Get(key, chapter)
+	pos, _, err := positions.Get(key, volume, chapter)
 	if err != nil {
 		return nil, err
 	}

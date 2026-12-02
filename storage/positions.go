@@ -22,7 +22,8 @@ const readerPositionsTable = `CREATE TABLE reader_positions (
 type ReaderPosition struct {
 	// Manga is the chapter's manga, keyed as reads are (Read).
 	Manga TrackKey
-	// Chapter is the chapter's number.
+	// Volume and Chapter are the chapter's volume (0: none or unknown) and number.
+	Volume  float32
 	Chapter float32
 	// Page is the page index, 0 the first.
 	Page    int
@@ -47,19 +48,20 @@ func positionArgs(key TrackKey, chapter float32) []any {
 	return []any{lm, key.Provider, key.MangaID, chapter}
 }
 
-// Get is the chapter's position, found false if none was saved.
-func (p ReaderPositions) Get(key TrackKey, chapter float32) (pos ReaderPosition, found bool, err error) {
+// Get is the chapter's position (of its volume, else one saved without a volume), found
+// false if none was saved.
+func (p ReaderPositions) Get(key TrackKey, volume, chapter float32) (pos ReaderPosition, found bool, err error) {
 	var updated int64
 	cond, args := readsOf(key)
-	err = p.DB.QueryRow(`SELECT page, updated FROM reader_positions WHERE user = ? AND chapter = ? AND `+cond,
-		append([]any{p.User, chapter}, args...)...).Scan(&pos.Page, &updated)
+	err = p.DB.QueryRow(`SELECT page, updated FROM reader_positions WHERE user = ? AND chapter = ? AND volume_key IN (0, ?) AND `+cond+`
+ORDER BY volume_key = 0 LIMIT 1`, append([]any{p.User, chapter, volume}, args...)...).Scan(&pos.Page, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ReaderPosition{}, false, nil
 	}
 	if err != nil {
 		return ReaderPosition{}, false, fmt.Errorf("reader position of %s chapter %g: %w", key, chapter, err)
 	}
-	pos.Manga, pos.Chapter, pos.Updated = key, chapter, time.UnixMilli(updated)
+	pos.Manga, pos.Volume, pos.Chapter, pos.Updated = key, volume, chapter, time.UnixMilli(updated)
 	return pos, true, nil
 }
 
@@ -72,9 +74,9 @@ func (p ReaderPositions) Set(pos ReaderPosition) error {
 		return fmt.Errorf("save a reader position: no library manga or provider manga")
 	}
 	newer := `DO UPDATE SET page = excluded.page, updated = excluded.updated WHERE excluded.updated >= reader_positions.updated `
-	_, err := p.DB.Exec(`INSERT INTO reader_positions (user, library_manga, provider, manga_id, chapter, page, updated)
-SELECT ?1, coalesce(?2, `+ownerSQL("?3", "?4")+`), ?3, ?4, ?5, ?6, ?7 WHERE 1 `+onLibraryPosition+` `+newer+onProviderPosition+` `+newer,
-		append(append([]any{p.User}, positionArgs(pos.Manga, pos.Chapter)...), pos.Page, pos.Updated.UnixMilli())...)
+	_, err := p.DB.Exec(`INSERT INTO reader_positions (user, library_manga, provider, manga_id, chapter, page, updated, volume_key)
+SELECT ?1, coalesce(?2, `+ownerSQL("?3", "?4")+`), ?3, ?4, ?5, ?6, ?7, ?8 WHERE 1 `+onLibraryPosition+` `+newer+onProviderPosition+` `+newer,
+		append(append([]any{p.User}, positionArgs(pos.Manga, pos.Chapter)...), pos.Page, pos.Updated.UnixMilli(), pos.Volume)...)
 	if err != nil {
 		return fmt.Errorf("save the reader position of %s chapter %g: %w", pos.Manga, pos.Chapter, err)
 	}
@@ -104,7 +106,7 @@ func historyByManga(tx *sql.Tx) error {
 	first_read    INTEGER NOT NULL,
 	last_read     INTEGER NOT NULL
 );
-INSERT INTO reads_v2 (user, library_manga, ` + readColumns + `)
+INSERT INTO reads_v2 (user, library_manga, ` + readColumnsV1 + `)
 SELECT user, lm, provider, manga_id, manga_title, volume, chapter, chapter_title, chapter_url, total, first, last FROM (
 	SELECT *, row_number() OVER w AS n, sum(count) OVER p AS total, min(first_read) OVER p AS first, max(last_read) OVER p AS last FROM (
 		SELECT r.*, coalesce(` + ownerSQL("r.provider", "r.manga_id") + `, (SELECT id FROM library_mangas WHERE id = r.library_manga)) AS lm FROM reads r)
@@ -158,7 +160,7 @@ CREATE INDEX reader_positions_manga ON reader_positions (library_manga)`); err !
 		}
 		upsert := `DO UPDATE SET ` + positionMerge + ` `
 		if _, err := tx.Exec(`INSERT INTO reader_positions (user, library_manga, provider, manga_id, chapter, page, updated) VALUES (?, ?, ?, ?, ?, ?, ?) `+
-			onLibraryPosition+` `+upsert+onProviderPosition+` `+upsert,
+			onLibraryPositionV1+` `+upsert+onProviderPositionV1+` `+upsert,
 			append(append([]any{o.user}, positionArgs(key, chapter)...), o.page, o.updated)...); err != nil {
 			return err
 		}
