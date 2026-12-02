@@ -94,7 +94,8 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 }
 
 // lookupIDs gives the provider's chapters the id of the manga their site lists them
-// under, library manga by library manga: the site's mangas named like it first, then the
+// under: all at once on sites that can (batchIDs), else library manga by library manga:
+// the site's mangas named like it first, then the
 // manga of one chapter still without one at a time, each site manga's whole chapter list
 // giving its chapters at once (one request per chapter on sites that can't list them).
 // The first error (a rate limit, the site down) stops it: what it found by then is kept.
@@ -105,6 +106,9 @@ func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound
 	}
 	defer release()
 	ctx, requests := loader.CountRequests(ctx)
+	if found, missing, err := batchIDs(ctx, cl, pr); !errors.Is(err, libmangal.ErrChapterMangaIDsUnsupported) {
+		return found, idsLine(pr, len(found), missing, requests.Load(), err), err != nil
+	}
 	l := &idLookup{cl: cl, lists: map[string]map[string]bool{}}
 	var found []idFound
 	missing, done := 0, 0
@@ -121,14 +125,44 @@ func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound
 			return nil, fmt.Sprintf("%s: skipped, the site can't tell a chapter's manga", pr.Provider), false
 		}
 		if err != nil && !errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) {
-			return found, fmt.Sprintf("%s: stopped after %d of %d chapters (%d found, %s): %s", pr.Provider, len(found)+missing, len(pr.Items), len(found), stringutil.Quantify(int(requests.Load()), "request", "requests"), err), true
+			return found, idsLine(pr, len(found), missing, requests.Load(), err), true
 		}
 	}
-	line := fmt.Sprintf("%s: %s of %d got their manga id (%s", pr.Provider, stringutil.Quantify(len(found), "chapter", "chapters"), len(pr.Items), stringutil.Quantify(int(requests.Load()), "request", "requests"))
+	return found, idsLine(pr, len(found), missing, requests.Load(), nil), false
+}
+
+// idsLine is the provider's line in the result, err the one that stopped it.
+func idsLine(pr library.ProviderIDs, found, missing int, requests int64, err error) string {
+	n := stringutil.Quantify(int(requests), "request", "requests")
+	if err != nil {
+		return fmt.Sprintf("%s: stopped after %d of %d chapters (%d found, %s): %s", pr.Provider, found+missing, len(pr.Items), found, n, err)
+	}
+	line := fmt.Sprintf("%s: %s of %d got their manga id (%s", pr.Provider, stringutil.Quantify(found, "chapter", "chapters"), len(pr.Items), n)
 	if missing != 0 {
 		line += fmt.Sprintf(", %d not on the site any more", missing)
 	}
-	return found, line + ")", false
+	return line + ")"
+}
+
+// batchIDs looks up every chapter at once on sites that can (libmangal.ChapterMangaIDsProvider):
+// their manga ids and how many the site doesn't have; on error, only what it found by then.
+func batchIDs(ctx context.Context, cl *libmangal.Client, pr library.ProviderIDs) ([]idFound, int, error) {
+	urls := make([]string, len(pr.Items))
+	for i, ch := range pr.Items {
+		urls[i] = ch.ChapterURL
+	}
+	ids, err := cl.ChapterMangaIDsContext(ctx, urls)
+	var found []idFound
+	for _, ch := range pr.Items {
+		if id, ok := ids[ch.ChapterURL]; ok {
+			found = append(found, idFound{ch.Path, pr.Provider, id})
+		}
+	}
+	if err != nil {
+		return found, 0, err
+	}
+	report(ctx, library.Progress{Phase: "looking up " + pr.Provider, Done: len(pr.Items), Total: len(pr.Items)})
+	return found, len(pr.Items) - len(found), nil
 }
 
 // byLibraryManga is the chapters by their library manga, in their order.

@@ -164,6 +164,20 @@ func (p listProvider) MangaChapterURLs(ctx context.Context, id string) ([]string
 
 type titleProvider struct{ listProvider }
 
+// batchProvider looks many chapters up at once too.
+type batchProvider struct{ titleProvider }
+
+func (p batchProvider) ChapterMangaIDs(_ context.Context, urls []string) (map[string]string, error) {
+	p.site.calls["batch"]++
+	ids := map[string]string{}
+	for _, url := range urls {
+		if id, ok := p.site.mangas[url]; ok {
+			ids[url] = id
+		}
+	}
+	return ids, nil
+}
+
 func (p titleProvider) MangaIDsByTitle(ctx context.Context, title string) ([]string, error) {
 	return p.site.MangaIDsByTitle(ctx, title)
 }
@@ -230,6 +244,10 @@ func TestIDLookupPerManga(t *testing.T) {
 			fakeSite{mangas: mangasOf(nil, "a", 0, 10), titles: map[string][]string{"Berserk": {"x", "a"}}}, chapters(0, 10), map[string]int{"titles": 1, "list": 2}, 10},
 		{"title of another manga", func(s *fakeSite) libmangal.Provider { return titleProvider{listProvider{lookupProvider{site: s}}} },
 			fakeSite{mangas: mangasOf(nil, "a", 0, 10), titles: map[string][]string{"Berserk": {"x"}}}, chapters(0, 10), map[string]int{"titles": 1, "list": 2, "lookup": 1}, 10},
+		// every chapter at once, 2 the site doesn't have
+		{"batch", func(s *fakeSite) libmangal.Provider {
+			return batchProvider{titleProvider{listProvider{lookupProvider{site: s}}}}
+		}, fakeSite{mangas: mangasOf(nil, "a", 0, 8), titles: map[string][]string{"Berserk": {"a"}}}, chapters(0, 10), map[string]int{"batch": 1}, 8},
 		// 2 the site doesn't have
 		{"gone", func(s *fakeSite) libmangal.Provider { return listProvider{lookupProvider{site: s}} },
 			fakeSite{mangas: mangasOf(nil, "a", 0, 8)}, chapters(0, 10), map[string]int{"lookup": 3, "list": 1}, 8},
