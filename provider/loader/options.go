@@ -1,6 +1,7 @@
 package loader
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/luevano/libmangal/netutil"
@@ -74,8 +76,25 @@ func Guard() *netguard.Guard {
 func ProviderHTTPClient() *http.Client {
 	// outside the guard, which only guards the transports it knows
 	client := Guard().Client(HTTPClient())
-	client.Transport = mangaDexUserAgent{client.Transport}
+	client.Transport = countRequests{mangaDexUserAgent{client.Transport}}
 	return client
+}
+
+type requestCountKey struct{}
+
+// CountRequests is ctx counting the requests made with it through ProviderHTTPClient.
+func CountRequests(ctx context.Context) (context.Context, *atomic.Int64) {
+	n := new(atomic.Int64)
+	return context.WithValue(ctx, requestCountKey{}, n), n
+}
+
+type countRequests struct{ next http.RoundTripper }
+
+func (t countRequests) RoundTrip(req *http.Request) (*http.Response, error) {
+	if n, ok := req.Context().Value(requestCountKey{}).(*atomic.Int64); ok {
+		n.Add(1)
+	}
+	return t.next.RoundTrip(req)
 }
 
 // DebugTransport is next (nil: http.DefaultTransport) logging every request at debug level

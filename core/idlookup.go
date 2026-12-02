@@ -4,16 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
+	"slices"
+	"strings"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/provider/loader"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // IDLookupReq gives the chapters without a provider manga id whose library manga (0:
-// every one) has no source on their provider the id of the manga their site says each
-// chapter belongs to (asked by its URL), only the Providers' chapters when set. Only the
+// every one) has no source on their provider the id of the manga their site lists each
+// chapter under (see lookupIDs), only the Providers' chapters when set. Only the
 // database changes, so undoing it restores the snapshot.
 type IDLookupReq struct {
 	Manga     int64    `json:"manga,omitempty"`
@@ -89,39 +93,165 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}, nil
 }
 
-// lookupIDs asks the provider's site the manga of each of its chapters, stopping at the
-// first error (a rate limit, the site down): what it found by then is kept.
+// lookupIDs gives the provider's chapters the id of the manga their site lists them
+// under, library manga by library manga: the site's mangas named like it first, then the
+// manga of one chapter still without one at a time, each site manga's whole chapter list
+// giving its chapters at once (one request per chapter on sites that can't list them).
+// The first error (a rate limit, the site down) stops it: what it found by then is kept.
 func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound, string, bool) {
 	cl, release, err := c.Providers.Hold(ctx, pr.Provider)
 	if err != nil {
 		return nil, fmt.Sprintf("%s: skipped, %s", pr.Provider, err), true
 	}
 	defer release()
+	ctx, requests := loader.CountRequests(ctx)
+	l := &idLookup{cl: cl, lists: map[string]map[string]bool{}}
 	var found []idFound
-	missing := 0
-	ids := map[string]string{}
-	for i, ch := range pr.Items {
-		report(ctx, library.Progress{Phase: "looking up " + pr.Provider, Done: i + 1, Total: len(pr.Items), Item: ch.Title})
-		id, ok := ids[ch.ChapterURL]
-		if _, asked := ids[ch.ChapterURL]; !asked {
-			id, ok, err = cl.ChapterMangaIDContext(ctx, ch.ChapterURL)
-			if errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) {
-				return nil, fmt.Sprintf("%s: skipped, the site can't tell a chapter's manga", pr.Provider), false
-			}
-			if err != nil {
-				return found, fmt.Sprintf("%s: stopped after %d of %d chapters (%d found): %s", pr.Provider, i, len(pr.Items), len(found), err), true
-			}
-			ids[ch.ChapterURL] = id
+	missing, done := 0, 0
+	for _, group := range byLibraryManga(pr.Items) {
+		ids, miss, err := l.group(ctx, group, func(ch library.IDLookupChapter) {
+			done++
+			report(ctx, library.Progress{Phase: "looking up " + pr.Provider, Done: done, Total: len(pr.Items), Item: ch.Title})
+		})
+		for _, f := range ids {
+			found = append(found, idFound{f.path, pr.Provider, f.id})
 		}
-		if !ok || id == "" {
-			missing++
+		missing += miss
+		if errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) && len(found) == 0 {
+			return nil, fmt.Sprintf("%s: skipped, the site can't tell a chapter's manga", pr.Provider), false
+		}
+		if err != nil && !errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) {
+			return found, fmt.Sprintf("%s: stopped after %d of %d chapters (%d found, %s): %s", pr.Provider, len(found)+missing, len(pr.Items), len(found), stringutil.Quantify(int(requests.Load()), "request", "requests"), err), true
+		}
+	}
+	line := fmt.Sprintf("%s: %s of %d got their manga id (%s", pr.Provider, stringutil.Quantify(len(found), "chapter", "chapters"), len(pr.Items), stringutil.Quantify(int(requests.Load()), "request", "requests"))
+	if missing != 0 {
+		line += fmt.Sprintf(", %d not on the site any more", missing)
+	}
+	return found, line + ")", false
+}
+
+// byLibraryManga is the chapters by their library manga, in their order.
+func byLibraryManga(items []library.IDLookupChapter) [][]library.IDLookupChapter {
+	var groups [][]library.IDLookupChapter
+	index := map[int64]int{}
+	for _, ch := range items {
+		i, ok := index[ch.Manga]
+		if !ok {
+			i = len(groups)
+			index[ch.Manga] = i
+			groups = append(groups, nil)
+		}
+		groups[i] = append(groups[i], ch)
+	}
+	return groups
+}
+
+// idLookup is a provider's lookup, what it learnt of the site shared by the library mangas.
+type idLookup struct {
+	cl *libmangal.Client
+	// lists are the site mangas' chapter URLs (sameURL) asked so far, by manga id
+	lists             map[string]map[string]bool
+	noTitles, noLists bool
+}
+
+// pathID is a chapter's manga id.
+type pathID struct{ path, id string }
+
+// group looks up the chapters of a library manga, calling progress for each it's done
+// with: their manga ids, how many the site doesn't have, and the error that stopped it.
+func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter, progress func(library.IDLookupChapter)) ([]pathID, int, error) {
+	var found []pathID
+	missing := 0
+	pending := slices.Clone(chapters)
+	// take gives the id to the pending chapters in list, or at chapterURL
+	take := func(id string, list map[string]bool, chapterURL string) {
+		pending = slices.DeleteFunc(pending, func(ch library.IDLookupChapter) bool {
+			u := sameURL(ch.ChapterURL)
+			if !list[u] && u != chapterURL {
+				return false
+			}
+			progress(ch)
+			if id == "" {
+				missing++
+			} else {
+				found = append(found, pathID{ch.Path, id})
+			}
+			return true
+		})
+	}
+
+	if !l.noTitles {
+		ids, err := l.cl.MangaIDsByTitleContext(ctx, chapters[0].Title)
+		if errors.Is(err, libmangal.ErrMangaIDsByTitleUnsupported) {
+			l.noTitles = true
+		} else if err != nil {
+			return found, missing, err
+		}
+		for _, id := range ids {
+			if len(pending) == 0 {
+				break
+			}
+			list, err := l.list(ctx, id)
+			if err != nil {
+				return found, missing, err
+			}
+			take(id, list, "")
+		}
+	}
+	for len(pending) > 0 {
+		chapterURL := pending[0].ChapterURL
+		id, ok, err := l.cl.ChapterMangaIDContext(ctx, chapterURL)
+		if err != nil {
+			return found, missing, err
+		}
+		if !ok {
+			id = ""
+		}
+		take(id, nil, sameURL(chapterURL))
+		if id == "" {
 			continue
 		}
-		found = append(found, idFound{ch.Path, pr.Provider, id})
+		list, err := l.list(ctx, id)
+		if err != nil {
+			return found, missing, err
+		}
+		take(id, list, "")
 	}
-	line := fmt.Sprintf("%s: %s of %d got their manga id", pr.Provider, stringutil.Quantify(len(found), "chapter", "chapters"), len(pr.Items))
-	if missing != 0 {
-		line += fmt.Sprintf(" (%d not on the site any more)", missing)
+	return found, missing, nil
+}
+
+// list is the site manga's chapter URLs (sameURL), asked once; nil if the site can't list them.
+func (l *idLookup) list(ctx context.Context, id string) (map[string]bool, error) {
+	if list, ok := l.lists[id]; ok || l.noLists {
+		return list, nil
 	}
-	return found, line, false
+	urls, err := l.cl.MangaChapterURLsContext(ctx, id)
+	if errors.Is(err, libmangal.ErrMangaChapterURLsUnsupported) {
+		l.noLists = true
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	list := make(map[string]bool, len(urls))
+	for _, u := range urls {
+		list[sameURL(u)] = true
+	}
+	l.lists[id] = list
+	return list, nil
+}
+
+// sameURL is a chapter URL to compare: scheme and host lowercase, without "www." or a
+// trailing slash.
+func sameURL(s string) string {
+	u, err := url.Parse(strings.TrimSpace(s))
+	if err != nil {
+		return s
+	}
+	u.Scheme = strings.ToLower(u.Scheme)
+	u.Host = strings.TrimPrefix(strings.ToLower(u.Host), "www.")
+	u.Path = strings.TrimSuffix(u.Path, "/")
+	u.RawPath = strings.TrimSuffix(u.RawPath, "/")
+	return u.String()
 }

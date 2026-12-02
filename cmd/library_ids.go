@@ -23,7 +23,11 @@ var libraryIDsCmd = &cobra.Command{
 	Short: "Look up the provider manga of chapters that have no source id",
 	Long: `Plan, by provider, the chapters without a provider manga id whose manga has no source on
 the provider they came from (library upgrade's "no source id"), and with --apply ask each
-chapter's site which manga it belongs to now, by the chapter's URL, and record that id.
+chapter's site which manga it belongs to now and record that id. Per library manga, the site
+is asked for its mangas with that title (MangaPlus) or for one chapter's manga, then for that
+manga's whole chapter list, which gives every chapter in it at once; only sites that can't
+list a manga's chapters are asked chapter by chapter. The result says how many requests each
+site took.
 
 Only the database changes (no source is added, no file or folder moves); library undo
 reverts it. Sites that can't tell a chapter's manga are skipped; a site's error (a rate

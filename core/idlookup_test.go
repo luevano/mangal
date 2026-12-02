@@ -2,12 +2,16 @@ package core
 
 import (
 	"context"
+	"fmt"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/logger"
+	"github.com/luevano/mangal/v5/library"
 )
 
 type idLoader struct{ ids map[string]string }
@@ -72,7 +76,7 @@ func TestIDLookup(t *testing.T) {
 	for _, l := range res.Lines {
 		lines = append(lines, l.Text)
 	}
-	if got := strings.Join(lines, "; "); !strings.HasPrefix(got, "p: 1 chapter of 2 got their manga id (1 not on the site any more); q: skipped") {
+	if got := strings.Join(lines, "; "); !strings.HasPrefix(got, "p: 1 chapter of 2 got their manga id (0 requests, 1 not on the site any more); q: skipped") {
 		t.Errorf("lines: %s", got)
 	}
 	downloads, err := lib.Downloads(m.ID)
@@ -87,5 +91,181 @@ func TestIDLookup(t *testing.T) {
 	}
 	if res.Snapshot == "" {
 		t.Error("no snapshot to undo")
+	}
+}
+
+// fakeSite answers the lookups like a site would, counting them by kind.
+type fakeSite struct {
+	// id is the provider's, one per test: clients are held by it across cores
+	id string
+	// mangas are the chapters' manga ids by URL
+	mangas map[string]string
+	// lists are the manga ids' chapter URLs, all of mangas' when nil
+	lists  map[string][]string
+	titles map[string][]string
+	calls  map[string]int
+}
+
+func (s *fakeSite) ChapterMangaID(_ context.Context, url string) (string, bool, error) {
+	s.calls["lookup"]++
+	id, ok := s.mangas[url]
+	return id, ok, nil
+}
+
+func (s *fakeSite) MangaChapterURLs(_ context.Context, id string) ([]string, error) {
+	s.calls["list"]++
+	if s.lists != nil {
+		return s.lists[id], nil
+	}
+	var urls []string
+	for _, url := range slices.Sorted(maps.Keys(s.mangas)) {
+		if s.mangas[url] == id {
+			urls = append(urls, url)
+		}
+	}
+	return urls, nil
+}
+
+func (s *fakeSite) MangaIDsByTitle(_ context.Context, title string) ([]string, error) {
+	s.calls["titles"]++
+	return s.titles[title], nil
+}
+
+type siteLoader struct {
+	p    libmangal.Provider
+	site *fakeSite
+}
+
+func (l siteLoader) String() string { return l.site.id }
+func (l siteLoader) Info() libmangal.ProviderInfo {
+	return libmangal.ProviderInfo{ID: l.site.id, Name: "P", Version: "0.1.0"}
+}
+func (l siteLoader) Load(context.Context) (libmangal.Provider, error) { return l.p, nil }
+
+// lookupProvider can only look chapters up, listProvider lists a manga's chapters too,
+// titleProvider names mangas by title too.
+type lookupProvider struct {
+	libmangal.Provider
+	site *fakeSite
+}
+
+func (p lookupProvider) Info() libmangal.ProviderInfo { return siteLoader{site: p.site}.Info() }
+func (lookupProvider) SetLogger(*logger.Logger)       {}
+func (lookupProvider) Close() error                   { return nil }
+func (p lookupProvider) ChapterMangaID(ctx context.Context, url string) (string, bool, error) {
+	return p.site.ChapterMangaID(ctx, url)
+}
+
+type listProvider struct{ lookupProvider }
+
+func (p listProvider) MangaChapterURLs(ctx context.Context, id string) ([]string, error) {
+	return p.site.MangaChapterURLs(ctx, id)
+}
+
+type titleProvider struct{ listProvider }
+
+func (p titleProvider) MangaIDsByTitle(ctx context.Context, title string) ([]string, error) {
+	return p.site.MangaIDsByTitle(ctx, title)
+}
+
+// lookupCore is a core with the site's provider.
+func lookupCore(t *testing.T, p libmangal.Provider, site *fakeSite) *Core {
+	t.Helper()
+	c, _ := testCore(t)
+	env := c.env
+	env.Loaders = func() ([]libmangal.ProviderLoader, error) {
+		return []libmangal.ProviderLoader{siteLoader{p, site}}, nil
+	}
+	c, err := New(context.Background(), env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// chapters are n chapters of library manga 1 at https://p/c/<first + i>.
+func chapters(first, n int) []library.IDLookupChapter {
+	var items []library.IDLookupChapter
+	for i := range n {
+		items = append(items, library.IDLookupChapter{Path: fmt.Sprint(first + i), ChapterURL: fmt.Sprintf("https://p/c/%d", first+i), Manga: 1, Title: "Berserk"})
+	}
+	return items
+}
+
+// mangasOf: chapters first.. of the manga id.
+func mangasOf(into map[string]string, id string, first, n int) map[string]string {
+	if into == nil {
+		into = map[string]string{}
+	}
+	for i := range n {
+		into[fmt.Sprintf("https://p/c/%d", first+i)] = id
+	}
+	return into
+}
+
+// TestIDLookupPerManga: a library manga costs a lookup and its site manga's list, not a
+// request per chapter.
+func TestIDLookupPerManga(t *testing.T) {
+	split := mangasOf(mangasOf(nil, "a", 0, 5), "b", 5, 5)
+	partial := mangasOf(nil, "a", 0, 10)
+	for _, tt := range []struct {
+		name  string
+		p     func(*fakeSite) libmangal.Provider
+		site  fakeSite
+		items []library.IDLookupChapter
+		calls map[string]int
+		found int
+	}{
+		{"one manga", func(s *fakeSite) libmangal.Provider { return listProvider{lookupProvider{site: s}} },
+			fakeSite{mangas: mangasOf(nil, "a", 0, 10)}, chapters(0, 10), map[string]int{"lookup": 1, "list": 1}, 10},
+		{"two site mangas", func(s *fakeSite) libmangal.Provider { return listProvider{lookupProvider{site: s}} },
+			fakeSite{mangas: split}, chapters(0, 10), map[string]int{"lookup": 2, "list": 2}, 10},
+		// the list misses 2: each is looked up, the list isn't asked again
+		{"partial list", func(s *fakeSite) libmangal.Provider { return listProvider{lookupProvider{site: s}} },
+			fakeSite{mangas: partial, lists: map[string][]string{"a": slices.Sorted(maps.Keys(mangasOf(nil, "a", 0, 8)))}}, chapters(0, 10), map[string]int{"lookup": 3, "list": 1}, 10},
+		{"no lists", func(s *fakeSite) libmangal.Provider { return lookupProvider{site: s} },
+			fakeSite{mangas: mangasOf(nil, "a", 0, 10)}, chapters(0, 10), map[string]int{"lookup": 10}, 10},
+		// the title names the manga: no lookup at all
+		{"by title", func(s *fakeSite) libmangal.Provider { return titleProvider{listProvider{lookupProvider{site: s}}} },
+			fakeSite{mangas: mangasOf(nil, "a", 0, 10), titles: map[string][]string{"Berserk": {"x", "a"}}}, chapters(0, 10), map[string]int{"titles": 1, "list": 2}, 10},
+		{"title of another manga", func(s *fakeSite) libmangal.Provider { return titleProvider{listProvider{lookupProvider{site: s}}} },
+			fakeSite{mangas: mangasOf(nil, "a", 0, 10), titles: map[string][]string{"Berserk": {"x"}}}, chapters(0, 10), map[string]int{"titles": 1, "list": 2, "lookup": 1}, 10},
+		// 2 the site doesn't have
+		{"gone", func(s *fakeSite) libmangal.Provider { return listProvider{lookupProvider{site: s}} },
+			fakeSite{mangas: mangasOf(nil, "a", 0, 8)}, chapters(0, 10), map[string]int{"lookup": 3, "list": 1}, 8},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			site := tt.site
+			site.id, site.calls = "p-"+strings.ReplaceAll(tt.name, " ", "-"), map[string]int{}
+			c := lookupCore(t, tt.p(&site), &site)
+			found, line, warn := c.lookupIDs(context.Background(), library.ProviderIDs{Provider: site.id, Items: tt.items})
+			if warn || len(found) != tt.found {
+				t.Errorf("found %d, warn %v: %s", len(found), warn, line)
+			}
+			for _, f := range found {
+				if want := site.mangas[fmt.Sprintf("https://p/c/%s", f.path)]; f.id != want {
+					t.Errorf("chapter %s: %q, want %q", f.path, f.id, want)
+				}
+			}
+			if !maps.Equal(site.calls, tt.calls) {
+				t.Errorf("calls %v, want %v", site.calls, tt.calls)
+			}
+		})
+	}
+}
+
+// the URLs downloads recorded match the site's list despite the host's case, "www." or
+// a trailing slash
+func TestIDLookupSameURL(t *testing.T) {
+	site := &fakeSite{id: "p-same-url", mangas: mangasOf(nil, "a", 0, 2), calls: map[string]int{}}
+	c := lookupCore(t, listProvider{lookupProvider{site: site}}, site)
+	items := chapters(0, 2)
+	items[1].ChapterURL = "https://WWW.P/c/1/"
+	found, line, _ := c.lookupIDs(context.Background(), library.ProviderIDs{Provider: site.id, Items: items})
+	if len(found) != 2 || site.calls["lookup"] != 1 {
+		t.Errorf("found %d with %v: %s", len(found), site.calls, line)
+	}
+	if !strings.HasSuffix(line, "p-same-url: 2 chapters of 2 got their manga id (0 requests)") {
+		t.Errorf("line %q", line)
 	}
 }
