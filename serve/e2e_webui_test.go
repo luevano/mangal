@@ -147,7 +147,7 @@ func TestWebUI(t *testing.T) {
 
 	// tracking: on for a library manga and for a provider's manga outside the library, pending
 	// while nobody's logged into the tracker
-	step().MustElement("[data-test=tracking-anilist]").MustElementR("div", "id 30002")
+	step().MustElementR("[data-test=tracking-anilist] div", "id 30002")
 	step().MustElement("#track-anilist").MustClick()
 	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-save]").MustClick()
 	step().MustElement("[data-test=tracking-anilist] [data-test=tracking-pending]")
@@ -157,7 +157,8 @@ func TestWebUI(t *testing.T) {
 		t.Fatal(err)
 	}
 	step().MustNavigate(s.URL + "/#/providers/reader/manga/m")
-	step().MustElement("[data-test=tracking-anilist]").MustElementR("div", "id 19")
+	// one query, retried: the panel of the page before can still be there
+	step().MustElementR("[data-test=tracking-anilist] div", "id 19")
 	if txt := step().MustElement("[data-test=tracking-kitsu]").MustText(); !strings.Contains(txt, "Bind first") {
 		t.Errorf("kitsu %q", txt)
 	}
