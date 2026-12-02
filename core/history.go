@@ -223,3 +223,29 @@ func (v downloadVolume) Info() mangadata.VolumeInfo {
 	return mangadata.VolumeInfo{Number: float32(v)}
 }
 func (v downloadVolume) Manga() mangadata.Manga { return nil }
+
+// PickDownloads are the library manga's downloads the chapter selector picks (as
+// MarkReadReq's Chapters), in order; read is the manga's reads (the unread selector's).
+func PickDownloads(sel string, downloads []storage.Download, read storage.ReadSet) ([]storage.Download, error) {
+	sorted := slices.Clone(downloads)
+	slices.SortStableFunc(sorted, func(a, b storage.Download) int {
+		return cmp.Or(cmp.Compare(a.Volume, b.Volume), cmp.Compare(a.Chapter, b.Chapter))
+	})
+	known := selector.Known{Read: read.Has}
+	chapters := make([]mangadata.Chapter, len(sorted))
+	for i, d := range sorted {
+		chapters[i] = &downloadChapter{d}
+		known.Downloaded = append(known.Downloaded, d.Chapter)
+	}
+	picked, err := pickChapters(sel, chapters, func() (selector.Known, error) { return known, nil })
+	if err != nil {
+		return nil, err
+	}
+	var out []storage.Download
+	for i, ch := range chapters {
+		if slices.Contains(picked, ch) {
+			out = append(out, sorted[i])
+		}
+	}
+	return out, nil
+}

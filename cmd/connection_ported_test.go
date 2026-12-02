@@ -47,6 +47,9 @@ func fakeAPI(t *testing.T, answers map[string]string) *[]string {
 		if key == "POST /auth/device" {
 			w.WriteHeader(http.StatusCreated)
 		}
+		if strings.HasPrefix(answer, "%PDF") {
+			w.Header().Set("Content-Type", "application/pdf")
+		}
 		_, _ = w.Write([]byte(answer))
 	}))
 	t.Cleanup(srv.Close)
