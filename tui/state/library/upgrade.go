@@ -221,7 +221,7 @@ func (s *upgradeState) ask(plan core.Plan) tea.Cmd {
 // askIDs confirms the id lookup's plan (the chapters per site), or says there's none.
 func (s *upgradeState) askIDs(plan core.Plan) tea.Cmd {
 	if plan.Nothing {
-		return base.Notify("No chapters to look up")
+		return base.Notify(NoIDsToLookUp(plan))
 	}
 	apply := ApplyIDs(plan)
 	s.Confirm.Ask("Look up", IDsQuestion(plan), s.View(), func() tea.Msg {
@@ -231,6 +231,12 @@ func (s *upgradeState) askIDs(plan core.Plan) tea.Cmd {
 		}}
 	})
 	return nil
+}
+
+// NoIDsToLookUp says why an id lookup has nothing to ask: its plan's lines (the sites that
+// can't be looked up).
+func NoIDsToLookUp(plan core.Plan) string {
+	return strings.Join(plan.Lines, "; ")
 }
 
 // IDsQuestion asks to apply the id lookup's plan: the chapters per site.

@@ -189,7 +189,7 @@ type idsPlannedMsg struct{ plan core.Plan }
 // askIDs asks to look up the manga ids of the chapters without a source.
 func (s *state) askIDs(plan core.Plan) tea.Cmd {
 	if plan.Nothing {
-		return base.Notify("No chapters to look up")
+		return base.Notify(tuilibrary.NoIDsToLookUp(plan))
 	}
 	s.Confirm.Ask("Look up", tuilibrary.IDsQuestion(plan), s.View(), libChange("Looking up the manga ids", tuilibrary.ApplyIDs(plan)))
 	return nil

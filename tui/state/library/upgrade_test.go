@@ -98,7 +98,7 @@ func TestUpgrade(t *testing.T) {
 }
 
 // TestUpgradeIDs: the ids key plans the id lookup, shows it per site, and applies it once
-// confirmed (a site not installed is skipped, said in the notice).
+// confirmed; a site not installed is listed with why, nothing to confirm.
 func TestUpgradeIDs(t *testing.T) {
 	ctx := context.Background()
 	root := t.TempDir()
@@ -130,16 +130,12 @@ func TestUpgradeIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.Update(ctx, idsPlannedMsg{plan: p})
-	if view := ansi.Strip(s.View()); !s.Confirm.Active() || !strings.Contains(view, "q: 1 chapter in 1 manga") {
-		t.Fatalf("no confirmation:\n%s", view)
+	// a site not installed: listed, nothing to confirm
+	cmd := s.Update(ctx, idsPlannedMsg{plan: p})
+	if s.Confirm.Active() || cmd == nil {
+		t.Fatal("asked to look up nothing")
 	}
-	act, ok := s.Update(ctx, press("y"))().(actionMsg)
-	if !ok {
-		t.Fatal("yes isn't the lookup")
-	}
-	r, err := act.do(ctx, func(string) {})
-	if err != nil || !strings.Contains(r.notify, "recorded the manga id of 0 chapters: q: skipped") {
-		t.Errorf("%+v, %v", r, err)
+	if n, ok := cmd().(base.NotificationMsg); !ok || !strings.Contains(n.Message, "q: 1 chapter in 1 manga (can't be looked up: not installed)") {
+		t.Errorf("notice %+v", n)
 	}
 }
