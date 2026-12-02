@@ -195,6 +195,29 @@ func Error(format string, a ...any) { logf(LevelError, format, a...) }
 // Logf logs at level.
 func Logf(level Level, format string, a ...any) { logf(level, format, a...) }
 
+// Journal logs the line and sends it to the systemd journal too, as mangal's
+// (SYSLOG_IDENTIFIER), when there's one and SetOutput isn't writing to it already: a CLI
+// command's start and end next to its server's lines (journalctl -t mangal).
+func Journal(level Level, format string, a ...any) {
+	logf(level, format, a...)
+	mu.Lock()
+	skip := journal || level < options.Level
+	mu.Unlock()
+	if skip || !journalEnabled() {
+		return
+	}
+	msg := strings.TrimRight(fmt.Sprintf(format, a...), "\n")
+	_ = journalSend(msg, journalPriority[level], map[string]string{"SYSLOG_IDENTIFIER": "mangal"})
+}
+
+// journalEnabled and journalSend are the journal's, swapped in tests.
+var (
+	journalEnabled = sdjournal.Enabled
+	journalSend    = sdjournal.Send
+)
+
+var journalPriority = map[Level]sdjournal.Priority{LevelDebug: sdjournal.PriDebug, LevelInfo: sdjournal.PriInfo, LevelWarn: sdjournal.PriWarning, LevelError: sdjournal.PriErr}
+
 func logf(level Level, format string, a ...any) {
 	msg := strings.TrimRight(fmt.Sprintf(format, a...), "\n")
 	now := now()

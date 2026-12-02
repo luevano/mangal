@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -229,5 +230,33 @@ func TestJournalOutput(t *testing.T) {
 	}
 	if want := "<7>looking\n<6>started\n<4>careful\n<4>here\n<3>broken\n"; string(got) != want {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestJournal(t *testing.T) {
+	reset(t, Options{Level: LevelInfo})
+	type sent struct {
+		msg string
+		pri sdjournal.Priority
+		id  string
+	}
+	var got []sent
+	enabled := true
+	journalEnabled = func() bool { return enabled }
+	journalSend = func(msg string, pri sdjournal.Priority, vars map[string]string) error {
+		got = append(got, sent{msg, pri, vars["SYSLOG_IDENTIFIER"]})
+		return nil
+	}
+	t.Cleanup(func() { journalEnabled, journalSend = sdjournal.Enabled, sdjournal.Send })
+
+	Journal(LevelInfo, "mangal library scan (pid %d): started", 7)
+	Journal(LevelDebug, "below the level")
+	enabled = false
+	Journal(LevelWarn, "no journal")
+	if want := []sent{{"mangal library scan (pid 7): started", sdjournal.PriInfo, "mangal"}}; !slices.Equal(got, want) {
+		t.Errorf("sent %+v, want %+v", got, want)
+	}
+	if lines := Lines(); !strings.Contains(lines, "(pid 7): started") || !strings.Contains(lines, "no journal") {
+		t.Errorf("not in the log: %q", lines)
 	}
 }

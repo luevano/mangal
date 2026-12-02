@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -129,7 +130,26 @@ func (a *API) opsChanged() {
 		return
 	}
 	for _, e := range events {
+		logOp(e)
 		a.Events.Publish(TopicOp, e.kind, e.op.Summary, toAPIOp(e.op))
+	}
+}
+
+// logOp logs an operation of another process (the CLI, the TUI) or of the server's own
+// jobs; the API's are in the request log already.
+func logOp(e opEvent) {
+	op := e.op
+	if strings.HasPrefix(op.Origin, "api") {
+		return
+	}
+	who := cmp.Or(op.Origin, "unknown")
+	switch {
+	case e.kind == "done" && op.Error != "":
+		log.Warn("operation %d (%s, by %s) stopped: %s: %s", op.ID, op.Kind, who, op.Summary, op.Error)
+	case e.kind == "done":
+		log.Info("operation %d (%s, by %s) done: %s (%d file changes)", op.ID, op.Kind, who, op.Summary, op.Steps)
+	default:
+		log.Info("operation %d (%s, by %s) %s: %s", op.ID, op.Kind, who, e.kind, op.Summary)
 	}
 }
 

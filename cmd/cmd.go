@@ -119,6 +119,7 @@ func Execute() {
 	})
 
 	err := rootCmd.ExecuteContext(ctx)
+	announceEnd(err)
 	if err != nil {
 		fmt.Fprintf(styled(rootCmd.ErrOrStderr()), "%s %s\n", icon.Cross.Colored(), util.ErrorTree(err))
 	}
@@ -267,6 +268,8 @@ func setup(cmd *cobra.Command, _ []string) error {
 	// included (serve.Run and serve.RunWeb keep it)
 	if teesLog(cmd) {
 		log.SetOutput(cmd.ErrOrStderr())
+	} else {
+		announceStart(cmd)
 	}
 	for _, w := range warnings {
 		log.Warn("%s", w)
