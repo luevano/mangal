@@ -62,10 +62,11 @@ func TestIDLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(plan.Lines, "; "); got != "p: 2 chapters in 1 manga; q: 1 chapter in 1 manga" {
+	if got := strings.Join(plan.Lines, "; "); got != "p: 2 chapters in 1 manga; q: 1 chapter in 1 manga (can't be looked up: not installed)" {
 		t.Fatalf("plan: %s", got)
 	}
-	if only, err := c.Changes.Plan(ctx, IDLookupReq{Providers: []string{"q"}}); err != nil || len(only.Lines) != 1 {
+	// a site that can't be looked up is listed, nothing to apply
+	if only, err := c.Changes.Plan(ctx, IDLookupReq{Providers: []string{"q"}}); err != nil || !only.Nothing || len(only.Lines) != 2 {
 		t.Fatalf("q only: %v %v", only.Lines, err)
 	}
 	res, err := c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
@@ -76,7 +77,7 @@ func TestIDLookup(t *testing.T) {
 	for _, l := range res.Lines {
 		lines = append(lines, l.Text)
 	}
-	if got := strings.Join(lines, "; "); !strings.HasPrefix(got, "p: 1 chapter of 2 got their manga id (0 requests, 1 not on the site any more); q: skipped") {
+	if got := strings.Join(lines, "; "); got != "p: 1 chapter of 2 got their manga id (0 requests, 1 not on the site any more)" {
 		t.Errorf("lines: %s", got)
 	}
 	downloads, err := lib.Downloads(m.ID)

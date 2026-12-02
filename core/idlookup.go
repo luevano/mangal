@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/client"
 	"net/url"
 	"slices"
 	"strings"
@@ -51,13 +52,25 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := Plan{Detail: plan.Summary()}
+	// sites that can't be looked up are listed, never asked
+	var lines []string
+	can := plan.Providers[:0:0]
+	plan.Chapters = 0
 	for _, pr := range plan.Providers {
-		p.Lines = append(p.Lines, fmt.Sprintf("%s: %s in %s", pr.Provider, stringutil.Quantify(pr.Chapters, "chapter", "chapters"), stringutil.Quantify(pr.Mangas, "manga", "mangas")))
+		line := fmt.Sprintf("%s: %s in %s", pr.Provider, stringutil.Quantify(pr.Chapters, "chapter", "chapters"), stringutil.Quantify(pr.Mangas, "manga", "mangas"))
+		if why := c.cantLookUp(ctx, pr.Provider); why != "" {
+			lines = append(lines, line+" (can't be looked up: "+why+")")
+			continue
+		}
+		lines = append(lines, line)
+		can = append(can, pr)
+		plan.Chapters += pr.Chapters
 	}
+	plan.Providers = can
+	p := Plan{Detail: plan.Summary(), Lines: lines}
 	if plan.Chapters == 0 {
 		p.Nothing = true
-		p.Lines = append(p.Lines, "no chapters to look up")
+		p.Lines = append(p.Lines, "no chapters a site can look up")
 		return &prepared{plan: p, tables: libraryTables}, nil
 	}
 	p.Summary = fmt.Sprintf("look up the manga id of %s", stringutil.Quantify(plan.Chapters, "chapter", "chapters"))
@@ -91,6 +104,23 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			})
 		},
 	}, nil
+}
+
+// cantLookUp is why the provider's chapters can't be looked up, "" when they can: an empty
+// URL asks nothing of a site that can, and is unsupported where it can't.
+func (c *Core) cantLookUp(ctx context.Context, provider string) string {
+	cl, release, err := c.Providers.Hold(ctx, provider)
+	if errors.Is(err, client.ErrProviderNotFound) {
+		return "not installed"
+	}
+	if err != nil {
+		return err.Error()
+	}
+	defer release()
+	if _, _, err := cl.ChapterMangaIDContext(ctx, ""); errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) {
+		return "the site can't tell a chapter's manga"
+	}
+	return ""
 }
 
 // lookupIDs gives the provider's chapters the id of the manga their site lists them

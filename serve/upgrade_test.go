@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/luevano/mangal/v5/core"
@@ -59,7 +60,7 @@ func TestV1Upgrade(t *testing.T) {
 }
 
 // TestV1IDs: the chapters to look up per provider (filtered), the plan, and its apply (a
-// provider not installed is skipped, said in the result's lines).
+// provider not installed is listed as such, nothing to apply).
 func TestV1IDs(t *testing.T) {
 	s, _, _ := newHealthServer(t)
 	c, err := s.api.services(context.Background())
@@ -78,14 +79,10 @@ func TestV1IDs(t *testing.T) {
 		t.Fatalf("other provider %d %+v", code, ids)
 	}
 
+	// a provider not installed is listed in the plan, nothing to apply
 	var plan apiv1.ChangeResponse
-	if code := s.call(t, "POST", "/api/v1/library/ids", `{"providers":["q"]}`, &plan); code != http.StatusOK || plan.Plan == nil || plan.Plan.Kind != core.KindIDLookup || plan.Plan.Nothing {
-		t.Fatalf("plan %d %+v", code, plan)
-	}
-	var applied apiv1.ChangeResponse
-	body := fmt.Sprintf(`{"providers":["q"],"expect":%q}`, plan.Plan.Hash)
-	if code := s.call(t, "POST", "/api/v1/library/ids?apply=1", body, &applied); code != http.StatusOK || !applied.Applied || applied.Result == nil ||
-		len(applied.Result.Lines) != 1 || !applied.Result.Lines[0].Warn {
-		t.Fatalf("apply %d %+v", code, applied)
+	if code := s.call(t, "POST", "/api/v1/library/ids", `{"providers":["q"]}`, &plan); code != http.StatusOK || plan.Plan == nil || plan.Plan.Kind != core.KindIDLookup ||
+		!plan.Plan.Nothing || !strings.Contains(strings.Join(plan.Plan.Lines, "; "), "can't be looked up: not installed") {
+		t.Fatalf("plan %d %+v", code, plan.Plan)
 	}
 }
