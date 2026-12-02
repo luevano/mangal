@@ -1,12 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import HealthFindingCard from '../HealthFindingCard.vue'
 import type { HealthFinding } from '@/api/schemas'
+import { usePlan } from '@/stores/plan'
 
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['/', '/m/:id', '/w/:id', '/trash'].map((path, i) => ({ path, name: ['home', 'library-manga', 'watch', 'trash'][i], component: { template: '<div/>' } }))
+  routes: ['/', '/m/:id', '/w/:id', '/trash', '/upgrade'].map((path, i) => ({ path, name: ['home', 'library-manga', 'watch', 'trash', 'upgrade'][i], component: { template: '<div/>' } }))
 })
 
 function finding(over: Partial<HealthFinding>): HealthFinding {
@@ -37,5 +39,23 @@ describe('HealthFindingCard', () => {
     expect(w.find('[data-test=finding-item]').text()).toContain('Manga 50')
     await w.find('[data-test=finding-item] [data-test=fix]').trigger('click')
     expect((w.emitted('fix')![0]![0] as HealthFinding).key).toBe('W10/manga/50')
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("plans L12's id lookup, not when read-only", async () => {
+    setActivePinia(createPinia())
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      sent.push(`${init.method} ${url} ${init.body}`)
+      const plan = { kind: 'id-lookup', summary: 'look up', hash: 'h', lines: ['q: 2 chapters in 1 manga'], nothing: false }
+      return new Response(JSON.stringify({ plan }), { headers: { 'Content-Type': 'application/json' } })
+    })
+    const l12 = finding({ check: 'L12', subject: { kind: 'library', name: 'library' } })
+    expect(mount(HealthFindingCard, { props: { finding: l12, readonly: true }, global: { plugins: [router] } }).find('[data-test=look-up-ids]').exists()).toBe(false)
+    const w = mount(HealthFindingCard, { props: { finding: l12 }, global: { plugins: [router] } })
+    await w.find('[data-test=look-up-ids]').trigger('click')
+    await vi.waitFor(() => expect(usePlan().plan?.lines).toEqual(['q: 2 chapters in 1 manga']))
+    expect(sent).toEqual(['POST /api/v1/library/ids {}'])
   })
 })

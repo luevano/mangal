@@ -82,6 +82,9 @@ func (s *state) hint(f health.Finding) string {
 	if a := f.Fix.Action; a != nil && a.Kind == health.ActionMerge {
 		parts = append(parts, s.keys.merge.Help().Key+" merge")
 	}
+	if f.Check == "L12" {
+		parts = append(parts, s.keys.ids.Help().Key+" look up ids")
+	}
 	if len(parts) == 0 && len(f.Fix.Commands) != 0 {
 		parts = append(parts, f.Fix.Commands[0])
 	}
@@ -202,7 +205,7 @@ type state struct {
 }
 
 type keyMap struct {
-	jump, apply, merge, info, network, refresh, next, dismiss, showAll key.Binding
+	jump, apply, merge, ids, info, network, refresh, next, dismiss, showAll key.Binding
 }
 
 // loadedMsg is a finished run.
@@ -252,6 +255,7 @@ func newState(summary *health.Finding) *state {
 			jump:    util.Bind("open", "enter"),
 			apply:   base.KeyApplyFix,
 			merge:   base.KeyMerge,
+			ids:     base.KeyLookUpIDs,
 			info:    base.KeyInfo,
 			network: base.KeyNetwork,
 			refresh: base.KeyRefresh,
@@ -276,7 +280,7 @@ func (s *state) keyMap() help.KeyMap {
 		return util.KeyMap{Short: []key.Binding{k.jump, k.apply, k.info, k.dismiss}}
 	}
 	short := []key.Binding{k.jump, k.apply, k.merge, k.network, k.next, k.dismiss}
-	return util.KeyMap{Short: short, Full: [][]key.Binding{append(short, k.info, k.refresh, k.showAll)}}
+	return util.KeyMap{Short: short, Full: [][]key.Binding{append(short, k.ids, k.info, k.refresh, k.showAll)}}
 }
 
 func (s *state) Key() string {
@@ -376,6 +380,8 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		return s.askPlanned(msg)
 	case trashCheckedMsg:
 		return s.askEmptyTrash(msg)
+	case idsPlannedMsg:
+		return s.askIDs(msg.plan)
 	case linkMsg:
 		return loadManga(ctx, msg.manga, func(m storage.Manga) (tea.Msg, error) {
 			return pushMsg{state: tuilibrary.NewLinks(m, library.Links{msg.code: msg.id})}, nil
@@ -501,6 +507,11 @@ func (s *state) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd, bo
 			return s.merge(ctx, a), true
 		}
 		return base.Notify("Not a duplicate"), true
+	case key.Matches(msg, s.keys.ids):
+		if f.Check != "L12" {
+			return base.Notify("Not the chapter records (L12)"), true
+		}
+		return base.PlanChange(ctx, "Planning the id lookup", core.IDLookupReq{}, func(p core.Plan) tea.Msg { return idsPlannedMsg{plan: p} }), true
 	}
 	return nil, false
 }

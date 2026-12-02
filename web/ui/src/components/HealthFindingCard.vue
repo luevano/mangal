@@ -5,6 +5,8 @@ import type { HealthFinding } from '@/api/schemas'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
 import { applyLabel, choiceList, choiceLabel } from '@/composables/health'
+import { change } from '@/api/changes'
+import { usePlan } from '@/stores/plan'
 
 // HealthFindingCard is a finding with its fix (the TUI's x and its choices) and, for a
 // summary, its items, paged (the TUI's enter on a summary). readonly: without the fix and
@@ -20,6 +22,11 @@ const label = computed(() => applyLabel(f.value))
 const open = ref(false)
 const items = computed(() => (open.value ? f.value.items : undefined))
 const pager = usePager(items, 50)
+
+// L12's chapters without a source id: their sites tell their manga (the Upgrade page has them by site)
+function lookUpIDs() {
+  usePlan().open({ title: "Look up the manga ids of every site's chapters", verb: 'Look up', run: change('POST', '/library/ids') })
+}
 </script>
 
 <template>
@@ -40,6 +47,7 @@ const pager = usePager(items, 50)
           </select>
           <button class="btn btn-sm btn-outline-primary py-0" data-test="fix" :title="label" @click="emit('fix', f, choices.length > 1 ? choice : undefined)">{{ label }}</button>
         </template>
+        <button v-if="f.check === 'L12' && !readonly" class="btn btn-sm btn-outline-primary py-0" data-test="look-up-ids" title="Ask the sites the manga of the chapters without a source id" @click="lookUpIDs">Look up ids</button>
         <button v-if="f.items?.length" class="btn btn-sm btn-outline-secondary py-0" data-test="items" @click="open = !open">{{ open ? 'hide' : 'list' }} them ({{ f.items.length }})</button>
         <template v-if="!readonly">
           <button v-if="!f.dismissed" class="btn btn-sm btn-outline-secondary py-0" title="Fine as it is" @click="emit('dismiss', f, false)">Dismiss</button>

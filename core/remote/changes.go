@@ -111,6 +111,9 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 	case core.UpgradeReq:
 		resp, err = sent(api.UpgradeLibraryWithResponse(ctx, &apiv1.UpgradeLibraryParams{Apply: p},
 			apiv1.UpgradeRequest{Manga: opt(ch.Manga), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+	case core.IDLookupReq:
+		resp, err = sent(api.LookupLibraryIDsWithResponse(ctx, &apiv1.LookupLibraryIDsParams{Apply: p},
+			apiv1.IDLookupRequest{Manga: opt(ch.Manga), Providers: optList(ch.Providers), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.MigrateReq:
 		resp, err = sent(api.MigrateLibraryWithResponse(ctx, &apiv1.MigrateLibraryParams{Apply: p}, f))
 	case core.UndoReq:

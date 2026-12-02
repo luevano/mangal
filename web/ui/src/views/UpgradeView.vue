@@ -22,6 +22,8 @@ const st = useStatus()
 const toasts = useToasts()
 const { data, loading, error } = useLoad(() => ok(client.GET('/v1/library/upgrade')), [() => changes.version])
 const pager = usePager(computed(() => data.value?.mangas), 50)
+// the chapters without a source id by site: their site tells each one's manga (library ids)
+const { data: ids } = useLoad(() => ok(client.GET('/v1/library/ids')), [() => changes.version])
 
 // open are the mangas expanded: their plan with the chapters once loaded, and whether
 // the chapters are shown
@@ -43,6 +45,14 @@ async function toggle(id: number) {
 
 function upgrade(m?: MangaUpgrade) {
   plan.open({ title: m ? `Upgrade the chapters of ${m.title}` : 'Upgrade the chapters of every manga', verb: 'Upgrade', run: change('POST', '/library/upgrade', m ? { manga: m.id } : {}) })
+}
+
+function lookUp(provider?: string) {
+  plan.open({
+    title: provider ? `Look up the manga ids of ${provider}'s chapters` : 'Look up the manga ids of every site\'s chapters',
+    verb: 'Look up',
+    run: change('POST', '/library/ids', provider ? { providers: [provider] } : {})
+  })
 }
 
 async function exportJSON() {
@@ -73,6 +83,27 @@ async function exportJSON() {
       <li v-if="data.unfillable" class="text-warning">no provider manga to give (the manga has no source): {{ data.unfillable }} chapters</li>
       <li>nothing to do: {{ data.up_to_date }} mangas</li>
     </ul>
+    <div v-if="ids?.providers.length" class="mb-3" data-test="ids">
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span class="small me-auto">No source id: the sites can tell each chapter's manga by its address.</span>
+        <button v-if="st.allows('POST /v1/library/ids')" class="btn btn-sm btn-outline-primary py-0" data-test="ids-all" @click="lookUp()">Look up all</button>
+      </div>
+      <table class="table table-sm small mb-0">
+        <thead>
+          <tr><th>Site</th><th>Chapters</th><th>Mangas</th><th></th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="p in ids.providers" :key="p.provider" data-test="ids-provider">
+            <td>{{ p.provider }}</td>
+            <td>{{ p.chapters }}</td>
+            <td>{{ p.mangas }}</td>
+            <td class="text-end">
+              <button v-if="st.allows('POST /v1/library/ids')" class="btn btn-sm btn-outline-primary py-0" data-test="ids-one" @click="lookUp(p.provider)">Look up</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <div v-for="m in pager.items.value" :key="m.id" class="card mb-2" data-test="upgrade-manga">
       <div class="card-body py-2">
         <div class="d-flex flex-wrap gap-2 align-items-center">

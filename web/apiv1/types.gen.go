@@ -1134,6 +1134,27 @@ type HoldRequest = watch.HoldRequest
 // HoldResult defines model for HoldResult.
 type HoldResult = watch.HoldResult
 
+// IDLookupPlan defines model for IDLookupPlan.
+type IDLookupPlan = library.IDLookupPlan
+
+// IDLookupRequest defines model for IDLookupRequest.
+type IDLookupRequest struct {
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force *bool `json:"force,omitempty"`
+
+	// Manga only this library manga's chapters, none for every one
+	Manga *int64 `json:"manga,omitempty"`
+
+	// Providers only these providers' chapters, none for every one
+	Providers *[]string `json:"providers,omitempty"`
+}
+
 // Index defines model for Index.
 type Index struct {
 	ApiVersion string           `json:"api_version"`
@@ -2364,6 +2385,21 @@ type ForgetLibraryMangasParams struct {
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
 }
 
+// GetLibraryIDsParams defines parameters for GetLibraryIDs.
+type GetLibraryIDsParams struct {
+	// Manga only this library manga's chapters
+	Manga *int64 `form:"manga,omitempty" json:"manga,omitempty"`
+
+	// Provider only these providers' chapters (any when none)
+	Provider *[]string `form:"provider,omitempty" json:"provider,omitempty"`
+}
+
+// LookupLibraryIDsParams defines parameters for LookupLibraryIDs.
+type LookupLibraryIDsParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // LinkLibraryMangaParams defines parameters for LinkLibraryManga.
 type LinkLibraryMangaParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -2756,6 +2792,9 @@ type DeleteLibraryMangaJSONRequestBody = DeleteRequest
 
 // ForgetLibraryMangasJSONRequestBody defines body for ForgetLibraryMangas for application/json ContentType.
 type ForgetLibraryMangasJSONRequestBody = ForgetRequest
+
+// LookupLibraryIDsJSONRequestBody defines body for LookupLibraryIDs for application/json ContentType.
+type LookupLibraryIDsJSONRequestBody = IDLookupRequest
 
 // LinkLibraryMangaJSONRequestBody defines body for LinkLibraryManga for application/json ContentType.
 type LinkLibraryMangaJSONRequestBody = LinkRequest

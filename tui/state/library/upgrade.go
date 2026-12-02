@@ -33,7 +33,8 @@ func (i *upgradeItem) Description() string { return i.desc }
 
 // upgradeState is "mangal library upgrade": library-wide the mangas to upgrade (enter
 // opens one), a manga's kinds of change with their chapters as ranges, expanded every
-// chapter with what it gains. The upgrade key applies it (the library, or the manga).
+// chapter with what it gains. The upgrade key applies it (the library, or the manga); the
+// ids key looks up the manga of the chapters without a source id (library ids).
 type upgradeState struct {
 	list.Screen
 	// manga is the library manga (0: the library), title its title
@@ -42,17 +43,19 @@ type upgradeState struct {
 	// chapters lists every chapter instead of the ranges (a manga's)
 	chapters bool
 	plan     library.UpgradePlan
-	keys     struct{ open, expand, upgrade key.Binding }
+	keys     struct{ open, expand, upgrade, ids key.Binding }
 }
 
 type upgradeLoadedMsg struct{ plan library.UpgradePlan }
 
 type upgradePlannedMsg struct{ plan core.Plan }
 
+type idsPlannedMsg struct{ plan core.Plan }
+
 // NewUpgrade is the library upgrade screen: of the library manga, 0 for the library.
 func NewUpgrade(manga int64, title string) base.State {
 	s := &upgradeState{manga: manga, title: title}
-	s.keys.open, s.keys.expand, s.keys.upgrade = util.Bind("its chapters", "enter"), base.KeyExpandAll, base.KeyUpgrade
+	s.keys.open, s.keys.expand, s.keys.upgrade, s.keys.ids = util.Bind("its chapters", "enter"), base.KeyExpandAll, base.KeyUpgrade, base.KeyLookUpIDs
 	one, many := "manga", "mangas"
 	if manga != 0 {
 		one, many = "entry", "entries"
@@ -64,9 +67,9 @@ func NewUpgrade(manga int64, title string) base.State {
 
 func (s *upgradeState) keyMap() help.KeyMap {
 	if s.manga == 0 {
-		return util.KeyMap{Short: []key.Binding{s.keys.open, s.keys.upgrade}}
+		return util.KeyMap{Short: []key.Binding{s.keys.open, s.keys.upgrade, s.keys.ids}}
 	}
-	return util.KeyMap{Short: []key.Binding{s.keys.expand, s.keys.upgrade}}
+	return util.KeyMap{Short: []key.Binding{s.keys.expand, s.keys.upgrade, s.keys.ids}}
 }
 
 func (s *upgradeState) Key() string { return "library-upgrade/" + strconv.FormatInt(s.manga, 10) }
@@ -162,6 +165,8 @@ func (s *upgradeState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		return s.List.SetItemsKeep(s.items())
 	case upgradePlannedMsg:
 		return s.ask(msg.plan)
+	case idsPlannedMsg:
+		return s.askIDs(msg.plan)
 	case actionMsg:
 		return msg.run(ctx)
 	case reloadMsg:
@@ -176,6 +181,11 @@ func (s *upgradeState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 				return base.Notify(busyNotice)
 			}
 			return base.PlanChange(ctx, "Planning the upgrade", core.UpgradeReq{Manga: s.manga}, func(p core.Plan) tea.Msg { return upgradePlannedMsg{plan: p} })
+		case key.Matches(msg, s.keys.ids):
+			if base.Busy(ctx) {
+				return base.Notify(busyNotice)
+			}
+			return base.PlanChange(ctx, "Planning the id lookup", core.IDLookupReq{Manga: s.manga}, func(p core.Plan) tea.Msg { return idsPlannedMsg{plan: p} })
 		case s.manga != 0 && key.Matches(msg, s.keys.expand):
 			s.chapters = !s.chapters
 			return s.List.SetItems(s.items())
@@ -206,4 +216,47 @@ func (s *upgradeState) ask(plan core.Plan) tea.Cmd {
 		}}
 	})
 	return nil
+}
+
+// askIDs confirms the id lookup's plan (the chapters per site), or says there's none.
+func (s *upgradeState) askIDs(plan core.Plan) tea.Cmd {
+	if plan.Nothing {
+		return base.Notify("No chapters to look up")
+	}
+	apply := ApplyIDs(plan)
+	s.Confirm.Ask("Look up", IDsQuestion(plan), s.View(), func() tea.Msg {
+		return actionMsg{label: "Looking up the manga ids", do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
+			notice, err := apply(ctx, status)
+			return reloadMsg{notify: notice}, err
+		}}
+	})
+	return nil
+}
+
+// IDsQuestion asks to apply the id lookup's plan: the chapters per site.
+func IDsQuestion(plan core.Plan) string {
+	return strings.Join(plan.Lines, "\n") + "\n\nAsk the sites, " + plan.Summary + "?"
+}
+
+// ApplyIDs applies the id lookup's plan, its notice what each site gave.
+func ApplyIDs(plan core.Plan) func(ctx context.Context, status func(string)) (string, error) {
+	return func(ctx context.Context, status func(string)) (string, error) {
+		res, err := base.ApplyPlan(ctx, plan, status)
+		if err != nil {
+			return "", err
+		}
+		var lines []string
+		for _, l := range res.Lines {
+			lines = append(lines, l.Text)
+		}
+		n, _ := res.Detail.(int)
+		notice := fmt.Sprintf("recorded the manga id of %s", stringutil.Quantify(n, "chapter", "chapters"))
+		if len(lines) != 0 {
+			notice += ": " + strings.Join(lines, "; ")
+		}
+		if n == 0 {
+			return notice, nil
+		}
+		return undoNotice(notice), nil
+	}
 }

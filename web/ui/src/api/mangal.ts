@@ -1026,6 +1026,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chapters without a provider manga id whose manga has no source on their provider
+         * @description By provider, the chapters an id lookup is for (upgrade's "no source id"; mangal library ids): their sites can tell each chapter's manga by its URL.
+         */
+        get: operations["getLibraryIDs"];
+        put?: never;
+        /**
+         * Look up the provider manga of the chapters without one
+         * @description Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+         */
+        post: operations["lookupLibraryIDs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/upgrade": {
         parameters: {
             query?: never;
@@ -3015,6 +3039,25 @@ export interface components {
              * @description the library manga to upgrade, none for every one
              */
             manga?: number;
+        };
+        IDLookupRequest: components["schemas"]["ApplyFields"] & {
+            /**
+             * Format: int64
+             * @description only this library manga's chapters, none for every one
+             */
+            manga?: number;
+            /** @description only these providers' chapters, none for every one */
+            providers?: string[];
+        };
+        IDLookupPlan: {
+            /** @description the chapters to look up */
+            chapters: number;
+            providers: {
+                provider: string;
+                chapters: number;
+                /** @description the library mangas they're in */
+                mangas: number;
+            }[];
         };
         UpgradePlan: {
             /** @description the chapter metadata schema the chapters are upgraded to */
@@ -5397,6 +5440,52 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["UpgradeRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getLibraryIDs: {
+        parameters: {
+            query?: {
+                /** @description only this library manga's chapters */
+                manga?: number;
+                /** @description only these providers' chapters (any when none) */
+                provider?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the chapters to look up, by provider */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IDLookupPlan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    lookupLibraryIDs: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IDLookupRequest"];
             };
         };
         responses: {

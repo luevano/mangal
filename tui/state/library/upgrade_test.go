@@ -96,3 +96,50 @@ func TestUpgrade(t *testing.T) {
 		t.Errorf("upgraded %+v", dls)
 	}
 }
+
+// TestUpgradeIDs: the ids key plans the id lookup, shows it per site, and applies it once
+// confirmed (a site not installed is skipped, said in the notice).
+func TestUpgradeIDs(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	db, err := storage.OpenData(filepath.Join(t.TempDir(), storage.FilenameData))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lib := storage.Library{DB: db}
+	path := filepath.Join(root, "Dark Gathering", "1.cbz")
+	if err := lib.RecordDownload(root, "Dark Gathering", storage.Download{Path: path, Provider: "p", MangaID: "dg", MangaTitle: "Dark Gathering", Chapter: 1, Format: "CBZ"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`UPDATE downloads SET provider = 'q', manga_id = '', chapter_url = 'https://q/c/1'`); err != nil {
+		t.Fatal(err)
+	}
+	useCore(t, lib, afero.NewOsFs(), root)
+
+	s := NewUpgrade(0, "").(*upgradeState)
+	s.Resize(base.Size{Width: 120, Height: 30})
+	msg := s.Update(ctx, press("alt+e"))
+	if msg == nil {
+		t.Fatal("alt+e plans nothing")
+	}
+	c, err := base.Changes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := c.Plan(ctx, core.IDLookupReq{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Update(ctx, idsPlannedMsg{plan: p})
+	if view := ansi.Strip(s.View()); !s.Confirm.Active() || !strings.Contains(view, "q: 1 chapter in 1 manga") {
+		t.Fatalf("no confirmation:\n%s", view)
+	}
+	act, ok := s.Update(ctx, press("y"))().(actionMsg)
+	if !ok {
+		t.Fatal("yes isn't the lookup")
+	}
+	r, err := act.do(ctx, func(string) {})
+	if err != nil || !strings.Contains(r.notify, "recorded the manga id of 0 chapters: q: skipped") {
+		t.Errorf("%+v, %v", r, err)
+	}
+}

@@ -1275,6 +1275,60 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/ids:
+    get:
+      summary: The chapters without a provider manga id whose manga has no source on their provider
+      description: >-
+        By provider, the chapters an id lookup is for (upgrade's "no source id"; mangal library
+        ids): their sites can tell each chapter's manga by its URL.
+      operationId: getLibraryIDs
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - name: manga
+          in: query
+          description: only this library manga's chapters
+          schema:
+            type: integer
+            format: int64
+        - name: provider
+          in: query
+          description: only these providers' chapters (any when none)
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        '200':
+          description: the chapters to look up, by provider
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IDLookupPlan'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      summary: Look up the provider manga of the chapters without one
+      description: >-
+        Asks each chapter's site which manga it belongs to now, by the chapter's URL, and
+        records that id (mangal library ids --apply); only the database changes, undo restores
+        its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+      operationId: lookupLibraryIDs
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IDLookupRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/upgrade:
     get:
       summary: What a library manga's chapters lack of the chapter metadata schema
@@ -4386,6 +4440,43 @@ components:
               type: integer
               format: int64
               description: the library manga to upgrade, none for every one
+    IDLookupRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          properties:
+            manga:
+              type: integer
+              format: int64
+              description: only this library manga's chapters, none for every one
+            providers:
+              type: array
+              items:
+                type: string
+              description: only these providers' chapters, none for every one
+    IDLookupPlan:
+      type: object
+      x-go-type: library.IDLookupPlan
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/library
+      required: [chapters, providers]
+      properties:
+        chapters:
+          type: integer
+          description: the chapters to look up
+        providers:
+          type: array
+          items:
+            type: object
+            required: [provider, chapters, mangas]
+            properties:
+              provider:
+                type: string
+              chapters:
+                type: integer
+              mangas:
+                type: integer
+                description: the library mangas they're in
     UpgradePlan:
       type: object
       x-go-type: library.UpgradePlan

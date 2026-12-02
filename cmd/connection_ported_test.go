@@ -272,3 +272,19 @@ func TestLibraryUpgradeOnAServer(t *testing.T) {
 		t.Errorf("out:\n%s\nasked:\n%s", out, got)
 	}
 }
+
+// library ids plans on the server
+func TestLibraryIDsOnAServer(t *testing.T) {
+	asked := fakeAPI(t, map[string]string{
+		"POST /library/ids": `{"plan":{"kind":"id-lookup","summary":"look up","hash":"h","lines":["q: 2 chapters in 1 manga"],"nothing":false,"detail":{"chapters":2,"providers":[{"provider":"q","chapters":2,"mangas":1}]}}}`,
+	})
+	libraryIDsArgs.Providers = []string{"q"}
+	t.Cleanup(func() { libraryIDsArgs.Providers = nil })
+	out, err := run(t, libraryIDsCmd)
+	if err != nil || !strings.Contains(out, "q: 2 chapters in 1 manga") {
+		t.Errorf("%q, %v", out, err)
+	}
+	if got := strings.Join(*asked, "\n"); !strings.Contains(got, `POST /library/ids {"providers":["q"]}`) {
+		t.Errorf("asked:\n%s", got)
+	}
+}

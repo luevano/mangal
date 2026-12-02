@@ -481,9 +481,9 @@ var commandClass = map[string]string{
 	"library trash": connFollows, "library trash empty": connFollows, "library undo": connFollows, "library ls": connFollows,
 	"library downloads": connFollows, "library scan": connFollows, "library hold": connFollows,
 	"library bind": connFollows, "library fill": connFollows, "library retitle": connFollows, "library track": connFollows, "library urls": connFollows, "library move": connFollows, "library source": connFollows,
-	"library upgrade": connFollows,
-	"read":            connFollows,
-	"notifications":   connFollows, "notifications read": connFollows, "notifications unread": connFollows, "notifications clear": connFollows,
+	"library upgrade": connFollows, "library ids": connFollows,
+	"read":          connFollows,
+	"notifications": connFollows, "notifications read": connFollows, "notifications unread": connFollows, "notifications clear": connFollows,
 	"migrate": connFollows, "history": connFollows, "history clear": connFollows, "history mark": connFollows, "health": connFollows, "health fix": connFollows,
 	"providers up": connFollows, "providers ls": connFollows, "logs": connFollows, "accounts": connFollows, "api": connFollows, "web": connFollows,
 	"config info": connFollows, "config get": connFollows, "config set": connFollows, "config history": connFollows, "config undo": connFollows,
@@ -511,7 +511,6 @@ var serverRefuses = map[string]string{
 	"notify webhook": "a webhook is a secret and secrets aren't sent over HTTP: set it on the server's machine",
 	"providers add":  "it installs code on the server's machine, that's a terminal's job there",
 	"providers rm":   "it removes code from the server's machine, that's a terminal's job there",
-	"library ids":    "a one-off command, not in the API: run it on the server's machine",
 }
 
 // requestFlags are the flags of server settings a command sends with its request on a

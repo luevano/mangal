@@ -419,6 +419,19 @@ func (a *API) GetLibraryUpgrade(ctx context.Context, request apiv1.GetLibraryUpg
 	return apiv1.GetLibraryUpgrade200JSONResponse(plan), nil
 }
 
+// GetLibraryIDs implements apiv1.StrictServerInterface.
+func (a *API) GetLibraryIDs(ctx context.Context, request apiv1.GetLibraryIDsRequestObject) (apiv1.GetLibraryIDsResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := c.Library.IDLookup(ctx, deref(request.Params.Manga), deref(request.Params.Provider))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.GetLibraryIDs200JSONResponse(plan), nil
+}
+
 // GetLibraryMangaUpgrade implements apiv1.StrictServerInterface.
 func (a *API) GetLibraryMangaUpgrade(ctx context.Context, request apiv1.GetLibraryMangaUpgradeRequestObject) (apiv1.GetLibraryMangaUpgradeResponseObject, error) {
 	c, err := a.services(ctx)

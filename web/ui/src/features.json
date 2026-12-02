@@ -221,7 +221,14 @@
     },
     {
       "name": "chapter manga id lookup",
-      "not_applicable": "a one-off command, the CLI is enough"
+      "web": [
+        "upgrade",
+        "health"
+      ],
+      "api": [
+        "getLibraryIDs",
+        "lookupLibraryIDs"
+      ]
     },
     {
       "name": "source urls",

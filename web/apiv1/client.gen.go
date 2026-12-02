@@ -577,6 +577,31 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/forget (the `ForgetLibraryMangas` operationId).
 	ForgetLibraryMangas(ctx context.Context, params *ForgetLibraryMangasParams, body ForgetLibraryMangasJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetLibraryIDs The chapters without a provider manga id whose manga has no source on their provider
+	//
+	// By provider, the chapters an id lookup is for (upgrade's "no source id"; mangal library ids): their sites can tell each chapter's manga by its URL.
+	//
+	// Corresponds with GET /v1/library/ids (the `GetLibraryIDs` operationId).
+	GetLibraryIDs(ctx context.Context, params *GetLibraryIDsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupLibraryIDsWithBody Look up the provider manga of the chapters without one
+	//
+	// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/ids (the `LookupLibraryIDs` operationId).
+	LookupLibraryIDsWithBody(ctx context.Context, params *LookupLibraryIDsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LookupLibraryIDs Look up the provider manga of the chapters without one
+	//
+	// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/ids (the `LookupLibraryIDs` operationId).
+	LookupLibraryIDs(ctx context.Context, params *LookupLibraryIDsParams, body LookupLibraryIDsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// LinkLibraryMangaWithBody Set a library manga's metadata links
 	//
 	// Takes any type of body and a specified content type.
@@ -2601,6 +2626,61 @@ func (c *Client) ForgetLibraryMangasWithBody(ctx context.Context, params *Forget
 // Corresponds with POST /v1/library/forget (the `ForgetLibraryMangas` operationId).
 func (c *Client) ForgetLibraryMangas(ctx context.Context, params *ForgetLibraryMangasParams, body ForgetLibraryMangasJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewForgetLibraryMangasRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLibraryIDs The chapters without a provider manga id whose manga has no source on their provider
+//
+// By provider, the chapters an id lookup is for (upgrade's "no source id"; mangal library ids): their sites can tell each chapter's manga by its URL.
+//
+// Corresponds with GET /v1/library/ids (the `GetLibraryIDs` operationId).
+func (c *Client) GetLibraryIDs(ctx context.Context, params *GetLibraryIDsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLibraryIDsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupLibraryIDsWithBody Look up the provider manga of the chapters without one
+//
+// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/ids (the `LookupLibraryIDs` operationId).
+func (c *Client) LookupLibraryIDsWithBody(ctx context.Context, params *LookupLibraryIDsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupLibraryIDsRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LookupLibraryIDs Look up the provider manga of the chapters without one
+//
+// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/ids (the `LookupLibraryIDs` operationId).
+func (c *Client) LookupLibraryIDs(ctx context.Context, params *LookupLibraryIDsParams, body LookupLibraryIDsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLookupLibraryIDsRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6930,6 +7010,139 @@ func NewForgetLibraryMangasRequestWithBody(server string, params *ForgetLibraryM
 	}
 
 	operationPath := fmt.Sprintf("/v1/library/forget")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetLibraryIDsRequest constructs an http.Request for the GetLibraryIDs method
+func NewGetLibraryIDsRequest(server string, params *GetLibraryIDsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/ids")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Manga != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "manga", *params.Manga, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Provider != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "provider", *params.Provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewLookupLibraryIDsRequest calls the generic LookupLibraryIDs builder with application/json body
+func NewLookupLibraryIDsRequest(server string, params *LookupLibraryIDsParams, body LookupLibraryIDsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLookupLibraryIDsRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewLookupLibraryIDsRequestWithBody constructs an http.Request for the LookupLibraryIDs method, with any body, and a specified content type
+func NewLookupLibraryIDsRequestWithBody(server string, params *LookupLibraryIDsParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/ids")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -12175,6 +12388,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/forget (the `ForgetLibraryMangas` operationId).
 	ForgetLibraryMangasWithResponse(ctx context.Context, params *ForgetLibraryMangasParams, body ForgetLibraryMangasJSONRequestBody, reqEditors ...RequestEditorFn) (*ForgetLibraryMangasResponse, error)
 
+	// GetLibraryIDsWithResponse The chapters without a provider manga id whose manga has no source on their provider
+	//
+	// By provider, the chapters an id lookup is for (upgrade's "no source id"; mangal library ids): their sites can tell each chapter's manga by its URL.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/ids (the `GetLibraryIDs` operationId).
+	GetLibraryIDsWithResponse(ctx context.Context, params *GetLibraryIDsParams, reqEditors ...RequestEditorFn) (*GetLibraryIDsResponse, error)
+
+	// LookupLibraryIDsWithBodyWithResponse Look up the provider manga of the chapters without one
+	//
+	// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/ids (the `LookupLibraryIDs` operationId).
+	LookupLibraryIDsWithBodyWithResponse(ctx context.Context, params *LookupLibraryIDsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupLibraryIDsResponse, error)
+
+	// LookupLibraryIDsWithResponse Look up the provider manga of the chapters without one
+	//
+	// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/ids (the `LookupLibraryIDs` operationId).
+	LookupLibraryIDsWithResponse(ctx context.Context, params *LookupLibraryIDsParams, body LookupLibraryIDsJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupLibraryIDsResponse, error)
+
 	// LinkLibraryMangaWithBodyWithResponse Set a library manga's metadata links
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -15429,6 +15669,102 @@ func (r ForgetLibraryMangasResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ForgetLibraryMangasResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetLibraryIDsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IDLookupPlan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLibraryIDsResponse) GetJSON200() *IDLookupPlan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetLibraryIDsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLibraryIDsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLibraryIDsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLibraryIDsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLibraryIDsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LookupLibraryIDsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LookupLibraryIDsResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r LookupLibraryIDsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r LookupLibraryIDsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LookupLibraryIDsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LookupLibraryIDsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LookupLibraryIDsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -20655,6 +20991,51 @@ func (c *ClientWithResponses) ForgetLibraryMangasWithResponse(ctx context.Contex
 	return ParseForgetLibraryMangasResponse(rsp)
 }
 
+// GetLibraryIDsWithResponse The chapters without a provider manga id whose manga has no source on their provider
+//
+// By provider, the chapters an id lookup is for (upgrade's "no source id"; mangal library ids): their sites can tell each chapter's manga by its URL.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/ids (the `GetLibraryIDs` operationId).
+func (c *ClientWithResponses) GetLibraryIDsWithResponse(ctx context.Context, params *GetLibraryIDsParams, reqEditors ...RequestEditorFn) (*GetLibraryIDsResponse, error) {
+	rsp, err := c.GetLibraryIDs(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLibraryIDsResponse(rsp)
+}
+
+// LookupLibraryIDsWithBodyWithResponse Look up the provider manga of the chapters without one
+//
+// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/ids (the `LookupLibraryIDs` operationId).
+func (c *ClientWithResponses) LookupLibraryIDsWithBodyWithResponse(ctx context.Context, params *LookupLibraryIDsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LookupLibraryIDsResponse, error) {
+	rsp, err := c.LookupLibraryIDsWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupLibraryIDsResponse(rsp)
+}
+
+// LookupLibraryIDsWithResponse Look up the provider manga of the chapters without one
+//
+// Asks each chapter's site which manga it belongs to now, by the chapter's URL, and records that id (mangal library ids --apply); only the database changes, undo restores its snapshot. A site that can't tell is skipped, a site's error stops its lookups.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/ids (the `LookupLibraryIDs` operationId).
+func (c *ClientWithResponses) LookupLibraryIDsWithResponse(ctx context.Context, params *LookupLibraryIDsParams, body LookupLibraryIDsJSONRequestBody, reqEditors ...RequestEditorFn) (*LookupLibraryIDsResponse, error) {
+	rsp, err := c.LookupLibraryIDs(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLookupLibraryIDsResponse(rsp)
+}
+
 // LinkLibraryMangaWithBodyWithResponse Set a library manga's metadata links
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -23938,6 +24319,72 @@ func ParseForgetLibraryMangasResponse(rsp *http.Response) (*ForgetLibraryMangasR
 	}
 
 	response := &ForgetLibraryMangasResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetLibraryIDsResponse parses an HTTP response from a GetLibraryIDsWithResponse call
+func ParseGetLibraryIDsResponse(rsp *http.Response) (*GetLibraryIDsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLibraryIDsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IDLookupPlan
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLookupLibraryIDsResponse parses an HTTP response from a LookupLibraryIDsWithResponse call
+func ParseLookupLibraryIDsResponse(rsp *http.Response) (*LookupLibraryIDsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LookupLibraryIDsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

@@ -183,6 +183,18 @@ func (s *state) askEmptyTrash(msg trashCheckedMsg) tea.Cmd {
 	return nil
 }
 
+// idsPlannedMsg is the id lookup planned (L12), to confirm.
+type idsPlannedMsg struct{ plan core.Plan }
+
+// askIDs asks to look up the manga ids of the chapters without a source.
+func (s *state) askIDs(plan core.Plan) tea.Cmd {
+	if plan.Nothing {
+		return base.Notify("No chapters to look up")
+	}
+	s.Confirm.Ask("Look up", tuilibrary.IDsQuestion(plan), s.View(), libChange("Looking up the manga ids", tuilibrary.ApplyIDs(plan)))
+	return nil
+}
+
 // askPlanned asks to apply the planned fix (the renames, the backup links).
 func (s *state) askPlanned(msg fixPlannedMsg) tea.Cmd {
 	if msg.res.Nothing {

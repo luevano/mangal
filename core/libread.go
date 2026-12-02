@@ -53,6 +53,10 @@ type Library interface {
 	// chapters or a manga, else a summary (library.UpgradePlan.Summary). UpgradeReq
 	// applies it.
 	Upgrade(ctx context.Context, manga int64, chapters bool) (library.UpgradePlan, error)
+	// IDLookup is, by provider, the chapters of a library manga (0: of every one) an id
+	// lookup is for, only the providers' when given (library.IDLookupPlan.Summary).
+	// IDLookupReq looks them up.
+	IDLookup(ctx context.Context, manga int64, providers []string) (library.IDLookupPlan, error)
 	CheckIDs(ctx context.Context) ([]library.IDCheck, error)
 	// SourceURL is the web page of the library manga's source: the recorded one, else
 	// (or with refresh) looked up on its provider and recorded.
@@ -240,6 +244,11 @@ func (l *localLibrary) Upgrade(_ context.Context, manga int64, chapters bool) (l
 		return plan, err
 	}
 	return plan.Summary(), nil
+}
+
+func (l *localLibrary) IDLookup(_ context.Context, manga int64, providers []string) (library.IDLookupPlan, error) {
+	plan, err := l.core.planIDLookup(manga, providers)
+	return plan.Summary(), err
 }
 
 // ScanManga reconciles the library manga with its folder (a missing one is looked for

@@ -39,7 +39,7 @@ func TestHints(t *testing.T) {
 		{health.Finding{Check: "L3", Subject: health.Subject{Kind: "provider", Name: "mango-mangasee"}, Fix: health.Fix{Commands: []string{"mangal migrate"}}},
 			"enter migrate"},
 		{health.Finding{Check: "L12", Subject: health.Subject{Kind: "library", Name: "library"}, Fix: health.Fix{Commands: []string{"mangal library upgrade"}}},
-			"enter upgrade"},
+			"enter upgrade · alt+e look up ids"},
 		{health.Finding{Check: "A1", Subject: health.Subject{Kind: "account", Name: "storage"}, Fix: health.Fix{}}, ""},
 		{health.Finding{Check: "L6", Subject: health.Subject{Kind: "library", Name: "trash"}, Fix: health.Fix{Action: &health.Action{Kind: health.ActionEmptyTrash}}},
 			"enter trash · x empty"},
@@ -98,6 +98,18 @@ func TestEmptyTrashListsBlockedUndos(t *testing.T) {
 	s.Update(context.Background(), trashCheckedMsg{message: "3 files in the trash", plan: core.Plan{Detail: core.EmptyTrashPlan{Files: 3, Blocked: []storage.Op{{ID: 7, Kind: "delete", Summary: "delete Berserk"}}}}})
 	view := s.Confirm.View()
 	for _, want := range []string{"3 files in the trash", "These operations can't be undone", "delete Berserk", "Delete them for good?"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("confirm misses %q:\n%s", want, view)
+		}
+	}
+}
+
+func TestLookUpIDsAsks(t *testing.T) {
+	s := newState(nil)
+	s.Resize(base.Size{Width: 120, Height: 40})
+	s.Update(context.Background(), idsPlannedMsg{plan: core.Plan{Summary: "look up the manga id of 2 chapters", Lines: []string{"mango-mangadex: 2 chapters in 1 manga"}}})
+	view := s.Confirm.View()
+	for _, want := range []string{"mango-mangadex: 2 chapters in 1 manga", "Ask the sites, look up the manga id of 2 chapters?"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("confirm misses %q:\n%s", want, view)
 		}

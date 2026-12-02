@@ -289,6 +289,19 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("export: %d mangas with chapters", n)
 	}
 
+	// the chapters without a source id by site: one site's lookup through the plan dialog
+	// (the site isn't installed: skipped, said in the result's lines)
+	if _, err := s.src.library.DB.Exec(`UPDATE downloads SET provider = 'other', manga_id = '', chapter_url = 'https://other/c/' || chapter`); err != nil {
+		t.Fatal(err)
+	}
+	page.MustReload()
+	step().MustElementR("[data-test=ids-provider]", "other")
+	step().MustElement("[data-test=ids-one]").MustClick()
+	step().MustElementR("[data-test=plan-lines]", "other: \\d+ chapters? in \\d+ mangas?")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElementR("[data-test=plan-done]", "other: skipped")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+
 	// the users page (david is an admin): add a user (a reader), make a token
 	step().MustElement("[data-test=nav-users]").MustClick()
 	step().MustElement("[data-test=users-table]")

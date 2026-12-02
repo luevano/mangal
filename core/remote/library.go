@@ -386,6 +386,14 @@ func (b remoteBindings) OfManga(ctx context.Context, id int64) ([]storage.Bindin
 	return d.Bindings, err
 }
 
+func (l remoteLibrary) IDLookup(ctx context.Context, manga int64, providers []string) (library.IDLookupPlan, error) {
+	r, err := l.c.API.GetLibraryIDsWithResponse(ctx, &apiv1.GetLibraryIDsParams{Manga: opt(manga), Provider: optList(providers)})
+	if err != nil {
+		return library.IDLookupPlan{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+}
+
 func (l remoteLibrary) Upgrade(ctx context.Context, manga int64, chapters bool) (library.UpgradePlan, error) {
 	if manga != 0 {
 		r, err := l.c.API.GetLibraryMangaUpgradeWithResponse(ctx, manga)
