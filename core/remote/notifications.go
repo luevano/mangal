@@ -13,11 +13,18 @@ import (
 type remoteNotifications struct{ c *Client }
 
 func notificationOf(n apiv1.Notification) storage.Notification {
-	return storage.Notification{ID: n.Id, At: n.At, Level: string(n.Level), Text: n.Text, Server: n.Server, Read: n.Read}
+	return storage.Notification{ID: n.Id, At: n.At, Level: string(n.Level), Category: string(n.Category), Audience: string(n.Audience), Text: n.Text, Read: n.Read}
 }
 
-func (n remoteNotifications) List(ctx context.Context, unread bool) ([]storage.Notification, error) {
-	r, err := n.c.API.ListNotificationsWithResponse(ctx, &apiv1.ListNotificationsParams{Unread: opt(unread)})
+func (n remoteNotifications) List(ctx context.Context, f storage.NotificationsFilter) ([]storage.Notification, error) {
+	params := &apiv1.ListNotificationsParams{Unread: opt(f.Unread)}
+	for _, c := range f.Categories {
+		params.Category = appendOpt(params.Category, apiv1.NotificationCategory(c))
+	}
+	for _, a := range f.Audiences {
+		params.Audience = appendOpt(params.Audience, apiv1.NotificationAudience(a))
+	}
+	r, err := n.c.API.ListNotificationsWithResponse(ctx, params)
 	if err != nil {
 		return nil, fmt.Errorf("mangal serve: %w", err)
 	}
@@ -25,8 +32,8 @@ func (n remoteNotifications) List(ctx context.Context, unread bool) ([]storage.N
 	if err != nil {
 		return nil, err
 	}
-	out := make([]storage.Notification, len(list))
-	for i, x := range list {
+	out := make([]storage.Notification, len(list.Notifications))
+	for i, x := range list.Notifications {
 		out[i] = notificationOf(x)
 	}
 	return out, nil
@@ -57,4 +64,12 @@ func (n remoteNotifications) Clear(ctx context.Context, pick core.NotificationsP
 	}
 	out, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
 	return out.Count, err
+}
+
+func appendOpt[T any](list *[]T, v T) *[]T {
+	if list == nil {
+		list = &[]T{}
+	}
+	*list = append(*list, v)
+	return list
 }

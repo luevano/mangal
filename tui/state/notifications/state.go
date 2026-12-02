@@ -25,7 +25,11 @@ const when = "2006-01-02 15:04:05"
 
 type item struct{ n storage.Notification }
 
-func (i *item) FilterValue() string { return i.n.Text }
+// FilterValue has the category and the audience too: / filters by them ("health",
+// "managers", "yours").
+func (i *item) FilterValue() string {
+	return i.n.Text + " " + i.n.Category + " " + i.n.Audience
+}
 
 func (i *item) Title() string {
 	text, _, _ := strings.Cut(sanitize.Text(i.n.Text), "\n")
@@ -40,10 +44,11 @@ func (i *item) Description() string {
 	if i.n.Read {
 		read = "read"
 	}
-	if i.n.Server {
-		read = "server · " + read
+	from := i.n.Audience
+	if from != storage.AudienceYours {
+		from = "server, for " + from
 	}
-	return fmt.Sprintf("%s · %s · %s", i.n.At.Format(when), i.n.Level, read)
+	return fmt.Sprintf("%s · %s · %s · %s · %s", i.n.At.Format(when), i.n.Level, i.n.Category, from, read)
 }
 
 type state struct {
@@ -81,7 +86,7 @@ func (s *state) keyMap() help.KeyMap {
 func (s *state) Key() string       { return "notifications" }
 func (s *state) Title() base.Title { return base.Title{Text: "Notifications"} }
 func (s *state) Subtitle() string {
-	return fmt.Sprintf("the last %d: your actions' results and the server's; • is unread", storage.NotificationsKept)
+	return fmt.Sprintf("the last %d: your actions' results and the server's; • is unread, / filters by text, category or audience", storage.NotificationsKept)
 }
 
 func (s *state) Init(ctx context.Context) tea.Cmd { return s.reload(ctx) }
@@ -100,7 +105,7 @@ func (s *state) reload(ctx context.Context) tea.Cmd {
 		if err != nil {
 			return nil, err
 		}
-		list, err := n.List(ctx, false)
+		list, err := n.List(ctx, storage.NotificationsFilter{})
 		if err != nil {
 			return nil, err
 		}

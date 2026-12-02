@@ -41,9 +41,9 @@ func TestUserNotifications(t *testing.T) {
 	}
 	list := func(who string) []apiv1.Notification {
 		t.Helper()
-		var out []apiv1.Notification
+		var out apiv1.NotificationList
 		call(who, "GET", "/api/v1/notifications", "", &out)
-		return out
+		return out.Notifications
 	}
 
 	// m's scan (no library folder here: it fails) is m's notification
@@ -54,7 +54,7 @@ func TestUserNotifications(t *testing.T) {
 	for deadline := time.Now().Add(5 * time.Second); len(mine) == 0 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		mine = list(mgr)
 	}
-	if len(mine) != 1 || mine[0].Level != apiv1.NotificationLevelError || mine[0].Server || mine[0].Read {
+	if len(mine) != 1 || mine[0].Level != apiv1.NotificationLevelError || mine[0].Audience != apiv1.Yours || mine[0].Category != apiv1.NotificationCategoryJob || mine[0].Read {
 		t.Fatalf("m's %+v", mine)
 	}
 	if got := list(a); len(got) != 0 {
@@ -75,10 +75,25 @@ func TestUserNotifications(t *testing.T) {
 	if rec := do(h, "POST", "/api/v1/notifications/clear", `{}`, "192.0.2.1:1", mgr, nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("an empty pick: %d", rec.Code)
 	}
+	// the filters and the limit
+	for _, f := range []struct {
+		query string
+		total int
+	}{{"category=job&audience=yours", 1}, {"category=health&category=watch", 0}, {"audience=managers", 0}, {"limit=0", 1}} {
+		var got apiv1.NotificationList
+		call(mgr, "GET", "/api/v1/notifications?"+f.query, "", &got)
+		if got.Total != f.total || len(got.Notifications) != f.total {
+			t.Errorf("%s: %+v", f.query, got)
+		}
+	}
+	if rec := do(h, "GET", "/api/v1/notifications?category=nope", "", "192.0.2.1:1", mgr, nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("a made-up category: %d", rec.Code)
+	}
 	call(mgr, "POST", "/api/v1/notifications/mark", `{"all":true,"read":true}`, &count)
-	call(mgr, "GET", "/api/v1/notifications?unread=true", "", &mine)
-	if count.Count != 1 || len(mine) != 0 {
-		t.Errorf("marked %d, unread left %+v", count.Count, mine)
+	var unread apiv1.NotificationList
+	call(mgr, "GET", "/api/v1/notifications?unread=true", "", &unread)
+	if count.Count != 1 || unread.Total != 0 {
+		t.Errorf("marked %d, unread left %+v", count.Count, unread)
 	}
 	call(mgr, "POST", "/api/v1/notifications/clear", `{"all":true}`, &count)
 	if count.Count != 1 || len(list(mgr)) != 0 {

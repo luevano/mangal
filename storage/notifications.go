@@ -19,19 +19,48 @@ const (
 	LevelError   = "error"
 )
 
+// What a notification is about.
+const (
+	CategoryChange   = "change"
+	CategoryJob      = "job"
+	CategoryDownload = "download"
+	CategoryWatch    = "watch"
+	CategoryHealth   = "health"
+)
+
+// NotificationCategories are every category.
+var NotificationCategories = []string{CategoryChange, CategoryJob, CategoryDownload, CategoryWatch, CategoryHealth}
+
+// Whom a notification was addressed to: the user alone (their own work's result), or each
+// user of a group a copy (the server's).
+const (
+	AudienceYours    = "yours"
+	AudienceEveryone = "everyone"
+	AudienceManagers = "managers"
+	AudienceAdmins   = "admins"
+)
+
+// NotificationAudiences are every audience.
+var NotificationAudiences = []string{AudienceYours, AudienceEveryone, AudienceManagers, AudienceAdmins}
+
 // notificationsTable: a user's notifications, theirs to read and clear: the results of
-// what they did, and (server) what the server did or found (a watch's new chapters, its
-// jobs), a copy each.
+// what they did, and what the server did or found (a watch's new chapters, its jobs, the
+// health errors), a copy each; health_notified are the health errors told already.
 const notificationsTable = `CREATE TABLE notifications (
-	id     INTEGER PRIMARY KEY,
-	user   TEXT NOT NULL,
-	at     INTEGER NOT NULL,
-	level  TEXT NOT NULL,
-	text   TEXT NOT NULL,
-	server INTEGER NOT NULL DEFAULT 0,
-	read   INTEGER NOT NULL DEFAULT 0
+	id       INTEGER PRIMARY KEY,
+	user     TEXT NOT NULL,
+	at       INTEGER NOT NULL,
+	level    TEXT NOT NULL,
+	category TEXT NOT NULL,
+	audience TEXT NOT NULL,
+	text     TEXT NOT NULL,
+	read     INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX notifications_user ON notifications (user, id);
+CREATE TABLE health_notified (
+	key     TEXT PRIMARY KEY,
+	network INTEGER NOT NULL
+);
 INSERT INTO revisions (topic) VALUES ('notifications');
 CREATE TRIGGER rev_notifications_insert AFTER INSERT ON notifications BEGIN UPDATE revisions SET rev = rev + 1 WHERE topic = 'notifications'; END;
 CREATE TRIGGER rev_notifications_update AFTER UPDATE ON notifications BEGIN UPDATE revisions SET rev = rev + 1 WHERE topic = 'notifications'; END;
@@ -39,13 +68,22 @@ CREATE TRIGGER rev_notifications_delete AFTER DELETE ON notifications BEGIN UPDA
 
 // Notification is something the user was told.
 type Notification struct {
-	ID    int64
-	At    time.Time
-	Level string
-	Text  string
-	// Server is the server's (what it did or found), not a result of the user's own work.
-	Server bool
-	Read   bool
+	ID       int64
+	At       time.Time
+	Level    string
+	Category string
+	// Audience is whom it was for: AudienceYours, else a group (the server's).
+	Audience string
+	Text     string
+	Read     bool
+}
+
+// NotificationsFilter picks notifications: only the unread ones, only these categories
+// and audiences (any when empty).
+type NotificationsFilter struct {
+	Unread     bool
+	Categories []string
+	Audiences  []string
 }
 
 // Notifications are a user's notifications (each user of mangal serve has their own).
@@ -56,8 +94,8 @@ type Notifications struct {
 
 // Add keeps a notification of the user's own work, unread, dropping the oldest past
 // NotificationsKept.
-func (n Notifications) Add(level, text string, at time.Time) (Notification, error) {
-	out := Notification{At: at, Level: level, Text: text}
+func (n Notifications) Add(category, level, text string, at time.Time) (Notification, error) {
+	out := Notification{At: at, Level: level, Category: category, Audience: AudienceYours, Text: text}
 	err := n.DB.InTx(func(tx *sql.Tx) error {
 		var err error
 		out.ID, err = addNotification(tx, n.User, out)
@@ -69,9 +107,16 @@ func (n Notifications) Add(level, text string, at time.Time) (Notification, erro
 	return out, nil
 }
 
-// NotifyUsers keeps a server notification for every user with the permission (read is
-// everyone's, manage the managers' and admins').
-func NotifyUsers(db *DB, perm, level, text string, at time.Time) error {
+// audiencePerm is the permission of the audience's users (admin has every one).
+var audiencePerm = map[string]string{AudienceEveryone: "read", AudienceManagers: "manage", AudienceAdmins: "admin"}
+
+// NotifyUsers keeps a notification for every user of the audience (AudienceEveryone,
+// AudienceManagers: manage or admin, AudienceAdmins), a copy each.
+func NotifyUsers(db *DB, audience, category, level, text string, at time.Time) error {
+	perm, ok := audiencePerm[audience]
+	if !ok {
+		return fmt.Errorf("notify %q: not a group", audience)
+	}
 	err := db.InTx(func(tx *sql.Tx) error {
 		users, err := queryAll(tx, func(rows *sql.Rows) (string, error) {
 			var name string
@@ -81,21 +126,22 @@ func NotifyUsers(db *DB, perm, level, text string, at time.Time) error {
 			return err
 		}
 		for _, user := range users {
-			if _, err := addNotification(tx, user, Notification{At: at, Level: level, Text: text, Server: true}); err != nil {
+			if _, err := addNotification(tx, user, Notification{At: at, Level: level, Category: category, Audience: audience, Text: text}); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("notify the users with %s: %w", perm, err)
+		return fmt.Errorf("notify the %s: %w", audience, err)
 	}
 	return nil
 }
 
 // addNotification adds n for the user, dropping their oldest past NotificationsKept.
 func addNotification(tx *sql.Tx, user string, n Notification) (int64, error) {
-	res, err := tx.Exec(`INSERT INTO notifications (user, at, level, text, server) VALUES (?, ?, ?, ?, ?)`, user, n.At.UnixMilli(), n.Level, n.Text, n.Server)
+	res, err := tx.Exec(`INSERT INTO notifications (user, at, level, category, audience, text) VALUES (?, ?, ?, ?, ?, ?)`,
+		user, n.At.UnixMilli(), n.Level, n.Category, n.Audience, n.Text)
 	if err != nil {
 		return 0, err
 	}
@@ -108,19 +154,27 @@ func addNotification(tx *sql.Tx, user string, n Notification) (int64, error) {
 	return id, err
 }
 
-// List is the notifications, newest first: only the unread ones with unread.
-func (n Notifications) List(unread bool) ([]Notification, error) {
-	query := `SELECT id, at, level, text, server, read FROM notifications WHERE user = ?`
-	if unread {
+// List is the notifications the filter picks, newest first.
+func (n Notifications) List(f NotificationsFilter) ([]Notification, error) {
+	query, args := `SELECT id, at, level, category, audience, text, read FROM notifications WHERE user = ?`, []any{n.User}
+	if f.Unread {
 		query += ` AND NOT read`
+	}
+	for col, values := range map[string][]string{"category": f.Categories, "audience": f.Audiences} {
+		if len(values) != 0 {
+			query += ` AND ` + col + ` IN (NULL` + strings.Repeat(`, ?`, len(values)) + `)`
+			for _, v := range values {
+				args = append(args, v)
+			}
+		}
 	}
 	list, err := queryAll(n.DB, func(rows *sql.Rows) (Notification, error) {
 		var x Notification
 		var at int64
-		err := rows.Scan(&x.ID, &at, &x.Level, &x.Text, &x.Server, &x.Read)
+		err := rows.Scan(&x.ID, &at, &x.Level, &x.Category, &x.Audience, &x.Text, &x.Read)
 		x.At = time.UnixMilli(at)
 		return x, err
-	}, query+` ORDER BY id DESC`, n.User)
+	}, query+` ORDER BY id DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the notifications: %w", err)
 	}
@@ -169,4 +223,52 @@ func (n Notifications) which(ids []int64) (string, []any) {
 		args = append(args, id)
 	}
 	return `user = ? AND id IN (NULL` + strings.Repeat(`, ?`, len(ids)) + `)`, args
+}
+
+// HealthNotified are the health errors told already (by finding key), so a finding is told
+// once while it lasts.
+type HealthNotified struct{ DB *DB }
+
+// Update records the errors found (key: network check) and forgets the told ones that
+// are gone among forgettable (told ones of the checks that ran); it's the found ones not
+// told before.
+func (h HealthNotified) Update(found map[string]bool, forgettable func(key string, network bool) bool) ([]string, error) {
+	var fresh []string
+	err := h.DB.InTx(func(tx *sql.Tx) error {
+		fresh = nil
+		type told struct {
+			key     string
+			network bool
+		}
+		list, err := queryAll(tx, func(rows *sql.Rows) (told, error) {
+			var t told
+			return t, rows.Scan(&t.key, &t.network)
+		}, `SELECT key, network FROM health_notified`)
+		if err != nil {
+			return err
+		}
+		known := map[string]bool{}
+		for _, t := range list {
+			known[t.key] = true
+			if _, still := found[t.key]; !still && forgettable(t.key, t.network) {
+				if _, err := tx.Exec(`DELETE FROM health_notified WHERE key = ?`, t.key); err != nil {
+					return err
+				}
+			}
+		}
+		for key, network := range found {
+			if known[key] {
+				continue
+			}
+			if _, err := tx.Exec(`INSERT INTO health_notified (key, network) VALUES (?, ?)`, key, network); err != nil {
+				return err
+			}
+			fresh = append(fresh, key)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("health errors told: %w", err)
+	}
+	return fresh, nil
 }

@@ -7,12 +7,13 @@ import (
 	"time"
 
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/storage"
 )
 
 func texts(t *testing.T, c *Core, user string) []string {
 	t.Helper()
-	list, err := c.notifications(user).List(false)
+	list, err := c.notifications(user).List(storage.NotificationsFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,8 +90,9 @@ func TestNotifyJobs(t *testing.T) {
 	if got := texts(t, c, "boss"); len(got) != 2 || got[0] != "error Network health check: drive not mounted" {
 		t.Errorf("boss's %q", got)
 	}
-	if list, _ := c.notifications("boss").List(false); !list[0].Server || list[1].Server {
-		t.Errorf("server tags %+v", list)
+	if list, _ := c.notifications("boss").List(storage.NotificationsFilter{}); list[0].Audience != storage.AudienceManagers || list[0].Category != storage.CategoryHealth ||
+		list[1].Audience != storage.AudienceYours || list[1].Category != storage.CategoryJob {
+		t.Errorf("audiences %+v", list)
 	}
 	if got := texts(t, c, "reader"); len(got) != 1 {
 		t.Errorf("reader got the server's: %q", got)
@@ -101,12 +103,12 @@ func TestNotifyJobs(t *testing.T) {
 func TestNotificationsOwn(t *testing.T) {
 	c, _ := testCore(t)
 	ana, bob := WithHistoryUser(context.Background(), "ana"), WithHistoryUser(context.Background(), "bob")
-	added, err := c.notifications("ana").Add(storage.LevelError, "Downloaded nothing", time.Now())
+	added, err := c.notifications("ana").Add(storage.CategoryDownload, storage.LevelError, "Downloaded nothing", time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	n := c.Notifications
-	if list, _ := n.List(bob, false); len(list) != 0 {
+	if list, _ := n.List(bob, storage.NotificationsFilter{}); len(list) != 0 {
 		t.Errorf("bob sees ana's: %+v", list)
 	}
 	if _, err := n.Clear(ana, NotificationsPick{}); !errors.Is(err, ErrInvalid) {
@@ -123,5 +125,45 @@ func TestNotificationsOwn(t *testing.T) {
 	}
 	if u, _ := n.Unread(ana); u != 0 {
 		t.Errorf("unread %d", u)
+	}
+}
+
+// a health error is the managers' (the global checks' the admins') the first time it's
+// found; warnings and a reader get none
+func TestNotifyHealth(t *testing.T) {
+	c, _ := testCore(t)
+	for _, u := range []storage.User{{Name: "boss", Perms: Scopes}, {Name: "manager", Perms: []string{ScopeRead, ScopeManage}}, {Name: "reader", Perms: []string{ScopeRead, ScopeProgress}}} {
+		if err := c.env.Storage.Users().Add(u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w1 := health.Finding{Check: "W1", Category: health.Watches, Severity: health.Error, Key: "W1/watch/1", Message: "Berserk's provider is gone"}
+	a1 := health.Finding{Check: "A1", Category: health.Global, Severity: health.Error, Key: "A1/global", Message: "the AniList login expired"}
+	warn := health.Finding{Check: "G1", Category: health.Gaps, Severity: health.Warning, Key: "G1/manga/2", Message: "a gap"}
+	run := func(opts health.Options, findings ...health.Finding) {
+		c.notifyHealth(opts, health.Report{Findings: findings})
+	}
+	run(health.Options{}, w1, a1, warn)
+	run(health.Options{}, w1, a1, warn)
+	// a run of other checks forgets nothing
+	run(health.Options{Only: []string{"gaps"}}, warn)
+	run(health.Options{}, w1, a1)
+	if got := texts(t, c, "manager"); len(got) != 1 || got[0] != "error W1: Berserk's provider is gone" {
+		t.Errorf("manager's %q", got)
+	}
+	if got := texts(t, c, "boss"); len(got) != 2 {
+		t.Errorf("boss's %q", got)
+	}
+	if got := texts(t, c, "reader"); len(got) != 0 {
+		t.Errorf("reader's %q", got)
+	}
+	// gone in a full run, then back: told again
+	run(health.Options{}, a1)
+	run(health.Options{}, w1, a1)
+	if got := texts(t, c, "manager"); len(got) != 2 {
+		t.Errorf("manager's after W1 came back %q", got)
+	}
+	if list, _ := c.notifications("boss").List(storage.NotificationsFilter{Audiences: []string{storage.AudienceAdmins}}); len(list) != 1 || list[0].Category != storage.CategoryHealth {
+		t.Errorf("boss's admin ones %+v", list)
 	}
 }

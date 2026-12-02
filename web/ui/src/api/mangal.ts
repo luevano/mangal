@@ -1928,10 +1928,12 @@ export interface paths {
         };
         /**
          * Your notifications, newest first (each user has their own, the last 500)
-         * @description The server keeps them: the results of what you did (a change applied or failed, a
-         *     job you started), and its own (server true): a watch's new chapters for everyone,
-         *     its own jobs' failures and findings for the managers. The notifications topic of
-         *     the events says when they changed.
+         * @description The server keeps them: the results of what you did (audience yours: a change applied
+         *     or failed, a job you started), and its own, a copy for each user of the audience: a
+         *     watch's new chapters for everyone, a failed check, its own jobs' failures and
+         *     findings and a health error (the first time it's found) for the managers, the
+         *     global health checks' for the admins. The notifications topic of the events says
+         *     when they changed.
          */
         get: operations["listNotifications"];
         put?: never;
@@ -3475,9 +3477,24 @@ export interface components {
             at: string;
             level: components["schemas"]["NotificationLevel"];
             text: string;
-            /** @description the server's (what it did or found), not a result of your own work */
-            server: boolean;
+            category: components["schemas"]["NotificationCategory"];
+            audience: components["schemas"]["NotificationAudience"];
             read: boolean;
+        };
+        /**
+         * @description what it's about
+         * @enum {string}
+         */
+        NotificationCategory: "change" | "job" | "download" | "watch" | "health";
+        /**
+         * @description whom it was for, yours or the server's for a group (a copy each)
+         * @enum {string}
+         */
+        NotificationAudience: "yours" | "everyone" | "managers" | "admins";
+        NotificationList: {
+            /** @description how many the filters pick (the list stops at limit) */
+            total: number;
+            notifications: components["schemas"]["Notification"][];
         };
         /** @enum {string} */
         NotificationLevel: "info" | "success" | "warning" | "error";
@@ -6641,6 +6658,12 @@ export interface operations {
             query?: {
                 /** @description only the unread ones */
                 unread?: boolean;
+                /** @description only these categories (any when none) */
+                category?: components["schemas"]["NotificationCategory"][];
+                /** @description only these audiences (any when none) */
+                audience?: components["schemas"]["NotificationAudience"][];
+                /** @description at most this many (0 for all) */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path?: never;
@@ -6654,7 +6677,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Notification"][];
+                    "application/json": components["schemas"]["NotificationList"];
                 };
             };
             default: components["responses"]["Error"];

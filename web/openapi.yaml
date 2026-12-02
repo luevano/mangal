@@ -2456,10 +2456,12 @@ paths:
     get:
       summary: Your notifications, newest first (each user has their own, the last 500)
       description: |
-        The server keeps them: the results of what you did (a change applied or failed, a
-        job you started), and its own (server true): a watch's new chapters for everyone,
-        its own jobs' failures and findings for the managers. The notifications topic of
-        the events says when they changed.
+        The server keeps them: the results of what you did (audience yours: a change applied
+        or failed, a job you started), and its own, a copy for each user of the audience: a
+        watch's new chapters for everyone, a failed check, its own jobs' failures and
+        findings and a health error (the first time it's found) for the managers, the
+        global health checks' for the admins. The notifications topic of the events says
+        when they changed.
       operationId: listNotifications
       tags: [v1, notifications]
       x-mangal-scope: read
@@ -2469,15 +2471,28 @@ paths:
           description: only the unread ones
           schema:
             type: boolean
+        - name: category
+          in: query
+          description: only these categories (any when none)
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/NotificationCategory'
+        - name: audience
+          in: query
+          description: only these audiences (any when none)
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/NotificationAudience'
+        - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: the notifications
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Notification'
+                $ref: '#/components/schemas/NotificationList'
         default:
           $ref: '#/components/responses/Error'
   /v1/notifications/unread:
@@ -5282,7 +5297,7 @@ components:
           type: integer
     Notification:
       type: object
-      required: [id, at, level, text, server, read]
+      required: [id, at, level, category, audience, text, read]
       properties:
         id:
           type: integer
@@ -5294,11 +5309,31 @@ components:
           $ref: '#/components/schemas/NotificationLevel'
         text:
           type: string
-        server:
-          type: boolean
-          description: the server's (what it did or found), not a result of your own work
+        category:
+          $ref: '#/components/schemas/NotificationCategory'
+        audience:
+          $ref: '#/components/schemas/NotificationAudience'
         read:
           type: boolean
+    NotificationCategory:
+      type: string
+      description: what it's about
+      enum: [change, job, download, watch, health]
+    NotificationAudience:
+      type: string
+      description: whom it was for, yours or the server's for a group (a copy each)
+      enum: [yours, everyone, managers, admins]
+    NotificationList:
+      type: object
+      required: [total, notifications]
+      properties:
+        total:
+          type: integer
+          description: how many the filters pick (the list stops at limit)
+        notifications:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
     NotificationLevel:
       type: string
       enum: [info, success, warning, error]

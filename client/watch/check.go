@@ -816,19 +816,19 @@ func (s *Service) notify(ctx context.Context, r Result) {
 	}
 }
 
-// keep notifies the users (storage.NotifyUsers): new chapters everyone with read, a failed
-// check the managers.
+// keep notifies the users (storage.NotifyUsers): new chapters everyone, a failed check
+// the managers.
 func (s *Service) keep(r Result) {
 	if n := r.New(); n > 0 {
-		s.notifyUsers("read", storage.LevelSuccess, fmt.Sprintf("%s: %s", r.Title, stringutil.Quantify(n, "new chapter", "new chapters")))
+		s.notifyUsers(storage.AudienceEveryone, storage.LevelSuccess, fmt.Sprintf("%s: %s", r.Title, stringutil.Quantify(n, "new chapter", "new chapters")))
 	}
 	if r.Error != "" && r.Relink == "" {
-		s.notifyUsers("manage", storage.LevelError, fmt.Sprintf("%s: check failed: %s", r.Title, r.Error))
+		s.notifyUsers(storage.AudienceManagers, storage.LevelError, fmt.Sprintf("%s: check failed: %s", r.Title, r.Error))
 	}
 }
 
-func (s *Service) notifyUsers(perm, level, text string) {
-	if err := storage.NotifyUsers(s.Watches.DB, perm, level, text, s.now()); err != nil {
+func (s *Service) notifyUsers(audience, level, text string) {
+	if err := storage.NotifyUsers(s.Watches.DB, audience, storage.CategoryWatch, level, text, s.now()); err != nil {
 		s.warn(err)
 	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -16,8 +17,8 @@ import (
 // own jobs), the last storage.NotificationsKept. Core keeps them, the frontends only show
 // them.
 type Notifications interface {
-	// List is the notifications, newest first: only the unread ones with unread.
-	List(ctx context.Context, unread bool) ([]storage.Notification, error)
+	// List is the notifications the filter picks, newest first.
+	List(ctx context.Context, f storage.NotificationsFilter) ([]storage.Notification, error)
 	// Unread is how many are unread.
 	Unread(ctx context.Context) (int, error)
 	// Mark marks the ones picked read (or unread), and is how many changed.
@@ -66,22 +67,22 @@ func (c *Core) user(ctx context.Context) string {
 
 // notify keeps a notification of ctx's work: the request's user's, the server's own for
 // the managers (Env.Server, no login), else this machine's user's.
-func (c *Core) notify(ctx context.Context, level, text string) {
-	c.notifyUser(RequestUser(ctx), level, text)
+func (c *Core) notify(ctx context.Context, category, level, text string) {
+	c.notifyUser(RequestUser(ctx), category, level, text)
 }
 
 // notifyUser keeps a notification for user, "" for whoever runs this: the managers on a
 // server, else this machine's user.
-func (c *Core) notifyUser(user, level, text string) {
+func (c *Core) notifyUser(user, category, level, text string) {
 	var err error
 	switch {
 	case user == "" && c.env.Server:
-		err = storage.NotifyUsers(c.env.Storage.Data, ScopeManage, level, text, c.env.Now())
+		err = storage.NotifyUsers(c.env.Storage.Data, storage.AudienceManagers, category, level, text, c.env.Now())
 	default:
 		if user == "" {
 			user = c.user(context.Background())
 		}
-		_, err = c.notifications(user).Add(level, text, c.env.Now())
+		_, err = c.notifications(user).Add(category, level, text, c.env.Now())
 	}
 	if err != nil {
 		log.Warn("%s", err)
@@ -101,10 +102,10 @@ func (c *Core) notifyApplied(ctx context.Context, kind Kind, res OpResult, err e
 	}
 	switch {
 	case err == nil:
-		c.notify(ctx, storage.LevelSuccess, capitalize(text))
+		c.notify(ctx, storage.CategoryChange, storage.LevelSuccess, capitalize(text))
 	case errors.Is(err, ErrPlanChanged), errors.Is(err, ErrNothingToDo), errors.Is(err, ErrInvalid), errors.Is(err, context.Canceled):
 	default:
-		c.notify(ctx, storage.LevelError, capitalize(text)+": "+err.Error())
+		c.notify(ctx, storage.CategoryChange, storage.LevelError, capitalize(text)+": "+err.Error())
 	}
 }
 
@@ -119,8 +120,53 @@ func NotifyJobs(m *jobs.Manager, c *Core) {
 		if text == "" || own && level != storage.LevelError && len(j.Lines) == 0 {
 			return
 		}
-		c.notifyUser(j.User, level, text)
+		c.notifyUser(j.User, JobCategory(j.Kind), level, text)
 	})
+}
+
+// JobCategory is the notifications' category of a kind of job.
+func JobCategory(kind jobs.Kind) string {
+	switch kind {
+	case jobs.KindDownload:
+		return storage.CategoryDownload
+	case jobs.KindCheck:
+		return storage.CategoryWatch
+	case jobs.KindHealth:
+		return storage.CategoryHealth
+	}
+	return storage.CategoryJob
+}
+
+// notifyHealth tells the managers (admins for the global checks: settings, logins,
+// providers) the report's error findings the first time they're found; one gone from a
+// run that checked it is told again when it's back. Warnings aren't told: the health page
+// has them.
+func (c *Core) notifyHealth(opts health.Options, report health.Report) {
+	found := map[string]bool{}
+	byKey := map[string]health.Finding{}
+	for _, f := range report.Findings {
+		if f.Severity == health.Error && !f.Dismissed {
+			found[f.Key], byKey[f.Key] = f.Network, f
+		}
+	}
+	// a run of some checks only forgets nothing; an offline one keeps the network checks'
+	fresh, err := storage.HealthNotified{DB: c.env.Storage.Data}.Update(found, func(_ string, network bool) bool {
+		return len(opts.Only) == 0 && (opts.Network || !network)
+	})
+	if err != nil {
+		log.Warn("%s", err)
+		return
+	}
+	for _, key := range fresh {
+		f := byKey[key]
+		audience := storage.AudienceManagers
+		if f.Category == health.Global {
+			audience = storage.AudienceAdmins
+		}
+		if err := storage.NotifyUsers(c.env.Storage.Data, audience, storage.CategoryHealth, storage.LevelError, f.Check+": "+f.Message, c.env.Now()); err != nil {
+			log.Warn("%s", err)
+		}
+	}
 }
 
 // JobNotice is the level and text of a job that ended, "" for none.
@@ -159,8 +205,8 @@ func (n *localNotifications) of(ctx context.Context) storage.Notifications {
 	return n.core.notifications(n.core.user(ctx))
 }
 
-func (n *localNotifications) List(ctx context.Context, unread bool) ([]storage.Notification, error) {
-	return n.of(ctx).List(unread)
+func (n *localNotifications) List(ctx context.Context, f storage.NotificationsFilter) ([]storage.Notification, error) {
+	return n.of(ctx).List(f)
 }
 
 func (n *localNotifications) Unread(ctx context.Context) (int, error) {

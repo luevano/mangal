@@ -2,6 +2,7 @@ package serve
 
 import (
 	"context"
+	"strings"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
@@ -9,7 +10,8 @@ import (
 )
 
 func toAPINotification(n storage.Notification) apiv1.Notification {
-	return apiv1.Notification{Id: n.ID, At: n.At, Level: apiv1.NotificationLevel(n.Level), Text: n.Text, Server: n.Server, Read: n.Read}
+	return apiv1.Notification{Id: n.ID, At: n.At, Level: apiv1.NotificationLevel(n.Level), Category: apiv1.NotificationCategory(n.Category),
+		Audience: apiv1.NotificationAudience(n.Audience), Text: n.Text, Read: n.Read}
 }
 
 func notificationsPick(ids *[]int64, all *bool) core.NotificationsPick {
@@ -22,13 +24,28 @@ func (a *API) ListNotifications(ctx context.Context, request apiv1.ListNotificat
 	if err != nil {
 		return nil, err
 	}
-	list, err := svc.Notifications.List(ctx, deref(request.Params.Unread))
+	p := request.Params
+	f := storage.NotificationsFilter{Unread: deref(p.Unread)}
+	for _, c := range deref(p.Category) {
+		if !c.Valid() {
+			return nil, badRequest("category %q: one of %s", c, strings.Join(storage.NotificationCategories, ", "))
+		}
+		f.Categories = append(f.Categories, string(c))
+	}
+	for _, au := range deref(p.Audience) {
+		if !au.Valid() {
+			return nil, badRequest("audience %q: one of %s", au, strings.Join(storage.NotificationAudiences, ", "))
+		}
+		f.Audiences = append(f.Audiences, string(au))
+	}
+	list, err := svc.Notifications.List(ctx, f)
 	if err != nil {
 		return nil, err
 	}
-	out := make(apiv1.ListNotifications200JSONResponse, len(list))
-	for i, n := range list {
-		out[i] = toAPINotification(n)
+	shown := page(list, p.Limit, nil)
+	out := apiv1.ListNotifications200JSONResponse{Total: len(list), Notifications: make([]apiv1.Notification, len(shown))}
+	for i, n := range shown {
+		out.Notifications[i] = toAPINotification(n)
 	}
 	return out, nil
 }

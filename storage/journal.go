@@ -55,7 +55,7 @@ const journalOrigin = `ALTER TABLE journal ADD COLUMN origin TEXT NOT NULL DEFAU
 // or dismissed health findings made since are worth more than the old ones.
 var keptTables = []string{
 	TableTitleBindings, TableAuthTokens, TableAuthHistory, TableSearchHistory,
-	"locks", "journal", "journal_steps", "health_ignores", "serve_users", "serve_sessions", "notifications",
+	"locks", "journal", "journal_steps", "health_ignores", "serve_users", "serve_sessions", "notifications", "health_notified",
 	// counters that only go up: a restore moves them on (the triggers), never back
 	"revisions",
 }

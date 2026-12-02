@@ -193,6 +193,57 @@ func (e MeKind) Valid() bool {
 	}
 }
 
+// Defines values for NotificationAudience.
+const (
+	Admins   NotificationAudience = "admins"
+	Everyone NotificationAudience = "everyone"
+	Managers NotificationAudience = "managers"
+	Yours    NotificationAudience = "yours"
+)
+
+// Valid indicates whether the value is a known member of the NotificationAudience enum.
+func (e NotificationAudience) Valid() bool {
+	switch e {
+	case Admins:
+		return true
+	case Everyone:
+		return true
+	case Managers:
+		return true
+	case Yours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationCategory.
+const (
+	NotificationCategoryChange   NotificationCategory = "change"
+	NotificationCategoryDownload NotificationCategory = "download"
+	NotificationCategoryHealth   NotificationCategory = "health"
+	NotificationCategoryJob      NotificationCategory = "job"
+	NotificationCategoryWatch    NotificationCategory = "watch"
+)
+
+// Valid indicates whether the value is a known member of the NotificationCategory enum.
+func (e NotificationCategory) Valid() bool {
+	switch e {
+	case NotificationCategoryChange:
+		return true
+	case NotificationCategoryDownload:
+		return true
+	case NotificationCategoryHealth:
+		return true
+	case NotificationCategoryJob:
+		return true
+	case NotificationCategoryWatch:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotificationLevel.
 const (
 	NotificationLevelError   NotificationLevel = "error"
@@ -1559,18 +1610,35 @@ type NewUser struct {
 
 // Notification defines model for Notification.
 type Notification struct {
-	At    time.Time         `json:"at"`
-	Id    int64             `json:"id"`
-	Level NotificationLevel `json:"level"`
-	Read  bool              `json:"read"`
+	At time.Time `json:"at"`
 
-	// Server the server's (what it did or found), not a result of your own work
-	Server bool   `json:"server"`
-	Text   string `json:"text"`
+	// Audience whom it was for, yours or the server's for a group (a copy each)
+	Audience NotificationAudience `json:"audience"`
+
+	// Category what it's about
+	Category NotificationCategory `json:"category"`
+	Id       int64                `json:"id"`
+	Level    NotificationLevel    `json:"level"`
+	Read     bool                 `json:"read"`
+	Text     string               `json:"text"`
 }
+
+// NotificationAudience whom it was for, yours or the server's for a group (a copy each)
+type NotificationAudience string
+
+// NotificationCategory what it's about
+type NotificationCategory string
 
 // NotificationLevel defines model for NotificationLevel.
 type NotificationLevel string
+
+// NotificationList defines model for NotificationList.
+type NotificationList struct {
+	Notifications []Notification `json:"notifications"`
+
+	// Total how many the filters pick (the list stops at limit)
+	Total int `json:"total"`
+}
 
 // NotificationsCount defines model for NotificationsCount.
 type NotificationsCount struct {
@@ -2470,6 +2538,15 @@ type SearchMetadataParams struct {
 type ListNotificationsParams struct {
 	// Unread only the unread ones
 	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
+
+	// Category only these categories (any when none)
+	Category *[]NotificationCategory `form:"category,omitempty" json:"category,omitempty"`
+
+	// Audience only these audiences (any when none)
+	Audience *[]NotificationAudience `form:"audience,omitempty" json:"audience,omitempty"`
+
+	// Limit at most this many (0 for all)
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListOpsParams defines parameters for ListOps.

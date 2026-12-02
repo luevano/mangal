@@ -998,10 +998,12 @@ type ClientInterface interface {
 
 	// ListNotifications Your notifications, newest first (each user has their own, the last 500)
 	//
-	// The server keeps them: the results of what you did (a change applied or failed, a
-	// job you started), and its own (server true): a watch's new chapters for everyone,
-	// its own jobs' failures and findings for the managers. The notifications topic of
-	// the events says when they changed.
+	// The server keeps them: the results of what you did (audience yours: a change applied
+	// or failed, a job you started), and its own, a copy for each user of the audience: a
+	// watch's new chapters for everyone, a failed check, its own jobs' failures and
+	// findings and a health error (the first time it's found) for the managers, the
+	// global health checks' for the admins. The notifications topic of the events says
+	// when they changed.
 	//
 	// Corresponds with GET /v1/notifications (the `ListNotifications` operationId).
 	ListNotifications(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3583,10 +3585,12 @@ func (c *Client) SearchMetadata(ctx context.Context, source string, params *Sear
 
 // ListNotifications Your notifications, newest first (each user has their own, the last 500)
 //
-// The server keeps them: the results of what you did (a change applied or failed, a
-// job you started), and its own (server true): a watch's new chapters for everyone,
-// its own jobs' failures and findings for the managers. The notifications topic of
-// the events says when they changed.
+// The server keeps them: the results of what you did (audience yours: a change applied
+// or failed, a job you started), and its own, a copy for each user of the audience: a
+// watch's new chapters for everyone, a failed check, its own jobs' failures and
+// findings and a health error (the first time it's found) for the managers, the
+// global health checks' for the admins. The notifications topic of the events says
+// when they changed.
 //
 // Corresponds with GET /v1/notifications (the `ListNotifications` operationId).
 func (c *Client) ListNotifications(ctx context.Context, params *ListNotificationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9180,6 +9184,42 @@ func NewListNotificationsRequest(server string, params *ListNotificationsParams)
 
 		}
 
+		if params.Category != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "category", *params.Category, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Audience != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "audience", *params.Audience, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -12448,10 +12488,12 @@ type ClientWithResponsesInterface interface {
 
 	// ListNotificationsWithResponse Your notifications, newest first (each user has their own, the last 500)
 	//
-	// The server keeps them: the results of what you did (a change applied or failed, a
-	// job you started), and its own (server true): a watch's new chapters for everyone,
-	// its own jobs' failures and findings for the managers. The notifications topic of
-	// the events says when they changed.
+	// The server keeps them: the results of what you did (audience yours: a change applied
+	// or failed, a job you started), and its own, a copy for each user of the audience: a
+	// watch's new chapters for everyone, a failed check, its own jobs' failures and
+	// findings and a health error (the first time it's found) for the managers, the
+	// global health checks' for the admins. The notifications topic of the events says
+	// when they changed.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17205,13 +17247,13 @@ type ListNotificationsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *[]Notification
+	JSON200 *NotificationList
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListNotificationsResponse) GetJSON200() *[]Notification {
+func (r ListNotificationsResponse) GetJSON200() *NotificationList {
 	return r.JSON200
 }
 
@@ -21199,10 +21241,12 @@ func (c *ClientWithResponses) SearchMetadataWithResponse(ctx context.Context, so
 
 // ListNotificationsWithResponse Your notifications, newest first (each user has their own, the last 500)
 //
-// The server keeps them: the results of what you did (a change applied or failed, a
-// job you started), and its own (server true): a watch's new chapters for everyone,
-// its own jobs' failures and findings for the managers. The notifications topic of
-// the events says when they changed.
+// The server keeps them: the results of what you did (audience yours: a change applied
+// or failed, a job you started), and its own, a copy for each user of the audience: a
+// watch's new chapters for everyone, a failed check, its own jobs' failures and
+// findings and a health error (the first time it's found) for the managers, the
+// global health checks' for the admins. The notifications topic of the events says
+// when they changed.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -25063,7 +25107,7 @@ func ParseListNotificationsResponse(rsp *http.Response) (*ListNotificationsRespo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []Notification
+		var dest NotificationList
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

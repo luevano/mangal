@@ -60,7 +60,11 @@ func (h *localHealth) Report(ctx context.Context, opts health.Options) (health.R
 	if err != nil {
 		return health.Report{}, err
 	}
-	return checker.Run(ctx, opts)
+	report, err := checker.Run(ctx, opts)
+	if err == nil {
+		h.core.notifyHealth(opts, report)
+	}
+	return report, err
 }
 
 func (h *localHealth) Finding(ctx context.Context, key string, network bool) (health.Finding, error) {

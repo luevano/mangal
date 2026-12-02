@@ -34,7 +34,7 @@ func TestActions(t *testing.T) {
 	t.Cleanup(func() { data.Close() })
 	kept := storage.Notifications{DB: data, User: "u"}
 	for _, text := range []string{"Downloaded Berserk: 2 chapters", "Queued One Piece"} {
-		if _, err := kept.Add(storage.LevelInfo, text, time.Now()); err != nil {
+		if _, err := kept.Add(storage.CategoryDownload, storage.LevelInfo, text, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -71,7 +71,7 @@ func TestActions(t *testing.T) {
 		t.Errorf("Y: %d unread", n)
 	}
 	run(util.KeyPress("d"))
-	if list, _ := kept.List(false); len(list) != 1 || len(s.List.Items()) != 1 {
+	if list, _ := kept.List(storage.NotificationsFilter{}); len(list) != 1 || len(s.List.Items()) != 1 {
 		t.Errorf("d: %+v", list)
 	}
 	run(util.KeyPress("backspace"))
@@ -79,14 +79,17 @@ func TestActions(t *testing.T) {
 		t.Fatalf("no question:\n%s", s.Confirm.View())
 	}
 	run(util.KeyPress("y"))
-	if list, _ := kept.List(false); len(list) != 0 || len(s.List.Items()) != 0 {
+	if list, _ := kept.List(storage.NotificationsFilter{}); len(list) != 0 || len(s.List.Items()) != 0 {
 		t.Errorf("cleared: %+v", list)
 	}
 }
 
 func TestServerTag(t *testing.T) {
-	i := &item{n: storage.Notification{At: time.Unix(0, 0), Level: storage.LevelSuccess, Text: "Berserk: 2 new chapters", Server: true}}
-	if d := i.Description(); !strings.Contains(d, "success · server · unread") {
+	i := &item{n: storage.Notification{At: time.Unix(0, 0), Level: storage.LevelSuccess, Category: storage.CategoryWatch, Audience: storage.AudienceEveryone, Text: "Berserk: 2 new chapters"}}
+	if d := i.Description(); !strings.Contains(d, "success · watch · server, for everyone · unread") {
 		t.Errorf("description %q", d)
+	}
+	if !strings.Contains(i.FilterValue(), "watch") || !strings.Contains(i.FilterValue(), "everyone") {
+		t.Errorf("filter value %q", i.FilterValue())
 	}
 }

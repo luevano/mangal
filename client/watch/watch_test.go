@@ -420,8 +420,8 @@ func TestCheck(t *testing.T) {
 		t.Errorf("notified %+v / %+v", e.notifier.news, e.notifier.errs)
 	}
 	for _, user := range []string{"reader", "manager"} {
-		kept, err := storage.Notifications{DB: e.svc.Watches.DB, User: user}.List(false)
-		if err != nil || len(kept) != 1 || !kept[0].Server || kept[0].Text != r.Title+": 2 new chapters" {
+		kept, err := storage.Notifications{DB: e.svc.Watches.DB, User: user}.List(storage.NotificationsFilter{})
+		if err != nil || len(kept) != 1 || kept[0].Audience != storage.AudienceEveryone || kept[0].Category != storage.CategoryWatch || kept[0].Text != r.Title+": 2 new chapters" {
 			t.Errorf("%s's notifications %+v %v", user, kept, err)
 		}
 	}
@@ -578,7 +578,7 @@ func TestCheckFailures(t *testing.T) {
 	}
 	// the failed checks are the manager's only
 	count := func(user, level string) int {
-		kept, _ := storage.Notifications{DB: e.svc.Watches.DB, User: user}.List(false)
+		kept, _ := storage.Notifications{DB: e.svc.Watches.DB, User: user}.List(storage.NotificationsFilter{})
 		return len(slices.DeleteFunc(kept, func(n storage.Notification) bool { return n.Level != level }))
 	}
 	if count("reader", storage.LevelError) != 0 || count("manager", storage.LevelError) != 2 || count("reader", storage.LevelSuccess) != 2 {
