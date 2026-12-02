@@ -384,7 +384,8 @@ func (u Users) EnsureOne() (made bool, err error) {
 	return made, nil
 }
 
-// Rename renames the user with their reads, reader positions and tracking; their sessions end.
+// Rename renames the user with their reads, reader positions, tracking and notifications;
+// their sessions end.
 func (u Users) Rename(old, name string) error {
 	return u.DB.InTx(func(tx *sql.Tx) error {
 		var exact string
@@ -404,7 +405,7 @@ func (u Users) Rename(old, name string) error {
 		if err := updateUser(tx, exact, `name = ?, `+endSessions, name); err != nil {
 			return err
 		}
-		for _, table := range []string{"reads", "reader_positions", "tracking", "tracking_sources"} {
+		for _, table := range []string{"reads", "reader_positions", "tracking", "tracking_sources", "notifications"} {
 			if _, err := tx.Exec(`UPDATE `+table+` SET user = ? WHERE user = ?`, name, exact); err != nil {
 				return fmt.Errorf("rename user %q: %w", old, err)
 			}

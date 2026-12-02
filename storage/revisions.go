@@ -17,6 +17,8 @@ const (
 	RevJournal = "journal"
 	// RevWatches: the watches.
 	RevWatches = "watches"
+	// RevNotifications: the users' notifications.
+	RevNotifications = "notifications"
 )
 
 // revisionsTable: a counter per topic that triggers move on every change, in any process
