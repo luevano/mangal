@@ -13,6 +13,7 @@ import (
 var libraryTrackArgs = struct {
 	Progress int
 	Started  string
+	ID       string
 	Off      bool
 	Sync     bool
 	Remote   bool
@@ -26,6 +27,7 @@ func init() {
 	f := libraryTrackCmd.Flags()
 	f.IntVar(&libraryTrackArgs.Progress, "progress", 0, "The chapters read, set exactly on the tracker (default: kept; tracked anew, the read history's highest chapter or the tracker's)")
 	f.StringVar(&libraryTrackArgs.Started, "started", "", "The start date (YYYY-MM-DD), set on the tracker (default: kept; tracked anew, the tracker's; empty, the next read sets it)")
+	f.StringVar(&libraryTrackArgs.ID, "id", "", "Your own id of the manga on the tracker, used instead of the manga's (its link or binding) for your tracking; empty goes back to the manga's")
 	f.BoolVar(&libraryTrackArgs.Off, "off", false, "Stop tracking it there (nothing is sent to the tracker)")
 	f.BoolVar(&libraryTrackArgs.Sync, "sync", false, "Send the manga's tracking now, checked against the trackers; without a manga, everything pending")
 	f.BoolVar(&libraryTrackArgs.Remote, "remote", false, "List what the trackers have too (a request to each)")
@@ -37,15 +39,16 @@ func init() {
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "progress")
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "started")
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "sync")
-	libraryTrackCmd.MarkFlagsMutuallyExclusive("mark-read", "off", "sync", "progress", "started")
+	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "id")
+	libraryTrackCmd.MarkFlagsMutuallyExclusive("mark-read", "off", "sync", "progress", "started", "id")
 }
 
 var libraryTrackCmd = &cobra.Command{
 	Use:   "track (<id> | --provider <provider> --manga-id <id>) [al|kt|mal]",
 	Short: "Track a manga's reading progress on AniList, Kitsu or MyAnimeList",
 	Long: `Your reads of a library manga (id from "mangal library ls") sync only to the trackers it's
-tracked on: AniList (al), Kitsu (kt) and MyAnimeList (mal), when read.history.<tracker> is
-on. Nothing is sent for the others. With --provider and --manga-id it's that provider's
+tracked on: AniList (al), Kitsu (kt) and MyAnimeList (mal), when your read.history.<tracker>
+is on. Nothing is sent for the others. With --provider and --manga-id it's that provider's
 manga: its library manga's tracking when the library has it, else its own (read in the web
 reader, or opened before it's downloaded), which moves to the library manga once it's
 downloaded.
@@ -56,7 +59,8 @@ more each when reading in order), the first read sets the start date when there'
 --progress and --started are set exactly on the tracker, lower ones too; tracked anew
 without them, the chapters read are the read history's highest chapter (or the tracker's
 when higher) and the start date the tracker's, sent without lowering the tracker's. The
-manga needs an id there: link it ("mangal library bind") or bind its source ("mangal bind").
+manga needs an id there: link it ("mangal library bind") or bind its source ("mangal bind"),
+or give your own with --id (only your tracking uses it; the ids search: "mangal bind").
 --mark-read asks the tracker and, when it has more chapters read than the read history,
 marks every chapter up to them read here (mangal history mark).
 
@@ -66,6 +70,7 @@ your next read, when you log in, or with --sync.`,
   mangal library track 12 --remote
   mangal library track 12 al
   mangal library track 12 al --progress 40 --started 2026-01-02
+  mangal library track 12 al --id 30013
   mangal library track 12 mal --off
   mangal library track 12 --sync
   mangal library track 12 al --mark-read
@@ -95,7 +100,7 @@ your next read, when you log in, or with --sync.`,
 			return err
 		}
 		ctx := cmd.Context()
-		edits := cmd.Flags().Changed("progress") || cmd.Flags().Changed("started") || a.Off
+		edits := cmd.Flags().Changed("progress") || cmd.Flags().Changed("started") || cmd.Flags().Changed("id") || a.Off
 		if len(args) == 0 {
 			if edits {
 				return fmt.Errorf("which tracker: al, kt or mal")
@@ -145,6 +150,9 @@ your next read, when you log in, or with --sync.`,
 		if cmd.Flags().Changed("started") {
 			req.Started = &a.Started
 		}
+		if cmd.Flags().Changed("id") {
+			req.ID = &a.ID
+		}
 		t, err := c.Tracking.Set(ctx, key, tracker, req)
 		if err != nil {
 			return err
@@ -154,7 +162,7 @@ your next read, when you log in, or with --sync.`,
 		case t.Error != "":
 			cmd.PrintErrf("warning: saved, but not sent to %s (pending): %s\n", t.Name, t.Error)
 		case !t.Synced && !t.Enabled:
-			cmd.PrintErrf("note: read.history.%s is off, nothing syncs there\n", t.Tracker)
+			cmd.PrintErrf("note: your read.history.%s is off, nothing of yours syncs there\n", t.Tracker)
 		case !t.Synced && t.Account == "":
 			cmd.PrintErrf("note: not logged into %s, it's sent once you are\n", t.Name)
 		}
@@ -176,13 +184,16 @@ func trackLine(t core.Track) string {
 			fields = append(fields, "started "+t.Started)
 		}
 	case t.ID == "" && t.LibraryManga == 0:
-		fields = append(fields, "not tracked (no id: bind it first)")
+		fields = append(fields, "not tracked (no id: bind it first, or --id)")
 	case t.ID == "":
-		fields = append(fields, "not tracked (no id: link it first)")
+		fields = append(fields, "not tracked (no id: link it first, or --id)")
 	default:
 		fields = append(fields, "not tracked")
 	}
-	if t.ID != "" {
+	switch {
+	case t.OwnID != "":
+		fields = append(fields, "your id "+t.OwnID)
+	case t.ID != "":
 		fields = append(fields, "id "+t.ID)
 	}
 	if t.Pending {
@@ -193,7 +204,7 @@ func trackLine(t core.Track) string {
 	}
 	switch {
 	case !t.Enabled:
-		fields = append(fields, "off (read.history."+t.Tracker+")")
+		fields = append(fields, "off (your read.history."+t.Tracker+")")
 	case t.Account == "":
 		fields = append(fields, "not logged in")
 	default:
