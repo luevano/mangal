@@ -162,6 +162,9 @@ var (
 	// a manga by its id instead of a title (mangas, re-link/move search: a toggle;
 	// providers: open the search by id); alt: it works while typing, i is info (old)
 	KeyByID = util.Bind("search by id", "alt+i")
+
+	// the installed providers' new code (providers), as mangal providers up
+	KeyUpdateProviders = util.Bind("update providers", "u")
 )
 
 // The global keys of the screens base opens from anywhere (GlobalKeys, not Key* keys: no
@@ -196,8 +199,9 @@ var keyConcepts = map[string][]string{
 	"tab":   {"next provider", "provider", "next", "level"},
 	"n":     {"new login", "add"},
 	"e":     {"edit", "API client"},
-	// look for new chapters: on the provider (a watch), in the folders (the library)
-	"u": {"check now", "scan", "run all"},
+	// look for what's new: chapters on the provider (a watch), in the folders (the library),
+	// the providers' code
+	"u": {"check now", "scan", "run all", "update providers"},
 	// the due ones: watches, a job's missing items
 	"C": {"check due", "run missing"},
 	"L": {"library manga", "library"},
@@ -225,6 +229,7 @@ func Keys() (old, newer []key.Binding) {
 		KeyLogFiles, KeyPrevPeriod, KeyNextPeriod, KeyApplyFix, KeyNetwork, KeyDismiss, KeyShowDismissed,
 		KeyRename, KeyChapterFiles, KeyFallback, KeyReadHistory, KeySettingsHistory, KeyClearAll, KeyByID, KeyRetitle, KeyUpgrade, KeyLookUpIDs, KeyFill,
 		KeyJobs, KeyRunAll, KeyRunMissing, KeyBeUser, KeyTracking, KeyMarkRead, KeyMarkUnread, KeyMarkReadUpTo, KeyContinue,
+		KeyUpdateProviders,
 	}
 }
 

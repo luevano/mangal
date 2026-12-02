@@ -2,7 +2,10 @@ package providers
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"charm.land/bubbles/v2/help"
@@ -11,7 +14,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/path"
+	"github.com/luevano/mangal/v5/provider/install"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/state/mangas"
@@ -30,7 +36,8 @@ type state struct {
 	closeAll,
 	byID,
 	toggle,
-	mirrors key.Binding
+	mirrors,
+	update key.Binding
 }
 
 // loadedMsg is a provider's client, created now if isNew, held until release.
@@ -45,6 +52,55 @@ type loadedMsg struct {
 
 type closedMsg struct{}
 
+// updatedMsg is what a providers update did with each directory, problems the providers
+// that can't be loaded after (a server's).
+type updatedMsg struct {
+	results  []install.UpdateResult
+	problems []string
+	// loaders are the providers loaded again, nil when none was updated
+	loaders []libmangal.ProviderLoader
+}
+
+// updateProviders is mangal providers up, the server's on a remote TUI (an admin's, as the
+// API). Swapped in tests.
+var updateProviders = func(ctx context.Context, status func(string)) (updatedMsg, error) {
+	if r := base.CurrentRemote; r != nil {
+		res, err := r.Client.UpdateProviders(ctx)
+		if err != nil {
+			return updatedMsg{}, err
+		}
+		var msg updatedMsg
+		for _, p := range res.Providers {
+			u := install.UpdateResult{Dir: p.Dir, Status: p.Status}
+			if p.Error != nil {
+				u.Err = errors.New(*p.Error)
+			}
+			msg.results = append(msg.results, u)
+		}
+		if res.Problems != nil {
+			msg.problems = *res.Problems
+		}
+		return msg, nil
+	}
+	dir, err := path.Ensure(path.Providers())
+	if err != nil {
+		return updatedMsg{}, err
+	}
+	results, err := install.UpdateEach(ctx, dir, statusWriter(status))
+	return updatedMsg{results: results}, err
+}
+
+// statusWriter shows git's progress, its last line, as the status.
+type statusWriter func(string)
+
+func (w statusWriter) Write(p []byte) (int, error) {
+	lines := strings.FieldsFunc(string(p), func(r rune) bool { return r == '\r' || r == '\n' })
+	if len(lines) != 0 {
+		w(lines[len(lines)-1])
+	}
+	return len(p), nil
+}
+
 // reloadedMsg are the providers loaded again, nil if they weren't.
 type reloadedMsg struct {
 	loaders []libmangal.ProviderLoader
@@ -58,6 +114,7 @@ func New(loaders []libmangal.ProviderLoader) base.State {
 		mirrors:  base.KeyMirrors,
 		byID:     base.KeyByID,
 		toggle:   base.KeyToggle,
+		update:   base.KeyUpdateProviders,
 	}
 	s.Screen = list.NewScreen(list.New(2, 1, "provider", "providers", loaders, s.newItem), s.keyMap)
 	return s
@@ -70,7 +127,7 @@ func (s *state) newItem(loader libmangal.ProviderLoader) _list.DefaultItem {
 func (s *state) keyMap() help.KeyMap {
 	return util.KeyMap{
 		Short: []key.Binding{s.confirm, s.toggle, s.info},
-		Full:  [][]key.Binding{{s.confirm, s.toggle, s.byID, s.info, s.mirrors, s.closeAll}},
+		Full:  [][]key.Binding{{s.confirm, s.toggle, s.byID, s.info, s.mirrors, s.update, s.closeAll}},
 	}
 }
 
@@ -124,14 +181,32 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		if msg.loaders == nil {
 			return nil
 		}
-		items := make([]_list.Item, len(msg.loaders))
-		for n, loader := range msg.loaders {
-			items[n] = s.newItem(loader)
-		}
-		return tea.Sequence(s.List.SetItemsKeep(items), base.Notify("Providers reloaded"))
+		return tea.Sequence(s.List.SetItemsKeep(s.items(msg.loaders)), base.Notify("Providers reloaded"))
+	case updatedMsg:
+		return s.updated(msg)
 	case tea.KeyPressMsg:
 		if s.List.Filtering() {
 			break
+		}
+		if key.Matches(msg, s.update) {
+			if !base.Can(core.ScopeAdmin) {
+				return base.NotifyWarning("Updating the providers of " + base.CurrentRemote.Name() + " needs admin")
+			}
+			if base.Busy(ctx) {
+				return nil
+			}
+			return base.LoadWithStatus(ctx, "Updating providers", func(ctx context.Context, status func(string)) (updatedMsg, error) {
+				msg, err := updateProviders(ctx, status)
+				if err != nil || !slices.ContainsFunc(msg.results, func(r install.UpdateResult) bool { return r.Status == install.StatusUpdated }) {
+					return msg, err
+				}
+				// the new code: the clients open now have the old one
+				if err := client.CloseAll(); err != nil {
+					return msg, err
+				}
+				msg.loaders, _, err = base.ProviderLoaders(ctx)
+				return msg, err
+			}, func(m updatedMsg) tea.Msg { return m })
 		}
 		i, ok := s.List.SelectedItem().(*item)
 		if !ok {
@@ -171,6 +246,42 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 	}
 	return s.List.Update(msg)
+}
+
+// updated sets the providers loaded again after an update, and says what it did.
+func (s *state) updated(msg updatedMsg) tea.Cmd {
+	var updated, failed []string
+	for _, r := range msg.results {
+		switch {
+		case r.Err != nil:
+			failed = append(failed, fmt.Sprintf("%s: %s", r.Dir, r.Err))
+		case r.Status == install.StatusUpdated:
+			updated = append(updated, r.Dir)
+		}
+	}
+	var cmds []tea.Cmd
+	if msg.loaders != nil {
+		cmds = append(cmds, s.List.SetItemsKeep(s.items(msg.loaders)))
+	}
+	text := "Providers already up to date"
+	if len(updated) != 0 {
+		text = "Updated " + strings.Join(updated, ", ")
+	}
+	if problems := append(failed, msg.problems...); len(problems) != 0 {
+		if len(updated) == 0 {
+			text = "Update providers"
+		}
+		return tea.Sequence(append(cmds, base.NotifyWarning(text+"; "+strings.Join(problems, "; ")))...)
+	}
+	return tea.Sequence(append(cmds, base.Notify(text))...)
+}
+
+func (s *state) items(loaders []libmangal.ProviderLoader) []_list.Item {
+	items := make([]_list.Item, len(loaders))
+	for n, loader := range loaders {
+		items[n] = s.newItem(loader)
+	}
+	return items
 }
 
 // checked are the providers ticked to search them at once.

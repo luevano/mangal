@@ -73,7 +73,7 @@ var Features = []Feature{
 	{Name: "provider install", CLI: []string{"providers add", "providers rm", "providers new"},
 		NotApplicable: map[Mode]string{ModeWeb: "providers run code: never installed over HTTP", ModeAPI: "providers run code: never installed over HTTP", ModeTUI: "git installs are a terminal's job", ModeScript: "a script doesn't install code"}},
 	{Name: "provider update", Web: []string{"providers"}, API: []string{"updateProviders"}, Script: "api", CLI: []string{"providers up"},
-		NotApplicable: map[Mode]string{ModeTUI: "git updates are a terminal's job"}},
+		TUI: "u (providers)", TUIKey: "u"},
 	{Name: "mirrors", Web: []string{"providers"}, API: []string{"setProviderMirror"}, Script: "api", CLI: []string{"providers ls", "config set"}, TUI: "alt+m (providers)", TUIKey: "alt+m"},
 	{Name: "search and browse", Web: []string{"search", "provider-manga"}, API: []string{"searchProvider", "getProviderManga", "listProviderChapters", "proxyImage"}, CLI: []string{"inline json"}, TUI: "s (mangas)", TUIKey: "s", Script: "client.search_mangas"},
 	{Name: "multi-provider search", Web: []string{"multi-search", "provider-manga"}, API: []string{"searchProvider"}, Script: "api", CLI: []string{"search", "library fill"}, TUI: "space, enter (providers); alt+g (chapters)", TUIKey: "space"},
