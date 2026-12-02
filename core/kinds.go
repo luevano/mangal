@@ -991,6 +991,9 @@ func ScanSummary(rep ScanReport) string {
 	}
 	r := rep.Result
 	parts := []string{fmt.Sprintf("%d chapters added, %d moved, %d removed, %d new folders", r.Added, r.Moved, r.Removed, r.New)}
+	if r.Hashed != 0 {
+		parts = append(parts, fmt.Sprintf("%d hashed (%d changed)", r.Hashed, len(r.Changed)))
+	}
 	if len(r.Missing) != 0 {
 		parts = append(parts, fmt.Sprintf("%d missing", len(r.Missing)))
 	}

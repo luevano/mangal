@@ -348,6 +348,7 @@ Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others o
 
 		cmd.Printf("added %d, moved %d, removed %d chapters; found %d moved manga folders, %d new\n",
 			res.Added, res.Moved, res.Removed, res.Relocated, res.New)
+		cmd.Printf("hashed %d chapter files, %d with changed content\n", res.Hashed, len(res.Changed))
 		if n := res.Sources.FromWatches + res.Sources.FromDownloads; n > 0 {
 			cmd.Printf("%d sources found from watches/downloads (%d, %d)\n", n, res.Sources.FromWatches, res.Sources.FromDownloads)
 		}
