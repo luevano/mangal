@@ -1,11 +1,15 @@
 package cmd
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 
+	"github.com/dustin/go-humanize"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -101,7 +105,7 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 		cmd.Printf("%s: %s in %s\n", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters"), stringutil.Quantify(k.Mangas, "manga", "mangas"))
 	}
 	if plan.Unfillable != 0 {
-		cmd.Printf("no provider manga to give (no source): %s\n", stringutil.Quantify(plan.Unfillable, "chapter", "chapters"))
+		cmd.Printf("no source id (their manga has no source on the site they came from): %s\n", noSourceID(plan))
 	}
 	cmd.Printf("nothing to do: %s\n", stringutil.Quantify(plan.UpToDate, "manga", "mangas"))
 	switch {
@@ -119,8 +123,8 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 				}
 				cmd.Printf("  %s  %s  (%s)\n", stringutil.FormatFloat32(ch.Chapter), strings.Join(gains, ", "), ch.Path)
 			}
-			if m.UnfillableRanges != "" {
-				cmd.Printf("  no source: chapters %s\n", m.UnfillableRanges)
+			for _, p := range m.NoSourceID {
+				cmd.Printf("  no source id on %s: chapters %s\n", siteName(p.Provider), p.Ranges)
 			}
 		}
 	case manga != 0:
@@ -128,8 +132,8 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 			for _, k := range m.Kinds {
 				cmd.Printf("chapters %s: %s\n", k.Ranges, k.What)
 			}
-			if m.UnfillableRanges != "" {
-				cmd.Printf("chapters %s: no source to give them a provider manga\n", m.UnfillableRanges)
+			for _, p := range m.NoSourceID {
+				cmd.Printf("chapters %s: no source id on %s\n", p.Ranges, siteName(p.Provider))
 			}
 		}
 	default:
@@ -142,8 +146,8 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 			for _, k := range m.Kinds {
 				parts = append(parts, fmt.Sprintf("%s %d", k.Kind, k.Chapters))
 			}
-			if len(m.Unfillable) != 0 {
-				parts = append(parts, fmt.Sprintf("no source %d", len(m.Unfillable)))
+			for _, p := range m.NoSourceID {
+				parts = append(parts, fmt.Sprintf("no source id %s %d", siteName(p.Provider), p.Chapters))
 			}
 			cmd.Printf("%d  %s  %s\n", m.ID, m.Title, strings.Join(parts, ", "))
 		}
@@ -152,3 +156,23 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 		cmd.Println("\n--apply upgrades them")
 	}
 }
+
+// noSourceID is the plan's chapters without a source id, in all and per provider (most first).
+func noSourceID(plan library.UpgradePlan) string {
+	counts := map[string]int{}
+	for _, m := range plan.Mangas {
+		for _, p := range m.NoSourceID {
+			counts[p.Provider] += p.Chapters
+		}
+	}
+	providers := slices.Collect(maps.Keys(counts))
+	slices.SortFunc(providers, func(a, b string) int { return cmp.Or(counts[b]-counts[a], strings.Compare(a, b)) })
+	parts := make([]string, len(providers))
+	for i, p := range providers {
+		parts[i] = fmt.Sprintf("%s %s", siteName(p), humanize.Comma(int64(counts[p])))
+	}
+	return stringutil.Quantify(plan.Unfillable, "chapter", "chapters") + " (" + strings.Join(parts, ", ") + ")"
+}
+
+// siteName is the provider a chapter came from, "unknown site" for none recorded.
+func siteName(provider string) string { return cmp.Or(provider, "unknown site") }

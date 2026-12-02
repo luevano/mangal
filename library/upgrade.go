@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"github.com/luevano/libmangal"
+	"maps"
 	"math"
 	"net/url"
 	"slices"
@@ -84,6 +85,15 @@ type MangaUpgrade struct {
 	Chapters         []ChapterUpgrade `json:"chapters,omitempty"`
 	Unfillable       []float32        `json:"unfillable,omitempty"`
 	UnfillableRanges string           `json:"unfillable_ranges,omitempty"`
+	// NoSourceID are the Unfillable per the provider (site) they came from, "" unknown.
+	NoSourceID []ProviderRange `json:"no_source_id,omitempty"`
+}
+
+// ProviderRange is how many chapters of a manga came from a provider, which as ranges.
+type ProviderRange struct {
+	Provider string `json:"provider"`
+	Chapters int    `json:"chapters"`
+	Ranges   string `json:"ranges"`
 }
 
 // KindRange is how many chapters of a manga a kind upgrades, which as ranges (1-198, 200.5).
@@ -189,7 +199,8 @@ type UpgradePlan struct {
 	Mangas []MangaUpgrade `json:"mangas"`
 	// UpToDate are the mangas with nothing to gain.
 	UpToDate int `json:"up_to_date"`
-	// Unfillable are the chapters that can't get a provider manga (mangas without a source).
+	// Unfillable are the chapters that can't get a provider manga: their manga has no source
+	// on the provider they came from (no source id).
 	Unfillable int `json:"unfillable,omitempty"`
 }
 
@@ -250,6 +261,7 @@ func PlanUpgrade(lib storage.Library, mangas []storage.Manga, siteProvider func(
 			return plan, err
 		}
 		mu := MangaUpgrade{ID: m.ID, Title: m.Title, Kinds: []KindRange{}}
+		noID := map[string][]float32{}
 		for _, d := range downloads {
 			var changes []FieldChange
 			// the chapter keeps the provider it came from; the folder follows the manga's current source
@@ -268,6 +280,7 @@ func PlanUpgrade(lib storage.Library, mangas []storage.Manga, siteProvider func(
 				i := slices.IndexFunc(m.Sources, func(s storage.Source) bool { return d.Provider == "" || s.Provider == d.Provider })
 				if i < 0 {
 					mu.Unfillable = append(mu.Unfillable, d.Chapter)
+					noID[d.Provider] = append(noID[d.Provider], d.Chapter)
 				} else {
 					src := m.Sources[i]
 					changes = append(changes, FieldChange{Kind: UpgradeOrigin, Field: "provider manga", Before: d.Provider + " " + d.MangaID, After: src.Provider + " " + src.MangaID})
@@ -289,6 +302,9 @@ func PlanUpgrade(lib storage.Library, mangas []storage.Manga, siteProvider func(
 			continue
 		}
 		mu.UnfillableRanges = Ranges(mu.Unfillable)
+		for _, p := range slices.Sorted(maps.Keys(noID)) {
+			mu.NoSourceID = append(mu.NoSourceID, ProviderRange{Provider: p, Chapters: len(noID[p]), Ranges: Ranges(noID[p])})
+		}
 		byKind := mu.kindChapters()
 		for _, k := range upgradeKinds {
 			numbers := byKind[k.id]

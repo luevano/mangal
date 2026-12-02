@@ -1067,7 +1067,7 @@ func checkChapterRecords(s *snapshot) []Finding {
 		f.Details = append(f.Details, fmt.Sprintf("%s: %s in %s", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters"), stringutil.Quantify(k.Mangas, "manga", "mangas")))
 	}
 	if plan.Unfillable != 0 {
-		f.Details = append(f.Details, fmt.Sprintf("%s of mangas without a source have no provider manga (link one to give it them: library move, watch add)",
+		f.Details = append(f.Details, fmt.Sprintf("%s have no source id: their manga has no source on the site they came from (link one to give it them: library move, watch add)",
 			stringutil.Quantify(plan.Unfillable, "chapter", "chapters")))
 	}
 	f.Message = "chapter records to fill in: " + strings.Join(parts, "; ")

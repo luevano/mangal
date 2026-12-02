@@ -119,6 +119,9 @@ func TestUpgradeSite(t *testing.T) {
 	if plan.Kinds[0].Kind != UpgradeSite || plan.Kinds[0].Chapters != 1 || plan.Unfillable != 1 {
 		t.Fatalf("plan %+v", plan.Kinds)
 	}
+	if ns := plan.Mangas[0].NoSourceID; len(ns) != 1 || ns[0] != (ProviderRange{Provider: "mango-mangapill", Chapters: 1, Ranges: "2"}) {
+		t.Fatalf("no source id %+v", ns)
+	}
 	if err := ApplyUpgrade(afero.NewOsFs(), lib, plan, nil); err != nil {
 		t.Fatal(err)
 	}
