@@ -10,8 +10,9 @@ import LoadState from '@/components/LoadState.vue'
 import { markReads, marked } from '@/composables/markReads'
 import { useStatus } from '@/stores/status'
 
-// a manga's tracking: per tracker on/off, the start date and the chapters read (the read
-// history's suggestion when it's not tracked yet); reads sync only where it's on. A library
+// a manga's tracking: per tracker on/off, the status, score (in your format there), start
+// and finish dates, private and the chapters read (the read history's suggestion when it's
+// not tracked yet); reads sync only where it's on. A library
 // manga (manga), or a provider's manga (provider, mangaId): its library manga's when the
 // library has it, else its own until it joins the library. Your tracking can use your own id
 // of the manga on a tracker (searched for title), instead of the manga's.
@@ -33,29 +34,51 @@ function get() {
   return ok(client.GET('/v1/library/mangas/{id}/tracking', { params: { path: { id: props.manga! }, query } }))
 }
 const list = useLoad(get, [() => props.manga, () => props.provider, () => props.mangaId, remote])
-const form = reactive<Record<string, { on: boolean; started: string; read: number | '' }>>({})
+type Fields = { read: number | ''; started: string; finished: string; status: string; score: number; private: boolean }
+const form = reactive<Record<string, Fields & { on: boolean; there: boolean }>>({})
+// nearest is the choice of the score (a score is never shown as none)
+function nearest(t: Tracking, score: number): number {
+  const choices = t.scores ?? []
+  if (score <= 0 || choices.length < 2) return score
+  return choices.slice(1).reduce((best, c) => (Math.abs(c.raw - score) < Math.abs(best.raw - score) ? c : best)).raw
+}
 // base is what the form starts from: the row when tracked, else the read history's suggestion
 // and what the tracker has (once asked), so turning it on shows it and saving sends nothing more
-function base(t: Tracking): { read: number; started: string } {
-  if (t.tracked) return { read: t.progress, started: t.started ?? '' }
+function base(t: Tracking): Fields {
+  let b: Fields = { read: t.suggestion, started: '', finished: '', status: '', score: 0, private: false }
   const r = t.remote?.found ? t.remote : undefined
-  return { read: Math.max(t.suggestion, r?.progress ?? 0), started: r?.started ?? '' }
+  if (t.tracked) b = { read: t.progress, started: t.started ?? '', finished: t.finished ?? '', status: t.status ?? '', score: t.score ?? 0, private: !!t.private }
+  else if (r) b = { read: Math.max(t.suggestion, r.progress), started: r.started ?? '', finished: r.finished ?? '', status: r.list_status ?? '', score: r.score ?? 0, private: !!r.private }
+  return { ...b, score: nearest(t, b.score) }
 }
 watch(list.data, (l) => {
-  for (const t of l ?? []) {
-    const b = base(t)
-    form[t.tracker] = { on: t.tracked, started: b.started, read: b.read }
-  }
+  for (const t of l ?? []) form[t.tracker] = { ...base(t), on: t.tracked, there: false }
 })
+const statusName = (s: string) => s.replace(/_/g, ' ')
 const anyTracked = computed(() => list.data.value?.some((t) => t.tracked) ?? false)
 const there = (r: NonNullable<Tracking['remote']>) =>
-  r.found ? `There: ${r.progress} read${r.started ? ` since ${r.started}` : ''}${r.status ? ` (${r.status.toLowerCase()})` : ''}` : 'There: not in the list'
+  r.found
+    ? `There: ${r.progress}${r.chapters ? ` of ${r.chapters}` : ''} read${r.started ? ` since ${r.started}` : ''}${r.finished ? `, finished ${r.finished}` : ''}${r.status ? ` (${r.status.toLowerCase()})` : ''}`
+    : 'There: not in the list'
+
+// body is what changed from base, set exactly (the rest syncs as a read, never lowering)
+function body(t: Tracking) {
+  const f = form[t.tracker]!
+  const b = base(t)
+  const out: { progress?: number; started?: string; finished?: string; status?: Tracking['status']; score?: number; private?: boolean } = {}
+  if (f.read !== '' && f.read !== b.read) out.progress = Number(f.read)
+  if (f.started !== b.started) out.started = f.started
+  if (f.finished !== b.finished) out.finished = f.finished
+  if (f.status && f.status !== b.status) out.status = f.status as Tracking['status']
+  if (f.score !== b.score) out.score = f.score
+  if (t.has_private && f.private !== b.private) out.private = f.private
+  return out
+}
 
 const changed = (t: Tracking) => {
   const f = form[t.tracker]
   if (!f) return false
-  const b = base(t)
-  return f.on !== t.tracked || (f.on && (f.read !== b.read || f.started !== b.started))
+  return f.on !== t.tracked || (f.on && Object.keys(body(t)).length > 0)
 }
 
 async function save(t: Tracking) {
@@ -64,24 +87,21 @@ async function save(t: Tracking) {
   const provider = { path: { provider: props.provider!, tracker: t.tracker }, query: { manga_id: props.mangaId! } }
   const library = { path: { id: props.manga!, tracker: t.tracker } }
   if (!f.on) {
+    const there = f.there ? { on_tracker: true } : {}
     await action.run(
       () =>
         byProvider.value
-          ? ok(client.DELETE('/v1/providers/{provider}/tracking/{tracker}', { params: provider }))
-          : ok(client.DELETE('/v1/library/mangas/{id}/tracking/{tracker}', { params: library })),
-      `${t.name}: not tracked`
+          ? ok(client.DELETE('/v1/providers/{provider}/tracking/{tracker}', { params: { ...provider, query: { ...provider.query, ...there } } }))
+          : ok(client.DELETE('/v1/library/mangas/{id}/tracking/{tracker}', { params: { ...library, query: there } })),
+      f.there ? `${t.name}: not tracked, removed there` : `${t.name}: not tracked`
     )
   } else {
-    // only what changed is set exactly, the rest syncs as a read (never lowering)
-    const b = base(t)
-    const body: { progress?: number; started?: string } = {}
-    if (f.read !== '' && f.read !== b.read) body.progress = Number(f.read)
-    if (f.started !== b.started) body.started = f.started
+    const req = body(t)
     await action.run(
       () =>
         byProvider.value
-          ? ok(client.PUT('/v1/providers/{provider}/tracking/{tracker}', { params: provider, body }))
-          : ok(client.PUT('/v1/library/mangas/{id}/tracking/{tracker}', { params: library, body })),
+          ? ok(client.PUT('/v1/providers/{provider}/tracking/{tracker}', { params: provider, body: req }))
+          : ok(client.PUT('/v1/library/mangas/{id}/tracking/{tracker}', { params: library, body: req })),
       (r) => (r.error ? `${r.name}: saved, not sent (${r.error})` : `${r.name}: ${r.progress} chapters read${r.synced ? ', sent' : r.pending ? ', pending' : ''}`)
     )
   }
@@ -190,14 +210,42 @@ async function sendNow() {
         >
           <i class="bi bi-check2-all me-1" />Mark 1–{{ ahead(t) }} read
         </button>
+        <div v-if="t.tracked && form[t.tracker] && !form[t.tracker]!.on" class="form-check mt-1">
+          <input :id="`there-${t.tracker}`" v-model="form[t.tracker]!.there" class="form-check-input" type="checkbox" data-test="tracking-remove-there" />
+          <label class="form-check-label" :for="`there-${t.tracker}`">Remove it from your {{ t.name }} list too</label>
+        </div>
         <div v-if="form[t.tracker]?.on" class="row g-2 mt-1">
           <div class="col-6">
-            <label class="form-label mb-0" :for="`started-${t.tracker}`">Started</label>
-            <input :id="`started-${t.tracker}`" v-model="form[t.tracker]!.started" type="date" class="form-control form-control-sm" title="empty: the tracker's, else the next read sets it" />
+            <label class="form-label mb-0" :for="`status-${t.tracker}`">Status</label>
+            <select :id="`status-${t.tracker}`" v-model="form[t.tracker]!.status" class="form-select form-select-sm" title="a read sets reading, the last chapter completed">
+              <option value="" disabled>-</option>
+              <option v-for="s in t.statuses ?? []" :key="s" :value="s">{{ statusName(s) }}</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label mb-0" :for="`score-${t.tracker}`">Score</label>
+            <select :id="`score-${t.tracker}`" v-model.number="form[t.tracker]!.score" class="form-select form-select-sm" :title="`your score format there: ${t.score_format}`">
+              <option v-for="c in t.scores ?? []" :key="c.raw" :value="c.raw">{{ c.label }}</option>
+            </select>
+          </div>
+          <div v-for="d in ['started', 'finished'] as const" :key="d" class="col-6">
+            <label class="form-label mb-0" :for="`${d}-${t.tracker}`">{{ d === 'started' ? 'Started' : 'Finished' }}</label>
+            <div class="input-group input-group-sm">
+              <input :id="`${d}-${t.tracker}`" v-model="form[t.tracker]![d]" type="date" class="form-control" :max="new Date().toISOString().slice(0, 10)" :title="d === 'started' ? 'empty: the next read sets it' : 'the last chapter read sets it'" />
+              <button v-if="form[t.tracker]![d]" class="btn btn-outline-secondary" type="button" :data-test="`tracking-clear-${d}`" :title="`Clear it (on ${t.name} too)`" @click="form[t.tracker]![d] = ''">
+                <i class="bi bi-x-lg" />
+              </button>
+            </div>
           </div>
           <div class="col-6">
             <label class="form-label mb-0" :for="`read-${t.tracker}`">Chapters read</label>
             <input :id="`read-${t.tracker}`" v-model.number="form[t.tracker]!.read" type="number" min="0" class="form-control form-control-sm" :placeholder="String(t.suggestion)" :title="`read history: ${t.suggestion}; set exactly there when changed`" />
+          </div>
+          <div v-if="t.has_private" class="col-6 d-flex align-items-end">
+            <div class="form-check form-switch mb-1">
+              <input :id="`private-${t.tracker}`" v-model="form[t.tracker]!.private" class="form-check-input" type="checkbox" role="switch" />
+              <label class="form-check-label" :for="`private-${t.tracker}`">Private</label>
+            </div>
           </div>
         </div>
       </li>

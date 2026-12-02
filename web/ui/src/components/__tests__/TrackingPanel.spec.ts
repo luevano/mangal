@@ -179,4 +179,60 @@ describe('TrackingPanel', () => {
     await flushPromises()
     expect(puts[2]!.body).toEqual({ id: '77' })
   })
+
+  it('status, score in your format, dates cleared, private; removed there too', async () => {
+    setActivePinia(createPinia())
+    const sent: { method: string; url: string; body?: unknown }[] = []
+    const scores = [{ raw: 0, label: '-' }, ...[1, 2, 3, 4, 5].map((n) => ({ raw: n * 20 - 10, label: `${n} ★` }))]
+    vi.stubGlobal('fetch', async (input: Request) => {
+      if (input.method === 'GET')
+        return Response.json([
+          {
+            tracker: 'anilist', name: 'AniList', enabled: true, account: 'david', id: '19', tracked: true, progress: 3, suggestion: 3,
+            started: '2026-01-02', finished: '2026-02-03', status: 'reading', score: 52, score_label: '3 ★', private: false,
+            statuses: ['reading', 'completed', 'on_hold', 'dropped', 'plan_to_read', 'rereading'], score_format: 'anilist/POINT_5', scores, has_private: true
+          },
+          {
+            tracker: 'myanimelist', name: 'MyAnimeList', enabled: true, account: 'david', id: '2', tracked: true, progress: 3, suggestion: 3, score: 0, score_label: '-',
+            statuses: ['reading'], score_format: 'myanimelist', scores: [{ raw: 0, label: '-' }]
+          }
+        ])
+      if (input.method === 'DELETE') {
+        sent.push({ method: 'DELETE', url: input.url })
+        return new Response(null, { status: 204 })
+      }
+      sent.push({ method: input.method, url: input.url, body: await input.json() })
+      return Response.json({ tracker: 'anilist', name: 'AniList', progress: 3, synced: true })
+    })
+    const NativeRequest = globalThis.Request
+    vi.stubGlobal(
+      'Request',
+      class extends NativeRequest {
+        constructor(input: RequestInfo | URL, init?: RequestInit) {
+          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        }
+      }
+    )
+    vi.resetModules()
+    const { default: TrackingPanel } = await import('../TrackingPanel.vue')
+    const w = mount(TrackingPanel, { props: { manga: 4 } })
+    await flushPromises()
+    // 52 shows as its choice (3 stars); MyAnimeList has no private
+    expect((w.find('#score-anilist').element as HTMLSelectElement).value).toBe('50')
+    expect(w.find('#private-myanimelist').exists()).toBe(false)
+    expect(w.find('[data-test=tracking-anilist] [data-test=tracking-save]').exists()).toBe(false)
+    await w.find('#status-anilist').setValue('rereading')
+    await w.find('#score-anilist').setValue(90)
+    await w.find('[data-test=tracking-anilist] [data-test=tracking-clear-finished]').trigger('click')
+    await w.find('#private-anilist').setValue(true)
+    await w.find('[data-test=tracking-anilist] [data-test=tracking-save]').trigger('click')
+    await flushPromises()
+    expect(sent[0]!.body).toEqual({ status: 'rereading', score: 90, finished: '', private: true })
+    // off, removed there too
+    await w.find('#track-myanimelist').setValue(false)
+    await w.find('[data-test=tracking-myanimelist] [data-test=tracking-remove-there]').setValue(true)
+    await w.find('[data-test=tracking-myanimelist] [data-test=tracking-save]').trigger('click')
+    await flushPromises()
+    expect(sent[1]).toEqual({ method: 'DELETE', url: 'http://localhost/api/v1/library/mangas/4/tracking/myanimelist?on_tracker=true' })
+  })
 })
