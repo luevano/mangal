@@ -7,5 +7,5 @@ var Logo string
 
 const (
 	AppName = "mangal"
-	Version = "5.31.1"
+	Version = "5.31.2"
 )
