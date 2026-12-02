@@ -28,9 +28,10 @@ func TestLibraryTrack(t *testing.T) {
 		return runCmd(t, libraryTrackCmd, func() error { return libraryTrackCmd.RunE(libraryTrackCmd, args) })
 	}
 	t.Cleanup(func() {
-		for _, f := range []string{"progress", "started", "off", "sync", "remote", "provider", "manga-id"} {
+		for _, f := range []string{"progress", "started", "id", "off", "sync", "remote", "provider", "manga-id"} {
 			libraryTrackCmd.Flags().Lookup(f).Changed = false
 		}
+		libraryTrackArgs.ID = ""
 		libraryTrackArgs.Off, libraryTrackArgs.Sync, libraryTrackArgs.Remote, libraryTrackArgs.Provider, libraryTrackArgs.MangaID = false, false, false, "", ""
 	})
 
@@ -68,7 +69,7 @@ func TestLibraryTrack(t *testing.T) {
 	// a provider's manga outside the library
 	_ = libraryTrackCmd.Flags().Set("provider", "p")
 	_ = libraryTrackCmd.Flags().Set("manga-id", "elsewhere")
-	if out, err := run(); err != nil || !strings.Contains(out, "AniList  not tracked (no id: bind it first)") {
+	if out, err := run(); err != nil || !strings.Contains(out, "AniList  not tracked (no id: bind it first, or --id)") {
 		t.Errorf("provider list: %v\n%s", err, out)
 	}
 	if _, err := run("al"); err == nil || !strings.Contains(err.Error(), "bind it first") {
@@ -87,5 +88,11 @@ func TestLibraryTrack(t *testing.T) {
 	_ = libraryTrackCmd.Flags().Set("off", "true")
 	if out, err := run(id, "al"); err != nil || !strings.Contains(out, "not tracked on AniList anymore") {
 		t.Fatalf("off: %v\n%s", err, out)
+	}
+	libraryTrackCmd.Flags().Lookup("off").Changed, libraryTrackArgs.Off = false, false
+	// your own id: Kitsu without one of the manga
+	_ = libraryTrackCmd.Flags().Set("id", "7")
+	if out, err := run(id, "kt"); err != nil || !strings.Contains(out, "Kitsu  tracked, 0 chapters read  your id 7") {
+		t.Errorf("own id: %v\n%s", err, out)
 	}
 }

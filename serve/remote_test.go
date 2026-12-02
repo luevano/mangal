@@ -189,6 +189,13 @@ func TestRemoteServices(t *testing.T) {
 	if e, err := svc.Config.Get(ctx, "download.format"); err != nil || e.Key != "download.format" {
 		t.Errorf("config key %+v %v", e, err)
 	}
+	// a user setting is the login's own
+	if e, err := svc.Config.Set(ctx, "read.history.kitsu", false); err != nil || e.Value != false || e.Stored != "user" {
+		t.Errorf("user setting %+v %v", e, err)
+	}
+	if e, err := svc.Config.Get(ctx, "read.history.kitsu"); err != nil || e.Value != false {
+		t.Errorf("user setting after %+v %v", e, err)
+	}
 	// the scan's failure above is the local key's user's notification, kept by the server
 	kept, err := svc.Notifications.List(ctx, storage.NotificationsFilter{Unread: true, Categories: []string{storage.CategoryJob}, Audiences: []string{storage.AudienceYours}})
 	if err != nil || len(kept) != 1 || kept[0].Level != storage.LevelError {
