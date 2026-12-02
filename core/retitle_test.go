@@ -133,6 +133,10 @@ no title for chapters 3`
 		dls[0].TitleProvider != "mango-mangadex" || dls[0].TitleMangaID != "md" || dls[0].TitleChanged.IsZero() || dls[2].TitleProvider != "" {
 		t.Errorf("downloads %+v", dls)
 	}
+	// the rewritten zip's size is recorded
+	if info, err := os.Stat(new1); err != nil || dls[0].Size != info.Size() || dls[0].Hash == "" {
+		t.Errorf("size %d, file %v %v", dls[0].Size, info, err)
+	}
 	var name string
 	if err := c.env.Storage.Data.QueryRow(`SELECT name FROM library_chapters WHERE manga = ? AND number = 1`, m.ID).Scan(&name); err != nil || name != "The Beginning" {
 		t.Errorf("library chapter %q %v", name, err)

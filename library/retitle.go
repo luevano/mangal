@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
@@ -258,8 +259,18 @@ func (r Retitler) retitle(ctx context.Context, batch string, rt Retitle, src sto
 			return err
 		}
 	}
+	var h FileHash
+	if rt.ComicInfo {
+		var err error
+		if h, err = HashFile(r.FS, rt.To); err != nil {
+			return fail(err)
+		}
+	}
 	if err := r.Library.Retitle(from, rt.To, rt.Title, src); err != nil {
 		return fail(err)
+	}
+	if rt.ComicInfo {
+		return r.Library.SetHash(rt.To, h.Hash, h.Size, h.MTime, time.Time{})
 	}
 	return nil
 }
