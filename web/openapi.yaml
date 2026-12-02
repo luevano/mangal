@@ -673,13 +673,15 @@ paths:
         default:
           $ref: '#/components/responses/Error'
     delete:
-      summary: Stop tracking a library manga on a tracker (nothing is sent there)
+      summary: Stop tracking a library manga on a tracker
+      description: Nothing is sent to the tracker, unless on_tracker removes it from your list there too (the tracking stays when that fails).
       operationId: removeLibraryTracking
       tags: [v1, library]
       x-mangal-scope: progress
       parameters:
         - $ref: '#/components/parameters/IDParam'
         - $ref: '#/components/parameters/TrackerParam'
+        - $ref: '#/components/parameters/OnTrackerParam'
       responses:
         '204':
           description: not tracked there anymore
@@ -1994,7 +1996,8 @@ paths:
         default:
           $ref: '#/components/responses/Error'
     delete:
-      summary: Stop tracking a provider's manga on a tracker (nothing is sent there)
+      summary: Stop tracking a provider's manga on a tracker
+      description: As a library manga's (DELETE /v1/library/mangas/{id}/tracking/{tracker}).
       operationId: removeProviderTracking
       tags: [v1, providers]
       x-mangal-scope: progress
@@ -2002,6 +2005,7 @@ paths:
         - $ref: '#/components/parameters/ProviderPathParam'
         - $ref: '#/components/parameters/TrackerParam'
         - $ref: '#/components/parameters/MangaIDRequiredParam'
+        - $ref: '#/components/parameters/OnTrackerParam'
       responses:
         '204':
           description: not tracked there anymore
@@ -3056,6 +3060,12 @@ components:
       description: add what each tracker has (remote), a request to each one the manga has an id on and you're logged into
       schema:
         type: boolean
+    OnTrackerParam:
+      name: on_tracker
+      in: query
+      description: remove it from your list on the tracker too (you need to be logged in there)
+      schema:
+        type: boolean
     TrackerParam:
       name: tracker
       in: path
@@ -3335,7 +3345,7 @@ components:
       x-go-type: core.Track
       x-go-type-import:
         path: github.com/luevano/mangal/v5/core
-      required: [tracker, name, enabled, tracked, progress, suggestion]
+      required: [tracker, name, enabled, tracked, progress, suggestion, score, score_label, statuses, score_format, scores]
       properties:
         tracker:
           type: string
@@ -3364,12 +3374,43 @@ components:
           type: string
           format: date
           description: the start date, none until the next read sets it
+        finished:
+          type: string
+          format: date
+          description: the finish date (the last chapter read sets it)
         progress:
           type: integer
           description: the chapters read
         suggestion:
           type: integer
           description: the highest chapter in your read history of the manga
+        status:
+          $ref: '#/components/schemas/ListStatus'
+        score:
+          type: integer
+          description: the score in the tracker's own scale (AniList 0-100, Kitsu 2-20, MyAnimeList 0-10), 0 none
+        score_label:
+          type: string
+          description: the score as your format there shows it (score_format)
+        private:
+          type: boolean
+          description: hidden from others there
+        statuses:
+          type: array
+          description: the tracker's statuses (Kitsu has no rereading)
+          items:
+            $ref: '#/components/schemas/ListStatus'
+        score_format:
+          type: string
+          description: your score format there (as your account had it the last time it was used), e.g. anilist/POINT_10, kitsu/simple, myanimelist
+        scores:
+          type: array
+          description: the choices of your score format, "-" (0, none) first
+          items:
+            $ref: '#/components/schemas/ScoreChoice'
+        has_private:
+          type: boolean
+          description: the tracker has private entries (AniList, Kitsu)
         pending:
           type: boolean
           description: the tracker doesn't have it yet (not logged in, a failed send, the tracker off); sent on the next read, login or sync
@@ -3403,9 +3444,41 @@ components:
         started:
           type: string
           format: date
+        finished:
+          type: string
+          format: date
         status:
           type: string
           description: the tracker's own status
+        list_status:
+          $ref: '#/components/schemas/ListStatus'
+        score:
+          type: integer
+          description: in the tracker's own scale, 0 none
+        private:
+          type: boolean
+        chapters:
+          type: integer
+          description: the manga's chapters there, none when unknown
+    ListStatus:
+      type: string
+      description: a list entry's status, the same on every tracker (none when unknown)
+      enum: [reading, completed, on_hold, dropped, plan_to_read, rereading]
+      x-go-type: metadata.ListStatus
+      x-go-type-import:
+        path: github.com/luevano/libmangal/metadata
+    ScoreChoice:
+      type: object
+      x-go-type: metadata.ScoreChoice
+      x-go-type-import:
+        path: github.com/luevano/libmangal/metadata
+      required: [raw, label]
+      properties:
+        raw:
+          type: integer
+          description: the score in the tracker's own scale
+        label:
+          type: string
     TrackingSync:
       type: object
       x-go-type: core.TrackSync
@@ -3434,7 +3507,19 @@ components:
           description: the chapters read, none keeps it
         started:
           type: string
-          description: the start date (YYYY-MM-DD), none keeps it, empty clears it
+          description: the start date (YYYY-MM-DD), none keeps it, empty clears it (on the tracker too)
+        finished:
+          type: string
+          description: the finish date (YYYY-MM-DD), none keeps it, empty clears it (on the tracker too)
+        status:
+          $ref: '#/components/schemas/ListStatus'
+        score:
+          type: integer
+          minimum: 0
+          description: the score in the tracker's own scale (a raw of the tracking's scores), 0 none, none keeps it
+        private:
+          type: boolean
+          description: hide it from others there (where the tracker has private entries), none keeps it
         id:
           type: string
           description: your own id of the manga there (search the tracker, GET /v1/metadata/{source}/search), used instead of the manga's and sent anew; none keeps it, empty goes back to the manga's

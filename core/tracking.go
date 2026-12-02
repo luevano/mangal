@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 
 	"github.com/luevano/libmangal/metadata"
@@ -23,8 +22,9 @@ type Tracking interface {
 	Of(ctx context.Context, key storage.TrackKey, remote bool) ([]Track, error)
 	// Set tracks the manga on the tracker (anilist, kitsu, myanimelist) or changes it.
 	Set(ctx context.Context, key storage.TrackKey, tracker string, req TrackReq) (Track, error)
-	// Off stops tracking it there; nothing is sent to the tracker.
-	Off(ctx context.Context, key storage.TrackKey, tracker string) error
+	// Off stops tracking it there; onTracker removes it from the user's list there too
+	// (else nothing is sent to the tracker).
+	Off(ctx context.Context, key storage.TrackKey, tracker string, onTracker bool) error
 	// Sync sends the manga's tracking now, checked against the trackers (a higher progress
 	// or a start date there is taken), with the user's other pending rows; the zero key
 	// sends only those.
@@ -49,11 +49,26 @@ type Track struct {
 	ID      string `json:"id,omitempty"`
 	OwnID   string `json:"own_id,omitempty"`
 	Tracked bool   `json:"tracked"`
-	// Started is the start date (YYYY-MM-DD), "" for none (the next read sets it).
-	Started string `json:"started,omitempty"`
+	// Started is the start date (YYYY-MM-DD), "" for none (the next read sets it);
+	// Finished the finish date.
+	Started  string `json:"started,omitempty"`
+	Finished string `json:"finished,omitempty"`
 	// Progress is the chapters read, Suggestion the highest chapter in the read history.
 	Progress   int `json:"progress"`
 	Suggestion int `json:"suggestion"`
+	// Status is "" until known (the tracker's after a send, or typed in).
+	Status metadata.ListStatus `json:"status,omitempty"`
+	// Score is in the tracker's own scale (0 none), ScoreLabel its choice in the user's
+	// format.
+	Score      int    `json:"score"`
+	ScoreLabel string `json:"score_label"`
+	Private    bool   `json:"private,omitempty"`
+	// Statuses are the tracker's, Scores the choices of the user's ScoreFormat there;
+	// HasPrivate is true when it has private entries.
+	Statuses    []metadata.ListStatus  `json:"statuses"`
+	ScoreFormat metadata.ScoreFormat   `json:"score_format"`
+	Scores      []metadata.ScoreChoice `json:"scores"`
+	HasPrivate  bool                   `json:"has_private,omitempty"`
 	// Pending is true while the tracker doesn't have the row yet (not logged in, a failed
 	// send, the tracker off): it's sent on the next read, login or Sync.
 	Pending bool      `json:"pending,omitempty"`
@@ -71,10 +86,17 @@ type TrackerEntry struct {
 	// Found is false when the manga isn't in their list there.
 	Found    bool `json:"found"`
 	Progress int  `json:"progress"`
-	// Started is the start date (YYYY-MM-DD), "" for none.
-	Started string `json:"started,omitempty"`
-	// Status is the tracker's own (CURRENT, reading, current, ...).
-	Status string `json:"status,omitempty"`
+	// Started and Finished are the start and finish dates (YYYY-MM-DD), "" for none.
+	Started  string `json:"started,omitempty"`
+	Finished string `json:"finished,omitempty"`
+	// Status is the tracker's own (CURRENT, reading, current, ...), ListStatus as a
+	// metadata.ListStatus ("" for one it doesn't know).
+	Status     string              `json:"status,omitempty"`
+	ListStatus metadata.ListStatus `json:"list_status,omitempty"`
+	Score      int                 `json:"score"`
+	Private    bool                `json:"private,omitempty"`
+	// Chapters is the manga's chapters there, 0 unknown.
+	Chapters int `json:"chapters,omitempty"`
 }
 
 // TrackSync is what a Sync sent: rows sent, rows still pending and why.
@@ -91,8 +113,16 @@ type TrackSync struct {
 type TrackReq struct {
 	// Progress is the chapters read, nil keeps it.
 	Progress *int `json:"progress,omitempty"`
-	// Started is the start date (YYYY-MM-DD), nil keeps it, "" clears it here.
-	Started *string `json:"started,omitempty"`
+	// Started and Finished are the start and finish dates (YYYY-MM-DD), nil keeps them, ""
+	// clears them (on the tracker too).
+	Started  *string `json:"started,omitempty"`
+	Finished *string `json:"finished,omitempty"`
+	// Status is one of the tracker's (Track.Statuses), nil keeps it.
+	Status *metadata.ListStatus `json:"status,omitempty"`
+	// Score is in the tracker's own scale (Track.Scores' raw), 0 none, nil keeps it.
+	Score *int `json:"score,omitempty"`
+	// Private hides it from others there (Track.HasPrivate), nil keeps it.
+	Private *bool `json:"private,omitempty"`
 	// ID is the user's own id of the manga there (used instead of the manga's, sent anew),
 	// nil keeps it, "" goes back to the manga's.
 	ID *string `json:"id,omitempty"`
@@ -139,7 +169,9 @@ func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote boo
 	}
 	out := make([]Track, 0, len(client.TrackerSources))
 	for _, src := range client.TrackerSources {
-		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, LibraryManga: key.Manga, Enabled: client.TrackerEnabled(user, src.Code), Suggestion: suggestion}
+		format := client.TrackerScoreFormat(user, src.Code)
+		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, LibraryManga: key.Manga, Enabled: client.TrackerEnabled(user, src.Code), Suggestion: suggestion,
+			Statuses: client.TrackerStatuses(src.Code), Scores: format.Scores(), HasPrivate: client.TrackerPrivate(src.Code)}
 		if tr.Account, err = client.TrackerAccount(user, src.Code); err != nil {
 			return nil, err
 		}
@@ -149,6 +181,7 @@ func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote boo
 		for _, r := range rows {
 			if r.Source == src.Code {
 				tr.Tracked, tr.Started, tr.Progress, tr.Pending, tr.Updated, tr.OwnID = true, r.Started, r.Progress, r.Pending&^storage.PendingCheck != 0, r.Updated, r.ID
+				tr.Finished, tr.Status, tr.Score, tr.Private = r.Finished, r.Status, r.Score, r.Private
 			}
 		}
 		if remote && tr.Enabled && tr.Account != "" && (tr.ID != "" || tr.OwnID != "") {
@@ -159,11 +192,21 @@ func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote boo
 				}
 				tr.RemoteError = err.Error()
 			} else {
-				tr.Remote = &TrackerEntry{Found: found, Progress: e.Progress, Status: e.Status}
+				tr.Remote = &TrackerEntry{Found: found, Progress: e.Progress, Status: e.Status, ListStatus: e.ListStatus, Score: e.Score, Private: e.Private, Chapters: e.Chapters}
 				if !e.StartDate.IsZero() {
 					tr.Remote.Started = e.StartDate.Format(time.DateOnly)
 				}
+				if !e.FinishDate.IsZero() {
+					tr.Remote.Finished = e.FinishDate.Format(time.DateOnly)
+				}
+				// the request may have brought the user's format
+				format = client.TrackerScoreFormat(user, src.Code)
+				tr.Scores = format.Scores()
 			}
+		}
+		tr.ScoreFormat, tr.ScoreLabel = format, format.Label(tr.Score)
+		if tr.Scores == nil {
+			tr.Scores = []metadata.ScoreChoice{}
 		}
 		out = append(out, tr)
 	}
@@ -175,23 +218,14 @@ func (t *localTracking) Set(ctx context.Context, key storage.TrackKey, tracker s
 	if err != nil {
 		return Track{}, err
 	}
-	if req.Progress != nil && *req.Progress < 0 {
-		return Track{}, invalid("chapters read %d is negative", *req.Progress)
-	}
-	if req.Started != nil && *req.Started != "" {
-		if _, err := time.Parse(time.DateOnly, *req.Started); err != nil {
-			return Track{}, invalid("start date %q isn't YYYY-MM-DD", *req.Started)
-		}
+	edit := client.TrackEdit{Progress: req.Progress, Started: req.Started, Finished: req.Finished, Status: req.Status, Score: req.Score, Private: req.Private, ID: req.ID}
+	if err := edit.Validate(code); err != nil {
+		return Track{}, invalid("%s", err)
 	}
 	if key, err = t.key(key); err != nil {
 		return Track{}, err
 	}
-	if req.ID != nil && *req.ID != "" {
-		if n, err := strconv.Atoi(*req.ID); err != nil || n <= 0 {
-			return Track{}, invalid("id %q isn't a positive integer", *req.ID)
-		}
-	}
-	synced, syncErr, err := client.SetTrack(ctx, t.core.env.Storage, HistoryUser(ctx), key, code, req.Progress, req.Started, req.ID)
+	synced, syncErr, err := client.SetTrack(ctx, t.core.env.Storage, HistoryUser(ctx), key, code, edit)
 	if errors.Is(err, client.ErrNoTrackerID) {
 		src, _ := client.MetadataSourceOf(code)
 		how := "link it first (TUI A, mangal library bind)"
@@ -219,7 +253,7 @@ func (t *localTracking) Set(ctx context.Context, key storage.TrackKey, tracker s
 	return Track{}, fmt.Errorf("tracking of %s on %s is gone", key, code)
 }
 
-func (t *localTracking) Off(ctx context.Context, key storage.TrackKey, tracker string) error {
+func (t *localTracking) Off(ctx context.Context, key storage.TrackKey, tracker string, onTracker bool) error {
 	code, err := TrackerCode(tracker)
 	if err != nil {
 		return err
@@ -227,7 +261,11 @@ func (t *localTracking) Off(ctx context.Context, key storage.TrackKey, tracker s
 	if key, err = t.key(key); err != nil {
 		return err
 	}
-	return t.core.env.Storage.Tracking().Of(HistoryUser(ctx)).Remove(key, code)
+	err = client.RemoveTrack(ctx, t.core.env.Storage, HistoryUser(ctx), key, code, onTracker)
+	if errors.Is(err, client.ErrNoTrackerID) || errors.Is(err, client.ErrNotLoggedIn) {
+		return invalid("%s", err)
+	}
+	return err
 }
 
 func (t *localTracking) Sync(ctx context.Context, key storage.TrackKey) (TrackSync, error) {

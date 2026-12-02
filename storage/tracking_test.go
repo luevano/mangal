@@ -216,7 +216,7 @@ func TestTrackingSources(t *testing.T) {
 	if err := tracking.Set(Track{TrackKey: monster, Source: metadata.IDCodeAnilist, Progress: 1, Pending: PendingRead}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracking.Set(Track{TrackKey: monster, Source: metadata.IDCodeKitsu, Started: "2026-01-02", Progress: 1}); err != nil {
+	if err := tracking.Set(Track{TrackKey: monster, Source: metadata.IDCodeKitsu, Started: "2026-01-02", Progress: 1, Status: metadata.ListOnHold, Score: 14, Finished: "2026-02-03", Private: true}); err != nil {
 		t.Fatal(err)
 	}
 	if changed, err := tracking.Read(monster, 5, "2026-11-29", metadata.IDCodeAnilist); err != nil || len(changed) != 1 || changed[0].Progress != 5 || changed[0].Started != "2026-11-29" {
@@ -238,7 +238,8 @@ func TestTrackingSources(t *testing.T) {
 	}
 	m, _, _ := library.MangaBySource("p", "monster")
 	list, _ := tracking.List(TrackKey{Manga: m.ID})
-	if len(list) != 2 || list[0].Source != metadata.IDCodeAnilist || list[0].Progress != 5 || list[0].Pending != PendingRead || list[1].Started != "2026-01-02" {
+	if len(list) != 2 || list[0].Source != metadata.IDCodeAnilist || list[0].Progress != 5 || list[0].Pending != PendingRead || list[1].Started != "2026-01-02" ||
+		list[1].Status != metadata.ListOnHold || list[1].Score != 14 || list[1].Finished != "2026-02-03" || !list[1].Private {
 		t.Errorf("moved %+v", list)
 	}
 	if left, _ := tracking.List(monster); len(left) != 0 {
@@ -250,7 +251,7 @@ func TestTrackingSources(t *testing.T) {
 	if err := tracking.Set(Track{TrackKey: vagabond, Source: metadata.IDCodeAnilist, Started: "2020-01-01", Progress: 9, Pending: PendingProgress}); err != nil {
 		t.Fatal(err)
 	}
-	if err := tracking.Set(Track{TrackKey: vagabond, Source: metadata.IDCodeKitsu, Started: "2020-01-01", Progress: 0}); err != nil {
+	if err := tracking.Set(Track{TrackKey: vagabond, Source: metadata.IDCodeKitsu, Started: "2020-01-01", Progress: 0, Status: metadata.ListDropped, Score: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if added, err := library.AddSource(m.ID, Source{Provider: "q", MangaID: "monster", Title: "Monster"}); err != nil || !added {
@@ -258,7 +259,7 @@ func TestTrackingSources(t *testing.T) {
 	}
 	list, _ = tracking.List(TrackKey{Manga: m.ID})
 	if len(list) != 2 || list[0].Progress != 9 || list[0].Started != "2026-11-29" || list[0].Pending != PendingRead|PendingProgress ||
-		list[1].Progress != 1 || list[1].Started != "2026-01-02" {
+		list[1].Progress != 1 || list[1].Started != "2026-01-02" || list[1].Status != metadata.ListOnHold || list[1].Score != 14 {
 		t.Errorf("merged %+v", list)
 	}
 }

@@ -79,10 +79,14 @@ const trackingMerge = `progress = max(progress, excluded.progress),
 type trackCopy struct{ cols, merge string }
 
 var (
-	// trackCopyV1 is before trackingIDs, for the migrations before it
-	trackCopyV1  = trackCopy{"source, started, progress, pending, updated", trackingMerge}
-	trackCopyNow = trackCopy{trackCopyV1.cols + ", tracker_id", trackingMerge + `,
+	// trackCopyV1 is before trackingIDs, trackCopyV2 before trackingEntries, for the
+	// migrations before them
+	trackCopyV1 = trackCopy{"source, started, progress, pending, updated", trackingMerge}
+	trackCopyV2 = trackCopy{trackCopyV1.cols + ", tracker_id", trackingMerge + `,
 	tracker_id = CASE WHEN tracker_id = '' THEN excluded.tracker_id ELSE tracker_id END`}
+	trackCopyNow = trackCopy{trackCopyV2.cols + ", status, score, finished, private", trackCopyV2.merge + `,
+	status = CASE WHEN status = '' THEN excluded.status ELSE status END, score = CASE WHEN score = 0 THEN excluded.score ELSE score END,
+	finished = CASE WHEN finished = '' THEN excluded.finished ELSE finished END, private = max(private, excluded.private)`}
 )
 
 // attachSQL moves what the provider mangas outside the library have (reads, positions,

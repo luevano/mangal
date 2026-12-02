@@ -6,6 +6,7 @@ package apiv1
 import (
 	"time"
 
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
@@ -1352,6 +1353,9 @@ type LinkRequest struct {
 	Watches *bool             `json:"watches,omitempty"`
 }
 
+// ListStatus a list entry's status, the same on every tracker (none when unknown)
+type ListStatus = metadata.ListStatus
+
 // LogEntry defines model for LogEntry.
 type LogEntry struct {
 	File    string    `json:"file"`
@@ -1921,6 +1925,9 @@ type ScanRequest struct {
 	Statuses *bool `json:"statuses,omitempty"`
 }
 
+// ScoreChoice defines model for ScoreChoice.
+type ScoreChoice = metadata.ScoreChoice
+
 // SourceURL defines model for SourceURL.
 type SourceURL struct {
 	Url string `json:"url"`
@@ -2183,6 +2190,9 @@ type MangaIDRequiredParam = string
 // OffsetParam defines model for OffsetParam.
 type OffsetParam = int
 
+// OnTrackerParam defines model for OnTrackerParam.
+type OnTrackerParam = bool
+
 // PageParam defines model for PageParam.
 type PageParam = int
 
@@ -2442,6 +2452,12 @@ type ListLibraryTrackingParams struct {
 	Remote *TrackingRemoteParam `form:"remote,omitempty" json:"remote,omitempty"`
 }
 
+// RemoveLibraryTrackingParams defines parameters for RemoveLibraryTracking.
+type RemoveLibraryTrackingParams struct {
+	// OnTracker remove it from your list on the tracker too (you need to be logged in there)
+	OnTracker *OnTrackerParam `form:"on_tracker,omitempty" json:"on_tracker,omitempty"`
+}
+
 // RemoveLibraryTrackingParamsTracker defines parameters for RemoveLibraryTracking.
 type RemoveLibraryTrackingParamsTracker string
 
@@ -2643,6 +2659,9 @@ type SyncProviderTrackingParams struct {
 type RemoveProviderTrackingParams struct {
 	// MangaId the provider's manga id
 	MangaId MangaIDRequiredParam `form:"manga_id" json:"manga_id"`
+
+	// OnTracker remove it from your list on the tracker too (you need to be logged in there)
+	OnTracker *OnTrackerParam `form:"on_tracker,omitempty" json:"on_tracker,omitempty"`
 }
 
 // RemoveProviderTrackingParamsTracker defines parameters for RemoveProviderTracking.

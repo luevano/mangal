@@ -516,7 +516,10 @@ export interface paths {
          */
         put: operations["setLibraryTracking"];
         post?: never;
-        /** Stop tracking a library manga on a tracker (nothing is sent there) */
+        /**
+         * Stop tracking a library manga on a tracker
+         * @description Nothing is sent to the tracker, unless on_tracker removes it from your list there too (the tracking stays when that fails).
+         */
         delete: operations["removeLibraryTracking"];
         options?: never;
         head?: never;
@@ -1620,7 +1623,10 @@ export interface paths {
          */
         put: operations["setProviderTracking"];
         post?: never;
-        /** Stop tracking a provider's manga on a tracker (nothing is sent there) */
+        /**
+         * Stop tracking a provider's manga on a tracker
+         * @description As a library manga's (DELETE /v1/library/mangas/{id}/tracking/{tracker}).
+         */
         delete: operations["removeProviderTracking"];
         options?: never;
         head?: never;
@@ -2465,10 +2471,30 @@ export interface components {
              * @description the start date, none until the next read sets it
              */
             started?: string;
+            /**
+             * Format: date
+             * @description the finish date (the last chapter read sets it)
+             */
+            finished?: string;
             /** @description the chapters read */
             progress: number;
             /** @description the highest chapter in your read history of the manga */
             suggestion: number;
+            status?: components["schemas"]["ListStatus"];
+            /** @description the score in the tracker's own scale (AniList 0-100, Kitsu 2-20, MyAnimeList 0-10), 0 none */
+            score: number;
+            /** @description the score as your format there shows it (score_format) */
+            score_label: string;
+            /** @description hidden from others there */
+            private?: boolean;
+            /** @description the tracker's statuses (Kitsu has no rereading) */
+            statuses: components["schemas"]["ListStatus"][];
+            /** @description your score format there (as your account had it the last time it was used), e.g. anilist/POINT_10, kitsu/simple, myanimelist */
+            score_format: string;
+            /** @description the choices of your score format, "-" (0, none) first */
+            scores: components["schemas"]["ScoreChoice"][];
+            /** @description the tracker has private entries (AniList, Kitsu) */
+            has_private?: boolean;
             /** @description the tracker doesn't have it yet (not logged in, a failed send, the tracker off); sent on the next read, login or sync */
             pending?: boolean;
             /** Format: date-time */
@@ -2488,8 +2514,26 @@ export interface components {
             progress: number;
             /** Format: date */
             started?: string;
+            /** Format: date */
+            finished?: string;
             /** @description the tracker's own status */
             status?: string;
+            list_status?: components["schemas"]["ListStatus"];
+            /** @description in the tracker's own scale, 0 none */
+            score?: number;
+            private?: boolean;
+            /** @description the manga's chapters there, none when unknown */
+            chapters?: number;
+        };
+        /**
+         * @description a list entry's status, the same on every tracker (none when unknown)
+         * @enum {string}
+         */
+        ListStatus: "reading" | "completed" | "on_hold" | "dropped" | "plan_to_read" | "rereading";
+        ScoreChoice: {
+            /** @description the score in the tracker's own scale */
+            raw: number;
+            label: string;
         };
         TrackingSync: {
             /** @description rows sent */
@@ -2502,8 +2546,15 @@ export interface components {
         TrackingRequest: {
             /** @description the chapters read, none keeps it */
             progress?: number;
-            /** @description the start date (YYYY-MM-DD), none keeps it, empty clears it */
+            /** @description the start date (YYYY-MM-DD), none keeps it, empty clears it (on the tracker too) */
             started?: string;
+            /** @description the finish date (YYYY-MM-DD), none keeps it, empty clears it (on the tracker too) */
+            finished?: string;
+            status?: components["schemas"]["ListStatus"];
+            /** @description the score in the tracker's own scale (a raw of the tracking's scores), 0 none, none keeps it */
+            score?: number;
+            /** @description hide it from others there (where the tracker has private entries), none keeps it */
+            private?: boolean;
             /** @description your own id of the manga there (search the tracker, GET /v1/metadata/{source}/search), used instead of the manga's and sent anew; none keeps it, empty goes back to the manga's */
             id?: string;
         };
@@ -3940,6 +3991,8 @@ export interface components {
         IDParam: number;
         /** @description add what each tracker has (remote), a request to each one the manga has an id on and you're logged into */
         TrackingRemoteParam: boolean;
+        /** @description remove it from your list on the tracker too (you need to be logged in there) */
+        OnTrackerParam: boolean;
         TrackerParam: "anilist" | "kitsu" | "myanimelist";
         /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
         ApplyParam: boolean;
@@ -4682,7 +4735,10 @@ export interface operations {
     };
     removeLibraryTracking: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description remove it from your list on the tracker too (you need to be logged in there) */
+                on_tracker?: components["parameters"]["OnTrackerParam"];
+            };
             header?: never;
             path: {
                 id: components["parameters"]["IDParam"];
@@ -6197,6 +6253,8 @@ export interface operations {
             query: {
                 /** @description the provider's manga id */
                 manga_id: components["parameters"]["MangaIDRequiredParam"];
+                /** @description remove it from your list on the tracker too (you need to be logged in there) */
+                on_tracker?: components["parameters"]["OnTrackerParam"];
             };
             header?: never;
             path: {

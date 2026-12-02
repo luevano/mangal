@@ -70,6 +70,24 @@ DROP TRIGGER attach_source_update;
 DROP TRIGGER attach_download;
 DROP TRIGGER attach_download_update;
 DROP TRIGGER detach_manga;
+` + identityTriggers(trackCopyV2)
+
+// trackingEntries: the rest of the list entry, as the tracker has it or as typed in
+// (pending): status (a metadata.ListStatus, empty unknown), score (the tracker's own
+// scale, 0 none), finish date (YYYY-MM-DD, empty none) and private.
+var trackingEntries = `ALTER TABLE tracking ADD COLUMN status TEXT NOT NULL DEFAULT '';
+ALTER TABLE tracking ADD COLUMN score INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tracking ADD COLUMN finished TEXT NOT NULL DEFAULT '';
+ALTER TABLE tracking ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tracking_sources ADD COLUMN status TEXT NOT NULL DEFAULT '';
+ALTER TABLE tracking_sources ADD COLUMN score INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE tracking_sources ADD COLUMN finished TEXT NOT NULL DEFAULT '';
+ALTER TABLE tracking_sources ADD COLUMN private INTEGER NOT NULL DEFAULT 0;
+DROP TRIGGER attach_source;
+DROP TRIGGER attach_source_update;
+DROP TRIGGER attach_download;
+DROP TRIGGER attach_download_update;
+DROP TRIGGER detach_manga;
 ` + identityTriggers(trackCopyNow)
 
 // Tracking is the mangas each user tracks, in the data database. User empty is the
@@ -122,10 +140,16 @@ const (
 	// history): the next read of the manga sends it (as PendingRead) even when the chapter
 	// isn't past the progress. Alone it isn't sent.
 	PendingCheck
+	// PendingStatus, PendingScore, PendingFinished and PendingPrivate are typed in: set
+	// exactly (an empty date clears it there, as PendingStarted's).
+	PendingStatus
+	PendingScore
+	PendingFinished
+	PendingPrivate
 )
 
 // sendable are the Pending bits sent on their own.
-const sendable = PendingRead | PendingProgress | PendingStarted
+const sendable = PendingRead | PendingProgress | PendingStarted | PendingStatus | PendingScore | PendingFinished | PendingPrivate
 
 // Track is a manga tracked on a tracker.
 type Track struct {
@@ -139,13 +163,23 @@ type Track struct {
 	Updated  time.Time
 	// ID is the user's own id of the manga there, "" for the manga's (its binding).
 	ID string
+	// Status is "" when unknown, Score in the tracker's scale (0 none), Finished the finish
+	// date (YYYY-MM-DD, empty for none).
+	Status   metadata.ListStatus
+	Score    int
+	Finished string
+	Private  bool
 }
 
-const trackColumns = `source, started, progress, pending, updated, tracker_id`
+const trackColumns = `source, started, progress, pending, updated, tracker_id, status, score, finished, private`
 
 // trackSelect selects the rows of both tables (key columns first), the condition and order to add
 const trackSelect = `SELECT * FROM (SELECT user, manga, '' AS provider, '' AS manga_id, ` + trackColumns + ` FROM tracking
 UNION ALL SELECT user, 0, provider, manga_id, ` + trackColumns + ` FROM tracking_sources) `
+
+// trackSet sets every column but source to the new row's
+const trackSet = `started = excluded.started, progress = excluded.progress, pending = excluded.pending, updated = excluded.updated,
+	tracker_id = excluded.tracker_id, status = excluded.status, score = excluded.score, finished = excluded.finished, private = excluded.private`
 
 // List is the trackers the manga is tracked on.
 func (t Tracking) List(key TrackKey) ([]Track, error) {
@@ -170,7 +204,7 @@ func scanTrack(rows *sql.Rows) (Track, error) {
 	var tr Track
 	var user string
 	var updated int64
-	err := rows.Scan(&user, &tr.Manga, &tr.Provider, &tr.MangaID, &tr.Source, &tr.Started, &tr.Progress, &tr.Pending, &updated, &tr.ID)
+	err := rows.Scan(&user, &tr.Manga, &tr.Provider, &tr.MangaID, &tr.Source, &tr.Started, &tr.Progress, &tr.Pending, &updated, &tr.ID, &tr.Status, &tr.Score, &tr.Finished, &tr.Private)
 	tr.Updated = time.Unix(updated, 0)
 	return tr, err
 }
@@ -180,13 +214,13 @@ func (t Tracking) Set(tr Track) error {
 	t.DB.touch()
 	var err error
 	if tr.Manga != 0 {
-		_, err = t.DB.Exec(`INSERT INTO tracking (user, manga, source, started, progress, pending, updated, tracker_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (user, manga, source) DO UPDATE SET started = excluded.started, progress = excluded.progress, pending = excluded.pending, updated = excluded.updated, tracker_id = excluded.tracker_id`,
-			t.User, tr.Manga, tr.Source, tr.Started, tr.Progress, tr.Pending, unix(time.Now()), tr.ID)
+		_, err = t.DB.Exec(`INSERT INTO tracking (user, manga, `+trackColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (user, manga, source) DO UPDATE SET `+trackSet,
+			t.User, tr.Manga, tr.Source, tr.Started, tr.Progress, tr.Pending, unix(time.Now()), tr.ID, tr.Status, tr.Score, tr.Finished, tr.Private)
 	} else {
-		_, err = t.DB.Exec(`INSERT INTO tracking_sources (user, provider, manga_id, source, started, progress, pending, updated, tracker_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (user, provider, manga_id, source) DO UPDATE SET started = excluded.started, progress = excluded.progress, pending = excluded.pending, updated = excluded.updated, tracker_id = excluded.tracker_id`,
-			t.User, tr.Provider, tr.MangaID, tr.Source, tr.Started, tr.Progress, tr.Pending, unix(time.Now()), tr.ID)
+		_, err = t.DB.Exec(`INSERT INTO tracking_sources (user, provider, manga_id, `+trackColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (user, provider, manga_id, source) DO UPDATE SET `+trackSet,
+			t.User, tr.Provider, tr.MangaID, tr.Source, tr.Started, tr.Progress, tr.Pending, unix(time.Now()), tr.ID, tr.Status, tr.Score, tr.Finished, tr.Private)
 	}
 	if err != nil {
 		return fmt.Errorf("track %s on %s: %w", tr.TrackKey, tr.Source, err)
@@ -222,9 +256,10 @@ func (t Tracking) Sent(before, after Track) (bool, error) {
 	table, cond, args := before.table()
 	var done bool
 	err := t.DB.InTx(func(tx *sql.Tx) error {
-		res, err := tx.Exec(`UPDATE `+table+` SET started = ?, progress = ?, pending = 0, updated = ?
-WHERE user = ? AND source = ? AND started = ? AND progress = ? AND pending = ? AND `+cond,
-			append([]any{after.Started, after.Progress, unix(time.Now()), t.User, before.Source, before.Started, before.Progress, before.Pending}, args...)...)
+		res, err := tx.Exec(`UPDATE `+table+` SET started = ?, progress = ?, status = ?, score = ?, finished = ?, private = ?, pending = 0, updated = ?
+WHERE user = ? AND source = ? AND started = ? AND progress = ? AND pending = ? AND status = ? AND score = ? AND finished = ? AND private = ? AND `+cond,
+			append([]any{after.Started, after.Progress, after.Status, after.Score, after.Finished, after.Private, unix(time.Now()),
+				t.User, before.Source, before.Started, before.Progress, before.Pending, before.Status, before.Score, before.Finished, before.Private}, args...)...)
 		if err != nil {
 			return err
 		}

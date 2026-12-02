@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
@@ -11,35 +13,57 @@ import (
 )
 
 var libraryTrackArgs = struct {
-	Progress int
-	Started  string
-	ID       string
-	Off      bool
-	Sync     bool
-	Remote   bool
-	MarkRead bool
-	Provider string
-	MangaID  string
+	Progress  int
+	Started   string
+	Finished  string
+	Status    string
+	Score     string
+	Private   bool
+	ID        string
+	Off       bool
+	OnTracker bool
+	Sync      bool
+	Remote    bool
+	MarkRead  bool
+	Provider  string
+	MangaID   string
 }{}
 
 func init() {
 	libraryCmd.AddCommand(libraryTrackCmd)
 	f := libraryTrackCmd.Flags()
 	f.IntVar(&libraryTrackArgs.Progress, "progress", 0, "The chapters read, set exactly on the tracker (default: kept; tracked anew, the read history's highest chapter or the tracker's)")
-	f.StringVar(&libraryTrackArgs.Started, "started", "", "The start date (YYYY-MM-DD), set on the tracker (default: kept; tracked anew, the tracker's; empty, the next read sets it)")
+	f.StringVar(&libraryTrackArgs.Started, "started", "", "The start date (YYYY-MM-DD), set on the tracker (default: kept; tracked anew, the tracker's; empty clears it there too, the next read sets it)")
+	f.StringVar(&libraryTrackArgs.Finished, "finished", "", "The finish date (YYYY-MM-DD), set on the tracker (default: kept; empty clears it there too)")
+	f.StringVar(&libraryTrackArgs.Status, "status", "", "The status: reading, completed, on_hold, dropped, plan_to_read or rereading (not on Kitsu)")
+	f.StringVar(&libraryTrackArgs.Score, "score", "", "The score as your score format there shows it (the list shows the choices; 0 or - for none)")
+	f.BoolVar(&libraryTrackArgs.Private, "private", false, "Hide it from others there (AniList, Kitsu); --private=false shows it")
+	f.BoolVar(&libraryTrackArgs.OnTracker, "on-tracker", false, "With --off: remove it from your list on the tracker too")
 	f.StringVar(&libraryTrackArgs.ID, "id", "", "Your own id of the manga on the tracker, used instead of the manga's (its link or binding) for your tracking; empty goes back to the manga's")
-	f.BoolVar(&libraryTrackArgs.Off, "off", false, "Stop tracking it there (nothing is sent to the tracker)")
+	f.BoolVar(&libraryTrackArgs.Off, "off", false, "Stop tracking it there (nothing is sent to the tracker, unless --on-tracker)")
 	f.BoolVar(&libraryTrackArgs.Sync, "sync", false, "Send the manga's tracking now, checked against the trackers; without a manga, everything pending")
 	f.BoolVar(&libraryTrackArgs.Remote, "remote", false, "List what the trackers have too (a request to each)")
 	f.BoolVar(&libraryTrackArgs.MarkRead, "mark-read", false, "Mark every chapter up to the tracker's chapters read as read in the read history, when the tracker is ahead (asks it)")
 	f.StringVar(&libraryTrackArgs.Provider, "provider", "", "Track this provider's manga (--manga-id) instead of a library manga, in the library or not")
 	f.StringVar(&libraryTrackArgs.MangaID, "manga-id", "", "The --provider's manga to track")
 	_ = libraryTrackCmd.RegisterFlagCompletionFunc("provider", completionProviderIDs)
+	_ = libraryTrackCmd.RegisterFlagCompletionFunc("status", func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective) {
+		var out []string
+		for _, s := range metadata.ListStatuses {
+			out = append(out, string(s))
+		}
+		return out, cobra.ShellCompDirectiveNoFileComp
+	})
 	libraryTrackCmd.MarkFlagsRequiredTogether("provider", "manga-id")
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "progress")
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "started")
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "sync")
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("off", "id")
+	for _, f := range []string{"finished", "status", "score", "private"} {
+		libraryTrackCmd.MarkFlagsMutuallyExclusive("off", f)
+		libraryTrackCmd.MarkFlagsMutuallyExclusive("mark-read", f)
+		libraryTrackCmd.MarkFlagsMutuallyExclusive("sync", f)
+	}
 	libraryTrackCmd.MarkFlagsMutuallyExclusive("mark-read", "off", "sync", "progress", "started", "id")
 }
 
@@ -56,7 +80,8 @@ downloaded.
 Without a tracker it lists the manga's tracking (--remote: with what the trackers have).
 With one it tracks it there: a read of a higher chapter sets the chapters read to it (one
 more each when reading in order), the first read sets the start date when there's none.
---progress and --started are set exactly on the tracker, lower ones too; tracked anew
+--progress, --started, --finished, --status, --score and --private are set exactly on the
+tracker, lower ones too (an empty date clears it there); tracked anew
 without them, the chapters read are the read history's highest chapter (or the tracker's
 when higher) and the start date the tracker's, sent without lowering the tracker's. The
 manga needs an id there: link it ("mangal library bind") or bind its source ("mangal bind"),
@@ -64,14 +89,23 @@ or give your own with --id (only your tracking uses it; the ids search: "mangal 
 --mark-read asks the tracker and, when it has more chapters read than the read history,
 marks every chapter up to them read here (mangal history mark).
 
+A read moving the chapters read forward also sets the status, unless it's completed: the
+tracker's last chapter (when it knows the total) completes it with the finish date, a
+rereading stays rereading until then, anything else becomes reading. The score is in your
+score format there (fetched when mangal uses your account; the list shows the choices).
+--off --on-tracker also removes it from your list there.
+
 What the tracker doesn't have yet (not logged in, a failed send) is pending: it's sent on
 your next read, when you log in, or with --sync.`,
 	Example: `  mangal library track 12
   mangal library track 12 --remote
   mangal library track 12 al
   mangal library track 12 al --progress 40 --started 2026-01-02
+  mangal library track 12 al --status completed --score 8 --finished 2026-03-01
+  mangal library track 12 kt --private --started ""
   mangal library track 12 al --id 30013
   mangal library track 12 mal --off
+  mangal library track 12 al --off --on-tracker
   mangal library track 12 --sync
   mangal library track 12 al --mark-read
   mangal library track --sync
@@ -100,7 +134,10 @@ your next read, when you log in, or with --sync.`,
 			return err
 		}
 		ctx := cmd.Context()
-		edits := cmd.Flags().Changed("progress") || cmd.Flags().Changed("started") || cmd.Flags().Changed("id") || a.Off
+		edits := a.Off
+		for _, f := range []string{"progress", "started", "finished", "status", "score", "private", "id", "on-tracker"} {
+			edits = edits || cmd.Flags().Changed(f)
+		}
 		if len(args) == 0 {
 			if edits {
 				return fmt.Errorf("which tracker: al, kt or mal")
@@ -134,13 +171,20 @@ your next read, when you log in, or with --sync.`,
 		if a.MarkRead {
 			return markTracked(cmd, c.Services, key, tracker)
 		}
+		if a.OnTracker && !a.Off {
+			return fmt.Errorf("--on-tracker goes with --off")
+		}
 		if a.Off {
-			if err := c.Tracking.Off(ctx, key, tracker); err != nil {
+			if err := c.Tracking.Off(ctx, key, tracker, a.OnTracker); err != nil {
 				return err
 			}
 			code, _ := core.TrackerCode(tracker)
 			src, _ := client.MetadataSourceOf(code)
-			cmd.Printf("not tracked on %s anymore\n", src.Name)
+			if a.OnTracker {
+				cmd.Printf("not tracked on %s anymore, removed from your list there\n", src.Name)
+			} else {
+				cmd.Printf("not tracked on %s anymore\n", src.Name)
+			}
 			return nil
 		}
 		var req core.TrackReq
@@ -152,6 +196,22 @@ your next read, when you log in, or with --sync.`,
 		}
 		if cmd.Flags().Changed("id") {
 			req.ID = &a.ID
+		}
+		if cmd.Flags().Changed("finished") {
+			req.Finished = &a.Finished
+		}
+		if cmd.Flags().Changed("status") {
+			req.Status = new(metadata.ListStatus(a.Status))
+		}
+		if cmd.Flags().Changed("private") {
+			req.Private = &a.Private
+		}
+		if cmd.Flags().Changed("score") {
+			score, err := parseScore(ctx, c.Tracking, key, tracker, a.Score)
+			if err != nil {
+				return err
+			}
+			req.Score = &score
 		}
 		t, err := c.Tracking.Set(ctx, key, tracker, req)
 		if err != nil {
@@ -180,8 +240,20 @@ func trackLine(t core.Track) string {
 			chapters = "chapter"
 		}
 		fields = append(fields, fmt.Sprintf("tracked, %d %s read", t.Progress, chapters))
+		if t.Status != "" {
+			fields = append(fields, strings.ReplaceAll(string(t.Status), "_", " "))
+		}
 		if t.Started != "" {
 			fields = append(fields, "started "+t.Started)
+		}
+		if t.Finished != "" {
+			fields = append(fields, "finished "+t.Finished)
+		}
+		if t.Score != 0 {
+			fields = append(fields, "score "+t.ScoreLabel)
+		}
+		if t.Private {
+			fields = append(fields, "private")
 		}
 	case t.ID == "" && t.LibraryManga == 0:
 		fields = append(fields, "not tracked (no id: bind it first, or --id)")
@@ -226,6 +298,24 @@ func trackLine(t core.Track) string {
 		fields = append(fields, there)
 	}
 	return strings.Join(fields, "  ")
+}
+
+// parseScore is the raw score of the label in the user's score format on the tracker.
+func parseScore(ctx context.Context, t core.Tracking, key storage.TrackKey, tracker, label string) (int, error) {
+	code, err := core.TrackerCode(tracker)
+	if err != nil {
+		return 0, err
+	}
+	list, err := t.Of(ctx, key, false)
+	if err != nil {
+		return 0, err
+	}
+	for _, tr := range list {
+		if tr.Tracker == client.TrackerKey(code) {
+			return tr.ScoreFormat.Parse(label)
+		}
+	}
+	return 0, fmt.Errorf("no tracker %s", tracker)
 }
 
 // markTracked marks the manga's chapters up to the tracker's progress read, when it's ahead

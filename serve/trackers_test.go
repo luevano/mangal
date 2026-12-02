@@ -313,6 +313,17 @@ func TestV1Tracking(t *testing.T) {
 	if code := s.call(t, "GET", "/api/v1/library/mangas/9/tracking", "", &e); code != http.StatusNotFound {
 		t.Errorf("no manga %d", code)
 	}
+	if code := s.call(t, "PUT", "/api/v1/library/mangas/1/tracking/anilist", `{"status":"on_hold","score":70,"finished":"2026-02-01","private":true}`, &tr); code != http.StatusOK ||
+		tr.Status != metadata.ListOnHold || tr.Score != 70 || tr.Finished != "2026-02-01" || !tr.Private || tr.ScoreFormat != metadata.ScoreAnilist100 || tr.ScoreLabel != "70" || len(tr.Statuses) != 6 {
+		t.Errorf("entry %d %+v", code, tr)
+	}
+	if code := s.call(t, "PUT", "/api/v1/library/mangas/1/tracking/anilist", `{"score":101}`, &e); code != http.StatusBadRequest {
+		t.Errorf("bad score %d %+v", code, e)
+	}
+	// there too, not logged in: refused, still tracked
+	if code := s.call(t, "DELETE", "/api/v1/library/mangas/1/tracking/anilist?on_tracker=true", "", &e); code != http.StatusBadRequest || !strings.Contains(e.Error, "not logged in") {
+		t.Errorf("off there %d %+v", code, e)
+	}
 	if code := s.call(t, "DELETE", "/api/v1/library/mangas/1/tracking/anilist", "", nil); code != http.StatusNoContent {
 		t.Errorf("off %d", code)
 	}

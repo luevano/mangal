@@ -53,19 +53,19 @@ func (t remoteTracking) Set(ctx context.Context, key storage.TrackKey, tracker s
 	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
 }
 
-func (t remoteTracking) Off(ctx context.Context, key storage.TrackKey, tracker string) error {
+func (t remoteTracking) Off(ctx context.Context, key storage.TrackKey, tracker string, onTracker bool) error {
 	name, err := trackerKey(tracker)
 	if err != nil {
 		return err
 	}
 	if key.Manga != 0 {
-		r, err := t.c.API.RemoveLibraryTrackingWithResponse(ctx, key.Manga, apiv1.RemoveLibraryTrackingParamsTracker(name))
+		r, err := t.c.API.RemoveLibraryTrackingWithResponse(ctx, key.Manga, apiv1.RemoveLibraryTrackingParamsTracker(name), &apiv1.RemoveLibraryTrackingParams{OnTracker: &onTracker})
 		if err != nil {
 			return fmt.Errorf("mangal serve: %w", err)
 		}
 		return done(r.StatusCode(), r.Body, r.JSONDefault)
 	}
-	r, err := t.c.API.RemoveProviderTrackingWithResponse(ctx, key.Provider, apiv1.RemoveProviderTrackingParamsTracker(name), &apiv1.RemoveProviderTrackingParams{MangaId: key.MangaID})
+	r, err := t.c.API.RemoveProviderTrackingWithResponse(ctx, key.Provider, apiv1.RemoveProviderTrackingParamsTracker(name), &apiv1.RemoveProviderTrackingParams{MangaId: key.MangaID, OnTracker: &onTracker})
 	if err != nil {
 		return fmt.Errorf("mangal serve: %w", err)
 	}

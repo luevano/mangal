@@ -10,7 +10,7 @@ import (
 func TestMigrateUserSettings(t *testing.T) {
 	for _, users := range []bool{true, false} {
 		path := filepath.Join(t.TempDir(), FilenameData)
-		old, err := Open(path, dataMigrations[:len(dataMigrations)-2])
+		old, err := Open(path, dataMigrations[:len(dataMigrations)-3])
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -27,6 +27,9 @@ var TrackerSources = MetadataSources[:3]
 // there until it's linked or bound.
 var ErrNoTrackerID = errors.New("no id of the tracker")
 
+// ErrNotLoggedIn is a tracker the user isn't logged into, for what can't wait for a login.
+var ErrNotLoggedIn = errors.New("not logged in")
+
 // TrackerKey is the tracker's name in the logins and the API (anilist, kitsu,
 // myanimelist), "" for a source that isn't one.
 func TrackerKey(code metadata.IDCode) string {
@@ -108,6 +111,64 @@ func TrackerID(bindings storage.Bindings, key storage.TrackKey, code metadata.ID
 type trackerAPI interface {
 	GetListEntryContext(ctx context.Context, id int) (metadata.ListEntryState, bool, error)
 	SetListEntryContext(ctx context.Context, id int, entry metadata.ListEntry) error
+	RemoveListEntryContext(ctx context.Context, id int) error
+	User() metadata.User
+}
+
+// tracker is trackerFor, saving the user's score format there (TrackerScoreFormat).
+func tracker(ctx context.Context, user string, code metadata.IDCode) (trackerAPI, error) {
+	api, err := trackerFor(ctx, user, code)
+	if err != nil || api == nil {
+		return api, err
+	}
+	if f, ok := api.User().(metadata.ScoreFormatter); ok {
+		if saved, err := cache.ScoreFormat(user, TrackerKey(code)); err == nil && saved != f.ScoreFormat() {
+			if err := cache.SetScoreFormat(user, TrackerKey(code), f.ScoreFormat()); err != nil {
+				log.Warn("save %s's score format on %s: %s", user, trackerName(code), err)
+			}
+		}
+	}
+	return api, nil
+}
+
+// TrackerScoreFormat is the user's score format on the tracker, as their account there had
+// it the last time it was used; before that the one showing the tracker's raw score
+// (AniList POINT_100, Kitsu advanced).
+func TrackerScoreFormat(user string, code metadata.IDCode) metadata.ScoreFormat {
+	if f, err := cache.ScoreFormat(user, TrackerKey(code)); err == nil && f.Scores() != nil {
+		return f
+	}
+	switch code {
+	case metadata.IDCodeKitsu:
+		return metadata.ScoreKitsuAdvanced
+	case metadata.IDCodeMyAnimeList:
+		return metadata.ScoreMyAnimeList
+	}
+	return metadata.ScoreAnilist100
+}
+
+// TrackerStatuses are the list statuses of the tracker: Kitsu has no rereading.
+func TrackerStatuses(code metadata.IDCode) []metadata.ListStatus {
+	if code == metadata.IDCodeKitsu {
+		return slices.DeleteFunc(slices.Clone(metadata.ListStatuses), func(s metadata.ListStatus) bool { return s == metadata.ListRereading })
+	}
+	return metadata.ListStatuses
+}
+
+// TrackerPrivate is true when the tracker has private entries (not MyAnimeList).
+func TrackerPrivate(code metadata.IDCode) bool {
+	return code != metadata.IDCodeMyAnimeList
+}
+
+// maxScore is the tracker's highest raw score.
+func maxScore(code metadata.IDCode) int {
+	switch code {
+	case metadata.IDCodeKitsu:
+		return 20
+	case metadata.IDCodeMyAnimeList:
+		return 10
+	}
+	return 100
 }
 
 // trackerFor is the tracker as the user is logged in there, nil when they aren't: this
@@ -226,7 +287,7 @@ func SyncPending(ctx context.Context, user string, codes ...metadata.IDCode) ([]
 		name := trackerName(r.Source)
 		api := apis[r.Source]
 		if api == nil {
-			if api, err = trackerFor(ctx, user, r.Source); err != nil || api == nil {
+			if api, err = tracker(ctx, user, r.Source); err != nil || api == nil {
 				if err != nil {
 					errs = append(errs, fmt.Errorf("%s: %w", name, err))
 				} else {
@@ -253,9 +314,10 @@ func SyncPending(ctx context.Context, user string, codes ...metadata.IDCode) ([]
 }
 
 // send sends the pending row to the tracker and saves what the tracker has after (see
-// storage.Pending): typed values are set exactly; a read never lowers the tracker's
-// progress (a higher one there is taken here), and the tracker's start date is kept (and
-// taken here) when it has one.
+// storage.Pending): typed values are set exactly (an empty date clears it there); a read
+// never lowers the tracker's progress (a higher one there is taken here), the tracker's
+// start date is kept (and taken here) when it has one, and moving the progress forward
+// sets the status (applyRead).
 func send(ctx context.Context, tracking storage.Tracking, bindings storage.Bindings, api trackerAPI, row storage.Track) error {
 	id, err := trackerIntID(bindings, row.TrackKey, row.Source, row.ID)
 	if err != nil {
@@ -267,8 +329,20 @@ func send(ctx context.Context, tracking storage.Tracking, bindings storage.Bindi
 	if row.Pending&storage.PendingProgress != 0 {
 		entry.Progress = &after.Progress
 	}
-	if row.Pending&storage.PendingStarted != 0 && row.Started != "" {
-		entry.StartDate = localDate(row.Started)
+	if row.Pending&storage.PendingStarted != 0 {
+		entry.StartDate, entry.ClearStartDate = localDate(row.Started), row.Started == ""
+	}
+	if row.Pending&storage.PendingFinished != 0 {
+		entry.FinishDate, entry.ClearFinishDate = localDate(row.Finished), row.Finished == ""
+	}
+	if row.Pending&storage.PendingStatus != 0 {
+		entry.Status = row.Status
+	}
+	if row.Pending&storage.PendingScore != 0 {
+		entry.Score = &after.Score
+	}
+	if row.Pending&storage.PendingPrivate != 0 {
+		entry.Private = &after.Private
 	}
 	if row.Pending&storage.PendingRead != 0 {
 		remote, found, err := api.GetListEntryContext(ctx, id)
@@ -283,22 +357,71 @@ func send(ctx context.Context, tracking storage.Tracking, bindings storage.Bindi
 				entry.StartDate = localDate(row.Started)
 			}
 		}
+		if found {
+			// what wasn't typed in is the tracker's
+			if row.Pending&storage.PendingStatus == 0 {
+				after.Status = remote.ListStatus
+			}
+			if row.Pending&storage.PendingScore == 0 {
+				after.Score = remote.Score
+			}
+			if row.Pending&storage.PendingFinished == 0 {
+				after.Finished = ""
+				if !remote.FinishDate.IsZero() {
+					after.Finished = remote.FinishDate.Format(time.DateOnly)
+				}
+			}
+			if row.Pending&storage.PendingPrivate == 0 {
+				after.Private = remote.Private
+			}
+		}
 		if entry.Progress == nil {
 			after.Progress = max(row.Progress, remote.Progress)
 			if !found || after.Progress > remote.Progress {
 				entry.Progress = &after.Progress
 			}
 		}
-		write = !found || entry.Progress != nil || !entry.StartDate.IsZero()
+		if !found || after.Progress > remote.Progress {
+			applyRead(&after, &entry, row, remote.Chapters, !found)
+		}
+		write = !found || entry != (metadata.ListEntry{})
 	}
 	if write {
 		if err := api.SetListEntryContext(ctx, id, entry); err != nil {
 			return err
 		}
 	}
-	log.Info("%s: %s %s, %d chapters read (started %s)", trackerName(row.Source), tracking.User, row.TrackKey, after.Progress, after.Started)
+	log.Info("%s: %s %s, %d chapters read (started %s, %s)", trackerName(row.Source), tracking.User, row.TrackKey, after.Progress, after.Started, after.Status)
 	_, err = tracking.Sent(row, after)
 	return err
+}
+
+// applyRead is what moving the progress forward (a read, or a new entry: isNew) changes
+// on the tracker, unless typed in: a completed entry stays completed; the last chapter
+// (chapters known) completes it, the finish date today; a rereading entry stays rereading;
+// else it's being read (a new entry without chapters read is planned).
+func applyRead(after *storage.Track, entry *metadata.ListEntry, row storage.Track, chapters int, isNew bool) {
+	if row.Pending&storage.PendingStatus != 0 {
+		return
+	}
+	status := after.Status
+	switch {
+	case status == metadata.ListCompleted:
+	case chapters > 0 && after.Progress >= chapters:
+		status = metadata.ListCompleted
+		if row.Pending&storage.PendingFinished == 0 {
+			after.Finished = time.Now().Format(time.DateOnly)
+			entry.FinishDate = localDate(after.Finished)
+		}
+	case status == metadata.ListRereading:
+	case isNew && after.Progress == 0:
+		status = metadata.ListPlanToRead
+	default:
+		status = metadata.ListReading
+	}
+	if status != after.Status || isNew {
+		after.Status, entry.Status = status, status
+	}
 }
 
 // localDate is the YYYY-MM-DD date (valid) as a local time.
@@ -333,7 +456,7 @@ func TrackerEntry(ctx context.Context, st storage.Storage, user string, key stor
 	if err != nil {
 		return metadata.ListEntryState{}, false, err
 	}
-	api, err := trackerFor(ctx, user, code)
+	api, err := tracker(ctx, user, code)
 	if err != nil {
 		return metadata.ListEntryState{}, false, err
 	}
@@ -343,33 +466,66 @@ func TrackerEntry(ctx context.Context, st storage.Storage, user string, key stor
 	return api.GetListEntryContext(ctx, id)
 }
 
-// SetTrack tracks the manga on the tracker for the user, or changes its row: progress nil
-// keeps the row's (a new row's is the read history's suggestion, or the tracker's when
-// it's higher), started nil keeps it (a new row's is the tracker's) and "" clears it here.
-// Explicit values are set exactly on the tracker (lower ones too); a new row is sent as a
-// read (never lowering the tracker's). id nil keeps the user's own id of the manga there,
-// "" goes back to the manga's (its binding), another is theirs from now on: the row is
-// sent as a read again, to that id. It's ErrNoTrackerID when there's no id.
+// TrackEdit is what SetTrack changes of a tracking, nil keeps it.
+type TrackEdit struct {
+	// Progress is the chapters read.
+	Progress *int
+	// Started and Finished are the start and finish dates (YYYY-MM-DD), "" clears them
+	// (on the tracker too).
+	Started, Finished *string
+	Status            *metadata.ListStatus
+	// Score is in the tracker's own scale (TrackerScoreFormat), 0 none.
+	Score   *int
+	Private *bool
+	// ID is the user's own id of the manga there, "" goes back to the manga's.
+	ID *string
+}
+
+// Validate checks the edit's values for the tracker.
+func (e TrackEdit) Validate(code metadata.IDCode) error {
+	if e.Progress != nil && *e.Progress < 0 {
+		return fmt.Errorf("chapters read %d is negative", *e.Progress)
+	}
+	for what, date := range map[string]*string{"start": e.Started, "finish": e.Finished} {
+		if date != nil && *date != "" {
+			if _, err := time.ParseInLocation(time.DateOnly, *date, time.Local); err != nil {
+				return fmt.Errorf("%s date %q isn't YYYY-MM-DD", what, *date)
+			}
+		}
+	}
+	if e.ID != nil && *e.ID != "" {
+		if n, err := strconv.Atoi(*e.ID); err != nil || n <= 0 {
+			return fmt.Errorf("id %q isn't a positive integer", *e.ID)
+		}
+	}
+	if e.Status != nil && !slices.Contains(TrackerStatuses(code), *e.Status) {
+		return fmt.Errorf("%s has no status %q", trackerName(code), *e.Status)
+	}
+	if e.Score != nil && (*e.Score < 0 || *e.Score > maxScore(code) || (code == metadata.IDCodeKitsu && *e.Score == 1)) {
+		return fmt.Errorf("score %d isn't one of %s's", *e.Score, trackerName(code))
+	}
+	if e.Private != nil && !TrackerPrivate(code) {
+		return fmt.Errorf("%s has no private entries", trackerName(code))
+	}
+	return nil
+}
+
+// SetTrack tracks the manga on the tracker for the user, or changes its row (the edit's
+// values, nil keeps one): a new row's progress is the read history's suggestion (or the
+// tracker's when it's higher), its start date the tracker's. Values given are set exactly
+// on the tracker (lower ones too, an empty date clears it there); a new row is sent as a
+// read (never lowering the tracker's). A new own id (edit.ID) is the user's from now on:
+// the row is sent as a read again, to that id. It's ErrNoTrackerID when there's no id.
 //
 // Saved, the row stays even when the send fails, pending until the tracker has it: synced
 // says whether it was sent (false when the tracker is off or the user isn't logged in),
 // syncErr why it failed.
-func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, code metadata.IDCode, progress *int, started, id *string) (synced bool, syncErr, err error) {
+func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, code metadata.IDCode, edit TrackEdit) (synced bool, syncErr, err error) {
 	if TrackerKey(code) == "" {
 		return false, nil, fmt.Errorf("%q isn't a tracker", code)
 	}
-	if progress != nil && *progress < 0 {
-		return false, nil, fmt.Errorf("chapters read %d is negative", *progress)
-	}
-	if started != nil && *started != "" {
-		if _, err := time.ParseInLocation(time.DateOnly, *started, time.Local); err != nil {
-			return false, nil, fmt.Errorf("start date %q isn't YYYY-MM-DD", *started)
-		}
-	}
-	if id != nil && *id != "" {
-		if n, err := strconv.Atoi(*id); err != nil || n <= 0 {
-			return false, nil, fmt.Errorf("id %q isn't a positive integer", *id)
-		}
+	if err := edit.Validate(code); err != nil {
+		return false, nil, err
 	}
 	tracking := st.Tracking().Of(user)
 	rows, err := tracking.List(key)
@@ -384,7 +540,7 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 		}
 	}
 	newID := false
-	if id != nil {
+	if id := edit.ID; id != nil {
 		// the manga's own id is followed, not copied: a new binding moves it
 		own := *id
 		if bound, err := TrackerID(st.Bindings(), key, code); err != nil {
@@ -402,21 +558,35 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 	}
 	if isNew || row.Pending&storage.PendingCheck != 0 {
 		row.Pending |= storage.PendingRead
-		if progress == nil {
+		if edit.Progress == nil {
 			if row.Progress, err = st.History().Of(user).Suggestion(key); err != nil {
 				return false, nil, err
 			}
 		}
 	}
-	if progress != nil {
-		row.Progress = *progress
+	if edit.Progress != nil {
+		row.Progress = *edit.Progress
 		row.Pending |= storage.PendingProgress
 	}
-	if started != nil {
-		row.Started = *started
-		if *started != "" {
-			row.Pending |= storage.PendingStarted
-		}
+	if edit.Started != nil {
+		row.Started = *edit.Started
+		row.Pending |= storage.PendingStarted
+	}
+	if edit.Finished != nil {
+		row.Finished = *edit.Finished
+		row.Pending |= storage.PendingFinished
+	}
+	if edit.Status != nil {
+		row.Status = *edit.Status
+		row.Pending |= storage.PendingStatus
+	}
+	if edit.Score != nil {
+		row.Score = *edit.Score
+		row.Pending |= storage.PendingScore
+	}
+	if edit.Private != nil {
+		row.Private = *edit.Private
+		row.Pending |= storage.PendingPrivate
 	}
 	if err := tracking.Set(row); err != nil {
 		return false, nil, err
@@ -428,7 +598,7 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 		log.Info("%s is off (read.history), %s's tracking of %s waits", trackerName(code), user, key)
 		return false, nil, nil
 	}
-	api, err := trackerFor(ctx, user, code)
+	api, err := tracker(ctx, user, code)
 	if err != nil || api == nil {
 		return false, err, nil
 	}
@@ -437,4 +607,38 @@ func SetTrack(ctx context.Context, st storage.Storage, user string, key storage.
 		return false, syncErr, nil
 	}
 	return true, nil, nil
+}
+
+// RemoveTrack stops tracking the manga on the tracker for the user; onTracker removes it
+// from their list there too first (the tracking stays when that fails).
+func RemoveTrack(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, code metadata.IDCode, onTracker bool) error {
+	tracking := st.Tracking().Of(user)
+	if onTracker {
+		rows, err := tracking.List(key)
+		if err != nil {
+			return err
+		}
+		own := ""
+		for _, r := range rows {
+			if r.Source == code {
+				own = r.ID
+			}
+		}
+		id, err := trackerIntID(st.Bindings(), key, code, own)
+		if err != nil {
+			return err
+		}
+		api, err := tracker(ctx, user, code)
+		if err != nil {
+			return err
+		}
+		if api == nil {
+			return fmt.Errorf("%s: %w", trackerName(code), ErrNotLoggedIn)
+		}
+		if err := api.RemoveListEntryContext(ctx, id); err != nil {
+			return fmt.Errorf("remove from %s: %w", trackerName(code), err)
+		}
+		log.Info("%s: %s removed %s from their list", trackerName(code), user, key)
+	}
+	return tracking.Remove(key, code)
 }

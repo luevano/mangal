@@ -3,6 +3,7 @@ package cache
 import (
 	"time"
 
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/metadata/kitsu"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/storage/legacy"
@@ -59,6 +60,22 @@ func AuthAccount(user, provider string) (string, error) {
 var authKeys = []string{
 	AnilistAuthHistory, KitsuAuthHistory, MyAnimeListAuthHistory,
 	anilistLoggedOut, kitsuLoggedOut, myAnimeListLoggedOut,
+	AnilistAuthHistory + scoreFormat, KitsuAuthHistory + scoreFormat, MyAnimeListAuthHistory + scoreFormat,
+}
+
+const scoreFormat = "/score_format"
+
+// SetScoreFormat saves the user's score format on the provider (anilist, kitsu,
+// myanimelist), as their account there has it.
+func SetScoreFormat(user, provider string, format metadata.ScoreFormat) error {
+	return set(CacheDBNameMangalAuth, BucketNameAuthHistory, user+"/"+provider+scoreFormat, string(format))
+}
+
+// ScoreFormat is the user's score format on the provider saved last, "" when unknown.
+func ScoreFormat(user, provider string) (metadata.ScoreFormat, error) {
+	var format string
+	_, err := get(CacheDBNameMangalAuth, BucketNameAuthHistory, user+"/"+provider+scoreFormat, &format)
+	return metadata.ScoreFormat(format), err
 }
 
 func setLoggedOut(key string, out bool) error {

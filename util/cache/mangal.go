@@ -104,6 +104,8 @@ func ClaimUserData(from, user string) error {
 				v = new([]string)
 			case set.bucket == BucketNameAuthHistory && strings.HasSuffix(key, "/logged_out"):
 				v = new(bool)
+			case set.bucket == BucketNameAuthHistory && strings.HasSuffix(key, scoreFormat):
+				v = new(string)
 			case set.bucket == BucketNameAuthHistory:
 				v = new(UserHistory)
 			default:

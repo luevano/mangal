@@ -28,6 +28,7 @@ type fakeTracker struct {
 	err error
 	// loggedOut trackers aren't logged in
 	loggedOut map[metadata.IDCode]bool
+	removed   []int
 }
 
 func (f *fakeTracker) GetListEntryContext(context.Context, int) (metadata.ListEntryState, bool, error) {
@@ -45,11 +46,25 @@ func (f *fakeTracker) SetListEntryContext(_ context.Context, id int, entry metad
 	if entry.Progress != nil {
 		f.entry.Progress = *entry.Progress
 	}
-	if !entry.StartDate.IsZero() {
+	if !entry.StartDate.IsZero() || entry.ClearStartDate {
 		f.entry.StartDate = entry.StartDate
+	}
+	if entry.Status != "" {
+		f.entry.ListStatus = entry.Status
 	}
 	return nil
 }
+
+func (f *fakeTracker) RemoveListEntryContext(_ context.Context, id int) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.removed = append(f.removed, id)
+	f.found = false
+	return nil
+}
+
+func (f *fakeTracker) User() metadata.User { return nil }
 
 // progress are the chapters read set on it.
 func (f *fakeTracker) progress() []int {
@@ -117,7 +132,7 @@ func TestMarkDownloaded(t *testing.T) {
 	if fake.entries != nil {
 		t.Fatalf("untracked, synced %v", fake.entries)
 	}
-	if _, _, err := SetTrack(context.Background(), testStorage(t), user, storage.TrackKey{Manga: manga}, metadata.IDCodeAnilist, new(0), new("2026-01-02"), nil); err != nil {
+	if _, _, err := SetTrack(context.Background(), testStorage(t), user, storage.TrackKey{Manga: manga}, metadata.IDCodeAnilist, TrackEdit{Progress: new(0), Started: new("2026-01-02")}); err != nil {
 		t.Fatal(err)
 	}
 	fake.entries = nil
@@ -195,7 +210,7 @@ func TestTrackRead(t *testing.T) {
 		t.Fatalf("untracked: %v %v %d", synced, err, fake.gets)
 	}
 	// no kitsu id: it can't be tracked there
-	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeKitsu, nil, nil, nil); !errors.Is(err, ErrNoTrackerID) {
+	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeKitsu, TrackEdit{}); !errors.Is(err, ErrNoTrackerID) {
 		t.Errorf("no kitsu id: %v", err)
 	}
 	// turned on without values: the tracker's higher progress and its start date are taken,
@@ -204,7 +219,7 @@ func TestTrackRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	fake.entry, fake.found = metadata.ListEntryState{Progress: 6, StartDate: localDate("2025-05-05"), Status: "CURRENT"}, true
-	if synced, syncErr, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, nil, nil, nil); err != nil || syncErr != nil || !synced || fake.entries != nil {
+	if synced, syncErr, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{}); err != nil || syncErr != nil || !synced || fake.entries != nil {
 		t.Fatalf("on: %t %v %v %+v", synced, syncErr, err, fake.entries)
 	}
 	if r := row(); r.Progress != 6 || r.Started != "2025-05-05" || r.Pending != 0 {
@@ -218,7 +233,7 @@ func TestTrackRead(t *testing.T) {
 		t.Fatalf("next: %v %v %+v", synced, err, fake.entries)
 	}
 	// explicit values are set exactly, lower too
-	if synced, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, new(1), new("2025-12-01"), nil); err != nil || !synced || len(fake.entries) != 2 ||
+	if synced, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{Progress: new(1), Started: new("2025-12-01")}); err != nil || !synced || len(fake.entries) != 2 ||
 		*fake.entries[1].Progress != 1 || fake.entries[1].StartDate.Format(time.DateOnly) != "2025-12-01" {
 		t.Errorf("exact: %v %+v", err, fake.entries)
 	}
@@ -226,7 +241,7 @@ func TestTrackRead(t *testing.T) {
 		t.Errorf("row %+v", r)
 	}
 	// a start date typed only: the progress isn't sent
-	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, nil, new("2025-12-02"), nil); err != nil || len(fake.entries) != 3 || fake.entries[2].Progress != nil {
+	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{Started: new("2025-12-02")}); err != nil || len(fake.entries) != 3 || fake.entries[2].Progress != nil {
 		t.Errorf("started only: %v %+v", err, fake.entries)
 	}
 	// the master switch off: counted nowhere
@@ -235,7 +250,7 @@ func TestTrackRead(t *testing.T) {
 		t.Errorf("off: %v %+v", synced, fake.entries)
 	}
 	// a bad date
-	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, nil, new("12/01/2025"), nil); err == nil {
+	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{Started: new("12/01/2025")}); err == nil {
 		t.Error("bad date taken")
 	}
 }
@@ -252,7 +267,7 @@ func TestTrackPending(t *testing.T) {
 	tracking := st.Tracking().Of(user)
 
 	// on while logged out: saved, pending
-	if synced, syncErr, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, nil, nil, nil); err != nil || syncErr != nil || synced {
+	if synced, syncErr, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{}); err != nil || syncErr != nil || synced {
 		t.Fatalf("on: %t %v %v", synced, syncErr, err)
 	}
 	if synced, err := TrackRead(ctx, user, key, 3); err != nil || synced != nil {
@@ -286,7 +301,7 @@ func TestTrackPending(t *testing.T) {
 	}
 	// the tracker has none: the read's start date is sent
 	fake.entry, fake.found = metadata.ListEntryState{}, false
-	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, nil, new(""), nil); err != nil {
+	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{Started: new("")}); err != nil {
 		t.Fatal(err)
 	}
 	if err := tracking.Resend(key); err != nil {
@@ -311,7 +326,7 @@ func TestTrackSource(t *testing.T) {
 	ctx := context.Background()
 	st := testStorage(t)
 	key := storage.TrackKey{Provider: "p", MangaID: "monster"}
-	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, nil, nil, nil); !errors.Is(err, ErrNoTrackerID) {
+	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{}); !errors.Is(err, ErrNoTrackerID) {
 		t.Fatalf("unbound: %v", err)
 	}
 	if err := st.Bindings().Set(storage.Binding{Provider: "p", MangaID: "monster", Source: metadata.IDCodeAnilist, ID: "19"}); err != nil {
@@ -321,7 +336,7 @@ func TestTrackSource(t *testing.T) {
 	if got, _ := st.Library().Resolve(libmangal.ProviderInfo{ID: "p"}, "monster"); got != key {
 		t.Errorf("key %+v", got)
 	}
-	if synced, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, nil, nil, nil); err != nil || !synced {
+	if synced, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{}); err != nil || !synced {
 		t.Fatalf("on: %t %v", synced, err)
 	}
 	if synced, err := TrackRead(ctx, user, key, 2); err != nil || len(synced) != 1 || *fake.entries[len(fake.entries)-1].Progress != 2 {
@@ -379,16 +394,16 @@ func TestTrackPerUser(t *testing.T) {
 	}
 	t.Cleanup(func() { _, _ = st.Bindings().Remove("p", "pluto", metadata.IDCodeAnilist) })
 	for _, user := range []string{"ana", "bo"} {
-		if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, new(0), nil, nil); err != nil {
+		if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{Progress: new(0)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, _, err := SetTrack(ctx, st, "ana", key, metadata.IDCodeAnilist, nil, nil, new("x")); err == nil {
+	if _, _, err := SetTrack(ctx, st, "ana", key, metadata.IDCodeAnilist, TrackEdit{ID: new("x")}); err == nil {
 		t.Error("id x taken")
 	}
 	// not in the list at the new id: written there
 	fake.entry, fake.found = metadata.ListEntryState{}, false
-	if _, _, err := SetTrack(ctx, st, "ana", key, metadata.IDCodeAnilist, nil, nil, new("77")); err != nil {
+	if _, _, err := SetTrack(ctx, st, "ana", key, metadata.IDCodeAnilist, TrackEdit{ID: new("77")}); err != nil {
 		t.Fatal(err)
 	}
 	if got := fake.ids[len(fake.ids)-1]; got != 77 {
@@ -423,10 +438,104 @@ func TestTrackPerUser(t *testing.T) {
 		t.Fatalf("moved %+v", list)
 	}
 	// the manga's id: no own id any more
-	if _, _, err := SetTrack(ctx, st, "ana", lkey, metadata.IDCodeAnilist, nil, nil, new("19")); err != nil {
+	if _, _, err := SetTrack(ctx, st, "ana", lkey, metadata.IDCodeAnilist, TrackEdit{ID: new("19")}); err != nil {
 		t.Fatal(err)
 	}
 	if list, _ := st.Tracking().Of("ana").List(lkey); len(list) != 1 || list[0].ID != "" {
 		t.Errorf("back to the manga's %+v", list)
+	}
+}
+
+// TestTrackListEntry: a read moves the status (reading, completed at the last chapter with
+// the finish date) unless completed, rereading stays until the last chapter; typed values
+// are set exactly, an empty date clears it there; checked per tracker; removing can delete
+// the entry there.
+func TestTrackListEntry(t *testing.T) {
+	fake, manga := fakeTrackers(t, "p", "monster")
+	key := storage.TrackKey{Manga: manga}
+	user := localUserT(t)
+	ctx := context.Background()
+	st := testStorage(t)
+	setUserT(t, user, config.UserReadAnilist, true)
+	today := time.Now().Format(time.DateOnly)
+	last := func() metadata.ListEntry { return fake.entries[len(fake.entries)-1] }
+	row := func() storage.Track {
+		t.Helper()
+		list, _ := st.Tracking().Of(user).List(key)
+		if len(list) != 1 {
+			t.Fatalf("rows %+v", list)
+		}
+		return list[0]
+	}
+
+	// on hold there: a read makes it reading; the tracker's score and finish date are taken
+	fake.entry, fake.found = metadata.ListEntryState{Progress: 1, ListStatus: metadata.ListOnHold, Score: 70, FinishDate: localDate("2020-01-01"), Chapters: 10}, true
+	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{Progress: new(1)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := TrackRead(ctx, user, key, 2); err != nil || last().Status != metadata.ListReading {
+		t.Fatalf("read: %v %+v", err, last())
+	}
+	if r := row(); r.Status != metadata.ListReading || r.Score != 70 || r.Finished != "2020-01-01" {
+		t.Errorf("row %+v", r)
+	}
+	// rereading stays rereading, the last chapter completes it with the finish date
+	fake.entry.ListStatus = metadata.ListRereading
+	if _, err := TrackRead(ctx, user, key, 3); err != nil || last().Status != "" {
+		t.Fatalf("rereading: %v %+v", err, last())
+	}
+	if _, err := TrackRead(ctx, user, key, 10); err != nil || last().Status != metadata.ListCompleted || last().FinishDate.Format(time.DateOnly) != today {
+		t.Fatalf("last chapter: %v %+v", err, last())
+	}
+	// completed: only the progress
+	fake.entry.Chapters = 0
+	if _, err := TrackRead(ctx, user, key, 11); err != nil || last().Status != "" || !last().FinishDate.IsZero() || *last().Progress != 11 {
+		t.Fatalf("completed: %v %+v", err, last())
+	}
+
+	// typed values are set exactly, empty dates clear
+	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{Status: new(metadata.ListDropped), Score: new(85), Private: new(true), Started: new(""), Finished: new("")}); err != nil {
+		t.Fatal(err)
+	}
+	if e := last(); e.Status != metadata.ListDropped || *e.Score != 85 || !*e.Private || !e.ClearStartDate || !e.ClearFinishDate || e.Progress != nil {
+		t.Errorf("typed %+v", e)
+	}
+	if r := row(); r.Pending != 0 || r.Status != metadata.ListDropped || r.Score != 85 || !r.Private || r.Started != "" || r.Finished != "" {
+		t.Errorf("row %+v", r)
+	}
+	// per tracker: Kitsu has no rereading, MyAnimeList no private entries, scores in range
+	for _, bad := range []struct {
+		code metadata.IDCode
+		edit TrackEdit
+	}{
+		{metadata.IDCodeKitsu, TrackEdit{Status: new(metadata.ListRereading)}},
+		{metadata.IDCodeMyAnimeList, TrackEdit{Private: new(true)}},
+		{metadata.IDCodeMyAnimeList, TrackEdit{Score: new(11)}},
+		{metadata.IDCodeKitsu, TrackEdit{Score: new(1)}},
+		{metadata.IDCodeAnilist, TrackEdit{Finished: new("soon")}},
+	} {
+		if err := bad.edit.Validate(bad.code); err == nil {
+			t.Errorf("%s %+v taken", bad.code, bad.edit)
+		}
+	}
+
+	// removed: here only, then there too
+	if err := RemoveTrack(ctx, st, user, key, metadata.IDCodeAnilist, false); err != nil || fake.removed != nil {
+		t.Fatalf("remove here: %v %v", err, fake.removed)
+	}
+	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveTrack(ctx, st, user, key, metadata.IDCodeAnilist, true); err != nil || len(fake.removed) != 1 || fake.removed[0] != 30013 {
+		t.Fatalf("remove there: %v %v", err, fake.removed)
+	}
+	if list, _ := st.Tracking().Of(user).List(key); len(list) != 0 {
+		t.Errorf("left %+v", list)
+	}
+
+	// a new entry without chapters read is planned
+	fake.entry, fake.found = metadata.ListEntryState{}, false
+	if _, _, err := SetTrack(ctx, st, user, key, metadata.IDCodeAnilist, TrackEdit{Progress: new(0)}); err != nil || last().Status != metadata.ListPlanToRead {
+		t.Errorf("new: %v %+v", err, last())
 	}
 }

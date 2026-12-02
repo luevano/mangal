@@ -521,7 +521,7 @@ func (a *API) RemoveLibraryTracking(ctx context.Context, request apiv1.RemoveLib
 	if err != nil {
 		return nil, err
 	}
-	if err := t.Off(ctx, libraryKey(request.Id), string(request.Tracker)); err != nil {
+	if err := t.Off(ctx, libraryKey(request.Id), string(request.Tracker), deref(request.Params.OnTracker)); err != nil {
 		return nil, err
 	}
 	return apiv1.RemoveLibraryTracking204Response{}, nil
@@ -572,7 +572,7 @@ func (a *API) RemoveProviderTracking(ctx context.Context, request apiv1.RemovePr
 	if err != nil {
 		return nil, err
 	}
-	if err := t.Off(ctx, providerKey(request.Provider, request.Params.MangaId), string(request.Tracker)); err != nil {
+	if err := t.Off(ctx, providerKey(request.Provider, request.Params.MangaId), string(request.Tracker), deref(request.Params.OnTracker)); err != nil {
 		return nil, err
 	}
 	return apiv1.RemoveProviderTracking204Response{}, nil

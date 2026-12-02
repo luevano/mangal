@@ -699,10 +699,12 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/tracking/sync (the `SyncLibraryTracking` operationId).
 	SyncLibraryTracking(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RemoveLibraryTracking Stop tracking a library manga on a tracker (nothing is sent there)
+	// RemoveLibraryTracking Stop tracking a library manga on a tracker
+	//
+	// Nothing is sent to the tracker, unless on_tracker removes it from your list there too (the tracking stays when that fails).
 	//
 	// Corresponds with DELETE /v1/library/mangas/{id}/tracking/{tracker} (the `RemoveLibraryTracking` operationId).
-	RemoveLibraryTracking(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RemoveLibraryTracking(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, params *RemoveLibraryTrackingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetLibraryTrackingWithBody Track a library manga on a tracker, or change it
 	//
@@ -1199,7 +1201,9 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/providers/{provider}/tracking/sync (the `SyncProviderTracking` operationId).
 	SyncProviderTracking(ctx context.Context, provider ProviderPathParam, params *SyncProviderTrackingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RemoveProviderTracking Stop tracking a provider's manga on a tracker (nothing is sent there)
+	// RemoveProviderTracking Stop tracking a provider's manga on a tracker
+	//
+	// As a library manga's (DELETE /v1/library/mangas/{id}/tracking/{tracker}).
 	//
 	// Corresponds with DELETE /v1/providers/{provider}/tracking/{tracker} (the `RemoveProviderTracking` operationId).
 	RemoveProviderTracking(ctx context.Context, provider ProviderPathParam, tracker RemoveProviderTrackingParamsTracker, params *RemoveProviderTrackingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2908,11 +2912,13 @@ func (c *Client) SyncLibraryTracking(ctx context.Context, id IDParam, reqEditors
 	return c.Client.Do(req)
 }
 
-// RemoveLibraryTracking Stop tracking a library manga on a tracker (nothing is sent there)
+// RemoveLibraryTracking Stop tracking a library manga on a tracker
+//
+// Nothing is sent to the tracker, unless on_tracker removes it from your list there too (the tracking stays when that fails).
 //
 // Corresponds with DELETE /v1/library/mangas/{id}/tracking/{tracker} (the `RemoveLibraryTracking` operationId).
-func (c *Client) RemoveLibraryTracking(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRemoveLibraryTrackingRequest(c.Server, id, tracker)
+func (c *Client) RemoveLibraryTracking(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, params *RemoveLibraryTrackingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveLibraryTrackingRequest(c.Server, id, tracker, params)
 	if err != nil {
 		return nil, err
 	}
@@ -4088,7 +4094,9 @@ func (c *Client) SyncProviderTracking(ctx context.Context, provider ProviderPath
 	return c.Client.Do(req)
 }
 
-// RemoveProviderTracking Stop tracking a provider's manga on a tracker (nothing is sent there)
+// RemoveProviderTracking Stop tracking a provider's manga on a tracker
+//
+// As a library manga's (DELETE /v1/library/mangas/{id}/tracking/{tracker}).
 //
 // Corresponds with DELETE /v1/providers/{provider}/tracking/{tracker} (the `RemoveProviderTracking` operationId).
 func (c *Client) RemoveProviderTracking(ctx context.Context, provider ProviderPathParam, tracker RemoveProviderTrackingParamsTracker, params *RemoveProviderTrackingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7861,7 +7869,7 @@ func NewSyncLibraryTrackingRequest(server string, id IDParam) (*http.Request, er
 }
 
 // NewRemoveLibraryTrackingRequest constructs an http.Request for the RemoveLibraryTracking method
-func NewRemoveLibraryTrackingRequest(server string, id IDParam, tracker RemoveLibraryTrackingParamsTracker) (*http.Request, error) {
+func NewRemoveLibraryTrackingRequest(server string, id IDParam, tracker RemoveLibraryTrackingParamsTracker, params *RemoveLibraryTrackingParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -7891,6 +7899,33 @@ func NewRemoveLibraryTrackingRequest(server string, id IDParam, tracker RemoveLi
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.OnTracker != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "on_tracker", *params.OnTracker, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -10425,6 +10460,18 @@ func NewRemoveProviderTrackingRequest(server string, provider ProviderPathParam,
 			}
 		}
 
+		if params.OnTracker != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "on_tracker", *params.OnTracker, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -12272,12 +12319,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/tracking/sync (the `SyncLibraryTracking` operationId).
 	SyncLibraryTrackingWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*SyncLibraryTrackingResponse, error)
 
-	// RemoveLibraryTrackingWithResponse Stop tracking a library manga on a tracker (nothing is sent there)
+	// RemoveLibraryTrackingWithResponse Stop tracking a library manga on a tracker
+	//
+	// Nothing is sent to the tracker, unless on_tracker removes it from your list there too (the tracking stays when that fails).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /v1/library/mangas/{id}/tracking/{tracker} (the `RemoveLibraryTracking` operationId).
-	RemoveLibraryTrackingWithResponse(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, reqEditors ...RequestEditorFn) (*RemoveLibraryTrackingResponse, error)
+	RemoveLibraryTrackingWithResponse(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, params *RemoveLibraryTrackingParams, reqEditors ...RequestEditorFn) (*RemoveLibraryTrackingResponse, error)
 
 	// SetLibraryTrackingWithBodyWithResponse Track a library manga on a tracker, or change it
 	//
@@ -12832,7 +12881,9 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/providers/{provider}/tracking/sync (the `SyncProviderTracking` operationId).
 	SyncProviderTrackingWithResponse(ctx context.Context, provider ProviderPathParam, params *SyncProviderTrackingParams, reqEditors ...RequestEditorFn) (*SyncProviderTrackingResponse, error)
 
-	// RemoveProviderTrackingWithResponse Stop tracking a provider's manga on a tracker (nothing is sent there)
+	// RemoveProviderTrackingWithResponse Stop tracking a provider's manga on a tracker
+	//
+	// As a library manga's (DELETE /v1/library/mangas/{id}/tracking/{tracker}).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -20855,13 +20906,15 @@ func (c *ClientWithResponses) SyncLibraryTrackingWithResponse(ctx context.Contex
 	return ParseSyncLibraryTrackingResponse(rsp)
 }
 
-// RemoveLibraryTrackingWithResponse Stop tracking a library manga on a tracker (nothing is sent there)
+// RemoveLibraryTrackingWithResponse Stop tracking a library manga on a tracker
+//
+// Nothing is sent to the tracker, unless on_tracker removes it from your list there too (the tracking stays when that fails).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /v1/library/mangas/{id}/tracking/{tracker} (the `RemoveLibraryTracking` operationId).
-func (c *ClientWithResponses) RemoveLibraryTrackingWithResponse(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, reqEditors ...RequestEditorFn) (*RemoveLibraryTrackingResponse, error) {
-	rsp, err := c.RemoveLibraryTracking(ctx, id, tracker, reqEditors...)
+func (c *ClientWithResponses) RemoveLibraryTrackingWithResponse(ctx context.Context, id IDParam, tracker RemoveLibraryTrackingParamsTracker, params *RemoveLibraryTrackingParams, reqEditors ...RequestEditorFn) (*RemoveLibraryTrackingResponse, error) {
+	rsp, err := c.RemoveLibraryTracking(ctx, id, tracker, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -21823,7 +21876,9 @@ func (c *ClientWithResponses) SyncProviderTrackingWithResponse(ctx context.Conte
 	return ParseSyncProviderTrackingResponse(rsp)
 }
 
-// RemoveProviderTrackingWithResponse Stop tracking a provider's manga on a tracker (nothing is sent there)
+// RemoveProviderTrackingWithResponse Stop tracking a provider's manga on a tracker
+//
+// As a library manga's (DELETE /v1/library/mangas/{id}/tracking/{tracker}).
 //
 // Returns a wrapper object for the known response body format(s).
 //

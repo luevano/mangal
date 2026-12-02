@@ -1,6 +1,6 @@
-// Package tracking is a manga's tracking form: per tracker on/off, the start date and the
-// chapters read, for a library manga or a provider's manga (its library manga's when the
-// library has it).
+// Package tracking is a manga's tracking form: per tracker on/off, the status, score,
+// start and finish dates and the chapters read, for a library manga or a provider's manga
+// (its library manga's when the library has it).
 package tracking
 
 import (
@@ -13,6 +13,7 @@ import (
 
 	"charm.land/bubbles/v2/help"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/huh/v2"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
@@ -33,11 +34,14 @@ type state struct {
 	title  string
 	tracks []core.Track
 	form   *huhform.Form
-	// on, id, started and read are each tracker's fields
-	on, id, started, read []*huhform.Field
+	// on, id, status, score, started, finished, read and private (nil without private
+	// entries) are each tracker's fields
+	on, id, status, score, started, finished, read, private []*huhform.Field
 	// ownIDs are each tracker's own id of the user as picked (TrackReq.ID), "" for the manga's
 	ownIDs []string
 	send   *huhform.Field
+	// removeThere removes the trackers turned off from the user's lists there too
+	removeThere *huhform.Field
 	// markAhead marks the chapters up to ahead read here, nil when no tracker is ahead of
 	// the read history
 	markAhead *huhform.Field
@@ -108,36 +112,73 @@ func validCount(v string) error {
 	return nil
 }
 
+// shown are a tracker's values the form starts from.
+type shown struct {
+	read                      int
+	started, finished, status string
+	score                     int
+	private                   bool
+}
+
 // startsFrom is what the form starts from: the row when tracked, else the read history's
 // suggestion and what the tracker has (the form asks when it opens), so turning it on and
-// saving sends nothing more than tracking it.
-func startsFrom(t core.Track) (read int, started string) {
+// saving sends nothing more than tracking it. The score is its choice's.
+func startsFrom(t core.Track) shown {
+	v := shown{read: t.Suggestion}
 	if t.Tracked {
-		return t.Progress, t.Started
+		v = shown{t.Progress, t.Started, t.Finished, string(t.Status), t.Score, t.Private}
+	} else if r := t.Remote; r != nil && r.Found {
+		v = shown{max(v.read, r.Progress), r.Started, r.Finished, string(r.ListStatus), r.Score, r.Private}
 	}
-	read = t.Suggestion
-	if r := t.Remote; r != nil && r.Found {
-		read, started = max(read, r.Progress), r.Started
+	v.score = t.ScoreFormat.Nearest(v.score).Raw
+	return v
+}
+
+// statusOptions are the tracker's statuses, "" (unknown, kept) first.
+func statusOptions(t core.Track) []huh.Option[string] {
+	options := []huh.Option[string]{huh.NewOption("-", "")}
+	for _, st := range t.Statuses {
+		options = append(options, huh.NewOption(strings.ReplaceAll(string(st), "_", " "), string(st)))
 	}
-	return read, started
+	return options
+}
+
+// scoreOptions are the choices of the user's score format there, the raw score as value.
+func scoreOptions(t core.Track) []huh.Option[string] {
+	var options []huh.Option[string]
+	for _, sc := range t.Scores {
+		options = append(options, huh.NewOption(sc.Label, strconv.Itoa(sc.Raw)))
+	}
+	return options
 }
 
 func newState(key storage.TrackKey, title string, tracks []core.Track) *state {
 	s := &state{key: key, title: title, tracks: tracks}
 	var fields []*huhform.Field
 	for i, t := range tracks {
-		read, from := startsFrom(t)
+		v := startsFrom(t)
 		on := huhform.Toggle(t.Name, t.Tracked, hint(t))
 		id := huhform.Action("  id", idDisplay(t, t.OwnID), "enter: search "+t.Name+" for your own id (a number is that id); the manga's again follows its link",
 			util.Bind("search the tracker", "enter"), func() tea.Cmd { return s.searchID(i) })
-		started := huhform.Text("  started", from, "YYYY-MM-DD; empty, the next read sets it (or the tracker's)", validDate)
-		chapters := huhform.Text("  chapters read", strconv.Itoa(read), fmt.Sprintf("set exactly there when changed; read history: %d", t.Suggestion), validCount)
-		s.on, s.id, s.started, s.read = append(s.on, on), append(s.id, id), append(s.started, started), append(s.read, chapters)
+		status := huhform.Choice("  status", statusOptions(t), v.status, "a read sets reading, the last chapter completed")
+		score := huhform.Choice("  score", scoreOptions(t), strconv.Itoa(v.score), "your score format there: "+string(t.ScoreFormat))
+		started := huhform.Text("  started", v.started, "YYYY-MM-DD; empty clears it there too, the next read sets it", validDate)
+		finished := huhform.Text("  finished", v.finished, "YYYY-MM-DD; empty clears it there too", validDate)
+		chapters := huhform.Text("  chapters read", strconv.Itoa(v.read), fmt.Sprintf("set exactly there when changed; read history: %d", t.Suggestion), validCount)
+		s.on, s.id, s.status, s.score = append(s.on, on), append(s.id, id), append(s.status, status), append(s.score, score)
+		s.started, s.finished, s.read = append(s.started, started), append(s.finished, finished), append(s.read, chapters)
 		s.ownIDs = append(s.ownIDs, t.OwnID)
-		fields = append(fields, on, id, started, chapters)
+		fields = append(fields, on, id, status, score, started, finished, chapters)
+		var private *huhform.Field
+		if t.HasPrivate {
+			private = huhform.Toggle("  private", v.private, "hidden from others there")
+			fields = append(fields, private)
+		}
+		s.private = append(s.private, private)
 	}
 	s.send = huhform.Toggle("Send now", false, "send the tracked ones now, checked against the trackers (and anything pending)")
-	fields = append(fields, s.send)
+	s.removeThere = huhform.Toggle("Remove there too", false, "the trackers turned off: remove it from your lists there too")
+	fields = append(fields, s.send, s.removeThere)
 	var ahead string
 	for _, t := range tracks {
 		if n := t.Ahead(); n > s.ahead {
@@ -219,6 +260,9 @@ func hint(t core.Track) string {
 		if r.Status != "" {
 			p += " (" + strings.ToLower(r.Status) + ")"
 		}
+		if r.Chapters > 0 {
+			p += fmt.Sprintf(" of %d", r.Chapters)
+		}
 		parts = append(parts, p)
 	}
 	return strings.Join(parts, " · ")
@@ -237,12 +281,14 @@ func (s *state) Subtitle() string {
 	return "your reads sync only to the trackers it's tracked on"
 }
 
-// change is a tracker's change: off, or on with what's set (nil: kept).
+// change is a tracker's change: off (there too: offThere), or on with what's set (nil:
+// kept).
 type change struct {
-	tracker string
-	name    string
-	off     bool
-	req     core.TrackReq
+	tracker  string
+	name     string
+	off      bool
+	offThere bool
+	req      core.TrackReq
 }
 
 // changes are the trackers changed, valid once the form is. A tracker turned on gets only
@@ -254,22 +300,34 @@ func (s *state) changes() []change {
 		on := s.on[i].On()
 		if !on {
 			if t.Tracked {
-				c.off = true
+				c.off, c.offThere = true, s.removeThere.On()
 				out = append(out, c)
 			}
 			continue
 		}
-		shown, from := startsFrom(t)
-		if n, _ := strconv.Atoi(s.read[i].Value()); n != shown {
+		from := startsFrom(t)
+		if n, _ := strconv.Atoi(s.read[i].Value()); n != from.read {
 			c.req.Progress = &n
 		}
-		if v := s.started[i].Value(); v != from {
+		if v := s.started[i].Value(); v != from.started {
 			c.req.Started = &v
+		}
+		if v := s.finished[i].Value(); v != from.finished {
+			c.req.Finished = &v
+		}
+		if v := s.status[i].Choice(); v != from.status && v != "" {
+			c.req.Status = new(lmmeta.ListStatus(v))
+		}
+		if n, _ := strconv.Atoi(s.score[i].Choice()); n != from.score {
+			c.req.Score = &n
+		}
+		if p := s.private[i]; p != nil && p.On() != from.private {
+			c.req.Private = new(p.On())
 		}
 		if s.ownIDs[i] != t.OwnID {
 			c.req.ID = &s.ownIDs[i]
 		}
-		if t.Tracked && c.req.Progress == nil && c.req.Started == nil && c.req.ID == nil {
+		if t.Tracked && c.req == (core.TrackReq{}) {
 			continue
 		}
 		out = append(out, c)
@@ -318,11 +376,15 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		var errs []error
 		for _, ch := range changes {
 			if ch.off {
-				if err := c.Tracking.Off(ctx, key, ch.tracker); err != nil {
+				if err := c.Tracking.Off(ctx, key, ch.tracker, ch.offThere); err != nil {
 					errs = append(errs, err)
 					continue
 				}
-				notes = append(notes, ch.name+" off")
+				if ch.offThere {
+					notes = append(notes, ch.name+" off, removed there")
+				} else {
+					notes = append(notes, ch.name+" off")
+				}
 				continue
 			}
 			t, err := c.Tracking.Set(ctx, key, ch.tracker, ch.req)
@@ -371,6 +433,9 @@ func Line(tracks []core.Track, key string) string {
 			continue
 		}
 		p := fmt.Sprintf("%s %d", t.Name, t.Progress)
+		if t.Status != "" {
+			p += " " + strings.ReplaceAll(string(t.Status), "_", " ")
+		}
 		if t.Started != "" {
 			p += " since " + t.Started
 		}
