@@ -217,7 +217,12 @@ func providerMangaInfo(m mangadata.Manga) *apiv1.MangaInfo {
 	}
 	if start := meta.StartDate(); start.Year != 0 {
 		out.Year = &start.Year
-		out.PublicationRun = zeroNil(metadata.ToSeriesJSON(meta).PublicationRun)
+		run := metadata.ToSeriesJSON(meta).PublicationRun
+		// no end date: "- Present" only while it's still releasing (MangaDex has no end dates)
+		if meta.EndDate().Year == 0 && meta.Status() != metadata.StatusReleasing {
+			run = strings.TrimSuffix(run, " - Present")
+		}
+		out.PublicationRun = zeroNil(run)
 	}
 	return out
 }
