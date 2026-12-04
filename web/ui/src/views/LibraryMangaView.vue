@@ -100,6 +100,8 @@ const table: Table<LibraryChapter> = useTable(
 const pager = usePager(table.rows, 100)
 // continue: the first chapter above the highest read (the server's), none when all are read
 const next = computed<LibraryChapter | undefined>(() => sorted.value.find((c) => c.next))
+// next is the first chapter: nothing to continue
+const starting = computed(() => !!next.value && !sorted.value.some((c) => c.download.chapter < next.value!.download.chapter))
 
 // read marks: of the selected chapters, a row's, or up to a row's ("-12")
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
@@ -255,7 +257,7 @@ function watchSource(provider: string, mangaID: string) {
         </div>
         <div class="d-flex flex-wrap gap-2">
           <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" title="The first chapter above the highest read" @click="read(next)">
-            <i class="bi bi-book" /> Continue: chapter {{ num(next.download.chapter) }}<span v-if="next.download.chapter_title"> ({{ next.download.chapter_title }})</span>
+            <i class="bi bi-book" /> {{ starting ? 'Start' : 'Continue' }}: chapter {{ num(next.download.chapter) }}<span v-if="next.download.chapter_title"> ({{ next.download.chapter_title }})</span>
           </button>
           <button v-if="st.allows('POST /v1/library/links')" class="btn btn-sm btn-outline-primary" @click="openLinks">Links</button>
           <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>

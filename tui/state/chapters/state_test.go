@@ -413,6 +413,10 @@ func TestMarkAndContinue(t *testing.T) {
 		t.Errorf("up to two: %q", got)
 	}
 
+	s.setFiles(filesMsg{read: storage.ReadSet{}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
+	if s.next != items[0] || !strings.Contains(s.Subtitle(), "start: 1") {
+		t.Errorf("nothing read: %v %q, want start: 1", s.next, s.Subtitle())
+	}
 	s.setFiles(filesMsg{read: storage.ReadSet{2: {{Chapter: 2}}}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
 	if s.next != items[3] || !strings.Contains(s.Subtitle(), "continue: 4") {
 		t.Errorf("continue after 2, the unavailable 3 skipped: %v %q", s.next, s.Subtitle())

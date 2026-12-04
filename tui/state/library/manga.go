@@ -72,9 +72,11 @@ type mangaState struct {
 	bindings []storage.Binding
 	// tracking is the user's tracking of it, nil until loaded
 	tracking []core.Track
-	// next is the chapter to continue reading with, nil when every one is read
-	next *downloadItem
-	size base.Size
+	// next is the chapter to continue reading with, nil when every one is read; start
+	// when it's the first one
+	next  *downloadItem
+	start bool
+	size  base.Size
 
 	open, openURL, scan, delete, watch, itsWatch, links, hold, retitle, track, continueReading, toggle, origin key.Binding
 }
@@ -83,6 +85,7 @@ type mangaState struct {
 type downloadsMsg struct {
 	items []_list.Item
 	next  *downloadItem
+	start bool
 }
 
 type mangaWatchesMsg []watch.Watch
@@ -190,7 +193,11 @@ func (s *mangaState) header() string {
 		lines = append(lines, t)
 	}
 	if s.next != nil {
-		lines = append(lines, "continue: "+s.next.Title()+" ("+s.continueReading.Help().Key+" reads it)")
+		verb := "continue: "
+		if s.start {
+			verb = "start: "
+		}
+		lines = append(lines, verb+s.next.Title()+" ("+s.continueReading.Help().Key+" reads it)")
 	}
 	return strings.Join(lines, "\n")
 }
@@ -255,6 +262,7 @@ func (s *mangaState) reload(ctx context.Context) tea.Cmd {
 		}
 		if i := core.NextChapter(positions, reads); i >= 0 {
 			msg.next = msg.items[i].(*downloadItem)
+			msg.start = i == core.NextChapter(positions, nil)
 		}
 		return msg, nil
 	}, func(msg downloadsMsg) tea.Msg { return msg })
@@ -316,7 +324,7 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	}
 	switch msg := msg.(type) {
 	case downloadsMsg:
-		s.next = msg.next
+		s.next, s.start = msg.next, msg.start
 		return tea.Batch(s.List.SetItemsKeep(msg.items), s.Resize(s.size))
 	case mangaWatchesMsg:
 		s.watches = msg

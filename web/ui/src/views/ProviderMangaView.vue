@@ -93,6 +93,8 @@ function toggleAll() {
 }
 // continue: the first chapter above the highest read (the server's), none when all are read
 const next = computed(() => chapters.data.value?.find((c) => c.next))
+// next is the first chapter: nothing to continue
+const starting = computed(() => !!next.value && !chapters.data.value?.some((c) => c.number < next.value!.number))
 
 // read marks: of the selected chapters, a row's, or up to a row's ("-12")
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
@@ -228,7 +230,7 @@ function unbind(b: Binding) {
           <button v-else-if="st.allows('POST /v1/watches')" class="btn btn-sm btn-outline-primary" @click="watchIt">Watch</button>
           <button v-if="st.allows('PUT /v1/bindings')" class="btn btn-sm btn-outline-primary" data-test="bind" @click="openBind()">Bind</button>
           <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" title="The first chapter above the highest read" @click="read(next)">
-            <i class="bi bi-book" /> Continue: chapter {{ num(next.number) }}<span v-if="next.title"> ({{ next.title }})</span>
+            <i class="bi bi-book" /> {{ starting ? 'Start' : 'Continue' }}: chapter {{ num(next.number) }}<span v-if="next.title"> ({{ next.title }})</span>
           </button>
         </div>
         <div class="d-flex flex-wrap gap-1">

@@ -62,8 +62,10 @@ type state struct {
 	// reading is the job downloading readChapter to read, 0 if none
 	reading     int64
 	readChapter mangadata.Chapter
-	// next is the chapter to continue reading with, nil when every one is read
-	next *item
+	// next is the chapter to continue reading with, nil when every one is read; start
+	// when it's the first one
+	next  *item
+	start bool
 
 	renderedSep,
 	renderedSubtitleFormats string
@@ -223,7 +225,11 @@ func (s *state) Subtitle() string {
 	}
 	if s.next != nil {
 		subtitle.WriteString(s.renderedSep)
-		subtitle.WriteString(s.styles.subtitle.Render("continue: " + stringutil.FormatFloat32(s.next.chapter.Info().Number)))
+		verb := "continue: "
+		if s.start {
+			verb = "start: "
+		}
+		subtitle.WriteString(s.styles.subtitle.Render(verb + stringutil.FormatFloat32(s.next.chapter.Info().Number)))
 	}
 	subtitle.WriteString(s.renderedSubtitleFormats)
 	if len(s.watched) != 0 {
@@ -544,9 +550,10 @@ func (s *state) setFiles(msg filesMsg) {
 			positions[i].Number = float32(math.NaN())
 		}
 	}
-	s.next = nil
+	s.next, s.start = nil, false
 	if i := core.NextChapter(positions, msg.read); i >= 0 {
 		s.next = msg.items[i]
+		s.start = i == core.NextChapter(positions, nil)
 	}
 }
 
