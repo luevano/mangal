@@ -143,6 +143,7 @@ onScopeDispose(() => abort?.abort())
               </p>
             </section>
           </div>
+          <div v-if="$slots.options" class="modal-footer justify-content-start small" data-test="metadata-options"><slot name="options" /></div>
         </div>
       </div>
     </div>

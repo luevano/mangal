@@ -4,7 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { chapterFileURL, coverURL, mangaZipURL } from '@/api/urls'
-import type { LibraryChapter, LibrarySource, MetadataResult } from '@/api/schemas'
+import type { LibraryChapter, LibrarySource, MetadataResult, MetadataSource } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
@@ -196,27 +196,26 @@ function rename() {
   plan.open({ title: `Rename ${manga.value?.title}`, verb: 'Rename', run: change('POST', '/library/rename', { paths: [manga.value?.path], chapters: true }) })
 }
 
-// links
-const linksOpen = ref(false)
-const links = reactive<Record<string, string>>({ al: '', mal: '', kt: '', mu: '' })
+// bind: the manga's own metadata ids (its links: marker, folder tag, watches), one
+// picked at a time, or removed
+const bindOpen = ref(false)
+const bindSource = ref<string>()
 const linkRename = ref(false)
 const linkWatches = ref(true)
-function openLinks() {
-  for (const k of Object.keys(links)) links[k] = manga.value?.metadata_ids.find((i) => i.source === k)?.id ?? ''
-  linksOpen.value = true
+function openBind(source?: string) {
+  bindSource.value = source
+  bindOpen.value = true
 }
-// the metadata search for a link's id (the TUI's links pick)
-const pickSource = ref<string>()
-function pickedLink(r: MetadataResult) {
-  links[r.source] = r.id
-  pickSource.value = undefined
+function planLink(source: string, mangaID: string, title: string) {
+  plan.open({ title, run: change('POST', '/library/links', { manga: id.value, links: { [source]: mangaID }, rename: linkRename.value, watches: linkWatches.value }) })
 }
-function planLinks() {
-  linksOpen.value = false
-  const current = Object.fromEntries((manga.value?.metadata_ids ?? []).map((i) => [i.source, i.id]))
-  const changed: Record<string, string> = {}
-  for (const [k, v] of Object.entries(links)) if ((current[k] ?? '') !== v.trim()) changed[k] = v.trim()
-  plan.open({ title: `Links of ${manga.value?.title}`, run: change('POST', '/library/links', { manga: id.value, links: changed, rename: linkRename.value, watches: linkWatches.value }) })
+function pickedBind(r: MetadataResult, src: MetadataSource) {
+  bindOpen.value = false
+  const current = manga.value?.metadata_ids.find((i) => i.source === r.source)
+  planLink(r.source, r.id, `${current ? `Replace ${src.name} ${current.id} with ${r.id}` : `Bind to ${src.name} ${r.id}`}: ${r.title}`)
+}
+function unbind(source: string, mangaID: string) {
+  planLink(source, '', `Unbind ${sourceNames[source] ?? source} ${mangaID}`)
 }
 
 // move
@@ -280,7 +279,7 @@ function watchSource(provider: string, mangaID: string) {
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
         <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
-        <button v-if="st.allows('POST /v1/library/links')" class="btn btn-sm btn-outline-secondary" @click="openLinks"><i class="bi bi-link-45deg" /> Links</button>
+        <button v-if="st.allows('POST /v1/library/links')" class="btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind</button>
         <DropMenu v-if="moreActions || watchable" align="end" label="More" data-test="more-actions">
           <button v-if="watchable" class="dropdown-item" data-test="more-watch" @click="watchSource(watchable.provider, watchable.manga_id)">
             <i class="bi bi-eye me-2" />Watch on <SiteIcon :provider="watchable.provider" /> {{ providerName(watchable.provider) }}
@@ -325,7 +324,16 @@ function watchSource(provider: string, mangaID: string) {
           <div v-if="s.gone" class="dropdown-item-text small text-warning">Not on {{ providerName(s.provider) }} any more (found {{ date(s.gone) }})</div>
           <a v-if="s.url && !s.gone" class="dropdown-item" :href="s.url" target="_blank" rel="noopener noreferrer" data-test="source-url"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</a>
           <button v-else-if="!s.gone" class="dropdown-item" :disabled="!!looking" data-test="source-lookup" @click="openSource(s)"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</button>
-          <button v-if="s.url || s.gone" class="dropdown-item" :disabled="!!looking" title="A stale or gone link" data-test="source-refresh" @click="openSource(s, true)"><i class="bi bi-arrow-repeat me-2" />Look the address up again</button>
+          <button
+            v-if="(s.url || s.gone) && st.allows('GET /v1/library/mangas/{id}/source-url')"
+            class="dropdown-item"
+            :disabled="!!looking"
+            :title="`Ask ${providerName(s.provider)} for the manga's address again: for a link that's stale or gone`"
+            data-test="source-refresh"
+            @click="openSource(s, true)"
+          >
+            <i class="bi bi-arrow-repeat me-2" />Refresh the site link
+          </button>
           <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
           <button v-if="watchable === s" class="dropdown-item" @click="watchSource(s.provider, s.manga_id)"><i class="bi bi-eye me-2" />Watch</button>
         </DropMenu>
@@ -336,7 +344,12 @@ function watchSource(provider: string, mangaID: string) {
           :watch="w"
           :title="`Watch ${w.id} on ${providerName(w.provider)}${w.coverage && !w.needs_relink ? ` · another provider? ${w.coverage}` : ''}`"
         />
-        <MetaIDBadge v-for="m in metaBadges" :key="m.source + m.id" :source="m.source" :id="m.id" :star="m.default && metaBadges.length > 1" :note="m.why" data-test="meta-badge" />
+        <MetaIDBadge v-for="m in metaBadges" :key="m.source + m.id" :source="m.source" :id="m.id" :star="m.default && metaBadges.length > 1" :note="m.why" data-test="meta-badge">
+          <template v-if="st.allows('POST /v1/library/links')">
+            <button class="dropdown-item" @click="openBind(m.source)"><i class="bi bi-arrow-repeat me-2" />Replace…</button>
+            <button v-if="manga.metadata_ids.some((i) => i.source === m.source && i.id === m.id)" class="dropdown-item text-danger" @click="unbind(m.source, m.id)"><i class="bi bi-x-lg me-2" />Unbind</button>
+          </template>
+        </MetaIDBadge>
       </template>
       <TrackingPanel v-if="st.allows('GET /v1/library/mangas/{id}/tracking')" :key="trackingKey" :manga="manga.id" :title="manga.title" @marked="chapters.load()" />
     </MangaHeader>
@@ -414,19 +427,12 @@ function watchSource(provider: string, mangaID: string) {
     @done="detail.load()"
   />
 
-  <FormModal title="Links" :open="linksOpen" submit-text="Plan" @close="linksOpen = false" @submit="planLinks">
-    <div v-for="(_, k) in links" :key="k" class="mb-2">
-      <label class="form-label small mb-0">{{ sourceNames[k] ?? k }} id</label>
-      <div class="input-group input-group-sm">
-        <input v-model="links[k]" class="form-control" :placeholder="`empty removes it`" />
-        <button type="button" class="btn btn-outline-secondary" :title="`Search ${sourceNames[k] ?? k}`" :data-test="`search-link-${k}`" @click="pickSource = k"><i class="bi bi-search" /></button>
-      </div>
-    </div>
-    <div class="form-check"><input id="lr" v-model="linkRename" class="form-check-input" type="checkbox" /><label class="form-check-label" for="lr">rename the folder</label></div>
-    <div class="form-check"><input id="lw" v-model="linkWatches" class="form-check-input" type="checkbox" /><label class="form-check-label" for="lw">update the watches' AniList binding</label></div>
-  </FormModal>
-
-  <MetadataPicker :open="!!pickSource" :title="`Link ${manga?.title ?? ''}`" :query="manga?.title" :source="pickSource" :sources="pickSource ? [pickSource] : undefined" @close="pickSource = undefined" @pick="pickedLink" />
+  <MetadataPicker :open="bindOpen" :title="`Bind ${manga?.title ?? ''}`" :query="manga?.title" :source="bindSource" @close="bindOpen = false" @pick="pickedBind">
+    <template #options>
+      <div class="form-check form-check-inline"><input id="lr" v-model="linkRename" class="form-check-input" type="checkbox" /><label class="form-check-label" for="lr">rename the folder</label></div>
+      <div class="form-check form-check-inline"><input id="lw" v-model="linkWatches" class="form-check-input" type="checkbox" /><label class="form-check-label" for="lw">update the watches' AniList binding</label></div>
+    </template>
+  </MetadataPicker>
 
   <FormModal title="Move to another provider" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
     <label class="form-label small mb-0">Provider</label>
