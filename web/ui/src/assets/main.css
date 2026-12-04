@@ -159,11 +159,15 @@ button.badge:hover {
   }
 }
 
+/* the slate accent: the breadcrumbs, the top pick of a search */
+:root {
+  --crumb-bg: color-mix(in srgb, var(--bs-info) 7%, var(--bs-tertiary-bg));
+  --crumb-border: color-mix(in srgb, var(--bs-info) 22%, var(--bs-border-color));
+}
+
 /* the breadcrumb trail above a page: a box per step, a chevron between them; a slate
    shade of their own, so they don't read as the tabs above */
 .breadcrumb.crumbs {
-  --crumb-bg: color-mix(in srgb, var(--bs-info) 7%, var(--bs-tertiary-bg));
-  --crumb-border: color-mix(in srgb, var(--bs-info) 22%, var(--bs-border-color));
   align-items: center;
   row-gap: 0.25rem;
 }

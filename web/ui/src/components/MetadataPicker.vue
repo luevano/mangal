@@ -110,13 +110,13 @@ onScopeDispose(() => abort?.abort())
 <template>
   <template v-if="open">
     <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" data-test="metadata-picker">
-      <div class="modal-dialog modal-dialog-scrollable modal-lg">
+      <div class="modal-dialog modal-dialog-scrollable modal-xl">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">{{ title }}</h5>
             <button type="button" class="btn-close" aria-label="Close" @click="emit('close')" />
           </div>
-          <div class="modal-body">
+          <div class="modal-body"><div class="picker-body">
             <form class="d-flex flex-wrap gap-2 mb-2" @submit.prevent="search">
               <input v-model="q" class="form-control form-control-sm flex-grow-1 w-auto" placeholder="title, or an id" data-test="metadata-query" />
               <button class="btn btn-sm btn-primary" type="submit" :disabled="searching || !enabled.length"><i class="bi bi-search" /></button>
@@ -137,7 +137,7 @@ onScopeDispose(() => abort?.abort())
               <p v-if="s.error" class="small text-danger m-2" data-test="metadata-error">{{ s.error }}</p>
               <p v-else-if="s.results && !s.results.length" class="text-secondary small m-2">Nothing found.</p>
               <div v-if="s.results?.length" class="list-group list-group-flush picker-results">
-                <div v-for="r in s.results" :key="r.id" class="list-group-item d-flex gap-3 align-items-start" data-test="metadata-result">
+                <div v-for="(r, i) in s.results" :key="r.id" class="list-group-item d-flex gap-3 align-items-start" :class="{ 'top-pick': i === 0 && !r.bad }" data-test="metadata-result">
                   <img v-if="r.cover" :src="imageURL(r.cover)" alt="" class="picker-cover" loading="lazy" />
                   <div v-else class="picker-cover bg-body-secondary" />
                   <div class="me-auto min-w-0">
@@ -166,7 +166,7 @@ onScopeDispose(() => abort?.abort())
                 </div>
               </div>
             </section>
-          </div>
+          </div></div>
           <div v-if="$slots.options" class="modal-footer justify-content-start small" data-test="metadata-options"><slot name="options" /></div>
         </div>
       </div>
@@ -176,6 +176,16 @@ onScopeDispose(() => abort?.abort())
 </template>
 
 <style scoped>
+/* wider than its boxes: room around them for the popup's own scroll */
+.picker-body {
+  max-width: 48rem;
+  margin: 0 auto;
+}
+/* the closest match */
+.top-pick {
+  background-color: var(--crumb-bg);
+  box-shadow: inset 3px 0 0 var(--crumb-border);
+}
 .picker-cover {
   width: 3.5rem;
   aspect-ratio: 5 / 7;
