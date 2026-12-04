@@ -119,6 +119,9 @@ func toAPIMetadata(src client.MetadataSource, m lmmeta.Metadata, score float64) 
 	if n := m.Chapters(); n != 0 {
 		r.Chapters = &n
 	}
+	if d := strings.TrimSpace(m.Description()); d != "" {
+		r.Description = &d
+	}
 	if alt := m.AlternateTitles(); len(alt) != 0 {
 		r.AlternateTitles = &alt
 	}

@@ -1569,8 +1569,11 @@ type MetadataResult struct {
 	Bad      bool    `json:"bad"`
 	Chapters *int    `json:"chapters,omitempty"`
 	Cover    *string `json:"cover,omitempty"`
-	Format   *string `json:"format,omitempty"`
-	Id       string  `json:"id"`
+
+	// Description the site's, html or markdown as it gives it (unsanitized)
+	Description *string `json:"description,omitempty"`
+	Format      *string `json:"format,omitempty"`
+	Id          string  `json:"id"`
 
 	// Partial a search only answered part of it (no authors, status, tags); search `id:<id>` gets it whole
 	Partial *bool `json:"partial,omitempty"`

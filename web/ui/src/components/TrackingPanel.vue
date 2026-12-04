@@ -178,7 +178,7 @@ async function sendNow() {
     <ul class="list-group" data-test="tracking">
       <li v-for="t in list.data.value" :key="t.tracker" class="list-group-item small" :data-test="`tracking-${t.tracker}`">
         <div v-if="form[t.tracker]" class="d-flex flex-wrap align-items-center column-gap-2">
-          <div class="form-check form-switch mb-0">
+          <div class="form-check form-switch mb-0" :title="t.enabled && !t.account && !t.tracked ? `Not logged in to ${t.name}: turned on, it's saved and sent when you log in` : undefined">
             <input :id="`track-${t.tracker}`" v-model="form[t.tracker]!.on" class="form-check-input" type="checkbox" role="switch" :disabled="!t.id && !t.own_id && !t.tracked" />
             <label class="form-check-label" :for="`track-${t.tracker}`"><SiteIcon :source="codes[t.tracker]" /> {{ t.name }}</label>
           </div>

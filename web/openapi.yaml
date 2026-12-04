@@ -3841,6 +3841,9 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/PublicationStatus'
+        description:
+          type: string
+          description: the site's, html or markdown as it gives it (unsanitized)
         chapters:
           type: integer
         cover:

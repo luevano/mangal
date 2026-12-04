@@ -70,6 +70,22 @@ export function sourceURL(source: string, id: string): string {
   return ''
 }
 
+// the site's own search for the query, '' when unknown
+export function sourceSearchURL(source: string, q: string): string {
+  const e = encodeURIComponent(q)
+  switch (source) {
+    case 'al':
+      return `https://anilist.co/search/manga?search=${e}`
+    case 'mal':
+      return `https://myanimelist.net/manga.php?q=${e}`
+    case 'kt':
+      return `https://kitsu.app/manga?text=${e}`
+    case 'mu':
+      return `https://www.mangaupdates.com/series?search=${e}`
+  }
+  return ''
+}
+
 // the publication statuses (the API's PublicationStatus) for people, unknown for none
 export const publicationLabels: Record<string, string> = {
   releasing: 'Releasing',

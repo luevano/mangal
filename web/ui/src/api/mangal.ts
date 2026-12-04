@@ -2732,6 +2732,8 @@ export interface components {
             year?: number;
             format?: string;
             status?: components["schemas"]["PublicationStatus"];
+            /** @description the site's, html or markdown as it gives it (unsanitized) */
+            description?: string;
             chapters?: number;
             cover?: string;
             url: string;

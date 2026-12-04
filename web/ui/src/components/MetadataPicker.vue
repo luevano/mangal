@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, reactive, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import { imageURL } from '@/api/urls'
 import type { MetadataResult, MetadataSource } from '@/api/schemas'
-import { num } from '@/composables/format'
+import { num, sourceSearchURL } from '@/composables/format'
+import { richText } from '@/composables/richText'
+import SiteIcon from '@/components/SiteIcon.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 
 // MetadataPicker is the TUI's metadata search (bindings s, links): search every source at
@@ -65,6 +67,21 @@ async function details(s: SourceResults, r: MetadataResult) {
   loadingDetails.value = undefined
 }
 
+// a result's description: 2 lines, "more" opens the whole row (only when it's cut)
+const openRows = reactive(new Set<string>())
+const cutRows = reactive(new Set<string>())
+const rowKey = (s: SourceResults, r: MetadataResult) => `${s.source.code}:${r.id}`
+function measure(key: string, el: unknown) {
+  if (!(el instanceof HTMLElement)) return
+  nextTick(() => {
+    if (el.scrollHeight > el.clientHeight + 1) cutRows.add(key)
+  })
+}
+function toggleRow(key: string) {
+  if (openRows.has(key)) openRows.delete(key)
+  else openRows.add(key)
+}
+
 watch(
   () => props.open,
   async (open) => {
@@ -106,30 +123,40 @@ onScopeDispose(() => abort?.abort())
             </form>
             <p v-for="s in sources.filter((s) => !s.enabled)" :key="s.code" class="small text-warning mb-1" data-test="metadata-off">{{ s.name }}: {{ s.reason }}</p>
             <p v-if="error" class="small text-danger">{{ error }}</p>
-            <section v-for="s in searches" :key="s.source.code" class="mb-3" :data-test="`metadata-source-${s.source.code}`">
-              <h6 class="mb-1">
-                {{ s.source.name }}
-                <span v-if="s.loading" class="spinner-border spinner-border-sm ms-1" role="status" aria-label="Searching" />
-                <span v-else-if="s.results" class="badge text-bg-secondary ms-1">{{ s.results.length }}</span>
-              </h6>
-              <p v-if="s.error" class="small text-danger mb-1" data-test="metadata-error">{{ s.error }}</p>
-              <p v-else-if="s.results && !s.results.length" class="text-secondary small mb-1">Nothing found.</p>
-              <div class="list-group">
-                <div v-for="r in s.results ?? []" :key="r.id" class="list-group-item d-flex gap-3 align-items-start" data-test="metadata-result">
-                  <img v-if="r.cover" :src="imageURL(r.cover)" alt="" style="width: 3.5rem; aspect-ratio: 5 / 7; object-fit: cover" loading="lazy" />
-                  <div v-else class="bg-body-secondary" style="width: 3.5rem; aspect-ratio: 5 / 7" />
-                  <div class="me-auto">
+            <section v-for="s in searches" :key="s.source.code" class="card mb-3" :data-test="`metadata-source-${s.source.code}`">
+              <div class="card-header d-flex align-items-center gap-2 py-1">
+                <SiteIcon :source="s.source.code" />
+                <a v-if="sourceSearchURL(s.source.code, q)" class="fw-semibold link-body-emphasis" :href="sourceSearchURL(s.source.code, q)" target="_blank" rel="noopener noreferrer" :title="`This search on ${s.source.name}`">{{ s.source.name }}</a>
+                <span v-else class="fw-semibold">{{ s.source.name }}</span>
+                <span v-if="s.loading" class="spinner-border spinner-border-sm" role="status" aria-label="Searching" />
+                <span v-else-if="s.results" class="badge text-bg-secondary">{{ s.results.length }}</span>
+                <small v-if="s.source.code === 'mu'" class="ms-auto text-secondary" data-test="metadata-credit">
+                  Data from <a href="https://www.mangaupdates.com/" target="_blank" rel="noopener noreferrer">MangaUpdates</a>
+                </small>
+              </div>
+              <p v-if="s.error" class="small text-danger m-2" data-test="metadata-error">{{ s.error }}</p>
+              <p v-else-if="s.results && !s.results.length" class="text-secondary small m-2">Nothing found.</p>
+              <div v-if="s.results?.length" class="list-group list-group-flush picker-results">
+                <div v-for="r in s.results" :key="r.id" class="list-group-item d-flex gap-3 align-items-start" data-test="metadata-result">
+                  <img v-if="r.cover" :src="imageURL(r.cover)" alt="" class="picker-cover" loading="lazy" />
+                  <div v-else class="picker-cover bg-body-secondary" />
+                  <div class="me-auto min-w-0">
                     <div class="fw-semibold">{{ r.title }}<span v-if="r.year" class="text-secondary fw-normal"> ({{ r.year }})</span></div>
-                    <div class="small text-secondary">
+                    <div class="small text-secondary dot-list">
                       <span v-if="r.format">{{ r.format.toLowerCase() }}</span>
-                      <span v-if="r.status"> · <PublicationBadge :status="r.status" /></span>
-                      <span v-if="r.chapters"> · {{ num(r.chapters) }} chapters</span>
-                      <span v-if="r.authors?.length"> · {{ r.authors.slice(0, 2).join(', ') }}</span>
+                      <span v-if="r.status"><PublicationBadge :status="r.status" /></span>
+                      <span v-if="r.chapters">{{ num(r.chapters) }} chapters</span>
+                      <span v-if="r.authors?.length">{{ r.authors.slice(0, 2).join(', ') }}</span>
                     </div>
                     <div class="small">
                       <a :href="r.url" target="_blank" rel="noopener noreferrer">{{ s.source.name }} {{ r.id }}</a>
                       <span v-if="r.bad" class="badge text-bg-warning ms-2" title="too unlike the search to be used automatically">bad match {{ Math.round(r.score * 100) }}%</span>
                     </div>
+                    <template v-if="r.description">
+                      <!-- eslint-disable-next-line vue/no-v-html -- sanitized by richText -->
+                      <div :ref="(el) => measure(rowKey(s, r), el)" class="small mt-1 picker-description" :class="{ 'clamp-2': !openRows.has(rowKey(s, r)) }" v-html="richText(r.description)" />
+                      <button v-if="cutRows.has(rowKey(s, r))" type="button" class="btn btn-link btn-sm p-0" @click="toggleRow(rowKey(s, r))">{{ openRows.has(rowKey(s, r)) ? 'less' : 'more' }}</button>
+                    </template>
                   </div>
                   <button v-if="r.partial" class="btn btn-sm btn-outline-secondary" :disabled="!!loadingDetails" data-test="metadata-details" @click="details(s, r)">
                     <span v-if="loadingDetails === r" class="spinner-border spinner-border-sm" role="status" aria-label="Loading" />
@@ -138,9 +165,6 @@ onScopeDispose(() => abort?.abort())
                   <button class="btn btn-sm btn-outline-primary" data-test="metadata-pick" @click="emit('pick', r, s.source)">Pick</button>
                 </div>
               </div>
-              <p v-if="s.source.code === 'mu' && s.results?.length" class="small text-secondary mt-1 mb-0" data-test="metadata-credit">
-                Data from <a href="https://www.mangaupdates.com/" target="_blank" rel="noopener noreferrer">MangaUpdates</a>
-              </p>
             </section>
           </div>
           <div v-if="$slots.options" class="modal-footer justify-content-start small" data-test="metadata-options"><slot name="options" /></div>
@@ -150,3 +174,20 @@ onScopeDispose(() => abort?.abort())
     <div class="modal-backdrop show" />
   </template>
 </template>
+
+<style scoped>
+.picker-cover {
+  width: 3.5rem;
+  aspect-ratio: 5 / 7;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+/* two results in view, the rest scroll */
+.picker-results {
+  max-height: 13rem;
+  overflow-y: auto;
+}
+.picker-description :deep(p) {
+  margin-bottom: 0.25em;
+}
+</style>

@@ -36,6 +36,11 @@ body {
   overflow: hidden;
 }
 
+/* items with a · between them, however many are there */
+.dot-list > * + *::before {
+  content: ' · ';
+}
+
 .min-w-0 {
   min-width: 0;
 }
