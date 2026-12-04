@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import type { MetadataResult, MetadataSource } from '@/api/schemas'
 
 const sources: MetadataSource[] = [
@@ -33,6 +34,7 @@ function stubFetch(answer: (url: string, init: Request) => Promise<Response> | R
 }
 
 describe('MetadataPicker', () => {
+  beforeEach(() => setActivePinia(createPinia()))
   afterEach(() => vi.unstubAllGlobals())
 
   it('gets a partial result whole in its place, keeping its score', async () => {
@@ -46,7 +48,7 @@ describe('MetadataPicker', () => {
       return json(url.includes('/mu/') ? [partial] : [])
     })
     const { default: MetadataPicker } = await import('../MetadataPicker.vue')
-    const w = mount(MetadataPicker, { props: { open: true, title: 'Bind', query: 'titan' } })
+    const w = mount(MetadataPicker, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { open: true, title: 'Bind', query: 'titan' } })
     await flushPromises()
     expect(urls.some((u) => u.includes('id'))).toBe(false)
     await w.find('[data-test=metadata-details]').trigger('click')
@@ -65,7 +67,7 @@ describe('MetadataPicker', () => {
       return json(url.includes('/al/') ? results : [])
     })
     const { default: MetadataPicker } = await import('../MetadataPicker.vue')
-    const w = mount(MetadataPicker, { props: { open: true, title: 'Bind', query: 'one punch man' } })
+    const w = mount(MetadataPicker, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { open: true, title: 'Bind', query: 'one punch man' } })
     await flushPromises()
     expect(urls.some((u) => u.includes('/v1/metadata/al/search?q=one+punch+man') || u.includes('/v1/metadata/al/search?q=one%20punch%20man'))).toBe(true)
     expect(urls.some((u) => u.includes('/v1/metadata/mu/search'))).toBe(true)
@@ -91,7 +93,7 @@ describe('MetadataPicker', () => {
       return url.includes('/mu/') ? mu : json(results)
     })
     const { default: MetadataPicker } = await import('../MetadataPicker.vue')
-    const w = mount(MetadataPicker, { props: { open: true, title: 'Bind', query: 'one punch man' } })
+    const w = mount(MetadataPicker, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { open: true, title: 'Bind', query: 'one punch man' } })
     await flushPromises()
     const section = (code: string) => w.find(`[data-test=metadata-source-${code}]`)
     expect(section('al').findAll('[data-test=metadata-result]')).toHaveLength(2)
@@ -115,7 +117,7 @@ describe('MetadataPicker', () => {
       return new Promise(() => {})
     })
     const { default: MetadataPicker } = await import('../MetadataPicker.vue')
-    const w = mount(MetadataPicker, { props: { open: true, title: 'Bind', query: 'x' } })
+    const w = mount(MetadataPicker, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { open: true, title: 'Bind', query: 'x' } })
     await flushPromises()
     expect(signals).toHaveLength(2)
     await w.setProps({ open: false })

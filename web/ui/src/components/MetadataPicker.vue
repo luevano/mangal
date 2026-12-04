@@ -8,6 +8,7 @@ import { num, sourceSearchURL } from '@/composables/format'
 import { richText } from '@/composables/richText'
 import SiteIcon from '@/components/SiteIcon.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
+import { useStatus } from '@/stores/status'
 
 // MetadataPicker is the TUI's metadata search (bindings s, links): search every source at
 // once (or the given ones), one request each, so each fills in as it answers: the closest
@@ -21,6 +22,10 @@ interface SourceResults {
   error: string
   results?: MetadataResult[]
 }
+
+const st = useStatus()
+// an off site needs the server's API client (Accounts) or its setting turned on (Config)
+const needsClient = (s: MetadataSource) => /API client/.test(s.reason ?? '')
 
 const all = ref<MetadataSource[]>([])
 const q = ref(props.query ?? '')
@@ -110,7 +115,7 @@ onScopeDispose(() => abort?.abort())
 <template>
   <template v-if="open">
     <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" data-test="metadata-picker">
-      <div class="modal-dialog modal-dialog-scrollable modal-xl">
+      <div class="modal-dialog modal-dialog-scrollable modal-lg picker-dialog">
         <div class="modal-content">
           <div class="modal-header">
             <h5 class="modal-title">{{ title }}</h5>
@@ -121,7 +126,19 @@ onScopeDispose(() => abort?.abort())
               <input v-model="q" class="form-control form-control-sm flex-grow-1 w-auto" placeholder="title, or an id" data-test="metadata-query" />
               <button class="btn btn-sm btn-primary" type="submit" :disabled="searching || !enabled.length"><i class="bi bi-search" /></button>
             </form>
-            <p v-for="s in sources.filter((s) => !s.enabled)" :key="s.code" class="small text-warning mb-1" data-test="metadata-off">{{ s.name }}: {{ s.reason }}</p>
+            <p v-for="s in sources.filter((s) => !s.enabled)" :key="s.code" class="small text-secondary mb-1" :title="s.reason" data-test="metadata-off">
+              <i class="bi bi-slash-circle me-1" /><SiteIcon :source="s.code" /> {{ s.name }} isn't searched:
+              <template v-if="needsClient(s)">
+                it needs the server's API client.
+                <RouterLink v-if="st.allows('PUT /v1/accounts/clients/{source}')" :to="{ name: 'accounts' }" @click="emit('close')"><i class="bi bi-gear me-1" />Set it up</RouterLink>
+                <template v-else>Ask an admin to set it up.</template>
+              </template>
+              <template v-else>
+                it's turned off.
+                <RouterLink v-if="st.allows('PUT /v1/config/{key}')" :to="{ name: 'config', query: { q: `metadata.${s.key}.enabled` } }" @click="emit('close')"><i class="bi bi-gear me-1" />Turn it on</RouterLink>
+                <template v-else>Ask an admin to turn it on.</template>
+              </template>
+            </p>
             <p v-if="error" class="small text-danger">{{ error }}</p>
             <section v-for="s in searches" :key="s.source.code" class="card mb-3" :data-test="`metadata-source-${s.source.code}`">
               <div class="card-header d-flex align-items-center gap-2 py-1">
@@ -176,10 +193,12 @@ onScopeDispose(() => abort?.abort())
 </template>
 
 <style scoped>
-/* wider than its boxes: room around them for the popup's own scroll */
+/* a little wider than its boxes, on the right: room for the popup's own scroll */
+.picker-dialog {
+  --bs-modal-width: calc(800px + 3ch);
+}
 .picker-body {
   max-width: 48rem;
-  margin: 0 auto;
 }
 /* the closest match */
 .top-pick {
