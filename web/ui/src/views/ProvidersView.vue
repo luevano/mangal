@@ -72,9 +72,9 @@ const queries = ref<Record<string, string>>({})
         <div class="card-body">
           <div class="d-flex align-items-start gap-2">
             <h6 class="card-title mb-0 me-auto"><SiteIcon :provider="p.id" class="me-1" />{{ p.name }} <small class="text-secondary">{{ p.version }}</small></h6>
-            <div class="form-check form-switch mb-0" :title="picks.isOn(searchKey, p.id) ? 'Searched: switch off to leave it out of the search (this browser)' : 'Not searched (this browser)'">
+            <div class="form-check form-switch form-check-reverse mb-0 text-nowrap" :title="picks.isOn(searchKey, p.id) ? 'In the search of every provider (top): switch off to leave it out (this browser)' : 'Left out of the search of every provider (this browser)'">
               <input :id="`searched-${p.id}`" class="form-check-input" type="checkbox" role="switch" :checked="picks.isOn(searchKey, p.id)" :data-test="`searched-${p.id}`" @change="picks.toggle(searchKey, p.id, ids())" />
-              <label class="form-check-label small text-secondary" :for="`searched-${p.id}`">search</label>
+              <label class="form-check-label small text-secondary" :for="`searched-${p.id}`">in multi-search</label>
             </div>
           </div>
           <div class="small text-secondary mb-2">{{ p.id }}<span v-if="p.description"> · {{ p.description }}</span></div>
