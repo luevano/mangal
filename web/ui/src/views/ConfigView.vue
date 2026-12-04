@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { ConfigChange, ConfigEntry } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
@@ -17,7 +18,8 @@ const { data, loading, error, load } = useLoad(() => ok(client.GET('/v1/config')
 const history = useLoad(() =>
   ok(client.GET('/v1/config/history', { params: { query: { limit: 100 } } }))
 )
-const filter = ref('')
+// ?q= opens it filtered (a link to one setting)
+const filter = ref(String(useRoute().query.q ?? ''))
 // the edited values by key, as typed
 const drafts = reactive<Record<string, string>>({})
 

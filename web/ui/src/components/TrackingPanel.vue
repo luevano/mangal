@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { MetadataResult, Tracking } from '@/api/schemas'
 import MetadataPicker from '@/components/MetadataPicker.vue'
@@ -176,27 +177,29 @@ async function sendNow() {
     </div>
     <ul class="list-group" data-test="tracking">
       <li v-for="t in list.data.value" :key="t.tracker" class="list-group-item small" :data-test="`tracking-${t.tracker}`">
-        <div v-if="form[t.tracker]" class="d-flex align-items-center gap-2">
-          <div class="form-check form-switch mb-0 me-auto">
+        <div v-if="form[t.tracker]" class="d-flex flex-wrap align-items-center column-gap-2">
+          <div class="form-check form-switch mb-0">
             <input :id="`track-${t.tracker}`" v-model="form[t.tracker]!.on" class="form-check-input" type="checkbox" role="switch" :disabled="!t.id && !t.own_id && !t.tracked" />
             <label class="form-check-label" :for="`track-${t.tracker}`"><SiteIcon :source="codes[t.tracker]" /> {{ t.name }}</label>
           </div>
+          <div class="text-secondary me-auto">
+            <span v-if="t.own_id" data-test="tracking-own-id" title="Your own id: only your tracking uses it">your id {{ t.own_id }}</span>
+            <span v-else-if="!t.id" :title="`No id yet: ${t.library_manga ? 'Links (or a binding)' : 'Bind'} gets one, or pick yours`">no id</span>
+            <span v-else>id {{ t.id }}</span>
+            ·
+            <button class="btn btn-link btn-sm p-0 align-baseline" :disabled="action.busy.value" data-test="tracking-pick-id" :title="`Your own id of it on ${t.name}: search it (or type the id)`" @click="pickID(t)">
+              {{ t.own_id || t.id ? 'change' : 'pick' }}
+            </button>
+            <template v-if="t.own_id && t.id">
+              ·
+              <button class="btn btn-link btn-sm p-0 align-baseline" :disabled="action.busy.value" data-test="tracking-manga-id" :title="`Back to the manga's id ${t.id} (its link or binding)`" @click="setID(t, '')">use {{ t.id }}</button>
+            </template>
+          </div>
+          <RouterLink v-if="!t.enabled" class="link-secondary ms-auto" :to="{ name: 'config', query: { q: `read.history.${t.tracker}` } }" :title="`Off: your read.history.${t.tracker} setting (Config)`" data-test="tracking-off"><i class="bi bi-gear me-1" />off</RouterLink>
+          <RouterLink v-else-if="!t.account" class="link-secondary ms-auto" :to="{ name: 'accounts' }" :title="`Not logged in to ${t.name} (Accounts)`" data-test="tracking-login"><i class="bi bi-box-arrow-in-right me-1" />log in</RouterLink>
+          <span v-else class="text-secondary text-truncate ms-auto" :title="`Logged in as ${t.account}`">{{ t.account }}</span>
           <span v-if="t.pending" class="badge text-bg-warning" data-test="tracking-pending" title="The tracker doesn't have it yet: sent on the next read, login or Send now">pending</span>
           <button v-if="changed(t)" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="tracking-save" @click="save(t)">Save</button>
-        </div>
-        <div class="text-secondary">
-          <span v-if="t.own_id" data-test="tracking-own-id" title="your own id: only your tracking uses it">your id {{ t.own_id }}</span>
-          <span v-else-if="!t.id">No id: {{ t.library_manga ? 'Links (or a binding)' : 'Bind' }} first, or pick yours</span>
-          <span v-else>id {{ t.id }}</span>
-          <button class="btn btn-link btn-sm p-0 ms-1 align-baseline" :disabled="action.busy.value" data-test="tracking-pick-id" :title="`Your own id of it on ${t.name}: search it (or type the id)`" @click="pickID(t)">
-            {{ t.own_id || t.id ? 'change' : 'pick yours' }}
-          </button>
-          <button v-if="t.own_id && t.id" class="btn btn-link btn-sm p-0 ms-1 align-baseline" :disabled="action.busy.value" data-test="tracking-manga-id" :title="`Back to the manga's id ${t.id} (its link or binding)`" @click="setID(t, '')">
-            use the manga's ({{ t.id }})
-          </button>
-          <span v-if="!t.enabled"> · off (your read.history.{{ t.tracker }})</span>
-          <span v-else-if="!t.account"> · not logged in (Accounts)</span>
-          <span v-else> · as {{ t.account }}</span>
         </div>
         <div v-if="t.remote_error" class="text-secondary" data-test="tracking-there">There: {{ t.remote_error }}</div>
         <div v-else-if="t.remote" class="text-secondary" data-test="tracking-there">{{ there(t.remote) }}</div>

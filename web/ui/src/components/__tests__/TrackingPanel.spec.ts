@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 describe('TrackingPanel', () => {
@@ -33,11 +33,11 @@ describe('TrackingPanel', () => {
     )
     vi.resetModules()
     const { default: TrackingPanel } = await import('../TrackingPanel.vue')
-    const w = mount(TrackingPanel, { props: { manga: 4 } })
+    const w = mount(TrackingPanel, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { manga: 4 } })
     await flushPromises()
     // no id: it can't be turned on
     expect((w.find('#track-myanimelist').element as HTMLInputElement).disabled).toBe(true)
-    expect(w.find('[data-test=tracking-myanimelist]').text()).toContain('No id')
+    expect(w.find('[data-test=tracking-myanimelist]').text()).toContain('no id')
     // Kitsu on as shown (the suggestion): nothing set exactly
     await w.find('#track-kitsu').setValue(true)
     expect((w.find('#read-kitsu').element as HTMLInputElement).value).toBe('12')
@@ -81,11 +81,11 @@ describe('TrackingPanel', () => {
     )
     vi.resetModules()
     const { default: TrackingPanel } = await import('../TrackingPanel.vue')
-    const w = mount(TrackingPanel, { props: { provider: 'mango-x', mangaId: 'm 1' } })
+    const w = mount(TrackingPanel, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { provider: 'mango-x', mangaId: 'm 1' } })
     await flushPromises()
     expect(urls[0]).toBe('GET http://localhost/api/v1/providers/mango-x/tracking?manga_id=m%201')
     expect(w.find('[data-test=tracking-anilist] [data-test=tracking-pending]').exists()).toBe(true)
-    expect(w.find('[data-test=tracking-kitsu]').text()).toContain('Bind first')
+    expect(w.find('[data-test=tracking-kitsu] [title*="Bind gets one"]').exists()).toBe(true)
     expect(w.find('[data-test=tracking-there]').exists()).toBe(false)
     await w.find('[data-test=tracking-remote]').trigger('click')
     await flushPromises()
@@ -119,7 +119,7 @@ describe('TrackingPanel', () => {
     const { useStatus } = await import('@/stores/status')
     useStatus().me = { name: 'david', kind: 'user', scopes: ['read', 'progress'], admin: false, hide_unavailable: true }
     const { default: TrackingPanel } = await import('../TrackingPanel.vue')
-    const w = mount(TrackingPanel, { props: { manga: 4 } })
+    const w = mount(TrackingPanel, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { manga: 4 } })
     await flushPromises()
     const button = w.find('[data-test=tracking-mark-ahead]')
     expect(button.text()).toBe('Mark 1–14 read')
@@ -157,10 +157,10 @@ describe('TrackingPanel', () => {
     const { useStatus } = await import('@/stores/status')
     useStatus().me = { name: 'ana', kind: 'user', scopes: ['read', 'progress', 'browse'], admin: false, hide_unavailable: true }
     const { default: TrackingPanel } = await import('../TrackingPanel.vue')
-    const w = mount(TrackingPanel, { props: { manga: 4, title: 'Berserk' } })
+    const w = mount(TrackingPanel, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { manga: 4, title: 'Berserk' } })
     await flushPromises()
     expect(w.find('[data-test=tracking-anilist] [data-test=tracking-own-id]').text()).toBe('your id 20')
-    expect(w.find('[data-test=tracking-myanimelist]').text()).toContain('off (your read.history.myanimelist)')
+    expect(w.find('[data-test=tracking-myanimelist] [data-test=tracking-off]').attributes('title')).toContain('read.history.myanimelist')
     // MyAnimeList has no id: picked from its search
     expect((w.find('#track-myanimelist').element as HTMLInputElement).disabled).toBe(true)
     await w.find('[data-test=tracking-myanimelist] [data-test=tracking-pick-id]').trigger('click')
@@ -215,7 +215,7 @@ describe('TrackingPanel', () => {
     )
     vi.resetModules()
     const { default: TrackingPanel } = await import('../TrackingPanel.vue')
-    const w = mount(TrackingPanel, { props: { manga: 4 } })
+    const w = mount(TrackingPanel, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { manga: 4 } })
     await flushPromises()
     // 52 shows as its choice (3 stars); MyAnimeList has no private
     expect((w.find('#score-anilist').element as HTMLSelectElement).value).toBe('50')
