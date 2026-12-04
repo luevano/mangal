@@ -16,7 +16,7 @@ import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 
-crumbs(() => [{ title: 'Read history' }])
+crumbs(() => [{ title: 'History' }])
 const changes = useChanges()
 const plan = usePlan()
 const st = useStatus()

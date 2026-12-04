@@ -15,6 +15,7 @@ describe('PlanDialog', () => {
     const p = usePlan()
     await p.open({
       title: 'Undo merge #3',
+      verb: 'Apply',
       run: async (apply): Promise<ChangeResponse> =>
         apply
           ? { applied: true, result: { kind: 'undo', op: 4, summary: 'undone' }, undo: 'mangal library undo 4' }

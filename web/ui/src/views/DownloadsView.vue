@@ -66,7 +66,7 @@ function clearQueue() {
         <span v-if="j.total" class="small">{{ j.done ?? 0 }}/{{ j.total }}</span>
         <button v-if="!finishedStatuses.includes(j.status) && st.allows('POST /v1/jobs/{id}/cancel')" class="btn btn-sm btn-outline-danger py-0" @click="cancel(j)">Cancel</button>
         <button v-if="(j.status === 'failed' || j.status === 'cancelled') && st.allows('POST /v1/jobs/{id}/retry')" class="btn btn-sm btn-outline-primary py-0" @click="retry(j)">Retry</button>
-        <button v-if="finishedStatuses.includes(j.status) && st.allows('DELETE /v1/jobs/{id}')" class="btn btn-sm btn-outline-secondary py-0" title="Remove from the list" @click="remove(j)"><i class="bi bi-x" /></button>
+        <button v-if="finishedStatuses.includes(j.status) && st.allows('DELETE /v1/jobs/{id}')" class="btn btn-sm btn-outline-secondary py-0" title="Remove from the list" @click="remove(j)"><i class="bi bi-trash" /></button>
       </div>
       <div v-if="activeStatuses.includes(j.status) && j.part" class="progress mt-2" style="height: 6px">
         <div class="progress-bar" :style="{ width: `${Math.round((j.part ?? 0) * 100)}%` }" />

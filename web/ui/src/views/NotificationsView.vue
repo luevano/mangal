@@ -80,7 +80,7 @@ const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : 
       <span class="small">{{ selected.size }} selected:</span>
       <button class="btn btn-sm btn-outline-primary py-0" :disabled="action.busy.value" data-test="mark-selected-read" @click="mark(picked(), true)"><i class="bi bi-check2-circle me-1" />Mark read</button>
       <button class="btn btn-sm btn-outline-secondary py-0" :disabled="action.busy.value" data-test="mark-selected-unread" @click="mark(picked(), false)"><i class="bi bi-envelope me-1" />Mark unread</button>
-      <button class="btn btn-sm btn-outline-danger py-0" :disabled="action.busy.value" data-test="clear-selected" @click="clear(picked())"><i class="bi bi-trash me-1" />Clear</button>
+      <button class="btn btn-sm btn-outline-danger py-0" :disabled="action.busy.value" data-test="clear-selected" @click="clear(picked())"><i class="bi bi-trash me-1" />Remove</button>
       <button class="btn btn-sm btn-link py-0" @click="selected = new Set()">Unselect</button>
     </template>
     <span class="me-auto" />

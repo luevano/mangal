@@ -84,13 +84,13 @@ function submitAdd() {
   <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
     <span class="me-auto small text-secondary">{{ watches.list.length }} watches</span>
     <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'runs' }">Check runs</RouterLink>
-    <button v-if="st.allows('POST /v1/watches')" class="btn btn-sm btn-outline-primary" @click="addOpen = true">Add</button>
+    <button v-if="st.allows('POST /v1/watches')" class="btn btn-sm btn-outline-primary" @click="addOpen = true">Add…</button>
     <button v-if="st.allows('POST /v1/check')" class="btn btn-sm btn-primary" :disabled="action.busy.value" @click="check([])">Check all</button>
   </div>
   <div class="d-flex flex-wrap gap-2 mb-2">
     <input v-model="filter" class="form-control form-control-sm" style="max-width: 20rem" placeholder="filter" />
     <div class="btn-group btn-group-sm">
-      <button v-for="v in ['all', 'paused', 'relink', 'errors'] as const" :key="v" class="btn" :class="view === v ? 'btn-secondary' : 'btn-outline-secondary'" @click="view = v">{{ v }}</button>
+      <button v-for="v in ['all', 'paused', 'relink', 'errors'] as const" :key="v" class="btn" :class="view === v ? 'btn-secondary' : 'btn-outline-secondary'" @click="view = v">{{ { all: 'All', paused: 'Paused', relink: 'Re-link', errors: 'Errors' }[v] }}</button>
     </div>
   </div>
   <LoadState :loading="!watches.loaded" :error="watches.error" :empty="watches.loaded && !shown.length" empty-text="No watches." />

@@ -19,7 +19,7 @@ describe('plan dialog flow', () => {
     })
     const onApplied = vi.fn()
     const p = usePlan()
-    await p.open({ title: 'Merge', run, onApplied })
+    await p.open({ verb: 'Apply', title: 'Merge', run, onApplied })
     expect(p.step).toBe('review')
     expect(p.plan?.lines).toEqual(['merge 6 into 5'])
     await p.apply()
@@ -42,7 +42,7 @@ describe('plan dialog flow', () => {
       return { applied: true }
     })
     const p = usePlan()
-    await p.open({ title: 'Merge', run })
+    await p.open({ verb: 'Apply', title: 'Merge', run })
     await p.apply()
     expect(p.step).toBe('review')
     expect(p.plan?.hash).toBe('h2')
@@ -58,7 +58,7 @@ describe('plan dialog flow', () => {
       return { applied: true }
     })
     const p = usePlan()
-    await p.open({ title: 'Empty', run })
+    await p.open({ verb: 'Apply', title: 'Empty', run })
     await p.apply()
     expect(p.step).toBe('confirm')
     expect(p.confirmWord).toBe('empty-trash')
@@ -74,7 +74,7 @@ describe('plan dialog flow', () => {
       return { applied: true }
     })
     const p = usePlan()
-    await p.open({ title: 'Undo', run })
+    await p.open({ verb: 'Apply', title: 'Undo', run })
     p.force = true
     await p.apply()
     expect(p.step).toBe('done')
@@ -90,7 +90,7 @@ describe('plan dialog flow', () => {
     const st = useStatus()
     st.askLogin = vi.fn(async () => true)
     const p = usePlan()
-    await p.open({ title: 'Merge', run })
+    await p.open({ verb: 'Apply', title: 'Merge', run })
     await p.apply()
     expect(st.askLogin).toHaveBeenCalled()
     expect(p.step).toBe('done')
@@ -101,7 +101,7 @@ describe('plan dialog flow', () => {
       throw new ApiError(409, { error: 'refused', code: 'refused', reasons: ['the folder is gone'] })
     })
     const p = usePlan()
-    await p.open({ title: 'Merge', run })
+    await p.open({ verb: 'Apply', title: 'Merge', run })
     expect(p.step).toBe('error')
     expect(p.error).toBe('refused: the folder is gone')
   })

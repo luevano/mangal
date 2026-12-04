@@ -63,7 +63,7 @@ function submit() {
 </script>
 
 <template>
-  <FormModal :title="`Mark ${title}`" :open="open" submit-text="Mark" @close="emit('close')" @submit="submit">
+  <FormModal :title="`Hold ${title}`" :open="open" submit-text="Hold" @close="emit('close')" @submit="submit">
     <p v-if="suggested" class="small" data-test="hold-suggested">Suggested: <strong>{{ labels[suggested.mark] }}</strong> ({{ suggested.why }})</p>
     <div v-for="(label, mark) in labels" :key="mark" class="form-check">
       <input :id="`hold-${mark}`" v-model="form.mark" class="form-check-input" type="radio" :value="mark" :disabled="mark === '' && !hold && !provider" />

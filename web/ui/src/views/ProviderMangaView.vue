@@ -237,7 +237,7 @@ function unbind(b: Binding) {
           ><i class="bi bi-box-arrow-up-right" /> Open on {{ providerName }}</a
         >
         <button v-if="!pm.data.value.watch && st.allows('POST /v1/watches')" class="btn btn-sm btn-outline-secondary" @click="watchIt"><i class="bi bi-eye" /> Watch</button>
-        <button v-if="st.allows('PUT /v1/bindings')" class="btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind</button>
+        <button v-if="st.allows('PUT /v1/bindings')" class="btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind…</button>
       </template>
       <template #subtitle>{{ pm.data.value.manga.id }}</template>
       <template #badges>

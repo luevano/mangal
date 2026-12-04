@@ -184,7 +184,7 @@ async function sendNow() {
           </div>
           <div class="text-secondary me-auto">
             <span v-if="t.own_id" data-test="tracking-own-id" title="Your own id: only your tracking uses it">your id {{ t.own_id }}</span>
-            <span v-else-if="!t.id" :title="`No id yet: ${t.library_manga ? 'Links (or a binding)' : 'Bind'} gets one, or pick yours`">no id</span>
+            <span v-else-if="!t.id" :title="'No id yet: Bind gets one, or pick yours'">no id</span>
             <span v-else>id {{ t.id }}</span>
             ·
             <button class="btn btn-link btn-sm p-0 align-baseline" :disabled="action.busy.value" data-test="tracking-pick-id" :title="`Your own id of it on ${t.name}: search it (or type the id)`" @click="pickID(t)">

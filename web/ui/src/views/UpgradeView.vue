@@ -88,7 +88,7 @@ async function exportJSON() {
     <div v-if="ids?.providers.length" class="mb-3" data-test="ids">
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <span class="small me-auto">No source id: the sites can tell each chapter's manga by its address.</span>
-        <button v-if="st.allows('POST /v1/library/ids')" class="btn btn-sm btn-outline-primary py-0" data-test="ids-all" @click="lookUp()">Look up all</button>
+        <button v-if="st.allows('POST /v1/library/ids')" class="btn btn-sm btn-outline-primary py-0" data-test="ids-all" @click="lookUp()">Look up all ids…</button>
       </div>
       <table class="table table-sm small mb-0">
         <thead>
@@ -100,7 +100,7 @@ async function exportJSON() {
             <td>{{ p.chapters }}</td>
             <td>{{ p.mangas }}</td>
             <td class="text-end">
-              <button v-if="st.allows('POST /v1/library/ids')" class="btn btn-sm btn-outline-primary py-0" data-test="ids-one" @click="lookUp(p.provider)">Look up</button>
+              <button v-if="st.allows('POST /v1/library/ids')" class="btn btn-sm btn-outline-primary py-0" data-test="ids-one" @click="lookUp(p.provider)">Look up ids…</button>
             </td>
           </tr>
         </tbody>
@@ -122,7 +122,7 @@ async function exportJSON() {
             <div v-for="k in o.manga.kinds" :key="k.kind" data-test="upgrade-range">{{ chaptersLabel(k.ranges) }}: {{ k.what }}</div>
             <div v-if="o.manga.unfillable_ranges" class="text-warning">{{ chaptersLabel(o.manga.unfillable_ranges) }}: no source to give them a provider manga</div>
             <button v-if="o.manga.chapters?.length" class="btn btn-sm btn-link px-0" data-test="upgrade-chapters" @click="o.chapters = !o.chapters">
-              {{ o.chapters ? 'hide' : 'show' }} the {{ o.manga.chapters.length }} chapters
+              {{ o.chapters ? 'Hide' : 'Show' }} the {{ o.manga.chapters.length }} chapters
             </button>
             <table v-if="o.chapters" class="table table-sm mb-0">
               <tbody>

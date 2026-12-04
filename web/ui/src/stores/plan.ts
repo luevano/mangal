@@ -10,8 +10,8 @@ import { useChanges } from './changes'
 export interface PlanSpec {
   title: string
   run: (apply: boolean, fields: ApplyFields) => Promise<ChangeResponse>
-  // what the apply button says (Apply by default)
-  verb?: string
+  // what the apply button says: the action (Bind, Delete), never a bare Apply
+  verb: string
   onApplied?: (res: ChangeResponse) => void
 }
 

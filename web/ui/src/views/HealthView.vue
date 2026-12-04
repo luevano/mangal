@@ -97,13 +97,13 @@ function scanInstead() {
   scan()
 }
 
-// a pick's id from the metadata search: the links' plan
+// a pick's id from the metadata search: the binding's plan
 function picked(r: MetadataResult) {
   const f = picking.value
   picking.value = undefined
   const manga = f?.fix.action?.manga ?? f?.subject.id
   if (!manga) return
-  plan.open({ title: `Link ${f?.subject.name} to ${sourceNames[r.source] ?? r.source} ${r.id}`, run: change('POST', '/library/links', { manga, links: { [r.source]: r.id } }) })
+  plan.open({ title: `Bind ${f?.subject.name} to ${sourceNames[r.source] ?? r.source} ${r.id}`, verb: 'Bind', run: change('POST', '/library/links', { manga, links: { [r.source]: r.id } }) })
 }
 
 function dismiss(f: HealthFinding, undo = false) {
@@ -159,7 +159,7 @@ function runNetwork() {
     </div>
     <div v-for="e in report.errors ?? []" :key="e" class="alert alert-warning py-1 small">{{ e }}</div>
     <ul class="nav nav-pills small mb-3">
-      <li class="nav-item"><a class="nav-link" :class="{ active: !category }" href="#" @click.prevent="category = ''">all</a></li>
+      <li class="nav-item"><a class="nav-link" :class="{ active: !category }" href="#" @click.prevent="category = ''">All</a></li>
       <li v-for="[c, n] in categories" :key="c" class="nav-item">
         <a class="nav-link" :class="{ active: category === c }" href="#" @click.prevent="category = c">{{ c }} {{ n }}</a>
       </li>
@@ -191,7 +191,7 @@ function runNetwork() {
 
   <MetadataPicker
     :open="!!picking"
-    :title="`Pick for ${picking?.subject.name ?? ''}`"
+    :title="`Bind ${picking?.subject.name ?? ''}`"
     :query="picking?.subject.name"
     :source="picking?.fix.action?.source"
     :sources="picking?.fix.action?.source ? [picking.fix.action.source] : undefined"

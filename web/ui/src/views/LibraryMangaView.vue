@@ -190,7 +190,7 @@ function forget() {
 }
 
 function mark() {
-  plan.open({ title: `Mark ${manga.value?.title}`, run: change('POST', '/library/mark', { mangas: [id.value] }) })
+  plan.open({ title: `Write the marker of ${manga.value?.title}`, verb: 'Write', run: change('POST', '/library/mark', { mangas: [id.value] }) })
 }
 
 function rename() {
@@ -207,16 +207,16 @@ function openBind(source?: string) {
   bindSource.value = source
   bindOpen.value = true
 }
-function planLink(source: string, mangaID: string, title: string) {
-  plan.open({ title, run: change('POST', '/library/links', { manga: id.value, links: { [source]: mangaID }, rename: linkRename.value, watches: linkWatches.value }) })
+function planLink(source: string, mangaID: string, title: string, verb: string) {
+  plan.open({ title, verb, run: change('POST', '/library/links', { manga: id.value, links: { [source]: mangaID }, rename: linkRename.value, watches: linkWatches.value }) })
 }
 function pickedBind(r: MetadataResult, src: MetadataSource) {
   bindOpen.value = false
   const current = manga.value?.metadata_ids.find((i) => i.source === r.source)
-  planLink(r.source, r.id, `${current ? `Replace ${src.name} ${current.id} with ${r.id}` : `Bind to ${src.name} ${r.id}`}: ${r.title}`)
+  planLink(r.source, r.id, `${current ? `Replace ${src.name} ${current.id} with ${r.id}` : `Bind to ${src.name} ${r.id}`}: ${r.title}`, current ? 'Replace' : 'Bind')
 }
 function unbind(source: string, mangaID: string) {
-  planLink(source, '', `Unbind ${sourceNames[source] ?? source} ${mangaID}`)
+  planLink(source, '', `Unbind ${sourceNames[source] ?? source} ${mangaID}`, 'Unbind')
 }
 
 // move
@@ -280,7 +280,7 @@ function watchSource(provider: string, mangaID: string) {
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
         <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
-        <button v-if="st.allows('POST /v1/library/links')" class="btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind</button>
+        <button v-if="st.allows('POST /v1/library/links')" class="btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind…</button>
         <DropMenu v-if="moreActions || watchable" align="end" label="More" data-test="more-actions">
           <button v-if="watchable" class="dropdown-item" data-test="more-watch" @click="watchSource(watchable.provider, watchable.manga_id)">
             <i class="bi bi-eye me-2" />Watch on <SiteIcon :provider="watchable.provider" /> {{ providerName(watchable.provider) }}
@@ -290,8 +290,8 @@ function watchSource(provider: string, mangaID: string) {
           <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="dropdown-item" data-test="retitle" title="Give the chapters another provider's titles" @click="retitleOpen = true">Retitle…</button>
           <button v-if="st.allows('POST /v1/library/mangas/{id}/hold')" class="dropdown-item" data-test="hold" @click="holdOpen = true">Hold…</button>
           <button v-if="st.allows('POST /v1/library/merge')" class="dropdown-item" data-test="merge" @click="mergeOpen = true">Merge…</button>
-          <button v-if="st.allows('POST /v1/library/rename')" class="dropdown-item" @click="rename">Rename</button>
-          <button v-if="!detail.data.value.marker && !detail.data.value.missing && st.allows('POST /v1/library/mark')" class="dropdown-item" @click="mark">Mark</button>
+          <button v-if="st.allows('POST /v1/library/rename')" class="dropdown-item" @click="rename">Rename…</button>
+          <button v-if="!detail.data.value.marker && !detail.data.value.missing && st.allows('POST /v1/library/mark')" class="dropdown-item" @click="mark">Write marker…</button>
           <template v-if="canRemove">
             <div class="dropdown-divider" />
             <button v-if="detail.data.value.missing" class="dropdown-item text-danger" @click="forget">Forget</button>
@@ -406,7 +406,7 @@ function watchSource(provider: string, mangaID: string) {
                   </button>
                   <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
                 </template>
-                <a class="btn btn-sm btn-link py-0" title="Download the file" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
+                <a class="btn btn-sm btn-link py-0" title="Save the file" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
                 <button v-if="st.allows('POST /v1/library/delete')" class="btn btn-sm btn-link text-danger py-0" title="Delete" @click="deleteChapter(c)"><i class="bi bi-trash" /></button>
               </td>
             </tr>
