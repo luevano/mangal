@@ -128,7 +128,15 @@ var providersLsCmd = &cobra.Command{
 		withMirrors, _ := cmd.Flags().GetBool("mirrors")
 		for _, loader := range loaders {
 			info := loader.Info()
-			cmd.Println(info.ID)
+			disabled := config.ProviderDisabled(info.ID)
+			if l, ok := loader.(remote.Loader); ok {
+				disabled = l.Disabled()
+			}
+			if disabled {
+				cmd.Println(info.ID + " (disabled)")
+			} else {
+				cmd.Println(info.ID)
+			}
 			if withMirrors && len(info.Mirrors) != 0 {
 				preferred := config.Providers.Mirrors.Get()[info.ID]
 				if l, ok := loader.(remote.Loader); ok {
@@ -146,6 +154,44 @@ var providersLsCmd = &cobra.Command{
 
 		return nil
 	},
+}
+
+func init() {
+	providersCmd.AddCommand(providersDisableCmd, providersEnableCmd)
+}
+
+var providersDisableCmd = &cobra.Command{
+	Use:   "disable <id>",
+	Short: "Disable a provider (providers.disabled)",
+	Long: `Disable a provider: it isn't offered for searching or browsing, watch checks and jobs
+skip it. Its library mangas, downloads, watches and settings stay. On a server (--remote,
+connection) the server's, with an admin's token.`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error { return setProviderDisabled(cmd, args[0], true) },
+}
+
+var providersEnableCmd = &cobra.Command{
+	Use:   "enable <id>",
+	Short: "Enable a disabled provider",
+	Long:  `Enable a provider disabled with mangal providers disable. An id that isn't installed is dropped from providers.disabled.`,
+	Args:  cobra.ExactArgs(1),
+	RunE:  func(cmd *cobra.Command, args []string) error { return setProviderDisabled(cmd, args[0], false) },
+}
+
+func setProviderDisabled(cmd *cobra.Command, id string, disabled bool) error {
+	svc, err := newServices(cmd)
+	if err != nil {
+		return err
+	}
+	if err := svc.Providers.SetDisabled(ctxOf(cmd), id, disabled); err != nil {
+		return err
+	}
+	if disabled {
+		successf(cmd, "disabled %s", id)
+	} else {
+		successf(cmd, "enabled %s", id)
+	}
+	return nil
 }
 
 var providersRmArgs = struct {

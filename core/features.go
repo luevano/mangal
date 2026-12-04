@@ -75,7 +75,7 @@ var Features = []Feature{
 	{Name: "provider update", Web: []string{"providers"}, API: []string{"updateProviders"}, Script: "api", CLI: []string{"providers up"},
 		TUI: "u (providers)", TUIKey: "u"},
 	{Name: "mirrors", Web: []string{"providers"}, API: []string{"setProviderMirror"}, Script: "api", CLI: []string{"providers ls", "config set"}, TUI: "alt+m (providers)", TUIKey: "alt+m"},
-	{Name: "disable providers", API: []string{"setProviderDisabled"}, Script: "api", CLI: []string{"config set"},
+	{Name: "disable providers", API: []string{"setProviderDisabled"}, Script: "api", CLI: []string{"providers disable", "providers enable", "providers ls", "config set"},
 		NotApplicable: map[Mode]string{ModeTUI: "not yet: only the config screen's providers.disabled (MANGA-118)", ModeWeb: "not yet: wired with the config page's provider toggles (MANGA-118)"}},
 	{Name: "search and browse", Web: []string{"search", "provider-manga"}, API: []string{"searchProvider", "getProviderManga", "refreshProviderManga", "listProviderChapters", "proxyImage"}, CLI: []string{"inline json"}, TUI: "s (mangas)", TUIKey: "s", Script: "client.search_mangas"},
 	{Name: "multi-provider search", Web: []string{"multi-search", "provider-manga"}, API: []string{"searchProvider"}, Script: "api", CLI: []string{"search", "library fill"}, TUI: "space, enter (providers); alt+g (chapters)", TUIKey: "space"},

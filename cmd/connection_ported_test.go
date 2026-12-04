@@ -85,9 +85,11 @@ func TestPortedCommands(t *testing.T) {
 		"GET /users":       `[{"name":"kid","perms":["read"],"role":"reader","password":true,"admin":false,"created":"2026-11-01T00:00:00Z","local":true}]`,
 		"GET /tokens":      `[{"name":"tui@box","scopes":["read"],"role":"reader","owner":"kid","created":"2026-11-01T00:00:00Z"}]`,
 		"DELETE /tokens/x": "",
-		"GET /providers":   `[{"id":"mango-mangadex","name":"MangaDex","version":"1","website":"https://mangadex.org","mirrors":["https://a.example"],"preferred":"https://a.example"}]`,
-		"GET /bindings":    `[{"provider":"p","manga_id":"m","source":"al","id":"30013","default":true}]`,
-		"GET /permissions": `{"permissions":[{"name":"read","line":"the server's line"}],"roles":[{"name":"reader","line":"the server's role","perms":["read"]}]}`,
+		"GET /providers": `[{"id":"mango-mangadex","name":"MangaDex","version":"1","website":"https://mangadex.org","mirrors":["https://a.example"],"preferred":"https://a.example","disabled":false},` +
+			`{"id":"mango-off","name":"Off","version":"1","disabled":true}]`,
+		"PUT /providers/mango-off/disabled": `{"id":"mango-off","name":"Off","version":"1","disabled":false}`,
+		"GET /bindings":                     `[{"provider":"p","manga_id":"m","source":"al","id":"30013","default":true}]`,
+		"GET /permissions":                  `{"permissions":[{"name":"read","line":"the server's line"}],"roles":[{"name":"reader","line":"the server's role","perms":["read"]}]}`,
 	})
 	for _, tc := range []struct {
 		name string
@@ -114,6 +116,12 @@ func TestPortedCommands(t *testing.T) {
 	if out, err := run(t, providersLsCmd); err != nil || !strings.Contains(out, "mango-mangadex") || !strings.Contains(out, "a.example (preferred)") {
 		t.Errorf("providers ls: %q, %v", out, err)
 	}
+	if out, err := run(t, providersLsCmd); err != nil || !strings.Contains(out, "mango-off (disabled)") || strings.Contains(out, "mango-mangadex (disabled)") {
+		t.Errorf("providers ls, disabled: %q, %v", out, err)
+	}
+	if _, err := run(t, providersEnableCmd, "mango-off"); err != nil {
+		t.Errorf("providers enable: %v", err)
+	}
 	if out, err := run(t, bindLsCmd); err != nil || !strings.Contains(out, "AniList 30013") {
 		t.Errorf("bind ls: %q, %v", out, err)
 	}
@@ -124,7 +132,8 @@ func TestPortedCommands(t *testing.T) {
 	if _, err := run(t, userRmCmd, "kid"); err == nil || !strings.Contains(err.Error(), "not for you") {
 		t.Errorf("user rm: %v", err)
 	}
-	if got := strings.Join(*asked, "\n"); !strings.Contains(got, "DELETE /tokens/x") || !strings.Contains(got, "DELETE /users/kid") {
+	if got := strings.Join(*asked, "\n"); !strings.Contains(got, "DELETE /tokens/x") || !strings.Contains(got, "DELETE /users/kid") ||
+		!strings.Contains(got, "PUT /providers/mango-off/disabled") {
 		t.Errorf("asked:\n%s", got)
 	}
 }
