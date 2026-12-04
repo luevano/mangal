@@ -112,7 +112,7 @@ onBeforeUnmount(() => resize.disconnect())
         <slot name="badges" />
       </div>
       <div class="manga-body mt-2" :class="{ 'with-side': $slots.default, open }">
-        <div v-if="description || all.length" ref="main" class="manga-main min-w-0">
+        <div v-if="description || all.length || $slots.default" ref="main" class="manga-main min-w-0">
           <template v-if="description">
             <div
               ref="clip"

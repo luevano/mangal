@@ -18,12 +18,16 @@ import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import DropMenu from '@/components/DropMenu.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
+import MetaIDBadge from '@/components/MetaIDBadge.vue'
+import ReadNextButton from '@/components/ReadNextButton.vue'
+import SelectionBar from '@/components/SelectionBar.vue'
+import WatchBadge from '@/components/WatchBadge.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
 import { openLookedUp } from '@/composables/openLookedUp'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
-import { date, num, size, sourceNames, sourceURL } from '@/composables/format'
+import { date, num, size, sourceNames } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -274,9 +278,7 @@ function watchSource(provider: string, mangaID: string) {
   <template v-if="manga && detail.data.value">
     <MangaHeader :title="manga.title" :cover="coverURL(manga.id)" :description="info?.description" :genres="info?.genres" :tags="info?.tags">
       <template #actions>
-        <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" title="The first chapter above the highest read" @click="read(next)">
-          <i class="bi bi-book" /> {{ starting ? 'Start' : 'Continue' }}: chapter {{ num(next.download.chapter) }}<span v-if="next.download.chapter_title" class="d-none d-lg-inline"> ({{ next.download.chapter_title }})</span>
-        </button>
+        <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
         <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
         <button v-if="st.allows('POST /v1/library/links')" class="btn btn-sm btn-outline-secondary" @click="openLinks"><i class="bi bi-link-45deg" /> Links</button>
         <DropMenu v-if="moreActions || watchable" align="end" label="More" data-test="more-actions">
@@ -327,40 +329,21 @@ function watchSource(provider: string, mangaID: string) {
           <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
           <button v-if="watchable === s" class="dropdown-item" @click="watchSource(s.provider, s.manga_id)"><i class="bi bi-eye me-2" />Watch</button>
         </DropMenu>
-        <RouterLink
+        <WatchBadge
           v-for="w in detail.data.value.watches"
           :key="'w' + w.id"
-          :to="{ name: 'watch', params: { id: w.id } }"
-          class="badge"
-          :class="w.needs_relink ? 'text-bg-warning' : w.hold || !w.enabled ? 'text-bg-secondary' : 'text-bg-primary'"
+          :id="w.id"
+          :watch="w"
           :title="`Watch ${w.id} on ${providerName(w.provider)}${w.coverage && !w.needs_relink ? ` · another provider? ${w.coverage}` : ''}`"
-          data-test="watch-badge"
-        >
-          <i class="bi bi-eye" /> {{ w.needs_relink ? (w.relink_kind === 'provider' ? 'watch needs a new provider' : 'watch needs a re-link') : w.hold ? `watch on hold: ${w.hold}` : w.enabled ? 'watched' : 'watch paused' }}
-        </RouterLink>
-        <component
-          :is="sourceURL(m.source, m.id) ? 'a' : 'span'"
-          v-for="m in metaBadges"
-          :key="m.source + m.id"
-          class="badge text-bg-secondary"
-          :href="sourceURL(m.source, m.id) || undefined"
-          target="_blank"
-          rel="noopener noreferrer"
-          :title="m.why"
-          data-test="meta-badge"
-        >
-          <SiteIcon :source="m.source" /> {{ sourceNames[m.source] ?? m.source }} {{ m.id }}<i v-if="m.default && metaBadges.length > 1" class="bi bi-star-fill" />
-        </component>
+        />
+        <MetaIDBadge v-for="m in metaBadges" :key="m.source + m.id" :source="m.source" :id="m.id" :star="m.default && metaBadges.length > 1" :note="m.why" data-test="meta-badge" />
       </template>
       <TrackingPanel v-if="st.allows('GET /v1/library/mangas/{id}/tracking')" :key="trackingKey" :manga="manga.id" :title="manga.title" @marked="chapters.load()" />
     </MangaHeader>
 
     <section>
         <h5 class="mt-2">Chapters</h5>
-        <div v-if="selected.size" class="d-flex flex-wrap align-items-center gap-2 mb-2" data-test="selection-bar">
-          <span class="small">{{ selected.size }} selected:</span>
-          <button class="btn btn-sm btn-outline-primary py-0" :disabled="action.busy.value" data-test="mark-selected-read" @click="markSelected(false)"><i class="bi bi-check2-circle me-1" />Mark read</button>
-          <button class="btn btn-sm btn-outline-secondary py-0" :disabled="action.busy.value" data-test="mark-selected-unread" @click="markSelected(true)"><i class="bi bi-eye-slash me-1" />Mark unread</button>
+        <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" unselect @mark="markSelected" @unselect="selected = new Set()">
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/origin')"
             class="btn btn-sm btn-outline-primary py-0"
@@ -371,8 +354,7 @@ function watchSource(provider: string, mangaID: string) {
           >
             Set source manga…
           </button>
-          <button class="btn btn-sm btn-link py-0" @click="selected = new Set()">Unselect</button>
-        </div>
+        </SelectionBar>
         <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!sorted.length" empty-text="No chapters downloaded." />
         <table v-if="sorted.length" class="table table-sm table-hover" data-test="chapters-table">
           <thead>

@@ -6,12 +6,16 @@ import { errorMessage, mangaGone } from '@/api/errors'
 import { change } from '@/api/changes'
 import { imageURL } from '@/api/urls'
 import type { ApplyFields, Binding, ChangeResponse, Job, MetadataResult, MetadataSource, ProviderChapter } from '@/api/schemas'
-import DropMenu from '@/components/DropMenu.vue'
 import FillDialog from '@/components/FillDialog.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
+import MetaIDBadge from '@/components/MetaIDBadge.vue'
+import ReadNextButton from '@/components/ReadNextButton.vue'
+import SelectionBar from '@/components/SelectionBar.vue'
+import WatchBadge from '@/components/WatchBadge.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
+import PublicationBadge from '@/components/PublicationBadge.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import SortTh from '@/components/SortTh.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
@@ -19,7 +23,7 @@ import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { useTable, type Table } from '@/composables/useTable'
-import { num, size, sourceNames, sourceURL } from '@/composables/format'
+import { num, size, sourceNames } from '@/composables/format'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
@@ -207,11 +211,14 @@ function unbind(b: Binding) {
   </div>
   <LoadState v-else :loading="pm.loading.value && !pm.data.value" :error="pm.error.value" />
   <template v-if="pm.data.value">
-    <MangaHeader :title="pm.data.value.manga.title" :cover="pm.data.value.manga.cover ? imageURL(pm.data.value.manga.cover, pm.data.value.manga.url) : undefined">
+    <MangaHeader
+      :title="pm.data.value.manga.title"
+      :description="pm.data.value.info?.description"
+      :genres="pm.data.value.info?.genres"
+      :tags="pm.data.value.info?.tags"
+      :cover="pm.data.value.manga.cover ? imageURL(pm.data.value.manga.cover, pm.data.value.manga.url) : undefined">
       <template #actions>
-        <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" title="The first chapter above the highest read" @click="read(next)">
-          <i class="bi bi-book" /> {{ starting ? 'Start' : 'Continue' }}: chapter {{ num(next.number) }}<span v-if="next.title" class="d-none d-lg-inline"> ({{ next.title }})</span>
-        </button>
+        <ReadNextButton v-if="next" :chapter="next.number" :title="next.title" :start="starting" @click="read(next)" />
         <a
           v-if="pm.data.value.manga.url || info.data.value?.preferred"
           class="btn btn-sm btn-outline-secondary"
@@ -226,21 +233,22 @@ function unbind(b: Binding) {
       </template>
       <template #subtitle>{{ pm.data.value.manga.id }}</template>
       <template #badges>
+        <PublicationBadge v-if="pm.data.value.info?.status || pm.data.value.info?.year" :status="pm.data.value.info.status" :dates="pm.data.value.info.publication_run || pm.data.value.info.year" />
         <span class="badge text-bg-info" title="The site's data right now, not the library's" data-test="live-source"><SiteIcon :provider="provider" /> {{ providerName }} · live</span>
         <RouterLink v-if="pm.data.value.library" class="badge text-bg-secondary" :to="{ name: 'library-manga', params: { id: pm.data.value.library } }"><i class="bi bi-collection" /> in the library</RouterLink>
-        <RouterLink v-if="pm.data.value.watch" class="badge text-bg-primary" :to="{ name: 'watch', params: { id: pm.data.value.watch } }"><i class="bi bi-eye" /> watched</RouterLink>
-        <DropMenu
+        <WatchBadge v-if="pm.data.value.watch" :id="pm.data.value.watch" />
+        <MetaIDBadge
           v-for="b in pm.data.value.bindings"
           :key="b.source"
-          toggle-class="badge text-bg-secondary border-0"
-          :title="b.default ? `the default: the downloads' metadata` : undefined"
+          :source="b.source"
+          :id="b.id"
+          :star="b.default && pm.data.value.bindings.length > 1"
+          :note="b.default ? `the default: the downloads' metadata` : undefined"
           data-test="binding"
         >
-          <template #toggle><SiteIcon :source="b.source" /> {{ sourceNames[b.source] ?? b.source }} {{ b.id }}<i v-if="b.default" class="bi bi-star-fill" /></template>
-          <a v-if="sourceURL(b.source, b.id)" class="dropdown-item" :href="sourceURL(b.source, b.id)" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ sourceNames[b.source] ?? b.source }}</a>
           <button v-if="st.allows('PUT /v1/bindings')" class="dropdown-item" @click="openBind(b.source)"><i class="bi bi-arrow-repeat me-2" />Replace…</button>
           <button v-if="st.allows('DELETE /v1/bindings')" class="dropdown-item text-danger" @click="unbind(b)"><i class="bi bi-x-lg me-2" />Unbind</button>
-        </DropMenu>
+        </MetaIDBadge>
       </template>
       <!-- the ids come from the bindings: a new one reloads it -->
       <TrackingPanel
@@ -262,11 +270,7 @@ function unbind(b: Binding) {
         <button class="btn btn-sm btn-primary" :disabled="!selected.size || action.busy.value" data-test="download-selected" @click="download(selectorRanges())">Download {{ selected.size || '' }}</button>
       </template>
     </div>
-    <div v-if="selected.size && canMark" class="d-flex flex-wrap align-items-center gap-2 mb-2" data-test="selection-bar">
-      <span class="small">{{ selected.size }} selected:</span>
-      <button class="btn btn-sm btn-outline-primary py-0" :disabled="action.busy.value" data-test="mark-selected-read" @click="markSelected(false)"><i class="bi bi-check2-circle me-1" />Mark read</button>
-      <button class="btn btn-sm btn-outline-secondary py-0" :disabled="action.busy.value" data-test="mark-selected-unread" @click="markSelected(true)"><i class="bi bi-eye-slash me-1" />Mark unread</button>
-    </div>
+    <SelectionBar v-if="selected.size && canMark" :count="selected.size" :busy="action.busy.value" @mark="markSelected" />
     <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="chapters.data.value && !chapters.data.value.length" empty-text="No chapters. Unavailable ones (external, licensed, 0 pages) are hidden unless providers.filter.show_unavailable_chapters is on." />
     <table v-if="chapters.data.value?.length" class="table table-sm table-hover" data-test="provider-chapters">
       <thead>
