@@ -14,6 +14,7 @@ import { useStatus } from '@/stores/status'
 import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
 import { useToasts } from '@/stores/toasts'
+import ProviderName from '@/components/ProviderName.vue'
 
 // the TUI's and `mangal library upgrade`'s levels: the summary, a manga's ranges, its chapters
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: 'Upgrade' }])
@@ -95,7 +96,7 @@ async function exportJSON() {
         </thead>
         <tbody>
           <tr v-for="p in ids.providers" :key="p.provider" data-test="ids-provider">
-            <td>{{ p.provider }}</td>
+            <td><ProviderName :id="p.provider" /></td>
             <td>{{ p.chapters }}</td>
             <td>{{ p.mangas }}</td>
             <td class="text-end">

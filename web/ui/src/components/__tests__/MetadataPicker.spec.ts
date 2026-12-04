@@ -98,7 +98,7 @@ describe('MetadataPicker', () => {
     expect(section('mu').find('.spinner-border').exists()).toBe(true)
     expect(section('kt').find('[data-test=metadata-error]').exists()).toBe(true)
     expect(section('al').find('[data-test=metadata-error]').exists()).toBe(false)
-    expect(w.find('[data-test=metadata-credit]').exists()).toBe(false)
+    expect(section('mu').find('[data-test=metadata-credit]').exists()).toBe(true)
 
     answerMU(json([{ source: 'mu', id: '1', title: 'One-Punch Man', url: 'https://www.mangaupdates.com/series/1', score: 1, bad: false }]))
     await flushPromises()

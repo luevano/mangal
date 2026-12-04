@@ -1,25 +1,23 @@
 <script setup lang="ts">
 import { reactive, ref, watch as whenChanged } from 'vue'
 import client, { ok } from '@/api/client'
-import type { FillPlan, FillRequest, Job, Provider } from '@/api/schemas'
+import type { FillPlan, FillRequest, Job } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
 import { useAction } from '@/composables/useAction'
+import { useProviders } from '@/stores/providers'
 
 // gets a provider manga's unavailable chapters from another provider: plan, then the job
 const props = defineProps<{ open: boolean; provider: string; mangaId: string; title: string }>()
 const emit = defineEmits<{ close: []; queued: [job: Job] }>()
 const action = useAction()
 
-const providers = ref<Provider[]>([])
+const providers = useProviders()
 const form = reactive({ from: '', from_manga_id: '', chapters: '' })
 const plan = ref<FillPlan>()
 whenChanged(
   () => props.open,
-  async (open) => {
-    plan.value = undefined
-    if (open && !providers.value.length) providers.value = (await action.run(() => ok(client.GET('/v1/providers')))) ?? []
-  }
+  () => (plan.value = undefined)
 )
 
 function body(): FillRequest {
@@ -61,7 +59,7 @@ async function submit() {
       <MultiSearch storage-key="mangal.fill.providers" :query="title" :exclude="provider" :picked="`${form.from}/${form.from_manga_id}`" cols="col-6 col-md-4 col-lg-3" @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })" />
       <label class="form-label small mb-0">Provider</label>
       <select v-model="form.from" class="form-select form-select-sm mb-2" data-test="fill-from">
-        <option v-for="p in providers.filter((p) => p.id !== provider)" :key="p.id" :value="p.id">{{ p.name }}</option>
+        <option v-for="p in providers.list.filter((p) => p.id !== provider)" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
       <label class="form-label small mb-0">Manga id</label>
       <input v-model.trim="form.from_manga_id" class="form-control form-control-sm mb-2" placeholder="the provider's manga id" />

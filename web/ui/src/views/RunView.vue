@@ -14,6 +14,7 @@ import { date, num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useWatches } from '@/stores/watches'
+import ProviderName from '@/components/ProviderName.vue'
 
 const route = useRoute()
 const id = computed(() => Number(route.params.id))
@@ -51,7 +52,7 @@ function cancel() {
       <tbody>
         <tr v-for="r in pager.items.value" :key="r.id">
           <td><RouterLink v-if="r.watch" :to="{ name: 'watch', params: { id: r.watch } }">{{ r.title }}</RouterLink><span v-else>{{ r.title }}</span></td>
-          <td class="small">{{ r.provider }}</td>
+          <td class="small"><ProviderName :id="r.provider" /></td>
           <td :class="{ 'text-danger': r.status === 'error', 'text-success': r.status === 'new' }">{{ r.status }}<span v-if="r.error" class="small"> · {{ r.error }}</span></td>
           <td class="small">{{ (r.chapters ?? []).map((c) => num(c.number)).join(', ') }}<span v-if="r.skipped?.length" class="text-secondary"> (skipped {{ r.skipped.map((n) => num(n)).join(', ') }})</span></td>
         </tr>

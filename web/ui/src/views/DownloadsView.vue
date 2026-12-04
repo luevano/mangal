@@ -14,6 +14,7 @@ import { date, num, size } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useJobs, activeStatuses, finishedStatuses } from '@/stores/jobs'
+import ProviderName from '@/components/ProviderName.vue'
 
 crumbs(() => [{ title: 'Downloads' }])
 const jobs = useJobs()
@@ -99,7 +100,7 @@ function clearQueue() {
           <span v-else>{{ d.manga_title }}</span>
         </td>
         <td>{{ num(d.chapter) }} <span class="small text-secondary">{{ d.chapter_title }}</span></td>
-        <td class="d-none d-md-table-cell small">{{ d.provider }}</td>
+        <td class="d-none d-md-table-cell small"><ProviderName :id="d.provider" /></td>
         <td class="d-none d-md-table-cell small">{{ d.format }}</td>
         <td class="d-none d-md-table-cell small text-nowrap">{{ d.size ? size(d.size) : '' }}</td>
         <td class="small">{{ date(d.downloaded) }}</td>

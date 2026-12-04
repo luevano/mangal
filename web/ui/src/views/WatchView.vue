@@ -14,6 +14,8 @@ import { ago, date, num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useWatches } from '@/stores/watches'
+import { useProviders } from '@/stores/providers'
+import ProviderName from '@/components/ProviderName.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,7 +26,7 @@ const st = useStatus()
 
 const w = useLoad(() => ok(client.GET('/v1/watches/{id}', { params: { path: { id: id.value } } })), [id, () => watches.runsVersion])
 const runs = useLoad(() => ok(client.GET('/v1/runs', { params: { query: { watch: id.value, limit: 30 } } })), [id, () => watches.runsVersion])
-const providers = useLoad(() => ok(client.GET('/v1/providers')))
+const providers = useProviders()
 crumbs(() => [{ title: 'Watches', to: { name: 'watches' } }, { title: w.data.value?.title ?? `#${id.value}` }])
 
 const live = computed(() => watches.live.filter((e) => e.watch === id.value))
@@ -110,7 +112,7 @@ function remove() {
     <dl class="row small">
       <dt class="col-sm-3">Provider</dt>
       <dd class="col-sm-9">
-        <RouterLink :to="{ name: 'provider-manga', params: { provider: w.data.value.provider, manga: w.data.value.manga_id } }">{{ w.data.value.provider }} · {{ w.data.value.manga_id }}</RouterLink>
+        <RouterLink :to="{ name: 'provider-manga', params: { provider: w.data.value.provider, manga: w.data.value.manga_id } }"><ProviderName :id="w.data.value.provider" icon /> · {{ w.data.value.manga_id }}</RouterLink>
       </dd>
       <dt class="col-sm-3">State</dt>
       <dd class="col-sm-9">
@@ -192,7 +194,7 @@ function remove() {
   <FormModal title="Re-link the watch" :open="relinkOpen" submit-text="Re-link" :disabled="!relink.provider || (!relink.manga_id && !relink.query)" @close="relinkOpen = false" @submit="submitRelink">
     <label class="form-label small mb-0">Provider</label>
     <select v-model="relink.provider" class="form-select form-select-sm mb-2">
-      <option v-for="p in providers.data.value ?? []" :key="p.id" :value="p.id">{{ p.name }}</option>
+      <option v-for="p in providers.list" :key="p.id" :value="p.id">{{ p.name }}</option>
     </select>
     <label class="form-label small mb-0">Manga id</label>
     <input v-model.trim="relink.manga_id" class="form-control form-control-sm mb-2" />

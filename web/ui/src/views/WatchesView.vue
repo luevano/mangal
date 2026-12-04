@@ -11,11 +11,11 @@ import SortTh from '@/components/SortTh.vue'
 import { usePager } from '@/composables/usePager'
 import { useTable } from '@/composables/useTable'
 import { useAction } from '@/composables/useAction'
-import { useLoad } from '@/composables/useLoad'
 import { ago, num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useWatches } from '@/stores/watches'
+import { useProviders } from '@/stores/providers'
 
 crumbs(() => [{ title: 'Watches' }])
 const router = useRouter()
@@ -38,8 +38,8 @@ const shown = computed(() => {
   })
 })
 
-const providers = useLoad(() => ok(client.GET('/v1/providers')))
-const providerName = (id: string) => providers.data.value?.find((p) => p.id === id)?.name ?? id
+const providers = useProviders()
+const providerName = providers.name
 const table = useTable(shown, {
   title: { sort: (w) => w.title },
   provider: { sort: (w) => providerName(w.provider), filter: (w) => w.provider, label: providerName },
@@ -142,7 +142,7 @@ function submitAdd() {
   <FormModal title="Add a watch" :open="addOpen" submit-text="Add" :disabled="!add.provider || (!add.query && !add.manga_id)" @close="addOpen = false" @submit="submitAdd">
     <label class="form-label small mb-0">Provider</label>
     <select v-model="add.provider" class="form-select form-select-sm mb-2">
-      <option v-for="p in providers.data.value ?? []" :key="p.id" :value="p.id">{{ p.name }}</option>
+      <option v-for="p in providers.list" :key="p.id" :value="p.id">{{ p.name }}</option>
     </select>
     <label class="form-label small mb-0">Search</label>
     <input v-model.trim="add.query" class="form-control form-control-sm mb-2" placeholder="title (exact match)" />

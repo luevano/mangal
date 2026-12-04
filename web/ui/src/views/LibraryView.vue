@@ -20,6 +20,7 @@ import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
+import { useProviders } from '@/stores/providers'
 
 crumbs(() => [{ title: 'Library' }])
 
@@ -57,8 +58,8 @@ watch(filters, (f) => {
   router.replace({ query })
 })
 
-const providers = useLoad(() => ok(client.GET('/v1/providers')))
-const providerName = (id: string) => providers.data.value?.find((p) => p.id === id)?.name ?? id
+const providers = useProviders()
+const providerName = providers.name
 const statuses = Object.keys(publicationLabels)
 
 // the server sorts and filters the whole library by the columns, and pages it
@@ -128,7 +129,7 @@ function planAll(title: string, path: string, body: object = {}) {
     <div class="col-6 col-md-2">
       <select v-model="provider" class="form-select form-select-sm" @change="setFilter">
         <option value="">any provider</option>
-        <option v-for="p in providers.data.value ?? []" :key="p.id" :value="p.id">{{ p.name }}</option>
+        <option v-for="p in providers.list" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
     </div>
     <div class="col-6 col-md-2">

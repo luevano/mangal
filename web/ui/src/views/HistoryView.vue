@@ -14,6 +14,7 @@ import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
+import { useProviders } from '@/stores/providers'
 
 crumbs(() => [{ title: 'Read history' }])
 const changes = useChanges()
@@ -22,8 +23,8 @@ const st = useStatus()
 const offset = ref(0)
 const pageSize = 100
 // the server sorts and filters the whole history by the columns, and pages it
-const providers = useLoad(() => ok(client.GET('/v1/providers')))
-const providerName = (id: string) => providers.data.value?.find((p) => p.id === id)?.name ?? id
+const providers = useProviders()
+const providerName = providers.name
 const table: Table<Read> = useTable(
   computed(() => data.value?.reads),
   {

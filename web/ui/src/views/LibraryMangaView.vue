@@ -34,6 +34,8 @@ import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
+import { useProviders } from '@/stores/providers'
+import ProviderName from '@/components/ProviderName.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -49,9 +51,8 @@ const chapters = useLoad(
   () => ok(client.GET('/v1/library/mangas/{id}/chapters', { params: { path: { id: id.value } } })),
   [id, () => changes.version, () => jobs.finished]
 )
-const providers = useLoad(() => ok(client.GET('/v1/providers')))
-const providerOf = (id: string) => providers.data.value?.find((p) => p.id === id)
-const providerName = (id: string) => providerOf(id)?.name ?? id
+const providers = useProviders()
+const providerName = providers.name
 
 const info = computed(() => detail.data.value?.info)
 const canRemove = computed(() => (detail.data.value?.missing ? st.allows('POST /v1/library/forget') : st.allows('POST /v1/library/delete')))
@@ -226,7 +227,7 @@ function planMove() {
   const body: Record<string, unknown> = { manga: id.value, provider: move.provider, full: move.full }
   if (move.manga_id) body.manga_id = move.manga_id
   if (move.query) body.query = move.query
-  plan.open({ title: `Move ${manga.value?.title} to ${move.provider}`, verb: 'Move', run: change('POST', '/library/move', body) })
+  plan.open({ title: `Move ${manga.value?.title} to ${providerName(move.provider)}`, verb: 'Move', run: change('POST', '/library/move', body) })
 }
 
 // retitle: the titles of another provider's manga (the current source's by default)
@@ -390,7 +391,7 @@ function watchSource(provider: string, mangaID: string) {
               <td v-if="canMark"><input class="form-check-input" type="checkbox" data-test="select-chapter" :checked="selected.has(c.download.path)" @change="toggle(c)" /></td>
               <td>{{ num(c.download.chapter) }}<span v-if="c.download.volume" class="text-secondary small"> v{{ num(c.download.volume) }}</span></td>
               <td><a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a></td>
-              <td class="d-none d-md-table-cell small">{{ c.download.provider }}</td>
+              <td class="d-none d-md-table-cell small"><ProviderName :id="c.download.provider" /></td>
               <td class="d-none d-md-table-cell small">{{ c.download.format }}<span v-if="c.download.page_format" class="text-secondary" data-test="page-format"> ({{ c.download.page_format }})</span></td>
               <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.download.size ? size(c.download.size) : '' }}</td>
               <td class="d-none d-lg-table-cell small">{{ date(c.download.downloaded) }}</td>
@@ -437,7 +438,7 @@ function watchSource(provider: string, mangaID: string) {
   <FormModal title="Move to another provider" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
     <label class="form-label small mb-0">Provider</label>
     <select v-model="move.provider" class="form-select form-select-sm mb-2">
-      <option v-for="p in providers.data.value ?? []" :key="p.id" :value="p.id">{{ p.name }}</option>
+      <option v-for="p in providers.list" :key="p.id" :value="p.id">{{ p.name }}</option>
     </select>
     <label class="form-label small mb-0">Manga id</label>
     <input v-model.trim="move.manga_id" class="form-control form-control-sm mb-2" placeholder="the provider's manga id" />
@@ -451,7 +452,7 @@ function watchSource(provider: string, mangaID: string) {
     <label class="form-label small mb-0">Provider</label>
     <select v-model="retitle.provider" class="form-select form-select-sm mb-2">
       <option value="">the current source</option>
-      <option v-for="p in providers.data.value ?? []" :key="p.id" :value="p.id">{{ p.name }}</option>
+      <option v-for="p in providers.list" :key="p.id" :value="p.id">{{ p.name }}</option>
     </select>
     <label class="form-label small mb-0">Manga id</label>
     <input v-model.trim="retitle.manga_id" class="form-control form-control-sm mb-2" placeholder="the provider's manga id" />

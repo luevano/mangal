@@ -5,6 +5,7 @@ import FormModal from '@/components/FormModal.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
+import { useProviders } from '@/stores/providers'
 
 // sets the site manga of a library manga's chapters from a provider (mangal library
 // origin): the paths, else those without a manga id. The manga is picked from a search of
@@ -22,25 +23,27 @@ whenChanged(
 )
 const what = computed(() => (props.paths?.length ? `${props.paths.length} chapter${props.paths.length === 1 ? '' : 's'}` : 'the chapters without a manga id'))
 
+const providers = useProviders()
+
 function submit() {
   const body: Record<string, unknown> = { provider: props.provider, manga_id: form.manga_id }
   // a picked manga isn't asked of the site again
   if (form.picked) body.title = form.picked
   if (props.paths?.length) body.paths = props.paths
   emit('close')
-  plan.open({ title: `Set the ${props.provider} manga of ${what.value} of ${props.title}`, verb: 'Set', run: change('POST', `/library/mangas/${props.manga}/origin`, body) })
+  plan.open({ title: `Set the ${providers.name(props.provider)} manga of ${what.value} of ${props.title}`, verb: 'Set', run: change('POST', `/library/mangas/${props.manga}/origin`, body) })
 }
 
 function lookUp() {
   emit('close')
-  plan.open({ title: `Look up the ${props.provider} manga ids of ${props.title}`, verb: 'Look up', run: change('POST', '/library/ids', { manga: props.manga, providers: [props.provider] }) })
+  plan.open({ title: `Look up the ${providers.name(props.provider)} manga ids of ${props.title}`, verb: 'Look up', run: change('POST', '/library/ids', { manga: props.manga, providers: [props.provider] }) })
 }
 </script>
 
 <template>
   <FormModal :title="`Set source manga: ${title}`" :open="open" submit-text="Plan" :disabled="!form.manga_id" size="lg" @close="emit('close')" @submit="submit">
     <p class="small text-secondary">
-      The {{ provider }} manga {{ what }} came from: only their records change (no source added, nothing moved, no watch touched), library undo reverts it.
+      The {{ providers.name(provider) }} manga {{ what }} came from: only their records change (no source added, nothing moved, no watch touched), library undo reverts it.
     </p>
     <MultiSearch
       storage-key="mangal.origin.providers"
