@@ -36,6 +36,7 @@ import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
 import { useProviders } from '@/stores/providers'
 import ProviderName from '@/components/ProviderName.vue'
+import RefreshDataButton from '@/components/RefreshDataButton.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -335,6 +336,7 @@ function watchSource(provider: string, mangaID: string) {
           >
             <i class="bi bi-arrow-repeat me-2" />Refresh the site link
           </button>
+          <RefreshDataButton :provider="s.provider" :manga-id="s.manga_id" item />
           <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
           <button v-if="watchable === s" class="dropdown-item" @click="watchSource(s.provider, s.manga_id)"><i class="bi bi-eye me-2" />Watch</button>
         </DropMenu>

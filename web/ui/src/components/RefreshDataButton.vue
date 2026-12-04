@@ -4,7 +4,8 @@ import { useAction } from '@/composables/useAction'
 import { useStatus } from '@/stores/status'
 
 // asks the site again for a provider's manga and its chapters, past the cache
-const props = defineProps<{ provider: string; mangaId: string }>()
+// item: a menu's .dropdown-item instead of a button
+const props = defineProps<{ provider: string; mangaId: string; item?: boolean }>()
 const emit = defineEmits<{ refreshed: [] }>()
 const st = useStatus()
 const action = useAction()
@@ -20,12 +21,12 @@ async function refresh() {
   <button
     v-if="st.allows('POST /v1/providers/{provider}/manga/refresh')"
     type="button"
-    class="btn btn-sm btn-outline-secondary"
+    :class="item ? 'dropdown-item' : 'btn btn-sm btn-outline-secondary'"
     data-test="refresh-data"
     title="Ask the site again for the manga and its chapters, past the cache"
     :disabled="action.busy.value"
     @click="refresh"
   >
-    <i class="bi bi-arrow-repeat" /> Refresh data
+    <i class="bi bi-arrow-repeat" :class="{ 'me-2': item }" /> Refresh data
   </button>
 </template>

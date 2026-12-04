@@ -31,6 +31,7 @@ import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
+import RefreshDataButton from '@/components/RefreshDataButton.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -238,6 +239,7 @@ function unbind(b: Binding) {
         >
         <button v-if="!pm.data.value.watch && st.allows('POST /v1/watches')" class="btn btn-sm btn-outline-secondary" @click="watchIt"><i class="bi bi-eye" /> Watch</button>
         <button v-if="st.allows('PUT /v1/bindings')" class="btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind…</button>
+        <RefreshDataButton :provider="provider" :manga-id="mangaID" @refreshed="(pm.load(), chapters.load())" />
       </template>
       <template #subtitle>{{ pm.data.value.manga.id }}</template>
       <template #badges>
