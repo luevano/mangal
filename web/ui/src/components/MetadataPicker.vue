@@ -130,12 +130,12 @@ onScopeDispose(() => abort?.abort())
               <i class="bi bi-slash-circle me-1" /><SiteIcon :source="s.code" /> {{ s.name }} isn't searched:
               <template v-if="needsClient(s)">
                 it needs the server's API client.
-                <RouterLink v-if="st.allows('PUT /v1/accounts/clients/{source}')" :to="{ name: 'accounts' }" @click="emit('close')"><i class="bi bi-gear me-1" />Set it up</RouterLink>
+                <RouterLink v-if="st.allows('PUT /v1/accounts/clients/{source}')" class="btn btn-setting ms-1" :to="{ name: 'accounts' }" @click="emit('close')"><i class="bi bi-gear me-1" />Set it up</RouterLink>
                 <template v-else>Ask an admin to set it up.</template>
               </template>
               <template v-else>
                 it's turned off.
-                <RouterLink v-if="st.allows('PUT /v1/config/{key}')" :to="{ name: 'config', query: { q: `metadata.${s.key}.enabled` } }" @click="emit('close')"><i class="bi bi-gear me-1" />Turn it on</RouterLink>
+                <RouterLink v-if="st.allows('PUT /v1/config/{key}')" class="btn btn-setting ms-1" :to="{ name: 'config', query: { q: `metadata.${s.key}.enabled` } }" @click="emit('close')"><i class="bi bi-gear me-1" />Turn it on</RouterLink>
                 <template v-else>Ask an admin to turn it on.</template>
               </template>
             </p>

@@ -195,8 +195,8 @@ async function sendNow() {
               <button class="btn btn-link btn-sm p-0 align-baseline" :disabled="action.busy.value" data-test="tracking-manga-id" :title="`Back to the manga's id ${t.id} (its link or binding)`" @click="setID(t, '')">use {{ t.id }}</button>
             </template>
           </div>
-          <RouterLink v-if="!t.enabled" class="link-secondary ms-auto" :to="{ name: 'config', query: { q: `.${t.tracker}` } }" :title="`Off: your read.history.${t.tracker} or the server's metadata.${t.tracker}.enabled (Config)`" data-test="tracking-off"><i class="bi bi-gear me-1" />off</RouterLink>
-          <RouterLink v-else-if="!t.account" class="link-secondary ms-auto" :to="{ name: 'accounts' }" :title="`Not logged in to ${t.name} (Accounts)`" data-test="tracking-login"><i class="bi bi-box-arrow-in-right me-1" />log in</RouterLink>
+          <RouterLink v-if="!t.enabled" class="btn btn-setting ms-auto" :to="{ name: 'config', query: { q: `.${t.tracker}` } }" :title="`Off: your read.history.${t.tracker} or the server's metadata.${t.tracker}.enabled (Config)`" data-test="tracking-off"><i class="bi bi-gear me-1" />off</RouterLink>
+          <RouterLink v-else-if="!t.account" class="btn btn-setting ms-auto" :to="{ name: 'accounts' }" :title="`Not logged in to ${t.name} (Accounts)`" data-test="tracking-login"><i class="bi bi-box-arrow-in-right me-1" />log in</RouterLink>
           <span v-else class="text-secondary text-truncate ms-auto" :title="`Logged in as ${t.account}`">{{ t.account }}</span>
           <span v-if="t.pending" class="badge text-bg-warning" data-test="tracking-pending" title="The tracker doesn't have it yet: sent on the next read, login or Send now">pending</span>
           <button v-if="changed(t)" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="tracking-save" @click="save(t)">Save</button>
