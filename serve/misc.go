@@ -10,14 +10,17 @@ import (
 	"math"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/netutil"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiv1"
@@ -201,6 +204,24 @@ func providerError(err error) error {
 	return unprocessable(err)
 }
 
+// providerMangaInfo is what the provider tells about the manga (MangaDex: the description,
+// genres, tags, status, dates), nil when it has no metadata.
+func providerMangaInfo(m mangadata.Manga) *apiv1.MangaInfo {
+	meta := m.Metadata()
+	if meta == nil {
+		return nil
+	}
+	out := &apiv1.MangaInfo{Description: strings.TrimSpace(meta.Description()), Genres: orEmpty(library.Trimmed(meta.Genres())), Tags: orEmpty(library.Trimmed(meta.Tags()))}
+	if s := storage.PublicationStatus(string(meta.Status())); s != storage.PublicationUnknown {
+		out.Status = new(apiv1.PublicationStatus(s))
+	}
+	if start := meta.StartDate(); start.Year != 0 {
+		out.Year = &start.Year
+		out.PublicationRun = zeroNil(metadata.ToSeriesJSON(meta).PublicationRun)
+	}
+	return out
+}
+
 // GetProviderManga implements apiv1.StrictServerInterface.
 func (a *API) GetProviderManga(ctx context.Context, request apiv1.GetProviderMangaRequestObject) (apiv1.GetProviderMangaResponseObject, error) {
 	return withClient(ctx, a, request.Provider, func(c *libmangal.Client) (apiv1.GetProviderMangaResponseObject, error) {
@@ -209,7 +230,7 @@ func (a *API) GetProviderManga(ctx context.Context, request apiv1.GetProviderMan
 			return nil, err
 		}
 		provider, mangaID := c.Info().ID, m.Info().ID
-		out := apiv1.GetProviderManga200JSONResponse{Provider: provider, Manga: toAPIManga(m), Bindings: []storage.Binding{}}
+		out := apiv1.GetProviderManga200JSONResponse{Provider: provider, Manga: toAPIManga(m), Bindings: []storage.Binding{}, Info: providerMangaInfo(m)}
 		svc, err := a.services(ctx)
 		if err != nil {
 			return nil, err

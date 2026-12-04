@@ -1318,9 +1318,9 @@ type LibraryManga struct {
 type LibraryMangaDetail struct {
 	Bindings []Binding `json:"bindings"`
 
-	// Info what the manga's files tell (its series.json, its newest chapter's ComicInfo.xml)
-	Info  *LibraryMangaInfo `json:"info,omitempty"`
-	Manga LibraryManga      `json:"manga"`
+	// Info what's known about a manga, for its page: a library manga's from its files (its series.json, its newest chapter's ComicInfo.xml), a provider's manga's from the provider
+	Info  *MangaInfo   `json:"info,omitempty"`
+	Manga LibraryManga `json:"manga"`
 
 	// Marker the folder has a .libmangal.json
 	Marker bool `json:"marker"`
@@ -1328,16 +1328,6 @@ type LibraryMangaDetail struct {
 	// Missing the folder is gone
 	Missing bool    `json:"missing"`
 	Watches []Watch `json:"watches"`
-}
-
-// LibraryMangaInfo what the manga's files tell (its series.json, its newest chapter's ComicInfo.xml)
-type LibraryMangaInfo struct {
-	// Description may hold html (AniList's br, i, b, links), unsanitized
-	Description    string   `json:"description"`
-	Genres         []string `json:"genres"`
-	PublicationRun *string  `json:"publication_run,omitempty"`
-	Tags           []string `json:"tags"`
-	Year           *int     `json:"year,omitempty"`
 }
 
 // LibraryMangaList defines model for LibraryMangaList.
@@ -1428,6 +1418,19 @@ type Manga struct {
 	Id     string  `json:"id"`
 	Title  string  `json:"title"`
 	Url    *string `json:"url,omitempty"`
+}
+
+// MangaInfo what's known about a manga, for its page: a library manga's from its files (its series.json, its newest chapter's ComicInfo.xml), a provider's manga's from the provider
+type MangaInfo struct {
+	// Description may hold html (AniList's br, i, b, links), unsanitized
+	Description    string   `json:"description"`
+	Genres         []string `json:"genres"`
+	PublicationRun *string  `json:"publication_run,omitempty"`
+
+	// Status a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); unknown when it's none of them or wasn't looked up
+	Status *PublicationStatus `json:"status,omitempty"`
+	Tags   []string           `json:"tags"`
+	Year   *int               `json:"year,omitempty"`
 }
 
 // MangaScan mangal's (core.MangaScan), not a stable API
@@ -1836,6 +1839,9 @@ type ProviderFilter struct {
 // ProviderManga defines model for ProviderManga.
 type ProviderManga struct {
 	Bindings []Binding `json:"bindings"`
+
+	// Info what's known about a manga, for its page: a library manga's from its files (its series.json, its newest chapter's ComicInfo.xml), a provider's manga's from the provider
+	Info *MangaInfo `json:"info,omitempty"`
 
 	// Library the library manga it's downloaded into, if any
 	Library  *int64 `json:"library,omitempty"`

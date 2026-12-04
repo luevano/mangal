@@ -259,7 +259,7 @@ func (a *API) GetLibraryManga(ctx context.Context, request apiv1.GetLibraryManga
 		Watches:  orEmpty(watched[m.ID]),
 		Marker:   markerErr == nil,
 		Missing:  statErr != nil,
-		Info: &apiv1.LibraryMangaInfo{
+		Info: &apiv1.MangaInfo{
 			Description:    info.Description,
 			Year:           zeroNil(info.Year),
 			PublicationRun: zeroNil(info.PublicationRun),

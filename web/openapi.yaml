@@ -4249,12 +4249,17 @@ components:
           type: boolean
           description: the folder is gone
         info:
-          $ref: '#/components/schemas/LibraryMangaInfo'
-    LibraryMangaInfo:
+          $ref: '#/components/schemas/MangaInfo'
+    MangaInfo:
       type: object
-      description: what the manga's files tell (its series.json, its newest chapter's ComicInfo.xml)
+      description: >-
+        what's known about a manga, for its page: a library manga's from its files (its series.json,
+        its newest chapter's ComicInfo.xml), a provider's manga's from the provider
       required: [description, genres, tags]
       properties:
+        status:
+          $ref: '#/components/schemas/PublicationStatus'
+          description: the provider's (a library manga has its own)
         description:
           type: string
           description: may hold html (AniList's br, i, b, links), unsanitized
@@ -5476,6 +5481,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Binding'
+        info:
+          $ref: '#/components/schemas/MangaInfo'
     ProviderChapter:
       type: object
       required: [volume, number, title, downloaded, reads]

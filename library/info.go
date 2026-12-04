@@ -2,6 +2,7 @@ package library
 
 import (
 	"archive/zip"
+	"cmp"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -32,7 +33,8 @@ func ReadInfo(fsys afero.Fs, folder string, downloads []storage.Download) Info {
 		series, err := metadata.ReadSeriesJSON(f)
 		_ = f.Close()
 		if err == nil {
-			info.Description = strings.TrimSpace(series.DescriptionText)
+			// the formatted one keeps the html (series.json from before only has the text)
+			info.Description = strings.TrimSpace(cmp.Or(series.DescriptionFormatted, series.DescriptionText))
 			info.Year, info.PublicationRun = series.Year, series.PublicationRun
 		}
 	}
@@ -58,7 +60,7 @@ func ReadInfo(fsys afero.Fs, folder string, downloads []storage.Download) Info {
 	if info.Year == 0 {
 		info.Year = comic.Year
 	}
-	info.Genres, info.Tags = trimmed(comic.Genres), trimmed(comic.Tags)
+	info.Genres, info.Tags = Trimmed(comic.Genres), Trimmed(comic.Tags)
 	return info
 }
 
@@ -91,8 +93,8 @@ func readComicInfo(fsys afero.Fs, path string) (metadata.ComicInfoXML, bool) {
 	return metadata.ComicInfoXML{}, false
 }
 
-// trimmed are the non-empty values, trimmed, without repeats.
-func trimmed(values []string) []string {
+// Trimmed are the non-empty values, trimmed, without repeats.
+func Trimmed(values []string) []string {
 	var out []string
 	for _, v := range values {
 		if v = strings.TrimSpace(v); v != "" && !slices.Contains(out, v) {

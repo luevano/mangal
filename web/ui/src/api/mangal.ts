@@ -2943,10 +2943,12 @@ export interface components {
             marker: boolean;
             /** @description the folder is gone */
             missing: boolean;
-            info?: components["schemas"]["LibraryMangaInfo"];
+            info?: components["schemas"]["MangaInfo"];
         };
-        /** @description what the manga's files tell (its series.json, its newest chapter's ComicInfo.xml) */
-        LibraryMangaInfo: {
+        /** @description what's known about a manga, for its page: a library manga's from its files (its series.json, its newest chapter's ComicInfo.xml), a provider's manga's from the provider */
+        MangaInfo: {
+            /** @description the provider's (a library manga has its own) */
+            status?: components["schemas"]["PublicationStatus"];
             /** @description may hold html (AniList's br, i, b, links), unsanitized */
             description: string;
             year?: number;
@@ -3585,6 +3587,7 @@ export interface components {
              */
             library?: number;
             bindings: components["schemas"]["Binding"][];
+            info?: components["schemas"]["MangaInfo"];
         };
         ProviderChapter: {
             /** Format: float */
