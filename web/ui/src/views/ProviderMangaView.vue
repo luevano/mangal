@@ -60,7 +60,15 @@ const chapters = useLoad(
 )
 const info = useLoad(() => ok(client.GET('/v1/providers/{provider}', { params: { path: { provider: provider.value } } })), [provider])
 const providerName = computed(() => info.data.value?.name ?? provider.value)
-crumbs(() => [{ title: 'Providers', to: { name: 'providers' } }, { title: providerName.value }, { title: pm.data.value?.manga.title ?? mangaID.value }])
+// opened from a search or a library manga: their trail, and back to them
+crumbs(
+  () => [
+    { title: 'Providers', to: { name: 'providers' } },
+    { title: providerName.value, to: { name: 'search', params: { provider: provider.value } } },
+    { title: pm.data.value?.manga.title ?? mangaID.value }
+  ],
+  { search: 1, 'multi-search': 2, 'library-manga': 2 }
+)
 
 const selected = ref(new Set<string>())
 const key = (c: ProviderChapter) => `${c.volume}/${c.number}`

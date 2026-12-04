@@ -154,21 +154,45 @@ button.badge:hover {
   }
 }
 
-/* the breadcrumb trail above a page: a bar, › between the steps */
-.breadcrumb {
-  --bs-breadcrumb-divider: '›';
-  --bs-breadcrumb-padding-x: 0.75rem;
-  --bs-breadcrumb-padding-y: 0.375rem;
-  --bs-breadcrumb-bg: var(--bs-tertiary-bg);
-  --bs-breadcrumb-border-radius: var(--bs-border-radius);
-  --bs-breadcrumb-item-padding-x: 0.5rem;
-  border: 1px solid var(--bs-border-color-translucent);
+/* the breadcrumb trail above a page: a box per step, a chevron between them; a slate
+   shade of their own, so they don't read as the tabs above */
+.breadcrumb.crumbs {
+  --crumb-bg: color-mix(in srgb, var(--bs-info) 7%, var(--bs-tertiary-bg));
+  --crumb-border: color-mix(in srgb, var(--bs-info) 22%, var(--bs-border-color));
+  align-items: center;
+  row-gap: 0.25rem;
 }
-.breadcrumb-item a {
+.breadcrumb.crumbs .breadcrumb-item {
+  display: flex;
+  align-items: center;
+  padding-left: 0;
+}
+.breadcrumb.crumbs .breadcrumb-item + .breadcrumb-item::before {
+  content: '\f285';
+  font-family: bootstrap-icons;
+  float: none;
+  padding: 0 0.45rem;
+  font-size: 0.85em;
+  line-height: 1;
+  color: var(--bs-secondary-color);
+}
+.crumb {
+  display: inline-block;
+  max-width: 24rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--crumb-border);
+  border-radius: var(--bs-border-radius);
+  background-color: var(--crumb-bg);
+  color: var(--bs-secondary-color);
   text-decoration: none;
 }
-.breadcrumb-item a:hover {
-  text-decoration: underline;
+a.crumb:hover {
+  color: var(--bs-emphasis-color);
+  border-color: color-mix(in srgb, var(--bs-info) 45%, var(--bs-border-color));
+}
+.crumb-current {
+  color: var(--bs-emphasis-color);
+  font-weight: 600;
 }
 
 /* the nav's active entry is a tab joined to the page (it names the page, no heading repeats it) */

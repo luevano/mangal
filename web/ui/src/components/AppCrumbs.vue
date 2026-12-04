@@ -1,22 +1,31 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
-import { useCrumbs } from '@/stores/crumbs'
+import { useRouter, type RouteLocationRaw } from 'vue-router'
+import { backPath, useCrumbs } from '@/stores/crumbs'
 const c = useCrumbs()
+const router = useRouter()
 // the last crumb is the page itself: shown as where you are, when there's a trail to it
 const parents = computed(() => c.list.slice(0, -1))
 const current = computed(() => c.list[c.list.length - 1])
+const href = (to: RouteLocationRaw) => router.resolve(to).href
+// the crumb of the page you came from is the browser's back (it keeps that page as it was)
+function go(e: MouseEvent, to: RouteLocationRaw) {
+  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+  e.preventDefault()
+  if (router.resolve(to).fullPath === backPath()) router.back()
+  else router.push(to)
+}
 </script>
 
 <template>
   <h1 v-if="c.list.length" class="visually-hidden">{{ c.list[c.list.length - 1]!.title }}</h1>
   <nav v-if="parents.length" aria-label="breadcrumb">
-    <ol class="breadcrumb small mb-3" data-test="crumbs">
+    <ol class="breadcrumb crumbs small mb-3" data-test="crumbs">
       <li v-for="(cr, i) in parents" :key="i" class="breadcrumb-item">
-        <RouterLink v-if="cr.to" :to="cr.to">{{ cr.title }}</RouterLink>
-        <span v-else>{{ cr.title }}</span>
+        <a v-if="cr.to" class="crumb" :href="href(cr.to)" @click="go($event, cr.to)">{{ cr.title }}</a>
+        <span v-else class="crumb">{{ cr.title }}</span>
       </li>
-      <li class="breadcrumb-item active text-truncate" aria-current="page">{{ current!.title }}</li>
+      <li class="breadcrumb-item active" aria-current="page"><span class="crumb crumb-current text-truncate">{{ current!.title }}</span></li>
     </ol>
   </nav>
 </template>
