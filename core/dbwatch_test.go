@@ -9,8 +9,8 @@ import (
 	"github.com/luevano/mangal/v5/storage"
 )
 
-// TestDBWatcher: another connection's change (another process) is seen on the next tick,
-// this one's on a Poke.
+// TestDBWatcher: another connection's change (another process) and this one's (a job in
+// the background) are seen on the next tick, a Poke at once.
 func TestDBWatcher(t *testing.T) {
 	path := filepath.Join(t.TempDir(), storage.FilenameData)
 	mine, err := storage.OpenData(path)
@@ -45,9 +45,21 @@ func TestDBWatcher(t *testing.T) {
 	}
 	wait(storage.RevAuth)
 
+	if _, err := (storage.Notifications{DB: mine, User: "kid"}).Add(storage.CategoryJob, storage.LevelInfo, "done", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	wait(storage.RevNotifications)
+
 	if err := (storage.History{DB: mine, User: "kid"}).Record(storage.Read{Provider: "p", MangaID: "m", Chapter: 1, Last: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	w.Poke()
-	wait(storage.RevHistory)
+	select {
+	case topics := <-got:
+		if !slices.Contains(topics, storage.RevHistory) {
+			t.Errorf("topics %v, want %s", topics, storage.RevHistory)
+		}
+	case <-time.After(DBWatchEvery / 2):
+		t.Fatal("a poke wasn't seen at once")
+	}
 }

@@ -8,13 +8,14 @@ import (
 	"github.com/luevano/mangal/v5/storage"
 )
 
-// DBWatchEvery is how often DBWatcher looks for other processes' changes.
+// DBWatchEvery is how often DBWatcher looks for changes.
 const DBWatchEvery = time.Second
 
 // DBWatcher tells what changed in the data database, whichever process changed it: the
-// topics (storage.Rev*) whose revision moved. Other processes' commits move SQLite's
-// data_version, read every tick (nothing more when it didn't); this process's own
-// writers call Poke. One per process; the TUI and serve run theirs.
+// topics (storage.Rev*) whose revision moved, read every tick (a few rows): SQLite's
+// data_version would only tell other processes' commits, and this process writes in the
+// background too (jobs, watch checks, notifications). Poke looks at once. One per
+// process; the TUI and serve run theirs.
 type DBWatcher struct {
 	db   *storage.DB
 	poke chan struct{}
@@ -43,7 +44,6 @@ func (w *DBWatcher) Run(ctx context.Context, changed func(topics []string)) {
 		log.Warn("watch the database: %s", err)
 		return
 	}
-	version, _ := w.db.DataVersion()
 	tick := time.NewTicker(DBWatchEvery)
 	defer tick.Stop()
 	for {
@@ -52,11 +52,6 @@ func (w *DBWatcher) Run(ctx context.Context, changed func(topics []string)) {
 			return
 		case <-w.poke:
 		case <-tick.C:
-			v, err := w.db.DataVersion()
-			if err != nil || v == version {
-				continue
-			}
-			version = v
 		}
 		revs, err := w.db.Revisions()
 		if err != nil {
