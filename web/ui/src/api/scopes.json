@@ -122,6 +122,7 @@
   "POST /v1/ops/{id}/undo": "manage",
   "POST /v1/providers/update": "admin",
   "POST /v1/providers/{provider}/fill": "manage",
+  "POST /v1/providers/{provider}/manga/refresh": "manage",
   "POST /v1/providers/{provider}/tracking/sync": "progress",
   "POST /v1/reads": "progress",
   "POST /v1/runs/{id}/cancel": "manage",

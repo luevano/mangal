@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/luevano/libmangal"
@@ -246,6 +247,9 @@ func (readerLoader) Load(context.Context) (libmangal.Provider, error) { return r
 
 type readerProvider struct{}
 
+// readerFresh is whether the last chapters were asked for under libmangal.Fresh.
+var readerFresh atomic.Bool
+
 type (
 	rManga   struct{ meta metadata.Metadata }
 	rVolume  struct{}
@@ -287,7 +291,8 @@ func (readerProvider) MangaByID(_ context.Context, id string) (mangadata.Manga, 
 func (readerProvider) MangaVolumes(context.Context, mangadata.Manga) ([]mangadata.Volume, error) {
 	return []mangadata.Volume{rVolume{}}, nil
 }
-func (readerProvider) VolumeChapters(context.Context, mangadata.Volume) ([]mangadata.Chapter, error) {
+func (readerProvider) VolumeChapters(ctx context.Context, _ mangadata.Volume) ([]mangadata.Chapter, error) {
+	readerFresh.Store(libmangal.IsFresh(ctx))
 	return []mangadata.Chapter{rChapter{1}, rChapter{2}}, nil
 }
 func (readerProvider) ChapterPages(_ context.Context, c mangadata.Chapter) ([]mangadata.Page, error) {

@@ -1618,6 +1618,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/providers/{provider}/manga/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh a provider's manga, asking the site again
+         * @description Gets the manga and its chapters from the site again, replacing the cached copy. Once per manga every providers.refresh_cooldown (429 with Retry-After within it).
+         */
+        post: operations["refreshProviderManga"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/providers/{provider}/chapters": {
         parameters: {
             query?: never;
@@ -6338,6 +6358,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProviderManga"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    refreshProviderManga: {
+        parameters: {
+            query: {
+                /** @description the provider's manga id */
+                manga_id: components["parameters"]["MangaIDRequiredParam"];
+                /** @description a title to search when the provider can't get a manga by id */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @description a provider id */
+                provider: components["parameters"]["ProviderPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description refreshed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

@@ -113,10 +113,12 @@ type configTUIChapter struct {
 type configProviders struct {
 	Path        *entry[string, string]
 	Parallelism *entry[int64, uint8]
-	Headless    configProvidersHeadless
-	Mirrors     *entry[map[string]any, map[string]string]
-	Private     configProvidersPrivate
-	Filter      configProvidersFilter
+	// RefreshCooldown: the wait between two refreshes of a provider's manga (serve)
+	RefreshCooldown *entry[string, string]
+	Headless        configProvidersHeadless
+	Mirrors         *entry[map[string]any, map[string]string]
+	Private         configProvidersPrivate
+	Filter          configProvidersFilter
 }
 
 type configCache struct {

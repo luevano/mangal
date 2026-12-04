@@ -33,7 +33,7 @@ var (
 	dbPrefixes = []string{"download.", "watch.", "jobs.", "notification.", "providers.filter.", "providers.headless."}
 	dbKeys     = []string{
 		"metadata.anilist.tag_rank_min", "metadata.kitsu.enabled", "metadata.myanimelist.enabled", "metadata.mangaupdates.enabled",
-		"cache.ttl", "cache.mirror_ttl", "data.backups", "providers.parallelism", "providers.mirrors",
+		"cache.ttl", "cache.mirror_ttl", "data.backups", "providers.parallelism", "providers.mirrors", "providers.refresh_cooldown",
 		"health.source_check_interval",
 	}
 )

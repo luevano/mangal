@@ -2719,6 +2719,15 @@ type GetProviderMangaParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// RefreshProviderMangaParams defines parameters for RefreshProviderManga.
+type RefreshProviderMangaParams struct {
+	// MangaId the provider's manga id
+	MangaId MangaIDRequiredParam `form:"manga_id" json:"manga_id"`
+
+	// Q a title to search when the provider can't get a manga by id
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // ListProviderPagesParams defines parameters for ListProviderPages.
 type ListProviderPagesParams struct {
 	// MangaId the provider's manga id

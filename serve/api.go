@@ -110,6 +110,7 @@ type API struct {
 	dbWatch   *core.DBWatcher
 	opWatch   *opWatch
 	trackers  trackerLogins
+	refreshes refreshes
 	kindsOnce sync.Once
 	jobKinds  core.JobKinds
 	wakeKinds waker

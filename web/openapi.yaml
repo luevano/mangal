@@ -2008,6 +2008,28 @@ paths:
                 $ref: '#/components/schemas/ProviderManga'
         default:
           $ref: '#/components/responses/Error'
+  /v1/providers/{provider}/manga/refresh:
+    post:
+      summary: Refresh a provider's manga, asking the site again
+      description: >-
+        Gets the manga and its chapters from the site again, replacing the cached copy. Once
+        per manga every providers.refresh_cooldown (429 with Retry-After within it).
+      operationId: refreshProviderManga
+      tags: [v1, providers]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/ProviderPathParam'
+        - $ref: '#/components/parameters/MangaIDRequiredParam'
+        - name: q
+          in: query
+          description: a title to search when the provider can't get a manga by id
+          schema:
+            type: string
+      responses:
+        '204':
+          description: refreshed
+        default:
+          $ref: '#/components/responses/Error'
   /v1/providers/{provider}/chapters:
     get:
       summary: A provider's manga's chapters, with what the library has

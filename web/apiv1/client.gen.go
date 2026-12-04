@@ -1198,6 +1198,13 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/providers/{provider}/manga (the `GetProviderManga` operationId).
 	GetProviderManga(ctx context.Context, provider ProviderPathParam, params *GetProviderMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RefreshProviderManga Refresh a provider's manga, asking the site again
+	//
+	// Gets the manga and its chapters from the site again, replacing the cached copy. Once per manga every providers.refresh_cooldown (429 with Retry-After within it).
+	//
+	// Corresponds with POST /v1/providers/{provider}/manga/refresh (the `RefreshProviderManga` operationId).
+	RefreshProviderManga(ctx context.Context, provider ProviderPathParam, params *RefreshProviderMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetProviderMirrorWithBody Set the provider's preferred website (providers.mirrors)
 	//
 	// Its website or one of its mirrors; empty or the website itself goes back to the default. The mirror that last worked is forgotten and the providers loaded again.
@@ -4109,6 +4116,23 @@ func (c *Client) GetProviderIcon(ctx context.Context, provider ProviderPathParam
 // Corresponds with GET /v1/providers/{provider}/manga (the `GetProviderManga` operationId).
 func (c *Client) GetProviderManga(ctx context.Context, provider ProviderPathParam, params *GetProviderMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProviderMangaRequest(c.Server, provider, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RefreshProviderManga Refresh a provider's manga, asking the site again
+//
+// Gets the manga and its chapters from the site again, replacing the cached copy. Once per manga every providers.refresh_cooldown (429 with Retry-After within it).
+//
+// Corresponds with POST /v1/providers/{provider}/manga/refresh (the `RefreshProviderManga` operationId).
+func (c *Client) RefreshProviderManga(ctx context.Context, provider ProviderPathParam, params *RefreshProviderMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefreshProviderMangaRequest(c.Server, provider, params)
 	if err != nil {
 		return nil, err
 	}
@@ -10356,6 +10380,75 @@ func NewGetProviderMangaRequest(server string, provider ProviderPathParam, param
 	return req, nil
 }
 
+// NewRefreshProviderMangaRequest constructs an http.Request for the RefreshProviderManga method
+func NewRefreshProviderMangaRequest(server string, provider ProviderPathParam, params *RefreshProviderMangaParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider", provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/providers/%s/manga/refresh", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "manga_id", params.MangaId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSetProviderMirrorRequest calls the generic SetProviderMirror builder with application/json body
 func NewSetProviderMirrorRequest(server string, provider ProviderPathParam, body SetProviderMirrorJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13222,6 +13315,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/providers/{provider}/manga (the `GetProviderManga` operationId).
 	GetProviderMangaWithResponse(ctx context.Context, provider ProviderPathParam, params *GetProviderMangaParams, reqEditors ...RequestEditorFn) (*GetProviderMangaResponse, error)
+
+	// RefreshProviderMangaWithResponse Refresh a provider's manga, asking the site again
+	//
+	// Gets the manga and its chapters from the site again, replacing the cached copy. Once per manga every providers.refresh_cooldown (429 with Retry-After within it).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/providers/{provider}/manga/refresh (the `RefreshProviderManga` operationId).
+	RefreshProviderMangaWithResponse(ctx context.Context, provider ProviderPathParam, params *RefreshProviderMangaParams, reqEditors ...RequestEditorFn) (*RefreshProviderMangaResponse, error)
 
 	// SetProviderMirrorWithBodyWithResponse Set the provider's preferred website (providers.mirrors)
 	//
@@ -18742,6 +18844,47 @@ func (r GetProviderMangaResponse) ContentType() string {
 	return ""
 }
 
+type RefreshProviderMangaResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RefreshProviderMangaResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RefreshProviderMangaResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RefreshProviderMangaResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefreshProviderMangaResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RefreshProviderMangaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetProviderMirrorResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22398,6 +22541,21 @@ func (c *ClientWithResponses) GetProviderMangaWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetProviderMangaResponse(rsp)
+}
+
+// RefreshProviderMangaWithResponse Refresh a provider's manga, asking the site again
+//
+// Gets the manga and its chapters from the site again, replacing the cached copy. Once per manga every providers.refresh_cooldown (429 with Retry-After within it).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/providers/{provider}/manga/refresh (the `RefreshProviderManga` operationId).
+func (c *ClientWithResponses) RefreshProviderMangaWithResponse(ctx context.Context, provider ProviderPathParam, params *RefreshProviderMangaParams, reqEditors ...RequestEditorFn) (*RefreshProviderMangaResponse, error) {
+	rsp, err := c.RefreshProviderManga(ctx, provider, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefreshProviderMangaResponse(rsp)
 }
 
 // SetProviderMirrorWithBodyWithResponse Set the provider's preferred website (providers.mirrors)
@@ -26609,6 +26767,35 @@ func ParseGetProviderMangaResponse(rsp *http.Response) (*GetProviderMangaRespons
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRefreshProviderMangaResponse parses an HTTP response from a RefreshProviderMangaWithResponse call
+func ParseRefreshProviderMangaResponse(rsp *http.Response) (*RefreshProviderMangaResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefreshProviderMangaResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

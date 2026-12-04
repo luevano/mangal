@@ -348,6 +348,9 @@ type ServerInterface interface {
 	// GetProviderManga A provider's manga by id
 	// (GET /v1/providers/{provider}/manga)
 	GetProviderManga(ctx *echo.Context, provider ProviderPathParam, params GetProviderMangaParams) error
+	// RefreshProviderManga Refresh a provider's manga, asking the site again
+	// (POST /v1/providers/{provider}/manga/refresh)
+	RefreshProviderManga(ctx *echo.Context, provider ProviderPathParam, params RefreshProviderMangaParams) error
 	// SetProviderMirror Set the provider's preferred website (providers.mirrors)
 	// (PUT /v1/providers/{provider}/mirror)
 	SetProviderMirror(ctx *echo.Context, provider ProviderPathParam) error
@@ -2464,6 +2467,38 @@ func (w *ServerInterfaceWrapper) GetProviderManga(ctx *echo.Context) error {
 	return err
 }
 
+// RefreshProviderManga converts echo context to params.
+func (w *ServerInterfaceWrapper) RefreshProviderManga(ctx *echo.Context) error {
+	var err error
+	// ------------- Path parameter "provider" -------------
+	var provider ProviderPathParam
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", ctx.Param("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: ctx.Request().URL.RawPath == ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter provider: %s", err))
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RefreshProviderMangaParams
+	// ------------- Required query parameter "manga_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "manga_id", ctx.QueryParams(), &params.MangaId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter manga_id: %s", err))
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", ctx.QueryParams(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		return echo.NewHTTPError(http.StatusBadRequest, fmt.Sprintf("Invalid format for parameter q: %s", err))
+	}
+
+	// Invoke the callback with all the unmarshaled arguments
+	err = w.Handler.RefreshProviderManga(ctx, provider, params)
+	return err
+}
+
 // SetProviderMirror converts echo context to params.
 func (w *ServerInterfaceWrapper) SetProviderMirror(ctx *echo.Context) error {
 	var err error
@@ -3239,6 +3274,7 @@ func RegisterHandlersWithOptions(router EchoRouter, si ServerInterface, options 
 	router.GET(options.BaseURL+"/v1/providers/:provider/icon", wrapper.GetProviderIcon, options.OperationMiddlewares["getProviderIcon"]...)
 	router.GET(options.BaseURL+"/v1/providers/:provider/search", wrapper.SearchProvider, options.OperationMiddlewares["searchProvider"]...)
 	router.GET(options.BaseURL+"/v1/providers/:provider/manga", wrapper.GetProviderManga, options.OperationMiddlewares["getProviderManga"]...)
+	router.POST(options.BaseURL+"/v1/providers/:provider/manga/refresh", wrapper.RefreshProviderManga, options.OperationMiddlewares["refreshProviderManga"]...)
 	router.GET(options.BaseURL+"/v1/providers/:provider/chapters", wrapper.ListProviderChapters, options.OperationMiddlewares["listProviderChapters"]...)
 	router.GET(options.BaseURL+"/v1/providers/:provider/tracking", wrapper.ListProviderTracking, options.OperationMiddlewares["listProviderTracking"]...)
 	router.DELETE(options.BaseURL+"/v1/providers/:provider/tracking/:tracker", wrapper.RemoveProviderTracking, options.OperationMiddlewares["removeProviderTracking"]...)
@@ -7652,6 +7688,40 @@ func (response GetProviderMangadefaultJSONResponse) VisitGetProviderMangaRespons
 	return err
 }
 
+type RefreshProviderMangaRequestObject struct {
+	Provider ProviderPathParam `json:"provider"`
+	Params   RefreshProviderMangaParams
+}
+
+type RefreshProviderMangaResponseObject interface {
+	VisitRefreshProviderMangaResponse(w http.ResponseWriter) error
+}
+
+type RefreshProviderManga204Response struct {
+}
+
+func (response RefreshProviderManga204Response) VisitRefreshProviderMangaResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RefreshProviderMangadefaultJSONResponse struct {
+	Body       ErrorResponse
+	StatusCode int
+}
+
+func (response RefreshProviderMangadefaultJSONResponse) VisitRefreshProviderMangaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetProviderMirrorRequestObject struct {
 	Provider ProviderPathParam `json:"provider"`
 	Body     *SetProviderMirrorJSONRequestBody
@@ -9245,6 +9315,9 @@ type StrictServerInterface interface {
 	// GetProviderManga A provider's manga by id
 	// (GET /v1/providers/{provider}/manga)
 	GetProviderManga(ctx context.Context, request GetProviderMangaRequestObject) (GetProviderMangaResponseObject, error)
+	// RefreshProviderManga Refresh a provider's manga, asking the site again
+	// (POST /v1/providers/{provider}/manga/refresh)
+	RefreshProviderManga(ctx context.Context, request RefreshProviderMangaRequestObject) (RefreshProviderMangaResponseObject, error)
 	// SetProviderMirror Set the provider's preferred website (providers.mirrors)
 	// (PUT /v1/providers/{provider}/mirror)
 	SetProviderMirror(ctx context.Context, request SetProviderMirrorRequestObject) (SetProviderMirrorResponseObject, error)
@@ -12696,6 +12769,32 @@ func (sh *strictHandler) GetProviderManga(ctx *echo.Context, provider ProviderPa
 	return nil
 }
 
+// RefreshProviderManga operation middleware
+func (sh *strictHandler) RefreshProviderManga(ctx *echo.Context, provider ProviderPathParam, params RefreshProviderMangaParams) error {
+	var request RefreshProviderMangaRequestObject
+
+	request.Provider = provider
+	request.Params = params
+
+	handler := func(ctx *echo.Context, request interface{}) (interface{}, error) {
+		return sh.ssi.RefreshProviderManga(ctx.Request().Context(), request.(RefreshProviderMangaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RefreshProviderManga")
+	}
+
+	response, err := handler(ctx, request)
+
+	if err != nil {
+		return err
+	} else if validResponse, ok := response.(RefreshProviderMangaResponseObject); ok {
+		return validResponse.VisitRefreshProviderMangaResponse(ctx.Response())
+	} else if response != nil {
+		return fmt.Errorf("unexpected response type: %T", response)
+	}
+	return nil
+}
+
 // SetProviderMirror operation middleware
 func (sh *strictHandler) SetProviderMirror(ctx *echo.Context, provider ProviderPathParam) error {
 	var request SetProviderMirrorRequestObject
@@ -14138,42 +14237,44 @@ var swaggerSpec = []string{
 	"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",
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

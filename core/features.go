@@ -75,7 +75,7 @@ var Features = []Feature{
 	{Name: "provider update", Web: []string{"providers"}, API: []string{"updateProviders"}, Script: "api", CLI: []string{"providers up"},
 		TUI: "u (providers)", TUIKey: "u"},
 	{Name: "mirrors", Web: []string{"providers"}, API: []string{"setProviderMirror"}, Script: "api", CLI: []string{"providers ls", "config set"}, TUI: "alt+m (providers)", TUIKey: "alt+m"},
-	{Name: "search and browse", Web: []string{"search", "provider-manga"}, API: []string{"searchProvider", "getProviderManga", "listProviderChapters", "proxyImage"}, CLI: []string{"inline json"}, TUI: "s (mangas)", TUIKey: "s", Script: "client.search_mangas"},
+	{Name: "search and browse", Web: []string{"search", "provider-manga"}, API: []string{"searchProvider", "getProviderManga", "refreshProviderManga", "listProviderChapters", "proxyImage"}, CLI: []string{"inline json"}, TUI: "s (mangas)", TUIKey: "s", Script: "client.search_mangas"},
 	{Name: "multi-provider search", Web: []string{"multi-search", "provider-manga"}, API: []string{"searchProvider"}, Script: "api", CLI: []string{"search", "library fill"}, TUI: "space, enter (providers); alt+g (chapters)", TUIKey: "space"},
 	{Name: "download", Web: []string{"provider-manga", "downloads"}, API: []string{"startDownload", "listJobs", "getJob", "cancelJob", "retryJob", "removeJob", "cancelAllJobs", "clearJobQueue"}, CLI: []string{"inline download"}, TUI: "d (chapters)", TUIKey: "d", Script: "client.download_chapter"},
 	{Name: "maintenance jobs", Web: []string{"jobs", "job-kind"}, API: []string{"listJobKinds", "getJobKind", "runJobKind", "pauseJobKind", "resumeJobKind", "setJobKindSettings"}, Script: "api",

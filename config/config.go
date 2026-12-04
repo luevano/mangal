@@ -451,6 +451,9 @@ var Providers = configProviders{
 		},
 		Marshal: func(i uint8) (int64, error) { return int64(i), nil },
 	}),
+	RefreshCooldown: durationEntry("providers.refresh_cooldown", "30m",
+		"How long after a refresh of a provider's manga (asking the site again, past the cache) it can be refreshed again, 0 for no wait. Same format as cache.ttl.",
+		false),
 	Headless: configProvidersHeadless{
 		UseFlaresolverr: boolEntry("providers.headless.use_flaresolverr", false,
 			"If Flaresolverr should be used for headless providers, requires a flaresolverr service to connect to. providers.headless.flaresolverr_url needs to be set."),
