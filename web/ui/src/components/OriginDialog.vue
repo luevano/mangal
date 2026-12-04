@@ -50,7 +50,6 @@ function lookUp() {
       :query="title"
       :only="provider"
       :picked="`${provider}/${form.manga_id}`"
-      cols="col-6 col-md-4 col-lg-3"
       @pick="(_p, m) => Object.assign(form, { manga_id: m.id, picked: m.title })"
     />
     <label class="form-label small mb-0">Manga id</label>

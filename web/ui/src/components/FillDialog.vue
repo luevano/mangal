@@ -56,7 +56,7 @@ async function submit() {
   >
     <template v-if="!plan">
       <p class="small text-secondary">The chapters of {{ title }} that can't be downloaded here, from another provider's manga (matched by number): they go into this manga's folder with its titles, recorded as the other provider's.</p>
-      <MultiSearch storage-key="mangal.fill.providers" :query="title" :exclude="provider" :picked="`${form.from}/${form.from_manga_id}`" cols="col-6 col-md-4 col-lg-3" @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })" />
+      <MultiSearch storage-key="mangal.fill.providers" :query="title" :exclude="provider" :picked="`${form.from}/${form.from_manga_id}`" @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })" />
       <label class="form-label small mb-0">Provider</label>
       <select v-model="form.from" class="form-select form-select-sm mb-2" data-test="fill-from">
         <option v-for="p in providers.list.filter((p) => p.id !== provider)" :key="p.id" :value="p.id">{{ p.name }}</option>

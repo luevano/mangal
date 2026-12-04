@@ -4,11 +4,15 @@ import { useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { Provider, ProvidersUpdate } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
+import ProviderFilter from '@/components/ProviderFilter.vue'
+import SearchBar from '@/components/SearchBar.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
+import { useProviders } from '@/stores/providers'
+import { useSearchPicks } from '@/stores/searchPicks'
 
 crumbs(() => [{ title: 'Providers' }])
 const router = useRouter()
@@ -34,25 +38,24 @@ function updateAll() {
     .then((u) => {
       if (u) update.value = u
       load()
+      useProviders().reload()
     })
 }
-const queries = ref<Record<string, string>>({})
-const filter = ref('')
-
-function search(id: string) {
-  const q = queries.value[id]?.trim()
-  if (q) router.push({ name: 'search', params: { provider: id }, query: { q } })
-}
+// the search asks the providers switched on here (the same picks as the search page's)
+const searchKey = 'mangal.search.providers'
+const picks = useSearchPicks()
+const q = ref('')
+const ids = () => (data.value ?? []).map((p) => p.id)
 </script>
 
 <template>
-  <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <SearchBar v-model="q" placeholder="search the providers switched on" @submit="(s) => router.push({ name: 'multi-search', query: { q: s } })">
+    <ProviderFilter :storage-key="searchKey" />
     <span class="me-auto" />
-    <RouterLink class="btn btn-sm btn-outline-primary" :to="{ name: 'multi-search' }" data-test="multi-search"><i class="bi bi-search me-1" />Search several</RouterLink>
     <button v-if="st.allows('POST /v1/providers/update')" class="btn btn-sm btn-outline-primary" :disabled="action.busy.value" title="git pull of each installed provider (installing one is mangal providers add)" data-test="update-providers" @click="updateAll">
       <span v-if="action.busy.value" class="spinner-border spinner-border-sm me-1" />Update providers
     </button>
-  </div>
+  </SearchBar>
   <div v-if="update" class="alert alert-light small py-2" data-test="update-result">
     <button type="button" class="btn-close float-end" aria-label="Close" @click="update = undefined" />
     <div v-for="u in update.providers" :key="u.dir">
@@ -60,13 +63,18 @@ function search(id: string) {
     </div>
     <div v-for="pr in update.problems ?? []" :key="pr" class="text-warning">{{ pr }}</div>
   </div>
-  <input v-model="filter" class="form-control form-control-sm mb-3" style="max-width: 20rem" placeholder="filter" />
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.length" empty-text="No providers installed (mangal providers add)." />
   <div class="row g-2">
-    <div v-for="p in (data ?? []).filter((x) => !filter || (x.name + x.id).toLowerCase().includes(filter.toLowerCase()))" :key="p.id" class="col-12 col-md-6 col-xl-4">
-      <div class="card h-100" data-test="provider">
+    <div v-for="p in data ?? []" :key="p.id" class="col-12 col-md-6 col-xl-4">
+      <div class="card h-100" :class="{ 'opacity-75': !picks.isOn(searchKey, p.id) }" data-test="provider">
         <div class="card-body">
-          <h6 class="card-title mb-0"><SiteIcon :provider="p.id" class="me-1" />{{ p.name }} <small class="text-secondary">{{ p.version }}</small></h6>
+          <div class="d-flex align-items-start gap-2">
+            <h6 class="card-title mb-0 me-auto"><SiteIcon :provider="p.id" class="me-1" />{{ p.name }} <small class="text-secondary">{{ p.version }}</small></h6>
+            <div class="form-check form-switch mb-0" :title="picks.isOn(searchKey, p.id) ? 'Searched: switch off to leave it out of the search (this browser)' : 'Not searched (this browser)'">
+              <input :id="`searched-${p.id}`" class="form-check-input" type="checkbox" role="switch" :checked="picks.isOn(searchKey, p.id)" :data-test="`searched-${p.id}`" @change="picks.toggle(searchKey, p.id, ids())" />
+              <label class="form-check-label small text-secondary" :for="`searched-${p.id}`">search</label>
+            </div>
+          </div>
           <div class="small text-secondary mb-2">{{ p.id }}<span v-if="p.description"> · {{ p.description }}</span></div>
           <div v-if="p.mirrors?.length" class="input-group input-group-sm mb-2" title="the preferred website, the others are tried when it's down">
             <span class="input-group-text">site</span>
@@ -74,10 +82,6 @@ function search(id: string) {
               <option v-for="site in sites(p)" :key="site" :value="site">{{ site }}{{ site === p.website ? ' (website)' : '' }}</option>
             </select>
           </div>
-          <form class="input-group input-group-sm" @submit.prevent="search(p.id)">
-            <input v-model="queries[p.id]" class="form-control" placeholder="search" :data-test="`search-${p.id}`" />
-            <button class="btn btn-outline-primary" type="submit"><i class="bi bi-search" /></button>
-          </form>
         </div>
       </div>
     </div>

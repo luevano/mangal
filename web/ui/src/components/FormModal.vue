@@ -1,5 +1,6 @@
 <script setup lang="ts">
-defineProps<{ title: string; open: boolean; submitText?: string; disabled?: boolean; size?: 'sm' | 'lg' | 'xl' }>()
+// danger: the submit button is red (a removal)
+defineProps<{ title: string; open: boolean; submitText?: string; disabled?: boolean; size?: 'sm' | 'lg' | 'xl'; danger?: boolean }>()
 const emit = defineEmits<{ close: []; submit: [] }>()
 </script>
 
@@ -15,7 +16,7 @@ const emit = defineEmits<{ close: []; submit: [] }>()
           <div class="modal-body"><slot /></div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" @click="emit('close')">Cancel</button>
-            <button type="submit" class="btn btn-primary" :disabled="disabled" data-test="form-submit">{{ submitText ?? 'OK' }}</button>
+            <button type="submit" class="btn" :class="danger ? 'btn-danger' : 'btn-primary'" :disabled="disabled" data-test="form-submit">{{ submitText ?? 'OK' }}</button>
           </div>
         </form>
       </div>

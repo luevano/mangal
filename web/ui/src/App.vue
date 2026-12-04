@@ -4,6 +4,7 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppNav from '@/components/AppNav.vue'
 import AppCrumbs from '@/components/AppCrumbs.vue'
 import JobBar from '@/components/JobBar.vue'
+import ConfirmDialog from '@/components/ConfirmDialog.vue'
 import PlanDialog from '@/components/PlanDialog.vue'
 import LoginDialog from '@/components/LoginDialog.vue'
 import ToastHost from '@/components/ToastHost.vue'
@@ -89,6 +90,7 @@ onUnmounted(() => clearInterval(timer))
     <JobBar />
   </template>
   <PlanDialog />
+  <ConfirmDialog />
   <LoginDialog />
   <ToastHost />
 </template>

@@ -9,6 +9,7 @@ import type { ApplyFields, Binding, ChangeResponse, Job, MetadataResult, Metadat
 import FillDialog from '@/components/FillDialog.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import DropMenu from '@/components/DropMenu.vue'
+import WatchItem from '@/components/WatchItem.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import ReadNextButton from '@/components/ReadNextButton.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
@@ -177,10 +178,6 @@ function read(c: ProviderChapter) {
   router.push({ name: 'read-online', params: { provider: provider.value, manga: mangaID.value }, query: { chapter: String(c.number), volume: String(c.volume) } })
 }
 
-function watchIt() {
-  action.run(() => ok(client.POST('/v1/watches', { body: { provider: provider.value, manga_id: mangaID.value } })), (w) => `Watching ${w.title}`).then(() => pm.load())
-}
-
 // bindings
 const bindOpen = ref(false)
 const bindSource = ref<string>()
@@ -237,7 +234,7 @@ function unbind(b: Binding) {
           <template #toggle><SiteIcon :provider="provider" /> {{ providerName }} · live<span class="live-dot" aria-hidden="true" /></template>
           <h6 class="dropdown-header user-select-all">{{ mangaID }}</h6>
           <a v-if="pm.data.value.manga.url || info.data.value?.preferred" class="dropdown-item" :href="pm.data.value.manga.url || info.data.value?.preferred" target="_blank" rel="noopener noreferrer" data-test="open-site"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName }}</a>
-          <button v-if="!pm.data.value.watch && st.allows('POST /v1/watches')" class="dropdown-item" data-test="watch" @click="watchIt"><i class="bi bi-eye me-2" />Watch</button>
+          <WatchItem :provider="provider" :manga-id="mangaID" :watch="pm.data.value.watch" :title="pm.data.value.manga.title" @changed="pm.load()" />
           <RefreshDataButton :provider="provider" :manga-id="mangaID" item @refreshed="(pm.load(), chapters.load())" />
         </DropMenu>
         <RouterLink v-if="pm.data.value.library" class="badge text-bg-secondary" :to="{ name: 'library-manga', params: { id: pm.data.value.library } }"><i class="bi bi-collection" /> in the library</RouterLink>

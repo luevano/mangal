@@ -101,7 +101,7 @@ button.badge:hover {
 }
 /* a badge that opens a menu: a chevron after a divider */
 .badge.dropdown-toggle::after {
-  content: '\f282';
+  content: '\f229';
   font-family: bootstrap-icons;
   font-weight: normal;
   font-size: 0.85em;
@@ -114,10 +114,10 @@ button.badge:hover {
 
 /* a button that opens a dialog or a plan (not the action itself): a chevron pointing on */
 .opens::after {
-  content: '\f285';
+  content: '\f231';
   font-family: bootstrap-icons;
   font-weight: normal;
-  font-size: 0.75em;
+  font-size: 0.6em;
   margin-left: 0.35em;
   vertical-align: 0;
 }

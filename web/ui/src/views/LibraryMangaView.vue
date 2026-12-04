@@ -17,6 +17,7 @@ import SortTh from '@/components/SortTh.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import DropMenu from '@/components/DropMenu.vue'
+import WatchItem from '@/components/WatchItem.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import ReadNextButton from '@/components/ReadNextButton.vue'
@@ -64,13 +65,6 @@ const moreActions = computed(
       st.allows(op as Parameters<typeof st.allows>[0])
     )
 )
-// the current source, when it isn't watched yet
-const watchable = computed(() => {
-  const d = detail.data.value
-  if (!d || !st.allows('POST /v1/watches')) return undefined
-  const s = d.manga.sources.find((s) => s.current)
-  return s && !d.watches.some((w) => w.provider === s.provider && w.manga_id === s.manga_id) ? s : undefined
-})
 // the metadata ids, one badge each: the sources' bindings and the manga's own ids (the
 // default ★ is the downloads' metadata), where each comes from in the tooltip
 const metaBadges = computed(() => {
@@ -274,10 +268,8 @@ const holdOpen = ref(false)
 const watchCoverage = computed(() => detail.data.value?.watches.find((w) => w.coverage && !w.needs_relink)?.coverage)
 const needsProvider = computed(() => !!manga.value?.new_provider || !!detail.data.value?.watches.some((w) => w.needs_relink && w.relink_kind === 'provider'))
 
-// watch a source
-function watchSource(provider: string, mangaID: string) {
-  action.run(() => ok(client.POST('/v1/watches', { body: { provider, manga_id: mangaID } })), (w) => `Watching ${w.title}`).then(() => detail.load())
-}
+// a source's watch, if it has one
+const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.provider === s.provider && w.manga_id === s.manga_id)
 </script>
 
 <template>
@@ -288,11 +280,7 @@ function watchSource(provider: string, mangaID: string) {
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
         <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
         <button v-if="st.allows('POST /v1/library/links')" class="opens btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind</button>
-        <DropMenu v-if="moreActions || watchable" align="end" label="More" data-test="more-actions">
-          <button v-if="watchable" class="dropdown-item" data-test="more-watch" @click="watchSource(watchable.provider, watchable.manga_id)">
-            <i class="bi bi-eye me-2" />Watch on <SiteIcon :provider="watchable.provider" /> {{ providerName(watchable.provider) }}
-          </button>
-          <div v-if="watchable && moreActions" class="dropdown-divider" />
+        <DropMenu v-if="moreActions" align="end" label="More" data-test="more-actions">
           <button v-if="st.allows('POST /v1/library/move')" class="opens dropdown-item" @click="moveOpen = true">Move</button>
           <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="opens dropdown-item" data-test="retitle" title="Give the chapters another provider's titles" @click="retitleOpen = true">Retitle</button>
           <button v-if="st.allows('POST /v1/library/mangas/{id}/hold')" class="opens dropdown-item" data-test="hold" @click="holdOpen = true">Hold</button>
@@ -342,7 +330,7 @@ function watchSource(provider: string, mangaID: string) {
           </button>
           <RefreshDataButton :provider="s.provider" :manga-id="s.manga_id" item @refreshed="relink(s)" />
           <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
-          <button v-if="watchable === s" class="dropdown-item" @click="watchSource(s.provider, s.manga_id)"><i class="bi bi-eye me-2" />Watch</button>
+          <WatchItem v-if="s.current || watchOf(s)" :provider="s.provider" :manga-id="s.manga_id" :watch="watchOf(s)?.id" :title="s.title" @changed="detail.load()" />
         </DropMenu>
         <WatchBadge
           v-for="w in detail.data.value.watches"
