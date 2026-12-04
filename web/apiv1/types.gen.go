@@ -1316,8 +1316,11 @@ type LibraryManga struct {
 
 // LibraryMangaDetail defines model for LibraryMangaDetail.
 type LibraryMangaDetail struct {
-	Bindings []Binding    `json:"bindings"`
-	Manga    LibraryManga `json:"manga"`
+	Bindings []Binding `json:"bindings"`
+
+	// Info what the manga's files tell (its series.json, its newest chapter's ComicInfo.xml)
+	Info  *LibraryMangaInfo `json:"info,omitempty"`
+	Manga LibraryManga      `json:"manga"`
 
 	// Marker the folder has a .libmangal.json
 	Marker bool `json:"marker"`
@@ -1325,6 +1328,16 @@ type LibraryMangaDetail struct {
 	// Missing the folder is gone
 	Missing bool    `json:"missing"`
 	Watches []Watch `json:"watches"`
+}
+
+// LibraryMangaInfo what the manga's files tell (its series.json, its newest chapter's ComicInfo.xml)
+type LibraryMangaInfo struct {
+	// Description may hold html (AniList's br, i, b, links), unsanitized
+	Description    string   `json:"description"`
+	Genres         []string `json:"genres"`
+	PublicationRun *string  `json:"publication_run,omitempty"`
+	Tags           []string `json:"tags"`
+	Year           *int     `json:"year,omitempty"`
 }
 
 // LibraryMangaList defines model for LibraryMangaList.

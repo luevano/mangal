@@ -170,6 +170,15 @@ func (a *API) services(ctx context.Context) (*core.Core, error) {
 	return c, nil
 }
 
+// zeroNil is v, nil when it's the zero value (an omitted field).
+func zeroNil[T comparable](v T) *T {
+	var zero T
+	if v == zero {
+		return nil
+	}
+	return &v
+}
+
 // orEmpty makes a nil list [] in JSON.
 func orEmpty[T any](list []T) []T {
 	if list == nil {

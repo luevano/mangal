@@ -2943,6 +2943,16 @@ export interface components {
             marker: boolean;
             /** @description the folder is gone */
             missing: boolean;
+            info?: components["schemas"]["LibraryMangaInfo"];
+        };
+        /** @description what the manga's files tell (its series.json, its newest chapter's ComicInfo.xml) */
+        LibraryMangaInfo: {
+            /** @description may hold html (AniList's br, i, b, links), unsanitized */
+            description: string;
+            year?: number;
+            publication_run?: string;
+            genres: string[];
+            tags: string[];
         };
         Download: {
             path: string;

@@ -4248,6 +4248,28 @@ components:
         missing:
           type: boolean
           description: the folder is gone
+        info:
+          $ref: '#/components/schemas/LibraryMangaInfo'
+    LibraryMangaInfo:
+      type: object
+      description: what the manga's files tell (its series.json, its newest chapter's ComicInfo.xml)
+      required: [description, genres, tags]
+      properties:
+        description:
+          type: string
+          description: may hold html (AniList's br, i, b, links), unsanitized
+        year:
+          type: integer
+        publication_run:
+          type: string
+        genres:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
     Download:
       type: object
       required: [path, provider, manga_id, manga_title, volume, chapter, chapter_title, format, pages, downloaded]

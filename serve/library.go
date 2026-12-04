@@ -248,12 +248,24 @@ func (a *API) GetLibraryManga(ctx context.Context, request apiv1.GetLibraryManga
 	fsys := c.Env().FS
 	_, statErr := fsys.Stat(m.Path())
 	_, markerErr := fsys.Stat(filepath.Join(m.Path(), libmangal.FilenameMangaDirInfo))
+	downloads, err := c.Library.Downloads(ctx, m.ID)
+	if err != nil {
+		return nil, err
+	}
+	info := library.ReadInfo(fsys, m.Path(), downloads)
 	return apiv1.GetLibraryManga200JSONResponse{
 		Manga:    toAPILibraryManga(m, len(watched[m.ID]) != 0),
 		Bindings: orEmpty(bindings),
 		Watches:  orEmpty(watched[m.ID]),
 		Marker:   markerErr == nil,
 		Missing:  statErr != nil,
+		Info: &apiv1.LibraryMangaInfo{
+			Description:    info.Description,
+			Year:           zeroNil(info.Year),
+			PublicationRun: zeroNil(info.PublicationRun),
+			Genres:         orEmpty(info.Genres),
+			Tags:           orEmpty(info.Tags),
+		},
 	}, nil
 }
 
