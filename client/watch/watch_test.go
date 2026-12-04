@@ -876,6 +876,36 @@ func TestOfflineAndMissingProvider(t *testing.T) {
 	}
 }
 
+// a disabled provider's watches: left out of the checks, asked for explicitly skipped
+// (provider disabled), not a failure, no notification
+func TestDisabledProvider(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	m := &fakeManga{info: mangadata.MangaInfo{ID: "dandadan", Title: "Dandadan"}}
+	e.source("mango-mangaplus", m).chs["dandadan"] = m.chapters(1, 2)
+	w, err := e.svc.Add(ctx, AddOptions{Provider: "mango-mangaplus", MangaID: "dandadan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := config.Providers.Disabled.Get()
+	if err := config.Providers.Disabled.Set([]string{"mango-mangaplus"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { config.Providers.Disabled.Set(saved) })
+	report, err := e.svc.Check(ctx, nil, CheckOptions{})
+	if err != nil || len(report.Results) != 0 {
+		t.Fatalf("check all %+v, %v", report, err)
+	}
+	report, err = e.svc.Check(ctx, []int64{w.ID}, CheckOptions{})
+	if err != nil || len(report.Results) != 1 || report.Results[0].Status != storage.StatusSkipped ||
+		report.Results[0].Error != "provider disabled" || report.Errors != 0 {
+		t.Fatalf("check it %+v, %v", report, err)
+	}
+	if got, _ := e.svc.Get(ctx, w.ID); got.Failures != 0 || len(e.notifier.errs) != 0 {
+		t.Errorf("failures %d, notified %v", got.Failures, e.notifier.errs)
+	}
+}
+
 // TestCheckAndDownload: a check and a download of a provider share its lock: a check
 // skips a provider a download has, its own downloads don't wait for the lock it holds.
 func TestCheckAndDownload(t *testing.T) {

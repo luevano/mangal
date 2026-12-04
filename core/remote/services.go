@@ -212,9 +212,11 @@ func (p remoteProviders) List(ctx context.Context) ([]libmangal.ProviderInfo, er
 	if err != nil {
 		return nil, err
 	}
-	out := make([]libmangal.ProviderInfo, len(list))
-	for i, info := range list {
-		out[i] = providerOf(info)
+	var out []libmangal.ProviderInfo
+	for _, info := range list {
+		if !info.Disabled {
+			out = append(out, providerOf(info))
+		}
 	}
 	return out, nil
 }
@@ -246,7 +248,7 @@ func configOf(e apiv1.ConfigEntry) core.ConfigEntry {
 	out := core.ConfigEntry{Key: e.Key, Value: e.Value, Default: e.Default, Description: e.Description, Secret: e.Secret,
 		Values: deref(e.Values), Env: deref(e.Env), Stored: string(e.Stored), Provider: deref(e.Provider),
 		Source: config.Source{Kind: string(e.Source.Kind), Name: deref(e.Source.Name)}, Applies: string(e.Applies),
-		Restart: deref(e.Restart), Risky: deref(e.Risky), Side: config.Side(e.Key)}
+		Restart: deref(e.Restart), Risky: deref(e.Risky), Side: config.Side(e.Key), ProviderIDs: deref(e.ProviderIds)}
 	if e.Kind != nil {
 		out.Kind = string(*e.Kind)
 	}
@@ -356,7 +358,7 @@ func (remoteConfig) Import(context.Context, []config.ImportChange) (int64, error
 
 func (p remoteProviders) Loaders(ctx context.Context) ([]libmangal.ProviderLoader, []error, error) {
 	loaders, err := p.c.Loaders(ctx)
-	return loaders, nil, err
+	return enabled(loaders), nil, err
 }
 
 // Hold is this process' client of the server's provider: it browses through the server.
@@ -375,4 +377,8 @@ func (p remoteProviders) Hold(ctx context.Context, id string) (*libmangal.Client
 
 func (p remoteProviders) SetMirror(ctx context.Context, id, mirror string) error {
 	return p.c.SetMirror(ctx, id, mirror)
+}
+
+func (p remoteProviders) SetDisabled(ctx context.Context, id string, disabled bool) error {
+	return p.c.SetDisabled(ctx, id, disabled)
 }

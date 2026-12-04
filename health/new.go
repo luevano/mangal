@@ -158,6 +158,10 @@ func listChapters(ctx context.Context, provider string, mangas []ProviderManga, 
 // accounts cache (no request).
 func probeProvider(ctx context.Context, loaders []libmangal.ProviderLoader, provider string, m ProviderManga) Probe {
 	var p Probe
+	if config.ProviderDisabled(provider) {
+		p.Skipped = "disabled (providers.disabled)"
+		return p
+	}
 	if !config.Jobs.Health.Providers.Fresh().Unattended(loaders, provider) {
 		p.Skipped = "turned off in jobs.health.providers"
 		return p
@@ -216,6 +220,9 @@ func probeProvider(ctx context.Context, loaders []libmangal.ProviderLoader, prov
 // client (its throttle applies), one at a time with a pause between them (jobs.delay_min
 // to jobs.delay_max), their cached answers dropped first as A2's.
 func lookupMangas(ctx context.Context, loaders []libmangal.ProviderLoader, provider string, ids []string, done func(int, bool, error)) error {
+	if config.ProviderDisabled(provider) {
+		return errors.New("not asked: disabled (providers.disabled)")
+	}
 	if !config.Jobs.Sources.Providers.Fresh().Unattended(loaders, provider) {
 		return errors.New("not asked: turned off in jobs.sources.providers")
 	}

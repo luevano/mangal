@@ -196,6 +196,8 @@ func (l *localLibrary) LookupSourceURLs(ctx context.Context, opts SourceURLsOpti
 		skip := ""
 		if _, _, ok := libmangal.FindLoader(loaders, p); !ok {
 			skip = "not installed"
+		} else if config.ProviderDisabled(p) {
+			skip = "disabled (providers.disabled)"
 		} else if !settings.Unattended(loaders, p) {
 			skip = "turned off in jobs.urls.providers"
 		}

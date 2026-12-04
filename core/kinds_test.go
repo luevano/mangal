@@ -121,6 +121,16 @@ func TestJobKinds(t *testing.T) {
 		t.Errorf("urls providers %+v", urls.Providers)
 	}
 
+	// a disabled provider's sources and watches aren't missing
+	setConfig(t, config.Providers.Disabled.Key, "mango-mangapill, mango-mangadex")
+	if urls, _ := kinds.Get(ctx, jobs.KindSourceURLs); *urls.Missing != 0 {
+		t.Errorf("urls missing %d with their providers disabled", *urls.Missing)
+	}
+	if _, err := kinds.Run(ctx, jobs.KindCheck, false); !errors.Is(err, ErrNothingToDo) {
+		t.Errorf("check of a disabled provider's due watch: %v", err)
+	}
+	config.Set(config.Providers.Disabled.Key, "")
+
 	// a provider's own interval (the file's table replaces the defaults: MangaPlus stays listed)
 	setConfig(t, config.Jobs.URLs.Providers.Key, map[string]any{"mango-mangadex": "24h", "mango-mangaplus": "off"})
 	if urls, _ = kinds.Get(ctx, jobs.KindSourceURLs); !urls.Next.Equal(started.Add(24 * time.Hour)) {

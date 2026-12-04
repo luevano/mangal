@@ -514,7 +514,7 @@ func (k *localKinds) sources(kind jobs.Kind, all bool, settings config.ProviderS
 			return
 		}
 		l, _, ok := libmangal.FindLoader(loaders, s.Provider)
-		if !ok || !settings.Unattended(loaders, l.Info().ID) {
+		if !ok || !settings.Unattended(loaders, l.Info().ID) || config.ProviderDisabled(l.Info().ID) {
 			return
 		}
 		out = append(out, source{manga: m.ID, title: cmp.Or(s.Title, m.Title), provider: l.Info().ID, mangaID: s.MangaID})
@@ -755,7 +755,7 @@ func (k *localKinds) checkSpec(ctx context.Context, all bool) (jobs.Spec, error)
 	var ids []int64
 	var providers []string
 	for _, w := range list {
-		if !w.Enabled || !settings.On(w.Provider) || !all && (!w.Scheduled() || w.NextCheck.After(now)) {
+		if !w.Enabled || !settings.On(w.Provider) || config.ProviderDisabled(w.Provider) || !all && (!w.Scheduled() || w.NextCheck.After(now)) {
 			continue
 		}
 		ids = append(ids, w.ID)

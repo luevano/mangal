@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/luevano/mangal/v5/log"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -217,12 +218,13 @@ func (a *API) runKinds(ctx context.Context) {
 }
 
 // checkGate is whether the scheduler checks the watches now (jobs.check.enabled, not
-// paused) and which providers' (jobs.check.providers).
+// paused) and which providers' (jobs.check.providers, not in providers.disabled).
 func (a *API) checkGate() (bool, func(string) bool) {
 	if !config.Jobs.Check.Enabled.Fresh() || a.kindPaused(jobs.KindCheck) {
 		return false, nil
 	}
-	return true, config.Jobs.Check.Providers.Fresh().On
+	settings, disabled := config.Jobs.Check.Providers.Fresh(), config.Providers.Disabled.Fresh()
+	return true, func(p string) bool { return settings.On(p) && !slices.Contains(disabled, p) }
 }
 
 // kindPaused is true when the kind's scheduling is paused.

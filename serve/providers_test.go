@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
@@ -11,6 +12,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -86,6 +88,88 @@ func TestV1ProviderMirror(t *testing.T) {
 	}
 }
 
+// TestV1ProviderDisabled: a disabled provider is listed as such, its endpoints answer 409
+// provider_disabled at once; the config's PUT does the same, an id not installed is dropped.
+func TestV1ProviderDisabled(t *testing.T) {
+	s := newTestServer(t, "")
+	s.api.Core = func(m watch.Manager) (*core.Core, error) {
+		return core.New(context.Background(), core.Env{
+			Storage: storage.Storage{Data: s.src.library.DB},
+			Loaders: func() ([]libmangal.ProviderLoader, error) { return []libmangal.ProviderLoader{mirrorLoader{}}, nil },
+			Watches: func(context.Context) (watch.Manager, error) { return m, nil },
+		})
+	}
+	reset := func() {
+		config.Reset()
+		settings, err := cache.Settings()
+		if err == nil {
+			err = config.UseStore(settings)
+		}
+		if err == nil {
+			err = config.Providers.Disabled.Write(nil)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	reset()
+	t.Cleanup(reset)
+
+	listed := func() bool {
+		t.Helper()
+		var list []apiv1.Provider
+		if code := s.call(t, "GET", "/api/v1/providers", "", &list); code != http.StatusOK || len(list) != 1 {
+			t.Fatalf("list %d %+v", code, list)
+		}
+		return list[0].Disabled
+	}
+	refused := func() bool {
+		t.Helper()
+		var raw json.RawMessage
+		code := s.call(t, "GET", "/api/v1/providers/mirrored/search?q=x", "", &raw)
+		var e ErrorResponse
+		if code == http.StatusConflict && (json.Unmarshal(raw, &e) != nil || e.Code != CodeProviderDisabled || e.Error != "Mirrored is disabled (providers.disabled)") {
+			t.Errorf("refused %+v", e)
+		}
+		return code == http.StatusConflict
+	}
+
+	var p apiv1.Provider
+	if code := s.call(t, "PUT", "/api/v1/providers/mirrored/disabled", `{"disabled":true}`, &p); code != http.StatusOK || !p.Disabled {
+		t.Fatalf("disable %d %+v", code, p)
+	}
+	if !listed() || !refused() || !config.ProviderDisabled("mirrored") {
+		t.Errorf("not disabled")
+	}
+	if code := s.call(t, "PUT", "/api/v1/providers/mirrored/disabled", `{"disabled":false}`, &p); code != http.StatusOK || p.Disabled {
+		t.Fatalf("enable %d %+v", code, p)
+	}
+	if listed() || refused() {
+		t.Errorf("still disabled")
+	}
+
+	// the config's PUT takes a JSON array, at once
+	var e apiv1.ConfigEntry
+	if code := s.call(t, "PUT", "/api/v1/config/providers.disabled", `{"value":["mirrored","gone"]}`, &e); code != http.StatusOK ||
+		!deref(e.ProviderIds) || e.Applies != "now" || e.Value != "mirrored, gone" {
+		t.Fatalf("config put %d %+v", code, e)
+	}
+	if !listed() || !refused() {
+		t.Errorf("the config's change isn't used")
+	}
+	if code := s.call(t, "PUT", "/api/v1/providers/gone/disabled", `{"disabled":false}`, nil); code != http.StatusNoContent ||
+		!slices.Equal(config.Providers.Disabled.Get(), []string{"mirrored"}) {
+		t.Errorf("drop %d %v", code, config.Providers.Disabled.Get())
+	}
+	if code := s.call(t, "PUT", "/api/v1/providers/nope/disabled", `{"disabled":true}`, nil); code != http.StatusNotFound {
+		t.Errorf("disable unknown %d", code)
+	}
+	// every change in the key's history (undo)
+	if changes, err := core.NewConfig().History(context.Background(), "providers.disabled", 0); err != nil || len(changes) < 4 {
+		t.Errorf("history %v %+v", err, changes)
+	}
+}
+
 // TestV1ProvidersUpdate: each provider directory's result, the failures said.
 func TestV1ProvidersUpdate(t *testing.T) {
 	s := newTestServer(t, "")
@@ -111,6 +195,7 @@ func TestV1ProviderScopes(t *testing.T) {
 	for _, c := range []struct{ method, path, body string }{
 		{"POST", "/api/v1/providers/update", ""},
 		{"PUT", "/api/v1/providers/x/mirror", `{"mirror":""}`},
+		{"PUT", "/api/v1/providers/x/disabled", `{"disabled":true}`},
 	} {
 		if code := s.call(t, c.method, c.path, c.body, nil); code != http.StatusForbidden {
 			t.Errorf("%s %s without write: %d", c.method, c.path, code)

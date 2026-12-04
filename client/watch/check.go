@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
+	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
@@ -290,7 +291,7 @@ func (s *Service) toCheck(ctx context.Context, ids []int64) ([]storage.Watch, er
 		}
 		var watches []storage.Watch
 		for _, w := range all {
-			if w.Scheduled() {
+			if w.Scheduled() && !config.ProviderDisabled(w.Provider) {
 				watches = append(watches, w.Watch)
 			}
 		}
@@ -446,6 +447,7 @@ func (s *Service) checkProvider(ctx context.Context, provider string, watches []
 	var src Source
 	var srcErr error
 	missing := !s.installed()(provider)
+	disabled := config.ProviderDisabled(provider)
 	// the check has the provider's lock: its downloads don't wait for it
 	ctx = client.HoldingProvider(ctx, provider)
 	for _, i := range indexes {
@@ -477,7 +479,7 @@ func (s *Service) checkProvider(ctx context.Context, provider string, watches []
 				onEvent(Event{Kind: EventStatus, Watch: w, Status: &st})
 			})
 		}
-		if src == nil && srcErr == nil && !missing {
+		if src == nil && srcErr == nil && !missing && !disabled {
 			src, srcErr = s.Source(status(ctx), provider)
 			if srcErr == nil {
 				defer CloseSource(src)
@@ -496,6 +498,9 @@ func (s *Service) checkProvider(ctx context.Context, provider string, watches []
 		if missing || errors.Is(srcErr, client.ErrProviderNotFound) {
 			// not a failure: the provider was removed, it may come back
 			r = s.skipped(w, "provider not installed")
+		} else if disabled || errors.Is(srcErr, client.ErrProviderDisabled) {
+			// not a failure either: turned off on purpose (providers.disabled)
+			r = s.skipped(w, "provider disabled")
 		} else if srcErr != nil {
 			r = s.failed(w, s.now(), fmt.Errorf("load %s: %w", provider, srcErr))
 		} else {

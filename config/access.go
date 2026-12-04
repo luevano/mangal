@@ -20,13 +20,14 @@ import (
 
 // riskyKeys and riskyPrefixes weaken access when changed or tell what the server is: its own
 // security, the guard that keeps the providers off the LAN and what reaches past it, where
-// mangal keeps its data, downloads and runs providers from, the files' permissions, the log.
-// Over HTTP only an admin sees them; every other key is seen with read, changed by an admin.
+// mangal keeps its data, downloads and runs providers from, which ones it runs, the files'
+// permissions, the log. Over HTTP only an admin sees them; every other key is seen with read,
+// changed by an admin.
 var (
 	riskyPrefixes = []string{"serve.", "auth.", "log.", "remote.", "connection", "script."}
 	riskyKeys     = []string{
 		"providers.allow_private_addresses", "providers.private_allowlist", "providers.headless.flaresolverr_url",
-		"providers.mirrors", "data.path", "cache.path", "providers.path",
+		"providers.mirrors", "providers.disabled", "data.path", "cache.path", "providers.path",
 		"download.path", "download.mode_dir_decimal", "download.mode_file_decimal",
 	}
 )
@@ -94,6 +95,9 @@ func Applies(key string) string {
 	switch {
 	case Startup(key):
 		return "restart"
+	case key == Providers.Disabled.Key:
+		// read at each use (ProviderDisabled)
+		return "now"
 	case hasPrefix(key, reloadPrefixes):
 		return "reload"
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"path"
 	"slices"
 	"strings"
@@ -31,7 +32,7 @@ func (c *Client) Loaders(ctx context.Context) ([]libmangal.ProviderLoader, error
 	}
 	loaders := make([]libmangal.ProviderLoader, len(list))
 	for i, p := range list {
-		loaders[i] = Loader{c: c, info: providerOf(p), preferred: deref(p.Preferred)}
+		loaders[i] = Loader{c: c, info: providerOf(p), preferred: deref(p.Preferred), disabled: p.Disabled}
 	}
 	return loaders, nil
 }
@@ -55,10 +56,35 @@ type Loader struct {
 	c         *Client
 	info      libmangal.ProviderInfo
 	preferred string
+	disabled  bool
 }
 
 // Preferred is the website the server's provider uses first (its providers.mirrors).
 func (l Loader) Preferred() string { return l.preferred }
+
+// Disabled is true when the server's provider is in its providers.disabled.
+func (l Loader) Disabled() bool { return l.disabled }
+
+// enabled are the loaders the server hasn't disabled.
+func enabled(loaders []libmangal.ProviderLoader) []libmangal.ProviderLoader {
+	return slices.DeleteFunc(loaders, func(l libmangal.ProviderLoader) bool {
+		r, ok := l.(Loader)
+		return ok && r.disabled
+	})
+}
+
+// SetDisabled disables the server's provider (false: enables it, an id it hasn't too).
+func (c *Client) SetDisabled(ctx context.Context, provider string, disabled bool) error {
+	r, err := c.API.SetProviderDisabledWithResponse(ctx, provider, apiv1.DisabledRequest{Disabled: disabled})
+	if err != nil {
+		return fmt.Errorf("mangal serve: %w", err)
+	}
+	if r.StatusCode() == http.StatusNoContent {
+		return nil
+	}
+	_, err = answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	return err
+}
 
 // SetMirror makes the server's provider use the mirror first (its website: "").
 func (c *Client) SetMirror(ctx context.Context, provider, mirror string) error {

@@ -99,14 +99,15 @@ func toAPIManga(m mangadata.Manga) apiv1.Manga {
 }
 
 // ListProviders implements apiv1.StrictServerInterface.
-func (a *API) ListProviders(ctx context.Context, _ apiv1.ListProvidersRequestObject) (apiv1.ListProvidersResponseObject, error) {
-	infos, err := core.NewProviders(a.loaders).List(ctx)
+func (a *API) ListProviders(_ context.Context, _ apiv1.ListProvidersRequestObject) (apiv1.ListProvidersResponseObject, error) {
+	// the disabled ones too, core's List leaves them out
+	loaders, err := a.loaders()
 	if err != nil {
 		return nil, err
 	}
 	out := apiv1.ListProviders200JSONResponse{}
-	for _, info := range infos {
-		out = append(out, toAPIProvider(info))
+	for _, l := range loaders {
+		out = append(out, toAPIProvider(l.Info()))
 	}
 	return out, nil
 }
@@ -446,6 +447,9 @@ func toAPIConfig(e core.ConfigEntry) apiv1.ConfigEntry {
 	}
 	if e.Risky {
 		out.Risky = new(true)
+	}
+	if e.ProviderIDs {
+		out.ProviderIds = new(true)
 	}
 	if e.Kind != "" {
 		out.Kind = new(apiv1.ConfigEntryKind(e.Kind))

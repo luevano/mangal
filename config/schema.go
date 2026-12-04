@@ -117,6 +117,7 @@ type configProviders struct {
 	RefreshCooldown *entry[string, string]
 	Headless        configProvidersHeadless
 	Mirrors         *entry[map[string]any, map[string]string]
+	Disabled        *entry[string, []string]
 	Private         configProvidersPrivate
 	Filter          configProvidersFilter
 }

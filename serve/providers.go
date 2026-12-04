@@ -2,8 +2,8 @@ package serve
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"github.com/luevano/mangal/v5/log"
 	"io"
 	"net/http"
 	"slices"
@@ -15,6 +15,8 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/provider/install"
 	"github.com/luevano/mangal/v5/util/cache"
@@ -62,7 +64,7 @@ func (a *API) reloadProviders() ([]string, error) {
 
 // SetProviderMirror implements apiv1.StrictServerInterface: the TUI's mirrors screen.
 func (a *API) SetProviderMirror(_ context.Context, request apiv1.SetProviderMirrorRequestObject) (apiv1.SetProviderMirrorResponseObject, error) {
-	l, err := a.loader(request.Provider)
+	l, err := a.installed(request.Provider)
 	if err != nil {
 		return nil, err
 	}
@@ -88,10 +90,39 @@ func (a *API) SetProviderMirror(_ context.Context, request apiv1.SetProviderMirr
 		return nil, err
 	}
 	log.Info("%s prefers %s (set through the API)", info.Name, cmpOr(mirror, info.Website))
-	if l, err = a.loader(info.ID); err != nil {
+	if l, err = a.installed(info.ID); err != nil {
 		return nil, err
 	}
 	return apiv1.SetProviderMirror200JSONResponse(toAPIProvider(l.Info())), nil
+}
+
+// SetProviderDisabled implements apiv1.StrictServerInterface: `mangal providers disable`
+// and enable, through the config (providers.disabled: its history, undo).
+func (a *API) SetProviderDisabled(ctx context.Context, request apiv1.SetProviderDisabledRequestObject) (apiv1.SetProviderDisabledResponseObject, error) {
+	disabled := deref(request.Body).Disabled
+	providersMu.Lock()
+	defer providersMu.Unlock()
+	if err := core.NewProviders(a.loaders).SetDisabled(ctx, request.Provider, disabled); err != nil {
+		return nil, err
+	}
+	// a disabled provider's client goes (a headless browser with it)
+	if _, err := a.reloadProviders(); err != nil {
+		return nil, err
+	}
+	l, err := a.installed(request.Provider)
+	if errors.Is(err, core.ErrNotFound) {
+		log.Info("%s dropped from providers.disabled (set through the API)", request.Provider)
+		return apiv1.SetProviderDisabled204Response{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	state := "enabled"
+	if disabled {
+		state = "disabled"
+	}
+	log.Info("%s %s (set through the API)", l.Info().Name, state)
+	return apiv1.SetProviderDisabled200JSONResponse(toAPIProvider(l.Info())), nil
 }
 
 func cmpOr(a, b string) string {
@@ -141,7 +172,7 @@ func (a *API) UpdateProviders(ctx context.Context, _ apiv1.UpdateProvidersReques
 }
 
 func toAPIProvider(info libmangal.ProviderInfo) apiv1.Provider {
-	out := apiv1.Provider{Id: info.ID, Name: info.Name, Version: info.Version}
+	out := apiv1.Provider{Id: info.ID, Name: info.Name, Version: info.Version, Disabled: config.ProviderDisabled(info.ID)}
 	if info.Description != "" {
 		out.Description = &info.Description
 	}

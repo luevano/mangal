@@ -55,6 +55,23 @@ var (
 // ErrProviderNotFound is a provider id that isn't installed (nor an old id of one).
 var ErrProviderNotFound = errors.New("provider not installed")
 
+// ErrProviderDisabled is a provider in providers.disabled, matched by a *DisabledError.
+var ErrProviderDisabled = errors.New("provider disabled")
+
+// DisabledError is a provider in providers.disabled.
+type DisabledError struct{ Name string }
+
+func (e *DisabledError) Error() string        { return e.Name + " is disabled (providers.disabled)" }
+func (e *DisabledError) Is(target error) bool { return target == ErrProviderDisabled }
+
+// CheckEnabled is a *DisabledError for a provider in providers.disabled.
+func CheckEnabled(info libmangal.ProviderInfo) error {
+	if config.ProviderDisabled(info.ID) {
+		return &DisabledError{Name: info.Name}
+	}
+	return nil
+}
+
 // Get returns the provider's client if it's already created, nil otherwise.
 func Get(loader libmangal.ProviderLoader) *libmangal.Client {
 	clientsMu.Lock()
@@ -245,6 +262,9 @@ func loaderByID(id string, filters ...providerloader.FilterOption) (libmangal.Pr
 	loader, alias, ok := libmangal.FindLoader(loaders, id)
 	if !ok {
 		return nil, warnings, fmt.Errorf("provider with id %q: %w", id, ErrProviderNotFound)
+	}
+	if err := CheckEnabled(loader.Info()); err != nil {
+		return nil, warnings, err
 	}
 	if alias != nil {
 		info := loader.Info()

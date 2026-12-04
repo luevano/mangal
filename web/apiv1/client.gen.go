@@ -1144,7 +1144,7 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/permissions (the `ListPermissions` operationId).
 	ListPermissions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListProviders The installed providers
+	// ListProviders The installed providers, the disabled ones too (disabled)
 	//
 	// Corresponds with GET /v1/providers (the `ListProviders` operationId).
 	ListProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1165,6 +1165,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/providers/{provider}/chapters (the `ListProviderChapters` operationId).
 	ListProviderChapters(ctx context.Context, provider ProviderPathParam, params *ListProviderChaptersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProviderDisabledWithBody Disable or enable a provider (providers.disabled)
+	//
+	// A disabled provider isn't offered for searching or browsing, the watch checks and jobs skip it, and its endpoints (search, manga, chapters, pages, downloads) answer 409 with the code provider_disabled; what it owns stays. The change is the config key's (its history, undo). An id that isn't installed can be enabled (dropped from the list), not disabled.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/providers/{provider}/disabled (the `SetProviderDisabled` operationId).
+	SetProviderDisabledWithBody(ctx context.Context, provider ProviderPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProviderDisabled Disable or enable a provider (providers.disabled)
+	//
+	// A disabled provider isn't offered for searching or browsing, the watch checks and jobs skip it, and its endpoints (search, manga, chapters, pages, downloads) answer 409 with the code provider_disabled; what it owns stays. The change is the config key's (its history, undo). An id that isn't installed can be enabled (dropped from the list), not disabled.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/providers/{provider}/disabled (the `SetProviderDisabled` operationId).
+	SetProviderDisabled(ctx context.Context, provider ProviderPathParam, body SetProviderDisabledJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// FillProviderMangaWithBody Get a provider's manga's unavailable chapters from another provider (a job)
 	//
@@ -3992,7 +4010,7 @@ func (c *Client) ListPermissions(ctx context.Context, reqEditors ...RequestEdito
 	return c.Client.Do(req)
 }
 
-// ListProviders The installed providers
+// ListProviders The installed providers, the disabled ones too (disabled)
 //
 // Corresponds with GET /v1/providers (the `ListProviders` operationId).
 func (c *Client) ListProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4044,6 +4062,44 @@ func (c *Client) GetProviderInfo(ctx context.Context, provider ProviderPathParam
 // Corresponds with GET /v1/providers/{provider}/chapters (the `ListProviderChapters` operationId).
 func (c *Client) ListProviderChapters(ctx context.Context, provider ProviderPathParam, params *ListProviderChaptersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListProviderChaptersRequest(c.Server, provider, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetProviderDisabledWithBody Disable or enable a provider (providers.disabled)
+//
+// A disabled provider isn't offered for searching or browsing, the watch checks and jobs skip it, and its endpoints (search, manga, chapters, pages, downloads) answer 409 with the code provider_disabled; what it owns stays. The change is the config key's (its history, undo). An id that isn't installed can be enabled (dropped from the list), not disabled.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/providers/{provider}/disabled (the `SetProviderDisabled` operationId).
+func (c *Client) SetProviderDisabledWithBody(ctx context.Context, provider ProviderPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProviderDisabledRequestWithBody(c.Server, provider, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetProviderDisabled Disable or enable a provider (providers.disabled)
+//
+// A disabled provider isn't offered for searching or browsing, the watch checks and jobs skip it, and its endpoints (search, manga, chapters, pages, downloads) answer 409 with the code provider_disabled; what it owns stays. The change is the config key's (its history, undo). An id that isn't installed can be enabled (dropped from the list), not disabled.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/providers/{provider}/disabled (the `SetProviderDisabled` operationId).
+func (c *Client) SetProviderDisabled(ctx context.Context, provider ProviderPathParam, body SetProviderDisabledJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProviderDisabledRequest(c.Server, provider, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10203,6 +10259,53 @@ func NewListProviderChaptersRequest(server string, provider ProviderPathParam, p
 	return req, nil
 }
 
+// NewSetProviderDisabledRequest calls the generic SetProviderDisabled builder with application/json body
+func NewSetProviderDisabledRequest(server string, provider ProviderPathParam, body SetProviderDisabledJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetProviderDisabledRequestWithBody(server, provider, "application/json", bodyReader)
+}
+
+// NewSetProviderDisabledRequestWithBody constructs an http.Request for the SetProviderDisabled method, with any body, and a specified content type
+func NewSetProviderDisabledRequestWithBody(server string, provider ProviderPathParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider", provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/providers/%s/disabled", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewFillProviderMangaRequest calls the generic FillProviderManga builder with application/json body
 func NewFillProviderMangaRequest(server string, provider ProviderPathParam, params *FillProviderMangaParams, body FillProviderMangaJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13250,7 +13353,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/permissions (the `ListPermissions` operationId).
 	ListPermissionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPermissionsResponse, error)
 
-	// ListProvidersWithResponse The installed providers
+	// ListProvidersWithResponse The installed providers, the disabled ones too (disabled)
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13279,6 +13382,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/providers/{provider}/chapters (the `ListProviderChapters` operationId).
 	ListProviderChaptersWithResponse(ctx context.Context, provider ProviderPathParam, params *ListProviderChaptersParams, reqEditors ...RequestEditorFn) (*ListProviderChaptersResponse, error)
+
+	// SetProviderDisabledWithBodyWithResponse Disable or enable a provider (providers.disabled)
+	//
+	// A disabled provider isn't offered for searching or browsing, the watch checks and jobs skip it, and its endpoints (search, manga, chapters, pages, downloads) answer 409 with the code provider_disabled; what it owns stays. The change is the config key's (its history, undo). An id that isn't installed can be enabled (dropped from the list), not disabled.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/providers/{provider}/disabled (the `SetProviderDisabled` operationId).
+	SetProviderDisabledWithBodyWithResponse(ctx context.Context, provider ProviderPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProviderDisabledResponse, error)
+
+	// SetProviderDisabledWithResponse Disable or enable a provider (providers.disabled)
+	//
+	// A disabled provider isn't offered for searching or browsing, the watch checks and jobs skip it, and its endpoints (search, manga, chapters, pages, downloads) answer 409 with the code provider_disabled; what it owns stays. The change is the config key's (its history, undo). An id that isn't installed can be enabled (dropped from the list), not disabled.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/providers/{provider}/disabled (the `SetProviderDisabled` operationId).
+	SetProviderDisabledWithResponse(ctx context.Context, provider ProviderPathParam, body SetProviderDisabledJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProviderDisabledResponse, error)
 
 	// FillProviderMangaWithBodyWithResponse Get a provider's manga's unavailable chapters from another provider (a job)
 	//
@@ -18700,6 +18821,54 @@ func (r ListProviderChaptersResponse) ContentType() string {
 	return ""
 }
 
+type SetProviderDisabledResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Provider
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetProviderDisabledResponse) GetJSON200() *Provider {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetProviderDisabledResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetProviderDisabledResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetProviderDisabledResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetProviderDisabledResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetProviderDisabledResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type FillProviderMangaResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22429,7 +22598,7 @@ func (c *ClientWithResponses) ListPermissionsWithResponse(ctx context.Context, r
 	return ParseListPermissionsResponse(rsp)
 }
 
-// ListProvidersWithResponse The installed providers
+// ListProvidersWithResponse The installed providers, the disabled ones too (disabled)
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22481,6 +22650,36 @@ func (c *ClientWithResponses) ListProviderChaptersWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseListProviderChaptersResponse(rsp)
+}
+
+// SetProviderDisabledWithBodyWithResponse Disable or enable a provider (providers.disabled)
+//
+// A disabled provider isn't offered for searching or browsing, the watch checks and jobs skip it, and its endpoints (search, manga, chapters, pages, downloads) answer 409 with the code provider_disabled; what it owns stays. The change is the config key's (its history, undo). An id that isn't installed can be enabled (dropped from the list), not disabled.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/providers/{provider}/disabled (the `SetProviderDisabled` operationId).
+func (c *ClientWithResponses) SetProviderDisabledWithBodyWithResponse(ctx context.Context, provider ProviderPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProviderDisabledResponse, error) {
+	rsp, err := c.SetProviderDisabledWithBody(ctx, provider, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProviderDisabledResponse(rsp)
+}
+
+// SetProviderDisabledWithResponse Disable or enable a provider (providers.disabled)
+//
+// A disabled provider isn't offered for searching or browsing, the watch checks and jobs skip it, and its endpoints (search, manga, chapters, pages, downloads) answer 409 with the code provider_disabled; what it owns stays. The change is the config key's (its history, undo). An id that isn't installed can be enabled (dropped from the list), not disabled.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/providers/{provider}/disabled (the `SetProviderDisabled` operationId).
+func (c *ClientWithResponses) SetProviderDisabledWithResponse(ctx context.Context, provider ProviderPathParam, body SetProviderDisabledJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProviderDisabledResponse, error) {
+	rsp, err := c.SetProviderDisabled(ctx, provider, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProviderDisabledResponse(rsp)
 }
 
 // FillProviderMangaWithBodyWithResponse Get a provider's manga's unavailable chapters from another provider (a job)
@@ -26662,6 +26861,42 @@ func ParseListProviderChaptersResponse(rsp *http.Response) (*ListProviderChapter
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetProviderDisabledResponse parses an HTTP response from a SetProviderDisabledWithResponse call
+func ParseSetProviderDisabledResponse(rsp *http.Response) (*SetProviderDisabledResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetProviderDisabledResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Provider
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/client"
@@ -12,7 +13,8 @@ import (
 	"github.com/luevano/mangal/v5/util/cache"
 )
 
-// Providers are the installed providers.
+// Providers are the installed providers. List and Loaders leave out the disabled ones
+// (providers.disabled), Info has them.
 type Providers interface {
 	List(ctx context.Context) ([]libmangal.ProviderInfo, error)
 	// Info is the provider with the id (an old id too), a *NotFoundError when there's none.
@@ -26,6 +28,9 @@ type Providers interface {
 	// SetMirror makes the provider prefer the mirror ("" its website) over the one that
 	// last worked.
 	SetMirror(ctx context.Context, id, mirror string) error
+	// SetDisabled adds the provider to providers.disabled (false: removes it, an id that
+	// isn't installed too).
+	SetDisabled(ctx context.Context, id string, disabled bool) error
 }
 
 // NewProviders are the providers of loaders (manager.Loaders when nil), without the rest
@@ -52,7 +57,13 @@ type localProviders struct {
 }
 
 func (p *localProviders) Loaders(context.Context) ([]libmangal.ProviderLoader, []error, error) {
-	return p.load()
+	loaders, problems, err := p.load()
+	return enabled(loaders), problems, err
+}
+
+// enabled are the loaders not in providers.disabled (a new slice).
+func enabled(loaders []libmangal.ProviderLoader) []libmangal.ProviderLoader {
+	return slices.DeleteFunc(slices.Clone(loaders), func(l libmangal.ProviderLoader) bool { return client.CheckEnabled(l.Info()) != nil })
 }
 
 func (p *localProviders) Hold(ctx context.Context, id string) (*libmangal.Client, func(), error) {
@@ -64,6 +75,9 @@ func (p *localProviders) Hold(ctx context.Context, id string) (*libmangal.Client
 		l, _, ok := libmangal.FindLoader(loaders, id)
 		if !ok {
 			return nil, nil, fmt.Errorf("provider with id %q: %w", id, client.ErrProviderNotFound)
+		}
+		if err := client.CheckEnabled(l.Info()); err != nil {
+			return nil, nil, err
 		}
 		return client.Hold(ctx, l)
 	}
@@ -80,11 +94,24 @@ func (p *localProviders) SetMirror(_ context.Context, id, mirror string) error {
 	return cache.DeleteMirror(id)
 }
 
+func (p *localProviders) SetDisabled(ctx context.Context, id string, disabled bool) error {
+	info, err := p.Info(ctx, id)
+	switch {
+	case err == nil:
+		id = info.ID
+	case disabled:
+		return err
+	}
+	_, err = setKey(ctx, config.Providers.Disabled.Key, config.WithProviderDisabled(id, disabled))
+	return err
+}
+
 func (p *localProviders) List(context.Context) ([]libmangal.ProviderInfo, error) {
 	loaders, err := p.loaders()
 	if err != nil {
 		return nil, err
 	}
+	loaders = enabled(loaders)
 	infos := make([]libmangal.ProviderInfo, len(loaders))
 	for i, l := range loaders {
 		infos[i] = l.Info()

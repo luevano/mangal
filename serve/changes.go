@@ -344,8 +344,21 @@ func (a *API) ClearHistory(ctx context.Context, request apiv1.ClearHistoryReques
 	return apiv1.ClearHistory200JSONResponse{ChangeJSONResponse: resp}, nil
 }
 
-// loader is the installed provider with the id (or an old id of it).
+// loader is the installed provider with the id (or an old id of it), a
+// *client.DisabledError for one in providers.disabled.
 func (a *API) loader(id string) (libmangal.ProviderLoader, error) {
+	l, err := a.installed(id)
+	if err != nil {
+		return nil, err
+	}
+	if err := client.CheckEnabled(l.Info()); err != nil {
+		return nil, err
+	}
+	return l, nil
+}
+
+// installed is the installed provider with the id (or an old id of it), disabled or not.
+func (a *API) installed(id string) (libmangal.ProviderLoader, error) {
 	loaders, err := a.loaders()
 	if err != nil {
 		return nil, err

@@ -1494,7 +1494,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The installed providers */
+        /** The installed providers, the disabled ones too (disabled) */
         get: operations["listProviders"];
         put?: never;
         post?: never;
@@ -1537,6 +1537,26 @@ export interface paths {
          * @description Its website or one of its mirrors; empty or the website itself goes back to the default. The mirror that last worked is forgotten and the providers loaded again.
          */
         put: operations["setProviderMirror"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/providers/{provider}/disabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Disable or enable a provider (providers.disabled)
+         * @description A disabled provider isn't offered for searching or browsing, the watch checks and jobs skip it, and its endpoints (search, manga, chapters, pages, downloads) answer 409 with the code provider_disabled; what it owns stays. The change is the config key's (its history, undo). An id that isn't installed can be enabled (dropped from the list), not disabled.
+         */
+        put: operations["setProviderDisabled"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2710,6 +2730,12 @@ export interface components {
             mirrors?: string[];
             /** @description the preferred website (providers.mirrors), the website when none is set */
             preferred?: string;
+            /** @description in providers.disabled, not offered for searching or browsing (setProviderDisabled) */
+            disabled: boolean;
+        };
+        DisabledRequest: {
+            /** @description true disables the provider, false enables it */
+            disabled: boolean;
         };
         MirrorRequest: {
             /** @description the website or one of the mirrors, empty for the default */
@@ -2781,7 +2807,7 @@ export interface components {
         };
         ErrorResponse: {
             error: string;
-            /** @description invalid, unauthorized, forbidden, not_found, exists, busy, plan_changed, refused, confirm_required, nothing_to_do, unprocessable, rate_limited, unavailable, run_not_found, run_unfinished */
+            /** @description invalid, unauthorized, forbidden, not_found, exists, busy, plan_changed, refused, confirm_required, nothing_to_do, unprocessable, rate_limited, unavailable, run_not_found, run_unfinished, provider_disabled */
             code?: string;
             reasons?: string[];
             plan?: components["schemas"]["Plan"];
@@ -3824,6 +3850,8 @@ export interface components {
             kind?: "string" | "bool" | "int" | "map" | "list";
             /** @description an enum's accepted values */
             values?: string[];
+            /** @description a list of provider ids, comma separated (providers.disabled) */
+            provider_ids?: boolean;
             /**
              * @description client: each machine keeps its own (the TUI's look, the serve it uses), a frontend on a server shows its own; both: every mangal process has its own (log, data and cache paths), a frontend on a server shows its own and the server's; server: what the server runs with
              * @enum {string}
@@ -6251,6 +6279,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Provider"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setProviderDisabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description a provider id */
+                provider: components["parameters"]["ProviderPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisabledRequest"];
+            };
+        };
+        responses: {
+            /** @description the provider, none for an id that isn't installed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Provider"];
+                };
+            };
+            /** @description an id that isn't installed, dropped from providers.disabled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

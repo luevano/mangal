@@ -87,6 +87,8 @@ type ConfigEntry struct {
 	// Side is "client" for a key each machine keeps (a frontend on a server uses its own),
 	// else "server".
 	Side string `json:"side"`
+	// ProviderIDs is true for a list of provider ids (comma separated), e.g. providers.disabled.
+	ProviderIDs bool `json:"provider_ids,omitempty"`
 }
 
 // WithWho says who changes the config (in the settings' history) or the library (the
@@ -130,7 +132,8 @@ func configEntry(key string) (ConfigEntry, error) {
 	e := ConfigEntry{Key: key, Value: config.Masked(key, value), Default: config.Masked(key, def), Description: description,
 		Kind: configKinds[config.KindOf(key)], Secret: config.IsSecret(key), Values: config.Values(key),
 		Stored: string(config.StoredIn(key)), Source: config.SourceOf(key), Provider: config.ProviderOf(key),
-		Applies: config.Applies(key), Restart: slices.Contains(config.RestartNeeded(), key), Risky: config.IsRisky(key), Side: config.Side(key)}
+		Applies: config.Applies(key), Restart: slices.Contains(config.RestartNeeded(), key), Risky: config.IsRisky(key), Side: config.Side(key),
+		ProviderIDs: config.ProviderIDs(key)}
 	if name, set := config.EnvVar(key); set {
 		e.Env = name
 	}

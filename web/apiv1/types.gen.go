@@ -768,6 +768,9 @@ type ConfigEntry struct {
 	// Provider the provider of a provider's setting (providers.<id>.<key>)
 	Provider *string `json:"provider,omitempty"`
 
+	// ProviderIds a list of provider ids, comma separated (providers.disabled)
+	ProviderIds *bool `json:"provider_ids,omitempty"`
+
 	// Restart the stored value changed since the server started, it uses the old one until it restarts
 	Restart *bool `json:"restart,omitempty"`
 
@@ -846,6 +849,12 @@ type DeviceLogin struct {
 	Device   string `json:"device"`
 	Name     string `json:"name"`
 	Password string `json:"password"`
+}
+
+// DisabledRequest defines model for DisabledRequest.
+type DisabledRequest struct {
+	// Disabled true disables the provider, false enables it
+	Disabled bool `json:"disabled"`
 }
 
 // DismissPickRequest defines model for DismissPickRequest.
@@ -960,7 +969,7 @@ type Duplicate struct {
 
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
-	// Code invalid, unauthorized, forbidden, not_found, exists, busy, plan_changed, refused, confirm_required, nothing_to_do, unprocessable, rate_limited, unavailable, run_not_found, run_unfinished
+	// Code invalid, unauthorized, forbidden, not_found, exists, busy, plan_changed, refused, confirm_required, nothing_to_do, unprocessable, rate_limited, unavailable, run_not_found, run_unfinished, provider_disabled
 	Code *string `json:"code,omitempty"`
 
 	// Confirm what `confirm` has to say (confirm_required)
@@ -1793,6 +1802,9 @@ type Plan = core.Plan
 // Provider defines model for Provider.
 type Provider struct {
 	Description *string `json:"description,omitempty"`
+
+	// Disabled in providers.disabled, not offered for searching or browsing (setProviderDisabled)
+	Disabled bool `json:"disabled"`
 
 	// Icon the url of the site's icon, none for the website's /favicon.ico (getProviderIcon serves it)
 	Icon *string `json:"icon,omitempty"`
@@ -2941,6 +2953,9 @@ type MarkNotificationsJSONRequestBody = NotificationsMarkRequest
 
 // UndoOpJSONRequestBody defines body for UndoOp for application/json ContentType.
 type UndoOpJSONRequestBody = ApplyFields
+
+// SetProviderDisabledJSONRequestBody defines body for SetProviderDisabled for application/json ContentType.
+type SetProviderDisabledJSONRequestBody = DisabledRequest
 
 // FillProviderMangaJSONRequestBody defines body for FillProviderManga for application/json ContentType.
 type FillProviderMangaJSONRequestBody = FillRequest

@@ -16,6 +16,7 @@ import (
 	"github.com/labstack/echo/v5/middleware"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/netutil"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -42,6 +43,8 @@ const (
 	CodeUnavailable     = "unavailable"
 	CodeUnsupportedType = "unsupported_media_type"
 	CodeInternal        = "internal"
+	// CodeProviderDisabled is a provider in providers.disabled (409).
+	CodeProviderDisabled = "provider_disabled"
 )
 
 // apiError is an error with its status and code, and what else the answer has.
@@ -385,6 +388,9 @@ func errorBody(err error) (int, ErrorResponse) {
 		return http.StatusConflict, body
 	case errors.Is(err, core.ErrBusy):
 		body.Code = watch.CodeBusy
+		return http.StatusConflict, body
+	case errors.Is(err, client.ErrProviderDisabled):
+		body.Code = CodeProviderDisabled
 		return http.StatusConflict, body
 	case errors.As(err, &notFixable):
 		body.Code = CodeUnprocessable

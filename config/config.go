@@ -250,6 +250,22 @@ func listEntry(key, description string) *entry[string, []string] {
 		},
 		Marshal:  func(list []string) (string, error) { return strings.Join(list, ", "), nil },
 		Validate: func([]string) error { return nil },
+		// a JSON array too (the API's PUT)
+		Coerce: func(a any) (string, error) {
+			items, ok := a.([]any)
+			if !ok {
+				return coerce[string](a)
+			}
+			list := make([]string, len(items))
+			for i, item := range items {
+				s, ok := item.(string)
+				if !ok {
+					return "", fmt.Errorf("%v (%T) isn't a string", item, item)
+				}
+				list[i] = s
+			}
+			return strings.Join(list, ", "), nil
+		},
 	})
 }
 
@@ -491,6 +507,8 @@ var Providers = configProviders{
 			return nil
 		},
 	}),
+	Disabled: listEntry("providers.disabled",
+		"Provider ids mangal doesn't use, comma separated: they aren't offered for searching or browsing, watch checks and jobs skip them; what they own stays (see mangal providers disable)."),
 	Private: configProvidersPrivate{
 		Allow: boolEntry("providers.allow_private_addresses", false,
 			"Let the providers (and the web UI's image proxy) reach loopback, LAN and other non-public addresses. Off, a site's urls and redirects can't make mangal reach the host or the network it's on (the router, FlareSolverr); providers.mirrors, the environment's proxies and FlareSolverr itself are always reached. Headless browsers (rod) aren't covered."),
