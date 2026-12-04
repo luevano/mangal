@@ -46,6 +46,8 @@ const searchKey = 'mangal.search.providers'
 const picks = useSearchPicks()
 const q = ref('')
 const ids = () => (data.value ?? []).map((p) => p.id)
+// one provider's search, from its card
+const queries = ref<Record<string, string>>({})
 </script>
 
 <template>
@@ -82,6 +84,7 @@ const ids = () => (data.value ?? []).map((p) => p.id)
               <option v-for="site in sites(p)" :key="site" :value="site">{{ site }}{{ site === p.website ? ' (website)' : '' }}</option>
             </select>
           </div>
+          <SearchBar v-model="queries[p.id]" small :placeholder="`search ${p.name}`" :data-test="`search-${p.id}`" @submit="(s) => router.push({ name: 'search', params: { provider: p.id }, query: { q: s } })" />
         </div>
       </div>
     </div>

@@ -9,6 +9,7 @@ import { richText } from '@/composables/richText'
 import SiteIcon from '@/components/SiteIcon.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import { useStatus } from '@/stores/status'
+import SettingLink from '@/components/SettingLink.vue'
 
 // MetadataPicker is the TUI's metadata search (bindings s, links): search every source at
 // once (or the given ones), one request each, so each fills in as it answers: the closest
@@ -130,12 +131,12 @@ onScopeDispose(() => abort?.abort())
               <i class="bi bi-slash-circle me-1" /><SiteIcon :source="s.code" /> {{ s.name }} isn't searched:
               <template v-if="needsClient(s)">
                 it needs the server's API client.
-                <RouterLink v-if="st.allows('PUT /v1/accounts/clients/{source}')" class="btn btn-setting ms-1" :to="{ name: 'accounts' }" @click="emit('close')"><i class="bi bi-gear me-1" />Set it up</RouterLink>
+                <SettingLink v-if="st.allows('PUT /v1/accounts/clients/{source}')" class="ms-1" :to="{ name: 'accounts' }" @click="emit('close')">Set it up</SettingLink>
                 <template v-else>Ask an admin to set it up.</template>
               </template>
               <template v-else>
                 it's turned off.
-                <RouterLink v-if="st.allows('PUT /v1/config/{key}')" class="btn btn-setting ms-1" :to="{ name: 'config', query: { q: `metadata.${s.key}.enabled` } }" @click="emit('close')"><i class="bi bi-gear me-1" />Turn it on</RouterLink>
+                <SettingLink v-if="st.allows('PUT /v1/config/{key}')" class="ms-1" :to="{ name: 'config', query: { q: `metadata.${s.key}.enabled` } }" @click="emit('close')">Turn it on</SettingLink>
                 <template v-else>Ask an admin to turn it on.</template>
               </template>
             </p>

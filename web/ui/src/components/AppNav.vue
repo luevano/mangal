@@ -11,11 +11,11 @@ const st = useStatus()
 // the TUI's windows, each with the operation it shows
 const links: { name: string; title: string; icon: string; op?: Operation }[] = [
   { name: 'library', title: 'Library', icon: 'bi-collection' },
+  { name: 'providers', title: 'Providers', icon: 'bi-search' },
   { name: 'watches', title: 'Watches', icon: 'bi-eye' },
   { name: 'health', title: 'Health', icon: 'bi-heart-pulse', op: 'GET /v1/health' },
   { name: 'downloads', title: 'Downloads', icon: 'bi-download' },
   { name: 'jobs', title: 'Jobs', icon: 'bi-list-task' },
-  { name: 'providers', title: 'Providers', icon: 'bi-search' },
   { name: 'history', title: 'History', icon: 'bi-clock-history' },
   { name: 'notifications', title: 'Notifications', icon: 'bi-bell', op: 'GET /v1/notifications' },
   { name: 'logs', title: 'Logs', icon: 'bi-journal-text', op: 'GET /v1/logs' },
