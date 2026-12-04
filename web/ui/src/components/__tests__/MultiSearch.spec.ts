@@ -39,9 +39,10 @@ describe('MultiSearch', () => {
     const sections = () => w.findAll('[data-test=multi-section]')
     expect(sections()[0]!.find('[aria-label=Searching]').exists()).toBe(true)
     expect(sections()[0]!.findAll('[data-test=multi-placeholder]').length).toBe(4)
-    expect(sections()[1]!.find('[data-test=multi-error]').exists()).toBe(true)
-    expect(sections()[2]!.text()).toContain('Frieren')
-    await sections()[2]!.find('[data-test=multi-result]').trigger('click')
+    // a failed one last
+    expect(sections()[2]!.find('[data-test=multi-error]').exists()).toBe(true)
+    expect(sections()[1]!.text()).toContain('Frieren')
+    await sections()[1]!.find('[data-test=multi-result]').trigger('click')
     expect(w.emitted('pick')?.[0]).toEqual(['c', { id: 'c1', title: 'Frieren' }])
 
     slow(Response.json([{ id: 'a1', title: 'Frieren A' }]))

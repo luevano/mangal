@@ -51,7 +51,7 @@ const queries = ref<Record<string, string>>({})
 </script>
 
 <template>
-  <SearchBar v-model="q" placeholder="search the providers switched on" @submit="(s) => router.push({ name: 'multi-search', query: { q: s } })">
+  <SearchBar v-model="q" narrow placeholder="search the providers switched on" @submit="(s) => router.push({ name: 'multi-search', query: { q: s } })">
     <ProviderFilter :storage-key="searchKey" />
     <span class="me-auto" />
     <button v-if="st.allows('POST /v1/providers/update')" class="btn btn-sm btn-outline-primary" :disabled="action.busy.value" title="git pull of each installed provider (installing one is mangal providers add)" data-test="update-providers" @click="updateAll">

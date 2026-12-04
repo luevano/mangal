@@ -52,7 +52,7 @@ function open(id: string, p = provider.value) {
   />
   <template v-else>
     <SearchBar v-model="input" @submit="(s) => router.replace({ query: { q: s } })">
-      <button class="btn btn-sm btn-outline-secondary" type="button" :disabled="!input.trim()" title="open the manga with this id" data-test="open-id" @click="open(input.trim())">By id</button>
+      <button class="btn btn-outline-secondary" type="button" :disabled="!input.trim()" title="open the manga with this id" data-test="open-id" @click="open(input.trim())">By id</button>
     </SearchBar>
     <LoadState :loading="loading" :error="error" :empty="!loading && q !== '' && data && !data.length" empty-text="Nothing found." />
     <div v-if="data?.length" class="row">
@@ -61,8 +61,7 @@ function open(id: string, p = provider.value) {
           <img v-if="m.cover && !broken.has(m.id)" :src="imageURL(m.cover, m.url)" class="card-img-top cover-card" loading="lazy" alt="" @error="broken.add(m.id)" />
           <div v-else class="card-img-top cover-card d-flex align-items-center justify-content-center text-secondary"><i class="bi bi-image fs-2" /></div>
           <div class="card-body p-2">
-            <div class="small fw-semibold clamp-2" :title="m.title">{{ m.title }}</div>
-            <div class="small text-secondary text-truncate">{{ m.id }}</div>
+            <div class="small fw-semibold clamp-2" :title="`${m.title} (${m.id})`">{{ m.title }}</div>
           </div>
         </div>
       </div>

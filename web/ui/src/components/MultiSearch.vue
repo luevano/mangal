@@ -34,6 +34,10 @@ onMounted(async () => {
   else if (input.value.trim()) submit(input.value.trim())
 })
 
+// in the providers' order, those that found nothing after, those that failed last
+const rank = (r: (typeof results.value)[number]) => (r.error ? 2 : !r.loading && !r.mangas.length ? 1 : 0)
+const ordered = computed(() => [...results.value].sort((a, b) => rank(a) - rank(b)))
+
 // one row while it fits (8 cards), then two rows, the rest further right
 const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
 
@@ -45,11 +49,11 @@ function submit(q: string) {
 </script>
 
 <template>
-  <SearchBar v-model="input" :disabled="!asked.length" @submit="submit">
+  <SearchBar v-model="input" narrow :disabled="!asked.length" @submit="submit">
     <ProviderFilter v-if="!only" :storage-key="storageKey" :ids="listed.map((p) => p.id)" />
   </SearchBar>
   <div v-if="loadError" class="alert alert-danger">{{ loadError }}</div>
-  <section v-for="r in results" :key="r.provider.id" class="card mb-3" data-test="multi-section">
+  <section v-for="r in ordered" :key="r.provider.id" class="card mb-3" data-test="multi-section">
     <div class="card-header d-flex align-items-center gap-2 py-1">
       <SiteIcon :provider="r.provider.id" />
       <span class="fw-semibold">{{ r.provider.name }}</span>
@@ -72,8 +76,7 @@ function submit(q: string) {
         <img v-if="m.cover && !broken.has(r.provider.id + m.id)" :src="imageURL(m.cover, m.url)" class="card-img-top cover-card" loading="lazy" alt="" @error="broken.add(r.provider.id + m.id)" />
         <div v-else class="card-img-top cover-card d-flex align-items-center justify-content-center text-secondary"><i class="bi bi-image fs-2" /></div>
         <div class="card-body p-2">
-          <div class="small fw-semibold clamp-2" :title="m.title">{{ m.title }}</div>
-          <div class="small text-secondary text-truncate">{{ m.id }}</div>
+          <div class="small fw-semibold clamp-2" :title="`${m.title} (${m.id})`">{{ m.title }}</div>
         </div>
       </div>
     </div>
