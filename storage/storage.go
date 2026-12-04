@@ -298,7 +298,9 @@ func (db *DB) migrate(migrations []Migration, backup bool) error {
 			if err != nil {
 				return fmt.Errorf("back up before migrating: %w", err)
 			}
-			msg += fmt.Sprintf(", the old database is copied to %s (to go back: stop mangal, copy it over %s, run the old mangal)", path, db.Path)
+			if path != "" {
+				msg += fmt.Sprintf(", the old database is copied to %s (to go back: stop mangal, copy it over %s, run the old mangal)", path, db.Path)
+			}
 		}
 		log.Info("%s", msg)
 	}
@@ -342,19 +344,38 @@ func stepName(m Migration) string {
 }
 
 // backup copies the database (VACUUM INTO, secrets included: it's the one to go back to)
-// into backups/ next to it as a snapshot named after its schema, pruned like the others.
+// into backups/ next to it as a snapshot named after its schema, pruned like the others;
+// "" when another process already migrated it.
 func (db *DB) backup(schema int) (string, error) {
+	// the write lock while copying: no process migrates before the copy is made
+	tx, err := db.Begin()
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var version int
+	if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return "", err
+	}
+	if version != schema {
+		// another process migrated it, after its own copy
+		return "", nil
+	}
 	dir := filepath.Join(filepath.Dir(db.Path), "backups")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	path := filepath.Join(dir, fmt.Sprintf("%s%s-schema%d.sqlite", SnapshotPrefix, time.Now().UTC().Format("20060102-150405"), schema))
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	path, err := newSnapshotFile(dir, fmt.Sprintf("schema%d", schema))
 	if err != nil {
 		return "", err
 	}
-	_ = f.Close()
-	if _, err := db.Exec(`VACUUM INTO ?`, path); err != nil {
+	// the transaction holds db's only connection: the copy reads on another one
+	src, err := sql.Open("sqlite", "file:"+escapeURIPath(db.Path)+"?_pragma=busy_timeout(10000)")
+	if err == nil {
+		_, err = src.Exec(`VACUUM INTO ?`, path)
+		_ = src.Close()
+	}
+	if err != nil {
 		_ = os.Remove(path)
 		return "", err
 	}

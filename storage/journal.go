@@ -603,23 +603,10 @@ func (db *DB) Snapshot(dir, name string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", fmt.Errorf("snapshot: %w", err)
 	}
-	// UTC: local names would sort wrong over a DST change
-	base := filepath.Join(dir, SnapshotPrefix+time.Now().UTC().Format("20060102-150405")+"-"+name)
-	path := base + ".sqlite"
-	// VACUUM INTO needs a missing or empty file: created empty first, with the mode
-	var f *os.File
-	var err error
-	for i := 2; ; i++ {
-		f, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if !errors.Is(err, fs.ErrExist) {
-			break
-		}
-		path = fmt.Sprintf("%s-%d.sqlite", base, i)
-	}
+	path, err := newSnapshotFile(dir, name)
 	if err != nil {
 		return "", fmt.Errorf("snapshot: %w", err)
 	}
-	_ = f.Close()
 	if _, err := db.Exec(`VACUUM INTO ?`, path); err != nil {
 		_ = os.Remove(path)
 		return "", fmt.Errorf("snapshot %s: %w", path, err)
@@ -629,6 +616,25 @@ func (db *DB) Snapshot(dir, name string) (string, error) {
 		return "", fmt.Errorf("snapshot %s: %w", path, err)
 	}
 	return path, nil
+}
+
+// newSnapshotFile creates dir/mangal-<YYYYMMDD-HHMMSS>-<name>.sqlite (UTC) empty, only
+// readable by the user, numbered when one was made in the same second: VACUUM INTO needs
+// a missing or empty file.
+func newSnapshotFile(dir, name string) (string, error) {
+	// UTC: local names would sort wrong over a DST change
+	base := filepath.Join(dir, SnapshotPrefix+time.Now().UTC().Format("20060102-150405")+"-"+name)
+	path := base + ".sqlite"
+	for i := 2; ; i++ {
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if err == nil {
+			return path, f.Close()
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+		path = fmt.Sprintf("%s-%d.sqlite", base, i)
+	}
 }
 
 // secretTables are emptied in the snapshots: a restore keeps them (keptTables), an old

@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -155,6 +156,51 @@ func TestConcurrentMigrations(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+		}
+	}
+}
+
+// several processes starting on a database to migrate: each copy is of the old schema, made
+// before anyone migrates
+func TestConcurrentMigrateBackups(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FilenameData)
+	migs := []Migration{sqlMigration(`CREATE TABLE a (x)`), sqlMigration(`CREATE TABLE b (x)`)}
+	db, err := open(path, migs[:1], "NORMAL", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	var wg sync.WaitGroup
+	errs := make([]error, 8)
+	for i := range errs {
+		wg.Go(func() {
+			db, err := open(path, migs, "NORMAL", true)
+			if err == nil {
+				err = db.Close()
+			}
+			errs[i] = err
+		})
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	snaps, err := Snapshots(filepath.Join(filepath.Dir(path), "backups"))
+	if err != nil || len(snaps) == 0 {
+		t.Fatalf("backups %v, %v", snaps, err)
+	}
+	for _, snap := range snaps {
+		db, err := sql.Open("sqlite", snap)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var version int
+		err = db.QueryRow("PRAGMA user_version").Scan(&version)
+		db.Close()
+		if err != nil || version != 1 {
+			t.Errorf("%s: schema %d, %v, want the old 1", filepath.Base(snap), version, err)
 		}
 	}
 }
