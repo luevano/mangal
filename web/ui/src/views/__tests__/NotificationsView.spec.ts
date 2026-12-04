@@ -6,6 +6,9 @@ import { routes } from '@/router'
 import { useStatus } from '@/stores/status'
 import type { Notification } from '@/api/schemas'
 
+// every confirm answered yes
+vi.mock('@/stores/confirm', () => ({ useConfirm: () => ({ ask: async () => true }) }))
+
 const list: Notification[] = [
   { id: 2, at: '2026-12-02T10:00:00Z', level: 'error', category: 'download', audience: 'yours', text: 'Berserk: not found', read: false },
   { id: 1, at: '2026-12-01T10:00:00Z', level: 'success', category: 'watch', audience: 'everyone', text: 'Berserk: 2 new chapters', read: true },
@@ -29,7 +32,6 @@ async function render() {
       }
     }
   )
-  vi.stubGlobal('confirm', () => true)
   vi.resetModules()
   const { default: NotificationsView } = await import('../NotificationsView.vue')
   const pinia = createPinia()

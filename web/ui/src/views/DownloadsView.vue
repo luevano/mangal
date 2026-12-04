@@ -15,6 +15,7 @@ import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useJobs, activeStatuses, finishedStatuses } from '@/stores/jobs'
 import ProviderName from '@/components/ProviderName.vue'
+import { useConfirm } from '@/stores/confirm'
 
 crumbs(() => [{ title: 'Downloads' }])
 const jobs = useJobs()
@@ -45,7 +46,8 @@ function retry(j: Job) {
 function remove(j: Job) {
   action.run(() => ok(client.DELETE('/v1/jobs/{id}', { params: { path: { id: j.id } } }))).then(() => jobs.load())
 }
-function clearQueue() {
+async function clearQueue() {
+  if (!(await useConfirm().ask({ title: 'Clear the queue?', body: 'The queued jobs are removed before they run; the running ones go on.', verb: 'Clear the queue', danger: true }))) return
   action.run(() => ok(client.POST('/v1/jobs/clear', { body: {} })), (r) => `${r.count} removed from the queue`).then(() => jobs.load())
 }
 </script>
@@ -54,7 +56,7 @@ function clearQueue() {
   <div class="d-flex align-items-center mb-2">
     <span class="me-auto small text-secondary">{{ jobs.running }} running · {{ jobs.queued }} queued</span>
     <RouterLink class="btn btn-sm btn-outline-secondary me-2" :to="{ name: 'jobs' }" data-test="to-jobs"><i class="bi bi-list-task me-1" />Jobs</RouterLink>
-    <button v-if="st.allows('POST /v1/jobs/clear')" class="btn btn-sm btn-outline-danger" :disabled="!jobs.queued" @click="clearQueue">Clear the queue</button>
+    <button v-if="st.allows('POST /v1/jobs/clear')" class="opens btn btn-sm btn-outline-danger" :disabled="!jobs.queued" @click="clearQueue">Clear the queue</button>
   </div>
   <LoadState :loading="!jobs.loaded" :error="jobs.error" :empty="jobs.loaded && !jobs.list.length" empty-text="No jobs (downloads and scans asked here or through the API show here)." />
   <div v-for="j in pager.items.value" :key="j.id" class="card mb-2" data-test="job">

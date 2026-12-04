@@ -6,6 +6,9 @@ import { routes } from '@/router'
 import { useStatus } from '@/stores/status'
 import type { ConfigChange, ConfigEntry, Me } from '@/api/schemas'
 
+// every confirm answered yes
+vi.mock('@/stores/confirm', () => ({ useConfirm: () => ({ ask: async () => true }) }))
+
 const entries: ConfigEntry[] = [
   {
     key: 'download.skip_if_exists',

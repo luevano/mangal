@@ -10,6 +10,7 @@ import { date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import type { APIClient, TrackerAccount } from '@/api/schemas'
+import { useConfirm } from '@/stores/confirm'
 
 crumbs(() => [{ title: 'Accounts' }])
 const st = useStatus()
@@ -94,7 +95,7 @@ async function finish() {
 }
 
 async function logout(t: TrackerAccount) {
-  if (!confirm(`Log out of ${t.name}? Your reads stop syncing there.`)) return
+  if (!(await useConfirm().ask({ title: `Log out of ${t.name}?`, body: 'Your reads stop syncing there.', verb: 'Log out', danger: true }))) return
   await run(() => ok(client.POST('/v1/me/accounts/{source}/logout', { params: { path: { source: t.source as Source } } })), `Logged out of ${t.name}`)
   mine.load()
 }
@@ -129,7 +130,7 @@ async function noSecret(c: APIClient) {
 }
 
 async function removeClient(c: APIClient) {
-  if (!confirm(`Remove the ${c.name} API client? New logins need one again (the logins made stay).`)) return
+  if (!(await useConfirm().ask({ title: `Remove the ${c.name} API client?`, body: 'New logins need one again (the logins made stay).', verb: 'Remove', danger: true }))) return
   await run(() => ok(client.DELETE('/v1/accounts/clients/{source}', { params: { path: { source: c.source } } })), `Removed the ${c.name} API client`)
   clients.load()
   mine.load()

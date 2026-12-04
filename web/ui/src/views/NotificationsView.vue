@@ -13,6 +13,7 @@ import { date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useNotifications, type NotificationsPick } from '@/stores/notifications'
 import { useStatus } from '@/stores/status'
+import { useConfirm } from '@/stores/confirm'
 
 crumbs(() => [{ title: 'Notifications' }])
 const st = useStatus()
@@ -68,8 +69,8 @@ async function mark(pick: NotificationsPick, read: boolean) {
 async function clear(pick: NotificationsPick) {
   if ((await action.run(() => n.clear(pick))) !== undefined) selected.value = new Set()
 }
-function clearAll() {
-  if (confirm('Clear every notification?')) clear({ all: true })
+async function clearAll() {
+  if (await useConfirm().ask({ title: 'Remove every notification?', verb: 'Remove all', danger: true })) clear({ all: true })
 }
 const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : level)
 </script>
@@ -86,7 +87,7 @@ const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : 
     <span class="me-auto" />
     <input v-model="text" type="search" class="form-control form-control-sm w-auto" placeholder="Filter the text" aria-label="Filter the text" data-test="text-filter" />
     <button class="btn btn-sm btn-outline-primary" :disabled="action.busy.value || !n.unread" data-test="mark-all-read" @click="mark({ all: true }, true)">Mark all read</button>
-    <button class="btn btn-sm btn-outline-danger" :disabled="action.busy.value || !data?.notifications.length" data-test="clear-all" @click="clearAll">Clear all</button>
+    <button class="opens btn btn-sm btn-outline-danger" :disabled="action.busy.value || !data?.notifications.length" data-test="clear-all" @click="clearAll">Remove all</button>
   </div>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.notifications.length" empty-text="No notifications." />
   <table v-if="data?.notifications.length" class="table table-sm" data-test="notifications">

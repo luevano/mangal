@@ -11,6 +11,7 @@ import { ago, date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import type { User, Token } from '@/api/schemas'
+import { useConfirm } from '@/stores/confirm'
 
 crumbs(() => [{ title: 'Users' }])
 const st = useStatus()
@@ -176,7 +177,7 @@ async function submit() {
 
 // beLocal makes mangal on the server's machine (its TUI, CLI) this user
 async function beLocal(u: User) {
-  if (!confirm(`Make mangal on the server's machine ${u.name}? Its TUI and CLI then read, search and sync as ${u.name}.`)) return
+  if (!(await useConfirm().ask({ title: `Make mangal on the server's machine ${u.name}?`, body: `Its TUI and CLI then read, search and sync as ${u.name}.`, verb: `Make it ${u.name}` }))) return
   await run(() => ok(client.PATCH('/v1/users/{name}', { params: { path: { name: u.name } }, body: { local: true } })), `mangal on the server's machine is ${u.name} now`)
   users.load()
 }
@@ -187,13 +188,13 @@ async function endLogins(u: User) {
 }
 
 async function removeUser(u: User) {
-  if (!confirm(`Remove the user ${u.name}?`)) return
+  if (!(await useConfirm().ask({ title: `Remove the user ${u.name}?`, verb: 'Remove', danger: true }))) return
   await run(() => ok(client.DELETE('/v1/users/{name}', { params: { path: { name: u.name } } })), `Removed ${u.name}`)
   users.load()
 }
 
 async function removeToken(t: Token) {
-  if (!confirm(`Remove the API token ${t.name}? Programs using it stop working.`)) return
+  if (!(await useConfirm().ask({ title: `Remove the API token ${t.name}?`, body: 'Programs using it stop working.', verb: 'Remove', danger: true }))) return
   await run(() => ok(client.DELETE('/v1/tokens/{name}', { params: { path: { name: t.name } } })), `Removed the token ${t.name}`)
   tokens.load()
 }

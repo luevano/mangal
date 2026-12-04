@@ -9,6 +9,7 @@ import { useAction } from '@/composables/useAction'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
+import { useConfirm } from '@/stores/confirm'
 
 crumbs(() => [{ title: 'Config' }])
 const st = useStatus()
@@ -138,9 +139,7 @@ const lockout = [
 async function save(e: ConfigEntry, value: unknown) {
   if (
     lockout.includes(e.key) &&
-    !window.confirm(
-      `${e.key} changes how mangal serve is reached once it restarts: this page may not reach it afterwards. Save it?`
-    )
+    !(await useConfirm().ask({ title: `Save ${e.key}?`, body: 'It changes how mangal serve is reached once it restarts: this page may not reach it afterwards.', verb: 'Save', danger: true }))
   )
     return
   const params = { path: { key: e.key } }
@@ -186,6 +185,7 @@ function changed(c?: string | null): string {
 
 const canUndo = computed(() => st.allows('POST /v1/config/history/{id}/undo'))
 async function undo(c: ConfigChange) {
+  if (!(await useConfirm().ask({ title: `Undo change ${c.id} of ${c.key}?`, body: 'The setting goes back to the value it had before; the undo is a change of its own, in this history.', verb: 'Undo' }))) return
   const r = await run(
     () => ok(client.POST('/v1/config/history/{id}/undo', { params: { path: { id: c.id } } })),
     (r) => `${r.key} set back (undo of change ${c.id})`
@@ -359,7 +359,7 @@ async function undo(c: ConfigChange) {
         <td>
           <button
             v-if="canUndo"
-            class="btn btn-outline-secondary btn-sm py-0"
+            class="opens btn btn-outline-secondary btn-sm py-0"
             :disabled="busy"
             @click="undo(c)"
           >
