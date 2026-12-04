@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import type { Provider } from '@/api/schemas'
 
@@ -25,7 +25,12 @@ export const useProviders = defineStore('providers', () => {
   const load = () => loading ?? reload()
   const get = (id: string) => list.value.find((p) => p.id === id)
   const name = (id: string) => get(id)?.name ?? id
+  // a record's provider: installed (listed, disabled or not), disabled (providers.disabled)
+  const isInstalled = (id: string) => !!get(id)
+  const isDisabled = (id: string) => !!get(id)?.disabled
+  // the ones to offer for searching and browsing
+  const enabled = computed(() => list.value.filter((p) => !p.disabled))
 
   load()
-  return { list, error, load, reload, get, name }
+  return { list, enabled, error, load, reload, get, name, isInstalled, isDisabled }
 })
