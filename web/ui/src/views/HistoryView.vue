@@ -15,6 +15,7 @@ import { useStatus } from '@/stores/status'
 import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
+import ProviderName from '@/components/ProviderName.vue'
 
 crumbs(() => [{ title: 'History' }])
 const changes = useChanges()
@@ -66,7 +67,7 @@ function clearAll() {
           <RouterLink v-else :to="{ name: 'provider-manga', params: { provider: r.provider, manga: r.manga_id } }">{{ r.manga_title }}</RouterLink>
         </td>
         <td>{{ num(r.chapter) }} <span class="small text-secondary">{{ r.chapter_title }}</span></td>
-        <td class="d-none d-md-table-cell small" :title="r.provider">{{ providerName(r.provider) }}</td>
+        <td class="d-none d-md-table-cell small"><ProviderName :id="r.provider" /></td>
         <td>{{ r.count }}</td>
         <td class="d-none d-md-table-cell small">{{ date(r.last) }}</td>
         <td class="text-end"><button v-if="st.allows('POST /v1/history/clear')" class="btn btn-sm btn-link text-danger py-0" title="Forget this manga's reads" @click="forget(r)"><i class="bi bi-trash" /></button></td>

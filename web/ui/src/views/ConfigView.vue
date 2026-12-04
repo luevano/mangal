@@ -10,6 +10,8 @@ import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
 import { useConfirm } from '@/stores/confirm'
+import ProviderToggleList from '@/components/ProviderToggleList.vue'
+import { useProviders } from '@/stores/providers'
 
 crumbs(() => [{ title: 'Config' }])
 const st = useStatus()
@@ -250,7 +252,8 @@ async function undo(c: ConfigChange) {
             </button>
           </td>
           <td style="width: 30%">
-            <template v-if="editable(e)">
+            <ProviderToggleList v-if="e.provider_ids" :entry="e" :editable="editable(e)" @change="(ids) => save(e, ids).then(() => useProviders().reload())" />
+            <template v-else-if="editable(e)">
               <input
                 v-if="e.kind === 'bool'"
                 type="checkbox"

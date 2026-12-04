@@ -194,7 +194,7 @@ function remove() {
   <FormModal title="Re-link the watch" :open="relinkOpen" submit-text="Re-link" :disabled="!relink.provider || (!relink.manga_id && !relink.query)" @close="relinkOpen = false" @submit="submitRelink">
     <label class="form-label small mb-0">Provider</label>
     <select v-model="relink.provider" class="form-select form-select-sm mb-2">
-      <option v-for="p in providers.list" :key="p.id" :value="p.id">{{ p.name }}</option>
+      <option v-for="p in providers.enabled" :key="p.id" :value="p.id">{{ p.name }}</option>
     </select>
     <label class="form-label small mb-0">Manga id</label>
     <input v-model.trim="relink.manga_id" class="form-control form-control-sm mb-2" />

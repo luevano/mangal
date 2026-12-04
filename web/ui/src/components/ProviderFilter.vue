@@ -10,7 +10,7 @@ import { useSearchPicks } from '@/stores/searchPicks'
 const props = defineProps<{ storageKey: string; ids?: string[] }>()
 const providers = useProviders()
 const picks = useSearchPicks()
-const among = computed(() => props.ids ?? providers.list.map((p) => p.id))
+const among = computed(() => props.ids ?? providers.enabled.map((p) => p.id))
 const on = computed(() => among.value.filter((id) => picks.isOn(props.storageKey, id)))
 </script>
 

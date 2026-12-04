@@ -307,19 +307,20 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         <DropMenu
           v-for="s in manga.sources"
           :key="s.provider + s.manga_id"
-          :toggle-class="`badge ${s.gone ? 'text-bg-warning' : 'text-bg-secondary'} border-0`"
-          :title="`${providerName(s.provider)}: ${s.title} (${s.manga_id})${s.current ? ', the current source' : ''}`"
+          :toggle-class="`badge ${s.gone ? 'text-bg-warning' : 'text-bg-secondary'} border-0 ${providers.offReason(s.provider) ? 'opacity-50' : ''}`"
+          :title="`${providerName(s.provider)}: ${s.title} (${s.manga_id})${s.current ? ', the current source' : ''}${providers.offReason(s.provider) ? ` (${providers.offReason(s.provider)})` : ''}`"
           data-test="source"
         >
           <template #toggle>
-            <SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}<i v-if="s.current && manga.sources.length > 1" class="bi bi-star-fill" title="current source" />
+            <SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}<small v-if="providers.offReason(s.provider)" class="fst-italic fw-normal ms-1">{{ providers.offReason(s.provider) }}</small><i v-if="s.current && manga.sources.length > 1" class="bi bi-star-fill" title="current source" />
           </template>
           <h6 class="dropdown-header"><span class="user-select-all">{{ s.manga_id }}</span><span v-if="s.moved" class="fw-normal"> · moved {{ date(s.moved) }}</span></h6>
+          <div v-if="providers.offReason(s.provider)" class="dropdown-item-text small text-secondary">{{ providerName(s.provider) }} is {{ providers.offReason(s.provider) }}: nothing is asked of it</div>
           <div v-if="s.gone" class="dropdown-item-text small text-warning">Not on {{ providerName(s.provider) }} any more (found {{ date(s.gone) }})</div>
           <a v-if="s.url && !s.gone" class="dropdown-item" :href="s.url" target="_blank" rel="noopener noreferrer" data-test="source-url"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</a>
-          <button v-else-if="!s.gone" class="dropdown-item" :disabled="!!looking" data-test="source-lookup" @click="openSource(s)"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</button>
+          <button v-else-if="!s.gone && !providers.offReason(s.provider)" class="dropdown-item" :disabled="!!looking" data-test="source-lookup" @click="openSource(s)"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</button>
           <button
-            v-if="(s.url || s.gone) && st.allows('GET /v1/library/mangas/{id}/source-url') && !st.allows('POST /v1/providers/{provider}/manga/refresh')"
+            v-if="(s.url || s.gone) && !providers.offReason(s.provider) && st.allows('GET /v1/library/mangas/{id}/source-url') && !st.allows('POST /v1/providers/{provider}/manga/refresh')"
             class="dropdown-item"
             :disabled="!!looking"
             :title="`Ask ${providerName(s.provider)} for the manga's address again: for a link that's stale or gone`"
@@ -328,9 +329,11 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           >
             <i class="bi bi-arrow-repeat me-2" />Refresh the site link
           </button>
+          <template v-if="!providers.offReason(s.provider)">
           <RefreshDataButton :provider="s.provider" :manga-id="s.manga_id" item @refreshed="relink(s)" />
           <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
           <WatchItem v-if="s.current || watchOf(s)" :provider="s.provider" :manga-id="s.manga_id" :watch="watchOf(s)?.id" :title="s.title" @changed="detail.load()" />
+          </template>
         </DropMenu>
         <WatchBadge
           v-for="w in detail.data.value.watches"
@@ -432,7 +435,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
   <FormModal title="Move to another provider" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
     <label class="form-label small mb-0">Provider</label>
     <select v-model="move.provider" class="form-select form-select-sm mb-2">
-      <option v-for="p in providers.list" :key="p.id" :value="p.id">{{ p.name }}</option>
+      <option v-for="p in providers.enabled" :key="p.id" :value="p.id">{{ p.name }}</option>
     </select>
     <label class="form-label small mb-0">Manga id</label>
     <input v-model.trim="move.manga_id" class="form-control form-control-sm mb-2" placeholder="the provider's manga id" />
@@ -446,7 +449,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     <label class="form-label small mb-0">Provider</label>
     <select v-model="retitle.provider" class="form-select form-select-sm mb-2">
       <option value="">the current source</option>
-      <option v-for="p in providers.list" :key="p.id" :value="p.id">{{ p.name }}</option>
+      <option v-for="p in providers.enabled" :key="p.id" :value="p.id">{{ p.name }}</option>
     </select>
     <label class="form-label small mb-0">Manga id</label>
     <input v-model.trim="retitle.manga_id" class="form-control form-control-sm mb-2" placeholder="the provider's manga id" />

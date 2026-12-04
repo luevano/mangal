@@ -16,6 +16,7 @@ import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useWatches } from '@/stores/watches'
 import { useProviders } from '@/stores/providers'
+import ProviderName from '@/components/ProviderName.vue'
 
 crumbs(() => [{ title: 'Watches' }])
 const router = useRouter()
@@ -114,7 +115,7 @@ function submitAdd() {
           <span v-if="w.provider_missing" class="badge text-bg-danger ms-1">no provider</span>
           <span v-if="w.last_error" class="badge text-bg-danger ms-1" :title="w.last_error">error{{ w.failures ? ` ×${w.failures}` : '' }}</span>
         </td>
-        <td class="d-none d-md-table-cell small" :title="w.provider">{{ providerName(w.provider) }}</td>
+        <td class="d-none d-md-table-cell small"><ProviderName :id="w.provider" /></td>
         <td>{{ num(w.last_downloaded) }}</td>
         <td class="d-none d-lg-table-cell small">{{ ago(w.last_checked) }}</td>
         <td class="d-none d-lg-table-cell small">{{ ago(w.next_check) }}</td>
@@ -142,7 +143,7 @@ function submitAdd() {
   <FormModal title="Add a watch" :open="addOpen" submit-text="Add" :disabled="!add.provider || (!add.query && !add.manga_id)" @close="addOpen = false" @submit="submitAdd">
     <label class="form-label small mb-0">Provider</label>
     <select v-model="add.provider" class="form-select form-select-sm mb-2">
-      <option v-for="p in providers.list" :key="p.id" :value="p.id">{{ p.name }}</option>
+      <option v-for="p in providers.enabled" :key="p.id" :value="p.id">{{ p.name }}</option>
     </select>
     <label class="form-label small mb-0">Search</label>
     <input v-model.trim="add.query" class="form-control form-control-sm mb-2" placeholder="title (exact match)" />

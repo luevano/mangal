@@ -34,11 +34,14 @@ import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
 import RefreshDataButton from '@/components/RefreshDataButton.vue'
+import ProviderDisabled from '@/components/ProviderDisabled.vue'
+import { useProviders } from '@/stores/providers'
 
 const route = useRoute()
 const router = useRouter()
 const provider = computed(() => String(route.params.provider))
 const mangaID = computed(() => String(route.params.manga))
+const providers = useProviders()
 const changes = useChanges()
 const jobs = useJobs()
 const plan = usePlan()
@@ -213,9 +216,10 @@ function unbind(b: Binding) {
 
 <template>
   <div v-if="gone" class="alert alert-warning" data-test="manga-gone">
-    This manga isn't on {{ provider }} anymore (it may have been removed). Its downloaded chapters stay in the library; moving the library manga to another provider gets it a new source.
+    This manga isn't on {{ providerName }} anymore (it may have been removed). Its downloaded chapters stay in the library; moving the library manga to another provider gets it a new source.
     <div class="small text-secondary mt-1">{{ pm.error.value }}</div>
   </div>
+  <ProviderDisabled v-else-if="providers.isDisabled(provider)" :provider="provider" @enabled="(pm.load(), chapters.load())" />
   <LoadState v-else :loading="pm.loading.value && !pm.data.value" :error="pm.error.value" />
   <template v-if="pm.data.value">
     <MangaHeader

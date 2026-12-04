@@ -59,7 +59,7 @@ async function submit() {
       <MultiSearch storage-key="mangal.fill.providers" :query="title" :exclude="provider" :picked="`${form.from}/${form.from_manga_id}`" @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })" />
       <label class="form-label small mb-0">Provider</label>
       <select v-model="form.from" class="form-select form-select-sm mb-2" data-test="fill-from">
-        <option v-for="p in providers.list.filter((p) => p.id !== provider)" :key="p.id" :value="p.id">{{ p.name }}</option>
+        <option v-for="p in providers.enabled.filter((p) => p.id !== provider)" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
       <label class="form-label small mb-0">Manga id</label>
       <input v-model.trim="form.from_manga_id" class="form-control form-control-sm mb-2" placeholder="the provider's manga id" />

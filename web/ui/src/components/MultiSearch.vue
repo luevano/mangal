@@ -24,7 +24,7 @@ const searched = ref('')
 const { results, search } = useMultiSearch()
 // covers that failed to load show the placeholder
 const broken = reactive(new Set<string>())
-const listed = computed(() => providers.list.filter((p) => p.id !== props.exclude && (!props.only || p.id === props.only)))
+const listed = computed(() => providers.enabled.filter((p) => p.id !== props.exclude && (!props.only || p.id === props.only)))
 const asked = computed(() => listed.value.filter((p) => props.only || picks.isOn(props.storageKey, p.id)))
 
 onMounted(async () => {

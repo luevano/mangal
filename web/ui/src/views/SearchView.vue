@@ -11,6 +11,7 @@ import { usePager } from '@/composables/usePager'
 import { useLoad } from '@/composables/useLoad'
 import { crumbs } from '@/stores/crumbs'
 import { useProviders } from '@/stores/providers'
+import ProviderDisabled from '@/components/ProviderDisabled.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -30,7 +31,7 @@ crumbs(
   { 'multi-search': 1 }
 )
 
-const { data, loading, error } = useLoad(
+const { data, loading, error, load } = useLoad(
   () => (q.value && !multi.value ? ok(client.GET('/v1/providers/{provider}/search', { params: { path: { provider: provider.value }, query: { q: q.value } } })) : Promise.resolve([])),
   [provider, q]
 )
@@ -54,7 +55,8 @@ function open(id: string, p = provider.value) {
     <SearchBar v-model="input" @submit="(s) => router.replace({ query: { q: s } })">
       <button class="btn btn-outline-secondary" type="button" :disabled="!input.trim()" title="open the manga with this id" data-test="open-id" @click="open(input.trim())">By id</button>
     </SearchBar>
-    <LoadState :loading="loading" :error="error" :empty="!loading && q !== '' && data && !data.length" empty-text="Nothing found." />
+    <ProviderDisabled v-if="providers.isDisabled(provider)" :provider="provider" @enabled="load()" />
+    <LoadState v-else :loading="loading" :error="error" :empty="!loading && q !== '' && data && !data.length" empty-text="Nothing found." />
     <div v-if="data?.length" class="row">
       <div v-for="m in pager.items.value" :key="m.id" class="col-6 col-md-4 col-lg-3 col-xl-2 mb-3">
         <div class="card h-100 clickable" data-test="search-result" @click="open(m.id)">

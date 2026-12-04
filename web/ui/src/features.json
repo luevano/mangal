@@ -35,10 +35,13 @@
     },
     {
       "name": "disable providers",
+      "web": [
+        "providers",
+        "config"
+      ],
       "api": [
         "setProviderDisabled"
-      ],
-      "not_applicable": "not yet: wired with the config page's provider toggles (MANGA-118)"
+      ]
     },
     {
       "name": "search and browse",

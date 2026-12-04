@@ -171,7 +171,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
         <td class="text-end">{{ m.chapters }}</td>
         <td class="d-none d-md-table-cell"><PublicationBadge :status="m.status" /></td>
         <td class="d-none d-lg-table-cell small">
-          <span v-for="s in m.sources" :key="s.provider + s.manga_id" class="badge me-1" :class="s.current ? 'text-bg-primary' : 'text-bg-dark'" :title="s.provider"><SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}</span>
+          <span v-for="s in m.sources" :key="s.provider + s.manga_id" class="badge me-1" :class="[s.current ? 'text-bg-primary' : 'text-bg-dark', { 'opacity-50': providers.offReason(s.provider) }]" :title="providers.offReason(s.provider) ? `${s.provider}: ${providers.offReason(s.provider)}` : s.provider"><SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}</span>
         </td>
         <td class="d-none d-lg-table-cell"><MetaIDs :ids="m.metadata_ids" /></td>
       </tr>
