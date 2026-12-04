@@ -18,6 +18,7 @@
     "bootstrap": "^5.3.8",
     "bootstrap-icons": "^1.13.2",
     "dompurify": "^3.5.1",
+    "marked": "^18.4.0",
     "openapi-fetch": "^0.17.0",
     "pinia": "^4.1.0",
     "vue": "^3.5.44",

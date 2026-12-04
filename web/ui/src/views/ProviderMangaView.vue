@@ -234,7 +234,7 @@ function unbind(b: Binding) {
       <template #subtitle>{{ pm.data.value.manga.id }}</template>
       <template #badges>
         <PublicationBadge v-if="pm.data.value.info?.status || pm.data.value.info?.year" :status="pm.data.value.info.status" :dates="pm.data.value.info.publication_run || pm.data.value.info.year" />
-        <span class="badge text-bg-info" title="The site's data right now, not the library's" data-test="live-source"><SiteIcon :provider="provider" /> {{ providerName }} · live</span>
+        <span class="badge text-bg-info" title="The site's data right now, not the library's" data-test="live-source"><SiteIcon :provider="provider" /> {{ providerName }} · live<span class="live-dot" aria-hidden="true" /></span>
         <RouterLink v-if="pm.data.value.library" class="badge text-bg-secondary" :to="{ name: 'library-manga', params: { id: pm.data.value.library } }"><i class="bi bi-collection" /> in the library</RouterLink>
         <WatchBadge v-if="pm.data.value.watch" :id="pm.data.value.watch" />
         <MetaIDBadge

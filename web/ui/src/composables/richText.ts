@@ -1,8 +1,10 @@
 import DOMPurify from 'dompurify'
+import { marked } from 'marked'
 
-// a site's description (AniList's <br>, <i>, links) as safe html: only these tags, only
-// href, links open in a new tab; plain text keeps its line breaks
-const tags = ['br', 'p', 'i', 'em', 'b', 'strong', 'u', 's', 'a', 'ul', 'ol', 'li', 'blockquote']
+// a site's description as safe html: AniList's html (<br>, <i>, links) as it is, anything
+// else as markdown (MangaDex's **bold**, [links](…), plain text's line breaks); then only
+// these tags, only href, links open in a new tab
+const tags = ['br', 'p', 'i', 'em', 'b', 'strong', 'u', 's', 'del', 'a', 'ul', 'ol', 'li', 'blockquote', 'hr', 'code', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']
 
 const purify = DOMPurify()
 purify.addHook('afterSanitizeAttributes', (node) => {
@@ -12,9 +14,7 @@ purify.addHook('afterSanitizeAttributes', (node) => {
   }
 })
 
-const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-
 export function richText(s: string): string {
-  if (!/<[a-z][^>]*>/i.test(s)) return escape(s).replace(/\n/g, '<br>')
-  return purify.sanitize(s, { ALLOWED_TAGS: tags, ALLOWED_ATTR: ['href', 'target', 'rel'] })
+  const html = /<[a-z][^>]*>/i.test(s) ? s : marked.parse(s, { async: false, breaks: true })
+  return purify.sanitize(html, { ALLOWED_TAGS: tags, ALLOWED_ATTR: ['href', 'target', 'rel'] })
 }

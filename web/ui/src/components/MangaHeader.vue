@@ -215,6 +215,11 @@ onBeforeUnmount(() => resize.disconnect())
 .manga-description :deep(p) {
   margin-bottom: 0.5em;
 }
+.manga-description :deep(:is(h1, h2, h3, h4, h5, h6)) {
+  font-size: 1em;
+  font-weight: bold;
+  margin: 0.5em 0 0.25em;
+}
 .tag-measurer {
   position: absolute;
   visibility: hidden;
