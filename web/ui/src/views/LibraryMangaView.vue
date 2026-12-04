@@ -113,6 +113,12 @@ async function openSource(s: LibrarySource, refresh = false) {
   }
 }
 
+// after a data refresh: the source's recorded link from the fresh answer (or it's gone)
+async function relink(s: LibrarySource) {
+  await client.GET('/v1/library/mangas/{id}/source-url', { params: { path: { id: id.value }, query: { provider: s.provider, manga_id: s.manga_id, refresh: true } } })
+  detail.load()
+}
+
 const manga = computed(() => detail.data.value?.manga)
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: manga.value?.title ?? `#${id.value}` }])
 
@@ -281,22 +287,22 @@ function watchSource(provider: string, mangaID: string) {
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
         <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
-        <button v-if="st.allows('POST /v1/library/links')" class="btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind…</button>
+        <button v-if="st.allows('POST /v1/library/links')" class="opens btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind</button>
         <DropMenu v-if="moreActions || watchable" align="end" label="More" data-test="more-actions">
           <button v-if="watchable" class="dropdown-item" data-test="more-watch" @click="watchSource(watchable.provider, watchable.manga_id)">
             <i class="bi bi-eye me-2" />Watch on <SiteIcon :provider="watchable.provider" /> {{ providerName(watchable.provider) }}
           </button>
           <div v-if="watchable && moreActions" class="dropdown-divider" />
-          <button v-if="st.allows('POST /v1/library/move')" class="dropdown-item" @click="moveOpen = true">Move…</button>
-          <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="dropdown-item" data-test="retitle" title="Give the chapters another provider's titles" @click="retitleOpen = true">Retitle…</button>
-          <button v-if="st.allows('POST /v1/library/mangas/{id}/hold')" class="dropdown-item" data-test="hold" @click="holdOpen = true">Hold…</button>
-          <button v-if="st.allows('POST /v1/library/merge')" class="dropdown-item" data-test="merge" @click="mergeOpen = true">Merge…</button>
-          <button v-if="st.allows('POST /v1/library/rename')" class="dropdown-item" @click="rename">Rename…</button>
-          <button v-if="!detail.data.value.marker && !detail.data.value.missing && st.allows('POST /v1/library/mark')" class="dropdown-item" @click="mark">Write marker…</button>
+          <button v-if="st.allows('POST /v1/library/move')" class="opens dropdown-item" @click="moveOpen = true">Move</button>
+          <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="opens dropdown-item" data-test="retitle" title="Give the chapters another provider's titles" @click="retitleOpen = true">Retitle</button>
+          <button v-if="st.allows('POST /v1/library/mangas/{id}/hold')" class="opens dropdown-item" data-test="hold" @click="holdOpen = true">Hold</button>
+          <button v-if="st.allows('POST /v1/library/merge')" class="opens dropdown-item" data-test="merge" @click="mergeOpen = true">Merge</button>
+          <button v-if="st.allows('POST /v1/library/rename')" class="opens dropdown-item" @click="rename">Rename</button>
+          <button v-if="!detail.data.value.marker && !detail.data.value.missing && st.allows('POST /v1/library/mark')" class="opens dropdown-item" @click="mark">Write marker</button>
           <template v-if="canRemove">
             <div class="dropdown-divider" />
             <button v-if="detail.data.value.missing" class="dropdown-item text-danger" @click="forget">Forget</button>
-            <button v-else class="dropdown-item text-danger" data-test="delete-manga" @click="deleteManga">Delete…</button>
+            <button v-else class="opens dropdown-item text-danger" data-test="delete-manga" @click="deleteManga">Delete</button>
           </template>
         </DropMenu>
       </template>
@@ -320,14 +326,12 @@ function watchSource(provider: string, mangaID: string) {
           <template #toggle>
             <SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}<i v-if="s.current && manga.sources.length > 1" class="bi bi-star-fill" title="current source" />
           </template>
-          <h6 class="dropdown-header text-wrap" style="max-width: 22rem">
-            {{ s.title }}<br /><span class="fw-normal">{{ s.manga_id }}<span v-if="s.moved"> · moved {{ date(s.moved) }}</span></span>
-          </h6>
+          <h6 class="dropdown-header"><span class="user-select-all">{{ s.manga_id }}</span><span v-if="s.moved" class="fw-normal"> · moved {{ date(s.moved) }}</span></h6>
           <div v-if="s.gone" class="dropdown-item-text small text-warning">Not on {{ providerName(s.provider) }} any more (found {{ date(s.gone) }})</div>
           <a v-if="s.url && !s.gone" class="dropdown-item" :href="s.url" target="_blank" rel="noopener noreferrer" data-test="source-url"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</a>
           <button v-else-if="!s.gone" class="dropdown-item" :disabled="!!looking" data-test="source-lookup" @click="openSource(s)"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</button>
           <button
-            v-if="(s.url || s.gone) && st.allows('GET /v1/library/mangas/{id}/source-url')"
+            v-if="(s.url || s.gone) && st.allows('GET /v1/library/mangas/{id}/source-url') && !st.allows('POST /v1/providers/{provider}/manga/refresh')"
             class="dropdown-item"
             :disabled="!!looking"
             :title="`Ask ${providerName(s.provider)} for the manga's address again: for a link that's stale or gone`"
@@ -336,7 +340,7 @@ function watchSource(provider: string, mangaID: string) {
           >
             <i class="bi bi-arrow-repeat me-2" />Refresh the site link
           </button>
-          <RefreshDataButton :provider="s.provider" :manga-id="s.manga_id" item />
+          <RefreshDataButton :provider="s.provider" :manga-id="s.manga_id" item @refreshed="relink(s)" />
           <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
           <button v-if="watchable === s" class="dropdown-item" @click="watchSource(s.provider, s.manga_id)"><i class="bi bi-eye me-2" />Watch</button>
         </DropMenu>
@@ -349,7 +353,7 @@ function watchSource(provider: string, mangaID: string) {
         />
         <MetaIDBadge v-for="m in metaBadges" :key="m.source + m.id" :source="m.source" :id="m.id" :star="m.default && metaBadges.length > 1" :note="m.why" data-test="meta-badge">
           <template v-if="st.allows('POST /v1/library/links')">
-            <button class="dropdown-item" @click="openBind(m.source)"><i class="bi bi-arrow-repeat me-2" />Replace…</button>
+            <button class="opens dropdown-item" @click="openBind(m.source)"><i class="bi bi-arrow-repeat me-2" />Replace</button>
             <button v-if="manga.metadata_ids.some((i) => i.source === m.source && i.id === m.id)" class="dropdown-item text-danger" @click="unbind(m.source, m.id)"><i class="bi bi-x-lg me-2" />Unbind</button>
           </template>
         </MetaIDBadge>

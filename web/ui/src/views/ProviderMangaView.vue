@@ -8,6 +8,7 @@ import { imageURL } from '@/api/urls'
 import type { ApplyFields, Binding, ChangeResponse, Job, MetadataResult, MetadataSource, ProviderChapter } from '@/api/schemas'
 import FillDialog from '@/components/FillDialog.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
+import DropMenu from '@/components/DropMenu.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import ReadNextButton from '@/components/ReadNextButton.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
@@ -228,23 +229,17 @@ function unbind(b: Binding) {
       :cover="pm.data.value.manga.cover ? imageURL(pm.data.value.manga.cover, pm.data.value.manga.url) : undefined">
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.number" :title="next.title" :start="starting" @click="read(next)" />
-        <a
-          v-if="pm.data.value.manga.url || info.data.value?.preferred"
-          class="btn btn-sm btn-outline-secondary"
-          :href="pm.data.value.manga.url || info.data.value?.preferred"
-          target="_blank"
-          rel="noopener noreferrer"
-          data-test="open-site"
-          ><i class="bi bi-box-arrow-up-right" /> Open on {{ providerName }}</a
-        >
-        <button v-if="!pm.data.value.watch && st.allows('POST /v1/watches')" class="btn btn-sm btn-outline-secondary" @click="watchIt"><i class="bi bi-eye" /> Watch</button>
-        <button v-if="st.allows('PUT /v1/bindings')" class="btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind…</button>
-        <RefreshDataButton :provider="provider" :manga-id="mangaID" @refreshed="(pm.load(), chapters.load())" />
+        <button v-if="st.allows('PUT /v1/bindings')" class="opens btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind</button>
       </template>
-      <template #subtitle>{{ pm.data.value.manga.id }}</template>
       <template #badges>
         <PublicationBadge v-if="pm.data.value.info?.status || pm.data.value.info?.year" :status="pm.data.value.info.status" :dates="pm.data.value.info.publication_run || pm.data.value.info.year" />
-        <span class="badge text-bg-info" title="The site's data right now, not the library's" data-test="live-source"><SiteIcon :provider="provider" /> {{ providerName }} · live<span class="live-dot" aria-hidden="true" /></span>
+        <DropMenu toggle-class="badge text-bg-info border-0" title="The site's data right now, not the library's" data-test="live-source">
+          <template #toggle><SiteIcon :provider="provider" /> {{ providerName }} · live<span class="live-dot" aria-hidden="true" /></template>
+          <h6 class="dropdown-header user-select-all">{{ mangaID }}</h6>
+          <a v-if="pm.data.value.manga.url || info.data.value?.preferred" class="dropdown-item" :href="pm.data.value.manga.url || info.data.value?.preferred" target="_blank" rel="noopener noreferrer" data-test="open-site"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName }}</a>
+          <button v-if="!pm.data.value.watch && st.allows('POST /v1/watches')" class="dropdown-item" data-test="watch" @click="watchIt"><i class="bi bi-eye me-2" />Watch</button>
+          <RefreshDataButton :provider="provider" :manga-id="mangaID" item @refreshed="(pm.load(), chapters.load())" />
+        </DropMenu>
         <RouterLink v-if="pm.data.value.library" class="badge text-bg-secondary" :to="{ name: 'library-manga', params: { id: pm.data.value.library } }"><i class="bi bi-collection" /> in the library</RouterLink>
         <WatchBadge v-if="pm.data.value.watch" :id="pm.data.value.watch" />
         <MetaIDBadge
@@ -256,7 +251,7 @@ function unbind(b: Binding) {
           :note="b.default ? `the default: the downloads' metadata` : undefined"
           data-test="binding"
         >
-          <button v-if="st.allows('PUT /v1/bindings')" class="dropdown-item" @click="openBind(b.source)"><i class="bi bi-arrow-repeat me-2" />Replace…</button>
+          <button v-if="st.allows('PUT /v1/bindings')" class="opens dropdown-item" @click="openBind(b.source)"><i class="bi bi-arrow-repeat me-2" />Replace</button>
           <button v-if="st.allows('DELETE /v1/bindings')" class="dropdown-item text-danger" @click="unbind(b)"><i class="bi bi-x-lg me-2" />Unbind</button>
         </MetaIDBadge>
       </template>

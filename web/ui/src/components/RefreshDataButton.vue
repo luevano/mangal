@@ -27,6 +27,6 @@ async function refresh() {
     :disabled="action.busy.value"
     @click="refresh"
   >
-    <i class="bi bi-arrow-repeat" :class="{ 'me-2': item }" /> Refresh data
+    <i class="bi bi-arrow-repeat" :class="item ? 'me-2' : 'me-1'" />Refresh data
   </button>
 </template>

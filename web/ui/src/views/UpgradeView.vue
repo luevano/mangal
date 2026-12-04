@@ -88,7 +88,7 @@ async function exportJSON() {
     <div v-if="ids?.providers.length" class="mb-3" data-test="ids">
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <span class="small me-auto">No source id: the sites can tell each chapter's manga by its address.</span>
-        <button v-if="st.allows('POST /v1/library/ids')" class="btn btn-sm btn-outline-primary py-0" data-test="ids-all" @click="lookUp()">Look up all ids…</button>
+        <button v-if="st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="ids-all" @click="lookUp()">Look up all ids</button>
       </div>
       <table class="table table-sm small mb-0">
         <thead>
@@ -100,7 +100,7 @@ async function exportJSON() {
             <td>{{ p.chapters }}</td>
             <td>{{ p.mangas }}</td>
             <td class="text-end">
-              <button v-if="st.allows('POST /v1/library/ids')" class="btn btn-sm btn-outline-primary py-0" data-test="ids-one" @click="lookUp(p.provider)">Look up ids…</button>
+              <button v-if="st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="ids-one" @click="lookUp(p.provider)">Look up ids</button>
             </td>
           </tr>
         </tbody>

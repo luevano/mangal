@@ -112,6 +112,16 @@ button.badge:hover {
   vertical-align: 0;
 }
 
+/* a button that opens a dialog or a plan (not the action itself): a chevron pointing on */
+.opens::after {
+  content: '\f285';
+  font-family: bootstrap-icons;
+  font-weight: normal;
+  font-size: 0.75em;
+  margin-left: 0.35em;
+  vertical-align: 0;
+}
+
 /* a manga's genres and tags */
 .tag-genre {
   color: var(--bs-emphasis-color);

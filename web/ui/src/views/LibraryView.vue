@@ -109,10 +109,10 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
     <RouterLink v-if="st.allows('GET /v1/ops')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'ops' }">Operations</RouterLink>
     <div v-if="st.can('manage')" class="btn-group btn-group-sm">
       <button v-if="st.allows('POST /v1/library/scan')" class="btn btn-outline-primary" :disabled="action.busy.value" data-test="scan" @click="scan">Scan</button>
-      <button v-if="st.allows('POST /v1/library/rename')" class="btn btn-outline-primary" @click="planAll('Rename folders and chapters', 'Rename', '/library/rename', { chapters: true })">Rename…</button>
-      <button v-if="st.allows('POST /v1/library/mark')" class="btn btn-outline-primary" @click="planAll('Write the markers of the folders without one', 'Write', '/library/mark')">Write markers…</button>
-      <button v-if="st.allows('POST /v1/library/backups')" class="btn btn-outline-primary" @click="planAll('Fill the backup links', 'Fill', '/library/backups')">Backups…</button>
-      <button v-if="st.allows('POST /v1/library/migrate')" class="btn btn-outline-primary" @click="planAll('Migrate old provider ids', 'Migrate', '/library/migrate')">Migrate…</button>
+      <button v-if="st.allows('POST /v1/library/rename')" class="opens btn btn-outline-primary" @click="planAll('Rename folders and chapters', 'Rename', '/library/rename', { chapters: true })">Rename</button>
+      <button v-if="st.allows('POST /v1/library/mark')" class="opens btn btn-outline-primary" @click="planAll('Write the markers of the folders without one', 'Write', '/library/mark')">Write markers</button>
+      <button v-if="st.allows('POST /v1/library/backups')" class="opens btn btn-outline-primary" @click="planAll('Fill the backup links', 'Fill', '/library/backups')">Backups</button>
+      <button v-if="st.allows('POST /v1/library/migrate')" class="opens btn btn-outline-primary" @click="planAll('Migrate old provider ids', 'Migrate', '/library/migrate')">Migrate</button>
     </div>
   </div>
 

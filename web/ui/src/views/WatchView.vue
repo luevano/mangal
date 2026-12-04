@@ -104,10 +104,10 @@ function remove() {
         <button v-if="w.data.value.enabled" class="btn btn-sm btn-outline-secondary" @click="setEnabled(false)">Pause</button>
         <button v-else class="btn btn-sm btn-outline-secondary" @click="setEnabled(true)">Resume</button>
       </template>
-      <button v-if="st.allows('POST /v1/watches/{id}/hold')" class="btn btn-sm btn-outline-secondary" data-test="hold" @click="holdOpen = true">Hold…</button>
-      <button v-if="st.allows('PATCH /v1/watches/{id}')" class="btn btn-sm btn-outline-primary" @click="openEdit">Edit…</button>
-      <button v-if="st.allows('POST /v1/watches/{id}/relink')" class="btn btn-sm btn-outline-primary" @click="openRelink">Re-link…</button>
-      <button v-if="st.allows('DELETE /v1/watches/{id}')" class="btn btn-sm btn-outline-danger" @click="removeOpen = true">Remove…</button>
+      <button v-if="st.allows('POST /v1/watches/{id}/hold')" class="opens btn btn-sm btn-outline-secondary" data-test="hold" @click="holdOpen = true">Hold</button>
+      <button v-if="st.allows('PATCH /v1/watches/{id}')" class="opens btn btn-sm btn-outline-primary" @click="openEdit">Edit</button>
+      <button v-if="st.allows('POST /v1/watches/{id}/relink')" class="opens btn btn-sm btn-outline-primary" @click="openRelink">Re-link</button>
+      <button v-if="st.allows('DELETE /v1/watches/{id}')" class="opens btn btn-sm btn-outline-danger" @click="removeOpen = true">Remove</button>
     </div>
     <dl class="row small">
       <dt class="col-sm-3">Provider</dt>
