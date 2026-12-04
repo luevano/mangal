@@ -16,7 +16,7 @@ describe('PublicationBadge', () => {
     for (const [status, label, cls] of cases) {
       const w = mount(PublicationBadge, { props: { status } })
       expect(w.text()).toBe(label)
-      expect(w.classes()).toContain(cls)
+      expect(w.find('[data-status]').classes()).toContain(cls)
     }
   })
 })

@@ -16,13 +16,14 @@ import SiteIcon from '@/components/SiteIcon.vue'
 import SortTh from '@/components/SortTh.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
-import MetaIDs from '@/components/MetaIDs.vue'
+import DropMenu from '@/components/DropMenu.vue'
+import MangaHeader from '@/components/MangaHeader.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
 import { openLookedUp } from '@/composables/openLookedUp'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
-import { date, num, size, sourceNames } from '@/composables/format'
+import { date, num, size, sourceNames, sourceURL } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -47,6 +48,38 @@ const chapters = useLoad(
 const providers = useLoad(() => ok(client.GET('/v1/providers')))
 const providerOf = (id: string) => providers.data.value?.find((p) => p.id === id)
 const providerName = (id: string) => providerOf(id)?.name ?? id
+
+const info = computed(() => detail.data.value?.info)
+const canRemove = computed(() => (detail.data.value?.missing ? st.allows('POST /v1/library/forget') : st.allows('POST /v1/library/delete')))
+const moreActions = computed(
+  () =>
+    canRemove.value ||
+    ['POST /v1/library/move', 'POST /v1/library/mangas/{id}/retitle', 'POST /v1/library/mangas/{id}/hold', 'POST /v1/library/merge', 'POST /v1/library/rename', 'POST /v1/library/mark'].some((op) =>
+      st.allows(op as Parameters<typeof st.allows>[0])
+    )
+)
+// the current source, when it isn't watched yet
+const watchable = computed(() => {
+  const d = detail.data.value
+  if (!d || !st.allows('POST /v1/watches')) return undefined
+  const s = d.manga.sources.find((s) => s.current)
+  return s && !d.watches.some((w) => w.provider === s.provider && w.manga_id === s.manga_id) ? s : undefined
+})
+// the metadata ids, one badge each: the sources' bindings and the manga's own ids (the
+// default ★ is the downloads' metadata), where each comes from in the tooltip
+const metaBadges = computed(() => {
+  const out: { source: string; id: string; default: boolean; why: string[] }[] = []
+  for (const b of detail.data.value?.bindings ?? []) {
+    let m = out.find((x) => x.source === b.source && x.id === b.id)
+    if (!m) out.push((m = { source: b.source, id: b.id, default: false, why: [] }))
+    m.default ||= b.default
+    m.why.push(b.provider ? `bound on ${providerName(b.provider)} ${b.manga_id}` : "this manga's own id")
+  }
+  for (const x of manga.value?.metadata_ids ?? []) {
+    if (!out.some((m) => m.source === x.source && m.id === x.id)) out.push({ source: x.source, id: x.id, default: false, why: ["this manga's own id"] })
+  }
+  return out.map((m) => ({ ...m, why: [...m.why, ...(m.default ? ["the default: the downloads' metadata"] : [])].join(' · ') }))
+})
 
 // a source's page: its url when known, else looked up (and kept); a gone one says so
 // instead, refresh asks the site again (a stale or gone link)
@@ -239,43 +272,91 @@ function watchSource(provider: string, mangaID: string) {
 <template>
   <LoadState :loading="detail.loading.value && !detail.data.value" :error="detail.error.value" />
   <template v-if="manga && detail.data.value">
-    <div class="row g-3 mb-3">
-      <div class="col-4 col-md-2">
-        <img :src="coverURL(manga.id)" class="cover-large" alt="" @error="($event.target as HTMLImageElement).style.visibility = 'hidden'" />
-      </div>
-      <div class="col">
-        <h4 class="mb-1" data-test="manga-title">{{ manga.title }}</h4>
-        <div class="small text-secondary mono mb-2">{{ manga.path }}<span v-if="manga.size" data-test="manga-size"> · {{ size(manga.size) }}</span></div>
-        <div class="d-flex flex-wrap gap-1 mb-2">
-          <PublicationBadge v-if="manga.status" :status="manga.status" />
-          <span v-if="detail.data.value.missing" class="badge text-bg-danger">folder missing</span>
-          <span v-if="!detail.data.value.marker && !detail.data.value.missing" class="badge text-bg-warning">no marker</span>
-          <span v-if="manga.watched" class="badge text-bg-primary">watched</span>
-          <span v-if="manga.hold" class="badge text-bg-secondary" data-test="hold-badge">on hold: {{ manga.hold }}</span>
-          <span v-if="needsProvider" class="badge text-bg-warning" :title="manga.new_provider">needs a new provider</span>
-          <MetaIDs :ids="manga.metadata_ids" />
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-          <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" title="The first chapter above the highest read" @click="read(next)">
-            <i class="bi bi-book" /> {{ starting ? 'Start' : 'Continue' }}: chapter {{ num(next.download.chapter) }}<span v-if="next.download.chapter_title"> ({{ next.download.chapter_title }})</span>
+    <MangaHeader :title="manga.title" :cover="coverURL(manga.id)" :description="info?.description" :genres="info?.genres" :tags="info?.tags">
+      <template #actions>
+        <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" title="The first chapter above the highest read" @click="read(next)">
+          <i class="bi bi-book" /> {{ starting ? 'Start' : 'Continue' }}: chapter {{ num(next.download.chapter) }}<span v-if="next.download.chapter_title" class="d-none d-lg-inline"> ({{ next.download.chapter_title }})</span>
+        </button>
+        <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
+        <button v-if="st.allows('POST /v1/library/links')" class="btn btn-sm btn-outline-secondary" @click="openLinks"><i class="bi bi-link-45deg" /> Links</button>
+        <DropMenu v-if="moreActions || watchable" align="end" label="More" data-test="more-actions">
+          <button v-if="watchable" class="dropdown-item" data-test="more-watch" @click="watchSource(watchable.provider, watchable.manga_id)">
+            <i class="bi bi-eye me-2" />Watch on <SiteIcon :provider="watchable.provider" /> {{ providerName(watchable.provider) }}
           </button>
-          <button v-if="st.allows('POST /v1/library/links')" class="btn btn-sm btn-outline-primary" @click="openLinks">Links</button>
-          <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
-          <button v-if="st.allows('POST /v1/library/move')" class="btn btn-sm btn-outline-primary" @click="moveOpen = true">Move</button>
-          <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="btn btn-sm btn-outline-primary" data-test="retitle" title="Give the chapters another provider's titles" @click="retitleOpen = true">Retitle</button>
-          <button v-if="st.allows('POST /v1/library/mangas/{id}/hold')" class="btn btn-sm btn-outline-secondary" data-test="hold" @click="holdOpen = true">Hold…</button>
-          <button v-if="st.allows('POST /v1/library/merge')" class="btn btn-sm btn-outline-primary" data-test="merge" @click="mergeOpen = true">Merge</button>
-          <button v-if="st.allows('POST /v1/library/rename')" class="btn btn-sm btn-outline-primary" @click="rename">Rename</button>
-          <button v-if="!detail.data.value.marker && !detail.data.value.missing && st.allows('POST /v1/library/mark')" class="btn btn-sm btn-outline-primary" @click="mark">Mark</button>
-          <button v-if="detail.data.value.missing && st.allows('POST /v1/library/forget')" class="btn btn-sm btn-outline-danger" @click="forget">Forget</button>
-          <button v-else-if="!detail.data.value.missing && st.allows('POST /v1/library/delete')" class="btn btn-sm btn-outline-danger" data-test="delete-manga" @click="deleteManga">Delete</button>
-        </div>
-      </div>
-    </div>
+          <div v-if="watchable && moreActions" class="dropdown-divider" />
+          <button v-if="st.allows('POST /v1/library/move')" class="dropdown-item" @click="moveOpen = true">Move…</button>
+          <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="dropdown-item" data-test="retitle" title="Give the chapters another provider's titles" @click="retitleOpen = true">Retitle…</button>
+          <button v-if="st.allows('POST /v1/library/mangas/{id}/hold')" class="dropdown-item" data-test="hold" @click="holdOpen = true">Hold…</button>
+          <button v-if="st.allows('POST /v1/library/merge')" class="dropdown-item" data-test="merge" @click="mergeOpen = true">Merge…</button>
+          <button v-if="st.allows('POST /v1/library/rename')" class="dropdown-item" @click="rename">Rename</button>
+          <button v-if="!detail.data.value.marker && !detail.data.value.missing && st.allows('POST /v1/library/mark')" class="dropdown-item" @click="mark">Mark</button>
+          <template v-if="canRemove">
+            <div class="dropdown-divider" />
+            <button v-if="detail.data.value.missing" class="dropdown-item text-danger" @click="forget">Forget</button>
+            <button v-else class="dropdown-item text-danger" data-test="delete-manga" @click="deleteManga">Delete…</button>
+          </template>
+        </DropMenu>
+      </template>
+      <template #subtitle>
+        <span class="mono">{{ manga.path }}</span><span v-if="manga.size" data-test="manga-size"> · {{ size(manga.size) }}</span>
+      </template>
+      <template #badges>
+        <PublicationBadge v-if="manga.status || info?.publication_run || info?.year" :status="manga.status" :dates="info?.publication_run || info?.year" />
+        <span v-if="detail.data.value.missing" class="badge text-bg-danger">folder missing</span>
+        <span v-if="!detail.data.value.marker && !detail.data.value.missing" class="badge text-bg-warning" title="No .libmangal.json in the folder: Mark writes it">no marker</span>
+        <span v-if="manga.hold" class="badge text-bg-secondary" data-test="hold-badge">on hold: {{ manga.hold }}</span>
+        <span v-if="needsProvider" class="badge text-bg-warning" :title="manga.new_provider">needs a new provider</span>
+        <span v-if="!manga.sources.length" class="badge text-bg-warning" title="A scanned folder: Move links it to a provider">no source</span>
+        <DropMenu
+          v-for="s in manga.sources"
+          :key="s.provider + s.manga_id"
+          :toggle-class="`badge ${s.gone ? 'text-bg-warning' : 'text-bg-secondary'} border-0`"
+          :title="`${providerName(s.provider)}: ${s.title} (${s.manga_id})${s.current ? ', the current source' : ''}`"
+          data-test="source"
+        >
+          <template #toggle>
+            <SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}<i v-if="s.current && manga.sources.length > 1" class="bi bi-star-fill" title="current source" />
+          </template>
+          <h6 class="dropdown-header text-wrap" style="max-width: 22rem">
+            {{ s.title }}<br /><span class="fw-normal">{{ s.manga_id }}<span v-if="s.moved"> · moved {{ date(s.moved) }}</span></span>
+          </h6>
+          <div v-if="s.gone" class="dropdown-item-text small text-warning">Not on {{ providerName(s.provider) }} any more (found {{ date(s.gone) }})</div>
+          <a v-if="s.url && !s.gone" class="dropdown-item" :href="s.url" target="_blank" rel="noopener noreferrer" data-test="source-url"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</a>
+          <button v-else-if="!s.gone" class="dropdown-item" :disabled="!!looking" data-test="source-lookup" @click="openSource(s)"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</button>
+          <button v-if="s.url || s.gone" class="dropdown-item" :disabled="!!looking" title="A stale or gone link" data-test="source-refresh" @click="openSource(s, true)"><i class="bi bi-arrow-repeat me-2" />Look the address up again</button>
+          <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
+          <button v-if="watchable === s" class="dropdown-item" @click="watchSource(s.provider, s.manga_id)"><i class="bi bi-eye me-2" />Watch</button>
+        </DropMenu>
+        <RouterLink
+          v-for="w in detail.data.value.watches"
+          :key="'w' + w.id"
+          :to="{ name: 'watch', params: { id: w.id } }"
+          class="badge"
+          :class="w.needs_relink ? 'text-bg-warning' : w.hold || !w.enabled ? 'text-bg-secondary' : 'text-bg-primary'"
+          :title="`Watch ${w.id} on ${providerName(w.provider)}${w.coverage && !w.needs_relink ? ` · another provider? ${w.coverage}` : ''}`"
+          data-test="watch-badge"
+        >
+          <i class="bi bi-eye" /> {{ w.needs_relink ? (w.relink_kind === 'provider' ? 'watch needs a new provider' : 'watch needs a re-link') : w.hold ? `watch on hold: ${w.hold}` : w.enabled ? 'watched' : 'watch paused' }}
+        </RouterLink>
+        <component
+          :is="sourceURL(m.source, m.id) ? 'a' : 'span'"
+          v-for="m in metaBadges"
+          :key="m.source + m.id"
+          class="badge text-bg-secondary"
+          :href="sourceURL(m.source, m.id) || undefined"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="m.why"
+          data-test="meta-badge"
+        >
+          <SiteIcon :source="m.source" /> {{ sourceNames[m.source] ?? m.source }} {{ m.id }}<i v-if="m.default && metaBadges.length > 1" class="bi bi-star-fill" />
+        </component>
+      </template>
+      <TrackingPanel v-if="st.allows('GET /v1/library/mangas/{id}/tracking')" :key="trackingKey" :manga="manga.id" :title="manga.title" @marked="chapters.load()" />
+    </MangaHeader>
 
-    <div class="row g-3">
-      <div class="col-12 col-xl-8">
-        <h6>Chapters</h6>
+    <section>
+        <h5 class="mt-2">Chapters</h5>
         <div v-if="selected.size" class="d-flex flex-wrap align-items-center gap-2 mb-2" data-test="selection-bar">
           <span class="small">{{ selected.size }} selected:</span>
           <button class="btn btn-sm btn-outline-primary py-0" :disabled="action.busy.value" data-test="mark-selected-read" @click="markSelected(false)"><i class="bi bi-check2-circle me-1" />Mark read</button>
@@ -336,56 +417,7 @@ function watchSource(provider: string, mangaID: string) {
           </tbody>
         </table>
         <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
-      </div>
-      <div class="col-12 col-xl-4">
-        <h6>Sources</h6>
-        <ul class="list-group mb-3">
-          <li v-if="!manga.sources.length" class="list-group-item text-secondary small">No source (a scanned folder): Move links it to a provider.</li>
-          <li v-for="s in manga.sources" :key="s.provider + s.manga_id" class="list-group-item" data-test="source">
-            <div class="d-flex align-items-center gap-2">
-              <SiteIcon :provider="s.provider" :title="providerName(s.provider)" />
-              <span class="fw-semibold me-auto">{{ providerName(s.provider) }} <span v-if="s.current" class="badge text-bg-primary fw-normal">current</span></span>
-              <a v-if="s.url && !s.gone" class="btn btn-sm btn-link py-0" :href="s.url" target="_blank" rel="noopener noreferrer" :title="`Open it on ${providerName(s.provider)}`" data-test="source-url"><i class="bi bi-box-arrow-up-right" /></a>
-              <button v-else class="btn btn-sm btn-link py-0" :disabled="!!looking" :title="s.gone ? `Not on ${providerName(s.provider)} any more` : `Look its address up on ${providerName(s.provider)} and open it`" data-test="source-lookup" @click="openSource(s)">
-                <span v-if="looking === sourceKey(s)" class="spinner-border spinner-border-sm" role="status" />
-                <i v-else :class="s.gone ? 'bi bi-exclamation-triangle text-warning' : 'bi bi-box-arrow-up-right'" />
-              </button>
-              <button v-if="s.url || s.gone" class="btn btn-sm btn-link py-0" :disabled="!!looking" :title="`Look the address up on ${providerName(s.provider)} again (a stale or gone link)`" data-test="source-refresh" @click="openSource(s, true)">
-                <span v-if="looking === sourceKey(s) && s.url && !s.gone" class="spinner-border spinner-border-sm" role="status" />
-                <i v-else class="bi bi-arrow-repeat" />
-              </button>
-              <button v-if="s.current && st.allows('POST /v1/watches') && !detail.data.value.watches.some((w) => w.provider === s.provider && w.manga_id === s.manga_id)" class="btn btn-sm btn-outline-secondary" @click="watchSource(s.provider, s.manga_id)">Watch</button>
-            </div>
-            <div>{{ s.title }}</div>
-            <div class="small text-secondary">{{ s.manga_id }}<span v-if="s.moved"> · moved {{ date(s.moved) }}</span></div>
-            <div v-if="s.gone" class="small text-warning">Not on {{ providerName(s.provider) }} any more (found {{ date(s.gone) }})</div>
-            <a v-if="s.url && !s.gone" class="small d-block text-truncate" :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.url }}</a>
-            <RouterLink class="small" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }" title="The site's chapters right now: read, download, bind">View on {{ providerName(s.provider) }} (live)</RouterLink>
-          </li>
-        </ul>
-        <h6>Watches</h6>
-        <ul class="list-group mb-3">
-          <li v-for="w in detail.data.value.watches" :key="w.id" class="list-group-item">
-            <RouterLink :to="{ name: 'watch', params: { id: w.id } }">{{ w.title }}</RouterLink>
-            <span class="small text-secondary"> · <SiteIcon :provider="w.provider" /> {{ providerName(w.provider) }} · {{ w.hold ? `on hold: ${w.hold}` : w.enabled ? 'enabled' : 'paused' }}</span>
-            <span v-if="w.needs_relink" class="badge text-bg-warning ms-1">{{ w.relink_kind === 'provider' ? 'needs a new provider' : 'needs a re-link' }}</span>
-            <div v-if="w.coverage && !w.needs_relink" class="small text-warning">another provider? {{ w.coverage }}</div>
-          </li>
-          <li v-if="!detail.data.value.watches.length" class="list-group-item text-secondary small">Not watched.</li>
-        </ul>
-        <h6>Bindings</h6>
-        <ul class="list-group">
-          <li v-for="b in detail.data.value.bindings" :key="`${b.provider}${b.manga_id}${b.source}`" class="list-group-item small">
-            <span v-if="b.provider"><SiteIcon :provider="b.provider" /> {{ providerName(b.provider) }} {{ b.manga_id }} → </span><SiteIcon :source="b.source" /> {{ sourceNames[b.source] ?? b.source }} {{ b.id }}<span v-if="b.default"> (default)</span>
-          </li>
-          <li v-if="!detail.data.value.bindings.length" class="list-group-item text-secondary small">No bindings.</li>
-        </ul>
-        <template v-if="st.allows('GET /v1/library/mangas/{id}/tracking')">
-          <h6 class="mt-3">Tracking</h6>
-          <TrackingPanel :key="trackingKey" :manga="manga.id" :title="manga.title" @marked="chapters.load()" />
-        </template>
-      </div>
-    </div>
+    </section>
   </template>
 
   <HoldDialog

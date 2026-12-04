@@ -28,6 +28,18 @@ body {
   background: var(--bs-secondary-bg);
 }
 
+.clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.min-w-0 {
+  min-width: 0;
+}
+
 .clamp-2 {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -56,6 +68,81 @@ body {
   object-fit: contain;
   vertical-align: -0.125em;
   flex-shrink: 0;
+}
+
+/* every badge the same: its icon and text centred on one line */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  vertical-align: middle;
+}
+.badge .site-icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: 0;
+}
+a.badge,
+button.badge {
+  text-decoration: none;
+}
+a.badge:hover,
+button.badge:hover {
+  filter: brightness(1.15);
+}
+/* every badge the same height: the tallest, one with a site icon (1.15em + padding) */
+.badge {
+  min-height: 1.9em;
+}
+/* a badge that opens a menu: a chevron after a divider */
+.badge.dropdown-toggle::after {
+  content: '\f282';
+  font-family: bootstrap-icons;
+  font-weight: normal;
+  font-size: 0.85em;
+  border: 0;
+  border-left: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  margin-left: 0.15em;
+  padding-left: 0.4em;
+  vertical-align: 0;
+}
+
+/* a manga's genres and tags */
+.tag-genre {
+  color: var(--bs-emphasis-color);
+  background-color: var(--bs-secondary-bg);
+  border: 1px solid var(--bs-border-color);
+}
+.tag {
+  color: var(--bs-secondary-color);
+  background-color: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color-translucent);
+  font-weight: normal;
+}
+
+/* the pill that shows more or fewer tags: a button, not a tag */
+.tag-more {
+  color: var(--bs-primary-text-emphasis);
+  background-color: var(--bs-primary-bg-subtle);
+  border: 1px solid var(--bs-primary-border-subtle);
+  cursor: pointer;
+}
+
+/* the breadcrumb trail above a page: a bar, › between the steps */
+.breadcrumb {
+  --bs-breadcrumb-divider: '›';
+  --bs-breadcrumb-padding-x: 0.75rem;
+  --bs-breadcrumb-padding-y: 0.375rem;
+  --bs-breadcrumb-bg: var(--bs-tertiary-bg);
+  --bs-breadcrumb-border-radius: var(--bs-border-radius);
+  --bs-breadcrumb-item-padding-x: 0.5rem;
+  border: 1px solid var(--bs-border-color-translucent);
+}
+.breadcrumb-item a {
+  text-decoration: none;
+}
+.breadcrumb-item a:hover {
+  text-decoration: underline;
 }
 
 /* the nav's active entry is a tab joined to the page (it names the page, no heading repeats it) */

@@ -6,7 +6,9 @@ import { errorMessage, mangaGone } from '@/api/errors'
 import { change } from '@/api/changes'
 import { imageURL } from '@/api/urls'
 import type { ApplyFields, Binding, ChangeResponse, Job, MetadataResult, MetadataSource, ProviderChapter } from '@/api/schemas'
+import DropMenu from '@/components/DropMenu.vue'
 import FillDialog from '@/components/FillDialog.vue'
+import MangaHeader from '@/components/MangaHeader.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
@@ -17,7 +19,7 @@ import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { useTable, type Table } from '@/composables/useTable'
-import { num, size, sourceNames } from '@/composables/format'
+import { num, size, sourceNames, sourceURL } from '@/composables/format'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
@@ -205,51 +207,54 @@ function unbind(b: Binding) {
   </div>
   <LoadState v-else :loading="pm.loading.value && !pm.data.value" :error="pm.error.value" />
   <template v-if="pm.data.value">
-    <div class="row g-3 mb-3">
-      <div class="col-4 col-md-2">
-        <img v-if="pm.data.value.manga.cover" :src="imageURL(pm.data.value.manga.cover, pm.data.value.manga.url)" class="cover-large" alt="" />
-      </div>
-      <div class="col">
-        <h4 class="mb-1">{{ pm.data.value.manga.title }}</h4>
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-2" data-test="live-source">
-          <span class="badge text-bg-info d-inline-flex align-items-center gap-1" title="The site's data right now, not the library's"><SiteIcon :provider="provider" /> {{ providerName }} — live from the site</span>
-          <span class="small text-secondary">{{ pm.data.value.manga.id }}</span>
-          <a
-            v-if="pm.data.value.manga.url || info.data.value?.preferred"
-            class="btn btn-sm btn-outline-secondary py-0"
-            :href="pm.data.value.manga.url || info.data.value?.preferred"
-            target="_blank"
-            rel="noopener noreferrer"
-            data-test="open-site"
-            ><i class="bi bi-box-arrow-up-right me-1" />Open on {{ providerName }}</a
-          >
-        </div>
-        <div class="d-flex flex-wrap gap-2 mb-2">
-          <RouterLink v-if="pm.data.value.library" class="btn btn-sm btn-outline-secondary" :to="{ name: 'library-manga', params: { id: pm.data.value.library } }">In the library</RouterLink>
-          <RouterLink v-if="pm.data.value.watch" class="btn btn-sm btn-outline-secondary" :to="{ name: 'watch', params: { id: pm.data.value.watch } }">Watched</RouterLink>
-          <button v-else-if="st.allows('POST /v1/watches')" class="btn btn-sm btn-outline-primary" @click="watchIt">Watch</button>
-          <button v-if="st.allows('PUT /v1/bindings')" class="btn btn-sm btn-outline-primary" data-test="bind" @click="openBind()">Bind</button>
-          <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" title="The first chapter above the highest read" @click="read(next)">
-            <i class="bi bi-book" /> {{ starting ? 'Start' : 'Continue' }}: chapter {{ num(next.number) }}<span v-if="next.title"> ({{ next.title }})</span>
-          </button>
-        </div>
-        <div class="d-flex flex-wrap gap-1">
-          <span v-for="b in pm.data.value.bindings" :key="b.source" class="badge text-bg-secondary">
-            <SiteIcon :source="b.source" /> {{ sourceNames[b.source] ?? b.source }} {{ b.id }}{{ b.default ? ' (default)' : '' }}
-            <a v-if="st.allows('PUT /v1/bindings')" href="#" class="text-reset ms-1" title="Replace" @click.prevent="openBind(b.source)"><i class="bi bi-arrow-repeat" /></a>
-            <a v-if="st.allows('DELETE /v1/bindings')" href="#" class="text-reset ms-1" title="Unbind" @click.prevent="unbind(b)"><i class="bi bi-x" /></a>
-          </span>
-        </div>
-        <template v-if="st.allows('GET /v1/providers/{provider}/tracking')">
-          <h6 class="mt-3">Tracking</h6>
-          <!-- the ids come from the bindings: a new one reloads it -->
-          <TrackingPanel :key="pm.data.value.bindings.map((b) => b.source + b.id).join() + trackingKey" :provider="provider" :manga-id="mangaID" :title="pm.data.value.manga.title" @marked="chapters.load()" />
-        </template>
-      </div>
-    </div>
+    <MangaHeader :title="pm.data.value.manga.title" :cover="pm.data.value.manga.cover ? imageURL(pm.data.value.manga.cover, pm.data.value.manga.url) : undefined">
+      <template #actions>
+        <button v-if="next" class="btn btn-sm btn-primary" data-test="read-next" title="The first chapter above the highest read" @click="read(next)">
+          <i class="bi bi-book" /> {{ starting ? 'Start' : 'Continue' }}: chapter {{ num(next.number) }}<span v-if="next.title" class="d-none d-lg-inline"> ({{ next.title }})</span>
+        </button>
+        <a
+          v-if="pm.data.value.manga.url || info.data.value?.preferred"
+          class="btn btn-sm btn-outline-secondary"
+          :href="pm.data.value.manga.url || info.data.value?.preferred"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-test="open-site"
+          ><i class="bi bi-box-arrow-up-right" /> Open on {{ providerName }}</a
+        >
+        <button v-if="!pm.data.value.watch && st.allows('POST /v1/watches')" class="btn btn-sm btn-outline-secondary" @click="watchIt"><i class="bi bi-eye" /> Watch</button>
+        <button v-if="st.allows('PUT /v1/bindings')" class="btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind</button>
+      </template>
+      <template #subtitle>{{ pm.data.value.manga.id }}</template>
+      <template #badges>
+        <span class="badge text-bg-info" title="The site's data right now, not the library's" data-test="live-source"><SiteIcon :provider="provider" /> {{ providerName }} · live</span>
+        <RouterLink v-if="pm.data.value.library" class="badge text-bg-secondary" :to="{ name: 'library-manga', params: { id: pm.data.value.library } }"><i class="bi bi-collection" /> in the library</RouterLink>
+        <RouterLink v-if="pm.data.value.watch" class="badge text-bg-primary" :to="{ name: 'watch', params: { id: pm.data.value.watch } }"><i class="bi bi-eye" /> watched</RouterLink>
+        <DropMenu
+          v-for="b in pm.data.value.bindings"
+          :key="b.source"
+          toggle-class="badge text-bg-secondary border-0"
+          :title="b.default ? `the default: the downloads' metadata` : undefined"
+          data-test="binding"
+        >
+          <template #toggle><SiteIcon :source="b.source" /> {{ sourceNames[b.source] ?? b.source }} {{ b.id }}<i v-if="b.default" class="bi bi-star-fill" /></template>
+          <a v-if="sourceURL(b.source, b.id)" class="dropdown-item" :href="sourceURL(b.source, b.id)" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ sourceNames[b.source] ?? b.source }}</a>
+          <button v-if="st.allows('PUT /v1/bindings')" class="dropdown-item" @click="openBind(b.source)"><i class="bi bi-arrow-repeat me-2" />Replace…</button>
+          <button v-if="st.allows('DELETE /v1/bindings')" class="dropdown-item text-danger" @click="unbind(b)"><i class="bi bi-x-lg me-2" />Unbind</button>
+        </DropMenu>
+      </template>
+      <!-- the ids come from the bindings: a new one reloads it -->
+      <TrackingPanel
+        v-if="st.allows('GET /v1/providers/{provider}/tracking')"
+        :key="pm.data.value.bindings.map((b) => b.source + b.id).join() + trackingKey"
+        :provider="provider"
+        :manga-id="mangaID"
+        :title="pm.data.value.manga.title"
+        @marked="chapters.load()"
+      />
+    </MangaHeader>
 
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-      <h6 class="me-auto mb-0">Chapters <small v-if="chapters.data.value" class="text-secondary">{{ chapters.data.value.length }}</small></h6>
+      <h5 class="me-auto mb-0">Chapters <small v-if="chapters.data.value" class="text-secondary">{{ chapters.data.value.length }}</small></h5>
       <button v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')" class="btn btn-sm btn-outline-primary" data-test="fill" @click="fillOpen = true">Get unavailable chapters from another provider</button>
       <template v-if="st.allows('POST /v1/downloads')">
         <button class="btn btn-sm btn-outline-secondary" @click="selectMissing">Select the missing</button>

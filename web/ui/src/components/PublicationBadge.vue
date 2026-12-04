@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { publicationLabels } from '@/composables/format'
 
-const props = defineProps<{ status?: string | null }>()
+// dates: the publication run (or year), a lighter badge of the status' color before it
+const props = defineProps<{ status?: string | null; dates?: string | number | null }>()
 
 // solid badges: their colors read the same on the light and dark themes
 const classes: Record<string, string> = {
@@ -13,10 +14,19 @@ const classes: Record<string, string> = {
   not_yet_released: 'pub-upcoming',
   unknown: 'text-bg-secondary'
 }
+const colors: Record<string, string> = {
+  releasing: 'var(--bs-success)',
+  finished: 'var(--bs-primary)',
+  hiatus: 'var(--bs-warning)',
+  cancelled: 'var(--bs-danger)',
+  not_yet_released: 'var(--bs-purple)',
+  unknown: 'var(--bs-secondary)'
+}
 const key = computed(() => (props.status && props.status in classes ? props.status : 'unknown'))
 </script>
 
 <template>
+  <span v-if="dates" class="badge pub-dates" :style="{ '--pub-color': colors[key] }" title="Published (the metadata)" data-test="publication-run"><i class="bi bi-calendar3" /> {{ dates }}</span>
   <span class="badge" :class="classes[key]" :data-status="key">{{ publicationLabels[key] }}</span>
 </template>
 
@@ -24,5 +34,9 @@ const key = computed(() => (props.status && props.status in classes ? props.stat
 .pub-upcoming {
   color: #fff;
   background-color: var(--bs-purple);
+}
+.pub-dates {
+  color: #111;
+  background-color: color-mix(in srgb, var(--pub-color) 45%, white);
 }
 </style>
