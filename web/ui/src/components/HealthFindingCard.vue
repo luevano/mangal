@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LevelBadge from '@/components/LevelBadge.vue'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { HealthFinding } from '@/api/schemas'
@@ -15,7 +16,6 @@ import OriginDialog from '@/components/OriginDialog.vue'
 const props = defineProps<{ finding: HealthFinding; nested?: boolean; readonly?: boolean }>()
 const emit = defineEmits<{ fix: [f: HealthFinding, choice?: string]; dismiss: [f: HealthFinding, undo: boolean] }>()
 
-const sevClass: Record<string, string> = { error: 'text-bg-danger', warning: 'text-bg-warning', info: 'text-bg-info' }
 const f = computed(() => props.finding)
 const choices = computed(() => choiceList(f.value))
 const choice = ref(choices.value[0])
@@ -41,7 +41,7 @@ function lookUpIDs() {
   <div :class="nested ? 'border-top py-2' : 'card mb-2'" :data-test="nested ? 'finding-item' : 'finding'">
     <div :class="nested ? '' : 'card-body py-2'" :style="f.dismissed ? 'opacity: .5' : ''">
       <div class="d-flex flex-wrap gap-2 align-items-center">
-        <span class="badge" :class="sevClass[f.severity] ?? 'text-bg-secondary'">{{ f.severity }}</span>
+        <LevelBadge :level="f.severity" />
         <span v-if="!nested" class="badge text-bg-dark">{{ f.check }}</span>
         <RouterLink v-if="f.subject.kind === 'manga' && f.subject.id" :to="{ name: 'library-manga', params: { id: f.subject.id } }" class="fw-semibold">{{ f.subject.name }}</RouterLink>
         <RouterLink v-else-if="f.subject.kind === 'watch' && f.subject.id" :to="{ name: 'watch', params: { id: f.subject.id } }" class="fw-semibold">{{ f.subject.name }}</RouterLink>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
+import LevelBadge from '@/components/LevelBadge.vue'
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { Notification } from '@/api/schemas'
@@ -18,7 +20,6 @@ function read(x: Notification) {
 function blur(e: FocusEvent) {
   if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) open.value = false
 }
-const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : level)
 </script>
 
 <template>
@@ -44,8 +45,8 @@ const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : 
       <ul v-else class="list-group list-group-flush small">
         <li v-for="x in n.latest" :key="x.id" class="list-group-item list-group-item-action d-flex gap-2" :class="{ 'fw-semibold': !x.read }" role="button" data-test="bell-item" @click="read(x)">
           <span class="text-primary" :class="{ invisible: x.read }" title="unread">●</span>
-          <span class="text-secondary text-nowrap">{{ new Date(x.at).toLocaleString() }}</span>
-          <span class="badge align-self-start" :class="`text-bg-${badge(x.level)}`">{{ x.level }}</span>
+          <TimeText class="text-secondary text-nowrap" :at="x.at" />
+          <LevelBadge class="align-self-start" :level="x.level" />
           <span v-if="x.audience !== 'yours'" class="badge align-self-start text-bg-secondary" :title="`the server's, for ${x.audience}`">server</span>
           <span class="text-break">{{ x.text }}</span>
         </li>

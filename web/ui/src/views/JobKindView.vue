@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import client, { ok } from '@/api/client'
-import type { JobKind, JobProvider } from '@/api/schemas'
+import type { JobProvider } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
-import JobSettingsDialog from '@/components/JobSettingsDialog.vue'
+import JobKindSummary from '@/components/JobKindSummary.vue'
+import JobStatusBadge from '@/components/JobStatusBadge.vue'
+import KindActions from '@/components/KindActions.vue'
+import TimeText from '@/components/TimeText.vue'
+import ProviderName from '@/components/ProviderName.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
-import { ago, date } from '@/composables/format'
-import { kindState, nextLabel, stateClass } from '@/composables/jobKinds'
+import { kindState } from '@/composables/jobKinds'
 import { crumbs } from '@/stores/crumbs'
 import { useJobs, finishedStatuses } from '@/stores/jobs'
 import { useStatus } from '@/stores/status'
@@ -27,15 +30,6 @@ crumbs(() => [{ title: 'Jobs', to: { name: 'jobs' } }, { title: k.data.value?.ti
 const recent = computed(() => jobs.list.filter((j) => j.kind === kind.value).sort((a, b) => b.id - a.id))
 const items = computed(() => ({ check: 'watches', sources: 'sources', urls: 'sources' })[kind.value] ?? 'items')
 
-function run(all: boolean) {
-  action
-    .run(() => ok(client.POST('/v1/jobs/kinds/{kind}/run', { params: { path: { kind: kind.value } }, body: { all } })), (j) => `Started ${j.title}`)
-    .then(() => k.load())
-}
-function pause(j: JobKind) {
-  const path = j.paused ? '/v1/jobs/kinds/{kind}/resume' : '/v1/jobs/kinds/{kind}/pause'
-  action.run(() => ok(client.POST(path, { params: { path: { kind: kind.value } } }))).then(() => k.load())
-}
 // toggle turns the provider on or off for the kind (an admin's)
 function toggle(p: JobProvider) {
   action
@@ -45,47 +39,17 @@ function toggle(p: JobProvider) {
     )
     .then(() => k.load())
 }
-const editing = ref(false)
 </script>
 
 <template>
   <LoadState :loading="k.loading.value && !k.data.value" :error="k.error.value" />
   <template v-if="k.data.value">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-      <h4 class="me-auto mb-0">{{ k.data.value.title }} <span class="badge fs-6" :class="stateClass[kindState(k.data.value)]">{{ kindState(k.data.value) }}</span></h4>
-      <button v-if="k.data.value.missing !== undefined && st.allows('POST /v1/jobs/kinds/{kind}/run')" class="btn btn-sm btn-primary" :disabled="!!k.data.value.running || !k.data.value.missing" @click="run(false)">Run missing</button>
-      <button v-if="st.allows('POST /v1/jobs/kinds/{kind}/run')" class="btn btn-sm btn-outline-primary" :disabled="!!k.data.value.running" @click="run(true)">Run all</button>
-      <button v-if="!k.data.value.manual && st.allows('POST /v1/jobs/kinds/{kind}/pause')" class="btn btn-sm btn-outline-secondary" @click="pause(k.data.value)">{{ k.data.value.paused ? 'Resume' : 'Pause' }}</button>
-      <button v-if="admin" class="btn btn-sm btn-outline-secondary" @click="editing = true"><i class="bi bi-gear me-1" />Settings</button>
+      <h4 class="me-auto mb-0">{{ k.data.value.title }} <JobStatusBadge class="fs-6" :status="kindState(k.data.value)" /></h4>
+      <KindActions :kind="k.data.value" @changed="k.load()" />
     </div>
     <p class="text-secondary">{{ k.data.value.about }}</p>
-    <dl class="row small">
-      <dt class="col-sm-3">Last run</dt>
-      <dd class="col-sm-9">
-        <template v-if="k.data.value.last">
-          {{ date(k.data.value.last.finished || k.data.value.last.started) }} ({{ k.data.value.last.all ? 'all' : 'missing' }}):
-          <span v-if="k.data.value.last.error" class="text-danger">{{ k.data.value.last.error }}</span>
-          <span v-else>{{ k.data.value.last.summary }}</span>
-          <RouterLink v-if="kind === 'check' && k.data.value.last.run" class="ms-1" :to="{ name: 'run', params: { id: k.data.value.last.run } }">run {{ k.data.value.last.run }}</RouterLink>
-          <RouterLink v-else-if="(kind === 'sources' || kind === 'health') && k.data.value.last.run" class="ms-1" :to="{ name: 'health' }">findings</RouterLink>
-        </template>
-        <span v-else>never</span>
-      </dd>
-      <dt class="col-sm-3">Next run</dt>
-      <dd class="col-sm-9">{{ nextLabel(k.data.value) }}</dd>
-      <template v-if="k.data.value.schedule">
-        <dt class="col-sm-3">Schedule</dt>
-        <dd class="col-sm-9"><code>{{ k.data.value.schedule }}</code> <span class="text-secondary">{{ k.data.value.schedule_key }}</span></dd>
-      </template>
-      <template v-if="k.data.value.delay">
-        <dt class="col-sm-3">Pause between requests</dt>
-        <dd class="col-sm-9">{{ k.data.value.delay }}</dd>
-      </template>
-      <template v-if="k.data.value.missing !== undefined">
-        <dt class="col-sm-3">Missing</dt>
-        <dd class="col-sm-9">{{ k.data.value.missing }} {{ k.data.value.missing_what }}</dd>
-      </template>
-    </dl>
+    <div class="small mb-3"><JobKindSummary :kind="k.data.value" /></div>
     <p v-if="kind === 'check'" class="small">
       The watches and their next checks: <RouterLink :to="{ name: 'watches' }">Watches</RouterLink>, the past checks: <RouterLink :to="{ name: 'runs' }">check runs</RouterLink>.
     </p>
@@ -103,7 +67,7 @@ const editing = ref(false)
       </thead>
       <tbody>
         <tr v-for="p in k.data.value.providers" :key="p.provider" :class="{ 'text-secondary': !p.on }">
-          <td>{{ p.name }} <span class="text-secondary d-none d-md-inline">{{ p.provider }}</span></td>
+          <td><ProviderName :id="p.provider" /></td>
           <td>
             <div class="form-check form-switch mb-0">
               <input class="form-check-input" type="checkbox" role="switch" :checked="p.on" :disabled="!admin" :aria-label="`${p.name} on`" @change="toggle(p)" />
@@ -113,18 +77,17 @@ const editing = ref(false)
           <td>{{ p.interval || '-' }}</td>
           <td v-if="!k.data.value.manual" class="text-end">{{ p.items }}</td>
           <td v-if="!k.data.value.manual" class="text-end">{{ p.missing }}</td>
-          <td v-if="!k.data.value.manual" class="d-none d-md-table-cell">{{ p.next ? date(p.next) : '-' }}</td>
+          <td v-if="!k.data.value.manual" class="d-none d-md-table-cell"><TimeText :at="p.next" mode="date" none="-" /></td>
         </tr>
       </tbody>
     </table>
     <h6 v-if="recent.length" class="mt-3">Its jobs here</h6>
     <ul v-if="recent.length" class="list-unstyled small">
       <li v-for="j in recent" :key="j.id">
-        #{{ j.id }} {{ j.title }} · {{ j.status }}<span v-if="j.message"> · {{ j.message }}</span>
-        <span v-if="finishedStatuses.includes(j.status) && j.finished" class="text-secondary"> · {{ ago(j.finished) }}</span>
+        <JobStatusBadge :status="j.status" /> #{{ j.id }} {{ j.title }}<span v-if="j.message"> · {{ j.message }}</span>
+        <span v-if="finishedStatuses.includes(j.status) && j.finished" class="text-secondary"> · <TimeText :at="j.finished" /></span>
         <span v-if="j.error" class="text-danger"> · {{ j.error }}</span>
       </li>
     </ul>
-    <JobSettingsDialog :open="editing" :kind="k.data.value" @close="editing = false" @done="(editing = false), k.load()" />
   </template>
 </template>

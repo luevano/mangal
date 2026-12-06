@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PagerNav from '@/components/PagerNav.vue'
+import WatchBadge from '@/components/WatchBadge.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -165,7 +167,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
         <td><img :src="coverURL(m.id)" class="cover-thumb" loading="lazy" alt="" @error="($event.target as HTMLImageElement).style.visibility = 'hidden'" /></td>
         <td>
           <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }" class="text-decoration-none" @click.stop>{{ m.title }}</RouterLink>
-          <i v-if="m.watched" class="bi bi-eye ms-1 text-info" title="watched" />
+          <WatchBadge v-if="m.watched" class="ms-1" />
           <div v-if="m.dir && m.dir !== m.title" class="small text-secondary">{{ m.dir }}</div>
         </td>
         <td class="text-end">{{ m.chapters }}</td>
@@ -178,9 +180,5 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
     </tbody>
   </table>
 
-  <nav v-if="data && data.total > pageSize" class="d-flex gap-2 align-items-center">
-    <button class="btn btn-sm btn-outline-secondary" :disabled="offset === 0" @click="offset = Math.max(0, offset - pageSize)">‹ prev</button>
-    <span class="small">{{ offset + 1 }}–{{ Math.min(offset + pageSize, data.total) }} of {{ data.total }}</span>
-    <button class="btn btn-sm btn-outline-secondary" :disabled="offset + pageSize >= data.total" @click="offset += pageSize">next ›</button>
-  </nav>
+  <PagerNav v-if="data" v-model="offset" :total="data.total" :size="pageSize" />
 </template>

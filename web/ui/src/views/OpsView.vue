@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
 import { useRoute } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
@@ -9,7 +10,6 @@ import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
 import { useLoad } from '@/composables/useLoad'
 import { useTable } from '@/composables/useTable'
-import { date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useChanges } from '@/stores/changes'
@@ -50,10 +50,10 @@ function undo(o: Op) {
           <span v-if="o.interfered" class="text-warning"> · {{ o.interfered }}</span>
         </td>
         <td class="d-none d-md-table-cell small">
-          {{ date(o.started) }}<span v-if="o.origin" class="text-secondary"> · {{ o.origin }}</span>
+          <TimeText :at="o.started" mode="date" /><span v-if="o.origin" class="text-secondary"> · {{ o.origin }}</span>
         </td>
         <td class="text-end">
-          <span v-if="o.undone" class="small text-secondary">undone {{ date(o.undone) }}</span>
+          <span v-if="o.undone" class="small text-secondary">undone <TimeText :at="o.undone" mode="date" /></span>
           <button v-else-if="st.allows('POST /v1/ops/{id}/undo')" class="btn btn-sm btn-outline-warning py-0" data-test="undo" @click="undo(o)">Undo</button>
         </td>
       </tr>

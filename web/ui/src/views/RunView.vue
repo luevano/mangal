@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -10,7 +11,7 @@ import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { useTable } from '@/composables/useTable'
-import { date, num } from '@/composables/format'
+import { num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useWatches } from '@/stores/watches'
@@ -45,7 +46,7 @@ function cancel() {
       <button v-if="!run.data.value.finished && st.allows('POST /v1/runs/{id}/cancel')" class="btn btn-sm btn-outline-danger" @click="cancel">Cancel</button>
     </div>
     <p class="small text-secondary">
-      {{ date(run.data.value.started) }} → {{ date(run.data.value.finished) || 'running' }} · {{ run.data.value.watches }} watches · {{ run.data.value.new_chapters }} new · {{ run.data.value.errors }} errors
+      <TimeText :at="run.data.value.started" mode="date" /> → <TimeText :at="run.data.value.finished" mode="date" none="running" /> · {{ run.data.value.watches }} watches · {{ run.data.value.new_chapters }} new · {{ run.data.value.errors }} errors
     </p>
     <table v-if="run.data.value.results?.length" class="table table-sm">
       <thead><tr><SortTh :t="table" col="watch">Watch</SortTh><SortTh :t="table" col="provider">Provider</SortTh><SortTh :t="table" col="status">Status</SortTh><SortTh :t="table" col="chapters">Chapters</SortTh></tr></thead>

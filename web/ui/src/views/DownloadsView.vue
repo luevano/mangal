@@ -10,7 +10,10 @@ import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { useTable } from '@/composables/useTable'
-import { date, num, size } from '@/composables/format'
+import { num, size } from '@/composables/format'
+import JobProgress from '@/components/JobProgress.vue'
+import JobStatusBadge from '@/components/JobStatusBadge.vue'
+import TimeText from '@/components/TimeText.vue'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useJobs, activeStatuses, finishedStatuses } from '@/stores/jobs'
@@ -34,8 +37,6 @@ const table = useTable(computed(() => recent.data.value?.downloads), {
   size: { sort: (d) => d.size },
   when: { sort: (d) => d.downloaded }
 }, '', false, '-when')
-
-const statusClass: Record<string, string> = { running: 'text-bg-info', waiting: 'text-bg-info', queued: 'text-bg-secondary', done: 'text-bg-success', failed: 'text-bg-danger', cancelled: 'text-bg-dark' }
 
 function cancel(j: Job) {
   action.run(() => ok(client.POST('/v1/jobs/{id}/cancel', { params: { path: { id: j.id } } })), 'Cancelling')
@@ -62,7 +63,7 @@ async function clearQueue() {
   <div v-for="j in pager.items.value" :key="j.id" class="card mb-2" data-test="job">
     <div class="card-body py-2">
       <div class="d-flex flex-wrap gap-2 align-items-center">
-        <span class="badge" :class="statusClass[j.status] ?? 'text-bg-secondary'">{{ j.status }}</span>
+        <JobStatusBadge :status="j.status" />
         <span class="small text-secondary">{{ j.kind }} #{{ j.id }}</span>
         <span class="fw-semibold me-auto">{{ j.title }}</span>
         <span v-if="j.total" class="small">{{ j.done ?? 0 }}/{{ j.total }}</span>
@@ -70,15 +71,13 @@ async function clearQueue() {
         <button v-if="(j.status === 'failed' || j.status === 'cancelled') && st.allows('POST /v1/jobs/{id}/retry')" class="btn btn-sm btn-outline-primary py-0" @click="retry(j)">Retry</button>
         <button v-if="finishedStatuses.includes(j.status) && st.allows('DELETE /v1/jobs/{id}')" class="btn btn-sm btn-outline-secondary py-0" title="Remove from the list" @click="remove(j)"><i class="bi bi-trash" /></button>
       </div>
-      <div v-if="activeStatuses.includes(j.status) && j.part" class="progress mt-2" style="height: 6px">
-        <div class="progress-bar" :style="{ width: `${Math.round((j.part ?? 0) * 100)}%` }" />
-      </div>
+      <JobProgress v-if="activeStatuses.includes(j.status) && j.part" class="mt-2" :part="j.part" />
       <div class="small text-secondary mt-1">
         <span v-if="j.message">{{ j.message }}</span>
         <span v-if="j.note"> · {{ j.note }}</span>
         <span v-if="j.behind"> · behind {{ j.behind }}</span>
         <span v-if="j.error" class="text-danger"> · {{ j.error }}</span>
-        <span> · added {{ date(j.added) }}</span>
+        <span> · added <TimeText :at="j.added" /></span>
       </div>
       <ul v-if="j.results?.length" class="small mb-0 mt-1">
         <li v-for="r in j.results" :key="r.chapter + r.title" :class="{ 'text-danger': r.error }">
@@ -105,7 +104,7 @@ async function clearQueue() {
         <td class="d-none d-md-table-cell small"><ProviderName :id="d.provider" /></td>
         <td class="d-none d-md-table-cell small">{{ d.format }}</td>
         <td class="d-none d-md-table-cell small text-nowrap">{{ d.size ? size(d.size) : '' }}</td>
-        <td class="small">{{ date(d.downloaded) }}</td>
+        <td class="small"><TimeText :at="d.downloaded" /></td>
       </tr>
     </tbody>
   </table>

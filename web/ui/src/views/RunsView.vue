@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
 import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import LoadState from '@/components/LoadState.vue'
@@ -7,7 +8,6 @@ import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
 import { useLoad } from '@/composables/useLoad'
 import { useTable } from '@/composables/useTable'
-import { date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useWatches } from '@/stores/watches'
 
@@ -35,8 +35,8 @@ const pager = usePager(table.rows, 100)
       <tr v-for="r in pager.items.value" :key="r.id">
         <td><RouterLink :to="{ name: 'run', params: { id: r.id } }">#{{ r.id }}</RouterLink></td>
         <td class="small">{{ r.kind }}</td>
-        <td class="small">{{ date(r.started) }}</td>
-        <td class="small">{{ date(r.finished) || 'running' }}</td>
+        <td class="small"><TimeText :at="r.started" mode="date" /></td>
+        <td class="small"><TimeText :at="r.finished" mode="date" none="running" /></td>
         <td class="text-end">{{ r.watches }}</td>
         <td class="text-end">{{ r.new_chapters }}</td>
         <td class="text-end" :class="{ 'text-danger': r.errors }">{{ r.errors }}</td>

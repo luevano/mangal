@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
 import { onUnmounted, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
@@ -6,7 +7,6 @@ import { useToasts } from '@/stores/toasts'
 import LoadState from '@/components/LoadState.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
-import { date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import type { APIClient, TrackerAccount } from '@/api/schemas'
@@ -163,7 +163,7 @@ const pasteHint: Record<string, string> = {
               <span v-else class="text-secondary">not logged in</span>
               <div v-if="!t.ready" class="small text-secondary">needs the server's API client: an admin sets it<template v-if="st.allows('GET /v1/accounts/clients')"> below</template></div>
             </td>
-            <td class="d-none d-md-table-cell small">{{ date(t.expires) }}</td>
+            <td class="d-none d-md-table-cell small"><TimeText :at="t.expires" /></td>
             <td class="text-end text-nowrap">
               <button v-if="!t.account || t.expired" class="btn btn-sm btn-outline-primary" :disabled="busy || !t.ready" :data-test="`login-${t.source}`" @click="open(t)">{{ t.expired ? 'Log in again' : 'Log in' }}</button>
               <button v-if="t.account" class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" @click="logout(t)">Log out</button>
@@ -282,8 +282,8 @@ const pasteHint: Record<string, string> = {
             {{ a.status }}<span v-if="a.error" class="text-danger small"> · {{ a.error }}</span>
             <div v-for="d in a.details ?? []" :key="d" class="small text-secondary">{{ d }}</div>
           </td>
-          <td class="d-none d-md-table-cell small">{{ date(a.expires) }}</td>
-          <td class="d-none d-md-table-cell small">{{ date(a.checked) }}</td>
+          <td class="d-none d-md-table-cell small"><TimeText :at="a.expires" /></td>
+          <td class="d-none d-md-table-cell small"><TimeText :at="a.checked" /></td>
         </tr>
       </tbody>
     </table>

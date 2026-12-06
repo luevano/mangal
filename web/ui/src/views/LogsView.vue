@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import type { LogEntry } from '@/api/schemas'
@@ -89,7 +90,7 @@ const levelClass: Record<string, string> = { error: 'text-danger', warn: 'text-w
   <LoadState :loading="loading && !data" :error="error" :empty="data && !entries.length" empty-text="No log lines." />
   <div v-if="entries.length" ref="box" class="font-monospace small border rounded p-2" style="height: 70vh; overflow: auto" data-test="logs">
     <div v-for="(e, i) in entries" :key="i" :class="levelClass[e.level]">
-      <span class="text-secondary">{{ new Date(e.time).toLocaleString() }}</span> {{ e.level.toUpperCase() }} {{ e.message }}
+      <TimeText class="text-secondary" :at="e.time" mode="date" /> {{ e.level.toUpperCase() }} {{ e.message }}
     </div>
   </div>
 </template>

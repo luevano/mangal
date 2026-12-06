@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
+import PauseButton from '@/components/PauseButton.vue'
+import WatchStates from '@/components/WatchStates.vue'
+import { watchStates } from '@/composables/watchState'
 import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -10,7 +14,7 @@ import LoadState from '@/components/LoadState.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
-import { ago, date, num } from '@/composables/format'
+import { num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useWatches } from '@/stores/watches'
@@ -36,7 +40,7 @@ function check(gaps = false) {
 }
 const holdOpen = ref(false)
 function setEnabled(enabled: boolean) {
-  action.run(() => ok(client.PATCH('/v1/watches/{id}', { params: { path: { id: id.value } }, body: { enabled } })), enabled ? 'Resumed' : 'Paused').then(() => w.load())
+  action.run(() => ok(client.PATCH('/v1/watches/{id}', { params: { path: { id: id.value } }, body: { enabled } })), `${w.data.value?.title} ${enabled ? 'resumed' : 'paused'}`).then(() => w.load())
 }
 
 const editOpen = ref(false)
@@ -101,8 +105,7 @@ function remove() {
         <button class="btn btn-sm btn-outline-primary" title="Also the missing chapters below the last one" @click="check(true)">Fill gaps</button>
       </template>
       <template v-if="!w.data.value.hold && st.allows('PATCH /v1/watches/{id}')">
-        <button v-if="w.data.value.enabled" class="btn btn-sm btn-outline-secondary" @click="setEnabled(false)">Pause</button>
-        <button v-else class="btn btn-sm btn-outline-secondary" @click="setEnabled(true)">Resume</button>
+        <PauseButton :paused="!w.data.value.enabled" @toggle="setEnabled(!w.data.value.enabled)" />
       </template>
       <button v-if="st.allows('POST /v1/watches/{id}/hold')" class="opens btn btn-sm btn-outline-secondary" data-test="hold" @click="holdOpen = true">Hold</button>
       <button v-if="st.allows('PATCH /v1/watches/{id}')" class="opens btn btn-sm btn-outline-primary" @click="openEdit">Edit</button>
@@ -116,8 +119,7 @@ function remove() {
       </dd>
       <dt class="col-sm-3">State</dt>
       <dd class="col-sm-9">
-        {{ w.data.value.hold ? `on hold: ${w.data.value.hold}` : w.data.value.enabled ? 'enabled' : 'paused' }}<PublicationBadge v-if="w.data.value.status" :status="w.data.value.status" class="ms-1" />
-        <span v-if="w.data.value.needs_relink" class="badge text-bg-warning ms-1">{{ w.data.value.relink_kind === 'provider' ? 'needs a new provider' : 'needs a re-link' }}</span>
+        <span v-if="!watchStates(w.data.value).length">watched</span><WatchStates :watch="w.data.value" /><PublicationBadge v-if="w.data.value.status" :status="w.data.value.status" class="ms-1" />
         <div v-if="w.data.value.needs_relink && w.data.value.relink_reason" class="text-warning">{{ w.data.value.relink_reason }}</div>
         <div v-if="w.data.value.coverage && !w.data.value.needs_relink" class="text-warning" data-test="coverage">another provider? {{ w.data.value.coverage }}</div>
       </dd>
@@ -126,9 +128,9 @@ function remove() {
       <dt class="col-sm-3">Schedule</dt>
       <dd class="col-sm-9">{{ w.data.value.schedule || 'default' }}{{ w.data.value.gaps ? ' · gaps' : '' }}</dd>
       <dt class="col-sm-3">Checked</dt>
-      <dd class="col-sm-9">{{ date(w.data.value.last_checked) || 'never' }}</dd>
+      <dd class="col-sm-9"><TimeText :at="w.data.value.last_checked" none="never" /></dd>
       <dt class="col-sm-3">Next check</dt>
-      <dd class="col-sm-9">{{ date(w.data.value.next_check) }} ({{ ago(w.data.value.next_check) }})</dd>
+      <dd class="col-sm-9"><TimeText :at="w.data.value.next_check" /></dd>
       <template v-if="w.data.value.last_error">
         <dt class="col-sm-3">Last error</dt>
         <dd class="col-sm-9 text-danger">{{ w.data.value.last_error }} ({{ w.data.value.failures }}×)</dd>
@@ -153,7 +155,7 @@ function remove() {
             <tr v-for="r in runs.data.value" :key="r.id">
               <td><RouterLink :to="{ name: 'run', params: { id: r.id } }">#{{ r.id }}</RouterLink></td>
               <td class="small">{{ r.kind }}</td>
-              <td class="small">{{ date(r.started) }}</td>
+              <td class="small"><TimeText :at="r.started" mode="date" /></td>
               <td class="text-end">{{ r.new_chapters }}</td>
               <td class="text-end">{{ r.errors }}</td>
             </tr>

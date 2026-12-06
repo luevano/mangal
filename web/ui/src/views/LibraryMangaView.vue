@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -314,9 +315,9 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           <template #toggle>
             <SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}<small v-if="providers.offReason(s.provider)" class="fst-italic fw-normal ms-1">{{ providers.offReason(s.provider) }}</small><i v-if="s.current && manga.sources.length > 1" class="bi bi-star-fill" title="current source" />
           </template>
-          <h6 class="dropdown-header"><span class="user-select-all">{{ s.manga_id }}</span><span v-if="s.moved" class="fw-normal"> · moved {{ date(s.moved) }}</span></h6>
+          <h6 class="dropdown-header"><span class="user-select-all">{{ s.manga_id }}</span><span v-if="s.moved" class="fw-normal"> · moved <TimeText :at="s.moved" /></span></h6>
           <div v-if="providers.offReason(s.provider)" class="dropdown-item-text small text-secondary">{{ providerName(s.provider) }} is {{ providers.offReason(s.provider) }}: nothing is asked of it</div>
-          <div v-if="s.gone" class="dropdown-item-text small text-warning">Not on {{ providerName(s.provider) }} any more (found {{ date(s.gone) }})</div>
+          <div v-if="s.gone" class="dropdown-item-text small text-warning">Not on {{ providerName(s.provider) }} any more (found <TimeText :at="s.gone" />)</div>
           <a v-if="s.url && !s.gone" class="dropdown-item" :href="s.url" target="_blank" rel="noopener noreferrer" data-test="source-url"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</a>
           <button v-else-if="!s.gone && !providers.offReason(s.provider)" class="dropdown-item" :disabled="!!looking" data-test="source-lookup" @click="openSource(s)"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</button>
           <button
@@ -391,7 +392,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <td class="d-none d-md-table-cell small"><ProviderName :id="c.download.provider" /></td>
               <td class="d-none d-md-table-cell small">{{ c.download.format }}<span v-if="c.download.page_format" class="text-secondary" data-test="page-format"> ({{ c.download.page_format }})</span></td>
               <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.download.size ? size(c.download.size) : '' }}</td>
-              <td class="d-none d-lg-table-cell small">{{ date(c.download.downloaded) }}</td>
+              <td class="d-none d-lg-table-cell small"><TimeText :at="c.download.downloaded" /></td>
               <td>
                 <span v-if="c.reads" class="text-success" :title="`read ${c.reads}×, last ${date(c.last_read)}`"><i class="bi bi-check2" />{{ c.reads > 1 ? c.reads : '' }}</span>
               </td>

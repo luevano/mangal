@@ -11,13 +11,19 @@ export function kindState(k: JobKind): string {
   return 'on'
 }
 
-export const stateClass: Record<string, string> = {
+// a job's status or a kind's state, one colour per word (JobStatusBadge)
+export const jobStateClass: Record<string, string> = {
   running: 'text-bg-info',
+  waiting: 'text-bg-info',
   busy: 'text-bg-info',
+  queued: 'text-bg-secondary',
   manual: 'text-bg-secondary',
+  done: 'text-bg-success',
+  on: 'text-bg-success',
+  failed: 'text-bg-danger',
+  cancelled: 'text-bg-dark',
   off: 'text-bg-dark',
-  paused: 'text-bg-warning',
-  on: 'text-bg-success'
+  paused: 'text-bg-warning'
 }
 
 // when it runs next, or why it doesn't

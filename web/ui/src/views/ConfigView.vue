@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
 import { computed, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -355,7 +356,7 @@ async function undo(c: ConfigChange) {
   <table v-if="history.data.value?.length" class="table table-sm small" data-test="history">
     <tbody>
       <tr v-for="c in history.data.value" :key="c.id">
-        <td class="text-nowrap">{{ new Date(c.at).toLocaleString() }}</td>
+        <td class="text-nowrap"><TimeText :at="c.at" mode="date" /></td>
         <td class="mono">{{ c.key }}</td>
         <td class="mono">{{ changed(c.old) }} → {{ changed(c.new) }}</td>
         <td class="text-secondary">{{ c.who }}</td>

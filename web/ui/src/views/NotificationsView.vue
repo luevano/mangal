@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
+import LevelBadge from '@/components/LevelBadge.vue'
 import { computed, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import type { Notification } from '@/api/schemas'
@@ -9,7 +11,6 @@ import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { usePager } from '@/composables/usePager'
 import { useTable, type Table } from '@/composables/useTable'
-import { date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useNotifications, type NotificationsPick } from '@/stores/notifications'
 import { useStatus } from '@/stores/status'
@@ -72,7 +73,6 @@ async function clear(pick: NotificationsPick) {
 async function clearAll() {
   if (await useConfirm().ask({ title: 'Remove every notification?', verb: 'Remove all', danger: true })) clear({ all: true })
 }
-const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : level)
 </script>
 
 <template>
@@ -107,8 +107,8 @@ const badge = (level: Notification['level']) => (level === 'error' ? 'danger' : 
     <tbody>
       <tr v-for="x in pager.items.value" :key="x.id" :class="{ 'table-active': selected.has(x.id), 'fw-semibold': !x.read }" data-test="notification">
         <td v-if="canChange"><input class="form-check-input" type="checkbox" data-test="select-notification" :checked="selected.has(x.id)" @change="toggle(x)" /></td>
-        <td class="small text-nowrap">{{ date(x.at) }}</td>
-        <td><span class="badge" :class="`text-bg-${badge(x.level)}`">{{ x.level }}</span></td>
+        <td class="small text-nowrap"><TimeText :at="x.at" /></td>
+        <td><LevelBadge :level="x.level" /></td>
         <td class="small">{{ x.category }}</td>
         <td class="text-break">{{ x.text }}</td>
         <td class="d-none d-md-table-cell small">{{ fromLabel(x.audience) }}</td>

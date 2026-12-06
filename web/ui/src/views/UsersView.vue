@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TimeText from '@/components/TimeText.vue'
 import { computed, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import FormModal from '@/components/FormModal.vue'
@@ -7,7 +8,6 @@ import SortTh from '@/components/SortTh.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useTable } from '@/composables/useTable'
 import { useAction } from '@/composables/useAction'
-import { ago, date } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import type { User, Token } from '@/api/schemas'
@@ -228,7 +228,7 @@ async function copySecret() {
             <span v-if="u.local" class="badge text-bg-info ms-1" title="mangal on the server's machine (its TUI, CLI) is this user (auth.user)">server's machine</span>
           </td>
           <td><span class="badge text-bg-light" :title="u.perms.join(', ')">{{ u.role }}</span></td>
-          <td class="d-none d-md-table-cell small">{{ u.last_login ? ago(u.last_login) : 'never' }}</td>
+          <td class="d-none d-md-table-cell small"><TimeText :at="u.last_login" none="never" /></td>
           <td class="text-end text-nowrap">
             <button class="btn btn-sm btn-outline-secondary" :disabled="busy" @click="open('perms', u)">Permissions</button>
             <button class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" @click="open('password', u)">Password</button>
@@ -258,8 +258,8 @@ async function copySecret() {
       <tr v-for="t in tokenTable.rows.value" :key="t.name">
         <td>{{ t.name }}</td>
         <td><span class="badge text-bg-light" :title="t.scopes.join(', ')">{{ t.role }}</span></td>
-        <td class="d-none d-md-table-cell small">{{ date(t.created) }}<template v-if="t.owner"> · {{ t.owner }}'s</template></td>
-        <td class="d-none d-md-table-cell small">{{ t.last_used ? `${ago(t.last_used)} · ${t.last_address}` : 'never' }}</td>
+        <td class="d-none d-md-table-cell small"><TimeText :at="t.created" mode="date" /><template v-if="t.owner"> · {{ t.owner }}'s</template></td>
+        <td class="d-none d-md-table-cell small"><template v-if="t.last_used"><TimeText :at="t.last_used" /> · {{ t.last_address }}</template><template v-else>never</template></td>
         <td class="text-end">
           <button class="btn btn-sm btn-outline-danger" :disabled="busy" @click="removeToken(t)"><i class="bi bi-trash" /></button>
         </td>

@@ -258,3 +258,8 @@ a.crumb:hover {
 .card > .table-striped {
   --bs-table-striped-bg: var(--bs-secondary-bg);
 }
+
+/* a job's progress: a thin bar */
+.progress-thin {
+  height: 6px;
+}

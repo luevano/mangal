@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PagerNav from '@/components/PagerNav.vue'
+import TimeText from '@/components/TimeText.vue'
 import { computed, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -9,7 +11,7 @@ import LoadState from '@/components/LoadState.vue'
 import SortTh from '@/components/SortTh.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useTable, type Table } from '@/composables/useTable'
-import { date, num } from '@/composables/format'
+import { num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useChanges } from '@/stores/changes'
@@ -69,14 +71,10 @@ function clearAll() {
         <td>{{ num(r.chapter) }} <span class="small text-secondary">{{ r.chapter_title }}</span></td>
         <td class="d-none d-md-table-cell small"><ProviderName :id="r.provider" /></td>
         <td>{{ r.count }}</td>
-        <td class="d-none d-md-table-cell small">{{ date(r.last) }}</td>
+        <td class="d-none d-md-table-cell small"><TimeText :at="r.last" /></td>
         <td class="text-end"><button v-if="st.allows('POST /v1/history/clear')" class="btn btn-sm btn-link text-danger py-0" title="Forget this manga's reads" @click="forget(r)"><i class="bi bi-trash" /></button></td>
       </tr>
     </tbody>
   </table>
-  <nav v-if="data && data.total > pageSize" class="d-flex gap-2 align-items-center">
-    <button class="btn btn-sm btn-outline-secondary" :disabled="offset === 0" @click="offset = Math.max(0, offset - pageSize)">‹ prev</button>
-    <span class="small">{{ offset + 1 }}–{{ Math.min(offset + pageSize, data.total) }} of {{ data.total }}</span>
-    <button class="btn btn-sm btn-outline-secondary" :disabled="offset + pageSize >= data.total" @click="offset += pageSize">next ›</button>
-  </nav>
+  <PagerNav v-if="data" v-model="offset" :total="data.total" :size="pageSize" />
 </template>
