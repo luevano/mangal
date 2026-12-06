@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import ReadMark from '@/components/ReadMark.vue'
+import { useSelection } from '@/composables/useSelection'
+import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import client, { ok, fetchJSON } from '@/api/client'
 import { errorMessage, mangaGone } from '@/api/errors'
@@ -76,7 +78,6 @@ crumbs(
   { search: 1, 'multi-search': 1, 'library-manga': 2 }
 )
 
-const selected = ref(new Set<string>())
 const key = (c: ProviderChapter) => `${c.volume}/${c.number}`
 // the shown order and filters, in the query with a prefix; marks and downloads go by chapter
 // number whatever the order
@@ -95,22 +96,8 @@ const table: Table<ProviderChapter> = useTable(
   'number'
 )
 const pager = usePager(table.rows, 100)
-// the selection is of the rows shown: a filter drops the ones it hides
-watch(table.rows, (rows) => {
-  const shown = new Set(rows.map(key))
-  if ([...selected.value].some((k) => !shown.has(k))) selected.value = new Set([...selected.value].filter((k) => shown.has(k)))
-})
-function toggle(c: ProviderChapter) {
-  const s = new Set(selected.value)
-  if (s.has(key(c))) s.delete(key(c))
-  else s.add(key(c))
-  selected.value = s
-}
-const available = computed(() => table.rows.value.filter((c) => !c.unavailable))
-const allSelected = computed(() => available.value.length > 0 && available.value.every((c) => selected.value.has(key(c))))
-function toggleAll() {
-  selected.value = allSelected.value ? new Set() : new Set(available.value.map(key))
-}
+const sel = useSelection(table.rows, key, (c) => !c.unavailable)
+const selected = sel.selected
 // continue: the first chapter above the highest read (the server's), none when all are read
 const next = computed(() => chapters.data.value?.find((c) => c.next))
 // next is the first chapter: nothing to continue
@@ -120,9 +107,9 @@ const starting = computed(() => !!next.value && !chapters.data.value?.some((c) =
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
 const canSelect = computed(() => canMark.value || st.allows('POST /v1/downloads'))
 const trackingKey = ref(0)
-async function markChapters(sel: string, unread = false) {
-  if (await action.run(() => markReads({ provider: provider.value, manga_id: mangaID.value }, sel, unread), (r) => marked(r, unread))) {
-    selected.value = new Set()
+async function markChapters(which: string, unread = false) {
+  if (await action.run(() => markReads({ provider: provider.value, manga_id: mangaID.value }, which, unread), (r) => marked(r, unread))) {
+    sel.clear()
     chapters.load()
     trackingKey.value++
   }
@@ -133,7 +120,7 @@ const markSelected = (unread: boolean) => markChapters(numbers((chapters.data.va
 function selectMissing() {
   const missing = table.rows.value.filter((c) => !c.downloaded)
   const available = missing.filter((c) => !c.unavailable)
-  selected.value = new Set(available.map(key))
+  sel.set(available)
   const skipped = missing.length - available.length
   if (skipped) useToasts().push('info', `Selected ${available.length} chapters (${skipped} unavailable skipped)`)
 }
@@ -162,7 +149,7 @@ async function download(selectors: string[]) {
   for (const chapters of selectors) {
     await action.run(() => ok(client.POST('/v1/downloads', { body: { provider: provider.value, manga_id: mangaID.value, chapters } })), (j) => `Queued: ${j.title}`)
   }
-  selected.value = new Set()
+  sel.clear()
 }
 
 // fill: the unavailable chapters from another provider
@@ -272,21 +259,21 @@ function unbind(b: Binding) {
       <button v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')" class="btn btn-sm btn-outline-primary" data-test="fill" @click="fillOpen = true">Get unavailable chapters from another provider</button>
       <template v-if="st.allows('POST /v1/downloads')">
         <button class="btn btn-sm btn-outline-secondary" @click="selectMissing">Select the missing</button>
-        <button class="btn btn-sm btn-outline-secondary" :disabled="!selected.size" @click="selected = new Set()">Unselect</button>
-        <button class="btn btn-sm btn-primary" :disabled="!selected.size || action.busy.value" data-test="download-selected" @click="download(selectorRanges())">Download {{ selected.size || '' }}</button>
       </template>
     </div>
-    <SelectionBar v-if="selected.size && canMark" :count="selected.size" :busy="action.busy.value" @mark="markSelected" />
+    <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" :marks="canMark" @mark="markSelected" @unselect="sel.clear()">
+      <button v-if="st.allows('POST /v1/downloads')" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="download(selectorRanges())"><i class="bi bi-download me-1" />Download</button>
+    </SelectionBar>
     <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="chapters.data.value && !chapters.data.value.length" empty-text="No chapters. Unavailable ones (external, licensed, 0 pages) are hidden unless providers.filter.show_unavailable_chapters is on." />
     <table v-if="chapters.data.value?.length" class="table table-sm table-hover" data-test="provider-chapters">
       <thead>
         <tr>
           <th style="width: 2rem">
-            <input v-if="canSelect" class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" />
+            <input v-if="canSelect" class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
           </th>
           <SortTh :t="table" col="number">#</SortTh>
           <SortTh :t="table" col="title">Title</SortTh>
-          <SortTh :t="table" col="volume">Vol</SortTh>
+          <SortTh :t="table" col="volume" class="d-none d-sm-table-cell">Vol</SortTh>
           <SortTh :t="table" col="downloaded"><i class="bi bi-download" title="Downloaded" /></SortTh>
           <SortTh :t="table" col="size" class="d-none d-md-table-cell">Size</SortTh>
           <SortTh :t="table" col="read"><i class="bi bi-check2" title="Read" /></SortTh>
@@ -295,14 +282,14 @@ function unbind(b: Binding) {
       </thead>
       <tbody>
         <tr v-for="c in pager.items.value" :key="key(c)" :class="{ 'table-active': selected.has(key(c)), 'text-secondary': c.unavailable }">
-          <td><input v-if="canSelect" class="form-check-input" type="checkbox" data-test="select-chapter" :checked="selected.has(key(c))" :disabled="!!c.unavailable" @change="toggle(c)" /></td>
+          <td><input v-if="canSelect" class="form-check-input" type="checkbox" data-test="select-chapter" :checked="sel.has(c)" :disabled="!!c.unavailable" @change="sel.toggle(c)" /></td>
           <td>{{ num(c.number) }}</td>
           <td v-if="c.unavailable" data-test="unavailable" :title="`Chapter unavailable: ${c.unavailable}`">{{ c.title }} [{{ c.unavailable }}]</td>
           <td v-else><a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.title }}</a></td>
-          <td class="small">{{ num(c.volume) || '' }}</td>
+          <td class="d-none d-sm-table-cell small">{{ c.volume ? num(c.volume) : '' }}</td>
           <td><i v-if="c.downloaded" class="bi bi-download text-success" title="downloaded" /></td>
           <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.size ? size(c.size) : '' }}</td>
-          <td><i v-if="c.reads" class="bi bi-check2 text-success" :title="`read ${c.reads}×`" /></td>
+          <td><ReadMark :reads="c.reads" /></td>
           <td class="text-end text-nowrap">
             <button v-if="!c.unavailable" class="btn btn-sm btn-link py-0" :title="c.downloaded ? 'Read (downloaded)' : 'Read online'" data-test="read-online" @click="read(c)"><i class="bi bi-book" /></button>
             <button v-if="!c.downloaded && !c.unavailable && st.allows('POST /v1/downloads')" class="btn btn-sm btn-link py-0" title="Download" @click="download([num(c.number)])"><i class="bi bi-download" /></button>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
@@ -138,14 +139,7 @@ function submitAdd() {
   </FormModal>
 
   <FormModal title="Add a watch" :open="addOpen" submit-text="Add" :disabled="!add.provider || (!add.query && !add.manga_id)" @close="addOpen = false" @submit="submitAdd">
-    <label class="form-label small mb-0">Provider</label>
-    <select v-model="add.provider" class="form-select form-select-sm mb-2">
-      <option v-for="p in providers.enabled" :key="p.id" :value="p.id">{{ p.name }}</option>
-    </select>
-    <label class="form-label small mb-0">Search</label>
-    <input v-model.trim="add.query" class="form-control form-control-sm mb-2" placeholder="title (exact match)" />
-    <label class="form-label small mb-0">or the manga id</label>
-    <input v-model.trim="add.manga_id" class="form-control form-control-sm mb-2" />
+    <ProviderMangaField v-model="add" query-placeholder="title (exact match)" />
     <label class="form-label small mb-0">From chapter (the last one you have)</label>
     <input v-model="add.from" type="number" step="any" class="form-control form-control-sm" />
   </FormModal>

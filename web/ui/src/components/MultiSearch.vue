@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
-import { imageURL } from '@/api/urls'
+import MangaCard from '@/components/MangaCard.vue'
+import { computed, onMounted, ref } from 'vue'
 import type { Manga } from '@/api/schemas'
 import ProviderFilter from '@/components/ProviderFilter.vue'
 import SearchBar from '@/components/SearchBar.vue'
@@ -23,7 +23,6 @@ const input = ref(props.query ?? '')
 const searched = ref('')
 const { results, search } = useMultiSearch()
 // covers that failed to load show the placeholder
-const broken = reactive(new Set<string>())
 const listed = computed(() => providers.enabled.filter((p) => p.id !== props.exclude && (!props.only || p.id === props.only)))
 const asked = computed(() => listed.value.filter((p) => props.only || picks.isOn(props.storageKey, p.id)))
 
@@ -72,13 +71,7 @@ function submit(q: string) {
           <div class="card-body p-2"><span class="placeholder col-10" /><span class="placeholder col-6" /></div>
         </div>
       </template>
-      <div v-for="m in r.mangas" :key="m.id" class="card clickable" :class="{ 'border-primary': picked === `${r.provider.id}/${m.id}` }" data-test="multi-result" @click="emit('pick', r.provider.id, m)">
-        <img v-if="m.cover && !broken.has(r.provider.id + m.id)" :src="imageURL(m.cover, m.url)" class="card-img-top cover-card" loading="lazy" alt="" @error="broken.add(r.provider.id + m.id)" />
-        <div v-else class="card-img-top cover-card d-flex align-items-center justify-content-center text-secondary"><i class="bi bi-image fs-2" /></div>
-        <div class="card-body p-2">
-          <div class="small fw-semibold clamp-2" :title="`${m.title} (${m.id})`">{{ m.title }}</div>
-        </div>
-      </div>
+      <MangaCard v-for="m in r.mangas" :key="m.id" :manga="m" :picked="picked === `${r.provider.id}/${m.id}`" data-test="multi-result" @click="emit('pick', r.provider.id, m)" />
     </div>
   </section>
 </template>

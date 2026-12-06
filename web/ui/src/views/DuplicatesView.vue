@@ -7,12 +7,12 @@ import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
 import { useLoad } from '@/composables/useLoad'
-import { sourceNames } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
-import { useProviders } from '@/stores/providers'
+import SourceBadge from '@/components/SourceBadge.vue'
+import MetaIDBadge from '@/components/MetaIDBadge.vue'
 
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: 'Duplicates' }])
 const changes = useChanges()
@@ -26,7 +26,6 @@ function merge(d: Duplicate, keep: number, other: number) {
   const o = d.mangas.find((m) => m.id === other)
   plan.open({ title: `Merge ${o?.title} into ${k?.title}`, verb: 'Merge', run: change('POST', '/library/merge', { keep, other }) })
 }
-const providers = useProviders()
 </script>
 
 <template>
@@ -34,16 +33,16 @@ const providers = useProviders()
   <p class="small text-secondary">Library mangas sharing a metadata id; the suggested one to keep is first.</p>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.length" empty-text="No duplicates." />
   <div v-for="d in pager.items.value" :key="d.source + d.id" class="card mb-2" data-test="duplicate">
-    <div class="card-header small">{{ sourceNames[d.source] ?? d.source }} {{ d.id }}</div>
+    <div class="card-header small d-flex align-items-center gap-2">Sharing <MetaIDBadge :source="d.source" :id="d.id" /></div>
     <ul class="list-group list-group-flush">
       <li v-for="(m, i) in d.mangas" :key="m.id" class="list-group-item d-flex align-items-center gap-2">
         <span class="badge" :class="i === 0 ? 'text-bg-success' : 'text-bg-secondary'">{{ i === 0 ? 'keep' : 'other' }}</span>
         <div class="me-auto">
           <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }">{{ m.title }}</RouterLink>
-          <div class="small text-secondary">#{{ m.id }} · {{ m.chapters }} chapters · {{ m.sources.map((s) => providers.name(s.provider)).join(', ') }}</div>
+          <div class="small text-secondary d-flex flex-wrap align-items-center gap-1">#{{ m.id }} · {{ m.chapters }} chapters <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" :source="s" :star="s.current && m.sources.length > 1" /></div>
         </div>
-        <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="btn btn-sm btn-outline-primary" data-test="merge-into-first" @click="merge(d, d.mangas[0]!.id, m.id)">Merge into the first</button>
-        <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="btn btn-sm btn-outline-secondary" @click="merge(d, m.id, d.mangas[0]!.id)">Keep this one</button>
+        <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="opens btn btn-sm btn-outline-primary" data-test="merge-into-first" @click="merge(d, d.mangas[0]!.id, m.id)">Merge into the first</button>
+        <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="opens btn btn-sm btn-outline-secondary" @click="merge(d, m.id, d.mangas[0]!.id)">Keep this one</button>
       </li>
     </ul>
   </div>

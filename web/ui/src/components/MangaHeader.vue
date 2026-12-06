@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CoverImg from '@/components/CoverImg.vue'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { richText } from '@/composables/richText'
 
@@ -88,13 +89,7 @@ onBeforeUnmount(() => resize.disconnect())
 <template>
   <div class="d-flex gap-3 mb-3" data-test="manga-header">
     <div class="manga-cover flex-shrink-0">
-      <img
-        v-if="cover"
-        :src="cover"
-        class="cover-large"
-        alt=""
-        @error="($event.target as HTMLImageElement).style.visibility = 'hidden'"
-      />
+      <CoverImg size="large" :src="cover" />
     </div>
     <div class="manga-side flex-grow-1 min-w-0">
       <div class="d-flex flex-wrap align-items-start gap-2">

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MangaLink from '@/components/MangaLink.vue'
+import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
 import PauseButton from '@/components/PauseButton.vue'
 import WatchStates from '@/components/WatchStates.vue'
@@ -18,7 +20,6 @@ import { num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useWatches } from '@/stores/watches'
-import { useProviders } from '@/stores/providers'
 import ProviderName from '@/components/ProviderName.vue'
 
 const route = useRoute()
@@ -30,7 +31,6 @@ const st = useStatus()
 
 const w = useLoad(() => ok(client.GET('/v1/watches/{id}', { params: { path: { id: id.value } } })), [id, () => watches.runsVersion])
 const runs = useLoad(() => ok(client.GET('/v1/runs', { params: { query: { watch: id.value, limit: 30 } } })), [id, () => watches.runsVersion])
-const providers = useProviders()
 crumbs(() => [{ title: 'Watches', to: { name: 'watches' } }, { title: w.data.value?.title ?? `#${id.value}` }])
 
 const live = computed(() => watches.live.filter((e) => e.watch === id.value))
@@ -138,7 +138,7 @@ function remove() {
       <template v-if="w.data.value.library_manga">
         <dt class="col-sm-3">Library</dt>
         <dd class="col-sm-9">
-          <RouterLink :to="{ name: 'library-manga', params: { id: w.data.value.library_manga } }">#{{ w.data.value.library_manga }}</RouterLink>
+          <MangaLink :title="w.data.value.title" :library="w.data.value.library_manga" />
           <span v-if="w.data.value.library_issue" class="text-warning"> · {{ w.data.value.library_issue }}</span>
           <span v-if="w.data.value.library_note" class="text-secondary"> · {{ w.data.value.library_note }}</span>
         </dd>
@@ -194,14 +194,7 @@ function remove() {
   </FormModal>
 
   <FormModal title="Re-link the watch" :open="relinkOpen" submit-text="Re-link" :disabled="!relink.provider || (!relink.manga_id && !relink.query)" @close="relinkOpen = false" @submit="submitRelink">
-    <label class="form-label small mb-0">Provider</label>
-    <select v-model="relink.provider" class="form-select form-select-sm mb-2">
-      <option v-for="p in providers.enabled" :key="p.id" :value="p.id">{{ p.name }}</option>
-    </select>
-    <label class="form-label small mb-0">Manga id</label>
-    <input v-model.trim="relink.manga_id" class="form-control form-control-sm mb-2" />
-    <label class="form-label small mb-0">or a search</label>
-    <input v-model.trim="relink.query" class="form-control form-control-sm" />
+    <ProviderMangaField v-model="relink" />
   </FormModal>
 
   <FormModal :title="`Remove the watch of ${w.data.value?.title}?`" :open="removeOpen" submit-text="Remove" @close="removeOpen = false" @submit="remove">

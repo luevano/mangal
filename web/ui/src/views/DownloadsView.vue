@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MangaLink from '@/components/MangaLink.vue'
 import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -97,8 +98,7 @@ async function clearQueue() {
     <tbody>
       <tr v-for="d in table.rows.value" :key="d.path">
         <td>
-          <RouterLink v-if="d.provider && d.manga_id" :to="{ name: 'provider-manga', params: { provider: d.provider, manga: d.manga_id } }">{{ d.manga_title }}</RouterLink>
-          <span v-else>{{ d.manga_title }}</span>
+          <MangaLink :title="d.manga_title" :provider="d.provider" :manga-id="d.manga_id" />
         </td>
         <td>{{ num(d.chapter) }} <span class="small text-secondary">{{ d.chapter_title }}</span></td>
         <td class="d-none d-md-table-cell small"><ProviderName :id="d.provider" /></td>

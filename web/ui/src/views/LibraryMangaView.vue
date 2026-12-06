@@ -1,6 +1,11 @@
 <script setup lang="ts">
+import ReadMark from '@/components/ReadMark.vue'
+import MangaChoices from '@/components/MangaChoices.vue'
+import { useSelection } from '@/composables/useSelection'
+import SourceBadge from '@/components/SourceBadge.vue'
+import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
@@ -13,7 +18,6 @@ import OriginDialog from '@/components/OriginDialog.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
-import SiteIcon from '@/components/SiteIcon.vue'
 import SortTh from '@/components/SortTh.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
@@ -127,6 +131,7 @@ const table: Table<LibraryChapter> = useTable(
     // volumes are small: volume then chapter, the default (sorted's) order
     number: { sort: (c) => c.download.volume * 1e6 + c.download.chapter },
     title: { sort: (c) => c.download.chapter_title },
+    volume: { sort: (c) => c.download.volume, filter: (c) => (c.download.volume ? num(c.download.volume) : '') },
     provider: { sort: (c) => c.download.provider, filter: (c) => c.download.provider, label: providerName },
     format: { sort: (c) => c.download.format, filter: (c) => c.download.format },
     size: { sort: (c) => c.download.size },
@@ -145,26 +150,13 @@ const starting = computed(() => !!next.value && !sorted.value.some((c) => c.down
 
 // read marks: of the selected chapters, a row's, or up to a row's ("-12")
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
-const selected = ref(new Set<string>())
-const allSelected = computed(() => table.rows.value.length > 0 && table.rows.value.every((c) => selected.value.has(c.download.path)))
-// the selection is of the rows shown: a filter drops the ones it hides
-watch(table.rows, (rows) => {
-  const shown = new Set(rows.map((c) => c.download.path))
-  if ([...selected.value].some((p) => !shown.has(p))) selected.value = new Set([...selected.value].filter((p) => shown.has(p)))
-})
-function toggle(c: LibraryChapter) {
-  const s = new Set(selected.value)
-  if (!s.delete(c.download.path)) s.add(c.download.path)
-  selected.value = s
-}
-function toggleAll() {
-  selected.value = allSelected.value ? new Set() : new Set(table.rows.value.map((c) => c.download.path))
-}
+const sel = useSelection(table.rows, (c) => c.download.path)
+const selected = sel.selected
 // trackingKey reloads the tracking panel: a mark read counts there
 const trackingKey = ref(0)
-async function markChapters(sel: string, unread = false) {
-  if (await action.run(() => markReads({ library_manga: id.value }, sel, unread), (r) => marked(r, unread))) {
-    selected.value = new Set()
+async function markChapters(which: string, unread = false) {
+  if (await action.run(() => markReads({ library_manga: id.value }, which, unread), (r) => marked(r, unread))) {
+    sel.clear()
     chapters.load()
     trackingKey.value++
   }
@@ -256,8 +248,9 @@ function planMerge() {
   if (!mergeOther.value) return
   mergeOpen.value = false
   const [keep, other] = mergeKeepThis.value ? [id.value, mergeOther.value] : [mergeOther.value, id.value]
+  const titleOf = (n: number) => (n === id.value ? manga.value?.title : candidates.data.value?.mangas.find((m) => m.id === n)?.title) ?? `#${n}`
   plan.open({
-    title: 'Merge',
+    title: `Merge ${titleOf(other)} into ${titleOf(keep)}`,
     verb: 'Merge',
     run: change('POST', '/library/merge', { keep, other }),
     onApplied: () => keep !== id.value && router.push({ name: 'library-manga', params: { id: keep } })
@@ -305,16 +298,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         <span v-if="manga.hold" class="badge text-bg-secondary" data-test="hold-badge">on hold: {{ manga.hold }}</span>
         <span v-if="needsProvider" class="badge text-bg-warning" :title="manga.new_provider">needs a new provider</span>
         <span v-if="!manga.sources.length" class="badge text-bg-warning" title="A scanned folder: Move links it to a provider">no source</span>
-        <DropMenu
-          v-for="s in manga.sources"
-          :key="s.provider + s.manga_id"
-          :toggle-class="`badge ${s.gone ? 'text-bg-warning' : 'text-bg-secondary'} border-0 ${providers.offReason(s.provider) ? 'opacity-50' : ''}`"
-          :title="`${providerName(s.provider)}: ${s.title} (${s.manga_id})${s.current ? ', the current source' : ''}${providers.offReason(s.provider) ? ` (${providers.offReason(s.provider)})` : ''}`"
-          data-test="source"
-        >
-          <template #toggle>
-            <SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}<small v-if="providers.offReason(s.provider)" class="fst-italic fw-normal ms-1">{{ providers.offReason(s.provider) }}</small><i v-if="s.current && manga.sources.length > 1" class="bi bi-star-fill" title="current source" />
-          </template>
+        <SourceBadge v-for="s in manga.sources" :key="s.provider + s.manga_id" :source="s" :star="s.current && manga.sources.length > 1">
           <h6 class="dropdown-header"><span class="user-select-all">{{ s.manga_id }}</span><span v-if="s.moved" class="fw-normal"> · moved <TimeText :at="s.moved" /></span></h6>
           <div v-if="providers.offReason(s.provider)" class="dropdown-item-text small text-secondary">{{ providerName(s.provider) }} is {{ providers.offReason(s.provider) }}: nothing is asked of it</div>
           <div v-if="s.gone" class="dropdown-item-text small text-warning">Not on {{ providerName(s.provider) }} any more (found <TimeText :at="s.gone" />)</div>
@@ -335,7 +319,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
           <WatchItem v-if="s.current || watchOf(s)" :provider="s.provider" :manga-id="s.manga_id" :watch="watchOf(s)?.id" :title="s.title" @changed="detail.load()" />
           </template>
-        </DropMenu>
+        </SourceBadge>
         <WatchBadge
           v-for="w in detail.data.value.watches"
           :key="'w' + w.id"
@@ -354,17 +338,17 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     </MangaHeader>
 
     <section>
-        <h5 class="mt-2">Chapters</h5>
-        <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" unselect @mark="markSelected" @unselect="selected = new Set()">
+        <h5 class="mt-2">Chapters <small v-if="sorted.length" class="text-secondary">{{ sorted.length }}</small></h5>
+        <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" @mark="markSelected" @unselect="sel.clear()">
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/origin')"
-            class="btn btn-sm btn-outline-primary py-0"
+            class="opens btn btn-sm btn-outline-primary py-0"
             :disabled="selectedProviders.length !== 1 || !selectedProviders[0]"
             :title="selectedProviders.length === 1 ? `The ${selectedProviders[0]} manga they came from` : 'Select the chapters of one provider'"
             data-test="origin-selected"
             @click="originOpen = true"
           >
-            Set source manga…
+            Set source manga
           </button>
         </SelectionBar>
         <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!sorted.length" empty-text="No chapters downloaded." />
@@ -372,30 +356,30 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           <thead>
             <tr>
               <th v-if="canMark" style="width: 2rem">
-                <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" />
+                <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
               </th>
               <SortTh :t="table" col="number">#</SortTh>
               <SortTh :t="table" col="title">Title</SortTh>
+              <SortTh :t="table" col="volume" class="d-none d-sm-table-cell">Vol</SortTh>
               <SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh>
               <SortTh :t="table" col="format" class="d-none d-md-table-cell">Format</SortTh>
               <SortTh :t="table" col="size" class="d-none d-md-table-cell">Size</SortTh>
               <SortTh :t="table" col="downloaded" class="d-none d-lg-table-cell">Downloaded</SortTh>
-              <SortTh :t="table" col="read">Read</SortTh>
+              <SortTh :t="table" col="read"><i class="bi bi-check2" title="Read" /></SortTh>
               <th></th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="c in pager.items.value" :key="c.download.path" :class="{ 'table-active': selected.has(c.download.path) }">
-              <td v-if="canMark"><input class="form-check-input" type="checkbox" data-test="select-chapter" :checked="selected.has(c.download.path)" @change="toggle(c)" /></td>
-              <td>{{ num(c.download.chapter) }}<span v-if="c.download.volume" class="text-secondary small"> v{{ num(c.download.volume) }}</span></td>
+              <td v-if="canMark"><input class="form-check-input" type="checkbox" data-test="select-chapter" :checked="sel.has(c)" @change="sel.toggle(c)" /></td>
+              <td>{{ num(c.download.chapter) }}</td>
               <td><a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a></td>
+              <td class="d-none d-sm-table-cell small">{{ c.download.volume ? num(c.download.volume) : '' }}</td>
               <td class="d-none d-md-table-cell small"><ProviderName :id="c.download.provider" /></td>
               <td class="d-none d-md-table-cell small">{{ c.download.format }}<span v-if="c.download.page_format" class="text-secondary" data-test="page-format"> ({{ c.download.page_format }})</span></td>
               <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.download.size ? size(c.download.size) : '' }}</td>
               <td class="d-none d-lg-table-cell small"><TimeText :at="c.download.downloaded" /></td>
-              <td>
-                <span v-if="c.reads" class="text-success" :title="`read ${c.reads}×, last ${date(c.last_read)}`"><i class="bi bi-check2" />{{ c.reads > 1 ? c.reads : '' }}</span>
-              </td>
+              <td><ReadMark :reads="c.reads" :last="c.last_read" /></td>
               <td class="text-end text-nowrap">
                 <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" @click="read(c)"><i class="bi bi-book" /></button>
                 <template v-if="canMark">
@@ -434,28 +418,13 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
   </MetadataPicker>
 
   <FormModal title="Move to another provider" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
-    <label class="form-label small mb-0">Provider</label>
-    <select v-model="move.provider" class="form-select form-select-sm mb-2">
-      <option v-for="p in providers.enabled" :key="p.id" :value="p.id">{{ p.name }}</option>
-    </select>
-    <label class="form-label small mb-0">Manga id</label>
-    <input v-model.trim="move.manga_id" class="form-control form-control-sm mb-2" placeholder="the provider's manga id" />
-    <label class="form-label small mb-0">or a search</label>
-    <input v-model.trim="move.query" class="form-control form-control-sm mb-2" :placeholder="manga?.title" />
+    <ProviderMangaField v-model="move" :query-placeholder="manga?.title" />
     <div class="form-check"><input id="mf" v-model="move.full" class="form-check-input" type="checkbox" /><label class="form-check-label" for="mf">adopt the new provider's title and folder name</label></div>
   </FormModal>
 
   <FormModal title="Retitle the chapters" :open="retitleOpen" submit-text="Plan" @close="retitleOpen = false" @submit="planRetitle">
     <p class="small text-secondary">The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.</p>
-    <label class="form-label small mb-0">Provider</label>
-    <select v-model="retitle.provider" class="form-select form-select-sm mb-2">
-      <option value="">the current source</option>
-      <option v-for="p in providers.enabled" :key="p.id" :value="p.id">{{ p.name }}</option>
-    </select>
-    <label class="form-label small mb-0">Manga id</label>
-    <input v-model.trim="retitle.manga_id" class="form-control form-control-sm mb-2" placeholder="the provider's manga id" />
-    <label class="form-label small mb-0">or a search</label>
-    <input v-model.trim="retitle.query" class="form-control form-control-sm mb-2" :placeholder="manga?.title" />
+    <ProviderMangaField v-model="retitle" current="the current source" :query-placeholder="manga?.title" />
   </FormModal>
 
   <OriginDialog
@@ -469,12 +438,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
 
   <FormModal title="Merge" :open="mergeOpen" submit-text="Plan" :disabled="!mergeOther" size="lg" @close="mergeOpen = false" @submit="planMerge">
     <input v-model.trim="mergeQ" class="form-control form-control-sm mb-2" placeholder="find the other manga" />
-    <div class="list-group mb-2" style="max-height: 40vh; overflow: auto">
-      <label v-for="m in (candidates.data.value?.mangas ?? []).filter((x) => x.id !== id)" :key="m.id" class="list-group-item list-group-item-action d-flex gap-2">
-        <input v-model="mergeOther" class="form-check-input" type="radio" :value="m.id" />
-        <span>{{ m.title }} <span class="small text-secondary">#{{ m.id }} · {{ m.chapters }} chapters</span></span>
-      </label>
-    </div>
+    <MangaChoices v-model="mergeOther" class="mb-2" :mangas="(candidates.data.value?.mangas ?? []).filter((x) => x.id !== id)" />
     <div class="form-check"><input id="mk" v-model="mergeKeepThis" class="form-check-input" type="checkbox" /><label class="form-check-label" for="mk">keep this one (the other merges into it)</label></div>
   </FormModal>
 </template>

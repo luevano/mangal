@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import MangaCard from '@/components/MangaCard.vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
-import { imageURL } from '@/api/urls'
 import LoadState from '@/components/LoadState.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
 import PagerNav from '@/components/PagerNav.vue'
@@ -22,8 +22,6 @@ const multi = computed(() => route.name === 'multi-search')
 const provider = computed(() => String(route.params.provider))
 const q = computed(() => String(route.query.q ?? ''))
 const input = ref(q.value)
-// covers that failed to load show the placeholder
-const broken = reactive(new Set<string>())
 
 const quoted = () => (q.value ? `“${q.value}”` : 'Search')
 crumbs(
@@ -59,13 +57,7 @@ function open(id: string, p = provider.value) {
     <LoadState v-else :loading="loading" :error="error" :empty="!loading && q !== '' && data && !data.length" empty-text="Nothing found." />
     <div v-if="data?.length" class="row">
       <div v-for="m in pager.items.value" :key="m.id" class="col-6 col-md-4 col-lg-3 col-xl-2 mb-3">
-        <div class="card h-100 clickable" data-test="search-result" @click="open(m.id)">
-          <img v-if="m.cover && !broken.has(m.id)" :src="imageURL(m.cover, m.url)" class="card-img-top cover-card" loading="lazy" alt="" @error="broken.add(m.id)" />
-          <div v-else class="card-img-top cover-card d-flex align-items-center justify-content-center text-secondary"><i class="bi bi-image fs-2" /></div>
-          <div class="card-body p-2">
-            <div class="small fw-semibold clamp-2" :title="`${m.title} (${m.id})`">{{ m.title }}</div>
-          </div>
-        </div>
+        <MangaCard class="h-100" :manga="m" data-test="search-result" @click="open(m.id)" />
       </div>
     </div>
     <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />

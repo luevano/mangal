@@ -7,6 +7,8 @@ import type { MetadataResult, MetadataSource } from '@/api/schemas'
 import { num, sourceSearchURL } from '@/composables/format'
 import { richText } from '@/composables/richText'
 import SiteIcon from '@/components/SiteIcon.vue'
+import CoverImg from '@/components/CoverImg.vue'
+import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import { useStatus } from '@/stores/status'
 import SettingLink from '@/components/SettingLink.vue'
@@ -156,8 +158,7 @@ onScopeDispose(() => abort?.abort())
               <p v-else-if="s.results && !s.results.length" class="text-secondary small m-2">Nothing found.</p>
               <div v-if="s.results?.length" class="list-group list-group-flush picker-results">
                 <div v-for="(r, i) in s.results" :key="r.id" class="list-group-item d-flex gap-3 align-items-start" :class="{ 'top-pick': i === 0 && !r.bad }" data-test="metadata-result">
-                  <img v-if="r.cover" :src="imageURL(r.cover)" alt="" class="picker-cover" loading="lazy" />
-                  <div v-else class="picker-cover bg-body-secondary" />
+                  <CoverImg size="pick" :src="r.cover ? imageURL(r.cover) : undefined" />
                   <div class="me-auto min-w-0">
                     <div class="fw-semibold">{{ r.title }}<span v-if="r.year" class="text-secondary fw-normal"> ({{ r.year }})</span></div>
                     <div class="small text-secondary dot-list">
@@ -167,7 +168,7 @@ onScopeDispose(() => abort?.abort())
                       <span v-if="r.authors?.length">{{ r.authors.slice(0, 2).join(', ') }}</span>
                     </div>
                     <div class="small">
-                      <a :href="r.url" target="_blank" rel="noopener noreferrer">{{ s.source.name }} {{ r.id }}</a>
+                      <MetaIDBadge :source="s.source.code" :id="r.id" :url="r.url" />
                       <span v-if="r.bad" class="badge text-bg-warning ms-2" title="too unlike the search to be used automatically">bad match {{ Math.round(r.score * 100) }}%</span>
                     </div>
                     <template v-if="r.description">
@@ -205,12 +206,6 @@ onScopeDispose(() => abort?.abort())
 .top-pick {
   background-color: var(--crumb-bg);
   box-shadow: inset 3px 0 0 var(--crumb-border);
-}
-.picker-cover {
-  width: 3.5rem;
-  aspect-ratio: 5 / 7;
-  object-fit: cover;
-  flex-shrink: 0;
 }
 /* two results in view, the rest scroll */
 .picker-results {

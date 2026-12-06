@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MangaChoices from '@/components/MangaChoices.vue'
 import { computed, ref } from 'vue'
 import client, { ok, fetchJSON } from '@/api/client'
 import { change } from '@/api/changes'
@@ -83,7 +84,9 @@ function merge() {
   const m = merging.value
   if (!m) return
   merging.value = undefined
-  planFix(m.f, String(m.keep), `Merge into ${m.mangas.find((x) => x.id === m.keep)?.title ?? m.keep}`)
+  const keep = m.mangas.find((x) => x.id === m.keep)
+  const other = m.mangas.find((x) => x.id !== m.keep)
+  planFix(m.f, String(m.keep), `Merge ${other?.title ?? 'the other'} into ${keep?.title ?? m.keep}`)
 }
 
 function forget() {
@@ -171,15 +174,7 @@ function runNetwork() {
 
   <FormModal title="Merge: which one stays?" :open="!!merging" submit-text="Plan" size="lg" @close="merging = undefined" @submit="merge">
     <p class="small text-secondary">The other merges into it (the merge's plan comes next).</p>
-    <div class="list-group" data-test="merge-choices">
-      <label v-for="(m, i) in merging?.mangas ?? []" :key="m.id" class="list-group-item list-group-item-action d-flex gap-2">
-        <input v-if="merging" v-model="merging.keep" class="form-check-input" type="radio" :value="m.id" />
-        <span>
-          {{ m.title }}<span v-if="i === 0" class="badge text-bg-info ms-1">suggested</span>
-          <span class="d-block small text-secondary">#{{ m.id }} · {{ m.chapters }} chapters · {{ m.path }}</span>
-        </span>
-      </label>
-    </div>
+    <MangaChoices v-if="merging" v-model="merging.keep" :mangas="merging.mangas" :suggested="merging.mangas[0]?.id" data-test="merge-choices" />
     <p v-if="(merging?.mangas.length ?? 0) > 2" class="small text-secondary mt-2 mb-0">{{ merging?.mangas.length }} folders: this merges two, the finding stays for the rest.</p>
   </FormModal>
 

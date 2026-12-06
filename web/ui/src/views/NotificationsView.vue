@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useSelection } from '@/composables/useSelection'
+import SelectionBar from '@/components/SelectionBar.vue'
 import TimeText from '@/components/TimeText.vue'
 import LevelBadge from '@/components/LevelBadge.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import type { Notification } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
@@ -47,28 +49,15 @@ const table: Table<Notification> = useTable(
 const pager = usePager(table.rows, 100)
 const canChange = computed(() => st.allows('POST /v1/notifications/mark'))
 
-const selected = ref(new Set<number>())
-const allSelected = computed(() => table.rows.value.length > 0 && table.rows.value.every((x) => selected.value.has(x.id)))
-// the selection is of the rows shown: a filter drops the ones it hides
-watch(table.rows, (rows) => {
-  const shown = new Set(rows.map((x) => x.id))
-  if ([...selected.value].some((id) => !shown.has(id))) selected.value = new Set([...selected.value].filter((id) => shown.has(id)))
-})
-function toggle(x: Notification) {
-  const s = new Set(selected.value)
-  if (!s.delete(x.id)) s.add(x.id)
-  selected.value = s
-}
-function toggleAll() {
-  selected.value = allSelected.value ? new Set() : new Set(table.rows.value.map((x) => x.id))
-}
-const picked = (): NotificationsPick => ({ ids: [...selected.value] })
+const sel = useSelection(table.rows, (x) => x.id)
+const selected = sel.selected
+const picked = (): NotificationsPick => ({ ids: [...selected.value] as number[] })
 
 async function mark(pick: NotificationsPick, read: boolean) {
-  if ((await action.run(() => n.mark(pick, read))) !== undefined) selected.value = new Set()
+  if ((await action.run(() => n.mark(pick, read))) !== undefined) sel.clear()
 }
 async function clear(pick: NotificationsPick) {
-  if ((await action.run(() => n.clear(pick))) !== undefined) selected.value = new Set()
+  if ((await action.run(() => n.clear(pick))) !== undefined) sel.clear()
 }
 async function clearAll() {
   if (await useConfirm().ask({ title: 'Remove every notification?', verb: 'Remove all', danger: true })) clear({ all: true })
@@ -77,13 +66,9 @@ async function clearAll() {
 
 <template>
   <div v-if="canChange" class="d-flex flex-wrap align-items-center gap-2 mb-2">
-    <template v-if="selected.size">
-      <span class="small">{{ selected.size }} selected:</span>
-      <button class="btn btn-sm btn-outline-primary py-0" :disabled="action.busy.value" data-test="mark-selected-read" @click="mark(picked(), true)"><i class="bi bi-check2-circle me-1" />Mark read</button>
-      <button class="btn btn-sm btn-outline-secondary py-0" :disabled="action.busy.value" data-test="mark-selected-unread" @click="mark(picked(), false)"><i class="bi bi-envelope me-1" />Mark unread</button>
+    <SelectionBar v-if="selected.size" class="mb-0" :count="selected.size" :busy="action.busy.value" @mark="(unread) => mark(picked(), !unread)" @unselect="sel.clear()">
       <button class="btn btn-sm btn-outline-danger py-0" :disabled="action.busy.value" data-test="clear-selected" @click="clear(picked())"><i class="bi bi-trash me-1" />Remove</button>
-      <button class="btn btn-sm btn-link py-0" @click="selected = new Set()">Unselect</button>
-    </template>
+    </SelectionBar>
     <span class="me-auto" />
     <input v-model="text" type="search" class="form-control form-control-sm w-auto" placeholder="Filter the text" aria-label="Filter the text" data-test="text-filter" />
     <button class="btn btn-sm btn-outline-primary" :disabled="action.busy.value || !n.unread" data-test="mark-all-read" @click="mark({ all: true }, true)">Mark all read</button>
@@ -94,7 +79,7 @@ async function clearAll() {
     <thead>
       <tr>
         <th v-if="canChange" style="width: 1px">
-          <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected" @change="toggleAll" />
+          <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
         </th>
         <SortTh :t="table" col="at">When</SortTh>
         <SortTh :t="table" col="level">Level</SortTh>
@@ -106,7 +91,7 @@ async function clearAll() {
     </thead>
     <tbody>
       <tr v-for="x in pager.items.value" :key="x.id" :class="{ 'table-active': selected.has(x.id), 'fw-semibold': !x.read }" data-test="notification">
-        <td v-if="canChange"><input class="form-check-input" type="checkbox" data-test="select-notification" :checked="selected.has(x.id)" @change="toggle(x)" /></td>
+        <td v-if="canChange"><input class="form-check-input" type="checkbox" data-test="select-notification" :checked="sel.has(x)" @change="sel.toggle(x)" /></td>
         <td class="small text-nowrap"><TimeText :at="x.at" /></td>
         <td><LevelBadge :level="x.level" /></td>
         <td class="small">{{ x.category }}</td>

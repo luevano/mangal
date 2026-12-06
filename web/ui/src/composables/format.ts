@@ -31,8 +31,19 @@ export function ago(s?: string): string {
   if (isNaN(d)) return ''
   const sec = Math.round((Date.now() - d) / 1000)
   const abs = Math.abs(sec)
+  const day = 86400
   const unit =
-    abs < 60 ? [abs, 's'] : abs < 3600 ? [Math.round(abs / 60), 'm'] : abs < 86400 ? [Math.round(abs / 3600), 'h'] : [Math.round(abs / 86400), 'd']
+    abs < 60
+      ? [abs, 's']
+      : abs < 3600
+        ? [Math.round(abs / 60), 'm']
+        : abs < day
+          ? [Math.round(abs / 3600), 'h']
+          : abs < 60 * day
+            ? [Math.round(abs / day), 'd']
+            : abs < 365 * day
+              ? [Math.round(abs / (30 * day)), 'mo']
+              : [Math.round(abs / (365 * day)), 'y']
   return sec >= 0 ? `${unit[0]}${unit[1]} ago` : `in ${unit[0]}${unit[1]}`
 }
 

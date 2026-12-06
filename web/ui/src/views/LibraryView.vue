@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SourceBadge from '@/components/SourceBadge.vue'
+import CoverImg from '@/components/CoverImg.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import { computed, ref, watch } from 'vue'
@@ -11,7 +13,6 @@ import { coverURL } from '@/api/urls'
 import LoadState from '@/components/LoadState.vue'
 import MetaIDs from '@/components/MetaIDs.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
-import SiteIcon from '@/components/SiteIcon.vue'
 import SortTh from '@/components/SortTh.vue'
 import { publicationLabels } from '@/composables/format'
 import { useLoad } from '@/composables/useLoad'
@@ -154,7 +155,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
   <table v-if="data?.mangas.length || table.filtering.value" class="table table-sm table-hover" data-test="library-table">
     <thead>
       <tr>
-        <th style="width: 56px"></th>
+        <th class="col-cover"></th>
         <SortTh :t="table" col="title">Title</SortTh>
         <SortTh :t="table" col="chapters" class="text-end">Chapters</SortTh>
         <SortTh :t="table" col="status" class="d-none d-md-table-cell">Status</SortTh>
@@ -164,7 +165,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
     </thead>
     <tbody>
       <tr v-for="m in table.rows.value" :key="m.id" class="clickable" @click="router.push({ name: 'library-manga', params: { id: m.id } })">
-        <td><img :src="coverURL(m.id)" class="cover-thumb" loading="lazy" alt="" @error="($event.target as HTMLImageElement).style.visibility = 'hidden'" /></td>
+        <td><CoverImg size="thumb" :src="coverURL(m.id)" /></td>
         <td>
           <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }" class="text-decoration-none" @click.stop>{{ m.title }}</RouterLink>
           <WatchBadge v-if="m.watched" class="ms-1" />
@@ -173,7 +174,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
         <td class="text-end">{{ m.chapters }}</td>
         <td class="d-none d-md-table-cell"><PublicationBadge :status="m.status" /></td>
         <td class="d-none d-lg-table-cell small">
-          <span v-for="s in m.sources" :key="s.provider + s.manga_id" class="badge me-1" :class="[s.current ? 'text-bg-primary' : 'text-bg-dark', { 'opacity-50': providers.offReason(s.provider) }]" :title="providers.offReason(s.provider) ? `${s.provider}: ${providers.offReason(s.provider)}` : s.provider"><SiteIcon :provider="s.provider" /> {{ providerName(s.provider) }}</span>
+          <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" class="me-1" :source="s" :star="s.current && m.sources.length > 1" />
         </td>
         <td class="d-none d-lg-table-cell"><MetaIDs :ids="m.metadata_ids" /></td>
       </tr>

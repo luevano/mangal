@@ -263,3 +263,18 @@ a.crumb:hover {
 .progress-thin {
   height: 6px;
 }
+
+/* a picker's result cover */
+.cover-pick {
+  width: 3.5rem;
+  aspect-ratio: 5 / 7;
+  object-fit: cover;
+  flex-shrink: 0;
+  border-radius: 0.25rem;
+  background: var(--bs-secondary-bg);
+}
+
+/* the library list's cover column */
+.col-cover {
+  width: 56px;
+}

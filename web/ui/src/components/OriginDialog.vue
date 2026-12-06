@@ -54,8 +54,8 @@ function lookUp() {
     />
     <label class="form-label small mb-0">Manga id</label>
     <input v-model.trim="form.manga_id" class="form-control form-control-sm mb-2" placeholder="the site's manga id" data-test="origin-id" @input="form.picked = ''" />
-    <button v-if="st.allows('POST /v1/library/ids')" type="button" class="btn btn-sm btn-link px-0" data-test="origin-look-up" @click="lookUp">
-      Look up ids… (ask {{ providers.name(provider) }} for each chapter's manga, where it can tell)
+    <button v-if="st.allows('POST /v1/library/ids')" type="button" class="opens btn btn-sm btn-link px-0" :title="`Ask ${providers.name(provider)} for each chapter's manga, where it can tell`" data-test="origin-look-up" @click="lookUp">
+      Look up ids
     </button>
   </FormModal>
 </template>

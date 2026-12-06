@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import MangaLink from '@/components/MangaLink.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { operations } from '@/api/mangal'
@@ -65,8 +65,7 @@ function clearAll() {
     <tbody>
       <tr v-for="r in table.rows.value" :key="`${r.provider}${r.manga_id}${r.chapter}`">
         <td>
-          <RouterLink v-if="r.library_manga" :to="{ name: 'library-manga', params: { id: r.library_manga } }">{{ r.manga_title }}</RouterLink>
-          <RouterLink v-else :to="{ name: 'provider-manga', params: { provider: r.provider, manga: r.manga_id } }">{{ r.manga_title }}</RouterLink>
+          <MangaLink :title="r.manga_title" :library="r.library_manga" :provider="r.provider" :manga-id="r.manga_id" />
         </td>
         <td>{{ num(r.chapter) }} <span class="small text-secondary">{{ r.chapter_title }}</span></td>
         <td class="d-none d-md-table-cell small"><ProviderName :id="r.provider" /></td>

@@ -6,10 +6,10 @@ import { sourceNames, sourceURL } from '@/composables/format'
 
 // a metadata id (AniList 30583) as a badge with a menu: open it on the site, what the
 // page adds (the slot: replace, unbind); the header is the id (to copy), why it's there
-// (note) the tooltip
-const props = defineProps<{ source: string; id: string; star?: boolean; note?: string }>()
+// (note) the tooltip; url when the page knows the site's own address
+const props = defineProps<{ source: string; id: string; star?: boolean; note?: string; url?: string }>()
 const name = computed(() => sourceNames[props.source] ?? props.source)
-const url = computed(() => sourceURL(props.source, props.id))
+const url = computed(() => props.url || sourceURL(props.source, props.id))
 </script>
 
 <template>
