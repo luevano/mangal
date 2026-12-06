@@ -1,24 +1,19 @@
 <script setup lang="ts">
-import { reactive, ref, watch as whenChanged } from 'vue'
+import { reactive } from 'vue'
 import client, { ok } from '@/api/client'
-import type { FillPlan, FillRequest, Job } from '@/api/schemas'
+import type { ChangeResponse, FillRequest } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
-import { useAction } from '@/composables/useAction'
+import { usePlan } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 
-// gets a provider manga's unavailable chapters from another provider: plan, then the job
+// gets a provider manga's unavailable chapters from another provider: pick where from, then
+// the plan dialog shows what it gets and starts the job
 const props = defineProps<{ open: boolean; provider: string; mangaId: string; title: string }>()
-const emit = defineEmits<{ close: []; queued: [job: Job] }>()
-const action = useAction()
+const emit = defineEmits<{ close: [] }>()
 
 const providers = useProviders()
 const form = reactive({ from: '', from_manga_id: '', chapters: '' })
-const plan = ref<FillPlan>()
-whenChanged(
-  () => props.open,
-  () => (plan.value = undefined)
-)
 
 function body(): FillRequest {
   const b: FillRequest = { manga_id: props.mangaId, from: form.from }
@@ -27,20 +22,20 @@ function body(): FillRequest {
   return b
 }
 
-function post(apply: boolean) {
-  return action.run(() => ok(client.POST('/v1/providers/{provider}/fill', { params: { path: { provider: props.provider }, query: apply ? { apply: true } : {} }, body: body() })))
+// the fill's plan as the plan dialog's (it has no hash: the job checks again when it runs)
+async function run(apply: boolean): Promise<ChangeResponse> {
+  const r = await ok(client.POST('/v1/providers/{provider}/fill', { params: { path: { provider: props.provider }, query: apply ? { apply: true } : {} }, body: body() }))
+  const from = `${providers.name(r.from ?? form.from)}${r.from_manga_title ? ` "${r.from_manga_title}"` : ''}`
+  return {
+    applied: apply,
+    plan: { kind: 'fill', hash: '', summary: `${r.found.length} chapters from ${from}`, lines: r.lines, nothing: !r.found.length },
+    result: apply ? { kind: 'fill', summary: r.job ? `Queued: ${r.job.title}` : 'Nothing to get.' } : undefined
+  }
 }
 
-async function submit() {
-  if (!plan.value) {
-    plan.value = await post(false)
-    return
-  }
-  const r = await post(true)
-  if (r?.job) {
-    emit('queued', r.job)
-    emit('close')
-  }
+function submit() {
+  emit('close')
+  usePlan().open({ title: `Get the unavailable chapters of ${props.title}`, verb: 'Get them', run })
 }
 </script>
 
@@ -48,13 +43,12 @@ async function submit() {
   <FormModal
     title="Get unavailable chapters from another provider"
     :open="open"
-    :submit-text="plan ? `Get ${plan.found.length} chapters` : 'Plan'"
-    :disabled="!form.from || action.busy.value || (!!plan && !plan.found.length)"
+    submit-text="Plan"
+    :disabled="!form.from"
     size="lg"
     @close="emit('close')"
     @submit="submit"
   >
-    <template v-if="!plan">
       <p class="small text-secondary">The chapters of {{ title }} that can't be downloaded here, from another provider's manga (matched by number): they go into this manga's folder with its titles, recorded as the other provider's.</p>
       <MultiSearch storage-key="mangal.fill.providers" :query="title" :exclude="provider" :picked="`${form.from}/${form.from_manga_id}`" @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })" />
       <label class="form-label small mb-0">Provider</label>
@@ -65,13 +59,5 @@ async function submit() {
       <input v-model.trim="form.from_manga_id" class="form-control form-control-sm mb-2" placeholder="the provider's manga id" />
       <label class="form-label small mb-0">Chapters</label>
       <input v-model.trim="form.chapters" class="form-control form-control-sm" placeholder="every unavailable one, or 1-2, 10-" />
-    </template>
-    <template v-else>
-      <p v-if="plan.from" class="small mb-1">From {{ plan.from }} "{{ plan.from_manga_title }}"</p>
-      <ul class="small mb-0" data-test="fill-plan">
-        <li v-for="l in plan.lines" :key="l">{{ l }}</li>
-      </ul>
-      <p v-if="!plan.found.length" class="small text-secondary mt-2 mb-0">Nothing to get.</p>
-    </template>
   </FormModal>
 </template>

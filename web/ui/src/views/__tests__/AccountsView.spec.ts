@@ -71,7 +71,7 @@ describe('AccountsView', () => {
     expect(w.find('[data-test=api-clients]').text()).toContain('https://anilist.co/api/v2/oauth/pin')
     await w.find('[data-test=client-anilist]').trigger('click')
     expect((w.find('[data-test=client-id]').element as HTMLInputElement).value).toBe('123')
-    await w.find('[data-test=client-save]').trigger('click')
+    await w.find('[data-test=client-form] form').trigger('submit')
     await flushPromises()
     const put = sent.find((s) => s.method === 'PUT')
     expect(put?.url).toContain('/v1/accounts/clients/anilist')

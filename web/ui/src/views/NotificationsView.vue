@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { useQueryRef } from '@/composables/useQueryRef'
 import { useSelection } from '@/composables/useSelection'
 import SelectionBar from '@/components/SelectionBar.vue'
 import TimeText from '@/components/TimeText.vue'
 import LevelBadge from '@/components/LevelBadge.vue'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import client, { ok } from '@/api/client'
 import type { Notification } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
@@ -24,7 +25,7 @@ const n = useNotifications()
 const action = useAction()
 // every one (the server keeps the last 500): sorted and filtered here, the text too
 const { data, loading, error } = useLoad(() => ok(client.GET('/v1/notifications')), [() => n.version])
-const text = ref('')
+const text = useQueryRef('text')
 const shown = computed(() => {
   const q = text.value.trim().toLowerCase()
   const list = data.value?.notifications

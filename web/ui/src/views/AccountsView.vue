@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import TimeText from '@/components/TimeText.vue'
-import { onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import { useToasts } from '@/stores/toasts'
 import LoadState from '@/components/LoadState.vue'
+import FormModal from '@/components/FormModal.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { crumbs } from '@/stores/crumbs'
@@ -141,6 +142,10 @@ async function setRedirect(c: APIClient, value: string) {
   clients.load()
 }
 
+// the tracker being logged into, the client being edited
+const tracker = computed(() => mine.data.value?.find((t) => t.source === loggingIn.value))
+const editingClient = computed(() => clients.data.value?.find((c) => c.source === editing.value))
+
 const pasteHint: Record<string, string> = {
   code: 'the code AniList shows (or the address the page ends on)',
   address: 'the address MyAnimeList sends you to (the page may not load: copy it from the address bar)'
@@ -155,8 +160,7 @@ const pasteHint: Record<string, string> = {
     <table v-if="mine.data.value?.length" class="table table-sm table-striped align-middle mb-0" data-test="my-accounts">
       <thead><tr><th>Tracker</th><th>Account</th><th class="d-none d-md-table-cell">Expires</th><th /></tr></thead>
       <tbody>
-        <template v-for="t in mine.data.value" :key="t.source">
-            <tr>
+          <tr v-for="t in mine.data.value" :key="t.source">
             <td>{{ t.name }}</td>
             <td>
               <template v-if="t.account">{{ t.account }}<span v-if="t.expired" class="text-danger small"> · expired, log in again</span></template>
@@ -165,39 +169,12 @@ const pasteHint: Record<string, string> = {
             </td>
             <td class="d-none d-md-table-cell small"><TimeText :at="t.expires" /></td>
             <td class="text-end text-nowrap">
-              <button v-if="!t.account || t.expired" class="btn btn-sm btn-outline-primary" :disabled="busy || !t.ready" :data-test="`login-${t.source}`" @click="open(t)">{{ t.expired ? 'Log in again' : 'Log in' }}</button>
+              <button v-if="!t.account || t.expired" class="opens btn btn-sm btn-outline-primary" :disabled="busy || !t.ready" :data-test="`login-${t.source}`" @click="open(t)">{{ t.expired ? 'Log in again' : 'Log in' }}</button>
               <button v-if="t.account" class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" @click="logout(t)">Log out</button>
             </td>
           </tr>
-          <tr v-if="loggingIn === t.source" data-test="tracker-login">
-            <td colspan="4">
-            <template v-if="loggingIn === 'kitsu'">
-              <div class="row g-2">
-                <div class="col-12 col-md-5"><input v-model="name" class="form-control form-control-sm" placeholder="Kitsu email or name" autocomplete="username" /></div>
-                <div class="col-12 col-md-5"><input v-model="password" type="password" class="form-control form-control-sm" placeholder="password (not kept)" autocomplete="current-password" /></div>
-                <div class="col-12 col-md-2"><button class="btn btn-sm btn-primary w-100" :disabled="busy || !name.trim() || !password" @click="finish">Log in</button></div>
-              </div>
-            </template>
-            <template v-else>
-              <p v-if="!url" class="mb-2"><button class="btn btn-sm btn-primary" :disabled="busy" data-test="login-start" @click="start">Get the login link</button></p>
-              <template v-else>
-                <p class="small mb-2">
-                  1. <a :href="url" target="_blank" rel="noopener noreferrer">Open the login page</a> and allow mangal: when it comes back to this server, this ends by itself. 2. Else paste
-                  {{ mine.data.value?.find((t) => t.source === loggingIn)?.login === 'code' ? pasteHint.code : pasteHint.address }}:
-                </p>
-                <div class="input-group input-group-sm">
-                  <input v-model="paste" class="form-control" autocomplete="off" spellcheck="false" data-test="login-paste" />
-                  <button class="btn btn-primary" :disabled="busy || !paste.trim()" @click="finish">Log in</button>
-                </div>
-              </template>
-            </template>
-            <div class="mt-2"><button class="btn btn-sm btn-link px-0" @click="cancel">Cancel</button></div>
-            </td>
-          </tr>
-        </template>
       </tbody>
     </table>
-
   </section>
 
   <section v-if="st.allows('GET /v1/accounts/clients')" class="card mb-4" data-test="section-clients">
@@ -210,8 +187,7 @@ const pasteHint: Record<string, string> = {
     <table v-if="clients.data.value?.length" class="table table-sm align-middle mb-0" data-test="api-clients">
       <thead><tr><th>Tracker</th><th>Client</th><th /></tr></thead>
       <tbody>
-        <template v-for="c in clients.data.value" :key="c.source">
-          <tr>
+          <tr v-for="c in clients.data.value" :key="c.source">
             <td>{{ c.name }}</td>
             <td>
               <template v-if="c.configured">{{ c.id }}<span class="small text-secondary"> · {{ c.secret ? 'with a secret' : 'no secret' }}</span></template>
@@ -236,33 +212,11 @@ const pasteHint: Record<string, string> = {
               </div>
             </td>
             <td class="text-end text-nowrap">
-              <button class="btn btn-sm btn-outline-primary" :disabled="busy" :data-test="`client-${c.source}`" @click="editClient(c)">{{ c.configured ? 'Change' : 'Set' }}</button>
+              <button class="opens btn btn-sm btn-outline-primary" :disabled="busy" :data-test="`client-${c.source}`" @click="editClient(c)">{{ c.configured ? 'Change' : 'Set' }}</button>
               <button v-if="c.configured && c.secret" class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" @click="noSecret(c)">No secret</button>
-              <button v-if="c.configured" class="btn btn-sm btn-outline-danger ms-1" :disabled="busy" @click="removeClient(c)">Remove</button>
+              <button v-if="c.configured" class="opens btn btn-sm btn-outline-danger ms-1" :disabled="busy" @click="removeClient(c)">Remove</button>
             </td>
           </tr>
-          <tr v-if="editing === c.source">
-            <td colspan="3">
-              <div class="row g-2" data-test="client-form">
-                <div class="col-12 col-md-5"><input v-model="clientID" class="form-control form-control-sm" placeholder="client ID" autocomplete="off" spellcheck="false" data-test="client-id" /></div>
-                <div class="col-12 col-md-5">
-                  <input
-                    v-model="clientSecret"
-                    type="password"
-                    class="form-control form-control-sm"
-                    :placeholder="c.secret && clientID.trim() === c.id ? 'client secret (empty keeps the saved one)' : 'client secret (optional)'"
-                    autocomplete="new-password"
-                    data-test="client-secret"
-                  />
-                </div>
-                <div class="col-12 col-md-2 text-nowrap">
-                  <button class="btn btn-sm btn-primary" :disabled="busy || !clientID.trim()" data-test="client-save" @click="saveClient(c)">Save</button>
-                  <button class="btn btn-sm btn-link" @click="editing = undefined">Cancel</button>
-                </div>
-              </div>
-            </td>
-          </tr>
-        </template>
       </tbody>
     </table>
   </section>
@@ -288,6 +242,43 @@ const pasteHint: Record<string, string> = {
       </tbody>
     </table>
   </section>
+
+  <FormModal
+    :title="`Log in to ${tracker?.name ?? ''}`"
+    :open="!!loggingIn"
+    submit-text="Log in"
+    :disabled="busy || (loggingIn === 'kitsu' ? !name.trim() || !password : !paste.trim())"
+    data-test="tracker-login"
+    @close="cancel"
+    @submit="finish"
+  >
+    <template v-if="loggingIn === 'kitsu'">
+      <input v-model="name" class="form-control form-control-sm mb-2" placeholder="Kitsu email or name" autocomplete="username" />
+      <input v-model="password" type="password" class="form-control form-control-sm" placeholder="password (not kept)" autocomplete="current-password" />
+    </template>
+    <button v-else-if="!url" type="button" class="btn btn-sm btn-primary" :disabled="busy" data-test="login-start" @click="start">Get the login link</button>
+    <template v-else>
+      <p class="small mb-2">
+        1. <a :href="url" target="_blank" rel="noopener noreferrer">Open the login page</a> and allow mangal: when it comes back to this server, this ends by itself. 2. Else paste
+        {{ tracker?.login === 'code' ? pasteHint.code : pasteHint.address }}:
+      </p>
+      <input v-model="paste" class="form-control form-control-sm" autocomplete="off" spellcheck="false" data-test="login-paste" />
+    </template>
+  </FormModal>
+
+  <FormModal :title="`The ${editingClient?.name ?? ''} API client`" :open="!!editingClient" submit-text="Save" :disabled="busy || !clientID.trim()" data-test="client-form" @close="editing = undefined" @submit="editingClient && saveClient(editingClient)">
+    <label class="form-label small mb-0">Client ID</label>
+    <input v-model="clientID" class="form-control form-control-sm mb-2" autocomplete="off" spellcheck="false" data-test="client-id" />
+    <label class="form-label small mb-0">Client secret</label>
+    <input
+      v-model="clientSecret"
+      type="password"
+      class="form-control form-control-sm"
+      :placeholder="editingClient?.secret && clientID.trim() === editingClient.id ? 'empty keeps the saved one' : 'optional'"
+      autocomplete="new-password"
+      data-test="client-secret"
+    />
+  </FormModal>
 </template>
 
 <style scoped>

@@ -1,5 +1,6 @@
 import { computed, type Ref } from 'vue'
 import { useRoute, useRouter, type LocationQuery } from 'vue-router'
+import { patchQuery } from './useQueryRef'
 
 type Sortable = string | number | boolean | null | undefined
 
@@ -74,14 +75,7 @@ export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Co
     return list(route.query[hideKey(col)])
   }
 
-  function replace(changes: Record<string, string | string[] | undefined>) {
-    const query: LocationQuery = { ...route.query }
-    for (const [k, v] of Object.entries(changes)) {
-      if (v === undefined || (Array.isArray(v) && !v.length)) delete query[k]
-      else query[k] = v
-    }
-    router.replace({ query })
-  }
+  const replace = (changes: Record<string, string | string[] | undefined>) => patchQuery(router, changes)
 
   function toggleSort(col: string) {
     const s = sorted.value

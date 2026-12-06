@@ -7,7 +7,7 @@ import client, { ok, fetchJSON } from '@/api/client'
 import { errorMessage, mangaGone } from '@/api/errors'
 import { change } from '@/api/changes'
 import { imageURL } from '@/api/urls'
-import type { ApplyFields, Binding, ChangeResponse, Job, MetadataResult, MetadataSource, ProviderChapter } from '@/api/schemas'
+import type { ApplyFields, Binding, ChangeResponse, MetadataResult, MetadataSource, ProviderChapter } from '@/api/schemas'
 import FillDialog from '@/components/FillDialog.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import DropMenu from '@/components/DropMenu.vue'
@@ -155,10 +155,6 @@ async function download(selectors: string[]) {
 // fill: the unavailable chapters from another provider
 const fillOpen = ref(false)
 const hasUnavailable = computed(() => (chapters.data.value ?? []).some((c) => c.unavailable))
-function queued(j: Job) {
-  useToasts().push('success', `Queued: ${j.title}`)
-}
-
 function read(c: ProviderChapter) {
   const lib = pm.data.value?.library
   if (c.downloaded && c.path && lib) {
@@ -306,6 +302,6 @@ function unbind(b: Binding) {
     <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
   </template>
 
-  <FillDialog :open="fillOpen" :provider="provider" :manga-id="mangaID" :title="pm.data.value?.manga.title ?? mangaID" @close="fillOpen = false" @queued="queued" />
+  <FillDialog :open="fillOpen" :provider="provider" :manga-id="mangaID" :title="pm.data.value?.manga.title ?? mangaID" @close="fillOpen = false" />
   <MetadataPicker :open="bindOpen" :title="`Bind ${pm.data.value?.manga.title ?? ''}`" :query="pm.data.value?.manga.title" :source="bindSource" @close="bindOpen = false" @pick="planBind" />
 </template>

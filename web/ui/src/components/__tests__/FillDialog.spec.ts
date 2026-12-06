@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 describe('FillDialog', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('plans, then starts the job', async () => {
+  it('picks where from, then plans and starts the job through the plan dialog', async () => {
     setActivePinia(createPinia())
     const posted: { url: string; body: unknown }[] = []
     const plan = { provider: 'mango-mangadex', manga_id: 'md', manga_title: 'Dark Gathering', from: 'mango-mangapill', from_manga_title: 'Dark Gathering', folder: '/lib/Dark Gathering', found: [{ number: 1, title: 'Lie Low' }], not_found: [], downloaded: [], lines: ['get chapter 1 "Lie Low" from mango-mangapill ("Chapter 1")'] }
@@ -42,10 +42,14 @@ describe('FillDialog', () => {
     expect(posted[0]!.url).toContain('/v1/providers/mango-mangadex/fill')
     expect(posted[0]!.url).not.toContain('apply')
     expect(posted[0]!.body).toEqual({ manga_id: 'md', from: 'mango-mangapill', from_manga_id: '2085', chapters: '1-2' })
-    expect(w.find('[data-test=fill-plan]').text()).toContain('Lie Low')
-    await w.find('form').trigger('submit')
-    await flushPromises()
+    // the plan dialog shows it, its button starts the job
+    const { usePlan } = await import('@/stores/plan')
+    const p = usePlan()
+    expect(p.step).toBe('review')
+    expect(p.plan?.lines).toEqual([expect.stringContaining('Lie Low')])
+    expect(p.spec?.verb).toBe('Get them')
+    await p.apply()
     expect(posted[1]!.url).toContain('apply=true')
-    expect(w.emitted('queued')?.[0]).toEqual([{ id: 3, title: 'Dark Gathering: chapter 1 from Mangapill' }])
+    expect(p.result?.result?.summary).toBe('Queued: Dark Gathering: chapter 1 from Mangapill')
   })
 })

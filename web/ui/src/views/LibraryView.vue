@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useQueryRef } from '@/composables/useQueryRef'
+import { scanLibrary } from '@/composables/scan'
 import SourceBadge from '@/components/SourceBadge.vue'
 import CoverImg from '@/components/CoverImg.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
-import { computed, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { computed, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { operations } from '@/api/mangal'
@@ -27,7 +29,6 @@ import { useProviders } from '@/stores/providers'
 
 crumbs(() => [{ title: 'Library' }])
 
-const route = useRoute()
 const router = useRouter()
 const changes = useChanges()
 const jobs = useJobs()
@@ -36,12 +37,15 @@ const action = useAction()
 const st = useStatus()
 
 const pageSize = 100
-const q = ref(String(route.query.q ?? ''))
-const status = ref(String(route.query.status ?? ''))
-const provider = ref(String(route.query.provider ?? ''))
-const watched = ref(String(route.query.watched ?? ''))
-const duplicates = ref(route.query.duplicates === 'true')
-const offset = ref(Number(route.query.offset ?? 0))
+// the filters and page, in the query
+const q = useQueryRef('q')
+const status = useQueryRef('status')
+const provider = useQueryRef('provider')
+const watched = useQueryRef('watched')
+const dupQuery = useQueryRef('duplicates')
+const duplicates = computed({ get: () => dupQuery.value === 'true', set: (v: boolean) => (dupQuery.value = v ? 'true' : '') })
+const offsetQuery = useQueryRef('offset')
+const offset = computed({ get: () => Number(offsetQuery.value || 0), set: (v: number) => (offsetQuery.value = v ? String(v) : '') })
 
 const filters = computed(() => ({
   q: q.value || undefined,
@@ -52,14 +56,6 @@ const filters = computed(() => ({
   limit: pageSize,
   offset: offset.value || undefined
 }))
-
-watch(filters, (f) => {
-  // the table's sort and column filters stay
-  const query: Record<string, string | (string | null)[] | null> = {}
-  for (const [k, v] of Object.entries(route.query)) if (!(k in f)) query[k] = v
-  for (const [k, v] of Object.entries(f)) if (v !== undefined && k !== 'limit') query[k] = String(v)
-  router.replace({ query })
-})
 
 const providers = useProviders()
 const providerName = providers.name
@@ -95,7 +91,7 @@ function setFilter() {
 }
 
 function scan() {
-  action.run(() => ok(client.POST('/v1/library/scan', { body: { statuses: true } })), (j) => `Scan queued (job ${j.id})`)
+  scanLibrary(action)
 }
 
 function planAll(title: string, verb: string, path: string, body: object = {}) {

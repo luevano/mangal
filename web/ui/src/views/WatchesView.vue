@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useQueryRef } from '@/composables/useQueryRef'
+import type { WritableComputedRef } from 'vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -27,8 +29,9 @@ const router = useRouter()
 const watches = useWatches()
 const action = useAction()
 const st = useStatus()
-const filter = ref('')
-const view = ref<'all' | 'paused' | 'relink' | 'errors'>('all')
+// the filter and the view, in the query
+const filter = useQueryRef('q')
+const view = useQueryRef('view', 'all') as WritableComputedRef<'all' | 'paused' | 'relink' | 'errors'>
 
 onMounted(() => watches.load())
 

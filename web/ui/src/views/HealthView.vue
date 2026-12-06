@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useQueryRef } from '@/composables/useQueryRef'
+import { scanLibrary } from '@/composables/scan'
 import MangaChoices from '@/components/MangaChoices.vue'
 import { computed, ref } from 'vue'
 import client, { ok, fetchJSON } from '@/api/client'
@@ -24,7 +26,7 @@ const plan = usePlan()
 const action = useAction()
 const st = useStatus()
 const all = ref(false)
-const category = ref('')
+const category = useQueryRef('category')
 const network = ref<HealthReport>()
 const job = ref<HealthJob>()
 
@@ -40,7 +42,7 @@ function planFix(f: HealthFinding, choice?: string, title?: string) {
 }
 
 function scan() {
-  action.run(() => ok(client.POST('/v1/library/scan', { body: {} })), (j) => `Scan queued (job ${j.id}): it adds the new folders and finds the ones that moved`)
+  scanLibrary(action)
 }
 
 // the fix of a finding, as the TUI's x: some kinds ask first (which manga stays, scan or

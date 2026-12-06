@@ -5,7 +5,7 @@ import type { LocationQuery } from 'vue-router'
 const route = reactive<{ query: LocationQuery }>({ query: {} })
 vi.mock('vue-router', () => ({
   useRoute: () => route,
-  useRouter: () => ({ replace: (to: { query: LocationQuery }) => (route.query = to.query) })
+  useRouter: () => ({ currentRoute: { value: route }, replace: (to: { query: LocationQuery }) => (route.query = to.query) })
 }))
 
 const { compare, useTable } = await import('../useTable')

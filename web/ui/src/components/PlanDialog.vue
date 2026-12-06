@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { usePlan } from '@/stores/plan'
+import ModalShell from '@/components/ModalShell.vue'
 
 const p = usePlan()
 
@@ -16,14 +17,7 @@ const op = computed(() => p.result?.result?.op)
 </script>
 
 <template>
-  <div v-if="open" class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" data-test="plan-dialog">
-    <div class="modal-dialog modal-lg modal-dialog-scrollable">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h5 class="modal-title">{{ p.spec?.title }}</h5>
-          <button type="button" class="btn-close" aria-label="Close" @click="p.close()" />
-        </div>
-        <div class="modal-body">
+  <ModalShell :title="p.spec?.title ?? ''" :open="open" size="lg" data-test="plan-dialog" @close="p.close()">
           <div v-if="p.step === 'planning'" class="text-secondary">
             <span class="spinner-border spinner-border-sm me-2" />Planning…
           </div>
@@ -72,8 +66,7 @@ const op = computed(() => p.result?.result?.op)
           </div>
 
           <div v-if="p.step === 'error'" class="alert alert-danger" data-test="plan-error">{{ p.error }}</div>
-        </div>
-        <div class="modal-footer">
+    <template #footer>
           <button type="button" class="btn btn-secondary" @click="p.close()">
             {{ p.step === 'done' || p.step === 'error' ? 'Close' : 'Cancel' }}
           </button>
@@ -99,11 +92,8 @@ const op = computed(() => p.result?.result?.op)
           >
             {{ p.spec?.verb || 'Apply' }}
           </button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div v-if="open" class="modal-backdrop show" />
+    </template>
+  </ModalShell>
 </template>
 
 <style scoped>

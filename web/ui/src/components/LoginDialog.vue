@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import LoginForm from './LoginForm.vue'
+import ModalShell from '@/components/ModalShell.vue'
 import { useStatus } from '@/stores/status'
 
 const route = useRoute()
@@ -13,20 +14,7 @@ const reason = computed(() => {
 </script>
 
 <template>
-  <template v-if="st.loginAsked && !route.meta.public">
-    <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" data-test="login-dialog">
-      <div class="modal-dialog">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h5 class="modal-title">Log in</h5>
-            <button type="button" class="btn-close" aria-label="Close" @click="st.cancelLogin()" />
-          </div>
-          <div class="modal-body">
-            <LoginForm :reason="reason" />
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="modal-backdrop show" />
-  </template>
+  <ModalShell title="Log in" :open="st.loginAsked && !route.meta.public" data-test="login-dialog" @close="st.cancelLogin()">
+    <LoginForm :reason="reason" />
+  </ModalShell>
 </template>

@@ -8,6 +8,7 @@ import { num, sourceSearchURL } from '@/composables/format'
 import { richText } from '@/composables/richText'
 import SiteIcon from '@/components/SiteIcon.vue'
 import CoverImg from '@/components/CoverImg.vue'
+import ModalShell from '@/components/ModalShell.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import { useStatus } from '@/stores/status'
@@ -116,15 +117,8 @@ onScopeDispose(() => abort?.abort())
 </script>
 
 <template>
-  <template v-if="open">
-    <div class="modal d-block" tabindex="-1" role="dialog" aria-modal="true" data-test="metadata-picker">
-      <div class="modal-dialog modal-dialog-scrollable modal-lg picker-dialog">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h5 class="modal-title">{{ title }}</h5>
-            <button type="button" class="btn-close" aria-label="Close" @click="emit('close')" />
-          </div>
-          <div class="modal-body"><div class="picker-body">
+  <ModalShell :title="title" :open="open" size="lg" dialog-class="picker-dialog" data-test="metadata-picker" @close="emit('close')">
+    <div class="picker-body">
             <form class="d-flex flex-wrap gap-2 mb-2" @submit.prevent="search">
               <input v-model="q" class="form-control form-control-sm flex-grow-1 w-auto" placeholder="title, or an id" data-test="metadata-query" />
               <button class="btn btn-sm btn-primary" type="submit" :disabled="searching || !enabled.length"><i class="bi bi-search" /></button>
@@ -185,18 +179,16 @@ onScopeDispose(() => abort?.abort())
                 </div>
               </div>
             </section>
-          </div></div>
-          <div v-if="$slots.options" class="modal-footer justify-content-start small" data-test="metadata-options"><slot name="options" /></div>
-        </div>
-      </div>
     </div>
-    <div class="modal-backdrop show" />
-  </template>
+    <template v-if="$slots.options" #footer>
+      <div class="d-flex flex-wrap justify-content-start small w-100" data-test="metadata-options"><slot name="options" /></div>
+    </template>
+  </ModalShell>
 </template>
 
 <style scoped>
 /* a little wider than its boxes, on the right: room for the popup's own scroll */
-.picker-dialog {
+:global(.picker-dialog) {
   --bs-modal-width: calc(800px + 3ch);
 }
 .picker-body {

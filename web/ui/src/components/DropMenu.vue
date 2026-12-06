@@ -5,13 +5,25 @@ import { ref } from 'vue'
 // (.dropdown-item links/buttons, .dropdown-header, .dropdown-divider): it closes on a
 // pick, on escape and when the focus leaves it (the menu takes the focus itself, tabindex,
 // so a click on its text doesn't close it and the text can be selected)
-withDefaults(defineProps<{ toggleClass?: string; label?: string; align?: 'start' | 'end'; title?: string }>(), {
+// caret: the ▾ after the toggle (off for icon toggles: the bell, a column's funnel);
+// menuClass: the menu's own size; toggleLabel/toggleTest: the toggle's aria-label and data-test; `opened` when it opens (to load what it shows)
+const props = withDefaults(defineProps<{ toggleClass?: string; label?: string; align?: 'start' | 'end'; title?: string; caret?: boolean; menuClass?: string; toggleLabel?: string; toggleTest?: string }>(), {
   toggleClass: 'btn btn-sm btn-outline-secondary',
   label: undefined,
   align: 'start',
-  title: undefined
+  title: undefined,
+  caret: true,
+  menuClass: undefined,
+  toggleLabel: undefined,
+  toggleTest: undefined
 })
+const emit = defineEmits<{ opened: [] }>()
 const open = ref(false)
+function toggle() {
+  open.value = !open.value
+  if (open.value) emit('opened')
+}
+defineExpose({ close: () => (open.value = false) })
 
 function blur(e: FocusEvent) {
   if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) open.value = false
@@ -24,10 +36,10 @@ function picked(e: MouseEvent) {
 
 <template>
   <div class="dropdown d-inline-flex" @focusout="blur" @keydown.esc="open = false">
-    <button type="button" :class="[toggleClass, 'dropdown-toggle']" :title="title" :aria-expanded="open" aria-haspopup="menu" @click="open = !open">
+    <button type="button" :class="[toggleClass, { 'dropdown-toggle': props.caret }]" :title="title" :aria-label="toggleLabel" :aria-expanded="open" aria-haspopup="menu" :data-test="toggleTest" @click="toggle">
       <slot name="toggle">{{ label }}</slot>
     </button>
-    <div v-if="open" class="dropdown-menu show" :class="align === 'end' ? 'dropdown-menu-end end-0' : 'start-0'" role="menu" tabindex="-1" @click="picked">
+    <div v-if="open" class="dropdown-menu show" :class="[align === 'end' ? 'dropdown-menu-end end-0' : 'start-0', menuClass]" role="menu" tabindex="-1" @click="picked">
       <slot />
     </div>
   </div>
