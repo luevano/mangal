@@ -29,7 +29,6 @@ function merge(d: Duplicate, keep: number, other: number) {
 </script>
 
 <template>
-  <h4>Duplicates</h4>
   <p class="small text-secondary">Library mangas sharing a metadata id; the suggested one to keep is first.</p>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.length" empty-text="No duplicates." />
   <div v-for="d in pager.items.value" :key="d.source + d.id" class="card mb-2" data-test="duplicate">

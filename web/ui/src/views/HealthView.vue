@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ViewSwitch from '@/components/ViewSwitch.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
 import { scanLibrary } from '@/composables/scan'
 import MangaChoices from '@/components/MangaChoices.vue'
@@ -18,13 +19,11 @@ import { sourceNames } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
-import { useStatus } from '@/stores/status'
 
 crumbs(() => [{ title: 'Health' }])
 const changes = useChanges()
 const plan = usePlan()
 const action = useAction()
-const st = useStatus()
 const all = ref(false)
 const category = useQueryRef('category')
 const network = ref<HealthReport>()
@@ -163,14 +162,9 @@ function runNetwork() {
       <span v-if="report.network" class="badge text-bg-primary">with the network checks</span>
     </div>
     <div v-for="e in report.errors ?? []" :key="e" class="alert alert-warning py-1 small">{{ e }}</div>
-    <ul class="nav nav-pills small mb-3">
-      <li class="nav-item"><a class="nav-link" :class="{ active: !category }" href="#" @click.prevent="category = ''">All</a></li>
-      <li v-for="[c, n] in categories" :key="c" class="nav-item">
-        <a class="nav-link" :class="{ active: category === c }" href="#" @click.prevent="category = c">{{ c }} {{ n }}</a>
-      </li>
-    </ul>
-    <p v-if="!findings.length" class="text-success">Nothing to fix.</p>
-    <HealthFindingCard v-for="f in pager.items.value" :key="f.key" :finding="f" :readonly="!st.allows('POST /v1/health/fix')" @fix="fix" @dismiss="dismiss" />
+    <ViewSwitch v-model="category" class="mb-3" :options="[{ value: '', label: 'All' }, ...categories.map(([c, n]) => ({ value: c, label: `${c} ${n}` }))]" />
+    <LoadState :empty="!findings.length" empty-text="Nothing to fix." />
+    <HealthFindingCard v-for="f in pager.items.value" :key="f.key" :finding="f" @fix="fix" @dismiss="dismiss" />
     <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
   </template>
 

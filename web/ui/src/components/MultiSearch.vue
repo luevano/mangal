@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadState from '@/components/LoadState.vue'
 import MangaCard from '@/components/MangaCard.vue'
 import { computed, onMounted, ref } from 'vue'
 import type { Manga } from '@/api/schemas'
@@ -51,7 +52,7 @@ function submit(q: string) {
   <SearchBar v-model="input" narrow :disabled="!asked.length" @submit="submit">
     <ProviderFilter v-if="!only" :storage-key="storageKey" :ids="listed.map((p) => p.id)" />
   </SearchBar>
-  <div v-if="loadError" class="alert alert-danger">{{ loadError }}</div>
+  <LoadState :error="loadError" />
   <section v-for="r in ordered" :key="r.provider.id" class="card mb-3" data-test="multi-section">
     <div class="card-header d-flex align-items-center gap-2 py-1">
       <SiteIcon :provider="r.provider.id" />

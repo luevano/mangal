@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import ViewSwitch from '@/components/ViewSwitch.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
-import type { WritableComputedRef } from 'vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -31,7 +31,7 @@ const action = useAction()
 const st = useStatus()
 // the filter and the view, in the query
 const filter = useQueryRef('q')
-const view = useQueryRef('view', 'all') as WritableComputedRef<'all' | 'paused' | 'relink' | 'errors'>
+const view = useQueryRef('view', 'all')
 
 onMounted(() => watches.load())
 
@@ -96,10 +96,8 @@ function submitAdd() {
     <button v-if="st.allows('POST /v1/check')" class="btn btn-sm btn-primary" :disabled="action.busy.value" @click="check([])">Check all</button>
   </div>
   <div class="d-flex flex-wrap gap-2 mb-2">
-    <input v-model="filter" class="form-control form-control-sm" style="max-width: 20rem" placeholder="filter" />
-    <div class="btn-group btn-group-sm">
-      <button v-for="v in ['all', 'paused', 'relink', 'errors'] as const" :key="v" class="btn" :class="view === v ? 'btn-secondary' : 'btn-outline-secondary'" @click="view = v">{{ { all: 'All', paused: 'Paused', relink: 'Re-link', errors: 'Errors' }[v] }}</button>
-    </div>
+    <input v-model="filter" type="search" class="form-control form-control-sm filter-input" placeholder="filter (title, provider)" aria-label="Filter" />
+    <ViewSwitch v-model="view" :options="[{ value: 'all', label: 'All' }, { value: 'paused', label: 'Paused' }, { value: 'relink', label: 'Re-link' }, { value: 'errors', label: 'Errors' }]" />
   </div>
   <LoadState :loading="!watches.loaded" :error="watches.error" :empty="watches.loaded && !shown.length" empty-text="No watches." />
   <table v-if="shown.length" class="table table-sm table-hover" data-test="watches-table">

@@ -9,11 +9,13 @@ import { applyLabel, choiceList, choiceLabel } from '@/composables/health'
 import { change } from '@/api/changes'
 import { usePlan } from '@/stores/plan'
 import OriginDialog from '@/components/OriginDialog.vue'
+import { useStatus } from '@/stores/status'
 
 // HealthFindingCard is a finding with its fix (the TUI's x and its choices) and, for a
-// summary, its items, paged (the TUI's enter on a summary). readonly: without the fix and
-// dismiss buttons (no permission for them).
-const props = defineProps<{ finding: HealthFinding; nested?: boolean; readonly?: boolean }>()
+// summary, its items, paged (the TUI's enter on a summary). Each button shows only with the
+// permission for what it calls.
+const props = defineProps<{ finding: HealthFinding; nested?: boolean }>()
+const st = useStatus()
 const emit = defineEmits<{ fix: [f: HealthFinding, choice?: string]; dismiss: [f: HealthFinding, undo: boolean] }>()
 
 const f = computed(() => props.finding)
@@ -39,7 +41,7 @@ function lookUpIDs() {
 
 <template>
   <div :class="nested ? 'border-top py-2' : 'card mb-2'" :data-test="nested ? 'finding-item' : 'finding'">
-    <div :class="nested ? '' : 'card-body py-2'" :style="f.dismissed ? 'opacity: .5' : ''">
+    <div :class="[nested ? '' : 'card-body py-2', { 'opacity-50': f.dismissed }]">
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <LevelBadge :level="f.severity" />
         <span v-if="!nested" class="badge text-bg-dark">{{ f.check }}</span>
@@ -49,16 +51,16 @@ function lookUpIDs() {
         <RouterLink v-else-if="f.check === 'L12'" :to="{ name: 'upgrade' }" class="fw-semibold" data-test="upgrade">{{ f.subject.name }}</RouterLink>
         <span v-else class="fw-semibold">{{ f.subject.name }}</span>
         <span class="me-auto">{{ f.message }}</span>
-        <template v-if="f.fix.action && !readonly">
+        <template v-if="f.fix.action && st.allows('POST /v1/health/fix')">
           <select v-if="choices.length > 1" v-model="choice" class="form-select form-select-sm w-auto" data-test="fix-choice" :title="f.fix.action.kind === 'merge' ? 'the manga to keep' : 'the id to link'">
             <option v-for="c in choices" :key="c" :value="c">{{ choiceLabel(f, c) }}</option>
           </select>
           <button class="btn btn-sm btn-outline-primary py-0" data-test="fix" :title="label" @click="emit('fix', f, choices.length > 1 ? choice : undefined)">{{ label }}</button>
         </template>
-        <button v-if="noSourceID && !readonly" class="opens btn btn-sm btn-outline-primary py-0" data-test="set-origin" title="Pick the site manga they came from" @click="originOpen = true">Set source manga</button>
-        <button v-if="f.check === 'L12' && !readonly" class="opens btn btn-sm btn-outline-primary py-0" data-test="look-up-ids" title="Ask the sites the manga of the chapters without a source id" @click="lookUpIDs">Look up ids</button>
+        <button v-if="noSourceID && st.allows('POST /v1/library/mangas/{id}/origin')" class="opens btn btn-sm btn-outline-primary py-0" data-test="set-origin" title="Pick the site manga they came from" @click="originOpen = true">Set source manga</button>
+        <button v-if="f.check === 'L12' && st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="look-up-ids" title="Ask the sites the manga of the chapters without a source id" @click="lookUpIDs">Look up ids</button>
         <button v-if="f.items?.length" class="btn btn-sm btn-outline-secondary py-0" data-test="items" @click="open = !open">{{ open ? 'Hide' : 'List' }} them ({{ f.items.length }})</button>
-        <template v-if="!readonly">
+        <template v-if="st.allows('POST /v1/health/dismiss')">
           <button v-if="!f.dismissed" class="btn btn-sm btn-outline-secondary py-0" title="Fine as it is" @click="emit('dismiss', f, false)">Dismiss</button>
           <button v-else class="btn btn-sm btn-outline-secondary py-0" @click="emit('dismiss', f, true)">Bring back</button>
         </template>
@@ -72,7 +74,7 @@ function lookUpIDs() {
       </div>
       <OriginDialog v-if="noSourceID" :open="originOpen" :manga="f.subject.id ?? 0" :title="f.subject.name ?? ''" :provider="f.part ?? ''" @close="originOpen = false" />
       <div v-if="items?.length" class="ms-3 mt-2">
-        <HealthFindingCard v-for="it in pager.items.value" :key="it.key" :finding="it" nested :readonly="readonly" @fix="(x, c) => emit('fix', x, c)" @dismiss="(x, u) => emit('dismiss', x, u)" />
+        <HealthFindingCard v-for="it in pager.items.value" :key="it.key" :finding="it" nested @fix="(x, c) => emit('fix', x, c)" @dismiss="(x, u) => emit('dismiss', x, u)" />
         <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
       </div>
     </div>

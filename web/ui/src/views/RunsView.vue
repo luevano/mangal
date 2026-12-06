@@ -27,7 +27,6 @@ const pager = usePager(table.rows, 100)
 </script>
 
 <template>
-  <h4>Check runs</h4>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.length" empty-text="No checks yet." />
   <table v-if="data?.length" class="table table-sm">
     <thead><tr><SortTh :t="table" col="run">Run</SortTh><SortTh :t="table" col="kind">Kind</SortTh><SortTh :t="table" col="started">Started</SortTh><SortTh :t="table" col="finished">Finished</SortTh><SortTh :t="table" col="watches" class="text-end">Watches</SortTh><SortTh :t="table" col="new" class="text-end">New</SortTh><SortTh :t="table" col="errors" class="text-end">Errors</SortTh></tr></thead>

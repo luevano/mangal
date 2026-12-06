@@ -73,7 +73,7 @@ async function exportJSON() {
 
 <template>
   <div class="d-flex flex-wrap gap-2 align-items-center">
-    <h4 class="me-auto mb-0">Upgrade</h4>
+    <span class="me-auto" />
     <button class="btn btn-sm btn-outline-secondary" data-test="export" @click="exportJSON">Export</button>
     <button v-if="st.allows('POST /v1/library/upgrade') && data?.kinds.length" class="btn btn-sm btn-outline-primary" data-test="upgrade-all" @click="upgrade()">Upgrade all</button>
   </div>
@@ -116,8 +116,7 @@ async function exportJSON() {
           <button v-if="st.allows('POST /v1/library/upgrade') && m.kinds.length" class="btn btn-sm btn-outline-primary py-0" data-test="upgrade-one" @click="upgrade(m)">Upgrade</button>
         </div>
         <div v-for="(o, i) in open.has(m.id) ? [open.get(m.id)!] : []" :key="i" class="mt-2 small" data-test="upgrade-detail">
-          <div v-if="o.error" class="text-danger">{{ o.error }}</div>
-          <div v-else-if="!o.manga" class="text-secondary">loading…</div>
+          <LoadState v-if="o.error || !o.manga" :error="o.error" :loading="!o.manga" />
           <template v-else>
             <div v-for="k in o.manga.kinds" :key="k.kind" data-test="upgrade-range">{{ chaptersLabel(k.ranges) }}: {{ k.what }}</div>
             <div v-if="o.manga.unfillable_ranges" class="text-warning">{{ chaptersLabel(o.manga.unfillable_ranges) }}: no source to give them a provider manga</div>

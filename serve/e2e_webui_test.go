@@ -124,13 +124,12 @@ func TestWebUI(t *testing.T) {
 	t.Cleanup(func() { metadataProvider = defaultMetadataProvider })
 	step().MustNavigate(s.URL + "/#/library")
 	step().MustElementR("[data-test=library-table] a", "^Berserk$").MustClick()
-	step().MustElementR("button", "^Links$").MustClick()
-	step().MustElement("[data-test=search-link-al]").MustClick()
+	// bind: the pick plans the binding (cancelled here)
+	step().MustElement("[data-test=bind]").MustClick()
 	step().MustElementR("[data-test=metadata-result]", "Berserk \\(1989\\)").MustElement("[data-test=metadata-pick]").MustClick()
-	if v := step().MustElementX(`//button[@data-test="search-link-al"]/preceding-sibling::input`).MustProperty("value").String(); v != "30002" {
-		t.Errorf("picked id %q", v)
-	}
-	step().MustElementR(".modal-footer button", "Cancel").MustClick()
+	step().MustElementR("[data-test=plan-dialog] .modal-title", "AniList 30002")
+	step().MustElementR("[data-test=plan-apply]", "^\\s*(Bind|Replace)\\s*$")
+	step().MustElementR("[data-test=plan-dialog] .modal-footer button", "Cancel").MustClick()
 
 	// read marks: every chapter ticked and marked unread, continue at the first; marked read
 	// up to it, nothing to continue
@@ -138,7 +137,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR("[data-test=selection-bar]", "1 selected")
 	step().MustElement("[data-test=mark-selected-unread]").MustClick()
 	step().MustElementR(".toast", "Marked [01] chapters? unread")
-	step().MustElementR("[data-test=read-next]", "Continue: chapter 1 \\(Chapter 1\\)")
+	step().MustElementR("[data-test=read-next]", "(Start|Continue): chapter 1 \\(Chapter 1\\)")
 	step().MustElement("[data-test=mark-up-to]").MustClick()
 	step().MustElementR(".toast", "Marked 1 chapter read")
 	step().MustElement("[data-test=chapters-table] .bi-eye-slash")
@@ -160,7 +159,7 @@ func TestWebUI(t *testing.T) {
 	step().MustNavigate(s.URL + "/#/providers/reader/manga/m")
 	// one query, retried: the panel of the page before can still be there
 	step().MustElementR("[data-test=tracking-anilist] div", "id 19")
-	if txt := step().MustElement("[data-test=tracking-kitsu]").MustText(); !strings.Contains(txt, "Bind first") {
+	if txt := step().MustElement("[data-test=tracking-kitsu]").MustText(); !strings.Contains(txt, "no id") {
 		t.Errorf("kitsu %q", txt)
 	}
 	step().MustElement("#track-anilist").MustClick()
@@ -178,7 +177,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR("[data-test=tracking-anilist] div", "id 19")
 
 	// a provider's manga: chapter 1 ticked and marked read, continue at 2; both marked unread
-	step().MustElementR("[data-test=read-next]", "Continue: chapter 1")
+	step().MustElementR("[data-test=read-next]", "Start: chapter 1")
 	step().MustElement("[data-test=provider-chapters] [data-test=select-chapter]").MustClick()
 	step().MustElementR("[data-test=selection-bar]", "1 selected")
 	step().MustElement("[data-test=mark-selected-read]").MustClick()
@@ -188,7 +187,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR("[data-test=selection-bar]", "2 selected")
 	step().MustElement("[data-test=mark-selected-unread]").MustClick()
 	step().MustElementR(".toast", "Marked 1 chapter unread")
-	step().MustElementR("[data-test=read-next]", "Continue: chapter 1")
+	step().MustElementR("[data-test=read-next]", "Start: chapter 1")
 
 	// merge the duplicates through the plan dialog, then undo it
 	step().MustNavigate(s.URL + "/#/library/duplicates")
@@ -237,7 +236,7 @@ func TestWebUI(t *testing.T) {
 	}
 	og, _, _ := s.src.library.MangaByFolder(adopted, "Overgeared")
 	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, og.ID))
-	step().MustElementR("[data-test=read-next]", "Continue: chapter 1")
+	step().MustElementR("[data-test=read-next]", "Start: chapter 1")
 	// sorted descending, chapter 1's "up to here" still marks chapter 1 only (by number, not
 	// by position); the unread filter then shows chapter 2 alone
 	step().MustElement("[data-test=sort-number]").MustClick()

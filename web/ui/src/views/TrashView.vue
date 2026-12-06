@@ -27,14 +27,14 @@ const table = useTable(computed(() => data.value?.batches), {
 const pager = usePager(table.rows, 100)
 
 function empty() {
-  plan.open({ title: 'Empty the trash', verb: 'Empty', run: change('POST', '/library/trash/empty') })
+  plan.open({ title: 'Empty the trash', verb: 'Empty the trash', run: change('POST', '/library/trash/empty') })
 }
 </script>
 
 <template>
   <div class="d-flex align-items-center mb-2">
-    <h4 class="me-auto mb-0">Trash</h4>
-    <button v-if="st.allows('POST /v1/library/trash/empty')" class="btn btn-sm btn-outline-danger" :disabled="!data?.files" data-test="empty-trash" @click="empty">Empty</button>
+    <span class="me-auto" />
+    <button v-if="st.allows('POST /v1/library/trash/empty')" class="opens btn btn-sm btn-outline-danger" :disabled="!data?.files" data-test="empty-trash" @click="empty">Empty the trash</button>
   </div>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.batches.length" empty-text="The trash is empty." />
   <template v-if="data?.batches.length">

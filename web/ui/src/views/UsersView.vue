@@ -215,10 +215,10 @@ async function copySecret() {
     Who logs in (the web UI, OPDS readers). A new password ends the user's logins, new permissions apply to them at once. Also from the
     server: <code>mangal user</code>, the TUI's accounts screen.
   </p>
-  <div class="mb-2"><button class="btn btn-sm btn-primary" data-test="user-add" @click="open('add')">Add a user</button></div>
+  <div class="mb-2"><button class="opens btn btn-sm btn-primary" data-test="user-add" @click="open('add')">Add a user</button></div>
   <LoadState :loading="users.loading.value && !users.data.value" :error="users.error.value" :empty="users.data.value && !users.data.value.length" empty-text="No users." />
   <div v-if="users.data.value?.length" class="table-responsive">
-    <table class="table table-sm align-middle" data-test="users-table">
+    <table class="table table-sm" data-test="users-table">
       <thead><tr><SortTh :t="userTable" col="name">Name</SortTh><SortTh :t="userTable" col="role">Role</SortTh><SortTh :t="userTable" col="login" class="d-none d-md-table-cell">Last login</SortTh><th /></tr></thead>
       <tbody>
         <tr v-for="u in userTable.rows.value" :key="u.name">
@@ -230,12 +230,12 @@ async function copySecret() {
           <td><span class="badge text-bg-light" :title="u.perms.join(', ')">{{ u.role }}</span></td>
           <td class="d-none d-md-table-cell small"><TimeText :at="u.last_login" none="never" /></td>
           <td class="text-end text-nowrap">
-            <button class="btn btn-sm btn-outline-secondary" :disabled="busy" @click="open('perms', u)">Permissions</button>
-            <button class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" @click="open('password', u)">Password</button>
-            <button class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" :data-test="`user-rename-${u.name}`" @click="open('rename', u)">Rename</button>
-            <button v-if="!u.local" class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" title="Make mangal on the server's machine (its TUI, CLI) this user" @click="beLocal(u)">Server's user</button>
-            <button class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" title="End the logins (every browser and app)" @click="endLogins(u)">Log out</button>
-            <button class="btn btn-sm btn-outline-danger ms-1" :disabled="busy || (u.admin && admins <= 1)" :title="u.admin && admins <= 1 ? 'the last admin' : ''" :data-test="`user-rm-${u.name}`" @click="removeUser(u)">
+            <button class="opens btn btn-sm btn-outline-secondary py-0" :disabled="busy" @click="open('perms', u)">Permissions</button>
+            <button class="opens btn btn-sm btn-outline-secondary py-0 ms-1" :disabled="busy" @click="open('password', u)">Password</button>
+            <button class="opens btn btn-sm btn-outline-secondary py-0 ms-1" :disabled="busy" :data-test="`user-rename-${u.name}`" @click="open('rename', u)">Rename</button>
+            <button v-if="!u.local" class="opens btn btn-sm btn-outline-secondary py-0 ms-1" :disabled="busy" title="Make mangal on the server's machine (its TUI, CLI) this user" @click="beLocal(u)">Server's user</button>
+            <button class="btn btn-sm btn-outline-secondary py-0 ms-1" :disabled="busy" title="End the logins (every browser and app)" @click="endLogins(u)">Log out</button>
+            <button class="opens btn btn-sm btn-outline-danger py-0 ms-1" :disabled="busy || (u.admin && admins <= 1)" :title="u.admin && admins <= 1 ? 'the last admin' : ''" :data-test="`user-rm-${u.name}`" @click="removeUser(u)">
               <i class="bi bi-trash" />
             </button>
           </td>
@@ -250,9 +250,9 @@ async function copySecret() {
     For programs (scripts, other apps): <code>Authorization: Bearer &lt;token&gt;</code>. Not a password for the web UI.
     <template v-if="!isAdmin">A token never has more than you do.</template>
   </p>
-  <div class="mb-2"><button class="btn btn-sm btn-outline-primary" data-test="token-add" @click="open('token')">Make a token</button></div>
+  <div class="mb-2"><button class="opens btn btn-sm btn-outline-primary" data-test="token-add" @click="open('token')">Make a token</button></div>
   <LoadState :loading="tokens.loading.value && !tokens.data.value" :error="tokens.error.value" :empty="tokens.data.value && !tokens.data.value.length" empty-text="No API tokens." />
-  <table v-if="tokens.data.value?.length" class="table table-sm align-middle" data-test="tokens-table">
+  <table v-if="tokens.data.value?.length" class="table table-sm" data-test="tokens-table">
     <thead><tr><SortTh :t="tokenTable" col="name">Name</SortTh><SortTh :t="tokenTable" col="role">Role</SortTh><SortTh :t="tokenTable" col="made" class="d-none d-md-table-cell">Made</SortTh><SortTh :t="tokenTable" col="used" class="d-none d-md-table-cell">Last used</SortTh><th /></tr></thead>
     <tbody>
       <tr v-for="t in tokenTable.rows.value" :key="t.name">
@@ -261,7 +261,7 @@ async function copySecret() {
         <td class="d-none d-md-table-cell small"><TimeText :at="t.created" mode="date" /><template v-if="t.owner"> · {{ t.owner }}'s</template></td>
         <td class="d-none d-md-table-cell small"><template v-if="t.last_used"><TimeText :at="t.last_used" /> · {{ t.last_address }}</template><template v-else>never</template></td>
         <td class="text-end">
-          <button class="btn btn-sm btn-outline-danger" :disabled="busy" @click="removeToken(t)"><i class="bi bi-trash" /></button>
+          <button class="btn btn-sm btn-link text-danger py-0" :disabled="busy" title="Remove" @click="removeToken(t)"><i class="bi bi-trash" /></button>
         </td>
       </tr>
     </tbody>

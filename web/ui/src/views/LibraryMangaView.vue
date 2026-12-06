@@ -355,7 +355,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         <table v-if="sorted.length" class="table table-sm table-hover" data-test="chapters-table">
           <thead>
             <tr>
-              <th v-if="canMark" style="width: 2rem">
+              <th v-if="canMark" class="col-select">
                 <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
               </th>
               <SortTh :t="table" col="number">#</SortTh>

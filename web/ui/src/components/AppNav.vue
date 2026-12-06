@@ -43,8 +43,9 @@ const here = computed(() => shown.value.find((l) => inTab(l.name)))
       <div class="collapse navbar-collapse" :class="{ show: open }">
         <ul class="navbar-nav me-auto">
           <li v-for="l in shown" :key="l.name" class="nav-item">
-            <RouterLink class="nav-link" :class="{ active: inTab(l.name) }" :to="{ name: l.name }" :data-test="`nav-${l.name}`" @click="open = false">
-              <i class="bi me-1" :class="l.icon" />{{ l.title }}
+            <!-- on mid-size windows the tabs are their icons (the name as tooltip), the current one named -->
+            <RouterLink class="nav-link" :class="{ active: inTab(l.name) }" :to="{ name: l.name }" :title="l.title" :data-test="`nav-${l.name}`" @click="open = false">
+              <i class="bi" :class="l.icon" /><span class="tab-label ms-1">{{ l.title }}</span>
             </RouterLink>
           </li>
         </ul>

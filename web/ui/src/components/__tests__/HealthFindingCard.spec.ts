@@ -1,10 +1,17 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import HealthFindingCard from '../HealthFindingCard.vue'
 import type { HealthFinding } from '@/api/schemas'
 import { usePlan } from '@/stores/plan'
+import { useStatus } from '@/stores/status'
+
+// a user with the given permissions (every button needs its own)
+function as(scopes: string[]) {
+  setActivePinia(createPinia())
+  useStatus().me = { name: 'ana', kind: 'user', scopes, admin: false, hide_unavailable: true }
+}
 
 const router = createRouter({
   history: createMemoryHistory(),
@@ -16,6 +23,8 @@ function finding(over: Partial<HealthFinding>): HealthFinding {
 }
 
 describe('HealthFindingCard', () => {
+  beforeEach(() => as(['read', 'progress', 'browse', 'download', 'manage']))
+
   it('asks which manga stays and sends the choice', async () => {
     const f = finding({ fix: { action: { kind: 'merge', mangas: [5, 6] } } })
     const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
@@ -44,7 +53,6 @@ describe('HealthFindingCard', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it("plans L12's id lookup, not when read-only", async () => {
-    setActivePinia(createPinia())
     const sent: string[] = []
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
       sent.push(`${init.method} ${url} ${init.body}`)
@@ -52,7 +60,9 @@ describe('HealthFindingCard', () => {
       return new Response(JSON.stringify({ plan }), { headers: { 'Content-Type': 'application/json' } })
     })
     const l12 = finding({ check: 'L12', subject: { kind: 'library', name: 'library' } })
-    expect(mount(HealthFindingCard, { props: { finding: l12, readonly: true }, global: { plugins: [router] } }).find('[data-test=look-up-ids]').exists()).toBe(false)
+    as(['read'])
+    expect(mount(HealthFindingCard, { props: { finding: l12 }, global: { plugins: [router] } }).find('[data-test=look-up-ids]').exists()).toBe(false)
+    as(['read', 'progress', 'browse', 'download', 'manage'])
     const w = mount(HealthFindingCard, { props: { finding: l12 }, global: { plugins: [router] } })
     await w.find('[data-test=look-up-ids]').trigger('click')
     await vi.waitFor(() => expect(usePlan().plan?.lines).toEqual(['q: 2 chapters in 1 manga']))
@@ -60,7 +70,7 @@ describe('HealthFindingCard', () => {
   })
 
   it("sets the site manga of an L12 item's chapters from a search of its provider", async () => {
-    setActivePinia(createPinia())
+    as(['read', 'progress', 'browse', 'download', 'manage'])
     const sent: string[] = []
     vi.stubGlobal('fetch', async (input: string | Request, init?: RequestInit) => {
       const req = typeof input === 'string' ? new Request(input, init) : input

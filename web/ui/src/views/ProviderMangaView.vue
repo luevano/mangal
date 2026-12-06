@@ -264,7 +264,7 @@ function unbind(b: Binding) {
     <table v-if="chapters.data.value?.length" class="table table-sm table-hover" data-test="provider-chapters">
       <thead>
         <tr>
-          <th style="width: 2rem">
+          <th class="col-select">
             <input v-if="canSelect" class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
           </th>
           <SortTh :t="table" col="number">#</SortTh>

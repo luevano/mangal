@@ -278,3 +278,26 @@ a.crumb:hover {
 .col-cover {
   width: 56px;
 }
+
+/* a table's tick column */
+.col-select {
+  width: 2rem;
+}
+
+/* a page's filter box */
+.filter-input {
+  max-width: 20rem;
+}
+
+/* mid-size windows: the login's name goes to its tooltip (below 1500px), and the tabs show their
+   icons, the current one named (below 1400px): they don't fit with every name */
+@media (min-width: 992px) and (max-width: 1499.98px) {
+  .app-tabs .me-name {
+    display: none;
+  }
+}
+@media (min-width: 992px) and (max-width: 1399.98px) {
+  .app-tabs .nav-link:not(.active) .tab-label {
+    display: none;
+  }
+}

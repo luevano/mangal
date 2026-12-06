@@ -35,7 +35,6 @@ function undo(o: Op) {
 </script>
 
 <template>
-  <h4>Operations</h4>
   <p class="small text-secondary">The journal: every library change, newest first. Undo restores the snapshot and the files.</p>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.length" empty-text="No operations yet." />
   <table v-if="data?.length" class="table table-sm" data-test="ops-table">
@@ -54,7 +53,7 @@ function undo(o: Op) {
         </td>
         <td class="text-end">
           <span v-if="o.undone" class="small text-secondary">undone <TimeText :at="o.undone" mode="date" /></span>
-          <button v-else-if="st.allows('POST /v1/ops/{id}/undo')" class="btn btn-sm btn-outline-warning py-0" data-test="undo" @click="undo(o)">Undo</button>
+          <button v-else-if="st.allows('POST /v1/ops/{id}/undo')" class="opens btn btn-sm btn-outline-secondary py-0" data-test="undo" @click="undo(o)">Undo</button>
         </td>
       </tr>
     </tbody>

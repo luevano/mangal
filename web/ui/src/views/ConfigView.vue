@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { useQueryRef } from '@/composables/useQueryRef'
 import TimeText from '@/components/TimeText.vue'
-import { computed, reactive, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, reactive } from 'vue'
 import client, { ok } from '@/api/client'
 import type { ConfigChange, ConfigEntry } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
@@ -23,7 +23,7 @@ const history = useLoad(() =>
   ok(client.GET('/v1/config/history', { params: { query: { limit: 100 } } }))
 )
 // ?q= opens it filtered (a link to one setting)
-const filter = ref(String(useRoute().query.q ?? ''))
+const filter = useQueryRef('q')
 // the edited values by key, as typed
 const drafts = reactive<Record<string, string>>({})
 
@@ -205,12 +205,7 @@ async function undo(c: ConfigChange) {
     network, security and log settings. <b>user</b> ones are yours: they apply to you only, and you
     change them.
   </p>
-  <input
-    v-model="filter"
-    class="form-control form-control-sm mb-3"
-    style="max-width: 20rem"
-    placeholder="filter"
-  />
+  <input v-model="filter" type="search" class="form-control form-control-sm filter-input mb-3" placeholder="filter (key, description)" aria-label="Filter" />
   <LoadState :loading="loading && !data" :error="error" />
   <section
     v-for="([s, entries], i) in sections"
@@ -373,5 +368,5 @@ async function undo(c: ConfigChange) {
       </tr>
     </tbody>
   </table>
-  <p v-else-if="history.data.value" class="small text-secondary">No changes yet.</p>
+  <LoadState v-else :empty="!!history.data.value" empty-text="No changes yet." />
 </template>

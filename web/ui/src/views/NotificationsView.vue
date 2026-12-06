@@ -71,7 +71,7 @@ async function clearAll() {
       <button class="btn btn-sm btn-outline-danger py-0" :disabled="action.busy.value" data-test="clear-selected" @click="clear(picked())"><i class="bi bi-trash me-1" />Remove</button>
     </SelectionBar>
     <span class="me-auto" />
-    <input v-model="text" type="search" class="form-control form-control-sm w-auto" placeholder="Filter the text" aria-label="Filter the text" data-test="text-filter" />
+    <input v-model="text" type="search" class="form-control form-control-sm filter-input" placeholder="filter the text" aria-label="Filter the text" data-test="text-filter" />
     <button class="btn btn-sm btn-outline-primary" :disabled="action.busy.value || !n.unread" data-test="mark-all-read" @click="mark({ all: true }, true)">Mark all read</button>
     <button class="opens btn btn-sm btn-outline-danger" :disabled="action.busy.value || !data?.notifications.length" data-test="clear-all" @click="clearAll">Remove all</button>
   </div>
@@ -79,7 +79,7 @@ async function clearAll() {
   <table v-if="data?.notifications.length" class="table table-sm" data-test="notifications">
     <thead>
       <tr>
-        <th v-if="canChange" style="width: 1px">
+        <th v-if="canChange" class="col-select">
           <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
         </th>
         <SortTh :t="table" col="at">When</SortTh>

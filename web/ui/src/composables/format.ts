@@ -27,8 +27,10 @@ export function date(s?: string): string {
 
 export function ago(s?: string): string {
   if (!s) return ''
-  const d = new Date(s).getTime()
-  if (isNaN(d)) return ''
+  const t = new Date(s)
+  const d = t.getTime()
+  // a zero time (year 1) is none, like date's
+  if (isNaN(d) || t.getFullYear() < 2000) return ''
   const sec = Math.round((Date.now() - d) / 1000)
   const abs = Math.abs(sec)
   const day = 86400

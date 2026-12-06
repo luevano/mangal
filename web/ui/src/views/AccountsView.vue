@@ -126,6 +126,7 @@ async function saveClient(c: APIClient) {
 }
 
 async function noSecret(c: APIClient) {
+  if (!(await useConfirm().ask({ title: `Drop the ${c.name} client secret?`, body: 'It can\u2019t be shown again: setting it back means pasting it from the tracker.', verb: 'Drop it', danger: true }))) return
   await run(() => ok(client.PUT('/v1/accounts/clients/{source}', { params: { path: { source: c.source } }, body: { id: c.id!, secret: '' } })), `Dropped the ${c.name} client secret`)
   clients.load()
 }
@@ -157,7 +158,7 @@ const pasteHint: Record<string, string> = {
     <h6 class="card-header mb-0">Your trackers</h6>
     <p class="small text-secondary px-3 pt-2 mb-2">Your reads sync to your own accounts (your read.history.anilist, .kitsu, .myanimelist settings say which, on Config).</p>
     <LoadState class="mx-3" :loading="mine.loading.value && !mine.data.value" :error="mine.error.value" />
-    <table v-if="mine.data.value?.length" class="table table-sm table-striped align-middle mb-0" data-test="my-accounts">
+    <table v-if="mine.data.value?.length" class="table table-sm table-striped mb-0" data-test="my-accounts">
       <thead><tr><th>Tracker</th><th>Account</th><th class="d-none d-md-table-cell">Expires</th><th /></tr></thead>
       <tbody>
           <tr v-for="t in mine.data.value" :key="t.source">
@@ -169,8 +170,8 @@ const pasteHint: Record<string, string> = {
             </td>
             <td class="d-none d-md-table-cell small"><TimeText :at="t.expires" /></td>
             <td class="text-end text-nowrap">
-              <button v-if="!t.account || t.expired" class="opens btn btn-sm btn-outline-primary" :disabled="busy || !t.ready" :data-test="`login-${t.source}`" @click="open(t)">{{ t.expired ? 'Log in again' : 'Log in' }}</button>
-              <button v-if="t.account" class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" @click="logout(t)">Log out</button>
+              <button v-if="!t.account || t.expired" class="opens btn btn-sm btn-outline-primary py-0" :disabled="busy || !t.ready" :data-test="`login-${t.source}`" @click="open(t)">{{ t.expired ? 'Log in again' : 'Log in' }}</button>
+              <button v-if="t.account" class="opens btn btn-sm btn-outline-secondary py-0 ms-1" :disabled="busy" @click="logout(t)">Log out</button>
             </td>
           </tr>
       </tbody>
@@ -184,7 +185,7 @@ const pasteHint: Record<string, string> = {
       secret is never shown again.
     </p>
     <LoadState class="mx-3" :loading="clients.loading.value && !clients.data.value" :error="clients.error.value" />
-    <table v-if="clients.data.value?.length" class="table table-sm align-middle mb-0" data-test="api-clients">
+    <table v-if="clients.data.value?.length" class="table table-sm mb-0" data-test="api-clients">
       <thead><tr><th>Tracker</th><th>Client</th><th /></tr></thead>
       <tbody>
           <tr v-for="c in clients.data.value" :key="c.source">
@@ -212,9 +213,9 @@ const pasteHint: Record<string, string> = {
               </div>
             </td>
             <td class="text-end text-nowrap">
-              <button class="opens btn btn-sm btn-outline-primary" :disabled="busy" :data-test="`client-${c.source}`" @click="editClient(c)">{{ c.configured ? 'Change' : 'Set' }}</button>
-              <button v-if="c.configured && c.secret" class="btn btn-sm btn-outline-secondary ms-1" :disabled="busy" @click="noSecret(c)">No secret</button>
-              <button v-if="c.configured" class="opens btn btn-sm btn-outline-danger ms-1" :disabled="busy" @click="removeClient(c)">Remove</button>
+              <button v-if="st.allows('PUT /v1/accounts/clients/{source}')" class="opens btn btn-sm btn-outline-primary py-0" :disabled="busy" :data-test="`client-${c.source}`" @click="editClient(c)">{{ c.configured ? 'Change' : 'Set' }}</button>
+              <button v-if="c.configured && c.secret && st.allows('PUT /v1/accounts/clients/{source}')" class="opens btn btn-sm btn-outline-secondary py-0 ms-1" :disabled="busy" @click="noSecret(c)">No secret</button>
+              <button v-if="c.configured && st.allows('DELETE /v1/accounts/clients/{source}')" class="opens btn btn-sm btn-outline-danger py-0 ms-1" :disabled="busy" @click="removeClient(c)">Remove</button>
             </td>
           </tr>
       </tbody>
