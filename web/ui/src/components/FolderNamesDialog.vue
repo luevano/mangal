@@ -76,7 +76,7 @@ async function apply() {
     </label>
     <input id="fn-template" v-model="text" class="form-control font-monospace" spellcheck="false" data-test="folder-template" />
     <div class="small text-secondary mt-1">
-      e.g. <code v-pre>{{ .Metadata.String | sanitize }}</code> (Title (year) [alid-N]), <code v-pre>{{ .Metadata.Title }}</code>,
+      e.g. <code v-pre>{{ .Name | sanitize }}</code> (Title (year) [alid-N]), the default, <code v-pre>{{ .Metadata.Title }}</code>,
       <code v-pre>{{ .Metadata.StartDate.Year }}</code>
     </div>
     <div v-if="error" class="alert alert-danger small mt-3 mb-0">{{ error }}</div>
