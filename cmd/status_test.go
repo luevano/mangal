@@ -2,9 +2,10 @@ package cmd
 
 import (
 	"bytes"
+	"context"
 	"testing"
 
-	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/libmangal/progress"
 	"github.com/spf13/cobra"
 )
 
@@ -16,13 +17,13 @@ func TestStatusNotATerminal(t *testing.T) {
 		cmd := &cobra.Command{}
 		cmd.SetErr(&errOut)
 		st := newStatus(cmd)
-		st.Progress(library.Progress{Phase: "scanning library", Done: 1, Total: 2, Item: "One Piece"})
-		st.Set("scanning library: 1/2 (One Piece)")
+		progress.Report(st.Context(context.Background()), progress.Status{Message: "scanning library", Done: 1, Total: 2, Item: "One Piece"})
+		st.Set("scanning library 1/2 (One Piece)")
 		st.Set("AniList rate limited, retrying in 58s")
 		st.Done()
 		want := ""
 		if verbose {
-			want = "scanning library: 1/2 (One Piece)\nAniList rate limited, retrying in 58s\n"
+			want = "scanning library 1/2 (One Piece)\nAniList rate limited, retrying in 58s\n"
 		}
 		if errOut.String() != want {
 			t.Errorf("verbose %v: got %q, want %q", verbose, errOut.String(), want)

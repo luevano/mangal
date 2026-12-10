@@ -9,11 +9,11 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
-	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
@@ -39,7 +39,7 @@ func (h remoteHealth) Report(ctx context.Context, opts health.Options) (health.R
 	defer tick.Stop()
 	for err == nil && job.Running {
 		if s := deref(job.Status); s != "" {
-			core.ReportProgress(ctx, library.Progress{Phase: s})
+			progress.Report(ctx, progress.Status{Message: s})
 		}
 		select {
 		case <-ctx.Done():

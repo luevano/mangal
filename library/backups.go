@@ -80,7 +80,7 @@ func (b BackupFinder) Find(ctx context.Context, mangas []storage.Manga) ([]Backu
 		id, _ := storage.Binding{Source: metadata.IDCodeAnilist, ID: t.al}.MetadataID()
 		ids[i] = []metadata.ID{id}
 	}
-	report(b.OnProgress, Progress{Phase: "looking up AniList metadata"})
+	report(b.OnProgress, Progress{Message: "looking up AniList metadata"})
 	metas, err := b.AniList(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("AniList metadata: %w", err)
@@ -111,7 +111,7 @@ func (b BackupFinder) Find(ctx context.Context, mangas []storage.Manga) ([]Backu
 		}
 		if b.ProviderIDs != nil {
 			for _, src := range t.info.Manga.Sources {
-				report(b.OnProgress, Progress{Phase: "looking up provider links", Done: i + 1, Total: len(todos), Item: t.info.Manga.Title})
+				report(b.OnProgress, Progress{Message: "looking up provider links", Done: i + 1, Total: len(todos), Item: t.info.Manga.Title})
 				pids, err := b.ProviderIDs(ctx, src)
 				switch {
 				case err != nil && ctx.Err() != nil:
@@ -225,7 +225,7 @@ func (b BackupFinder) kitsuIDs(ctx context.Context, anilist []string) (map[strin
 	}
 	for start := 0; start < len(ids); start += kitsuBatch {
 		chunk := ids[start:min(start+kitsuBatch, len(ids))]
-		report(b.OnProgress, Progress{Phase: "looking up Kitsu ids", Done: start, Total: len(ids)})
+		report(b.OnProgress, Progress{Message: "looking up Kitsu ids", Done: start, Total: len(ids)})
 		mapped, err := b.KitsuIDs(ctx, chunk)
 		if err != nil {
 			return nil, fmt.Errorf("kitsu ids of AniList %v: %w", chunk, err)

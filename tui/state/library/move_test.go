@@ -14,7 +14,6 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
-	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
@@ -182,8 +181,8 @@ func TestMoveProgress(t *testing.T) {
 	}
 
 	var reports []string
-	ctx = progress.WithReporter(context.Background(), func(s progress.Status) { reports = append(reports, s.String()) })
-	if _, err := act.do(ctx, func(string) {}); err != nil {
+	// the status is the ctx's progress, the copy's included
+	if _, err := act.do(context.Background(), func(s string) { reports = append(reports, s) }); err != nil {
 		t.Fatal(err)
 	}
 	if len(reports) == 0 {
@@ -256,8 +255,8 @@ func TestLinksProgress(t *testing.T) {
 	}
 
 	var reports []string
-	ctx = progress.WithReporter(context.Background(), func(s progress.Status) { reports = append(reports, s.String()) })
-	if _, err := act.do(ctx, func(string) {}); err != nil {
+	// the status is the ctx's progress, the copy's included
+	if _, err := act.do(context.Background(), func(s string) { reports = append(reports, s) }); err != nil {
 		t.Fatal(err)
 	}
 	if len(reports) == 0 {

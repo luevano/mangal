@@ -17,7 +17,6 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/health"
-	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
@@ -871,7 +870,7 @@ func (k *localKinds) runHealth(ctx context.Context, p *jobs.Progress, opts healt
 			p.Message(s.String())
 		}
 	})
-	ctx = WithProgress(ctx, func(pr library.Progress) { p.Message(pr.String()) })
+	ctx = progress.WithReporter(ctx, func(pr progress.Status) { p.Message(pr.String()) })
 	return k.core.Health.Report(ctx, opts)
 }
 
@@ -891,8 +890,11 @@ func (k *localKinds) urlsSpec(all bool) (jobs.Spec, error) {
 	return jobs.Spec{Kind: jobs.KindSourceURLs, Title: title, Run: func(ctx context.Context, p *jobs.Progress) error {
 		started := k.core.env.Now()
 		p.Running("looking up the source addresses")
-		ctx = WithProgress(ctx, func(pr library.Progress) {
-			p.Step(pr.Done, pr.Total)
+		ctx = progress.WithReporter(ctx, func(pr progress.Status) {
+			// a provider's own counts (Source) aren't the lookup's
+			if pr.Source == "" {
+				p.Step(pr.Done, pr.Total)
+			}
 			p.Message(pr.String())
 		})
 		rep, err := k.core.Library.LookupSourceURLs(ctx, SourceURLsOptions{All: all, Sources: func(provider, mangaID string) bool {
@@ -933,7 +935,7 @@ func (k *localKinds) scanSpec() jobs.Spec {
 			return err
 		}
 		p.Running("scanning " + root)
-		ctx = WithProgress(ctx, func(pr library.Progress) { p.Message(pr.String()) })
+		ctx = progress.WithReporter(ctx, func(pr progress.Status) { p.Message(pr.String()) })
 		rep, err := k.core.Library.Scan(ctx, ScanOptions{})
 		run := JobRun{Job: p.ID(), All: true, Started: started, Finished: k.core.env.Now()}
 		if err != nil {

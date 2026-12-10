@@ -104,7 +104,7 @@ func (f SourceFinder) Find(ctx context.Context, mangas []storage.Manga) ([]Sourc
 	}
 	for i := range todo {
 		t := &todo[i]
-		report(f.OnProgress, Progress{Phase: "searching by AniList id", Done: i + 1, Total: len(todo), Item: t.Manga.Title})
+		report(f.OnProgress, Progress{Message: "searching by AniList id", Done: i + 1, Total: len(todo), Item: t.Manga.Title})
 		if err := f.search(ctx, t, titles[i]); err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()

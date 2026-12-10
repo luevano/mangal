@@ -59,7 +59,7 @@ func (c *Core) RetitleSource(ctx context.Context, manga int64, from RetitleFrom)
 			from.MangaID, from.Query = src.MangaID, cmp.Or(src.Title, m.Title)
 		}
 	}
-	report(ctx, library.Progress{Phase: "finding the manga on " + from.Provider})
+	report(ctx, library.Progress{Message: "finding the manga on " + from.Provider})
 	provider, src, chapters, err := c.env.AllChapters(ctx, from.Provider, from.MangaID, from.Query, from.Selector)
 	if err != nil {
 		return RetitleReq{}, err

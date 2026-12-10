@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
@@ -384,26 +385,11 @@ func (o ApplyOpts) line(res *OpResult, text string, warn bool) {
 	}
 }
 
-type progressKey struct{}
-
-// WithProgress is ctx telling onProgress where a plan or an apply is (scans, renames,
-// lookups); libmangal's statuses go through progress.WithReporter.
-func WithProgress(ctx context.Context, onProgress func(library.Progress)) context.Context {
-	return context.WithValue(ctx, progressKey{}, onProgress)
-}
-
-// progressOf is the ctx's progress func, nil if none.
+// progressOf is an OnProgress callback reporting to the ctx (libmangal's progress.Report),
+// for the library code that takes one.
 func progressOf(ctx context.Context) func(library.Progress) {
-	f, _ := ctx.Value(progressKey{}).(func(library.Progress))
-	return f
+	return func(p library.Progress) { progress.Report(ctx, p) }
 }
 
-// ReportProgress tells the ctx's progress func (WithProgress) p, if any.
-func ReportProgress(ctx context.Context, p library.Progress) { report(ctx, p) }
-
-// report tells the ctx's progress func p, if any.
-func report(ctx context.Context, p library.Progress) {
-	if f := progressOf(ctx); f != nil {
-		f(p)
-	}
-}
+// report reports p to the ctx (progress.Report).
+func report(ctx context.Context, p library.Progress) { progress.Report(ctx, p) }

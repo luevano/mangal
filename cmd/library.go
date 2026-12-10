@@ -675,7 +675,7 @@ Only lists what would happen unless --apply is set.`,
 			return err
 		}
 		st.Set("planning the move")
-		ctx = core.WithProgress(ctx, st.Progress)
+		ctx = st.Context(ctx)
 		plan, err := c.Changes.Plan(ctx, core.MoveReq{Manga: id, Provider: cl.Info(), To: to, Full: libraryMoveArgs.Full})
 		st.Done()
 		if err != nil {

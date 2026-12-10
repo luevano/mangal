@@ -108,7 +108,7 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 			}
 		}
 		if len(missing) != 0 {
-			report(f.OnProgress, Progress{Phase: fmt.Sprintf("looking up the status of %d mangas on AniList", len(missing))})
+			report(f.OnProgress, Progress{Message: fmt.Sprintf("looking up the status of %d mangas on AniList", len(missing))})
 			fetched, err := f.Fetch(ctx, missing)
 			if err != nil {
 				return fmt.Errorf("AniList metadata: %w", err)

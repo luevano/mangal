@@ -229,7 +229,7 @@ func (l *localLibrary) LookupSourceURLs(ctx context.Context, opts SourceURLsOpti
 				}
 				mu.Lock()
 				rep.Results = append(rep.Results, r)
-				report(ctx, library.Progress{Phase: "looking up the source addresses", Done: len(rep.Results), Total: total, Item: r.Title})
+				report(ctx, library.Progress{Message: "looking up the source addresses", Done: len(rep.Results), Total: total, Item: r.Title})
 				mu.Unlock()
 			}
 			return nil

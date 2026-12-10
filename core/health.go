@@ -316,7 +316,7 @@ func (r HealthFixReq) planBackups(ctx context.Context, c *Core) (*prepared, erro
 			err := c.journaled(ctx, "link", summary, res, func(j library.Journal) error {
 				linker.Journal = j
 				for i, lp := range plans {
-					report(ctx, library.Progress{Phase: "linking", Done: i + 1, Total: len(plans), Item: lp.Manga().Title})
+					report(ctx, library.Progress{Message: "linking", Done: i + 1, Total: len(plans), Item: lp.Manga().Title})
 					if err := linker.ApplyLinksContext(ctx, lp, library.LinkOptions{}); err != nil {
 						return err
 					}

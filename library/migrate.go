@@ -9,6 +9,7 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/afero"
 )
@@ -105,12 +106,12 @@ type Migration struct {
 // FindMigration finds the data under old provider ids: library entries, downloads and
 // cache in the databases, and the .libmangal.json files under root. onProgress may be nil.
 func FindMigration(fsys afero.Fs, st storage.Storage, root string, providerDirs bool, loaders []libmangal.ProviderLoader, onProgress func(Progress)) (Migration, error) {
-	report(onProgress, Progress{Phase: "looking for old provider ids in the databases"})
+	report(onProgress, Progress{Message: "looking for old provider ids in the databases"})
 	oldIDs, err := st.FindOldIDs(loaders)
 	if err != nil {
 		return Migration{}, err
 	}
-	report(onProgress, Progress{Phase: "looking for old provider ids in the manga folders"})
+	report(onProgress, Progress{Message: "looking for old provider ids in the manga folders"})
 	markers, err := OldMarkers(fsys, root, providerDirs, loaders)
 	if err != nil {
 		return Migration{}, err
@@ -152,12 +153,12 @@ func (m Migration) Lines() []string {
 
 // ApplyTo moves the data to the current ids, recording the file changes in j (may be nil).
 func (m Migration) ApplyTo(fsys afero.Fs, j Journal, st storage.Storage, modes Modes) error {
-	report(m.OnProgress, Progress{Phase: "migrating the databases"})
+	report(m.OnProgress, Progress{Message: "migrating the databases"})
 	if err := st.MigrateOldIDs(m.OldIDs); err != nil {
 		return err
 	}
 	for i, marker := range m.Markers {
-		report(m.OnProgress, Progress{Phase: "updating the manga folders", Done: i + 1, Total: len(m.Markers), Item: filepath.Base(marker.Dir)})
+		report(m.OnProgress, Progress{Message: "updating the manga folders", Done: i + 1, Total: len(m.Markers), Item: filepath.Base(marker.Dir)})
 		if err := UpdateMarker(fsys, j, marker, modes.File); err != nil {
 			return err
 		}
@@ -165,7 +166,11 @@ func (m Migration) ApplyTo(fsys afero.Fs, j Journal, st storage.Storage, modes M
 	if len(m.Tags) == 0 {
 		return nil
 	}
-	report(m.OnProgress, Progress{Phase: "renaming the folders with old tags"})
+	report(m.OnProgress, Progress{Message: "renaming the folders with old tags"})
+	ctx := context.Background()
+	if m.OnProgress != nil {
+		ctx = progress.WithReporter(ctx, m.OnProgress)
+	}
 	// a skipped or failed rename leaves its folder as it was, the others go on
-	return ApplyRenamesContext(context.Background(), fsys, modes, st.Library(), j, m.Tags, m.OnProgress, nil)
+	return ApplyRenamesContext(ctx, fsys, modes, st.Library(), j, m.Tags, nil)
 }

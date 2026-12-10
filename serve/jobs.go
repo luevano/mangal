@@ -4,15 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/luevano/mangal/v5/log"
 	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
-	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/log"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
@@ -322,7 +322,7 @@ func (a *API) ScanLibrary(ctx context.Context, request apiv1.ScanLibraryRequestO
 			return err
 		}
 		p.Running("scanning " + root)
-		ctx = core.WithProgress(ctx, func(pr library.Progress) { p.Message(pr.String()) })
+		ctx = progress.WithReporter(ctx, func(pr progress.Status) { p.Message(pr.String()) })
 		rep, err := c.Library.Scan(ctx, opts)
 		if err != nil {
 			return err
@@ -355,8 +355,11 @@ func (a *API) LookupSourceURLs(ctx context.Context, request apiv1.LookupSourceUR
 	opts := core.SourceURLsOptions{All: deref(deref(request.Body).All)}
 	job := m.Add(jobs.Spec{Kind: jobs.KindSourceURLs, Title: "source urls", Origin: "api", User: core.RequestUser(ctx), Run: func(ctx context.Context, p *jobs.Progress) error {
 		p.Running("looking up the source addresses")
-		ctx = core.WithProgress(ctx, func(pr library.Progress) {
-			p.Step(pr.Done, pr.Total)
+		ctx = progress.WithReporter(ctx, func(pr progress.Status) {
+			// a provider's own counts (Source) aren't the lookup's
+			if pr.Source == "" {
+				p.Step(pr.Done, pr.Total)
+			}
 			p.Message(pr.String())
 		})
 		rep, err := c.Library.LookupSourceURLs(ctx, opts)

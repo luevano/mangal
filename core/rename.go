@@ -172,7 +172,7 @@ func (r RenameReq) prepare(c *Core, all client.RenamePlan) *prepared {
 				if op, ok := j.(interface{ SetSummary(string) }); ok {
 					defer func() { op.SetSummary(client.RenameSummary(done.Folders, done.Files)) }()
 				}
-				return library.ApplyRenamesContext(ctx, files.FS, files.Modes, files.Library, j, renames, progressOf(ctx), func(i int, err error) {
+				return library.ApplyRenamesContext(ctx, files.FS, files.Modes, files.Library, j, renames, func(i int, err error) {
 					rn := renames[i]
 					switch {
 					case errors.Is(err, library.ErrNotEmpty):

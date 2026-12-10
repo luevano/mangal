@@ -50,7 +50,7 @@ func (h *localHealth) checker(ctx context.Context) (health.Checker, error) {
 		return checker, err
 	}
 	if f := progressOf(ctx); f != nil {
-		checker.OnProgress = func(msg string) { f(library.Progress{Phase: msg}) }
+		checker.OnProgress = func(msg string) { f(library.Progress{Message: msg}) }
 	}
 	return checker, nil
 }

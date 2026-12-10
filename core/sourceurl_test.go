@@ -10,6 +10,7 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/library"
 )
@@ -130,8 +131,8 @@ func TestLookupSourceURLs(t *testing.T) {
 		pauses = append(pauses, d)
 		return nil
 	}
-	var progress []library.Progress
-	pctx := WithProgress(ctx, func(p library.Progress) { progress = append(progress, p) })
+	var reported []library.Progress
+	pctx := progress.WithReporter(ctx, func(p library.Progress) { reported = append(reported, p) })
 
 	rep, err := c.Library.LookupSourceURLs(pctx, SourceURLsOptions{})
 	if err != nil {
@@ -158,8 +159,8 @@ func TestLookupSourceURLs(t *testing.T) {
 	if site.overlap {
 		t.Error("two lookups on a provider at once")
 	}
-	if len(progress) != 3 || progress[2].Done != 3 || progress[2].Total != 3 {
-		t.Errorf("progress %+v", progress)
+	if len(reported) != 3 || reported[2].Done != 3 || reported[2].Total != 3 {
+		t.Errorf("progress %+v", reported)
 	}
 	if b, _, _ := c.env.Storage.Library().MangaBySource("mango-mangadex", "b"); b.Sources[0].URL != "https://mango-mangadex/title/b" {
 		t.Errorf("not stored %+v", b.Sources)

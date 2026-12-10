@@ -12,6 +12,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
 	"github.com/luevano/mangal/v5/client/mangaupdates"
@@ -254,12 +255,12 @@ func LibraryStatuses(lib storage.Library) library.StatusFinder {
 
 // UpdateLibraryStatuses fills in the statuses of the mangas (in place), fetching from
 // AniList only when fetch.
-func UpdateLibraryStatuses(ctx context.Context, lib storage.Library, mangas []storage.Manga, fetch bool, onProgress func(library.Progress)) error {
+func UpdateLibraryStatuses(ctx context.Context, lib storage.Library, mangas []storage.Manga, fetch bool) error {
 	bindings, err := storage.Bindings(lib).List("", "")
 	if err != nil {
 		return err
 	}
 	finder := LibraryStatuses(lib)
-	finder.OnProgress = onProgress
+	finder.OnProgress = func(p library.Progress) { progress.Report(ctx, p) }
 	return finder.Update(ctx, mangas, bindings, fetch)
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/afero"
 )
@@ -111,7 +112,7 @@ func (n Namer) Plan(ctx context.Context, dir string, providerDirs bool) ([]Renam
 				return nil, err
 			}
 		}
-		report(n.OnProgress, Progress{Phase: "looking up metadata"})
+		report(n.OnProgress, Progress{Message: "looking up metadata"})
 		if metas, err = n.Metadata(ctx, ids); err != nil {
 			return nil, fmt.Errorf("metadata: %w", err)
 		}
@@ -439,28 +440,27 @@ func mergeHint(keep, other folderID, dir string) string {
 // It returns an error per rename (nil when done).
 func Apply(fsys afero.Fs, renames []Rename) []error {
 	errs := make([]error, len(renames))
-	_ = ApplyEach(fsys, nil, renames, nil, func(i int, err error) error {
+	_ = ApplyEach(fsys, nil, renames, func(i int, err error) error {
 		errs[i] = err
 		return nil
 	})
 	return errs
 }
 
-// ApplyEach is Apply recording the changes in j (may be nil), telling where it is
-// (onProgress, may be nil) and each rename's error (nil when done) as soon as it's done.
-// It stops at the first error done returns.
-func ApplyEach(fsys afero.Fs, j Journal, renames []Rename, onProgress func(Progress), done func(i int, err error) error) error {
-	return ApplyEachContext(context.Background(), fsys, DefaultModes, j, renames, onProgress, done)
+// ApplyEach is Apply recording the changes in j (may be nil), telling each rename's error
+// (nil when done) as soon as it's done. It stops at the first error done returns.
+func ApplyEach(fsys afero.Fs, j Journal, renames []Rename, done func(i int, err error) error) error {
+	return ApplyEachContext(context.Background(), fsys, DefaultModes, j, renames, done)
 }
 
 // ApplyEachContext is ApplyEach, stopped between renames when ctx is done, the folders
-// it makes with modes.Dir.
-func ApplyEachContext(ctx context.Context, fsys afero.Fs, modes Modes, j Journal, renames []Rename, onProgress func(Progress), done func(i int, err error) error) error {
+// it makes with modes.Dir, telling where it is to ctx (progress.Report).
+func ApplyEachContext(ctx context.Context, fsys afero.Fs, modes Modes, j Journal, renames []Rename, done func(i int, err error) error) error {
 	for i, r := range renames {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		report(onProgress, Progress{Phase: "renaming", Done: i + 1, Total: len(renames), Item: filepath.Base(r.From)})
+		progress.Report(ctx, Progress{Message: "renaming", Done: i + 1, Total: len(renames), Item: filepath.Base(r.From)})
 		if err := done(i, applyRename(ctx, fsys, j, r, modes)); err != nil {
 			return err
 		}
@@ -471,14 +471,14 @@ func ApplyEachContext(ctx context.Context, fsys afero.Fs, modes Modes, j Journal
 // ApplyRenames is ApplyEach moving the library's rows with each rename done (a folder's
 // mangas and downloads, a chapter file's download): done is told each rename's error
 // (nil when done), a library error stops it.
-func ApplyRenames(fsys afero.Fs, lib storage.Library, j Journal, renames []Rename, onProgress func(Progress), done func(i int, err error)) error {
-	return ApplyRenamesContext(context.Background(), fsys, DefaultModes, lib, j, renames, onProgress, done)
+func ApplyRenames(fsys afero.Fs, lib storage.Library, j Journal, renames []Rename, done func(i int, err error)) error {
+	return ApplyRenamesContext(context.Background(), fsys, DefaultModes, lib, j, renames, done)
 }
 
 // ApplyRenamesContext is ApplyRenames, stopped between renames when ctx is done, the
 // folders it makes with modes.Dir.
-func ApplyRenamesContext(ctx context.Context, fsys afero.Fs, modes Modes, lib storage.Library, j Journal, renames []Rename, onProgress func(Progress), done func(i int, err error)) error {
-	return ApplyEachContext(ctx, fsys, modes, j, renames, onProgress, func(i int, err error) error {
+func ApplyRenamesContext(ctx context.Context, fsys afero.Fs, modes Modes, lib storage.Library, j Journal, renames []Rename, done func(i int, err error)) error {
+	return ApplyEachContext(ctx, fsys, modes, j, renames, func(i int, err error) error {
 		r := renames[i]
 		if err == nil && r.Skip == "" && !r.RemoveEmpty {
 			move := lib.Moved
@@ -546,7 +546,7 @@ func (n Namer) PlanChapters(mangas []storage.Manga) ([]Rename, error) {
 	var renames []Rename
 	taken := map[string]bool{}
 	for i, m := range mangas {
-		report(n.OnProgress, Progress{Phase: "planning chapter names", Done: i + 1, Total: len(mangas), Item: m.Title})
+		report(n.OnProgress, Progress{Message: "planning chapter names", Done: i + 1, Total: len(mangas), Item: m.Title})
 		downloads, err := n.Library.Downloads(m.ID)
 		if err != nil {
 			return nil, err

@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
@@ -138,7 +139,7 @@ func planMove(ctx context.Context, m storage.Manga, provider string, to mangadat
 		return movePlannedMsg{}, err
 	}
 	if onProgress != nil {
-		ctx = core.WithProgress(ctx, onProgress)
+		ctx = progress.WithReporter(ctx, onProgress)
 	}
 	req := core.MoveReq{Manga: m.ID, Provider: info, To: to}
 	plan, err := changes.Plan(ctx, req)

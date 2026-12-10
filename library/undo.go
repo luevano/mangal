@@ -436,7 +436,7 @@ func (u Undoer) ApplyContext(ctx context.Context, plan UndoPlan, force bool) (Un
 		if err := ctx.Err(); err != nil {
 			return res, fmt.Errorf("undo: %w (partly undone, \"mangal library scan\" fixes the library)", err)
 		}
-		report(u.OnProgress, Progress{Phase: "undoing", Done: i + 1, Total: len(plan.Steps), Item: filepath.Base(s.Path)})
+		report(u.OnProgress, Progress{Message: "undoing", Done: i + 1, Total: len(plan.Steps), Item: filepath.Base(s.Path)})
 		action, reason := check(fsys, s)
 		var err error
 		switch action {

@@ -125,7 +125,7 @@ func (r LinkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		if !ok || id == "" {
 			continue
 		}
-		report(ctx, library.Progress{Phase: fmt.Sprintf("checking %s %s", src.Name, id)})
+		report(ctx, library.Progress{Message: fmt.Sprintf("checking %s %s", src.Name, id)})
 		meta, err := c.env.CheckLink(ctx, src.Code, id)
 		if err != nil {
 			return nil, err
@@ -140,7 +140,7 @@ func (r LinkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	report(ctx, library.Progress{Phase: "planning"})
+	report(ctx, library.Progress{Message: "planning"})
 	lp, err := linker.PlanLinks(ctx, m, r.Links, library.PlanOptions{Primary: r.Primary})
 	if err != nil {
 		return nil, err
@@ -282,7 +282,7 @@ func (r BackupsReq) prepare(c *Core, backups []library.Backup, found string, lin
 					if len(links) == 0 {
 						continue
 					}
-					report(ctx, library.Progress{Phase: "linking", Done: i + 1, Total: len(backups), Item: b.Manga.Title})
+					report(ctx, library.Progress{Message: "linking", Done: i + 1, Total: len(backups), Item: b.Manga.Title})
 					plan, err := linker.PlanLinks(ctx, b.Manga, links, library.PlanOptions{NoImplied: true})
 					if err != nil {
 						return err

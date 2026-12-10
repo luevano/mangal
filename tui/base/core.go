@@ -4,9 +4,9 @@ import (
 	"context"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
-	"github.com/luevano/mangal/v5/library"
 )
 
 // Core is the app's services (core.Default). Swapped in tests.
@@ -38,7 +38,7 @@ func Changes() (core.Changes, error) {
 
 // WithStatus is ctx telling status where a change's plan or apply is.
 func WithStatus(ctx context.Context, status func(string)) context.Context {
-	return core.WithProgress(ctx, func(p library.Progress) { status(p.String()) })
+	return progress.WithReporter(ctx, func(p progress.Status) { status(p.String()) })
 }
 
 // ApplyOpts are a change's apply options telling status while it waits for the library.

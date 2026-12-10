@@ -61,7 +61,7 @@ func TestUndoRename(t *testing.T) {
 		{From: filepath.Join(root, "Old"), RemoveEmpty: true},
 	}
 	u := journaled(t, func(j Journal) error {
-		return ApplyEach(fsys, j, renames, nil, func(_ int, err error) error { return err })
+		return ApplyEach(fsys, j, renames, func(_ int, err error) error { return err })
 	})
 	if !exists(filepath.Join(root, "Deep", "Er", "A", "1.cbz")) || exists(filepath.Join(root, "Old")) {
 		t.Fatal("not renamed")
@@ -171,7 +171,7 @@ func TestUndoFailedRename(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = ApplyEach(fsys, op, renames, nil, func(_ int, err error) error { return err })
+		err = ApplyEach(fsys, op, renames, func(_ int, err error) error { return err })
 		if err := op.Finish(err); err != nil {
 			t.Fatal(err)
 		}

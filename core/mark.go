@@ -110,7 +110,7 @@ func (r MarkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 					if err := ctx.Err(); err != nil {
 						return err
 					}
-					report(ctx, library.Progress{Phase: "marking", Done: i + 1, Total: len(mangas), Item: m.Title})
+					report(ctx, library.Progress{Message: "marking", Done: i + 1, Total: len(mangas), Item: m.Title})
 					marked, done, err := files.MarkManga(m, mark)
 					if err != nil {
 						return err

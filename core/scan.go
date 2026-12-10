@@ -64,7 +64,7 @@ func (l *localLibrary) Scan(ctx context.Context, opts ScanOptions) (ScanReport, 
 		rep.Checks, rep.CheckErr = l.CheckIDs(ctx)
 		if rep.CheckErr == nil && opts.Statuses {
 			if mangas, err := files.Library.Mangas(); err == nil {
-				rep.CheckErr = client.UpdateLibraryStatuses(ctx, files.Library, mangas, true, progressOf(ctx))
+				rep.CheckErr = client.UpdateLibraryStatuses(ctx, files.Library, mangas, true)
 			}
 		}
 	}

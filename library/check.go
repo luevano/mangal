@@ -112,7 +112,7 @@ func (c IDChecker) Check(ctx context.Context, mangas []storage.Manga) ([]IDCheck
 				ids = append(ids, n)
 			}
 		}
-		report(c.OnProgress, Progress{Phase: "checking the ids on " + name})
+		report(c.OnProgress, Progress{Message: "checking the ids on " + name})
 		metas, err := provider.SearchByIDsContext(ctx, ids)
 		if err != nil {
 			return nil, fmt.Errorf("check %s ids: %w", name, err)
@@ -138,7 +138,7 @@ func (c IDChecker) Check(ctx context.Context, mangas []storage.Manga) ([]IDCheck
 		queries[i] = MangaQuery(m)
 	}
 	name := c.Suggest.Info().Name
-	report(c.OnProgress, Progress{Phase: "looking for ids on " + name})
+	report(c.OnProgress, Progress{Message: "looking for ids on " + name})
 	matches, found, err := c.Suggest.FindClosestManyContext(ctx, queries)
 	if err != nil {
 		return nil, fmt.Errorf("search %s: %w", name, err)

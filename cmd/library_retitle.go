@@ -73,7 +73,7 @@ Only lists what would happen unless --apply is set; "mangal library undo" undoes
 		if err != nil {
 			return err
 		}
-		ctx = core.WithProgress(ctx, st.Progress)
+		ctx = st.Context(ctx)
 		from := core.RetitleFrom{Provider: libraryRetitleArgs.From, MangaID: mangaID, Query: query, Selector: libraryRetitleArgs.Selector}
 		// a server finds the manga itself
 		req := core.RetitleReq{Manga: id, Provider: libmangal.ProviderInfo{ID: from.Provider}, From: mangadata.MangaInfo{ID: from.MangaID}, Query: from.Query, Selector: from.Selector}

@@ -13,11 +13,11 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/health"
-	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -89,7 +89,7 @@ func TestHealthDismiss(t *testing.T) {
 		t.Fatal(err)
 	}
 	var phases []string
-	report, err := c.Health.Report(WithProgress(ctx, func(p library.Progress) { phases = append(phases, p.Phase) }), health.Options{Only: []string{"G1"}})
+	report, err := c.Health.Report(progress.WithReporter(ctx, func(p progress.Status) { phases = append(phases, p.Message) }), health.Options{Only: []string{"G1"}})
 	if err != nil {
 		t.Fatal(err)
 	}

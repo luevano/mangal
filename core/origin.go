@@ -187,7 +187,7 @@ func (c *Core) originManga(ctx context.Context, r OriginReq, title string) (id, 
 		}
 		return r.MangaID, m.Info().Title, "", nil
 	}
-	report(ctx, library.Progress{Phase: "searching " + r.Provider})
+	report(ctx, library.Progress{Message: "searching " + r.Provider})
 	m, err := selector.Find(ctx, src, "", cmp.Or(strings.TrimSpace(r.Query), title), r.Selector)
 	if err != nil {
 		return "", "", "", err

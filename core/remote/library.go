@@ -11,6 +11,7 @@ import (
 
 	"github.com/luevano/libmangal"
 	lmmeta "github.com/luevano/libmangal/metadata"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
@@ -324,7 +325,7 @@ func (c *Client) WaitJob(ctx context.Context, j core.Job) (core.Job, error) {
 	defer tick.Stop()
 	for j.Status.Active() {
 		if j.Message != "" {
-			core.ReportProgress(ctx, library.Progress{Phase: j.Message})
+			progress.Report(ctx, progress.Status{Message: j.Message})
 		}
 		select {
 		case <-ctx.Done():

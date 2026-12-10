@@ -161,7 +161,7 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			return c.journaled(ctx, "move", summary, res, func(j library.Journal) error {
 				mover.Journal = j
 				for i, mp := range plans {
-					report(ctx, library.Progress{Phase: "linking", Done: i + 1, Total: len(plans), Item: mp.Manga.Title})
+					report(ctx, library.Progress{Message: "linking", Done: i + 1, Total: len(plans), Item: mp.Manga.Title})
 					if err := mover.ApplyMoveContext(ctx, mp); err != nil {
 						return err
 					}

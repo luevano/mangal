@@ -112,7 +112,7 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 	case req.From.Provider == req.Provider:
 		return FillPlan{}, invalid("the chapters come from another provider than %s", req.Provider)
 	}
-	report(ctx, library.Progress{Phase: "listing the chapters on " + req.Provider})
+	report(ctx, library.Progress{Message: "listing the chapters on " + req.Provider})
 	hc, manga, chapters, release, err := c.env.ProviderChapters(ctx, req.Provider, req.MangaID, req.Query, "")
 	if err != nil {
 		return FillPlan{}, err
@@ -168,7 +168,7 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 
 	from := req.From
 	from.Query = cmp.Or(from.Query, plan.Manga.Title)
-	report(ctx, library.Progress{Phase: "finding the manga on " + from.Provider})
+	report(ctx, library.Progress{Message: "finding the manga on " + from.Provider})
 	fc, fromManga, fromChapters, releaseFrom, err := c.env.ProviderChapters(ctx, from.Provider, from.MangaID, from.Query, from.Selector)
 	if err != nil {
 		return FillPlan{}, err

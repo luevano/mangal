@@ -3,7 +3,6 @@ package library
 import (
 	"cmp"
 	"fmt"
-	"github.com/luevano/libmangal"
 	"maps"
 	"math"
 	"net/url"
@@ -12,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/afero"
@@ -355,7 +355,7 @@ func ApplyUpgrade(fsys afero.Fs, lib storage.Library, plan UpgradePlan, onProgre
 			}
 		}
 		for i, ch := range m.Chapters {
-			report(onProgress, Progress{Phase: "upgrading the chapters", Done: i + 1, Total: len(m.Chapters), Item: m.Title})
+			report(onProgress, Progress{Message: "upgrading the chapters", Done: i + 1, Total: len(m.Chapters), Item: m.Title})
 			for _, c := range ch.Changes {
 				switch c.Kind {
 				case UpgradeSite:

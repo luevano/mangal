@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/luevano/mangal/v5/client"
 	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/provider/loader"
 	"github.com/luevano/mangal/v5/storage"
@@ -145,7 +145,7 @@ func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound
 	for _, group := range byLibraryManga(pr.Items) {
 		ids, miss, err := l.group(ctx, group, func(ch library.IDLookupChapter) {
 			done++
-			report(ctx, library.Progress{Phase: "looking up " + pr.Provider, Done: done, Total: len(pr.Items), Item: ch.Title})
+			report(ctx, library.Progress{Message: "looking up " + pr.Provider, Done: done, Total: len(pr.Items), Item: ch.Title})
 		})
 		for _, f := range ids {
 			found = append(found, idFound{f.path, pr.Provider, f.id})
@@ -191,7 +191,7 @@ func batchIDs(ctx context.Context, cl *libmangal.Client, pr library.ProviderIDs)
 	if err != nil {
 		return found, 0, err
 	}
-	report(ctx, library.Progress{Phase: "looking up " + pr.Provider, Done: len(pr.Items), Total: len(pr.Items)})
+	report(ctx, library.Progress{Message: "looking up " + pr.Provider, Done: len(pr.Items), Total: len(pr.Items)})
 	return found, len(pr.Items) - len(found), nil
 }
 

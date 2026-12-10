@@ -10,7 +10,6 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/luevano/libmangal/progress"
-	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/util/sanitize"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -122,11 +121,6 @@ func (s *status) Transient(msg string) {
 	if s.tty {
 		s.line = msg
 	}
-}
-
-// Progress makes the library's progress the status.
-func (s *status) Progress(p library.Progress) {
-	s.Set(p.String())
 }
 
 // Context is ctx with the libmangal progress reports (e.g. rate-limit waits) as status.

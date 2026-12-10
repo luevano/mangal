@@ -16,7 +16,7 @@ var newCore = core.Default
 // changeCtx is the command's ctx with the progress of changes and libmangal's statuses on
 // the status line.
 func changeCtx(cmd *cobra.Command, st *status) context.Context {
-	return core.WithProgress(st.Context(ctxOf(cmd)), st.Progress)
+	return st.Context(ctxOf(cmd))
 }
 
 // ctxOf is the command's ctx, a background one when it's run without (tests).

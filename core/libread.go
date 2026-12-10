@@ -153,7 +153,7 @@ func (l *localLibrary) Mangas(ctx context.Context, opts MangasOptions) (MangaLis
 	}
 	list := MangaList{Mangas: mangas}
 	if opts.Statuses {
-		if err := client.UpdateLibraryStatuses(ctx, l.lib(), mangas, opts.Fetch, progressOf(ctx)); err != nil {
+		if err := client.UpdateLibraryStatuses(ctx, l.lib(), mangas, opts.Fetch); err != nil {
 			list.StatusError = err.Error()
 		}
 	}

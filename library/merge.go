@@ -137,7 +137,7 @@ func (f Files) ApplyMergeContext(ctx context.Context, plan MergePlan) error {
 	total, done := len(plan.Trashed)+len(plan.Moves), 0
 	step := func(path string) error {
 		done++
-		report(f.OnProgress, Progress{Phase: "merging", Done: done, Total: total, Item: filepath.Base(path)})
+		report(f.OnProgress, Progress{Message: "merging", Done: done, Total: total, Item: filepath.Base(path)})
 		return ctx.Err()
 	}
 	for _, path := range plan.Trashed {

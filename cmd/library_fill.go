@@ -1,12 +1,11 @@
 package cmd
 
 import (
-	"time"
-
 	"context"
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
@@ -118,7 +117,7 @@ searches the title on each and lists the candidates, to run again with one --fro
 			}
 			return printSearch(ctx, cmd, st, c, libraryFillArgs.From, query)
 		}
-		ctx = core.WithProgress(ctx, st.Progress)
+		ctx = st.Context(ctx)
 		req.Chapters = libraryFillArgs.Chapters
 		req.From = core.RetitleFrom{Provider: libraryFillArgs.From[0], MangaID: mangaID, Query: query, Selector: libraryFillArgs.Selector}
 		plan, err := planFill(ctx, c, req)

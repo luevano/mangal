@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/luevano/mangal/v5/log"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,13 +11,12 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v5"
-	"github.com/luevano/mangal/v5/library"
-	"github.com/luevano/mangal/v5/web/apiv1"
-
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
 // keepHealthJobs is how many finished health jobs the server keeps the reports of.
@@ -231,7 +229,7 @@ func (a *API) runHealth(id int64, h core.Health, opts health.Options, scheduled 
 			status(s.String())
 		}
 	})
-	ctx = core.WithProgress(ctx, func(p library.Progress) { status(p.String()) })
+	ctx = progress.WithReporter(ctx, func(p progress.Status) { status(p.String()) })
 	report, err := h.Report(ctx, opts)
 	a.healthJobs.update(id, func(j *HealthJob) {
 		j.Running, j.Finished, j.Status = false, time.Now(), ""
