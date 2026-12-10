@@ -23,7 +23,6 @@ import (
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/template"
 	"github.com/luevano/mangal/v5/util/cache"
-	mango "github.com/luevano/mangoprovider"
 )
 
 // LibraryLinker links library mangas to metadata sources, with the configured name
@@ -103,9 +102,9 @@ func LibraryBackups() (library.BackupFinder, error) {
 	return finder, nil
 }
 
-// LibrarySources finds MangaDex's manga of the library mangas without a source by their
-// AniList id (library.SourceFinder): searches and chapter lists through its shared client
-// (its throttle), the titles from the cached AniList metadata.
+// LibrarySources finds MangaDex's manga (holdLinksProvider) of the library mangas without a
+// source by their AniList id (library.SourceFinder): searches and chapter lists through its
+// shared client (its throttle), the titles from the cached AniList metadata.
 func LibrarySources() (library.SourceFinder, error) {
 	lib, err := cache.Library()
 	if err != nil {
@@ -114,7 +113,7 @@ func LibrarySources() (library.SourceFinder, error) {
 	return library.SourceFinder{
 		Library: lib,
 		Search: func(ctx context.Context, query string) (libmangal.ProviderInfo, []mangadata.Manga, error) {
-			cl, _, release, err := HoldByID(ctx, mangaDexID)
+			cl, release, err := holdLinksProvider(ctx)
 			if err != nil {
 				return libmangal.ProviderInfo{}, nil, err
 			}
@@ -126,7 +125,7 @@ func LibrarySources() (library.SourceFinder, error) {
 			return cl.Info(), mangas, nil
 		},
 		Chapters: func(ctx context.Context, id string) (int, error) {
-			cl, _, release, err := HoldByID(ctx, mangaDexID)
+			cl, release, err := holdLinksProvider(ctx)
 			if err != nil {
 				return 0, err
 			}
@@ -162,24 +161,31 @@ func kitsuIDs(ctx context.Context, anilist []int) (map[int]int, error) {
 	return p.IDsFromContext(ctx, metadata.IDCodeAnilist, anilist)
 }
 
-// mangaDexID is the id of mangoprovider's MangaDex, its old ids are in its History.
-const mangaDexID = mango.BundleID + "-mangadex"
-
-// isMangaDex is true when the provider with the id (current or old) is MangaDex.
-func isMangaDex(loaders []libmangal.ProviderLoader, id string) (libmangal.ProviderLoader, bool) {
-	loader, _, ok := libmangal.FindLoader(loaders, id)
-	return loader, ok && loader.Info().ID == mangaDexID
+// holdLinksProvider holds the first provider whose mangas link to metadata ids
+// (libmangal.ProviderTraits.MetadataLinks: MangaDex), see HoldByID.
+func holdLinksProvider(ctx context.Context) (*libmangal.Client, func(), error) {
+	loaders, err := manager.Loaders()
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, l := range loaders {
+		if t := l.Info().Traits; t.MetadataLinks && !t.Hidden {
+			cl, _, release, err := HoldByID(ctx, l.Info().ID)
+			return cl, release, err
+		}
+	}
+	return nil, nil, errors.New("no provider links its mangas to metadata ids")
 }
 
-// providerLinks are the metadata ids a MangaDex manga links to, none for other providers
-// (they have no such links) or a provider that isn't installed.
+// providerLinks are the metadata ids a source's manga links to, none for providers without
+// such links (libmangal.ProviderTraits.MetadataLinks) or one that isn't installed.
 func providerLinks(ctx context.Context, src storage.Source) ([]metadata.ID, error) {
 	loaders, err := manager.Loaders()
 	if err != nil {
 		return nil, err
 	}
-	loader, ok := isMangaDex(loaders, src.Provider)
-	if !ok {
+	loader, _, ok := libmangal.FindLoader(loaders, src.Provider)
+	if !ok || !loader.Info().Traits.MetadataLinks {
 		return nil, nil
 	}
 	c, err := Acquire(ctx, loader)

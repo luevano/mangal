@@ -105,6 +105,7 @@ type traits struct {
 	PartialChapters bool `toml:"partial_chapters,omitempty"`
 	AvoidUnattended bool `toml:"avoid_unattended,omitempty"`
 	Hidden          bool `toml:"hidden,omitempty"`
+	MetadataLinks   bool `toml:"metadata_links,omitempty"`
 }
 
 type alias struct {
