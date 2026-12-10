@@ -1,9 +1,11 @@
 package anilist
 
 import (
+	"errors"
 	"fmt"
 
 	luadoc "github.com/luevano/gopher-luadoc"
+	"github.com/luevano/libmangal/metadata"
 	lmanilist "github.com/luevano/libmangal/metadata/anilist"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/config"
@@ -194,7 +196,11 @@ func bindTitleWithID(state *lua.LState) int {
 
 	ani, err := anilist.Anilist()
 	util.Must(state, err)
-	util.Must(state, ani.BindTitleWithID(title, id))
+	err = ani.BindTitleWithID(title, id)
+	if errors.Is(err, metadata.ErrTitleBindingsOff) {
+		err = fmt.Errorf("bind_title_with_id: %w, mangal binds a provider's manga instead: mangal.api.put(\"/bindings\", ...)", err)
+	}
+	util.Must(state, err)
 
 	return 0
 }

@@ -70,6 +70,8 @@ func newAnilist() (*metadata.ProviderWithCache, error) {
 	opts := metadata.DefaultProviderWithCacheOptions()
 	opts.Provider = ani
 	opts.CacheStore = cache.CacheStore
+	// mangal binds provider mangas (client/bindings.go), not titles
+	opts.NoTitleBindings = true
 
 	provider, err := metadata.NewProviderWithCache(opts)
 	if err != nil {

@@ -121,6 +121,8 @@ func build(id string) (*myanimelist.MyAnimeList, *metadata.ProviderWithCache, er
 	cacheOpts := metadata.DefaultProviderWithCacheOptions()
 	cacheOpts.Provider = &guarded{MyAnimeList: m}
 	cacheOpts.CacheStore = cache.CacheStore
+	// mangal binds provider mangas (client/bindings.go), not titles
+	cacheOpts.NoTitleBindings = true
 	p, err := metadata.NewProviderWithCache(cacheOpts)
 	if err != nil {
 		return nil, nil, fmt.Errorf("create myanimelist: %w", err)

@@ -24,6 +24,8 @@ var MangaUpdates = sync.OnceValues(func() (*metadata.ProviderWithCache, error) {
 	cacheOpts := metadata.DefaultProviderWithCacheOptions()
 	cacheOpts.Provider = mu
 	cacheOpts.CacheStore = cache.CacheStore
+	// mangal binds provider mangas (client/bindings.go), not titles
+	cacheOpts.NoTitleBindings = true
 	p, err := metadata.NewProviderWithCache(cacheOpts)
 	if err != nil {
 		return nil, fmt.Errorf("create mangaupdates: %w", err)
