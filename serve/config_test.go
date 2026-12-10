@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"strings"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -253,5 +254,41 @@ func TestV1UserSettings(t *testing.T) {
 	}
 	if v, _ := value(asAdmin, "read.history.local"); v != false {
 		t.Errorf("admin's local %v", v)
+	}
+}
+
+// a web UI preference is each user's own, any JSON, none listed as a setting
+func TestV1UIPrefs(t *testing.T) {
+	s, _, _ := newHealthServer(t)
+	addUser(t, s, "reader", "a long password", ScopeRead)
+	addUser(t, s, "admin", "a long password", Scopes...)
+	h := s.handler(t)
+	call := func(user, method, path, body string) (int, string) {
+		t.Helper()
+		auth := "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":a long password"))
+		rec := do(h, method, path, body, "127.0.0.1:1", auth, nil)
+		return rec.Code, strings.TrimSpace(rec.Body.String())
+	}
+	const path = "/api/v1/me/ui/columns.library"
+	if code, body := call("reader", "GET", path, ""); code != http.StatusOK || body != `{"value":null}` {
+		t.Errorf("unset: %d %s", code, body)
+	}
+	if code, _ := call("reader", "PUT", path, `{"value": {"order": ["title", "status"], "hidden": ["ids"]}}`); code != http.StatusNoContent {
+		t.Fatalf("set: %d", code)
+	}
+	if code, body := call("reader", "GET", path, ""); code != http.StatusOK || !strings.Contains(body, `"hidden":["ids"]`) {
+		t.Errorf("reader's: %d %s", code, body)
+	}
+	if _, body := call("admin", "GET", path, ""); body != `{"value":null}` {
+		t.Errorf("the reader's leaked: %s", body)
+	}
+	if code, _ := call("reader", "PUT", "/api/v1/me/ui/Bad%20Key", `{"value": 1}`); code != http.StatusBadRequest {
+		t.Errorf("a bad key: %d", code)
+	}
+	if code, _ := call("reader", "PUT", path, `{"value": null}`); code != http.StatusNoContent {
+		t.Errorf("unset: %d", code)
+	}
+	if _, body := call("reader", "GET", path, ""); body != `{"value":null}` {
+		t.Errorf("after unset: %s", body)
 	}
 }

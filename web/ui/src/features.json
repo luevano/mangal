@@ -568,6 +568,16 @@
       "not_applicable": "a one-off command, the CLI is enough"
     },
     {
+      "name": "web ui preferences",
+      "web": [
+        "library"
+      ],
+      "api": [
+        "getMyUIPref",
+        "setMyUIPref"
+      ]
+    },
+    {
       "name": "paths",
       "not_applicable": "a one-off command, the CLI is enough"
     },

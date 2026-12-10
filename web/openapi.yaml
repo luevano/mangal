@@ -249,6 +249,44 @@ paths:
                 $ref: '#/components/schemas/ConfigEntry'
         default:
           $ref: '#/components/responses/Error'
+  /v1/me/ui/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        description: lowercase letters, digits, dots and dashes (e.g. columns.library)
+        schema:
+          type: string
+    get:
+      summary: A preference of yours for the web UI (a table's columns)
+      operationId: getMyUIPref
+      tags: [v1, auth]
+      x-mangal-scope: read
+      responses:
+        '200':
+          description: the preference, value null when unset
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UIPref'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      summary: Set a preference of yours for the web UI (null unsets it)
+      operationId: setMyUIPref
+      tags: [v1, auth]
+      x-mangal-scope: read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UIPref'
+      responses:
+        '204':
+          description: set
+        default:
+          $ref: '#/components/responses/Error'
   /v1/me/tracking/sync:
     post:
       summary: Send your pending tracking now
@@ -5585,6 +5623,13 @@ components:
           type: boolean
           description: the chapter to continue reading with (the first above the highest read)
 
+    UIPref:
+      type: object
+      required: [value]
+      properties:
+        value:
+          description: any JSON, at most 16 KiB
+          nullable: true
     Binding:
       type: object
       x-go-type: storage.Binding

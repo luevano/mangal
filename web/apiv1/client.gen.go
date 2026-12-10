@@ -1047,6 +1047,25 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/me/tracking/sync (the `SyncMyTracking` operationId).
 	SyncMyTracking(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetMyUIPref A preference of yours for the web UI (a table's columns)
+	//
+	// Corresponds with GET /v1/me/ui/{key} (the `GetMyUIPref` operationId).
+	GetMyUIPref(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMyUIPrefWithBody Set a preference of yours for the web UI (null unsets it)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/me/ui/{key} (the `SetMyUIPref` operationId).
+	SetMyUIPrefWithBody(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMyUIPref Set a preference of yours for the web UI (null unsets it)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/me/ui/{key} (the `SetMyUIPref` operationId).
+	SetMyUIPref(ctx context.Context, key string, body SetMyUIPrefJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMetadataSources The metadata sources mangas are bound or linked to (AniList, Kitsu, MyAnimeList, MangaUpdates)
 	//
 	// Corresponds with GET /v1/metadata/sources (the `ListMetadataSources` operationId).
@@ -3763,6 +3782,55 @@ func (c *Client) RemoveMyToken(ctx context.Context, reqEditors ...RequestEditorF
 // Corresponds with POST /v1/me/tracking/sync (the `SyncMyTracking` operationId).
 func (c *Client) SyncMyTracking(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSyncMyTrackingRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMyUIPref A preference of yours for the web UI (a table's columns)
+//
+// Corresponds with GET /v1/me/ui/{key} (the `GetMyUIPref` operationId).
+func (c *Client) GetMyUIPref(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMyUIPrefRequest(c.Server, key)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMyUIPrefWithBody Set a preference of yours for the web UI (null unsets it)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/me/ui/{key} (the `SetMyUIPref` operationId).
+func (c *Client) SetMyUIPrefWithBody(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMyUIPrefRequestWithBody(c.Server, key, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMyUIPref Set a preference of yours for the web UI (null unsets it)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/me/ui/{key} (the `SetMyUIPref` operationId).
+func (c *Client) SetMyUIPref(ctx context.Context, key string, body SetMyUIPrefJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMyUIPrefRequest(c.Server, key, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9605,6 +9673,87 @@ func NewSyncMyTrackingRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetMyUIPrefRequest constructs an http.Request for the GetMyUIPref method
+func NewGetMyUIPrefRequest(server string, key string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "key", key, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/ui/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetMyUIPrefRequest calls the generic SetMyUIPref builder with application/json body
+func NewSetMyUIPrefRequest(server string, key string, body SetMyUIPrefJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetMyUIPrefRequestWithBody(server, key, "application/json", bodyReader)
+}
+
+// NewSetMyUIPrefRequestWithBody constructs an http.Request for the SetMyUIPref method, with any body, and a specified content type
+func NewSetMyUIPrefRequestWithBody(server string, key string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "key", key, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/ui/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListMetadataSourcesRequest constructs an http.Request for the ListMetadataSources method
 func NewListMetadataSourcesRequest(server string) (*http.Request, error) {
 	var err error
@@ -13239,6 +13388,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/me/tracking/sync (the `SyncMyTracking` operationId).
 	SyncMyTrackingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*SyncMyTrackingResponse, error)
+
+	// GetMyUIPrefWithResponse A preference of yours for the web UI (a table's columns)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/ui/{key} (the `GetMyUIPref` operationId).
+	GetMyUIPrefWithResponse(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*GetMyUIPrefResponse, error)
+
+	// SetMyUIPrefWithBodyWithResponse Set a preference of yours for the web UI (null unsets it)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/ui/{key} (the `SetMyUIPref` operationId).
+	SetMyUIPrefWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyUIPrefResponse, error)
+
+	// SetMyUIPrefWithResponse Set a preference of yours for the web UI (null unsets it)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/me/ui/{key} (the `SetMyUIPref` operationId).
+	SetMyUIPrefWithResponse(ctx context.Context, key string, body SetMyUIPrefJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMyUIPrefResponse, error)
 
 	// ListMetadataSourcesWithResponse The metadata sources mangas are bound or linked to (AniList, Kitsu, MyAnimeList, MangaUpdates)
 	//
@@ -18101,6 +18271,95 @@ func (r SyncMyTrackingResponse) ContentType() string {
 	return ""
 }
 
+type GetMyUIPrefResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UIPref
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMyUIPrefResponse) GetJSON200() *UIPref {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMyUIPrefResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMyUIPrefResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMyUIPrefResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMyUIPrefResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMyUIPrefResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetMyUIPrefResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetMyUIPrefResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetMyUIPrefResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetMyUIPrefResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetMyUIPrefResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetMyUIPrefResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMetadataSourcesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -22401,6 +22660,45 @@ func (c *ClientWithResponses) SyncMyTrackingWithResponse(ctx context.Context, re
 	return ParseSyncMyTrackingResponse(rsp)
 }
 
+// GetMyUIPrefWithResponse A preference of yours for the web UI (a table's columns)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/ui/{key} (the `GetMyUIPref` operationId).
+func (c *ClientWithResponses) GetMyUIPrefWithResponse(ctx context.Context, key string, reqEditors ...RequestEditorFn) (*GetMyUIPrefResponse, error) {
+	rsp, err := c.GetMyUIPref(ctx, key, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMyUIPrefResponse(rsp)
+}
+
+// SetMyUIPrefWithBodyWithResponse Set a preference of yours for the web UI (null unsets it)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/ui/{key} (the `SetMyUIPref` operationId).
+func (c *ClientWithResponses) SetMyUIPrefWithBodyWithResponse(ctx context.Context, key string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMyUIPrefResponse, error) {
+	rsp, err := c.SetMyUIPrefWithBody(ctx, key, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMyUIPrefResponse(rsp)
+}
+
+// SetMyUIPrefWithResponse Set a preference of yours for the web UI (null unsets it)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/me/ui/{key} (the `SetMyUIPref` operationId).
+func (c *ClientWithResponses) SetMyUIPrefWithResponse(ctx context.Context, key string, body SetMyUIPrefJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMyUIPrefResponse, error) {
+	rsp, err := c.SetMyUIPref(ctx, key, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMyUIPrefResponse(rsp)
+}
+
 // ListMetadataSourcesWithResponse The metadata sources mangas are bound or linked to (AniList, Kitsu, MyAnimeList, MangaUpdates)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -26360,6 +26658,68 @@ func ParseSyncMyTrackingResponse(rsp *http.Response) (*SyncMyTrackingResponse, e
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMyUIPrefResponse parses an HTTP response from a GetMyUIPrefWithResponse call
+func ParseGetMyUIPrefResponse(rsp *http.Response) (*GetMyUIPrefResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMyUIPrefResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UIPref
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetMyUIPrefResponse parses an HTTP response from a SetMyUIPrefWithResponse call
+func ParseSetMyUIPrefResponse(rsp *http.Response) (*SetMyUIPrefResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetMyUIPrefResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

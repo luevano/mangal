@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"encoding/json"
 	"bytes"
 	"cmp"
 	"context"
@@ -548,6 +549,38 @@ func (a *API) SetMySetting(ctx context.Context, request apiv1.SetMySettingReques
 		return nil, err
 	}
 	return apiv1.SetMySetting200JSONResponse(toAPIConfig(e)), nil
+}
+
+// GetMyUIPref implements apiv1.StrictServerInterface: the user's own, anyone may.
+func (a *API) GetMyUIPref(ctx context.Context, request apiv1.GetMyUIPrefRequestObject) (apiv1.GetMyUIPrefResponseObject, error) {
+	raw, err := core.UIPref(ctx, request.Key)
+	if errors.Is(err, core.ErrInvalid) {
+		return nil, badRequest("%w", err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	var value any
+	if raw != nil {
+		if err := json.Unmarshal(raw, &value); err != nil {
+			return nil, err
+		}
+	}
+	return apiv1.GetMyUIPref200JSONResponse{Value: value}, nil
+}
+
+// SetMyUIPref implements apiv1.StrictServerInterface.
+func (a *API) SetMyUIPref(ctx context.Context, request apiv1.SetMyUIPrefRequestObject) (apiv1.SetMyUIPrefResponseObject, error) {
+	raw, err := json.Marshal(deref(request.Body).Value)
+	if err != nil {
+		return nil, badRequest("%w", err)
+	}
+	if err := core.SetUIPref(ctx, request.Key, raw); errors.Is(err, core.ErrInvalid) {
+		return nil, badRequest("%w", err)
+	} else if err != nil {
+		return nil, err
+	}
+	return apiv1.SetMyUIPref204Response{}, nil
 }
 
 // ListConfigHistory implements apiv1.StrictServerInterface.

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"regexp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -427,4 +428,40 @@ func (localConfig) Import(ctx context.Context, changes []config.ImportChange) (i
 	}
 	config.Refresh()
 	return info.ID, nil
+}
+
+// uiPrefKey is a frontend preference's key: short, lowercase, dots and dashes.
+var uiPrefKey = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
+
+// maxUIPref bounds a stored preference (a table's columns are a few hundred bytes).
+const maxUIPref = 16 << 10
+
+// UIPref is the ctx's user's preference of a frontend (the web UI's columns of a table), as
+// JSON; nil when unset.
+func UIPref(ctx context.Context, key string) (json.RawMessage, error) {
+	if !uiPrefKey.MatchString(key) {
+		return nil, invalid("%q isn't a preference key", key)
+	}
+	value, ok, err := client.UIPref(HistoryUser(ctx), key)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return json.RawMessage(value), nil
+}
+
+// SetUIPref sets the ctx's user's preference of a frontend to value (JSON); null unsets it.
+func SetUIPref(ctx context.Context, key string, value json.RawMessage) error {
+	switch {
+	case !uiPrefKey.MatchString(key):
+		return invalid("%q isn't a preference key", key)
+	case len(value) > maxUIPref:
+		return invalid("%s: over %d bytes", key, maxUIPref)
+	case !json.Valid(value):
+		return invalid("%s: not JSON", key)
+	}
+	var text *string
+	if string(value) != "null" {
+		text = new(string(value))
+	}
+	return client.SetUIPref(HistoryUser(ctx), key, text)
 }

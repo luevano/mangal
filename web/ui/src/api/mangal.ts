@@ -236,6 +236,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/ui/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description lowercase letters, digits, dots and dashes (e.g. columns.library) */
+                key: string;
+            };
+            cookie?: never;
+        };
+        /** A preference of yours for the web UI (a table's columns) */
+        get: operations["getMyUIPref"];
+        /** Set a preference of yours for the web UI (null unsets it) */
+        put: operations["setMyUIPref"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/tracking/sync": {
         parameters: {
             query?: never;
@@ -3663,6 +3684,10 @@ export interface components {
             /** @description the chapter to continue reading with (the first above the highest read) */
             next?: boolean;
         };
+        UIPref: {
+            /** @description any JSON, at most 16 KiB */
+            value: unknown;
+        };
         Binding: {
             provider?: string;
             manga_id?: string;
@@ -4462,6 +4487,56 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConfigEntry"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMyUIPref: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description lowercase letters, digits, dots and dashes (e.g. columns.library) */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the preference, value null when unset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UIPref"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setMyUIPref: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description lowercase letters, digits, dots and dashes (e.g. columns.library) */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UIPref"];
+            };
+        };
+        responses: {
+            /** @description set */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

@@ -136,6 +136,8 @@ var Features = []Feature{
 		NotApplicable: map[Mode]string{ModeWeb: cliEnough, ModeAPI: cliEnough, ModeTUI: cliEnough, ModeScript: cliEnough}},
 	{Name: "templates", CLI: []string{"templates exec", "templates funcs"},
 		NotApplicable: map[Mode]string{ModeWeb: cliEnough, ModeAPI: cliEnough, ModeTUI: cliEnough, ModeScript: cliEnough}},
+	{Name: "web ui preferences", API: []string{"getMyUIPref", "setMyUIPref"}, Web: []string{"library"}, Script: "api",
+		NotApplicable: map[Mode]string{ModeCLI: "the web UI's own (a table's columns)", ModeTUI: "the web UI's own (a table's columns)"}},
 	{Name: "paths", CLI: []string{"path"}, NotApplicable: map[Mode]string{ModeWeb: cliEnough, ModeAPI: cliEnough, ModeTUI: cliEnough, ModeScript: cliEnough}},
 	{Name: "formats", API: []string{"listFormats"}, Script: "api", CLI: []string{"formats"}, NotApplicable: map[Mode]string{ModeWeb: "downloads use download.format (the config)", ModeTUI: "the chapters' f popup lists them"}},
 	{Name: "logins", Web: []string{"login", "users"}, API: []string{"login", "loginDevice", "logout", "getMe", "listUsers", "addUser", "updateUser", "removeUser", "endUserLogins", "listTokens", "addToken", "updateToken", "removeToken", "removeMyToken", "listPermissions"}, Script: "api",

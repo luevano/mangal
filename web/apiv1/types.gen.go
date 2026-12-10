@@ -2194,6 +2194,12 @@ type TrashBatch struct {
 	Size  int64  `json:"size"`
 }
 
+// UIPref defines model for UIPref.
+type UIPref struct {
+	// Value any JSON, at most 16 KiB
+	Value interface{} `json:"value"`
+}
+
 // UpgradePlan defines model for UpgradePlan.
 type UpgradePlan = library.UpgradePlan
 
@@ -2953,6 +2959,9 @@ type LoginMyAccountJSONRequestBody = TrackerLogin
 
 // SetMySettingJSONRequestBody defines body for SetMySetting for application/json ContentType.
 type SetMySettingJSONRequestBody = ConfigSetRequest
+
+// SetMyUIPrefJSONRequestBody defines body for SetMyUIPref for application/json ContentType.
+type SetMyUIPrefJSONRequestBody = UIPref
 
 // ClearNotificationsJSONRequestBody defines body for ClearNotifications for application/json ContentType.
 type ClearNotificationsJSONRequestBody = NotificationsPick

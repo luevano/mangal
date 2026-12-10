@@ -51,3 +51,25 @@ func SetUserSetting(user string, s config.UserSetting, value bool) error {
 	}
 	return st.UserSettings(user).Set(s.Key, text)
 }
+
+// uiPrefPrefix keeps the frontends' own preferences of a user (the web UI's columns) apart
+// from the user settings in the same table: no config key starts with it.
+const uiPrefPrefix = "web."
+
+// UIPref is the user's preference of a frontend (JSON), ok false when unset.
+func UIPref(user, key string) (value string, ok bool, err error) {
+	st, err := cache.Storage()
+	if err != nil {
+		return "", false, err
+	}
+	return st.UserSettings(user).Get(uiPrefPrefix + key)
+}
+
+// SetUIPref sets the user's preference of a frontend (JSON), nil unsets it.
+func SetUIPref(user, key string, value *string) error {
+	st, err := cache.Storage()
+	if err != nil {
+		return err
+	}
+	return st.UserSettings(user).Set(uiPrefPrefix+key, value)
+}
