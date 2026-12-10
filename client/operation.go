@@ -196,13 +196,19 @@ func (o Ops) Undo(ctx context.Context, u library.Undoer, plan library.UndoPlan, 
 	return res, snapshot, err
 }
 
-// Operation is Ops.Run of mangal's databases (the library's lock waited for). It returns
-// the snapshot.
+// Operation is OperationContext with context.Background().
 func Operation(kind, summary string, do func(library.Journal) error) (string, error) {
+	return OperationContext(context.Background(), kind, summary, do)
+}
+
+// OperationContext is Ops.Run of mangal's databases: the library's lock waited for (unless
+// ctx holds it, HoldingLibrary), the journal's origin the ctx's user. It returns the
+// snapshot.
+func OperationContext(ctx context.Context, kind, summary string, do func(library.Journal) error) (string, error) {
 	o, err := DefaultOps()
 	if err != nil {
 		return "", err
 	}
-	info, err := o.Run(context.Background(), kind, summary, do)
+	info, err := o.Run(ctx, kind, summary, do)
 	return info.Snapshot, err
 }

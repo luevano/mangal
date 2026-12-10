@@ -1507,7 +1507,7 @@ func TestRemoveRun(t *testing.T) {
 		t.Fatalf("check %+v, %v", report.CheckRun, err)
 	}
 	var ops []string
-	e.svc.Operation = func(kind, summary string, do func() error) (string, error) {
+	e.svc.Operation = func(_ context.Context, kind, summary string, do func() error) (string, error) {
 		ops = append(ops, kind+": "+summary)
 		return "/backups/snap.sqlite", do()
 	}
@@ -1567,7 +1567,7 @@ func TestRemoveBatches(t *testing.T) {
 		t.Fatalf("check %+v, %v", report.CheckRun, err)
 	}
 	var ops []string
-	e.svc.Operation = func(kind, summary string, do func() error) (string, error) {
+	e.svc.Operation = func(_ context.Context, kind, summary string, do func() error) (string, error) {
 		ops = append(ops, kind+": "+summary)
 		return "/backups/snap.sqlite", do()
 	}
@@ -1732,7 +1732,7 @@ func TestUpdateAnilistIsUndoable(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ops []string
-	e.svc.Operation = func(kind, summary string, do func() error) (string, error) {
+	e.svc.Operation = func(_ context.Context, kind, summary string, do func() error) (string, error) {
 		ops = append(ops, kind+": "+summary)
 		return "", do()
 	}

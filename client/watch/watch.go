@@ -279,9 +279,10 @@ type Service struct {
 	OnError func(error)
 	// Events broadcasts the progress of the checks (Subscribe), may be nil.
 	Events *Hub
-	// Operation runs do as an operation "mangal library undo" can undo (client.Operation:
-	// a snapshot of the data db first) and returns the snapshot; nil runs it as is.
-	Operation func(kind, summary string, do func() error) (snapshot string, err error)
+	// Operation runs do as an operation "mangal library undo" can undo
+	// (client.OperationContext: a snapshot of the data db first, the ctx's lock and user)
+	// and returns the snapshot; nil runs it as is.
+	Operation func(ctx context.Context, kind, summary string, do func() error) (snapshot string, err error)
 }
 
 // New is the Service over mangal's databases, with the config's options and the
@@ -301,8 +302,8 @@ func New(notifier Notifier) (*Service, error) {
 		Notifier:  notifier,
 		Now:       time.Now,
 		Events:    NewHub(),
-		Operation: func(kind, summary string, do func() error) (string, error) {
-			return client.Operation(kind, summary, func(library.Journal) error { return do() })
+		Operation: func(ctx context.Context, kind, summary string, do func() error) (string, error) {
+			return client.OperationContext(ctx, kind, summary, func(library.Journal) error { return do() })
 		},
 	}, nil
 }
@@ -349,7 +350,7 @@ func (s *Service) Add(ctx context.Context, opts AddOptions) (Watch, error) {
 	}
 	opts.Schedule = strings.TrimSpace(opts.Schedule)
 	if opts.Offline {
-		return s.addOffline(opts)
+		return s.addOffline(ctx, opts)
 	}
 	src, err := s.Source(ctx, opts.Provider)
 	if err != nil {
@@ -399,7 +400,7 @@ func (s *Service) Add(ctx context.Context, opts AddOptions) (Watch, error) {
 	if err := s.linkSource(w); err != nil {
 		return Watch{}, err
 	}
-	if err := s.bindAnilist(w, opts.AnilistID); err != nil {
+	if err := s.bindAnilist(ctx, w, opts.AnilistID); err != nil {
 		return Watch{}, err
 	}
 	return s.complete(w)
@@ -434,7 +435,7 @@ func (s *Service) link(w storage.Watch, ids []metadata.ID) (storage.Watch, error
 }
 
 // addOffline adds the watch as AddOptions say, the provider isn't asked.
-func (s *Service) addOffline(opts AddOptions) (Watch, error) {
+func (s *Service) addOffline(ctx context.Context, opts AddOptions) (Watch, error) {
 	id := opts.MangaID
 	if id == "" {
 		id, _ = selector.IDQuery(opts.Query)
@@ -473,7 +474,7 @@ func (s *Service) addOffline(opts AddOptions) (Watch, error) {
 	if err != nil {
 		return Watch{}, err
 	}
-	if err := s.bindAnilist(w, opts.AnilistID); err != nil {
+	if err := s.bindAnilist(ctx, w, opts.AnilistID); err != nil {
 		return Watch{}, err
 	}
 	if w, err = s.link(w, nil); err != nil {
@@ -587,7 +588,7 @@ func (s *Service) bindings() storage.Bindings {
 
 // bindAnilist binds the watched manga to the AniList manga with the id (the default, AniList
 // comes first), nothing for 0 (the shortcut of --anilist-id).
-func (s *Service) bindAnilist(w storage.Watch, anilistID int) error {
+func (s *Service) bindAnilist(ctx context.Context, w storage.Watch, anilistID int) error {
 	if anilistID == 0 {
 		return nil
 	}
@@ -601,18 +602,18 @@ func (s *Service) bindAnilist(w storage.Watch, anilistID int) error {
 		return err
 	}
 	if previous != "" && previous != id {
-		return s.lossy(fmt.Sprintf("bind %s %s to AniList %s (was %s)", w.Provider, w.MangaID, id, previous), set)
+		return s.lossy(ctx, fmt.Sprintf("bind %s %s to AniList %s (was %s)", w.Provider, w.MangaID, id, previous), set)
 	}
 	return set()
 }
 
 // unbindAnilist removes the watched manga's AniList binding.
-func (s *Service) unbindAnilist(w storage.Watch) error {
+func (s *Service) unbindAnilist(ctx context.Context, w storage.Watch) error {
 	previous, err := s.anilistBinding(w)
 	if err != nil || previous == "" {
 		return err
 	}
-	return s.lossy(fmt.Sprintf("unbind %s %s from AniList %s", w.Provider, w.MangaID, previous), func() error {
+	return s.lossy(ctx, fmt.Sprintf("unbind %s %s from AniList %s", w.Provider, w.MangaID, previous), func() error {
 		_, err := s.bindings().Remove(w.Provider, w.MangaID, metadata.IDCodeAnilist)
 		return err
 	})
@@ -634,11 +635,11 @@ func (s *Service) anilistBinding(w storage.Watch) (string, error) {
 
 // lossy runs a change that loses data (a binding) as an undoable operation, when the
 // service has them.
-func (s *Service) lossy(summary string, do func() error) error {
+func (s *Service) lossy(ctx context.Context, summary string, do func() error) error {
 	if s.Operation == nil {
 		return do()
 	}
-	_, err := s.Operation("bind", summary, do)
+	_, err := s.Operation(ctx, "bind", summary, do)
 	return err
 }
 
@@ -818,7 +819,7 @@ func (s *Service) RemoveWatches(ctx context.Context, ids []int64) (string, error
 	if len(ids) > 3 {
 		summary = fmt.Sprintf("stop watching %d mangas", len(ids))
 	}
-	return s.Operation("unwatch", summary, do)
+	return s.Operation(ctx, "unwatch", summary, do)
 }
 
 // SetEnabled pauses (false) or resumes the watch. A watch on hold isn't resumed
@@ -870,10 +871,10 @@ func (s *Service) Update(ctx context.Context, id int64, opts UpdateOptions) (Wat
 			return Watch{}, err
 		}
 		if *opts.AnilistID == 0 {
-			if err := s.unbindAnilist(w); err != nil {
+			if err := s.unbindAnilist(ctx, w); err != nil {
 				return Watch{}, err
 			}
-		} else if err := s.bindAnilist(w, *opts.AnilistID); err != nil {
+		} else if err := s.bindAnilist(ctx, w, *opts.AnilistID); err != nil {
 			return Watch{}, err
 		}
 	}
@@ -967,7 +968,7 @@ func (s *Service) Relink(ctx context.Context, id int64, opts RelinkOptions) (Wat
 			return Watch{}, err
 		}
 	}
-	if err := s.bindAnilist(w, opts.AnilistID); err != nil {
+	if err := s.bindAnilist(ctx, w, opts.AnilistID); err != nil {
 		return Watch{}, err
 	}
 	return s.Get(ctx, id)

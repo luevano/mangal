@@ -84,7 +84,7 @@ func (s *Service) RemoveRuns(ctx context.Context, ids []int64) ([]RemovedRun, er
 	if len(ids) > 1 {
 		summary = fmt.Sprintf("remove watch runs %s from the history", strings.Join(strs, ", "))
 	}
-	snapshot, err := s.Operation("history", summary, do)
+	snapshot, err := s.Operation(ctx, "history", summary, do)
 	for i := range removed {
 		removed[i].Snapshot = snapshot
 	}
