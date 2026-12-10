@@ -25,9 +25,12 @@ func ReadChapter(ctx context.Context, c *libmangal.Client, path string, chapter 
 	}
 	user, err := cache.LocalUser()
 	if err == nil {
-		var key storage.TrackKey
-		if key, err = resolve(c.Info(), chapter.Volume().Manga().Info().ID); err == nil {
-			_, err = TrackRead(ctx, user, key, chapter.Info().Number)
+		var st storage.Storage
+		if st, err = cache.Storage(); err == nil {
+			var key storage.TrackKey
+			if key, err = st.Library().Resolve(c.Info(), chapter.Volume().Manga().Info().ID); err == nil {
+				_, err = TrackRead(ctx, st, user, key, chapter.Info().Number)
+			}
 		}
 	}
 	if !UserSetting(user, config.UserReadLocal) {
@@ -38,16 +41,6 @@ func ReadChapter(ctx context.Context, c *libmangal.Client, path string, chapter 
 		log.Error("%s", rerr)
 	}
 	return err
-}
-
-// resolve is the manga read: its library manga when the library has the provider's manga
-// (storage.Library.Resolve), else the provider's manga.
-func resolve(provider libmangal.ProviderInfo, mangaID string) (storage.TrackKey, error) {
-	lib, err := cache.Library()
-	if err != nil {
-		return storage.TrackKey{}, err
-	}
-	return lib.Resolve(provider, mangaID)
 }
 
 func loggedIn(ctx context.Context, ensure func(context.Context) error, provider func() (*metadata.ProviderWithCache, error)) bool {

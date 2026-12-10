@@ -279,7 +279,7 @@ func (t *localTracking) Sync(ctx context.Context, key storage.TrackKey) (TrackSy
 			return TrackSync{}, err
 		}
 	}
-	sent, syncErr := client.SyncPending(ctx, HistoryUser(ctx))
+	sent, syncErr := client.SyncPending(ctx, t.core.env.Storage, HistoryUser(ctx))
 	if ctx.Err() != nil {
 		return TrackSync{}, ctx.Err()
 	}

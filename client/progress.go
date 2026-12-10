@@ -37,17 +37,17 @@ func markDownloaded(ctx context.Context, provider string, results Results, optio
 		return
 	}
 	manga := last.Chapter.Volume().Manga()
-	lib, err := cache.Library()
+	st, err := cache.Storage()
 	if err != nil {
 		log.Error("library: %s", err)
 		return
 	}
-	key, err := lib.Resolve(libmangal.ProviderInfo{ID: provider}, manga.Info().ID)
+	key, err := st.Library().Resolve(libmangal.ProviderInfo{ID: provider}, manga.Info().ID)
 	if ok := key.Manga != 0; err != nil || !ok {
 		log.Info("%q isn't in the library, its progress isn't set on download (%v)", manga, err)
 		return
 	}
-	synced, err := trackRead(ctx, user, key, last.Chapter.Info().Number, []metadata.IDCode{metadata.IDCodeAnilist})
+	synced, err := trackRead(ctx, st, user, key, last.Chapter.Info().Number, []metadata.IDCode{metadata.IDCodeAnilist})
 	if err != nil {
 		log.Warn("set the anilist progress of %q on download: %s", manga, err)
 	} else if len(synced) > 0 {

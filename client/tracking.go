@@ -51,7 +51,12 @@ func init() {
 			if TrackerKey(t.Code) != history || !TrackerEnabled(user, t.Code) {
 				continue
 			}
-			sent, err := SyncPending(ctx, user, t.Code)
+			st, err := cache.Storage()
+			if err != nil {
+				log.Warn("send %s's pending tracking to %s: %s", user, t.Name, err)
+				return
+			}
+			sent, err := SyncPending(ctx, st, user, t.Code)
 			if err != nil {
 				log.Warn("send %s's pending tracking to %s: %s", user, t.Name, err)
 			} else if len(sent) > 0 {
@@ -232,22 +237,18 @@ func enabledTrackers(user string) []metadata.IDCode {
 // today when there's none, and the row is pending until the tracker has it. Then the
 // user's pending rows are sent (SyncPending). Untracked, nothing is sent. It's the trackers
 // something was sent to.
-func TrackRead(ctx context.Context, user string, key storage.TrackKey, chapter float32) ([]string, error) {
-	return trackRead(ctx, user, key, chapter, enabledTrackers(user))
+func TrackRead(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, chapter float32) ([]string, error) {
+	return trackRead(ctx, st, user, key, chapter, enabledTrackers(user))
 }
 
-func trackRead(ctx context.Context, user string, key storage.TrackKey, chapter float32, sources []metadata.IDCode) ([]string, error) {
+func trackRead(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, chapter float32, sources []metadata.IDCode) ([]string, error) {
 	if (key.Manga == 0 && key.MangaID == "") || len(sources) == 0 {
 		return nil, nil
-	}
-	st, err := cache.Storage()
-	if err != nil {
-		return nil, err
 	}
 	if _, err := st.Tracking().Of(user).Read(key, chapter, time.Now().Format(time.DateOnly), sources...); err != nil {
 		return nil, err
 	}
-	sent, err := SyncPending(ctx, user)
+	sent, err := SyncPending(ctx, st, user)
 	return trackerNames(sent), err
 }
 
@@ -266,14 +267,10 @@ func trackerNames(rows []storage.Track) []string {
 // enabled ones when none) where they're logged in, and is the rows sent. A tracker that
 // fails keeps the rest of its rows for the next time, a row without an id there waits for
 // one, a row the tracker refuses (refused) is dropped.
-func SyncPending(ctx context.Context, user string, codes ...metadata.IDCode) ([]storage.Track, error) {
+func SyncPending(ctx context.Context, st storage.Storage, user string, codes ...metadata.IDCode) ([]storage.Track, error) {
 	enabled := enabledTrackers(user)
 	if len(codes) == 0 {
 		codes = enabled
-	}
-	st, err := cache.Storage()
-	if err != nil {
-		return nil, err
 	}
 	tracking := st.Tracking().Of(user)
 	rows, err := tracking.PendingRows()

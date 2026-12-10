@@ -192,7 +192,7 @@ func TestV1RecordRead(t *testing.T) {
 	gotManga := int64(-1)
 	var gotKey storage.TrackKey
 	var gotChapter float32
-	trackRead = func(_ context.Context, _ string, key storage.TrackKey, chapter float32) ([]string, error) {
+	trackRead = func(_ context.Context, _ storage.Storage, _ string, key storage.TrackKey, chapter float32) ([]string, error) {
 		gotKey, gotManga, gotChapter = key, key.Manga, chapter
 		return []string{"Anilist"}, nil
 	}

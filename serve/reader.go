@@ -327,7 +327,7 @@ func (a *API) RecordRead(ctx context.Context, request apiv1.RecordReadRequestObj
 		out.Recorded = true
 	}
 	if b.Sync == nil || *b.Sync {
-		synced, err := trackRead(ctx, core.HistoryUser(ctx), key, b.Chapter)
+		synced, err := trackRead(ctx, svc.Env().Storage, core.HistoryUser(ctx), key, b.Chapter)
 		out.Synced = append(out.Synced, synced...)
 		if err != nil {
 			out.Error = new(err.Error())
