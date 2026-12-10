@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import StatusBadge from './StatusBadge.vue'
 import NotificationBell from './NotificationBell.vue'
+import CornerTab from './CornerTab.vue'
 import { useStatus, type Operation } from '@/stores/status'
 
 const open = ref(false)
@@ -21,6 +22,7 @@ const links: { name: string; title: string; icon: string; op?: Operation }[] = [
   { name: 'notifications', title: 'Notifications', icon: 'bi-bell', op: 'GET /v1/notifications' },
   { name: 'logs', title: 'Logs', icon: 'bi-journal-text', op: 'GET /v1/logs' },
   { name: 'accounts', title: 'Accounts', icon: 'bi-person-badge', op: 'GET /v1/me/accounts' },
+  // the bell's neighbour, by the status
   { name: 'config', title: 'Config', icon: 'bi-gear' },
   // an admin's users and tokens, or your own tokens (the tokens permission)
   { name: 'users', title: 'Users', icon: 'bi-people', op: 'GET /v1/tokens' }
@@ -29,7 +31,7 @@ const links: { name: string; title: string; icon: string; op?: Operation }[] = [
 const route = useRoute()
 const inTab = (name: string) => route.path === `/${name}` || route.path.startsWith(`/${name}/`)
 const allowed = computed(() => links.filter((l) => !l.op || st.allows(l.op)))
-const shown = computed(() => allowed.value.filter((l) => l.name !== 'notifications'))
+const shown = computed(() => allowed.value.filter((l) => l.name !== 'notifications' && l.name !== 'config'))
 // the collapsed menu hides the tabs: the page's tab is named next to the brand
 const here = computed(() => allowed.value.find((l) => inTab(l.name)))
 </script>
@@ -52,6 +54,7 @@ const here = computed(() => allowed.value.find((l) => inTab(l.name)))
           </li>
         </ul>
         <NotificationBell />
+        <CornerTab name="config" title="Config" icon="bi-gear" />
         <StatusBadge />
       </div>
     </div>

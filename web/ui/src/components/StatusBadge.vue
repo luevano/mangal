@@ -38,7 +38,7 @@ const title = computed(() => {
     <span class="badge" :class="cls" :title="title" data-test="status-badge">{{ label }}</span>
     <i v-if="st.status?.health?.errors" class="bi bi-exclamation-triangle text-danger" :title="health" data-test="health-errors" />
     <!-- the name hides on mid-size windows (the tabs need the room): it's in the tooltip -->
-    <span v-if="st.me" class="small text-secondary text-nowrap" :title="`${st.me.kind === 'none' ? 'no login' : st.me.name} · permissions: ${st.scopes.join(', ')}`">
+    <span v-if="st.me" class="small text-secondary text-nowrap d-inline-flex align-items-center" :title="`${st.me.kind === 'none' ? 'no login' : st.me.name} · permissions: ${st.scopes.join(', ')}`">
       <i class="bi bi-person" /><span class="me-name ms-1" data-test="me">{{ st.me.kind === 'none' ? 'no login' : st.me.name }}</span>
     </span>
     <button v-if="st.me?.kind === 'user'" class="btn btn-sm btn-outline-secondary py-0" title="Log out" data-test="logout" @click="st.logout()">

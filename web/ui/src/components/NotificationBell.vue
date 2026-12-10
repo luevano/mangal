@@ -27,8 +27,8 @@ function read(x: Notification) {
 <template>
   <DropMenu
     ref="menu"
-    class="bell-slot me-2"
-    :toggle-class="here ? 'btn btn-sm bell-tab here' : 'btn btn-sm btn-outline-secondary py-0 bell-tab'"
+    class="corner-slot"
+    :toggle-class="here ? 'btn btn-sm corner-tab here' : 'btn btn-sm btn-outline-secondary py-0 corner-tab'"
     :inert="here"
     :caret="false"
     align="end"
@@ -41,7 +41,7 @@ function read(x: Notification) {
     @toggled="toggled"
   >
     <template #toggle>
-      <i class="bi bi-bell" /><span class="bell-label" :class="{ shown: here }">Notifications</span><i class="bi bi-chevron-right bell-more" :class="{ shown: showing }" title="Again: all of them" />
+      <i class="bi bi-bell" /><span class="corner-label" :class="{ shown: here }">Notifications</span><i class="bi bi-chevron-right corner-more" :class="{ shown: showing }" title="Again: all of them" />
       <span v-if="n.unread" class="badge rounded-pill text-bg-danger ms-1" data-test="unread">{{ n.unread }}</span>
     </template>
       <div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom">
@@ -64,55 +64,6 @@ function read(x: Notification) {
 </template>
 
 <style scoped>
-/* the name grows in when its page opens: width and fade, nothing else */
-.bell-label {
-  display: inline-block;
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  vertical-align: bottom;
-  white-space: nowrap;
-  transition: max-width 0.25s ease, opacity 0.25s ease, margin 0.25s ease;
-}
-.bell-label.shown {
-  max-width: 10rem;
-  opacity: 1;
-  margin-left: 0.25rem;
-}
-/* the › while it's open: grows in like the name */
-.bell-more {
-  display: inline-block;
-  max-width: 0;
-  opacity: 0;
-  overflow: hidden;
-  vertical-align: bottom;
-  transition: max-width 0.2s ease, opacity 0.2s ease, margin 0.2s ease;
-}
-.bell-more.shown {
-  max-width: 1rem;
-  opacity: 1;
-  margin-left: 0.25rem;
-}
-/* wide windows: sits on the tabs' line, so as the open tab it joins the page like the others */
-@media (min-width: 992px) {
-  .bell-slot {
-    align-self: stretch;
-    align-items: flex-end;
-  }
-  :deep(.bell-tab) {
-    margin-bottom: 0.6rem;
-    transition: all 0.25s ease;
-  }
-  :deep(.bell-tab.here) {
-    margin-bottom: -1px;
-    padding: 0.5rem 0.75rem;
-    background: var(--bs-body-bg);
-    border: 1px solid var(--bs-border-color);
-    border-bottom: 0;
-    border-radius: var(--bs-border-radius) var(--bs-border-radius) 0 0;
-    color: var(--bs-emphasis-color);
-  }
-}
 :deep(.bell-menu) {
   width: min(32rem, 90vw);
   max-height: 70vh;
