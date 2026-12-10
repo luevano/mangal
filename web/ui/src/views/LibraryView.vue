@@ -10,6 +10,8 @@ import WatchBadge from '@/components/WatchBadge.vue'
 import { computed, ref, watch } from 'vue'
 import DropMenu from '@/components/DropMenu.vue'
 import FolderNamesDialog from '@/components/FolderNamesDialog.vue'
+import ColumnsMenu from '@/components/ColumnsMenu.vue'
+import { useColumns } from '@/composables/useColumns'
 import { renameAll } from '@/composables/renames'
 import { RouterLink, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -116,6 +118,16 @@ const canMigrate = computed(() => st.allows('POST /v1/library/migrate'))
 const canFolderNames = computed(() => canRename.value && st.allows('PUT /v1/config/{key}'))
 const folderNames = ref(false)
 
+// the columns, as the user set them
+const columns = useColumns('library', [
+  { id: 'cover', label: 'Cover', class: 'col-cover' },
+  { id: 'title', label: 'Title', fixed: true },
+  { id: 'chapters', label: 'Chapters', class: 'text-end' },
+  { id: 'status', label: 'Status', class: 'd-none d-md-table-cell' },
+  { id: 'sources', label: 'Sources', class: 'd-none d-lg-table-cell' },
+  { id: 'ids', label: 'Ids', class: 'd-none d-lg-table-cell' }
+])
+
 function planAll(title: string, verb: string, path: string, body: object = {}) {
   plan.open({ title, verb, run: change('POST', path, body) })
 }
@@ -154,8 +166,8 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
         </DropMenu>
       </div>
       <div v-if="canRename || canMigrate" class="btn-group btn-group-sm" data-test="library-admin">
-        <button v-if="canFolderNames" class="opens btn btn-outline-warning" data-test="folder-names-open" @click="folderNames = true">Folder names</button>
-        <DropMenu toggle-class="btn btn-sm btn-outline-warning" :class="{ 'rounded-start-0': canFolderNames }" :label="canFolderNames ? 'More' : 'Admin'" align="end">
+        <button v-if="canFolderNames" class="opens btn btn-outline-admin" data-test="folder-names-open" @click="folderNames = true">Folder names</button>
+        <DropMenu toggle-class="btn btn-sm btn-outline-admin" :class="{ 'rounded-start-0': canFolderNames }" :label="canFolderNames ? 'More' : 'Admin'" align="end">
           <button v-if="canRename" class="opens dropdown-item" @click="renameAll">Rename folders and chapters</button>
           <button v-if="canMigrate" class="opens dropdown-item" @click="planAll('Migrate old provider ids and folder tags', 'Migrate', '/library/migrate')">Migrate old ids</button>
         </DropMenu>
@@ -170,29 +182,29 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
   <table v-if="data?.mangas.length || table.filtering.value" class="table table-sm table-hover" data-test="library-table">
     <thead>
       <tr>
-        <th class="col-cover"></th>
-        <SortTh :t="table" col="title">Title</SortTh>
-        <SortTh :t="table" col="chapters" class="text-end">Chapters</SortTh>
-        <SortTh :t="table" col="status" class="d-none d-md-table-cell">Status</SortTh>
-        <SortTh :t="table" col="sources" class="d-none d-lg-table-cell">Sources</SortTh>
-        <th class="d-none d-lg-table-cell">Ids</th>
+        <SortTh v-for="(c, i) in columns.shown.value" :key="c.id" :t="table" :col="c.id" :columns="columns" :class="c.class">
+          {{ c.id === 'cover' ? '' : c.label }}
+          <template v-if="i === columns.shown.value.length - 1" #end><ColumnsMenu class="float-end ms-2" :cols="columns" /></template>
+        </SortTh>
       </tr>
     </thead>
     <tbody>
       <tr v-for="m in table.rows.value" :key="m.id" class="clickable" @click="router.push({ name: 'library-manga', params: { id: m.id } })">
-        <td><CoverImg size="thumb" :src="coverURL(m.id)" /></td>
-        <td>
-          <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }" class="text-decoration-none" @click.stop>{{ m.title }}</RouterLink>
-          <WatchBadge v-if="m.watched" class="ms-1" />
-          <div v-if="m.dir && m.dir !== m.title" class="small text-secondary">{{ m.dir }}</div>
-        </td>
-        <td class="text-end">{{ m.chapters }}</td>
-        <td class="d-none d-md-table-cell"><PublicationBadge :status="m.status" /></td>
-        <!-- menus: their clicks don't open the manga -->
-        <td class="d-none d-lg-table-cell small" @click.stop>
-          <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" class="me-1" :source="s" :star="s.current && m.sources.length > 1" :manga="m.id" />
-        </td>
-        <td class="d-none d-lg-table-cell" @click.stop><MetaIDs :ids="m.metadata_ids" :library="m.id" :title="m.title" :folder="m.dir" unbound compact /></td>
+        <template v-for="c in columns.shown.value" :key="c.id">
+          <td v-if="c.id === 'cover'"><CoverImg size="thumb" :src="coverURL(m.id)" /></td>
+          <td v-else-if="c.id === 'title'" class="text-break">
+            <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }" class="text-decoration-none" @click.stop>{{ m.title }}</RouterLink>
+            <WatchBadge v-if="m.watched" class="ms-1" />
+            <div v-if="m.dir && m.dir !== m.title" class="small text-secondary">{{ m.dir }}</div>
+          </td>
+          <td v-else-if="c.id === 'chapters'" class="text-end">{{ m.chapters }}</td>
+          <td v-else-if="c.id === 'status'" :class="c.class"><PublicationBadge :status="m.status" /></td>
+          <!-- menus: their clicks don't open the manga -->
+          <td v-else-if="c.id === 'sources'" class="small" :class="c.class" @click.stop>
+            <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" class="me-1" :source="s" :star="s.current && m.sources.length > 1" :manga="m.id" />
+          </td>
+          <td v-else-if="c.id === 'ids'" :class="c.class" @click.stop><MetaIDs :ids="m.metadata_ids" :library="m.id" :title="m.title" :folder="m.dir" unbound compact /></td>
+        </template>
       </tr>
     </tbody>
   </table>

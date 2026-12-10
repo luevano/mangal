@@ -181,10 +181,28 @@ button.badge:hover {
   }
 }
 
-/* the slate accent: the breadcrumbs, the top pick of a search */
+/* the named colours, change them here:
+   --accent: the breadcrumbs' shade, filtering (the funnels, the filter box's glow), the
+             tables' columns button
+   --admin:  the actions only an admin has (the library's admin group) */
 :root {
-  --crumb-bg: color-mix(in srgb, var(--bs-info) 7%, var(--bs-tertiary-bg));
-  --crumb-border: color-mix(in srgb, var(--bs-info) 22%, var(--bs-border-color));
+  --accent: var(--bs-info);
+  --admin: var(--bs-warning);
+  --crumb-bg: color-mix(in srgb, var(--accent) 7%, var(--bs-tertiary-bg));
+  --crumb-border: color-mix(in srgb, var(--accent) 22%, var(--bs-border-color));
+}
+.text-accent {
+  color: var(--accent) !important;
+}
+.btn-outline-admin {
+  --bs-btn-color: var(--admin);
+  --bs-btn-border-color: var(--admin);
+  --bs-btn-hover-color: var(--bs-dark);
+  --bs-btn-hover-bg: var(--admin);
+  --bs-btn-hover-border-color: var(--admin);
+  --bs-btn-active-color: var(--bs-dark);
+  --bs-btn-active-bg: var(--admin);
+  --bs-btn-active-border-color: var(--admin);
 }
 
 /* the breadcrumb trail above a page: a box per step, a chevron between them; a slate
@@ -219,7 +237,7 @@ button.badge:hover {
 }
 a.crumb:hover {
   color: var(--bs-emphasis-color);
-  border-color: color-mix(in srgb, var(--bs-info) 45%, var(--bs-border-color));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--bs-border-color));
 }
 .crumb-current {
   color: var(--bs-emphasis-color);
@@ -290,16 +308,16 @@ a.crumb:hover {
   width: 22rem;
   max-width: 100%;
 }
-/* filtering: the funnel in the breadcrumbs' teal, glowing slowly like the live dot */
+/* filtering: the funnel in the accent, glowing slowly like the live dot */
 .filter-on {
-  color: var(--bs-info) !important;
-  border-color: var(--bs-info) !important;
+  color: var(--accent) !important;
+  border-color: var(--accent) !important;
   animation: filter-glow 2.4s ease-in-out infinite;
 }
 @keyframes filter-glow {
   0%,
   100% {
-    box-shadow: 0 0 0.35em 0.05em color-mix(in srgb, var(--bs-info) 60%, transparent);
+    box-shadow: 0 0 0.35em 0.05em color-mix(in srgb, var(--accent) 60%, transparent);
   }
   50% {
     box-shadow: 0 0 0 0 transparent;
@@ -381,4 +399,25 @@ a.crumb:hover {
     border-radius: var(--bs-border-radius) var(--bs-border-radius) 0 0;
     color: var(--bs-emphasis-color);
   }
+}
+
+/* a table's column widths (useColumns): the header's right edge drags, a double click fits */
+/* not overflow hidden: its menus (the funnel, the columns) open below it */
+th.col-sized {
+  position: relative;
+}
+.col-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 0.5rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+.col-resize:hover {
+  border-right: 2px solid var(--accent);
+}
+.columns-menu .drag {
+  cursor: grab;
 }
