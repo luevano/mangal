@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useQueryRef } from '@/composables/useQueryRef'
+import FilterBox from '@/components/FilterBox.vue'
+import { patchQuery, useQueryRef } from '@/composables/useQueryRef'
 import { scanLibrary } from '@/composables/scan'
 import SourceBadge from '@/components/SourceBadge.vue'
 import CoverImg from '@/components/CoverImg.vue'
@@ -86,8 +87,11 @@ const { data, loading, error } = useLoad(
   [params, () => changes.version, () => jobs.finished]
 )
 
-function setFilter() {
-  offset.value = 0
+// a new filter starts at the first page
+watch([q, status, provider, watched, duplicates], () => (offset.value = 0))
+const activeFilters = computed(() => [status.value, provider.value, watched.value].filter(Boolean).length + Number(duplicates.value))
+function clearFilters() {
+  patchQuery(router, { status: '', provider: '', watched: '', duplicates: '', offset: '' })
 }
 
 function scan() {
@@ -115,36 +119,31 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
     </div>
   </div>
 
-  <form class="row g-2 mb-3" @submit.prevent>
-    <div class="col-12 col-md-4">
-      <input v-model.trim="q" class="form-control form-control-sm" placeholder="filter (title, folder, source)" data-test="library-filter" @input="setFilter" />
-    </div>
-    <div class="col-6 col-md-2">
-      <select v-model="status" class="form-select form-select-sm" @change="setFilter">
-        <option value="">any status</option>
+  <FilterBox v-model="q" class="mb-3" fields="title, folder, source" :active="activeFilters" data-test="library-filter" @clear="clearFilters">
+    <label class="small">Status
+      <select v-model="status" class="form-select form-select-sm">
+        <option value="">any</option>
         <option v-for="s in statuses" :key="s" :value="s">{{ publicationLabels[s] }}</option>
       </select>
-    </div>
-    <div class="col-6 col-md-2">
-      <select v-model="provider" class="form-select form-select-sm" @change="setFilter">
-        <option value="">any provider</option>
+    </label>
+    <label class="small">Provider
+      <select v-model="provider" class="form-select form-select-sm">
+        <option value="">any</option>
         <option v-for="p in providers.list" :key="p.id" :value="p.id">{{ p.name }}</option>
       </select>
-    </div>
-    <div class="col-6 col-md-2">
-      <select v-model="watched" class="form-select form-select-sm" @change="setFilter">
+    </label>
+    <label class="small">Watched
+      <select v-model="watched" class="form-select form-select-sm">
         <option value="">watched or not</option>
         <option value="true">watched</option>
         <option value="false">not watched</option>
       </select>
+    </label>
+    <div class="form-check form-switch mb-0">
+      <input id="dups" v-model="duplicates" class="form-check-input" type="checkbox" />
+      <label class="form-check-label small" for="dups">only duplicates</label>
     </div>
-    <div class="col-6 col-md-2 d-flex align-items-center">
-      <div class="form-check form-switch mb-0">
-        <input id="dups" v-model="duplicates" class="form-check-input" type="checkbox" @change="setFilter" />
-        <label class="form-check-label small" for="dups">duplicates</label>
-      </div>
-    </div>
-  </form>
+  </FilterBox>
 
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.mangas.length" empty-text="No mangas match." />
 
@@ -171,13 +170,9 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
         <td class="d-none d-md-table-cell"><PublicationBadge :status="m.status" /></td>
         <!-- menus: their clicks don't open the manga -->
         <td class="d-none d-lg-table-cell small" @click.stop>
-          <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" class="me-1" :source="s" :star="s.current && m.sources.length > 1">
-            <h6 class="dropdown-header user-select-all">{{ s.manga_id }}</h6>
-            <a v-if="s.url && !s.gone" class="dropdown-item" :href="s.url" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providers.name(s.provider) }}</a>
-            <RouterLink v-if="!providers.offReason(s.provider)" class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
-          </SourceBadge>
+          <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" class="me-1" :source="s" :star="s.current && m.sources.length > 1" :manga="m.id" />
         </td>
-        <td class="d-none d-lg-table-cell" @click.stop><MetaIDs :ids="m.metadata_ids" /></td>
+        <td class="d-none d-lg-table-cell" @click.stop><MetaIDs :ids="m.metadata_ids" :library="m.id" :title="m.title" /></td>
       </tr>
     </tbody>
   </table>

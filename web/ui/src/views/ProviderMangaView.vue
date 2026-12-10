@@ -3,20 +3,19 @@ import ReadMark from '@/components/ReadMark.vue'
 import { useSelection } from '@/composables/useSelection'
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import client, { ok, fetchJSON } from '@/api/client'
+import client, { ok } from '@/api/client'
 import { errorMessage, mangaGone } from '@/api/errors'
-import { change } from '@/api/changes'
 import { imageURL } from '@/api/urls'
-import type { ApplyFields, Binding, ChangeResponse, MetadataResult, MetadataSource, ProviderChapter } from '@/api/schemas'
+import type { ProviderChapter } from '@/api/schemas'
 import FillDialog from '@/components/FillDialog.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import DropMenu from '@/components/DropMenu.vue'
 import WatchItem from '@/components/WatchItem.vue'
-import MetaIDBadge from '@/components/MetaIDBadge.vue'
+import MetaIDs from '@/components/MetaIDs.vue'
 import ReadNextButton from '@/components/ReadNextButton.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
-import MetadataPicker from '@/components/MetadataPicker.vue'
+import SettingLink from '@/components/SettingLink.vue'
 import BindMenu from '@/components/BindMenu.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
@@ -28,12 +27,11 @@ import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
 import { useTable, type Table } from '@/composables/useTable'
-import { num, size, sourceNames } from '@/composables/format'
+import { num, size } from '@/composables/format'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
-import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
 import RefreshDataButton from '@/components/RefreshDataButton.vue'
@@ -47,7 +45,7 @@ const mangaID = computed(() => String(route.params.manga))
 const providers = useProviders()
 const changes = useChanges()
 const jobs = useJobs()
-const plan = usePlan()
+const metaIDs = ref<InstanceType<typeof MetaIDs>>()
 const action = useAction()
 const st = useStatus()
 
@@ -165,37 +163,6 @@ function read(c: ProviderChapter) {
   router.push({ name: 'read-online', params: { provider: provider.value, manga: mangaID.value }, query: { chapter: String(c.number), volume: String(c.volume) } })
 }
 
-// bindings
-const bindOpen = ref(false)
-const bindSource = ref<string>()
-function openBind(source?: string) {
-  bindSource.value = source
-  bindOpen.value = true
-}
-function planBind(r: MetadataResult, src: MetadataSource) {
-  bindOpen.value = false
-  const current = pm.data.value?.bindings.find((b) => b.source === r.source)
-  const verb = current ? 'Replace' : 'Bind'
-  plan.open({
-    title: `${verb} ${current ? `${src.name} ${current.id} with ${r.id}` : `to ${src.name} ${r.id}`}: ${r.title}`,
-    verb,
-    run: change('PUT', '/bindings', { provider: provider.value, manga_id: mangaID.value, source: r.source, id: r.id })
-  })
-}
-function unbind(b: Binding) {
-  plan.open({
-    title: `Unbind ${sourceNames[b.source] ?? b.source} ${b.id}`,
-    verb: 'Unbind',
-    run: async (apply: boolean, fields: ApplyFields) => {
-      const q = new URLSearchParams({ provider: provider.value, manga_id: mangaID.value, source: b.source })
-      if (apply) {
-        q.set('apply', '1')
-        if (fields.expect) q.set('expect', fields.expect)
-      }
-      return (await fetchJSON<ChangeResponse>(`/api/v1/bindings?${q}`, { method: 'DELETE' })).data
-    }
-  })
-}
 </script>
 
 <template>
@@ -214,7 +181,7 @@ function unbind(b: Binding) {
       :cover="pm.data.value.manga.cover ? imageURL(pm.data.value.manga.cover, pm.data.value.manga.url) : undefined">
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.number" :title="next.title" :start="starting" @click="read(next)" />
-        <BindMenu v-if="st.allows('PUT /v1/bindings')" :bound="pm.data.value.bindings.map((b) => b.source)" @pick="openBind" />
+        <BindMenu v-if="st.allows('PUT /v1/bindings')" @pick="(s) => metaIDs?.bind(s)" />
       </template>
       <template #badges>
         <PublicationBadge v-if="pm.data.value.info?.status || pm.data.value.info?.year" :status="pm.data.value.info.status" :dates="pm.data.value.info.publication_run || pm.data.value.info.year" />
@@ -227,18 +194,14 @@ function unbind(b: Binding) {
         </DropMenu>
         <RouterLink v-if="pm.data.value.library" class="badge text-bg-secondary" :to="{ name: 'library-manga', params: { id: pm.data.value.library } }"><i class="bi bi-collection" /> in the library</RouterLink>
         <WatchBadge v-if="pm.data.value.watch" :id="pm.data.value.watch" />
-        <MetaIDBadge
-          v-for="b in pm.data.value.bindings"
-          :key="b.source"
-          :source="b.source"
-          :id="b.id"
-          :star="b.default && pm.data.value.bindings.length > 1"
-          :note="b.default ? `the default: the downloads' metadata` : undefined"
-          data-test="binding"
-        >
-          <button v-if="st.allows('PUT /v1/bindings')" class="opens dropdown-item" @click="openBind(b.source)"><i class="bi bi-arrow-repeat me-2" />Replace</button>
-          <button v-if="st.allows('DELETE /v1/bindings')" class="dropdown-item text-danger" @click="unbind(b)"><i class="bi bi-x-lg me-2" />Unbind</button>
-        </MetaIDBadge>
+        <MetaIDs
+          ref="metaIDs"
+          :ids="pm.data.value.bindings.map((b) => ({ source: b.source, id: b.id, default: b.default, why: b.default ? `the default: the downloads' metadata` : undefined }))"
+          :provider="provider"
+          :manga-id="mangaID"
+          :title="pm.data.value.manga.title"
+          unbound
+        />
       </template>
       <!-- the ids come from the bindings: a new one reloads it -->
       <TrackingPanel
@@ -261,7 +224,10 @@ function unbind(b: Binding) {
     <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" :marks="canMark" @mark="markSelected" @unselect="sel.clear()">
       <button v-if="st.allows('POST /v1/downloads')" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="download(selectorRanges())"><i class="bi bi-download me-1" />Download</button>
     </SelectionBar>
-    <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="chapters.data.value && !chapters.data.value.length" empty-text="No chapters. Unavailable ones (external, licensed, 0 pages) are hidden unless providers.filter.show_unavailable_chapters is on." />
+    <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="chapters.data.value && !chapters.data.value.length" empty-text="No chapters. Unavailable ones (external, licensed, 0 pages) are hidden.">
+      <SettingLink class="ms-1" setting="providers.filter.show_unavailable_chapters">Show unavailable chapters</SettingLink>
+      <SettingLink v-if="provider.includes('mangadex')" class="ms-1" setting="providers.filter.show_retired_chapters">Show retired chapters</SettingLink>
+    </LoadState>
     <table v-if="chapters.data.value?.length" class="table table-sm table-hover" data-test="provider-chapters">
       <thead>
         <tr>
@@ -304,5 +270,4 @@ function unbind(b: Binding) {
   </template>
 
   <FillDialog :open="fillOpen" :provider="provider" :manga-id="mangaID" :title="pm.data.value?.manga.title ?? mangaID" @close="fillOpen = false" />
-  <MetadataPicker :open="bindOpen" :title="`Bind ${pm.data.value?.manga.title ?? ''}`" :query="pm.data.value?.manga.title" :sources="bindSource ? [bindSource] : undefined" @close="bindOpen = false" @pick="planBind" />
 </template>

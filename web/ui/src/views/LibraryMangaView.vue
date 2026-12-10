@@ -6,14 +6,13 @@ import SourceBadge from '@/components/SourceBadge.vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, reactive, ref } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { chapterFileURL, coverURL, mangaZipURL } from '@/api/urls'
-import type { LibraryChapter, LibrarySource, MetadataResult, MetadataSource } from '@/api/schemas'
+import type { LibraryChapter, LibrarySource } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
-import MetadataPicker from '@/components/MetadataPicker.vue'
 import BindMenu from '@/components/BindMenu.vue'
 import OriginDialog from '@/components/OriginDialog.vue'
 import LoadState from '@/components/LoadState.vue'
@@ -23,27 +22,23 @@ import SortTh from '@/components/SortTh.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import DropMenu from '@/components/DropMenu.vue'
-import WatchItem from '@/components/WatchItem.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
-import MetaIDBadge from '@/components/MetaIDBadge.vue'
+import MetaIDs from '@/components/MetaIDs.vue'
 import ReadNextButton from '@/components/ReadNextButton.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
-import { openLookedUp } from '@/composables/openLookedUp'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
-import { date, num, size, sourceNames } from '@/composables/format'
+import { num, size } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
-import { useToasts } from '@/stores/toasts'
 import { useProviders } from '@/stores/providers'
 import ProviderName from '@/components/ProviderName.vue'
-import RefreshDataButton from '@/components/RefreshDataButton.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -84,40 +79,9 @@ const metaBadges = computed(() => {
   for (const x of manga.value?.metadata_ids ?? []) {
     if (!out.some((m) => m.source === x.source && m.id === x.id)) out.push({ source: x.source, id: x.id, default: false, why: ["this manga's own id"] })
   }
-  return out.map((m) => ({ ...m, why: [...m.why, ...(m.default ? ["the default: the downloads' metadata"] : [])].join(' · ') }))
+  const own = (m: { source: string; id: string }) => !!manga.value?.metadata_ids.some((i) => i.source === m.source && i.id === m.id)
+  return out.map((m) => ({ ...m, own: own(m), why: [...m.why, ...(m.default ? ["the default: the downloads' metadata"] : [])].join(' · ') }))
 })
-
-// a source's page: its url when known, else looked up (and kept); a gone one says so
-// instead, refresh asks the site again (a stale or gone link)
-const looking = ref('')
-const sourceKey = (s: LibrarySource) => `${s.provider} ${s.manga_id}`
-async function openSource(s: LibrarySource, refresh = false) {
-  const name = providerName(s.provider)
-  if (s.gone && !refresh) {
-    useToasts().push('warning', `"${s.title}" isn't on ${name} any more (found ${date(s.gone)}), it may have been removed; ↻ asks again`, 8000)
-    return
-  }
-  looking.value = sourceKey(s)
-  const toast = useToasts().push('info', `Looking up the address on ${name}…`, 0)
-  try {
-    await action.run(() =>
-      openLookedUp(async () => {
-        const r = await ok(client.GET('/v1/library/mangas/{id}/source-url', { params: { path: { id: id.value }, query: { provider: s.provider, manga_id: s.manga_id, refresh } } }))
-        return r.url
-      })
-    )
-  } finally {
-    useToasts().dismiss(toast)
-    looking.value = ''
-    detail.load()
-  }
-}
-
-// after a data refresh: the source's recorded link from the fresh answer (or it's gone)
-async function relink(s: LibrarySource) {
-  await client.GET('/v1/library/mangas/{id}/source-url', { params: { path: { id: id.value }, query: { provider: s.provider, manga_id: s.manga_id, refresh: true } } })
-  detail.load()
-}
 
 const manga = computed(() => detail.data.value?.manga)
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: manga.value?.title ?? `#${id.value}` }])
@@ -155,6 +119,7 @@ const sel = useSelection(table.rows, (c) => c.download.path)
 const selected = sel.selected
 // trackingKey reloads the tracking panel: a mark read counts there
 const trackingKey = ref(0)
+const metaIDs = ref<InstanceType<typeof MetaIDs>>()
 async function markChapters(which: string, unread = false) {
   if (await action.run(() => markReads({ library_manga: id.value }, which, unread), (r) => marked(r, unread))) {
     sel.clear()
@@ -194,25 +159,6 @@ function rename() {
 
 // bind: the manga's own metadata ids (its links: marker, folder tag, watches), one
 // picked at a time, or removed
-const bindOpen = ref(false)
-const bindSource = ref<string>()
-const linkRename = ref(false)
-const linkWatches = ref(true)
-function openBind(source?: string) {
-  bindSource.value = source
-  bindOpen.value = true
-}
-function planLink(source: string, mangaID: string, title: string, verb: string) {
-  plan.open({ title, verb, run: change('POST', '/library/links', { manga: id.value, links: { [source]: mangaID }, rename: linkRename.value, watches: linkWatches.value }) })
-}
-function pickedBind(r: MetadataResult, src: MetadataSource) {
-  bindOpen.value = false
-  const current = manga.value?.metadata_ids.find((i) => i.source === r.source)
-  planLink(r.source, r.id, `${current ? `Replace ${src.name} ${current.id} with ${r.id}` : `Bind to ${src.name} ${r.id}`}: ${r.title}`, current ? 'Replace' : 'Bind')
-}
-function unbind(source: string, mangaID: string) {
-  planLink(source, '', `Unbind ${sourceNames[source] ?? source} ${mangaID}`, 'Unbind')
-}
 
 // move
 const moveOpen = ref(false)
@@ -274,7 +220,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
         <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
-        <BindMenu v-if="st.allows('POST /v1/library/links')" :bound="manga.metadata_ids.map((i) => i.source)" @pick="openBind" />
+        <BindMenu v-if="st.allows('POST /v1/library/links')" @pick="(s) => metaIDs?.bind(s)" />
         <DropMenu v-if="moreActions" align="end" label="More" data-test="more-actions">
           <button v-if="st.allows('POST /v1/library/move')" class="opens dropdown-item" @click="moveOpen = true">Move</button>
           <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="opens dropdown-item" data-test="retitle" title="Give the chapters another provider's titles" @click="retitleOpen = true">Retitle</button>
@@ -299,28 +245,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         <span v-if="manga.hold" class="badge text-bg-secondary" data-test="hold-badge">on hold: {{ manga.hold }}</span>
         <span v-if="needsProvider" class="badge text-bg-warning" :title="manga.new_provider">needs a new provider</span>
         <span v-if="!manga.sources.length" class="badge text-bg-warning" title="A scanned folder: Move links it to a provider">no source</span>
-        <SourceBadge v-for="s in manga.sources" :key="s.provider + s.manga_id" :source="s" :star="s.current && manga.sources.length > 1">
-          <h6 class="dropdown-header"><span class="user-select-all">{{ s.manga_id }}</span><span v-if="s.moved" class="fw-normal"> · moved <TimeText :at="s.moved" /></span></h6>
-          <div v-if="providers.offReason(s.provider)" class="dropdown-item-text small text-secondary">{{ providerName(s.provider) }} is {{ providers.offReason(s.provider) }}: nothing is asked of it</div>
-          <div v-if="s.gone" class="dropdown-item-text small text-warning">Not on {{ providerName(s.provider) }} any more (found <TimeText :at="s.gone" />)</div>
-          <a v-if="s.url && !s.gone" class="dropdown-item" :href="s.url" target="_blank" rel="noopener noreferrer" data-test="source-url"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</a>
-          <button v-else-if="!s.gone && !providers.offReason(s.provider)" class="dropdown-item" :disabled="!!looking" data-test="source-lookup" @click="openSource(s)"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providerName(s.provider) }}</button>
-          <button
-            v-if="(s.url || s.gone) && !providers.offReason(s.provider) && st.allows('GET /v1/library/mangas/{id}/source-url') && !st.allows('POST /v1/providers/{provider}/manga/refresh')"
-            class="dropdown-item"
-            :disabled="!!looking"
-            :title="`Ask ${providerName(s.provider)} for the manga's address again: for a link that's stale or gone`"
-            data-test="source-refresh"
-            @click="openSource(s, true)"
-          >
-            <i class="bi bi-arrow-repeat me-2" />Refresh the site link
-          </button>
-          <template v-if="!providers.offReason(s.provider)">
-          <RefreshDataButton :provider="s.provider" :manga-id="s.manga_id" item @refreshed="relink(s)" />
-          <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
-          <WatchItem v-if="s.current || watchOf(s)" :provider="s.provider" :manga-id="s.manga_id" :watch="watchOf(s)?.id" :title="s.title" @changed="detail.load()" />
-          </template>
-        </SourceBadge>
+        <SourceBadge v-for="s in manga.sources" :key="s.provider + s.manga_id" :source="s" :star="s.current && manga.sources.length > 1" :manga="manga.id" :watch="watchOf(s)?.id" @changed="detail.load()" />
         <WatchBadge
           v-for="w in detail.data.value.watches"
           :key="'w' + w.id"
@@ -328,12 +253,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           :watch="w"
           :title="`Watch ${w.id} on ${providerName(w.provider)}${w.coverage && !w.needs_relink ? ` · another provider? ${w.coverage}` : ''}`"
         />
-        <MetaIDBadge v-for="m in metaBadges" :key="m.source + m.id" :source="m.source" :id="m.id" :star="m.default && metaBadges.length > 1" :note="m.why" data-test="meta-badge">
-          <template v-if="st.allows('POST /v1/library/links')">
-            <button class="opens dropdown-item" @click="openBind(m.source)"><i class="bi bi-arrow-repeat me-2" />Replace</button>
-            <button v-if="manga.metadata_ids.some((i) => i.source === m.source && i.id === m.id)" class="dropdown-item text-danger" @click="unbind(m.source, m.id)"><i class="bi bi-x-lg me-2" />Unbind</button>
-          </template>
-        </MetaIDBadge>
+        <MetaIDs ref="metaIDs" :ids="metaBadges" :library="manga.id" :title="manga.title" unbound />
       </template>
       <TrackingPanel v-if="st.allows('GET /v1/library/mangas/{id}/tracking')" :key="trackingKey" :manga="manga.id" :title="manga.title" @marked="chapters.load()" />
     </MangaHeader>
@@ -411,12 +331,6 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     @done="detail.load()"
   />
 
-  <MetadataPicker :open="bindOpen" :title="`Bind ${manga?.title ?? ''}`" :query="manga?.title" :sources="bindSource ? [bindSource] : undefined" @close="bindOpen = false" @pick="pickedBind">
-    <template #options>
-      <div class="form-check form-check-inline"><input id="lr" v-model="linkRename" class="form-check-input" type="checkbox" /><label class="form-check-label" for="lr">rename the folder</label></div>
-      <div class="form-check form-check-inline"><input id="lw" v-model="linkWatches" class="form-check-input" type="checkbox" /><label class="form-check-label" for="lw">update the watches' AniList binding</label></div>
-    </template>
-  </MetadataPicker>
 
   <FormModal title="Move to another provider" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
     <ProviderMangaField v-model="move" :query-placeholder="manga?.title" />

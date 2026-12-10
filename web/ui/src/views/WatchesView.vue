@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterBox from '@/components/FilterBox.vue'
 import ViewSwitch from '@/components/ViewSwitch.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
@@ -96,7 +97,7 @@ function submitAdd() {
     <button v-if="st.allows('POST /v1/check')" class="btn btn-sm btn-primary" :disabled="action.busy.value" @click="check([])">Check all</button>
   </div>
   <div class="d-flex flex-wrap gap-2 mb-2">
-    <input v-model="filter" type="search" class="form-control form-control-sm filter-input" placeholder="filter (title, provider)" aria-label="Filter" />
+    <FilterBox v-model="filter" fields="title, provider" />
     <ViewSwitch v-model="view" :options="[{ value: 'all', label: 'All' }, { value: 'paused', label: 'Paused' }, { value: 'relink', label: 'Re-link' }, { value: 'errors', label: 'Errors' }]" />
   </div>
   <LoadState :loading="!watches.loaded" :error="watches.error" :empty="watches.loaded && !shown.length" empty-text="No watches." />

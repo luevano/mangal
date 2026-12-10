@@ -285,8 +285,16 @@ a.crumb:hover {
 }
 
 /* a page's filter box */
-.filter-input {
-  max-width: 20rem;
+/* FilterBox: the funnel joined to the text box */
+.filter-box {
+  max-width: 24rem;
+}
+.filter-box > .dropdown > .btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.filter-box-menu {
+  min-width: 16rem;
 }
 
 /* mid-size windows: the login's name goes to its tooltip (below 1500px), and the tabs show their

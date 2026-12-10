@@ -56,10 +56,10 @@ describe('NotificationsView', () => {
 
     // filters: the text, a category hidden, the server's for the managers only
     // (kept in the query: the router has it a tick later)
-    await w.find('[data-test=text-filter]').setValue('berserk')
+    await w.find('[data-test=text-filter] input').setValue('berserk')
     await flushPromises()
     expect(w.findAll('[data-test=notification]')).toHaveLength(2)
-    await w.find('[data-test=text-filter]').setValue('')
+    await w.find('[data-test=text-filter] input').setValue('')
     await flushPromises()
     await w.find('[data-test=filter-category]').trigger('click')
     await w.find('[data-test="filter-value-health"]').setValue(false)

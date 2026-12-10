@@ -17,6 +17,7 @@ const links: { name: string; title: string; icon: string; op?: Operation }[] = [
   { name: 'downloads', title: 'Downloads', icon: 'bi-download' },
   { name: 'jobs', title: 'Jobs', icon: 'bi-list-task' },
   { name: 'history', title: 'History', icon: 'bi-clock-history' },
+  // the bell, by the status: no tab of its own
   { name: 'notifications', title: 'Notifications', icon: 'bi-bell', op: 'GET /v1/notifications' },
   { name: 'logs', title: 'Logs', icon: 'bi-journal-text', op: 'GET /v1/logs' },
   { name: 'accounts', title: 'Accounts', icon: 'bi-person-badge', op: 'GET /v1/me/accounts' },
@@ -27,9 +28,10 @@ const links: { name: string; title: string; icon: string; op?: Operation }[] = [
 // a page under a tab (a manga in the library, the check runs) keeps that tab selected
 const route = useRoute()
 const inTab = (name: string) => route.path === `/${name}` || route.path.startsWith(`/${name}/`)
-const shown = computed(() => links.filter((l) => !l.op || st.allows(l.op)))
+const allowed = computed(() => links.filter((l) => !l.op || st.allows(l.op)))
+const shown = computed(() => allowed.value.filter((l) => l.name !== 'notifications'))
 // the collapsed menu hides the tabs: the page's tab is named next to the brand
-const here = computed(() => shown.value.find((l) => inTab(l.name)))
+const here = computed(() => allowed.value.find((l) => inTab(l.name)))
 </script>
 
 <template>

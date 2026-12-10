@@ -13,6 +13,7 @@ import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import { useStatus } from '@/stores/status'
 import SettingLink from '@/components/SettingLink.vue'
+import { loadMetadataSources } from '@/composables/metadataSources'
 
 // MetadataPicker is the TUI's metadata search (bindings s, links): search every source at
 // once (or the given ones), one request each, so each fills in as it answers: the closest
@@ -103,7 +104,7 @@ watch(
     error.value = ''
     if (!all.value.length) {
       try {
-        all.value = await ok(client.GET('/v1/metadata/sources'))
+        all.value = await loadMetadataSources()
       } catch (e) {
         error.value = errorMessage(e)
         return
@@ -132,7 +133,7 @@ onScopeDispose(() => abort?.abort())
               </template>
               <template v-else>
                 it's turned off.
-                <SettingLink v-if="st.allows('PUT /v1/config/{key}')" class="ms-1" :to="{ name: 'config', query: { q: `metadata.${s.key}.enabled` } }" @click="emit('close')">Turn it on</SettingLink>
+                <SettingLink v-if="st.allows('PUT /v1/config/{key}')" class="ms-1" :setting="`metadata.${s.key}.enabled`" @click="emit('close')">Turn it on</SettingLink>
                 <template v-else>Ask an admin to turn it on.</template>
               </template>
             </p>

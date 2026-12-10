@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterBox from '@/components/FilterBox.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
 import TimeText from '@/components/TimeText.vue'
 import { computed, reactive } from 'vue'
@@ -205,7 +206,7 @@ async function undo(c: ConfigChange) {
     network, security and log settings. <b>user</b> ones are yours: they apply to you only, and you
     change them.
   </p>
-  <input v-model="filter" type="search" class="form-control form-control-sm filter-input mb-3" placeholder="filter (key, description)" aria-label="Filter" />
+  <FilterBox v-model="filter" class="mb-3" fields="key, description" />
   <LoadState :loading="loading && !data" :error="error" />
   <section
     v-for="([s, entries], i) in sections"

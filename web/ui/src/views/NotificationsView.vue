@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FilterBox from '@/components/FilterBox.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
 import { useSelection } from '@/composables/useSelection'
 import SelectionBar from '@/components/SelectionBar.vue'
@@ -71,7 +72,7 @@ async function clearAll() {
       <button class="btn btn-sm btn-outline-danger py-0" :disabled="action.busy.value" data-test="clear-selected" @click="clear(picked())"><i class="bi bi-trash me-1" />Remove</button>
     </SelectionBar>
     <span class="me-auto" />
-    <input v-model="text" type="search" class="form-control form-control-sm filter-input" placeholder="filter the text" aria-label="Filter the text" data-test="text-filter" />
+    <FilterBox v-model="text" fields="text" data-test="text-filter" />
     <button class="btn btn-sm btn-outline-primary" :disabled="action.busy.value || !n.unread" data-test="mark-all-read" @click="mark({ all: true }, true)">Mark all read</button>
     <button class="opens btn btn-sm btn-outline-danger" :disabled="action.busy.value || !data?.notifications.length" data-test="clear-all" @click="clearAll">Remove all</button>
   </div>

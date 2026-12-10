@@ -38,7 +38,7 @@ function merge(d: Duplicate, keep: number, other: number) {
         <span class="badge" :class="i === 0 ? 'text-bg-success' : 'text-bg-secondary'">{{ i === 0 ? 'keep' : 'other' }}</span>
         <div class="me-auto">
           <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }">{{ m.title }}</RouterLink>
-          <div class="small text-secondary d-flex flex-wrap align-items-center gap-1">#{{ m.id }} · {{ m.chapters }} chapters <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" :source="s" :star="s.current && m.sources.length > 1" /></div>
+          <div class="small text-secondary d-flex flex-wrap align-items-center gap-1">#{{ m.id }} · {{ m.chapters }} chapters <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" :source="s" :star="s.current && m.sources.length > 1" :manga="m.id" /></div>
         </div>
         <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="opens btn btn-sm btn-outline-primary" data-test="merge-into-first" @click="merge(d, d.mangas[0]!.id, m.id)">Merge into the first</button>
         <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="opens btn btn-sm btn-outline-secondary" @click="merge(d, m.id, d.mangas[0]!.id)">Keep this one</button>

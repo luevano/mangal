@@ -1,11 +1,95 @@
 <script setup lang="ts">
-import type { MetadataID } from '@/api/schemas'
+import { computed, ref } from 'vue'
+import { fetchJSON } from '@/api/client'
+import { change } from '@/api/changes'
+import type { ApplyFields, ChangeResponse, MetadataResult, MetadataSource } from '@/api/schemas'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
-defineProps<{ ids: MetadataID[] }>()
+import MetadataPicker from '@/components/MetadataPicker.vue'
+import SiteIcon from '@/components/SiteIcon.vue'
+import { useMetadataSources } from '@/composables/metadataSources'
+import { sourceNames } from '@/composables/format'
+import { usePlan } from '@/stores/plan'
+import { useStatus } from '@/stores/status'
+
+export interface MetaID {
+  source: string
+  id: string
+  // the downloads' metadata (★ when there are several)
+  default?: boolean
+  // where it comes from (the tooltip)
+  why?: string
+  // its own, so it can be unbound (not one bound on a source)
+  own?: boolean
+}
+
+// a manga's metadata ids, the same badges everywhere: each a menu (open on the site, replace
+// from that site, unbind), for a library manga (library: its links) or a provider's (provider
+// and mangaId: its bindings). unbound: the sites without an id yet, greyed, a click binds one.
+// bind(source?) opens the search from outside (the Bind menu)
+const props = defineProps<{ ids: MetaID[]; library?: number; provider?: string; mangaId?: string; title?: string; unbound?: boolean }>()
+const st = useStatus()
+const plan = usePlan()
+const sources = useMetadataSources()
+
+const canBind = computed(() => (props.library ? st.allows('POST /v1/library/links') : !!props.provider && st.allows('PUT /v1/bindings')))
+const canUnbind = computed(() => (props.library ? st.allows('POST /v1/library/links') : !!props.provider && st.allows('DELETE /v1/bindings')))
+const missing = computed(() => (props.unbound && canBind.value ? sources.value.filter((s) => !props.ids.some((i) => i.source === s.code)) : []))
+const name = (source: string) => sources.value.find((s) => s.code === source)?.name ?? sourceNames[source] ?? source
+
+const open = ref(false)
+const only = ref<string>()
+const rename = ref(false)
+const watches = ref(true)
+function bind(source?: string) {
+  only.value = source
+  open.value = true
+}
+defineExpose({ bind })
+
+function planLink(source: string, id: string, title: string, verb: string) {
+  if (props.library) {
+    plan.open({ title, verb, run: change('POST', '/library/links', { manga: props.library, links: { [source]: id }, rename: rename.value, watches: watches.value }) })
+  } else if (id) {
+    plan.open({ title, verb, run: change('PUT', '/bindings', { provider: props.provider!, manga_id: props.mangaId!, source, id }) })
+  } else {
+    plan.open({
+      title,
+      verb,
+      run: async (apply: boolean, fields: ApplyFields) => {
+        const q = new URLSearchParams({ provider: props.provider!, manga_id: props.mangaId!, source })
+        if (apply) {
+          q.set('apply', '1')
+          if (fields.expect) q.set('expect', fields.expect)
+        }
+        return (await fetchJSON<ChangeResponse>(`/api/v1/bindings?${q}`, { method: 'DELETE' })).data
+      }
+    })
+  }
+}
+function picked(r: MetadataResult, src: MetadataSource) {
+  open.value = false
+  const current = props.ids.find((i) => i.source === r.source)
+  planLink(r.source, r.id, `${current ? `Replace ${src.name} ${current.id} with ${r.id}` : `Bind to ${src.name} ${r.id}`}: ${r.title}`, current ? 'Replace' : 'Bind')
+}
+function unbind(m: MetaID) {
+  planLink(m.source, '', `Unbind ${name(m.source)} ${m.id}`, 'Unbind')
+}
 </script>
 
 <template>
   <span class="d-inline-flex flex-wrap gap-1">
-    <MetaIDBadge v-for="id in ids" :key="id.source + id.id" :source="id.source" :id="id.id" />
+    <MetaIDBadge v-for="m in ids" :key="m.source + m.id" :source="m.source" :id="m.id" :star="m.default && ids.length > 1" :note="m.why" data-test="meta-badge">
+      <button v-if="canBind" class="opens dropdown-item" @click="bind(m.source)"><i class="bi bi-arrow-repeat me-2" />Replace</button>
+      <button v-if="canUnbind && m.own !== false" class="dropdown-item text-danger" @click="unbind(m)"><i class="bi bi-x-lg me-2" />Unbind</button>
+    </MetaIDBadge>
+    <button v-for="s in missing" :key="s.code" type="button" class="badge text-bg-secondary border-0 opacity-50" :title="`No ${s.name} id yet: bind one`" :data-test="`meta-unbound-${s.code}`" @click="bind(s.code)">
+      <SiteIcon :source="s.code" /> {{ s.name }} <i class="bi bi-link-45deg" />
+    </button>
+    <MetadataPicker :open="open" :title="`Bind ${title ?? ''}`" :query="title" :sources="only ? [only] : undefined" @close="open = false" @pick="picked">
+      <template v-if="library" #options>
+        <div class="form-check form-check-inline"><input :id="`lr${library}`" v-model="rename" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lr${library}`">rename the folder</label></div>
+        <div class="form-check form-check-inline"><input :id="`lw${library}`" v-model="watches" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lw${library}`">update the watches' AniList binding</label></div>
+      </template>
+    </MetadataPicker>
   </span>
 </template>

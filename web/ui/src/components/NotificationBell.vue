@@ -3,11 +3,16 @@ import TimeText from '@/components/TimeText.vue'
 import LevelBadge from '@/components/LevelBadge.vue'
 import DropMenu from '@/components/DropMenu.vue'
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import type { Notification } from '@/api/schemas'
 import { useNotifications } from '@/stores/notifications'
 
+// the bell by the status: it opens the latest; on the notifications page it widens (to the left)
+// into that page's open tab, its name growing in
 const n = useNotifications()
+const route = useRoute()
+const here = computed(() => route.name === 'notifications')
 const menu = ref<InstanceType<typeof DropMenu>>()
 function read(x: Notification) {
   if (!x.read) n.mark({ ids: [x.id] }, true)
@@ -17,8 +22,9 @@ function read(x: Notification) {
 <template>
   <DropMenu
     ref="menu"
-    class="me-2"
-    toggle-class="btn btn-sm btn-outline-secondary py-0"
+    class="bell-slot me-2"
+    :toggle-class="here ? 'btn btn-sm bell-tab here' : 'btn btn-sm btn-outline-secondary py-0 bell-tab'"
+    :inert="here"
     :caret="false"
     align="end"
     menu-class="p-0 overflow-auto bell-menu"
@@ -28,7 +34,7 @@ function read(x: Notification) {
     @opened="n.load()"
   >
     <template #toggle>
-      <i class="bi bi-bell" />
+      <i class="bi bi-bell" /><span class="bell-label" :class="{ shown: here }">Notifications</span>
       <span v-if="n.unread" class="badge rounded-pill text-bg-danger ms-1" data-test="unread">{{ n.unread }}</span>
     </template>
       <div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom">
@@ -54,6 +60,41 @@ function read(x: Notification) {
 </template>
 
 <style scoped>
+/* the name grows in when its page opens: width and fade, nothing else */
+.bell-label {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  vertical-align: bottom;
+  white-space: nowrap;
+  transition: max-width 0.25s ease, opacity 0.25s ease, margin 0.25s ease;
+}
+.bell-label.shown {
+  max-width: 10rem;
+  opacity: 1;
+  margin-left: 0.25rem;
+}
+/* wide windows: sits on the tabs' line, so as the open tab it joins the page like the others */
+@media (min-width: 992px) {
+  .bell-slot {
+    align-self: stretch;
+    align-items: flex-end;
+  }
+  :deep(.bell-tab) {
+    margin-bottom: 0.6rem;
+    transition: all 0.25s ease;
+  }
+  :deep(.bell-tab.here) {
+    margin-bottom: -1px;
+    padding: 0.5rem 0.75rem;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
+    border-bottom: 0;
+    border-radius: var(--bs-border-radius) var(--bs-border-radius) 0 0;
+    color: var(--bs-emphasis-color);
+  }
+}
 :deep(.bell-menu) {
   width: min(32rem, 90vw);
   max-height: 70vh;
