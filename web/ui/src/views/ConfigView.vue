@@ -8,6 +8,7 @@ import type { ConfigChange, ConfigEntry } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
+import { renameAll } from '@/composables/renames'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
@@ -163,6 +164,8 @@ async function save(e: ConfigEntry, value: unknown) {
     )
   else toasts.push('success', `${e.key} saved`)
   await Promise.all([load(), history.load(), st.refresh()])
+  // the folders follow a new name template: what it renames (Library's Folder names too)
+  if (e.key.startsWith('download.manga.name_template') && st.allows('POST /v1/library/rename')) renameAll()
 }
 
 function parse(e: ConfigEntry, s: string): unknown {

@@ -7,7 +7,10 @@ import SourceBadge from '@/components/SourceBadge.vue'
 import CoverImg from '@/components/CoverImg.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import DropMenu from '@/components/DropMenu.vue'
+import FolderNamesDialog from '@/components/FolderNamesDialog.vue'
+import { renameAll } from '@/composables/renames'
 import { RouterLink, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
@@ -92,6 +95,27 @@ function scan() {
   scanLibrary(action)
 }
 
+// the toolbar's groups, by permission
+const pages = computed(() =>
+  (
+    [
+      ['duplicates', 'Duplicates', 'GET /v1/library/duplicates'],
+      ['trash', 'Trash', 'GET /v1/library/trash'],
+      ['upgrade', 'Upgrade', 'GET /v1/library/upgrade'],
+      ['ops', 'Operations', 'GET /v1/ops']
+    ] as const
+  )
+    .filter(([, , op]) => st.allows(op))
+    .map(([to, label]) => ({ to, label }))
+)
+const canScan = computed(() => st.allows('POST /v1/library/scan'))
+const canMark = computed(() => st.allows('POST /v1/library/mark'))
+const canBackups = computed(() => st.allows('POST /v1/library/backups'))
+const canRename = computed(() => st.allows('POST /v1/library/rename'))
+const canMigrate = computed(() => st.allows('POST /v1/library/migrate'))
+const canFolderNames = computed(() => canRename.value && st.allows('PUT /v1/config/{key}'))
+const folderNames = ref(false)
+
 function planAll(title: string, verb: string, path: string, body: object = {}) {
   plan.open({ title, verb, run: change('POST', path, body) })
 }
@@ -113,19 +137,31 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
     </FilterBox>
     <span class="small text-secondary text-nowrap"><template v-if="data">{{ data.total }} manga</template></span>
     <!-- the actions stay together, on the right (below the filters when they don't fit) -->
+    <!-- a group per permission (its colour): pages to look at (manage), changes (manage),
+         admin changes; the rest of each under its More -->
     <div class="d-flex flex-wrap gap-2 ms-auto">
-      <RouterLink v-if="st.allows('GET /v1/library/duplicates')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'duplicates' }">Duplicates</RouterLink>
-      <RouterLink v-if="st.allows('GET /v1/library/trash')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'trash' }">Trash</RouterLink>
-      <RouterLink v-if="st.allows('GET /v1/library/upgrade')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'upgrade' }" data-test="upgrade">Upgrade</RouterLink>
-      <RouterLink v-if="st.allows('GET /v1/ops')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'ops' }">Operations</RouterLink>
-      <div class="btn-group btn-group-sm">
-        <button v-if="st.allows('POST /v1/library/scan')" class="btn btn-outline-primary" :disabled="action.busy.value" data-test="scan" @click="scan">Scan</button>
-        <button v-if="st.allows('POST /v1/library/rename')" class="opens btn btn-outline-primary" @click="planAll('Rename folders and chapters', 'Rename', '/library/rename', { chapters: true })">Rename</button>
-        <button v-if="st.allows('POST /v1/library/mark')" class="opens btn btn-outline-primary" @click="planAll('Write the markers of the folders without one', 'Write', '/library/mark')">Write markers</button>
-        <button v-if="st.allows('POST /v1/library/backups')" class="opens btn btn-outline-primary" @click="planAll('Fill the backup links', 'Fill', '/library/backups')">Backups</button>
-        <button v-if="st.allows('POST /v1/library/migrate')" class="opens btn btn-outline-primary" @click="planAll('Migrate old provider ids', 'Migrate', '/library/migrate')">Migrate</button>
+      <div v-if="pages.length" class="btn-group btn-group-sm" data-test="library-pages">
+        <RouterLink v-for="p in pages.slice(0, 2)" :key="p.to" class="btn btn-outline-secondary" :to="{ name: p.to }" :data-test="p.to">{{ p.label }}</RouterLink>
+        <DropMenu v-if="pages.length > 2" toggle-class="btn btn-sm btn-outline-secondary rounded-start-0" label="More" align="end">
+          <RouterLink v-for="p in pages.slice(2)" :key="p.to" class="dropdown-item" :to="{ name: p.to }" :data-test="p.to">{{ p.label }}</RouterLink>
+        </DropMenu>
+      </div>
+      <div v-if="canScan || canMark || canBackups" class="btn-group btn-group-sm" data-test="library-changes">
+        <button v-if="canScan" class="btn btn-outline-primary" :disabled="action.busy.value" data-test="scan" @click="scan">Scan</button>
+        <button v-if="canMark" class="opens btn btn-outline-primary" @click="planAll('Write the markers of the folders without one', 'Write', '/library/mark')">Write markers</button>
+        <DropMenu v-if="canBackups" toggle-class="btn btn-sm btn-outline-primary rounded-start-0" label="More" align="end">
+          <button class="opens dropdown-item" @click="planAll('Fill the backup links', 'Fill', '/library/backups')">Backups</button>
+        </DropMenu>
+      </div>
+      <div v-if="canRename || canMigrate" class="btn-group btn-group-sm" data-test="library-admin">
+        <button v-if="canFolderNames" class="opens btn btn-outline-warning" data-test="folder-names-open" @click="folderNames = true">Folder names</button>
+        <DropMenu toggle-class="btn btn-sm btn-outline-warning" :class="{ 'rounded-start-0': canFolderNames }" :label="canFolderNames ? 'More' : 'Admin'" align="end">
+          <button v-if="canRename" class="opens dropdown-item" @click="renameAll">Rename folders and chapters</button>
+          <button v-if="canMigrate" class="opens dropdown-item" @click="planAll('Migrate old provider ids and folder tags', 'Migrate', '/library/migrate')">Migrate old ids</button>
+        </DropMenu>
       </div>
     </div>
+    <FolderNamesDialog :open="folderNames" @close="folderNames = false" />
   </div>
 
 

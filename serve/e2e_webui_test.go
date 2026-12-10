@@ -268,8 +268,18 @@ func TestWebUI(t *testing.T) {
 		t.Error("the adopted folder's chapters read, still a Continue button")
 	}
 
-	// the upgrade: the summary from the library, a manga's ranges and chapters, the export
+	// folder names: a template's preview, nothing saved on Cancel
 	step().MustNavigate(s.URL + "/#/library")
+	step().MustElement("[data-test=folder-names-open]").MustClick()
+	step().MustElement("[data-test=folder-template]").MustSelectAllText().MustInput("{{ .Manga.Title }} folder")
+	// the fixture's folders have no metadata here (the fallback template): the preview answers
+	step().MustElementR("[data-test=folder-names]", "Every folder has this name already|folders would be renamed")
+	step().MustElementR("[data-test=folder-apply]", "^Save and rename$")
+	step().MustElementR("[data-test=folder-names] button", "^Cancel$").MustClick()
+
+	// the upgrade: the summary from the library (under the pages' More), a manga's ranges
+	// and chapters, the export
+	step().MustElementR("[data-test=library-pages] button", "More").MustClick()
 	step().MustElement("[data-test=upgrade]").MustClick()
 	step().MustElementR("[data-test=upgrade-kinds]", "content hash")
 	step().MustElementR("[data-test=upgrade-kinds]", "no source")
