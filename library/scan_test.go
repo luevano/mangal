@@ -111,8 +111,8 @@ func TestScanManga(t *testing.T) {
 	if res.Moved != 1 || res.Removed != 1 || res.Added != 1 || len(res.Unrecognized) != 1 {
 		t.Errorf("got %+v", res)
 	}
-	if want := []string{"reading the chapter files (Berserk)", "checking the recorded chapters: 1/3 (Berserk)", "checking the recorded chapters: 2/3 (Berserk)",
-		"checking the recorded chapters: 3/3 (Berserk)", "adding the new chapters (Berserk)"}; !slices.Equal(phases, want) {
+	if want := []string{"reading the chapter files (Berserk)", "checking the recorded chapters 1/3 (Berserk)", "checking the recorded chapters 2/3 (Berserk)",
+		"checking the recorded chapters 3/3 (Berserk)", "adding the new chapters (Berserk)"}; !slices.Equal(phases, want) {
 		t.Errorf("progress %q, want %q", phases, want)
 	}
 	downloads, _ := library.Downloads(m.ID)
@@ -166,11 +166,11 @@ func TestScanAddsMarkedFolders(t *testing.T) {
 	if res.New != 1 || res.Added != 1 {
 		t.Errorf("got %+v", res)
 	}
-	if want := []string{"looking for new manga folders", "looking for new manga folders: 1/1 (Vagabond)"}; !slices.Equal(progress, want) {
+	if want := []string{"looking for new manga folders", "looking for new manga folders 1/1 (Vagabond)"}; !slices.Equal(progress, want) {
 		t.Errorf("progress %q, want %q", progress, want)
 	}
 	progress = nil
-	if _, err := scanner.Scan(root, false); err != nil || len(progress) == 0 || progress[0] != "scanning library: 1/1 (Vagabond)" {
+	if _, err := scanner.Scan(root, false); err != nil || len(progress) == 0 || progress[0] != "scanning library 1/1 (Vagabond)" {
 		t.Errorf("progress of the second scan %q, %v", progress, err)
 	}
 	mangas, _ := library.Mangas()
