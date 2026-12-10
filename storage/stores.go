@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
-	mango "github.com/luevano/mangoprovider"
 )
 
 // Owners and buckets of mangal's own data, as Store gets them.
@@ -62,17 +62,19 @@ func (s Storage) Store(owner, bucket string, opts StoreOptions) KV {
 		return KV{DB: s.Cache, Table: TableMetadataSearches, Owner: owner, TTL: metadataTTL}
 	case bucket == metadata.CacheBucketNameIDToManga:
 		return KV{DB: s.Cache, Table: TableMetadata, Owner: owner, TTL: metadataTTL}
-	case bucket == mango.CacheBucketNameMangas:
+	}
+	// the providers' caches, one bucket per kind (libmangal.CacheKind)
+	switch libmangal.CacheKind(bucket) {
+	case libmangal.CacheSearches:
 		return KV{DB: s.Cache, Table: TableMangaSearches, Owner: owner, TTL: opts.TTL}
-	case bucket == mango.CacheBucketNameVolumes:
+	case libmangal.CacheVolumes:
 		return KV{DB: s.Cache, Table: TableVolumes, Owner: owner, TTL: opts.TTL}
-	case bucket == mango.CacheBucketNameChapters:
+	case libmangal.CacheChapters:
 		return KV{DB: s.Cache, Table: TableChapters, Owner: owner, TTL: opts.TTL}
-	case bucket == mango.CacheBucketNameMirrors:
-		return KV{DB: s.Cache, Table: TableOther, Owner: owner + "/" + bucket, TTL: opts.MirrorTTL}
-	case bucket == owner:
-		// luaprovider caches http responses with the provider id as the bucket
+	case libmangal.CacheHTTP:
 		return KV{DB: s.Cache, Table: TableLuaHTTP, Owner: owner, TTL: opts.TTL}
+	case libmangal.CacheMirrors:
+		return KV{DB: s.Cache, Table: TableOther, Owner: owner + "/" + bucket, TTL: opts.MirrorTTL}
 	default:
 		return KV{DB: s.Cache, Table: TableOther, Owner: owner + "/" + bucket, TTL: opts.TTL}
 	}
@@ -200,10 +202,4 @@ func (s Storage) AuthFingerprint() (string, error) {
 		return "", fmt.Errorf("auth fingerprint: %w", err)
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
-}
-
-// ForgetMangaByID drops the provider's cached lookup of the manga id (mangoprovider's
-// "mid:<id>" search), so the next one asks the site.
-func (s Storage) ForgetMangaByID(provider, id string) error {
-	return KV{DB: s.Cache, Table: TableMangaSearches, Owner: provider}.Delete("mid:" + id)
 }

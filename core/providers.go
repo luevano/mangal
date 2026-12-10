@@ -14,7 +14,8 @@ import (
 )
 
 // Providers are the installed providers. List and Loaders leave out the disabled ones
-// (providers.disabled), Info has them.
+// (providers.disabled) and the hidden ones (libmangal.ProviderTraits.Hidden), Info and Hold
+// have them.
 type Providers interface {
 	List(ctx context.Context) ([]libmangal.ProviderInfo, error)
 	// Info is the provider with the id (an old id too), a *NotFoundError when there's none.
@@ -58,12 +59,14 @@ type localProviders struct {
 
 func (p *localProviders) Loaders(context.Context) ([]libmangal.ProviderLoader, []error, error) {
 	loaders, problems, err := p.load()
-	return enabled(loaders), problems, err
+	return offered(loaders), problems, err
 }
 
-// enabled are the loaders not in providers.disabled (a new slice).
-func enabled(loaders []libmangal.ProviderLoader) []libmangal.ProviderLoader {
-	return slices.DeleteFunc(slices.Clone(loaders), func(l libmangal.ProviderLoader) bool { return client.CheckEnabled(l.Info()) != nil })
+// offered are the loaders not in providers.disabled nor hidden (a new slice).
+func offered(loaders []libmangal.ProviderLoader) []libmangal.ProviderLoader {
+	return slices.DeleteFunc(slices.Clone(loaders), func(l libmangal.ProviderLoader) bool {
+		return l.Info().Traits.Hidden || client.CheckEnabled(l.Info()) != nil
+	})
 }
 
 func (p *localProviders) Hold(ctx context.Context, id string) (*libmangal.Client, func(), error) {
@@ -111,7 +114,7 @@ func (p *localProviders) List(context.Context) ([]libmangal.ProviderInfo, error)
 	if err != nil {
 		return nil, err
 	}
-	loaders = enabled(loaders)
+	loaders = offered(loaders)
 	infos := make([]libmangal.ProviderInfo, len(loaders))
 	for i, l := range loaders {
 		infos[i] = l.Info()

@@ -128,6 +128,9 @@ var providersLsCmd = &cobra.Command{
 		withMirrors, _ := cmd.Flags().GetBool("mirrors")
 		for _, loader := range loaders {
 			info := loader.Info()
+			if info.Traits.Hidden {
+				continue
+			}
 			disabled := config.ProviderDisabled(info.ID)
 			if l, ok := loader.(remote.Loader); ok {
 				disabled = l.Disabled()

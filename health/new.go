@@ -10,7 +10,6 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/progress"
-	"github.com/luevano/mangoprovider"
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
@@ -192,18 +191,9 @@ func probeProvider(ctx context.Context, loaders []libmangal.ProviderLoader, prov
 			p.Account = cachedAccount(c.Info().ID)
 		}
 	}
-	// a cached answer says nothing about the site: mangoprovider caches the lookup,
-	// luaprovider the http responses (cleared as a watch check does)
-	if st, err := cache.Storage(); err == nil {
-		_ = st.ForgetMangaByID(c.Info().ID, m.MangaID)
-	}
-	if l, _, ok := libmangal.FindLoader(loaders, provider); ok {
-		if _, mango := l.(*mangoprovider.Loader); !mango {
-			_ = cache.ClearChapterCache(c.Info().ID)
-		}
-	}
 	start := time.Now()
-	_, found, err := selector.ByID(ctx, client.Searcher(c), m.MangaID, m.Title)
+	// a cached answer says nothing about the site
+	_, found, err := selector.ByID(libmangal.Fresh(ctx), client.Searcher(c), m.MangaID, m.Title)
 	p.Took = time.Since(start)
 	mu.Lock()
 	defer mu.Unlock()
@@ -218,7 +208,7 @@ func probeProvider(ctx context.Context, loaders []libmangal.ProviderLoader, prov
 
 // lookupMangas looks the provider's mangas up by their ids (L11) through its shared
 // client (its throttle applies), one at a time with a pause between them (jobs.delay_min
-// to jobs.delay_max), their cached answers dropped first as A2's.
+// to jobs.delay_max), past their cached answers as A2's.
 func lookupMangas(ctx context.Context, loaders []libmangal.ProviderLoader, provider string, ids []string, done func(int, bool, error)) error {
 	if config.ProviderDisabled(provider) {
 		return errors.New("not asked: disabled (providers.disabled)")
@@ -231,15 +221,7 @@ func lookupMangas(ctx context.Context, loaders []libmangal.ProviderLoader, provi
 		return fmt.Errorf("load: %w", err)
 	}
 	defer release()
-	st, err := cache.Storage()
-	if err != nil {
-		return err
-	}
-	if l, _, ok := libmangal.FindLoader(loaders, provider); ok {
-		if _, mango := l.(*mangoprovider.Loader); !mango {
-			_ = cache.ClearChapterCache(c.Info().ID)
-		}
-	}
+	ctx = libmangal.Fresh(ctx)
 	for i, id := range ids {
 		if i > 0 {
 			if err := sleep(ctx, config.JobDelay()); err != nil {
@@ -249,7 +231,6 @@ func lookupMangas(ctx context.Context, loaders []libmangal.ProviderLoader, provi
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		_ = st.ForgetMangaByID(c.Info().ID, id)
 		_, found, err := c.MangaByIDContext(ctx, id)
 		if errors.Is(err, libmangal.ErrMangaByIDUnsupported) {
 			return err

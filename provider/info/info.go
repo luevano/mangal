@@ -104,6 +104,7 @@ type setting struct {
 type traits struct {
 	PartialChapters bool `toml:"partial_chapters,omitempty"`
 	AvoidUnattended bool `toml:"avoid_unattended,omitempty"`
+	Hidden          bool `toml:"hidden,omitempty"`
 }
 
 type alias struct {

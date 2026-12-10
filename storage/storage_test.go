@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	mango "github.com/luevano/mangoprovider"
+	"github.com/luevano/libmangal"
 )
 
 func TestKV(t *testing.T) {
@@ -240,11 +240,11 @@ func TestClearCacheProviderRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := Storage{Cache: db}
-	_ = st.Store("mango_a", mango.CacheBucketNameMirrors, StoreOptions{}).Set("mango_a", "https://a")
+	_ = st.Store("mango_a", string(libmangal.CacheMirrors), StoreOptions{}).Set("mango_a", "https://a")
 	_ = st.AccountsStore(0).Set("mango_a", 1)
-	_ = st.Store("mango_a", mango.CacheBucketNameChapters, StoreOptions{}).Set("x", 1)
+	_ = st.Store("mango_a", string(libmangal.CacheChapters), StoreOptions{}).Set("x", 1)
 	// _ isn't a wildcard
-	_ = st.Store("mangoXa", mango.CacheBucketNameMirrors, StoreOptions{}).Set("mangoXa", "https://b")
+	_ = st.Store("mangoXa", string(libmangal.CacheMirrors), StoreOptions{}).Set("mangoXa", "https://b")
 	_ = st.AccountsStore(0).Set("mangoXa", 1)
 
 	if n, err := st.ClearCache("mango_a"); err != nil || n != 3 {
@@ -259,11 +259,11 @@ func TestClearChapterCache(t *testing.T) {
 	cache, data := openBoth(t)
 	st := Storage{Cache: cache, Data: data}
 	opts := StoreOptions{TTL: time.Hour}
-	_ = st.Store("p", mango.CacheBucketNameVolumes, opts).Set("m", 1)
-	_ = st.Store("p", mango.CacheBucketNameChapters, opts).Set("m", 1)
-	_ = st.Store("p", "p", opts).Set("url", 1) // lua http
-	_ = st.Store("p", mango.CacheBucketNameMangas, opts).Set("q", 1)
-	_ = st.Store("other", mango.CacheBucketNameChapters, opts).Set("m", 1)
+	_ = st.Store("p", string(libmangal.CacheVolumes), opts).Set("m", 1)
+	_ = st.Store("p", string(libmangal.CacheChapters), opts).Set("m", 1)
+	_ = st.Store("p", string(libmangal.CacheHTTP), opts).Set("url", 1)
+	_ = st.Store("p", string(libmangal.CacheSearches), opts).Set("q", 1)
+	_ = st.Store("other", string(libmangal.CacheChapters), opts).Set("m", 1)
 	if n, err := st.ClearChapterCache("p"); err != nil || n != 3 {
 		t.Fatalf("cleared %d, %v", n, err)
 	}
@@ -272,27 +272,6 @@ func TestClearChapterCache(t *testing.T) {
 	}
 	if n, _ := countProviderRows(cache, "other"); n != 1 {
 		t.Errorf("another provider's cache cleared")
-	}
-}
-
-func TestForgetMangaByID(t *testing.T) {
-	cache, data := openBoth(t)
-	st := Storage{Cache: cache, Data: data}
-	opts := StoreOptions{TTL: time.Hour}
-	_ = st.Store("p", mango.CacheBucketNameMangas, opts).Set("mid:x", 1)
-	_ = st.Store("p", mango.CacheBucketNameMangas, opts).Set("mid:y", 1)
-	_ = st.Store("other", mango.CacheBucketNameMangas, opts).Set("mid:x", 1)
-	if err := st.ForgetMangaByID("p", "x"); err != nil {
-		t.Fatal(err)
-	}
-	var v int
-	if found, _ := st.Store("p", mango.CacheBucketNameMangas, opts).Get("mid:x", &v); found {
-		t.Error("mid:x still cached")
-	}
-	for _, k := range [][2]string{{"p", "mid:y"}, {"other", "mid:x"}} {
-		if found, _ := st.Store(k[0], mango.CacheBucketNameMangas, opts).Get(k[1], &v); !found {
-			t.Errorf("%s %s gone", k[0], k[1])
-		}
 	}
 }
 

@@ -56,3 +56,27 @@ func TestProvidersDisabled(t *testing.T) {
 		t.Errorf("info %v %v", info, err)
 	}
 }
+
+// a hidden provider isn't listed nor browsed, but it's still held and got by id
+func TestProvidersHidden(t *testing.T) {
+	ctx := context.Background()
+	infos := []libmangal.ProviderInfo{{ID: "p", Name: "P", Version: "1.0.0", Traits: libmangal.ProviderTraits{Hidden: true}}, {ID: "q", Name: "Q", Version: "1.0.0"}}
+	p := NewProviders(func() ([]libmangal.ProviderLoader, error) {
+		return []libmangal.ProviderLoader{infoLoader{infos[0]}, infoLoader{infos[1]}}, nil
+	})
+	loaders, _, err := p.Loaders(ctx)
+	if err != nil || len(loaders) != 1 || loaders[0].Info().ID != "q" {
+		t.Errorf("loaders %v %v", loaders, err)
+	}
+	if list, err := p.List(ctx); err != nil || len(list) != 1 || list[0].ID != "q" {
+		t.Errorf("list %v %v", list, err)
+	}
+	c, release, err := p.Hold(ctx, "p")
+	if err != nil || c.Info().ID != "p" {
+		t.Fatalf("hold %v %v", c, err)
+	}
+	release()
+	if info, err := p.Info(ctx, "p"); err != nil || info.Name != "P" {
+		t.Errorf("info %v %v", info, err)
+	}
+}
