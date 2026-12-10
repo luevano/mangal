@@ -540,3 +540,25 @@ func TestScanHashes(t *testing.T) {
 		t.Errorf("changed %+v", d[0])
 	}
 }
+
+// a scan adopts the folder tag's id of a source the library manga has none of
+func TestScanAdoptsFolderTags(t *testing.T) {
+	root := t.TempDir()
+	lib := newLibrary(t)
+	al := metadata.ID{Raw: "1", Source: metadata.IDSourceAnilist, Code: metadata.IDCodeAnilist}
+	dir := "Vagabond (1998) [alid-2] [ktid-7]"
+	touch(t, filepath.Join(root, dir, "1.cbz"))
+	record(t, lib, root, dir, "1.cbz", 1, "p")
+	m, _, _ := lib.MangaByFolder(root, dir)
+	if err := lib.AddMetadataIDs(m.ID, []metadata.ID{al}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (Scanner{FS: afero.NewOsFs(), Library: lib}).Scan(root, false); err != nil {
+		t.Fatal(err)
+	}
+	m, _, _ = lib.MangaByFolder(root, dir)
+	kt := metadata.ID{Raw: "7", Source: metadata.IDSourceKitsu, Code: metadata.IDCodeKitsu}
+	if !slices.Equal(m.MetadataIDs, []metadata.ID{al, kt}) {
+		t.Errorf("ids %+v, want the Kitsu tag adopted, the AniList id kept", m.MetadataIDs)
+	}
+}
