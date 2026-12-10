@@ -29,6 +29,12 @@ func MangoLoaders(filters ...FilterOption) ([]libmangal.ProviderLoader, error) {
 	return loaders, nil
 }
 
+// BuiltIn is true for a provider built into mangal (mangoprovider's), false for a Lua one.
+func BuiltIn(l libmangal.ProviderLoader) bool {
+	_, ok := l.(*mango.Loader)
+	return ok
+}
+
 // mangoOptions are mangoprovider's default options with the config's.
 func mangoOptions(filters ...FilterOption) mango.Options {
 	o := mango.DefaultOptions()

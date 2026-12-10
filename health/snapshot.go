@@ -13,8 +13,8 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/library"
+	provloader "github.com/luevano/mangal/v5/provider/loader"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangoprovider"
 	"github.com/spf13/afero"
 )
 
@@ -165,8 +165,7 @@ func (s *snapshot) isLua(provider string) bool {
 	if !ok {
 		return false
 	}
-	_, mango := l.(*mangoprovider.Loader)
-	return !mango
+	return !provloader.BuiltIn(l)
 }
 
 // providerInfo is the provider's info, just its id when it isn't installed.

@@ -18,8 +18,6 @@ import (
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
-	"github.com/luevano/mangoprovider"
-	"github.com/luevano/mangoprovider/fetch"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -484,7 +482,7 @@ func providerProblem(subject Subject, manga ProviderManga, p Probe) Finding {
 	msg := p.Err.Error()
 	lower := strings.ToLower(msg)
 	switch {
-	case errors.Is(p.Err, fetch.ErrChallenged) || strings.Contains(lower, "cloudflare") || strings.Contains(lower, "challenge"):
+	case errors.Is(p.Err, libmangal.ErrChallenged) || strings.Contains(lower, "cloudflare") || strings.Contains(lower, "challenge"):
 		f.Message = "blocked by a Cloudflare challenge"
 		f.Fix.Commands = []string{"mangal config set providers.headless.use_flaresolverr true"}
 		f.Fix.Note = "FlareSolverr solves them (providers.headless.flaresolverr_url)"
@@ -493,7 +491,7 @@ func providerProblem(subject Subject, manga ProviderManga, p Probe) Finding {
 		f.Fix.Note = "it answers again later; its watch checks wait it out"
 	case errors.Is(p.Err, context.DeadlineExceeded):
 		f.Message = "no answer in " + formatTook(ProbeTimeout)
-	case errors.Is(p.Err, mangoprovider.ErrSiteDown):
+	case errors.Is(p.Err, libmangal.ErrSiteDown):
 		f.Message = "site down"
 		f.Fix.Note = "its watch checks fail until it's back"
 	default:
