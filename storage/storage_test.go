@@ -255,26 +255,6 @@ func TestClearCacheProviderRows(t *testing.T) {
 	}
 }
 
-func TestClearChapterCache(t *testing.T) {
-	cache, data := openBoth(t)
-	st := Storage{Cache: cache, Data: data}
-	opts := StoreOptions{TTL: time.Hour}
-	_ = st.Store("p", string(libmangal.CacheVolumes), opts).Set("m", 1)
-	_ = st.Store("p", string(libmangal.CacheChapters), opts).Set("m", 1)
-	_ = st.Store("p", string(libmangal.CacheHTTP), opts).Set("url", 1)
-	_ = st.Store("p", string(libmangal.CacheSearches), opts).Set("q", 1)
-	_ = st.Store("other", string(libmangal.CacheChapters), opts).Set("m", 1)
-	if n, err := st.ClearChapterCache("p"); err != nil || n != 3 {
-		t.Fatalf("cleared %d, %v", n, err)
-	}
-	if n, _ := countProviderRows(cache, "p"); n != 1 {
-		t.Errorf("%d left, want the searches", n)
-	}
-	if n, _ := countProviderRows(cache, "other"); n != 1 {
-		t.Errorf("another provider's cache cleared")
-	}
-}
-
 func TestPermissions(t *testing.T) {
 	dir := t.TempDir()
 	cache, err := OpenCache(filepath.Join(dir, "cache", FilenameCache))

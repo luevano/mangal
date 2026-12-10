@@ -10,19 +10,15 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/config"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // ClientSource is the provider's shared client, held until the Source is closed
 // (CloseSource; client.HoldByID: closing every client elsewhere doesn't close it under a
-// running check). Its cached chapter lists are dropped: a check needs the current ones.
+// running check). Its chapter lists skip the cache (libmangal.Fresh): a check needs the
+// current ones.
 func ClientSource(ctx context.Context, provider string) (Source, error) {
 	c, _, release, err := client.HoldByID(ctx, provider)
 	if err != nil {
-		return nil, err
-	}
-	if err := cache.ClearChapterCache(c.Info().ID); err != nil {
-		release()
 		return nil, err
 	}
 	return clientSource{c: c, release: sync.OnceFunc(release)}, nil
@@ -53,7 +49,7 @@ func (s clientSource) SearchMangas(ctx context.Context, query string) ([]mangada
 }
 
 func (s clientSource) Chapters(ctx context.Context, manga mangadata.Manga) ([]mangadata.Chapter, error) {
-	return client.MangaChapters(ctx, s.c, manga)
+	return client.MangaChapters(libmangal.Fresh(ctx), s.c, manga)
 }
 
 func (s clientSource) BoundMetadata(ctx context.Context, code metadata.IDCode, id string) (metadata.Metadata, error) {
