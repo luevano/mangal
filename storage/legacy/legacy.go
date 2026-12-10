@@ -17,7 +17,6 @@ import (
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/storage"
-	mango "github.com/luevano/mangoprovider"
 	bolt "go.etcd.io/bbolt"
 	bolterrors "go.etcd.io/bbolt/errors"
 )
@@ -33,7 +32,7 @@ var metadataDBs = []string{"anilist", "myanimelist", "kitsu", "mangaupdates", "a
 
 // knownBuckets are every bucket the old cache files had, besides a bucket named after the
 // file (luaprovider's http cache, mangal 5.10's anilist stores).
-var knownBuckets = append(slices.Clone(mango.LegacyCacheBucketNames),
+var knownBuckets = append([]string{"mangas", "volumes", "chapters", "mirrors"}, // mangoprovider's
 	metadata.CacheBucketNameTitleToID, metadata.CacheBucketNameQueryToIDs, metadata.CacheBucketNameIDToManga,
 	storage.BucketSearchHistory, storage.BucketAuthHistory, BucketAnilistAuth, BucketMyAnimeListAuth, "access-token",
 )

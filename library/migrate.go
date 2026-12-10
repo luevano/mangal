@@ -10,7 +10,6 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/storage"
-	mango "github.com/luevano/mangoprovider"
 	"github.com/spf13/afero"
 )
 
@@ -50,13 +49,13 @@ func UpdateMarker(fsys afero.Fs, j Journal, marker OldMarker, mode fs.FileMode) 
 	return nil
 }
 
-// oldTagProviders are the providers of mangoprovider's short codes in folder tags before
-// "[<provider>-<id>]" (libmangal's metadata.ID.Tag): "[mpid-100310]". Only integer ids got
-// one, so "mp" is MangaPlus: Mangapill's ids never were.
+// oldTagProviders are the tag codes (mangoprovider's provider ids without "mango-") of its
+// short codes in folder tags before "[<code>-<id>]" (libmangal's metadata.ID.Tag):
+// "[mpid-100310]". Only integer ids got one, so "mp" is MangaPlus: Mangapill's ids never were.
 var oldTagProviders = map[string]string{
-	"mp": "mango-mangaplus", "mpc": "mango-mangapluscreators", "fc": "mango-flamecomics",
-	"asura": "mango-asurascans", "dex": "mango-mangadex", "mbox": "mango-mangabat",
-	"tl": "mango-toonily", "wc": "mango-weebcentral",
+	"mp": "mangaplus", "mpc": "mangapluscreators", "fc": "flamecomics",
+	"asura": "asurascans", "dex": "mangadex", "mbox": "mangabat",
+	"tl": "toonily", "wc": "weebcentral",
 }
 
 var oldTag = regexp.MustCompile(`\[([a-z]+)id-(\d+)\]`)
@@ -73,11 +72,11 @@ func OldTags(fsys afero.Fs, dir string, providerDirs bool) ([]Rename, error) {
 		name := filepath.Base(f.path)
 		to := oldTag.ReplaceAllStringFunc(name, func(tag string) string {
 			m := oldTag.FindStringSubmatch(tag)
-			provider, ok := oldTagProviders[m[1]]
+			code, ok := oldTagProviders[m[1]]
 			if !ok {
 				return tag
 			}
-			return metadata.ID{Raw: m[2], Source: metadata.IDSourceProvider, Code: metadata.IDCode(mango.SiteCode(provider))}.Tag()
+			return metadata.ID{Raw: m[2], Source: metadata.IDSourceProvider, Code: metadata.IDCode(code)}.Tag()
 		})
 		if to == name {
 			continue
