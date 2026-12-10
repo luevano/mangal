@@ -51,7 +51,7 @@ describe('MultiSearch', () => {
     expect(sections()[0]!.find('[aria-label=Searching]').exists()).toBe(false)
 
     // unticked: remembered, not searched
-    await w.find('[data-test=tick-b]').setValue(false)
+    await w.find('[data-test=filter-value-b]').setValue(false)
     expect(JSON.parse(localStorage.getItem('k')!)).toEqual(['a', 'c'])
     searched.length = 0
     await w.find('[data-test=search-submit]').trigger('click')

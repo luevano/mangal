@@ -8,7 +8,7 @@ import MetadataPicker from '@/components/MetadataPicker.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { useMetadataSources } from '@/composables/metadataSources'
 import { sourceNames } from '@/composables/format'
-import { usePlan } from '@/stores/plan'
+import { usePlan, type PlanSpec } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 
 export interface MetaID {
@@ -25,8 +25,9 @@ export interface MetaID {
 // a manga's metadata ids, the same badges everywhere: each a menu (open on the site, replace
 // from that site, unbind), for a library manga (library: its links) or a provider's (provider
 // and mangaId: its bindings). unbound: the sites without an id yet, greyed, a click binds one.
-// bind(source?) opens the search from outside (the Bind menu)
-const props = defineProps<{ ids: MetaID[]; library?: number; provider?: string; mangaId?: string; title?: string; unbound?: boolean }>()
+// compact: those only their icon and the link (the library list). bind(source?) opens the
+// search from outside (the Bind menu)
+const props = defineProps<{ ids: MetaID[]; library?: number; provider?: string; mangaId?: string; title?: string; unbound?: boolean; compact?: boolean }>()
 const st = useStatus()
 const plan = usePlan()
 const sources = useMetadataSources()
@@ -46,11 +47,13 @@ function bind(source?: string) {
 }
 defineExpose({ bind })
 
-function planLink(source: string, id: string, title: string, verb: string) {
+function planLink(source: string, id: string, title: string, verb: string, compare?: PlanSpec['compare']) {
   if (props.library) {
-    plan.open({ title, verb, run: change('POST', '/library/links', { manga: props.library, links: { [source]: id }, rename: rename.value, watches: watches.value }) })
+    // the folder's name comes from AniList: a rename only follows its id
+    const run = change('POST', '/library/links', { manga: props.library, links: { [source]: id }, rename: rename.value && source === 'al', watches: watches.value })
+    plan.open({ title, verb, compare, run })
   } else if (id) {
-    plan.open({ title, verb, run: change('PUT', '/bindings', { provider: props.provider!, manga_id: props.mangaId!, source, id }) })
+    plan.open({ title, verb, compare, run: change('PUT', '/bindings', { provider: props.provider!, manga_id: props.mangaId!, source, id }) })
   } else {
     plan.open({
       title,
@@ -66,10 +69,16 @@ function planLink(source: string, id: string, title: string, verb: string) {
     })
   }
 }
-function picked(r: MetadataResult, src: MetadataSource) {
+function picked(r: MetadataResult, src: MetadataSource, before?: MetadataResult) {
   open.value = false
   const current = props.ids.find((i) => i.source === r.source)
-  planLink(r.source, r.id, `${current ? `Replace ${src.name} ${current.id} with ${r.id}` : `Bind to ${src.name} ${r.id}`}: ${r.title}`, current ? 'Replace' : 'Bind')
+  planLink(
+    r.source,
+    r.id,
+    `${current ? `Replace ${src.name} ${current.id} with ${r.id}` : `Bind to ${src.name} ${r.id}`}: ${r.title}`,
+    current ? 'Replace' : 'Bind',
+    current ? { source: r.source, before, after: r } : undefined
+  )
 }
 function unbind(m: MetaID) {
   planLink(m.source, '', `Unbind ${name(m.source)} ${m.id}`, 'Unbind')
@@ -83,12 +92,16 @@ function unbind(m: MetaID) {
       <button v-if="canUnbind && m.own !== false" class="dropdown-item text-danger" @click="unbind(m)"><i class="bi bi-x-lg me-2" />Unbind</button>
     </MetaIDBadge>
     <button v-for="s in missing" :key="s.code" type="button" class="badge text-bg-secondary border-0 opacity-50" :title="`No ${s.name} id yet: bind one`" :data-test="`meta-unbound-${s.code}`" @click="bind(s.code)">
-      <SiteIcon :source="s.code" /> {{ s.name }} <i class="bi bi-link-45deg" />
+      <SiteIcon :source="s.code" /><template v-if="!compact"> {{ s.name }}</template> <i class="bi bi-link-45deg" />
     </button>
-    <MetadataPicker :open="open" :title="`Bind ${title ?? ''}`" :query="title" :sources="only ? [only] : undefined" @close="open = false" @pick="picked">
+    <MetadataPicker :open="open" :title="`Bind ${title ?? ''}`" :query="title" :sources="only ? [only] : undefined" :bound="ids" @close="open = false" @pick="picked">
       <template v-if="library" #options>
-        <div class="form-check form-check-inline"><input :id="`lr${library}`" v-model="rename" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lr${library}`">rename the folder</label></div>
-        <div class="form-check form-check-inline"><input :id="`lw${library}`" v-model="watches" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lw${library}`">update the watches' AniList binding</label></div>
+        <div v-if="!only || only === 'al'" class="form-check form-check-inline" title="The folder's name comes from AniList's title: only an AniList pick renames it">
+          <input :id="`lr${library}`" v-model="rename" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lr${library}`">rename the folder (AniList only)</label>
+        </div>
+        <div class="form-check form-check-inline" title="Its watches on providers that aren't its sources get the same id">
+          <input :id="`lw${library}`" v-model="watches" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lw${library}`">bind its other watches too</label>
+        </div>
       </template>
     </MetadataPicker>
   </span>

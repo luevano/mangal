@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import FilterBox from '@/components/FilterBox.vue'
-import ViewSwitch from '@/components/ViewSwitch.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -30,20 +29,15 @@ const router = useRouter()
 const watches = useWatches()
 const action = useAction()
 const st = useStatus()
-// the filter and the view, in the query
+// the text filter, in the query (the funnel's are the table's)
 const filter = useQueryRef('q')
-const view = useQueryRef('view', 'all')
 
 onMounted(() => watches.load())
 
 const shown = computed(() => {
   const q = filter.value.toLowerCase()
   return watches.list.filter((w) => {
-    if (q && !w.title.toLowerCase().includes(q) && !w.provider.includes(q)) return false
-    if (view.value === 'paused') return !w.enabled
-    if (view.value === 'relink') return !!w.needs_relink || !!w.provider_missing
-    if (view.value === 'errors') return !!w.last_error
-    return true
+    return !q || w.title.toLowerCase().includes(q) || w.provider.includes(q)
   })
 })
 
@@ -52,6 +46,11 @@ const providerName = providers.name
 const table = useTable(shown, {
   title: { sort: (w) => w.title },
   provider: { sort: (w) => providerName(w.provider), filter: (w) => w.provider, label: providerName },
+  // a watch's states (one of watching/paused, and the problems it has)
+  state: {
+    filter: (w) => [w.enabled ? 'watching' : 'paused', ...(w.needs_relink || w.provider_missing ? ['needs a re-link'] : []), ...(w.last_error ? ['error'] : [])],
+    all: () => ['watching', 'paused', 'needs a re-link', 'error']
+  },
   last: { sort: (w) => w.last_downloaded },
   checked: { sort: (w) => w.last_checked },
   next: { sort: (w) => w.next_check }
@@ -91,14 +90,11 @@ function submitAdd() {
 
 <template>
   <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-    <span class="me-auto small text-secondary">{{ watches.list.length }} watches</span>
+    <FilterBox v-model="filter" fields="title, provider" :table="table" :cols="[{ col: 'state', title: 'State' }, { col: 'provider', title: 'Provider' }]" />
+    <span class="me-auto small text-secondary text-nowrap">{{ table.rows.value.length }} watches</span>
     <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'runs' }">Check runs</RouterLink>
     <button v-if="st.allows('POST /v1/watches')" class="opens btn btn-sm btn-outline-primary" @click="addOpen = true">Add</button>
     <button v-if="st.allows('POST /v1/check')" class="btn btn-sm btn-primary" :disabled="action.busy.value" @click="check([])">Check all</button>
-  </div>
-  <div class="d-flex flex-wrap gap-2 mb-2">
-    <FilterBox v-model="filter" fields="title, provider" />
-    <ViewSwitch v-model="view" :options="[{ value: 'all', label: 'All' }, { value: 'paused', label: 'Paused' }, { value: 'relink', label: 'Re-link' }, { value: 'errors', label: 'Errors' }]" />
   </div>
   <LoadState :loading="!watches.loaded" :error="watches.error" :empty="watches.loaded && !shown.length" empty-text="No watches." />
   <table v-if="shown.length" class="table table-sm table-hover" data-test="watches-table">

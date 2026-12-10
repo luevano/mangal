@@ -64,8 +64,7 @@ export const sourceNames: Record<string, string> = {
   mal: 'MyAnimeList',
   kt: 'Kitsu',
   mu: 'MangaUpdates',
-  ap: 'Anime-Planet',
-  mb: 'MangaBaka'
+  ap: 'Anime-Planet'
 }
 
 export function sourceURL(source: string, id: string): string {

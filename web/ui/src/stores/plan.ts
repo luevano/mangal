@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { ApiError, errorMessage } from '@/api/errors'
-import type { ApplyFields, ChangeResponse, Plan } from '@/api/schemas'
+import type { ApplyFields, ChangeResponse, MetadataResult, Plan } from '@/api/schemas'
 import { useStatus } from './status'
 import { useChanges } from './changes'
 
@@ -13,6 +13,8 @@ export interface PlanSpec {
   // what the apply button says: the action (Bind, Delete), never a bare Apply
   verb: string
   onApplied?: (res: ChangeResponse) => void
+  // a replaced metadata id: what's bound now and what replaces it, side by side above the plan
+  compare?: { source: string; before?: MetadataResult; after: MetadataResult }
 }
 
 export type PlanStep = 'idle' | 'planning' | 'review' | 'applying' | 'confirm' | 'done' | 'error'
@@ -53,15 +55,20 @@ export const usePlan = defineStore('plan', () => {
     }
   }
 
+  // each open and close: a plan's answer after the next one is nobody's
+  let round = 0
   async function open(s: PlanSpec) {
+    const mine = ++round
     reset()
     spec.value = s
     step.value = 'planning'
     try {
       const res = await withLogin(() => s.run(false, {}))
+      if (mine !== round) return
       plan.value = res.plan
       step.value = 'review'
     } catch (e) {
+      if (mine !== round) return
       error.value = errorMessage(e)
       step.value = 'error'
     }
@@ -108,6 +115,7 @@ export const usePlan = defineStore('plan', () => {
   }
 
   function close() {
+    round++
     step.value = 'idle'
     spec.value = undefined
     reset()

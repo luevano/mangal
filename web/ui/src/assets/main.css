@@ -287,14 +287,41 @@ a.crumb:hover {
 /* a page's filter box */
 /* FilterBox: the funnel joined to the text box */
 .filter-box {
-  max-width: 24rem;
+  width: 22rem;
+  max-width: 100%;
+}
+/* filtering: the funnel in the breadcrumbs' teal, glowing slowly like the live dot */
+.filter-on {
+  color: var(--bs-info) !important;
+  border-color: var(--bs-info) !important;
+  animation: filter-glow 2.4s ease-in-out infinite;
+}
+@keyframes filter-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0.35em 0.05em color-mix(in srgb, var(--bs-info) 60%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-on {
+    animation: none;
+  }
 }
 .filter-box > .dropdown > .btn {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
-.filter-box-menu {
-  min-width: 16rem;
+/* a filter's tick lists (a column's funnel, the providers searched, a filter box) */
+.filter-menu {
+  min-width: 12rem;
+  max-height: 60vh;
+  overflow: auto;
+}
+.filter-menu .dropdown-header:first-child {
+  padding-top: 0;
 }
 
 /* mid-size windows: the login's name goes to its tooltip (below 1500px), and the tabs show their

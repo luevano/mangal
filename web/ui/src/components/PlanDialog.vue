@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MetadataCard from '@/components/MetadataCard.vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { usePlan } from '@/stores/plan'
@@ -24,6 +25,23 @@ const op = computed(() => p.result?.result?.op)
 
           <div v-if="p.notice" class="alert alert-warning py-2" data-test="plan-notice">{{ p.notice }}</div>
 
+          <div v-if="p.spec?.compare" class="row g-2 mb-3" data-test="plan-compare">
+            <div class="col-md-6">
+              <div class="card h-100">
+                <div class="card-header py-1 small">Now</div>
+                <div class="card-body p-2">
+                  <MetadataCard v-if="p.spec.compare.before" :r="p.spec.compare.before" :source="p.spec.compare.source" />
+                  <span v-else class="small text-secondary">Not found on the site any more.</span>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="card h-100 border-info">
+                <div class="card-header py-1 small">After</div>
+                <div class="card-body p-2"><MetadataCard :r="p.spec.compare.after" :source="p.spec.compare.source" /></div>
+              </div>
+            </div>
+          </div>
           <template v-if="p.plan && ['review', 'applying', 'confirm'].includes(p.step)">
             <p v-if="p.plan.summary" class="fw-semibold" data-test="plan-summary">{{ p.plan.summary }}</p>
             <p v-if="p.plan.nothing" class="text-secondary">Nothing to do.</p>

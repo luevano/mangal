@@ -2,15 +2,12 @@
 import { computed, nextTick, onScopeDispose, reactive, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
-import { imageURL } from '@/api/urls'
 import type { MetadataResult, MetadataSource } from '@/api/schemas'
-import { num, sourceSearchURL } from '@/composables/format'
+import { sourceSearchURL } from '@/composables/format'
 import { richText } from '@/composables/richText'
 import SiteIcon from '@/components/SiteIcon.vue'
-import CoverImg from '@/components/CoverImg.vue'
+import MetadataCard from '@/components/MetadataCard.vue'
 import ModalShell from '@/components/ModalShell.vue'
-import MetaIDBadge from '@/components/MetaIDBadge.vue'
-import PublicationBadge from '@/components/PublicationBadge.vue'
 import { useStatus } from '@/stores/status'
 import SettingLink from '@/components/SettingLink.vue'
 import { loadMetadataSources } from '@/composables/metadataSources'
@@ -18,8 +15,10 @@ import { loadMetadataSources } from '@/composables/metadataSources'
 // MetadataPicker is the TUI's metadata search (bindings s, links): search every source at
 // once (or the given ones), one request each, so each fills in as it answers: the closest
 // match first, pick one (the caller plans the binding or the link).
-const props = defineProps<{ open: boolean; title: string; query?: string; source?: string; sources?: string[] }>()
-const emit = defineEmits<{ close: []; pick: [result: MetadataResult, source: MetadataSource] }>()
+// bound: the ids the manga has now (shown on top of their site, marked in the results, a pick
+// replaces them: the pick hands on the one bound now, for the before and after)
+const props = defineProps<{ open: boolean; title: string; query?: string; source?: string; sources?: string[]; bound?: { source: string; id: string }[] }>()
+const emit = defineEmits<{ close: []; pick: [result: MetadataResult, source: MetadataSource, before?: MetadataResult] }>()
 
 interface SourceResults {
   source: MetadataSource
@@ -61,6 +60,21 @@ function search() {
     }
     s.loading = false
   })
+}
+
+const boundOf = (s: SourceResults) => props.bound?.find((b) => b.source === s.source.code)
+const isBound = (s: SourceResults, r: MetadataResult) => boundOf(s)?.id === r.id
+// what's bound now, whole (null: the site hasn't it)
+const now = ref<Record<string, MetadataResult | null | undefined>>({})
+function loadBound() {
+  now.value = {}
+  for (const s of enabled.value) {
+    const b = props.bound?.find((x) => x.source === s.code)
+    if (!b) continue
+    ok(client.GET('/v1/metadata/{source}/search', { params: { path: { source: s.code }, query: { q: `id:${b.id}` } }, signal: abort?.signal }))
+      .then(([whole]) => (now.value[s.code] = whole ?? null))
+      .catch(() => (now.value[s.code] = null))
+  }
 }
 
 // a result the search only answered part of, whole in its place (a binding's or a link's plan
@@ -111,6 +125,7 @@ watch(
       }
     }
     search()
+    loadBound()
   },
   { immediate: true }
 )
@@ -149,34 +164,44 @@ onScopeDispose(() => abort?.abort())
                   Data from <a href="https://www.mangaupdates.com/" target="_blank" rel="noopener noreferrer">MangaUpdates</a>
                 </small>
               </div>
+              <div v-if="boundOf(s)" class="p-2 border-bottom bound-now" data-test="metadata-bound-now">
+                <div class="small text-secondary mb-1">Bound now: a pick replaces it</div>
+                <MetadataCard v-if="now[s.source.code]" :r="now[s.source.code]!" :source="s.source.code" />
+                <span v-else-if="now[s.source.code] === null" class="small">{{ s.source.name }} {{ boundOf(s)!.id }} (not found on the site)</span>
+                <span v-else class="spinner-border spinner-border-sm" role="status" aria-label="Loading" />
+              </div>
               <p v-if="s.error" class="small text-danger m-2" data-test="metadata-error">{{ s.error }}</p>
               <p v-else-if="s.results && !s.results.length" class="text-secondary small m-2">Nothing found.</p>
               <div v-if="s.results?.length" class="list-group list-group-flush picker-results">
-                <div v-for="(r, i) in s.results" :key="r.id" class="list-group-item d-flex gap-3 align-items-start" :class="{ 'top-pick': i === 0 && !r.bad }" data-test="metadata-result">
-                  <CoverImg size="pick" :src="r.cover ? imageURL(r.cover) : undefined" />
-                  <div class="me-auto min-w-0">
-                    <div class="fw-semibold">{{ r.title }}<span v-if="r.year" class="text-secondary fw-normal"> ({{ r.year }})</span></div>
-                    <div class="small text-secondary dot-list">
-                      <span v-if="r.format">{{ r.format.toLowerCase() }}</span>
-                      <span v-if="r.status"><PublicationBadge :status="r.status" /></span>
-                      <span v-if="r.chapters">{{ num(r.chapters) }} chapters</span>
-                      <span v-if="r.authors?.length">{{ r.authors.slice(0, 2).join(', ') }}</span>
-                    </div>
-                    <div class="small">
-                      <MetaIDBadge :source="s.source.code" :id="r.id" :url="r.url" />
+                <div v-for="(r, i) in s.results" :key="r.id" class="list-group-item" :class="{ 'top-pick': i === 0 && !r.bad && !isBound(s, r), 'bound-pick': isBound(s, r) }" data-test="metadata-result">
+                  <MetadataCard :r="r" :source="s.source.code">
+                    <template #badges>
+                      <span v-if="isBound(s, r)" class="badge text-bg-info ms-2" data-test="metadata-bound">bound now</span>
                       <span v-if="r.bad" class="badge text-bg-warning ms-2" title="too unlike the search to be used automatically">bad match {{ Math.round(r.score * 100) }}%</span>
-                    </div>
-                    <template v-if="r.description">
+                    </template>
+                    <template v-if="r.description" #body>
                       <!-- eslint-disable-next-line vue/no-v-html -- sanitized by richText -->
                       <div :ref="(el) => measure(rowKey(s, r), el)" class="small mt-1 picker-description" :class="{ 'clamp-2': !openRows.has(rowKey(s, r)) }" v-html="richText(r.description)" />
                       <button v-if="cutRows.has(rowKey(s, r))" type="button" class="btn btn-link btn-sm p-0" @click="toggleRow(rowKey(s, r))">{{ openRows.has(rowKey(s, r)) ? 'less' : 'more' }}</button>
                     </template>
-                  </div>
-                  <button v-if="r.partial" class="btn btn-sm btn-outline-secondary" :disabled="!!loadingDetails" data-test="metadata-details" @click="details(s, r)">
-                    <span v-if="loadingDetails === r" class="spinner-border spinner-border-sm" role="status" aria-label="Loading" />
-                    <template v-else>Details</template>
-                  </button>
-                  <button class="btn btn-sm btn-outline-primary" data-test="metadata-pick" @click="emit('pick', r, s.source)">Pick</button>
+                    <div class="d-flex flex-column gap-1">
+                      <button v-if="isBound(s, r)" class="btn btn-sm btn-outline-secondary" disabled>Bound</button>
+                      <button
+                        v-else
+                        class="btn btn-sm btn-outline-primary"
+                        :title="boundOf(s) ? `Replaces ${s.source.name} ${boundOf(s)!.id}, bound now` : `Bind ${s.source.name} ${r.id}`"
+                        data-test="metadata-pick"
+                        @click="emit('pick', r, s.source, now[s.source.code] ?? undefined)"
+                      >
+                        {{ boundOf(s) ? 'Replace' : 'Pick' }}
+                      </button>
+                      <a v-if="r.url" class="btn btn-sm btn-outline-secondary text-nowrap" :href="r.url" target="_blank" rel="noopener noreferrer" :title="`Open on ${s.source.name}`" data-test="metadata-open"><i class="bi bi-box-arrow-up-right" /> Open</a>
+                      <button v-if="r.partial" class="btn btn-sm btn-outline-secondary" :disabled="!!loadingDetails" data-test="metadata-details" @click="details(s, r)">
+                        <span v-if="loadingDetails === r" class="spinner-border spinner-border-sm" role="status" aria-label="Loading" />
+                        <template v-else>Details</template>
+                      </button>
+                    </div>
+                  </MetadataCard>
                 </div>
               </div>
             </section>
@@ -199,6 +224,12 @@ onScopeDispose(() => abort?.abort())
 .top-pick {
   background-color: var(--crumb-bg);
   box-shadow: inset 3px 0 0 var(--crumb-border);
+}
+/* the id bound now: marked like the crumbs' current step */
+.bound-pick,
+.bound-now {
+  background-color: color-mix(in srgb, var(--bs-info) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--bs-info);
 }
 /* two results in view, the rest scroll */
 .picker-results {

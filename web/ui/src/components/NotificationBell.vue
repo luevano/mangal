@@ -2,9 +2,8 @@
 import TimeText from '@/components/TimeText.vue'
 import LevelBadge from '@/components/LevelBadge.vue'
 import DropMenu from '@/components/DropMenu.vue'
-import { ref } from 'vue'
-import { computed } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { computed, ref } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { Notification } from '@/api/schemas'
 import { useNotifications } from '@/stores/notifications'
 
@@ -13,6 +12,12 @@ import { useNotifications } from '@/stores/notifications'
 const n = useNotifications()
 const route = useRoute()
 const here = computed(() => route.name === 'notifications')
+// open, a › says the bell again goes to the whole page
+const router = useRouter()
+const showing = ref(false)
+function toggled(open: boolean) {
+  if (!open) router.push({ name: 'notifications' })
+}
 const menu = ref<InstanceType<typeof DropMenu>>()
 function read(x: Notification) {
   if (!x.read) n.mark({ ids: [x.id] }, true)
@@ -31,15 +36,18 @@ function read(x: Notification) {
     title="Notifications"
     :toggle-label="n.unread ? `Notifications, ${n.unread} unread` : 'Notifications'"
     toggle-test="bell"
-    @opened="n.load()"
+    @opened="(n.load(), (showing = true))"
+    @closed="showing = false"
+    @toggled="toggled"
   >
     <template #toggle>
-      <i class="bi bi-bell" /><span class="bell-label" :class="{ shown: here }">Notifications</span>
+      <i class="bi bi-bell" /><span class="bell-label" :class="{ shown: here }">Notifications</span><i class="bi bi-chevron-right bell-more" :class="{ shown: showing }" title="Again: all of them" />
       <span v-if="n.unread" class="badge rounded-pill text-bg-danger ms-1" data-test="unread">{{ n.unread }}</span>
     </template>
       <div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom">
         <span class="fw-semibold me-auto">Notifications</span>
         <button type="button" class="btn btn-sm btn-link p-0" data-test="bell-mark-all" @click="n.mark({ all: true }, true)">Mark all read</button>
+        <RouterLink class="btn btn-sm btn-link p-0" :to="{ name: 'notifications' }" data-test="bell-all" @click="menu?.close()">View all</RouterLink>
       </div>
       <div v-if="!n.latest.length" class="p-3 text-secondary small">No notifications.</div>
       <ul v-else class="list-group list-group-flush small">
@@ -51,11 +59,7 @@ function read(x: Notification) {
           <span class="text-break">{{ x.text }}</span>
         </li>
       </ul>
-      <div class="d-flex px-3 py-2 border-top small">
-        <span v-if="n.total > n.latest.length" class="text-secondary me-auto" data-test="bell-more">+ {{ n.total - n.latest.length }} more</span>
-        <span v-else class="me-auto" />
-        <RouterLink :to="{ name: 'notifications' }" data-test="bell-all" @click="menu?.close()">View all</RouterLink>
-      </div>
+      <div v-if="n.total > n.latest.length" class="px-3 py-2 border-top small text-secondary" data-test="bell-more">+ {{ n.total - n.latest.length }} more</div>
   </DropMenu>
 </template>
 
@@ -72,6 +76,20 @@ function read(x: Notification) {
 }
 .bell-label.shown {
   max-width: 10rem;
+  opacity: 1;
+  margin-left: 0.25rem;
+}
+/* the › while it's open: grows in like the name */
+.bell-more {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  vertical-align: bottom;
+  transition: max-width 0.2s ease, opacity 0.2s ease, margin 0.2s ease;
+}
+.bell-more.shown {
+  max-width: 1rem;
   opacity: 1;
   margin-left: 0.25rem;
 }
