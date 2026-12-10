@@ -377,13 +377,23 @@ func movedTo(files []chapterFile, known map[string]bool, dl storage.Download) (c
 	return chapterFile{}, false
 }
 
-// readIDs adds the metadata ids of the folder's .libmangal.json of sources the library
-// manga has none of (no own id nor binding): one written elsewhere (another machine, an
-// older library) may have more; an id it has of a known source is left to library bind.
+// readIDs adds the metadata ids of the folder's .libmangal.json, then of its name's tags,
+// of sources the library manga has none of (a tag: no own id nor binding; the
+// .libmangal.json: no binding): one written elsewhere (another machine, an older library)
+// may have more; an id it has of a known source is left to library bind. The database is
+// what links the manga, these files are read back only here.
 func (s Scanner) readIDs(m storage.Manga) error {
-	info, err := libmangal.ReadMangaDirInfo(s.FS, m.Path())
-	if err != nil {
-		// none or broken, as for the rest of the scan
+	var ids []metadata.ID
+	// none or broken, as for the rest of the scan
+	if info, err := libmangal.ReadMangaDirInfo(s.FS, m.Path()); err == nil {
+		ids = info.MetadataIDs
+	}
+	for _, id := range tagIDs(m.Dir) {
+		if !slices.ContainsFunc(m.MetadataIDs, func(o metadata.ID) bool { return o.Code == id.Code }) {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
 		return nil
 	}
 	known, err := storage.Bindings{DB: s.Library.DB}.OfLibraryManga(m.ID)
@@ -391,7 +401,7 @@ func (s Scanner) readIDs(m storage.Manga) error {
 		return err
 	}
 	var add []metadata.ID
-	for _, id := range info.MetadataIDs {
+	for _, id := range ids {
 		if id.Source == metadata.IDSourceProvider || id.Raw == "" || slices.ContainsFunc(known, func(b storage.Binding) bool { return b.Source == id.Code }) ||
 			slices.ContainsFunc(add, func(o metadata.ID) bool { return o.Code == id.Code }) {
 			continue

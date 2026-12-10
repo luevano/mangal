@@ -37,19 +37,17 @@ type LinkSource struct {
 	Marker, Tag string
 }
 
-// Current is the id the manga has: its current source's binding, else its own (the last
-// added), else the .libmangal.json's, else the folder tag's. Bindings and its own ids win
-// over the folder: they're what a bind sets.
+// Current is the id the manga has in the database: its current source's binding, else its
+// own (the last added). The .libmangal.json and the folder tag are exports of it, read back
+// only when a scan adopts a folder (Scanner.readIDs): they're Suggested, not Current.
 func (s LinkSource) Current() string {
 	switch {
 	case len(s.Bindings) != 0:
 		return s.Bindings[0].ID
 	case len(s.Library) != 0:
 		return s.Library[len(s.Library)-1]
-	case s.Marker != "":
-		return s.Marker
 	}
-	return s.Tag
+	return ""
 }
 
 // Linked is true when a bind (or a download) set it: a binding or its own id.
@@ -70,6 +68,9 @@ func (s LinkSource) Suggested() string {
 // Disagreements are the places that have another id than Current, as "folder tag 1".
 func (s LinkSource) Disagreements() []string {
 	cur := s.Current()
+	if cur == "" {
+		return nil
+	}
 	var out []string
 	for _, b := range s.Bindings {
 		if b.ID != cur {
@@ -434,12 +435,13 @@ func sameIDSet(a, b []metadata.ID) bool {
 }
 
 // MarkerIDs are the metadata ids the manga's .libmangal.json gets, every one the library
-// knows: the id of each link source (LinkSource.Current), then the ids of other sources
-// (e.g. AnimePlanet) its own ids and its marker have.
+// knows: the id of each link source (LinkSource.Current, else the one the folder has, so a
+// rewrite doesn't lose an id no scan adopted yet), then the ids of other sources (e.g.
+// AnimePlanet) its own ids and its marker have.
 func (i LinkInfo) MarkerIDs() []metadata.ID {
 	var ids []metadata.ID
 	for _, s := range i.Sources {
-		if id, ok := (storage.Binding{Source: s.Code, ID: s.Current()}).MetadataID(); ok {
+		if id, ok := (storage.Binding{Source: s.Code, ID: cmp.Or(s.Current(), s.Marker, s.Tag)}).MetadataID(); ok {
 			ids = append(ids, id)
 		}
 	}
