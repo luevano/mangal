@@ -39,6 +39,13 @@ type Manga struct {
 	Chapters    int
 	// Size is the bytes of its recorded files (Download.Size), 0 when unknown.
 	Size int64
+	// Latest is its highest downloaded chapter number, LastDownload when a chapter of it
+	// was last downloaded (zero when unknown).
+	Latest       float32
+	LastDownload time.Time
+	// StartDate and EndDate are when it started and ended publishing ("2001", "2001-05",
+	// "2001-05-12"; "" when unknown), from the same metadata as Status.
+	StartDate, EndDate string
 	// Status is the publication status of its AniList manga (PublicationReleasing, ...,
 	// PublicationUnknown); StatusUpdated is when it was looked up.
 	Status        string
@@ -543,16 +550,21 @@ func (l Library) mangas(where string, args ...any) ([]Manga, error) {
 	mangas, err := queryAll(l.DB, func(rows *sql.Rows) (Manga, error) {
 		var m Manga
 		var ids string
-		var updated int64
-		if err := rows.Scan(&m.ID, &m.Title, &m.Parent, &m.Dir, &ids, &m.Status, &updated, &m.Hold, &m.NewProvider, &m.Chapters, &m.Size); err != nil {
+		var updated, downloaded int64
+		if err := rows.Scan(&m.ID, &m.Title, &m.Parent, &m.Dir, &ids, &m.Status, &updated, &m.Hold, &m.NewProvider,
+			&m.StartDate, &m.EndDate, &m.Chapters, &m.Size, &m.Latest, &downloaded); err != nil {
 			return m, err
 		}
 		// an undo restores a snapshot from before statusLowercase
 		m.Status, m.StatusUpdated = PublicationStatus(m.Status), fromUnix(updated)
+		m.LastDownload = fromUnix(downloaded)
 		return m, json.Unmarshal([]byte(ids), &m.MetadataIDs)
 	}, `SELECT m.id, m.title, m.parent, m.dir, m.metadata_ids, m.status, m.status_updated, m.hold, m.new_provider,
+	m.start_date, m.end_date,
 	(SELECT count(*) FROM library_chapters c WHERE c.manga = m.id AND EXISTS (SELECT 1 FROM downloads d WHERE d.chapter_id = c.id)),
-	(SELECT coalesce(sum(d.size), 0) FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id WHERE c.manga = m.id)
+	(SELECT coalesce(sum(d.size), 0) FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id WHERE c.manga = m.id),
+	(SELECT coalesce(max(c.number), 0) FROM library_chapters c WHERE c.manga = m.id AND EXISTS (SELECT 1 FROM downloads d WHERE d.chapter_id = c.id)),
+	(SELECT coalesce(max(d.downloaded), 0) FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id WHERE c.manga = m.id)
 FROM library_mangas m `+where, args...)
 	if err != nil || len(mangas) == 0 {
 		return nil, err

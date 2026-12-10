@@ -1,7 +1,6 @@
 package serve
 
 import (
-	"strings"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -9,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/luevano/mangal/v5/config"

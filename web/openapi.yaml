@@ -579,7 +579,7 @@ paths:
           description: the column the list is sorted by (by title by default), a leading - for descending; the ones without one go last
           schema:
             type: string
-            enum: [title, -title, chapters, -chapters, status, -status]
+            enum: [title, -title, chapters, -chapters, status, -status, size, -size, latest, -latest, last_download, -last_download, start_date, -start_date, end_date, -end_date]
         - name: duplicates
           in: query
           description: only the mangas sharing a metadata id with another
@@ -4231,6 +4231,20 @@ components:
           type: integer
           format: int64
           description: the bytes of its chapter files as recorded (each download's size); absent when unknown
+        latest:
+          type: number
+          format: float
+          description: its highest downloaded chapter number; absent when none
+        last_download:
+          type: string
+          format: date-time
+          description: when a chapter of it was last downloaded; absent when unknown
+        start_date:
+          type: string
+          description: when it started publishing (YYYY, YYYY-MM or YYYY-MM-DD), from the metadata its status comes from; absent when unknown
+        end_date:
+          type: string
+          description: when it ended publishing, as start_date; absent when unknown or still publishing
         status:
           $ref: '#/components/schemas/PublicationStatus'
         status_updated:

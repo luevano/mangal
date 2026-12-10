@@ -50,7 +50,8 @@ func TestStatusFinder(t *testing.T) {
 	if err := finder.Update(context.Background(), mangas, all, false); err != nil {
 		t.Fatal(err)
 	}
-	if len(fetchAsk) != 0 || len(cachedAsk) != 1 || len(cachedAsk[0]) != 2 {
+	// Old too: it has no dates yet
+	if len(fetchAsk) != 0 || len(cachedAsk) != 1 || len(cachedAsk[0]) != 3 {
 		t.Errorf("cache asked %v, fetch %v", cachedAsk, fetchAsk)
 	}
 	status := func(title string) string {

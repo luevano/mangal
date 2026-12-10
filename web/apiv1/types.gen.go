@@ -391,12 +391,22 @@ func (e ListHistoryParamsSort) Valid() bool {
 
 // Defines values for ListLibraryMangasParamsSort.
 const (
-	ListLibraryMangasParamsSortChapters      ListLibraryMangasParamsSort = "chapters"
-	ListLibraryMangasParamsSortMinusChapters ListLibraryMangasParamsSort = "-chapters"
-	ListLibraryMangasParamsSortMinusStatus   ListLibraryMangasParamsSort = "-status"
-	ListLibraryMangasParamsSortMinusTitle    ListLibraryMangasParamsSort = "-title"
-	ListLibraryMangasParamsSortStatus        ListLibraryMangasParamsSort = "status"
-	ListLibraryMangasParamsSortTitle         ListLibraryMangasParamsSort = "title"
+	ListLibraryMangasParamsSortChapters          ListLibraryMangasParamsSort = "chapters"
+	ListLibraryMangasParamsSortEndDate           ListLibraryMangasParamsSort = "end_date"
+	ListLibraryMangasParamsSortLastDownload      ListLibraryMangasParamsSort = "last_download"
+	ListLibraryMangasParamsSortLatest            ListLibraryMangasParamsSort = "latest"
+	ListLibraryMangasParamsSortMinusChapters     ListLibraryMangasParamsSort = "-chapters"
+	ListLibraryMangasParamsSortMinusEndDate      ListLibraryMangasParamsSort = "-end_date"
+	ListLibraryMangasParamsSortMinusLastDownload ListLibraryMangasParamsSort = "-last_download"
+	ListLibraryMangasParamsSortMinusLatest       ListLibraryMangasParamsSort = "-latest"
+	ListLibraryMangasParamsSortMinusSize         ListLibraryMangasParamsSort = "-size"
+	ListLibraryMangasParamsSortMinusStartDate    ListLibraryMangasParamsSort = "-start_date"
+	ListLibraryMangasParamsSortMinusStatus       ListLibraryMangasParamsSort = "-status"
+	ListLibraryMangasParamsSortMinusTitle        ListLibraryMangasParamsSort = "-title"
+	ListLibraryMangasParamsSortSize              ListLibraryMangasParamsSort = "size"
+	ListLibraryMangasParamsSortStartDate         ListLibraryMangasParamsSort = "start_date"
+	ListLibraryMangasParamsSortStatus            ListLibraryMangasParamsSort = "status"
+	ListLibraryMangasParamsSortTitle             ListLibraryMangasParamsSort = "title"
 )
 
 // Valid indicates whether the value is a known member of the ListLibraryMangasParamsSort enum.
@@ -404,11 +414,31 @@ func (e ListLibraryMangasParamsSort) Valid() bool {
 	switch e {
 	case ListLibraryMangasParamsSortChapters:
 		return true
+	case ListLibraryMangasParamsSortEndDate:
+		return true
+	case ListLibraryMangasParamsSortLastDownload:
+		return true
+	case ListLibraryMangasParamsSortLatest:
+		return true
 	case ListLibraryMangasParamsSortMinusChapters:
+		return true
+	case ListLibraryMangasParamsSortMinusEndDate:
+		return true
+	case ListLibraryMangasParamsSortMinusLastDownload:
+		return true
+	case ListLibraryMangasParamsSortMinusLatest:
+		return true
+	case ListLibraryMangasParamsSortMinusSize:
+		return true
+	case ListLibraryMangasParamsSortMinusStartDate:
 		return true
 	case ListLibraryMangasParamsSortMinusStatus:
 		return true
 	case ListLibraryMangasParamsSortMinusTitle:
+		return true
+	case ListLibraryMangasParamsSortSize:
+		return true
+	case ListLibraryMangasParamsSortStartDate:
 		return true
 	case ListLibraryMangasParamsSortStatus:
 		return true
@@ -1304,9 +1334,18 @@ type LibraryManga struct {
 	// Dir the folder's name
 	Dir *string `json:"dir,omitempty"`
 
+	// EndDate when it ended publishing, as start_date; absent when unknown or still publishing
+	EndDate *string `json:"end_date,omitempty"`
+
 	// Hold its hold mark (hiatus, ended), empty when none
-	Hold        *string      `json:"hold,omitempty"`
-	Id          int64        `json:"id"`
+	Hold *string `json:"hold,omitempty"`
+	Id   int64   `json:"id"`
+
+	// LastDownload when a chapter of it was last downloaded; absent when unknown
+	LastDownload *time.Time `json:"last_download,omitempty"`
+
+	// Latest its highest downloaded chapter number; absent when none
+	Latest      *float32     `json:"latest,omitempty"`
 	MetadataIds []MetadataID `json:"metadata_ids"`
 
 	// NewProvider why it needs another provider (a manga no watch has), empty when it doesn't
@@ -1318,6 +1357,9 @@ type LibraryManga struct {
 	// Size the bytes of its chapter files as recorded (each download's size); absent when unknown
 	Size    *int64          `json:"size,omitempty"`
 	Sources []LibrarySource `json:"sources"`
+
+	// StartDate when it started publishing (YYYY, YYYY-MM or YYYY-MM-DD), from the metadata its status comes from; absent when unknown
+	StartDate *string `json:"start_date,omitempty"`
 
 	// Status a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); unknown when it's none of them or wasn't looked up
 	Status        *PublicationStatus `json:"status,omitempty"`

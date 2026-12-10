@@ -538,6 +538,18 @@ func TestV1ListSortFilter(t *testing.T) {
 	if err := s.src.library.SetStatuses(set, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	dates := map[int64][2]string{}
+	for _, m := range mangas {
+		switch m.Title {
+		case "Akira":
+			dates[m.ID] = [2]string{"1982", "1990-06-25"}
+		case "Berserk":
+			dates[m.ID] = [2]string{"1989-08", ""}
+		}
+	}
+	if err := s.src.library.SetDates(dates); err != nil {
+		t.Fatal(err)
+	}
 	titles := func(path string) []string {
 		t.Helper()
 		var list apiv1.LibraryMangaList
@@ -569,7 +581,12 @@ func TestV1ListSortFilter(t *testing.T) {
 		"/api/v1/library/mangas?status=on%20hiatus":                       {"Berserk"},
 		"/api/v1/library/mangas?status=unknown":                           {"One-Punch Man"},
 		"/api/v1/library/mangas?sort=status":                              {"Akira", "Berserk", "One-Punch Man"},
-		"/api/v1/library/mangas?sort=-status":                             {"Berserk", "Akira", "One-Punch Man"},
+		// partial dates order as dates, the unknown last both ways
+		"/api/v1/library/mangas?sort=start_date":        {"Akira", "Berserk", "One-Punch Man"},
+		"/api/v1/library/mangas?sort=-start_date":       {"Berserk", "Akira", "One-Punch Man"},
+		"/api/v1/library/mangas?sort=-end_date&limit=1": {"Akira"},
+		"/api/v1/library/mangas?sort=latest&limit=1":    {"Berserk"},
+		"/api/v1/library/mangas?sort=-status":           {"Berserk", "Akira", "One-Punch Man"},
 	} {
 		if got := titles(path); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", path, got, want)

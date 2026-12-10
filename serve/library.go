@@ -37,6 +37,16 @@ func toAPILibraryManga(m storage.Manga, watched bool) apiv1.LibraryManga {
 	if m.Size > 0 {
 		out.Size = &m.Size
 	}
+	if m.Latest > 0 {
+		out.Latest = &m.Latest
+	}
+	out.LastDownload = optTime(m.LastDownload)
+	if m.StartDate != "" {
+		out.StartDate = &m.StartDate
+	}
+	if m.EndDate != "" {
+		out.EndDate = &m.EndDate
+	}
 	for _, id := range m.MetadataIDs {
 		out.MetadataIds = append(out.MetadataIds, apiv1.MetadataID{Source: string(id.Code), Id: id.Raw})
 	}
@@ -137,6 +147,15 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 	err = sortBy(list, string(deref(p.Sort)), map[string]sortCol[apiv1.LibraryManga]{
 		"title":    textCol(func(m apiv1.LibraryManga) string { return m.Title }),
 		"chapters": numCol(func(m apiv1.LibraryManga) int { return m.Chapters }),
+		"size":     optCol(func(m apiv1.LibraryManga) *int64 { return m.Size }),
+		"latest":   optCol(func(m apiv1.LibraryManga) *float32 { return m.Latest }),
+		"last_download": {
+			cmp:   func(a, b apiv1.LibraryManga) int { return a.LastDownload.Compare(*b.LastDownload) },
+			empty: func(m apiv1.LibraryManga) bool { return m.LastDownload == nil },
+		},
+		// as text: YYYY, YYYY-MM and YYYY-MM-DD order as their dates do
+		"start_date": optCol(func(m apiv1.LibraryManga) *string { return m.StartDate }),
+		"end_date":   optCol(func(m apiv1.LibraryManga) *string { return m.EndDate }),
 		// unknown last, as an empty column
 		"status": textCol(func(m apiv1.LibraryManga) string {
 			return strings.TrimPrefix(string(deref(m.Status)), storage.PublicationUnknown)
@@ -199,6 +218,14 @@ func numCol[T any, N cmp.Ordered](f func(T) N) sortCol[T] {
 	return sortCol[T]{cmp: func(a, b T) int { return cmp.Compare(f(a), f(b)) }}
 }
 
+// optCol sorts by an optional value, absent ones last.
+func optCol[T any, N cmp.Ordered](f func(T) *N) sortCol[T] {
+	return sortCol[T]{
+		cmp:   func(a, b T) int { return cmp.Compare(*f(a), *f(b)) },
+		empty: func(r T) bool { return f(r) == nil },
+	}
+}
+
 // sortBy sorts list by a sort parameter: a column of cols, a leading - for descending;
 // rows alike keep their order, none keeps the list's.
 func sortBy[T any](list []T, sort string, cols map[string]sortCol[T]) error {
@@ -212,10 +239,12 @@ func sortBy[T any](list []T, sort string, cols map[string]sortCol[T]) error {
 	}
 	slices.SortStableFunc(list, func(a, b T) int {
 		if c.empty != nil {
-			if ea, eb := c.empty(a), c.empty(b); ea != eb {
-				if ea {
-					return 1
-				}
+			switch ea, eb := c.empty(a), c.empty(b); {
+			case ea && eb:
+				return 0
+			case ea:
+				return 1
+			case eb:
 				return -1
 			}
 		}

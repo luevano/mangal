@@ -2960,6 +2960,20 @@ export interface components {
              * @description the bytes of its chapter files as recorded (each download's size); absent when unknown
              */
             size?: number;
+            /**
+             * Format: float
+             * @description its highest downloaded chapter number; absent when none
+             */
+            latest?: number;
+            /**
+             * Format: date-time
+             * @description when a chapter of it was last downloaded; absent when unknown
+             */
+            last_download?: string;
+            /** @description when it started publishing (YYYY, YYYY-MM or YYYY-MM-DD), from the metadata its status comes from; absent when unknown */
+            start_date?: string;
+            /** @description when it ended publishing, as start_date; absent when unknown or still publishing */
+            end_date?: string;
             status?: components["schemas"]["PublicationStatus"];
             /** Format: date-time */
             status_updated?: string;
@@ -4828,7 +4842,7 @@ export interface operations {
                 /** @description not the mangas whose sources are all of these providers (an empty one for none), the web tables' column filter */
                 hide_provider?: string[];
                 /** @description the column the list is sorted by (by title by default), a leading - for descending; the ones without one go last */
-                sort?: "title" | "-title" | "chapters" | "-chapters" | "status" | "-status";
+                sort?: "title" | "-title" | "chapters" | "-chapters" | "status" | "-status" | "size" | "-size" | "latest" | "-latest" | "last_download" | "-last_download" | "start_date" | "-start_date" | "end_date" | "-end_date";
                 /** @description only the mangas sharing a metadata id with another */
                 duplicates?: boolean;
                 /** @description only the watched mangas (true) or the others (false) */

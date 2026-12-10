@@ -78,7 +78,8 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 		}
 		if _, seen := anilist[id]; !seen {
 			age := now.Sub(m.StatusUpdated)
-			if m.Status == storage.PublicationUnknown || age > cachedFresh {
+			// no dates yet (they came after the statuses): the cache may have them
+			if m.Status == storage.PublicationUnknown || age > cachedFresh || m.StartDate == "" {
 				cachedIDs = append(cachedIDs, id)
 			}
 			fresh := statusFresh
@@ -116,15 +117,22 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 		}
 	}
 	statuses := map[int64]string{}
+	dates := map[int64][2]string{}
 	for id, meta := range found {
 		if meta == nil {
 			continue
 		}
 		status := storage.PublicationStatus(string(meta.Status()))
+		start, end := meta.StartDate().String(), meta.EndDate().String()
 		for _, i := range anilist[id] {
 			mangas[i].Status, mangas[i].StatusUpdated = status, now
+			mangas[i].StartDate, mangas[i].EndDate = start, end
 			statuses[mangas[i].ID] = status
+			dates[mangas[i].ID] = [2]string{start, end}
 		}
+	}
+	if err := f.Library.SetDates(dates); err != nil {
+		return err
 	}
 	return f.Library.SetStatuses(statuses, now)
 }
