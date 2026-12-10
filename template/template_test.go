@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/config"
 )
 
@@ -89,5 +91,34 @@ func TestNamesAreOneElement(t *testing.T) {
 	}
 	if got := Provider(provider); got != "Prov x" {
 		t.Errorf("got %q", got)
+	}
+}
+
+type testManga struct {
+	info mangadata.MangaInfo
+	meta metadata.Metadata
+}
+
+func (m testManga) String() string                     { return m.info.Title }
+func (m testManga) Info() mangadata.MangaInfo          { return m.info }
+func (m testManga) Metadata() metadata.Metadata        { return m.meta }
+func (m testManga) SetMetadata(meta metadata.Metadata) {}
+
+// the default name template names folders as the one before it ({{ .Metadata.String }})
+func TestDefaultMangaNameIsTheOldOne(t *testing.T) {
+	const old = `{{ .Metadata.String | sanitize }}`
+	provider := libmangal.ProviderInfo{ID: "p", Name: "Prov"}
+	for _, code := range []string{"al", "mal", "mangaplus", "mangadex"} {
+		meta := &mangadata.Metadata{EnglishTitle: "Re/Zero: Arc 1?", AuthorList: []string{"a"},
+			DateStart: metadata.Date{Year: 2014}, PublicationStatus: metadata.StatusFinished,
+			ProviderID: "100310", ProviderIDCode: code}
+		if err := metadata.Validate(meta); err != nil {
+			t.Fatal(err)
+		}
+		m := testManga{info: mangadata.MangaInfo{Title: "x", ID: "1"}, meta: meta}
+		got, want := Manga(provider, m), MangaWith(old)(provider, m)
+		if got != want || !strings.Contains(got, "100310") {
+			t.Errorf("%s: %q, the old default gives %q", code, got, want)
+		}
 	}
 }

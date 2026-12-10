@@ -23,6 +23,9 @@ type mangaTemplateData struct {
 	Provider libmangal.ProviderInfo
 	Manga    mangadata.MangaInfo
 	Metadata metadata.Metadata
+	// Name is metadata.NameOf(Metadata), "Title (Year) [alid-N]", empty without valid
+	// metadata
+	Name string
 }
 
 type volumeTemplateData struct {
@@ -115,14 +118,16 @@ func mangaName(text string, provider libmangal.ProviderInfo, manga mangadata.Man
 	// the name template with valid metadata, the fallback one without
 	key := config.Download.Manga.NameTemplate.Key
 	meta := manga.Metadata()
-	if metadata.Validate(meta) != nil {
-		e := config.Download.Manga.NameTemplateFallback
-		key, text = e.Key, e.Get()
-	}
 	data := mangaTemplateData{
 		Provider: provider,
 		Manga:    manga.Info(),
 		Metadata: meta,
+	}
+	if metadata.Validate(meta) != nil {
+		e := config.Download.Manga.NameTemplateFallback
+		key, text = e.Key, e.Get()
+	} else {
+		data.Name = metadata.NameOf(meta)
 	}
 	return execute(key, text, data, func() string {
 		return defaults().MangaName(provider, manga)
