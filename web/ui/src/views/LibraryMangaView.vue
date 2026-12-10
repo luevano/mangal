@@ -23,7 +23,7 @@ import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import DropMenu from '@/components/DropMenu.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
-import MetaIDs from '@/components/MetaIDs.vue'
+import MetaIDs, { defaultWhy } from '@/components/MetaIDs.vue'
 import ReadNextButton from '@/components/ReadNextButton.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
@@ -67,20 +67,23 @@ const moreActions = computed(
     )
 )
 // the metadata ids, one badge each: the sources' bindings and the manga's own ids (the
-// default ★ is the downloads' metadata), where each comes from in the tooltip
+// default ★ is the downloads' metadata: the current source's, which comes first), where
+// each comes from in the tooltip
 const metaBadges = computed(() => {
-  const out: { source: string; id: string; default: boolean; why: string[] }[] = []
+  const out: { source: string; id: string; default: boolean; primary: boolean; why: string[] }[] = []
+  const first = detail.data.value?.bindings.find((b) => b.default)
   for (const b of detail.data.value?.bindings ?? []) {
     let m = out.find((x) => x.source === b.source && x.id === b.id)
-    if (!m) out.push((m = { source: b.source, id: b.id, default: false, why: [] }))
-    m.default ||= b.default
+    if (!m) out.push((m = { source: b.source, id: b.id, default: false, primary: false, why: [] }))
+    m.default ||= b === first
+    m.primary ||= b === first && !!b.primary
     m.why.push(b.provider ? `bound on ${providerName(b.provider)} ${b.manga_id}` : "this manga's own id")
   }
   for (const x of manga.value?.metadata_ids ?? []) {
-    if (!out.some((m) => m.source === x.source && m.id === x.id)) out.push({ source: x.source, id: x.id, default: false, why: ["this manga's own id"] })
+    if (!out.some((m) => m.source === x.source && m.id === x.id)) out.push({ source: x.source, id: x.id, default: false, primary: false, why: ["this manga's own id"] })
   }
   const own = (m: { source: string; id: string }) => !!manga.value?.metadata_ids.some((i) => i.source === m.source && i.id === m.id)
-  return out.map((m) => ({ ...m, own: own(m), why: [...m.why, ...(m.default ? ["the default: the downloads' metadata"] : [])].join(' · ') }))
+  return out.map((m) => ({ ...m, own: own(m), why: [...m.why, ...(m.default ? [defaultWhy(m.primary)] : [])].join(' · ') }))
 })
 
 const manga = computed(() => detail.data.value?.manga)

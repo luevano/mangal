@@ -11,7 +11,7 @@ import FillDialog from '@/components/FillDialog.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import DropMenu from '@/components/DropMenu.vue'
 import WatchItem from '@/components/WatchItem.vue'
-import MetaIDs from '@/components/MetaIDs.vue'
+import MetaIDs, { defaultWhy } from '@/components/MetaIDs.vue'
 import ReadNextButton from '@/components/ReadNextButton.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
@@ -196,7 +196,7 @@ function read(c: ProviderChapter) {
         <WatchBadge v-if="pm.data.value.watch" :id="pm.data.value.watch" />
         <MetaIDs
           ref="metaIDs"
-          :ids="pm.data.value.bindings.map((b) => ({ source: b.source, id: b.id, default: b.default, why: b.default ? `the default: the downloads' metadata` : undefined }))"
+          :ids="pm.data.value.bindings.map((b) => ({ source: b.source, id: b.id, default: b.default, primary: b.primary, why: b.default ? defaultWhy(!!b.primary) : undefined }))"
           :provider="provider"
           :manga-id="mangaID"
           :title="pm.data.value.manga.title"
