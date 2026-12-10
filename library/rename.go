@@ -65,8 +65,9 @@ type Namer struct {
 	ProviderName func(libmangal.ProviderInfo) string
 	MangaName    func(libmangal.ProviderInfo, mangadata.Manga) string
 
-	// Metadata looks up the metadata of several mangas at once (batched), each by one of
-	// its ids: a result per manga, nil when it has none. Nil looks nothing up.
+	// Metadata looks up the metadata of several mangas at once (batched), each by its first
+	// id that has some (the primary's comes first): a result per manga, nil when it has
+	// none. Nil looks nothing up.
 	Metadata func(ctx context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error)
 
 	// OnProgress, if set, is told where Plan is.
@@ -253,7 +254,7 @@ func (n Namer) linkedIDs(f mangaFolder) ([]metadata.ID, error) {
 	if err != nil {
 		return nil, err
 	}
-	links := map[metadata.IDCode]string{}
+	links := Links{}
 	var disagree []string
 	for _, s := range info.Sources {
 		if !s.Linked() {
@@ -267,7 +268,14 @@ func (n Namer) linkedIDs(f mangaFolder) ([]metadata.ID, error) {
 	if len(disagree) != 0 && n.OnDisagree != nil {
 		n.OnDisagree(f.path, disagree)
 	}
-	return storage.ReplaceIDs(f.info.MetadataIDs, links), nil
+	ids := storage.ReplaceIDs(f.info.MetadataIDs, links)
+	// the primary's id first: the lookup takes the first it finds (Namer.Metadata)
+	if primary := primaryIn(links, info.Primary()); primary != "" {
+		if i := slices.IndexFunc(ids, func(id metadata.ID) bool { return id.Code == primary }); i > 0 {
+			ids = append(append([]metadata.ID{ids[i]}, ids[:i]...), ids[i+1:]...)
+		}
+	}
+	return ids, nil
 }
 
 // otherProviders is a directory name of a loaded provider other than id (its current or an

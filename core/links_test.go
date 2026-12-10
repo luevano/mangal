@@ -251,3 +251,42 @@ func TestDismissPick(t *testing.T) {
 		t.Errorf("links: %+v %v", info, err)
 	}
 }
+
+// a primary other than AniList names the folder and is the binding's default
+func TestLinkPrimary(t *testing.T) {
+	c, root := testLinkCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, filepath.Join("Asura Scans", "Berserk"), "mango-asurascans", "b", "Berserk", 1)
+	c.env.Metadata = func(_ context.Context, ids []metadata.ID) (metadata.Metadata, error) {
+		if len(ids) != 0 && ids[0].Code == metadata.IDCodeKitsu {
+			return &mangadata.Metadata{EnglishTitle: "Berserk Kitsu", AuthorList: []string{"Miura"}, DateStart: metadata.Date{Year: 1989, Month: 1, Day: 1},
+				PublicationStatus: metadata.StatusReleasing, ProviderID: ids[0].Raw, ProviderIDCode: string(metadata.IDCodeKitsu)}, nil
+		}
+		return testMeta("Berserk", "30002", "2"), nil
+	}
+	links := library.Links{metadata.IDCodeAnilist: "30002", metadata.IDCodeKitsu: "7"}
+	p, err := c.Changes.Plan(ctx, LinkReq{Manga: m.ID, Links: links, Rename: true, Primary: metadata.IDCodeKitsu})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Join(p.Lines, "\n")
+	if !strings.Contains(lines, "primary: AniList -> Kitsu") || !strings.HasSuffix(lines, "rename to Berserk Kitsu (1989) [ktid-7]") {
+		t.Fatalf("plan %q %q", p.Lines, p.Detail.(LinkDetail).Plan.RenameNote)
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(filepath.Join(root, "Asura Scans", "Berserk Kitsu (1989) [ktid-7]")) {
+		t.Fatal("not renamed")
+	}
+	if d, _, _ := c.env.Storage.Bindings().Default("mango-asurascans", "b"); d.Source != metadata.IDCodeKitsu || !d.Primary {
+		t.Errorf("default %+v", d)
+	}
+	// the same links again: nothing, the primary stays
+	if p, err := c.Changes.Plan(ctx, LinkReq{Manga: m.ID, Links: links, Primary: metadata.IDCodeKitsu}); err != nil || !p.Nothing {
+		t.Errorf("again: %+v %v", p, err)
+	}
+	if _, err := c.Changes.Plan(ctx, LinkReq{Manga: m.ID, Links: library.Links{}, Primary: metadata.IDCodeMyAnimeList}); err == nil {
+		t.Error("an unlinked primary")
+	}
+}

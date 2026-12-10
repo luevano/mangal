@@ -3255,6 +3255,8 @@ export interface components {
             };
             rename?: boolean;
             watches?: boolean;
+            /** @description make this source (linked, or in links) the primary one, the downloads' metadata and the folder name */
+            primary?: string;
         };
         DismissPickRequest: components["schemas"]["ApplyFields"] & {
             /** Format: int64 */
@@ -3303,6 +3305,8 @@ export interface components {
             manga_id: string;
             source: string;
             id: string;
+            /** @description make it the default over the priority (AniList, Kitsu, MyAnimeList) */
+            primary?: boolean;
         };
         HealthFixRequest: components["schemas"]["ApplyFields"] & {
             /** @description the finding's (or a summary item's) key, e.g. M1/manga/5 */
@@ -3662,7 +3666,10 @@ export interface components {
             manga_id?: string;
             source: string;
             id: string;
+            /** @description the binding the downloads use (the primary one, else the first by priority) */
             default: boolean;
+            /** @description picked as the default over the priority */
+            primary?: boolean;
             /** Format: date-time */
             updated?: string;
         };

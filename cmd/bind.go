@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/luevano/libmangal/metadata"
@@ -23,7 +24,9 @@ func init() {
 	f.StringVar(&bindArgs.Kitsu, "kitsu", "", "Bind the Kitsu manga with this id")
 	f.StringVar(&bindArgs.MyAnimeList, "mal", "", "Bind the MyAnimeList manga with this id")
 	f.StringVar(&bindArgs.MangaUpdates, "mangaupdates", "", "Bind the MangaUpdates manga with this id (or the one in its url)")
-	f.StringVar(&bindArgs.Default, "default", "", "")
+	f.StringVar(&bindArgs.Primary, "primary", "", "Make this bound source the primary one, the default over the order (anilist|kitsu|mal|mangaupdates)")
+	// the old name of --primary
+	f.StringVar(&bindArgs.Primary, "default", "", "")
 	_ = f.MarkHidden("default")
 	f.StringSliceVar(&bindArgs.Remove, "remove", nil, "Remove the binding of these sources (anilist|kitsu|mal|mangaupdates)")
 	f.BoolVarP(&bindArgs.JSON, "json", "j", false, "Print JSON")
@@ -37,7 +40,7 @@ var bindArgs = struct {
 	Selector                    string
 	Anilist, Kitsu, MyAnimeList string
 	MangaUpdates                string
-	Default                     string
+	Primary                     string
 	Remove                      []string
 	JSON                        bool
 }{}
@@ -48,13 +51,15 @@ var bindCmd = &cobra.Command{
 	Long: `Bind a provider's manga (the one the selector picks from a search of the title, or the
 manga with the --id) to metadata sources: the default binding's metadata is what
 its downloads use (ComicInfo.xml, folder names), a tracker's bound id is where the reading
-progress syncs once it's tracked there (mangal library track). The default is the first bound source in the order AniList, Kitsu, MyAnimeList,
-MangaUpdates (no progress there, metadata.mangaupdates.enabled);
+progress syncs once it's tracked there (mangal library track). The default is the primary
+source picked (--primary), else the first bound source in the order AniList, Kitsu,
+MyAnimeList, MangaUpdates (no progress there, metadata.mangaupdates.enabled);
 the others are its backups, used in that order when the default's metadata can't be fetched.
 Without flags it prints the manga's bindings. Watches, the library and the TUI (A on a
 manga) share the bindings.`,
 	Example: `  mangal bind mango-mangapill "One Piece" --anilist 30013 --kitsu 38
   mangal bind mango-mangaplus --id 100171 --remove kitsu
+  mangal bind mango-mangaplus --id 100171 --primary kitsu
   mangal bind ls mango-mangapill`,
 	Args:              cobra.MinimumNArgs(1),
 	ValidArgsFunction: completionFirstProvider,
@@ -85,8 +90,13 @@ manga) share the bindings.`,
 			}
 			sets = append(sets, set{src: src, id: id})
 		}
-		if cmd.Flags().Changed("default") {
-			return errors.New("--default is gone: the default is the first bound source of AniList, Kitsu, MyAnimeList (remove the ones before the one you want with --remove)")
+		var primary metadata.IDCode
+		if bindArgs.Primary != "" {
+			src, err := client.ParseMetadataSource(bindArgs.Primary)
+			if err != nil {
+				return err
+			}
+			primary = src.Code
 		}
 		var remove []metadata.IDCode
 		for _, r := range bindArgs.Remove {
@@ -124,7 +134,7 @@ manga) share the bindings.`,
 		}
 
 		for _, s := range sets {
-			res, err := app.Changes.Apply(ctx, core.BindReq{Provider: provider, MangaID: mangaID, Code: s.src.Code, ID: s.id}, core.ApplyOpts{})
+			res, err := app.Changes.Apply(ctx, core.BindReq{Provider: provider, MangaID: mangaID, Code: s.src.Code, ID: s.id, Primary: s.src.Code == primary}, core.ApplyOpts{})
 			if err != nil {
 				return err
 			}
@@ -150,6 +160,19 @@ manga) share the bindings.`,
 		if err != nil {
 			return err
 		}
+		if primary != "" && !slices.ContainsFunc(sets, func(s set) bool { return s.src.Code == primary }) {
+			i := slices.IndexFunc(list, func(b storage.Binding) bool { return b.Source == primary })
+			if i < 0 {
+				return fmt.Errorf("not bound to %s, bind it with the primary: --%s <id> --primary %s", client.SourceName(primary), bindArgs.Primary, bindArgs.Primary)
+			}
+			if _, err := app.Changes.Apply(ctx, core.BindReq{Provider: provider, MangaID: mangaID, Code: primary, ID: list[i].ID, Primary: true}, core.ApplyOpts{}); err != nil {
+				return err
+			}
+			successf(cmd, "%s is the primary", client.SourceName(primary))
+			if list, err = app.Bindings.List(ctx, provider, mangaID); err != nil {
+				return err
+			}
+		}
 		if bindArgs.JSON {
 			if list == nil {
 				list = []storage.Binding{}
@@ -174,9 +197,12 @@ func formatBindings(bindings []storage.Binding) string {
 	parts := make([]string, len(bindings))
 	for i, b := range bindings {
 		parts[i] = client.SourceName(b.Source) + " " + b.ID
-		if b.Default {
+		switch {
+		case b.Primary:
+			parts[i] += " (primary)"
+		case b.Default:
 			parts[i] += " (default)"
-		} else {
+		default:
 			parts[i] += " (backup)"
 		}
 	}

@@ -41,7 +41,7 @@ func LibraryLinker() (library.Linker, error) {
 		Files:     files,
 		Loaders:   loaders,
 		MangaName: template.Manga,
-		Metadata:  anilist.MetadataByIDs,
+		Metadata:  MetadataByIDs,
 	}, nil
 }
 

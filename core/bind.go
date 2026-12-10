@@ -15,12 +15,14 @@ import (
 
 // BindReq binds a provider's manga to a metadata source's id (checked first). A binding
 // that replaces another is an undoable operation; a new one isn't (nothing is lost). When
-// it's the manga's default binding, its metadata is set on Manga (may be nil).
+// it's the manga's default binding, its metadata is set on Manga (may be nil). Primary makes
+// it the default over the priority (storage.Bindings.SetPrimary).
 type BindReq struct {
 	Provider string          `json:"provider"`
 	MangaID  string          `json:"manga_id"`
 	Code     lmmeta.IDCode   `json:"source"`
 	ID       string          `json:"id"`
+	Primary  bool            `json:"primary,omitempty"`
 	Manga    mangadata.Manga `json:"-"`
 }
 
@@ -44,12 +46,37 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if previous != "" && previous != r.ID {
 		summary += fmt.Sprintf(" (was %s)", previous)
 	}
-	set := func() error { return client.SetBound(bindings, r.Provider, r.MangaID, r.Manga, r.Code, r.ID, meta) }
+	list, err := bindings.Get(r.Provider, r.MangaID)
+	if err != nil {
+		return nil, err
+	}
+	makePrimary := r.Primary && (len(list) == 0 || list[0].Source != r.Code)
+	set := func() error {
+		if err := client.SetBound(bindings, r.Provider, r.MangaID, nil, r.Code, r.ID, meta); err != nil {
+			return err
+		}
+		if makePrimary {
+			if err := bindings.SetPrimary(r.Provider, r.MangaID, r.Code); err != nil {
+				return err
+			}
+		}
+		if d, found, err := bindings.Default(r.Provider, r.MangaID); err == nil && found && d.Source == r.Code && r.Manga != nil {
+			r.Manga.SetMetadata(meta)
+		}
+		return nil
+	}
 	marked, err := c.markedSource(r.Provider, r.MangaID)
 	if err != nil {
 		return nil, err
 	}
 	lines := []string{fmt.Sprintf("%s: %s", summary, meta)}
+	if makePrimary {
+		was := "none"
+		if len(list) != 0 {
+			was = client.SourceName(list[0].Source)
+		}
+		lines = append(lines, fmt.Sprintf("primary: %s -> %s: the next downloads' metadata (ComicInfo.xml, series.json) follow it", was, name))
+	}
 	if marked != nil {
 		lines = append(lines, markerLine(*marked))
 	}
@@ -59,15 +86,15 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		tables: []string{"metadata_bindings"},
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			res.Detail = meta
-			// a new binding loses nothing, unless it rewrites the .libmangal.json
-			journal := previous != "" && previous != r.ID || marked != nil && previous == ""
+			// a new binding loses nothing, unless it rewrites the .libmangal.json or the primary
+			journal := previous != "" && previous != r.ID || marked != nil && previous == "" || makePrimary
 			if previous == r.ID && marked != nil {
 				// the same binding again: only the marker may lack its ids
 				_, changes, err := c.files().SyncMarker(*marked, true)
 				if err != nil {
 					return err
 				}
-				journal = changes
+				journal = changes || makePrimary
 			}
 			if !journal {
 				return set()

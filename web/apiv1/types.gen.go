@@ -634,9 +634,12 @@ type BindRequest struct {
 	Expect *string `json:"expect,omitempty"`
 
 	// Force apply a forceable plan with blocked reasons
-	Force    *bool  `json:"force,omitempty"`
-	Id       string `json:"id"`
-	MangaId  string `json:"manga_id"`
+	Force   *bool  `json:"force,omitempty"`
+	Id      string `json:"id"`
+	MangaId string `json:"manga_id"`
+
+	// Primary make it the default over the priority (AniList, Kitsu, MyAnimeList)
+	Primary  *bool  `json:"primary,omitempty"`
 	Provider string `json:"provider"`
 	Source   string `json:"source"`
 }
@@ -1386,10 +1389,13 @@ type LinkRequest struct {
 	Force *bool `json:"force,omitempty"`
 
 	// Links source code (al, kt, mal, mu) to id, "" removes it
-	Links   map[string]string `json:"links"`
-	Manga   int64             `json:"manga"`
-	Rename  *bool             `json:"rename,omitempty"`
-	Watches *bool             `json:"watches,omitempty"`
+	Links map[string]string `json:"links"`
+	Manga int64             `json:"manga"`
+
+	// Primary make this source (linked, or in links) the primary one, the downloads' metadata and the folder name
+	Primary *string `json:"primary,omitempty"`
+	Rename  *bool   `json:"rename,omitempty"`
+	Watches *bool   `json:"watches,omitempty"`
 }
 
 // ListStatus a list entry's status, the same on every tracker (none when unknown)

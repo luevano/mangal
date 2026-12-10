@@ -104,9 +104,9 @@ func NewWith(m watch.Manager) (Checker, error) {
 		MangaName:    template.Manga,
 		Metadata: func(ctx context.Context, ids [][]metadata.ID, fetch bool) ([]metadata.Metadata, error) {
 			if fetch {
-				return anilist.MetadataByIDsBatch(ctx, ids)
+				return client.MetadataByIDsBatch(ctx, ids)
 			}
-			return anilist.MetadataByIDsCached(ctx, ids)
+			return client.MetadataByIDsCached(ctx, ids)
 		},
 		Parallel:       config.Watch.ParallelProviders.Get(),
 		Root:           path.Downloads(),

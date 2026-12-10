@@ -122,6 +122,37 @@ type LinkInfo struct {
 	Marker *libmangal.MangaDirInfo
 }
 
+// Primary is the source whose metadata names the folder and the downloads: the one picked
+// (storage.Binding.Primary, of its current source's bindings), else the first linked by
+// priority.
+func (i LinkInfo) Primary() metadata.IDCode {
+	return primaryIn(i.Current(), i.picked())
+}
+
+// picked is the source picked as the primary one, "" for none.
+func (i LinkInfo) picked() metadata.IDCode {
+	for _, s := range i.Sources {
+		if len(s.Bindings) != 0 && s.Bindings[0].Primary {
+			return s.Code
+		}
+	}
+	return ""
+}
+
+// primaryIn is picked when links has it, else the first source of links by priority
+// (LinkSources: storage.SortBindings' order); "" for no links.
+func primaryIn(links Links, picked metadata.IDCode) metadata.IDCode {
+	if picked != "" && links[picked] != "" {
+		return picked
+	}
+	for _, code := range LinkSources {
+		if links[code] != "" {
+			return code
+		}
+	}
+	return ""
+}
+
 // Source is the LinkSource of the code.
 func (i LinkInfo) Source(code metadata.IDCode) LinkSource {
 	for _, s := range i.Sources {
@@ -275,8 +306,12 @@ type LinkPlan struct {
 	Watched  []int64
 	Root     string
 
-	// Rename is the folder's rename to the name the template gives with the links, nil if
-	// it keeps its name; RenameNote why it wasn't worked out, if it wasn't.
+	// Primary is the source made the primary one (PlanOptions.Primary), empty when it
+	// doesn't change; WasPrimary the one before.
+	Primary, WasPrimary metadata.IDCode
+
+	// Rename is the folder's rename to the name the template gives with the links (the
+	// primary's metadata), nil if it keeps its name; RenameNote why it wasn't worked out.
 	Rename     *Rename
 	RenameNote string
 	Watches    []LinkWatch
@@ -300,6 +335,8 @@ type LinkOptions struct {
 type PlanOptions struct {
 	// NoImplied skips the implied changes (the rename's metadata lookup, watches, others).
 	NoImplied bool
+	// Primary makes the source (linked, or in the links) the primary one.
+	Primary metadata.IDCode
 }
 
 // PlanLinks plans giving the manga the links (the sources not in it keep theirs).
@@ -351,9 +388,6 @@ func (l Linker) PlanLinks(ctx context.Context, manga storage.Manga, links Links,
 			plan.Marker = &marker
 		}
 	}
-	if opts.NoImplied {
-		return plan, nil
-	}
 	final := info.Current()
 	for code, id := range links {
 		if id == "" {
@@ -361,6 +395,18 @@ func (l Linker) PlanLinks(ctx context.Context, manga storage.Manga, links Links,
 		} else {
 			final[code] = id
 		}
+	}
+	if opts.Primary != "" {
+		if final[opts.Primary] == "" {
+			return plan, fmt.Errorf("links of %q: %s isn't linked, it can't be the primary", manga.Title, sourceName(opts.Primary))
+		}
+		// what it is with the new links
+		if was := primaryIn(final, info.picked()); was != opts.Primary {
+			plan.Primary, plan.WasPrimary = opts.Primary, was
+		}
+	}
+	if opts.NoImplied {
+		return plan, nil
 	}
 	if err := l.planRename(ctx, &plan, final); err != nil {
 		return plan, fmt.Errorf("links of %q: %w", manga.Title, err)
@@ -433,26 +479,28 @@ func (f Files) SyncMarker(m storage.Manga, dryRun bool) (libmangal.MangaDirInfo,
 	return marker, true, nil
 }
 
-// planRename works out the folder name the template gives with the AniList link.
+// planRename works out the folder name the template gives with the primary link's metadata.
 func (l Linker) planRename(ctx context.Context, plan *LinkPlan, final Links) error {
 	m := plan.Manga()
+	picked := cmp.Or(plan.Primary, plan.Info.picked())
+	primary := primaryIn(final, picked)
 	switch {
 	case m.Dir == "":
 		return nil
 	case l.MangaName == nil || l.Metadata == nil:
 		return nil
-	case final[metadata.IDCodeAnilist] == "":
-		plan.RenameNote = "no AniList link, the folder name isn't checked"
+	case primary == "":
+		plan.RenameNote = "no metadata link, the folder name isn't checked"
 		return nil
 	}
-	id, _ := storage.Binding{Source: metadata.IDCodeAnilist, ID: final[metadata.IDCodeAnilist]}.MetadataID()
+	id, _ := storage.Binding{Source: primary, ID: final[primary]}.MetadataID()
 	report(l.OnProgress, Progress{Phase: "looking up metadata"})
 	meta, err := l.Metadata(ctx, []metadata.ID{id})
 	if err != nil {
 		return fmt.Errorf("metadata: %w", err)
 	}
 	if metadata.Validate(meta) != nil {
-		plan.RenameNote = fmt.Sprintf("no AniList metadata for %s, the folder name isn't checked", id.Raw)
+		plan.RenameNote = fmt.Sprintf("no %s metadata for %s, the folder name isn't checked", sourceName(primary), id.Raw)
 		return nil
 	}
 	provider, info := l.folderManga(plan.Info)
@@ -601,6 +649,13 @@ func (p LinkPlan) Lines() []string {
 			lines = append(lines, fmt.Sprintf("  %s: %s -> %s", sourceName(c.Code), old, c.New))
 		}
 	}
+	if p.Primary != "" {
+		was := "the priority's"
+		if p.WasPrimary != "" {
+			was = sourceName(p.WasPrimary)
+		}
+		lines = append(lines, fmt.Sprintf("  primary: %s -> %s: the next downloads' metadata (ComicInfo.xml, series.json) and the folder name follow it", was, sourceName(p.Primary)))
+	}
 	if len(p.Changes) != 0 {
 		var where []string
 		if len(p.Bindings) != 0 {
@@ -706,7 +761,7 @@ func (f Files) ApplyLinksContext(ctx context.Context, plan LinkPlan, opts LinkOp
 			return afero.WriteFile(f.FS, marker, old, f.Modes.File)
 		})
 	}
-	change := storage.LinkChange{Manga: m.ID, Links: map[metadata.IDCode]string{}, Bindings: slices.Clone(plan.Bindings), At: time.Now()}
+	change := storage.LinkChange{Manga: m.ID, Links: map[metadata.IDCode]string{}, Bindings: slices.Clone(plan.Bindings), At: time.Now(), Primary: plan.Primary}
 	maps.Copy(change.Links, plan.Links)
 	if opts.Watches {
 		for _, w := range plan.Watches {

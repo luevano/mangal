@@ -175,7 +175,7 @@ func (a *API) LinkLibraryManga(ctx context.Context, request apiv1.LinkLibraryMan
 	for code, id := range b.Links {
 		links[lmmeta.IDCode(code)] = id
 	}
-	resp, err := changeResponse(a.change(ctx, core.LinkReq{Manga: b.Manga, Links: links, Rename: deref(b.Rename), Watches: deref(b.Watches)},
+	resp, err := changeResponse(a.change(ctx, core.LinkReq{Manga: b.Manga, Links: links, Rename: deref(b.Rename), Watches: deref(b.Watches), Primary: lmmeta.IDCode(deref(b.Primary))},
 		deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
 	if err != nil {
 		return nil, err
@@ -314,7 +314,7 @@ func (a *API) UndoOp(ctx context.Context, request apiv1.UndoOpRequestObject) (ap
 // SetBinding implements apiv1.StrictServerInterface.
 func (a *API) SetBinding(ctx context.Context, request apiv1.SetBindingRequestObject) (apiv1.SetBindingResponseObject, error) {
 	b := deref(request.Body)
-	req := core.BindReq{Provider: b.Provider, MangaID: b.MangaId, Code: lmmeta.IDCode(b.Source), ID: b.Id}
+	req := core.BindReq{Provider: b.Provider, MangaID: b.MangaId, Code: lmmeta.IDCode(b.Source), ID: b.Id, Primary: deref(b.Primary)}
 	resp, err := changeResponse(a.change(ctx, req, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
 	if err != nil {
 		return nil, err

@@ -4810,6 +4810,9 @@ components:
               type: boolean
             watches:
               type: boolean
+            primary:
+              type: string
+              description: make this source (linked, or in links) the primary one, the downloads' metadata and the folder name
     DismissPickRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'
@@ -4931,6 +4934,9 @@ components:
               type: string
             id:
               type: string
+            primary:
+              type: boolean
+              description: make it the default over the priority (AniList, Kitsu, MyAnimeList)
     HealthFixRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'
@@ -5593,6 +5599,10 @@ components:
           type: string
         default:
           type: boolean
+          description: the binding the downloads use (the primary one, else the first by priority)
+        primary:
+          type: boolean
+          description: picked as the default over the priority
         updated:
           type: string
           format: date-time

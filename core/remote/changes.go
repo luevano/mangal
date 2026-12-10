@@ -74,7 +74,7 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 			links[string(code)] = id
 		}
 		resp, err = sent(api.LinkLibraryMangaWithResponse(ctx, &apiv1.LinkLibraryMangaParams{Apply: p},
-			apiv1.LinkRequest{Manga: ch.Manga, Links: links, Rename: opt(ch.Rename), Watches: opt(ch.Watches), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+			apiv1.LinkRequest{Manga: ch.Manga, Links: links, Rename: opt(ch.Rename), Watches: opt(ch.Watches), Primary: opt(string(ch.Primary)), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.MoveReq:
 		if ch.To == nil || ch.Provider.ID == "" {
 			return resp, fmt.Errorf("no manga to move to: %w", core.ErrInvalid)
@@ -136,7 +136,7 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 			apiv1.HistoryClearRequest{Provider: opt(ch.Provider), MangaId: opt(ch.MangaID), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.BindReq:
 		resp, err = sent(api.SetBindingWithResponse(ctx, &apiv1.SetBindingParams{Apply: p},
-			apiv1.BindRequest{Provider: ch.Provider, MangaId: ch.MangaID, Source: string(ch.Code), Id: ch.ID, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+			apiv1.BindRequest{Provider: ch.Provider, MangaId: ch.MangaID, Source: string(ch.Code), Id: ch.ID, Primary: opt(ch.Primary), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.UnbindReq:
 		resp, err = sent(api.RemoveBindingWithResponse(ctx, &apiv1.RemoveBindingParams{Apply: p, Provider: ch.Provider, MangaId: ch.MangaID,
 			Source: string(ch.Code), Expect: f.Expect}))

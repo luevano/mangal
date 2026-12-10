@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/luevano/mangal/v5/storage"
@@ -17,15 +16,12 @@ func TestBindFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() {
-		bindArgs.Anilist, bindArgs.Kitsu, bindArgs.Default, bindArgs.Remove = "", "", "", nil
+		bindArgs.Anilist, bindArgs.Kitsu, bindArgs.Primary, bindArgs.Remove = "", "", "", nil
 		cmd.Flags().Lookup("default").Changed = false
 	}()
-	if bindArgs.Anilist != "30013" || bindArgs.Kitsu != "11" || len(bindArgs.Remove) != 1 {
+	// --default is --primary's old name
+	if bindArgs.Anilist != "30013" || bindArgs.Kitsu != "11" || bindArgs.Primary != "kitsu" || len(bindArgs.Remove) != 1 {
 		t.Errorf("parsed %+v", bindArgs)
-	}
-	// the default isn't settable anymore
-	if err := cmd.RunE(cmd, []string{"mango-mangapill", "mid:2"}); err == nil || !strings.Contains(err.Error(), "--default is gone") {
-		t.Errorf("--default: %v", err)
 	}
 	if c, _, err := rootCmd.Find([]string{"bind", "ls"}); err != nil || c != bindLsCmd {
 		t.Errorf("bind ls: %v", err)

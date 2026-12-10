@@ -74,12 +74,14 @@ func (r MoveReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 
 // LinkReq links a library manga to metadata sources (Links: source code → id, "" removes
 // the link), checking the ids first. Rename and Watches also do what the links imply: the
-// folder name the template gives, the bindings of its watches on other providers.
+// folder name the template gives, the bindings of its watches on other providers. Primary
+// makes a source (linked, or in Links) the one the downloads and the folder name follow.
 type LinkReq struct {
 	Manga   int64         `json:"manga"`
 	Links   library.Links `json:"links"`
 	Rename  bool          `json:"rename,omitempty"`
 	Watches bool          `json:"watches,omitempty"`
+	Primary lmmeta.IDCode `json:"primary,omitempty"`
 }
 
 func (LinkReq) Kind() Kind { return KindLink }
@@ -139,7 +141,7 @@ func (r LinkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	report(ctx, library.Progress{Phase: "planning"})
-	lp, err := linker.PlanLinks(ctx, m, r.Links, library.PlanOptions{})
+	lp, err := linker.PlanLinks(ctx, m, r.Links, library.PlanOptions{Primary: r.Primary})
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +166,7 @@ func (r LinkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 		summary := fmt.Sprintf("link %d %q", m.ID, m.Title)
 		return &prepared{
-			plan:   Plan{Summary: summary, Lines: lines, Nothing: len(lp.Changes) == 0 && !d.Renames && !d.BindsWatches, Detail: d},
+			plan:   Plan{Summary: summary, Lines: lines, Nothing: len(lp.Changes) == 0 && lp.Primary == "" && !d.Renames && !d.BindsWatches, Detail: d},
 			tables: tables,
 			apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 				return c.journaled(ctx, "link", summary, res, func(j library.Journal) error {
@@ -174,7 +176,7 @@ func (r LinkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			},
 			vary: func(ch Change) (*prepared, bool) {
 				v, ok := ch.(LinkReq)
-				if !ok || v.Manga != r.Manga || !maps.Equal(v.Links, r.Links) {
+				if !ok || v.Manga != r.Manga || v.Primary != r.Primary || !maps.Equal(v.Links, r.Links) {
 					return nil, false
 				}
 				return build(v), true

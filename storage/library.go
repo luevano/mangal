@@ -361,6 +361,8 @@ type LinkChange struct {
 	// From and To are the manga's folder renamed, both empty when it isn't.
 	From, To string
 	At       time.Time
+	// Primary makes the Bindings' binding of the source their default (Bindings.SetPrimary).
+	Primary metadata.IDCode
 }
 
 // SetLinks makes the change: the old ids of a changed source stop matching anything.
@@ -405,6 +407,11 @@ ON CONFLICT (provider, manga_id, source) DO UPDATE SET metadata_id = excluded.me
 				}
 				if err != nil {
 					return err
+				}
+			}
+			if c.Primary != "" {
+				if err := setPrimary(tx, b[0], b[1], c.Primary); err != nil {
+					return fmt.Errorf("%s %q: %w", b[0], b[1], err)
 				}
 			}
 		}

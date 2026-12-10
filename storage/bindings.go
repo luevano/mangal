@@ -13,9 +13,10 @@ import (
 
 // Bindings are the metadata matches of provider mangas (provider + manga id, the key of
 // watches and library sources), in the data database: any number of metadata sources
-// with an id each. The default (the metadata of the downloads) is the first bound source
-// by priority (AniList, Kitsu, MyAnimeList, the rest), the others its backups; every one
-// is used to sync the reading progress.
+// with an id each. The default (the metadata of the downloads and the folder name) is the
+// primary one when one was picked, else the first bound source by priority (AniList,
+// Kitsu, MyAnimeList, the rest); the others are its backups. Every one is used to sync the
+// reading progress.
 type Bindings struct {
 	DB *DB
 }
@@ -28,8 +29,10 @@ type Binding struct {
 	Source metadata.IDCode `json:"source"`
 	// ID is the metadata id, as text (AniList, Kitsu and MyAnimeList ids are integers).
 	ID string `json:"id"`
-	// Default is the manga's first binding by priority (worked out, not stored).
-	Default bool      `json:"default"`
+	// Default is the manga's first binding: the primary one, else by priority (worked out).
+	Default bool `json:"default"`
+	// Primary is a binding picked to be the default over the priority (stored only then).
+	Primary bool      `json:"primary,omitempty"`
 	Updated time.Time `json:"updated,omitzero"`
 }
 
@@ -72,11 +75,16 @@ func sourceRank(code metadata.IDCode) int {
 	return len(sourceOrder)
 }
 
-// SortBindings sorts a manga's bindings by priority (AniList, Kitsu, MyAnimeList, the rest by
-// code) and makes the first one the default.
+// SortBindings sorts a manga's bindings by priority (the primary one, then AniList, Kitsu,
+// MyAnimeList, the rest by code) and makes the first one the default.
 func SortBindings(bindings []Binding) {
 	slices.SortStableFunc(bindings, func(a, b Binding) int {
 		switch {
+		case a.Primary != b.Primary:
+			if a.Primary {
+				return -1
+			}
+			return 1
 		case sourceRank(a.Source) != sourceRank(b.Source):
 			return sourceRank(a.Source) - sourceRank(b.Source)
 		case a.Source < b.Source:
@@ -110,15 +118,19 @@ ALTER TABLE watches DROP COLUMN anilist_id`
 const bindingsNoDefault = `DROP INDEX metadata_bindings_default;
 ALTER TABLE metadata_bindings DROP COLUMN is_default`
 
+// a later migration: the picked default (Binding.Primary), at most one per manga.
+const bindingsPrimary = `ALTER TABLE metadata_bindings ADD COLUMN is_primary INTEGER NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX metadata_bindings_primary ON metadata_bindings (provider, manga_id) WHERE is_primary`
+
 func scanBinding(rows *sql.Rows) (Binding, error) {
 	var b Binding
 	var updated int64
-	err := rows.Scan(&b.Provider, &b.MangaID, &b.Source, &b.ID, &updated)
+	err := rows.Scan(&b.Provider, &b.MangaID, &b.Source, &b.ID, &updated, &b.Primary)
 	b.Updated = fromUnix(updated)
 	return b, err
 }
 
-const bindingColumns = `provider, manga_id, source, metadata_id, updated`
+const bindingColumns = `provider, manga_id, source, metadata_id, updated, is_primary`
 
 // List lists the bindings of a provider and manga, empty for any, by provider and manga
 // (each manga's sorted with SortBindings).
@@ -186,6 +198,47 @@ WHERE metadata_id != excluded.metadata_id`,
 	return nil
 }
 
+// SetPrimary makes the manga's binding of source its default over the priority; stored only
+// when the priority wouldn't pick it anyway (nothing then: the stored one goes). Not bound to
+// source is an error.
+func (s Bindings) SetPrimary(provider, mangaID string, source metadata.IDCode) error {
+	if err := s.DB.InTx(func(tx *sql.Tx) error { return setPrimary(tx, provider, mangaID, source) }); err != nil {
+		return fmt.Errorf("make %s primary for %s %q: %w", source, provider, mangaID, err)
+	}
+	return nil
+}
+
+func setPrimary(tx *sql.Tx, provider, mangaID string, source metadata.IDCode) error {
+	rows, err := tx.Query(`SELECT source FROM metadata_bindings WHERE provider = ? AND manga_id = ?`, provider, mangaID)
+	if err != nil {
+		return err
+	}
+	var bound []Binding
+	for rows.Next() {
+		var b Binding
+		if err := rows.Scan(&b.Source); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		bound = append(bound, b)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(bound, func(b Binding) bool { return b.Source == source }) {
+		return fmt.Errorf("not bound to %s", source)
+	}
+	SortBindings(bound)
+	if _, err := tx.Exec(`UPDATE metadata_bindings SET is_primary = 0 WHERE provider = ? AND manga_id = ? AND is_primary`, provider, mangaID); err != nil {
+		return err
+	}
+	if bound[0].Source == source {
+		return nil
+	}
+	_, err = tx.Exec(`UPDATE metadata_bindings SET is_primary = 1 WHERE provider = ? AND manga_id = ? AND source = ?`, provider, mangaID, source)
+	return err
+}
+
 // Remove unbinds the manga from source, false if it wasn't bound.
 func (s Bindings) Remove(provider, mangaID string, source metadata.IDCode) (bool, error) {
 	res, err := s.DB.Exec(`DELETE FROM metadata_bindings WHERE provider = ? AND manga_id = ? AND source = ?`, provider, mangaID, source)
@@ -200,7 +253,7 @@ func (s Bindings) Remove(provider, mangaID string, source metadata.IDCode) (bool
 // then its own metadata ids that none of them has, as non-default bindings without a
 // provider. Its own ids win (TrackerID); a source joining fills the ones it lacks.
 func (s Bindings) OfLibraryManga(id int64) ([]Binding, error) {
-	bindings, err := queryAll(s.DB, scanBinding, `SELECT b.provider, b.manga_id, b.source, b.metadata_id, b.updated
+	bindings, err := queryAll(s.DB, scanBinding, `SELECT b.provider, b.manga_id, b.source, b.metadata_id, b.updated, b.is_primary
 FROM metadata_bindings b JOIN library_sources s ON s.provider = b.provider AND s.manga_id = b.manga_id
 WHERE s.manga = ? ORDER BY `+currentFirst+`, b.manga_id`, id)
 	if err != nil {
@@ -235,6 +288,11 @@ WHERE s.manga = ? ORDER BY `+currentFirst+`, b.manga_id`, id)
 func migrateBindings(tx *sql.Tx, oldID, newID string) error {
 	if _, err := tx.Exec(`DELETE FROM metadata_bindings WHERE provider = ?1 AND EXISTS (SELECT 1 FROM metadata_bindings n
 	WHERE n.provider = ?2 AND n.manga_id = metadata_bindings.manga_id AND n.source = metadata_bindings.source)`, oldID, newID); err != nil {
+		return err
+	}
+	// the new id's primary wins (one per manga)
+	if _, err := tx.Exec(`UPDATE metadata_bindings SET is_primary = 0 WHERE provider = ?1 AND is_primary AND EXISTS (SELECT 1 FROM metadata_bindings n
+	WHERE n.provider = ?2 AND n.manga_id = metadata_bindings.manga_id AND n.is_primary)`, oldID, newID); err != nil {
 		return err
 	}
 	_, err := tx.Exec(`UPDATE metadata_bindings SET provider = ? WHERE provider = ?`, newID, oldID)

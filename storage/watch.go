@@ -434,6 +434,11 @@ func relinkWatch(tx *sql.Tx, id int64, provider, mangaID, title string, libraryM
 	(SELECT source FROM metadata_bindings WHERE provider = ?1 AND manga_id = ?2)`, oldProvider, oldManga, provider, mangaID); err != nil {
 		return err
 	}
+	// the moved primary wins (one per manga)
+	if _, err := tx.Exec(`UPDATE metadata_bindings SET is_primary = 0 WHERE provider = ?3 AND manga_id = ?4 AND EXISTS
+	(SELECT 1 FROM metadata_bindings WHERE provider = ?1 AND manga_id = ?2 AND is_primary)`, oldProvider, oldManga, provider, mangaID); err != nil {
+		return err
+	}
 	_, err := tx.Exec(`UPDATE metadata_bindings SET provider = ?3, manga_id = ?4 WHERE provider = ?1 AND manga_id = ?2`,
 		oldProvider, oldManga, provider, mangaID)
 	return err

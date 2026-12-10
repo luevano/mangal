@@ -204,3 +204,44 @@ func TestBindingsSameAgain(t *testing.T) {
 		t.Errorf("new id: %+v", got)
 	}
 }
+
+func TestBindingsPrimary(t *testing.T) {
+	bindings := Bindings{DB: openData(t)}
+	const p, m = "mango-mangapill", "2"
+	for _, b := range []Binding{{Source: metadata.IDCodeAnilist, ID: "1"}, {Source: metadata.IDCodeKitsu, ID: "2"}, {Source: metadata.IDCodeMyAnimeList, ID: "3"}} {
+		b.Provider, b.MangaID = p, m
+		if err := bindings.Set(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := bindings.SetPrimary(p, m, metadata.IDCodeMangaUpdates); err == nil {
+		t.Error("primary of an unbound source")
+	}
+	if err := bindings.SetPrimary(p, m, metadata.IDCodeMyAnimeList); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := bindings.Get(p, m)
+	if got[0].Source != metadata.IDCodeMyAnimeList || !got[0].Default || !got[0].Primary || got[1].Source != metadata.IDCodeAnilist || got[1].Primary {
+		t.Fatalf("%+v", got)
+	}
+	// rebinding keeps it
+	if err := bindings.Set(Binding{Provider: p, MangaID: m, Source: metadata.IDCodeMyAnimeList, ID: "4"}); err != nil {
+		t.Fatal(err)
+	}
+	if d, _, _ := bindings.Default(p, m); d.Source != metadata.IDCodeMyAnimeList || d.ID != "4" {
+		t.Errorf("after rebinding: %+v", d)
+	}
+	// the priority's own pick isn't stored
+	if err := bindings.SetPrimary(p, m, metadata.IDCodeAnilist); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := bindings.Get(p, m); got[0].Source != metadata.IDCodeAnilist || got[0].Primary {
+		t.Errorf("back to the priority: %+v", got)
+	}
+	// removing the primary falls back to the priority
+	_ = bindings.SetPrimary(p, m, metadata.IDCodeKitsu)
+	_, _ = bindings.Remove(p, m, metadata.IDCodeKitsu)
+	if d, _, _ := bindings.Default(p, m); d.Source != metadata.IDCodeAnilist {
+		t.Errorf("after removing the primary: %+v", d)
+	}
+}

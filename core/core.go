@@ -18,7 +18,6 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
-	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/health"
@@ -33,8 +32,8 @@ import (
 	"github.com/spf13/afero"
 )
 
-// MetadataFunc gets the AniList metadata of groups of ids (anilist.MetadataByIDs and its
-// Batch, Cached and Fresh variants).
+// MetadataFunc gets the metadata of groups of ids, each by its first id with some
+// (client.MetadataByIDs and its Batch, Cached and Fresh variants).
 type MetadataFunc func(context.Context, [][]lmmeta.ID) ([]lmmeta.Metadata, error)
 
 // Env is what the services work on. The zero fields are mangal's own: its databases, the
@@ -140,16 +139,16 @@ func (e Env) withDefaults() (Env, error) {
 		e.ChapterName = template.Chapter
 	}
 	if e.Metadata == nil {
-		e.Metadata = anilist.MetadataByIDs
+		e.Metadata = client.MetadataByIDs
 	}
 	if e.MetadataBatch == nil {
-		e.MetadataBatch = anilist.MetadataByIDsBatch
+		e.MetadataBatch = client.MetadataByIDsBatch
 	}
 	if e.MetadataCached == nil {
-		e.MetadataCached = anilist.MetadataByIDsCached
+		e.MetadataCached = client.MetadataByIDsCached
 	}
 	if e.MetadataFresh == nil {
-		e.MetadataFresh = anilist.MetadataByIDsFresh
+		e.MetadataFresh = client.MetadataByIDsFresh
 	}
 	if e.CheckLink == nil {
 		e.CheckLink = client.LinkMetadata
