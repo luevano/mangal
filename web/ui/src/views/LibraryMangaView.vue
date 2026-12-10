@@ -82,6 +82,11 @@ const metaBadges = computed(() => {
   for (const x of manga.value?.metadata_ids ?? []) {
     if (!out.some((m) => m.source === x.source && m.id === x.id)) out.push({ source: x.source, id: x.id, default: false, primary: false, why: ["this manga's own id"] })
   }
+  // no source binds one (a folder of its own): the first of the server's order is the default
+  if (!out.some((m) => m.default)) {
+    const d = ['al', 'kt', 'mal'].map((src) => out.find((m) => m.source === src)).find(Boolean) ?? out[0]
+    if (d) d.default = true
+  }
   const own = (m: { source: string; id: string }) => !!manga.value?.metadata_ids.some((i) => i.source === m.source && i.id === m.id)
   return out.map((m) => ({ ...m, own: own(m), why: [...m.why, ...(m.default ? [defaultWhy(m.primary)] : [])].join(' · ') }))
 })

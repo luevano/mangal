@@ -164,7 +164,7 @@ async function save(e: ConfigEntry, value: unknown) {
     )
   else toasts.push('success', `${e.key} saved`)
   await Promise.all([load(), history.load(), st.refresh()])
-  // the folders follow a new name template: what it renames (Library's Folder names too)
+  // the folders follow a new name template: what it renames (the Library's Rename too)
   if (e.key.startsWith('download.manga.name_template') && st.allows('POST /v1/library/rename')) renameAll()
 }
 

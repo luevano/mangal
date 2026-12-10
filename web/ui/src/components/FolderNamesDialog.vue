@@ -69,7 +69,7 @@ async function apply() {
 </script>
 
 <template>
-  <ModalShell title="Folder names" :open="open" size="xl" data-test="folder-names" @close="emit('close')">
+  <ModalShell title="Rename folders and chapters" :open="open" size="xl" data-test="folder-names" @close="emit('close')">
     <label class="form-label small text-secondary" for="fn-template">
       The manga folders' name template (<code>{{ KEY }}</code>), with the primary metadata; folders without metadata keep the fallback one
       <SettingLink setting="download.manga.name_template_fallback" icon="bi-gear" />

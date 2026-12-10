@@ -56,8 +56,13 @@ const only = ref<string>()
 const rename = ref(true)
 const watches = ref(true)
 const primary = ref(false)
+// the page knows which one's the primary (the library list doesn't: no primary there)
+const knowsPrimary = computed(() => props.ids.some((i) => i.default !== undefined))
+// binding (replacing) the source that's already the primary: it stays it
+const isPrimary = computed(() => !!only.value && props.ids.some((i) => i.default && i.source === only.value))
 function bind(source?: string) {
   only.value = source
+  primary.value = isPrimary.value
   open.value = true
 }
 defineExpose({ bind })
@@ -111,9 +116,10 @@ function makePrimary(m: MetaID) {
   <span class="d-inline-flex flex-wrap gap-1">
     <MetaIDBadge v-for="m in ids" :key="m.source + m.id" :source="m.source" :id="m.id" :star="m.default && ids.length > 1" :note="m.why" data-test="meta-badge">
       <button v-if="canBind" class="opens dropdown-item" @click="bind(m.source)"><i class="bi bi-arrow-repeat me-2" />Replace</button>
-      <button v-if="canBind && !m.default && ids.length > 1" class="dropdown-item" data-test="make-primary" @click="makePrimary(m)">
+      <button v-if="canBind && knowsPrimary && !m.default" class="dropdown-item" data-test="make-primary" @click="makePrimary(m)">
         <i class="bi bi-star me-2" />Make primary
       </button>
+      <span v-else-if="canBind && knowsPrimary" class="dropdown-item disabled" :title="m.why" data-test="is-primary"><i class="bi bi-star-fill me-2" />The primary</span>
       <button v-if="canUnbind && m.own !== false" class="dropdown-item text-danger" @click="unbind(m)"><i class="bi bi-x-lg me-2" />Unbind</button>
     </MetaIDBadge>
     <button v-for="s in missing" :key="s.code" type="button" class="badge text-bg-secondary border-0 opacity-50" :title="`No ${s.name} id yet: bind one`" :data-test="`meta-unbound-${s.code}`" @click="bind(s.code)">
@@ -121,8 +127,11 @@ function makePrimary(m: MetaID) {
     </button>
     <MetadataPicker :open="open" :title="`Bind ${title ?? ''}`" :query="title" :sources="only ? [only] : undefined" :bound="ids" :folder="tags" @close="open = false" @pick="picked">
       <template #options>
-        <div class="form-check form-check-inline" title="The primary's metadata is the downloads' (ComicInfo.xml, series.json) and the folder name's; else the first of AniList, Kitsu, MyAnimeList">
-          <input :id="`lp${library ?? mangaId}`" v-model="primary" class="form-check-input" type="checkbox" data-test="bind-primary" /><label class="form-check-label" :for="`lp${library ?? mangaId}`">make it the primary</label>
+        <div
+          class="form-check form-check-inline"
+          :title="isPrimary ? 'It\'s the primary already: it stays it' : 'The primary\'s metadata is the downloads\' (ComicInfo.xml, series.json) and the folder name\'s; else the first of AniList, Kitsu, MyAnimeList'"
+        >
+          <input :id="`lp${library ?? mangaId}`" v-model="primary" class="form-check-input" type="checkbox" :disabled="isPrimary" data-test="bind-primary" /><label class="form-check-label" :for="`lp${library ?? mangaId}`">make it the primary</label>
         </div>
         <template v-if="library">
           <div class="form-check form-check-inline" title="The folder's name follows the primary's metadata: renamed when it changes, the plan shows the new name">

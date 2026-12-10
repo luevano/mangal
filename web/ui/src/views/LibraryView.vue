@@ -13,7 +13,6 @@ import { usePinned } from '@/composables/usePinned'
 import FolderNamesDialog from '@/components/FolderNamesDialog.vue'
 import ColumnsMenu from '@/components/ColumnsMenu.vue'
 import { useColumns } from '@/composables/useColumns'
-import { renameAll } from '@/composables/renames'
 import { RouterLink, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
@@ -116,8 +115,8 @@ const bar = computed(() =>
       { key: 'scan', label: 'Scan', kind: 'change', run: scan, disabled: action.busy.value, op: 'POST /v1/library/scan' },
       { key: 'mark', label: 'Write markers', kind: 'change', opens: true, op: 'POST /v1/library/mark', run: () => planAll('Write the markers of the folders without one', 'Write', '/library/mark') },
       { key: 'backups', label: 'Backups', kind: 'change', opens: true, op: 'POST /v1/library/backups', run: () => planAll('Fill the backup links', 'Fill', '/library/backups') },
-      { key: 'folder-names-open', label: 'Folder names', kind: 'admin', opens: true, ok: canFolderNames.value, run: () => (folderNames.value = true) },
-      { key: 'rename', label: 'Rename folders and chapters', kind: 'admin', opens: true, op: 'POST /v1/library/rename', run: renameAll },
+      // the name template, its preview, the rename (folders and chapters)
+      { key: 'folder-names-open', label: 'Rename', kind: 'admin', opens: true, ok: canFolderNames.value, run: () => (folderNames.value = true) },
       { key: 'migrate', label: 'Migrate old ids', kind: 'admin', opens: true, op: 'POST /v1/library/migrate', run: () => planAll('Migrate old provider ids and folder tags', 'Migrate', '/library/migrate') }
     ] as (BarItem & { op?: Operation; ok?: boolean })[]
   ).filter((it) => (it.op ? st.allows(it.op) : it.ok))
@@ -134,7 +133,7 @@ const columns = useColumns('library', [
   { id: 'status', label: 'Status', class: 'd-none d-md-table-cell col-fit' },
   { id: 'start_date', label: 'Start', class: 'col-fit', optional: true },
   { id: 'end_date', label: 'End', class: 'col-fit', optional: true },
-  { id: 'sources', label: 'Providers', class: 'd-none d-lg-table-cell col-sources' },
+  { id: 'sources', label: 'Providers', class: 'd-none d-lg-table-cell col-fit' },
   { id: 'ids', label: 'Metadata', class: 'd-none d-lg-table-cell' },
   // the server's own paths: only for who has them (manage)
   { id: 'path', label: 'Path', class: 'small text-secondary text-break', optional: true, perm: 'GET /v1/library/duplicates' }
@@ -163,7 +162,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
     </FilterBox>
     <span class="small text-secondary text-nowrap"><template v-if="data">{{ data.total }} manga</template></span>
     <!-- the actions on the right, folding into one menu as the page narrows -->
-    <FoldBar :items="bar" all-label="Library tools" data-test="library-bar" />
+    <FoldBar :items="bar" data-test="library-bar" />
     <FolderNamesDialog :open="folderNames" @close="folderNames = false" />
   </div>
 

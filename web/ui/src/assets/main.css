@@ -435,9 +435,15 @@ th.col-sized {
   width: 1%;
   white-space: nowrap;
 }
-/* two providers side by side */
-.col-sources {
-  min-width: 15rem;
+.btn-outline-accent {
+  --bs-btn-color: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-hover-color: var(--bs-dark);
+  --bs-btn-hover-bg: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-active-color: var(--bs-dark);
+  --bs-btn-active-bg: var(--accent);
+  --bs-btn-active-border-color: var(--accent);
 }
 .text-admin {
   color: var(--admin) !important;
