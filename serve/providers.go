@@ -184,6 +184,9 @@ func toAPIProvider(info libmangal.ProviderInfo) apiv1.Provider {
 	if info.Icon != "" {
 		out.Icon = &info.Icon
 	}
+	if info.Traits.Hidden {
+		out.Hidden = &info.Traits.Hidden
+	}
 	if len(info.Mirrors) != 0 {
 		out.Mirrors = &info.Mirrors
 	}

@@ -3853,6 +3853,9 @@ components:
         disabled:
           type: boolean
           description: in providers.disabled, not offered for searching or browsing (setProviderDisabled)
+        hidden:
+          type: boolean
+          description: not offered for new use (searching, browsing, pickers) by the provider itself; its existing downloads, watches and links still load it
     DisabledRequest:
       type: object
       required: [disabled]

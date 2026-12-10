@@ -2753,6 +2753,8 @@ export interface components {
             preferred?: string;
             /** @description in providers.disabled, not offered for searching or browsing (setProviderDisabled) */
             disabled: boolean;
+            /** @description not offered for new use (searching, browsing, pickers) by the provider itself; its existing downloads, watches and links still load it */
+            hidden?: boolean;
         };
         DisabledRequest: {
             /** @description true disables the provider, false enables it */

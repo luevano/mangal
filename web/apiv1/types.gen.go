@@ -1854,6 +1854,9 @@ type Provider struct {
 	// Disabled in providers.disabled, not offered for searching or browsing (setProviderDisabled)
 	Disabled bool `json:"disabled"`
 
+	// Hidden not offered for new use (searching, browsing, pickers) by the provider itself; its existing downloads, watches and links still load it
+	Hidden *bool `json:"hidden,omitempty"`
+
 	// Icon the url of the site's icon, none for the website's /favicon.ico (getProviderIcon serves it)
 	Icon *string `json:"icon,omitempty"`
 	Id   string  `json:"id"`

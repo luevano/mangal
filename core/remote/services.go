@@ -200,7 +200,8 @@ type remoteProviders struct{ c *Client }
 
 func providerOf(p apiv1.Provider) libmangal.ProviderInfo {
 	return libmangal.ProviderInfo{ID: p.Id, Name: p.Name, Version: p.Version, Description: deref(p.Description),
-		Website: deref(p.Website), Icon: deref(p.Icon), Mirrors: deref(p.Mirrors)}
+		Website: deref(p.Website), Icon: deref(p.Icon), Mirrors: deref(p.Mirrors),
+		Traits: libmangal.ProviderTraits{Hidden: deref(p.Hidden)}}
 }
 
 func (p remoteProviders) List(ctx context.Context) ([]libmangal.ProviderInfo, error) {
@@ -214,7 +215,7 @@ func (p remoteProviders) List(ctx context.Context) ([]libmangal.ProviderInfo, er
 	}
 	var out []libmangal.ProviderInfo
 	for _, info := range list {
-		if !info.Disabled {
+		if !info.Disabled && !deref(info.Hidden) {
 			out = append(out, providerOf(info))
 		}
 	}
