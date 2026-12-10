@@ -177,3 +177,28 @@ func TestRenameSelection(t *testing.T) {
 		t.Errorf("none selected: %+v %v", none, err)
 	}
 }
+
+// a template preview shows its names and can't be applied
+func TestRenameTemplatePreview(t *testing.T) {
+	c, root := testLinkCore(t)
+	ctx := context.Background()
+	env := c.env
+	env.ProviderDirs = func() bool { return false }
+	c, _ = New(ctx, env)
+	addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	markFolder(t, filepath.Join(root, "Berserk"), "p", "b", "Berserk", "30002")
+
+	p, err := c.Changes.Plan(ctx, RenameReq{MangaTemplate: "{{ .Metadata.Title }} by {{ index .Metadata.Authors 0 }}"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(p.Lines, "\n"), "Berserk by Miura") || len(p.Blocked) == 0 {
+		t.Fatalf("plan %q %q", p.Lines, p.Blocked)
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{Force: true}); err == nil {
+		t.Error("a preview applied")
+	}
+	if _, err := c.Changes.Plan(ctx, RenameReq{MangaTemplate: "{{ .Nope"}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("a broken template: %v", err)
+	}
+}

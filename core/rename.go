@@ -8,6 +8,7 @@ import (
 
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/template"
 )
 
 // RenameReq renames manga (and provider) folders to the current name templates
@@ -15,8 +16,10 @@ import (
 // chapter files too, Fallback the folders whose metadata isn't found. Paths keep only the
 // renames of these folders and provider directories (a health finding's), Only (when
 // not nil) only the renames from these paths (the selected ones). Cached only uses the
-// cached metadata: folders without it aren't renamed.
+// cached metadata: folders without it aren't renamed. MangaTemplate previews the folder
+// names of a manga name template not saved yet: such a plan can't be applied.
 type RenameReq struct {
+	MangaTemplate string `json:"manga_template,omitempty"`
 	Refresh  bool     `json:"refresh,omitempty"`
 	Chapters bool     `json:"chapters,omitempty"`
 	Fallback bool     `json:"fallback,omitempty"`
@@ -46,11 +49,18 @@ func (r RenameReq) planRenames(ctx context.Context, c *Core) (client.RenamePlan,
 	if err != nil {
 		return plan, err
 	}
+	mangaName := c.env.MangaName
+	if r.MangaTemplate != "" {
+		if err := template.Check(r.MangaTemplate); err != nil {
+			return plan, invalid("manga name template: %s", err)
+		}
+		mangaName = template.MangaWith(r.MangaTemplate)
+	}
 	namer := library.Namer{
 		FS:           c.env.FS,
 		Loaders:      loaders,
 		ProviderName: c.env.ProviderName,
-		MangaName:    c.env.MangaName,
+		MangaName:    mangaName,
 		ChapterName:  c.env.ChapterName,
 		Metadata:     c.env.MetadataBatch,
 		Library:      files.Library,
@@ -139,12 +149,16 @@ func (r RenameReq) prepare(c *Core, all client.RenamePlan) *prepared {
 	}
 	folders, chapterFiles := client.RenameCounts(renames)
 	summary := client.RenameSummary(folders, chapterFiles)
+	var blocked []string
+	if r.MangaTemplate != "" {
+		blocked = append(blocked, "a preview of a name template: save it, then rename")
+	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Warnings: warnings, Nothing: folders == 0 && chapterFiles == 0, Detail: rp},
+		plan:   Plan{Summary: summary, Lines: lines, Warnings: warnings, Blocked: blocked, Nothing: folders == 0 && chapterFiles == 0, Detail: rp},
 		tables: libraryTables,
 		vary: func(ch Change) (*prepared, bool) {
 			v, ok := ch.(RenameReq)
-			if !ok || v.Refresh != r.Refresh || v.Chapters != r.Chapters || v.Fallback != r.Fallback || v.Cached != r.Cached || !slices.Equal(v.Paths, r.Paths) {
+			if !ok || v.MangaTemplate != r.MangaTemplate || v.Refresh != r.Refresh || v.Chapters != r.Chapters || v.Fallback != r.Fallback || v.Cached != r.Cached || !slices.Equal(v.Paths, r.Paths) {
 				return nil, false
 			}
 			return v.prepare(c, all), true

@@ -1987,10 +1987,13 @@ type RenameRequest struct {
 	Fallback *bool   `json:"fallback,omitempty"`
 
 	// Force apply a forceable plan with blocked reasons
-	Force   *bool     `json:"force,omitempty"`
-	Only    *[]string `json:"only,omitempty"`
-	Paths   *[]string `json:"paths,omitempty"`
-	Refresh *bool     `json:"refresh,omitempty"`
+	Force *bool `json:"force,omitempty"`
+
+	// MangaTemplate preview the folder names of this manga name template (not saved); the plan can't be applied
+	MangaTemplate *string   `json:"manga_template,omitempty"`
+	Only          *[]string `json:"only,omitempty"`
+	Paths         *[]string `json:"paths,omitempty"`
+	Refresh       *bool     `json:"refresh,omitempty"`
 }
 
 // RetitleRequest defines model for RetitleRequest.

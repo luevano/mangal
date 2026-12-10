@@ -3280,6 +3280,8 @@ export interface components {
             mangas?: number[];
         };
         RenameRequest: components["schemas"]["ApplyFields"] & {
+            /** @description preview the folder names of this manga name template (not saved); the plan can't be applied */
+            manga_template?: string;
             refresh?: boolean;
             chapters?: boolean;
             fallback?: boolean;

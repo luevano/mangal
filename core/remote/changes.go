@@ -98,7 +98,7 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 			apiv1.MarkRequest{Mangas: optList(ch.Mangas), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.RenameReq:
 		resp, err = sent(api.RenameLibraryWithResponse(ctx, &apiv1.RenameLibraryParams{Apply: p},
-			apiv1.RenameRequest{Refresh: opt(ch.Refresh), Chapters: opt(ch.Chapters), Fallback: opt(ch.Fallback), Cached: opt(ch.Cached),
+			apiv1.RenameRequest{MangaTemplate: opt(ch.MangaTemplate), Refresh: opt(ch.Refresh), Chapters: opt(ch.Chapters), Fallback: opt(ch.Fallback), Cached: opt(ch.Cached),
 				Paths: optList(ch.Paths), Only: optList(ch.Only), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.ForgetReq:
 		resp, err = sent(api.ForgetLibraryMangasWithResponse(ctx, &apiv1.ForgetLibraryMangasParams{Apply: p},

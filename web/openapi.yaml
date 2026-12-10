@@ -4872,6 +4872,9 @@ components:
         - $ref: '#/components/schemas/ApplyFields'
         - type: object
           properties:
+            manga_template:
+              type: string
+              description: preview the folder names of this manga name template (not saved); the plan can't be applied
             refresh:
               type: boolean
             chapters:

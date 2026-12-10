@@ -100,18 +100,31 @@ func Provider(provider libmangal.ProviderInfo) string {
 }
 
 func Manga(provider libmangal.ProviderInfo, manga mangadata.Manga) string {
-	// Prioritize the NameTemplate (includes AnilistManga data)
-	e := config.Download.Manga.NameTemplateFallback
+	return mangaName(config.Download.Manga.NameTemplate.Get(), provider, manga)
+}
+
+// MangaWith is Manga with text as the name template (a preview of one not saved yet); the
+// fallback template stays the saved one.
+func MangaWith(text string) func(libmangal.ProviderInfo, mangadata.Manga) string {
+	return func(provider libmangal.ProviderInfo, manga mangadata.Manga) string {
+		return mangaName(text, provider, manga)
+	}
+}
+
+func mangaName(text string, provider libmangal.ProviderInfo, manga mangadata.Manga) string {
+	// the name template with valid metadata, the fallback one without
+	key := config.Download.Manga.NameTemplate.Key
 	meta := manga.Metadata()
-	if metadata.Validate(meta) == nil {
-		e = config.Download.Manga.NameTemplate
+	if metadata.Validate(meta) != nil {
+		e := config.Download.Manga.NameTemplateFallback
+		key, text = e.Key, e.Get()
 	}
 	data := mangaTemplateData{
 		Provider: provider,
 		Manga:    manga.Info(),
 		Metadata: meta,
 	}
-	return execute(e.Key, e.Get(), data, func() string {
+	return execute(key, text, data, func() string {
 		return defaults().MangaName(provider, manga)
 	})
 }

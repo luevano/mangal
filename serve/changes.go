@@ -229,7 +229,7 @@ func (a *API) MarkLibraryMangas(ctx context.Context, request apiv1.MarkLibraryMa
 // RenameLibrary implements apiv1.StrictServerInterface.
 func (a *API) RenameLibrary(ctx context.Context, request apiv1.RenameLibraryRequestObject) (apiv1.RenameLibraryResponseObject, error) {
 	b := deref(request.Body)
-	req := core.RenameReq{Refresh: deref(b.Refresh), Chapters: deref(b.Chapters), Fallback: deref(b.Fallback), Cached: deref(b.Cached),
+	req := core.RenameReq{MangaTemplate: deref(b.MangaTemplate), Refresh: deref(b.Refresh), Chapters: deref(b.Chapters), Fallback: deref(b.Fallback), Cached: deref(b.Cached),
 		Paths: deref(b.Paths), Only: deref(b.Only)}
 	resp, err := changeResponse(a.change(ctx, req, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
 	if err != nil {
