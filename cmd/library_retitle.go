@@ -107,9 +107,7 @@ Only lists what would happen unless --apply is set; "mangal library undo" undoes
 		}
 		printResultLines(cmd, res.Lines)
 		cmd.Printf("retitled %d chapters\n", res.Detail)
-		if c.app != nil {
-			printTrash(cmd)
-		}
+		printTrash(cmd, c.Services)
 		return nil
 	},
 }

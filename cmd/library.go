@@ -15,7 +15,6 @@ import (
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/util/afs"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
 )
@@ -265,16 +264,14 @@ and sources.`,
 			}
 			cmd.Println(line)
 		}
-		if c.Remote == "" {
-			printTrash(cmd)
-		}
+		printTrash(cmd, c)
 		return nil
 	},
 }
 
 // printTrash tells about files waiting in the trash.
-func printTrash(cmd *cobra.Command) {
-	batches, err := library.Trash(afs.Afero, path.Downloads())
+func printTrash(cmd *cobra.Command, c core.Services) {
+	batches, err := c.Library.Trash(ctxOf(cmd))
 	if err != nil || len(batches) == 0 {
 		return
 	}
@@ -398,7 +395,7 @@ Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others o
 			}
 		}
 		st.Done()
-		printTrash(cmd)
+		printTrash(cmd, c)
 		return nil
 	},
 }
@@ -595,9 +592,7 @@ Only lists what would happen unless --apply is set.`,
 			return err
 		}
 		cmd.Println("merged")
-		if svc.Remote == "" {
-			printTrash(cmd)
-		}
+		printTrash(cmd, svc)
 		return nil
 	},
 }
@@ -701,7 +696,11 @@ var libraryTrashCmd = &cobra.Command{
 	Short: "List what's in the trash",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		batches, err := library.Trash(afs.Afero, path.Downloads())
+		c, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		batches, err := c.Library.Trash(ctxOf(cmd))
 		if err != nil {
 			return err
 		}
