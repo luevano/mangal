@@ -14,15 +14,8 @@ import (
 
 var (
 	// the default manga name template is "Title (year) [alid-N]"
-	idTag     = regexp.MustCompile(`\s*\[(al|mal|kt|mu|ap)id-([^\]]+)\]`)
-	yearTag   = regexp.MustCompile(`\s*\(\d{4}\)\s*$`)
-	idSources = map[metadata.IDCode]metadata.IDSource{
-		metadata.IDCodeAnilist:      metadata.IDSourceAnilist,
-		metadata.IDCodeMyAnimeList:  metadata.IDSourceMyAnimeList,
-		metadata.IDCodeKitsu:        metadata.IDSourceKitsu,
-		metadata.IDCodeMangaUpdates: metadata.IDSourceMangaUpdates,
-		metadata.IDCodeAnimePlanet:  metadata.IDSourceAnimePlanet,
-	}
+	idTag   = regexp.MustCompile(`\s*\[(al|mal|kt|mu|ap)id-([^\]]+)\]`)
+	yearTag = regexp.MustCompile(`\s*\(\d{4}\)\s*$`)
 )
 
 // guessInfo is the MangaDirInfo of a folder without a .libmangal.json (downloaded before
@@ -31,10 +24,7 @@ var (
 func (s Scanner) guessInfo(folder string, files []chapterFile) libmangal.MangaDirInfo {
 	var info libmangal.MangaDirInfo
 	name := filepath.Base(folder)
-	for _, m := range idTag.FindAllStringSubmatch(name, -1) {
-		code := metadata.IDCode(m[1])
-		info.MetadataIDs = append(info.MetadataIDs, metadata.ID{Raw: m[2], Source: idSources[code], Code: code})
-	}
+	info.MetadataIDs = tagIDs(name)
 
 	if file, err := s.FS.Open(filepath.Join(folder, metadata.FilenameSeriesJSON)); err == nil {
 		series, err := metadata.ReadSeriesJSON(file)

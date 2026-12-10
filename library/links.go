@@ -215,12 +215,14 @@ func idOf(ids []metadata.ID, code metadata.IDCode) string {
 	return ""
 }
 
-// tagIDs are the ids of a folder name's tags ("[alid-N]").
+// tagIDs are the metadata sites' ids in a folder name's tags ("[alid-N]"), not the
+// providers' ("[mangaplus-N]").
 func tagIDs(name string) []metadata.ID {
 	var ids []metadata.ID
-	for _, m := range idTag.FindAllStringSubmatch(name, -1) {
-		code := metadata.IDCode(m[1])
-		ids = append(ids, metadata.ID{Raw: m[2], Source: idSources[code], Code: code})
+	for _, id := range metadata.ParseTags(name) {
+		if id.Source != metadata.IDSourceProvider {
+			ids = append(ids, id)
+		}
 	}
 	return ids
 }

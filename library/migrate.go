@@ -1,12 +1,16 @@
 package library
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/storage"
+	mango "github.com/luevano/mangoprovider"
 	"github.com/spf13/afero"
 )
 
@@ -46,10 +50,55 @@ func UpdateMarker(fsys afero.Fs, j Journal, marker OldMarker, mode fs.FileMode) 
 	return nil
 }
 
+// oldTagProviders are the providers of mangoprovider's short codes in folder tags before
+// "[<provider>-<id>]" (libmangal's metadata.ID.Tag): "[mpid-100310]". Only integer ids got
+// one, so "mp" is MangaPlus: Mangapill's ids never were.
+var oldTagProviders = map[string]string{
+	"mp": "mango-mangaplus", "mpc": "mango-mangapluscreators", "fc": "mango-flamecomics",
+	"asura": "mango-asurascans", "dex": "mango-mangadex", "mbox": "mango-mangabat",
+	"tl": "mango-toonily", "wc": "mango-weebcentral",
+}
+
+var oldTag = regexp.MustCompile(`\[([a-z]+)id-(\d+)\]`)
+
+// OldTags are the renames of the manga folders under dir whose names have an old provider
+// tag (oldTagProviders) to the current one.
+func OldTags(fsys afero.Fs, dir string, providerDirs bool) ([]Rename, error) {
+	folders, err := walkMangaDirs(fsys, dir, providerDirs)
+	if err != nil {
+		return nil, err
+	}
+	var renames []Rename
+	for _, f := range folders {
+		name := filepath.Base(f.path)
+		to := oldTag.ReplaceAllStringFunc(name, func(tag string) string {
+			m := oldTag.FindStringSubmatch(tag)
+			provider, ok := oldTagProviders[m[1]]
+			if !ok {
+				return tag
+			}
+			return metadata.ID{Raw: m[2], Source: metadata.IDSourceProvider, Code: metadata.IDCode(mango.SiteCode(provider))}.Tag()
+		})
+		if to == name {
+			continue
+		}
+		r := Rename{From: f.path, To: filepath.Join(filepath.Dir(f.path), to)}
+		if exists, err := afero.Exists(fsys, r.To); err != nil {
+			return nil, err
+		} else if exists {
+			r.Skip = r.To + " exists"
+		}
+		renames = append(renames, r)
+	}
+	return renames, nil
+}
+
 // Migration is the data still under old provider ids, see PlanMigration.
 type Migration struct {
 	OldIDs  []storage.OldID
 	Markers []OldMarker
+	// Tags are the folders renamed to their current provider tag (OldTags).
+	Tags []Rename
 	// OnProgress, if set, is told what ApplyTo does.
 	OnProgress func(Progress) `json:"-"`
 }
@@ -67,12 +116,16 @@ func FindMigration(fsys afero.Fs, st storage.Storage, root string, providerDirs 
 	if err != nil {
 		return Migration{}, err
 	}
-	return Migration{OldIDs: oldIDs, Markers: markers}, nil
+	tags, err := OldTags(fsys, root, providerDirs)
+	if err != nil {
+		return Migration{}, err
+	}
+	return Migration{OldIDs: oldIDs, Markers: markers, Tags: tags}, nil
 }
 
 // Empty is true when there's nothing to migrate.
 func (m Migration) Empty() bool {
-	return len(m.OldIDs) == 0 && len(m.Markers) == 0
+	return len(m.OldIDs) == 0 && len(m.Markers) == 0 && len(m.Tags) == 0
 }
 
 // Lines describe what the migration changes, one per line.
@@ -87,6 +140,13 @@ func (m Migration) Lines() []string {
 	}
 	for _, marker := range m.Markers {
 		lines = append(lines, fmt.Sprintf("%s: %s -> %s", marker.Dir, marker.Old, marker.New))
+	}
+	for _, r := range m.Tags {
+		line := fmt.Sprintf("%s -> %s", r.From, filepath.Base(r.To))
+		if r.Skip != "" {
+			line += " (skipped: " + r.Skip + ")"
+		}
+		lines = append(lines, line)
 	}
 	return lines
 }
@@ -103,5 +163,10 @@ func (m Migration) ApplyTo(fsys afero.Fs, j Journal, st storage.Storage, modes M
 			return err
 		}
 	}
-	return nil
+	if len(m.Tags) == 0 {
+		return nil
+	}
+	report(m.OnProgress, Progress{Phase: "renaming the folders with old tags"})
+	// a skipped or failed rename leaves its folder as it was, the others go on
+	return ApplyRenamesContext(context.Background(), fsys, modes, st.Library(), j, m.Tags, m.OnProgress, nil)
 }

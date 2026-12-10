@@ -47,7 +47,7 @@ type IDCheck struct {
 }
 
 func (c IDCheck) String() string {
-	tag := fmt.Sprintf("%sid-%s", c.ID.Code, c.ID.Raw)
+	tag := strings.Trim(c.ID.Tag(), "[]")
 	switch c.Issue {
 	case IDNotFound:
 		return fmt.Sprintf("%s: %s not found on %s", c.Manga.Dir, tag, c.Provider)

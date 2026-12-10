@@ -145,9 +145,7 @@ func (f Files) knownIDs(m storage.Manga) ([]metadata.ID, error) {
 // there's nothing to go by.
 func (f Files) markerOf(m storage.Manga, opts MarkOptions) (libmangal.MangaDirInfo, MarkEvidence) {
 	ids := slices.Clone(m.MetadataIDs)
-	for _, tag := range idTag.FindAllStringSubmatch(m.Dir, -1) {
-		code := metadata.IDCode(tag[1])
-		id := metadata.ID{Raw: tag[2], Source: idSources[code], Code: code}
+	for _, id := range tagIDs(m.Dir) {
 		if !slices.ContainsFunc(ids, func(o metadata.ID) bool { return o.Source == id.Source && o.Raw == id.Raw }) {
 			ids = append(ids, id)
 		}

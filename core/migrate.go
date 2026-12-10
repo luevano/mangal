@@ -9,7 +9,8 @@ import (
 
 // MigrateReq moves the data under old provider ids (renamed providers) to the current
 // ones: index rows, downloads, reads, watches and the .libmangal.json files; the old
-// cache is dropped. Folders keep their names.
+// cache is dropped. Folders keep their names, but an old provider tag ("[mpid-N]") becomes
+// the current one ("[mangaplus-N]").
 type MigrateReq struct{}
 
 func (MigrateReq) Kind() Kind { return KindMigrate }
@@ -31,7 +32,7 @@ func (MigrateReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if migration.Empty() {
 		return &prepared{plan: Plan{Lines: []string{"nothing to migrate"}, Nothing: true, Detail: migration}, tables: tables}, nil
 	}
-	summary := fmt.Sprintf("migrate %d old provider ids, %d markers", len(migration.OldIDs), len(migration.Markers))
+	summary := fmt.Sprintf("migrate %d old provider ids, %d markers, %d folder tags", len(migration.OldIDs), len(migration.Markers), len(migration.Tags))
 	return &prepared{
 		plan:   Plan{Summary: summary, Lines: migration.Lines(), Detail: migration},
 		tables: tables,
