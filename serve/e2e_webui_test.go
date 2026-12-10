@@ -57,6 +57,15 @@ func TestWebUI(t *testing.T) {
 	page.MustSetViewport(1280, 900, 1, false)
 	// each step gets its time
 	step := func() *rod.Page { return page.Timeout(20 * time.Second) }
+	// barItem clicks a library toolbar item, in the bar or folded into its menu
+	barItem := func(key string) {
+		sel := "[data-test=library-bar] [data-test=" + key + "]"
+		step().MustElement("[data-test=library-bar]")
+		if has, _, _ := page.Has(sel); !has {
+			step().MustElement("[data-test=bar-more]").MustClick()
+		}
+		step().MustElement(sel).MustClick()
+	}
 
 	// nobody logged in: the login page, a wrong password, then the right one
 	addUser(t, s, "david", "correct horse", Scopes...)
@@ -270,17 +279,16 @@ func TestWebUI(t *testing.T) {
 
 	// folder names: a template's preview, nothing saved on Cancel
 	step().MustNavigate(s.URL + "/#/library")
-	step().MustElement("[data-test=folder-names-open]").MustClick()
+	barItem("folder-names-open")
 	step().MustElement("[data-test=folder-template]").MustSelectAllText().MustInput("{{ .Manga.Title }} folder")
 	// the fixture's folders have no metadata here (the fallback template): the preview answers
 	step().MustElementR("[data-test=folder-names]", "Every folder has this name already|folders would be renamed")
 	step().MustElementR("[data-test=folder-apply]", "^Save and rename$")
 	step().MustElementR("[data-test=folder-names] button", "^Cancel$").MustClick()
 
-	// the upgrade: the summary from the library (under the pages' More), a manga's ranges
-	// and chapters, the export
-	step().MustElementR("[data-test=library-pages] button", "More").MustClick()
-	step().MustElement("[data-test=upgrade]").MustClick()
+	// the upgrade: the summary from the library's toolbar, a manga's ranges and chapters,
+	// the export
+	barItem("upgrade")
 	step().MustElementR("[data-test=upgrade-kinds]", "content hash")
 	step().MustElementR("[data-test=upgrade-kinds]", "no source")
 	step().MustElementR("[data-test=upgrade-open]", "^Berserk$").MustClick()

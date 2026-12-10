@@ -35,21 +35,25 @@ describe('useColumns', () => {
       { id: 'title', label: 'Title', fixed: true },
       { id: 'status', label: 'Status' },
       { id: 'sources', label: 'Sources' },
+      { id: 'size', label: 'Size', optional: true },
       { id: 'ops', label: 'Ops', perm: 'GET /v1/ops' }
     ])
     await vi.waitFor(() => expect(cols.width('title')).toBe(300))
     const ids = () => cols.shown.value.map((c) => c.id)
     // a column without its permission isn't offered
-    expect(cols.all.value.map((c) => c.id)).toEqual(['status', 'title', 'sources'])
+    expect(cols.all.value.map((c) => c.id)).toEqual(['status', 'title', 'sources', 'size'])
     expect(ids()).toEqual(['status', 'title'])
 
     cols.move('status', 'sources')
     cols.setShown('sources', true)
+    // an optional column: hidden until shown
+    expect(cols.hidden('size')).toBe(true)
+    cols.setShown('size', true)
     cols.setWidth('title')
-    expect(ids()).toEqual(['title', 'sources', 'status'])
+    expect(ids()).toEqual(['title', 'sources', 'status', 'size'])
     expect(cols.width('title')).toBeUndefined()
     await vi.advanceTimersByTimeAsync(600)
     await flushPromises()
-    expect(puts).toEqual([{ value: { order: ['title', 'sources', 'status'], hidden: [], widths: {} } }])
+    expect(puts).toEqual([{ value: { order: ['title', 'sources', 'status', 'size'], hidden: [], shown: ['size'], widths: {} } }])
   })
 })

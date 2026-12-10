@@ -5,18 +5,22 @@ import { useStatus } from '@/stores/status'
 type Operation = Parameters<ReturnType<typeof useStatus>['allows']>[0]
 
 // a table's column: perm hides it from those without the operation (its data is theirs to see
-// only then); fixed can't be hidden or moved; class is its cells' (responsive d-none...)
+// only then); fixed can't be hidden or moved; optional ones are hidden until shown; class is
+// its cells' (responsive d-none..., col-fit for as wide as its content)
 export interface ColumnDef {
   id: string
   label: string
   perm?: Operation
   fixed?: boolean
+  optional?: boolean
   class?: string
 }
 
+// hidden are the columns the user hid, shown the optional ones they showed
 interface Layout {
   order: string[]
   hidden: string[]
+  shown: string[]
   widths: Record<string, number>
 }
 
@@ -25,14 +29,16 @@ interface Layout {
 export function useColumns(key: string, defs: ColumnDef[]) {
   const st = useStatus()
   const path = { params: { path: { key: `columns.${key}` } } }
-  const layout = reactive<Layout>({ order: [], hidden: [], widths: {} })
+  const layout = reactive<Layout>({ order: [], hidden: [], shown: [], widths: {} })
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])
   let loaded = false
   ok(client.GET('/v1/me/ui/{key}', path))
     .then((r) => {
       const v = r.value as Partial<Layout> | null
       if (v && typeof v === 'object') {
-        layout.order = Array.isArray(v.order) ? v.order.filter((x) => typeof x === 'string') : []
-        layout.hidden = Array.isArray(v.hidden) ? v.hidden.filter((x) => typeof x === 'string') : []
+        layout.order = strings(v.order)
+        layout.hidden = strings(v.hidden)
+        layout.shown = strings(v.shown)
         layout.widths = v.widths && typeof v.widths === 'object' ? { ...v.widths } : {}
       }
     })
@@ -44,7 +50,7 @@ export function useColumns(key: string, defs: ColumnDef[]) {
     if (!loaded) return
     clearTimeout(timer)
     timer = setTimeout(() => {
-      const value = layout.order.length || layout.hidden.length || Object.keys(layout.widths).length ? { ...layout } : null
+      const value = changed.value ? { ...layout } : null
       client.PUT('/v1/me/ui/{key}', { ...path, body: { value } }).catch(() => {})
     }, 500)
   }
@@ -57,15 +63,19 @@ export function useColumns(key: string, defs: ColumnDef[]) {
     for (const [i, id] of ids.entries()) if (!order.includes(id)) order.splice(Math.min(i, order.length), 0, id)
     return order.map((id) => allowed.value.find((d) => d.id === id)!)
   })
-  const shown = computed(() => all.value.filter((d) => d.fixed || !layout.hidden.includes(d.id)))
+  const isHidden = (d: ColumnDef) => !d.fixed && (d.optional ? !layout.shown.includes(d.id) : layout.hidden.includes(d.id))
+  const shown = computed(() => all.value.filter((d) => !isHidden(d)))
+  const changed = computed(() => layout.order.length + layout.hidden.length + layout.shown.length + Object.keys(layout.widths).length > 0)
 
   return {
     all,
     shown,
-    hidden: (id: string) => layout.hidden.includes(id),
+    hidden: (id: string) => !shown.value.some((d) => d.id === id),
     width: (id: string): number | undefined => layout.widths[id],
     setShown(id: string, on: boolean) {
-      layout.hidden = on ? layout.hidden.filter((x) => x !== id) : [...new Set([...layout.hidden, id])]
+      const list = defs.find((d) => d.id === id)?.optional ? 'shown' : 'hidden'
+      const add = list === 'shown' ? on : !on
+      layout[list] = add ? [...new Set([...layout[list], id])] : layout[list].filter((x) => x !== id)
       save()
     },
     // id to where to is in all
@@ -86,10 +96,11 @@ export function useColumns(key: string, defs: ColumnDef[]) {
     reset() {
       layout.order = []
       layout.hidden = []
+      layout.shown = []
       layout.widths = {}
       save()
     },
-    changed: computed(() => layout.order.length + layout.hidden.length + Object.keys(layout.widths).length > 0)
+    changed
   }
 }
 

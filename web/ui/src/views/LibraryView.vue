@@ -8,7 +8,8 @@ import CoverImg from '@/components/CoverImg.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import { computed, ref, watch } from 'vue'
-import DropMenu from '@/components/DropMenu.vue'
+import FoldBar, { type BarItem } from '@/components/FoldBar.vue'
+import { usePinned } from '@/composables/usePinned'
 import FolderNamesDialog from '@/components/FolderNamesDialog.vue'
 import ColumnsMenu from '@/components/ColumnsMenu.vue'
 import { useColumns } from '@/composables/useColumns'
@@ -23,7 +24,7 @@ import LoadState from '@/components/LoadState.vue'
 import MetaIDs from '@/components/MetaIDs.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import SortTh from '@/components/SortTh.vue'
-import { publicationLabels } from '@/composables/format'
+import { date, publicationLabels, size } from '@/composables/format'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
@@ -31,7 +32,7 @@ import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
-import { useStatus } from '@/stores/status'
+import { useStatus, type Operation } from '@/stores/status'
 import { useProviders } from '@/stores/providers'
 
 crumbs(() => [{ title: 'Library' }])
@@ -68,6 +69,11 @@ const table: Table<LibraryManga> = useTable(
   {
     title: { sort: (m) => m.title },
     chapters: { sort: (m) => m.chapters },
+    latest: { sort: (m) => m.latest },
+    last_download: { sort: (m) => m.last_download },
+    size: { sort: (m) => m.size },
+    start_date: { sort: (m) => m.start_date },
+    end_date: { sort: (m) => m.end_date },
     status: { sort: (m) => m.status, filter: (m) => m.status ?? 'unknown', label: (s) => publicationLabels[s] ?? s, all: () => statuses },
     sources: { filter: (m) => m.sources?.map((s) => s.provider), label: providerName, all: () => data.value?.providers, provider: true },
     // the server's watched=true/false: one of the two hidden
@@ -97,36 +103,44 @@ function scan() {
   scanLibrary(action)
 }
 
-// the toolbar's groups, by permission
-const pages = computed(() =>
+// the toolbar: a group per permission (its colour), folding into one menu when narrow
+const canFolderNames = computed(() => st.allows('POST /v1/library/rename') && st.allows('PUT /v1/config/{key}'))
+const folderNames = ref(false)
+const bar = computed(() =>
   (
     [
-      ['duplicates', 'Duplicates', 'GET /v1/library/duplicates'],
-      ['trash', 'Trash', 'GET /v1/library/trash'],
-      ['upgrade', 'Upgrade', 'GET /v1/library/upgrade'],
-      ['ops', 'Operations', 'GET /v1/ops']
-    ] as const
-  )
-    .filter(([, , op]) => st.allows(op))
-    .map(([to, label]) => ({ to, label }))
+      { key: 'duplicates', label: 'Duplicates', kind: 'page', to: { name: 'duplicates' }, op: 'GET /v1/library/duplicates' },
+      { key: 'trash', label: 'Trash', kind: 'page', to: { name: 'trash' }, op: 'GET /v1/library/trash' },
+      { key: 'upgrade', label: 'Upgrade', kind: 'page', to: { name: 'upgrade' }, op: 'GET /v1/library/upgrade' },
+      { key: 'ops', label: 'Operations', kind: 'page', to: { name: 'ops' }, op: 'GET /v1/ops' },
+      { key: 'scan', label: 'Scan', kind: 'change', run: scan, disabled: action.busy.value, op: 'POST /v1/library/scan' },
+      { key: 'mark', label: 'Write markers', kind: 'change', opens: true, op: 'POST /v1/library/mark', run: () => planAll('Write the markers of the folders without one', 'Write', '/library/mark') },
+      { key: 'backups', label: 'Backups', kind: 'change', opens: true, op: 'POST /v1/library/backups', run: () => planAll('Fill the backup links', 'Fill', '/library/backups') },
+      { key: 'folder-names-open', label: 'Folder names', kind: 'admin', opens: true, ok: canFolderNames.value, run: () => (folderNames.value = true) },
+      { key: 'rename', label: 'Rename folders and chapters', kind: 'admin', opens: true, op: 'POST /v1/library/rename', run: renameAll },
+      { key: 'migrate', label: 'Migrate old ids', kind: 'admin', opens: true, op: 'POST /v1/library/migrate', run: () => planAll('Migrate old provider ids and folder tags', 'Migrate', '/library/migrate') }
+    ] as (BarItem & { op?: Operation; ok?: boolean })[]
+  ).filter((it) => (it.op ? st.allows(it.op) : it.ok))
 )
-const canScan = computed(() => st.allows('POST /v1/library/scan'))
-const canMark = computed(() => st.allows('POST /v1/library/mark'))
-const canBackups = computed(() => st.allows('POST /v1/library/backups'))
-const canRename = computed(() => st.allows('POST /v1/library/rename'))
-const canMigrate = computed(() => st.allows('POST /v1/library/migrate'))
-const canFolderNames = computed(() => canRename.value && st.allows('PUT /v1/config/{key}'))
-const folderNames = ref(false)
 
 // the columns, as the user set them
 const columns = useColumns('library', [
   { id: 'cover', label: 'Cover', class: 'col-cover' },
   { id: 'title', label: 'Title', fixed: true },
-  { id: 'chapters', label: 'Chapters', class: 'text-end' },
-  { id: 'status', label: 'Status', class: 'd-none d-md-table-cell' },
-  { id: 'sources', label: 'Sources', class: 'd-none d-lg-table-cell' },
-  { id: 'ids', label: 'Ids', class: 'd-none d-lg-table-cell' }
+  { id: 'chapters', label: 'Chapters', class: 'text-end col-fit' },
+  { id: 'latest', label: 'Latest', class: 'text-end col-fit', optional: true },
+  { id: 'last_download', label: 'Downloaded', class: 'col-fit', optional: true },
+  { id: 'size', label: 'Size', class: 'text-end col-fit', optional: true },
+  { id: 'status', label: 'Status', class: 'd-none d-md-table-cell col-fit' },
+  { id: 'start_date', label: 'Start', class: 'col-fit', optional: true },
+  { id: 'end_date', label: 'End', class: 'col-fit', optional: true },
+  { id: 'sources', label: 'Providers', class: 'd-none d-lg-table-cell col-sources' },
+  { id: 'ids', label: 'Metadata', class: 'd-none d-lg-table-cell' },
+  // the server's own paths: only for who has them (manage)
+  { id: 'path', label: 'Path', class: 'small text-secondary text-break', optional: true, perm: 'GET /v1/library/duplicates' }
 ])
+const head = ref<HTMLElement>()
+usePinned(head, '--bar-h')
 
 function planAll(title: string, verb: string, path: string, body: object = {}) {
   plan.open({ title, verb, run: change('POST', path, body) })
@@ -134,12 +148,12 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
 </script>
 
 <template>
-  <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+  <div ref="head" class="pinned-bar d-flex flex-wrap gap-2 align-items-center pb-3">
     <FilterBox
       v-model="q"
-      fields="title, folder, source"
+      fields="title, folder, provider"
       :table="table"
-      :cols="[{ col: 'status', title: 'Status' }, { col: 'sources', title: 'Sources' }, { col: 'watched', title: 'Watched' }]"
+      :cols="[{ col: 'status', title: 'Status' }, { col: 'sources', title: 'Providers' }, { col: 'watched', title: 'Watched' }]"
       :active="duplicates ? 1 : 0"
       data-test="library-filter"
       @clear="duplicates = false"
@@ -148,31 +162,8 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
       <TickList :options="[{ value: 'only', label: 'only the duplicates' }]" :off="duplicates ? [] : ['only']" :all-none="false" @set="(off) => (duplicates = !off.includes('only'))" />
     </FilterBox>
     <span class="small text-secondary text-nowrap"><template v-if="data">{{ data.total }} manga</template></span>
-    <!-- the actions stay together, on the right (below the filters when they don't fit) -->
-    <!-- a group per permission (its colour): pages to look at (manage), changes (manage),
-         admin changes; the rest of each under its More -->
-    <div class="d-flex flex-wrap gap-2 ms-auto">
-      <div v-if="pages.length" class="btn-group btn-group-sm" data-test="library-pages">
-        <RouterLink v-for="p in pages.slice(0, 2)" :key="p.to" class="btn btn-outline-secondary" :to="{ name: p.to }" :data-test="p.to">{{ p.label }}</RouterLink>
-        <DropMenu v-if="pages.length > 2" toggle-class="btn btn-sm btn-outline-secondary rounded-start-0" label="More" align="end">
-          <RouterLink v-for="p in pages.slice(2)" :key="p.to" class="dropdown-item" :to="{ name: p.to }" :data-test="p.to">{{ p.label }}</RouterLink>
-        </DropMenu>
-      </div>
-      <div v-if="canScan || canMark || canBackups" class="btn-group btn-group-sm" data-test="library-changes">
-        <button v-if="canScan" class="btn btn-outline-primary" :disabled="action.busy.value" data-test="scan" @click="scan">Scan</button>
-        <button v-if="canMark" class="opens btn btn-outline-primary" @click="planAll('Write the markers of the folders without one', 'Write', '/library/mark')">Write markers</button>
-        <DropMenu v-if="canBackups" toggle-class="btn btn-sm btn-outline-primary rounded-start-0" label="More" align="end">
-          <button class="opens dropdown-item" @click="planAll('Fill the backup links', 'Fill', '/library/backups')">Backups</button>
-        </DropMenu>
-      </div>
-      <div v-if="canRename || canMigrate" class="btn-group btn-group-sm" data-test="library-admin">
-        <button v-if="canFolderNames" class="opens btn btn-outline-admin" data-test="folder-names-open" @click="folderNames = true">Folder names</button>
-        <DropMenu toggle-class="btn btn-sm btn-outline-admin" :class="{ 'rounded-start-0': canFolderNames }" :label="canFolderNames ? 'More' : 'Admin'" align="end">
-          <button v-if="canRename" class="opens dropdown-item" @click="renameAll">Rename folders and chapters</button>
-          <button v-if="canMigrate" class="opens dropdown-item" @click="planAll('Migrate old provider ids and folder tags', 'Migrate', '/library/migrate')">Migrate old ids</button>
-        </DropMenu>
-      </div>
-    </div>
+    <!-- the actions on the right, folding into one menu as the page narrows -->
+    <FoldBar :items="bar" all-label="Library tools" data-test="library-bar" />
     <FolderNamesDialog :open="folderNames" @close="folderNames = false" />
   </div>
 
@@ -180,12 +171,13 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.mangas.length" empty-text="No mangas match." />
 
   <table v-if="data?.mangas.length || table.filtering.value" class="table table-sm table-hover" data-test="library-table">
-    <thead>
+    <thead class="pinned-head">
       <tr>
-        <SortTh v-for="(c, i) in columns.shown.value" :key="c.id" :t="table" :col="c.id" :columns="columns" :class="c.class">
+        <SortTh v-for="c in columns.shown.value" :key="c.id" :t="table" :col="c.id" :columns="columns" :class="c.class">
           {{ c.id === 'cover' ? '' : c.label }}
-          <template v-if="i === columns.shown.value.length - 1" #end><ColumnsMenu class="float-end ms-2" :cols="columns" /></template>
         </SortTh>
+        <!-- its own column: there whichever columns the screen's width hides -->
+        <th class="col-fit text-end"><ColumnsMenu :cols="columns" /></th>
       </tr>
     </thead>
     <tbody>
@@ -198,6 +190,11 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
             <div v-if="m.dir && m.dir !== m.title" class="small text-secondary">{{ m.dir }}</div>
           </td>
           <td v-else-if="c.id === 'chapters'" class="text-end">{{ m.chapters }}</td>
+          <td v-else-if="c.id === 'latest'" class="text-end">{{ m.latest }}</td>
+          <td v-else-if="c.id === 'last_download'" class="text-nowrap small">{{ date(m.last_download) }}</td>
+          <td v-else-if="c.id === 'size'" class="text-end text-nowrap small">{{ m.size ? size(m.size) : '' }}</td>
+          <td v-else-if="c.id === 'start_date' || c.id === 'end_date'" class="text-nowrap small">{{ m[c.id] }}</td>
+          <td v-else-if="c.id === 'path'" :class="c.class">{{ m.path }}</td>
           <td v-else-if="c.id === 'status'" :class="c.class"><PublicationBadge :status="m.status" /></td>
           <!-- menus: their clicks don't open the manga -->
           <td v-else-if="c.id === 'sources'" class="small" :class="c.class" @click.stop>
@@ -205,6 +202,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
           </td>
           <td v-else-if="c.id === 'ids'" :class="c.class" @click.stop><MetaIDs :ids="m.metadata_ids" :library="m.id" :title="m.title" :folder="m.dir" unbound compact /></td>
         </template>
+        <td />
       </tr>
     </tbody>
   </table>

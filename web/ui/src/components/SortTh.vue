@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T">
 // SortTh is a useTable column's header: its name sorts by it (again to invert), the funnel
 // filters it by its values. With columns (useColumns) its width is the user's: its right edge
-// drags it, a double click fits it. The end slot is the columns button's place.
+// drags it, a double click fits it.
 import { computed } from 'vue'
 import type { Columns } from '@/composables/useColumns'
 import type { Table } from '@/composables/useTable'
@@ -18,9 +18,24 @@ function resize(e: PointerEvent) {
   const handle = e.target as HTMLElement
   const start = e.clientX - handle.closest('th')!.offsetWidth
   handle.setPointerCapture(e.pointerId)
+  handle.classList.add('active')
   const move = (ev: PointerEvent) => props.columns?.setWidth(props.col, ev.clientX - start)
   handle.addEventListener('pointermove', move)
-  handle.addEventListener('pointerup', () => handle.removeEventListener('pointermove', move), { once: true })
+  handle.addEventListener(
+    'pointerup',
+    () => {
+      handle.removeEventListener('pointermove', move)
+      handle.classList.remove('active')
+    },
+    { once: true }
+  )
+}
+
+// the edge's line reaches the table's bottom
+function lineTo(e: PointerEvent) {
+  const handle = e.target as HTMLElement
+  const table = handle.closest('table')
+  if (table) handle.style.setProperty('--line-h', `${table.getBoundingClientRect().bottom - handle.getBoundingClientRect().bottom}px`)
 }
 </script>
 
@@ -49,7 +64,6 @@ function resize(e: PointerEvent) {
       <template #toggle><i class="bi" :class="hidden.size ? 'bi-funnel-fill' : 'bi-funnel'" /></template>
       <ColumnFilter :t="t" :col="col" />
     </DropMenu>
-    <slot name="end" />
-    <span v-if="columns" class="col-resize" title="Drag to resize, double-click to fit" @pointerdown.prevent="resize" @dblclick="columns.setWidth(col)" />
+    <span v-if="columns" class="col-resize" title="Drag to resize, double-click to fit" @pointerenter="lineTo" @pointerdown.prevent="resize" @dblclick="columns.setWidth(col)" />
   </th>
 </template>

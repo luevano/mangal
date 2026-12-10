@@ -5,8 +5,11 @@ import StatusBadge from './StatusBadge.vue'
 import NotificationBell from './NotificationBell.vue'
 import CornerTab from './CornerTab.vue'
 import { useStatus, type Operation } from '@/stores/status'
+import { usePinned } from '@/composables/usePinned'
 
 const open = ref(false)
+const nav = ref<HTMLElement>()
+usePinned(nav, '--nav-h')
 const st = useStatus()
 
 // the TUI's windows, each with the operation it shows
@@ -37,7 +40,7 @@ const here = computed(() => allowed.value.find((l) => inTab(l.name)))
 </script>
 
 <template>
-  <nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom app-tabs">
+  <nav ref="nav" class="navbar navbar-expand-lg bg-body-tertiary border-bottom app-tabs">
     <div class="container-fluid">
       <RouterLink class="navbar-brand" :to="{ name: 'library' }">mangal</RouterLink>
       <span v-if="here" class="navbar-text d-lg-none me-auto" data-test="nav-here"><i class="bi me-1" :class="here.icon" />{{ here.title }}</span>
