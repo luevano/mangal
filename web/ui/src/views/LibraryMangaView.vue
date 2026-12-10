@@ -14,6 +14,7 @@ import type { LibraryChapter, LibrarySource, MetadataResult, MetadataSource } fr
 import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
+import BindMenu from '@/components/BindMenu.vue'
 import OriginDialog from '@/components/OriginDialog.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
@@ -273,7 +274,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
         <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
-        <button v-if="st.allows('POST /v1/library/links')" class="opens btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind</button>
+        <BindMenu v-if="st.allows('POST /v1/library/links')" :bound="manga.metadata_ids.map((i) => i.source)" @pick="openBind" />
         <DropMenu v-if="moreActions" align="end" label="More" data-test="more-actions">
           <button v-if="st.allows('POST /v1/library/move')" class="opens dropdown-item" @click="moveOpen = true">Move</button>
           <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="opens dropdown-item" data-test="retitle" title="Give the chapters another provider's titles" @click="retitleOpen = true">Retitle</button>
@@ -410,7 +411,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     @done="detail.load()"
   />
 
-  <MetadataPicker :open="bindOpen" :title="`Bind ${manga?.title ?? ''}`" :query="manga?.title" :source="bindSource" @close="bindOpen = false" @pick="pickedBind">
+  <MetadataPicker :open="bindOpen" :title="`Bind ${manga?.title ?? ''}`" :query="manga?.title" :sources="bindSource ? [bindSource] : undefined" @close="bindOpen = false" @pick="pickedBind">
     <template #options>
       <div class="form-check form-check-inline"><input id="lr" v-model="linkRename" class="form-check-input" type="checkbox" /><label class="form-check-label" for="lr">rename the folder</label></div>
       <div class="form-check form-check-inline"><input id="lw" v-model="linkWatches" class="form-check-input" type="checkbox" /><label class="form-check-label" for="lw">update the watches' AniList binding</label></div>

@@ -17,6 +17,7 @@ import ReadNextButton from '@/components/ReadNextButton.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
+import BindMenu from '@/components/BindMenu.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
@@ -213,7 +214,7 @@ function unbind(b: Binding) {
       :cover="pm.data.value.manga.cover ? imageURL(pm.data.value.manga.cover, pm.data.value.manga.url) : undefined">
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.number" :title="next.title" :start="starting" @click="read(next)" />
-        <button v-if="st.allows('PUT /v1/bindings')" class="opens btn btn-sm btn-outline-secondary" data-test="bind" @click="openBind()"><i class="bi bi-link-45deg" /> Bind</button>
+        <BindMenu v-if="st.allows('PUT /v1/bindings')" :bound="pm.data.value.bindings.map((b) => b.source)" @pick="openBind" />
       </template>
       <template #badges>
         <PublicationBadge v-if="pm.data.value.info?.status || pm.data.value.info?.year" :status="pm.data.value.info.status" :dates="pm.data.value.info.publication_run || pm.data.value.info.year" />
@@ -303,5 +304,5 @@ function unbind(b: Binding) {
   </template>
 
   <FillDialog :open="fillOpen" :provider="provider" :manga-id="mangaID" :title="pm.data.value?.manga.title ?? mangaID" @close="fillOpen = false" />
-  <MetadataPicker :open="bindOpen" :title="`Bind ${pm.data.value?.manga.title ?? ''}`" :query="pm.data.value?.manga.title" :source="bindSource" @close="bindOpen = false" @pick="planBind" />
+  <MetadataPicker :open="bindOpen" :title="`Bind ${pm.data.value?.manga.title ?? ''}`" :query="pm.data.value?.manga.title" :sources="bindSource ? [bindSource] : undefined" @close="bindOpen = false" @pick="planBind" />
 </template>

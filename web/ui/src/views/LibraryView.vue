@@ -169,10 +169,15 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
         </td>
         <td class="text-end">{{ m.chapters }}</td>
         <td class="d-none d-md-table-cell"><PublicationBadge :status="m.status" /></td>
-        <td class="d-none d-lg-table-cell small">
-          <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" class="me-1" :source="s" :star="s.current && m.sources.length > 1" />
+        <!-- menus: their clicks don't open the manga -->
+        <td class="d-none d-lg-table-cell small" @click.stop>
+          <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" class="me-1" :source="s" :star="s.current && m.sources.length > 1">
+            <h6 class="dropdown-header user-select-all">{{ s.manga_id }}</h6>
+            <a v-if="s.url && !s.gone" class="dropdown-item" :href="s.url" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ providers.name(s.provider) }}</a>
+            <RouterLink v-if="!providers.offReason(s.provider)" class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: s.provider, manga: s.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
+          </SourceBadge>
         </td>
-        <td class="d-none d-lg-table-cell"><MetaIDs :ids="m.metadata_ids" /></td>
+        <td class="d-none d-lg-table-cell" @click.stop><MetaIDs :ids="m.metadata_ids" /></td>
       </tr>
     </tbody>
   </table>

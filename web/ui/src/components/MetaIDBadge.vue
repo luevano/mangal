@@ -10,10 +10,12 @@ import { sourceNames, sourceURL } from '@/composables/format'
 const props = defineProps<{ source: string; id: string; star?: boolean; note?: string; url?: string }>()
 const name = computed(() => sourceNames[props.source] ?? props.source)
 const url = computed(() => props.url || sourceURL(props.source, props.id))
+// the manga's metadata id, not anyone's tracking (that's the trackers panel, per user)
+const title = computed(() => `${name.value} ${props.id}: the manga's metadata id, the same for every user${props.note ? ` · ${props.note}` : ''}`)
 </script>
 
 <template>
-  <DropMenu toggle-class="badge text-bg-secondary border-0" :title="note">
+  <DropMenu toggle-class="badge text-bg-secondary border-0" :title="title">
     <template #toggle><SiteIcon :source="source" /> {{ name }} {{ id }}<i v-if="star" class="bi bi-star-fill" /></template>
     <h6 class="dropdown-header user-select-all">{{ id }}</h6>
     <a v-if="url" class="dropdown-item" :href="url" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ name }}</a>

@@ -168,6 +168,7 @@ async function sendNow() {
   <LoadState :loading="list.loading.value && !list.data.value" :error="list.error.value" />
   <template v-if="list.data.value">
     <div class="d-flex flex-wrap gap-2 mb-2">
+      <span class="small fw-semibold align-self-center" title="Your own entry on each tracker, for you alone (the metadata ids under the title are the same for everyone)" data-test="tracking-title"><i class="bi bi-person me-1" />Your tracking</span>
       <button class="btn btn-sm btn-outline-secondary py-0" :disabled="list.loading.value" data-test="tracking-remote" title="What the trackers have (a request to each)" @click="remote ? list.load() : (remote = true)">
         <i class="bi bi-cloud-download me-1" />Ask the trackers
       </button>
