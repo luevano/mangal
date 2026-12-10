@@ -64,7 +64,7 @@ const table: Table<LibraryManga> = useTable(
     title: { sort: (m) => m.title },
     chapters: { sort: (m) => m.chapters },
     status: { sort: (m) => m.status, filter: (m) => m.status ?? 'unknown', label: (s) => publicationLabels[s] ?? s, all: () => statuses },
-    sources: { filter: (m) => m.sources?.map((s) => s.provider), label: providerName, all: () => data.value?.providers },
+    sources: { filter: (m) => m.sources?.map((s) => s.provider), label: providerName, all: () => data.value?.providers, provider: true },
     // the server's watched=true/false: one of the two hidden
     watched: { filter: (m) => (m.watched ? 'watched' : 'not watched'), all: () => ['watched', 'not watched'] }
   },
@@ -156,7 +156,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
         <td class="d-none d-lg-table-cell small" @click.stop>
           <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" class="me-1" :source="s" :star="s.current && m.sources.length > 1" :manga="m.id" />
         </td>
-        <td class="d-none d-lg-table-cell" @click.stop><MetaIDs :ids="m.metadata_ids" :library="m.id" :title="m.title" unbound compact /></td>
+        <td class="d-none d-lg-table-cell" @click.stop><MetaIDs :ids="m.metadata_ids" :library="m.id" :title="m.title" :folder="m.dir" unbound compact /></td>
       </tr>
     </tbody>
   </table>

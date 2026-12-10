@@ -45,7 +45,7 @@ const providers = useProviders()
 const providerName = providers.name
 const table = useTable(shown, {
   title: { sort: (w) => w.title },
-  provider: { sort: (w) => providerName(w.provider), filter: (w) => w.provider, label: providerName },
+  provider: { sort: (w) => providerName(w.provider), filter: (w) => w.provider, label: providerName, provider: true },
   // a watch's states (one of watching/paused, and the problems it has)
   state: {
     filter: (w) => [w.enabled ? 'watching' : 'paused', ...(w.needs_relink || w.provider_missing ? ['needs a re-link'] : []), ...(w.last_error ? ['error'] : [])],

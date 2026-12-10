@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useProviders } from '@/stores/providers'
 import TimeText from '@/components/TimeText.vue'
 import { computed } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
@@ -27,7 +28,7 @@ crumbs(() => [{ title: 'Watches', to: { name: 'watches' } }, { title: 'Check run
 const live = computed(() => watches.live.filter((e) => e.run === id.value))
 const table = useTable(computed(() => run.data.value?.results), {
   watch: { sort: (r) => r.title },
-  provider: { sort: (r) => r.provider, filter: (r) => r.provider },
+  provider: { sort: (r) => r.provider, filter: (r) => r.provider, label: useProviders().name, provider: true },
   status: { sort: (r) => r.status, filter: (r) => r.status },
   chapters: { sort: (r) => r.chapters?.length ?? 0 }
 })

@@ -33,7 +33,7 @@ const table: Table<Read> = useTable(
   {
     manga: { sort: (r) => r.manga_title },
     chapter: { sort: (r) => r.chapter },
-    provider: { sort: (r) => r.provider, filter: (r) => r.provider, all: () => data.value?.providers, label: providerName },
+    provider: { sort: (r) => r.provider, filter: (r) => r.provider, all: () => data.value?.providers, label: providerName, provider: true },
     times: { sort: (r) => r.count },
     last: { sort: (r) => r.last }
   },

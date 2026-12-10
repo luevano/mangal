@@ -31,7 +31,8 @@ const op = computed(() => p.result?.result?.op)
                 <div class="card-header py-1 small">Now</div>
                 <div class="card-body p-2">
                   <MetadataCard v-if="p.spec.compare.before" :r="p.spec.compare.before" :source="p.spec.compare.source" />
-                  <span v-else class="small text-secondary">Not found on the site any more.</span>
+                  <span v-else-if="p.spec.compare.had" class="small text-secondary">Not found on the site any more.</span>
+                  <span v-else class="small text-secondary">No id there yet.</span>
                 </div>
               </div>
             </div>

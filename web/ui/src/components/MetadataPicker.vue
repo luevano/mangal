@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onScopeDispose, reactive, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import type { MetadataResult, MetadataSource } from '@/api/schemas'
 import { sourceSearchURL } from '@/composables/format'
-import { richText } from '@/composables/richText'
 import SiteIcon from '@/components/SiteIcon.vue'
 import MetadataCard from '@/components/MetadataCard.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -17,7 +16,8 @@ import { loadMetadataSources } from '@/composables/metadataSources'
 // match first, pick one (the caller plans the binding or the link).
 // bound: the ids the manga has now (shown on top of their site, marked in the results, a pick
 // replaces them: the pick hands on the one bound now, for the before and after)
-const props = defineProps<{ open: boolean; title: string; query?: string; source?: string; sources?: string[]; bound?: { source: string; id: string }[] }>()
+// folder: the ids the folder name's tags give ([alid-N]), offered when not bound
+const props = defineProps<{ open: boolean; title: string; query?: string; source?: string; sources?: string[]; bound?: { source: string; id: string }[]; folder?: { source: string; id: string }[] }>()
 const emit = defineEmits<{ close: []; pick: [result: MetadataResult, source: MetadataSource, before?: MetadataResult] }>()
 
 interface SourceResults {
@@ -64,16 +64,25 @@ function search() {
 
 const boundOf = (s: SourceResults) => props.bound?.find((b) => b.source === s.source.code)
 const isBound = (s: SourceResults, r: MetadataResult) => boundOf(s)?.id === r.id
-// what's bound now, whole (null: the site hasn't it)
+// on top: what's bound now and what the folder name's tags say (when not bound), whole
+// (null: the site hasn't it)
+const tops = computed(() => {
+  const out: { kind: 'bound' | 'folder'; source: MetadataSource; id: string; key: string }[] = []
+  for (const source of enabled.value) {
+    const b = props.bound?.find((x) => x.source === source.code)
+    if (b) out.push({ kind: 'bound', source, id: b.id, key: 'bound' + source.code })
+    const f = props.folder?.find((x) => x.source === source.code)
+    if (f && f.id !== b?.id) out.push({ kind: 'folder', source, id: f.id, key: 'folder' + source.code })
+  }
+  return out
+})
 const now = ref<Record<string, MetadataResult | null | undefined>>({})
 function loadBound() {
   now.value = {}
-  for (const s of enabled.value) {
-    const b = props.bound?.find((x) => x.source === s.code)
-    if (!b) continue
-    ok(client.GET('/v1/metadata/{source}/search', { params: { path: { source: s.code }, query: { q: `id:${b.id}` } }, signal: abort?.signal }))
-      .then(([whole]) => (now.value[s.code] = whole ?? null))
-      .catch(() => (now.value[s.code] = null))
+  for (const t of tops.value) {
+    ok(client.GET('/v1/metadata/{source}/search', { params: { path: { source: t.source.code }, query: { q: `id:${t.id}` } }, signal: abort?.signal }))
+      .then(([whole]) => (now.value[t.key] = whole ?? null))
+      .catch(() => (now.value[t.key] = null))
   }
 }
 
@@ -91,20 +100,6 @@ async function details(s: SourceResults, r: MetadataResult) {
   loadingDetails.value = undefined
 }
 
-// a result's description: 2 lines, "more" opens the whole row (only when it's cut)
-const openRows = reactive(new Set<string>())
-const cutRows = reactive(new Set<string>())
-const rowKey = (s: SourceResults, r: MetadataResult) => `${s.source.code}:${r.id}`
-function measure(key: string, el: unknown) {
-  if (!(el instanceof HTMLElement)) return
-  nextTick(() => {
-    if (el.scrollHeight > el.clientHeight + 1) cutRows.add(key)
-  })
-}
-function toggleRow(key: string) {
-  if (openRows.has(key)) openRows.delete(key)
-  else openRows.add(key)
-}
 
 watch(
   () => props.open,
@@ -153,6 +148,21 @@ onScopeDispose(() => abort?.abort())
               </template>
             </p>
             <p v-if="error" class="small text-danger">{{ error }}</p>
+            <!-- what the manga has now, and what its folder name says, before the results -->
+            <div v-for="t in tops" :key="t.kind + t.source.code" class="card mb-3 bound-now" :data-test="t.kind === 'bound' ? 'metadata-bound-now' : 'metadata-folder'">
+              <div class="card-header py-1 small d-flex align-items-center gap-2">
+                <SiteIcon :source="t.source.code" />
+                <template v-if="t.kind === 'bound'">Bound now on {{ t.source.name }}: a pick there replaces it</template>
+                <template v-else>In the folder's name: {{ t.source.name }} {{ t.id }}, not bound</template>
+              </div>
+              <div class="card-body p-2">
+                <MetadataCard v-if="now[t.key]" :r="now[t.key]!" :source="t.source.code">
+                  <button v-if="t.kind === 'folder'" class="btn btn-sm btn-outline-primary" data-test="metadata-pick-folder" @click="emit('pick', now[t.key]!, t.source, undefined)">Pick</button>
+                </MetadataCard>
+                <span v-else-if="now[t.key] === null" class="small">{{ t.source.name }} {{ t.id }} isn't on the site</span>
+                <span v-else class="spinner-border spinner-border-sm" role="status" aria-label="Loading" />
+              </div>
+            </div>
             <section v-for="s in searches" :key="s.source.code" class="card mb-3" :data-test="`metadata-source-${s.source.code}`">
               <div class="card-header d-flex align-items-center gap-2 py-1">
                 <SiteIcon :source="s.source.code" />
@@ -164,12 +174,6 @@ onScopeDispose(() => abort?.abort())
                   Data from <a href="https://www.mangaupdates.com/" target="_blank" rel="noopener noreferrer">MangaUpdates</a>
                 </small>
               </div>
-              <div v-if="boundOf(s)" class="p-2 border-bottom bound-now" data-test="metadata-bound-now">
-                <div class="small text-secondary mb-1">Bound now: a pick replaces it</div>
-                <MetadataCard v-if="now[s.source.code]" :r="now[s.source.code]!" :source="s.source.code" />
-                <span v-else-if="now[s.source.code] === null" class="small">{{ s.source.name }} {{ boundOf(s)!.id }} (not found on the site)</span>
-                <span v-else class="spinner-border spinner-border-sm" role="status" aria-label="Loading" />
-              </div>
               <p v-if="s.error" class="small text-danger m-2" data-test="metadata-error">{{ s.error }}</p>
               <p v-else-if="s.results && !s.results.length" class="text-secondary small m-2">Nothing found.</p>
               <div v-if="s.results?.length" class="list-group list-group-flush picker-results">
@@ -179,11 +183,6 @@ onScopeDispose(() => abort?.abort())
                       <span v-if="isBound(s, r)" class="badge text-bg-info ms-2" data-test="metadata-bound">bound now</span>
                       <span v-if="r.bad" class="badge text-bg-warning ms-2" title="too unlike the search to be used automatically">bad match {{ Math.round(r.score * 100) }}%</span>
                     </template>
-                    <template v-if="r.description" #body>
-                      <!-- eslint-disable-next-line vue/no-v-html -- sanitized by richText -->
-                      <div :ref="(el) => measure(rowKey(s, r), el)" class="small mt-1 picker-description" :class="{ 'clamp-2': !openRows.has(rowKey(s, r)) }" v-html="richText(r.description)" />
-                      <button v-if="cutRows.has(rowKey(s, r))" type="button" class="btn btn-link btn-sm p-0" @click="toggleRow(rowKey(s, r))">{{ openRows.has(rowKey(s, r)) ? 'less' : 'more' }}</button>
-                    </template>
                     <div class="d-flex flex-column gap-1">
                       <button v-if="isBound(s, r)" class="btn btn-sm btn-outline-secondary" disabled>Bound</button>
                       <button
@@ -191,7 +190,7 @@ onScopeDispose(() => abort?.abort())
                         class="btn btn-sm btn-outline-primary"
                         :title="boundOf(s) ? `Replaces ${s.source.name} ${boundOf(s)!.id}, bound now` : `Bind ${s.source.name} ${r.id}`"
                         data-test="metadata-pick"
-                        @click="emit('pick', r, s.source, now[s.source.code] ?? undefined)"
+                        @click="emit('pick', r, s.source, now['bound' + s.source.code] ?? undefined)"
                       >
                         {{ boundOf(s) ? 'Replace' : 'Pick' }}
                       </button>
@@ -227,7 +226,7 @@ onScopeDispose(() => abort?.abort())
 }
 /* the id bound now: marked like the crumbs' current step */
 .bound-pick,
-.bound-now {
+.bound-now .card-header {
   background-color: color-mix(in srgb, var(--bs-info) 8%, transparent);
   box-shadow: inset 3px 0 0 var(--bs-info);
 }

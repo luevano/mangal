@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useProviders } from '@/stores/providers'
 import MangaLink from '@/components/MangaLink.vue'
 import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -33,7 +34,7 @@ const recent = useLoad(() => ok(client.GET('/v1/library/downloads', { params: { 
 const table = useTable(computed(() => recent.data.value?.downloads), {
   manga: { sort: (d) => d.manga_title },
   chapter: { sort: (d) => d.chapter },
-  provider: { sort: (d) => d.provider, filter: (d) => d.provider },
+  provider: { sort: (d) => d.provider, filter: (d) => d.provider, label: useProviders().name, provider: true },
   format: { sort: (d) => d.format, filter: (d) => d.format },
   size: { sort: (d) => d.size },
   when: { sort: (d) => d.downloaded }

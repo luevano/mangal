@@ -11,8 +11,11 @@ export interface Column<T> {
   filter?: (r: T) => string | string[] | null | undefined
   // a filter value as shown (a provider's name for its id)
   label?: (v: string) => string
-  // every value it can have, for a table the server filters (its rows are a page)
+  // every value it can have: listed even when no row has it (a table the server filters
+  // pages its rows, so only these and the page's are known)
   all?: () => string[] | undefined
+  // its values are provider ids: listed with their icons
+  provider?: boolean
 }
 
 export interface Table<T> {
@@ -106,8 +109,9 @@ export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Co
     }
     const counts = new Map<string, number>()
     for (const r of passing(col)) for (const v of new Set(valuesOf(c, r))) counts.set(v, (counts.get(v) ?? 0) + 1)
-    // a hidden value stays listed (to tick it back) even when nothing else has it
-    for (const v of hidden(col)) if (!counts.has(v)) counts.set(v, 0)
+    // a hidden value stays listed (to tick it back) even when nothing else has it, and so do
+    // the ones it can have
+    for (const v of [...hidden(col), ...(c.all?.() ?? [])]) if (!counts.has(v)) counts.set(v, 0)
     return [...counts.entries()].map(([value, count]) => ({ value, count })).sort(byLabel)
   }
 

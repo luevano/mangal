@@ -14,7 +14,8 @@ export interface PlanSpec {
   verb: string
   onApplied?: (res: ChangeResponse) => void
   // a replaced metadata id: what's bound now and what replaces it, side by side above the plan
-  compare?: { source: string; before?: MetadataResult; after: MetadataResult }
+  // had: it had an id there (before: its card, when the site still has it)
+  compare?: { source: string; had: boolean; before?: MetadataResult; after: MetadataResult }
 }
 
 export type PlanStep = 'idle' | 'planning' | 'review' | 'applying' | 'confirm' | 'done' | 'error'

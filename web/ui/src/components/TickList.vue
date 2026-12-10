@@ -1,8 +1,11 @@
 <script setup lang="ts">
 // a filter's values to tick, the same everywhere (a column's funnel, the providers a search
 // asks, a page's filter box): All / None, then a tick per value (its count when known);
-// off: the values unticked. label: a value's own look (an icon)
-const props = withDefaults(defineProps<{ options: { value: string; label: string; count?: number }[]; off: string[]; allNone?: boolean }>(), { allNone: true })
+// off: the values unticked
+import SiteIcon from '@/components/SiteIcon.vue'
+
+// provider: the value's provider id, its icon before the label
+const props = withDefaults(defineProps<{ options: { value: string; label: string; count?: number; provider?: string }[]; off: string[]; allNone?: boolean }>(), { allNone: true })
 const emit = defineEmits<{ set: [off: string[]] }>()
 function tick(v: string, on: boolean) {
   const off = new Set(props.off)
@@ -20,7 +23,7 @@ function tick(v: string, on: boolean) {
     </div>
     <label v-for="o in options" :key="o.value" class="form-check d-flex gap-2 mb-0 small">
       <input class="form-check-input" type="checkbox" :checked="!off.includes(o.value)" :data-test="`filter-value-${o.value}`" @change="tick(o.value, ($event.target as HTMLInputElement).checked)" />
-      <span class="form-check-label me-auto"><slot name="label" :option="o">{{ o.label }}</slot></span>
+      <span class="form-check-label me-auto"><SiteIcon v-if="o.provider" :provider="o.provider" class="me-1" />{{ o.label }}</span>
       <span v-if="o.count !== undefined" class="text-secondary">{{ o.count }}</span>
     </label>
   </div>

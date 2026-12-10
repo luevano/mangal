@@ -27,7 +27,8 @@ export interface MetaID {
 // and mangaId: its bindings). unbound: the sites without an id yet, greyed, a click binds one.
 // compact: those only their icon and the link (the library list). bind(source?) opens the
 // search from outside (the Bind menu)
-const props = defineProps<{ ids: MetaID[]; library?: number; provider?: string; mangaId?: string; title?: string; unbound?: boolean; compact?: boolean }>()
+// folder: the folder's name, its tags ([alid-N]) are offered in the search when not bound
+const props = defineProps<{ ids: MetaID[]; library?: number; provider?: string; mangaId?: string; title?: string; folder?: string; unbound?: boolean; compact?: boolean }>()
 const st = useStatus()
 const plan = usePlan()
 const sources = useMetadataSources()
@@ -37,6 +38,8 @@ const canUnbind = computed(() => (props.library ? st.allows('POST /v1/library/li
 const missing = computed(() => (props.unbound && canBind.value ? sources.value.filter((s) => !props.ids.some((i) => i.source === s.code)) : []))
 const name = (source: string) => sources.value.find((s) => s.code === source)?.name ?? sourceNames[source] ?? source
 
+// the server's idTag: [<code>id-<id>]
+const tags = computed(() => [...(props.folder ?? '').matchAll(/\[([a-z]+)id-([^\]]+)\]/g)].map((m) => ({ source: m[1]!, id: m[2]! })))
 const open = ref(false)
 const only = ref<string>()
 const rename = ref(false)
@@ -77,7 +80,7 @@ function picked(r: MetadataResult, src: MetadataSource, before?: MetadataResult)
     r.id,
     `${current ? `Replace ${src.name} ${current.id} with ${r.id}` : `Bind to ${src.name} ${r.id}`}: ${r.title}`,
     current ? 'Replace' : 'Bind',
-    current ? { source: r.source, before, after: r } : undefined
+    { source: r.source, had: !!current, before, after: r }
   )
 }
 function unbind(m: MetaID) {
@@ -94,7 +97,7 @@ function unbind(m: MetaID) {
     <button v-for="s in missing" :key="s.code" type="button" class="badge text-bg-secondary border-0 opacity-50" :title="`No ${s.name} id yet: bind one`" :data-test="`meta-unbound-${s.code}`" @click="bind(s.code)">
       <SiteIcon :source="s.code" /><template v-if="!compact"> {{ s.name }}</template> <i class="bi bi-link-45deg" />
     </button>
-    <MetadataPicker :open="open" :title="`Bind ${title ?? ''}`" :query="title" :sources="only ? [only] : undefined" :bound="ids" @close="open = false" @pick="picked">
+    <MetadataPicker :open="open" :title="`Bind ${title ?? ''}`" :query="title" :sources="only ? [only] : undefined" :bound="ids" :folder="tags" @close="open = false" @pick="picked">
       <template v-if="library" #options>
         <div v-if="!only || only === 'al'" class="form-check form-check-inline" title="The folder's name comes from AniList's title: only an AniList pick renames it">
           <input :id="`lr${library}`" v-model="rename" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lr${library}`">rename the folder (AniList only)</label>

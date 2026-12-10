@@ -97,7 +97,7 @@ const table: Table<LibraryChapter> = useTable(
     number: { sort: (c) => c.download.volume * 1e6 + c.download.chapter },
     title: { sort: (c) => c.download.chapter_title },
     volume: { sort: (c) => c.download.volume, filter: (c) => (c.download.volume ? num(c.download.volume) : '') },
-    provider: { sort: (c) => c.download.provider, filter: (c) => c.download.provider, label: providerName },
+    provider: { sort: (c) => c.download.provider, filter: (c) => c.download.provider, label: providerName, provider: true },
     format: { sort: (c) => c.download.format, filter: (c) => c.download.format },
     size: { sort: (c) => c.download.size },
     downloaded: { sort: (c) => c.download.downloaded },
@@ -253,7 +253,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           :watch="w"
           :title="`Watch ${w.id} on ${providerName(w.provider)}${w.coverage && !w.needs_relink ? ` · another provider? ${w.coverage}` : ''}`"
         />
-        <MetaIDs ref="metaIDs" :ids="metaBadges" :library="manga.id" :title="manga.title" unbound />
+        <MetaIDs ref="metaIDs" :ids="metaBadges" :library="manga.id" :title="manga.title" :folder="manga.dir" unbound />
       </template>
       <TrackingPanel v-if="st.allows('GET /v1/library/mangas/{id}/tracking')" :key="trackingKey" :manga="manga.id" :title="manga.title" @marked="chapters.load()" />
     </MangaHeader>
