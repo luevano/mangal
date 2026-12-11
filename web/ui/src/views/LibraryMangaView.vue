@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import ReadMark from '@/components/ReadMark.vue'
 import MangaChoices from '@/components/MangaChoices.vue'
 import { useSelection } from '@/composables/useSelection'
@@ -297,7 +298,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           <thead>
             <tr>
               <th v-if="canMark" class="col-select">
-                <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
+                <SelectAllCheckbox :sel="sel" />
               </th>
               <SortTh :t="table" col="number">#</SortTh>
               <SortTh :t="table" col="title">Title</SortTh>

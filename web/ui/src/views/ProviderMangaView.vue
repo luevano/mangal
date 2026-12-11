@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import ReadMark from '@/components/ReadMark.vue'
 import { useSelection } from '@/composables/useSelection'
 import { computed, ref } from 'vue'
@@ -243,7 +244,7 @@ function read(c: ProviderChapter) {
       <thead>
         <tr>
           <th class="col-select">
-            <input v-if="canSelect" class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
+            <SelectAllCheckbox v-if="canSelect" :sel="sel" />
           </th>
           <SortTh :t="table" col="number">#</SortTh>
           <SortTh :t="table" col="title">Title</SortTh>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import FilterBox from '@/components/FilterBox.vue'
 import TickList from '@/components/TickList.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -190,7 +191,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
     <thead class="pinned-head">
       <tr>
         <th v-if="canSelect" class="col-select">
-          <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
+          <SelectAllCheckbox :sel="sel" />
         </th>
         <SortTh v-for="c in columns.shown.value" :key="c.id" :t="table" :col="c.id" :columns="columns" :class="c.class">
           {{ c.id === 'cover' ? '' : c.label }}

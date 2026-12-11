@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import FilterBox from '@/components/FilterBox.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
 import { useSelection } from '@/composables/useSelection'
@@ -81,7 +82,7 @@ async function clearAll() {
     <thead>
       <tr>
         <th v-if="canChange" class="col-select">
-          <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
+          <SelectAllCheckbox :sel="sel" />
         </th>
         <SortTh :t="table" col="at">When</SortTh>
         <SortTh :t="table" col="level">Level</SortTh>
