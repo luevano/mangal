@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/config"
@@ -39,30 +40,26 @@ fetched into the read cache (remote.read_cache) first, the read recorded there.`
 			return err
 		}
 		ctx := ctxOf(cmd)
-		downloads, err := b.Library.Downloads(ctx, id)
+		chapters, reads, err := core.LibraryChapters(ctx, b.Services, id)
 		if err != nil {
 			return err
 		}
-		if len(downloads) == 0 {
+		if len(chapters) == 0 {
 			return fmt.Errorf("manga %d has no downloaded chapters", id)
-		}
-		reads, err := b.History.ReadSet(ctx, storage.TrackKey{Manga: id})
-		if err != nil {
-			return err
 		}
 		var d storage.Download
 		if args[1] == "continue" {
-			positions := make([]selector.Position, len(downloads))
-			for i, dl := range downloads {
-				positions[i] = selector.Position{Volume: dl.Volume, Number: dl.Chapter}
-			}
-			i := core.NextChapter(positions, reads)
+			i := slices.IndexFunc(chapters, func(c core.ChapterState) bool { return c.Next })
 			if i < 0 {
 				cmd.Println("every chapter is read")
 				return nil
 			}
-			d = downloads[i]
+			d = chapters[i].Download
 		} else {
+			downloads := make([]storage.Download, len(chapters))
+			for i, c := range chapters {
+				downloads[i] = c.Download
+			}
 			picked, err := core.PickDownloads(args[1], downloads, reads)
 			if err != nil {
 				return fmt.Errorf("%w (only the downloaded chapters can be read: mangal library downloads %d)", err, id)

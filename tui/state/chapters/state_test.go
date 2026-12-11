@@ -225,7 +225,7 @@ func TestReadMarks(t *testing.T) {
 
 	s := New(nil, manga, nil, list).(*state)
 	items := s.items()
-	s.setFiles(filesMsg{read: read, items: items, temp: make([]map[libmangal.Format]string, len(items))})
+	s.setFiles(filesMsg{files: core.ChapterFiles{Read: read}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
 	mark := s.renderedSep + icon.Read.Colored()
 	if title := items[0].Title(); !strings.Contains(title, mark) {
 		t.Errorf("chapter 1 not marked read: %q", title)
@@ -413,15 +413,15 @@ func TestMarkAndContinue(t *testing.T) {
 		t.Errorf("up to two: %q", got)
 	}
 
-	s.setFiles(filesMsg{read: storage.ReadSet{}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
+	s.setFiles(filesMsg{files: core.ChapterFiles{Read: storage.ReadSet{}}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
 	if s.next != items[0] || !strings.Contains(s.Subtitle(), "start: 1") {
 		t.Errorf("nothing read: %v %q, want start: 1", s.next, s.Subtitle())
 	}
-	s.setFiles(filesMsg{read: storage.ReadSet{2: {{Chapter: 2}}}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
+	s.setFiles(filesMsg{files: core.ChapterFiles{Read: storage.ReadSet{2: {{Chapter: 2}}}}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
 	if s.next != items[3] || !strings.Contains(s.Subtitle(), "continue: 4") {
 		t.Errorf("continue after 2, the unavailable 3 skipped: %v %q", s.next, s.Subtitle())
 	}
-	s.setFiles(filesMsg{read: storage.ReadSet{4: {{Chapter: 4}}}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
+	s.setFiles(filesMsg{files: core.ChapterFiles{Read: storage.ReadSet{4: {{Chapter: 4}}}}, items: items, temp: make([]map[libmangal.Format]string, len(items))})
 	if s.next != nil || strings.Contains(s.Subtitle(), "continue") {
 		t.Errorf("every chapter read: %v %q", s.next, s.Subtitle())
 	}

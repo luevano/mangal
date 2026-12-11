@@ -4,7 +4,6 @@ package chapters
 import (
 	"context"
 	"fmt"
-	"math"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -14,7 +13,6 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
-	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -107,7 +105,7 @@ type filesMsg struct {
 	manga     int64
 	downloads map[float32]map[libmangal.Format]string
 	sizes     map[float32]int64
-	read      storage.ReadSet
+	files     core.ChapterFiles
 	items     []*item
 	temp      []map[libmangal.Format]string
 }
@@ -530,7 +528,7 @@ func (s *state) refresh(ctx context.Context, scan bool) tea.Cmd {
 		for _, e := range files.Errors {
 			log.Error("%q: %s", manga, e)
 		}
-		msg.downloads, msg.sizes, msg.read = downloadPaths(files.Downloads), downloadSizes(files.Downloads), files.Read
+		msg.downloads, msg.sizes, msg.files = downloadPaths(files.Downloads), downloadSizes(files.Downloads), files
 		if files.Found {
 			msg.manga = files.Manga.ID
 		}
@@ -541,19 +539,18 @@ func (s *state) refresh(ctx context.Context, scan bool) tea.Cmd {
 func (s *state) setFiles(msg filesMsg) {
 	s.libraryManga = msg.manga
 	readFormat := config.Read.Format.Get()
-	positions := make([]selector.Position, len(msg.items))
+	chapters := make([]mangadata.Chapter, len(msg.items))
+	for i, it := range msg.items {
+		chapters[i] = it.chapter
+	}
+	states := core.ProviderChapterStates(chapters, msg.files)
+	s.next, s.start = nil, false
 	for i, it := range msg.items {
 		it.setFiles(msg.downloads[it.chapter.Info().Number], msg.sizes[it.chapter.Info().Number], msg.temp[i], readFormat)
-		positions[i] = selector.PositionOf(it.chapter)
-		it.read = msg.read.Has(positions[i].Volume, positions[i].Number)
-		if it.unavailable() != "" {
-			positions[i].Number = float32(math.NaN())
+		it.read = states[i].Read
+		if states[i].Next {
+			s.next, s.start = it, states[i].Start
 		}
-	}
-	s.next, s.start = nil, false
-	if i := core.NextChapter(positions, msg.read); i >= 0 {
-		s.next = msg.items[i]
-		s.start = i == core.NextChapter(positions, nil)
 	}
 }
 

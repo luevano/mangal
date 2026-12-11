@@ -11,7 +11,6 @@ import (
 	_list "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -247,23 +246,17 @@ func (s *mangaState) reload(ctx context.Context) tea.Cmd {
 		if err != nil {
 			return downloadsMsg{}, err
 		}
-		downloads, err := svc.Library.Downloads(ctx, id)
-		if err != nil {
-			return downloadsMsg{}, err
-		}
-		reads, err := svc.History.ReadSet(ctx, storage.TrackKey{Manga: id})
+		chapters, _, err := core.LibraryChapters(ctx, svc, id)
 		if err != nil {
 			return downloadsMsg{}, err
 		}
 		var msg downloadsMsg
-		positions := make([]selector.Position, len(downloads))
-		for i, dl := range downloads {
-			msg.items = append(msg.items, &downloadItem{download: dl})
-			positions[i] = selector.Position{Volume: dl.Volume, Number: dl.Chapter}
-		}
-		if i := core.NextChapter(positions, reads); i >= 0 {
-			msg.next = msg.items[i].(*downloadItem)
-			msg.start = i == core.NextChapter(positions, nil)
+		for _, c := range chapters {
+			item := &downloadItem{download: c.Download}
+			msg.items = append(msg.items, item)
+			if c.Next {
+				msg.next, msg.start = item, c.Start
+			}
 		}
 		return msg, nil
 	}, func(msg downloadsMsg) tea.Msg { return msg })

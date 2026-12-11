@@ -12,7 +12,6 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
-	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
@@ -410,26 +409,20 @@ func (a *API) ListLibraryChapters(ctx context.Context, request apiv1.ListLibrary
 	if err != nil {
 		return nil, err
 	}
-	downloads, err := c.Library.Downloads(ctx, m.ID)
-	if err != nil {
-		return nil, err
-	}
-	reads, err := c.History.ReadSet(ctx, storage.TrackKey{Manga: m.ID})
+	chapters, _, err := core.LibraryChapters(ctx, c.Services, m.ID)
 	if err != nil {
 		return nil, err
 	}
 	out := apiv1.ListLibraryChapters200JSONResponse{}
-	positions := make([]selector.Position, len(downloads))
-	for i, d := range downloads {
-		ch := apiv1.LibraryChapter{Download: toAPIDownload(d)}
-		if r, ok := reads.Get(d.Volume, d.Chapter); ok {
-			ch.Reads, ch.LastRead = r.Count, optTime(r.Last)
+	for _, state := range chapters {
+		ch := apiv1.LibraryChapter{Download: toAPIDownload(state.Download)}
+		if state.Read {
+			ch.Reads, ch.LastRead = state.Reads.Count, optTime(state.Reads.Last)
+		}
+		if state.Next {
+			ch.Next = new(true)
 		}
 		out = append(out, ch)
-		positions[i] = selector.Position{Volume: d.Volume, Number: d.Chapter}
-	}
-	if i := core.NextChapter(positions, reads); i >= 0 {
-		out[i].Next = new(true)
 	}
 	return out, nil
 }

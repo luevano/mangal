@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -286,40 +285,26 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		if err != nil {
 			return nil, err
 		}
-		paths := map[float32]storage.Download{}
-		for _, d := range files.Downloads {
-			paths[d.Chapter] = d
-		}
-		reads, err := svc.History.ReadSet(ctx, storage.TrackKey{Provider: c.Info().ID, MangaID: m.Info().ID})
-		if err != nil {
-			return nil, err
-		}
 		out := apiv1.ListProviderChapters200JSONResponse{}
-		positions := make([]selector.Position, len(chapters))
-		for i, ch := range chapters {
-			info := ch.Info()
-			positions[i] = selector.PositionOf(ch)
-			read, _ := reads.Get(positions[i].Volume, info.Number)
-			if info.Unavailable != "" {
-				positions[i].Number = float32(math.NaN())
-			}
-			pc := apiv1.ProviderChapter{Volume: positions[i].Volume, Number: info.Number, Title: info.Title, Reads: read.Count}
+		for i, state := range core.ProviderChapterStates(chapters, files) {
+			info := chapters[i].Info()
+			pc := apiv1.ProviderChapter{Volume: selector.PositionOf(chapters[i]).Volume, Number: info.Number, Title: info.Title, Reads: state.Reads.Count}
 			if info.URL != "" {
 				pc.Url = &info.URL
 			}
 			if info.Unavailable != "" {
 				pc.Unavailable = &info.Unavailable
 			}
-			if d, ok := paths[info.Number]; ok {
-				pc.Downloaded, pc.Path = true, &d.Path
-				if d.Size > 0 {
-					pc.Size = &d.Size
+			if state.Downloaded {
+				pc.Downloaded, pc.Path = true, &state.Download.Path
+				if state.Download.Size > 0 {
+					pc.Size = &state.Download.Size
 				}
 			}
+			if state.Next {
+				pc.Next = new(true)
+			}
 			out = append(out, pc)
-		}
-		if i := core.NextChapter(positions, reads); i >= 0 {
-			out[i].Next = new(true)
 		}
 		return out, nil
 	})
