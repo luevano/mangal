@@ -132,6 +132,15 @@ func TestWebUI(t *testing.T) {
 	}
 	t.Cleanup(func() { metadataProvider = defaultMetadataProvider })
 	step().MustNavigate(s.URL + "/#/library")
+	// a ticked manga: the count stays, the selection after it; its rewrite plan, per manga
+	step().MustElementR("[data-test=library-table] tr", "Berserk").MustElement("[data-test=select-manga]").MustClick()
+	step().MustElementR("[data-test=library-count]", "\\d+ manga · 1 selected")
+	step().MustElement("[data-test=rewrite-selected]").MustClick()
+	step().MustElementR("[data-test=rewrite-summary]", "1 manga · 0 files changed .* 1 without metadata")
+	step().MustElement("[data-test=rewrite-filter-all]").MustClick()
+	step().MustElementR("[data-test=rewrite-row]", "Berserk[\\s\\S]*no AniList metadata for 30002")
+	step().MustElementR("[data-test=plan-dialog] .modal-footer button", "Cancel|Close").MustClick()
+	step().MustElement("[data-test=select-all]").MustClick()
 	step().MustElementR("[data-test=library-table] a", "^Berserk$").MustClick()
 	// bind: the bound id is marked (no pick); another one plans the replace, the bound one
 	// and the pick side by side (cancelled here)

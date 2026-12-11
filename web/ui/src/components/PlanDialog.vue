@@ -4,6 +4,8 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { usePlan } from '@/stores/plan'
 import ModalShell from '@/components/ModalShell.vue'
+import RewritePlan from '@/components/RewritePlan.vue'
+import type { MetadataRewrite } from '@/composables/rewriteMetadata'
 
 const p = usePlan()
 
@@ -16,10 +18,12 @@ const canApply = computed(() => {
 })
 const op = computed(() => p.result?.result?.op)
 const keepOptions = computed(() => (p.plan && p.spec?.keep?.options(p.plan)) || [])
+// a rewrite metadata plan: its own view instead of the lines
+const rewrites = computed(() => (p.plan?.kind === 'rewrite-metadata' ? (p.plan.detail as { Rewrites?: MetadataRewrite[] } | undefined)?.Rewrites : undefined))
 </script>
 
 <template>
-  <ModalShell :title="p.spec?.title ?? ''" :open="open" size="lg" data-test="plan-dialog" @close="p.close()">
+  <ModalShell :title="p.spec?.title ?? ''" :open="open" :size="rewrites ? 'xl' : 'lg'" data-test="plan-dialog" @close="p.close()">
           <div v-if="p.step === 'planning'" class="text-secondary">
             <span class="spinner-border spinner-border-sm me-2" />Planning…
           </div>
@@ -47,10 +51,11 @@ const keepOptions = computed(() => (p.plan && p.spec?.keep?.options(p.plan)) || 
           <template v-if="p.plan && ['review', 'applying', 'confirm'].includes(p.step)">
             <p v-if="p.plan.summary" class="fw-semibold" data-test="plan-summary">{{ p.plan.summary }}</p>
             <p v-if="p.plan.nothing" class="text-secondary">Nothing to do.</p>
-            <ul v-if="p.plan.lines.length" class="plan-lines small font-monospace" data-test="plan-lines">
+            <RewritePlan v-if="rewrites" :rewrites="rewrites" />
+            <ul v-else-if="p.plan.lines.length" class="plan-lines small font-monospace" data-test="plan-lines">
               <li v-for="(l, i) in p.plan.lines" :key="i">{{ l }}</li>
             </ul>
-            <div v-if="keepOptions.length" class="small my-2" data-test="plan-keep">
+            <div v-if="keepOptions.length && !rewrites" class="small my-2" data-test="plan-keep">
               <div>{{ p.spec!.keep!.label }}</div>
               <div v-for="f in keepOptions" :key="f" class="form-check form-check-inline">
                 <input :id="`plan-keep-${f}`" class="form-check-input" type="checkbox" :checked="p.spec!.keep!.kept.includes(f)" :disabled="p.step !== 'review'" @change="p.toggleKeep(f)" />
