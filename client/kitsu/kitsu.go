@@ -33,9 +33,9 @@ func init() {
 	account = logins.New(logins.Service{
 		Name:         "kitsu",
 		History:      cache.KitsuAuthHistory,
-		LoggedOut:    cache.KitsuLoggedOut,
-		SetLoggedOut: cache.SetKitsuLoggedOut,
-		DeleteToken:  cache.DeleteKitsuAuthData,
+		LoggedOut:    func() (bool, error) { return logins.Auth().KitsuLoggedOut() },
+		SetLoggedOut: func(out bool) error { return logins.Auth().SetKitsuLoggedOut(out) },
+		DeleteToken:  func(user string) error { return logins.Auth().DeleteKitsuAuthData(user) },
 		Check:        checkLogin,
 		Drop: func() error {
 			k, err := client()
@@ -75,7 +75,7 @@ func build() (*metadata.ProviderWithCache, *kitsu.Kitsu, error) {
 
 	cacheOpts := metadata.DefaultProviderWithCacheOptions()
 	cacheOpts.Provider = k
-	cacheOpts.CacheStore = cache.CacheStore
+	cacheOpts.CacheStore = logins.Store
 	// mangal binds provider mangas (client/bindings.go), not titles
 	cacheOpts.NoTitleBindings = true
 
@@ -98,7 +98,7 @@ func ForAccount(ctx context.Context, user string) (*metadata.ProviderWithCache, 
 		return p.(*metadata.ProviderWithCache), nil
 	}
 	var token kitsu.Token
-	found, err := cache.GetKitsuAuthData(user, &token)
+	found, err := logins.Auth().GetKitsuAuthData(user, &token)
 	if err != nil {
 		return nil, fmt.Errorf("get login of %q: %w", user, err)
 	}
@@ -166,7 +166,7 @@ func SavedLogin() (Login, bool, error) {
 		return Login{}, false, err
 	}
 	var token kitsu.Token
-	found, err := cache.GetKitsuAuthData(user, &token)
+	found, err := logins.Auth().GetKitsuAuthData(user, &token)
 	if err != nil || !found {
 		return Login{}, false, err
 	}
@@ -224,7 +224,7 @@ func logInSaved(ctx context.Context, k *kitsu.Kitsu, user string, token kitsu.To
 		err = k.Login(ctx, token.AccessToken)
 	}
 	if errors.Is(err, metadata.ErrUnauthorized) {
-		if err := cache.ExpireKitsuAuthData(user); err != nil {
+		if err := logins.Auth().ExpireKitsuAuthData(user); err != nil {
 			return err
 		}
 	}
@@ -236,7 +236,7 @@ func logInSaved(ctx context.Context, k *kitsu.Kitsu, user string, token kitsu.To
 func refresh(ctx context.Context, k *kitsu.Kitsu, user string, token *kitsu.Token) error {
 	fresh, err := k.RefreshToken(ctx, token.RefreshToken)
 	if errors.Is(err, metadata.ErrUnauthorized) {
-		if err := cache.ExpireKitsuAuthData(user); err != nil {
+		if err := logins.Auth().ExpireKitsuAuthData(user); err != nil {
 			return err
 		}
 	}
@@ -247,7 +247,7 @@ func refresh(ctx context.Context, k *kitsu.Kitsu, user string, token *kitsu.Toke
 	if fresh.RefreshToken == "" {
 		fresh.RefreshToken = token.RefreshToken
 	}
-	if err := cache.SetKitsuAuthData(user, fresh); err != nil {
+	if err := logins.Auth().SetKitsuAuthData(user, fresh); err != nil {
 		return fmt.Errorf("save the refreshed login: %w", err)
 	}
 	*token = fresh

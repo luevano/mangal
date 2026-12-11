@@ -40,15 +40,16 @@ func New(ctx context.Context) (Checker, error) {
 	if svc, ok := m.(*watch.Service); ok {
 		svc.OnError = func(err error) { log.Warn("%s", err) }
 	}
-	return NewWith(m)
-}
-
-// NewWith is New with the watches of m (mangal serve passes its own service).
-func NewWith(m watch.Manager) (Checker, error) {
-	st, err := cache.Storage()
+	st, err := client.Stores()
 	if err != nil {
 		return Checker{}, err
 	}
+	return NewWith(st, m)
+}
+
+// NewWith is New over the databases st with the watches of m (core passes its own, mangal
+// serve its service).
+func NewWith(st storage.Storage, m watch.Manager) (Checker, error) {
 	loaders, skipped, err := manager.Load()
 	if err != nil {
 		return Checker{}, err
@@ -61,7 +62,7 @@ func NewWith(m watch.Manager) (Checker, error) {
 		Accounts: func() (Accounts, error) {
 			return Accounts{
 				Notices: cache.Notices(),
-				Logins:  savedLogins(),
+				Logins:  savedLogins(st),
 				Skipped: skipped,
 				Webhook: notify.WebhookURL() != "",
 				Notify:  config.Watch.Notify.Get(),
@@ -124,11 +125,11 @@ func listChapters(ctx context.Context, provider string, mangas []ProviderManga, 
 		return err
 	}
 	defer watch.CloseSource(src)
-	store, err := cache.Watches()
+	st, err := client.Stores()
 	if err != nil {
 		return err
 	}
-	ctx, unlock, err := client.LockProvider(ctx, store, src.Info().ID, client.LockForWatch, func(b client.ProviderBusy) { wait(b.Message()) })
+	ctx, unlock, err := client.LockProvider(ctx, st.Watches(), src.Info().ID, client.LockForWatch, func(b client.ProviderBusy) { wait(b.Message()) })
 	if err != nil {
 		return err
 	}
@@ -306,7 +307,7 @@ func checkIDs(ctx context.Context, mangas []storage.Manga) ([]library.IDCheck, e
 const expiresSoon = 7 * 24 * time.Hour
 
 // savedLogins are the saved logins that expired or expire soon (read locally).
-func savedLogins() []Login {
+func savedLogins(st storage.Storage) []Login {
 	var logins []Login
 	add := func(service, user string, source metadata.IDCode, expires time.Time, expired, needed bool) {
 		switch {
@@ -322,7 +323,7 @@ func savedLogins() []Login {
 		add("AniList", l.User, metadata.IDCodeAnilist, l.Expires, l.Expired(), true)
 	}
 	// the saved logins are the local user's: their switches
-	user, _ := cache.LocalUser()
+	user, _ := cache.LocalUserOf(st)
 	// kitsu and myanimelist refresh their tokens: only a rejected refresh is a problem
 	if l, ok, err := kitsu.SavedLogin(); err == nil && ok && l.Expired() {
 		add("Kitsu", l.User, metadata.IDCodeKitsu, l.Expires, true, client.TrackerEnabled(user, metadata.IDCodeKitsu))

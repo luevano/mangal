@@ -210,7 +210,7 @@ func TestNoPasswordNoLogin(t *testing.T) {
 func TestMyAccounts(t *testing.T) {
 	s := newTestServer(t, "")
 	addUser(t, s, "kid", "a long password", ScopeRead, ScopeProgress)
-	if err := cache.AddAuthAccount("kid", cache.KitsuAuthHistory, "kidsname"); err != nil {
+	if err := cache.AuthFrom(cache.Storage()).AddAuthAccount("kid", cache.KitsuAuthHistory, "kidsname"); err != nil {
 		t.Fatal(err)
 	}
 	h := s.handler(t)
@@ -226,7 +226,7 @@ func TestMyAccounts(t *testing.T) {
 	if rec := do(h, "POST", "/api/v1/me/accounts/kitsu/logout", "", "192.0.2.1:1", kid, nil); rec.Code != http.StatusNoContent {
 		t.Fatalf("logout %d %s", rec.Code, rec.Body)
 	}
-	if account, _ := cache.AuthAccount("kid", cache.KitsuAuthHistory); account != "" {
+	if account, _ := cache.AuthFrom(cache.Storage()).AuthAccount("kid", cache.KitsuAuthHistory); account != "" {
 		t.Errorf("still logged in as %q", account)
 	}
 }

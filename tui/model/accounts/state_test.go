@@ -94,7 +94,7 @@ func TestLogIn(t *testing.T) {
 	for _, msg := range base.Drain(press(s, "enter")) {
 		s.Update(context.Background(), msg)
 	}
-	if saved, err := cache.DiscordWebhook(); err != nil || saved != url {
+	if saved, err := cache.AuthFrom(cache.Storage()).DiscordWebhook(); err != nil || saved != url {
 		t.Errorf("saved %q, %v", saved, err)
 	}
 	if !strings.Contains(s.View(), "webhook set") {

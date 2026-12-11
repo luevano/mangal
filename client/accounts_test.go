@@ -7,7 +7,6 @@ import (
 	"github.com/adrg/xdg"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/config"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // isolate keeps the logins and caches away from the user's databases.
@@ -23,13 +22,13 @@ func isolate(t *testing.T) {
 		xdg.DataHome = dataHome
 		_ = config.Metadata.Kitsu.Enabled.Set(true)
 		_ = config.Metadata.MyAnimeList.Enabled.Set(true)
-		_ = cache.SetMyAnimeListClient("", "")
+		_ = auth().SetMyAnimeListClient("", "")
 	})
 }
 
 func TestMetadataProvidersMyAnimeListThird(t *testing.T) {
 	isolate(t)
-	if err := cache.SetMyAnimeListClient("some-id", ""); err != nil {
+	if err := auth().SetMyAnimeListClient("some-id", ""); err != nil {
 		t.Fatal(err)
 	}
 	metas, err := metadataProviders()

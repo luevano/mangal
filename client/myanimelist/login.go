@@ -81,7 +81,7 @@ func loginNew(ctx context.Context, authorize func(*oauth.MyAnimeListLoginOption)
 	if _, err := MyAnimeList(); err != nil {
 		return nil, err
 	}
-	id, secret, err := cache.MyAnimeListClient()
+	id, secret, err := logins.Auth().MyAnimeListClient()
 	if err != nil {
 		return nil, fmt.Errorf("get the myanimelist client: %w", err)
 	}
@@ -103,7 +103,7 @@ func loginNew(ctx context.Context, authorize func(*oauth.MyAnimeListLoginOption)
 	if err != nil {
 		return nil, fmt.Errorf("log in: %w", err)
 	}
-	if err := cache.SetMyAnimeListAuthData(u.Name(), token); err != nil {
+	if err := logins.Auth().SetMyAnimeListAuthData(u.Name(), token); err != nil {
 		return nil, fmt.Errorf("save login of %q: %w", u.Name(), err)
 	}
 	return u, account.LoggedIn(ctx, u)
@@ -113,7 +113,7 @@ func loginNew(ctx context.Context, authorize func(*oauth.MyAnimeListLoginOption)
 // ErrUserNotFound or an *ExpiredError when it can't.
 func LoginSaved(ctx context.Context, user string) (metadata.User, error) {
 	var token oauth2.Token
-	found, err := cache.GetMyAnimeListAuthData(user, &token)
+	found, err := logins.Auth().GetMyAnimeListAuthData(user, &token)
 	if err != nil {
 		return nil, fmt.Errorf("get login of %q: %w", user, err)
 	}
@@ -155,13 +155,13 @@ func Forget(user string) error {
 // LoginFor is LoginManual for the mangal user: the local user's is this process' login,
 // another's an instance of its own (ForAccount).
 func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.User, error) {
-	if local, err := cache.LocalUser(); err != nil || local == user {
+	if local, err := logins.LocalUser(); err != nil || local == user {
 		if err != nil {
 			return nil, err
 		}
 		return LoginManual(ctx, manual)
 	}
-	id, secret, err := cache.MyAnimeListClient()
+	id, secret, err := logins.Auth().MyAnimeListClient()
 	if err != nil {
 		return nil, fmt.Errorf("get the myanimelist client: %w", err)
 	}
@@ -187,7 +187,7 @@ func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.U
 		return nil, fmt.Errorf("log in: %w", err)
 	}
 	u := m.User()
-	if err := cache.SetMyAnimeListAuthData(u.Name(), token); err != nil {
+	if err := logins.Auth().SetMyAnimeListAuthData(u.Name(), token); err != nil {
 		return nil, fmt.Errorf("save login of %q: %w", u.Name(), err)
 	}
 	accounts.Store(u.Name(), p)
@@ -196,11 +196,11 @@ func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.U
 
 // LogoutFor logs the mangal user out of MyAnimeList (the local user: this process too).
 func LogoutFor(ctx context.Context, user string) error {
-	if local, err := cache.LocalUser(); err != nil || local == user {
+	if local, err := logins.LocalUser(); err != nil || local == user {
 		if err != nil {
 			return err
 		}
 		return LogoutContext(ctx)
 	}
-	return cache.SetAuthLoggedOut(user, cache.MyAnimeListAuthHistory, true)
+	return logins.Auth().SetAuthLoggedOut(user, cache.MyAnimeListAuthHistory, true)
 }

@@ -417,9 +417,14 @@ func newE2EServer(t *testing.T) *testServer {
 		}
 	}
 	backups := t.TempDir()
+	cacheDB, err := storage.OpenCache(filepath.Join(t.TempDir(), storage.FilenameCache))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cacheDB.Close() })
 	s.api.Core = func(m watch.Manager) (*core.Core, error) {
 		return core.New(context.Background(), core.Env{
-			Storage:    storage.Storage{Data: s.src.library.DB},
+			Storage:    storage.Storage{Data: s.src.library.DB, Cache: cacheDB},
 			FS:         afero.NewOsFs(),
 			Root:       func() string { return root },
 			Modes:      func() library.Modes { return library.DefaultModes },

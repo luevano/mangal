@@ -26,11 +26,11 @@ func (t Tracker) Expired() bool { return !t.Expires.IsZero() && time.Now().After
 
 // Trackers are the user's accounts of AniList, Kitsu and MyAnimeList.
 func Trackers(user string) ([]Tracker, error) {
-	anilistID, _, err := cache.AnilistClient()
+	anilistID, _, err := auth().AnilistClient()
 	if err != nil {
 		return nil, err
 	}
-	malID, _, err := cache.MyAnimeListClient()
+	malID, _, err := auth().MyAnimeListClient()
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func Trackers(user string) ([]Tracker, error) {
 	}
 	for i := range list {
 		t := &list[i]
-		if t.Account, err = cache.AuthAccount(user, t.Source); err != nil || t.Account == "" {
+		if t.Account, err = auth().AuthAccount(user, t.Source); err != nil || t.Account == "" {
 			if err != nil {
 				return nil, err
 			}
@@ -50,17 +50,17 @@ func Trackers(user string) ([]Tracker, error) {
 		switch t.Source {
 		case cache.AnilistAuthHistory:
 			var token oauth2.Token
-			_, err = cache.GetAnilistAuthData(t.Account, &token)
+			_, err = auth().GetAnilistAuthData(t.Account, &token)
 			t.Expires = token.Expiry
 		case cache.KitsuAuthHistory:
 			var token kitsu.Token
 			// a login that refreshes itself doesn't expire
-			if _, err = cache.GetKitsuAuthData(t.Account, &token); token.AccessToken != "" && token.RefreshToken == "" {
+			if _, err = auth().GetKitsuAuthData(t.Account, &token); token.AccessToken != "" && token.RefreshToken == "" {
 				t.Expires = token.Expiry()
 			}
 		case cache.MyAnimeListAuthHistory:
 			var token oauth2.Token
-			if _, err = cache.GetMyAnimeListAuthData(t.Account, &token); token.RefreshToken == "" {
+			if _, err = auth().GetMyAnimeListAuthData(t.Account, &token); token.RefreshToken == "" {
 				t.Expires = token.Expiry
 			}
 		}

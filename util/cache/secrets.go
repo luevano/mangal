@@ -22,24 +22,22 @@ const (
 	keyMangaPlusFreeDevice = "free_secret"
 )
 
-func getString(owner, key string) (string, error) {
-	st, err := Storage()
-	if err != nil {
-		return "", err
+func (a Auth) getString(owner, key string) (string, error) {
+	if a.err != nil {
+		return "", a.err
 	}
 	var value string
-	if _, err := st.AuthStore(owner, keyring).Get(key, &value); err != nil {
+	if _, err := a.st.AuthStore(owner, keyring).Get(key, &value); err != nil {
 		return "", fmt.Errorf("read the %s %s: %w", owner, key, err)
 	}
 	return value, nil
 }
 
-func setString(owner, key, value string) error {
-	st, err := Storage()
-	if err != nil {
-		return err
+func (a Auth) setString(owner, key, value string) error {
+	if a.err != nil {
+		return a.err
 	}
-	kv := st.AuthStore(owner, keyring)
+	kv := a.st.AuthStore(owner, keyring)
 	if value == "" {
 		if err := kv.Delete(key); err != nil {
 			return fmt.Errorf("remove the %s %s: %w", owner, key, err)
@@ -53,23 +51,23 @@ func setString(owner, key, value string) error {
 }
 
 // MangaPlusSecret is the device secret of the official app (subscription), empty if not set.
-func MangaPlusSecret() (string, error) {
-	return getString(authOwnerMangaPlus, keyMangaPlusSecret)
+func (a Auth) MangaPlusSecret() (string, error) {
+	return a.getString(authOwnerMangaPlus, keyMangaPlusSecret)
 }
 
 // SetMangaPlusSecret saves the device secret, empty removes it.
-func SetMangaPlusSecret(secret string) error {
-	return setString(authOwnerMangaPlus, keyMangaPlusSecret, secret)
+func (a Auth) SetMangaPlusSecret(secret string) error {
+	return a.setString(authOwnerMangaPlus, keyMangaPlusSecret, secret)
 }
 
 // MangaPlusFreeSecret is the secret of the registered free device, empty if none yet.
-func MangaPlusFreeSecret() (string, error) {
-	return getString(authOwnerMangaPlus, keyMangaPlusFreeDevice)
+func (a Auth) MangaPlusFreeSecret() (string, error) {
+	return a.getString(authOwnerMangaPlus, keyMangaPlusFreeDevice)
 }
 
 // SetMangaPlusFreeSecret saves the secret of a newly registered free device.
-func SetMangaPlusFreeSecret(secret string) error {
-	return setString(authOwnerMangaPlus, keyMangaPlusFreeDevice, secret)
+func (a Auth) SetMangaPlusFreeSecret(secret string) error {
+	return a.setString(authOwnerMangaPlus, keyMangaPlusFreeDevice, secret)
 }
 
 // The API clients of AniList and MyAnimeList have owners of their own: the services' logins
@@ -81,42 +79,42 @@ const (
 	keyClientSecret            = "secret"
 )
 
-func apiClient(owner string) (id, secret string, err error) {
-	if id, err = getString(owner, keyClientID); err != nil || id == "" {
+func (a Auth) apiClient(owner string) (id, secret string, err error) {
+	if id, err = a.getString(owner, keyClientID); err != nil || id == "" {
 		return "", "", err
 	}
-	secret, err = getString(owner, keyClientSecret)
+	secret, err = a.getString(owner, keyClientSecret)
 	return id, secret, err
 }
 
-func setAPIClient(owner, id, secret string) error {
+func (a Auth) setAPIClient(owner, id, secret string) error {
 	if id == "" {
 		secret = ""
 	}
-	if err := setString(owner, keyClientID, id); err != nil {
+	if err := a.setString(owner, keyClientID, id); err != nil {
 		return err
 	}
-	return setString(owner, keyClientSecret, secret)
+	return a.setString(owner, keyClientSecret, secret)
 }
 
 // MyAnimeListClient is the saved MyAnimeList API client, an empty id if none.
-func MyAnimeListClient() (id, secret string, err error) {
-	return apiClient(authOwnerMyAnimeListClient)
+func (a Auth) MyAnimeListClient() (id, secret string, err error) {
+	return a.apiClient(authOwnerMyAnimeListClient)
 }
 
 // SetMyAnimeListClient saves the MyAnimeList API client, an empty id removes it.
-func SetMyAnimeListClient(id, secret string) error {
-	return setAPIClient(authOwnerMyAnimeListClient, id, secret)
+func (a Auth) SetMyAnimeListClient(id, secret string) error {
+	return a.setAPIClient(authOwnerMyAnimeListClient, id, secret)
 }
 
 // AnilistClient is the AniList API client of the last new login, an empty id if none.
-func AnilistClient() (id, secret string, err error) {
-	return apiClient(authOwnerAnilistClient)
+func (a Auth) AnilistClient() (id, secret string, err error) {
+	return a.apiClient(authOwnerAnilistClient)
 }
 
 // SetAnilistClient saves the AniList API client, an empty id removes it.
-func SetAnilistClient(id, secret string) error {
-	return setAPIClient(authOwnerAnilistClient, id, secret)
+func (a Auth) SetAnilistClient(id, secret string) error {
+	return a.setAPIClient(authOwnerAnilistClient, id, secret)
 }
 
 // The Discord webhook is a secret too (its url is enough to post).
@@ -129,13 +127,13 @@ const (
 )
 
 // DiscordWebhook is the saved Discord webhook url, empty if none.
-func DiscordWebhook() (string, error) {
-	return getString(authOwnerDiscord, keyDiscordWebhook)
+func (a Auth) DiscordWebhook() (string, error) {
+	return a.getString(authOwnerDiscord, keyDiscordWebhook)
 }
 
 // SetDiscordWebhook saves the Discord webhook url, empty removes it.
-func SetDiscordWebhook(url string) error {
-	return setString(authOwnerDiscord, keyDiscordWebhook, url)
+func (a Auth) SetDiscordWebhook(url string) error {
+	return a.setString(authOwnerDiscord, keyDiscordWebhook, url)
 }
 
 // moveServeTokens makes API tokens of the tokens with every scope mangal had before the
@@ -352,12 +350,20 @@ const authOwnerRemote = "remote"
 // RemoteToken is the API token 5.29.2 saved for the server at the (normalized) address,
 // empty if none: the connections' logins take it (SetRemoteToken removes it then).
 func RemoteToken(address string) (string, error) {
-	return getString(authOwnerRemote, address)
+	st, err := Storage()
+	if err != nil {
+		return "", err
+	}
+	return AuthOf(st).getString(authOwnerRemote, address)
 }
 
 // SetRemoteToken saves the API token of the server at the address, empty removes it.
 func SetRemoteToken(address, token string) error {
-	return setString(authOwnerRemote, address, token)
+	st, err := Storage()
+	if err != nil {
+		return err
+	}
+	return AuthOf(st).setString(authOwnerRemote, address, token)
 }
 
 // RemoteLogin is a login on a server: its token and who it is there, saved with it so

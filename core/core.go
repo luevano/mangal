@@ -171,7 +171,8 @@ func (e Env) withDefaults() (Env, error) {
 		e.SourceFinder = client.LibrarySources
 	}
 	if e.Checker == nil {
-		e.Checker = health.NewWith
+		st := e.Storage
+		e.Checker = func(m watch.Manager) (health.Checker, error) { return health.NewWith(st, m) }
 	}
 	if e.AllChapters == nil {
 		e.AllChapters = allChapters

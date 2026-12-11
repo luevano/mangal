@@ -25,6 +25,11 @@ func CacheStore(dbName, bucketName string) (gokv.Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	return StoreOf(st, dbName, bucketName)
+}
+
+// StoreOf is CacheStore of the databases st.
+func StoreOf(st storage.Storage, dbName, bucketName string) (gokv.Store, error) {
 	opts, err := storeOptions()
 	if err != nil {
 		return nil, err

@@ -42,19 +42,19 @@ func TestConfigClientMovedOnce(t *testing.T) {
 	if notices := strings.Join(Notices(), "\n"); !strings.Contains(notices, "metadata.myanimelist.client_id") {
 		t.Errorf("no notice of the move: %q", notices)
 	}
-	id, secret, err := MyAnimeListClient()
+	id, secret, err := AuthFrom(Storage()).MyAnimeListClient()
 	if err != nil || id != "old-id" || secret != "old-secret" {
 		t.Fatalf("moved client %q %q, %v", id, secret, err)
 	}
 
 	// cleared later, the config doesn't bring it back
-	if err := SetMyAnimeListClient("", ""); err != nil {
+	if err := AuthFrom(Storage()).SetMyAnimeListClient("", ""); err != nil {
 		t.Fatal(err)
 	}
 	if notice := moveConfigClient(st.Data); notice != "" {
 		t.Errorf("moved again: %q", notice)
 	}
-	if id, secret, err := MyAnimeListClient(); err != nil || id != "" || secret != "" {
+	if id, secret, err := AuthFrom(Storage()).MyAnimeListClient(); err != nil || id != "" || secret != "" {
 		t.Errorf("cleared client is %q %q, %v", id, secret, err)
 	}
 	if unsupported := config.Unsupported(); len(unsupported) != 0 {
@@ -65,10 +65,10 @@ func TestConfigClientMovedOnce(t *testing.T) {
 func TestAPIClientsBesideLogins(t *testing.T) {
 	// the logins are keyed by username, the clients' keys could be one
 	for _, user := range []string{keyClientID, keyClientSecret} {
-		if err := SetMyAnimeListAuthData(user, &oauth2.Token{AccessToken: "mal-" + user}); err != nil {
+		if err := AuthFrom(Storage()).SetMyAnimeListAuthData(user, &oauth2.Token{AccessToken: "mal-" + user}); err != nil {
 			t.Fatal(err)
 		}
-		if err := SetAnilistAuthData(user, &oauth2.Token{AccessToken: "al-" + user}); err != nil {
+		if err := AuthFrom(Storage()).SetAnilistAuthData(user, &oauth2.Token{AccessToken: "al-" + user}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -76,41 +76,41 @@ func TestAPIClientsBesideLogins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := SetMyAnimeListClient("mal-id", "mal-secret"); err != nil {
+	if err := AuthFrom(Storage()).SetMyAnimeListClient("mal-id", "mal-secret"); err != nil {
 		t.Fatal(err)
 	}
 	// mangal serve reloads the providers on a change
 	if after, err := AuthFingerprint(); err != nil || after == before {
 		t.Errorf("auth fingerprint unchanged by a new client (%v)", err)
 	}
-	if err := SetAnilistClient("al-id", ""); err != nil {
+	if err := AuthFrom(Storage()).SetAnilistClient("al-id", ""); err != nil {
 		t.Fatal(err)
 	}
 
-	if id, secret, err := MyAnimeListClient(); err != nil || id != "mal-id" || secret != "mal-secret" {
+	if id, secret, err := AuthFrom(Storage()).MyAnimeListClient(); err != nil || id != "mal-id" || secret != "mal-secret" {
 		t.Errorf("myanimelist client %q %q, %v", id, secret, err)
 	}
-	if id, secret, err := AnilistClient(); err != nil || id != "al-id" || secret != "" {
+	if id, secret, err := AuthFrom(Storage()).AnilistClient(); err != nil || id != "al-id" || secret != "" {
 		t.Errorf("anilist client %q %q, %v", id, secret, err)
 	}
 	for _, user := range []string{keyClientID, keyClientSecret} {
 		var token oauth2.Token
-		if found, err := GetMyAnimeListAuthData(user, &token); err != nil || !found || token.AccessToken != "mal-"+user {
+		if found, err := AuthFrom(Storage()).GetMyAnimeListAuthData(user, &token); err != nil || !found || token.AccessToken != "mal-"+user {
 			t.Errorf("myanimelist login of %q: %v %v %q", user, found, err, token.AccessToken)
 		}
-		if found, err := GetAnilistAuthData(user, &token); err != nil || !found || token.AccessToken != "al-"+user {
+		if found, err := AuthFrom(Storage()).GetAnilistAuthData(user, &token); err != nil || !found || token.AccessToken != "al-"+user {
 			t.Errorf("anilist login of %q: %v %v %q", user, found, err, token.AccessToken)
 		}
 	}
 
 	// an empty id removes the secret too
-	if err := SetMyAnimeListClient("", "left"); err != nil {
+	if err := AuthFrom(Storage()).SetMyAnimeListClient("", "left"); err != nil {
 		t.Fatal(err)
 	}
-	if id, secret, err := MyAnimeListClient(); err != nil || id != "" || secret != "" {
+	if id, secret, err := AuthFrom(Storage()).MyAnimeListClient(); err != nil || id != "" || secret != "" {
 		t.Errorf("cleared client is %q %q, %v", id, secret, err)
 	}
-	if secret, err := getString(authOwnerMyAnimeListClient, keyClientSecret); err != nil || secret != "" {
+	if secret, err := AuthFrom(Storage()).getString(authOwnerMyAnimeListClient, keyClientSecret); err != nil || secret != "" {
 		t.Errorf("secret kept after clearing: %q, %v", secret, err)
 	}
 }
@@ -128,13 +128,13 @@ func TestSecretErrorsWrapped(t *testing.T) {
 	old := st
 	st = storage.Storage{Cache: old.Cache, Data: data}
 	t.Cleanup(func() { st = old })
-	if err := SetDiscordWebhook("https://discord.test/hook"); err == nil || !strings.Contains(err.Error(), "save the discord webhook: ") {
+	if err := AuthFrom(Storage()).SetDiscordWebhook("https://discord.test/hook"); err == nil || !strings.Contains(err.Error(), "save the discord webhook: ") {
 		t.Errorf("save: %v", err)
 	}
 	if err := SetServeTokens(nil); err == nil || !strings.Contains(err.Error(), "save the serve tokens: ") {
 		t.Errorf("remove: %v", err)
 	}
-	if _, err := MangaPlusSecret(); err == nil || !strings.Contains(err.Error(), "read the mangaplus secret: ") {
+	if _, err := AuthFrom(Storage()).MangaPlusSecret(); err == nil || !strings.Contains(err.Error(), "read the mangaplus secret: ") {
 		t.Errorf("read: %v", err)
 	}
 }

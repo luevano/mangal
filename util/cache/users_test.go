@@ -32,27 +32,27 @@ func TestClaimUserData(t *testing.T) {
 		t.Fatal(err)
 	}
 	var history UserHistory
-	if found, err := GetAuthHistory(AnilistAuthHistory, &history); !found || err != nil || history.Last() != "me" {
+	if found, err := AuthFrom(Storage()).GetAuthHistory(AnilistAuthHistory, &history); !found || err != nil || history.Last() != "me" {
 		t.Errorf("local's accounts %v %v %v", history, found, err)
 	}
 	var records Records
 	if found, _ := GetMangasSearchHistory(&records); !found || len(records) != 1 {
 		t.Errorf("local's searches %v", records)
 	}
-	if account, err := AuthAccount(local, AnilistAuthHistory); err != nil || account != "me" {
+	if account, err := AuthFrom(Storage()).AuthAccount(local, AnilistAuthHistory); err != nil || account != "me" {
 		t.Errorf("account %q %v", account, err)
 	}
-	if err := SetAnilistLoggedOut(true); err != nil {
+	if err := AuthFrom(Storage()).SetAnilistLoggedOut(true); err != nil {
 		t.Fatal(err)
 	}
-	if account, _ := AuthAccount(local, AnilistAuthHistory); account != "" {
+	if account, _ := AuthFrom(Storage()).AuthAccount(local, AnilistAuthHistory); account != "" {
 		t.Errorf("logged out but %q", account)
 	}
 
 	if err := ClaimUserData(local, "kid"); err != nil {
 		t.Fatal(err)
 	}
-	if found, _ := GetAuthHistory(AnilistAuthHistory, &history); found {
+	if found, _ := AuthFrom(Storage()).GetAuthHistory(AnilistAuthHistory, &history); found {
 		t.Error("the local user still has the renamed user's accounts")
 	}
 	if out, _ := loggedOutOf("kid", anilistLoggedOut); !out {

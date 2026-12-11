@@ -273,7 +273,7 @@ func (s *state) updateSecret(ctx context.Context, msg tea.KeyPressMsg) tea.Cmd {
 		}
 		// the keyring can take a while (D-Bus)
 		return func() tea.Msg {
-			if err := cache.SetMangaPlusSecret(secret); err != nil {
+			if err := cache.AuthFrom(client.Stores()).SetMangaPlusSecret(secret); err != nil {
 				return err
 			}
 			// the loaded providers keep the secret they started with
@@ -294,7 +294,7 @@ func (s *state) saveWebhook(ctx context.Context, url string) tea.Cmd {
 	}
 	entries := slices.Clone(s.entries)
 	return base.Load(ctx, "Saving the webhook", func(context.Context) ([]core.Account, error) {
-		if err := cache.SetDiscordWebhook(url); err != nil {
+		if err := cache.AuthFrom(client.Stores()).SetDiscordWebhook(url); err != nil {
 			return nil, err
 		}
 		for i, e := range entries {

@@ -3,6 +3,7 @@ package cmd
 import (
 	"bufio"
 	"errors"
+	"github.com/luevano/mangal/v5/client"
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/util/cache"
@@ -35,7 +36,7 @@ The url is read from the terminal without echo, or from stdin.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		if notifyWebhookArgs.Clear {
-			if err := cache.SetDiscordWebhook(""); err != nil {
+			if err := cache.AuthFrom(client.Stores()).SetDiscordWebhook(""); err != nil {
 				return err
 			}
 			successf(cmd, "removed the saved Discord webhook")
@@ -51,7 +52,7 @@ The url is read from the terminal without echo, or from stdin.`,
 		if err := config.ValidateWebhookURL(url); err != nil {
 			return err
 		}
-		if err := cache.SetDiscordWebhook(url); err != nil {
+		if err := cache.AuthFrom(client.Stores()).SetDiscordWebhook(url); err != nil {
 			return err
 		}
 		successf(cmd, "saved the Discord webhook")

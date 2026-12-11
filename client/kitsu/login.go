@@ -54,7 +54,7 @@ func LoginPassword(ctx context.Context, username, password string) (metadata.Use
 	if err != nil {
 		return nil, fmt.Errorf("log in: %w", err)
 	}
-	if err := cache.SetKitsuAuthData(u.Name(), token); err != nil {
+	if err := logins.Auth().SetKitsuAuthData(u.Name(), token); err != nil {
 		return nil, fmt.Errorf("save login of %q: %w", u.Name(), err)
 	}
 	return u, account.LoggedIn(ctx, u)
@@ -64,7 +64,7 @@ func LoginPassword(ctx context.Context, username, password string) (metadata.Use
 // ErrUserNotFound or an *ExpiredError when it can't.
 func LoginSaved(ctx context.Context, user string) (metadata.User, error) {
 	var token kitsu.Token
-	found, err := cache.GetKitsuAuthData(user, &token)
+	found, err := logins.Auth().GetKitsuAuthData(user, &token)
 	if err != nil {
 		return nil, fmt.Errorf("get login of %q: %w", user, err)
 	}
@@ -106,7 +106,7 @@ func Forget(user string) error {
 // LoginPasswordFor is LoginPassword for the mangal user: the local user's is this
 // process' login, another's an instance of its own (ForAccount).
 func LoginPasswordFor(ctx context.Context, user, username, password string) (metadata.User, error) {
-	if local, err := cache.LocalUser(); err != nil || local == user {
+	if local, err := logins.LocalUser(); err != nil || local == user {
 		if err != nil {
 			return nil, err
 		}
@@ -128,7 +128,7 @@ func LoginPasswordFor(ctx context.Context, user, username, password string) (met
 	if u == nil {
 		return nil, errors.New("kitsu returned no user")
 	}
-	if err := cache.SetKitsuAuthData(u.Name(), token); err != nil {
+	if err := logins.Auth().SetKitsuAuthData(u.Name(), token); err != nil {
 		return nil, fmt.Errorf("save login of %q: %w", u.Name(), err)
 	}
 	accounts.Store(u.Name(), p)
@@ -137,11 +137,11 @@ func LoginPasswordFor(ctx context.Context, user, username, password string) (met
 
 // LogoutFor logs the mangal user out of Kitsu (the local user: this process too).
 func LogoutFor(ctx context.Context, user string) error {
-	if local, err := cache.LocalUser(); err != nil || local == user {
+	if local, err := logins.LocalUser(); err != nil || local == user {
 		if err != nil {
 			return err
 		}
 		return LogoutContext(ctx)
 	}
-	return cache.SetAuthLoggedOut(user, cache.KitsuAuthHistory, true)
+	return logins.Auth().SetAuthLoggedOut(user, cache.KitsuAuthHistory, true)
 }

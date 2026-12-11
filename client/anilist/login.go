@@ -46,7 +46,7 @@ func login(ctx context.Context, token string) (metadata.User, error) {
 // *ExpiredError when it can't.
 func LoginSaved(ctx context.Context, user string) (metadata.User, error) {
 	var token oauth2.Token
-	found, err := cache.GetAnilistAuthData(user, &token)
+	found, err := logins.Auth().GetAnilistAuthData(user, &token)
 	if err != nil {
 		return nil, fmt.Errorf("get login of %q: %w", user, err)
 	}
@@ -59,7 +59,7 @@ func LoginSaved(ctx context.Context, user string) (metadata.User, error) {
 
 	u, err := login(ctx, token.AccessToken)
 	if errors.Is(err, metadata.ErrUnauthorized) {
-		if err := cache.ExpireAnilistAuthData(user); err != nil {
+		if err := logins.Auth().ExpireAnilistAuthData(user); err != nil {
 			return nil, err
 		}
 		return nil, &ExpiredError{User: user, On: time.Now()}
@@ -141,11 +141,11 @@ func loginNew(ctx context.Context, id, secret string, pin bool, authorize func(*
 	if err != nil {
 		return nil, fmt.Errorf("log in: %w", err)
 	}
-	if err := cache.SetAnilistAuthData(u.Name(), token); err != nil {
+	if err := logins.Auth().SetAnilistAuthData(u.Name(), token); err != nil {
 		return nil, fmt.Errorf("save login of %q: %w", u.Name(), err)
 	}
 	// kept for the next new login
-	if err := cache.SetAnilistClient(id, secret); err != nil {
+	if err := logins.Auth().SetAnilistClient(id, secret); err != nil {
 		mlog.Warn("save the anilist client: %s", err)
 	}
 	return u, account.LoggedIn(ctx, u)
@@ -153,13 +153,13 @@ func loginNew(ctx context.Context, id, secret string, pin bool, authorize func(*
 
 // Client is the AniList API client of the last new login, an empty id if none.
 func Client() (id, secret string, err error) {
-	return cache.AnilistClient()
+	return logins.Auth().AnilistClient()
 }
 
 // SetClient saves the AniList API client new logins use, an empty id removes it. The saved
 // logins stay (their tokens don't need it).
 func SetClient(id, secret string) error {
-	if err := cache.SetAnilistClient(clean(id), clean(secret)); err != nil {
+	if err := logins.Auth().SetAnilistClient(clean(id), clean(secret)); err != nil {
 		return fmt.Errorf("save the anilist client: %w", err)
 	}
 	return nil
@@ -196,7 +196,7 @@ func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.U
 	if id == "" {
 		return nil, errors.New("no AniList API client yet: an admin sets the server's (accounts)")
 	}
-	if local, err := cache.LocalUser(); err != nil || local == user {
+	if local, err := logins.LocalUser(); err != nil || local == user {
 		if err != nil {
 			return nil, err
 		}
@@ -222,7 +222,7 @@ func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.U
 		return nil, fmt.Errorf("log in: %w", err)
 	}
 	u := p.User()
-	if err := cache.SetAnilistAuthData(u.Name(), token); err != nil {
+	if err := logins.Auth().SetAnilistAuthData(u.Name(), token); err != nil {
 		return nil, fmt.Errorf("save login of %q: %w", u.Name(), err)
 	}
 	accounts.Store(u.Name(), p)
@@ -231,11 +231,11 @@ func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.U
 
 // LogoutFor logs the mangal user out of AniList (the local user: this process too).
 func LogoutFor(ctx context.Context, user string) error {
-	if local, err := cache.LocalUser(); err != nil || local == user {
+	if local, err := logins.LocalUser(); err != nil || local == user {
 		if err != nil {
 			return err
 		}
 		return LogoutContext(ctx)
 	}
-	return cache.SetAuthLoggedOut(user, cache.AnilistAuthHistory, true)
+	return logins.Auth().SetAuthLoggedOut(user, cache.AnilistAuthHistory, true)
 }

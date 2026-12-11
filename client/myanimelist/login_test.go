@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/client/internal/logins"
 	"io"
 	"net/http"
 	"net/url"
@@ -32,7 +33,8 @@ func TestMain(m *testing.M) {
 	os.Setenv("MANGAL_AUTH_KEYRING", "false")
 	xdg.DataHome = filepath.Join(dir, "data")
 	httpClient = func() *http.Client { return &http.Client{Transport: fake} }
-	if err := cache.SetMyAnimeListClient("test-id", ""); err != nil {
+	logins.Use(cache.Storage)
+	if err := logins.Auth().SetMyAnimeListClient("test-id", ""); err != nil {
 		panic(err)
 	}
 	code := m.Run()
@@ -131,14 +133,14 @@ func start(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := cache.SetMyAnimeListLoggedOut(false); err != nil {
+	if err := logins.Auth().SetMyAnimeListLoggedOut(false); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func save(t *testing.T, token oauth2.Token) {
 	t.Helper()
-	if err := cache.SetMyAnimeListAuthData("me", &token); err != nil {
+	if err := logins.Auth().SetMyAnimeListAuthData("me", &token); err != nil {
 		t.Fatal(err)
 	}
 	if err := account.UpdateUsers(func(h *cache.UserHistory) { h.Add("me") }); err != nil {
@@ -149,7 +151,7 @@ func save(t *testing.T, token oauth2.Token) {
 func saved(t *testing.T) oauth2.Token {
 	t.Helper()
 	var token oauth2.Token
-	if found, err := cache.GetMyAnimeListAuthData("me", &token); err != nil || !found {
+	if found, err := logins.Auth().GetMyAnimeListAuthData("me", &token); err != nil || !found {
 		t.Fatalf("saved token: %v, %v", found, err)
 	}
 	return token
@@ -316,12 +318,12 @@ func TestNotConfigured(t *testing.T) {
 		malLock.Lock()
 		provider = kept
 		malLock.Unlock()
-		_ = cache.SetMyAnimeListClient("test-id", "")
+		_ = logins.Auth().SetMyAnimeListClient("test-id", "")
 	}()
 	if !Configured() {
 		t.Error("not configured with a saved client id")
 	}
-	if err := cache.SetMyAnimeListClient("", ""); err != nil {
+	if err := logins.Auth().SetMyAnimeListClient("", ""); err != nil {
 		t.Fatal(err)
 	}
 	if Configured() {
@@ -365,10 +367,10 @@ func TestSavedClientChangeRebuilds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := cache.SetMyAnimeListClient("other-id", "other-secret"); err != nil {
+	if err := logins.Auth().SetMyAnimeListClient("other-id", "other-secret"); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = cache.SetMyAnimeListClient("test-id", "") }()
+	defer func() { _ = logins.Auth().SetMyAnimeListClient("test-id", "") }()
 	second, err := MyAnimeList()
 	if err != nil {
 		t.Fatal(err)
@@ -392,7 +394,7 @@ func TestResetLoginDropsTheSession(t *testing.T) {
 		t.Fatal("not logged in")
 	}
 
-	if err := cache.SetMyAnimeListLoggedOut(true); err != nil {
+	if err := logins.Auth().SetMyAnimeListLoggedOut(true); err != nil {
 		t.Fatal(err)
 	}
 	ResetLogin()
@@ -406,13 +408,13 @@ func TestResetLoginDropsTheSession(t *testing.T) {
 
 // TestClientChangeRace: the provider is rebuilt for a new client id while others use it.
 func TestClientChangeRace(t *testing.T) {
-	defer func() { _ = cache.SetMyAnimeListClient("test-id", "") }()
+	defer func() { _ = logins.Auth().SetMyAnimeListClient("test-id", "") }()
 	var wg sync.WaitGroup
 	for i := range 4 {
 		wg.Go(func() {
 			for j := range 20 {
 				if i == 0 {
-					_ = cache.SetMyAnimeListClient(fmt.Sprintf("id-%d", j), "")
+					_ = logins.Auth().SetMyAnimeListClient(fmt.Sprintf("id-%d", j), "")
 				}
 				if _, err := client(); err != nil {
 					t.Error(err)

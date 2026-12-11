@@ -33,9 +33,9 @@ func init() {
 	account = logins.New(logins.Service{
 		Name:         "anilist",
 		History:      cache.AnilistAuthHistory,
-		LoggedOut:    cache.AnilistLoggedOut,
-		SetLoggedOut: cache.SetAnilistLoggedOut,
-		DeleteToken:  cache.DeleteAnilistAuthData,
+		LoggedOut:    func() (bool, error) { return logins.Auth().AnilistLoggedOut() },
+		SetLoggedOut: func(out bool) error { return logins.Auth().SetAnilistLoggedOut(out) },
+		DeleteToken:  func(user string) error { return logins.Auth().DeleteAnilistAuthData(user) },
 		Check:        checkLogin,
 		Drop: func() error {
 			ani, err := Anilist()
@@ -69,7 +69,7 @@ func newAnilist() (*metadata.ProviderWithCache, error) {
 
 	opts := metadata.DefaultProviderWithCacheOptions()
 	opts.Provider = ani
-	opts.CacheStore = cache.CacheStore
+	opts.CacheStore = logins.Store
 	// mangal binds provider mangas (client/bindings.go), not titles
 	opts.NoTitleBindings = true
 
@@ -110,7 +110,7 @@ func SavedLogin() (Login, bool, error) {
 		return Login{}, false, err
 	}
 	var token oauth2.Token
-	found, err := cache.GetAnilistAuthData(user, &token)
+	found, err := logins.Auth().GetAnilistAuthData(user, &token)
 	if err != nil || !found {
 		return Login{}, false, err
 	}
@@ -140,7 +140,7 @@ func checkLogin(ctx context.Context) error {
 	unauthorized := errors.Is(err, metadata.ErrUnauthorized)
 	account.SetErr(ctx, err, unauthorized)
 	if unauthorized {
-		if err := cache.ExpireAnilistAuthData(login.User); err != nil {
+		if err := logins.Auth().ExpireAnilistAuthData(login.User); err != nil {
 			return err
 		}
 	}
@@ -190,7 +190,7 @@ func ForAccount(ctx context.Context, user string) (*metadata.ProviderWithCache, 
 		return p.(*metadata.ProviderWithCache), nil
 	}
 	var token oauth2.Token
-	found, err := cache.GetAnilistAuthData(user, &token)
+	found, err := logins.Auth().GetAnilistAuthData(user, &token)
 	if err != nil {
 		return nil, fmt.Errorf("get login of %q: %w", user, err)
 	}
@@ -206,7 +206,7 @@ func ForAccount(ctx context.Context, user string) (*metadata.ProviderWithCache, 
 	}
 	if err := p.LoginContext(ctx, token.AccessToken); err != nil {
 		if errors.Is(err, metadata.ErrUnauthorized) {
-			return nil, errors.Join(&ExpiredError{User: user, On: time.Now()}, cache.ExpireAnilistAuthData(user))
+			return nil, errors.Join(&ExpiredError{User: user, On: time.Now()}, logins.Auth().ExpireAnilistAuthData(user))
 		}
 		return nil, fmt.Errorf("log in %q: %w", user, err)
 	}

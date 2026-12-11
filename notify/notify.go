@@ -16,7 +16,7 @@ import (
 // WebhookURL is the Discord webhook: the saved one (mangal notify webhook), else
 // notification.discord.webhook_url. Empty if none.
 func WebhookURL() string {
-	url, err := cache.DiscordWebhook()
+	url, err := cache.AuthFrom(client.Stores()).DiscordWebhook()
 	if err != nil {
 		log.Error("discord webhook: %s", err)
 	}

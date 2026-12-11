@@ -63,7 +63,7 @@ func mangoOptions(filters ...FilterOption) mango.Options {
 // mangaPlusSecret is the saved secret (mangal accounts), empty if none: then MangaPlus
 // reads its secret_file setting, or uses the free tier.
 func mangaPlusSecret() string {
-	secret, err := cache.MangaPlusSecret()
+	secret, err := cache.AuthFrom(cache.Storage()).MangaPlusSecret()
 	if err != nil {
 		log.Error("MangaPlus secret: %s", err)
 	}
@@ -73,7 +73,7 @@ func mangaPlusSecret() string {
 // mangaPlusFreeSecret is the saved free device, empty if none: then MangaPlus uses its
 // free_secret setting, or registers one (saveMangaPlusFreeSecret).
 func mangaPlusFreeSecret() string {
-	secret, err := cache.MangaPlusFreeSecret()
+	secret, err := cache.AuthFrom(cache.Storage()).MangaPlusFreeSecret()
 	if err != nil {
 		log.Error("MangaPlus free device: %s", err)
 	}
@@ -82,7 +82,7 @@ func mangaPlusFreeSecret() string {
 
 // saveMangaPlusFreeSecret saves a newly registered free device, so it's reused instead of registering a new one.
 func saveMangaPlusFreeSecret(secret string) {
-	if err := cache.SetMangaPlusFreeSecret(secret); err != nil {
+	if err := cache.AuthFrom(cache.Storage()).SetMangaPlusFreeSecret(secret); err != nil {
 		msg := fmt.Sprintf("couldn't save the MangaPlus free device secret: %s", err)
 		log.Warn("%s", msg)
 	}

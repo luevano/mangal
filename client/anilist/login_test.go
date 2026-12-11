@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/client/internal/logins"
 	"io"
 	"net/http"
 	"net/url"
@@ -31,6 +32,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("MANGAL_AUTH_KEYRING", "false")
 	xdg.DataHome = filepath.Join(dir, "data")
 	httpClient = func() *http.Client { return &http.Client{Transport: fakeViewer{}} }
+	logins.Use(cache.Storage)
 	code := m.Run()
 	_ = os.RemoveAll(dir)
 	os.Exit(code)
@@ -38,7 +40,7 @@ func TestMain(m *testing.M) {
 
 func TestLogoutSticks(t *testing.T) {
 	token := &oauth2.Token{AccessToken: "x", Expiry: time.Now().Add(time.Hour)}
-	if err := cache.SetAnilistAuthData("me", token); err != nil {
+	if err := logins.Auth().SetAnilistAuthData("me", token); err != nil {
 		t.Fatal(err)
 	}
 	if err := account.UpdateUsers(func(h *cache.UserHistory) { h.Add("me") }); err != nil {
@@ -63,7 +65,7 @@ func TestLogoutSticks(t *testing.T) {
 	}
 
 	// a login (here as LoginSaved/LoginNew do after logging in) undoes it
-	if err := cache.SetAnilistLoggedOut(false); err != nil {
+	if err := logins.Auth().SetAnilistLoggedOut(false); err != nil {
 		t.Fatal(err)
 	}
 	if _, found, err := SavedLogin(); err != nil || !found {
@@ -153,13 +155,13 @@ func TestLoginPin(t *testing.T) {
 // process out on the next EnsureLogin.
 func TestResetLoginDropsTheSession(t *testing.T) {
 	token := &oauth2.Token{AccessToken: "x", Expiry: time.Now().Add(time.Hour)}
-	if err := cache.SetAnilistAuthData("me", token); err != nil {
+	if err := logins.Auth().SetAnilistAuthData("me", token); err != nil {
 		t.Fatal(err)
 	}
 	if err := account.UpdateUsers(func(h *cache.UserHistory) { h.Add("me") }); err != nil {
 		t.Fatal(err)
 	}
-	if err := cache.SetAnilistLoggedOut(false); err != nil {
+	if err := logins.Auth().SetAnilistLoggedOut(false); err != nil {
 		t.Fatal(err)
 	}
 	ResetLogin()
@@ -171,7 +173,7 @@ func TestResetLoginDropsTheSession(t *testing.T) {
 		t.Fatal("not logged in")
 	}
 
-	if err := cache.SetAnilistLoggedOut(true); err != nil {
+	if err := logins.Auth().SetAnilistLoggedOut(true); err != nil {
 		t.Fatal(err)
 	}
 	ResetLogin()

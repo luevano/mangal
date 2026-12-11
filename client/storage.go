@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync/atomic"
 
+	"github.com/luevano/mangal/v5/client/internal/logins"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
@@ -23,7 +24,10 @@ type App struct {
 var app atomic.Pointer[App]
 
 // Use makes client work with the app's databases and operations.
-func Use(a App) { app.Store(&a) }
+func Use(a App) {
+	app.Store(&a)
+	logins.Use(a.Storage)
+}
 
 // Stores are the databases Use gave.
 func Stores() (storage.Storage, error) {
@@ -35,6 +39,9 @@ func Stores() (storage.Storage, error) {
 }
 
 func stores() (storage.Storage, error) { return Stores() }
+
+// auth is the saved logins and secrets of the databases Use gave.
+func auth() cache.Auth { return cache.AuthFrom(stores()) }
 
 // Operation runs do as the app's library operation (Use), returns the snapshot.
 func Operation(ctx context.Context, kind, summary string, do func(library.Journal) error) (string, error) {

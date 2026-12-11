@@ -7,13 +7,51 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/config"
 	mlog "github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
+	"github.com/philippgille/gokv"
 )
+
+var stores atomic.Pointer[func() (storage.Storage, error)]
+
+// Use makes the logins use the databases core gives (through client.Use).
+func Use(st func() (storage.Storage, error)) { stores.Store(&st) }
+
+// Stores are the databases Use gave.
+func Stores() (storage.Storage, error) {
+	st := stores.Load()
+	if st == nil || *st == nil {
+		return storage.Storage{}, errors.New("no databases: core gives them (client.Use)")
+	}
+	return (*st)()
+}
+
+// Auth is the saved logins and secrets of the databases Use gave (failing without them).
+func Auth() cache.Auth { return cache.AuthFrom(Stores()) }
+
+// Store is the metadata cache store of the databases Use gave (cache.StoreOf).
+func Store(dbName, bucketName string) (gokv.Store, error) {
+	st, err := Stores()
+	if err != nil {
+		return nil, err
+	}
+	return cache.StoreOf(st, dbName, bucketName)
+}
+
+// LocalUser is the user mangal on this machine is (cache.LocalUserOf).
+func LocalUser() (string, error) {
+	st, err := Stores()
+	if err != nil {
+		return "", err
+	}
+	return cache.LocalUserOf(st)
+}
 
 // ErrUserNotFound is a user of the history without a saved login (it's removed from the history).
 var ErrUserNotFound = errors.New("saved login not found")
@@ -177,7 +215,7 @@ func (a *Account) Err() error {
 // Users are the users with a saved login, the last one logged in last.
 func (a *Account) Users() ([]string, error) {
 	var history cache.UserHistory
-	if _, err := cache.GetAuthHistory(a.History, &history); err != nil {
+	if _, err := Auth().GetAuthHistory(a.History, &history); err != nil {
 		return nil, fmt.Errorf("get %s users: %w", a.Name, err)
 	}
 	return history.Get(), nil
@@ -198,11 +236,11 @@ func (a *Account) LastUser() (string, error) {
 // UpdateUsers changes the saved users.
 func (a *Account) UpdateUsers(update func(*cache.UserHistory)) error {
 	var history cache.UserHistory
-	if _, err := cache.GetAuthHistory(a.History, &history); err != nil {
+	if _, err := Auth().GetAuthHistory(a.History, &history); err != nil {
 		return fmt.Errorf("get %s users: %w", a.Name, err)
 	}
 	update(&history)
-	if err := cache.SetAuthHistory(a.History, history); err != nil {
+	if err := Auth().SetAuthHistory(a.History, history); err != nil {
 		return fmt.Errorf("set %s users: %w", a.Name, err)
 	}
 	return nil
@@ -236,7 +274,7 @@ func (a *Account) LoggedIn(ctx context.Context, u metadata.User) error {
 	if err := a.SetLoggedOut(false); err != nil {
 		return fmt.Errorf("save the login: %w", err)
 	}
-	if local, err := cache.LocalUser(); err == nil {
+	if local, err := LocalUser(); err == nil {
 		loggedIn(ctx, local, a.History)
 	}
 	return nil
@@ -245,7 +283,7 @@ func (a *Account) LoggedIn(ctx context.Context, u metadata.User) error {
 // LoggedInFor saves the account as the mangal user's (another than the local one) login
 // to the service.
 func (a *Account) LoggedInFor(ctx context.Context, user, account string) error {
-	if err := cache.AddAuthAccount(user, a.History, account); err != nil {
+	if err := Auth().AddAuthAccount(user, a.History, account); err != nil {
 		return err
 	}
 	loggedIn(ctx, user, a.History)

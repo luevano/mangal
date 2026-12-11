@@ -51,7 +51,7 @@ func TestAPIClients(t *testing.T) {
 		t.Fatal(err)
 	}
 	clearClients := func() {
-		if err := errors.Join(cache.SetAnilistClient("", ""), cache.SetMyAnimeListClient("", "")); err != nil {
+		if err := errors.Join(cache.AuthFrom(cache.Storage()).SetAnilistClient("", ""), cache.AuthFrom(cache.Storage()).SetMyAnimeListClient("", "")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -99,7 +99,7 @@ func TestAPIClients(t *testing.T) {
 	if res := call(admin, "PUT", "/api/v1/accounts/clients/myanimelist", `{"id":" abc ","secret":"s3cr3t"}`); res.StatusCode != http.StatusOK {
 		t.Fatalf("set %d", res.StatusCode)
 	}
-	if id, secret, _ := cache.MyAnimeListClient(); id != "abc" || secret != "s3cr3t" {
+	if id, secret, _ := cache.AuthFrom(cache.Storage()).MyAnimeListClient(); id != "abc" || secret != "s3cr3t" {
 		t.Errorf("saved %q %q", id, secret)
 	}
 	// the same id without a secret keeps it, another id drops it
@@ -152,7 +152,7 @@ func TestAPIClients(t *testing.T) {
 	if res := call(admin, "DELETE", "/api/v1/accounts/clients/anilist", ""); res.StatusCode != http.StatusNoContent {
 		t.Errorf("remove %d", res.StatusCode)
 	}
-	if id, secret, _ := cache.AnilistClient(); id != "" || secret != "" {
+	if id, secret, _ := cache.AuthFrom(cache.Storage()).AnilistClient(); id != "" || secret != "" {
 		t.Errorf("still saved %q %q", id, secret)
 	}
 	if res := call(admin, "PUT", "/api/v1/accounts/clients/kitsu", `{"id":"1"}`); res.StatusCode != http.StatusBadRequest {

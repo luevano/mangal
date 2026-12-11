@@ -49,7 +49,7 @@ func TestSetupSavesClient(t *testing.T) {
 		t.Errorf("view:\n%s", view)
 	}
 	press(s, util.KeyPress("enter"))
-	if id, secret, err := cache.MyAnimeListClient(); err != nil || id != "my-id-ei" || secret != "my-secret" {
+	if id, secret, err := cache.AuthFrom(cache.Storage()).MyAnimeListClient(); err != nil || id != "my-id-ei" || secret != "my-secret" {
 		t.Fatalf("saved %q %q, %v", id, secret, err)
 	}
 	if s.Inputting() || !myanimelist.Configured() || !strings.Contains(s.View(), "opens the MyAnimeList login") {
@@ -72,7 +72,7 @@ func TestSetupSavesClient(t *testing.T) {
 		press(s, util.KeyPress("backspace"))
 	}
 	press(s, util.KeyPress("enter"))
-	if id, secret, err := cache.MyAnimeListClient(); err != nil || id != "" || secret != "" {
+	if id, secret, err := cache.AuthFrom(cache.Storage()).MyAnimeListClient(); err != nil || id != "" || secret != "" {
 		t.Errorf("after removing: %q %q, %v", id, secret, err)
 	}
 }

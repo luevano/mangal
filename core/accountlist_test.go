@@ -29,7 +29,7 @@ func isolateAccounts(t *testing.T) {
 		xdg.DataHome = dataHome
 		_ = config.Metadata.Kitsu.Enabled.Set(true)
 		_ = config.Metadata.MyAnimeList.Enabled.Set(true)
-		_ = cache.SetMyAnimeListClient("", "")
+		_ = cache.AuthFrom(cache.Storage()).SetMyAnimeListClient("", "")
 	})
 }
 
@@ -62,7 +62,7 @@ func TestMetadataAccountsAlwaysListed(t *testing.T) {
 		t.Errorf("unconfigured myanimelist: %+v", mal)
 	}
 
-	if err := cache.SetMyAnimeListClient("some-id", ""); err != nil {
+	if err := cache.AuthFrom(cache.Storage()).SetMyAnimeListClient("some-id", ""); err != nil {
 		t.Fatal(err)
 	}
 	if e := entryOf(t, metadataAccounts(ctx, false), "MyAnimeList"); e.Status != "not logged in" || e.Err != nil {
@@ -122,10 +122,10 @@ func TestDiscordAccount(t *testing.T) {
 	if e := DiscordAccount(); e.Status != "webhook set" || len(e.Details) != 1 {
 		t.Errorf("from the config: %+v", e)
 	}
-	if err := cache.SetDiscordWebhook("https://discord.com/api/webhooks/1/saved"); err != nil {
+	if err := cache.AuthFrom(cache.Storage()).SetDiscordWebhook("https://discord.com/api/webhooks/1/saved"); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = cache.SetDiscordWebhook("") }()
+	defer func() { _ = cache.AuthFrom(cache.Storage()).SetDiscordWebhook("") }()
 	if e := DiscordAccount(); e.Status != "webhook set" || len(e.Details) != 0 {
 		t.Errorf("saved: %+v", e)
 	}

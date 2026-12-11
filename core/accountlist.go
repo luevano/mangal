@@ -96,7 +96,7 @@ func accountsCached(ctx context.Context) ([]AccountEntry, error) {
 // from the config or not set.
 func DiscordAccount() AccountEntry {
 	entry := AccountEntry{Service: "Discord", Status: "not set", Discord: true, Checked: time.Now()}
-	saved, err := cache.DiscordWebhook()
+	saved, err := cache.AuthFrom(client.Stores()).DiscordWebhook()
 	switch {
 	case err != nil:
 		entry.Err = err
@@ -244,7 +244,7 @@ func kitsuAccount(ctx context.Context, refresh bool) AccountEntry {
 
 // myAnimeListAccount is the MyAnimeList login, "not configured" without a client id.
 func myAnimeListAccount(ctx context.Context, refresh bool) AccountEntry {
-	id, _, err := cache.MyAnimeListClient()
+	id, _, err := cache.AuthFrom(client.Stores()).MyAnimeListClient()
 	if err != nil || id == "" {
 		details := []string{"i sets the client id"}
 		if err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/luevano/mangal/v5/client/internal/logins"
 	"io"
 	"net/http"
 	"os"
@@ -29,6 +30,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("MANGAL_AUTH_KEYRING", "false")
 	xdg.DataHome = filepath.Join(dir, "data")
 	httpClient = func() *http.Client { return &http.Client{Transport: fake} }
+	logins.Use(cache.Storage)
 	code := m.Run()
 	_ = os.RemoveAll(dir)
 	os.Exit(code)
@@ -113,14 +115,14 @@ func start(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := cache.SetKitsuLoggedOut(false); err != nil {
+	if err := logins.Auth().SetKitsuLoggedOut(false); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func save(t *testing.T, token kitsu.Token) {
 	t.Helper()
-	if err := cache.SetKitsuAuthData("me", token); err != nil {
+	if err := logins.Auth().SetKitsuAuthData("me", token); err != nil {
 		t.Fatal(err)
 	}
 	if err := account.UpdateUsers(func(h *cache.UserHistory) { h.Add("me") }); err != nil {
@@ -131,7 +133,7 @@ func save(t *testing.T, token kitsu.Token) {
 func saved(t *testing.T) kitsu.Token {
 	t.Helper()
 	var token kitsu.Token
-	if found, err := cache.GetKitsuAuthData("me", &token); err != nil || !found {
+	if found, err := logins.Auth().GetKitsuAuthData("me", &token); err != nil || !found {
 		t.Fatalf("saved token: %v, %v", found, err)
 	}
 	return token
@@ -268,7 +270,7 @@ func TestResetLoginDropsTheSession(t *testing.T) {
 		t.Fatal("not logged in")
 	}
 
-	if err := cache.SetKitsuLoggedOut(true); err != nil {
+	if err := logins.Auth().SetKitsuLoggedOut(true); err != nil {
 		t.Fatal(err)
 	}
 	ResetLogin()

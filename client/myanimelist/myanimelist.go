@@ -1,6 +1,6 @@
 // Package myanimelist is the MyAnimeList metadata provider shared by every client, and its
 // login. It needs the client id of a MyAnimeList API client, saved with the logins
-// (cache.SetMyAnimeListClient).
+// (cache.Auth.SetMyAnimeListClient).
 package myanimelist
 
 import (
@@ -47,9 +47,9 @@ func init() {
 	account = logins.New(logins.Service{
 		Name:         "myanimelist",
 		History:      cache.MyAnimeListAuthHistory,
-		LoggedOut:    cache.MyAnimeListLoggedOut,
-		SetLoggedOut: cache.SetMyAnimeListLoggedOut,
-		DeleteToken:  cache.DeleteMyAnimeListAuthData,
+		LoggedOut:    func() (bool, error) { return logins.Auth().MyAnimeListLoggedOut() },
+		SetLoggedOut: func(out bool) error { return logins.Auth().SetMyAnimeListLoggedOut(out) },
+		DeleteToken:  func(user string) error { return logins.Auth().DeleteMyAnimeListAuthData(user) },
 		Check:        checkLogin,
 		Drop: func() error {
 			m, err := client()
@@ -70,7 +70,7 @@ func Configured() bool {
 	if !config.Metadata.MyAnimeList.Enabled.Get() {
 		return false
 	}
-	id, _, err := cache.MyAnimeListClient()
+	id, _, err := logins.Auth().MyAnimeListClient()
 	if err != nil {
 		mlog.Warn("myanimelist client: %s", err)
 	}
@@ -89,7 +89,7 @@ func current() (*myanimelist.MyAnimeList, *metadata.ProviderWithCache, error) {
 	malLock.Lock()
 	defer malLock.Unlock()
 	// the client id can change during the run (the TUI, another process for mangal serve)
-	id, _, err := cache.MyAnimeListClient()
+	id, _, err := logins.Auth().MyAnimeListClient()
 	if err != nil {
 		return nil, nil, fmt.Errorf("get the myanimelist client: %w", err)
 	}
@@ -120,7 +120,7 @@ func build(id string) (*myanimelist.MyAnimeList, *metadata.ProviderWithCache, er
 
 	cacheOpts := metadata.DefaultProviderWithCacheOptions()
 	cacheOpts.Provider = &guarded{MyAnimeList: m}
-	cacheOpts.CacheStore = cache.CacheStore
+	cacheOpts.CacheStore = logins.Store
 	// mangal binds provider mangas (client/bindings.go), not titles
 	cacheOpts.NoTitleBindings = true
 	p, err := metadata.NewProviderWithCache(cacheOpts)
@@ -141,7 +141,7 @@ func ForAccount(ctx context.Context, user string) (*metadata.ProviderWithCache, 
 	if p, ok := accounts.Load(user); ok {
 		return p.(*metadata.ProviderWithCache), nil
 	}
-	id, _, err := cache.MyAnimeListClient()
+	id, _, err := logins.Auth().MyAnimeListClient()
 	if err != nil {
 		return nil, fmt.Errorf("get the myanimelist client: %w", err)
 	}
@@ -149,7 +149,7 @@ func ForAccount(ctx context.Context, user string) (*metadata.ProviderWithCache, 
 		return nil, ErrNotConfigured
 	}
 	var token oauth2.Token
-	found, err := cache.GetMyAnimeListAuthData(user, &token)
+	found, err := logins.Auth().GetMyAnimeListAuthData(user, &token)
 	if err != nil {
 		return nil, fmt.Errorf("get login of %q: %w", user, err)
 	}
@@ -233,7 +233,7 @@ func SavedLogin() (Login, bool, error) {
 		return Login{}, false, err
 	}
 	var token oauth2.Token
-	found, err := cache.GetMyAnimeListAuthData(user, &token)
+	found, err := logins.Auth().GetMyAnimeListAuthData(user, &token)
 	if err != nil || !found {
 		return Login{}, false, err
 	}
@@ -296,7 +296,7 @@ func logInSaved(ctx context.Context, m *myanimelist.MyAnimeList, user string, to
 		err = m.Login(ctx, token.AccessToken)
 	}
 	if errors.Is(err, metadata.ErrUnauthorized) {
-		if err := cache.ExpireMyAnimeListAuthData(user); err != nil {
+		if err := logins.Auth().ExpireMyAnimeListAuthData(user); err != nil {
 			return err
 		}
 	}
@@ -306,13 +306,13 @@ func logInSaved(ctx context.Context, m *myanimelist.MyAnimeList, user string, to
 // refresh gets a new token with the refresh token and saves it. A rejected refresh marks
 // the login expired.
 func refresh(ctx context.Context, user string, token *oauth2.Token) error {
-	id, secret, err := cache.MyAnimeListClient()
+	id, secret, err := logins.Auth().MyAnimeListClient()
 	if err != nil {
 		return fmt.Errorf("get the myanimelist client: %w", err)
 	}
 	fresh, err := myanimelist.RefreshTokenContext(oauthContext(ctx), id, secret, token.RefreshToken)
 	if errors.Is(err, myanimelist.ErrRefreshRejected) {
-		if err := cache.ExpireMyAnimeListAuthData(user); err != nil {
+		if err := logins.Auth().ExpireMyAnimeListAuthData(user); err != nil {
 			return err
 		}
 	}
@@ -322,7 +322,7 @@ func refresh(ctx context.Context, user string, token *oauth2.Token) error {
 	if fresh.RefreshToken == "" {
 		fresh.RefreshToken = token.RefreshToken
 	}
-	if err := cache.SetMyAnimeListAuthData(user, fresh); err != nil {
+	if err := logins.Auth().SetMyAnimeListAuthData(user, fresh); err != nil {
 		return fmt.Errorf("save the refreshed login: %w", err)
 	}
 	*token = *fresh
@@ -346,7 +346,7 @@ func ResetLoginContext(ctx context.Context) error {
 // uses it, and the saved login is tried again with it.
 func SetClient(id, secret string) error {
 	id, secret = strings.Join(strings.Fields(id), ""), strings.Join(strings.Fields(secret), "")
-	if err := cache.SetMyAnimeListClient(id, secret); err != nil {
+	if err := logins.Auth().SetMyAnimeListClient(id, secret); err != nil {
 		return fmt.Errorf("save the myanimelist client: %w", err)
 	}
 	ResetLogin()
@@ -355,5 +355,5 @@ func SetClient(id, secret string) error {
 
 // Client is the saved MyAnimeList API client, an empty id if none.
 func Client() (id, secret string, err error) {
-	return cache.MyAnimeListClient()
+	return logins.Auth().MyAnimeListClient()
 }

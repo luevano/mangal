@@ -84,7 +84,7 @@ func TrackerEnabled(user string, code metadata.IDCode) bool {
 
 // TrackerAccount is the user's account on the tracker, "" when they aren't logged in.
 func TrackerAccount(user string, code metadata.IDCode) (string, error) {
-	return cache.AuthAccount(user, TrackerKey(code))
+	return auth().AuthAccount(user, TrackerKey(code))
 }
 
 // TrackerID is the manga's id on the tracker, "" for none: a library manga's own id, else
@@ -133,8 +133,8 @@ func tracker(ctx context.Context, user string, code metadata.IDCode) (trackerAPI
 		return api, err
 	}
 	if f, ok := api.User().(metadata.ScoreFormatter); ok {
-		if saved, err := cache.ScoreFormat(user, TrackerKey(code)); err == nil && saved != f.ScoreFormat() {
-			if err := cache.SetScoreFormat(user, TrackerKey(code), f.ScoreFormat()); err != nil {
+		if saved, err := auth().ScoreFormat(user, TrackerKey(code)); err == nil && saved != f.ScoreFormat() {
+			if err := auth().SetScoreFormat(user, TrackerKey(code), f.ScoreFormat()); err != nil {
 				log.Warn("save %s's score format on %s: %s", user, trackerName(code), err)
 			}
 		}
@@ -146,7 +146,7 @@ func tracker(ctx context.Context, user string, code metadata.IDCode) (trackerAPI
 // it the last time it was used; before that the one showing the tracker's raw score
 // (AniList POINT_100, Kitsu advanced).
 func TrackerScoreFormat(user string, code metadata.IDCode) metadata.ScoreFormat {
-	if f, err := cache.ScoreFormat(user, TrackerKey(code)); err == nil && f.Scores() != nil {
+	if f, err := auth().ScoreFormat(user, TrackerKey(code)); err == nil && f.Scores() != nil {
 		return f
 	}
 	switch code {
