@@ -568,3 +568,40 @@ func (a *API) ListOps(ctx context.Context, request apiv1.ListOpsRequestObject) (
 	}
 	return out, nil
 }
+
+// MatchLibraryManga implements apiv1.StrictServerInterface: core's identity rule
+// (Library.MangaFor).
+func (a *API) MatchLibraryManga(ctx context.Context, request apiv1.MatchLibraryMangaRequestObject) (apiv1.MatchLibraryMangaResponseObject, error) {
+	p := request.Params
+	var ids []metadata.ID
+	for _, s := range deref(p.Ids) {
+		id, err := core.ParseMetadataIDParam(s)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// the provider's name places its folder: the installed one's, else the id alone
+	info := libmangal.ProviderInfo{ID: p.Provider}
+	if l, err := a.installed(p.Provider); err == nil {
+		info = l.Info()
+	}
+	m, found, err := c.Library.MangaFor(ctx, info, p.MangaId, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := apiv1.LibraryMatch{Found: found}
+	if found {
+		watched, err := a.watchedMangas(ctx)
+		if err != nil {
+			return nil, err
+		}
+		lm := toAPILibraryManga(m, len(watched[m.ID]) != 0)
+		out.Manga = &lm
+	}
+	return apiv1.MatchLibraryManga200JSONResponse(out), nil
+}

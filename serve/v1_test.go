@@ -690,3 +690,23 @@ func TestRewriteMetadataEndpoint(t *testing.T) {
 		t.Errorf("unknown kept field %d", code)
 	}
 }
+
+// TestLibraryMatch: the server's identity rule answers a provider's manga by a shared
+// metadata id; an unknown id is no match, a malformed one a 400.
+func TestLibraryMatch(t *testing.T) {
+	s, _, _ := newHealthServer(t)
+	if err := s.src.library.AddMetadataIDs(1, []metadata.ID{{Raw: "30", Code: metadata.IDCodeAnilist, Source: metadata.IDSourceAnilist}}); err != nil {
+		t.Fatal(err)
+	}
+	var match apiv1.LibraryMatch
+	if code := s.call(t, "GET", "/api/v1/library/match?provider=other&manga_id=x&ids=al:30", "", &match); code != http.StatusOK || !match.Found || match.Manga == nil || match.Manga.Id != 1 {
+		t.Fatalf("match %d %+v", code, match)
+	}
+	match = apiv1.LibraryMatch{}
+	if code := s.call(t, "GET", "/api/v1/library/match?provider=other&manga_id=x&ids=al:31", "", &match); code != http.StatusOK || match.Found {
+		t.Errorf("no match %d %+v", code, match)
+	}
+	if code := s.call(t, "GET", "/api/v1/library/match?provider=other&manga_id=x&ids=30", "", nil); code != http.StatusBadRequest {
+		t.Errorf("malformed id %d", code)
+	}
+}

@@ -607,6 +607,40 @@ paths:
                 $ref: '#/components/schemas/LibraryMangaList'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/match:
+    get:
+      summary: The library manga a provider's manga goes into
+      description: the library manga the provider's manga was downloaded into, else a folder sharing one of the metadata ids where its downloads would go (the identity rule of the downloads)
+      operationId: matchLibraryManga
+      tags: [v1, library]
+      x-mangal-scope: read
+      parameters:
+        - name: provider
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: manga_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: ids
+          in: query
+          description: the manga's metadata ids as source:id (al:30002, kt:11), its first one the primary
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        '200':
+          description: the match, found false when there's none
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryMatch'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}:
     get:
       summary: A library manga with its bindings, watches and marker
@@ -4264,6 +4298,14 @@ components:
             - $ref: '#/components/schemas/Op'
             - $ref: '#/components/schemas/LogEntry'
 
+    LibraryMatch:
+      type: object
+      required: [found]
+      properties:
+        found:
+          type: boolean
+        manga:
+          $ref: '#/components/schemas/LibraryManga'
     MetadataID:
       type: object
       required: [source, id]

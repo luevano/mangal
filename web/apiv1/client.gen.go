@@ -814,6 +814,13 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/mark (the `MarkLibraryMangas` operationId).
 	MarkLibraryMangas(ctx context.Context, params *MarkLibraryMangasParams, body MarkLibraryMangasJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// MatchLibraryManga The library manga a provider's manga goes into
+	//
+	// the library manga the provider's manga was downloaded into, else a folder sharing one of the metadata ids where its downloads would go (the identity rule of the downloads)
+	//
+	// Corresponds with GET /v1/library/match (the `MatchLibraryManga` operationId).
+	MatchLibraryManga(ctx context.Context, params *MatchLibraryMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// MergeLibraryMangasWithBody Merge a library manga into another
 	//
 	// Takes any type of body and a specified content type.
@@ -3304,6 +3311,23 @@ func (c *Client) MarkLibraryMangasWithBody(ctx context.Context, params *MarkLibr
 // Corresponds with POST /v1/library/mark (the `MarkLibraryMangas` operationId).
 func (c *Client) MarkLibraryMangas(ctx context.Context, params *MarkLibraryMangasParams, body MarkLibraryMangasJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMarkLibraryMangasRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MatchLibraryManga The library manga a provider's manga goes into
+//
+// the library manga the provider's manga was downloaded into, else a folder sharing one of the metadata ids where its downloads would go (the identity rule of the downloads)
+//
+// Corresponds with GET /v1/library/match (the `MatchLibraryManga` operationId).
+func (c *Client) MatchLibraryManga(ctx context.Context, params *MatchLibraryMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMatchLibraryMangaRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -8873,6 +8897,76 @@ func NewMarkLibraryMangasRequestWithBody(server string, params *MarkLibraryManga
 	return req, nil
 }
 
+// NewMatchLibraryMangaRequest constructs an http.Request for the MatchLibraryManga method
+func NewMatchLibraryMangaRequest(server string, params *MatchLibraryMangaParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/match")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "provider", params.Provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "manga_id", params.MangaId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Ids != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "ids", *params.Ids, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewMergeLibraryMangasRequest calls the generic MergeLibraryMangas builder with application/json body
 func NewMergeLibraryMangasRequest(server string, params *MergeLibraryMangasParams, body MergeLibraryMangasJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13521,6 +13615,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/mark (the `MarkLibraryMangas` operationId).
 	MarkLibraryMangasWithResponse(ctx context.Context, params *MarkLibraryMangasParams, body MarkLibraryMangasJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkLibraryMangasResponse, error)
 
+	// MatchLibraryMangaWithResponse The library manga a provider's manga goes into
+	//
+	// the library manga the provider's manga was downloaded into, else a folder sharing one of the metadata ids where its downloads would go (the identity rule of the downloads)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/match (the `MatchLibraryManga` operationId).
+	MatchLibraryMangaWithResponse(ctx context.Context, params *MatchLibraryMangaParams, reqEditors ...RequestEditorFn) (*MatchLibraryMangaResponse, error)
+
 	// MergeLibraryMangasWithBodyWithResponse Merge a library manga into another
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -17805,6 +17908,54 @@ func (r MarkLibraryMangasResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MarkLibraryMangasResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MatchLibraryMangaResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LibraryMatch
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MatchLibraryMangaResponse) GetJSON200() *LibraryMatch {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MatchLibraryMangaResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MatchLibraryMangaResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MatchLibraryMangaResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MatchLibraryMangaResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MatchLibraryMangaResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22861,6 +23012,21 @@ func (c *ClientWithResponses) MarkLibraryMangasWithResponse(ctx context.Context,
 	return ParseMarkLibraryMangasResponse(rsp)
 }
 
+// MatchLibraryMangaWithResponse The library manga a provider's manga goes into
+//
+// the library manga the provider's manga was downloaded into, else a folder sharing one of the metadata ids where its downloads would go (the identity rule of the downloads)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/match (the `MatchLibraryManga` operationId).
+func (c *ClientWithResponses) MatchLibraryMangaWithResponse(ctx context.Context, params *MatchLibraryMangaParams, reqEditors ...RequestEditorFn) (*MatchLibraryMangaResponse, error) {
+	rsp, err := c.MatchLibraryManga(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMatchLibraryMangaResponse(rsp)
+}
+
 // MergeLibraryMangasWithBodyWithResponse Merge a library manga into another
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -26764,6 +26930,39 @@ func ParseMarkLibraryMangasResponse(rsp *http.Response) (*MarkLibraryMangasRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMatchLibraryMangaResponse parses an HTTP response from a MatchLibraryMangaWithResponse call
+func ParseMatchLibraryMangaResponse(rsp *http.Response) (*MatchLibraryMangaResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MatchLibraryMangaResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LibraryMatch
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

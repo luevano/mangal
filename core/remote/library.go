@@ -12,7 +12,6 @@ import (
 	"github.com/luevano/libmangal"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/progress"
-	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/library"
@@ -105,22 +104,21 @@ func (l remoteLibrary) MangaBySource(ctx context.Context, provider, mangaID stri
 }
 
 // MangaFor is the library manga the provider's manga was downloaded into, else a folder
-// sharing a metadata id where its downloads would go on the server (the local rule over
-// the server's list).
+// sharing a metadata id where its downloads would go on the server (its own rule).
 func (l remoteLibrary) MangaFor(ctx context.Context, provider libmangal.ProviderInfo, mangaID string, ids []lmmeta.ID) (storage.Manga, bool, error) {
-	if m, ok, err := l.MangaBySource(ctx, provider.ID, mangaID); ok || err != nil || len(ids) == 0 {
-		return m, ok, err
+	params := make([]string, len(ids))
+	for i, id := range ids {
+		params[i] = core.MetadataIDParam(id)
 	}
-	mangas, err := l.list(ctx, nil)
+	r, err := l.c.API.MatchLibraryMangaWithResponse(ctx, &apiv1.MatchLibraryMangaParams{Provider: provider.ID, MangaId: mangaID, Ids: &params})
 	if err != nil {
+		return storage.Manga{}, false, fmt.Errorf("mangal serve: %w", err)
+	}
+	match, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	if err != nil || !match.Found || match.Manga == nil {
 		return storage.Manga{}, false, err
 	}
-	dirs, err := l.c.configBool(ctx, config.Download.Provider.CreateDir.Key)
-	if err != nil {
-		return storage.Manga{}, false, err
-	}
-	match := storage.MatchLibrary(mangas, provider, mangaID, ids, dirs)
-	return match.Manga, match.Linked, nil
+	return mangaOf(*match.Manga), true, nil
 }
 
 func (l remoteLibrary) Downloads(ctx context.Context, manga int64) ([]storage.Download, error) {
@@ -340,12 +338,6 @@ func (c *Client) WaitJob(ctx context.Context, j core.Job) (core.Job, error) {
 	return j, nil
 }
 
-var metadataSources = map[lmmeta.IDCode]lmmeta.IDSource{
-	lmmeta.IDCodeAnilist: lmmeta.IDSourceAnilist, lmmeta.IDCodeMyAnimeList: lmmeta.IDSourceMyAnimeList,
-	lmmeta.IDCodeKitsu: lmmeta.IDSourceKitsu, lmmeta.IDCodeMangaUpdates: lmmeta.IDSourceMangaUpdates,
-	lmmeta.IDCodeAnimePlanet: lmmeta.IDSourceAnimePlanet,
-}
-
 // mangaOf is the API's library manga as the library's row.
 func mangaOf(m apiv1.LibraryManga) storage.Manga {
 	out := storage.Manga{ID: m.Id, Title: m.Title, Parent: m.Path, Chapters: m.Chapters, Status: string(deref(m.Status)),
@@ -354,8 +346,7 @@ func mangaOf(m apiv1.LibraryManga) storage.Manga {
 		out.Parent, out.Dir = strings.TrimRight(strings.TrimSuffix(m.Path, dir), `/\`), dir
 	}
 	for _, id := range m.MetadataIds {
-		code := lmmeta.IDCode(id.Source)
-		out.MetadataIDs = append(out.MetadataIDs, lmmeta.ID{Raw: id.Id, Code: code, Source: metadataSources[code]})
+		out.MetadataIDs = append(out.MetadataIDs, core.MetadataIDOf(id.Source, id.Id))
 	}
 	for _, s := range m.Sources {
 		out.Sources = append(out.Sources, storage.Source{Provider: s.Provider, MangaID: s.MangaId, Title: s.Title,

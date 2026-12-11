@@ -42,6 +42,7 @@
   "GET /v1/library/mangas/{id}/tracking": "progress",
   "GET /v1/library/mangas/{id}/upgrade": "manage",
   "GET /v1/library/mangas/{id}/zip": "read",
+  "GET /v1/library/match": "read",
   "GET /v1/library/rename/reference": "admin",
   "GET /v1/library/trash": "manage",
   "GET /v1/library/upgrade": "manage",

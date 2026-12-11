@@ -1448,6 +1448,12 @@ type LibraryMangaList struct {
 	Total int `json:"total"`
 }
 
+// LibraryMatch defines model for LibraryMatch.
+type LibraryMatch struct {
+	Found bool          `json:"found"`
+	Manga *LibraryManga `json:"manga,omitempty"`
+}
+
 // LibrarySource defines model for LibrarySource.
 type LibrarySource struct {
 	Current bool `json:"current"`
@@ -2748,6 +2754,15 @@ type SetLibraryTrackingParamsTracker string
 type MarkLibraryMangasParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
+// MatchLibraryMangaParams defines parameters for MatchLibraryManga.
+type MatchLibraryMangaParams struct {
+	Provider string `form:"provider" json:"provider"`
+	MangaId  string `form:"manga_id" json:"manga_id"`
+
+	// Ids the manga's metadata ids as source:id (al:30002, kt:11), its first one the primary
+	Ids *[]string `form:"ids,omitempty" json:"ids,omitempty"`
 }
 
 // MergeLibraryMangasParams defines parameters for MergeLibraryMangas.

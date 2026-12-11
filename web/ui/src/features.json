@@ -168,7 +168,8 @@
         "getLibraryCover",
         "listLibraryChapters",
         "listDownloads",
-        "getLibraryMangaZip"
+        "getLibraryMangaZip",
+        "matchLibraryManga"
       ]
     },
     {

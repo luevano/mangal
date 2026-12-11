@@ -448,6 +448,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The library manga a provider's manga goes into
+         * @description the library manga the provider's manga was downloaded into, else a folder sharing one of the metadata ids where its downloads would go (the identity rule of the downloads)
+         */
+        get: operations["matchLibraryManga"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}": {
         parameters: {
             query?: never;
@@ -3002,6 +3022,10 @@ export interface components {
             /** @description the topic's object (watch.LiveEvent, Job, Op, LogEntry) */
             data?: components["schemas"]["LiveEvent"] | components["schemas"]["Job"] | components["schemas"]["Op"] | components["schemas"]["LogEntry"];
         };
+        LibraryMatch: {
+            found: boolean;
+            manga?: components["schemas"]["LibraryManga"];
+        };
         MetadataID: {
             /** @description the source's code (al, kt, mal, mu, ...) */
             source: string;
@@ -5050,6 +5074,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryMangaList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    matchLibraryManga: {
+        parameters: {
+            query: {
+                provider: string;
+                manga_id: string;
+                /** @description the manga's metadata ids as source:id (al:30002, kt:11), its first one the primary */
+                ids?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the match, found false when there's none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryMatch"];
                 };
             };
             default: components["responses"]["Error"];
