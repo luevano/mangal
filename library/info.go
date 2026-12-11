@@ -1,7 +1,7 @@
 package library
 
 import (
-	"archive/zip"
+	"bytes"
 	"cmp"
 	"path/filepath"
 	"slices"
@@ -50,8 +50,12 @@ func ReadInfo(fsys afero.Fs, folder string, downloads []storage.Download) Info {
 	if newest == nil {
 		return info
 	}
-	comic, ok := readComicInfo(fsys, newest.Path)
-	if !ok {
+	data, ok, err := comicInfoData(fsys, *newest)
+	if err != nil || !ok {
+		return info
+	}
+	comic, err := metadata.ReadComicInfoXML(bytes.NewReader(data))
+	if err != nil {
 		return info
 	}
 	if info.Description == "" {
@@ -62,35 +66,6 @@ func ReadInfo(fsys afero.Fs, folder string, downloads []storage.Download) Info {
 	}
 	info.Genres, info.Tags = Trimmed(comic.Genres), Trimmed(comic.Tags)
 	return info
-}
-
-func readComicInfo(fsys afero.Fs, path string) (metadata.ComicInfoXML, bool) {
-	f, err := fsys.Open(path)
-	if err != nil {
-		return metadata.ComicInfoXML{}, false
-	}
-	defer f.Close()
-	stat, err := f.Stat()
-	if err != nil {
-		return metadata.ComicInfoXML{}, false
-	}
-	zr, err := zip.NewReader(f, stat.Size())
-	if err != nil {
-		return metadata.ComicInfoXML{}, false
-	}
-	for _, entry := range zr.File {
-		if entry.Name != metadata.FilenameComicInfoXML {
-			continue
-		}
-		rc, err := entry.Open()
-		if err != nil {
-			return metadata.ComicInfoXML{}, false
-		}
-		comic, err := metadata.ReadComicInfoXML(rc)
-		_ = rc.Close()
-		return comic, err == nil
-	}
-	return metadata.ComicInfoXML{}, false
 }
 
 // Trimmed are the non-empty values, trimmed, without repeats.

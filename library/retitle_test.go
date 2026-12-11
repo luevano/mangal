@@ -65,12 +65,12 @@ func TestSetComicInfoTitle(t *testing.T) {
 		// a nested Title isn't the book's
 		{"<ComicInfo><Pages><Title>x</Title></Pages></ComicInfo>", "<ComicInfo>\n  <Title>A &amp; B</Title><Pages><Title>x</Title></Pages></ComicInfo>"},
 	} {
-		got, err := setComicInfoElement([]byte(c.in), "Title", func(string) string { return "A & B" }, nil)
+		got, err := setComicInfoElement([]byte(c.in), ComicInfoField{"Title", func(string) string { return "A & B" }})
 		if err != nil || string(got) != c.want {
 			t.Errorf("%q:\n%s %v", c.in, got, err)
 		}
 	}
-	if _, err := setComicInfoElement([]byte("not xml <"), "Title", func(string) string { return "x" }, nil); err == nil {
+	if _, err := setComicInfoElement([]byte("not xml <"), ComicInfoField{"Title", func(string) string { return "x" }}); err == nil {
 		t.Error("no error for broken xml")
 	}
 }
@@ -84,7 +84,7 @@ func TestSetComicInfoNotes(t *testing.T) {
 		{"<ComicInfo>\n  <Title>A</Title>\n  <Summary>s</Summary>\n  <Year>1</Year>\n</ComicInfo>",
 			"<ComicInfo>\n  <Title>A</Title>\n  <Summary>s</Summary>\n  <Notes>mangal: provider=p title_provider=t title_manga_id=1</Notes>\n  <Year>1</Year>\n</ComicInfo>"},
 	} {
-		got, err := setComicInfoElement([]byte(c.in), "Notes", set, beforeNotes)
+		got, err := setComicInfoElement([]byte(c.in), ComicInfoField{"Notes", set})
 		if err != nil || string(got) != c.want {
 			t.Errorf("%q:\n%s %v", c.in, got, err)
 		}

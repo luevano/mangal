@@ -1,14 +1,9 @@
 package library
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
-	"encoding/xml"
 	"errors"
 	"fmt"
-	"io"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -18,7 +13,6 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
-	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/afero"
@@ -207,55 +201,21 @@ func (r Retitler) ApplyRetitleContext(ctx context.Context, plan RetitlePlan, onD
 // retitle retitles one chapter, moving back what it moved when it fails.
 func (r Retitler) retitle(ctx context.Context, batch string, rt Retitle, src storage.Source) error {
 	from := rt.Download.Path
-	var undo []func() error
-	fail := func(err error) error {
-		for _, u := range slices.Backward(undo) {
-			if uErr := u(); uErr != nil {
-				return fmt.Errorf("%w (and moving it back: %w)", err, uErr)
-			}
-		}
-		return err
-	}
-	mv := func(a, b string) error {
-		// only the case changes, on a case-insensitive filesystem
-		if sameFile(r.FS, a, b) {
-			return renameCase(r.FS, r.Journal, a, b)
-		}
-		return moveFile(ctx, r.FS, r.Journal, a, b, r.Modes)
-	}
-	move := func(a, b string) error {
-		if err := mv(a, b); err != nil {
-			return err
-		}
-		undo = append(undo, func() error { return mv(b, a) })
-		return nil
-	}
+	m := &mover{ctx: ctx, files: r.Files}
 	if rt.ComicInfo {
-		// written in the trash: undoing the retitle moves it back there
-		staged, err := freeName(r.FS, inTrash(r.Root, filepath.Join(batch, "retitled"), rt.To), false, nil)
-		if err != nil {
-			return err
-		}
-		if err := mkdirAll(r.FS, r.Journal, filepath.Dir(staged), r.Modes.Dir); err != nil {
-			return err
-		}
 		dl := rt.Download
 		origin := Origin{Provider: dl.Provider, MangaID: dl.MangaID, ChapterURL: dl.ChapterURL, TitleProvider: src.Provider, TitleMangaID: src.MangaID}
-		if err := writeRetitledZip(r.FS, from, staged, rt.Title, origin, r.Modes.File); err != nil {
-			return errors.Join(err, removeIfExists(r.FS, staged))
+		fields := []ComicInfoField{
+			{Name: "Title", Set: func(string) string { return rt.Title }},
+			{Name: "Notes", Set: func(notes string) string { return SetNotesLine(notes, origin) }},
 		}
-		trashed, err := freeName(r.FS, inTrash(r.Root, batch, from), false, nil)
-		if err != nil {
-			return errors.Join(err, r.FS.Remove(staged))
-		}
-		if err := move(from, trashed); err != nil {
-			return errors.Join(err, r.FS.Remove(staged))
-		}
-		if err := move(staged, rt.To); err != nil {
-			return fail(errors.Join(err, r.FS.Remove(staged)))
+		// written in the trash: undoing the retitle moves it back there
+		write := func(staged string) error { return writeComicInfoZip(r.FS, from, staged, fields, r.Modes.File) }
+		if err := r.replaceFile(batch, "retitled", from, rt.To, write, m.move); err != nil {
+			return m.fail(err)
 		}
 	} else if rt.To != from {
-		if err := move(from, rt.To); err != nil {
+		if err := m.move(from, rt.To); err != nil {
 			return err
 		}
 	}
@@ -263,198 +223,14 @@ func (r Retitler) retitle(ctx context.Context, batch string, rt Retitle, src sto
 	if rt.ComicInfo {
 		var err error
 		if h, err = HashFile(r.FS, rt.To); err != nil {
-			return fail(err)
+			return m.fail(err)
 		}
 	}
 	if err := r.Library.Retitle(from, rt.To, rt.Title, src); err != nil {
-		return fail(err)
+		return m.fail(err)
 	}
 	if rt.ComicInfo {
 		return r.Library.SetHash(rt.To, h.Hash, h.Size, h.MTime, time.Time{})
 	}
 	return nil
-}
-
-func removeIfExists(fsys afero.Fs, path string) error {
-	if err := fsys.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	return nil
-}
-
-// hasComicInfo is true when the download is a zip with a ComicInfo.xml.
-func hasComicInfo(fsys afero.Fs, dl storage.Download) (bool, error) {
-	if dl.Format != libmangal.FormatCBZ.String() && dl.Format != libmangal.FormatZIP.String() {
-		return false, nil
-	}
-	f, err := fsys.Open(dl.Path)
-	if err != nil {
-		return false, err
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return false, err
-	}
-	zr, err := zip.NewReader(f, info.Size())
-	if err != nil {
-		// not a zip after all: only renamed
-		return false, nil
-	}
-	return slices.ContainsFunc(zr.File, func(f *zip.File) bool { return f.Name == metadata.FilenameComicInfoXML }), nil
-}
-
-// writeRetitledZip writes the zip from to the new file to, its ComicInfo.xml's Title set
-// to title and its Notes line to the origin's: the other entries are copied as they are,
-// not recompressed.
-func writeRetitledZip(fsys afero.Fs, from, to, title string, origin Origin, mode os.FileMode) error {
-	in, err := fsys.Open(from)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	info, err := in.Stat()
-	if err != nil {
-		return err
-	}
-	zr, err := zip.NewReader(in, info.Size())
-	if err != nil {
-		return fmt.Errorf("read %s: %w", from, err)
-	}
-	out, err := fsys.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
-	if err != nil {
-		return err
-	}
-	zw := zip.NewWriter(out)
-	err = copyRetitled(zr, zw, title, origin)
-	if err == nil {
-		err = zw.Close()
-	}
-	if closeErr := out.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return fmt.Errorf("write %s: %w", to, err)
-	}
-	return nil
-}
-
-func copyRetitled(zr *zip.Reader, zw *zip.Writer, title string, origin Origin) error {
-	for _, f := range zr.File {
-		if f.Name != metadata.FilenameComicInfoXML {
-			if err := zw.Copy(f); err != nil {
-				return err
-			}
-			continue
-		}
-		rc, err := f.Open()
-		if err != nil {
-			return err
-		}
-		data, err := io.ReadAll(rc)
-		rc.Close()
-		if err != nil {
-			return err
-		}
-		if data, err = setComicInfoElement(data, "Title", func(string) string { return title }, nil); err != nil {
-			return err
-		}
-		setNotes := func(notes string) string { return SetNotesLine(notes, origin) }
-		if data, err = setComicInfoElement(data, "Notes", setNotes, beforeNotes); err != nil {
-			return err
-		}
-		fh := f.FileHeader
-		fh.CRC32, fh.CompressedSize64, fh.UncompressedSize64 = 0, 0, 0
-		w, err := zw.CreateHeader(&fh)
-		if err != nil {
-			return err
-		}
-		if _, err := w.Write(data); err != nil {
-			return err
-		}
-	}
-	return zw.SetComment(zr.Comment)
-}
-
-// beforeNotes are the ComicInfo.xml schema's elements before Notes.
-var beforeNotes = []string{"Title", "Series", "Number", "Count", "Volume", "AlternateSeries", "AlternateNumber", "AlternateCount", "Summary"}
-
-// setComicInfoElement is the ComicInfo.xml with the text of its element name set to
-// set(its text), the rest byte for byte (a read and Marshal would drop what libmangal
-// doesn't know or write): a missing element is added after the last of after there is,
-// else first.
-func setComicInfoElement(data []byte, name string, set func(string) string, after []string) ([]byte, error) {
-	read := func(err error) error { return fmt.Errorf("read %s: %w", metadata.FilenameComicInfoXML, err) }
-	elem := func(text string) ([]byte, error) {
-		var b bytes.Buffer
-		fmt.Fprintf(&b, "<%s>", name)
-		err := xml.EscapeText(&b, []byte(set(text)))
-		fmt.Fprintf(&b, "</%s>", name)
-		return b.Bytes(), err
-	}
-	d := xml.NewDecoder(bytes.NewReader(data))
-	depth := 0
-	rootEnd, afterEnd := int64(-1), int64(-1)
-	for {
-		start := d.InputOffset()
-		tok, err := d.RawToken()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return nil, read(err)
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			depth++
-			if depth == 1 {
-				rootEnd = d.InputOffset()
-			}
-			if depth != 2 {
-				continue
-			}
-			var text strings.Builder
-			for depth > 1 {
-				tok, err := d.RawToken()
-				if err != nil {
-					return nil, read(err)
-				}
-				switch tok := tok.(type) {
-				case xml.StartElement:
-					depth++
-				case xml.EndElement:
-					depth--
-				case xml.CharData:
-					if depth == 2 {
-						text.Write(tok)
-					}
-				}
-			}
-			switch {
-			case t.Name.Local == name:
-				e, err := elem(text.String())
-				if err != nil {
-					return nil, err
-				}
-				return slices.Concat(data[:start], e, data[d.InputOffset():]), nil
-			case slices.Contains(after, t.Name.Local):
-				afterEnd = d.InputOffset()
-			}
-		case xml.EndElement:
-			depth--
-		}
-	}
-	if rootEnd < 0 {
-		return nil, fmt.Errorf("%s has no root element", metadata.FilenameComicInfoXML)
-	}
-	at := rootEnd
-	if afterEnd >= 0 {
-		at = afterEnd
-	}
-	e, err := elem("")
-	if err != nil {
-		return nil, err
-	}
-	// indented as libmangal writes it
-	return slices.Concat(data[:at], []byte("\n  "), e, data[at:]), nil
 }
