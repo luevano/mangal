@@ -2513,6 +2513,28 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /v1/bindings/approve:
+    post:
+      summary: Approve an automatic binding
+      description: Says a metadata search's binding (origin automatic) is right, its score kept. A provider's manga, or with manga the library manga's sources.
+      operationId: approveBinding
+      tags: [v1, bindings, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
+
   /v1/metadata/sources:
     get:
       summary: The metadata sources mangas are bound or linked to (AniList, Kitsu, MyAnimeList, MangaUpdates)
@@ -3947,11 +3969,15 @@ components:
 
     MetadataSource:
       type: object
-      required: [code, key, name, url, enabled]
+      required: [code, key, name, url, enabled, match_score]
       properties:
         code:
           type: string
           description: al, kt, mal, mu (Binding.source)
+        match_score:
+          type: number
+          format: double
+          description: the lowest score a search's match is trusted with (metadata.match_score, the same for every source); an automatic binding under it needs a look
         key:
           type: string
         name:
@@ -5148,6 +5174,22 @@ components:
             primary:
               type: boolean
               description: make it the default over the priority (AniList, Kitsu, MyAnimeList)
+    ApproveRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          required: [source]
+          properties:
+            provider:
+              type: string
+            manga_id:
+              type: string
+            manga:
+              type: integer
+              format: int64
+              description: the library manga, its sources' bindings (instead of provider and manga_id)
+            source:
+              type: string
     HealthFixRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'
@@ -5843,6 +5885,17 @@ components:
         updated:
           type: string
           format: date-time
+        origin:
+          type: string
+          enum: [picked, provided, automatic]
+          description: picked (a person's), provided (the provider's id for its manga) or automatic (a metadata search's best match, see score); none for a library manga's own id
+        score:
+          type: number
+          format: double
+          description: an automatic binding's match score, 0 to 1 (the setting metadata.match_score is the cutoff)
+        approved:
+          type: boolean
+          description: an automatic binding a person said is right (approveBinding)
 
     Read:
       type: object

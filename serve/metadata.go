@@ -9,6 +9,7 @@ import (
 
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiv1"
@@ -27,7 +28,7 @@ type metadataSearcher = client.MetadataSearcher
 func (a *API) ListMetadataSources(context.Context, apiv1.ListMetadataSourcesRequestObject) (apiv1.ListMetadataSourcesResponseObject, error) {
 	out := apiv1.ListMetadataSources200JSONResponse{}
 	for _, src := range client.MetadataSources {
-		s := apiv1.MetadataSource{Code: string(src.Code), Key: src.Key, Name: src.Name, Url: src.URL, Enabled: true}
+		s := apiv1.MetadataSource{Code: string(src.Code), Key: src.Key, Name: src.Name, Url: src.URL, Enabled: true, MatchScore: config.Metadata.MatchScore.Get()}
 		if _, err := metadataProvider(src.Source); err != nil {
 			s.Enabled, s.Reason = false, new(err.Error())
 		}

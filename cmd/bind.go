@@ -205,6 +205,13 @@ func formatBindings(bindings []storage.Binding) string {
 		default:
 			parts[i] += " (backup)"
 		}
+		if b.Origin == storage.OriginAutomatic {
+			parts[i] += fmt.Sprintf(" [a search's %.0f%% match", b.Score*100)
+			if b.Approved {
+				parts[i] += ", approved"
+			}
+			parts[i] += "]"
+		}
 	}
 	return strings.Join(parts, ", ")
 }

@@ -403,6 +403,16 @@
       ]
     },
     {
+      "name": "approve binding",
+      "web": [
+        "provider-manga",
+        "library-manga"
+      ],
+      "api": [
+        "approveBinding"
+      ]
+    },
+    {
       "name": "unbind",
       "web": [
         "provider-manga"

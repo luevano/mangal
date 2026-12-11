@@ -186,6 +186,58 @@ func ApplyBinding(ctx context.Context, c *libmangal.Client, manga mangadata.Mang
 	return applyBinding(ctx, bindings, c.Info().ID, c, manga)
 }
 
+// AutoBind binds the manga without bindings to the metadata search's best match, even one
+// under metadata.match_score so it has something (storage.OriginAutomatic with its score,
+// to be reviewed), or to the id its provider gave (OriginProvided), and sets its metadata.
+// false when nothing was found: the download's own search then has its say (its errors).
+func AutoBind(ctx context.Context, c *libmangal.Client, manga mangadata.Manga) (bool, error) {
+	bindings, err := bindingsStore()
+	if err != nil {
+		return false, err
+	}
+	return autoBind(ctx, bindings, c, manga)
+}
+
+// metadataMatcher is the libmangal.Client's metadata search.
+type metadataMatcher interface {
+	metadataProvider
+	Info() libmangal.ProviderInfo
+	MatchMetadataContext(ctx context.Context, manga mangadata.Manga) (metadata.Match, bool, error)
+}
+
+func autoBind(ctx context.Context, bindings storage.Bindings, c metadataMatcher, manga mangadata.Manga) (bool, error) {
+	if list, err := bindings.Get(c.Info().ID, manga.Info().ID); err != nil || len(list) != 0 {
+		return false, err
+	}
+	// a match keeps the provider's ids, the binding replaces its metadata
+	keepReportedIDs(c.Info().ID, manga, nil)
+	match, found, err := c.MatchMetadataContext(ctx, manga)
+	if !found {
+		if err != nil {
+			log.Warn("search metadata of %q: %s", manga, err)
+		}
+		return false, ctx.Err()
+	}
+	id := match.Metadata.ID()
+	if id.Code == "" || id.Raw == "" {
+		return false, nil
+	}
+	b := storage.Binding{Provider: c.Info().ID, MangaID: manga.Info().ID, Source: id.Code, ID: id.Raw, Origin: storage.OriginAutomatic, Score: match.Score}
+	if match.Bound {
+		b.Origin, b.Score = storage.OriginProvided, 0
+	}
+	if err := bindings.Set(b); err != nil {
+		return false, err
+	}
+	if match.Bad() {
+		log.Warn("bound %s %q to %s %s (%s), a %.0f%% match: review it", b.Provider, b.MangaID, SourceName(b.Source), b.ID, match.Metadata, match.Score*100)
+	} else {
+		log.Info("bound %s %q to %s %s (%s), %s", b.Provider, b.MangaID, SourceName(b.Source), b.ID, match.Metadata, b.Origin)
+	}
+	// its whole metadata (a bad match's may be partial)
+	return applyBinding(ctx, bindings, b.Provider, c, manga)
+}
+
 // loginBound logs into the sources the manga is bound to that need it (see ensureLogin).
 func loginBound(ctx context.Context, bindings storage.Bindings, provider, mangaID string) {
 	if list, err := bindings.Get(provider, mangaID); err == nil {

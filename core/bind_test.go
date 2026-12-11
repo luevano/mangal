@@ -148,3 +148,63 @@ func TestMergeMarker(t *testing.T) {
 		t.Errorf("merge undone, marker ids %+v", got)
 	}
 }
+
+// approving an automatic binding keeps its score and is undone; a library manga approves
+// its sources'; a person binding the same id makes it theirs, undone too
+func TestApproveBinding(t *testing.T) {
+	c, _ := testCore(t)
+	env := c.env
+	env.BindMetadata = func(_ context.Context, _ metadata.IDCode, id string) (metadata.Metadata, error) {
+		return testMeta("A", id, ""), nil
+	}
+	c, _ = New(context.Background(), env)
+	ctx := context.Background()
+	bindings := c.env.Storage.Bindings()
+	m := addManga(t, c, "Berserk", "p", "m", "Berserk", 1)
+	if err := bindings.Set(storage.Binding{Provider: "p", MangaID: "m", Source: metadata.IDCodeAnilist, ID: "7", Origin: storage.OriginAutomatic, Score: 0.6}); err != nil {
+		t.Fatal(err)
+	}
+	get := func() storage.Binding {
+		t.Helper()
+		b, _, err := bindings.Default("p", "m")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+
+	res, err := c.Changes.Apply(ctx, ApproveReq{Provider: "p", MangaID: "m", Code: metadata.IDCodeAnilist}, ApplyOpts{})
+	if err != nil || res.OpID == 0 {
+		t.Fatalf("approve: %+v %v", res, err)
+	}
+	if b := get(); !b.Approved || b.Score != 0.6 {
+		t.Errorf("approved %+v", b)
+	}
+	if _, err := c.Changes.Apply(ctx, ApproveReq{Provider: "p", MangaID: "m", Code: metadata.IDCodeAnilist}, ApplyOpts{}); !errors.Is(err, ErrNothingToDo) {
+		t.Errorf("approve again: %v", err)
+	}
+	undoLast(t, c)
+	if b := get(); b.Approved || !b.Unsure() {
+		t.Errorf("approval not undone: %+v", b)
+	}
+
+	if _, err := c.Changes.Apply(ctx, ApproveReq{Manga: m.ID, Code: metadata.IDCodeAnilist}, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if b := get(); !b.Approved {
+		t.Errorf("library manga's not approved: %+v", b)
+	}
+	undoLast(t, c)
+
+	res, err = c.Changes.Apply(ctx, BindReq{Provider: "p", MangaID: "m", Code: metadata.IDCodeAnilist, ID: "7"}, ApplyOpts{})
+	if err != nil || res.OpID == 0 {
+		t.Fatalf("bind the same id: %+v %v", res, err)
+	}
+	if b := get(); b.Origin != storage.OriginPicked {
+		t.Errorf("picked %+v", b)
+	}
+	undoLast(t, c)
+	if b := get(); b.Origin != storage.OriginAutomatic || b.Score != 0.6 {
+		t.Errorf("pick not undone: %+v", b)
+	}
+}

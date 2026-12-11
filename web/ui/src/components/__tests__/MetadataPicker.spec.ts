@@ -4,9 +4,9 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import type { MetadataResult, MetadataSource } from '@/api/schemas'
 
 const sources: MetadataSource[] = [
-  { code: 'al', key: 'anilist', name: 'AniList', url: 'https://anilist.co/manga/', enabled: true },
-  { code: 'kt', key: 'kitsu', name: 'Kitsu', url: 'https://kitsu.app/manga/', enabled: false, reason: 'kitsu isn\'t enabled' },
-  { code: 'mu', key: 'mangaupdates', name: 'MangaUpdates', url: 'https://www.mangaupdates.com/series/', enabled: true }
+  { code: 'al', key: 'anilist', name: 'AniList', url: 'https://anilist.co/manga/', match_score: 0.85, enabled: true },
+  { code: 'kt', key: 'kitsu', name: 'Kitsu', url: 'https://kitsu.app/manga/', match_score: 0.85, enabled: false, reason: 'kitsu isn\'t enabled' },
+  { code: 'mu', key: 'mangaupdates', name: 'MangaUpdates', url: 'https://www.mangaupdates.com/series/', match_score: 0.85, enabled: true }
 ]
 const results: MetadataResult[] = [
   { source: 'al', id: '74347', title: 'One-Punch Man', year: 2012, format: 'MANGA', status: 'releasing', url: 'https://anilist.co/manga/74347', score: 1, bad: false },

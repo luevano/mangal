@@ -1954,6 +1954,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/bindings/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an automatic binding
+         * @description Says a metadata search's binding (origin automatic) is right, its score kept. A provider's manga, or with manga the library manga's sources.
+         */
+        post: operations["approveBinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/metadata/sources": {
         parameters: {
             query?: never;
@@ -2818,6 +2838,11 @@ export interface components {
         MetadataSource: {
             /** @description al, kt, mal, mu (Binding.source) */
             code: string;
+            /**
+             * Format: double
+             * @description the lowest score a search's match is trusted with (metadata.match_score, the same for every source); an automatic binding under it needs a look
+             */
+            match_score: number;
             key: string;
             name: string;
             /** @description the page of a manga, the id appended */
@@ -3437,6 +3462,16 @@ export interface components {
             /** @description make it the default over the priority (AniList, Kitsu, MyAnimeList) */
             primary?: boolean;
         };
+        ApproveRequest: components["schemas"]["ApplyFields"] & {
+            provider?: string;
+            manga_id?: string;
+            /**
+             * Format: int64
+             * @description the library manga, its sources' bindings (instead of provider and manga_id)
+             */
+            manga?: number;
+            source: string;
+        };
         HealthFixRequest: components["schemas"]["ApplyFields"] & {
             /** @description the finding's (or a summary item's) key, e.g. M1/manga/5 */
             key: string;
@@ -3817,6 +3852,18 @@ export interface components {
             primary?: boolean;
             /** Format: date-time */
             updated?: string;
+            /**
+             * @description picked (a person's), provided (the provider's id for its manga) or automatic (a metadata search's best match, see score); none for a library manga's own id
+             * @enum {string}
+             */
+            origin?: "picked" | "provided" | "automatic";
+            /**
+             * Format: double
+             * @description an automatic binding's match score, 0 to 1 (the setting metadata.match_score is the cutoff)
+             */
+            score?: number;
+            /** @description an automatic binding a person said is right (approveBinding) */
+            approved?: boolean;
         };
         Read: {
             provider: string;
@@ -7129,6 +7176,26 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    approveBinding: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveRequest"];
+            };
+        };
         responses: {
             200: components["responses"]["Change"];
             default: components["responses"]["Error"];

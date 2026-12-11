@@ -34,7 +34,28 @@ type Binding struct {
 	// Primary is a binding picked to be the default over the priority (stored only then).
 	Primary bool      `json:"primary,omitempty"`
 	Updated time.Time `json:"updated,omitzero"`
+	// Origin is where it came from (OriginPicked when empty). Score is an automatic one's
+	// match score (0 to 1), Approved a person said it's right.
+	Origin   BindingOrigin `json:"origin,omitempty"`
+	Score    float64       `json:"score,omitempty"`
+	Approved bool          `json:"approved,omitempty"`
 }
+
+// BindingOrigin is where a binding came from.
+type BindingOrigin string
+
+const (
+	// OriginPicked is a person's choice (bind, link, a fix), and the bindings made before
+	// origins were kept.
+	OriginPicked BindingOrigin = "picked"
+	// OriginProvided is an id the provider gave for its manga (MangaDex's links).
+	OriginProvided BindingOrigin = "provided"
+	// OriginAutomatic is a metadata search's best match, with its Score.
+	OriginAutomatic BindingOrigin = "automatic"
+)
+
+// Unsure is an automatic binding nobody approved yet: its score is worth a look.
+func (b Binding) Unsure() bool { return b.Origin == OriginAutomatic && !b.Approved }
 
 // MetadataID is the binding as a metadata id (as in a .libmangal.json), false for an
 // unknown source.
@@ -122,15 +143,32 @@ ALTER TABLE metadata_bindings DROP COLUMN is_default`
 const bindingsPrimary = `ALTER TABLE metadata_bindings ADD COLUMN is_primary INTEGER NOT NULL DEFAULT 0;
 CREATE UNIQUE INDEX metadata_bindings_primary ON metadata_bindings (provider, manga_id) WHERE is_primary`
 
+// bindingsOrigin: where each binding came from (Binding.Origin), the existing ones picked;
+// an automatic one's score, approved once a person says it's right.
+const bindingsOrigin = `ALTER TABLE metadata_bindings ADD COLUMN origin TEXT NOT NULL DEFAULT 'picked';
+ALTER TABLE metadata_bindings ADD COLUMN score REAL;
+ALTER TABLE metadata_bindings ADD COLUMN approved INTEGER NOT NULL DEFAULT 0`
+
 func scanBinding(rows *sql.Rows) (Binding, error) {
 	var b Binding
 	var updated int64
-	err := rows.Scan(&b.Provider, &b.MangaID, &b.Source, &b.ID, &updated, &b.Primary)
+	var score sql.NullFloat64
+	err := rows.Scan(&b.Provider, &b.MangaID, &b.Source, &b.ID, &updated, &b.Primary, &b.Origin, &score, &b.Approved)
 	b.Updated = fromUnix(updated)
+	b.Score = score.Float64
 	return b, err
 }
 
-const bindingColumns = `provider, manga_id, source, metadata_id, updated, is_primary`
+const bindingColumns = `provider, manga_id, source, metadata_id, updated, is_primary, origin, score, approved`
+
+// originScore are a binding's origin and score as stored: picked when empty, a score only
+// for an automatic one.
+func originScore(b Binding) (BindingOrigin, sql.NullFloat64) {
+	if b.Origin == "" {
+		b.Origin = OriginPicked
+	}
+	return b.Origin, sql.NullFloat64{Float64: b.Score, Valid: b.Origin == OriginAutomatic}
+}
 
 // List lists the bindings of a provider and manga, empty for any, by provider and manga
 // (each manga's sorted with SortBindings).
@@ -173,8 +211,9 @@ func (s Bindings) Default(provider, mangaID string) (Binding, bool, error) {
 }
 
 // Set binds the manga to b.Source's manga b.ID, replacing the source's binding (b.Default
-// is ignored). The same binding again changes nothing (not even its time): it would block
-// the undo of the operation that made it.
+// is ignored), with b's origin and score, not approved. The same binding again changes
+// nothing (not even its time: it would block the undo of the operation that made it) but
+// its origin when it's another: a person picking it makes it theirs.
 func (s Bindings) Set(b Binding) error {
 	if b.Provider == "" || b.MangaID == "" || b.Source == "" || b.ID == "" {
 		return fmt.Errorf("bind %s %q: incomplete binding %+v", b.Provider, b.MangaID, b)
@@ -182,11 +221,13 @@ func (s Bindings) Set(b Binding) error {
 	if b.Updated.IsZero() {
 		b.Updated = time.Now()
 	}
+	origin, score := originScore(b)
 	err := s.DB.InTx(func(tx *sql.Tx) error {
-		_, err := tx.Exec(`INSERT INTO metadata_bindings (provider, manga_id, source, metadata_id, updated) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (provider, manga_id, source) DO UPDATE SET metadata_id = excluded.metadata_id, updated = excluded.updated
-WHERE metadata_id != excluded.metadata_id`,
-			b.Provider, b.MangaID, b.Source, b.ID, unix(b.Updated))
+		_, err := tx.Exec(`INSERT INTO metadata_bindings (provider, manga_id, source, metadata_id, updated, origin, score) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (provider, manga_id, source) DO UPDATE SET metadata_id = excluded.metadata_id, updated = excluded.updated,
+	origin = excluded.origin, score = excluded.score, approved = 0
+WHERE metadata_id != excluded.metadata_id OR origin != excluded.origin`,
+			b.Provider, b.MangaID, b.Source, b.ID, unix(b.Updated), origin, score)
 		if err != nil {
 			return err
 		}
@@ -239,6 +280,16 @@ func setPrimary(tx *sql.Tx, provider, mangaID string, source metadata.IDCode) er
 	return err
 }
 
+// Approve marks the manga's binding of source right (Binding.Approved), false if it has none.
+func (s Bindings) Approve(provider, mangaID string, source metadata.IDCode, approved bool) (bool, error) {
+	res, err := s.DB.Exec(`UPDATE metadata_bindings SET approved = ? WHERE provider = ? AND manga_id = ? AND source = ?`, approved, provider, mangaID, source)
+	if err != nil {
+		return false, fmt.Errorf("approve the %s binding of %s %q: %w", source, provider, mangaID, err)
+	}
+	n, _ := res.RowsAffected()
+	return n != 0, nil
+}
+
 // Remove unbinds the manga from source, false if it wasn't bound.
 func (s Bindings) Remove(provider, mangaID string, source metadata.IDCode) (bool, error) {
 	res, err := s.DB.Exec(`DELETE FROM metadata_bindings WHERE provider = ? AND manga_id = ? AND source = ?`, provider, mangaID, source)
@@ -253,7 +304,7 @@ func (s Bindings) Remove(provider, mangaID string, source metadata.IDCode) (bool
 // then its own metadata ids that none of them has, as non-default bindings without a
 // provider. Its own ids win (TrackerID); a source joining fills the ones it lacks.
 func (s Bindings) OfLibraryManga(id int64) ([]Binding, error) {
-	bindings, err := queryAll(s.DB, scanBinding, `SELECT b.provider, b.manga_id, b.source, b.metadata_id, b.updated, b.is_primary
+	bindings, err := queryAll(s.DB, scanBinding, `SELECT b.provider, b.manga_id, b.source, b.metadata_id, b.updated, b.is_primary, b.origin, b.score, b.approved
 FROM metadata_bindings b JOIN library_sources s ON s.provider = b.provider AND s.manga_id = b.manga_id
 WHERE s.manga = ? ORDER BY `+currentFirst+`, b.manga_id`, id)
 	if err != nil {

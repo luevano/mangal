@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
@@ -51,6 +52,8 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	makePrimary := r.Primary && (len(list) == 0 || list[0].Source != r.Code)
+	// picking a search's or the provider's binding makes it a person's: a change to undo
+	adopted := slices.ContainsFunc(list, func(b storage.Binding) bool { return b.Source == r.Code && b.Origin != storage.OriginPicked })
 	set := func() error {
 		if err := setBound(bindings, r.Provider, r.MangaID, nil, r.Code, r.ID, meta); err != nil {
 			return err
@@ -87,14 +90,14 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			res.Detail = meta
 			// a new binding loses nothing, unless it rewrites the .libmangal.json or the primary
-			journal := previous != "" && previous != r.ID || marked != nil && previous == "" || makePrimary
+			journal := previous != "" && previous != r.ID || marked != nil && previous == "" || makePrimary || adopted
 			if previous == r.ID && marked != nil {
 				// the same binding again: only the marker may lack its ids
 				_, changes, err := c.files().SyncMarker(*marked, true)
 				if err != nil {
 					return err
 				}
-				journal = changes || makePrimary
+				journal = changes || makePrimary || adopted
 			}
 			if !journal {
 				return set()
@@ -182,6 +185,64 @@ func (r UnbindReq) plan(_ context.Context, c *Core) (*prepared, error) {
 					return err
 				}
 				return c.syncMarker(j, marked)
+			})
+		},
+	}, nil
+}
+
+// ApproveReq says an automatic binding (storage.OriginAutomatic) is right: a provider
+// manga's binding of the source, or with Manga those of the library manga's sources. Its
+// score stays, the badge asking for a look goes. An undoable operation.
+type ApproveReq struct {
+	Provider string        `json:"provider,omitempty"`
+	MangaID  string        `json:"manga_id,omitempty"`
+	Manga    int64         `json:"manga,omitempty"`
+	Code     lmmeta.IDCode `json:"source"`
+}
+
+func (ApproveReq) Kind() Kind { return KindApprove }
+
+func (r ApproveReq) plan(_ context.Context, c *Core) (*prepared, error) {
+	bindings := c.env.Storage.Bindings()
+	var list []storage.Binding
+	var err error
+	switch {
+	case r.Manga != 0:
+		list, err = bindings.OfLibraryManga(r.Manga)
+	case r.Provider != "" && r.MangaID != "":
+		list, err = bindings.Get(r.Provider, r.MangaID)
+	default:
+		return nil, invalid("an approval needs the provider and the manga id, or the library manga")
+	}
+	if err != nil {
+		return nil, err
+	}
+	name := client.SourceName(r.Code)
+	var unsure []storage.Binding
+	for _, b := range list {
+		if b.Source == r.Code && b.Provider != "" && b.Unsure() {
+			unsure = append(unsure, b)
+		}
+	}
+	if len(unsure) == 0 {
+		return &prepared{plan: Plan{Lines: []string{fmt.Sprintf("no %s binding to approve", name)}, Nothing: true}, tables: []string{"metadata_bindings"}}, nil
+	}
+	summary := fmt.Sprintf("approve %s %s", name, unsure[0].ID)
+	var lines []string
+	for _, b := range unsure {
+		lines = append(lines, fmt.Sprintf("approve %s %s's %s %s (score %.0f%%)", b.Provider, b.MangaID, name, b.ID, b.Score*100))
+	}
+	return &prepared{
+		plan:   Plan{Summary: summary, Lines: lines},
+		tables: []string{"metadata_bindings"},
+		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
+			return c.journaled(ctx, "approve", summary, res, func(library.Journal) error {
+				for _, b := range unsure {
+					if _, err := bindings.Approve(b.Provider, b.MangaID, b.Source, true); err != nil {
+						return err
+					}
+				}
+				return nil
 			})
 		},
 	}, nil

@@ -218,6 +218,24 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/bindings (the `SetBinding` operationId).
 	SetBinding(ctx context.Context, params *SetBindingParams, body SetBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ApproveBindingWithBody Approve an automatic binding
+	//
+	// Says a metadata search's binding (origin automatic) is right, its score kept. A provider's manga, or with manga the library manga's sources.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/bindings/approve (the `ApproveBinding` operationId).
+	ApproveBindingWithBody(ctx context.Context, params *ApproveBindingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveBinding Approve an automatic binding
+	//
+	// Says a metadata search's binding (origin automatic) is right, its score kept. A provider's manga, or with manga the library manga's sources.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/bindings/approve (the `ApproveBinding` operationId).
+	ApproveBinding(ctx context.Context, params *ApproveBindingParams, body ApproveBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CheckWatchesWithBody Check watches now
 	//
 	// A dry run answers 200 with the report, a check 202 with its run (409 when every provider is busy).
@@ -1876,6 +1894,44 @@ func (c *Client) SetBindingWithBody(ctx context.Context, params *SetBindingParam
 // Corresponds with PUT /v1/bindings (the `SetBinding` operationId).
 func (c *Client) SetBinding(ctx context.Context, params *SetBindingParams, body SetBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetBindingRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveBindingWithBody Approve an automatic binding
+//
+// Says a metadata search's binding (origin automatic) is right, its score kept. A provider's manga, or with manga the library manga's sources.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/bindings/approve (the `ApproveBinding` operationId).
+func (c *Client) ApproveBindingWithBody(ctx context.Context, params *ApproveBindingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveBindingRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveBinding Approve an automatic binding
+//
+// Says a metadata search's binding (origin automatic) is right, its score kept. A provider's manga, or with manga the library manga's sources.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/bindings/approve (the `ApproveBinding` operationId).
+func (c *Client) ApproveBinding(ctx context.Context, params *ApproveBindingParams, body ApproveBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveBindingRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5637,6 +5693,73 @@ func NewSetBindingRequestWithBody(server string, params *SetBindingParams, conte
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewApproveBindingRequest calls the generic ApproveBinding builder with application/json body
+func NewApproveBindingRequest(server string, params *ApproveBindingParams, body ApproveBindingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApproveBindingRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewApproveBindingRequestWithBody constructs an http.Request for the ApproveBinding method, with any body, and a specified content type
+func NewApproveBindingRequestWithBody(server string, params *ApproveBindingParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/bindings/approve")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -12611,6 +12734,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/bindings (the `SetBinding` operationId).
 	SetBindingWithResponse(ctx context.Context, params *SetBindingParams, body SetBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetBindingResponse, error)
 
+	// ApproveBindingWithBodyWithResponse Approve an automatic binding
+	//
+	// Says a metadata search's binding (origin automatic) is right, its score kept. A provider's manga, or with manga the library manga's sources.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/bindings/approve (the `ApproveBinding` operationId).
+	ApproveBindingWithBodyWithResponse(ctx context.Context, params *ApproveBindingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveBindingResponse, error)
+
+	// ApproveBindingWithResponse Approve an automatic binding
+	//
+	// Says a metadata search's binding (origin automatic) is right, its score kept. A provider's manga, or with manga the library manga's sources.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/bindings/approve (the `ApproveBinding` operationId).
+	ApproveBindingWithResponse(ctx context.Context, params *ApproveBindingParams, body ApproveBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBindingResponse, error)
+
 	// CheckWatchesWithBodyWithResponse Check watches now
 	//
 	// A dry run answers 200 with the report, a check 202 with its run (409 when every provider is busy).
@@ -14717,6 +14858,54 @@ func (r SetBindingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetBindingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApproveBindingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApproveBindingResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApproveBindingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApproveBindingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApproveBindingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApproveBindingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApproveBindingResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -21343,6 +21532,36 @@ func (c *ClientWithResponses) SetBindingWithResponse(ctx context.Context, params
 	return ParseSetBindingResponse(rsp)
 }
 
+// ApproveBindingWithBodyWithResponse Approve an automatic binding
+//
+// Says a metadata search's binding (origin automatic) is right, its score kept. A provider's manga, or with manga the library manga's sources.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/bindings/approve (the `ApproveBinding` operationId).
+func (c *ClientWithResponses) ApproveBindingWithBodyWithResponse(ctx context.Context, params *ApproveBindingParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveBindingResponse, error) {
+	rsp, err := c.ApproveBindingWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveBindingResponse(rsp)
+}
+
+// ApproveBindingWithResponse Approve an automatic binding
+//
+// Says a metadata search's binding (origin automatic) is right, its score kept. A provider's manga, or with manga the library manga's sources.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/bindings/approve (the `ApproveBinding` operationId).
+func (c *ClientWithResponses) ApproveBindingWithResponse(ctx context.Context, params *ApproveBindingParams, body ApproveBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveBindingResponse, error) {
+	rsp, err := c.ApproveBinding(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveBindingResponse(rsp)
+}
+
 // CheckWatchesWithBodyWithResponse Check watches now
 //
 // A dry run answers 200 with the report, a check 202 with its run (409 when every provider is busy).
@@ -24372,6 +24591,39 @@ func ParseSetBindingResponse(rsp *http.Response) (*SetBindingResponse, error) {
 	}
 
 	response := &SetBindingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApproveBindingResponse parses an HTTP response from a ApproveBindingWithResponse call
+func ParseApproveBindingResponse(rsp *http.Response) (*ApproveBindingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApproveBindingResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

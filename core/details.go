@@ -29,6 +29,7 @@ var detailTypes = map[Kind][2]reflect.Type{
 	// a bind's is the source's metadata.Metadata: not decoded
 	KindBind:        {},
 	KindUnbind:      {},
+	KindApprove:     {},
 	KindHealthFix:   {reflect.TypeFor[health.FixResult](), reflect.TypeFor[health.FixResult]()},
 	KindDismissPick: {reflect.TypeFor[storage.LinkPick]()},
 	KindRetitle:     {reflect.TypeFor[RetitleDetail](), reflect.TypeFor[int]()},

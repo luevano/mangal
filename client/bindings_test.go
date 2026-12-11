@@ -264,3 +264,55 @@ func TestMangaUpdatesIDs(t *testing.T) {
 		t.Error("an AniList id in base 36")
 	}
 }
+
+// fakeMatcher answers the metadata search with match
+type fakeMatcher struct {
+	fakeMetaProviders
+	match metadata.Match
+	found bool
+}
+
+func (f fakeMatcher) Info() libmangal.ProviderInfo {
+	return libmangal.ProviderInfo{ID: "mango-mangapill"}
+}
+func (f fakeMatcher) MatchMetadataContext(context.Context, mangadata.Manga) (metadata.Match, bool, error) {
+	return f.match, f.found, nil
+}
+
+// the best match is bound even under the cutoff, as automatic with its score; the
+// provider's id as provided; a manga with a binding isn't searched
+func TestAutoBind(t *testing.T) {
+	ctx := context.Background()
+	failed.at = map[string]time.Time{}
+	bindings := openBindings(t)
+	ani := &fakeMetaProvider{src: srcAnilist, byID: map[int]string{30013: "One Piece", 7: "One Piece Party"}}
+	providers := newFakeMetaProviders(t, ani)
+	meta := func(id int) metadata.Metadata {
+		return &fakeMeta{id: metadata.ID{Raw: strconv.Itoa(id), Source: metadata.IDSourceAnilist, Code: metadata.IDCodeAnilist}}
+	}
+
+	manga := &bindManga{id: "1"}
+	bad := fakeMatcher{providers, metadata.Match{Metadata: meta(7), Score: 0.6}, true}
+	if bound, err := autoBind(ctx, bindings, bad, manga); err != nil || !bound || manga.meta == nil || manga.meta.Title() != "One Piece Party" {
+		t.Fatalf("bad match: %v %v %v", bound, err, manga.meta)
+	}
+	if b, _, _ := bindings.Default("mango-mangapill", "1"); b.ID != "7" || b.Origin != storage.OriginAutomatic || b.Score != 0.6 || !b.Unsure() {
+		t.Errorf("binding %+v", b)
+	}
+	good := fakeMatcher{providers, metadata.Match{Metadata: meta(30013), Score: 1}, true}
+	if bound, err := autoBind(ctx, bindings, good, manga); err != nil || bound {
+		t.Errorf("bound again: %v %v", bound, err)
+	}
+
+	provided := fakeMatcher{providers, metadata.Match{Metadata: meta(30013), Score: 1, Bound: true}, true}
+	if bound, err := autoBind(ctx, bindings, provided, &bindManga{id: "2"}); err != nil || !bound {
+		t.Fatalf("provided: %v %v", bound, err)
+	}
+	if b, _, _ := bindings.Default("mango-mangapill", "2"); b.Origin != storage.OriginProvided || b.Unsure() {
+		t.Errorf("provided binding %+v", b)
+	}
+
+	if bound, err := autoBind(ctx, bindings, fakeMatcher{fakeMetaProviders: providers}, &bindManga{id: "3"}); err != nil || bound {
+		t.Errorf("nothing found: %v %v", bound, err)
+	}
+}

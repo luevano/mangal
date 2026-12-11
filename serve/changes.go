@@ -341,6 +341,17 @@ func (a *API) SetBinding(ctx context.Context, request apiv1.SetBindingRequestObj
 	return apiv1.SetBinding200JSONResponse{ChangeJSONResponse: resp}, nil
 }
 
+// ApproveBinding implements apiv1.StrictServerInterface.
+func (a *API) ApproveBinding(ctx context.Context, request apiv1.ApproveBindingRequestObject) (apiv1.ApproveBindingResponseObject, error) {
+	b := deref(request.Body)
+	req := core.ApproveReq{Provider: deref(b.Provider), MangaID: deref(b.MangaId), Manga: deref(b.Manga), Code: lmmeta.IDCode(b.Source)}
+	resp, err := changeResponse(a.change(ctx, req, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.ApproveBinding200JSONResponse{ChangeJSONResponse: resp}, nil
+}
+
 // RemoveBinding implements apiv1.StrictServerInterface.
 func (a *API) RemoveBinding(ctx context.Context, request apiv1.RemoveBindingRequestObject) (apiv1.RemoveBindingResponseObject, error) {
 	p := request.Params
@@ -407,7 +418,7 @@ func (a *API) loaders() ([]libmangal.ProviderLoader, error) {
 // manageKinds are the operations manage may undo: one manga at a time. The rest (rename,
 // migrate, empty trash, clear history, settings, ...) need admin.
 var manageKinds = []core.Kind{core.KindMerge, core.KindMove, core.KindLink, core.KindBackups, core.KindMark,
-	core.KindForget, core.KindDelete, core.KindRetitle, core.KindHealthFix, core.KindBind, core.KindUnbind,
+	core.KindForget, core.KindDelete, core.KindRetitle, core.KindHealthFix, core.KindBind, core.KindUnbind, core.KindApprove,
 	core.KindDismissPick, core.KindUpgrade, core.KindSources, core.KindIDLookup, core.KindOrigin, "scan"}
 
 // canUndo refuses undoing an operation that isn't manage's to whoever isn't an admin.

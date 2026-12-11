@@ -307,6 +307,11 @@ func downloadChapter(ctx context.Context, client *libmangal.Client, chapter mang
 		if err != nil {
 			return nil, err
 		}
+		if !bound && options.SearchMetadata {
+			if bound, err = AutoBind(ctx, client, chapter.Volume().Manga()); err != nil {
+				return nil, err
+			}
+		}
 		if bound {
 			// a search would replace it
 			options.SearchMetadata = false

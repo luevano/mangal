@@ -57,7 +57,7 @@ func WatchOf(w watch.Watch) Watch {
 		NeedsRelink: w.NeedsRelink, RelinkReason: w.RelinkReason, RelinkKind: w.RelinkKind, OwnHold: w.Watch.Hold, Coverage: w.Coverage,
 		Retry: w.Retry, Skip: w.Skip, LastDownloaded: w.LastDownloaded, NextCheck: w.NextCheck, NextScheduled: w.NextScheduled,
 		NextGapCheck: w.NextGapCheck, ProviderMissing: w.ProviderMissing,
-		Bindings:     convertSlice(w.Bindings, func(b storage.Binding) Binding { return Binding(b) }),
+		Bindings:     convertSlice(w.Bindings, bindingOf),
 		LibraryIssue: w.LibraryIssue, LibraryElsewhere: w.LibraryElsewhere, LibraryNote: w.LibraryNote, Status: w.Status, Hold: w.Hold}
 }
 

@@ -19,16 +19,30 @@ type Binding struct {
 	Default  bool            `json:"default"`
 	Primary  bool            `json:"primary,omitempty"`
 	Updated  time.Time       `json:"updated,omitzero"`
+	// Origin is picked (a person's), provided (the provider's id) or automatic (a search's
+	// best match, its Score from 0 to 1); Approved is an automatic one a person said is right.
+	Origin   string  `json:"origin,omitempty"`
+	Score    float64 `json:"score,omitempty"`
+	Approved bool    `json:"approved,omitempty"`
+}
+
+// bindingOf is the storage binding on the API.
+func bindingOf(b storage.Binding) Binding {
+	return Binding{Provider: b.Provider, MangaID: b.MangaID, Source: b.Source, ID: b.ID, Default: b.Default, Primary: b.Primary,
+		Updated: b.Updated, Origin: string(b.Origin), Score: b.Score, Approved: b.Approved}
 }
 
 // BindingsOf are the bindings on the API, never nil.
 func BindingsOf(bs []storage.Binding) []Binding {
-	return append([]Binding{}, convertSlice(bs, func(b storage.Binding) Binding { return Binding(b) })...)
+	return append([]Binding{}, convertSlice(bs, bindingOf)...)
 }
 
 // StorageBindings are the API's bindings as storage has them.
 func StorageBindings(bs []Binding) []storage.Binding {
-	return convertSlice(bs, func(b Binding) storage.Binding { return storage.Binding(b) })
+	return convertSlice(bs, func(b Binding) storage.Binding {
+		return storage.Binding{Provider: b.Provider, MangaID: b.MangaID, Source: b.Source, ID: b.ID, Default: b.Default, Primary: b.Primary,
+			Updated: b.Updated, Origin: storage.BindingOrigin(b.Origin), Score: b.Score, Approved: b.Approved}
+	})
 }
 
 // LinkPick is a link of a library manga to pick on the API (storage.LinkPick).

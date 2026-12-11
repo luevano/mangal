@@ -200,7 +200,7 @@ func LinkInfoOf(i library.LinkInfo) LinkInfo {
 			Status: m.Status, StatusUpdated: m.StatusUpdated, Hold: m.Hold, NewProvider: m.NewProvider},
 		Sources: convertSlice(i.Sources, func(s library.LinkSource) LinkSource {
 			return LinkSource{Code: s.Code, Library: s.Library, Marker: s.Marker, Tag: s.Tag,
-				Bindings: convertSlice(s.Bindings, func(b storage.Binding) Binding { return Binding(b) })}
+				Bindings: convertSlice(s.Bindings, bindingOf)}
 		}),
 		Marker: i.Marker,
 	}

@@ -636,6 +636,24 @@ type ApplyFields struct {
 	Force *bool `json:"force,omitempty"`
 }
 
+// ApproveRequest defines model for ApproveRequest.
+type ApproveRequest struct {
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force *bool `json:"force,omitempty"`
+
+	// Manga the library manga, its sources' bindings (instead of provider and manga_id)
+	Manga    *int64  `json:"manga,omitempty"`
+	MangaId  *string `json:"manga_id,omitempty"`
+	Provider *string `json:"provider,omitempty"`
+	Source   string  `json:"source"`
+}
+
 // BackupsRequest defines model for BackupsRequest.
 type BackupsRequest struct {
 	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
@@ -1674,7 +1692,10 @@ type MetadataSource struct {
 	Code    string `json:"code"`
 	Enabled bool   `json:"enabled"`
 	Key     string `json:"key"`
-	Name    string `json:"name"`
+
+	// MatchScore the lowest score a search's match is trusted with (metadata.match_score, the same for every source); an automatic binding under it needs a look
+	MatchScore float64 `json:"match_score"`
+	Name       string  `json:"name"`
 
 	// Reason why it can't be searched (not enabled, no API client)
 	Reason *string `json:"reason,omitempty"`
@@ -2440,6 +2461,12 @@ type SetBindingParams struct {
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
 }
 
+// ApproveBindingParams defines parameters for ApproveBinding.
+type ApproveBindingParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // ListConfigHistoryParams defines parameters for ListConfigHistory.
 type ListConfigHistoryParams struct {
 	// Key only this key's changes
@@ -2946,6 +2973,9 @@ type LoginJSONRequestBody = LoginRequest
 
 // SetBindingJSONRequestBody defines body for SetBinding for application/json ContentType.
 type SetBindingJSONRequestBody = BindRequest
+
+// ApproveBindingJSONRequestBody defines body for ApproveBinding for application/json ContentType.
+type ApproveBindingJSONRequestBody = ApproveRequest
 
 // CheckWatchesJSONRequestBody defines body for CheckWatches for application/json ContentType.
 type CheckWatchesJSONRequestBody = CheckRequest

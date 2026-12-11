@@ -137,6 +137,9 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 	case core.BindReq:
 		resp, err = sent(api.SetBindingWithResponse(ctx, &apiv1.SetBindingParams{Apply: p},
 			apiv1.BindRequest{Provider: ch.Provider, MangaId: ch.MangaID, Source: string(ch.Code), Id: ch.ID, Primary: opt(ch.Primary), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+	case core.ApproveReq:
+		resp, err = sent(api.ApproveBindingWithResponse(ctx, &apiv1.ApproveBindingParams{Apply: p},
+			apiv1.ApproveRequest{Provider: opt(ch.Provider), MangaId: opt(ch.MangaID), Manga: opt(ch.Manga), Source: string(ch.Code), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.UnbindReq:
 		resp, err = sent(api.RemoveBindingWithResponse(ctx, &apiv1.RemoveBindingParams{Apply: p, Provider: ch.Provider, MangaId: ch.MangaID,
 			Source: string(ch.Code), Expect: f.Expect}))

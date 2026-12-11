@@ -245,3 +245,71 @@ func TestBindingsPrimary(t *testing.T) {
 		t.Errorf("after removing the primary: %+v", d)
 	}
 }
+
+// TestMigrateBindingsOrigin: the bindings before origins are picked, without a score.
+func TestMigrateBindingsOrigin(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FilenameData)
+	old, err := Open(path, dataMigrations[:len(dataMigrations)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Exec(`INSERT INTO metadata_bindings (provider, manga_id, source, metadata_id, updated) VALUES ('p', 'm', 'al', '30013', 10)`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	data, err := OpenData(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer data.Close()
+	var score *float64
+	if err := data.QueryRow(`SELECT score FROM metadata_bindings`).Scan(&score); err != nil || score != nil {
+		t.Errorf("score %v, %v", score, err)
+	}
+	got, err := (Bindings{DB: data}).Get("p", "m")
+	if err != nil || len(got) != 1 || got[0].Origin != OriginPicked || got[0].Score != 0 || got[0].Approved || got[0].Unsure() {
+		t.Errorf("bindings %+v, %v", got, err)
+	}
+}
+
+// an automatic binding keeps its score, approving it keeps it too; a person binding the
+// same id makes it theirs, another id is a new binding (not approved)
+func TestBindingsOrigin(t *testing.T) {
+	bindings := Bindings{DB: openData(t)}
+	const p, m = "mango-mangapill", "2"
+	get := func() Binding {
+		t.Helper()
+		b, _, err := bindings.Default(p, m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	if err := bindings.Set(Binding{Provider: p, MangaID: m, Source: metadata.IDCodeAnilist, ID: "7", Origin: OriginAutomatic, Score: 0.72}); err != nil {
+		t.Fatal(err)
+	}
+	if b := get(); b.Origin != OriginAutomatic || b.Score != 0.72 || !b.Unsure() {
+		t.Fatalf("automatic %+v", b)
+	}
+	if ok, err := bindings.Approve(p, m, metadata.IDCodeAnilist, true); err != nil || !ok {
+		t.Fatalf("approve: %v %v", ok, err)
+	}
+	if b := get(); !b.Approved || b.Score != 0.72 || b.Unsure() {
+		t.Errorf("approved %+v", b)
+	}
+	if ok, _ := bindings.Approve(p, m, metadata.IDCodeKitsu, true); ok {
+		t.Error("approved a binding that isn't there")
+	}
+	if err := bindings.Set(Binding{Provider: p, MangaID: m, Source: metadata.IDCodeAnilist, ID: "8", Origin: OriginAutomatic, Score: 0.9}); err != nil {
+		t.Fatal(err)
+	}
+	if b := get(); b.ID != "8" || b.Approved || b.Score != 0.9 {
+		t.Errorf("replaced %+v", b)
+	}
+	if err := bindings.Set(Binding{Provider: p, MangaID: m, Source: metadata.IDCodeAnilist, ID: "8"}); err != nil {
+		t.Fatal(err)
+	}
+	if b := get(); b.Origin != OriginPicked || b.Score != 0 || b.Unsure() {
+		t.Errorf("picked %+v", b)
+	}
+}

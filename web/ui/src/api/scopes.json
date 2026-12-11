@@ -81,6 +81,7 @@
   "POST /v1/auth/device": "public",
   "POST /v1/auth/login": "public",
   "POST /v1/auth/logout": "public",
+  "POST /v1/bindings/approve": "manage",
   "POST /v1/check": "manage",
   "POST /v1/config/history/{id}/undo": "admin",
   "POST /v1/downloads": "download",

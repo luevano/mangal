@@ -54,7 +54,7 @@ func TestPublicationStatus(t *testing.T) {
 // every spelling read used to translate is stored as its constant, once
 func TestMigrateStatusNormalize(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FilenameData)
-	old, err := Open(path, dataMigrations[:len(dataMigrations)-1])
+	old, err := Open(path, dataMigrations[:len(dataMigrations)-2])
 	if err != nil {
 		t.Fatal(err)
 	}

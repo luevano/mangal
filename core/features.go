@@ -116,6 +116,8 @@ var Features = []Feature{
 	{Name: "undo", Web: []string{"ops"}, API: []string{"listOps", "undoOp"}, Script: "api", CLI: []string{"library undo"}, TUI: "U (library)", TUIKey: "U", Change: KindUndo},
 	{Name: "migrate", Web: []string{"library"}, API: []string{"migrateLibrary"}, Script: "api", CLI: []string{"migrate"}, TUI: "X (home)", TUIKey: "X", Change: KindMigrate},
 	{Name: "bindings", Web: []string{"provider-manga", "library-manga"}, API: []string{"listBindings", "setBinding"}, Script: "api", CLI: []string{"bind", "bind ls"}, TUI: "A (mangas, volumes, chapters)", TUIKey: "A", Change: KindBind},
+	{Name: "approve binding", Web: []string{"provider-manga", "library-manga"}, API: []string{"approveBinding"}, Script: "api", Change: KindApprove,
+		NotApplicable: map[Mode]string{ModeCLI: "bind ls shows the score, approving is the web UI's for now", ModeTUI: "the bindings list shows the score, approving comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "unbind", Web: []string{"provider-manga"}, API: []string{"removeBinding"}, Script: "api", CLI: []string{"bind"}, TUI: "d (bindings)", TUIKey: "d", Change: KindUnbind},
 	{Name: "metadata search", Web: []string{"provider-manga", "library-manga"}, API: []string{"listMetadataSources", "searchMetadata", "getMetadataIcon"}, CLI: []string{"bind"}, TUI: "s (bindings)", TUIKey: "s", Script: "anilist.search_mangas"},
 	{Name: "health", Web: []string{"health"}, API: []string{"getHealth", "getHealthJob", "dismissHealthFindings"}, Script: "api", CLI: []string{"health"}, TUI: "! (home)", TUIKey: "!"},

@@ -410,7 +410,9 @@ func (l Library) SetLinks(c LinkChange) error {
 					_, err = tx.Exec(`DELETE FROM metadata_bindings WHERE provider = ? AND manga_id = ? AND source = ?`, b[0], b[1], code)
 				} else {
 					_, err = tx.Exec(`INSERT INTO metadata_bindings (provider, manga_id, source, metadata_id, updated) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (provider, manga_id, source) DO UPDATE SET metadata_id = excluded.metadata_id, updated = excluded.updated`, b[0], b[1], code, id, unix(c.At))
+ON CONFLICT (provider, manga_id, source) DO UPDATE SET metadata_id = excluded.metadata_id, updated = excluded.updated,
+	origin = iif(metadata_id = excluded.metadata_id, origin, 'picked'), score = iif(metadata_id = excluded.metadata_id, score, NULL),
+	approved = iif(metadata_id = excluded.metadata_id, approved, 0)`, b[0], b[1], code, id, unix(c.At))
 				}
 				if err != nil {
 					return err
@@ -1052,8 +1054,9 @@ ON CONFLICT (provider, manga_id) DO UPDATE SET title = excluded.title, moved = e
 			}
 		}
 		for _, b := range m.Bindings {
-			if _, err := tx.Exec(`INSERT INTO metadata_bindings (provider, manga_id, source, metadata_id, updated) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (provider, manga_id, source) DO NOTHING`, m.Source.Provider, m.Source.MangaID, b.Source, b.ID, unix(m.At)); err != nil {
+			origin, score := originScore(b)
+			if _, err := tx.Exec(`INSERT INTO metadata_bindings (provider, manga_id, source, metadata_id, updated, origin, score, approved) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (provider, manga_id, source) DO NOTHING`, m.Source.Provider, m.Source.MangaID, b.Source, b.ID, unix(m.At), origin, score, b.Approved); err != nil {
 				return err
 			}
 		}
