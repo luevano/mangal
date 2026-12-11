@@ -31,6 +31,9 @@ import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
+import SelectionBar from '@/components/SelectionBar.vue'
+import { rewriteMetadata } from '@/composables/rewriteMetadata'
+import { useSelection } from '@/composables/useSelection'
 import { useStatus, type Operation } from '@/stores/status'
 import { useProviders } from '@/stores/providers'
 
@@ -141,6 +144,11 @@ const columns = useColumns('library', [
 const head = ref<HTMLElement>()
 usePinned(head, '--bar-h')
 
+// the ticked mangas: what can be done to several at once
+const canSelect = computed(() => st.allows('POST /v1/library/rewrite-metadata'))
+const sel = useSelection(table.rows, (m) => m.id)
+const selected = sel.selected
+
 function planAll(title: string, verb: string, path: string, body: object = {}) {
   plan.open({ title, verb, run: change('POST', path, body) })
 }
@@ -168,11 +176,19 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
   <FolderNamesDialog :open="folderNames" @close="folderNames = false" />
 
 
+  <SelectionBar v-if="selected.size" :count="selected.size" :marks="false" @unselect="sel.clear()">
+    <button class="opens btn btn-sm btn-outline-primary py-0" data-test="rewrite-selected" title="ComicInfo.xml, series.json, cover and marker from each one's primary metadata link" @click="plan.open(rewriteMetadata([...selected] as number[]))">
+      Rewrite metadata
+    </button>
+  </SelectionBar>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.mangas.length" empty-text="No mangas match." />
 
   <table v-if="data?.mangas.length || table.filtering.value" class="table table-sm table-hover" data-test="library-table">
     <thead class="pinned-head">
       <tr>
+        <th v-if="canSelect" class="col-select">
+          <input class="form-check-input" type="checkbox" title="Select all" data-test="select-all" :checked="sel.allSelected.value" :indeterminate="sel.some.value" @change="sel.toggleAll()" />
+        </th>
         <SortTh v-for="c in columns.shown.value" :key="c.id" :t="table" :col="c.id" :columns="columns" :class="c.class">
           {{ c.id === 'cover' ? '' : c.label }}
         </SortTh>
@@ -181,7 +197,8 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
       </tr>
     </thead>
     <tbody>
-      <tr v-for="m in table.rows.value" :key="m.id" class="clickable" @click="router.push({ name: 'library-manga', params: { id: m.id } })">
+      <tr v-for="m in table.rows.value" :key="m.id" class="clickable" :class="{ 'table-active': selected.has(m.id) }" @click="router.push({ name: 'library-manga', params: { id: m.id } })">
+        <td v-if="canSelect" @click.stop><input class="form-check-input" type="checkbox" data-test="select-manga" :checked="sel.has(m)" @change="sel.toggle(m)" /></td>
         <template v-for="c in columns.shown.value" :key="c.id">
           <td v-if="c.id === 'cover'"><CoverImg size="thumb" :src="coverURL(m.id)" /></td>
           <td v-else-if="c.id === 'title'" class="text-break">

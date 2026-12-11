@@ -18,6 +18,7 @@ import SiteIcon from '@/components/SiteIcon.vue'
 import { useMetadataSources } from '@/composables/metadataSources'
 import { sourceNames } from '@/composables/format'
 import { usePlan, type PlanSpec } from '@/stores/plan'
+import { rewriteMetadata } from '@/composables/rewriteMetadata'
 import { useStatus } from '@/stores/status'
 
 export interface MetaID {
@@ -81,7 +82,10 @@ function planLink(source: string, id: string, title: string, verb: string, compa
     // the folder's name follows the primary's metadata: the server renames only when it changes
     // the same id again binds it on every source, which the primary needs
     const run = change('POST', '/library/links', { manga: props.library, links: { [source]: id }, rename: makePrimary || rename.value, watches: !makePrimary && watches.value, primary: prim && id ? source : undefined })
-    plan.open({ title, verb, compare, run })
+    // the primary's metadata changing: the files still say the old one (not rewritten by itself)
+    const primaryChanges = prim || !props.ids.some((i) => i.default) || props.ids.some((i) => i.default && i.source === source)
+    const next = primaryChanges && st.allows('POST /v1/library/rewrite-metadata') ? { hint: "The files' metadata (ComicInfo.xml, series.json, cover) still says the old one:", spec: rewriteMetadata([props.library], props.title) } : undefined
+    plan.open({ title, verb, compare, run, next })
   } else if (id) {
     plan.open({ title, verb, compare, run: change('PUT', '/bindings', { provider: props.provider!, manga_id: props.mangaId!, source, id, primary: prim || undefined }) })
   } else {

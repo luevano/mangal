@@ -36,6 +36,30 @@ describe('PlanDialog', () => {
     expect(w.find('[data-test=plan-undo]').text()).toContain('mangal library undo 4')
   })
 
+  it('offers the change it may call for once applied, never by itself', async () => {
+    const p = usePlan()
+    let planned = 0
+    const next = { title: 'Rewrite the files\' metadata of Berserk', verb: 'Rewrite', run: async (): Promise<ChangeResponse> => (planned++, { applied: false, plan: { kind: 'rewrite-metadata', lines: ['x'], hash: 'n' } }) }
+    await p.open({
+      title: 'Make AniList 30 the primary',
+      verb: 'Make primary',
+      next: { hint: 'The files still say the old one:', spec: next },
+      run: async (apply): Promise<ChangeResponse> =>
+        apply ? { applied: true, result: { kind: 'link', summary: 'linked' } } : { applied: false, plan: { kind: 'link', lines: ['al 30'], hash: 'h' } }
+    })
+    const w = mount(PlanDialog, { global: { plugins: [router] } })
+    expect(w.find('[data-test=plan-next]').exists()).toBe(false)
+    await w.find('[data-test=plan-apply]').trigger('click')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(planned).toBe(0)
+    const hint = w.find('[data-test=plan-next]')
+    expect(hint.text()).toContain('The files still say the old one:')
+    await hint.find('a').trigger('click')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(planned).toBe(1)
+    expect(p.spec?.title).toBe(next.title)
+  })
+
   it('is hidden when idle', () => {
     const w = mount(PlanDialog, { global: { plugins: [router] } })
     expect(w.find('[data-test=plan-dialog]').exists()).toBe(false)

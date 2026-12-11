@@ -82,6 +82,10 @@ const op = computed(() => p.result?.result?.op)
               Undo: {{ p.result.undo }}
               <RouterLink v-if="op" :to="{ name: 'ops', query: { op } }" @click="p.close()">(operations)</RouterLink>
             </p>
+            <p v-if="p.spec?.next" class="small mt-2 mb-0" data-test="plan-next">
+              {{ p.spec.next.hint }}
+              <a href="#" @click.prevent="p.open(p.spec.next.spec)">{{ p.spec.next.spec.title }}</a>
+            </p>
           </div>
 
           <div v-if="p.step === 'error'" class="alert alert-danger" data-test="plan-error">{{ p.error }}</div>

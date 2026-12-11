@@ -21,6 +21,7 @@ import PublicationBadge from '@/components/PublicationBadge.vue'
 import SortTh from '@/components/SortTh.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
+import { rewriteMetadata } from '@/composables/rewriteMetadata'
 import DropMenu from '@/components/DropMenu.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import MetaIDs, { defaultWhy } from '@/components/MetaIDs.vue'
@@ -62,7 +63,7 @@ const canRemove = computed(() => (detail.data.value?.missing ? st.allows('POST /
 const moreActions = computed(
   () =>
     canRemove.value ||
-    ['POST /v1/library/move', 'POST /v1/library/mangas/{id}/retitle', 'POST /v1/library/mangas/{id}/hold', 'POST /v1/library/merge', 'POST /v1/library/rename', 'POST /v1/library/mark'].some((op) =>
+    ['POST /v1/library/move', 'POST /v1/library/mangas/{id}/retitle', 'POST /v1/library/mangas/{id}/hold', 'POST /v1/library/merge', 'POST /v1/library/rename', 'POST /v1/library/mark', 'POST /v1/library/rewrite-metadata'].some((op) =>
       st.allows(op as Parameters<typeof st.allows>[0])
     )
 )
@@ -238,6 +239,15 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           <button v-if="st.allows('POST /v1/library/merge')" class="opens dropdown-item" data-test="merge" @click="mergeOpen = true">Merge</button>
           <button v-if="st.allows('POST /v1/library/rename')" class="opens dropdown-item" @click="rename">Rename</button>
           <button v-if="!detail.data.value.marker && !detail.data.value.missing && st.allows('POST /v1/library/mark')" class="opens dropdown-item" @click="mark">Write marker</button>
+          <button
+            v-if="!detail.data.value.missing && st.allows('POST /v1/library/rewrite-metadata')"
+            class="opens dropdown-item"
+            data-test="rewrite-metadata"
+            title="ComicInfo.xml, series.json, cover and marker from the primary metadata link"
+            @click="plan.open(rewriteMetadata([id], manga.title))"
+          >
+            Rewrite metadata
+          </button>
           <template v-if="canRemove">
             <div class="dropdown-divider" />
             <button v-if="detail.data.value.missing" class="dropdown-item text-danger" @click="forget">Forget</button>
