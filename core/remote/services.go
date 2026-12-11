@@ -32,7 +32,8 @@ func (h remoteHealth) Report(ctx context.Context, opts health.Options) (health.R
 		return health.Report{}, fmt.Errorf("mangal serve: %w", err)
 	}
 	if r.StatusCode() != 202 {
-		return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+		report, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+		return report.Health(), err
 	}
 	job, err := answer(r.StatusCode(), r.Body, r.JSON202, r.JSONDefault)
 	tick := time.NewTicker(time.Second)
@@ -60,7 +61,7 @@ func (h remoteHealth) Report(ctx context.Context, opts health.Options) (health.R
 	case job.Report == nil:
 		return health.Report{}, fmt.Errorf("the server's health check %d has no report", job.Id)
 	}
-	return *job.Report, nil
+	return job.Report.Health(), nil
 }
 
 func (h remoteHealth) Finding(ctx context.Context, key string, network bool) (health.Finding, error) {

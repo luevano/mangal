@@ -39,6 +39,20 @@ type HealthJob struct {
 	only []string
 }
 
+// MarshalJSON is the job with its report as the API has it (core.HealthReport).
+func (j HealthJob) MarshalJSON() ([]byte, error) {
+	type job HealthJob
+	out := struct {
+		job
+		Report *core.HealthReport `json:"report,omitempty"`
+	}{job: job(j)}
+	if j.Report != nil {
+		r := core.HealthReportOf(*j.Report)
+		out.Report = &r
+	}
+	return json.Marshal(out)
+}
+
 // HealthFixRequest asks for the plan of a finding's fix (POST /api/health/fix), or to
 // apply it.
 type HealthFixRequest struct {
@@ -185,7 +199,7 @@ func (a *API) GetHealth(ctx context.Context, request apiv1.GetHealthRequestObjec
 			return nil, badRequest("%w", err)
 		}
 		report.Findings = orEmpty(report.Findings)
-		return apiv1.GetHealth200JSONResponse(report), nil
+		return apiv1.GetHealth200JSONResponse(core.HealthReportOf(report)), nil
 	}
 	// a bad only fails here, not in the job
 	if err := health.Validate(opts); err != nil {

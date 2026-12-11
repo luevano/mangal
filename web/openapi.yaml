@@ -5170,9 +5170,9 @@ components:
 
     HealthReport:
       type: object
-      x-go-type: health.Report
+      x-go-type: core.HealthReport
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/health
+        path: github.com/luevano/mangal/v5/core
       required: [findings, counts, network]
       properties:
         findings:
@@ -5202,9 +5202,9 @@ components:
           type: integer
     HealthFinding:
       type: object
-      x-go-type: health.Finding
+      x-go-type: core.HealthFinding
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/health
+        path: github.com/luevano/mangal/v5/core
       required: [check, category, severity, subject, message, fix, key]
       properties:
         check:

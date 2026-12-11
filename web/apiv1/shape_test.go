@@ -16,7 +16,6 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
-	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/template"
 )
 
@@ -27,6 +26,8 @@ var update = flag.Bool("update", false, "rewrite testdata/shapes.golden")
 var xGoTypes = map[string]reflect.Type{
 	"core.CheckRun":        reflect.TypeFor[core.CheckRun](),
 	"core.Binding":         reflect.TypeFor[core.Binding](),
+	"core.HealthFinding":   reflect.TypeFor[core.HealthFinding](),
+	"core.HealthReport":    reflect.TypeFor[core.HealthReport](),
 	"core.IDLookupPlan":    reflect.TypeFor[core.IDLookupPlan](),
 	"core.LinkInfo":        reflect.TypeFor[core.LinkInfo](),
 	"core.UpgradePlan":     reflect.TypeFor[core.UpgradePlan](),
@@ -42,8 +43,6 @@ var xGoTypes = map[string]reflect.Type{
 	"core.TrackerEntry":    reflect.TypeFor[core.TrackerEntry](),
 	"core.TrackReq":        reflect.TypeFor[core.TrackReq](),
 	"core.TrackSync":       reflect.TypeFor[core.TrackSync](),
-	"health.Finding":       reflect.TypeFor[health.Finding](),
-	"health.Report":        reflect.TypeFor[health.Report](),
 	"metadata.ListStatus":  reflect.TypeFor[metadata.ListStatus](),
 	"metadata.ScoreChoice": reflect.TypeFor[metadata.ScoreChoice](),
 	"template.Problem":     reflect.TypeFor[template.Problem](),

@@ -9,7 +9,6 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
-	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/template"
 )
 
@@ -1135,7 +1134,7 @@ type HealthAction struct {
 }
 
 // HealthFinding defines model for HealthFinding.
-type HealthFinding = health.Finding
+type HealthFinding = core.HealthFinding
 
 // HealthFixRequest defines model for HealthFixRequest.
 type HealthFixRequest struct {
@@ -1167,7 +1166,7 @@ type HealthJob struct {
 }
 
 // HealthReport defines model for HealthReport.
-type HealthReport = health.Report
+type HealthReport = core.HealthReport
 
 // HealthSummary the library's health in short (the local checks, a few minutes old at most, none before the first); the findings need manage
 type HealthSummary struct {
