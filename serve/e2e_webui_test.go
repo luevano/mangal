@@ -282,7 +282,17 @@ func TestWebUI(t *testing.T) {
 	barItem("folder-names-open")
 	step().MustElement("[data-test=folder-template]").MustSelectAllText().MustInput("{{ .Manga.Title }} folder")
 	// the fixture's folders have no metadata here (the fallback template): the preview answers
-	step().MustElementR("[data-test=folder-names]", "Every folder has this name already|folders would be renamed")
+	step().MustElementR("[data-test=folder-summary]", `\d+ renamed · \d+ moved`)
+	// a broken template: its problem inline, no rename
+	step().MustElement("[data-test=folder-template]").MustSelectAllText().MustInput("{{ .Manga.Nope }}")
+	step().MustElementR("[data-test=template-error]", "can't evaluate field Nope")
+	if !step().MustElement("[data-test=folder-apply]").MustProperty("disabled").Bool() {
+		t.Error("a broken template can be applied")
+	}
+	step().MustElement("[data-test=folder-template]").MustSelectAllText().MustInput("{{ .Manga.Title }} folder")
+	step().MustElement("[data-test=folder-filter-all]").MustClick()
+	step().MustElement("[data-test=folder-row] button").MustClick()
+	step().MustElementR("[data-test=folder-detail]", "Named from")
 	step().MustElementR("[data-test=folder-apply]", "^Save and rename$")
 	step().MustElementR("[data-test=folder-names] button", "^Cancel$").MustClick()
 

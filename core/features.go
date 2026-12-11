@@ -108,7 +108,7 @@ var Features = []Feature{
 		NotApplicable: map[Mode]string{ModeWeb: "the health page's dismiss hides a pick's finding"}},
 	{Name: "backup links", Web: []string{"library"}, API: []string{"fillBackupLinks"}, Script: "api", CLI: []string{"library bind"}, TUI: "B (library, links)", TUIKey: "B", Change: KindBackups},
 	{Name: "mark", Web: []string{"library", "library-manga"}, API: []string{"markLibraryMangas"}, Script: "api", CLI: []string{"library mark", "library scan"}, TUI: "x (health)", TUIKey: "x", Change: KindMark},
-	{Name: "rename", Web: []string{"library", "library-manga"}, API: []string{"renameLibrary"}, Script: "api", CLI: []string{"library rename"}, TUI: "alt+r (library)", TUIKey: "alt+r", Change: KindRename},
+	{Name: "rename", Web: []string{"library", "library-manga"}, API: []string{"renameLibrary", "previewLibraryRename", "getRenameReference"}, Script: "api", CLI: []string{"library rename"}, TUI: "alt+r (library)", TUIKey: "alt+r", Change: KindRename},
 	{Name: "forget", Web: []string{"library-manga"}, API: []string{"forgetLibraryMangas"}, Script: "api", CLI: []string{"library scan", "library rm"}, TUI: "d (library, a missing manga)", TUIKey: "d", Change: KindForget},
 	{Name: "delete", Web: []string{"library-manga"}, API: []string{"deleteLibraryManga"}, Script: "api", CLI: []string{"library rm"}, TUI: "d (library, library manga)", TUIKey: "d", Change: KindDelete},
 	{Name: "trash", Web: []string{"trash"}, API: []string{"getTrash"}, Script: "api", CLI: []string{"library trash"}, TUI: "t (library)", TUIKey: "t"},

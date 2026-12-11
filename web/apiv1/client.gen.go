@@ -870,6 +870,29 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/rename (the `RenameLibrary` operationId).
 	RenameLibrary(ctx context.Context, params *RenameLibraryParams, body RenameLibraryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PreviewLibraryRenameWithBody What library rename would do with these manga name templates (not saved), checked first
+	//
+	// Every manga folder (also the unmarked ones), with its new path, its chapter files' renames, the metadata that names it and what it lacks (gaps). A template's problem (a syntax error, an unknown field) answers alone, without folders.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/rename/preview (the `PreviewLibraryRename` operationId).
+	PreviewLibraryRenameWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewLibraryRename What library rename would do with these manga name templates (not saved), checked first
+	//
+	// Every manga folder (also the unmarked ones), with its new path, its chapter files' renames, the metadata that names it and what it lacks (gaps). A template's problem (a syntax error, an unknown field) answers alone, without folders.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/rename/preview (the `PreviewLibraryRename` operationId).
+	PreviewLibraryRename(ctx context.Context, body PreviewLibraryRenameJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRenameReference Every field and function the manga name templates can use, with a sample's value
+	//
+	// Corresponds with GET /v1/library/rename/reference (the `GetRenameReference` operationId).
+	GetRenameReference(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ScanLibraryWithBody Scan the download directory (a job)
 	//
 	// Reconciles the library with the files (rows only, as a download does). Answers 202 with the job.
@@ -3385,6 +3408,59 @@ func (c *Client) RenameLibraryWithBody(ctx context.Context, params *RenameLibrar
 // Corresponds with POST /v1/library/rename (the `RenameLibrary` operationId).
 func (c *Client) RenameLibrary(ctx context.Context, params *RenameLibraryParams, body RenameLibraryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRenameLibraryRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewLibraryRenameWithBody What library rename would do with these manga name templates (not saved), checked first
+//
+// Every manga folder (also the unmarked ones), with its new path, its chapter files' renames, the metadata that names it and what it lacks (gaps). A template's problem (a syntax error, an unknown field) answers alone, without folders.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/rename/preview (the `PreviewLibraryRename` operationId).
+func (c *Client) PreviewLibraryRenameWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewLibraryRenameRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewLibraryRename What library rename would do with these manga name templates (not saved), checked first
+//
+// Every manga folder (also the unmarked ones), with its new path, its chapter files' renames, the metadata that names it and what it lacks (gaps). A template's problem (a syntax error, an unknown field) answers alone, without folders.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/rename/preview (the `PreviewLibraryRename` operationId).
+func (c *Client) PreviewLibraryRename(ctx context.Context, body PreviewLibraryRenameJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewLibraryRenameRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRenameReference Every field and function the manga name templates can use, with a sample's value
+//
+// Corresponds with GET /v1/library/rename/reference (the `GetRenameReference` operationId).
+func (c *Client) GetRenameReference(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRenameReferenceRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -8961,6 +9037,73 @@ func NewRenameLibraryRequestWithBody(server string, params *RenameLibraryParams,
 	return req, nil
 }
 
+// NewPreviewLibraryRenameRequest calls the generic PreviewLibraryRename builder with application/json body
+func NewPreviewLibraryRenameRequest(server string, body PreviewLibraryRenameJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewLibraryRenameRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewLibraryRenameRequestWithBody constructs an http.Request for the PreviewLibraryRename method, with any body, and a specified content type
+func NewPreviewLibraryRenameRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/rename/preview")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetRenameReferenceRequest constructs an http.Request for the GetRenameReference method
+func NewGetRenameReferenceRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/rename/reference")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewScanLibraryRequest calls the generic ScanLibrary builder with application/json body
 func NewScanLibraryRequest(server string, body ScanLibraryJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13195,6 +13338,31 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/library/rename (the `RenameLibrary` operationId).
 	RenameLibraryWithResponse(ctx context.Context, params *RenameLibraryParams, body RenameLibraryJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameLibraryResponse, error)
+
+	// PreviewLibraryRenameWithBodyWithResponse What library rename would do with these manga name templates (not saved), checked first
+	//
+	// Every manga folder (also the unmarked ones), with its new path, its chapter files' renames, the metadata that names it and what it lacks (gaps). A template's problem (a syntax error, an unknown field) answers alone, without folders.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/rename/preview (the `PreviewLibraryRename` operationId).
+	PreviewLibraryRenameWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewLibraryRenameResponse, error)
+
+	// PreviewLibraryRenameWithResponse What library rename would do with these manga name templates (not saved), checked first
+	//
+	// Every manga folder (also the unmarked ones), with its new path, its chapter files' renames, the metadata that names it and what it lacks (gaps). A template's problem (a syntax error, an unknown field) answers alone, without folders.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/rename/preview (the `PreviewLibraryRename` operationId).
+	PreviewLibraryRenameWithResponse(ctx context.Context, body PreviewLibraryRenameJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewLibraryRenameResponse, error)
+
+	// GetRenameReferenceWithResponse Every field and function the manga name templates can use, with a sample's value
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/rename/reference (the `GetRenameReference` operationId).
+	GetRenameReferenceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRenameReferenceResponse, error)
 
 	// ScanLibraryWithBodyWithResponse Scan the download directory (a job)
 	//
@@ -17559,6 +17727,102 @@ func (r RenameLibraryResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RenameLibraryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewLibraryRenameResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RenamePreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewLibraryRenameResponse) GetJSON200() *RenamePreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewLibraryRenameResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewLibraryRenameResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewLibraryRenameResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewLibraryRenameResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewLibraryRenameResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRenameReferenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]TemplateRef
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRenameReferenceResponse) GetJSON200() *[]TemplateRef {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetRenameReferenceResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRenameReferenceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRenameReferenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRenameReferenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRenameReferenceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22335,6 +22599,49 @@ func (c *ClientWithResponses) RenameLibraryWithResponse(ctx context.Context, par
 	return ParseRenameLibraryResponse(rsp)
 }
 
+// PreviewLibraryRenameWithBodyWithResponse What library rename would do with these manga name templates (not saved), checked first
+//
+// Every manga folder (also the unmarked ones), with its new path, its chapter files' renames, the metadata that names it and what it lacks (gaps). A template's problem (a syntax error, an unknown field) answers alone, without folders.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/rename/preview (the `PreviewLibraryRename` operationId).
+func (c *ClientWithResponses) PreviewLibraryRenameWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewLibraryRenameResponse, error) {
+	rsp, err := c.PreviewLibraryRenameWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewLibraryRenameResponse(rsp)
+}
+
+// PreviewLibraryRenameWithResponse What library rename would do with these manga name templates (not saved), checked first
+//
+// Every manga folder (also the unmarked ones), with its new path, its chapter files' renames, the metadata that names it and what it lacks (gaps). A template's problem (a syntax error, an unknown field) answers alone, without folders.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/rename/preview (the `PreviewLibraryRename` operationId).
+func (c *ClientWithResponses) PreviewLibraryRenameWithResponse(ctx context.Context, body PreviewLibraryRenameJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewLibraryRenameResponse, error) {
+	rsp, err := c.PreviewLibraryRename(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewLibraryRenameResponse(rsp)
+}
+
+// GetRenameReferenceWithResponse Every field and function the manga name templates can use, with a sample's value
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/rename/reference (the `GetRenameReference` operationId).
+func (c *ClientWithResponses) GetRenameReferenceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRenameReferenceResponse, error) {
+	rsp, err := c.GetRenameReference(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRenameReferenceResponse(rsp)
+}
+
 // ScanLibraryWithBodyWithResponse Scan the download directory (a job)
 //
 // Reconciles the library with the files (rows only, as a download does). Answers 202 with the job.
@@ -26167,6 +26474,72 @@ func ParseRenameLibraryResponse(rsp *http.Response) (*RenameLibraryResponse, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewLibraryRenameResponse parses an HTTP response from a PreviewLibraryRenameWithResponse call
+func ParsePreviewLibraryRenameResponse(rsp *http.Response) (*PreviewLibraryRenameResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewLibraryRenameResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RenamePreview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRenameReferenceResponse parses an HTTP response from a GetRenameReferenceWithResponse call
+func ParseGetRenameReferenceResponse(rsp *http.Response) (*GetRenameReferenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRenameReferenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []TemplateRef
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

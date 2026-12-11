@@ -106,32 +106,25 @@ func Manga(provider libmangal.ProviderInfo, manga mangadata.Manga) string {
 	return mangaName(config.Download.Manga.NameTemplate.Get(), provider, manga)
 }
 
-// MangaWith is Manga with text as the name template (a preview of one not saved yet); the
-// fallback template stays the saved one.
-func MangaWith(text string) func(libmangal.ProviderInfo, mangadata.Manga) string {
+// MangaWith is Manga with text and fallback as the name templates (a preview of ones not
+// saved yet; empty is the saved one), not logging their errors.
+func MangaWith(text, fallback string) func(libmangal.ProviderInfo, mangadata.Manga) string {
 	return func(provider libmangal.ProviderInfo, manga mangadata.Manga) string {
-		return mangaName(text, provider, manga)
+		name, _, _ := MangaChecked(text, fallback, provider, manga)
+		return name
 	}
 }
 
 func mangaName(text string, provider libmangal.ProviderInfo, manga mangadata.Manga) string {
-	// the name template with valid metadata, the fallback one without
-	key := config.Download.Manga.NameTemplate.Key
-	meta := manga.Metadata()
-	data := mangaTemplateData{
-		Provider: provider,
-		Manga:    manga.Info(),
-		Metadata: meta,
+	name, fallback, err := MangaChecked(text, "", provider, manga)
+	if err != nil {
+		key := config.Download.Manga.NameTemplate.Key
+		if fallback {
+			key = config.Download.Manga.NameTemplateFallback.Key
+		}
+		log.Warn("%s: %s, using %q", key, err, name)
 	}
-	if metadata.Validate(meta) != nil {
-		e := config.Download.Manga.NameTemplateFallback
-		key, text = e.Key, e.Get()
-	} else {
-		data.Name = metadata.NameOf(meta)
-	}
-	return execute(key, text, data, func() string {
-		return defaults().MangaName(provider, manga)
-	})
+	return name
 }
 
 func Volume(provider libmangal.ProviderInfo, volume mangadata.Volume) string {

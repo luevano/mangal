@@ -94,6 +94,23 @@ type Namer struct {
 	// Fallback renames the manga folders with metadata ids whose metadata wasn't found to
 	// the fallback name too (it drops their year and id tags); they're skipped otherwise.
 	Fallback bool
+
+	// OnFolder, if set, is told of every manga folder Plan names, for a preview.
+	OnFolder func(NamedFolder)
+}
+
+// NamedFolder is a manga folder Plan named (Namer.OnFolder).
+type NamedFolder struct {
+	Path     string
+	Provider libmangal.ProviderInfo
+	// Manga is what the name template got: its Metadata is nil when none was found.
+	Manga mangadata.Manga
+	// IDs are the metadata ids looked up: its links over its .libmangal.json's.
+	IDs []metadata.ID
+	// LibraryID is its library manga, 0 when the library has none of the folder.
+	LibraryID int64
+	// Unadopted are the folder name's ids of sources nothing links (a scan adopts them).
+	Unadopted []metadata.ID
 }
 
 // Plan lists the renames of the manga directories under dir (found by their
@@ -106,11 +123,13 @@ func (n Namer) Plan(ctx context.Context, dir string, providerDirs bool) ([]Renam
 	}
 	metas := make([]metadata.Metadata, len(folders))
 	ids := make([][]metadata.ID, len(folders))
+	linked := make([]folderLinks, len(folders))
 	if n.Metadata != nil && len(folders) != 0 {
 		for i, f := range folders {
-			if ids[i], err = n.linkedIDs(f); err != nil {
+			if linked[i], err = n.linkedIDs(f); err != nil {
 				return nil, err
 			}
+			ids[i] = linked[i].ids
 		}
 		report(n.OnProgress, Progress{Message: "looking up metadata"})
 		if metas, err = n.Metadata(ctx, ids); err != nil {
@@ -148,7 +167,11 @@ func (n Namer) Plan(ctx context.Context, dir string, providerDirs bool) ([]Renam
 			}
 			continue
 		}
-		if name := n.MangaName(provider, &dirManga{info: f.info.Manga, meta: metas[i]}); name != filepath.Base(f.path) {
+		manga := &dirManga{info: f.info.Manga, meta: metas[i]}
+		if n.OnFolder != nil {
+			n.OnFolder(NamedFolder{Path: f.path, Provider: provider, Manga: manga, IDs: ids[i], LibraryID: linked[i].manga, Unadopted: linked[i].unadopted})
+		}
+		if name := n.MangaName(provider, manga); name != filepath.Base(f.path) {
 			r := Rename{From: f.path, To: filepath.Join(filepath.Dir(f.path), name)}
 			r.NoMetadata = n.Metadata != nil && metas[i] == nil && len(ids[i]) != 0
 			switch {
@@ -241,24 +264,37 @@ func (n Namer) taken(r Rename) (string, error) {
 	return filepath.Base(r.To) + " exists", nil
 }
 
+// folderLinks are a folder's metadata ids to look up, its library manga (0 if none) and
+// its folder tag's ids nothing links.
+type folderLinks struct {
+	ids       []metadata.ID
+	manga     int64
+	unadopted []metadata.ID
+}
+
 // linkedIDs are the folder's metadata ids with its library manga's links (its bindings, its
 // own ids) in place of the .libmangal.json's, telling OnDisagree what differs.
-func (n Namer) linkedIDs(f mangaFolder) ([]metadata.ID, error) {
+func (n Namer) linkedIDs(f mangaFolder) (folderLinks, error) {
+	out := folderLinks{ids: f.info.MetadataIDs}
 	if n.Library.DB == nil {
-		return f.info.MetadataIDs, nil
+		return out, nil
 	}
 	m, ok, err := n.Library.MangaByFolder(filepath.Dir(f.path), filepath.Base(f.path))
 	if err != nil || !ok {
-		return f.info.MetadataIDs, err
+		return out, err
 	}
+	out.manga = m.ID
 	info, err := Files{FS: n.FS, Library: n.Library}.LinkInfo(m)
 	if err != nil {
-		return nil, err
+		return out, err
 	}
 	links := Links{}
 	var disagree []string
 	for _, s := range info.Sources {
 		if !s.Linked() {
+			if s.Tag != "" {
+				out.unadopted = append(out.unadopted, metadata.ID{Code: s.Code, Raw: s.Tag})
+			}
 			continue
 		}
 		links[s.Code] = s.Current()
@@ -276,7 +312,12 @@ func (n Namer) linkedIDs(f mangaFolder) ([]metadata.ID, error) {
 			ids = append(append([]metadata.ID{ids[i]}, ids[:i]...), ids[i+1:]...)
 		}
 	}
-	return ids, nil
+	out.ids = ids
+	// a marker's id of the source is looked up all the same
+	out.unadopted = slices.DeleteFunc(out.unadopted, func(t metadata.ID) bool {
+		return slices.ContainsFunc(ids, func(id metadata.ID) bool { return id.Code == t.Code })
+	})
+	return out, nil
 }
 
 // otherProviders is a directory name of a loaded provider other than id (its current or an

@@ -178,27 +178,63 @@ func TestRenameSelection(t *testing.T) {
 	}
 }
 
-// a template preview shows its names and can't be applied
-func TestRenameTemplatePreview(t *testing.T) {
+// a template preview checks the templates, then tells every folder's new name and gaps
+func TestPreviewRename(t *testing.T) {
 	c, root := testLinkCore(t)
 	ctx := context.Background()
 	env := c.env
 	env.ProviderDirs = func() bool { return false }
 	c, _ = New(ctx, env)
 	addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	addManga(t, c, "Other", "p", "o", "Other", 1)
 	markFolder(t, filepath.Join(root, "Berserk"), "p", "b", "Berserk", "30002")
+	markFolder(t, filepath.Join(root, "Other"), "p", "o", "Other", "")
+	for _, dir := range []string{"Stray", "Loose"} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	markFolder(t, filepath.Join(root, "Stray"), "p", "s", "Stray", "")
 
-	p, err := c.Changes.Plan(ctx, RenameReq{MangaTemplate: "{{ .Metadata.Title }} by {{ index .Metadata.Authors 0 }}"})
+	p, err := c.PreviewRename(ctx, "{{ .Name | nope }}", "a\n{{ .Manga.Title")
+	if err != nil || p.MangaError == nil || p.MangaError.Line != 1 || p.FallbackError == nil || p.FallbackError.Line != 2 || len(p.Folders) != 0 {
+		t.Fatalf("broken templates: %+v %v", p, err)
+	}
+	p, err = c.PreviewRename(ctx, "{{ .Metadata.Title }} by {{ index .Metadata.Authors 0 }}", "{{ .Manga.Title }} (fb)")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(strings.Join(p.Lines, "\n"), "Berserk by Miura") || len(p.Blocked) == 0 {
-		t.Fatalf("plan %q %q", p.Lines, p.Blocked)
+	got := map[string]RenameFolder{}
+	for _, f := range p.Folders {
+		got[f.From] = f
 	}
-	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{Force: true}); err == nil {
-		t.Error("a preview applied")
+	gaps := func(f RenameFolder) string {
+		var kinds []string
+		for _, g := range f.Gaps {
+			kinds = append(kinds, g.Kind)
+		}
+		return strings.Join(kinds, ",")
 	}
-	if _, err := c.Changes.Plan(ctx, RenameReq{MangaTemplate: "{{ .Nope"}); !errors.Is(err, ErrInvalid) {
-		t.Errorf("a broken template: %v", err)
+	if b := got["Berserk"]; !strings.HasPrefix(b.To, "Berserk by ") || !b.Renamed || b.Moved || b.MetadataCode != "al" || b.MetadataID != "30002" || b.Fallback || b.Manga == 0 || len(b.Gaps) != 0 {
+		t.Errorf("Berserk %+v", b)
+	}
+	if o := got["Other"]; o.To != "Other (fb)" || !o.Fallback || gaps(o) != "no_metadata" {
+		t.Errorf("Other %+v", o)
+	}
+	if s := got["Stray"]; gaps(s) != "no_metadata,not_in_library" {
+		t.Errorf("Stray %+v", s)
+	}
+	if l := got["Loose"]; l.To != "Loose" || gaps(l) != "no_marker" {
+		t.Errorf("Loose %+v", l)
+	}
+	// a template that fails on a manga: the default name, the error on its row
+	p, err = c.PreviewRename(ctx, "{{ index .Metadata.Translators 0 }}", "")
+	if err != nil || p.MangaError != nil {
+		t.Fatalf("%+v %v", p, err)
+	}
+	for _, f := range p.Folders {
+		if f.From == "Berserk" && (len(f.Gaps) == 0 || f.Gaps[0].Kind != "template" || !strings.Contains(f.Gaps[0].Message, "index out of range")) {
+			t.Errorf("Berserk %+v", f)
+		}
 	}
 }

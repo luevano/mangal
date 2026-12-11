@@ -19,6 +19,7 @@ import (
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/template"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/shapes.golden")
@@ -31,6 +32,8 @@ var xGoTypes = map[string]reflect.Type{
 	"core.MangaScan":       reflect.TypeFor[core.MangaScan](),
 	"core.OpResult":        reflect.TypeFor[core.OpResult](),
 	"core.Plan":            reflect.TypeFor[core.Plan](),
+	"core.RenameFolder":    reflect.TypeFor[core.RenameFolder](),
+	"core.RenamePreview":   reflect.TypeFor[core.RenamePreview](),
 	"core.Track":           reflect.TypeFor[core.Track](),
 	"core.TrackerEntry":    reflect.TypeFor[core.TrackerEntry](),
 	"core.TrackReq":        reflect.TypeFor[core.TrackReq](),
@@ -45,6 +48,8 @@ var xGoTypes = map[string]reflect.Type{
 	"storage.Binding":      reflect.TypeFor[storage.Binding](),
 	"storage.CheckRun":     reflect.TypeFor[storage.CheckRun](),
 	"storage.LinkPick":     reflect.TypeFor[storage.LinkPick](),
+	"template.Problem":     reflect.TypeFor[template.Problem](),
+	"template.Ref":         reflect.TypeFor[template.Ref](),
 	"watch.AddRequest":     reflect.TypeFor[watch.AddRequest](),
 	"watch.CheckRequest":   reflect.TypeFor[watch.CheckRequest](),
 	"watch.CheckResponse":  reflect.TypeFor[watch.CheckResponse](),

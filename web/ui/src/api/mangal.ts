@@ -991,6 +991,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/rename/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What library rename would do with these manga name templates (not saved), checked first
+         * @description Every manga folder (also the unmarked ones), with its new path, its chapter files' renames, the metadata that names it and what it lacks (gaps). A template's problem (a syntax error, an unknown field) answers alone, without folders.
+         */
+        post: operations["previewLibraryRename"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/rename/reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every field and function the manga name templates can use, with a sample's value */
+        get: operations["getRenameReference"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/forget": {
         parameters: {
             query?: never;
@@ -3319,14 +3356,63 @@ export interface components {
             mangas?: number[];
         };
         RenameRequest: components["schemas"]["ApplyFields"] & {
-            /** @description preview the folder names of this manga name template (not saved); the plan can't be applied */
-            manga_template?: string;
             refresh?: boolean;
             chapters?: boolean;
             fallback?: boolean;
             cached?: boolean;
             paths?: string[];
             only?: string[];
+        };
+        TemplateRef: {
+            /** @description what goes between {{ and }} (a func's is a whole template) */
+            expr: string;
+            description: string;
+            /** @description what it gives for a sample manga */
+            example: string;
+            /** @description a metadata field, empty in the fallback template */
+            metadata?: boolean;
+            func?: boolean;
+        };
+        TemplateProblem: {
+            message: string;
+            line?: number;
+            col?: number;
+        };
+        RenamePreview: {
+            manga_error?: components["schemas"]["TemplateProblem"];
+            fallback_error?: components["schemas"]["TemplateProblem"];
+            folders: components["schemas"]["RenameFolder"][];
+        };
+        RenameFolder: {
+            /** @description relative to the download directory */
+            from: string;
+            /** @description from when it stays (where it would go when skipped) */
+            to: string;
+            /** @description a new folder name */
+            renamed?: boolean;
+            /** @description into another provider folder */
+            moved?: boolean;
+            /** @description why it isn't renamed */
+            skip?: string;
+            /**
+             * Format: int64
+             * @description its library manga, none when not in the library
+             */
+            manga?: number;
+            metadata_code?: string;
+            metadata_id?: string;
+            /** @description no metadata, the fallback template names it */
+            fallback?: boolean;
+            chapters?: {
+                from: string;
+                to: string;
+                skip?: string;
+            }[];
+            gaps?: {
+                /** @description template, no_metadata, lookup_failed, unadopted, not_in_library, no_marker or disagree */
+                kind: string;
+                message: string;
+            }[];
         };
         ForgetRequest: components["schemas"]["ApplyFields"] & {
             mangas: number[];
@@ -5582,6 +5668,57 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    previewLibraryRename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description download.manga.name_template to try, the saved one when empty */
+                    manga_template?: string;
+                    /** @description download.manga.name_template_fallback to try, the saved one when empty */
+                    fallback_template?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description the preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenamePreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRenameReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the reference */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateRef"][];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };

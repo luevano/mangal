@@ -12,6 +12,7 @@ import (
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/template"
 )
 
 // Defines values for APIClientRedirect.
@@ -2022,6 +2023,12 @@ type RelinkRequest = watch.RelinkOptions
 // RemovedRun defines model for RemovedRun.
 type RemovedRun = watch.RemovedRun
 
+// RenameFolder defines model for RenameFolder.
+type RenameFolder = core.RenameFolder
+
+// RenamePreview defines model for RenamePreview.
+type RenamePreview = core.RenamePreview
+
 // RenameRequest defines model for RenameRequest.
 type RenameRequest struct {
 	Cached   *bool `json:"cached,omitempty"`
@@ -2035,13 +2042,10 @@ type RenameRequest struct {
 	Fallback *bool   `json:"fallback,omitempty"`
 
 	// Force apply a forceable plan with blocked reasons
-	Force *bool `json:"force,omitempty"`
-
-	// MangaTemplate preview the folder names of this manga name template (not saved); the plan can't be applied
-	MangaTemplate *string   `json:"manga_template,omitempty"`
-	Only          *[]string `json:"only,omitempty"`
-	Paths         *[]string `json:"paths,omitempty"`
-	Refresh       *bool     `json:"refresh,omitempty"`
+	Force   *bool     `json:"force,omitempty"`
+	Only    *[]string `json:"only,omitempty"`
+	Paths   *[]string `json:"paths,omitempty"`
+	Refresh *bool     `json:"refresh,omitempty"`
 }
 
 // RetitleRequest defines model for RetitleRequest.
@@ -2147,6 +2151,12 @@ type Status struct {
 	Started *time.Time `json:"started,omitempty"`
 	Version *string    `json:"version,omitempty"`
 }
+
+// TemplateProblem defines model for TemplateProblem.
+type TemplateProblem = template.Problem
+
+// TemplateRef defines model for TemplateRef.
+type TemplateRef = template.Ref
 
 // Token defines model for Token.
 type Token struct {
@@ -2687,6 +2697,15 @@ type RenameLibraryParams struct {
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
 }
 
+// PreviewLibraryRenameJSONBody defines parameters for PreviewLibraryRename.
+type PreviewLibraryRenameJSONBody struct {
+	// FallbackTemplate download.manga.name_template_fallback to try, the saved one when empty
+	FallbackTemplate *string `json:"fallback_template,omitempty"`
+
+	// MangaTemplate download.manga.name_template to try, the saved one when empty
+	MangaTemplate *string `json:"manga_template,omitempty"`
+}
+
 // LinkLibrarySourcesParams defines parameters for LinkLibrarySources.
 type LinkLibrarySourcesParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -2986,6 +3005,9 @@ type DismissLinkPickJSONRequestBody = DismissPickRequest
 
 // RenameLibraryJSONRequestBody defines body for RenameLibrary for application/json ContentType.
 type RenameLibraryJSONRequestBody = RenameRequest
+
+// PreviewLibraryRenameJSONRequestBody defines body for PreviewLibraryRename for application/json ContentType.
+type PreviewLibraryRenameJSONRequestBody PreviewLibraryRenameJSONBody
 
 // ScanLibraryJSONRequestBody defines body for ScanLibrary for application/json ContentType.
 type ScanLibraryJSONRequestBody = ScanRequest

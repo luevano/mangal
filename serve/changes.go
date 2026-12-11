@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/template"
 	"github.com/luevano/mangal/v5/web"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
@@ -229,13 +230,32 @@ func (a *API) MarkLibraryMangas(ctx context.Context, request apiv1.MarkLibraryMa
 // RenameLibrary implements apiv1.StrictServerInterface.
 func (a *API) RenameLibrary(ctx context.Context, request apiv1.RenameLibraryRequestObject) (apiv1.RenameLibraryResponseObject, error) {
 	b := deref(request.Body)
-	req := core.RenameReq{MangaTemplate: deref(b.MangaTemplate), Refresh: deref(b.Refresh), Chapters: deref(b.Chapters), Fallback: deref(b.Fallback), Cached: deref(b.Cached),
+	req := core.RenameReq{Refresh: deref(b.Refresh), Chapters: deref(b.Chapters), Fallback: deref(b.Fallback), Cached: deref(b.Cached),
 		Paths: deref(b.Paths), Only: deref(b.Only)}
 	resp, err := changeResponse(a.change(ctx, req, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
 	if err != nil {
 		return nil, err
 	}
 	return apiv1.RenameLibrary200JSONResponse{ChangeJSONResponse: resp}, nil
+}
+
+// PreviewLibraryRename implements apiv1.StrictServerInterface.
+func (a *API) PreviewLibraryRename(ctx context.Context, request apiv1.PreviewLibraryRenameRequestObject) (apiv1.PreviewLibraryRenameResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := deref(request.Body)
+	p, err := c.PreviewRename(ctx, deref(b.MangaTemplate), deref(b.FallbackTemplate))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.PreviewLibraryRename200JSONResponse(p), nil
+}
+
+// GetRenameReference implements apiv1.StrictServerInterface.
+func (a *API) GetRenameReference(context.Context, apiv1.GetRenameReferenceRequestObject) (apiv1.GetRenameReferenceResponseObject, error) {
+	return apiv1.GetRenameReference200JSONResponse(template.MangaReference()), nil
 }
 
 // ForgetLibraryMangas implements apiv1.StrictServerInterface.

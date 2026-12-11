@@ -116,7 +116,7 @@ func TestDefaultMangaNameIsTheOldOne(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := testManga{info: mangadata.MangaInfo{Title: "x", ID: "1"}, meta: meta}
-		got, want := Manga(provider, m), MangaWith(old)(provider, m)
+		got, want := Manga(provider, m), MangaWith(old, "")(provider, m)
 		if got != want || !strings.Contains(got, "100310") {
 			t.Errorf("%s: %q, the old default gives %q", code, got, want)
 		}

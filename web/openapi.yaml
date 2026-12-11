@@ -1241,6 +1241,51 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/rename/preview:
+    post:
+      summary: What library rename would do with these manga name templates (not saved), checked first
+      description: Every manga folder (also the unmarked ones), with its new path, its chapter files' renames, the metadata that names it and what it lacks (gaps). A template's problem (a syntax error, an unknown field) answers alone, without folders.
+      operationId: previewLibraryRename
+      tags: [v1, library]
+      x-mangal-scope: admin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                manga_template:
+                  type: string
+                  description: download.manga.name_template to try, the saved one when empty
+                fallback_template:
+                  type: string
+                  description: download.manga.name_template_fallback to try, the saved one when empty
+      responses:
+        '200':
+          description: the preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenamePreview'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/rename/reference:
+    get:
+      summary: Every field and function the manga name templates can use, with a sample's value
+      operationId: getRenameReference
+      tags: [v1, library]
+      x-mangal-scope: admin
+      responses:
+        '200':
+          description: the reference
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TemplateRef'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/forget:
     post:
       summary: Forget library mangas (rows only, the files stay)
@@ -4930,9 +4975,6 @@ components:
         - $ref: '#/components/schemas/ApplyFields'
         - type: object
           properties:
-            manga_template:
-              type: string
-              description: preview the folder names of this manga name template (not saved); the plan can't be applied
             refresh:
               type: boolean
             chapters:
@@ -4948,6 +4990,110 @@ components:
             only:
               type: array
               items:
+                type: string
+    TemplateRef:
+      type: object
+      x-go-type: template.Ref
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/template
+      required: [expr, description, example]
+      properties:
+        expr:
+          type: string
+          description: what goes between {{ and }} (a func's is a whole template)
+        description:
+          type: string
+        example:
+          type: string
+          description: what it gives for a sample manga
+        metadata:
+          type: boolean
+          description: a metadata field, empty in the fallback template
+        func:
+          type: boolean
+    TemplateProblem:
+      type: object
+      x-go-type: template.Problem
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/template
+      required: [message]
+      properties:
+        message:
+          type: string
+        line:
+          type: integer
+        col:
+          type: integer
+    RenamePreview:
+      type: object
+      x-go-type: core.RenamePreview
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [folders]
+      properties:
+        manga_error:
+          $ref: '#/components/schemas/TemplateProblem'
+        fallback_error:
+          $ref: '#/components/schemas/TemplateProblem'
+        folders:
+          type: array
+          items:
+            $ref: '#/components/schemas/RenameFolder'
+    RenameFolder:
+      type: object
+      x-go-type: core.RenameFolder
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [from, to]
+      properties:
+        from:
+          type: string
+          description: relative to the download directory
+        to:
+          type: string
+          description: from when it stays (where it would go when skipped)
+        renamed:
+          type: boolean
+          description: a new folder name
+        moved:
+          type: boolean
+          description: into another provider folder
+        skip:
+          type: string
+          description: why it isn't renamed
+        manga:
+          type: integer
+          format: int64
+          description: its library manga, none when not in the library
+        metadata_code:
+          type: string
+        metadata_id:
+          type: string
+        fallback:
+          type: boolean
+          description: no metadata, the fallback template names it
+        chapters:
+          type: array
+          items:
+            type: object
+            required: [from, to]
+            properties:
+              from:
+                type: string
+              to:
+                type: string
+              skip:
+                type: string
+        gaps:
+          type: array
+          items:
+            type: object
+            required: [kind, message]
+            properties:
+              kind:
+                type: string
+                description: template, no_metadata, lookup_failed, unadopted, not_in_library, no_marker or disagree
+              message:
                 type: string
     ForgetRequest:
       allOf:
