@@ -1,4 +1,4 @@
-package health
+package core
 
 import (
 	"context"
@@ -19,8 +19,8 @@ import (
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
-	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/notify"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/provider/manager"
@@ -30,37 +30,20 @@ import (
 	"github.com/luevano/mangal/v5/util/cache"
 )
 
-// New is the Checker over mangal's databases and the installed providers, with the
-// watches of the running mangal serve when there's one (else the local service).
-func New(ctx context.Context) (Checker, error) {
-	m, err := watch.Connect(ctx, nil)
-	if err != nil {
-		return Checker{}, err
-	}
-	if svc, ok := m.(*watch.Service); ok {
-		svc.OnError = func(err error) { log.Warn("%s", err) }
-	}
-	st, err := client.Stores()
-	if err != nil {
-		return Checker{}, err
-	}
-	return NewWith(st, m)
-}
-
-// NewWith is New over the databases st with the watches of m (core passes its own, mangal
-// serve its service).
-func NewWith(st storage.Storage, m watch.Manager) (Checker, error) {
+// healthDefaults is the health checker over the databases st with the watches of m
+// (Env.healthChecker sets the Env's parts).
+func healthDefaults(st storage.Storage, m watch.Manager) (health.Checker, error) {
 	loaders, skipped, err := manager.Load()
 	if err != nil {
-		return Checker{}, err
+		return health.Checker{}, err
 	}
-	return Checker{
+	return health.Checker{
 		Library: st.Library(),
 		Watches: m,
 		Loaders: loaders,
 		OldIDs:  func() ([]storage.OldID, error) { return st.FindOldIDs(loaders) },
-		Accounts: func() (Accounts, error) {
-			return Accounts{
+		Accounts: func() (health.Accounts, error) {
+			return health.Accounts{
 				Notices: cache.Notices(),
 				Logins:  savedLogins(st),
 				Skipped: skipped,
@@ -73,7 +56,7 @@ func NewWith(st storage.Storage, m watch.Manager) (Checker, error) {
 			return client.LibraryStatuses(st.Library()).Update(ctx, mangas, bindings, fetch)
 		},
 		Chapters: listChapters,
-		Probe: func(ctx context.Context, provider string, m ProviderManga) Probe {
+		Probe: func(ctx context.Context, provider string, m health.ProviderManga) health.Probe {
 			return probeProvider(ctx, loaders, provider, m)
 		},
 		Lookup: func(ctx context.Context, provider string, ids []string, done func(int, bool, error)) error {
@@ -119,7 +102,7 @@ func NewWith(st storage.Storage, m watch.Manager) (Checker, error) {
 
 // listChapters lists the chapters of the provider's mangas as a watch check would,
 // holding the provider's lock (a download or a check of it elsewhere is waited for).
-func listChapters(ctx context.Context, provider string, mangas []ProviderManga, wait func(string), done func(int, ProviderChapters, error)) error {
+func listChapters(ctx context.Context, provider string, mangas []health.ProviderManga, wait func(string), done func(int, health.ProviderChapters, error)) error {
 	src, err := watch.ClientSource(ctx, provider)
 	if err != nil {
 		return err
@@ -140,15 +123,15 @@ func listChapters(ctx context.Context, provider string, mangas []ProviderManga, 
 		}
 		manga, err := watch.FindManga(ctx, src, m.MangaID, m.Title)
 		if err != nil {
-			done(i, ProviderChapters{}, err)
+			done(i, health.ProviderChapters{}, err)
 			continue
 		}
 		chapters, err := src.Chapters(ctx, manga)
 		if err != nil {
-			done(i, ProviderChapters{}, err)
+			done(i, health.ProviderChapters{}, err)
 			continue
 		}
-		done(i, ChaptersOf(chapters, m.Have), nil)
+		done(i, health.ChaptersOf(chapters, m.Have), nil)
 	}
 	return nil
 }
@@ -156,8 +139,8 @@ func listChapters(ctx context.Context, provider string, mangas []ProviderManga, 
 // probeProvider asks the provider for the manga by its id (a title search when it can't),
 // what the provider reports meanwhile kept and passed on; the account comes from the
 // accounts cache (no request).
-func probeProvider(ctx context.Context, loaders []libmangal.ProviderLoader, provider string, m ProviderManga) Probe {
-	var p Probe
+func probeProvider(ctx context.Context, loaders []libmangal.ProviderLoader, provider string, m health.ProviderManga) health.Probe {
+	var p health.Probe
 	if config.ProviderDisabled(provider) {
 		p.Skipped = "disabled (providers.disabled)"
 		return p
@@ -166,7 +149,7 @@ func probeProvider(ctx context.Context, loaders []libmangal.ProviderLoader, prov
 		p.Skipped = "turned off in jobs.health.providers"
 		return p
 	}
-	ctx, cancel := context.WithTimeout(ctx, ProbeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, health.ProbeTimeout)
 	defer cancel()
 	outer := ctx
 	var mu sync.Mutex
@@ -241,18 +224,6 @@ func lookupMangas(ctx context.Context, loaders []libmangal.ProviderLoader, provi
 	return nil
 }
 
-// sleep waits d, an error when ctx is done first.
-func sleep(ctx context.Context, d time.Duration) error {
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
-	}
-}
-
 // cachedAccount is the provider's account as the accounts screen last saw it.
 func cachedAccount(provider string) string {
 	a, checked, ok, err := client.CachedAccount(provider)
@@ -307,15 +278,15 @@ func checkIDs(ctx context.Context, mangas []storage.Manga) ([]library.IDCheck, e
 const expiresSoon = 7 * 24 * time.Hour
 
 // savedLogins are the saved logins that expired or expire soon (read locally).
-func savedLogins(st storage.Storage) []Login {
-	var logins []Login
+func savedLogins(st storage.Storage) []health.Login {
+	var logins []health.Login
 	add := func(service, user string, source metadata.IDCode, expires time.Time, expired, needed bool) {
 		switch {
 		case expired:
-			logins = append(logins, Login{Service: service, Source: source, Needed: needed,
+			logins = append(logins, health.Login{Service: service, Source: source, Needed: needed,
 				Message: fmt.Sprintf("the login of %q expired on %s", user, expires.Format(time.DateOnly))})
 		case !expires.IsZero() && time.Until(expires) < expiresSoon:
-			logins = append(logins, Login{Service: service, Source: source, Needed: needed,
+			logins = append(logins, health.Login{Service: service, Source: source, Needed: needed,
 				Message: fmt.Sprintf("the login of %q expires on %s", user, expires.Format(time.DateOnly))})
 		}
 	}
@@ -335,13 +306,13 @@ func savedLogins(st storage.Storage) []Login {
 }
 
 // configKeys are the stale keys of the loaded config file (A3).
-func configKeys() ([]ConfigKey, error) {
-	var keys []ConfigKey
+func configKeys() ([]health.ConfigKey, error) {
+	var keys []health.ConfigKey
 	for _, key := range config.Unsupported() {
-		keys = append(keys, ConfigKey{Key: key, Suggestion: config.Suggest(key)})
+		keys = append(keys, health.ConfigKey{Key: key, Suggestion: config.Suggest(key)})
 	}
 	for _, key := range config.Retired() {
-		keys = append(keys, ConfigKey{Key: key, Retired: true, Reason: config.RetiredReason(key)})
+		keys = append(keys, health.ConfigKey{Key: key, Retired: true, Reason: config.RetiredReason(key)})
 	}
 	return keys, nil
 }

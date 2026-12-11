@@ -11,10 +11,10 @@ import (
 )
 
 // healthChecker is the health checker over the watches of m, its library, files, name
-// templates, metadata and finders the Env's (the rest health.NewWith's: the providers,
+// templates, metadata and finders the Env's (the rest healthDefaults': the providers,
 // the accounts, the config).
 func (e Env) healthChecker(m watch.Manager) (health.Checker, error) {
-	c, err := health.NewWith(e.Storage, m)
+	c, err := healthDefaults(e.Storage, m)
 	if err != nil {
 		return c, err
 	}

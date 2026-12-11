@@ -92,7 +92,7 @@ type API struct {
 	// Changed is told when watches are added or changed (to wake the scheduler), may be nil.
 	Changed func()
 	Runs    *runs
-	// Health makes the health checker over the watches of a manager (health.NewWith when
+	// Health makes the health checker over the watches of a manager (core's when
 	// nil), Core the app's services over them (core.New with them and Health when nil).
 	Health func(watch.Manager) (health.Checker, error)
 	Core   func(watch.Manager) (*core.Core, error)

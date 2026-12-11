@@ -84,7 +84,7 @@ type Env struct {
 	// SourceFinder finds MangaDex's manga of the library mangas without a source by their
 	// AniList id (its Library is the Env's).
 	SourceFinder func() (library.SourceFinder, error)
-	// Checker is the health checker over the watches (health.NewWith, with the Env's
+	// Checker is the health checker over the watches (healthDefaults, with the Env's
 	// library, files, templates and metadata).
 	Checker func(watch.Manager) (health.Checker, error)
 	// AllChapters finds a provider's manga (selector.Find's id, query and selector) and
