@@ -26,7 +26,6 @@ import (
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/provider/manager"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/util/cron"
 )
 
@@ -280,7 +279,7 @@ type Service struct {
 	// Events broadcasts the progress of the checks (Subscribe), may be nil.
 	Events *Hub
 	// Operation runs do as an operation "mangal library undo" can undo
-	// (client.OperationContext: a snapshot of the data db first, the ctx's lock and user)
+	// (client.Operation, core's: a snapshot of the data db first, the ctx's lock and user)
 	// and returns the snapshot; nil runs it as is.
 	Operation func(ctx context.Context, kind, summary string, do func() error) (snapshot string, err error)
 }
@@ -288,7 +287,7 @@ type Service struct {
 // New is the Service over mangal's databases, with the config's options and the
 // providers' clients.
 func New(notifier Notifier) (*Service, error) {
-	st, err := cache.Storage()
+	st, err := client.Stores()
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +302,7 @@ func New(notifier Notifier) (*Service, error) {
 		Now:       time.Now,
 		Events:    NewHub(),
 		Operation: func(ctx context.Context, kind, summary string, do func() error) (string, error) {
-			return client.OperationContext(ctx, kind, summary, func(library.Journal) error { return do() })
+			return client.Operation(ctx, kind, summary, func(library.Journal) error { return do() })
 		},
 	}, nil
 }

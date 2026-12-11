@@ -22,7 +22,6 @@ import (
 	"github.com/luevano/mangal/v5/provider/manager"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/template"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // LibraryLinker links library mangas to metadata sources, with the configured name
@@ -106,7 +105,7 @@ func LibraryBackups() (library.BackupFinder, error) {
 // source by their AniList id (library.SourceFinder): searches and chapter lists through its
 // shared client (its throttle), the titles from the cached AniList metadata.
 func LibrarySources() (library.SourceFinder, error) {
-	lib, err := cache.Library()
+	lib, err := libraryStore()
 	if err != nil {
 		return library.SourceFinder{}, err
 	}

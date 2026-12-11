@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web/apiv1"
@@ -111,7 +110,7 @@ func (a *API) UpdateUser(ctx context.Context, request apiv1.UpdateUserRequestObj
 		a.authChanged()
 	}
 	if deref(b.Local) {
-		if err := client.UseLocalUser(ctx, name); err != nil {
+		if err := a.users().UseLocal(ctx, name); err != nil {
 			return nil, err
 		}
 		log.Info("mangal on this machine is %q now (asked through the API)", name)

@@ -95,6 +95,11 @@ func Settings() (storage.Settings, error) {
 	return s.Settings(keyring), err
 }
 
+// SettingsOf are the settings stored in the databases st.
+func SettingsOf(st storage.Storage) storage.Settings {
+	return st.Settings(keyring)
+}
+
 // Library is the library index.
 func Library() (storage.Library, error) {
 	s, err := Storage()

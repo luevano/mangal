@@ -23,10 +23,10 @@ func ReadChapter(ctx context.Context, c *libmangal.Client, path string, chapter 
 	if err != nil {
 		return err
 	}
-	user, err := cache.LocalUser()
+	user, err := localUser()
 	if err == nil {
 		var st storage.Storage
-		if st, err = cache.Storage(); err == nil {
+		if st, err = stores(); err == nil {
 			var key storage.TrackKey
 			if key, err = st.Library().Resolve(c.Info(), chapter.Volume().Manga().Info().ID); err == nil {
 				_, err = TrackRead(ctx, st, user, key, chapter.Info().Number)
@@ -50,7 +50,7 @@ func loggedIn(ctx context.Context, ensure func(context.Context) error, provider 
 }
 
 func recordRead(provider libmangal.ProviderInfo, chapter mangadata.Chapter, at time.Time) error {
-	lib, err := cache.Library()
+	lib, err := libraryStore()
 	if err != nil {
 		return err
 	}

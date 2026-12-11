@@ -17,6 +17,7 @@ import (
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/provider/manager"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
@@ -116,7 +117,26 @@ func LoadProviderSettings() {
 // NewConfig is mangal's config, without the rest of the services (no storage).
 func NewConfig() Config { return localConfig{} }
 
-type localConfig struct{}
+type localConfig struct {
+	// core is whose databases, Default when nil
+	core *Core
+}
+
+func (l localConfig) of() (*Core, error) {
+	if l.core != nil {
+		return l.core, nil
+	}
+	return Default()
+}
+
+// settings are the settings in the core's databases.
+func (l localConfig) settings() (storage.Settings, error) {
+	c, err := l.of()
+	if err != nil {
+		return storage.Settings{}, err
+	}
+	return cache.SettingsOf(c.env.Storage), nil
+}
 
 var configKinds = map[config.Kind]string{config.KindString: "string", config.KindBool: "bool", config.KindInt: "int", config.KindMap: "map", config.KindList: "list"}
 
@@ -199,7 +219,7 @@ func (ownConfig) Set(ctx context.Context, key string, value any) (ConfigEntry, e
 	return setKey(ctx, key, value)
 }
 
-func (localConfig) List(ctx context.Context) ([]ConfigEntry, error) {
+func (l localConfig) List(ctx context.Context) ([]ConfigEntry, error) {
 	LoadProviderSettings()
 	keys := config.ListedKeys()
 	entries := make([]ConfigEntry, 0, len(keys)+len(config.UserSettings))
@@ -211,7 +231,7 @@ func (localConfig) List(ctx context.Context) ([]ConfigEntry, error) {
 		entries = append(entries, e)
 	}
 	for _, s := range config.UserSettings {
-		e, err := userEntry(ctx, s)
+		e, err := l.userEntry(ctx, s)
 		if err != nil {
 			return nil, err
 		}
@@ -221,25 +241,29 @@ func (localConfig) List(ctx context.Context) ([]ConfigEntry, error) {
 	return entries, nil
 }
 
-func (localConfig) Get(ctx context.Context, key string) (ConfigEntry, error) {
+func (l localConfig) Get(ctx context.Context, key string) (ConfigEntry, error) {
 	if s, ok := config.UserSettingOf(key); ok {
-		return userEntry(ctx, s)
+		return l.userEntry(ctx, s)
 	}
 	LoadProviderSettings()
 	return configEntry(key)
 }
 
-func (localConfig) Set(ctx context.Context, key string, value any) (ConfigEntry, error) {
+func (l localConfig) Set(ctx context.Context, key string, value any) (ConfigEntry, error) {
 	if s, ok := config.UserSettingOf(key); ok {
-		return setUserKey(ctx, s, value)
+		return l.setUserKey(ctx, s, value)
 	}
 	LoadProviderSettings()
 	return setKey(ctx, key, value)
 }
 
 // userEntry is the ctx's user's value of the user setting.
-func userEntry(ctx context.Context, s config.UserSetting) (ConfigEntry, error) {
-	value, set, err := client.UserSettingValue(HistoryUser(ctx), s)
+func (l localConfig) userEntry(ctx context.Context, s config.UserSetting) (ConfigEntry, error) {
+	c, err := l.of()
+	if err != nil {
+		return ConfigEntry{}, err
+	}
+	value, set, err := client.UserSettingOf(c.env.Storage, HistoryUser(ctx), s)
 	if err != nil {
 		return ConfigEntry{}, err
 	}
@@ -256,15 +280,19 @@ func userEntry(ctx context.Context, s config.UserSetting) (ConfigEntry, error) {
 }
 
 // setUserKey sets the ctx's user's value of the user setting.
-func setUserKey(ctx context.Context, s config.UserSetting, value any) (ConfigEntry, error) {
+func (l localConfig) setUserKey(ctx context.Context, s config.UserSetting, value any) (ConfigEntry, error) {
 	v, err := userValue(s, value)
 	if err != nil {
 		return ConfigEntry{}, err
 	}
-	if err := client.SetUserSetting(HistoryUser(ctx), s, v); err != nil {
+	c, err := l.of()
+	if err != nil {
 		return ConfigEntry{}, err
 	}
-	return userEntry(ctx, s)
+	if err := SetUserSetting(c.env.Storage, HistoryUser(ctx), s, v); err != nil {
+		return ConfigEntry{}, err
+	}
+	return l.userEntry(ctx, s)
 }
 
 // userValue is the value for the user setting, of its default's type and checked.
@@ -324,8 +352,8 @@ func setKey(ctx context.Context, key string, value any) (ConfigEntry, error) {
 	return configEntry(key)
 }
 
-func (localConfig) History(_ context.Context, key string, limit int) ([]ConfigChange, error) {
-	s, err := cache.Settings()
+func (l localConfig) History(_ context.Context, key string, limit int) ([]ConfigChange, error) {
+	s, err := l.settings()
 	if err != nil {
 		return nil, err
 	}
@@ -340,9 +368,9 @@ func (localConfig) History(_ context.Context, key string, limit int) ([]ConfigCh
 	return out, nil
 }
 
-func (localConfig) Undo(ctx context.Context, id int64) (ConfigEntry, error) {
+func (l localConfig) Undo(ctx context.Context, id int64) (ConfigEntry, error) {
 	LoadProviderSettings()
-	s, err := cache.Settings()
+	s, err := l.settings()
 	if err != nil {
 		return ConfigEntry{}, err
 	}
@@ -415,18 +443,19 @@ func (localConfig) ImportPlan(_ context.Context, data []byte) ([]config.ImportCh
 	return changes, nil
 }
 
-func (localConfig) Import(ctx context.Context, changes []config.ImportChange) (int64, error) {
+func (l localConfig) Import(ctx context.Context, changes []config.ImportChange) (int64, error) {
 	if len(changes) == 0 {
 		return 0, nil
 	}
-	s, err := cache.Settings()
+	s, err := l.settings()
 	if err != nil {
 		return 0, err
 	}
-	ops, err := client.DefaultOps()
+	c, err := l.of()
 	if err != nil {
 		return 0, err
 	}
+	ops := c.ops
 	values := make(map[string]*string, len(changes))
 	for _, c := range changes {
 		if config.IsAlias(c.Key) {
@@ -468,7 +497,11 @@ func UIPref(ctx context.Context, key string) (json.RawMessage, error) {
 	if !uiPrefKey.MatchString(key) {
 		return nil, invalid("%q isn't a preference key", key)
 	}
-	value, ok, err := client.UIPref(HistoryUser(ctx), key)
+	c, err := Default()
+	if err != nil {
+		return nil, err
+	}
+	value, ok, err := uiPref(c.env.Storage, HistoryUser(ctx), key)
 	if err != nil || !ok {
 		return nil, err
 	}
@@ -489,5 +522,9 @@ func SetUIPref(ctx context.Context, key string, value json.RawMessage) error {
 	if string(value) != "null" {
 		text = new(string(value))
 	}
-	return client.SetUIPref(HistoryUser(ctx), key, text)
+	c, err := Default()
+	if err != nil {
+		return err
+	}
+	return setUIPref(c.env.Storage, HistoryUser(ctx), key, text)
 }

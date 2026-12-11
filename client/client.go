@@ -360,7 +360,7 @@ func ReleaseIfAuthChanged(provider string) (bool, error) {
 // providerLocked is true when something holds the provider's download lock (a check, a
 // download, in any process).
 var providerLocked = func(provider string) (bool, error) {
-	st, err := cache.Storage()
+	st, err := stores()
 	if err != nil {
 		return false, err
 	}
@@ -424,7 +424,7 @@ func newClient(ctx context.Context, loader libmangal.ProviderLoader) (*libmangal
 	options.MangaNameOf = template.Manga
 	options.VolumeNameOf = template.Volume
 	options.ChapterNameOf = template.Chapter
-	library, err := cache.Library()
+	library, err := libraryStore()
 	if err != nil {
 		return nil, fmt.Errorf("open data db: %w", err)
 	}

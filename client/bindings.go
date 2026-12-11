@@ -17,7 +17,6 @@ import (
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // MetadataSource is a metadata source mangas can be bound to (storage.Bindings).
@@ -179,7 +178,7 @@ func bindingsOff(ctx context.Context) bool {
 // rate limit) the next bound source by priority is used, logged. Downloads do it (see
 // WithoutBinding), so libmangal doesn't search.
 func ApplyBinding(ctx context.Context, c *libmangal.Client, manga mangadata.Manga) (bool, error) {
-	bindings, err := cache.Bindings()
+	bindings, err := bindingsStore()
 	if err != nil {
 		return false, err
 	}
@@ -316,7 +315,7 @@ func FirstBound(ctx context.Context, c *libmangal.Client, bindings []storage.Bin
 // fetched, see ApplyBinding), else libmangal's search (title bindings, the closest match of
 // each metadata provider).
 func SearchMetadata(ctx context.Context, c *libmangal.Client, manga mangadata.Manga) (metadata.Metadata, error) {
-	bindings, err := cache.Bindings()
+	bindings, err := bindingsStore()
 	if err != nil {
 		return nil, err
 	}

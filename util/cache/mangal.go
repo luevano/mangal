@@ -71,6 +71,14 @@ func LocalUser() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return LocalUserOf(st)
+}
+
+// LocalUserOf is LocalUser over the databases st.
+func LocalUserOf(st storage.Storage) (string, error) {
+	if user := config.Auth.User.Get(); user != "" {
+		return user, nil
+	}
 	admin, err := st.Users().FirstAdmin()
 	if err != nil || admin == "" {
 		return storage.DefaultUser, err

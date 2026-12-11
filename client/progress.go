@@ -8,7 +8,6 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // markDownloaded counts the highest chapter downloaded as a read on AniList
@@ -19,7 +18,7 @@ func markDownloaded(ctx context.Context, provider string, results Results, optio
 	if options.Directory == path.Temp() || ctx.Err() != nil {
 		return
 	}
-	user, err := cache.LocalUser()
+	user, err := localUser()
 	if err != nil {
 		log.Error("%s", err)
 		return
@@ -37,7 +36,7 @@ func markDownloaded(ctx context.Context, provider string, results Results, optio
 		return
 	}
 	manga := last.Chapter.Volume().Manga()
-	st, err := cache.Storage()
+	st, err := stores()
 	if err != nil {
 		log.Error("library: %s", err)
 		return

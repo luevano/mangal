@@ -1,17 +1,16 @@
-package client
+package core
 
 import (
 	"context"
 	"fmt"
 	"path/filepath"
-	"time"
 
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // BackupsDir is where the snapshots of the data database go.
@@ -28,12 +27,6 @@ type Ops struct {
 	Keep int
 }
 
-// DefaultOps are the operations of mangal's databases.
-func DefaultOps() (Ops, error) {
-	st, err := cache.Storage()
-	return Ops{Storage: st}, err
-}
-
 func (o Ops) backupsDir() string {
 	if o.BackupsDir != "" {
 		return o.BackupsDir
@@ -48,59 +41,13 @@ func (o Ops) keep() int {
 	return config.Data.Backups.Get()
 }
 
-// Lock takes the library's lock for the operation kind, waiting for it (LockLibrary),
-// then waits for the chapters being downloaded (ChapterLockPrefix) to be written: one
-// written during the operation would go where it no longer belongs. The downloads pause
-// before their next chapter while it holds the lock. With wait false, a chapter being
-// written is a *LibraryBusyError with its download as the holder.
-//
-// Lock order: the library's lock, then the chapter markers. A download never holds a
-// marker while it waits for the library (LockChapter lets it go), so neither waits on the
-// other forever, and the operation doesn't starve: new chapters wait for it.
-func (o Ops) Lock(ctx context.Context, kind string, wait bool, onWait func(LibraryBusy)) (context.Context, func(), error) {
-	if HoldingLibrary(ctx) {
+// Lock takes the library's lock for the operation kind (client.LockLibraryForChanges),
+// unless ctx holds it.
+func (o Ops) Lock(ctx context.Context, kind string, wait bool, onWait func(client.LibraryBusy)) (context.Context, func(), error) {
+	if client.HoldingLibrary(ctx) {
 		return ctx, func() {}, nil
 	}
-	store := o.Storage.Watches()
-	waited := false
-	once := func(b LibraryBusy) {
-		if !waited {
-			waited = true
-			if onWait != nil {
-				onWait(b)
-			}
-		}
-	}
-	held, unlock, err := LockLibrary(ctx, store, kind, wait, once)
-	if err != nil {
-		return ctx, nil, err
-	}
-	for {
-		writing, err := store.Holders(ChapterLockPrefix, ProviderLockStale)
-		if err != nil {
-			unlock()
-			return ctx, nil, err
-		}
-		if len(writing) == 0 {
-			return held, unlock, nil
-		}
-		if !wait {
-			unlock()
-			return ctx, nil, &LibraryBusyError{Holder: writing[0]}
-		}
-		if !waited {
-			log.Info("waiting for a chapter download (%s, pid %d on %s)", writing[0].Name, writing[0].PID, writing[0].Host)
-		}
-		once(LibraryBusy{Holder: writing[0]})
-		timer := time.NewTimer(libraryLockPoll)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			unlock()
-			return ctx, nil, ctx.Err()
-		case <-timer.C:
-		}
-	}
+	return client.LockLibraryForChanges(ctx, o.Storage.Watches(), kind, wait, onWait)
 }
 
 // Snapshot copies the data database into the backups directory before the change named
@@ -196,19 +143,14 @@ func (o Ops) Undo(ctx context.Context, u library.Undoer, plan library.UndoPlan, 
 	return res, snapshot, err
 }
 
-// Operation is OperationContext with context.Background().
-func Operation(kind, summary string, do func(library.Journal) error) (string, error) {
-	return OperationContext(context.Background(), kind, summary, do)
-}
-
-// OperationContext is Ops.Run of mangal's databases: the library's lock waited for (unless
-// ctx holds it, HoldingLibrary), the journal's origin the ctx's user. It returns the
-// snapshot.
+// OperationContext is Ops.Run of the default Core's databases (Default): the library's
+// lock waited for (unless ctx holds it, client.HoldingLibrary), the journal's origin the
+// ctx's user. It returns the snapshot. For what has no Core of its own (the watch service).
 func OperationContext(ctx context.Context, kind, summary string, do func(library.Journal) error) (string, error) {
-	o, err := DefaultOps()
+	c, err := Default()
 	if err != nil {
 		return "", err
 	}
-	info, err := o.Run(ctx, kind, summary, do)
+	info, err := c.ops.Run(ctx, kind, summary, do)
 	return info.Snapshot, err
 }

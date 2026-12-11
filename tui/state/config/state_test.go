@@ -417,7 +417,7 @@ func TestUserSetting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = client.SetUserSetting(user, mconfig.UserReadKitsu, true) })
+	t.Cleanup(func() { _ = setUserSetting(user, mconfig.UserReadKitsu, true) })
 	if i := s.itemOf("read.history.kitsu"); !strings.Contains(i.Title(), "(user)") {
 		t.Errorf("title %q", i.Title())
 	}
@@ -431,4 +431,12 @@ func TestUserSetting(t *testing.T) {
 	if v, _, _ := client.UserSettingValue("someone else", mconfig.UserReadKitsu); v != true {
 		t.Error("another user's changed")
 	}
+}
+
+func setUserSetting(user string, s mconfig.UserSetting, value any) error {
+	st, err := cache.Storage()
+	if err != nil {
+		return err
+	}
+	return core.SetUserSetting(st, user, s, value)
 }

@@ -1,7 +1,7 @@
 // Package core is mangal's app services: what the CLI and the TUI (and later the serve
 // API) do with the library, once. Every destructive change goes through Changes: a typed
 // request, its Plan (lines, warnings, a hash), and Apply, which runs it as one undoable
-// library operation (client.Ops: snapshot, journal) holding the library's lock, refusing
+// library operation (Ops: snapshot, journal) holding the library's lock, refusing
 // a plan that went stale. The packages under it (client, library, storage, health) are
 // the implementation; the UIs only adapt.
 package core
@@ -31,6 +31,11 @@ import (
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/spf13/afero"
 )
+
+func init() {
+	// what client keeps of the app works on the process' databases, core's default Env's
+	client.Use(client.App{Storage: cache.Storage, Operation: OperationContext})
+}
 
 // MetadataFunc gets the metadata of groups of ids, each by its first id with some
 // (client.MetadataByIDs and its Batch, Cached and Fresh variants).
@@ -233,7 +238,7 @@ type Services struct {
 // (LocalJobs).
 type Core struct {
 	env Env
-	ops client.Ops
+	ops Ops
 	Services
 }
 
@@ -243,7 +248,7 @@ func New(_ context.Context, env Env) (*Core, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Core{env: env, ops: client.Ops{Storage: env.Storage, BackupsDir: env.BackupsDir, Keep: env.Backups}}
+	c := &Core{env: env, ops: Ops{Storage: env.Storage, BackupsDir: env.BackupsDir, Keep: env.Backups}}
 	c.Changes = &changes{core: c}
 	c.Library = &localLibrary{core: c}
 	c.History = &localHistory{core: c}
@@ -252,9 +257,9 @@ func New(_ context.Context, env Env) (*Core, error) {
 	c.Health = &localHealth{core: c}
 	c.Logs = NewLogs(env.LogDir)
 	c.Providers = NewProviders(env.Loaders)
-	c.Config = NewConfig()
+	c.Config = localConfig{core: c}
 	c.Accounts = NewAccounts()
-	c.Users = NewUsers()
+	c.Users = localUsers{core: c}
 	c.Tracking = &localTracking{core: c}
 	c.Notifications = &localNotifications{core: c}
 	c.Watches = env.Watches

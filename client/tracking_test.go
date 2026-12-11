@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -181,10 +182,15 @@ func testStorage(t *testing.T) storage.Storage {
 // setUserT sets the user's setting, back to the default after the test.
 func setUserT(t *testing.T, user string, s config.UserSetting, value bool) {
 	t.Helper()
-	if err := SetUserSetting(user, s, value); err != nil {
+	st, err := stores()
+	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = SetUserSetting(user, s, s.Default) })
+	text := strconv.FormatBool(value)
+	if err := st.UserSettings(user).Set(s.Key, &text); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.UserSettings(user).Set(s.Key, nil) })
 }
 
 func localUserT(t *testing.T) string {

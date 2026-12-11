@@ -51,7 +51,7 @@ func init() {
 			if TrackerKey(t.Code) != history || !TrackerEnabled(user, t.Code) {
 				continue
 			}
-			st, err := cache.Storage()
+			st, err := stores()
 			if err != nil {
 				log.Warn("send %s's pending tracking to %s: %s", user, t.Name, err)
 				return
@@ -184,7 +184,7 @@ func maxScore(code metadata.IDCode) int {
 // process' login for the local user, an instance of the account's for another
 // (ForAccount). Swapped in tests.
 var trackerFor = func(ctx context.Context, user string, code metadata.IDCode) (trackerAPI, error) {
-	local, err := cache.LocalUser()
+	local, err := localUser()
 	if err != nil {
 		return nil, err
 	}
@@ -221,8 +221,8 @@ func trackerName(code metadata.IDCode) string {
 	return src.Name
 }
 
-// enabledTrackers are the trackers the user's switch is on of (TrackerEnabled).
-func enabledTrackers(user string) []metadata.IDCode {
+// EnabledTrackers are the trackers the user's switch is on of (TrackerEnabled).
+func EnabledTrackers(user string) []metadata.IDCode {
 	var on []metadata.IDCode
 	for _, t := range TrackerSources {
 		if TrackerEnabled(user, t.Code) {
@@ -238,7 +238,7 @@ func enabledTrackers(user string) []metadata.IDCode {
 // user's pending rows are sent (SyncPending). Untracked, nothing is sent. It's the trackers
 // something was sent to.
 func TrackRead(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, chapter float32) ([]string, error) {
-	return trackRead(ctx, st, user, key, chapter, enabledTrackers(user))
+	return trackRead(ctx, st, user, key, chapter, EnabledTrackers(user))
 }
 
 func trackRead(ctx context.Context, st storage.Storage, user string, key storage.TrackKey, chapter float32, sources []metadata.IDCode) ([]string, error) {
@@ -268,7 +268,7 @@ func trackerNames(rows []storage.Track) []string {
 // fails keeps the rest of its rows for the next time, a row without an id there waits for
 // one, a row the tracker refuses (refused) is dropped.
 func SyncPending(ctx context.Context, st storage.Storage, user string, codes ...metadata.IDCode) ([]storage.Track, error) {
-	enabled := enabledTrackers(user)
+	enabled := EnabledTrackers(user)
 	if len(codes) == 0 {
 		codes = enabled
 	}

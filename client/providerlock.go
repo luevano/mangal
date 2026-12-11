@@ -9,7 +9,6 @@ import (
 
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // ProviderLockPrefix starts the data db lock of each provider: provider:<id>. It's held by
@@ -35,7 +34,7 @@ const (
 var (
 	providerLockPoll  = 2 * time.Second
 	providerLockBeat  = ProviderLockStale / 5
-	providerLockStore = cache.Watches
+	providerLockStore = watchesStore
 )
 
 // ProviderBusy is a provider whose lock someone else holds, a download waits for it.

@@ -17,7 +17,6 @@ import (
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/afs"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 const (
@@ -356,7 +355,7 @@ func recordDownload(client *libmangal.Client, chapter mangadata.Chapter, options
 // recordIn records the chapter of the provider's manga, downloaded into the folder of
 // home (storage.Library.RecordFill).
 func recordIn(parent, dir string, home storage.Source, provider string, manga mangadata.MangaInfo, chapter mangadata.Chapter, format libmangal.Format, down *metadata.DownloadedChapter) error {
-	library, err := cache.Library()
+	library, err := libraryStore()
 	if err != nil {
 		return err
 	}

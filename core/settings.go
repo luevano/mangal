@@ -1,4 +1,4 @@
-package client
+package core
 
 import (
 	"context"
@@ -19,12 +19,9 @@ import (
 // per data database (docs/settings-db.md "Migration"): a library operation that
 // `mangal library undo` reverts (the next start then imports again). The notice says what
 // was copied, empty when nothing was.
-func ImportSettings(ctx context.Context) (notice string, err error) {
-	s, err := cache.Settings()
-	if err != nil {
-		return "", err
-	}
-	ops := Ops{Storage: storage.Storage{Data: s.DB}}
+func (c *Core) ImportSettings(ctx context.Context) (notice string, err error) {
+	s := cache.SettingsOf(c.env.Storage)
+	ops := c.ops
 	notice, err = importSettings(ctx, ops, s)
 	if err != nil {
 		return "", err

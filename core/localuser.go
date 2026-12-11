@@ -1,14 +1,10 @@
-package client
+package core
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"strings"
 
-	"github.com/luevano/mangal/v5/client/anilist"
-	"github.com/luevano/mangal/v5/client/kitsu"
-	"github.com/luevano/mangal/v5/client/myanimelist"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
@@ -17,16 +13,13 @@ import (
 // EnsureUsers makes sure everything recorded has a user: the user "mangal" when there's
 // none, and the history and search history of before 5.28 given to the local user. The
 // notice says what changed, empty if nothing did.
-func EnsureUsers() (string, error) {
-	st, err := cache.Storage()
-	if err != nil {
-		return "", err
-	}
+func (c *Core) EnsureUsers() (string, error) {
+	st := c.env.Storage
 	made, err := st.Users().EnsureOne()
 	if err != nil {
 		return "", err
 	}
-	user, err := cache.LocalUser()
+	user, err := cache.LocalUserOf(st)
 	if err != nil {
 		return "", err
 	}
@@ -61,27 +54,5 @@ func seedTracking(st storage.Storage) (int, error) {
 	if config.Incognito {
 		return 0, nil
 	}
-	return st.SeedTracking(enabledTrackers)
-}
-
-// UseLocalUser makes the user mangal on this machine (auth.user): their history, search
-// history and tracker accounts from now on, this process' tracker logins included.
-func UseLocalUser(ctx context.Context, name string) error {
-	st, err := cache.Storage()
-	if err != nil {
-		return err
-	}
-	u, err := st.Users().Get(name)
-	if err != nil {
-		return err
-	}
-	// a file key: made like "mangal config set" makes it
-	if err := config.CreateFile(); err != nil {
-		return err
-	}
-	if err := config.Auth.User.Write(u.Name); err != nil {
-		return err
-	}
-	// the next login is the new user's saved account
-	return errors.Join(anilist.ResetLoginContext(ctx), kitsu.ResetLoginContext(ctx), myanimelist.ResetLoginContext(ctx))
+	return st.SeedTracking(client.EnabledTrackers)
 }

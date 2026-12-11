@@ -196,7 +196,7 @@ password needed, whoever runs mangal here owns its files anyway.`,
 			successf(cmd, "mangal on the server's machine is %q now", args[0])
 			return nil
 		}
-		if err := client.UseLocalUser(ctxOf(cmd), args[0]); err != nil {
+		if err := core.NewUsers().UseLocal(ctxOf(cmd), args[0]); err != nil {
 			return err
 		}
 		successf(cmd, "mangal on this machine is %q now", args[0])

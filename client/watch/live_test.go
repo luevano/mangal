@@ -109,4 +109,3 @@ func TestLiveEventMessages(t *testing.T) {
 		t.Errorf("recent %+v", recent)
 	}
 }
-

@@ -13,7 +13,9 @@ import (
 	"unicode"
 
 	"github.com/alexedwards/argon2id"
-	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/anilist"
+	"github.com/luevano/mangal/v5/client/kitsu"
+	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
@@ -298,17 +300,22 @@ func NewUsersOf(users storage.Users) Users { return localUsers{users: &users} }
 
 type localUsers struct {
 	users *storage.Users
+	// core is whose databases, Default when nil
+	core *Core
 }
 
 func (l localUsers) store() (storage.Users, error) {
 	if l.users != nil {
 		return *l.users, nil
 	}
-	st, err := cache.Storage()
-	if err != nil {
-		return storage.Users{}, err
+	c := l.core
+	if c == nil {
+		var err error
+		if c, err = Default(); err != nil {
+			return storage.Users{}, err
+		}
 	}
-	return st.Users(), nil
+	return c.env.Storage.Users(), nil
 }
 
 func userOf(u storage.User) User {
@@ -347,8 +354,26 @@ func (l localUsers) List(context.Context) ([]User, error) {
 	return users, nil
 }
 
+// UseLocal makes the user mangal on this machine (auth.user): their history, search
+// history and tracker accounts from now on, this process' tracker logins included.
 func (l localUsers) UseLocal(ctx context.Context, name string) error {
-	return client.UseLocalUser(ctx, name)
+	users, err := l.store()
+	if err != nil {
+		return err
+	}
+	u, err := users.Get(name)
+	if err != nil {
+		return err
+	}
+	// a file key: made like "mangal config set" makes it
+	if err := config.CreateFile(); err != nil {
+		return err
+	}
+	if err := config.Auth.User.Write(u.Name); err != nil {
+		return err
+	}
+	// the next login is the new user's saved account
+	return errors.Join(anilist.ResetLoginContext(ctx), kitsu.ResetLoginContext(ctx), myanimelist.ResetLoginContext(ctx))
 }
 
 func (l localUsers) Add(ctx context.Context, name, password string, perms []string) (User, error) {

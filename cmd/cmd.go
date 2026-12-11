@@ -14,6 +14,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/meta"
 	"github.com/luevano/mangal/v5/path"
@@ -306,21 +307,25 @@ func setup(cmd *cobra.Command, _ []string) error {
 }
 
 // openStorage opens the databases and copies mangal.toml's moved keys into the data
-// database the first time (client.ImportSettings): imported says so, it's in the notices
+// database the first time (core's ImportSettings): imported says so, it's in the notices
 // with the one about the moved keys left in the file.
 func openStorage(cmd *cobra.Command) (imported string, err error) {
 	if err := cache.Open(); err != nil {
 		return "", fmt.Errorf("open storage: %w", err)
 	}
-	imported, err = client.ImportSettings(cmd.Context())
+	c, err := core.Default()
 	if err != nil {
 		return "", err
 	}
-	users, err := client.EnsureUsers()
+	imported, err = c.ImportSettings(cmd.Context())
 	if err != nil {
 		return "", err
 	}
-	for _, n := range []string{imported, client.MovedNotice(), strings.TrimSpace(users)} {
+	users, err := c.EnsureUsers()
+	if err != nil {
+		return "", err
+	}
+	for _, n := range []string{imported, core.MovedNotice(), strings.TrimSpace(users)} {
 		if n != "" {
 			cache.AddNotice(n)
 		}

@@ -12,12 +12,11 @@ import (
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/afs"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // LibraryFiles is the library over the download directory, with the configured modes.
 func LibraryFiles() (library.Files, error) {
-	lib, err := cache.Library()
+	lib, err := libraryStore()
 	if err != nil {
 		return library.Files{}, err
 	}

@@ -6,7 +6,6 @@ import (
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // DisplayTimezone is the IANA zone the user's times are shown in: their
@@ -47,7 +46,7 @@ func ResetDisplayZone() { displayZone.Store(nil) }
 func DisplayTime(t time.Time) time.Time {
 	loc := displayZone.Load()
 	if loc == nil {
-		user, _ := cache.LocalUser()
+		user, _ := localUser()
 		UseDisplayZone(DisplayTimezone(user))
 		loc = displayZone.Load()
 	}

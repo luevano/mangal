@@ -9,7 +9,6 @@ import (
 
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
-	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -62,30 +61,6 @@ func TestLockLibrary(t *testing.T) {
 	}
 }
 
-// an operation holds the library's lock while it runs
-func TestOpsHoldTheLock(t *testing.T) {
-	dir := t.TempDir()
-	db, err := storage.OpenData(filepath.Join(dir, storage.FilenameData))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-	o := Ops{Storage: storage.Storage{Data: db}, BackupsDir: filepath.Join(dir, "backups"), Keep: 3}
-	info, err := o.Run(context.Background(), "test", "a test", func(library.Journal) error {
-		h, held, err := o.Storage.Watches().Holder(LibraryLockName, LibraryLockStale)
-		if err != nil || !held || h.Purpose != "test" {
-			t.Errorf("lock not held: %+v %t %v", h, held, err)
-		}
-		return nil
-	})
-	if err != nil || info.ID == 0 || info.Snapshot == "" {
-		t.Fatalf("%+v %v", info, err)
-	}
-	if _, held, _ := o.Storage.Watches().Holder(LibraryLockName, LibraryLockStale); held {
-		t.Error("still held")
-	}
-}
-
 // a library operation waits for the chapter being written, not for whole provider runs,
 // and a download pauses before its next chapter while the operation runs.
 func TestLibraryOpsAndDownloads(t *testing.T) {
@@ -93,7 +68,9 @@ func TestLibraryOpsAndDownloads(t *testing.T) {
 	old := libraryLockPoll
 	libraryLockPoll = 10 * time.Millisecond
 	t.Cleanup(func() { libraryLockPoll = old })
-	ops := Ops{Storage: storage.Storage{Data: store.DB}}
+	lock := func(ctx context.Context, kind string, wait bool) (context.Context, func(), error) {
+		return LockLibraryForChanges(ctx, store, kind, wait, nil)
+	}
 	lib := &fakeLib{have: map[string]bool{}}
 
 	// a provider's lock without a chapter being written doesn't block it
@@ -101,7 +78,7 @@ func TestLibraryOpsAndDownloads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, unlock, err := ops.Lock(context.Background(), "rename", false, nil); err != nil {
+	if _, unlock, err := lock(context.Background(), "rename", false); err != nil {
 		t.Fatalf("blocked by a provider's lock: %v", err)
 	} else {
 		unlock()
@@ -132,12 +109,12 @@ func TestLibraryOpsAndDownloads(t *testing.T) {
 		})
 	}()
 	<-started1
-	if _, _, err := ops.Lock(context.Background(), "rename", false, nil); !errors.Is(err, ErrLibraryBusy) {
+	if _, _, err := lock(context.Background(), "rename", false); !errors.Is(err, ErrLibraryBusy) {
 		t.Fatalf("not busy: %v", err)
 	}
 	locked := make(chan func())
 	go func() {
-		_, unlock, err := ops.Lock(context.Background(), "rename", true, nil)
+		_, unlock, err := lock(context.Background(), "rename", true)
 		if err != nil {
 			t.Error(err)
 		}

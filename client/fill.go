@@ -14,7 +14,6 @@ import (
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/util/cache"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/afero"
 )
@@ -94,7 +93,7 @@ func DownloadFill(ctx context.Context, client *libmangal.Client, fill Fill, chap
 func (f Fill) download(ctx context.Context, client *libmangal.Client, chapter mangadata.Chapter, options libmangal.DownloadOptions) (*metadata.DownloadedChapter, error) {
 	manga := chapter.Volume().Manga()
 	if !bindingsOff(ctx) {
-		bindings, err := cache.Bindings()
+		bindings, err := bindingsStore()
 		if err != nil {
 			return nil, err
 		}
@@ -145,7 +144,7 @@ func (f Fill) ensureDirInfo(ctx context.Context, fsys afero.Fs, parent, dir stri
 	if _, err := fsys.Stat(filepath.Join(folder, libmangal.FilenameMangaDirInfo)); !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	library, err := cache.Library()
+	library, err := libraryStore()
 	if err != nil {
 		return err
 	}
