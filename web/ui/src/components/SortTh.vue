@@ -44,7 +44,7 @@ function lineTo(e: PointerEvent) {
     :aria-sort="c?.sort ? (dir ?? 'none') : undefined"
     class="text-nowrap"
     :class="{ 'col-sized': columns }"
-    :style="width ? { width: `${width}px`, maxWidth: `${width}px` } : undefined"
+    :style="width ? { width: `${width}px`, minWidth: `${width}px`, maxWidth: `${width}px` } : undefined"
   >
     <button v-if="c?.sort" type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none align-baseline" :data-test="`sort-${col}`" @click="t.toggleSort(col)">
       <slot />

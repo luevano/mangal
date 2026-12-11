@@ -430,9 +430,12 @@ th.col-sized {
   border-right: 1px solid var(--bs-border-color);
   pointer-events: none;
 }
-/* as wide as its content (a header's name and icons, a badge) */
-.col-fit {
+/* as wide as its content (a header's name and icons, a badge); the width on the header
+   only: a dragged width (its inline style) wins there, a cell's percentage would win over it */
+th.col-fit {
   width: 1%;
+}
+.col-fit {
   white-space: nowrap;
 }
 .btn-outline-accent {
