@@ -8,10 +8,10 @@ import (
 	"github.com/luevano/mangal/v5/core"
 )
 
-// every feature's TUI key is a Key* binding's
+// every feature's TUI key is a Key* or a global binding's
 func TestFeatureKeys(t *testing.T) {
 	old, newer := Keys()
-	all := append(old, newer...)
+	all := append(append(old, newer...), GlobalKeys()...)
 	for _, f := range core.Features {
 		if f.TUIKey == "" {
 			continue

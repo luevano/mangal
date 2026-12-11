@@ -76,7 +76,7 @@ var Features = []Feature{
 		TUI: "u (providers)", TUIKey: "u"},
 	{Name: "mirrors", Web: []string{"providers"}, API: []string{"setProviderMirror"}, Script: "api", CLI: []string{"providers ls", "config set"}, TUI: "alt+m (providers)", TUIKey: "alt+m"},
 	{Name: "disable providers", Web: []string{"providers", "config"}, API: []string{"setProviderDisabled"}, Script: "api", CLI: []string{"providers disable", "providers enable", "providers ls", "config set"},
-		NotApplicable: map[Mode]string{ModeTUI: "not yet: only the config screen's providers.disabled (MANGA-118)"}},
+		TUI: ", (anywhere: the config screen's providers.disabled)"},
 	{Name: "search and browse", Web: []string{"search", "provider-manga"}, API: []string{"searchProvider", "getProviderManga", "refreshProviderManga", "listProviderChapters", "proxyImage"}, CLI: []string{"inline json"}, TUI: "s (mangas)", TUIKey: "s", Script: "client.search_mangas"},
 	{Name: "multi-provider search", Web: []string{"multi-search", "provider-manga"}, API: []string{"searchProvider"}, Script: "api", CLI: []string{"search", "library fill"}, TUI: "space, enter (providers); alt+g (chapters)", TUIKey: "space"},
 	{Name: "download", Web: []string{"provider-manga", "downloads"}, API: []string{"startDownload", "listJobs", "getJob", "cancelJob", "retryJob", "removeJob", "cancelAllJobs", "clearJobQueue"}, CLI: []string{"inline download"}, TUI: "d (chapters)", TUIKey: "d", Script: "client.download_chapter"},
@@ -143,12 +143,12 @@ var Features = []Feature{
 	{Name: "web ui preferences", API: []string{"getMyUIPref", "setMyUIPref"}, Web: []string{"library"}, Script: "api",
 		NotApplicable: map[Mode]string{ModeCLI: "the web UI's own (a table's columns)", ModeTUI: "the web UI's own (a table's columns)"}},
 	{Name: "paths", CLI: []string{"path"}, NotApplicable: map[Mode]string{ModeWeb: cliEnough, ModeAPI: cliEnough, ModeTUI: cliEnough, ModeScript: cliEnough}},
-	{Name: "formats", API: []string{"listFormats"}, Script: "api", CLI: []string{"formats"}, NotApplicable: map[Mode]string{ModeWeb: "downloads use download.format (the config)", ModeTUI: "the chapters' f popup lists them"}},
+	{Name: "formats", API: []string{"listFormats"}, Script: "api", CLI: []string{"formats"}, TUI: "f (chapters)", TUIKey: "f", NotApplicable: map[Mode]string{ModeWeb: "downloads use download.format (the config)"}},
 	{Name: "logins", Web: []string{"login", "users"}, API: []string{"login", "loginDevice", "logout", "getMe", "listUsers", "addUser", "updateUser", "removeUser", "endUserLogins", "listTokens", "addToken", "updateToken", "removeToken", "removeMyToken", "listPermissions"}, Script: "api",
 		TUI: "K (home): users and API tokens after the accounts", TUIKey: "K",
 		CLI: []string{"user add", "user passwd", "user perms", "user logout", "user rm", "user ls", "token add", "token ls", "token rm"}},
 	{Name: "remote server", CLI: []string{"connection ls", "connection add", "connection rm", "connection rename", "connection use", "connection login", "connection logout", "connection status"},
-		NotApplicable: map[Mode]string{ModeTUI: "ctrl+o adds, logs in, renames and removes them", ModeWeb: "the web UI is the server's", ModeAPI: "the client side of the API", ModeScript: cliEnough}},
+		TUI: "ctrl+o (anywhere)", TUIKey: "ctrl+o", NotApplicable: map[Mode]string{ModeWeb: "the web UI is the server's", ModeAPI: "the client side of the API", ModeScript: cliEnough}},
 }
 
 // ModeCommands are the commands of no feature: the modes themselves and cobra's own.
