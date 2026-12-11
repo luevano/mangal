@@ -18,7 +18,8 @@ export function useSelection<T>(rows: Ref<T[]>, key: (row: T) => string | number
     selected.value = s
   }
   function toggleAll() {
-    selected.value = allSelected.value ? new Set() : new Set(pickable.value.map(key))
+    // as Gmail's: any selection clears, none selects every row
+    selected.value = selected.value.size ? new Set() : new Set(pickable.value.map(key))
   }
   const set = (list: T[]) => (selected.value = new Set(list.map(key)))
   const clear = () => (selected.value = new Set())

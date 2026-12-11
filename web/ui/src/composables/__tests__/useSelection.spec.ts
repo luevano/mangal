@@ -9,6 +9,9 @@ describe('useSelection', () => {
     s.toggle(rows.value[0]!)
     expect(s.has(rows.value[0]!)).toBe(true)
     expect(s.some.value).toBe(true)
+    // as Gmail's: a partial selection clears, then selects every row
+    s.toggleAll()
+    expect(s.selected.value.size).toBe(0)
     s.toggleAll()
     expect([...s.selected.value]).toEqual([1, 2])
     expect(s.allSelected.value).toBe(true)
