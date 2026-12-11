@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/luevano/mangal/v5/web/apiconv"
 	"net/http"
@@ -38,6 +39,9 @@ func (c *Client) Loaders(ctx context.Context) ([]libmangal.ProviderLoader, error
 	return loaders, nil
 }
 
+// ErrNoProvider is a provider the server hasn't (Loader): this machine's isn't what's asked.
+var ErrNoProvider = errors.New("install it there")
+
 // Loader is the server's provider with the id (an old id too): one it hasn't is an error naming
 // it, this machine's isn't what it means.
 func (c *Client) Loader(ctx context.Context, id string) (libmangal.ProviderLoader, error) {
@@ -47,7 +51,7 @@ func (c *Client) Loader(ctx context.Context, id string) (libmangal.ProviderLoade
 	}
 	loader, _, ok := libmangal.FindLoader(loaders, id)
 	if !ok {
-		return nil, &core.NotFoundError{What: fmt.Sprintf("no provider %q on %s: install it there", id, Name(c.URL))}
+		return nil, fmt.Errorf("%w: %w", &core.NotFoundError{What: fmt.Sprintf("no provider %q on %s", id, Name(c.URL))}, ErrNoProvider)
 	}
 	return loader, nil
 }

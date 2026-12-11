@@ -2,6 +2,7 @@ package inline
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -112,7 +113,7 @@ func TestServerJSON(t *testing.T) {
 func TestServerProviderMissing(t *testing.T) {
 	rc, _ := fakeServer(t, map[string]string{"GET /providers": providersJSON})
 	err := RunJSON(t.Context(), Args{Server: rc, Provider: "gone", Query: "x", MangaSelector: "all", ChapterSelector: "all"})
-	if err == nil || !strings.Contains(err.Error(), `"gone"`) || !strings.Contains(err.Error(), "--local") {
+	if !errors.Is(err, remote.ErrNoProvider) || !errors.Is(err, core.ErrNotFound) || !strings.Contains(err.Error(), `"gone"`) {
 		t.Errorf("%v", err)
 	}
 }

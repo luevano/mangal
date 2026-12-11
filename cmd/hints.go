@@ -19,6 +19,8 @@ func errorHint(err error) string {
 		return "add the connection (mangal connection add), then log in (mangal connection login)"
 	case errors.As(err, &connErr):
 		return "--local works on this machine"
+	case errors.Is(err, remote.ErrNoProvider):
+		return "--local uses this machine's providers"
 	case errors.Is(err, client.ErrNoMetadata):
 		return "bind the manga (mangal bind), or set " + config.Download.Metadata.Strict.Key + " = false"
 	}
