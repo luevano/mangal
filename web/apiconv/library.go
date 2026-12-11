@@ -1,11 +1,12 @@
 package apiconv
 
 import (
+	"path/filepath"
+	"strings"
+
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiv1"
-	"path/filepath"
-	"strings"
 )
 
 // LibraryManga is the library manga as the API answers it: its folder relative to root

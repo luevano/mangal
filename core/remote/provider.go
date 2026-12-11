@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/luevano/mangal/v5/web/apiconv"
 	"net/http"
 	"path"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 

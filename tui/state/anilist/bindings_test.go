@@ -1,11 +1,11 @@
 package anilist
 
 import (
-	"github.com/luevano/mangal/v5/tui/base"
 	"testing"
 
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/tui/base"
 )
 
 func TestSourceItem(t *testing.T) {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/luevano/mangal/v5/tui/util"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/confirm"
 	tuilibrary "github.com/luevano/mangal/v5/tui/state/library"
+	"github.com/luevano/mangal/v5/tui/util"
 )
 
 // libMsg is a confirmed change to the library, run with Load by the State (as runMsg).

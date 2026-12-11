@@ -4,12 +4,12 @@ package mangaupdates
 
 import (
 	"fmt"
-	"github.com/luevano/mangal/v5/config"
 	"sync"
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/metadata/mangaupdates"
 	"github.com/luevano/mangal/v5/client/internal/logins"
+	"github.com/luevano/mangal/v5/config"
 	mlog "github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/provider/loader"
 )

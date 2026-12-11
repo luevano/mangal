@@ -2,7 +2,6 @@ package watches
 
 import (
 	"fmt"
-	"github.com/luevano/mangal/v5/tui/util"
 	"strings"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
+	"github.com/luevano/mangal/v5/tui/util"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 

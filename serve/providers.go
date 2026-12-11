@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/luevano/mangal/v5/web/apiconv"
 	"io"
 	"net/http"
 	"slices"
@@ -20,6 +19,7 @@ import (
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/provider/install"
 	"github.com/luevano/mangal/v5/util/cache"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 

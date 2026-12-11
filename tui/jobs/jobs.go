@@ -6,7 +6,6 @@ package jobs
 import (
 	"context"
 	"fmt"
-	"github.com/luevano/mangal/v5/tui/util"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +21,7 @@ import (
 	"github.com/luevano/mangal/v5/notify"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/tui/base"
+	"github.com/luevano/mangal/v5/tui/util"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
