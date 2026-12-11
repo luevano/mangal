@@ -23,7 +23,8 @@ func stubOpen(t *testing.T) *[]string {
 
 // read opens the chapter picked (continue: the one after the last read) and marks it read
 func TestRead(t *testing.T) {
-	lib, err := cache.Library()
+	libSt, err := cache.Storage()
+	lib := libSt.Library()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +49,12 @@ func TestRead(t *testing.T) {
 	if _, err := run(t, readCmd, id, "7"); err == nil || !strings.Contains(err.Error(), "downloaded") {
 		t.Errorf("not downloaded: %v", err)
 	}
-	history, err := cache.History()
+	historySt, err := cache.Storage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	historyUser, err := cache.LocalUserOf(historySt)
+	history := historySt.History().Of(historyUser)
 	if err != nil {
 		t.Fatal(err)
 	}

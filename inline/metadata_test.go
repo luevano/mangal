@@ -215,7 +215,8 @@ func TestJSONMetadataBinding(t *testing.T) {
 		5: &kitsuMeta{Metadata: &mangadata.Metadata{EnglishTitle: "Frieren Kitsu"}, id: 5},
 	}}
 	useClient(t, fakeLoader{}, ani, kitsu)
-	bindings, err := cache.Bindings()
+	bindingsSt, err := cache.Storage()
+	bindings := bindingsSt.Bindings()
 	if err != nil {
 		t.Fatal(err)
 	}

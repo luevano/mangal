@@ -27,7 +27,7 @@ func UserSetting(user string, s config.UserSetting) bool {
 // UserSettingValue is the user's value of the setting (its default's type), set false when
 // it's the default.
 func UserSettingValue(user string, s config.UserSetting) (value any, set bool, err error) {
-	st, err := stores()
+	st, err := Stores()
 	if err != nil {
 		return s.Default, false, err
 	}

@@ -17,7 +17,12 @@ import (
 
 // history clear is an operation: the undo brings the reads back
 func TestHistoryClearUndo(t *testing.T) {
-	history, err := cache.History()
+	historySt, err := cache.Storage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	historyUser, err := cache.LocalUserOf(historySt)
+	history := historySt.History().Of(historyUser)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +57,8 @@ func TestHistoryClearUndo(t *testing.T) {
 }
 
 func TestHistoryMark(t *testing.T) {
-	lib, err := cache.Library()
+	libSt, err := cache.Storage()
+	lib := libSt.Library()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +77,12 @@ func TestHistoryMark(t *testing.T) {
 		historyMarkArgs.Chapters, historyMarkArgs.Unread = chapters, unread
 		return runCmd(t, historyMarkCmd, func() error { return historyMarkCmd.RunE(historyMarkCmd, args) })
 	}
-	history, err := cache.History()
+	historySt, err := cache.Storage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	historyUser, err := cache.LocalUserOf(historySt)
+	history := historySt.History().Of(historyUser)
 	if err != nil {
 		t.Fatal(err)
 	}

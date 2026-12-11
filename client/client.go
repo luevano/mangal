@@ -50,7 +50,7 @@ var (
 	// create and authFingerprint are swapped in tests
 	create          = newClient
 	authFingerprint = func() (string, error) {
-		st, err := stores()
+		st, err := Stores()
 		if err != nil {
 			return "", err
 		}
@@ -276,7 +276,7 @@ func loaderByID(id string, filters ...providerloader.FilterOption) (libmangal.Pr
 		info := loader.Info()
 		warnings = append(warnings, fmt.Sprintf("provider %q is now %q (%s), use that id instead", id, info.ID, info.Name))
 	}
-	if st, err := stores(); err == nil {
+	if st, err := Stores(); err == nil {
 		if notice, _, err := cache.OldIDsNoticeOf(st, loaders); err == nil && notice != "" {
 			warnings = append(warnings, notice)
 		}
@@ -368,7 +368,7 @@ func ReleaseIfAuthChanged(provider string) (bool, error) {
 // providerLocked is true when something holds the provider's download lock (a check, a
 // download, in any process).
 var providerLocked = func(provider string) (bool, error) {
-	st, err := stores()
+	st, err := Stores()
 	if err != nil {
 		return false, err
 	}

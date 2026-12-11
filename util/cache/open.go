@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/luevano/libmangal"
 
@@ -100,38 +99,10 @@ func SettingsOf(st storage.Storage) storage.Settings {
 	return st.Settings(keyring)
 }
 
-// Library is the library index.
-func Library() (storage.Library, error) {
-	s, err := Storage()
-	return s.Library(), err
-}
-
-// History is the local user's read history (LocalUser).
-func History() (storage.History, error) {
-	s, err := Storage()
-	if err != nil {
-		return storage.History{}, err
-	}
-	user, err := LocalUserOf(s)
-	return s.History().Of(user), err
-}
-
 // Watches are the watched mangas and their checks.
 func Watches() (storage.Watches, error) {
 	s, err := Storage()
 	return s.Watches(), err
-}
-
-// Bindings are the metadata bindings of the provider mangas.
-func Bindings() (storage.Bindings, error) {
-	s, err := Storage()
-	return s.Bindings(), err
-}
-
-// AccountsStore is the cached provider accounts, by provider id.
-func AccountsStore(ttl time.Duration) (storage.KV, error) {
-	s, err := Storage()
-	return s.AccountsStore(ttl), err
 }
 
 // OldIDsNotice tells about data still under old provider ids, short for a one line

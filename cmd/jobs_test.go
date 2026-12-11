@@ -34,7 +34,8 @@ func TestJobsCmd(t *testing.T) {
 	t.Cleanup(func() { _ = config.Download.Path.Set(old) })
 	// the library is the package's: the folder scanned goes again
 	t.Cleanup(func() {
-		lib, err := cache.Library()
+		libSt, err := cache.Storage()
+		lib := libSt.Library()
 		if err != nil {
 			t.Fatal(err)
 		}

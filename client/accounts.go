@@ -32,6 +32,6 @@ func CachedAccount(provider string) (_ libmangal.Account, checked time.Time, ok 
 }
 
 func accountsStore() (storage.KV, error) {
-	st, err := stores()
+	st, err := Stores()
 	return st.AccountsStore(AccountsTTL), err
 }

@@ -40,10 +40,8 @@ func Stores() (storage.Storage, error) {
 	return a.Storage()
 }
 
-func stores() (storage.Storage, error) { return Stores() }
-
 // auth is the saved logins and secrets of the databases Use gave.
-func auth() cache.Auth { return cache.AuthFrom(stores()) }
+func auth() cache.Auth { return cache.AuthFrom(Stores()) }
 
 // Operation runs do as the app's library operation (Use), returns the snapshot.
 func Operation(ctx context.Context, kind, summary string, do func(library.Journal) error) (string, error) {
@@ -56,7 +54,7 @@ func Operation(ctx context.Context, kind, summary string, do func(library.Journa
 
 // localUser is the user mangal on this machine is (cache.LocalUserOf).
 func localUser() (string, error) {
-	st, err := stores()
+	st, err := Stores()
 	if err != nil {
 		return "", err
 	}
@@ -64,16 +62,16 @@ func localUser() (string, error) {
 }
 
 func libraryStore() (storage.Library, error) {
-	st, err := stores()
+	st, err := Stores()
 	return st.Library(), err
 }
 
 func bindingsStore() (storage.Bindings, error) {
-	st, err := stores()
+	st, err := Stores()
 	return st.Bindings(), err
 }
 
 func watchesStore() (storage.Watches, error) {
-	st, err := stores()
+	st, err := Stores()
 	return st.Watches(), err
 }

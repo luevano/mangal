@@ -51,7 +51,7 @@ func init() {
 			if TrackerKey(t.Code) != history || !TrackerEnabled(user, t.Code) {
 				continue
 			}
-			st, err := stores()
+			st, err := Stores()
 			if err != nil {
 				log.Warn("send %s's pending tracking to %s: %s", user, t.Name, err)
 				return

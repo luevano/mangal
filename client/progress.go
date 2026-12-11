@@ -36,7 +36,7 @@ func markDownloaded(ctx context.Context, provider string, results Results, optio
 		return
 	}
 	manga := last.Chapter.Volume().Manga()
-	st, err := stores()
+	st, err := Stores()
 	if err != nil {
 		log.Error("library: %s", err)
 		return

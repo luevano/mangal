@@ -54,7 +54,8 @@ func TestLibraryScanMergeTrash(t *testing.T) {
 	if err != nil || !strings.Contains(out, "added 3") {
 		t.Fatalf("scan: %v\n%s", err, out)
 	}
-	lib, err := cache.Library()
+	libSt, err := cache.Storage()
+	lib := libSt.Library()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +142,8 @@ func TestLibraryRm(t *testing.T) {
 	if _, err := runCmd(t, libraryScanCmd, func() error { return libraryScanCmd.RunE(libraryScanCmd, nil) }); err != nil {
 		t.Fatal(err)
 	}
-	lib, err := cache.Library()
+	libSt, err := cache.Storage()
+	lib := libSt.Library()
 	if err != nil {
 		t.Fatal(err)
 	}

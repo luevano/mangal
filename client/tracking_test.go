@@ -182,7 +182,7 @@ func testStorage(t *testing.T) storage.Storage {
 // setUserT sets the user's setting, back to the default after the test.
 func setUserT(t *testing.T, user string, s config.UserSetting, value bool) {
 	t.Helper()
-	st, err := stores()
+	st, err := Stores()
 	if err != nil {
 		t.Fatal(err)
 	}

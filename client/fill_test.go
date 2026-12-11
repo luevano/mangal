@@ -123,7 +123,8 @@ func TestDownloadFill(t *testing.T) {
 	if err != nil || dirInfo.Provider != "mango-mangadex" || dirInfo.Manga.ID != "md" {
 		t.Errorf(".libmangal.json %+v %v", dirInfo, err)
 	}
-	library, err := cache.Library()
+	librarySt, err := cache.Storage()
+	library := librarySt.Library()
 	if err != nil {
 		t.Fatal(err)
 	}

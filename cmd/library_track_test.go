@@ -11,7 +11,8 @@ import (
 )
 
 func TestLibraryTrack(t *testing.T) {
-	lib, err := cache.Library()
+	libSt, err := cache.Storage()
+	lib := libSt.Library()
 	if err != nil {
 		t.Fatal(err)
 	}
