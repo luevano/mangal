@@ -157,15 +157,7 @@ func logOp(e opEvent) {
 }
 
 // Event is an event of /api/v1/events.
-type Event struct {
-	Seq     uint64    `json:"seq"`
-	Time    time.Time `json:"time"`
-	Topic   string    `json:"topic"`
-	Kind    string    `json:"kind"`
-	Message string    `json:"message,omitempty"`
-	// Data is the topic's object: a watch.LiveEvent, a Job, an apiv1.Op, a LogEntry.
-	Data any `json:"data,omitempty"`
-}
+type Event = core.Event[any]
 
 const (
 	// keepEvents is how many events are kept for new subscribers (Last-Event-ID).

@@ -13,17 +13,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
 // Event is an event of the server's /api/v1/events.
-type Event struct {
-	Seq     uint64          `json:"seq"`
-	Topic   string          `json:"topic"`
-	Kind    string          `json:"kind"`
-	Message string          `json:"message"`
-	Data    json.RawMessage `json:"data"`
-}
+type Event = core.Event[json.RawMessage]
 
 // reconnectAfter is the pause before a dropped event stream is opened again.
 var reconnectAfter = 2 * time.Second
