@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -286,6 +287,8 @@ changes only your user's (auth.user, or your login on a server).`,
 			return fmt.Errorf("%w: mangal connection use", err)
 		case err != nil && key == config.Connections.Key:
 			return fmt.Errorf("%w: mangal connection add, rename and rm", err)
+		case errors.Is(err, config.ErrNoFile):
+			return fmt.Errorf("%w (mangal config write)", err)
 		case err != nil:
 			return err
 		}

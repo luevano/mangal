@@ -84,7 +84,7 @@ func Lookup(value string) (config.Conn, error) {
 	if n := slices.IndexFunc(conns, func(c config.Conn) bool { return strings.EqualFold(c.Name, value) }); n >= 0 {
 		return conns[n], nil
 	}
-	return config.Conn{}, fmt.Errorf("no connection %q: mangal connection ls shows them, mangal connection add <address> adds one", value)
+	return config.Conn{}, fmt.Errorf("no connection %q: add it first", value)
 }
 
 // IsAdded is true when the server at url (normalized) is a connection.
@@ -101,7 +101,7 @@ func Added(value string) (config.Conn, error) {
 	case c.Address == "":
 		return config.Conn{}, errors.New("that's this machine: a connection's name or address is needed")
 	case !IsAdded(c.Address):
-		return config.Conn{}, fmt.Errorf("%s isn't added: add it first: mangal connection add %s", c.Address, c.Address)
+		return config.Conn{}, fmt.Errorf("%s isn't added: add it first", c.Address)
 	}
 	return c, nil
 }
@@ -173,7 +173,7 @@ func Used(c config.Conn, user string) (l SavedLogin, ok bool, err error) {
 		return logins[n], true, nil
 	}
 	if user != "" {
-		return SavedLogin{}, false, fmt.Errorf("%s has no login %s: mangal connection login %s --user %s", c.Label(), user, c.Label(), user)
+		return SavedLogin{}, false, fmt.Errorf("%s has no login %s: log in as them first", c.Label(), user)
 	}
 	if len(logins) == 1 {
 		return logins[0], true, nil
@@ -239,7 +239,7 @@ func Connect(ctx context.Context, t Target) (*Client, error) {
 	if _, err := c.Status(handshake); err != nil {
 		if errors.Is(err, ErrUnauthorized) {
 			if !added {
-				return nil, fmt.Errorf("%s: %w (mangal connection add %s, then mangal connection login %s)", c.Name(), err, conn.Address, conn.Address)
+				return nil, fmt.Errorf("%s: %w (add the connection, then log in)", c.Name(), err)
 			}
 			return nil, fmt.Errorf("%s: %w (mangal connection login %s)", c.Name(), err, ShellArg(c.Name()))
 		}
@@ -331,7 +331,7 @@ func Add(ctx context.Context, address, name string, cr *Credentials, warn func(s
 		return config.Conn{}, SavedLogin{}, err
 	}
 	if n := slices.IndexFunc(connections(), func(c config.Conn) bool { return c.Address == url }); n >= 0 {
-		return config.Conn{}, SavedLogin{}, fmt.Errorf("%s is added already (%s): mangal connection login %s logs in to it", url, connections()[n].Label(), ShellArg(connections()[n].Label()))
+		return config.Conn{}, SavedLogin{}, fmt.Errorf("%s is added already (%s): log in to it", url, connections()[n].Label())
 	}
 	if name != "" {
 		if err := checkName(url, name); err != nil {
@@ -548,7 +548,7 @@ func Logout(ctx context.Context, value, user string, warn func(string)) (notice 
 		return "", err
 	}
 	if !ok {
-		return "", fmt.Errorf("%s: no login to drop (mangal connection logout %s --user <user>)", conn.Label(), ShellArg(conn.Label()))
+		return "", fmt.Errorf("%s: no login to drop, name the user", conn.Label())
 	}
 	notice = logout(ctx, conn, l, warn)
 	saved, err := cache.RemoteLogins(conn.Address)
@@ -578,7 +578,7 @@ func logout(ctx context.Context, conn config.Conn, l SavedLogin, warn func(strin
 	case removed:
 		return "logged out " + label + ": its device token was removed there and forgotten here"
 	}
-	return "forgot " + label + "; the token stays valid on the server (mangal token rm there)"
+	return "forgot " + label + "; the token stays valid on the server (remove it there)"
 }
 
 // Remove logs every login of the connection out (best effort) and forgets it, refused
@@ -589,7 +589,7 @@ func Remove(ctx context.Context, value string, warn func(string)) (notices []str
 		return nil, err
 	}
 	if inUse(conn) {
-		return nil, fmt.Errorf("%s is in use: mangal connection use another first", conn.Label())
+		return nil, fmt.Errorf("%s is in use: use another first", conn.Label())
 	}
 	logins, err := Logins(conn.Address)
 	if err != nil {
@@ -632,7 +632,7 @@ func CheckPasswordAddress(url string) error {
 		return err
 	}
 	if u.Scheme == "http" && !loopback(u.Hostname()) {
-		return fmt.Errorf("a password isn't sent to %s over plain HTTP, anyone on the way could read it: use HTTPS, or an API token (mangal token add there)", u.Host)
+		return fmt.Errorf("a password isn't sent to %s over plain HTTP, anyone on the way could read it: use HTTPS, or an API token (made on the server)", u.Host)
 	}
 	return nil
 }

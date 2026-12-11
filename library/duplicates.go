@@ -197,7 +197,7 @@ func DuplicateLines(dups []Duplicate, root string) []string {
 		if len(of) == 1 {
 			ids = "id is"
 		}
-		lines = append(lines, fmt.Sprintf("%d %s %s in more than one folder (merge them: mangal library merge <keep> <other>):", len(of), duplicateNames[code], ids))
+		lines = append(lines, fmt.Sprintf("%d %s %s in more than one folder (merge them into the keep):", len(of), duplicateNames[code], ids))
 		for _, d := range of {
 			lines = append(lines, fmt.Sprintf("  %s %s:", d.Source(), d.Raw))
 			for i, m := range d.Mangas {
@@ -206,9 +206,6 @@ func DuplicateLines(dups []Duplicate, root string) []string {
 					mark = "keep "
 				}
 				lines = append(lines, "    "+mark+duplicateLine(m, root))
-			}
-			for _, m := range d.Mangas[1:] {
-				lines = append(lines, fmt.Sprintf("    mangal library merge %d %d", d.Keep().ID, m.Manga.ID))
 			}
 		}
 	}

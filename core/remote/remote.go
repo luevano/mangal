@@ -149,7 +149,7 @@ func NormalizeURL(raw string) (string, error) {
 		return "", fmt.Errorf("%q isn't an http or https address: %w", raw, core.ErrInvalid)
 	}
 	if u.User != nil {
-		return "", fmt.Errorf("the address has a user or password: log in with a token instead (mangal connection login): %w", core.ErrInvalid)
+		return "", fmt.Errorf("the address has a user or password: log in with a token instead: %w", core.ErrInvalid)
 	}
 	u.Scheme, u.Host = strings.ToLower(u.Scheme), strings.ToLower(u.Host)
 	if port := u.Port(); (u.Scheme == "http" && port == "80") || (u.Scheme == "https" && port == "443") {

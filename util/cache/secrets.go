@@ -178,7 +178,7 @@ func moveServeTokens(data *storage.DB) string {
 		return ""
 	}
 	log.Info("moved the serve tokens %s to API tokens", strings.Join(moved, ", "))
-	return fmt.Sprintf("Made API tokens (every scope) of the old serve tokens: %s. Programs sending them keep working; people log in as users now (\"mangal user add\"), \"mangal token ls\" shows the tokens.", strings.Join(moved, ", "))
+	return fmt.Sprintf("Made API tokens (every scope) of the old serve tokens: %s. Programs sending them keep working; people log in as users now; the API tokens list shows them.", strings.Join(moved, ", "))
 }
 
 // keyring is true when the logins are kept in the OS keyring (auth.keyring).
@@ -252,7 +252,7 @@ func moveConfigClient(data *storage.DB) string {
 		return ""
 	}
 	log.Info("moved %s (and the secret, if any) from the config to the saved logins", retiredMyAnimeListClientID)
-	return fmt.Sprintf("Moved the MyAnimeList API client (%s) from the config to mangal's saved logins, it's no longer read from the config (\"mangal config write\" drops it, \"mangal myanimelist client\" changes it).", retiredMyAnimeListClientID)
+	return fmt.Sprintf("Moved the MyAnimeList API client (%s) from the config to mangal's saved logins, it's no longer read from the config (writing the config drops it, the accounts change it).", retiredMyAnimeListClientID)
 }
 
 // ServeTokenEntry is a named token of the `mangal serve` API: only its hash is kept, the

@@ -186,7 +186,7 @@ func TestConnectionCommands(t *testing.T) {
 	}
 
 	connectionArgs.User, connectionArgs.Device = "david", "box"
-	if _, err := runIn(connectionLoginCmd, "pw\n", url); err == nil || !strings.Contains(err.Error(), "add it first: mangal connection add "+url) {
+	if _, err := runIn(connectionLoginCmd, "pw\n", url); err == nil || !strings.Contains(err.Error(), url+" isn't added: add it first") {
 		t.Errorf("login before add: %v", err)
 	}
 	if out, err := run(t, connectionAddCmd, url); err != nil || !strings.Contains(out, "added "+url) {

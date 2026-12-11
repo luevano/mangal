@@ -56,7 +56,7 @@ func MetadataProvider(source metadata.IDSource) (*metadata.ProviderWithCache, er
 		return kitsu.Kitsu()
 	case metadata.IDSourceMyAnimeList:
 		if !myanimelist.Configured() {
-			return nil, errors.New("myanimelist has no API client (mangal myanimelist client)")
+			return nil, errors.New("myanimelist has no API client (accounts)")
 		}
 		return myanimelist.MyAnimeList()
 	case metadata.IDSourceMangaUpdates:

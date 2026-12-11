@@ -48,14 +48,12 @@ func TestDuplicates(t *testing.T) {
 
 	got := strings.Join(DuplicateLines(dups, "/dl"), "\n")
 	for _, want := range []string{
-		"1 AniList id is in more than one folder (merge them: mangal library merge <keep> <other>):",
+		"1 AniList id is in more than one folder (merge them into the keep):",
 		"  AniList 74347:",
 		"    keep 2  One-Punch Man  40 chapters  mango-mangadex  mango-mangadex/One-Punch Man (2012) [alid-74347]",
 		"         1  OPM  3 chapters  no source  mango-mangadex/OPM [alid-74347]",
-		"    mangal library merge 2 1",
 		"1 MyAnimeList id is in more than one folder",
 		"    keep 3  Berserk  10 chapters  no source, watched  mango-mangadex/Berserk",
-		"    mangal library merge 3 4",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("lines miss %q:\n%s", want, got)

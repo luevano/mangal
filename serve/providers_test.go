@@ -83,7 +83,7 @@ func TestV1ProviderMirror(t *testing.T) {
 		return fmt.Errorf("write config key %q: %w", "providers.mirrors", config.ErrNoFile)
 	}
 	if code := s.call(t, "PUT", "/api/v1/providers/mirrored/mirror", `{"mirror":"https://b.example/"}`, &e); code != http.StatusConflict ||
-		!strings.Contains(e.Error, "mangal config write") {
+		!strings.Contains(e.Error, "writing the config creates one") {
 		t.Errorf("no config file: %d %+v", code, e)
 	}
 }

@@ -36,13 +36,13 @@ func (c *Core) EnsureUsers() (string, error) {
 	}
 	var notice string
 	if made {
-		notice = fmt.Sprintf("Added the user %q, an admin without a password: mangal on this machine is them. \"mangal user passwd %s\" lets them log into the web UI, \"mangal user rename\" renames them.", storage.DefaultUser, storage.DefaultUser)
+		notice = fmt.Sprintf("Added the user %q, an admin without a password: mangal on this machine is them. A password lets them log into the web UI; the users can rename them.", storage.DefaultUser)
 	}
 	if claimed > 0 {
 		notice += fmt.Sprintf(" The read history so far is %s's now.", user)
 	}
 	if seeded > 0 {
-		notice += " Reading progress syncs only for tracked mangas now: the ones read so far are tracked on the trackers read.history turns on, \"mangal library track\" changes it per manga."
+		notice += " Reading progress syncs only for tracked mangas now: the ones read so far are tracked on the trackers read.history turns on, each manga's tracking changes it."
 	}
 	return strings.TrimSpace(notice), nil
 }

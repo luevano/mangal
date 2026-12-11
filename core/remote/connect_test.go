@@ -55,7 +55,7 @@ func TestResolve(t *testing.T) {
 	if c, err := Lookup("http://nas.lan:6977"); err != nil || c.Name != "nas" {
 		t.Errorf("by address: %+v %v", c, err)
 	}
-	if _, err := Added("http://other.lan"); err == nil || !strings.Contains(err.Error(), "mangal connection add http://other.lan") {
+	if _, err := Added("http://other.lan"); err == nil || !strings.Contains(err.Error(), "http://other.lan isn't added: add it first") {
 		t.Errorf("not added: %v", err)
 	}
 }

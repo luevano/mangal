@@ -81,7 +81,7 @@ func TestLoginsPerConnection(t *testing.T) {
 	tempConfig(t)
 	url, deleted := fakeServe(t)
 	ctx := t.Context()
-	if _, _, err := Login(ctx, url, Credentials{User: "david", Secret: "pw", Device: "box"}, nil); err == nil || !strings.Contains(err.Error(), "mangal connection add "+url) {
+	if _, _, err := Login(ctx, url, Credentials{User: "david", Secret: "pw", Device: "box"}, nil); err == nil || !strings.Contains(err.Error(), url+" isn't added: add it first") {
 		t.Errorf("a login before it's added: %v", err)
 	}
 	conn, _, err := Add(ctx, url, "", nil, nil)

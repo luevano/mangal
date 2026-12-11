@@ -279,16 +279,16 @@ var retired = map[string]string{
 	"library.path":             "never implemented, the library is download.path",
 	"download.mode_db_decimal": "the databases are always 0600, they hold logins",
 	// moved by RetiredValue
-	"metadata.myanimelist.client_id":     "saved with the logins now, see mangal myanimelist client",
-	"metadata.myanimelist.client_secret": "saved with the logins now, see mangal myanimelist client",
+	"metadata.myanimelist.client_id":     "saved with the logins now (the accounts' API client)",
+	"metadata.myanimelist.client_secret": "saved with the logins now (the accounts' API client)",
 	// moved by RetiredValue
-	"serve.token":             "an API token named config now, see mangal token ls; people log in as users, see mangal user",
+	"serve.token":             "an API token named config now; people log in as users",
 	"serve.token_on_loopback": "every request logs in now, the same machine too",
 	"serve.loopback_scopes":   "every request logs in now, the same machine too; mangal on this config uses the server's key",
 	"serve.allowed_hosts":     "every request logs in now, any host name is answered",
 	"serve.allowed_origins":   "the browsers' Sec-Fetch-Site tells same-origin requests apart, behind a proxy too",
 	"web.host":                "mangal web uses serve.host",
-	"remote.url":              "connection takes the address or a name now, see mangal connection",
+	"remote.url":              "connection takes the address or a name now",
 	"web.port":                "mangal web uses serve.port",
 	// each user's own now (UserSettings), started from the old value
 	"read.history.anilist":             userRetired,
@@ -298,7 +298,7 @@ var retired = map[string]string{
 	"read.history.anilist_on_download": userRetired,
 }
 
-const userRetired = "each user's own setting now, in the database (mangal config set changes yours)"
+const userRetired = "each user's own setting now, in the database (setting it changes yours)"
 
 // RetiredValue is the value of a retired key in the loaded config file (or its environment
 // variable), to move it elsewhere. Empty if unset.
@@ -592,7 +592,7 @@ func setNested(m map[string]any, path []string, value any) {
 
 // ErrNoFile is a write that needs the config file, which doesn't exist: mangal never
 // creates it on its own, `mangal config write` (or the TUI's config window) does.
-var ErrNoFile = errors.New("no config file, `mangal config write` creates one")
+var ErrNoFile = errors.New("no config file, writing the config creates one")
 
 // CreateFile creates an empty config file (and its directory) at Path if there's none.
 func CreateFile() error {

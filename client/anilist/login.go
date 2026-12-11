@@ -101,7 +101,7 @@ func RedirectURL() (string, error) {
 // login, which need a paste (LoginManual).
 func LoginNew(ctx context.Context, id, secret string) (metadata.User, error) {
 	if mode := config.Metadata.Anilist.Redirect.Get(); mode != "local" {
-		return nil, fmt.Errorf("metadata.anilist.redirect is %s, log in with mangal anilist login: %w", mode, oauth.ErrNeedsPaste)
+		return nil, fmt.Errorf("metadata.anilist.redirect is %s, the login needs a paste: %w", mode, oauth.ErrNeedsPaste)
 	}
 	return loginNew(ctx, id, secret, false, func(o *oauth.AnilistLoginOption) error {
 		return o.Authorize(ctx)
@@ -194,7 +194,7 @@ func LoginFor(ctx context.Context, user string, manual oauth.Manual) (metadata.U
 		return nil, err
 	}
 	if id == "" {
-		return nil, errors.New("no AniList API client yet: an admin sets the server's (the web UI's Accounts, mangal anilist client)")
+		return nil, errors.New("no AniList API client yet: an admin sets the server's (accounts)")
 	}
 	if local, err := cache.LocalUser(); err != nil || local == user {
 		if err != nil {

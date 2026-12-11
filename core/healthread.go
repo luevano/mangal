@@ -80,9 +80,9 @@ func (h *localHealth) Finding(ctx context.Context, key string, network bool) (he
 }
 
 func noFinding(key, check string, network bool) error {
-	what := fmt.Sprintf("no finding %s now (mangal health shows the keys", key)
+	what := fmt.Sprintf("no finding %s now (the health report shows the keys", key)
 	if health.IsNetwork(check) && !network {
-		what += "; a network check's needs --network"
+		what += "; a network check's needs the network checks"
 	}
 	return &NotFoundError{What: what + ")"}
 }
