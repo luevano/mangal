@@ -4361,10 +4361,10 @@ components:
             $ref: '#/components/schemas/LinkPick'
     LinkInfo:
       type: object
-      description: mangal's (library.LinkInfo, Go field names), not a stable API
-      x-go-type: library.LinkInfo
+      description: mangal's (core.LinkInfo, Go field names), not a stable API
+      x-go-type: core.LinkInfo
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/library
+        path: github.com/luevano/mangal/v5/core
     LinkPick:
       type: object
       x-go-type: core.LinkPick
@@ -4696,9 +4696,9 @@ components:
               description: only these providers' chapters, none for every one
     IDLookupPlan:
       type: object
-      x-go-type: library.IDLookupPlan
+      x-go-type: core.IDLookupPlan
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/library
+        path: github.com/luevano/mangal/v5/core
       required: [chapters, providers]
       properties:
         chapters:
@@ -4719,9 +4719,9 @@ components:
                 description: the library mangas they're in
     UpgradePlan:
       type: object
-      x-go-type: library.UpgradePlan
+      x-go-type: core.UpgradePlan
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/library
+        path: github.com/luevano/mangal/v5/core
       required: [schema, kinds, mangas, up_to_date]
       properties:
         schema:

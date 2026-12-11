@@ -10,7 +10,6 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
-	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/template"
 )
 
@@ -1198,7 +1197,7 @@ type HoldRequest = watch.HoldRequest
 type HoldResult = watch.HoldResult
 
 // IDLookupPlan defines model for IDLookupPlan.
-type IDLookupPlan = library.IDLookupPlan
+type IDLookupPlan = core.IDLookupPlan
 
 // IDLookupRequest defines model for IDLookupRequest.
 type IDLookupRequest struct {
@@ -1340,7 +1339,7 @@ type LibraryChapter struct {
 
 // LibraryLinks defines model for LibraryLinks.
 type LibraryLinks struct {
-	// Info mangal's (library.LinkInfo, Go field names), not a stable API
+	// Info mangal's (core.LinkInfo, Go field names), not a stable API
 	Info  LinkInfo   `json:"info"`
 	Picks []LinkPick `json:"picks"`
 }
@@ -1434,8 +1433,8 @@ type LibrarySource struct {
 	Url *string `json:"url,omitempty"`
 }
 
-// LinkInfo mangal's (library.LinkInfo, Go field names), not a stable API
-type LinkInfo = library.LinkInfo
+// LinkInfo mangal's (core.LinkInfo, Go field names), not a stable API
+type LinkInfo = core.LinkInfo
 
 // LinkPick defines model for LinkPick.
 type LinkPick = core.LinkPick
@@ -2279,7 +2278,7 @@ type UIPref struct {
 }
 
 // UpgradePlan defines model for UpgradePlan.
-type UpgradePlan = library.UpgradePlan
+type UpgradePlan = core.UpgradePlan
 
 // UpgradeRequest defines model for UpgradeRequest.
 type UpgradeRequest struct {

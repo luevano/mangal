@@ -331,7 +331,7 @@ func (a *API) GetLibraryLinks(ctx context.Context, request apiv1.GetLibraryLinks
 	if err != nil {
 		return nil, err
 	}
-	out := apiv1.GetLibraryLinks200JSONResponse{Info: info, Picks: []core.LinkPick{}}
+	out := apiv1.GetLibraryLinks200JSONResponse{Info: core.LinkInfoOf(info), Picks: []core.LinkPick{}}
 	for _, src := range client.MetadataSources {
 		pick, ok, err := c.Library.LinkPick(ctx, request.Id, src.Code)
 		if err != nil {
@@ -468,7 +468,7 @@ func (a *API) GetLibraryUpgrade(ctx context.Context, request apiv1.GetLibraryUpg
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.GetLibraryUpgrade200JSONResponse(plan), nil
+	return apiv1.GetLibraryUpgrade200JSONResponse(core.UpgradePlanOf(plan)), nil
 }
 
 // GetLibraryIDs implements apiv1.StrictServerInterface.
@@ -481,7 +481,7 @@ func (a *API) GetLibraryIDs(ctx context.Context, request apiv1.GetLibraryIDsRequ
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.GetLibraryIDs200JSONResponse(plan), nil
+	return apiv1.GetLibraryIDs200JSONResponse(core.IDLookupPlanOf(plan)), nil
 }
 
 // GetLibraryMangaUpgrade implements apiv1.StrictServerInterface.
@@ -494,7 +494,7 @@ func (a *API) GetLibraryMangaUpgrade(ctx context.Context, request apiv1.GetLibra
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.GetLibraryMangaUpgrade200JSONResponse(plan), nil
+	return apiv1.GetLibraryMangaUpgrade200JSONResponse(core.UpgradePlanOf(plan)), nil
 }
 
 // GetTrash implements apiv1.StrictServerInterface.

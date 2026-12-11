@@ -194,7 +194,7 @@ func (l remoteLibrary) links(ctx context.Context, id int64) (apiv1.LibraryLinks,
 
 func (l remoteLibrary) Links(ctx context.Context, id int64) (library.LinkInfo, error) {
 	links, err := l.links(ctx, id)
-	return links.Info, err
+	return links.Info.Library(), err
 }
 
 func (l remoteLibrary) LinkPick(ctx context.Context, id int64, source lmmeta.IDCode) (storage.LinkPick, bool, error) {
@@ -393,7 +393,8 @@ func (l remoteLibrary) IDLookup(ctx context.Context, manga int64, providers []st
 	if err != nil {
 		return library.IDLookupPlan{}, fmt.Errorf("mangal serve: %w", err)
 	}
-	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	plan, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	return plan.Library(), err
 }
 
 func (l remoteLibrary) Upgrade(ctx context.Context, manga int64, chapters bool) (library.UpgradePlan, error) {
@@ -402,11 +403,13 @@ func (l remoteLibrary) Upgrade(ctx context.Context, manga int64, chapters bool) 
 		if err != nil {
 			return library.UpgradePlan{}, fmt.Errorf("mangal serve: %w", err)
 		}
-		return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+		plan, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+		return plan.Library(), err
 	}
 	r, err := l.c.API.GetLibraryUpgradeWithResponse(ctx, &apiv1.GetLibraryUpgradeParams{Chapters: opt(chapters)})
 	if err != nil {
 		return library.UpgradePlan{}, fmt.Errorf("mangal serve: %w", err)
 	}
-	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	plan, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	return plan.Library(), err
 }

@@ -3043,7 +3043,7 @@ export interface components {
             info: components["schemas"]["LinkInfo"];
             picks: components["schemas"]["LinkPick"][];
         };
-        /** @description mangal's (library.LinkInfo, Go field names), not a stable API */
+        /** @description mangal's (core.LinkInfo, Go field names), not a stable API */
         LinkInfo: Record<string, never>;
         LinkPick: {
             /** Format: int64 */
