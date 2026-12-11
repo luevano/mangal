@@ -1092,12 +1092,21 @@ type Format struct {
 	Name      string  `json:"name"`
 }
 
-// HealthAction the fix the TUI and health/fix apply (health.Action)
+// HealthAction a fix (health.Action), a step of it or the change health/fix applies
 type HealthAction struct {
+	// Checks the checks to list (findings)
+	Checks *[]string `json:"checks,omitempty"`
+
+	// Gaps also get the missing chapters (watch, check)
+	Gaps *bool `json:"gaps,omitempty"`
+
 	// Ids the ids to link (a choice when several)
 	Ids *[]string `json:"ids,omitempty"`
 
-	// Kind link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold, sources
+	// Key the setting (edit: anilist-id, schedule, skip; config-set: the config key)
+	Key *string `json:"key,omitempty"`
+
+	// Kind applied: link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold, sources; steps only: move, relink, check, log, edit, pause, findings, migrate, check-ids, unlink, dismiss-pick, upgrade, origin, look-up-ids, trash, delete, config-clean, config-set, login, webhook, update-providers
 	Kind    string  `json:"kind"`
 	Manga   *int64  `json:"manga,omitempty"`
 	MangaId *string `json:"manga_id,omitempty"`
@@ -1106,7 +1115,10 @@ type HealthAction struct {
 	Mangas *[]int64 `json:"mangas,omitempty"`
 
 	// Mark the mark (hold: hiatus, ended, provider; empty clears)
-	Mark     *string   `json:"mark,omitempty"`
+	Mark *string `json:"mark,omitempty"`
+
+	// Network with the network checks (findings)
+	Network  *bool     `json:"network,omitempty"`
 	Paths    *[]string `json:"paths,omitempty"`
 	Provider *string   `json:"provider,omitempty"`
 
@@ -1115,7 +1127,13 @@ type HealthAction struct {
 
 	// Source the metadata source's code (link, pick)
 	Source *string `json:"source,omitempty"`
-	Watch  *int64  `json:"watch,omitempty"`
+
+	// Title the title to search (watch without a manga id)
+	Title *string `json:"title,omitempty"`
+
+	// Value its value, empty when it's asked (or the default schedule)
+	Value *string `json:"value,omitempty"`
+	Watch *int64  `json:"watch,omitempty"`
 }
 
 // HealthFinding defines model for HealthFinding.

@@ -16,30 +16,23 @@ type FixResult struct {
 	Nothing bool   `json:"nothing,omitempty"`
 	Applied bool   `json:"applied"`
 	Message string `json:"message,omitempty"`
-	// Snapshot is the database snapshot of an applied library change: "mangal library
-	// undo" reverts it.
+	// Snapshot is the database snapshot of an applied library change: undoing it reverts
+	// it.
 	Snapshot string `json:"snapshot,omitempty"`
 }
 
 // NotFixableError is a finding without a fix to apply as a change (core.HealthFixReq):
-// its commands fix it (a scan has no plan).
+// its steps fix it (a scan has no plan).
 type NotFixableError struct {
-	Kind     string
-	Commands []string
+	Kind  string
+	Steps []Action
 }
 
 func (e *NotFixableError) Error() string {
 	if e.Kind == "" {
-		return "the finding has no fix to apply here: " + commandsOr(e.Commands)
+		return "the finding has no fix to apply here, its steps fix it"
 	}
-	return fmt.Sprintf("a %s isn't applied here: %s", e.Kind, commandsOr(e.Commands))
-}
-
-func commandsOr(commands []string) string {
-	if len(commands) == 0 {
-		return "nothing to run"
-	}
-	return "run " + strings.Join(commands, " or ")
+	return fmt.Sprintf("a %s isn't applied here, the finding's steps fix it", e.Kind)
 }
 
 // ErrChoice is a choice missing or not one of the fix's.

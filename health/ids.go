@@ -15,14 +15,6 @@ import (
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
-// removeNames are library bind --remove's names of the sources.
-var removeNames = map[metadata.IDCode]string{
-	metadata.IDCodeAnilist:      "anilist",
-	metadata.IDCodeKitsu:        "kitsu",
-	metadata.IDCodeMyAnimeList:  "mal",
-	metadata.IDCodeMangaUpdates: "mangaupdates",
-}
-
 // backupCodes are the sources M2 fills, in the order they're shown.
 var backupCodes = []metadata.IDCode{metadata.IDCodeKitsu, metadata.IDCodeMyAnimeList, metadata.IDCodeMangaUpdates}
 
@@ -161,20 +153,6 @@ func describeLinks(links library.Links) string {
 	return strings.Join(parts, " and ")
 }
 
-func bindCommand(manga int64, links library.Links) string {
-	var cmd strings.Builder
-	fmt.Fprintf(&cmd, "mangal library bind %d", manga)
-	for _, code := range backupCodes {
-		if id, ok := links[code]; ok {
-			cmd.WriteString(" ")
-			cmd.WriteString(linkFlags[code])
-			cmd.WriteString(" ")
-			cmd.WriteString(id)
-		}
-	}
-	return cmd.String()
-}
-
 func backupsMessage(n int) string {
 	return fmt.Sprintf("%s linked to AniList can get backup ids", stringutil.Quantify(n, "manga", "mangas"))
 }
@@ -203,9 +181,8 @@ func checkBackups(s *snapshot) []Finding {
 			Message: "can get " + describeLinks(links),
 			Details: []string{"linked to AniList " + b.AniList},
 			Fix: Fix{
-				Commands: []string{bindCommand(m.ID, links)},
-				TUI:      tuiLibrary + ": links",
-				Action:   &Action{Kind: ActionBackups, Manga: m.ID, Links: links},
+				Steps:  []Action{{Kind: ActionBackups, Manga: m.ID, Links: links}},
+				Action: &Action{Kind: ActionBackups, Manga: m.ID, Links: links},
 			}})
 	}
 	if len(ids) == 0 {
@@ -222,11 +199,11 @@ func checkBackups(s *snapshot) []Finding {
 	if noKitsu != 0 {
 		summary.Details = append(summary.Details, fmt.Sprintf("no Kitsu id found for %s", stringutil.Quantify(noKitsu, "manga", "mangas")))
 	}
-	summary.Fix = Fix{Note: "--only M2 lists them, each with its command", TUI: "health: set the backup ids",
+	summary.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"M2"}, Network: true}}, Note: "list them to set each",
 		Action: &Action{Kind: ActionBackups, Mangas: ids}}
 	if s.mal {
-		summary.Fix.Commands = []string{"mangal library bind --backups"}
-		summary.Fix.Note = "fills them all; --only M2 lists them, each with its command"
+		summary.Fix.Steps = append([]Action{{Kind: ActionBackups}}, summary.Fix.Steps...)
+		summary.Fix.Note = "fills them all, or list them to set each"
 	}
 	return []Finding{summary}
 }
@@ -258,7 +235,7 @@ func keepBackups(f Finding, links map[int64]library.Links) (Finding, bool) {
 			action.Links = still
 			item.Fix.Action = &action
 			item.Message = "can get " + describeLinks(still)
-			item.Fix.Commands = []string{bindCommand(a.Manga, still)}
+			item.Fix.Steps = []Action{action}
 		}
 		items, ids = append(items, item), append(ids, a.Manga)
 	}
@@ -295,10 +272,9 @@ func checkAdoptedIDs(s *snapshot) []Finding {
 			continue
 		}
 		seen = append(seen, fmt.Sprint(m.ID, code))
-		name, flag, raw := linkNames[code], linkFlags[code], ch.ID.Raw
+		name, raw := linkNames[code], ch.ID.Raw
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: string(code) + "/" + raw, Network: true,
-			Details: []string{"a scan took it from the folder, nothing checked it (no .libmangal.json)"},
-			Fix:     Fix{TUI: tuiLibrary + ": links"}}
+			Details: []string{"a scan took it from the folder, nothing checked it (no .libmangal.json)"}}
 		if ch.Issue == library.IDNotFound {
 			f.Message = fmt.Sprintf("%s %s isn't on %s", name, raw, name)
 		} else {
@@ -321,15 +297,15 @@ func checkAdoptedIDs(s *snapshot) []Finding {
 				}
 			}
 		}
-		remove := fmt.Sprintf("mangal library bind %d --remove %s", m.ID, removeNames[code])
+		remove := Action{Kind: ActionUnlink, Manga: m.ID, Source: code}
 		if suggest != "" {
 			f.Details = append(f.Details, from)
-			f.Fix.Commands = []string{fmt.Sprintf("mangal library bind %d %s %s", m.ID, flag, suggest), remove}
+			f.Fix.Steps = []Action{{Kind: ActionLink, Manga: m.ID, Source: code, IDs: []string{suggest}}, remove}
 			f.Fix.Note = fmt.Sprintf("link %s, or remove the wrong id", suggest)
 			f.Fix.Action = &Action{Kind: ActionLink, Manga: m.ID, Source: code, IDs: []string{suggest}}
 		} else {
-			f.Fix.Commands = []string{fmt.Sprintf("mangal library bind %d %s <id>", m.ID, flag), remove}
-			f.Fix.Note = "search the right one in the TUI's links screen, or remove the wrong id"
+			f.Fix.Steps = []Action{{Kind: ActionLink, Manga: m.ID, Source: code}, remove}
+			f.Fix.Note = "search the right one, or remove the wrong id"
 		}
 		out = append(out, f)
 	}

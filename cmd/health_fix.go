@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
@@ -60,6 +62,12 @@ what would happen unless --apply is set.`,
 		}
 		plan, err := svc.Changes.Plan(ctx, core.HealthFixReq{Finding: f, Choice: healthFixArgs.Choice})
 		st.Clear()
+		var notFixable *health.NotFixableError
+		if errors.As(err, &notFixable) {
+			if commands := stepCommands(notFixable.Steps); len(commands) != 0 {
+				return fmt.Errorf("%w: run %s", err, strings.Join(commands, " or "))
+			}
+		}
 		if err != nil {
 			return err
 		}

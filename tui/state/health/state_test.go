@@ -36,9 +36,9 @@ func TestHints(t *testing.T) {
 			"enter library manga · x merge · J merge"},
 		{health.Finding{Check: "W10", Subject: health.Subject{Kind: "library", Name: "library"}, Items: make([]health.Finding, 3)},
 			"enter list them (3)"},
-		{health.Finding{Check: "L3", Subject: health.Subject{Kind: "provider", Name: "mango-mangasee"}, Fix: health.Fix{Commands: []string{"mangal migrate"}}},
+		{health.Finding{Check: "L3", Subject: health.Subject{Kind: "provider", Name: "mango-mangasee"}, Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionMigrate}}}},
 			"enter migrate"},
-		{health.Finding{Check: "L12", Subject: health.Subject{Kind: "library", Name: "library"}, Fix: health.Fix{Commands: []string{"mangal library upgrade"}}},
+		{health.Finding{Check: "L12", Subject: health.Subject{Kind: "library", Name: "library"}, Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionUpgrade}}}},
 			"enter upgrade · alt+e look up ids"},
 		{health.Finding{Check: "L12", Subject: health.Subject{Kind: "library", Name: "library"}, Items: make([]health.Finding, 2)},
 			"enter list them (2) · alt+s upgrade · alt+e look up ids"},
@@ -60,8 +60,8 @@ func TestHints(t *testing.T) {
 			"enter list them (2) · x set the backup ids of 2"},
 		{health.Finding{Check: "M2", Subject: health.Subject{Kind: "manga", ID: 1}, Fix: health.Fix{Action: &health.Action{Kind: health.ActionBackups, Manga: 1}}},
 			"enter links · x set the backup ids"},
-		{health.Finding{Check: "W7", Subject: health.Subject{Kind: "provider", Name: "mango-mangadex"}, Fix: health.Fix{Commands: []string{"mangal watch log --provider mango-mangadex"}}},
-			"mangal watch log --provider mango-mangadex"},
+		{health.Finding{Check: "W7", Subject: health.Subject{Kind: "provider", Name: "mango-mangadex"}, Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionLog, Provider: "mango-mangadex"}}}},
+			"watches: details"},
 	} {
 		if got := s.hint(c.f); got != c.want {
 			t.Errorf("%s: %q, want %q", c.f.Check, got, c.want)

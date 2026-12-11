@@ -308,27 +308,27 @@ const expiresSoon = 7 * 24 * time.Hour
 // savedLogins are the saved logins that expired or expire soon (read locally).
 func savedLogins() []Login {
 	var logins []Login
-	add := func(service, user, command string, expires time.Time, expired, needed bool) {
+	add := func(service, user string, source metadata.IDCode, expires time.Time, expired, needed bool) {
 		switch {
 		case expired:
-			logins = append(logins, Login{Service: service, Command: command, Needed: needed,
+			logins = append(logins, Login{Service: service, Source: source, Needed: needed,
 				Message: fmt.Sprintf("the login of %q expired on %s", user, expires.Format(time.DateOnly))})
 		case !expires.IsZero() && time.Until(expires) < expiresSoon:
-			logins = append(logins, Login{Service: service, Command: command, Needed: needed,
+			logins = append(logins, Login{Service: service, Source: source, Needed: needed,
 				Message: fmt.Sprintf("the login of %q expires on %s", user, expires.Format(time.DateOnly))})
 		}
 	}
 	if l, ok, err := anilist.SavedLogin(); err == nil && ok {
-		add("AniList", l.User, "mangal anilist login", l.Expires, l.Expired(), true)
+		add("AniList", l.User, metadata.IDCodeAnilist, l.Expires, l.Expired(), true)
 	}
 	// the saved logins are the local user's: their switches
 	user, _ := cache.LocalUser()
 	// kitsu and myanimelist refresh their tokens: only a rejected refresh is a problem
 	if l, ok, err := kitsu.SavedLogin(); err == nil && ok && l.Expired() {
-		add("Kitsu", l.User, "mangal kitsu", l.Expires, true, client.TrackerEnabled(user, metadata.IDCodeKitsu))
+		add("Kitsu", l.User, metadata.IDCodeKitsu, l.Expires, true, client.TrackerEnabled(user, metadata.IDCodeKitsu))
 	}
 	if l, ok, err := myanimelist.SavedLogin(); err == nil && ok && l.Expired() {
-		add("MyAnimeList", l.User, "mangal myanimelist login", l.Expires, true, client.TrackerEnabled(user, metadata.IDCodeMyAnimeList))
+		add("MyAnimeList", l.User, metadata.IDCodeMyAnimeList, l.Expires, true, client.TrackerEnabled(user, metadata.IDCodeMyAnimeList))
 	}
 	return logins
 }

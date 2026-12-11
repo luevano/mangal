@@ -176,7 +176,7 @@ func newChecker(t *testing.T) Checker {
 		Accounts: func() (Accounts, error) {
 			return Accounts{
 				Notices: []string{"old cache converted"},
-				Logins:  []Login{{Service: "Kitsu", Message: "the login of \"x\" expired", Command: "mangal kitsu"}},
+				Logins:  []Login{{Service: "Kitsu", Message: "the login of \"x\" expired", Source: metadata.IDCodeKitsu}},
 				Skipped: []error{errors.New("provider /p/broken: bad bundle")},
 				Notify:  watch.NotifyBoth,
 			}, nil
@@ -237,8 +237,8 @@ type want struct {
 	severity Severity
 	kind     string
 	id       int64
-	// command is one of its fix's commands, message part of its message ("" for any)
-	command, message string
+	// step is one of its fix's steps (step), message part of its message ("" for any)
+	step, message string
 }
 
 func find(report Report, w want) (Finding, bool) {
@@ -259,41 +259,41 @@ func TestRun(t *testing.T) {
 		t.Errorf("errors: %v", report.Errors)
 	}
 	wants := []want{
-		{"W1", Error, "watch", 4, "mangal watch move 4", "moved from mango-mangasee"},
-		{"W2", Error, "watch", 7, "mangal library move 5 mango-mangadex --id dg", "not in library"},
-		{"W1", Error, "watch", 8, "mangal watch move 8 mango-weebcentral --id 01J", "placeholder"},
-		{"W2", Info, "watch", 8, "mangal watch move 8 mango-weebcentral --id 01J", "re-link first"},
-		{"W13", Info, "watch", 9, "mangal watch move 9", "Gachiakuta is MangaSee's"},
-		{"L10", Info, "manga", 8, "mangal library move 8 mango-weebcentral", "Kagurabachi is MangaSee's"},
-		{"W3", Info, "watch", 4, "mangal watch resume 4", "paused"},
-		{"W4", Error, "watch", 1, "mangal watch check 1", "backing off"},
-		{"W5", Info, "watch", 6, "mangal watch hold 6 hiatus", "200 days"},
-		{"W6", Error, "watch", 5, "mangal watch move 5 <provider>", "mango-gone"},
-		{"W8", Warning, "watch", 6, "mangal migrate", "now mango-weebcentral"},
-		{"W9", Warning, "watch", 6, "mangal watch set 6 --schedule ''", "bogus"},
-		{"W10", Info, "library", 0, "mangal health --only W10", "4 mangas aren't watched: 2 ongoing/unknown, 1 on hiatus, 1 finished"},
-		{"W11", Warning, "manga", 3, "mangal watch pause 2", "2 providers"},
-		{"G1", Warning, "manga", 1, "mangal watch check 1 --gaps", "2 chapters missing: 3-4"},
-		{"G3", Warning, "watch", 2, "mangal watch check 2", "3"},
-		{"M1", Warning, "manga", 4, "mangal library scan --check", "no AniList link"},
-		{"M3", Warning, "manga", 3, "mangal library bind 3 --rename", "AniList links disagree: 21"},
-		{"M3", Warning, "manga", 3, "mangal library bind 3 --kitsu 31 --apply", "Kitsu: pick between 30 (mango-mangadex) and 31 (Kitsu mapping)"},
-		{"M6", Warning, "manga", 1, "mangal library merge 1 2", "AniList 74347 is in 2 folders, keep 1"},
-		{"L3", Warning, "provider", 0, "mangal migrate", "mango-mangasee"},
-		{"L7", Warning, "manga", 4, "mangal library move 4 <provider>", "mango-old"},
-		{"A1", Info, "account", 0, "mangal kitsu", "expired"},
-		{"A3", Warning, "config", 0, "mangal config set serve.web <value>", `did you mean "serve.web"`},
-		{"A3", Warning, "config", 0, "mangal config clean --apply", "does nothing"},
-		{"A3", Info, "config", 0, "mangal config clean --apply", "no longer used"},
-		{"L1", Warning, "manga", 4, "mangal library scan", "mango-old/Vagabond"},
-		{"L2", Warning, "library", 0, "mangal library scan --mark", "5 folders without a .libmangal.json: 4 can be marked, 1 with nothing"},
-		{"L4", Warning, "directory", 0, "mangal library rename", "MangaSee is Weeb Central's old directory name"},
-		{"L5", Warning, "library", 0, "mangal library rename", "Berserk (1989) [alid-30002] -> Berserk"},
-		{"L6", Info, "library", 0, "mangal library trash empty", "1 file (5 B) in the trash"},
-		{"L8", Info, "manga", 9, "mangal library scan", "no chapters recorded"},
-		{"L9", Warning, "library", 0, "mangal library scan", "mango-mangadex/Stray"},
-		{"M3", Warning, "manga", 3, "mangal library mark 3", "says mango-mangadex guts"},
-		{"M4", Warning, "manga", 6, "mangal library mark 6", "broken .libmangal.json"},
+		{"W1", Error, "watch", 4, "relink watch=4 provider=mango-mangadex", "moved from mango-mangasee"},
+		{"W2", Error, "watch", 7, "move manga=5 provider=mango-mangadex manga_id=dg", "not in library"},
+		{"W1", Error, "watch", 8, "relink watch=8 provider=mango-weebcentral manga_id=01J", "placeholder"},
+		{"W2", Info, "watch", 8, "relink watch=8 provider=mango-weebcentral manga_id=01J", "re-link first"},
+		{"W13", Info, "watch", 9, "relink watch=9 provider=mango-weebcentral", "Gachiakuta is MangaSee's"},
+		{"L10", Info, "manga", 8, "move manga=8 provider=mango-weebcentral", "Kagurabachi is MangaSee's"},
+		{"W3", Info, "watch", 4, "resume watch=4", "paused"},
+		{"W4", Error, "watch", 1, "check watch=1", "backing off"},
+		{"W5", Info, "watch", 6, "hold watch=6 mark=hiatus", "200 days"},
+		{"W6", Error, "watch", 5, "relink watch=5", "mango-gone"},
+		{"W8", Warning, "watch", 6, "migrate", "now mango-weebcentral"},
+		{"W9", Warning, "watch", 6, "edit watch=6 key=schedule", "bogus"},
+		{"W10", Info, "library", 0, "findings checks=[W10]", "4 mangas aren't watched: 2 ongoing/unknown, 1 on hiatus, 1 finished"},
+		{"W11", Warning, "manga", 3, "pause watch=2", "2 providers"},
+		{"G1", Warning, "manga", 1, "check watch=1 gaps=true", "2 chapters missing: 3-4"},
+		{"G3", Warning, "watch", 2, "check watch=2", "3"},
+		{"M1", Warning, "manga", 4, "check-ids", "no AniList link"},
+		{"M3", Warning, "manga", 3, "rename manga=3", "AniList links disagree: 21"},
+		{"M3", Warning, "manga", 3, "link manga=3 source=kt ids=[31]", "Kitsu: pick between 30 (mango-mangadex) and 31 (Kitsu mapping)"},
+		{"M6", Warning, "manga", 1, "merge mangas=[1 2]", "AniList 74347 is in 2 folders, keep 1"},
+		{"L3", Warning, "provider", 0, "migrate", "mango-mangasee"},
+		{"L7", Warning, "manga", 4, "move manga=4", "mango-old"},
+		{"A1", Info, "account", 0, "login source=kt", "expired"},
+		{"A3", Warning, "config", 0, "config-set key=serve.web", `did you mean "serve.web"`},
+		{"A3", Warning, "config", 0, "config-clean", "does nothing"},
+		{"A3", Info, "config", 0, "config-clean", "no longer used"},
+		{"L1", Warning, "manga", 4, "scan", "mango-old/Vagabond"},
+		{"L2", Warning, "library", 0, "mark", "5 folders without a .libmangal.json: 4 can be marked, 1 with nothing"},
+		{"L4", Warning, "directory", 0, "rename paths=[/dl/MangaSee]", "MangaSee is Weeb Central's old directory name"},
+		{"L5", Warning, "library", 0, "rename", "Berserk (1989) [alid-30002] -> Berserk"},
+		{"L6", Info, "library", 0, "empty-trash", "1 file (5 B) in the trash"},
+		{"L8", Info, "manga", 9, "scan", "no chapters recorded"},
+		{"L9", Warning, "library", 0, "scan", "mango-mangadex/Stray"},
+		{"M3", Warning, "manga", 3, "mark manga=3", "says mango-mangadex guts"},
+		{"M4", Warning, "manga", 6, "mark manga=6", "broken .libmangal.json"},
 	}
 	for _, w := range wants {
 		f, ok := find(report, w)
@@ -302,8 +302,8 @@ func TestRun(t *testing.T) {
 			t.Errorf("%s on %s %d: missing", w.check, w.kind, w.id)
 		case f.Severity != w.severity:
 			t.Errorf("%s on %s %d: severity %s, want %s", w.check, w.kind, w.id, f.Severity, w.severity)
-		case w.command != "" && !slices.Contains(f.Fix.Commands, w.command):
-			t.Errorf("%s on %s %d: commands %q, want %q", w.check, w.kind, w.id, f.Fix.Commands, w.command)
+		case w.step != "" && !hasStep(f, w.step):
+			t.Errorf("%s on %s %d: steps %q, want %q", w.check, w.kind, w.id, steps(f), w.step)
 		case !strings.Contains(f.Message, w.message):
 			t.Errorf("%s on %s %d: message %q, want %q in it", w.check, w.kind, w.id, f.Message, w.message)
 		}
@@ -335,13 +335,13 @@ func TestRun(t *testing.T) {
 	w10, _ := find(report, want{check: "W10", kind: "library"})
 	var items []string
 	for _, i := range w10.Items {
-		items = append(items, fmt.Sprintf("%d %s %s", i.Subject.ID, i.Message, i.Fix.Commands))
+		items = append(items, fmt.Sprintf("%d %s %s", i.Subject.ID, i.Message, steps(i)))
 	}
 	if want := []string{
-		"5 status unknown, not watched [mangal watch add <provider> 'Dungeon Odyssey']",
-		"8 status unknown, not watched [mangal watch add mango-weebcentral Kagurabachi]",
-		"4 on hiatus, not watched [mangal watch add <provider> Vagabond]",
-		"2 finished, not watched (fine) [mangal watch add <provider> Onepunch-Man]",
+		"5 status unknown, not watched [watch manga=5 title=Dungeon Odyssey]",
+		"8 status unknown, not watched [watch manga=8 provider=mango-weebcentral title=Kagurabachi]",
+		"4 on hiatus, not watched [watch manga=4 title=Vagabond]",
+		"2 finished, not watched (fine) [watch manga=2 title=Onepunch-Man]",
 	}; !slices.Equal(items, want) {
 		t.Errorf("W10 items %q, want %q", items, want)
 	}
@@ -427,7 +427,7 @@ func TestRunNetwork(t *testing.T) {
 		t.Errorf("no W12 for Kagurabachi: %+v", report.Findings)
 	}
 	gone, _, _ := lib.MangaBySource("mango-mangadex", "gone")
-	if f, ok := find(report, want{check: "W12", kind: "manga", id: gone.ID, message: "not found on mango-mangadex"}); !ok || f.Fix.Commands[0] != fmt.Sprintf("mangal library move %d mango-mangadex", gone.ID) {
+	if f, ok := find(report, want{check: "W12", kind: "manga", id: gone.ID, message: "not found on mango-mangadex"}); !ok || steps(f)[0] != fmt.Sprintf("move manga=%d provider=mango-mangadex", gone.ID) {
 		t.Errorf("no W12 for Gone: %+v", f)
 	}
 	// offline: no W12, nothing asked
@@ -613,7 +613,7 @@ func TestRunNetworkChecks(t *testing.T) {
 	g2, ok := find(report, want{check: "G2", kind: "manga", id: 1})
 	if !ok || g2.Severity != Warning || g2.Message != "1 of 2 missing chapters on mango-mangadex, downloadable: 3" ||
 		!slices.Equal(g2.Details, []string{"listed as unavailable: 4"}) ||
-		!slices.Equal(g2.Fix.Commands, []string{"mangal watch check 1 --gaps", "mangal watch set 1 --skip 4"}) || !g2.Network || g2.Key != "G2/manga/1" {
+		!slices.Equal(steps(g2), []string{"check watch=1 gaps=true", "edit watch=1 key=skip value=4"}) || !g2.Network || g2.Key != "G2/manga/1" {
 		t.Errorf("G2 %+v", g2)
 	}
 	// G1 leaves the fix to G2, which knows what the provider has
@@ -624,7 +624,7 @@ func TestRunNetworkChecks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if g1, ok := find(gaps, want{check: "G1", kind: "manga", id: 1}); !ok || len(g1.Fix.Commands) != 0 || g1.Fix.Note != "G2 has the fix: which ones the provider has" {
+	if g1, ok := find(gaps, want{check: "G1", kind: "manga", id: 1}); !ok || len(g1.Fix.Steps) != 0 || g1.Fix.Note != "G2 has the fix: which ones the provider has" {
 		t.Errorf("G1 %+v", g1)
 	}
 	// the challenged provider isn't asked for chapters
@@ -634,7 +634,7 @@ func TestRunNetworkChecks(t *testing.T) {
 		}
 	}
 	wc, ok := find(report, want{check: "A2", kind: "provider", message: "Cloudflare"})
-	if !ok || wc.Subject.Name != "mango-weebcentral" || wc.Severity != Warning || wc.Fix.Commands[0] != "mangal config set providers.headless.use_flaresolverr true" || wc.Key != "A2/provider/mango-weebcentral" {
+	if !ok || wc.Subject.Name != "mango-weebcentral" || wc.Severity != Warning || steps(wc)[0] != "config-set key=providers.headless.use_flaresolverr value=true" || wc.Key != "A2/provider/mango-weebcentral" {
 		t.Errorf("A2 weebcentral %+v", wc)
 	}
 	sum, ok := find(report, want{check: "A2", kind: "providers"})
@@ -643,7 +643,7 @@ func TestRunNetworkChecks(t *testing.T) {
 		t.Errorf("A2 summary %+v", sum)
 	}
 	vag, ok := find(report, want{check: "M1", kind: "manga", id: 4})
-	if !ok || vag.Fix.Action == nil || !slices.Equal(vag.Fix.Action.IDs, []string{"656"}) || vag.Fix.Commands[0] != "mangal library bind 4 --anilist 656" ||
+	if !ok || vag.Fix.Action == nil || !slices.Equal(vag.Fix.Action.IDs, []string{"656"}) || steps(vag)[0] != "link manga=4 source=al ids=[656]" ||
 		!strings.Contains(vag.Details[0], `an AniList search found 656 "Vagabond"`) {
 		t.Errorf("M1 Vagabond %+v", vag)
 	}
@@ -713,17 +713,17 @@ func TestHoldChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []want{
-		{"W3", Info, "watch", 10, "mangal watch hold 10 --clear", "on hold: hiatus (finished on AniList)"},
-		{"W14", Info, "watch", 11, "mangal watch hold 11 hiatus", "hiatus on AniList: put it on hold (hiatus)?"},
-		{"W15", Warning, "watch", 12, "mangal watch hold 12 provider", "another provider? the provider has 3"},
-		{"W1", Error, "watch", 13, "mangal watch move 13 <provider>", "needs a new provider, not checked: only has 60-63"},
-		{"W16", Warning, "watch", 14, "mangal library hold 3 ended --no-check", "watch 14: ended, its library manga: hiatus"},
+		{"W3", Info, "watch", 10, "hold watch=10", "on hold: hiatus (finished on AniList)"},
+		{"W14", Info, "watch", 11, "hold watch=11 mark=hiatus", "hiatus on AniList: put it on hold (hiatus)?"},
+		{"W15", Warning, "watch", 12, "hold watch=12 mark=provider", "another provider? the provider has 3"},
+		{"W1", Error, "watch", 13, "relink watch=13", "needs a new provider, not checked: only has 60-63"},
+		{"W16", Warning, "watch", 14, "hold manga=3 mark=ended", "watch 14: ended, its library manga: hiatus"},
 	} {
 		f, ok := find(report, w)
 		switch {
 		case !ok:
 			t.Errorf("%s on %d missing", w.check, w.id)
-		case f.Severity != w.severity || !slices.Contains(f.Fix.Commands, w.command) || !strings.Contains(f.Message, w.message):
+		case f.Severity != w.severity || !hasStep(f, w.step) || !strings.Contains(f.Message, w.message):
 			t.Errorf("%s on %d: %+v", w.check, w.id, f)
 		case f.Fix.Action == nil && w.check != "W1":
 			t.Errorf("%s on %d: no action", w.check, w.id)
@@ -735,7 +735,7 @@ func TestHoldChecks(t *testing.T) {
 	if f, _ := find(report, want{check: "W14", kind: "watch", id: 11}); f.Fix.Action.Kind != ActionHold || f.Fix.Action.Mark != storage.HoldHiatus {
 		t.Errorf("W14 action %+v", f.Fix.Action)
 	}
-	if f, _ := find(report, want{check: "W16", kind: "watch", id: 14}); f.Fix.Action.Mark != storage.HoldHiatus || !slices.Contains(f.Fix.Commands, "mangal library hold 3 hiatus --no-check") {
+	if f, _ := find(report, want{check: "W16", kind: "watch", id: 14}); f.Fix.Action.Mark != storage.HoldHiatus || !hasStep(f, "hold manga=3 mark=hiatus") {
 		t.Errorf("W16 %+v", f.Fix)
 	}
 	for _, w := range []want{{check: "W14", kind: "watch", id: 10}, {check: "W5", kind: "watch", id: 11}, {check: "W16", kind: "watch", id: 15}} {
@@ -763,7 +763,7 @@ func TestCoverageNetwork(t *testing.T) {
 		}
 	}
 	// the fake lists no chapters of the unwatched mangas
-	if len(mangas) == 0 || !mangas[0].Network || !strings.Contains(mangas[0].Message, "lists no chapters") || !strings.HasPrefix(mangas[0].Fix.Commands[0], "mangal library move") {
+	if len(mangas) == 0 || !mangas[0].Network || !strings.Contains(mangas[0].Message, "lists no chapters") || !strings.HasPrefix(steps(mangas[0])[0], "move ") {
 		t.Errorf("W15 %+v, asked %q", mangas, *asked)
 	}
 	// offline nothing is asked
@@ -811,7 +811,7 @@ func TestSourceGone(t *testing.T) {
 	}
 	f := report.Findings[0]
 	if f.Check != "L11" || f.Subject.ID != 3 || f.Severity != Warning || f.Message != "not on mango-mangadex any more (it may have been removed)" ||
-		f.Key != "L11/manga/3/mango-mangadex/berserk" || f.Fix.Commands[0] != "mangal watch move 3 <provider>" ||
+		f.Key != "L11/manga/3/mango-mangadex/berserk" || steps(f)[0] != "relink watch=3" ||
 		f.Fix.Action == nil || f.Fix.Action.Kind != ActionHold || f.Fix.Action.Watch != 3 || f.Fix.Action.Mark != watch.MarkProvider {
 		t.Errorf("L11 %+v", f)
 	}

@@ -78,29 +78,30 @@ func (s Subject) String() string {
 
 // Fix is how to fix a finding.
 type Fix struct {
-	// Commands are the CLI commands that fix it: alternatives or steps, Note says which.
-	Commands []string `json:"commands,omitempty"`
-	Note     string   `json:"note,omitempty"`
-	// TUI is where the TUI fixes it.
-	TUI string `json:"tui,omitempty"`
-	// Action is the fix the TUI applies itself (after a confirm), nil when there's none.
+	// Steps fix it: alternatives or steps, Note says which. Each frontend shows a step its
+	// own way (the CLI as a command, the TUI as its screen, the web UI as a link).
+	Steps []Action `json:"steps,omitempty"`
+	Note  string   `json:"note,omitempty"`
+	// Action is the fix applied as a change (core.HealthFixReq), nil when there's none.
 	Action *Action `json:"action,omitempty"`
 }
 
-// Kinds of Action.
+// Kinds of Action. The ones core.HealthFixReq applies come first, the others are steps only.
 const (
-	// ActionLink links the library Manga to Source's id, one of IDs (the first suggested).
+	// ActionLink links the library Manga to Source's id, one of IDs (the first suggested);
+	// a step without Source opens its links, without IDs asks for the id.
 	ActionLink = "link"
 	// ActionPick picks one of the ids of the library Manga's link pick of Source.
 	ActionPick = "pick"
 	// ActionResume resumes the Watch.
 	ActionResume = "resume"
-	// ActionWatch watches the Provider's MangaID (the library Manga's source).
+	// ActionWatch watches the Provider's MangaID (the library Manga's source); a step
+	// without MangaID searches Title (on Provider, any when ""), Gaps gets what's missing.
 	ActionWatch = "watch"
 	// ActionMerge merges the library Mangas into one (the suggested keep first).
 	ActionMerge = "merge"
 	// ActionMark writes the .libmangal.json of the library Manga, or of each of Mangas
-	// (library.Files.MarkManga).
+	// (library.Files.MarkManga); a step without either marks every unmarked folder.
 	ActionMark = "mark"
 	// ActionForget forgets the library Manga (its folder is gone, or it has no chapters),
 	// a library scan is the other choice.
@@ -108,22 +109,78 @@ const (
 	// ActionScan scans the library.
 	ActionScan = "scan"
 	// ActionRename does library rename's renames of the Paths (manga folders, provider
-	// directories).
+	// directories); a step with Manga renames its folder to its links, with neither
+	// renames them all.
 	ActionRename = "rename"
 	// ActionEmptyTrash empties the trash.
 	ActionEmptyTrash = "empty-trash"
 	// ActionBackups gives the library Manga the backup Links (those it still has no id
-	// of); a summary's (Mangas) gives each of its items theirs.
+	// of); a summary's (Mangas) gives each of its items theirs, a step with neither all.
 	ActionBackups = "backups"
 	// ActionSources links the library Manga, or each of Mangas, to the MangaDex manga with
 	// its AniList id (core.SourcesReq); a pick's (IDs) the one chosen.
 	ActionSources = "sources"
 	// ActionHold marks the Watch (its library manga) with Mark (watch.HoldOptions: hiatus,
-	// ended, provider with Reason, "" clears).
+	// ended, provider with Reason, "" clears); a step with Manga only marks the library
+	// manga, without checking it.
 	ActionHold = "hold"
+
+	// ActionMove moves the library Manga to Provider (asked when ""): its MangaID, or a
+	// search of its title.
+	ActionMove = "move"
+	// ActionRelink re-links the Watch to Provider (asked when ""): its MangaID, or a search
+	// of the watch's title.
+	ActionRelink = "relink"
+	// ActionCheck checks the Watch now, or every watch of Provider; Gaps gets what's
+	// missing too.
+	ActionCheck = "check"
+	// ActionLog shows the checks of the Watch, or of Provider's watches.
+	ActionLog = "log"
+	// ActionEdit sets the Watch's setting Key (EditAnilistID, ...) to Value (asked when ""
+	// for anilist-id, the default for schedule).
+	ActionEdit = "edit"
+	// ActionPause pauses the Watch.
+	ActionPause = "pause"
+	// ActionFindings lists the findings of Checks (with Network, the network checks').
+	ActionFindings = "findings"
+	// ActionMigrate migrates the old provider ids.
+	ActionMigrate = "migrate"
+	// ActionCheckIDs checks the library's AniList and Kitsu ids against the sites.
+	ActionCheckIDs = "check-ids"
+	// ActionUnlink removes the library Manga's Source link.
+	ActionUnlink = "unlink"
+	// ActionDismissPick dismisses the library Manga's link pick of Source.
+	ActionDismissPick = "dismiss-pick"
+	// ActionUpgrade fills in the library's chapter ids and metadata.
+	ActionUpgrade = "upgrade"
+	// ActionOrigin sets the site manga of the library Manga's chapters of Provider.
+	ActionOrigin = "origin"
+	// ActionLookUpIDs asks Provider the manga of the library Manga's chapters.
+	ActionLookUpIDs = "look-up-ids"
+	// ActionTrash lists the trash.
+	ActionTrash = "trash"
+	// ActionDelete deletes the files of Paths.
+	ActionDelete = "delete"
+	// ActionConfigClean drops the config's stale keys.
+	ActionConfigClean = "config-clean"
+	// ActionConfigSet sets the config Key to Value (asked when "").
+	ActionConfigSet = "config-set"
+	// ActionLogin logs in to Source again.
+	ActionLogin = "login"
+	// ActionWebhook sets the Discord webhook.
+	ActionWebhook = "webhook"
+	// ActionUpdateProviders updates the Lua providers.
+	ActionUpdateProviders = "update-providers"
 )
 
-// Action is a fix the TUI can apply: the same change as the fix's command.
+// The watch settings an ActionEdit sets.
+const (
+	EditAnilistID = "anilist-id"
+	EditSchedule  = "schedule"
+	EditSkip      = "skip"
+)
+
+// Action is a fix: one of Fix.Steps, or the change Fix.Action applies.
 type Action struct {
 	Kind     string          `json:"kind"`
 	Manga    int64           `json:"manga,omitempty"`
@@ -137,6 +194,12 @@ type Action struct {
 	Links    library.Links   `json:"links,omitempty"`
 	Mark     string          `json:"mark,omitempty"`
 	Reason   string          `json:"reason,omitempty"`
+	Title    string          `json:"title,omitempty"`
+	Checks   []string        `json:"checks,omitempty"`
+	Key      string          `json:"key,omitempty"`
+	Value    string          `json:"value,omitempty"`
+	Gaps     bool            `json:"gaps,omitempty"`
+	Network  bool            `json:"network,omitempty"`
 }
 
 // Finding is a problem a check found.
@@ -185,7 +248,7 @@ func (f Finding) subjectKey() string {
 func SplitKey(key string) (string, string, error) {
 	id, subject, ok := strings.Cut(strings.TrimSpace(key), "/")
 	if !ok || id == "" || subject == "" {
-		return "", "", fmt.Errorf("invalid finding key %q: it's <check>/<subject>, e.g. M3/manga/5/al (mangal health shows them)", key)
+		return "", "", fmt.Errorf("invalid finding key %q: it's <check>/<subject>, e.g. M3/manga/5/al (the health report shows them)", key)
 	}
 	if !slices.ContainsFunc(checks, func(c check) bool { return strings.EqualFold(c.id, id) }) {
 		return "", "", fmt.Errorf("invalid finding key %q: no check %s", key, id)
@@ -247,8 +310,8 @@ type Login struct {
 	// Service is AniList, Kitsu or MyAnimeList.
 	Service string
 	Message string
-	// Command logs in again.
-	Command string
+	// Source is the site to log in to again.
+	Source metadata.IDCode
 	// Needed is true when something uses it (AniList, a read history sync).
 	Needed bool
 }

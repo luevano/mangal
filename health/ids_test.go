@@ -46,7 +46,7 @@ func TestProviderFailing(t *testing.T) {
 	f := report.Findings[0]
 	if f.Subject.Name != "mango-mangadex" || f.Severity != Warning || f.Message != "all 2 of its watches failed their last checks" || f.Key != "W7/provider/mango-mangadex" ||
 		!slices.Equal(f.Details, []string{"watch 1 Manga 1: 1 failed check: site down", "watch 2 Manga 2: 4 failed checks: site down"}) ||
-		!slices.Contains(f.Fix.Commands, "mangal watch log --provider mango-mangadex") || !slices.Contains(f.Fix.Commands, "mangal health --network --only W7,A2") {
+		!hasStep(f, "log provider=mango-mangadex") || !hasStep(f, "findings checks=[W7 A2] network=true") {
 		t.Errorf("W7 %+v", f)
 	}
 
@@ -59,7 +59,7 @@ func TestProviderFailing(t *testing.T) {
 	}
 	f = report.Findings[0]
 	if f.Severity != Error || !strings.HasSuffix(f.Message, "(backing off)") || !strings.HasPrefix(f.Details[len(f.Details)-1], "it answers now (A2)") ||
-		slices.Contains(f.Fix.Commands, "mangal health --network --only W7,A2") {
+		hasStep(f, "findings checks=[W7 A2] network=true") {
 		t.Errorf("W7 network %+v", f)
 	}
 	c.Probe = func(context.Context, string, ProviderManga) Probe { return Probe{Err: errors.New("site down")} }
@@ -107,12 +107,12 @@ func TestBackups(t *testing.T) {
 		t.Errorf("asked %v", asked)
 	}
 	sum, ok := find(report, want{check: "M2", kind: "library"})
-	if !ok || sum.Severity != Info || sum.Message != "4 mangas linked to AniList can get backup ids" || len(sum.Fix.Commands) != 0 ||
+	if !ok || sum.Severity != Info || sum.Message != "4 mangas linked to AniList can get backup ids" || hasStep(sum, "backups") ||
 		sum.Fix.Action == nil || sum.Fix.Action.Kind != ActionBackups || !slices.Equal(sum.Fix.Action.Mangas, []int64{6, 3, 5, 1}) {
 		t.Fatalf("M2 %+v", sum)
 	}
 	// MyAnimeList ids aren't suggested unless it's enabled
-	if i := sum.Items[3]; i.Message != "can get Kitsu k1" || i.Key != "M2/manga/1" || i.Fix.Commands[0] != "mangal library bind 1 --kitsu k1" ||
+	if i := sum.Items[3]; i.Message != "can get Kitsu k1" || i.Key != "M2/manga/1" || steps(i)[0] != "backups manga=1 links=map[kt:k1]" ||
 		fmt.Sprint(i.Fix.Action.Links) != "map[kt:k1]" || i.Fix.Action.Manga != 1 {
 		t.Errorf("item %+v", i)
 	}
@@ -121,7 +121,7 @@ func TestBackups(t *testing.T) {
 	report, _ = c.Run(context.Background(), Options{Only: []string{"M2"}, Network: true})
 	sum, _ = find(report, want{check: "M2", kind: "library"})
 	if len(sum.Items) != 5 || sum.Items[3].Message != "can get Kitsu k1 and MyAnimeList m1" || sum.Items[4].Message != "can get MyAnimeList m2" ||
-		sum.Fix.Commands[0] != "mangal library bind --backups" {
+		steps(sum)[0] != "backups" {
 		t.Fatalf("M2 with MyAnimeList %+v", sum)
 	}
 
@@ -198,11 +198,11 @@ func TestAdoptedIDs(t *testing.T) {
 	do, ok := find(report, want{check: "M5", kind: "manga", id: 5})
 	if !ok || do.Message != `AniList 555 is "Other", not like its title (score 0.20)` || do.Key != "M5/manga/5/al/555" || do.Fix.Action == nil ||
 		do.Fix.Action.Kind != ActionLink || !slices.Equal(do.Fix.Action.IDs, []string{"777"}) ||
-		!slices.Equal(do.Fix.Commands, []string{"mangal library bind 5 --anilist 777", "mangal library bind 5 --remove anilist"}) {
+		!slices.Equal(steps(do), []string{"link manga=5 source=al ids=[777]", "unlink manga=5 source=al"}) {
 		t.Errorf("M5 5 %+v", do)
 	}
 	yomi, ok := find(report, want{check: "M5", kind: "manga", id: 6})
-	if !ok || yomi.Message != "AniList 136899 isn't on AniList" || yomi.Fix.Action != nil || yomi.Fix.Commands[0] != "mangal library bind 6 --anilist <id>" {
+	if !ok || yomi.Message != "AniList 136899 isn't on AniList" || yomi.Fix.Action != nil || steps(yomi)[0] != "link manga=6 source=al" {
 		t.Errorf("M5 6 %+v", yomi)
 	}
 	opm, ok := find(report, want{check: "M5", kind: "manga", id: 2})

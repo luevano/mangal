@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { HealthFinding } from '@/api/schemas'
-import { applyLabel, choiceLabel, choiceList } from '@/composables/health'
+import { applyLabel, choiceLabel, choiceList, stepLinks } from '@/composables/health'
 
 const finding = (action: HealthFinding['fix']['action'], details?: string[]): HealthFinding =>
   ({
@@ -28,5 +28,21 @@ describe('health sources fix', () => {
     const f = finding({ kind: 'sources', mangas: [1, 2] })
     expect(choiceList(f)).toEqual([])
     expect(applyLabel(f)).toBe('Link to MangaDex')
+  })
+})
+
+describe('health steps', () => {
+  it('link to the page that does them, without the fix button\'s', () => {
+    const f = finding({ kind: 'hold', watch: 4, mark: 'hiatus' })
+    f.fix.steps = [
+      { kind: 'hold', watch: 4, mark: 'hiatus' },
+      { kind: 'relink', watch: 4, provider: 'mango-mangadex' },
+      { kind: 'config-set', key: 'watch.notify', value: 'none' },
+      { kind: 'delete', paths: ['/dl/x/.libmangal.json'] }
+    ]
+    expect(stepLinks(f)).toEqual([
+      { label: 'Re-link on mango-mangadex', to: { name: 'watch', params: { id: 4 } } },
+      { label: 'Set watch.notify', to: { name: 'config', query: { q: 'watch.notify' } } }
+    ])
   })
 })

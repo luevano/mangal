@@ -195,7 +195,7 @@ func printHealth(w io.Writer, report health.Report, only []string) {
 			for _, d := range f.Details {
 				fmt.Fprintf(w, "      %s\n", d)
 			}
-			for _, c := range f.Fix.Commands {
+			for _, c := range stepCommands(f.Fix.Steps) {
 				fmt.Fprintf(w, "      fix: %s\n", c)
 			}
 			if f.Fix.Note != "" {
@@ -210,7 +210,7 @@ func printHealth(w io.Writer, report health.Report, only []string) {
 					dismissed = " (dismissed)"
 				}
 				fmt.Fprintf(w, "      %s: %s%s\n", findingTitle(item), item.Message, dismissed)
-				for _, c := range item.Fix.Commands {
+				for _, c := range stepCommands(item.Fix.Steps) {
 					fmt.Fprintf(w, "          fix: %s\n", c)
 				}
 			}
@@ -230,8 +230,10 @@ func printHealth(w io.Writer, report health.Report, only []string) {
 		return
 	}
 	fmt.Fprintf(w, "%s: %s%s\n", stringutil.Quantify(report.Counts.Total(), "finding", "findings"), severityCounts(report.Counts), dismissed)
-	if slices.ContainsFunc(report.Findings, func(f health.Finding) bool { return slices.ContainsFunc(f.Fix.Commands, dryRunCommand) }) {
-		fmt.Fprintln(w, `"mangal library bind/merge/move/mark/rename", "library scan --mark" and "mangal migrate" only list what they'd do, --apply does it`)
+	if slices.ContainsFunc(report.Findings, func(f health.Finding) bool {
+		return slices.ContainsFunc(f.Fix.Steps, func(a health.Action) bool { return slices.Contains(dryRunKinds, a.Kind) })
+	}) {
+		fmt.Fprintln(w, `"mangal library bind/merge/move/mark/rename/rm/source/upgrade/origin/ids", "library scan --mark", "mangal config clean" and "mangal migrate" only list what they'd do, --apply does it`)
 	}
 }
 
@@ -249,16 +251,6 @@ func findingTitle(f health.Finding) string {
 		return key + " " + f.Subject.Name
 	}
 	return key
-}
-
-// dryRunCommand is a command that only lists what it would do without --apply.
-func dryRunCommand(c string) bool {
-	for _, prefix := range []string{"mangal library bind ", "mangal library merge ", "mangal library move ", "mangal library mark ", "mangal library rename", "mangal library scan --mark", "mangal migrate"} {
-		if strings.HasPrefix(c, prefix) && !strings.Contains(c, "--apply") {
-			return true
-		}
-	}
-	return false
 }
 
 func severityCounts(c health.Counts) string {

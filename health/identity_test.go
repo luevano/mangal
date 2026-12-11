@@ -27,12 +27,12 @@ func TestChapterRecordsAndUnattached(t *testing.T) {
 		},
 	}
 	f := checkChapterRecords(s)
-	if len(f) != 1 || f[0].Severity != Warning || !strings.Contains(f[0].Message, "db fills the provider manga (db only): 273 chapters") || len(f[0].Details) != 3 || f[0].Fix.Commands[0] != "mangal library upgrade" {
+	if len(f) != 1 || f[0].Severity != Warning || !strings.Contains(f[0].Message, "db fills the provider manga (db only): 273 chapters") || len(f[0].Details) != 3 || steps(f[0])[0] != "upgrade" {
 		t.Fatalf("L12 %+v", f)
 	}
 	// the chapters of an installed provider are an item with the fix, mango-batoto's never can be
 	if items := f[0].Items; len(items) != 1 || items[0].Part != "mango-mangadex" || items[0].Subject.ID != 3 || items[0].Message != "chapter 117 from mango-mangadex: no source id" ||
-		items[0].Fix.Commands[0] != "mangal library origin 3 mango-mangadex" || !strings.Contains(f[0].Message, "no source id: 1 chapter") {
+		steps(items[0])[0] != "origin manga=3 provider=mango-mangadex" || !strings.Contains(f[0].Message, "no source id: 1 chapter") {
 		t.Errorf("L12 items %+v", f[0])
 	}
 	u := checkUnattached(s)

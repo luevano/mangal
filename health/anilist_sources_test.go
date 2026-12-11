@@ -2,6 +2,7 @@ package health
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -87,17 +88,17 @@ func TestSourcesByAniList(t *testing.T) {
 			pick = f
 		}
 	}
-	if len(link.Items) != 1 || link.Fix.Action == nil || !slices.Equal(link.Fix.Action.Mangas, []int64{sourceless[0].ID}) || link.Fix.Commands[0] != "mangal library source --anilist --apply" {
+	if len(link.Items) != 1 || link.Fix.Action == nil || !slices.Equal(link.Fix.Action.Mangas, []int64{sourceless[0].ID}) || steps(link)[0] != "sources" {
 		t.Errorf("link %+v", link)
 	}
-	if item := link.Items[0]; item.Fix.Action.Kind != ActionSources || !strings.HasSuffix(item.Fix.Commands[0], "mango-mangadex --id one") {
+	if item := link.Items[0]; item.Fix.Action.Kind != ActionSources || !strings.HasSuffix(steps(item)[0], "provider=mango-mangadex manga_id=one") {
 		t.Errorf("link item %+v", item)
 	}
 	if len(none.Items) != len(sourceless)-2 || !strings.Contains(none.Items[0].Message, "no MangaDex manga with AniList") {
 		t.Errorf("none %+v", none)
 	}
-	if pick.Subject.ID != sourceless[1].ID || !slices.Equal(pick.Fix.Action.IDs, []string{"a", "b"}) || len(pick.Fix.Commands) != 2 ||
-		!strings.Contains(pick.Details[1], "official colored, 5 chapters (en)") || !strings.Contains(pick.Fix.Note, "source --anilist 5 --dismiss") {
+	if pick.Subject.ID != sourceless[1].ID || !slices.Equal(pick.Fix.Action.IDs, []string{"a", "b"}) || len(pick.Fix.Steps) != 3 ||
+		!strings.Contains(pick.Details[1], "official colored, 5 chapters (en)") || !hasStep(pick, fmt.Sprintf("dismiss-pick manga=%d source=%s", pick.Subject.ID, storage.PickSource)) {
 		t.Errorf("pick %+v", pick)
 	}
 	// offline, the saved pick only

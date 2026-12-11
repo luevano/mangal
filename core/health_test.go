@@ -145,8 +145,8 @@ func TestHealthFixes(t *testing.T) {
 
 	// a scan isn't a change
 	var nf *health.NotFixableError
-	scan := health.Finding{Fix: health.Fix{Commands: []string{"mangal library scan"}, Action: &health.Action{Kind: health.ActionScan}}}
-	if _, err := fix(t, c, scan, "", false); !errors.As(err, &nf) || !strings.Contains(err.Error(), "mangal library scan") {
+	scan := health.Finding{Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionScan}}, Action: &health.Action{Kind: health.ActionScan}}}
+	if _, err := fix(t, c, scan, "", false); !errors.As(err, &nf) || len(nf.Steps) != 1 || nf.Kind != health.ActionScan {
 		t.Errorf("scan: %v", err)
 	}
 	if _, err := fix(t, c, health.Finding{}, "", false); !errors.As(err, &nf) {

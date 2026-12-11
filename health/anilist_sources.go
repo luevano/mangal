@@ -46,26 +46,23 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 			none.Items = append(none.Items, Finding{Severity: Info, Subject: mangaSubject(f.Manga), Network: true,
 				Message: fmt.Sprintf("its folder is under %s: MangaDex isn't linked by itself", f.Elsewhere),
 				Fix: Fix{
-					Commands: []string{fmt.Sprintf("mangal library move %d %s", f.Manga.ID, f.Elsewhere)},
-					Note:     "search it on its folder's provider",
-					TUI:      tuiLibrary + ": move",
+					Steps: []Action{{Kind: ActionMove, Manga: f.Manga.ID, Provider: f.Elsewhere}},
+					Note:  "search it on its folder's provider",
 				}})
 		case m != nil:
 			ids = append(ids, f.Manga.ID)
 			link.Items = append(link.Items, Finding{Severity: Info, Subject: mangaSubject(f.Manga), Network: true,
 				Message: fmt.Sprintf("MangaDex %q (%s) has its AniList id %s", m.Info().Title, m.Info().ID, f.AniList),
 				Fix: Fix{
-					Commands: []string{fmt.Sprintf("mangal library move %d %s --id %s", f.Manga.ID, f.Provider.ID, m.Info().ID)},
-					TUI:      "health: link",
-					Action:   &Action{Kind: ActionSources, Manga: f.Manga.ID},
+					Steps:  []Action{{Kind: ActionMove, Manga: f.Manga.ID, Provider: f.Provider.ID, MangaID: m.Info().ID}},
+					Action: &Action{Kind: ActionSources, Manga: f.Manga.ID},
 				}})
 		default:
 			none.Items = append(none.Items, Finding{Severity: Info, Subject: mangaSubject(f.Manga), Network: true,
 				Message: "no MangaDex manga with AniList " + f.AniList,
 				Fix: Fix{
-					Commands: []string{fmt.Sprintf("mangal library move %d <provider>", f.Manga.ID)},
-					Note:     "search it on another provider",
-					TUI:      tuiLibrary + ": move",
+					Steps: []Action{{Kind: ActionMove, Manga: f.Manga.ID}},
+					Note:  "search it on another provider",
 				}})
 		}
 	}
@@ -73,13 +70,13 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 	if len(ids) != 0 {
 		link.Message = fmt.Sprintf("%s without a source: MangaDex has their AniList id", stringutil.Quantify(len(ids), "manga", "mangas"))
 		link.Details = []string{"each MangaDex manga links that AniList id itself; linking moves the folder to its provider directory, as library move"}
-		link.Fix = Fix{Commands: []string{"mangal library source --anilist --apply"}, Note: "links them all; --only L14 lists them, each with its command",
-			TUI: "health: link", Action: &Action{Kind: ActionSources, Mangas: ids}}
+		link.Fix = Fix{Steps: []Action{{Kind: ActionSources}, {Kind: ActionFindings, Checks: []string{"L14"}}}, Note: "links them all, or list them to link each",
+			Action: &Action{Kind: ActionSources, Mangas: ids}}
 		out = append(out, link)
 	}
 	if len(none.Items) != 0 {
 		none.Message = fmt.Sprintf("%s without a source to link by hand: no MangaDex manga with their AniList id, or their folder is another provider's", stringutil.Quantify(len(none.Items), "manga", "mangas"))
-		none.Fix = Fix{Note: "they work through their own ids; to link one: mangal library move <id> <provider> (--only L14 lists them)"}
+		none.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"L14"}}}, Note: "they work through their own ids; to link one, move it to a provider"}
 		out = append(out, none)
 	}
 	return out
@@ -89,11 +86,12 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 func sourcePick(m storage.Manga, p storage.LinkPick) Finding {
 	f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: "pick-" + string(p.Source),
 		Message: fmt.Sprintf("no source: %d MangaDex mangas have its AniList id %s, pick one", len(p.Candidates), p.AniList),
-		Fix: Fix{TUI: "health: pick", Note: fmt.Sprintf("neither: mangal library source --anilist %d --dismiss (asked again when others are found)", m.ID),
+		Fix: Fix{Note: "pick one, or dismiss the pick if it's neither (asked again when others are found)",
 			Action: &Action{Kind: ActionSources, Manga: m.ID, IDs: p.IDs()}}}
 	for _, c := range p.Candidates {
 		f.Details = append(f.Details, library.CandidateLine(c))
-		f.Fix.Commands = append(f.Fix.Commands, fmt.Sprintf("mangal library move %d %s --id %s", m.ID, c.From, c.ID))
+		f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionMove, Manga: m.ID, Provider: c.From, MangaID: c.ID})
 	}
+	f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionDismissPick, Manga: m.ID, Source: p.Source})
 	return f
 }

@@ -3474,9 +3474,9 @@ export interface components {
             message: string;
             details?: string[];
             fix: {
-                commands?: string[];
+                /** @description what fixes it, alternatives or steps (the note says which); each frontend shows a step its own way */
+                steps?: components["schemas"]["HealthAction"][];
                 note?: string;
-                tui?: string;
                 action?: components["schemas"]["HealthAction"];
             };
             /** @description a summary's findings */
@@ -3486,9 +3486,9 @@ export interface components {
             dismissed?: boolean;
             network?: boolean;
         };
-        /** @description the fix the TUI and health/fix apply (health.Action) */
+        /** @description a fix (health.Action), a step of it or the change health/fix applies */
         HealthAction: {
-            /** @description link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold, sources */
+            /** @description applied: link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold, sources; steps only: move, relink, check, log, edit, pause, findings, migrate, check-ids, unlink, dismiss-pick, upgrade, origin, look-up-ids, trash, delete, config-clean, config-set, login, webhook, update-providers */
             kind: string;
             /** Format: int64 */
             manga?: number;
@@ -3507,6 +3507,18 @@ export interface components {
             mark?: string;
             /** @description why it needs another provider (hold provider) */
             reason?: string;
+            /** @description the title to search (watch without a manga id) */
+            title?: string;
+            /** @description the checks to list (findings) */
+            checks?: string[];
+            /** @description the setting (edit: anilist-id, schedule, skip; config-set: the config key) */
+            key?: string;
+            /** @description its value, empty when it's asked (or the default schedule) */
+            value?: string;
+            /** @description also get the missing chapters (watch, check) */
+            gaps?: boolean;
+            /** @description with the network checks (findings) */
+            network?: boolean;
         };
         HealthJob: {
             /** Format: int64 */

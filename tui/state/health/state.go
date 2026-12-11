@@ -91,8 +91,8 @@ func (s *state) hint(f health.Finding) string {
 	if noSourceID(f) {
 		parts = append(parts, s.keys.origin.Help().Key+" set source manga")
 	}
-	if len(parts) == 0 && len(f.Fix.Commands) != 0 {
-		parts = append(parts, f.Fix.Commands[0])
+	if where := stepsWhere(f.Fix.Steps); len(parts) == 0 && len(where) != 0 {
+		parts = append(parts, where[0])
 	}
 	return strings.Join(parts, " · ")
 }
@@ -563,14 +563,11 @@ func (s *state) info(f health.Finding) string {
 	for _, d := range f.Details {
 		lines = append(lines, "  "+d)
 	}
-	for _, c := range f.Fix.Commands {
-		lines = append(lines, "fix: "+c)
+	for _, w := range stepsWhere(f.Fix.Steps) {
+		lines = append(lines, "fix: "+w)
 	}
 	if f.Fix.Note != "" {
 		lines = append(lines, "("+f.Fix.Note+")")
-	}
-	if f.Fix.TUI != "" {
-		lines = append(lines, "in the TUI: "+f.Fix.TUI)
 	}
 	if len(s.report.Errors) != 0 {
 		lines = append(lines, "", "Couldn't run:")
@@ -660,8 +657,8 @@ func loadManga(ctx context.Context, id int64, then func(storage.Manga) (tea.Msg,
 func (s *state) apply(ctx context.Context, f health.Finding) tea.Cmd {
 	a := f.Fix.Action
 	if a == nil {
-		if len(f.Fix.Commands) != 0 {
-			return base.Notify("No fix to apply here, run: " + f.Fix.Commands[0])
+		if where := stepsWhere(f.Fix.Steps); len(where) != 0 {
+			return base.Notify("No fix to apply here, see " + where[0])
 		}
 		return base.Notify("No fix to apply here")
 	}

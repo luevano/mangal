@@ -5232,13 +5232,12 @@ components:
         fix:
           type: object
           properties:
-            commands:
+            steps:
               type: array
+              description: what fixes it, alternatives or steps (the note says which); each frontend shows a step its own way
               items:
-                type: string
+                $ref: '#/components/schemas/HealthAction'
             note:
-              type: string
-            tui:
               type: string
             action:
               $ref: '#/components/schemas/HealthAction'
@@ -5257,12 +5256,12 @@ components:
           type: boolean
     HealthAction:
       type: object
-      description: the fix the TUI and health/fix apply (health.Action)
+      description: a fix (health.Action), a step of it or the change health/fix applies
       required: [kind]
       properties:
         kind:
           type: string
-          description: link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold, sources
+          description: 'applied: link, pick, resume, watch, merge, mark, forget, scan, rename, empty-trash, backups, hold, sources; steps only: move, relink, check, log, edit, pause, findings, migrate, check-ids, unlink, dismiss-pick, upgrade, origin, look-up-ids, trash, delete, config-clean, config-set, login, webhook, update-providers'
         manga:
           type: integer
           format: int64
@@ -5297,6 +5296,26 @@ components:
         reason:
           type: string
           description: why it needs another provider (hold provider)
+        title:
+          type: string
+          description: the title to search (watch without a manga id)
+        checks:
+          type: array
+          description: the checks to list (findings)
+          items:
+            type: string
+        key:
+          type: string
+          description: 'the setting (edit: anilist-id, schedule, skip; config-set: the config key)'
+        value:
+          type: string
+          description: its value, empty when it's asked (or the default schedule)
+        gaps:
+          type: boolean
+          description: also get the missing chapters (watch, check)
+        network:
+          type: boolean
+          description: with the network checks (findings)
     HealthJob:
       type: object
       required: [id, started, running]

@@ -11,14 +11,14 @@ func TestPrintHealth(t *testing.T) {
 	report := health.Report{
 		Findings: []health.Finding{
 			{Check: "W1", Category: health.Watches, Severity: health.Error, Subject: health.Subject{Kind: "watch", ID: 4, Name: "Dorohedoro (mango-mangadex)"},
-				Message: "needs re-link", Fix: health.Fix{Commands: []string{"mangal watch move 4"}, Note: "searches its title"}},
+				Message: "needs re-link", Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionRelink, Watch: 4, Provider: "mango-mangadex"}}, Note: "searches its title"}},
 			{Check: "M6", Category: health.Metadata, Severity: health.Warning, Subject: health.Subject{Kind: "manga", ID: 1, Name: "One-Punch Man"},
 				Message: "AniList 74347 is in 2 folders, keep 1", Details: []string{"keep 1  One-Punch Man"},
-				Fix: health.Fix{Commands: []string{"mangal library merge 1 2"}}},
+				Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionMerge, Mangas: []int64{1, 2}}}}},
 			{Check: "W10", Category: health.Watches, Severity: health.Info, Subject: health.Subject{Kind: "library", Name: "library"},
-				Message: "2 mangas aren't watched: 1 ongoing/unknown, 1 finished", Fix: health.Fix{Commands: []string{"mangal health --only W10"}},
+				Message: "2 mangas aren't watched: 1 ongoing/unknown, 1 finished", Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionFindings, Checks: []string{"W10"}}}},
 				Items: []health.Finding{
-					{Check: "W10", Subject: health.Subject{Kind: "manga", ID: 3, Name: "Kingdom"}, Message: "ongoing, not watched", Fix: health.Fix{Commands: []string{"mangal watch add mango-mangadex --id k"}}},
+					{Check: "W10", Subject: health.Subject{Kind: "manga", ID: 3, Name: "Kingdom"}, Message: "ongoing, not watched", Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionWatch, Manga: 3, Provider: "mango-mangadex", MangaID: "k"}}}},
 					{Check: "W10", Subject: health.Subject{Kind: "manga", ID: 5, Name: "Death Note"}, Message: "finished, not watched (fine)"},
 				}},
 		},
@@ -28,7 +28,7 @@ func TestPrintHealth(t *testing.T) {
 	printHealth(&b, report, nil)
 	want := `watches: 2 (1 error, 1 info)
   [error] W1/watch/4 Dorohedoro (mango-mangadex): needs re-link
-      fix: mangal watch move 4
+      fix: mangal watch move 4 mango-mangadex
       (searches its title)
   [info] W10/library: 2 mangas aren't watched: 1 ongoing/unknown, 1 finished
       fix: mangal health --only W10
@@ -39,7 +39,7 @@ metadata: 1 (1 warning)
       fix: mangal library merge 1 2
 
 3 findings: 1 error, 1 warning, 1 info
-"mangal library bind/merge/move/mark/rename", "library scan --mark" and "mangal migrate" only list what they'd do, --apply does it
+"mangal library bind/merge/move/mark/rename/rm/source/upgrade/origin/ids", "library scan --mark", "mangal config clean" and "mangal migrate" only list what they'd do, --apply does it
 `
 	if b.String() != want {
 		t.Errorf("got\n%s\nwant\n%s", b.String(), want)

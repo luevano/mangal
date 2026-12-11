@@ -230,13 +230,3 @@ func watchSubject(w watch.Watch) Subject {
 func mangaSubject(m storage.Manga) Subject {
 	return Subject{Kind: "manga", ID: m.ID, Name: m.Title}
 }
-
-// quote quotes a command argument for a shell when it needs it.
-func quote(arg string) string {
-	if arg != "" && !strings.ContainsFunc(arg, func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("-_.:/@+=,", r))
-	}) {
-		return arg
-	}
-	return "'" + strings.ReplaceAll(arg, "'", `'\''`) + "'"
-}

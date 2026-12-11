@@ -319,9 +319,8 @@ func checkNewChapters(s *snapshot) []Finding {
 			out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m), Network: true,
 				Message: fmt.Sprintf("not found on %s any more", r.provider),
 				Fix: Fix{
-					Commands: []string{fmt.Sprintf("mangal library move %d %s", m.ID, r.provider)},
-					Note:     "moved to another manga id or provider: move it there (searches its title)",
-					TUI:      tuiLibrary + ": move to a provider",
+					Steps: []Action{{Kind: ActionMove, Manga: m.ID, Provider: r.provider}},
+					Note:  "moved to another manga id or provider: move it there (searches its title)",
 				}})
 		case r.err != nil:
 			s.errors = append(s.errors, fmt.Sprintf("W12: manga %d %s on %s: %s", m.ID, m.Title, r.provider, r.err))
@@ -330,10 +329,9 @@ func checkNewChapters(s *snapshot) []Finding {
 			out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m), Network: true,
 				Message: fmt.Sprintf("%s on %s (up to %s): watch it?", stringutil.Quantify(len(r.New), "new chapter", "new chapters"), r.provider, stringutil.FormatFloat32(newest)),
 				Fix: Fix{
-					Commands: []string{fmt.Sprintf("mangal watch add %s --id %s", r.provider, quote(r.mangaID))},
-					Note:     "its first check downloads them",
-					TUI:      "health: add a watch",
-					Action:   &Action{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID},
+					Steps:  []Action{{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID}},
+					Note:   "its first check downloads them",
+					Action: &Action{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID},
 				}})
 		}
 	}
@@ -391,20 +389,17 @@ func checkGapsConfirmed(s *snapshot) []Finding {
 		switch {
 		case r.watch != 0:
 			if len(there) != 0 {
-				f.Fix.Commands = []string{fmt.Sprintf("mangal watch check %d --gaps", r.watch)}
-				f.Fix.TUI = tuiWatches + ": fill gaps"
+				f.Fix.Steps = []Action{{Kind: ActionCheck, Watch: r.watch, Gaps: true}}
 			}
 			if len(notThere) != 0 && len(notThere) <= 20 {
-				f.Fix.Commands = append(f.Fix.Commands, fmt.Sprintf("mangal watch set %d --skip %s", r.watch, joinInts(notThere, ",")))
+				f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionEdit, Watch: r.watch, Key: EditSkip, Value: joinInts(notThere, ",")})
 				f.Fix.Note = "the skip list stops gap checks looking for the ones it doesn't have"
 			}
 		case len(there) != 0:
-			f.Fix.Commands = []string{fmt.Sprintf("mangal watch add %s --id %s --gaps", r.provider, quote(r.mangaID))}
+			f.Fix.Steps = []Action{{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID, Gaps: true}}
 			f.Fix.Note = "not watched: a watch with gap filling downloads them"
-			f.Fix.TUI = tuiLibrary + ": open the manga"
 		default:
 			f.Fix.Note = "the provider doesn't have them: another one may, or dismiss it"
-			f.Fix.TUI = tuiLibrary + ": open the manga"
 		}
 		out = append(out, f)
 	}
@@ -484,7 +479,7 @@ func providerProblem(subject Subject, manga ProviderManga, p Probe) Finding {
 	switch {
 	case errors.Is(p.Err, libmangal.ErrChallenged) || strings.Contains(lower, "cloudflare") || strings.Contains(lower, "challenge"):
 		f.Message = "blocked by a Cloudflare challenge"
-		f.Fix.Commands = []string{"mangal config set providers.headless.use_flaresolverr true"}
+		f.Fix.Steps = []Action{{Kind: ActionConfigSet, Key: "providers.headless.use_flaresolverr", Value: "true"}}
 		f.Fix.Note = "FlareSolverr solves them (providers.headless.flaresolverr_url)"
 	case errors.Is(p.Err, libmangal.ErrRateLimited):
 		f.Message = "rate limited"
@@ -635,20 +630,19 @@ func checkSourceGone(s *snapshot) []Finding {
 		case library.StatusDone(m.Status):
 			f.Severity = Info
 			f.Message += fmt.Sprintf(", %s: nothing is lost, its chapters are local", library.StatusLabel(m.Status))
-			f.Fix.Note = fmt.Sprintf("nothing to do; mangal library move %d <provider> if you want a source to re-download from", m.ID)
+			f.Fix.Steps = []Action{{Kind: ActionMove, Manga: m.ID}}
+			f.Fix.Note = "nothing to do; move it if you want a source to re-download from"
 		case w != nil:
 			reason := fmt.Sprintf("its manga isn't on %s any more", r.provider)
 			f.Fix = Fix{
-				Commands: []string{fmt.Sprintf("mangal watch move %d <provider>", w.ID), fmt.Sprintf("mangal watch hold %d provider", w.ID)},
-				Note:     "re-link its watch to another provider (or this one, if the manga got a new id there), or mark it to do later",
-				TUI:      tuiWatches + ": re-link manga, hold",
-				Action:   &Action{Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider, Reason: reason},
+				Steps:  []Action{{Kind: ActionRelink, Watch: w.ID}, {Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider}},
+				Note:   "re-link its watch to another provider (or this one, if the manga got a new id there), or mark it to do later",
+				Action: &Action{Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider, Reason: reason},
 			}
 		default:
 			f.Fix = Fix{
-				Commands: []string{fmt.Sprintf("mangal library move %d <provider>", m.ID), fmt.Sprintf("mangal library hold %d provider", m.ID)},
-				Note:     "move it to another provider (or this one, if the manga got a new id there: the move searches its title), or mark it to do later",
-				TUI:      tuiLibrary + ": move to a provider, hold",
+				Steps: []Action{{Kind: ActionMove, Manga: m.ID}, {Kind: ActionHold, Manga: m.ID, Mark: watch.MarkProvider}},
+				Note:  "move it to another provider (or this one, if the manga got a new id there: the move searches its title), or mark it to do later",
 			}
 		}
 		out = append(out, f)

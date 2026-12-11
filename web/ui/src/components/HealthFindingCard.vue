@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router'
 import type { HealthFinding } from '@/api/schemas'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
-import { applyLabel, choiceList, choiceLabel } from '@/composables/health'
+import { applyLabel, choiceList, choiceLabel, stepLinks } from '@/composables/health'
 import { change } from '@/api/changes'
 import { usePlan } from '@/stores/plan'
 import OriginDialog from '@/components/OriginDialog.vue'
@@ -22,6 +22,7 @@ const f = computed(() => props.finding)
 const choices = computed(() => choiceList(f.value))
 const choice = ref(choices.value[0])
 const label = computed(() => applyLabel(f.value))
+const steps = computed(() => stepLinks(f.value))
 const open = ref(false)
 const items = computed(() => (open.value ? f.value.items : undefined))
 const pager = usePager(items, 50)
@@ -69,8 +70,8 @@ function lookUpIDs() {
         <li v-for="(d, i) in f.details" :key="i">{{ d }}</li>
       </ul>
       <div v-if="f.fix.note" class="small text-secondary">{{ f.fix.note }}</div>
-      <div v-if="f.fix.commands?.length && !f.fix.action" class="small">
-        <code v-for="c in f.fix.commands" :key="c" class="me-3 d-inline-block">{{ c }}</code>
+      <div v-if="steps.length" class="small" data-test="steps">
+        <RouterLink v-for="s in steps" :key="s.label" :to="s.to" class="me-3 d-inline-block">{{ s.label }}</RouterLink>
       </div>
       <OriginDialog v-if="noSourceID" :open="originOpen" :manga="f.subject.id ?? 0" :title="f.subject.name ?? ''" :provider="f.part ?? ''" @close="originOpen = false" />
       <div v-if="items?.length" class="ms-3 mt-2">

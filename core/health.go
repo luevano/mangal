@@ -43,7 +43,7 @@ func (r HealthFixReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	f := r.Finding
 	a := f.Fix.Action
 	if a == nil {
-		return nil, &health.NotFixableError{Commands: f.Fix.Commands}
+		return nil, &health.NotFixableError{Steps: f.Fix.Steps}
 	}
 	switch a.Kind {
 	case health.ActionLink, health.ActionPick:
@@ -63,7 +63,7 @@ func (r HealthFixReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			renamed, _ := res.Detail.(client.RenameResult)
 			msg := "renamed " + stringutil.Quantify(renamed.Folders, "folder", "folders")
 			if renamed.Failed != 0 {
-				msg += fmt.Sprintf(", %d skipped (mangal library rename says why)", renamed.Failed)
+				msg += fmt.Sprintf(", %d skipped (the rename plan says why)", renamed.Failed)
 			}
 			return msg
 		})
@@ -72,7 +72,7 @@ func (r HealthFixReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	case health.ActionEmptyTrash:
 		return r.wrap(ctx, c, EmptyTrashReq{}, "the trash is empty", func(OpResult) string { return "trash emptied" })
 	default:
-		return nil, &health.NotFixableError{Kind: a.Kind, Commands: f.Fix.Commands}
+		return nil, &health.NotFixableError{Kind: a.Kind, Steps: f.Fix.Steps}
 	}
 }
 

@@ -129,10 +129,9 @@ func checkMissing(s *snapshot) []Finding {
 		}
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Message: "its folder is gone: " + s.rel(m.Path()),
 			Fix: Fix{
-				Commands: []string{"mangal library scan"},
-				Note:     "finds folders that moved (by their .libmangal.json), then offers to forget the ones it didn't find",
-				TUI:      tuiLibrary + ": scan, delete (forget it)",
-				Action:   &Action{Kind: ActionForget, Manga: m.ID},
+				Steps:  []Action{{Kind: ActionScan}, {Kind: ActionForget, Manga: m.ID}},
+				Note:   "the scan finds folders that moved (by their .libmangal.json), then offers to forget the ones it didn't find",
+				Action: &Action{Kind: ActionForget, Manga: m.ID},
 			}}
 		if s.fs.otherRoot != "" {
 			f.Details = []string{fmt.Sprintf("%s has the missing mangas' folders: is download.path (%s) right? the scan offers to switch", s.fs.otherRoot, s.root)}
@@ -159,8 +158,8 @@ func checkUnmarked(s *snapshot) []Finding {
 		if evidence == "" {
 			none++
 			f.Message = "no .libmangal.json, nothing to make one from (no source, provider directory nor metadata id)"
-			f.Fix = Fix{Commands: []string{fmt.Sprintf("mangal library bind %d", m.ID)},
-				Note: "link it (or download a chapter of it from a provider), then mark it", TUI: tuiLibrary + ": links"}
+			f.Fix = Fix{Steps: []Action{{Kind: ActionLink, Manga: m.ID}},
+				Note: "link it (or download a chapter of it from a provider), then mark it"}
 		} else {
 			counts[evidence]++
 			mark = append(mark, m.ID)
@@ -172,8 +171,7 @@ func checkUnmarked(s *snapshot) []Finding {
 				as += " " + info.Manga.ID
 			}
 			f.Message = fmt.Sprintf("no .libmangal.json: would mark it as %s (%s)", as, evidence)
-			f.Fix = Fix{Commands: []string{fmt.Sprintf("mangal library mark %d --apply", m.ID)}, TUI: "health: apply fix",
-				Action: &Action{Kind: ActionMark, Manga: m.ID}}
+			f.Fix = Fix{Steps: []Action{{Kind: ActionMark, Manga: m.ID}}, Action: &Action{Kind: ActionMark, Manga: m.ID}}
 		}
 		items = append(items, f)
 	}
@@ -189,14 +187,13 @@ func checkUnmarked(s *snapshot) []Finding {
 		},
 		Items: items,
 		Fix: Fix{
-			Commands: []string{"mangal library scan --mark", "mangal library scan --mark --apply"},
-			Note:     "lists what it would write, --apply writes them (undo: mangal library undo); mangal health --only L2 lists the folders",
-			TUI:      "health: open the finding, apply fix",
+			Steps: []Action{{Kind: ActionMark}, {Kind: ActionFindings, Checks: []string{"L2"}}},
+			Note:  "writes them (undone from the journal), or list the folders",
 		}}
 	if len(mark) == 0 {
 		f.Severity = Info
-		f.Fix.Commands = nil
-		f.Fix.Note = "link them (mangal library bind) or download from a provider; mangal health --only L2 lists them"
+		f.Fix.Steps = f.Fix.Steps[1:]
+		f.Fix.Note = "link them or download from a provider; list them to link each"
 	} else {
 		f.Fix.Action = &Action{Kind: ActionMark, Mangas: mark}
 	}
@@ -214,21 +211,20 @@ func checkUntracked(s *snapshot) []Finding {
 			continue
 		}
 		items = append(items, Finding{Check: "L9", Category: Library, Severity: Info, Subject: Subject{Kind: "folder", Name: s.rel(folder.Path)},
-			Message: "not in the library", Fix: Fix{Commands: []string{"mangal library scan"}, Action: &Action{Kind: ActionScan}}})
+			Message: "not in the library", Fix: Fix{Steps: []Action{{Kind: ActionScan}}, Action: &Action{Kind: ActionScan}}})
 	}
 	if len(items) == 0 {
 		return nil
 	}
 	f := Finding{Severity: Warning, Subject: Subject{Kind: "library", Name: "library"},
 		Message: fmt.Sprintf("%s aren't in the library", stringutil.Quantify(len(items), "manga folder", "manga folders")), Items: items,
-		Fix: Fix{Commands: []string{"mangal library scan"}, Note: "adds them (and finds moved folders)", TUI: tuiLibrary + ": scan",
-			Action: &Action{Kind: ActionScan}}}
+		Fix: Fix{Steps: []Action{{Kind: ActionScan}}, Note: "adds them (and finds moved folders)", Action: &Action{Kind: ActionScan}}}
 	if len(items) == 1 {
 		f.Message = "1 manga folder isn't in the library: " + items[0].Subject.Name
 	}
 	for i, item := range items {
 		if i == 10 {
-			f.Details = append(f.Details, fmt.Sprintf("... %d more (mangal health --only L9)", len(items)-10))
+			f.Details = append(f.Details, fmt.Sprintf("... %d more", len(items)-10))
 			break
 		}
 		f.Details = append(f.Details, item.Subject.Name)
@@ -278,10 +274,9 @@ func checkProviderDirs(s *snapshot) []Finding {
 		name := filepath.Base(dir)
 		f := Finding{Severity: Warning, Subject: Subject{Kind: "directory", Name: name},
 			Fix: Fix{
-				Commands: []string{"mangal library rename"},
-				Note:     "lists every rename, --apply renames (undo: mangal library undo)",
-				TUI:      "health: apply fix, or enter (the rename screen: pick the renames)",
-				Action:   &Action{Kind: ActionRename, Paths: []string{dir}},
+				Steps:  []Action{{Kind: ActionRename, Paths: []string{dir}}},
+				Note:   "renames it (undone from the journal), or pick the renames",
+				Action: &Action{Kind: ActionRename, Paths: []string{dir}},
 			}}
 		to := ""
 		for _, r := range renames {
@@ -301,7 +296,7 @@ func checkProviderDirs(s *snapshot) []Finding {
 		}
 		for i, r := range renames {
 			if i == 8 {
-				f.Details = append(f.Details, fmt.Sprintf("... %d more (mangal library rename)", len(renames)-8))
+				f.Details = append(f.Details, fmt.Sprintf("... %d more", len(renames)-8))
 				break
 			}
 			f.Details = append(f.Details, renameLine(s, r))
@@ -356,14 +351,14 @@ func checkFolderNames(s *snapshot) []Finding {
 			f.Message += " (can't: " + r.Skip + ")"
 		} else {
 			paths = append(paths, r.From)
-			f.Fix = Fix{Commands: []string{"mangal library rename"}, Note: "renames every folder off the template, --apply", TUI: "health: apply fix, or enter (the rename screen: pick the renames)",
+			f.Fix = Fix{Steps: []Action{{Kind: ActionRename, Paths: []string{r.From}}}, Note: "renames it, or pick the renames",
 				Action: &Action{Kind: ActionRename, Paths: []string{r.From}}}
 		}
 		items = append(items, f)
 	}
 	var notChecked string
 	if n := s.renames.noMetadata; n != 0 {
-		notChecked = fmt.Sprintf("%s without cached AniList metadata weren't checked (mangal health --network looks them up)", stringutil.Quantify(n, "folder", "folders"))
+		notChecked = fmt.Sprintf("%s without cached AniList metadata weren't checked (the network checks look them up)", stringutil.Quantify(n, "folder", "folders"))
 		if s.network {
 			notChecked = fmt.Sprintf("%s without AniList metadata (no AniList id, or not found) weren't checked", stringutil.Quantify(n, "folder", "folders"))
 		}
@@ -374,18 +369,17 @@ func checkFolderNames(s *snapshot) []Finding {
 		}
 		f := Finding{Severity: Info, Subject: Subject{Kind: "library", Name: "library"}, Part: "unchecked", Message: notChecked}
 		if !s.network {
-			f.Fix.Commands = []string{"mangal health --network --only L5"}
+			f.Fix.Steps = []Action{{Kind: ActionFindings, Checks: []string{"L5"}, Network: true}}
 		} else {
-			f.Fix = Fix{Commands: []string{"mangal health --only M1"}, Note: "the ones without an AniList link"}
+			f.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"M1"}}}, Note: "the ones without an AniList link"}
 		}
 		return []Finding{f}
 	}
 	f := Finding{Severity: Warning, Subject: Subject{Kind: "library", Name: "library"},
 		Message: fmt.Sprintf("%s aren't named by the manga template", stringutil.Quantify(len(items), "folder", "folders")), Items: items,
 		Fix: Fix{
-			Commands: []string{"mangal library rename"},
-			Note:     "lists every rename, --apply renames (undo: mangal library undo); mangal health --only L5 lists them",
-			TUI:      "health: open the finding, apply fix; library: alt+r (the rename screen)",
+			Steps: []Action{{Kind: ActionRename}, {Kind: ActionFindings, Checks: []string{"L5"}}},
+			Note:  "renames them (undone from the journal), or list them",
 		}}
 	if len(items) == 1 {
 		f.Message = "1 folder isn't named by the manga template: " + items[0].Message
@@ -412,10 +406,9 @@ func checkTrash(s *snapshot) []Finding {
 	return []Finding{{Severity: Info, Subject: Subject{Kind: "library", Name: "trash"},
 		Message: fmt.Sprintf("%s (%s) in the trash, from %s", stringutil.Quantify(files, "file", "files"), stringutil.HumanSize(size), stringutil.Quantify(len(s.fs.trash), "batch", "batches")),
 		Fix: Fix{
-			Commands: []string{"mangal library trash", "mangal library trash empty"},
-			Note:     "lists the batches; emptying deletes them for good (no undo)",
-			TUI:      tuiLibrary + ": trash, empty",
-			Action:   &Action{Kind: ActionEmptyTrash},
+			Steps:  []Action{{Kind: ActionTrash}, {Kind: ActionEmptyTrash}},
+			Note:   "see the batches; emptying deletes them for good (no undo)",
+			Action: &Action{Kind: ActionEmptyTrash},
 		}}}
 }
 
@@ -431,10 +424,9 @@ func checkBrokenMarkers(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m),
 			Message: "broken .libmangal.json: " + markerError(err),
 			Fix: Fix{
-				Commands: []string{fmt.Sprintf("mangal library mark %d", m.ID)},
-				Note:     "lists the .libmangal.json it would write in its place from the library, --apply writes it",
-				TUI:      "health: apply fix",
-				Action:   &Action{Kind: ActionMark, Manga: m.ID},
+				Steps:  []Action{{Kind: ActionMark, Manga: m.ID}},
+				Note:   "writes a .libmangal.json in its place from the library",
+				Action: &Action{Kind: ActionMark, Manga: m.ID},
 			}})
 	}
 	for _, folder := range s.fs.folders {
@@ -448,8 +440,8 @@ func checkBrokenMarkers(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "folder", Name: s.rel(folder.Path)},
 			Message: "broken .libmangal.json: " + markerError(folder.MarkerErr),
 			Fix: Fix{
-				Commands: []string{"rm " + quote(path), "mangal library scan --mark"},
-				Note:     "not in the library: delete it, the scan adds the folder, --mark --apply marks it",
+				Steps: []Action{{Kind: ActionDelete, Paths: []string{path}}, {Kind: ActionScan}, {Kind: ActionMark}},
+				Note:  "not in the library: delete it, the scan adds the folder, then mark it",
 			}})
 	}
 	return out
@@ -482,10 +474,9 @@ func markerFindings(s *snapshot) []Finding {
 		}
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: "marker", Message: "its .libmangal.json " + what,
 			Fix: Fix{
-				Commands: []string{fmt.Sprintf("mangal library mark %d", m.ID)},
-				Note:     "lists the .libmangal.json it would write from the library source (its other ids kept), --apply writes it",
-				TUI:      "health: apply fix",
-				Action:   &Action{Kind: ActionMark, Manga: m.ID},
+				Steps:  []Action{{Kind: ActionMark, Manga: m.ID}},
+				Note:   "writes the .libmangal.json from the library source (its other ids kept)",
+				Action: &Action{Kind: ActionMark, Manga: m.ID},
 			}}
 		if missingID {
 			f.Severity = Info
@@ -509,10 +500,9 @@ func checkEmpty(s *snapshot) []Finding {
 		}
 		out = append(out, Finding{Severity: Info, Subject: mangaSubject(m), Message: "no chapters recorded (" + where + ")",
 			Fix: Fix{
-				Commands: []string{"mangal library scan"},
-				Note:     "adds the chapter files in its folder; if there are none, forget it (d in the TUI library)",
-				TUI:      tuiLibrary + ": scan, delete",
-				Action:   &Action{Kind: ActionForget, Manga: m.ID},
+				Steps:  []Action{{Kind: ActionScan}, {Kind: ActionForget, Manga: m.ID}},
+				Note:   "the scan adds the chapter files in its folder; if there are none, forget it",
+				Action: &Action{Kind: ActionForget, Manga: m.ID},
 			}})
 	}
 	return out
