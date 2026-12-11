@@ -52,17 +52,10 @@ func newWatchManager(cmd *cobra.Command) (watch.Manager, error) {
 		sayOn(cmd, rc)
 		return rc.Watches(), nil
 	}
-	m, err := watch.Connect(cmd.Context(), notify.Watches())
-	if err != nil {
-		return nil, err
-	}
-	if svc, ok := m.(*watch.Service); ok {
-		svc.OnError = func(err error) {
-			log.Warn("%s", err)
-			cmd.PrintErrf("warning: %s\n", err)
-		}
-	}
-	return m, nil
+	return core.WatchManager(cmd.Context(), core.WatchOptions{Notifier: notify.Watches(), OnError: func(err error) {
+		log.Warn("%s", err)
+		cmd.PrintErrf("warning: %s\n", err)
+	}})
 }
 
 // parseID is a watch id argument.

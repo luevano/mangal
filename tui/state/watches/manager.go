@@ -12,6 +12,7 @@ import (
 
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/notify"
 	"github.com/luevano/mangal/v5/storage"
@@ -27,15 +28,7 @@ var hub = sync.OnceValue(watch.NewHub)
 
 // connect is the running `mangal serve` of this config, else the local service.
 func connect(ctx context.Context) (watch.Manager, error) {
-	m, err := watch.Connect(ctx, notify.Watches())
-	if err != nil {
-		return nil, err
-	}
-	if svc, ok := m.(*watch.Service); ok {
-		svc.OnError = func(err error) { log.Warn("watch: %s", err) }
-		svc.Events = hub()
-	}
-	return m, nil
+	return core.WatchManager(ctx, core.WatchOptions{Notifier: notify.Watches(), OnError: func(err error) { log.Warn("watch: %s", err) }, Events: hub()})
 }
 
 // Connect is the Manager the screens use.

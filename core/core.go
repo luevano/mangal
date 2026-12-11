@@ -22,7 +22,6 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
-	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/provider/manager"
 	"github.com/luevano/mangal/v5/storage"
@@ -85,7 +84,8 @@ type Env struct {
 	// SourceFinder finds MangaDex's manga of the library mangas without a source by their
 	// AniList id (its Library is the Env's).
 	SourceFinder func() (library.SourceFinder, error)
-	// Checker is the health checker over the watches (health.NewWith).
+	// Checker is the health checker over the watches (health.NewWith, with the Env's
+	// library, files, templates and metadata).
 	Checker func(watch.Manager) (health.Checker, error)
 	// AllChapters finds a provider's manga (selector.Find's id, query and selector) and
 	// lists every one of its chapters, unavailable, retired and duplicate ones too.
@@ -176,8 +176,7 @@ func (e Env) withDefaults() (Env, error) {
 		e.SourceFinder = client.LibrarySources
 	}
 	if e.Checker == nil {
-		st := e.Storage
-		e.Checker = func(m watch.Manager) (health.Checker, error) { return health.NewWith(st, m) }
+		e.Checker = e.healthChecker
 	}
 	if e.AllChapters == nil {
 		e.AllChapters = allChapters
@@ -205,14 +204,7 @@ func (e Env) withDefaults() (Env, error) {
 
 // connectWatches is the running mangal serve's watches, else the local service.
 func connectWatches(ctx context.Context) (watch.Manager, error) {
-	m, err := watch.Connect(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	if svc, ok := m.(*watch.Service); ok {
-		svc.OnError = func(err error) { log.Warn("%s", err) }
-	}
-	return m, nil
+	return WatchManager(ctx, WatchOptions{})
 }
 
 // Services are the app's services, one interface per domain whose methods take a ctx and
