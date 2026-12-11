@@ -98,6 +98,9 @@ func Applies(key string) string {
 	case key == Providers.Disabled.Key:
 		// read at each use (ProviderDisabled)
 		return "now"
+	case key == Metadata.MatchScore.Key:
+		// read at each search
+		return "now"
 	case hasPrefix(key, reloadPrefixes):
 		return "reload"
 	}

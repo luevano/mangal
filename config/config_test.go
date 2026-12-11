@@ -534,6 +534,24 @@ func TestSizeEntry(t *testing.T) {
 	}
 }
 
+func TestMatchScore(t *testing.T) {
+	reset(t)
+	if got := Metadata.MatchScore.Get(); got != 0.85 {
+		t.Errorf("default %v", got)
+	}
+	for _, v := range []string{"0", "1.5", "-0.2", "high"} {
+		if _, err := Parse(Metadata.MatchScore.Key, v); err == nil {
+			t.Errorf("parse %s: no error", v)
+		}
+	}
+	if _, err := Parse(Metadata.MatchScore.Key, "0.7"); err != nil {
+		t.Error(err)
+	}
+	if got := Applies(Metadata.MatchScore.Key); got != "now" {
+		t.Errorf("applies %s", got)
+	}
+}
+
 func TestConnectionNames(t *testing.T) {
 	for _, name := range []string{"", "local", "Local", "a:b", "a/b", " nas"} {
 		if ValidConnectionName(name) == nil {

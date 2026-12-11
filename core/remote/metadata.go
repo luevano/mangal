@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 
 	lmmeta "github.com/luevano/libmangal/metadata"
@@ -83,8 +84,16 @@ func (s *MetadataSearcher) FindClosestContext(ctx context.Context, q lmmeta.Quer
 	if err != nil || len(hits) == 0 {
 		return lmmeta.Match{}, false, err
 	}
-	return lmmeta.Match{Metadata: hits[0].Meta, Score: hits[0].Score}, true, nil
+	// the server judged it: its cutoff isn't sent, one that gives its verdict is
+	cutoff := hits[0].Score
+	if hits[0].Bad {
+		cutoff = math.Nextafter(cutoff, 2)
+	}
+	return lmmeta.Match{Metadata: hits[0].Meta, Score: hits[0].Score, Cutoff: cutoff}, true, nil
 }
+
+// MatchScore is the default cutoff: the server's hits come judged (Hits' Bad).
+func (s *MetadataSearcher) MatchScore() float64 { return lmmeta.GoodMatchScore }
 
 // metadataResult is what the API says of a manga: the rest of a Metadata is empty (Partial),
 // only the id goes back to the server.

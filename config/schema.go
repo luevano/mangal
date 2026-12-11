@@ -21,6 +21,7 @@ type configRead struct {
 }
 
 type configMetadata struct {
+	MatchScore   *entry[string, float64]
 	Anilist      configMetadataAnilist
 	Kitsu        configMetadataKitsu
 	MyAnimeList  configMetadataMyAnimeList

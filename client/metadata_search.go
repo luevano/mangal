@@ -14,6 +14,7 @@ type MetadataSearcher interface {
 	SearchByIDContext(ctx context.Context, id int) (metadata.Metadata, bool, error)
 	SearchContext(ctx context.Context, query string) ([]metadata.Metadata, error)
 	FindClosestContext(ctx context.Context, query metadata.Query) (metadata.Match, bool, error)
+	MatchScore() float64
 }
 
 // MetadataHit is a result of SearchMetadataSource. Bad is a match too unlike the search to
@@ -66,7 +67,7 @@ func SearchMetadataSource(ctx context.Context, src MetadataSource, p MetadataSea
 			continue
 		}
 		score := metadata.Score(q, m)
-		hits = append(hits, MetadataHit{Meta: m, Score: score, Bad: score < metadata.GoodMatchScore})
+		hits = append(hits, MetadataHit{Meta: m, Score: score, Bad: score < p.MatchScore()})
 	}
 	return hits, nil
 }

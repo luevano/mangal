@@ -87,14 +87,13 @@ func (a *API) SearchMetadata(ctx context.Context, request apiv1.SearchMetadataRe
 	}
 	out := apiv1.SearchMetadata200JSONResponse{}
 	for _, h := range hits {
-		out = append(out, toAPIMetadata(src, h.Meta, h.Score))
+		out = append(out, toAPIMetadata(src, h.Meta, h.Score, h.Bad))
 	}
 	return out, nil
 }
 
-func toAPIMetadata(src client.MetadataSource, m lmmeta.Metadata, score float64) apiv1.MetadataResult {
-	r := apiv1.MetadataResult{Source: string(src.Code), Id: m.ID().Raw, Title: m.Title(), Url: m.URL(), Score: score,
-		Bad: score < lmmeta.GoodMatchScore}
+func toAPIMetadata(src client.MetadataSource, m lmmeta.Metadata, score float64, bad bool) apiv1.MetadataResult {
+	r := apiv1.MetadataResult{Source: string(src.Code), Id: m.ID().Raw, Title: m.Title(), Url: m.URL(), Score: score, Bad: bad}
 	if lmmeta.IsPartial(m) {
 		r.Partial = new(true)
 	}

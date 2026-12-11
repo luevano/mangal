@@ -33,6 +33,7 @@ type fakeIDProvider struct {
 }
 
 func (p *fakeIDProvider) Info() metadata.ProviderInfo { return metadata.ProviderInfo{Name: p.name} }
+func (p *fakeIDProvider) MatchScore() float64         { return metadata.GoodMatchScore }
 
 func (p *fakeIDProvider) meta(id int) metadata.Metadata {
 	return fakeMeta{title: p.titles[id], id: metadata.ID{Raw: strconv.Itoa(id), Code: p.code}}

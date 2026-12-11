@@ -205,6 +205,8 @@ func TestV1ProviderScopes(t *testing.T) {
 
 type fakeSearcher struct{ results []lmmeta.Metadata }
 
+func (fakeSearcher) MatchScore() float64 { return lmmeta.GoodMatchScore }
+
 func (f fakeSearcher) SearchByIDContext(_ context.Context, id int) (lmmeta.Metadata, bool, error) {
 	for _, m := range f.results {
 		if m.ID().Value() == id {

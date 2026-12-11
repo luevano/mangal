@@ -4,6 +4,7 @@ package mangaupdates
 
 import (
 	"fmt"
+	"github.com/luevano/mangal/v5/config"
 	"sync"
 
 	"github.com/luevano/libmangal/metadata"
@@ -26,6 +27,7 @@ var MangaUpdates = sync.OnceValues(func() (*metadata.ProviderWithCache, error) {
 	cacheOpts.CacheStore = cache.CacheStore
 	// mangal binds provider mangas (client/bindings.go), not titles
 	cacheOpts.NoTitleBindings = true
+	cacheOpts.MatchScore = config.Metadata.MatchScore.Get
 	p, err := metadata.NewProviderWithCache(cacheOpts)
 	if err != nil {
 		return nil, fmt.Errorf("create mangaupdates: %w", err)

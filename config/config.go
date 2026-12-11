@@ -16,6 +16,7 @@ import (
 	"github.com/adrg/xdg"
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/metadata/anilist"
 	"github.com/luevano/mangal/v5/meta"
 	"github.com/luevano/mangal/v5/theme/icon"
@@ -362,6 +363,19 @@ var Read = configRead{
 }
 
 var Metadata = configMetadata{
+	MatchScore: reg(entry[string, float64]{
+		Key:         "metadata.match_score",
+		Default:     metadata.GoodMatchScore,
+		Description: "Lowest score (0 to 1, how alike the titles are) a metadata search result is trusted with: below it a found match is still bound, marked for review. Applies to searches after the change.",
+		Unmarshal: func(s string) (float64, error) {
+			f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+			if err != nil || f <= 0 || f > 1 {
+				return 0, fmt.Errorf("%q isn't a number above 0 and up to 1", s)
+			}
+			return f, nil
+		},
+		Marshal: func(f float64) (string, error) { return strconv.FormatFloat(f, 'f', -1, 64), nil },
+	}),
 	Anilist: configMetadataAnilist{
 		TagRankMin: intEntry("metadata.anilist.tag_rank_min", anilist.DefaultTagRankMin, 1, 100,
 			"Lowest AniList tag rank (how relevant the tag is to the manga, 1 to 100) kept in the tags, 1 keeps them all. Applies to metadata fetched after the change."),

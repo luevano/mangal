@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/config"
 	"sync"
 	"time"
 
@@ -78,6 +79,7 @@ func build() (*metadata.ProviderWithCache, *kitsu.Kitsu, error) {
 	cacheOpts.CacheStore = logins.Store
 	// mangal binds provider mangas (client/bindings.go), not titles
 	cacheOpts.NoTitleBindings = true
+	cacheOpts.MatchScore = config.Metadata.MatchScore.Get
 
 	p, err := metadata.NewProviderWithCache(cacheOpts)
 	if err != nil {

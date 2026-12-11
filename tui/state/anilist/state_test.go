@@ -37,6 +37,8 @@ func (f *fakeSource) FindClosestContext(ctx context.Context, q lmmeta.Query) (lm
 	return lmmeta.Match{Metadata: m, Score: 1}, true, nil
 }
 
+func (f *fakeSource) MatchScore() float64 { return lmmeta.GoodMatchScore }
+
 func (f *fakeSource) SearchContext(context.Context, string) ([]lmmeta.Metadata, error) {
 	return nil, nil
 }

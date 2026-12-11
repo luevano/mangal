@@ -19,6 +19,7 @@ type IDProvider interface {
 	Info() metadata.ProviderInfo
 	SearchByIDsContext(ctx context.Context, ids []int) (map[int]metadata.Metadata, error)
 	FindClosestManyContext(ctx context.Context, queries []metadata.Query) ([]metadata.Match, []bool, error)
+	MatchScore() float64
 }
 
 // IDIssue is what a check found wrong with a manga's metadata id.
@@ -122,7 +123,7 @@ func (c IDChecker) Check(ctx context.Context, mangas []storage.Manga) ([]IDCheck
 				checks = append(checks, IDCheck{Manga: ch.manga, Issue: IDNotFound, ID: ch.id, Provider: name})
 				continue
 			}
-			if score := metadata.Score(MangaQuery(ch.manga), meta); score < metadata.GoodMatchScore {
+			if score := metadata.Score(MangaQuery(ch.manga), meta); score < provider.MatchScore() {
 				checks = append(checks, IDCheck{Manga: ch.manga, Issue: IDMismatch, ID: ch.id, Metadata: meta, Score: score, Provider: name})
 			}
 		}
