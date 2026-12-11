@@ -8,7 +8,6 @@ import (
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
-	"github.com/luevano/mangal/v5/template"
 )
 
 // Defines values for APIClientRedirect.
@@ -2170,10 +2169,10 @@ type Status struct {
 }
 
 // TemplateProblem defines model for TemplateProblem.
-type TemplateProblem = template.Problem
+type TemplateProblem = core.TemplateProblem
 
 // TemplateRef defines model for TemplateRef.
-type TemplateRef = template.Ref
+type TemplateRef = core.TemplateRef
 
 // Token defines model for Token.
 type Token struct {

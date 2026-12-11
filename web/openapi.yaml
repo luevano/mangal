@@ -4997,9 +4997,9 @@ components:
                 type: string
     TemplateRef:
       type: object
-      x-go-type: template.Ref
+      x-go-type: core.TemplateRef
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/template
+        path: github.com/luevano/mangal/v5/core
       required: [expr, description, example]
       properties:
         expr:
@@ -5017,9 +5017,9 @@ components:
           type: boolean
     TemplateProblem:
       type: object
-      x-go-type: template.Problem
+      x-go-type: core.TemplateProblem
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/template
+        path: github.com/luevano/mangal/v5/core
       required: [message]
       properties:
         message:

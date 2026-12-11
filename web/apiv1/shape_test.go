@@ -15,7 +15,6 @@ import (
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
-	"github.com/luevano/mangal/v5/template"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/shapes.golden")
@@ -49,14 +48,14 @@ var xGoTypes = map[string]reflect.Type{
 	"core.Plan":              reflect.TypeFor[core.Plan](),
 	"core.RenameFolder":      reflect.TypeFor[core.RenameFolder](),
 	"core.RenamePreview":     reflect.TypeFor[core.RenamePreview](),
+	"core.TemplateProblem":   reflect.TypeFor[core.TemplateProblem](),
+	"core.TemplateRef":       reflect.TypeFor[core.TemplateRef](),
 	"core.Track":             reflect.TypeFor[core.Track](),
 	"core.TrackerEntry":      reflect.TypeFor[core.TrackerEntry](),
 	"core.TrackReq":          reflect.TypeFor[core.TrackReq](),
 	"core.TrackSync":         reflect.TypeFor[core.TrackSync](),
 	"metadata.ListStatus":    reflect.TypeFor[metadata.ListStatus](),
 	"metadata.ScoreChoice":   reflect.TypeFor[metadata.ScoreChoice](),
-	"template.Problem":       reflect.TypeFor[template.Problem](),
-	"template.Ref":           reflect.TypeFor[template.Ref](),
 }
 
 // the JSON shape of every x-go-type is the one in testdata/shapes.golden: a renamed field

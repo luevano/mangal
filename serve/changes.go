@@ -15,7 +15,6 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/template"
 	"github.com/luevano/mangal/v5/web"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
@@ -255,7 +254,7 @@ func (a *API) PreviewLibraryRename(ctx context.Context, request apiv1.PreviewLib
 
 // GetRenameReference implements apiv1.StrictServerInterface.
 func (a *API) GetRenameReference(context.Context, apiv1.GetRenameReferenceRequestObject) (apiv1.GetRenameReferenceResponseObject, error) {
-	return apiv1.GetRenameReference200JSONResponse(template.MangaReference()), nil
+	return apiv1.GetRenameReference200JSONResponse(core.RenameReference()), nil
 }
 
 // ForgetLibraryMangas implements apiv1.StrictServerInterface.

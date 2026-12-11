@@ -192,9 +192,44 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 // RenamePreview is what the manga name templates would do to the library's folders, for the
 // template editors: the templates' problems (no folders then) or every folder.
 type RenamePreview struct {
-	MangaError    *template.Problem `json:"manga_error,omitempty"`
-	FallbackError *template.Problem `json:"fallback_error,omitempty"`
-	Folders       []RenameFolder    `json:"folders"`
+	MangaError    *TemplateProblem `json:"manga_error,omitempty"`
+	FallbackError *TemplateProblem `json:"fallback_error,omitempty"`
+	Folders       []RenameFolder   `json:"folders"`
+}
+
+// TemplateProblem is a manga name template's error on the API (template.Problem).
+type TemplateProblem struct {
+	Message string `json:"message"`
+	Line    int    `json:"line,omitempty"`
+	Col     int    `json:"col,omitempty"`
+}
+
+// TemplateRef is a field or function of the manga name templates on the API (template.Ref).
+type TemplateRef struct {
+	Expr        string `json:"expr"`
+	Description string `json:"description"`
+	Example     string `json:"example"`
+	Metadata    bool   `json:"metadata,omitempty"`
+	Func        bool   `json:"func,omitempty"`
+}
+
+// RenameReference is every field and function a manga name template (and its fallback) has.
+func RenameReference() []TemplateRef {
+	refs := template.MangaReference()
+	out := make([]TemplateRef, len(refs))
+	for i, r := range refs {
+		out[i] = TemplateRef(r)
+	}
+	return out
+}
+
+func checkManga(tmpl string, fallback bool) *TemplateProblem {
+	p := template.CheckManga(tmpl, fallback)
+	if p == nil {
+		return nil
+	}
+	tp := TemplateProblem(*p)
+	return &tp
 }
 
 // RenameFolder is a manga folder in a RenamePreview, its paths relative to the download
@@ -239,10 +274,10 @@ type RenameGap struct {
 func (c *Core) PreviewRename(ctx context.Context, mangaTemplate, fallbackTemplate string) (RenamePreview, error) {
 	p := RenamePreview{Folders: []RenameFolder{}}
 	if mangaTemplate != "" {
-		p.MangaError = template.CheckManga(mangaTemplate, false)
+		p.MangaError = checkManga(mangaTemplate, false)
 	}
 	if fallbackTemplate != "" {
-		p.FallbackError = template.CheckManga(fallbackTemplate, true)
+		p.FallbackError = checkManga(fallbackTemplate, true)
 	}
 	if p.MangaError != nil || p.FallbackError != nil {
 		return p, nil
