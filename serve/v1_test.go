@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/library"
@@ -633,6 +634,35 @@ func TestV1ListSortFilter(t *testing.T) {
 	} {
 		if got := reads(path); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", path, got, want)
+		}
+	}
+}
+
+// TestLibraryListUnsure: an id a source has from a search nobody approved carries its
+// origin and score in the list, the rest none.
+func TestLibraryListUnsure(t *testing.T) {
+	s, _, _ := newHealthServer(t)
+	if err := s.src.library.AddMetadataIDs(1, []metadata.ID{{Raw: "30", Code: metadata.IDCodeAnilist, Source: metadata.IDSourceAnilist},
+		{Raw: "7", Code: metadata.IDCodeKitsu, Source: metadata.IDSourceKitsu}}); err != nil {
+		t.Fatal(err)
+	}
+	bindings := storage.Bindings{DB: s.src.library.DB}
+	for _, b := range []storage.Binding{
+		{Provider: "fake", MangaID: "opm", Source: metadata.IDCodeAnilist, ID: "30", Origin: storage.OriginAutomatic, Score: 0.72},
+		{Provider: "fake", MangaID: "opm", Source: metadata.IDCodeKitsu, ID: "7", Origin: storage.OriginAutomatic, Score: 0.9, Approved: true},
+	} {
+		if err := bindings.Set(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var list apiv1.LibraryMangaList
+	if code := s.call(t, "GET", "/api/v1/library/mangas", "", &list); code != http.StatusOK || len(list.Mangas) == 0 || len(list.Mangas[0].MetadataIds) != 2 {
+		t.Fatalf("list %d %+v", code, list)
+	}
+	for _, id := range list.Mangas[0].MetadataIds {
+		unsure := id.Source == "al"
+		if got := id.Origin != nil && *id.Origin == apiv1.Automatic && id.Score != nil && *id.Score == 0.72; got != unsure {
+			t.Errorf("%s %s: origin %v score %v", id.Source, id.Id, id.Origin, id.Score)
 		}
 	}
 }

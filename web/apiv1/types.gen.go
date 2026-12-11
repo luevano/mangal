@@ -196,6 +196,21 @@ func (e MeKind) Valid() bool {
 	}
 }
 
+// Defines values for MetadataIDOrigin.
+const (
+	Automatic MetadataIDOrigin = "automatic"
+)
+
+// Valid indicates whether the value is a known member of the MetadataIDOrigin enum.
+func (e MetadataIDOrigin) Valid() bool {
+	switch e {
+	case Automatic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotificationAudience.
 const (
 	Admins   NotificationAudience = "admins"
@@ -1651,9 +1666,18 @@ type MergeRequest struct {
 type MetadataID struct {
 	Id string `json:"id"`
 
+	// Origin in the library list, automatic when one of the manga's sources has it from a metadata search nobody approved (its score worth a look); absent otherwise
+	Origin *MetadataIDOrigin `json:"origin,omitempty"`
+
+	// Score that binding's match score, 0 to 1
+	Score *float64 `json:"score,omitempty"`
+
 	// Source the source's code (al, kt, mal, mu, ...)
 	Source string `json:"source"`
 }
+
+// MetadataIDOrigin in the library list, automatic when one of the manga's sources has it from a metadata search nobody approved (its score worth a look); absent otherwise
+type MetadataIDOrigin string
 
 // MetadataResult defines model for MetadataResult.
 type MetadataResult struct {

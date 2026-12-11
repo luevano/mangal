@@ -169,12 +169,33 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 	if err != nil {
 		return nil, err
 	}
-	out := apiv1.ListLibraryMangas200JSONResponse{Total: len(list), Mangas: orEmpty(page(list, p.Limit, p.Offset)),
+	shown := page(list, p.Limit, p.Offset)
+	for i := range shown {
+		bindings, err := c.Bindings.OfManga(ctx, shown[i].Id)
+		if err != nil {
+			return nil, err
+		}
+		markUnsure(shown[i].MetadataIds, bindings)
+	}
+	out := apiv1.ListLibraryMangas200JSONResponse{Total: len(list), Mangas: orEmpty(shown),
 		Providers: slices.Sorted(maps.Keys(providers))}
 	if deref(p.Missing) {
 		out.Missing = &ml.Missing
 	}
 	return out, nil
+}
+
+// markUnsure gives the ids that one of the bindings has from a metadata search nobody
+// approved its origin and score, so the list's badges show them as the manga page's do.
+func markUnsure(ids []apiv1.MetadataID, bindings []storage.Binding) {
+	for i, id := range ids {
+		for _, b := range bindings {
+			if b.Unsure() && string(b.Source) == id.Source && b.ID == id.Id {
+				ids[i].Origin, ids[i].Score = new(apiv1.Automatic), new(b.Score)
+				break
+			}
+		}
+	}
 }
 
 func mangaMatches(m storage.Manga, q string) bool {

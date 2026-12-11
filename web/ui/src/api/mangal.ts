@@ -2989,6 +2989,16 @@ export interface components {
             /** @description the source's code (al, kt, mal, mu, ...) */
             source: string;
             id: string;
+            /**
+             * @description in the library list, automatic when one of the manga's sources has it from a metadata search nobody approved (its score worth a look); absent otherwise
+             * @enum {string}
+             */
+            origin?: "automatic";
+            /**
+             * Format: double
+             * @description that binding's match score, 0 to 1
+             */
+            score?: number;
         };
         LibrarySource: {
             provider: string;
