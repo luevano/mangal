@@ -84,7 +84,8 @@ exit code 1.`,
 		if err != nil {
 			return err
 		}
-		_, remote := svc.(*watch.Remote)
+		_, local := svc.(*watch.Service)
+		remote := !local
 		switch {
 		case watchCheckArgs.JSON:
 			if err := printJSON(cmd.OutOrStdout(), report); err != nil {

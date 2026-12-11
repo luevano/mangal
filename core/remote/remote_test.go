@@ -1,6 +1,7 @@
 package remote
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -101,5 +102,17 @@ func TestLogsFollow(t *testing.T) {
 	})
 	if !errors.Is(err, stop) || strings.Join(got, ", ") != "WARN one, ERROR two" {
 		t.Errorf("got %q, %v", got, err)
+	}
+}
+
+// an event too long to read is skipped, not replayed on every reconnection
+func TestReadStreamTooLong(t *testing.T) {
+	body := "id: 1\ndata: {\"seq\":1}\n\nid: 2\ndata: " + strings.Repeat("x", 5<<20) + "\n\n"
+	var got []Event
+	if last := readStream(context.Background(), strings.NewReader(body), 0, func(e Event) { got = append(got, e) }); last != 2 {
+		t.Errorf("last %d, want 2", last)
+	}
+	if len(got) != 1 {
+		t.Errorf("%d events, want 1", len(got))
 	}
 }

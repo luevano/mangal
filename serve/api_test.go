@@ -531,8 +531,7 @@ func TestCrossSite(t *testing.T) {
 func TestRemote(t *testing.T) {
 	s := newTestServer(t, "tok")
 	ctx := context.Background()
-	r := watch.NewRemote(s.URL, "tok")
-	r.PollInterval = 10 * time.Millisecond
+	r := remoteWatches(t, s.URL, "tok")
 
 	from := float32(1)
 	w, err := r.Add(ctx, watch.AddOptions{Provider: "fake", Query: "One-Punch Man", From: &from, Schedule: "@hourly"})
@@ -670,7 +669,7 @@ func TestRemote(t *testing.T) {
 		t.Errorf("remove run twice: %v", err)
 	}
 
-	bad := watch.NewRemote(s.URL, "")
+	bad := remoteWatches(t, s.URL, "")
 	var apiErr *watch.APIError
 	if _, err := bad.List(ctx); !errors.As(err, &apiErr) || apiErr.Status != http.StatusUnauthorized {
 		t.Errorf("no token: %v", err)
@@ -713,8 +712,7 @@ func readSSE(t *testing.T, body io.Reader, stop func(id string, e watch.LiveEven
 func TestAPIEvents(t *testing.T) {
 	s := newTestServer(t, "tok")
 	ctx := context.Background()
-	r := watch.NewRemote(s.URL, "tok")
-	r.PollInterval = 10 * time.Millisecond
+	r := remoteWatches(t, s.URL, "tok")
 	w, err := r.Add(ctx, watch.AddOptions{Provider: "fake", MangaID: "opm"})
 	if err != nil {
 		t.Fatal(err)
@@ -794,7 +792,7 @@ func TestAPIEvents(t *testing.T) {
 		t.Errorf("subscription %v", subKinds)
 	}
 
-	if _, err := watch.NewRemote(s.URL, "").Subscribe(ctx); err == nil {
+	if _, err := remoteWatches(t, s.URL, "").Subscribe(ctx); err == nil {
 		t.Error("subscribed without the token")
 	}
 }

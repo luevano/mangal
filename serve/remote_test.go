@@ -300,3 +300,15 @@ func subscribers(h *Events) int {
 	defer h.mu.Unlock()
 	return len(h.subs)
 }
+
+// remoteWatches are the watches of the server at url through core/remote, the token sent.
+func remoteWatches(t *testing.T, url, token string) *remote.Watches {
+	t.Helper()
+	c, err := remote.New(remote.Options{URL: url, Token: token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := c.Watches()
+	w.PollInterval = 10 * time.Millisecond
+	return w
+}

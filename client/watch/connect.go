@@ -84,21 +84,30 @@ func ReadDiscovery(file string) (Discovery, bool, error) {
 	return d, true, nil
 }
 
+// Dial is the Manager of the mangal serve at address over client, sending the token:
+// core/remote's, over the generated API client, set by that package (this one can't import
+// the API client, the API imports it). Nil: Find finds no server.
+var Dial func(address, token string, client *http.Client) (Manager, error)
+
 // Find is the running server of the data database, nil when none answers, authenticated
 // with the discovery file's key. A discovery file of a server that doesn't run anymore is
 // removed.
-func Find(ctx context.Context, dataDB string) (*Remote, Discovery, error) {
+func Find(ctx context.Context, dataDB string) (Manager, Discovery, error) {
 	file := DiscoveryPath(dataDB)
 	d, found, err := ReadDiscovery(file)
-	if err != nil || !found {
+	if err != nil || !found || Dial == nil {
 		return nil, d, err
 	}
 	if d.Data != dataDB || !proc.Alive(d.PID) {
 		_ = os.Remove(file)
 		return nil, d, nil
 	}
-	remote := NewRemote(d.Address, d.Key)
-	if remote.Client, err = LocalClient(d.Address, remote.Client.Timeout); err != nil {
+	client, err := LocalClient(d.Address, 5*time.Minute)
+	if err != nil {
+		return nil, d, err
+	}
+	remote, err := Dial(d.Address, d.Key, client)
+	if err != nil {
 		return nil, d, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)

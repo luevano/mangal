@@ -27,7 +27,7 @@ func RunWeb(ctx context.Context, args Args, openIt bool, out io.Writer) error {
 	if remote, d, err := watch.Find(ctx, watch.DataDB()); err != nil {
 		return err
 	} else if remote != nil {
-		if !serverHasUI(ctx, remote) {
+		if !serverHasUI(ctx, d.Address) {
 			return fmt.Errorf("mangal serve runs on %s without the web UI: set serve.web to true and restart it", d.Address)
 		}
 		log.Info("the web UI of the mangal serve running: %s", d.Address)
@@ -91,15 +91,17 @@ func RunWeb(ctx context.Context, args Args, openIt bool, out io.Writer) error {
 	return web.Serve(ctx, web.NewServer(ctx, app), listener, api.Wait)
 }
 
-// serverHasUI is true when the server answers its web UI (serve.web).
-func serverHasUI(ctx context.Context, remote *watch.Remote) bool {
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(remote.Address, "/")+"/", nil)
+// serverHasUI is true when the server at address answers its web UI (serve.web).
+func serverHasUI(ctx context.Context, address string) bool {
+	client, err := watch.LocalClient(address, 3*time.Second)
 	if err != nil {
 		return false
 	}
-	res, err := remote.Client.Do(req)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(address, "/")+"/", nil)
+	if err != nil {
+		return false
+	}
+	res, err := client.Do(req)
 	if err != nil {
 		return false
 	}

@@ -186,7 +186,7 @@ func TestLifecycle(t *testing.T) {
 		go func() { done <- Run(ctx, Args{Host: "127.0.0.1"}, io.Discard) }()
 		address := runServerAddress(t)
 		d, _, _ := watch.ReadDiscovery(file)
-		status, err := watch.NewRemote(address, d.Key).Status(context.Background())
+		status, err := remoteWatches(t, address, d.Key).Status(context.Background())
 		if err != nil || !status.Server {
 			t.Fatalf("status %+v, %v", status, err)
 		}

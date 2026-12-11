@@ -83,7 +83,8 @@ func holdCmd(manga bool) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				_, remote := svc.(*watch.Remote)
+				_, local := svc.(*watch.Service)
+				remote := !local
 				printHold(cmd, id, manga, mark, remote, res)
 			}
 			return nil

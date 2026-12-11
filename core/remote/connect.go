@@ -275,12 +275,16 @@ func LocalServe(ctx context.Context) (*Client, error) {
 	if found == nil {
 		return nil, nil
 	}
-	c, err := New(Options{URL: d.Address, Token: d.Key, Timeout: found.Client.Timeout})
+	hc, err := watch.LocalClient(d.Address, 5*time.Minute)
+	if err != nil {
+		return nil, err
+	}
+	c, err := New(Options{URL: d.Address, Token: d.Key, Timeout: hc.Timeout})
 	if err != nil {
 		return nil, err
 	}
 	// its own certificate, when it has one
-	c.HTTP.Transport = cmp.Or[http.RoundTripper](found.Client.Transport, c.HTTP.Transport)
+	c.HTTP.Transport = cmp.Or[http.RoundTripper](hc.Transport, c.HTTP.Transport)
 	if _, err := c.Status(ctx); err != nil {
 		return nil, fmt.Errorf("mangal serve at %s: %w", d.Address, err)
 	}

@@ -177,7 +177,7 @@ func (s *liveState) Title() base.Title {
 
 func (s *liveState) Subtitle() string {
 	what := "every check of this process"
-	if _, remote := s.manager.(*watch.Remote); remote {
+	if _, local := s.manager.(*watch.Service); !local {
 		what = "every check of the server"
 	}
 	if s.watch != nil {
