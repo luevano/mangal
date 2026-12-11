@@ -228,9 +228,9 @@ func (t *localTracking) Set(ctx context.Context, key storage.TrackKey, tracker s
 	synced, syncErr, err := client.SetTrack(ctx, t.core.env.Storage, HistoryUser(ctx), key, code, edit)
 	if errors.Is(err, client.ErrNoTrackerID) {
 		src, _ := client.MetadataSourceOf(code)
-		how := "link it first (TUI A, mangal library bind)"
+		how := "link it first"
 		if key.Manga == 0 {
-			how = "bind it first (mangal bind)"
+			how = "bind it first"
 		}
 		return Track{}, invalid("%s has no %s id: %s, or pick your own", key, src.Name, how)
 	}

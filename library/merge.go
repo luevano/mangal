@@ -110,7 +110,7 @@ func isInside(dir, path string) bool {
 // Unlike ApplyMove and ApplyLinks (one folder, one transaction: a failed step rolls back
 // what was done), a merge moves many files and doesn't roll back: the library is updated
 // as each file moves, so if it stops midway the library still matches the files. Journaled
-// (Journal set), the undo reverts it; otherwise "mangal library scan" finishes the job.
+// (Journal set), the undo reverts it; otherwise a library scan finishes the job.
 func (f Files) ApplyMerge(plan MergePlan) error {
 	return f.ApplyMergeContext(context.Background(), plan)
 }
@@ -122,7 +122,7 @@ func (f Files) ApplyMergeContext(ctx context.Context, plan MergePlan) error {
 		if !started {
 			return fmt.Errorf("merge %q into %q: %w", plan.Other.Title, plan.Keep.Title, err)
 		}
-		hint := `"mangal library scan" fixes the rest`
+		hint := "a library scan fixes the rest"
 		if f.Journal != nil {
 			hint = "undoing it reverts it"
 		}

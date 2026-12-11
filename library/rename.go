@@ -174,7 +174,7 @@ func (n Namer) Plan(ctx context.Context, dir string, providerDirs bool) ([]Renam
 			case r.NoMetadata && !n.Fallback:
 				r.Skip = "no metadata found for " + formatIDs(ids[i])
 			case planned[r.To] != "":
-				r.Skip = fmt.Sprintf("%s would get that name too (%s), the same manga? mangal library merge", filepath.Base(planned[r.To]), filepath.Base(r.To))
+				r.Skip = fmt.Sprintf("%s would get that name too (%s), the same manga? merge them", filepath.Base(planned[r.To]), filepath.Base(r.To))
 			default:
 				if r.Skip, err = n.taken(r); err != nil {
 					return nil, err
@@ -253,8 +253,8 @@ func (n Namer) taken(r Rename) (string, error) {
 			return "", err
 		}
 		if ok && thisOK {
-			return fmt.Sprintf("%s is library manga %d %q's folder, the same manga? mangal library merge %d %d",
-				filepath.Base(r.To), other.ID, other.Title, other.ID, this.ID), nil
+			return fmt.Sprintf("%s is library manga %d %q's folder, the same manga? merge %d into it",
+				filepath.Base(r.To), other.ID, other.Title, this.ID), nil
 		}
 	}
 	return filepath.Base(r.To) + " exists", nil
@@ -466,11 +466,11 @@ func mergeHint(keep, other folderID, dir string) string {
 	}
 	switch {
 	case keep.manga.ID != 0 && other.manga.ID != 0:
-		return fmt.Sprintf("%s: mangal library merge %d %d", where, keep.manga.ID, other.manga.ID)
+		return fmt.Sprintf("%s: merge %d into %d", where, other.manga.ID, keep.manga.ID)
 	case keep.manga.ID != 0:
-		return fmt.Sprintf("%s: mangal library scan, then mangal library merge %d <its id>", where, keep.manga.ID)
+		return fmt.Sprintf("%s: scan the library, then merge it into %d", where, keep.manga.ID)
 	}
-	return where + ": mangal library scan, then mangal library merge"
+	return where + ": scan the library, then merge them"
 }
 
 // Apply does the renames in order, skipping those whose target exists.

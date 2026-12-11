@@ -112,7 +112,7 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		case res.Err != "":
 		case f.Elsewhere != "":
 			d.Elsewhere++
-			groups[3] = append(groups[3], fmt.Sprintf("%s: its folder is under %s, not MangaDex's: link it there by hand: mangal library move %d %s", head, f.Elsewhere, f.Manga.ID, f.Elsewhere))
+			groups[3] = append(groups[3], fmt.Sprintf("%s: its folder is under %s, not MangaDex's: link it there by hand (move it to %s)", head, f.Elsewhere, f.Elsewhere))
 		case to != nil:
 			mp, err := mover.PlanMove(ctx, f.Manga, f.Provider, to, library.MoveOptions{})
 			if err != nil {
@@ -138,11 +138,11 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			}
 			groups[1] = append(groups[1], fmt.Sprintf("%s: %s, %d MangaDex mangas have AniList %s:", head, what, len(f.Found), f.AniList))
 			for _, c := range f.Pick.Candidates {
-				groups[1] = append(groups[1], fmt.Sprintf("  %s  mangal library move %d %s --id %s", library.CandidateLine(c), f.Manga.ID, c.From, c.ID))
+				groups[1] = append(groups[1], "  "+library.CandidateLine(c))
 			}
 		default:
 			d.None++
-			groups[2] = append(groups[2], fmt.Sprintf("%s: no MangaDex manga with AniList %s, link one: mangal library move %d <provider>", head, f.AniList, f.Manga.ID))
+			groups[2] = append(groups[2], fmt.Sprintf("%s: no MangaDex manga with AniList %s, link one: move it to a provider", head, f.AniList))
 		}
 		if res.Err != "" {
 			d.Failed++

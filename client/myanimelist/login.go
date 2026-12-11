@@ -62,7 +62,7 @@ func RedirectURL() (string, error) {
 // (LoginManual).
 func LoginNew(ctx context.Context) (metadata.User, error) {
 	if config.Metadata.MyAnimeList.Redirect.Get() == "server" {
-		return nil, fmt.Errorf("metadata.myanimelist.redirect is server, log in with mangal myanimelist login: %w", oauth.ErrNeedsPaste)
+		return nil, fmt.Errorf("metadata.myanimelist.redirect is server, the login needs a paste: %w", oauth.ErrNeedsPaste)
 	}
 	return loginNew(ctx, func(o *oauth.MyAnimeListLoginOption) error {
 		return o.Authorize(oauthContext(ctx))

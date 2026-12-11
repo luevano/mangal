@@ -28,7 +28,7 @@ const (
 )
 
 // ErrNotConfigured is MyAnimeList without a client id.
-var ErrNotConfigured = errors.New("not configured: set the client id of a MyAnimeList API client (mangal myanimelist client)")
+var ErrNotConfigured = errors.New("not configured: set the client id of a MyAnimeList API client (accounts)")
 
 var (
 	mal      *myanimelist.MyAnimeList
@@ -187,7 +187,7 @@ func (g *guarded) Search(ctx context.Context, query string) ([]metadata.Metadata
 	mangas, err := g.MyAnimeList.Search(ctx, query)
 	if errors.Is(err, myanimelist.ErrInvalidClientID) {
 		g.refused.Store(true)
-		return nil, fmt.Errorf("myanimelist refused the client id (mangal myanimelist client), not searched again until it changes: %w", err)
+		return nil, fmt.Errorf("myanimelist refused the client id (accounts), not searched again until it changes: %w", err)
 	}
 	return mangas, err
 }

@@ -281,7 +281,12 @@ changes only your user's (auth.user, or your login on a server).`,
 			return err
 		}
 		e, err := cfg.Set(ctxOf(cmd), key, value)
-		if err != nil {
+		switch {
+		case err != nil && key == config.Connection.Key:
+			return fmt.Errorf("%w: mangal connection use", err)
+		case err != nil && key == config.Connections.Key:
+			return fmt.Errorf("%w: mangal connection add, rename and rm", err)
+		case err != nil:
 			return err
 		}
 		successf(cmd, "set %q to %v", key, config.Masked(key, value))

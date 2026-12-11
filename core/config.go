@@ -324,12 +324,12 @@ func userValue(s config.UserSetting, value any) (any, error) {
 }
 
 func setKey(ctx context.Context, key string, value any) (ConfigEntry, error) {
-	// one way to change them: the connection commands (mangal connection, TUI ctrl+o)
+	// one way to change them: the connections (each frontend has its own)
 	switch key {
 	case config.Connection.Key:
-		return ConfigEntry{}, invalid("the connection is set with mangal connection use (TUI: ctrl+o)")
+		return ConfigEntry{}, invalid("the connection is picked among the connections, it isn't set here")
 	case config.Connections.Key:
-		return ConfigEntry{}, invalid("the connections are set with mangal connection add, rename and rm (TUI: ctrl+o)")
+		return ConfigEntry{}, invalid("the connections are added, renamed and removed as connections, they aren't set here")
 	}
 	if !config.Exists(key) {
 		return ConfigEntry{}, &NotFoundError{What: fmt.Sprintf("no config key %q", key)}

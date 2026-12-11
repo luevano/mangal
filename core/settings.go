@@ -62,7 +62,7 @@ func splitSettings(ctx context.Context, ops Ops, s storage.Settings) (string, er
 	if err := config.UseStore(s); err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("Moved %s into each provider's settings (providers.<id>.job_check, job_sources, job_urls, job_health, mirror); the old keys still work. \"mangal library undo\" reverts it.",
+	return fmt.Sprintf("Moved %s into each provider's settings (providers.<id>.job_check, job_sources, job_urls, job_health, mirror); the old keys still work. Undoing it from the journal reverts it.",
 		strings.Join(drop, ", ")), nil
 }
 
@@ -103,7 +103,7 @@ func importSettings(ctx context.Context, ops Ops, s storage.Settings) (string, e
 		return "", nil
 	}
 	keys := slices.Sorted(maps.Keys(values))
-	return fmt.Sprintf("Copied %s from mangal.toml to the database, they're read from there now: %s. \"mangal library undo\" reverts it.",
+	return fmt.Sprintf("Copied %s from mangal.toml to the database, they're read from there now: %s. Undoing it from the journal reverts it.",
 		stringutil.Quantify(len(keys), "setting", "settings"), strings.Join(keys, ", ")), nil
 }
 
@@ -120,7 +120,7 @@ func MovedNotice() string {
 			names[i] += " (now " + m.NewKey + ")"
 		}
 	}
-	return fmt.Sprintf("mangal.toml has %s that %s used any more, %s stored in the database now: %s. Change them with \"mangal config set\"; \"mangal config clean --apply\" removes the old entries.",
+	return fmt.Sprintf("mangal.toml has %s that %s used any more, %s stored in the database now: %s. Change them in the config; cleaning the config removes the old entries.",
 		stringutil.Quantify(len(moved), "key", "keys"), map[bool]string{true: "isn't", false: "aren't"}[len(moved) == 1],
 		map[bool]string{true: "it's", false: "they're"}[len(moved) == 1], strings.Join(names, ", "))
 }

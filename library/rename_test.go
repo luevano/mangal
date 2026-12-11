@@ -197,7 +197,7 @@ func TestPlanIntoExisting(t *testing.T) {
 	if r := byFrom["Vagabond"]; r.To != filepath.Join(weeb, "Vagabond") || r.Skip != "" {
 		t.Errorf("vagabond %+v", r)
 	}
-	if r := byFrom["Berserk (old)"]; !strings.Contains(r.Skip, fmt.Sprintf("mangal library merge %d %d", berserk.ID, old.ID)) {
+	if r := byFrom["Berserk (old)"]; !strings.Contains(r.Skip, fmt.Sprintf("merge %d into %d", old.ID, berserk.ID)) {
 		t.Errorf("same manga %+v", r)
 	}
 	if r := byFrom["Monster"]; !strings.Contains(r.Skip, "is another manga's folder") {

@@ -122,7 +122,7 @@ func (r Retitler) PlanRetitle(m storage.Manga, from storage.Source, titles map[f
 		if exists, err := afero.Exists(r.FS, dl.Path); err != nil {
 			return plan, err
 		} else if !exists {
-			rt.Skip = "the file is missing (mangal library scan)"
+			rt.Skip = "the file is missing (a library scan finds it)"
 			plan.Retitles = append(plan.Retitles, rt)
 			continue
 		}

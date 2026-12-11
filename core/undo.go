@@ -26,7 +26,7 @@ type UndoDone struct {
 func (d UndoDone) Line() string {
 	restored := "the database restored from " + d.Plan.Op.Snapshot
 	if !d.Result.Restored {
-		restored = "the database not restored (no snapshot), \"mangal library scan\" fixes the library"
+		restored = "the database not restored (no snapshot), a library scan fixes the library"
 	}
 	return fmt.Sprintf("undone %d %s: %d steps, %s", d.Plan.Op.ID, d.Plan.Op.Kind, d.Result.Undone, restored)
 }

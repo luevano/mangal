@@ -103,7 +103,7 @@ func TestMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	vagabond, _, _ := lib.MangaBySource("asura", "vagabond")
-	if _, err := m.PlanMove(ctx, vagabond, pill, to, MoveOptions{}); err == nil || !strings.Contains(err.Error(), "mangal library merge") {
+	if _, err := m.PlanMove(ctx, vagabond, pill, to, MoveOptions{}); err == nil || !strings.Contains(err.Error(), "merge 2 into it") {
 		t.Errorf("onto another manga: %v", err)
 	}
 }
@@ -170,7 +170,7 @@ func TestMoveOldProviderDir(t *testing.T) {
 	if plan.Dir != filepath.Join(root, "mango-mangasee", "Clones") || plan.ProviderDirName != "mango-weebcentral" {
 		t.Fatalf("plan %s, %q", plan.Dir, plan.ProviderDirName)
 	}
-	want := `  mango-mangasee is Weeb Central's old directory name, downloads use it too; "mangal library rename" renames it to mango-weebcentral`
+	want := `  mango-mangasee is Weeb Central's old directory name, downloads use it too; a library rename renames it to mango-weebcentral`
 	if lines := strings.Join(plan.Lines(), "\n"); !strings.Contains(lines, want) {
 		t.Errorf("lines miss the old directory:\n%s", lines)
 	}

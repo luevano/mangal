@@ -113,7 +113,7 @@ func (u Undoer) Plan(id int64) (UndoPlan, error) {
 	} else {
 		op, ok, err = u.Journal.Op(id)
 		if err == nil && !ok {
-			err = fmt.Errorf("no operation %d in the journal (\"mangal library undo --list\")", id)
+			err = fmt.Errorf("no operation %d in the journal", id)
 		}
 	}
 	if err != nil {
@@ -432,7 +432,7 @@ func (u Undoer) ApplyContext(ctx context.Context, plan UndoPlan, force bool) (Un
 	for i, planned := range plan.Steps {
 		s := planned.Step
 		if err := ctx.Err(); err != nil {
-			return res, fmt.Errorf("undo: %w (partly undone, \"mangal library scan\" fixes the library)", err)
+			return res, fmt.Errorf("undo: %w (partly undone, a library scan fixes the library)", err)
 		}
 		report(ctx, Progress{Message: "undoing", Done: i + 1, Total: len(plan.Steps), Item: filepath.Base(s.Path)})
 		action, reason := check(fsys, s)
@@ -459,7 +459,7 @@ func (u Undoer) ApplyContext(ctx context.Context, plan UndoPlan, force bool) (Un
 			err = replaceFile(u.FS, s.Path, s.Old, u.Modes.File)
 		}
 		if err != nil {
-			return res, fmt.Errorf("undo %s %s: %w (partly undone, \"mangal library scan\" fixes the library)", s.Kind, s.Path, err)
+			return res, fmt.Errorf("undo %s %s: %w (partly undone, a library scan fixes the library)", s.Kind, s.Path, err)
 		}
 		res.Undone++
 	}
@@ -470,7 +470,7 @@ func (u Undoer) ApplyContext(ctx context.Context, plan UndoPlan, force bool) (Un
 		return res, nil
 	}
 	if err := u.Journal.Restore(plan.Op, force); err != nil {
-		return res, fmt.Errorf("restore the database: %w (the files are undone, \"mangal library scan\" fixes the library)", err)
+		return res, fmt.Errorf("restore the database: %w (the files are undone, a library scan fixes the library)", err)
 	}
 	res.Restored = true
 	return res, nil

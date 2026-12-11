@@ -91,8 +91,8 @@ func (m Mover) PlanMove(ctx context.Context, manga storage.Manga, provider libma
 			return fail(err)
 		}
 		if found && other.ID != manga.ID {
-			return fail(fmt.Errorf("%q is library manga %d %q already, merge them instead: mangal library merge %d %d",
-				plan.To.Title, other.ID, other.Title, other.ID, manga.ID))
+			return fail(fmt.Errorf("%q is library manga %d %q already, merge %d into it instead",
+				plan.To.Title, other.ID, other.Title, manga.ID))
 		}
 		plan.HasSource = plan.HasSource || found && id == provider.ID
 	}
@@ -160,8 +160,8 @@ func (m Mover) planFolder(ctx context.Context, plan *MovePlan) error {
 	if other, found, err := m.Library.MangaByFolder(filepath.Dir(plan.Dir), filepath.Base(plan.Dir)); err != nil {
 		return err
 	} else if found && other.ID != plan.Manga.ID {
-		return fmt.Errorf("%s is the folder of library manga %d %q, merge them instead: mangal library merge %d %d",
-			plan.Dir, other.ID, other.Title, other.ID, plan.Manga.ID)
+		return fmt.Errorf("%s is the folder of library manga %d %q, merge %d into it instead",
+			plan.Dir, other.ID, other.Title, plan.Manga.ID)
 	}
 	if exists, err := afero.Exists(m.FS, plan.Dir); err != nil {
 		return err
@@ -348,7 +348,7 @@ func (p MovePlan) FolderLines() []string {
 		lines = append(lines, "  "+note)
 	}
 	if p.ProviderDirName != "" {
-		lines = append(lines, fmt.Sprintf("  %s is %s's old directory name, downloads use it too; \"mangal library rename\" renames it to %s",
+		lines = append(lines, fmt.Sprintf("  %s is %s's old directory name, downloads use it too; a library rename renames it to %s",
 			filepath.Base(filepath.Dir(p.Dir)), p.Provider.Name, p.ProviderDirName))
 	}
 	return lines

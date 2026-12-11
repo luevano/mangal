@@ -280,7 +280,7 @@ func (b Backup) Lines() []string {
 		if b.Pick != nil && strings.Contains(d, " Kitsu ") {
 			hint = "saved, pick one"
 		}
-		lines = append(lines, fmt.Sprintf("%d %q: linked to AniList %s, but %s (%s: mangal library bind %d)", b.Manga.ID, b.Manga.Title, b.AniList, d, hint, b.Manga.ID))
+		lines = append(lines, fmt.Sprintf("%d %q: linked to AniList %s, but %s (%s in its links)", b.Manga.ID, b.Manga.Title, b.AniList, d, hint))
 	}
 	for _, f := range b.Failed {
 		lines = append(lines, fmt.Sprintf("%d %q: couldn't get the links of %s, try again later", b.Manga.ID, b.Manga.Title, f))
