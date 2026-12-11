@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -20,8 +21,10 @@ import (
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cron"
+	"github.com/spf13/afero"
 )
 
 type fakeManga struct {
@@ -1507,9 +1510,9 @@ func TestRemoveRun(t *testing.T) {
 		t.Fatalf("check %+v, %v", report.CheckRun, err)
 	}
 	var ops []string
-	e.svc.Operation = func(_ context.Context, kind, summary string, do func() error) (string, error) {
+	e.svc.Operation = func(_ context.Context, kind, summary string, do func(library.Journal) error) (string, error) {
 		ops = append(ops, kind+": "+summary)
-		return "/backups/snap.sqlite", do()
+		return "/backups/snap.sqlite", do(nil)
 	}
 	runA := report.Results[0].ID
 	if report.Results[0].Watch != wa.ID {
@@ -1567,9 +1570,9 @@ func TestRemoveBatches(t *testing.T) {
 		t.Fatalf("check %+v, %v", report.CheckRun, err)
 	}
 	var ops []string
-	e.svc.Operation = func(_ context.Context, kind, summary string, do func() error) (string, error) {
+	e.svc.Operation = func(_ context.Context, kind, summary string, do func(library.Journal) error) (string, error) {
 		ops = append(ops, kind+": "+summary)
-		return "/backups/snap.sqlite", do()
+		return "/backups/snap.sqlite", do(nil)
 	}
 	ids := []int64{report.Results[0].ID, report.Results[1].ID}
 	// one unknown: nothing removed, no snapshot
@@ -1732,9 +1735,9 @@ func TestUpdateAnilistIsUndoable(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ops []string
-	e.svc.Operation = func(_ context.Context, kind, summary string, do func() error) (string, error) {
+	e.svc.Operation = func(_ context.Context, kind, summary string, do func(library.Journal) error) (string, error) {
 		ops = append(ops, kind+": "+summary)
-		return "", do()
+		return "", do(nil)
 	}
 	for _, id := range []int{30002, 30003, 0, 0} {
 		if _, err := e.svc.Update(ctx, w.ID, UpdateOptions{AnilistID: &id}); err != nil {
@@ -1809,5 +1812,60 @@ func TestProviderSchedule(t *testing.T) {
 		if got := svc.Schedule(c.w); !got.Next(last).Equal(c.want.Next(last)) {
 			t.Errorf("%+v: next %s, want %s", c.w, got.Next(last), c.want.Next(last))
 		}
+	}
+}
+
+// an AniList (re)bind of a watch gives its folder's .libmangal.json the ids, in an
+// operation
+func TestBindAnilistMarker(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	root := t.TempDir()
+	if err := e.svc.Library.RememberMangaDir(root, "Berserk", libmangal.MangaDirInfo{Provider: "p", Manga: mangadata.MangaInfo{ID: "b", Title: "Berserk"}}); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "Berserk")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := libmangal.WriteMangaDirInfo(afero.NewOsFs(), dir, libmangal.MangaDirInfo{Provider: "p", Manga: mangadata.MangaInfo{ID: "b"}}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var ops []string
+	e.svc.Operation = func(_ context.Context, kind, summary string, do func(library.Journal) error) (string, error) {
+		ops = append(ops, kind+": "+summary)
+		return "", do(nil)
+	}
+	ids := func() []string {
+		t.Helper()
+		info, err := libmangal.ReadMangaDirInfo(afero.NewOsFs(), dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, id := range info.MetadataIDs {
+			out = append(out, string(id.Code)+id.Raw)
+		}
+		return out
+	}
+	w, err := e.svc.Add(ctx, AddOptions{Offline: true, Provider: "p", MangaID: "b", Title: "Berserk", AnilistID: 30002})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); !slices.Equal(got, []string{"al30002"}) || len(ops) != 1 {
+		t.Errorf("bound: marker %v, ops %q", got, ops)
+	}
+	if _, err := e.svc.Update(ctx, w.ID, UpdateOptions{AnilistID: new(1)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); !slices.Equal(got, []string{"al1"}) || len(ops) != 2 {
+		t.Errorf("rebound: marker %v, ops %q", got, ops)
+	}
+	if _, err := e.svc.Update(ctx, w.ID, UpdateOptions{AnilistID: new(0)}); err != nil {
+		t.Fatal(err)
+	}
+	// as core's unbind: the folder's id stays until another is linked
+	if got := ids(); !slices.Equal(got, []string{"al1"}) || len(ops) != 3 {
+		t.Errorf("unbound: marker %v, ops %q", got, ops)
 	}
 }

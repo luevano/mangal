@@ -459,6 +459,12 @@ func (i LinkInfo) MarkerIDs() []metadata.ID {
 	return ids
 }
 
+// MarkerStale is true when the folder has a .libmangal.json whose metadata ids aren't
+// MarkerIDs (what SyncMarker writes).
+func (i LinkInfo) MarkerStale() bool {
+	return i.Marker != nil && !sameIDSet(i.MarkerIDs(), i.Marker.MetadataIDs)
+}
+
 // SyncMarker gives the manga's .libmangal.json the metadata ids the library knows
 // (LinkInfo.MarkerIDs, journaled), the new one and false when it has none (or a broken
 // one) or has them already.
@@ -467,12 +473,11 @@ func (f Files) SyncMarker(m storage.Manga, dryRun bool) (libmangal.MangaDirInfo,
 	if err != nil || info.Marker == nil {
 		return libmangal.MangaDirInfo{}, false, err
 	}
-	ids := info.MarkerIDs()
-	if sameIDSet(ids, info.Marker.MetadataIDs) {
+	if !info.MarkerStale() {
 		return *info.Marker, false, nil
 	}
 	marker := *info.Marker
-	marker.MetadataIDs = ids
+	marker.MetadataIDs = info.MarkerIDs()
 	if !dryRun {
 		if err := writeDirInfo(f.FS, f.Journal, m.Path(), marker, f.Modes.File); err != nil {
 			return marker, false, fmt.Errorf("write the %s of %q: %w", libmangal.FilenameMangaDirInfo, m.Title, err)

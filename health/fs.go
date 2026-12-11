@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/luevano/libmangal"
@@ -457,7 +458,7 @@ func markerError(err error) string {
 }
 
 // markerFindings are M3's: .libmangal.json files whose provider manga isn't one of the
-// library manga's sources.
+// library manga's sources, or whose metadata ids aren't the library's (no link disagrees).
 func markerFindings(s *snapshot) []Finding {
 	if s.fs == nil {
 		return nil
@@ -470,6 +471,9 @@ func markerFindings(s *snapshot) []Finding {
 		}
 		what, missingID := library.MarkerDisagreement(m, *marker, s.loaders)
 		if what == "" {
+			if f, ok := staleMarker(s, m, marker); ok {
+				out = append(out, f)
+			}
 			continue
 		}
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: "marker", Message: "its .libmangal.json " + what,
@@ -485,6 +489,21 @@ func markerFindings(s *snapshot) []Finding {
 		out = append(out, f)
 	}
 	return out
+}
+
+// staleMarker is the finding of a .libmangal.json whose metadata ids aren't the
+// library's, false when they are or a link disagrees (that finding's link rewrites it).
+func staleMarker(s *snapshot, m storage.Manga, marker *libmangal.MangaDirInfo) (Finding, bool) {
+	info := library.LinkInfoOf(m, s.sourceBindings(m), marker)
+	if !info.MarkerStale() || slices.ContainsFunc(info.Sources, func(src library.LinkSource) bool { return len(src.Disagreements()) != 0 }) {
+		return Finding{}, false
+	}
+	return Finding{Severity: Info, Subject: mangaSubject(m), Part: "marker-ids", Message: "its .libmangal.json has other metadata ids than the library",
+		Fix: Fix{
+			Steps:  []Action{{Kind: ActionMark, Manga: m.ID}},
+			Note:   "writes the library's metadata ids into it",
+			Action: &Action{Kind: ActionMark, Manga: m.ID},
+		}}, true
 }
 
 // L8: library mangas without a chapter (no download recorded) whose folder is there.

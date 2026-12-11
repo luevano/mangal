@@ -310,8 +310,9 @@ without any. It only reports, a download from a provider links the folder for go
 from what's known: the library's source of it (provider and manga id, also found from
 its watch or recorded downloads), else the provider of the provider directory it's in
 (no manga id), else only its title and metadata ids, so downloads, scans and renames
-recognize the folder by it. Folders with nothing to go by are left as they are, an
-existing .libmangal.json is never replaced: it only gets the metadata ids (AniList,
+recognize the folder by it. Folders with nothing to go by are left as they are. An
+existing .libmangal.json that disagrees with the library (another provider manga) is
+rewritten from the library source, one that agrees only gets the metadata ids (AniList,
 Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others of.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {

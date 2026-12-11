@@ -32,7 +32,7 @@ func TestMark(t *testing.T) {
 	if err := lib.RememberMangaDir(see, "Guessed", libmangal.MangaDirInfo{Manga: mangadata.MangaInfo{Title: "Guessed"}}); err != nil {
 		t.Fatal(err)
 	}
-	// has its marker already
+	// has a marker that disagrees with the library
 	writeMarker(t, filepath.Join(see, "Vagabond"), libmangal.MangaDirInfo{Provider: "x", Manga: mangadata.MangaInfo{ID: "v"}})
 	if err := lib.RememberMangaDir(see, "Vagabond", libmangal.MangaDirInfo{Provider: "mango-weebcentral", Manga: mangadata.MangaInfo{ID: "v2"}}); err != nil {
 		t.Fatal(err)
@@ -45,10 +45,10 @@ func TestMark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res.Marked) != 1 || len(res.Unknown) != 1 || res.Unknown[0].Dir != "Guessed" {
+	if len(res.Marked) != 2 || len(res.Unknown) != 1 || res.Unknown[0].Dir != "Guessed" {
 		t.Fatalf("result %+v", res)
 	}
-	if len(told) != 1 || told[0].Manga.Dir != res.Marked[0].Manga.Dir || len(progress) != 3 {
+	if len(told) != 2 || told[0].Manga.Dir != res.Marked[0].Manga.Dir || len(progress) != 3 {
 		t.Errorf("told %+v, %d progress reports", told, len(progress))
 	}
 	info, err := libmangal.ReadMangaDirInfo(files.FS, filepath.Join(see, "Berserk"))
@@ -58,8 +58,8 @@ func TestMark(t *testing.T) {
 	if st, _ := os.Stat(filepath.Join(see, "Berserk", libmangal.FilenameMangaDirInfo)); st.Mode().Perm() != DefaultModes.File {
 		t.Errorf("mode %v", st.Mode())
 	}
-	if info, _ := libmangal.ReadMangaDirInfo(files.FS, filepath.Join(see, "Vagabond")); info.Provider != "x" {
-		t.Errorf("replaced a marker: %+v", info)
+	if info, _ := libmangal.ReadMangaDirInfo(files.FS, filepath.Join(see, "Vagabond")); info.Provider != "mango-weebcentral" || info.Manga.ID != "v2" {
+		t.Errorf("disagreeing marker kept: %+v", info)
 	}
 	if _, err := os.Stat(filepath.Join(see, "Guessed", libmangal.FilenameMangaDirInfo)); !os.IsNotExist(err) {
 		t.Error("marked a folder without a source")
@@ -73,7 +73,7 @@ func TestMark(t *testing.T) {
 	if err != nil || scan.Relocated != 1 {
 		t.Errorf("scan %+v, %v", scan, err)
 	}
-	if res, _ := files.Mark(MarkOptions{}); len(res.Marked) != 0 {
+	if res, _ := files.Mark(MarkOptions{Loaders: []libmangal.ProviderLoader{loader{weeb}}}); len(res.Marked) != 0 {
 		t.Errorf("marked twice: %+v", res.Marked)
 	}
 }
@@ -193,7 +193,9 @@ func TestMarkManga(t *testing.T) {
 		t.Errorf("folders %+v", folders)
 	}
 
-	if res, err := files.Mark(MarkOptions{Loaders: loaders, DryRun: true}); err != nil || len(res.Broken) != 1 || len(res.Marked) != 1 {
+	// the missing one is written, the disagreeing one rewritten
+	if res, err := files.Mark(MarkOptions{Loaders: loaders, DryRun: true}); err != nil || len(res.Broken) != 1 || len(res.Marked) != 2 ||
+		!slices.ContainsFunc(res.Marked, func(m Marked) bool { return m.Manga.Dir == "Wrong" && m.Evidence == MarkedFromSource }) {
 		t.Errorf("mark with a broken marker: %+v, %v", res, err)
 	}
 	for _, c := range []struct {

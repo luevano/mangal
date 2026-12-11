@@ -74,13 +74,24 @@ func (r MergeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		lines = append(lines, fmt.Sprintf("  trash  %s (already in %q)", filepath.Base(p), mp.Keep.Title))
 	}
 	summary := fmt.Sprintf("merge %d %q into %d %q", mp.Other.ID, mp.Other.Title, mp.Keep.ID, mp.Keep.Title)
+	if c.marked(mp.Keep) != nil {
+		lines = append(lines, markerLine(mp.Keep))
+	}
 	return &prepared{
 		plan:   Plan{Summary: summary, Lines: lines, Detail: mp},
 		tables: libraryTables,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "merge", summary, res, func(j library.Journal) error {
 				files.Journal = j
-				return files.ApplyMergeContext(ctx, mp)
+				if err := files.ApplyMergeContext(ctx, mp); err != nil {
+					return err
+				}
+				// other's sources and ids are keep's now
+				kept, err := c.manga(mp.Keep.ID)
+				if err != nil {
+					return err
+				}
+				return c.syncMarker(j, c.marked(kept))
 			})
 		},
 	}, nil

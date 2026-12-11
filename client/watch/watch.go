@@ -27,6 +27,7 @@ import (
 	"github.com/luevano/mangal/v5/provider/manager"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cron"
+	"github.com/spf13/afero"
 )
 
 // Kinds of check runs.
@@ -281,7 +282,7 @@ type Service struct {
 	// Operation runs do as an operation "mangal library undo" can undo
 	// (client.Operation, core's: a snapshot of the data db first, the ctx's lock and user)
 	// and returns the snapshot; nil runs it as is.
-	Operation func(ctx context.Context, kind, summary string, do func() error) (snapshot string, err error)
+	Operation func(ctx context.Context, kind, summary string, do func(library.Journal) error) (snapshot string, err error)
 }
 
 // New is the Service over mangal's databases, with the config's options and the
@@ -301,8 +302,8 @@ func New(notifier Notifier) (*Service, error) {
 		Notifier:  notifier,
 		Now:       time.Now,
 		Events:    NewHub(),
-		Operation: func(ctx context.Context, kind, summary string, do func() error) (string, error) {
-			return client.Operation(ctx, kind, summary, func(library.Journal) error { return do() })
+		Operation: func(ctx context.Context, kind, summary string, do func(library.Journal) error) (string, error) {
+			return client.Operation(ctx, kind, summary, do)
 		},
 	}, nil
 }
@@ -592,18 +593,27 @@ func (s *Service) bindAnilist(ctx context.Context, w storage.Watch, anilistID in
 		return nil
 	}
 	id := strconv.Itoa(anilistID)
-	set := func() error {
-		return s.bindings().Set(storage.Binding{Provider: w.Provider, MangaID: w.MangaID, Source: metadata.IDCodeAnilist,
-			ID: id, Updated: s.now()})
+	set := func(j library.Journal) error {
+		if err := s.bindings().Set(storage.Binding{Provider: w.Provider, MangaID: w.MangaID, Source: metadata.IDCodeAnilist,
+			ID: id, Updated: s.now()}); err != nil {
+			return err
+		}
+		return s.syncMarker(j, w)
 	}
 	previous, err := s.anilistBinding(w)
 	if err != nil {
 		return err
 	}
-	if previous != "" && previous != id {
+	switch {
+	case previous == id:
+		return set(nil)
+	case previous != "":
 		return s.lossy(ctx, fmt.Sprintf("bind %s %s to AniList %s (was %s)", w.Provider, w.MangaID, id, previous), set)
+	case s.marked(w) != nil:
+		// a new binding loses nothing, unless it rewrites the .libmangal.json
+		return s.lossy(ctx, fmt.Sprintf("bind %s %s to AniList %s", w.Provider, w.MangaID, id), set)
 	}
-	return set()
+	return set(nil)
 }
 
 // unbindAnilist removes the watched manga's AniList binding.
@@ -612,10 +622,37 @@ func (s *Service) unbindAnilist(ctx context.Context, w storage.Watch) error {
 	if err != nil || previous == "" {
 		return err
 	}
-	return s.lossy(ctx, fmt.Sprintf("unbind %s %s from AniList %s", w.Provider, w.MangaID, previous), func() error {
-		_, err := s.bindings().Remove(w.Provider, w.MangaID, metadata.IDCodeAnilist)
-		return err
+	return s.lossy(ctx, fmt.Sprintf("unbind %s %s from AniList %s", w.Provider, w.MangaID, previous), func(j library.Journal) error {
+		if _, err := s.bindings().Remove(w.Provider, w.MangaID, metadata.IDCodeAnilist); err != nil {
+			return err
+		}
+		return s.syncMarker(j, w)
 	})
+}
+
+// marked is the library manga of the watched manga, nil unless its folder has a
+// .libmangal.json.
+func (s *Service) marked(w storage.Watch) *storage.Manga {
+	m, ok, err := s.Library.MangaBySource(w.Provider, w.MangaID)
+	if err != nil || !ok || m.Dir == "" {
+		return nil
+	}
+	if _, err := libmangal.ReadMangaDirInfo(afero.NewOsFs(), m.Path()); err != nil {
+		return nil
+	}
+	return &m
+}
+
+// syncMarker gives the watched manga's .libmangal.json (if any) the ids the library knows
+// now (library.Files.SyncMarker, as core's binds do).
+func (s *Service) syncMarker(j library.Journal, w storage.Watch) error {
+	m := s.marked(w)
+	if m == nil {
+		return nil
+	}
+	files := library.Files{FS: afero.NewOsFs(), Library: s.Library, Journal: j, Modes: client.LibraryModes()}
+	_, _, err := files.SyncMarker(*m, false)
+	return err
 }
 
 // anilistBinding is the AniList id the watched manga is bound to, "" for none.
@@ -634,9 +671,9 @@ func (s *Service) anilistBinding(w storage.Watch) (string, error) {
 
 // lossy runs a change that loses data (a binding) as an undoable operation, when the
 // service has them.
-func (s *Service) lossy(ctx context.Context, summary string, do func() error) error {
+func (s *Service) lossy(ctx context.Context, summary string, do func(library.Journal) error) error {
 	if s.Operation == nil {
-		return do()
+		return do(nil)
 	}
 	_, err := s.Operation(ctx, "bind", summary, do)
 	return err
@@ -803,7 +840,7 @@ func (s *Service) RemoveWatches(ctx context.Context, ids []int64) (string, error
 		}
 		titles = append(titles, fmt.Sprintf("%d %q", w.ID, w.Title))
 	}
-	do := func() error {
+	do := func(library.Journal) error {
 		for _, id := range ids {
 			if err := s.Watches.Remove(id); err != nil {
 				return err
@@ -812,7 +849,7 @@ func (s *Service) RemoveWatches(ctx context.Context, ids []int64) (string, error
 		return nil
 	}
 	if s.Operation == nil || len(ids) == 0 {
-		return "", do()
+		return "", do(nil)
 	}
 	summary := "stop watching " + strings.Join(titles, ", ")
 	if len(ids) > 3 {

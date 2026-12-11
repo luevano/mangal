@@ -67,8 +67,9 @@ type MarkOptions struct {
 // provider of its provider directory (no manga id: chapter URLs don't tell it); else only
 // the title and metadata ids. A marker without a manga id never matches a download by
 // provider (libmangal.MatchMangaDir needs the id), only by metadata id as the library does.
-// Folders with nothing to go by are left alone. An existing marker is never replaced, it
-// only gets the metadata ids the library knows when it lacks some (Files.SyncMarker).
+// Folders with nothing to go by are left alone. An existing marker that disagrees with the
+// library is rewritten as MarkManga does, one that agrees only gets the metadata ids the
+// library knows when they differ (Files.SyncMarker).
 func (f Files) Mark(opts MarkOptions) (MarkResult, error) {
 	return f.MarkContext(context.Background(), opts)
 }
@@ -94,12 +95,12 @@ func (f Files) MarkContext(ctx context.Context, opts MarkOptions) (MarkResult, e
 			continue
 		}
 		if _, err := libmangal.ReadMangaDirInfo(f.FS, m.Path()); err == nil {
-			info, synced, err := f.SyncMarker(m, opts.DryRun)
+			marked, do, err := f.MarkManga(m, opts)
 			if err != nil {
 				return res, err
 			}
-			if synced {
-				res.add(Marked{Manga: m, Info: info, Evidence: MarkedIDs}, opts)
+			if do {
+				res.add(marked, opts)
 			}
 			continue
 		} else if !errors.Is(err, fs.ErrNotExist) {

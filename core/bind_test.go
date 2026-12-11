@@ -10,6 +10,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/afero"
 )
 
@@ -109,5 +110,41 @@ func TestBindMarker(t *testing.T) {
 	}
 	if b, _ := c.env.Storage.Bindings().Get("p", "b"); len(b) != 0 {
 		t.Errorf("new binding undone, bindings %+v", b)
+	}
+}
+
+// a merge gives the kept folder's .libmangal.json the other's ids, undone with it
+func TestMergeMarker(t *testing.T) {
+	c, _ := testCore(t)
+	keep := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	other := addManga(t, c, "Berserk (2)", "q", "b2", "Berserk", 2)
+	if err := c.env.Storage.Bindings().Set(storage.Binding{Provider: "q", MangaID: "b2", Source: metadata.IDCodeKitsu, ID: "5"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := libmangal.WriteMangaDirInfo(afero.NewOsFs(), keep.Path(), libmangal.MangaDirInfo{Provider: "p", Manga: mangadata.MangaInfo{ID: "b"}}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ids := func() []metadata.ID {
+		t.Helper()
+		info, err := libmangal.ReadMangaDirInfo(afero.NewOsFs(), keep.Path())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.MetadataIDs
+	}
+	ctx := context.Background()
+	p, err := c.Changes.Plan(ctx, MergeReq{Keep: keep.ID, Other: other.ID})
+	if err != nil || !slices.Contains(p.Lines, markerLine(keep)) {
+		t.Fatalf("plan %q, %v", p.Lines, err)
+	}
+	if _, err := c.Changes.Apply(ctx, MergeReq{Keep: keep.ID, Other: other.ID}, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(); !slices.Equal(got, []metadata.ID{{Raw: "5", Source: metadata.IDSourceKitsu, Code: metadata.IDCodeKitsu}}) {
+		t.Errorf("merged, marker ids %+v", got)
+	}
+	undoLast(t, c)
+	if got := ids(); len(got) != 0 {
+		t.Errorf("merge undone, marker ids %+v", got)
 	}
 }

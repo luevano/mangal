@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -58,7 +59,7 @@ func (s *Service) RemoveRuns(ctx context.Context, ids []int64) ([]RemovedRun, er
 		}
 	}
 	var removed []RemovedRun
-	do := func() error {
+	do := func(library.Journal) error {
 		for _, id := range ids {
 			var r RemovedRun
 			var err error
@@ -74,7 +75,7 @@ func (s *Service) RemoveRuns(ctx context.Context, ids []int64) ([]RemovedRun, er
 		return nil
 	}
 	if s.Operation == nil || len(ids) == 0 {
-		return removed, do()
+		return removed, do(nil)
 	}
 	strs := make([]string, len(ids))
 	for i, id := range ids {

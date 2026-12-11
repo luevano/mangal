@@ -113,7 +113,7 @@ const bar = computed(() =>
       { key: 'upgrade', label: 'Upgrade', kind: 'page', to: { name: 'upgrade' }, op: 'GET /v1/library/upgrade' },
       { key: 'ops', label: 'Operations', kind: 'page', to: { name: 'ops' }, op: 'GET /v1/ops' },
       { key: 'scan', label: 'Scan', kind: 'change', run: scan, disabled: action.busy.value, op: 'POST /v1/library/scan' },
-      { key: 'mark', label: 'Write markers', kind: 'change', opens: true, op: 'POST /v1/library/mark', run: () => planAll('Write the markers of the folders without one', 'Write', '/library/mark') },
+      { key: 'mark', label: 'Write markers', kind: 'change', opens: true, op: 'POST /v1/library/mark', run: () => planAll('Write the missing markers, update the stale ones', 'Write', '/library/mark') },
       { key: 'backups', label: 'Backups', kind: 'change', opens: true, op: 'POST /v1/library/backups', run: () => planAll('Fill the backup links', 'Fill', '/library/backups') },
       // the name template, its preview, the rename (folders and chapters)
       { key: 'folder-names-open', label: 'Rename', kind: 'admin', opens: true, ok: canFolderNames.value, run: () => (folderNames.value = true) },

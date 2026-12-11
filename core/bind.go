@@ -113,13 +113,21 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 // folder has a .libmangal.json: a binding change gives it the ids (library.Files.SyncMarker).
 func (c *Core) markedSource(provider, mangaID string) (*storage.Manga, error) {
 	m, ok, err := c.env.Storage.Library().MangaBySource(provider, mangaID)
-	if err != nil || !ok || m.Dir == "" {
+	if err != nil || !ok {
 		return nil, err
 	}
-	if _, err := libmangal.ReadMangaDirInfo(c.env.FS, m.Path()); err != nil {
-		return nil, nil
+	return c.marked(m), nil
+}
+
+// marked is the library manga, nil unless its folder has a .libmangal.json.
+func (c *Core) marked(m storage.Manga) *storage.Manga {
+	if m.Dir == "" {
+		return nil
 	}
-	return &m, nil
+	if _, err := libmangal.ReadMangaDirInfo(c.env.FS, m.Path()); err != nil {
+		return nil
+	}
+	return &m
 }
 
 func markerLine(m storage.Manga) string {
