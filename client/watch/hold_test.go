@@ -123,8 +123,8 @@ func TestCheckCoverage(t *testing.T) {
 	if !strings.HasPrefix(r.Coverage, "the provider only has chapters after the library's") || !slices.Equal(numbers(r.Chapters), []float32{11, 12}) || !slices.Equal(r.HeldBack, []float32{14}) {
 		t.Errorf("result %+v", r)
 	}
-	if !strings.Contains(Describe(r, false), "another provider? the provider only has") || !strings.Contains(Describe(r, false), "held back 14") {
-		t.Errorf("described %q", Describe(r, false))
+	if !strings.Contains(Outcome(r, false), "another provider? the provider only has") || !strings.Contains(Outcome(r, false), "held back 14") {
+		t.Errorf("described %q", Outcome(r, false))
 	}
 	// only suggested: still scheduled
 	got, _ := e.svc.Get(ctx, w.ID)

@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -247,13 +246,7 @@ func Connect(ctx context.Context, t Target) (*Client, error) {
 	handshake, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()
 	if _, err := c.Status(handshake); err != nil {
-		if errors.Is(err, ErrUnauthorized) {
-			if !added {
-				return nil, fmt.Errorf("%s: %w (add the connection, then log in)", c.Name(), err)
-			}
-			return nil, fmt.Errorf("%s: %w (mangal connection login %s)", c.Name(), err, ShellArg(c.Name()))
-		}
-		return nil, fmt.Errorf("%s (--local for this machine): %w", c.Name(), err)
+		return nil, &ConnectError{Name: c.Name(), Added: added, Err: err}
 	}
 	if err := c.ReadConfig(ctx); err != nil {
 		return nil, err
@@ -263,7 +256,7 @@ func Connect(ctx context.Context, t Target) (*Client, error) {
 	if err != nil {
 		log.Warn("%s: display time zone: %s", c.Name(), err)
 	}
-	client.UseDisplayZone(deref(me.Timezone))
+	c.Timezone = deref(me.Timezone)
 	return c, nil
 }
 
@@ -646,3 +639,17 @@ func CheckPasswordAddress(url string) error {
 	}
 	return nil
 }
+
+// ConnectError is a server Connect couldn't use: it didn't answer, or it refused the token
+// (errors.Is ErrUnauthorized). Each frontend says what to do.
+type ConnectError struct {
+	// Name is the server's (its connection's label, else its address), Added true when
+	// it's a saved connection.
+	Name  string
+	Added bool
+	Err   error
+}
+
+func (e *ConnectError) Error() string { return e.Name + ": " + e.Err.Error() }
+
+func (e *ConnectError) Unwrap() error { return e.Err }

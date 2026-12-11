@@ -19,6 +19,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	mconfig "github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/anilist"
@@ -325,7 +326,7 @@ func (s *state) View() string {
 func accountRow(e core.Account) table.Row {
 	expires := ""
 	if !e.Expires.IsZero() {
-		expires = client.DisplayTime(e.Expires).Format(time.DateOnly)
+		expires = display.Time(e.Expires).Format(time.DateOnly)
 	}
 	notes := strings.Join(e.Details, ", ")
 	if e.Error != "" {

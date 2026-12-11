@@ -112,7 +112,7 @@ func (f Fill) download(ctx context.Context, client *libmangal.Client, chapter ma
 	}
 	down, err := client.DownloadChapterContext(ctx, chapter, options)
 	if err != nil && options.Strict && metadata.Validate(manga.Metadata()) != nil {
-		return nil, fmt.Errorf("no valid metadata, bind the manga (mangal bind, or A in the TUI) or set download.metadata.strict = false: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrNoMetadata, err)
 	}
 	if err != nil {
 		return down, err

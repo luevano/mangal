@@ -63,7 +63,7 @@ func (e *LibraryBusyError) Error() string {
 	if e.Holder.Purpose != "" {
 		what = "a " + e.Holder.Purpose
 	}
-	return fmt.Sprintf("the library is busy: %s in mangal pid %d on %s since %s", what, e.Holder.PID, e.Holder.Host, DisplayTime(e.Holder.Acquired).Format(time.DateTime))
+	return fmt.Sprintf("the library is busy: %s in mangal pid %d on %s since %s", what, e.Holder.PID, e.Holder.Host, e.Holder.Acquired.Local().Format(time.DateTime))
 }
 
 func (e *LibraryBusyError) Is(target error) bool { return target == ErrLibraryBusy }

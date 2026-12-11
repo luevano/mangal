@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/display"
 	"slices"
 	"strings"
 	"text/tabwriter"
@@ -38,7 +39,11 @@ func remoteWarn(cmd *cobra.Command) func(string) {
 // connectRemote is the client of the command's server, checked (the API version, the
 // token), nil for this machine.
 func connectRemote(cmd *cobra.Command) (*remote.Client, error) {
-	return remote.Connect(ctxOf(cmd), remoteTarget(cmd))
+	rc, err := remote.Connect(ctxOf(cmd), remoteTarget(cmd))
+	if rc != nil {
+		display.UseZone(rc.Timezone)
+	}
+	return rc, err
 }
 
 // sayOn tells where a command acts, before its plan or answer: a saved connection makes every

@@ -14,6 +14,7 @@ import (
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
@@ -357,7 +358,7 @@ func logEvents(dryRun bool) func(watch.Event) {
 			log.Info("%s: %s", e.Watch.Title, e.Busy.Message())
 		case watch.EventDone:
 			r := *e.Result
-			line := watch.Describe(r, dryRun)
+			line := display.Describe(r, dryRun)
 			if r.Error != "" {
 				log.Warn("%s", line)
 			} else {

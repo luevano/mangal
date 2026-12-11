@@ -123,6 +123,9 @@ func Execute() {
 	announceEnd(err)
 	if err != nil {
 		fmt.Fprintf(styled(rootCmd.ErrOrStderr()), "%s %s\n", icon.Cross.Colored(), util.ErrorTree(err))
+		if hint := errorHint(err); hint != "" {
+			fmt.Fprintf(rootCmd.ErrOrStderr(), "hint: %s\n", hint)
+		}
 	}
 	util.RunExitHooks()
 	stop()

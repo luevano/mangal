@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
@@ -29,7 +29,7 @@ func missingManga(w watch.Watch) bool {
 }
 
 // short is a duration as 45s, 12m, 3h, 2d.
-func short(d time.Duration) string { return watch.ShortDuration(d) }
+func short(d time.Duration) string { return display.ShortDuration(d) }
 
 // ago is t relative to now, in the past.
 func ago(t, now time.Time) string {
@@ -39,9 +39,9 @@ func ago(t, now time.Time) string {
 	return short(max(0, now.Sub(t))) + " ago"
 }
 
-// nextCheck is when the watch is checked next (watch.NextLabel).
+// nextCheck is when the watch is checked next (display.NextLabel).
 func nextCheck(w watch.Watch, backoff int, now time.Time) string {
-	return watch.NextLabel(w, client.DisplayTime(now), backoff)
+	return display.NextLabel(w, display.Time(now), backoff)
 }
 
 // result is what a check found: new N, nothing, error.
@@ -67,7 +67,7 @@ func result(r storage.WatchRun) string {
 func runReport(r storage.WatchRun) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s (%s)\n", r.Title, r.Provider)
-	fmt.Fprintf(&b, "Started:  %s\n", watch.FormatTime(r.Started))
+	fmt.Fprintf(&b, "Started:  %s\n", display.FormatTime(r.Started))
 	if !r.Finished.IsZero() {
 		fmt.Fprintf(&b, "Took:     %s\n", r.Finished.Sub(r.Started).Round(time.Second))
 	}

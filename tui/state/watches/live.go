@@ -10,8 +10,8 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/style"
@@ -84,7 +84,7 @@ const spinEvery = 150 * time.Millisecond
 // eventLine is the event in the live log: its time and message, with the manga and the
 // provider when every watch's events are shown.
 func eventLine(e watch.LiveEvent, all bool) string {
-	line := client.DisplayTime(e.Time).Format(time.TimeOnly) + "  "
+	line := display.Time(e.Time).Format(time.TimeOnly) + "  "
 	if all {
 		switch {
 		case e.Title != "" && e.Kind != watch.LiveStart:

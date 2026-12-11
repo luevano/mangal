@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal"
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/notify"
@@ -264,9 +264,9 @@ var watchLsCmd = &cobra.Command{
 func printWatches(out io.Writer, watches []watch.Watch) {
 	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "ID\tPROVIDER\tTITLE\tLAST\tCHECKED\tNEXT\tERRORS")
-	now := client.DisplayTime(time.Now())
+	now := display.Time(time.Now())
 	for _, w := range watches {
-		next := watch.NextLabel(w, now, config.Watch.Backoff.Get())
+		next := display.NextLabel(w, now, config.Watch.Backoff.Get())
 		if w.NeedsRelink {
 			next += ": " + firstLine(w.RelinkReason, 50)
 		}
@@ -287,7 +287,7 @@ func printWatches(out io.Writer, watches []watch.Watch) {
 		if status := library.StatusLabel(w.Status); status != "" && w.Status != storage.PublicationReleasing {
 			title += " (" + status + ")"
 		}
-		fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n", w.ID, w.Provider, title, watch.FormatNumber(w.LastDownloaded), watch.FormatTime(w.LastChecked), next, errs)
+		fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\t%s\t%s\n", w.ID, w.Provider, title, watch.FormatNumber(w.LastDownloaded), display.FormatTime(w.LastChecked), next, errs)
 	}
 	_ = tw.Flush()
 	first := true
@@ -548,7 +548,7 @@ var watchSetCmd = &cobra.Command{
 		if w, err = svc.Update(cmd.Context(), id, opts); err != nil {
 			return err
 		}
-		successf(cmd, "updated %q from %s, next check %s", w.Title, w.Provider, watch.FormatNext(w.NextScheduled, time.Now()))
+		successf(cmd, "updated %q from %s, next check %s", w.Title, w.Provider, display.FormatNext(w.NextScheduled, time.Now()))
 		if opts.Skip != nil {
 			if len(w.Skip) == 0 {
 				cmd.Println("skip list: empty")

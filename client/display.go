@@ -1,9 +1,6 @@
 package client
 
 import (
-	"sync/atomic"
-	"time"
-
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
 )
@@ -23,32 +20,4 @@ func DisplayTimezone(user string) string {
 	default:
 		return zone
 	}
-}
-
-// displayZone is where DisplayTime shows times, nil until known.
-var displayZone atomic.Pointer[time.Location]
-
-// UseDisplayZone makes the TUI and CLI show times in the IANA zone (a server's
-// DisplayTimezone), "" or an unknown one in this machine's.
-func UseDisplayZone(name string) {
-	loc, err := time.LoadLocation(name)
-	if err != nil || name == "" {
-		loc = time.Local
-	}
-	displayZone.Store(loc)
-}
-
-// ResetDisplayZone makes DisplayTime read this machine's setting again (back on local).
-func ResetDisplayZone() { displayZone.Store(nil) }
-
-// DisplayTime is t in the zone the TUI and CLI show times in: UseDisplayZone's, else this
-// machine's user's DisplayTimezone (read once).
-func DisplayTime(t time.Time) time.Time {
-	loc := displayZone.Load()
-	if loc == nil {
-		user, _ := localUser()
-		UseDisplayZone(DisplayTimezone(user))
-		loc = displayZone.Load()
-	}
-	return t.In(loc)
 }

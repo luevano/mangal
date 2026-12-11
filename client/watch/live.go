@@ -338,7 +338,7 @@ func liveEvent(run int64, e Event) (LiveEvent, bool) {
 			le.Kind = LiveProgress
 		}
 	case EventDone:
-		le.Kind, le.Message, le.Status = LiveDone, outcome(*e.Result, false), e.Result.Status
+		le.Kind, le.Message, le.Status = LiveDone, Outcome(*e.Result, false), e.Result.Status
 		if e.Result.Title != "" {
 			le.Title = e.Result.Title
 		}
@@ -389,14 +389,14 @@ func describeFound(f Found) string {
 		s += ", skipped " + FormatNumbers(f.Skipped)
 	}
 	if f.Coverage != "" {
-		s += "; " + f.Coverage + heldBack(f.HeldBack)
+		s += "; " + f.Coverage + HeldBack(f.HeldBack)
 	}
 	return s
 }
 
-// heldBack is ", held back 60, 61 (a gap before them)" for the chapters a check left for
+// HeldBack is ", held back 60, 61 (a gap before them)" for the chapters a check left for
 // another provider, "" for none.
-func heldBack(ns []float32) string {
+func HeldBack(ns []float32) string {
 	if len(ns) == 0 {
 		return ""
 	}

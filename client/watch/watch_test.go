@@ -483,7 +483,7 @@ func TestCheckSkip(t *testing.T) {
 	if !slices.Equal(src.downloaded, []float32{66}) || !slices.Equal(r.Skipped, []float32{10, 65.5}) {
 		t.Errorf("downloaded %v, skipped %v", src.downloaded, r.Skipped)
 	}
-	if d := Describe(r, false); !strings.Contains(d, "skipped 10, 65.5 (skip list)") {
+	if d := Outcome(r, false); !strings.Contains(d, "skipped 10, 65.5 (skip list)") {
 		t.Errorf("describe %q", d)
 	}
 	runs, _ := e.svc.Runs(ctx, RunFilter{Watch: w.ID})

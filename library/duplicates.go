@@ -178,40 +178,6 @@ func DuplicateIDs(dups []Duplicate) map[int64]int64 {
 	return ids
 }
 
-// DuplicateLines describe the duplicates (folders relative to root): a header per source
-// with how many ids, then per id its mangas, the suggested keep first, and the merge
-// command. Empty when there are none.
-func DuplicateLines(dups []Duplicate, root string) []string {
-	var lines []string
-	for _, code := range LinkSources {
-		var of []Duplicate
-		for _, d := range dups {
-			if d.ID == code {
-				of = append(of, d)
-			}
-		}
-		if len(of) == 0 {
-			continue
-		}
-		ids := "ids are"
-		if len(of) == 1 {
-			ids = "id is"
-		}
-		lines = append(lines, fmt.Sprintf("%d %s %s in more than one folder (merge them into the keep):", len(of), duplicateNames[code], ids))
-		for _, d := range of {
-			lines = append(lines, fmt.Sprintf("  %s %s:", d.Source(), d.Raw))
-			for i, m := range d.Mangas {
-				mark := "     "
-				if i == 0 {
-					mark = "keep "
-				}
-				lines = append(lines, "    "+mark+duplicateLine(m, root))
-			}
-		}
-	}
-	return lines
-}
-
 // Line describes the manga (folder relative to root): id, title, chapters, sources,
 // watched, folder.
 func (m DuplicateManga) Line(root string) string { return duplicateLine(m, root) }

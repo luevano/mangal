@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/model/confirm"
@@ -56,7 +57,7 @@ func markLabel(mark string) string {
 	if mark == "" {
 		return "clear the marks"
 	}
-	return watch.HoldLabel(mark)
+	return display.HoldLabel(mark)
 }
 
 // AskHold asks which mark to set (enter: the suggested one), pick makes the change of

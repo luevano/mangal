@@ -21,6 +21,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
 	tuijobs "github.com/luevano/mangal/v5/tui/jobs"
@@ -647,7 +648,7 @@ func TestProviderHistory(t *testing.T) {
 		titles = append(titles, i.(*runItem).Title())
 	}
 	// latest first, only the provider's
-	want := []string{watch.FormatTime(time.Time{}) + " · Frieren · skipped", watch.FormatTime(time.Time{}) + " · Frieren · error"}
+	want := []string{display.FormatTime(time.Time{}) + " · Frieren · skipped", display.FormatTime(time.Time{}) + " · Frieren · error"}
 	if !slices.Equal(titles, want) {
 		t.Errorf("history %q, want %q", titles, want)
 	}

@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -290,7 +289,7 @@ func (p EmptyTrashPlan) BlockedLines() []string {
 	}
 	lines := []string{"these operations can't be undone after it:"}
 	for _, op := range p.Blocked {
-		lines = append(lines, fmt.Sprintf("  %d  %s  %s  %s", op.ID, client.DisplayTime(op.Started).Format(time.DateTime), op.Kind, op.Summary))
+		lines = append(lines, fmt.Sprintf("  %d  %s  %s  %s", op.ID, op.Started.Local().Format(time.DateTime), op.Kind, op.Summary))
 	}
 	return lines
 }

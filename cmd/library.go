@@ -12,6 +12,7 @@ import (
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/storage"
@@ -183,7 +184,7 @@ var libraryDownloadsCmd = &cobra.Command{
 			if m.size > 0 {
 				size = ", " + stringutil.HumanSize(m.size)
 			}
-			cmd.Printf("%s  %s %s  %d chapters%s, last %s\n", m.title, m.provider, m.id, m.chapters, size, client.DisplayTime(m.last).Format(time.DateOnly))
+			cmd.Printf("%s  %s %s  %d chapters%s, last %s\n", m.title, m.provider, m.id, m.chapters, size, display.Time(m.last).Format(time.DateOnly))
 		}
 		return nil
 	},
@@ -384,7 +385,7 @@ Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others o
 				}
 			}
 		}
-		printLines(cmd, library.DuplicateLines(rep.Duplicates, rep.Root))
+		printLines(cmd, display.DuplicateLines(rep.Duplicates, rep.Root))
 		if libraryScanArgs.Mark {
 			if err := markFolders(cmd, st, c, libraryScanArgs.Apply); err != nil {
 				return err

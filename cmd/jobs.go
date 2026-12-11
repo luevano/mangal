@@ -10,9 +10,9 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/spf13/cobra"
 )
 
@@ -126,16 +126,16 @@ func lastRun(k core.JobKind) string {
 		what = "failed: " + k.Last.Error
 	}
 	if what == "" {
-		return client.DisplayTime(at).Format(time.DateTime)
+		return display.Time(at).Format(time.DateTime)
 	}
-	return client.DisplayTime(at).Format(time.DateTime) + " " + firstLine(what, 60)
+	return display.Time(at).Format(time.DateTime) + " " + firstLine(what, 60)
 }
 
 func nextRun(k core.JobKind) string {
 	if k.Next.IsZero() {
 		return k.NoNext
 	}
-	return client.DisplayTime(k.Next).Format(time.DateTime)
+	return display.Time(k.Next).Format(time.DateTime)
 }
 
 func printJobKinds(out io.Writer, list []core.JobKind) {
@@ -183,7 +183,7 @@ func printJobKind(out io.Writer, k core.JobKind) {
 		}
 		next := "-"
 		if !p.Next.IsZero() {
-			next = client.DisplayTime(p.Next).Format(time.DateTime)
+			next = display.Time(p.Next).Format(time.DateTime)
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\t%s\n", p.Provider, on, cmp.Or(p.Interval, "-"), p.Items, p.Missing, next)
 	}

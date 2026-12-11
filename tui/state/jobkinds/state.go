@@ -14,9 +14,9 @@ import (
 	"charm.land/bubbles/v2/key"
 	_list "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -91,13 +91,13 @@ func Line(k core.JobKind) string {
 		if k.Last.Error != "" {
 			what = style.Normal.Error.Render(k.Last.Error)
 		}
-		line = "last " + client.DisplayTime(at).Format(when) + ": " + what
+		line = "last " + display.Time(at).Format(when) + ": " + what
 	}
 	if k.Busy != "" {
 		line = k.Busy + " · " + line
 	}
 	if !k.Next.IsZero() {
-		line += " · next " + client.DisplayTime(k.Next).Format(when)
+		line += " · next " + display.Time(k.Next).Format(when)
 	} else if !k.Manual {
 		line += " · " + k.NoNext
 	}
@@ -270,7 +270,7 @@ func next(t time.Time) string {
 	if t.IsZero() {
 		return "-"
 	}
-	return client.DisplayTime(t).Format(when)
+	return display.Time(t).Format(when)
 }
 
 // jobKind is the kind as it is now.

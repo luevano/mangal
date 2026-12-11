@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
@@ -111,7 +112,7 @@ func removeRuns(cmd *cobra.Command, ids []int64) error {
 	}
 	for _, removed := range all {
 		r := removed.Run
-		successf(cmd, "deleted run %d (%s from %s, %s check %d, %s) from the history", r.ID, r.Title, r.Provider, r.Status, r.CheckRun, watch.FormatTime(r.Started))
+		successf(cmd, "deleted run %d (%s from %s, %s check %d, %s) from the history", r.ID, r.Title, r.Provider, r.Status, r.CheckRun, display.FormatTime(r.Started))
 		if removed.CheckRunRemoved {
 			cmd.Printf("check %d had no other run, deleted too\n", r.CheckRun)
 		}
@@ -124,7 +125,7 @@ func printRun(cmd *cobra.Command, run watch.CheckRun) {
 	if !run.Finished.IsZero() {
 		took = run.Finished.Sub(run.Started).Round(time.Second).String()
 	}
-	cmd.Printf("# %s check %d, %s (%s): %s, %s, %s\n", run.Kind, run.ID, watch.FormatTime(run.Started), took,
+	cmd.Printf("# %s check %d, %s (%s): %s, %s, %s\n", run.Kind, run.ID, display.FormatTime(run.Started), took,
 		stringutil.Quantify(run.Watches, "watch", "watches"), stringutil.Quantify(run.NewChapters, "new chapter", "new chapters"),
 		stringutil.Quantify(run.Errors, "error", "errors"))
 	for _, r := range run.Results {
@@ -193,10 +194,10 @@ var watchStaleCmd = &cobra.Command{
 			return nil
 		}
 		for _, w := range stale {
-			last := "no new chapter since added " + watch.FormatTime(w.Added)
+			last := "no new chapter since added " + display.FormatTime(w.Added)
 			if !w.LastNewAt.IsZero() {
 				days := int(time.Since(w.LastNewAt).Hours() / 24)
-				last = fmt.Sprintf("last new chapter %s on %s (%s ago)", watch.FormatNumber(w.LastNew), watch.FormatTime(w.LastNewAt), stringutil.Quantify(days, "day", "days"))
+				last = fmt.Sprintf("last new chapter %s on %s (%s ago)", watch.FormatNumber(w.LastNew), display.FormatTime(w.LastNewAt), stringutil.Quantify(days, "day", "days"))
 			}
 			cmd.Printf("%d  %s (%s): %s\n", w.ID, w.Title, w.Provider, last)
 		}

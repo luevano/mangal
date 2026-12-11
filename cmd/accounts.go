@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/tui"
 	"github.com/luevano/mangal/v5/tui/base"
 	accountsViewer "github.com/luevano/mangal/v5/tui/model/accounts"
@@ -54,7 +54,7 @@ MangaPlus secret set.`,
 					fields = append(fields, "user "+e.User)
 				}
 				if !e.Expires.IsZero() {
-					fields = append(fields, "renews/expires "+client.DisplayTime(e.Expires).Format(time.DateOnly))
+					fields = append(fields, "renews/expires "+display.Time(e.Expires).Format(time.DateOnly))
 				}
 				fields = append(fields, e.Details...)
 				if e.Error != "" {

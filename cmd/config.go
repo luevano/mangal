@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/theme/style"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
@@ -403,7 +403,7 @@ history.`,
 			return nil
 		}
 		for _, c := range changes {
-			cmd.Printf("%d  %s  %s  %s: %s -> %s\n", c.ID, client.DisplayTime(c.At).Format("2006-01-02 15:04"), c.Who, c.Key, changeValue(c.Old), changeValue(c.New))
+			cmd.Printf("%d  %s  %s  %s: %s -> %s\n", c.ID, display.Time(c.At).Format("2006-01-02 15:04"), c.Who, c.Key, changeValue(c.Old), changeValue(c.New))
 		}
 		return nil
 	},

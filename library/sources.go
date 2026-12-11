@@ -2,7 +2,6 @@ package library
 
 import (
 	"strings"
-	"time"
 
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -22,21 +21,4 @@ func SourcesSummary(sources []storage.Source) string {
 		summary += " (was " + strings.Join(was, ", ") + ")"
 	}
 	return summary
-}
-
-// SourceLines are a library manga's sources with their manga ids, one per line: the
-// current one, then the previous ones, with when a move set each.
-func SourceLines(sources []storage.Source) []string {
-	lines := make([]string, len(sources))
-	for i, src := range sources {
-		label := "source: "
-		if i > 0 {
-			label = "previous: "
-		}
-		lines[i] = label + src.Provider + " " + src.MangaID
-		if !src.Moved.IsZero() {
-			lines[i] += " · moved " + src.Moved.Format(time.DateOnly)
-		}
-	}
-	return lines
 }

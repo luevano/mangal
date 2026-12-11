@@ -6,9 +6,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/serve"
 	"github.com/spf13/cobra"
 )
@@ -148,9 +148,9 @@ func listServeTokens(cmd *cobra.Command, users core.Users, remote bool) error {
 		}
 		used := ", never used"
 		if !t.LastUsed.IsZero() {
-			used = fmt.Sprintf(", used %s from %s", client.DisplayTime(t.LastUsed).Format(time.DateTime), t.LastAddress)
+			used = fmt.Sprintf(", used %s from %s", display.Time(t.LastUsed).Format(time.DateTime), t.LastAddress)
 		}
-		cmd.Printf("%s  %s: %s  (made %s%s%s)\n", t.Name, core.RoleOf(t.Scopes), strings.Join(t.Scopes, ", "), client.DisplayTime(t.Created).Format(time.DateOnly), owner, used)
+		cmd.Printf("%s  %s: %s  (made %s%s%s)\n", t.Name, core.RoleOf(t.Scopes), strings.Join(t.Scopes, ", "), display.Time(t.Created).Format(time.DateOnly), owner, used)
 	}
 	if len(tokens) == 0 {
 		cmd.Println("no API tokens")

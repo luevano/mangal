@@ -46,7 +46,7 @@ func (c *Client) Loader(ctx context.Context, id string) (libmangal.ProviderLoade
 	}
 	loader, _, ok := libmangal.FindLoader(loaders, id)
 	if !ok {
-		return nil, &core.NotFoundError{What: fmt.Sprintf("no provider %q on %s: install it there, or --local for this machine's", id, Name(c.URL))}
+		return nil, &core.NotFoundError{What: fmt.Sprintf("no provider %q on %s: install it there", id, Name(c.URL))}
 	}
 	return loader, nil
 }

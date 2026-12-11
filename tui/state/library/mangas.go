@@ -16,6 +16,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
@@ -486,7 +487,7 @@ func (s *mangasState) onScanned(msg scannedMsg) tea.Cmd {
 		return nil
 	}
 	report := scanReport(msg.result)
-	if lines := library.DuplicateLines(msg.dups, msg.root); len(lines) != 0 {
+	if lines := display.DuplicateLines(msg.dups, msg.root); len(lines) != 0 {
 		report += "\n\n" + strings.Join(lines, "\n") + "\n(" + s.keys.duplicates.Help().Key + " shows them, " + s.keys.merge.Help().Key + " on one merges it into its keep)"
 	}
 	if msg.checked {

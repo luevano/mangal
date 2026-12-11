@@ -13,6 +13,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/cobra"
@@ -277,7 +278,7 @@ func pickLine(pick storage.LinkPick, flag string) string {
 	for i, c := range pick.Candidates {
 		parts[i] = fmt.Sprintf("%s (%s): --%s %s", c.ID, c.FromName(), flag, c.ID)
 	}
-	return fmt.Sprintf("pick one (found %s for AniList %s): %s; or --dismiss", client.DisplayTime(pick.Found).Format("2006-01-02"), pick.AniList, strings.Join(parts, ", "))
+	return fmt.Sprintf("pick one (found %s for AniList %s): %s; or --dismiss", display.Time(pick.Found).Format("2006-01-02"), pick.AniList, strings.Join(parts, ", "))
 }
 
 // libraryBackups fills the Kitsu and MyAnimeList links of the mangas (nil: all) from

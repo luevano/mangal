@@ -321,7 +321,7 @@ func downloadChapter(ctx context.Context, client *libmangal.Client, chapter mang
 	options.ComicInfoXMLOptions.NotesFooter = notesFooter(libfiles.Origin{Provider: client.Info().ID, MangaID: manga.ID, MangaURL: manga.URL, ChapterURL: chapter.Info().URL})
 	down, err := client.DownloadChapterContext(ctx, chapter, options)
 	if err != nil && options.Strict && metadata.Validate(chapter.Volume().Manga().Metadata()) != nil {
-		return nil, fmt.Errorf("no valid metadata, bind the manga (mangal bind, or A in the TUI) or set download.metadata.strict = false: %w", err)
+		return nil, fmt.Errorf("%w: %w", ErrNoMetadata, err)
 	}
 	if err != nil || options.Directory == path.Temp() {
 		return down, err

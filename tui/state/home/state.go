@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/meta"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -27,7 +28,6 @@ import (
 	"github.com/luevano/mangal/v5/tui/state/providers"
 	"github.com/luevano/mangal/v5/tui/state/watches"
 	"github.com/luevano/mangal/v5/tui/util"
-	"github.com/luevano/mangal/v5/util/cache"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
@@ -152,8 +152,10 @@ func (s *state) load(ctx context.Context) tea.Cmd {
 		}
 		// a server's old ids are its data's
 		if base.CurrentRemote == nil {
-			if _, notice, err := cache.OldIDsNotice(loaders); err == nil && notice != "" {
-				notices = append(notices, notice)
+			if st, err := core.Storage(); err == nil {
+				if oldIDs, err := st.FindOldIDs(loaders); err == nil && len(oldIDs) != 0 {
+					notices = append(notices, oldIDsNotice(oldIDs))
+				}
 			}
 		}
 		return loadedMsg{providers: providers.New(loaders), notices: notices}, nil
@@ -223,4 +225,18 @@ func warnHealth(err error) {
 	if !errors.Is(err, context.Canceled) {
 		log.Warn("health: %s", err)
 	}
+}
+
+// oldIDsNotice tells about data still under old provider ids and what migrating does.
+func oldIDsNotice(oldIDs []storage.OldID) string {
+	details := make([]string, len(oldIDs))
+	for i, id := range oldIDs {
+		details[i] = fmt.Sprintf("- %s is now %s (%s): %d library mangas, %d downloads, %d read chapters, %d watches, %d metadata bindings, %d cache entries", id.Old, id.New, id.Name, id.Sources, id.Downloads, id.Reads, id.Watches, id.Bindings, id.Cache)
+	}
+	return "Some data still uses old provider ids:\n\n" + strings.Join(details, "\n") + `
+
+Press X on the home screen (or run "mangal migrate") to see what would change and do it:
+the library entries, downloads, read history, watches and .libmangal.json files move to the new
+ids and the old cache is dropped (it rebuilds). Folders aren't renamed or moved, "mangal
+library rename" does that. Until then everything keeps working through the old ids.`
 }

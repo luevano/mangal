@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/luevano/libmangal"
@@ -20,7 +21,6 @@ import (
 	"github.com/luevano/mangal/v5/provider/manager"
 	"github.com/luevano/mangal/v5/template"
 	"github.com/luevano/mangal/v5/util/afs"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // entry is a client of the registry, done is closed once it's created (or failed).
@@ -60,6 +60,10 @@ var (
 
 // ErrProviderNotFound is a provider id that isn't installed (nor an old id of one).
 var ErrProviderNotFound = errors.New("provider not installed")
+
+// ErrNoMetadata is a strict download (download.metadata.strict) of a manga without valid
+// metadata: binding the manga, or not requiring it, lets it download.
+var ErrNoMetadata = errors.New("no valid metadata, bind the manga or don't require metadata")
 
 // ErrProviderDisabled is a provider in providers.disabled, matched by a *DisabledError.
 var ErrProviderDisabled = errors.New("provider disabled")
@@ -277,8 +281,12 @@ func loaderByID(id string, filters ...providerloader.FilterOption) (libmangal.Pr
 		warnings = append(warnings, fmt.Sprintf("provider %q is now %q (%s), use that id instead", id, info.ID, info.Name))
 	}
 	if st, err := Stores(); err == nil {
-		if notice, _, err := cache.OldIDsNoticeOf(st, loaders); err == nil && notice != "" {
-			warnings = append(warnings, notice)
+		if oldIDs, err := st.FindOldIDs(loaders); err == nil && len(oldIDs) != 0 {
+			renames := make([]string, len(oldIDs))
+			for i, id := range oldIDs {
+				renames[i] = fmt.Sprintf("%s is now %s", id.Old, id.New)
+			}
+			warnings = append(warnings, fmt.Sprintf("data under old provider ids (%s), migrating moves it", strings.Join(renames, ", ")))
 		}
 	}
 	for _, w := range warnings {

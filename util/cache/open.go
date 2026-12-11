@@ -5,10 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
-
-	"github.com/luevano/libmangal"
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/path"
@@ -103,36 +100,4 @@ func SettingsOf(st storage.Storage) storage.Settings {
 func Watches() (storage.Watches, error) {
 	s, err := Storage()
 	return s.Watches(), err
-}
-
-// OldIDsNotice tells about data still under old provider ids, short for a one line
-// warning and long to explain what migrating does. Both are empty if there's none.
-func OldIDsNotice(loaders []libmangal.ProviderLoader) (short, long string, err error) {
-	s, err := Storage()
-	if err != nil {
-		return "", "", err
-	}
-	return OldIDsNoticeOf(s, loaders)
-}
-
-// OldIDsNoticeOf is OldIDsNotice over the databases s.
-func OldIDsNoticeOf(s storage.Storage, loaders []libmangal.ProviderLoader) (short, long string, err error) {
-	oldIDs, err := s.FindOldIDs(loaders)
-	if err != nil || len(oldIDs) == 0 {
-		return "", "", err
-	}
-
-	var renames, details []string
-	for _, id := range oldIDs {
-		renames = append(renames, fmt.Sprintf("%s is now %s", id.Old, id.New))
-		details = append(details, fmt.Sprintf("- %s is now %s (%s): %d library mangas, %d downloads, %d read chapters, %d watches, %d metadata bindings, %d cache entries", id.Old, id.New, id.Name, id.Sources, id.Downloads, id.Reads, id.Watches, id.Bindings, id.Cache))
-	}
-	short = fmt.Sprintf("data under old provider ids (%s), run %q to update it", strings.Join(renames, ", "), "mangal migrate")
-	long = "Some data still uses old provider ids:\n\n" + strings.Join(details, "\n") + `
-
-Press X on the home screen (or run "mangal migrate") to see what would change and do it:
-the library entries, downloads, read history, watches and .libmangal.json files move to the new
-ids and the old cache is dropped (it rebuilds). Folders aren't renamed or moved, "mangal
-library rename" does that. Until then everything keeps working through the old ids.`
-	return short, long, nil
 }

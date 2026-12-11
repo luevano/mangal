@@ -12,6 +12,7 @@ import (
 	_list "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -37,7 +38,7 @@ type runItem struct {
 func (i *runItem) ItemKey() string { return strconv.FormatInt(i.r.ID, 10) }
 
 func (i *runItem) FilterValue() string {
-	return strings.Join([]string{i.r.Title, i.r.Provider, result(i.r), i.kind, watch.FormatTime(i.r.Started), watch.ChapterNumbers(i.r.Chapters)}, " ")
+	return strings.Join([]string{i.r.Title, i.r.Provider, result(i.r), i.kind, display.FormatTime(i.r.Started), watch.ChapterNumbers(i.r.Chapters)}, " ")
 }
 
 func (i *runItem) Title() string {
@@ -47,7 +48,7 @@ func (i *runItem) Title() string {
 	}
 	var parts []string
 	if i.started {
-		parts = append(parts, watch.FormatTime(i.r.Started))
+		parts = append(parts, display.FormatTime(i.r.Started))
 	}
 	if i.watchTitle {
 		parts = append(parts, i.r.Title)
@@ -85,11 +86,11 @@ type checkRunItem struct{ run watch.CheckRun }
 func (i *checkRunItem) ItemKey() string { return strconv.FormatInt(i.run.ID, 10) }
 
 func (i *checkRunItem) FilterValue() string {
-	return i.run.Kind + " " + watch.FormatTime(i.run.Started)
+	return i.run.Kind + " " + display.FormatTime(i.run.Started)
 }
 
 func (i *checkRunItem) Title() string {
-	return watch.FormatTime(i.run.Started) + " · " + i.run.Kind
+	return display.FormatTime(i.run.Started) + " · " + i.run.Kind
 }
 
 func (i *checkRunItem) Description() string {

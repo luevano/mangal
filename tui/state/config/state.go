@@ -14,9 +14,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/luevano/mangal/v5/client"
 	mconfig "github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/icon"
@@ -769,7 +769,7 @@ func (s *state) viewHistory() string {
 	for n := first; n < min(len(h.changes), first+height); n++ {
 		c := h.changes[n]
 		cursor := "  "
-		line := fmt.Sprintf("%s  %s: %s → %s  (%s)", client.DisplayTime(c.At).Format("2006-01-02 15:04"), c.Key, value(c.Old), value(c.New), c.Who)
+		line := fmt.Sprintf("%s  %s: %s → %s  (%s)", display.Time(c.At).Format("2006-01-02 15:04"), c.Key, value(c.Old), value(c.New), c.Who)
 		if n == h.cursor {
 			cursor = style.Bold.Accent.Render(icon.Item.Raw()) + " "
 			line = style.Bold.Base.Render(line)

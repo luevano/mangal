@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/spf13/cobra"
 )
 
@@ -130,7 +131,7 @@ func selectWatches(all []watch.Watch, ids []int64, provider string, due bool, no
 }
 
 func printResult(cmd *cobra.Command, r watch.Result, dryRun bool) {
-	cmd.Println(watch.Describe(r, dryRun))
+	cmd.Println(display.Describe(r, dryRun))
 	if !dryRun {
 		for _, ch := range r.Chapters {
 			cmd.Printf("  %s\n", ch.Path)

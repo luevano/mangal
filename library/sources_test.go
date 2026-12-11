@@ -24,8 +24,4 @@ func TestSources(t *testing.T) {
 	if SourcesSummary(nil) != "" {
 		t.Error("none")
 	}
-	lines := SourceLines(several[:2])
-	if len(lines) != 2 || lines[0] != "source: mango-weebcentral 01J · moved 2026-10-12" || lines[1] != "previous: mango-asurascans dungeon-odyssey" {
-		t.Errorf("lines %q", lines)
-	}
 }

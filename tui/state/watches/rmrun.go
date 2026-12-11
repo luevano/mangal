@@ -7,6 +7,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -54,7 +55,7 @@ func (rr *runRemover) update(ctx context.Context, msg tea.Msg, l *list.Model, m 
 		}
 		r := i.r
 		message := fmt.Sprintf("Delete the check of %q from %s (%s, %s) from the history? Its downloads stay. A database snapshot is taken first: %s in the library undoes it.",
-			r.Title, r.Provider, watch.FormatTime(r.Started), result(r), base.KeyUndo.Help().Key)
+			r.Title, r.Provider, display.FormatTime(r.Started), result(r), base.KeyUndo.Help().Key)
 		rr.confirm.AskDelete("Delete check", message, behind(), func() tea.Msg { return removeRunMsg{r: r} })
 		return nil, true
 	case removeRunMsg:

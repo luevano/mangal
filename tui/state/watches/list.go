@@ -14,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -184,7 +185,7 @@ func (s *listState) Subtitle() string {
 	case !s.status.NextCheck.IsZero() && !s.status.NextCheck.After(now):
 		parts = append(parts, "next check: due")
 	case !s.status.NextCheck.IsZero():
-		parts = append(parts, "next check "+watch.FormatNext(s.status.NextCheck, now))
+		parts = append(parts, "next check "+display.FormatNext(s.status.NextCheck, now))
 	}
 	return strings.Join(parts, " · ")
 }

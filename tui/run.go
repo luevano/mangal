@@ -10,6 +10,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -85,7 +86,7 @@ func runOn(ctx context.Context, t remote.Target, notices []string) error {
 		log.Warn("tui: close the providers: %s", err)
 	}
 	base.CurrentRemote, base.CurrentActivity = nil, nil
-	client.ResetDisplayZone()
+	display.ResetZone()
 	base.Core, watches.Connect = core.Default, localWatches
 	setScreens()
 	base.LocalHeader = len(config.Connections.Get()) > 0 || localServe()
@@ -189,6 +190,7 @@ func UseServer(ctx context.Context, rc *remote.Client) error {
 	if err != nil {
 		return err
 	}
+	display.UseZone(rc.Timezone)
 	svc := rc.Services()
 	r := &base.Remote{URL: rc.URL, Version: "?", Features: st.Features, Perms: st.Scopes, Who: string(me.Kind) + " " + me.Name,
 		ShowAll: !me.HideUnavailable, Services: svc, Loaders: rc.Loaders, Client: rc}

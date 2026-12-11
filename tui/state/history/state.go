@@ -11,8 +11,8 @@ import (
 	"charm.land/bubbles/v2/key"
 	_list "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -36,7 +36,7 @@ func (i *item) Title() string       { return sanitize.Text(i.title) }
 func (i *item) Description() string {
 	last := i.reads[0]
 	return fmt.Sprintf("%s %s · %s, last ch %g on %s", i.provider, sanitize.Text(i.mangaID),
-		stringutil.Quantify(len(i.reads), "chapter", "chapters"), last.Chapter, client.DisplayTime(last.Last).Format(when))
+		stringutil.Quantify(len(i.reads), "chapter", "chapters"), last.Chapter, display.Time(last.Last).Format(when))
 }
 
 type state struct {
@@ -175,7 +175,7 @@ func chapters(reads []storage.Read) string {
 		if r.Count != 1 {
 			times = fmt.Sprintf("%d times", r.Count)
 		}
-		lines[i] = fmt.Sprintf("vol %g ch %g  %s  read %s, last %s", r.Volume, r.Chapter, sanitize.Text(r.ChapterTitle), times, client.DisplayTime(r.Last).Format(when))
+		lines[i] = fmt.Sprintf("vol %g ch %g  %s  read %s, last %s", r.Volume, r.Chapter, sanitize.Text(r.ChapterTitle), times, display.Time(r.Last).Format(when))
 	}
 	return strings.Join(lines, "\n")
 }

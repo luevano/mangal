@@ -128,6 +128,9 @@ type Client struct {
 	// Config is the server's settings for config, once ReadConfig ran.
 	Config *ConfigStore
 	API    *apiv1.ClientWithResponses
+	// Timezone is the IANA zone the login's times show in (Connect's, from the server's
+	// DisplayTimezone), "" for this machine's.
+	Timezone string
 
 	token    string
 	warn     func(string)

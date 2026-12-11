@@ -119,16 +119,28 @@ func (w Watch) LibraryProblem() string {
 	return w.LibraryNote
 }
 
-// LibraryHold is the short status of a watch the scheduler skips for its library issue,
-// empty without one.
-func (w Watch) LibraryHold() string {
+// LibraryHoldKind is why the scheduler skips a watch for its library issue.
+type LibraryHoldKind int
+
+const (
+	// LibraryOK has no library issue.
+	LibraryOK LibraryHoldKind = iota
+	// LibraryMoved is a library manga in another provider's directory (a move fixes it).
+	LibraryMoved
+	// LibraryMissing is a manga the library doesn't have (a scan finds it).
+	LibraryMissing
+)
+
+// LibraryHold is why the scheduler skips the watch for its library issue, LibraryOK
+// without one.
+func (w Watch) LibraryHold() LibraryHoldKind {
 	switch {
 	case w.LibraryElsewhere:
-		return "not in library: move it"
+		return LibraryMoved
 	case w.LibraryIssue != "":
-		return "not in library: library scan"
+		return LibraryMissing
 	}
-	return ""
+	return LibraryOK
 }
 
 // UnmarshalJSON fills AnilistID from the bindings (the API's watches, see Remote).

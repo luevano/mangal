@@ -1,7 +1,6 @@
 package library
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/luevano/libmangal/metadata"
@@ -46,18 +45,8 @@ func TestDuplicates(t *testing.T) {
 		t.Errorf("ids %v", ids)
 	}
 
-	got := strings.Join(DuplicateLines(dups, "/dl"), "\n")
-	for _, want := range []string{
-		"1 AniList id is in more than one folder (merge them into the keep):",
-		"  AniList 74347:",
-		"    keep 2  One-Punch Man  40 chapters  mango-mangadex  mango-mangadex/One-Punch Man (2012) [alid-74347]",
-		"         1  OPM  3 chapters  no source  mango-mangadex/OPM [alid-74347]",
-		"1 MyAnimeList id is in more than one folder",
-		"    keep 3  Berserk  10 chapters  no source, watched  mango-mangadex/Berserk",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("lines miss %q:\n%s", want, got)
-		}
+	if got := dups[0].Mangas[0].Line("/dl"); got != "2  One-Punch Man  40 chapters  mango-mangadex  mango-mangadex/One-Punch Man (2012) [alid-74347]" {
+		t.Errorf("line %q", got)
 	}
 	if Duplicates(mangas[2:3], nil, nil) != nil {
 		t.Error("one manga has no duplicates")

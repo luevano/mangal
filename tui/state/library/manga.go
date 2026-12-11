@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/icon"
@@ -172,7 +173,7 @@ func (s *mangaState) bindingsCmd(ctx context.Context) tea.Cmd {
 // header is the manga's sources, watch state and metadata bindings, empty when it has
 // none.
 func (s *mangaState) header() string {
-	lines := library.SourceLines(s.manga.Sources)
+	lines := display.SourceLines(s.manga.Sources)
 	if s.manga.Hold != "" {
 		lines = append(lines, library.HoldLabel(s.manga.Hold)+" ("+s.hold.Help().Key+" changes it)")
 	}

@@ -236,7 +236,7 @@ func ImportPlan(data []byte) ([]ImportChange, error) {
 			continue
 		}
 		if StoredIn(key) != StoredDB {
-			errs = append(errs, fmt.Errorf("%s: kept in mangal.toml, not the database (mangal config set)", key))
+			errs = append(errs, fmt.Errorf("%s: kept in mangal.toml, not the database", key))
 			continue
 		}
 		v, _ := getNested(m, strings.Split(key, "."))

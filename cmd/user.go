@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
+	"github.com/luevano/mangal/v5/display"
 	"github.com/spf13/cobra"
 )
 
@@ -281,7 +281,7 @@ var userLsCmd = &cobra.Command{
 			case !u.Password:
 				last = "no password: only mangal on this machine"
 			case !u.LastLogin.IsZero():
-				last = "last login " + client.DisplayTime(u.LastLogin).Format(time.DateTime)
+				last = "last login " + display.Time(u.LastLogin).Format(time.DateTime)
 			}
 			switch {
 			case onServer && u.Local:
