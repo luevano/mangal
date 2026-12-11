@@ -18,7 +18,7 @@ describe('MetaIDBadge', () => {
       expect(pill.classes()).toContain(cls)
     }
     const low = mount(MetaIDBadge, { props: { source: 'al', id: '7', origin: 'automatic', score: 0.5 } })
-    expect(low.find('[title]').attributes('title')).toContain('needs review')
+    expect(low.find('[title]').attributes('title')).toContain('automatic match ')
 
     const approved = mount(MetaIDBadge, { props: { source: 'al', id: '7', origin: 'automatic', score: 0.5, approved: true } })
     expect(approved.find('[data-test="match-pill"]').exists()).toBe(false)

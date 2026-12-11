@@ -4,7 +4,7 @@ import DropMenu from '@/components/DropMenu.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { sourceNames, sourceURL } from '@/composables/format'
 import MatchPill from '@/components/MatchPill.vue'
-import { percent } from '@/composables/match'
+import { matchText } from '@/composables/match'
 import { useMetadataSources } from '@/composables/metadataSources'
 
 // a metadata id (AniList 30583) as a badge with a menu: open it on the site, what the
@@ -22,11 +22,8 @@ const unsure = computed(() => automatic.value && !props.approved)
 const originWhy = computed(() => {
   switch (props.origin) {
     case 'automatic': {
-      const p = percent(props.score ?? 0)
-      if (props.approved) return `a search's ${p} match, approved`
-      return (props.score ?? 0) < cutoff.value
-        ? `a search's ${p} match, under the ${percent(cutoff.value)} the server trusts: it needs review`
-        : `a search's ${p} match: approve it if it's right`
+      const m = `automatic ${matchText(props.score ?? 0)}`
+      return props.approved ? `${m}, approved` : `${m}: approve it if it's right`
     }
     case 'provided':
       return 'the id the provider gives for its manga'
