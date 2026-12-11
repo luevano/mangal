@@ -4,9 +4,7 @@ import { RouterLink } from 'vue-router'
 import { coverURL } from '@/api/urls'
 import CoverImg from '@/components/CoverImg.vue'
 import MarkedChange from '@/components/MarkedChange.vue'
-import MatchPill from '@/components/MatchPill.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
-import { useMetadataSources } from '@/composables/metadataSources'
 import { rewriteFiles, rewriteSummary, type MetadataRewrite } from '@/composables/rewriteMetadata'
 import { usePlan } from '@/stores/plan'
 
@@ -15,8 +13,6 @@ import { usePlan } from '@/stores/plan'
 // (every manga's: the plan comes again)
 const props = defineProps<{ rewrites: MetadataRewrite[] }>()
 const p = usePlan()
-const sources = useMetadataSources()
-const cutoff = computed(() => sources.value[0]?.match_score ?? 0.85)
 
 const filter = ref<'changes' | 'all'>('changes')
 const shown = computed(() => (filter.value === 'all' ? props.rewrites : props.rewrites.filter((r) => rewriteFiles(r) > 0)))
@@ -76,13 +72,16 @@ const extra = (r: MetadataRewrite) =>
       <div v-if="expanded.has(r.Manga.ID)" class="ms-4 my-1" data-test="rewrite-detail">
         <div v-if="r.ID?.raw" class="d-flex flex-wrap gap-2 align-items-center mb-1">
           <span class="text-secondary">From</span>
-          <MetaIDBadge :source="r.ID.code" :id="r.ID.raw" />
+          <MetaIDBadge
+            :source="r.ID.code"
+            :id="r.ID.raw"
+            :origin="r.Binding?.origin || undefined"
+            :score="r.Binding?.score ?? undefined"
+            :approved="r.Binding?.approved"
+            data-test="rewrite-origin"
+          />
           <span>“{{ r.Title }}”</span>
-          <span v-if="r.Binding" class="text-secondary" data-test="rewrite-origin">
-            {{ r.Binding.origin || 'picked' }}<template v-if="r.Binding.origin === 'automatic'"> <MatchPill :score="r.Binding.score ?? 0" :cutoff="cutoff" words /></template
-            ><template v-if="r.Binding.approved"> · approved</template>
-          </span>
-          <span v-else class="text-secondary">the library's own id</span>
+          <span v-if="!r.Binding" class="text-secondary">the library's own id</span>
           <RouterLink class="ms-auto" :to="{ name: 'library-manga', params: { id: r.Manga.ID } }" @click="p.close()">library manga {{ r.Manga.ID }}</RouterLink>
         </div>
         <table v-if="r.Fields?.length || r.Kept?.length" class="table table-sm small align-middle mb-1" data-test="rewrite-fields">

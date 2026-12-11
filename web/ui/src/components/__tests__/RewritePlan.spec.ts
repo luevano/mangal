@@ -59,7 +59,7 @@ describe('RewritePlan', () => {
     // opened: the metadata used, the fields, the files
     await w.find('[data-test=rewrite-row] button').trigger('click')
     const d = w.find('[data-test=rewrite-detail]')
-    expect(d.find('[data-test=rewrite-origin]').text()).toContain('automatic')
+    expect(d.find('[data-test=rewrite-origin] [data-test=match-pill]').exists()).toBe(true)
     expect(d.find('[data-test=rewrite-origin]').text()).toContain('91%')
     expect(d.find('[data-test=rewrite-fields]').text()).toContain('Dark Gathering')
     expect(d.find('mark').text()).toBe('Berserk')
