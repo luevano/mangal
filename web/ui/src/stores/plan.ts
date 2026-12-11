@@ -18,6 +18,9 @@ export interface PlanSpec {
   compare?: { source: string; had: boolean; before?: MetadataResult; after: MetadataResult }
   // a change it may call for, offered once it's applied (never made by itself): what to say and its plan
   next?: { hint: string; spec: PlanSpec }
+  // what the plan may keep instead of dropping (a rewrite's fields the new metadata lacks): a
+  // checkbox each, unticked by default; ticking one puts it in kept (run sends it) and plans again
+  keep?: { label: string; options: (plan: Plan) => string[]; kept: string[] }
 }
 
 export type PlanStep = 'idle' | 'planning' | 'review' | 'applying' | 'confirm' | 'done' | 'error'
@@ -77,6 +80,32 @@ export const usePlan = defineStore('plan', () => {
     }
   }
 
+  // the same change planned again (its keep changed), the plan in view until the new one comes
+  async function replan() {
+    const s = spec.value
+    if (!s) return
+    const mine = ++round
+    try {
+      const res = await withLogin(() => s.run(false, {}))
+      if (mine !== round) return
+      plan.value = res.plan
+      notice.value = ''
+    } catch (e) {
+      if (mine !== round) return
+      error.value = errorMessage(e)
+      step.value = 'error'
+    }
+  }
+
+  function toggleKeep(name: string) {
+    const k = spec.value?.keep
+    if (!k) return
+    const i = k.kept.indexOf(name)
+    if (i < 0) k.kept.push(name)
+    else k.kept.splice(i, 1)
+    return replan()
+  }
+
   async function apply() {
     const s = spec.value
     const p = plan.value
@@ -124,5 +153,5 @@ export const usePlan = defineStore('plan', () => {
     reset()
   }
 
-  return { spec, step, plan, result, error, notice, force, confirmWord, confirmed, open, apply, close }
+  return { spec, step, plan, result, error, notice, force, confirmWord, confirmed, open, apply, close, toggleKeep }
 })

@@ -36,6 +36,30 @@ describe('PlanDialog', () => {
     expect(w.find('[data-test=plan-undo]').text()).toContain('mangal library undo 4')
   })
 
+  it('plans again with a field ticked to keep, unticked by default', async () => {
+    const p = usePlan()
+    const sent: string[][] = []
+    const kept: string[] = []
+    await p.open({
+      title: 'Rewrite',
+      verb: 'Rewrite',
+      keep: { label: 'Keep:', options: (plan) => (plan.detail as { Removable: string[] }).Removable, kept },
+      run: async (): Promise<ChangeResponse> => {
+        sent.push([...kept])
+        const lines = kept.includes('Publisher') ? ['kept as the files have them: Publisher'] : ['Publisher: "Shueisha" removed']
+        return { applied: false, plan: { kind: 'rewrite-metadata', lines, hash: String(kept.length), detail: { Removable: ['Publisher', 'Tags'] } } }
+      }
+    })
+    const w = mount(PlanDialog, { global: { plugins: [router] } })
+    const boxes = w.findAll('[data-test=plan-keep] input')
+    expect(boxes.map((b) => (b.element as HTMLInputElement).checked)).toEqual([false, false])
+    await boxes[0]!.setValue(true)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(sent).toEqual([[], ['Publisher']])
+    expect(w.find('[data-test=plan-lines]').text()).toContain('kept as the files have them: Publisher')
+    expect((w.findAll('[data-test=plan-keep] input')[0]!.element as HTMLInputElement).checked).toBe(true)
+  })
+
   it('offers the change it may call for once applied, never by itself', async () => {
     const p = usePlan()
     let planned = 0

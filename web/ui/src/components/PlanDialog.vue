@@ -15,6 +15,7 @@ const canApply = computed(() => {
   return true
 })
 const op = computed(() => p.result?.result?.op)
+const keepOptions = computed(() => (p.plan && p.spec?.keep?.options(p.plan)) || [])
 </script>
 
 <template>
@@ -49,6 +50,13 @@ const op = computed(() => p.result?.result?.op)
             <ul v-if="p.plan.lines.length" class="plan-lines small font-monospace" data-test="plan-lines">
               <li v-for="(l, i) in p.plan.lines" :key="i">{{ l }}</li>
             </ul>
+            <div v-if="keepOptions.length" class="small my-2" data-test="plan-keep">
+              <div>{{ p.spec!.keep!.label }}</div>
+              <div v-for="f in keepOptions" :key="f" class="form-check form-check-inline">
+                <input :id="`plan-keep-${f}`" class="form-check-input" type="checkbox" :checked="p.spec!.keep!.kept.includes(f)" :disabled="p.step !== 'review'" @change="p.toggleKeep(f)" />
+                <label class="form-check-label" :for="`plan-keep-${f}`">{{ f }}</label>
+              </div>
+            </div>
             <div v-for="(w, i) in p.plan.warnings ?? []" :key="'w' + i" class="alert alert-warning py-1 my-1 small">
               {{ w }}
             </div>
