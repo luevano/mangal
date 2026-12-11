@@ -30,7 +30,7 @@ func TestStatusFinder(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	old, _, _ := lib.MangaBySource("p", "Old")
 	// looked up an hour ago: not asked again
-	_ = lib.SetStatuses(map[int64]string{old.ID: string(metadata.StatusReleasing)}, now.Add(-time.Hour))
+	_ = lib.SetStatuses(map[int64]string{old.ID: storage.PublicationReleasing}, now.Add(-time.Hour))
 
 	var cachedAsk, fetchAsk [][]int
 	finder := StatusFinder{

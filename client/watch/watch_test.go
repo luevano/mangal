@@ -1441,7 +1441,7 @@ func TestListLinksAdoptedFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	adopted, _, _ := e.svc.Library.MangaByFolder("/lib/mango-mangadex", "Teisou Gyakuten Sekai (2018) [alid-98522]")
-	_ = e.svc.Library.SetStatuses(map[int64]string{adopted.ID: string(metadata.StatusHiatus)}, e.now)
+	_ = e.svc.Library.SetStatuses(map[int64]string{adopted.ID: storage.PublicationHiatus}, e.now)
 	other, err := e.svc.Add(ctx, AddOptions{Provider: "mango-mangadex", MangaID: "x", Title: "Nope", Offline: true, AnilistID: 1})
 	if err != nil {
 		t.Fatal(err)

@@ -526,9 +526,8 @@ func TestV1ListSortFilter(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// any spelling comes in, the canonical one is stored and answered
 	mangas, _ := s.src.library.Mangas()
-	statuses := map[string]string{"Akira": "FINISHED", "Berserk": "On hiatus"}
+	statuses := map[string]string{"Akira": storage.PublicationFinished, "Berserk": storage.PublicationHiatus}
 	set := map[int64]string{}
 	for _, m := range mangas {
 		if st, ok := statuses[m.Title]; ok {

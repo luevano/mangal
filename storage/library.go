@@ -555,8 +555,7 @@ func (l Library) mangas(where string, args ...any) ([]Manga, error) {
 			&m.StartDate, &m.EndDate, &m.Chapters, &m.Size, &m.Latest, &downloaded); err != nil {
 			return m, err
 		}
-		// an undo restores a snapshot from before statusLowercase
-		m.Status, m.StatusUpdated = PublicationStatus(m.Status), fromUnix(updated)
+		m.StatusUpdated = fromUnix(updated)
 		m.LastDownload = fromUnix(downloaded)
 		return m, json.Unmarshal([]byte(ids), &m.MetadataIDs)
 	}, `SELECT m.id, m.title, m.parent, m.dir, m.metadata_ids, m.status, m.status_updated, m.hold, m.new_provider,

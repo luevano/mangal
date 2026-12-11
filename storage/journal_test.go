@@ -250,7 +250,7 @@ func TestChangedIgnoresStatusesAndPicks(t *testing.T) {
 	db, j, op := journaledOp(t, nil)
 	lib := Library{DB: db}
 	mangas, _ := lib.Mangas()
-	if err := lib.SetStatuses(map[int64]string{mangas[0].ID: "FINISHED"}, time.Now()); err != nil {
+	if err := lib.SetStatuses(map[int64]string{mangas[0].ID: PublicationFinished}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := lib.SetLinkPick(LinkPick{Manga: mangas[0].ID, Source: "kt", Candidates: []LinkCandidate{{ID: "1", From: "x"}}}); err != nil {
@@ -457,7 +457,7 @@ func TestFingerprint(t *testing.T) {
 	if added == empty {
 		t.Fatal("same fingerprint after a manga was added")
 	}
-	if _, err := data.Exec(`UPDATE library_mangas SET status = 'FINISHED', status_updated = 1`); err != nil {
+	if _, err := data.Exec(`UPDATE library_mangas SET status = 'finished', status_updated = 1`); err != nil {
 		t.Fatal(err)
 	}
 	if sum() != added {

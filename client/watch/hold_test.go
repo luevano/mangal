@@ -301,7 +301,7 @@ func TestHoldWithoutLibraryManga(t *testing.T) {
 }
 
 func TestSuggestedHold(t *testing.T) {
-	for status, want := range map[string]string{"HIATUS": storage.HoldHiatus, "FINISHED": storage.HoldEnded, "CANCELLED": storage.HoldEnded, "RELEASING": "", "": "", "hiatus": storage.HoldHiatus, "completed": storage.HoldEnded} {
+	for status, want := range map[string]string{storage.PublicationHiatus: storage.HoldHiatus, storage.PublicationFinished: storage.HoldEnded, storage.PublicationCancelled: storage.HoldEnded, storage.PublicationReleasing: "", storage.PublicationUnknown: "", "": ""} {
 		if got := SuggestedHold(status); got != want {
 			t.Errorf("%q: %q, want %q", status, got, want)
 		}

@@ -62,10 +62,10 @@ type HoldResult struct {
 	CheckError string `json:"check_error,omitempty"`
 }
 
-// SuggestedHold is the hold mark AniList's publication status suggests: hiatus for
-// HIATUS, ended for FINISHED and CANCELLED, "" otherwise.
+// SuggestedHold is the hold mark a publication status (storage.Manga.Status) suggests:
+// hiatus for hiatus, ended for finished and cancelled, "" otherwise.
 func SuggestedHold(status string) string {
-	switch storage.PublicationStatus(status) {
+	switch status {
 	case storage.PublicationHiatus:
 		return storage.HoldHiatus
 	case storage.PublicationFinished, storage.PublicationCancelled:

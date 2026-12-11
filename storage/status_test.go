@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -20,7 +21,7 @@ func TestStatuses(t *testing.T) {
 	if err := library.SetLinks(LinkChange{Manga: m.ID, Links: map[metadata.IDCode]string{metadata.IDCodeAnilist: "30021"}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := library.SetStatuses(map[int64]string{m.ID: string(metadata.StatusFinished)}, time.Unix(100, 0)); err != nil {
+	if err := library.SetStatuses(map[int64]string{m.ID: PublicationFinished}, time.Unix(100, 0)); err != nil {
 		t.Fatal(err)
 	}
 	if m, _, _ = library.MangaByID(m.ID); m.Status != PublicationFinished || m.StatusUpdated.Unix() != 100 {
@@ -38,19 +39,55 @@ func TestStatuses(t *testing.T) {
 }
 
 func TestPublicationStatus(t *testing.T) {
-	for want, spellings := range map[string][]string{
-		PublicationReleasing:      {"RELEASING", "releasing", "Ongoing", "publishing", "currently_publishing", "current"},
-		PublicationFinished:       {"FINISHED", "Finished", "completed", "complete"},
-		PublicationHiatus:         {"HIATUS", "on hiatus", "On-Hiatus"},
-		PublicationCancelled:      {"CANCELLED", "canceled", "discontinued"},
-		PublicationNotYetReleased: {"NOT_YET_RELEASED", "not yet released", "not_yet_published", "upcoming", "unreleased"},
-		PublicationUnknown:        {"", "UNKNOWN", "unknown", "dropped"},
+	for status, want := range map[metadata.Status]string{
+		metadata.StatusReleasing: PublicationReleasing, metadata.StatusFinished: PublicationFinished,
+		metadata.StatusHiatus: PublicationHiatus, metadata.StatusCancelled: PublicationCancelled,
+		metadata.StatusNotYetReleased: PublicationNotYetReleased, metadata.StatusUnknown: PublicationUnknown,
+		"": PublicationUnknown, "ongoing": PublicationUnknown,
 	} {
-		for _, s := range spellings {
-			if got := PublicationStatus(s); got != want {
-				t.Errorf("%q: %q, want %q", s, got, want)
+		if got := PublicationStatus(status); got != want {
+			t.Errorf("%q: %q, want %q", status, got, want)
+		}
+	}
+}
+
+// every spelling read used to translate is stored as its constant, once
+func TestMigrateStatusNormalize(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FilenameData)
+	old, err := Open(path, dataMigrations[:len(dataMigrations)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	spellings := map[string]string{
+		"FINISHED": "finished", "Ongoing": "releasing", "currently publishing": "releasing", "current": "releasing",
+		"completed": "finished", "On-Hiatus": "hiatus", "canceled": "cancelled", "discontinued": "cancelled",
+		"not yet published": "not_yet_released", "upcoming": "not_yet_released", "NOT_YET_RELEASED": "not_yet_released",
+		"": "unknown", "UNKNOWN": "unknown", "dropped": "unknown", "hiatus": "hiatus", "unknown": "unknown",
+	}
+	var id int
+	want := map[int]string{}
+	for spelling, s := range spellings {
+		id++
+		if _, err := old.Exec(`INSERT INTO library_mangas (id, title, parent, dir, status, status_updated) VALUES (?, 'M', '/lib', ?, ?, 7)`,
+			id, fmt.Sprint(id), spelling); err != nil {
+			t.Fatal(err)
+		}
+		want[id] = s
+	}
+	old.Close()
+	for range 2 { // the second open finds nothing to do
+		data, err := OpenData(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lib := Library{DB: data}
+		for id, s := range want {
+			m, _, err := lib.MangaByID(int64(id))
+			if err != nil || m.Status != s || m.StatusUpdated.Unix() != 7 {
+				t.Errorf("manga %d: %q %v (%v), want %q", id, m.Status, m.StatusUpdated, err, s)
 			}
 		}
+		data.Close()
 	}
 }
 

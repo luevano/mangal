@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
@@ -30,7 +31,7 @@ func toAPILibraryManga(m storage.Manga, watched bool) apiv1.LibraryManga {
 	if rel, err := filepath.Rel(path.Downloads(), m.Path()); err == nil && rel != "." && filepath.IsLocal(rel) {
 		out.LibraryPath = new(filepath.ToSlash(rel))
 	}
-	out.Status = new(apiv1.PublicationStatus(storage.PublicationStatus(m.Status)))
+	out.Status = new(apiv1.PublicationStatus(m.Status))
 	out.StatusUpdated = optTime(m.StatusUpdated)
 	if m.Hold != "" {
 		out.Hold = &m.Hold
@@ -189,7 +190,7 @@ func mangaMatches(m storage.Manga, q string) bool {
 }
 
 func statusMatches(status, want string) bool {
-	return storage.PublicationStatus(status) == storage.PublicationStatus(want)
+	return status == storage.PublicationStatus(metadata.StatusFromWord(want))
 }
 
 // sourceProviders are the providers of m's sources, an empty one when it has none.

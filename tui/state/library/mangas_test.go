@@ -301,7 +301,7 @@ func TestStatusTag(t *testing.T) {
 	if !strings.HasSuffix(title, " Not yet released ") {
 		t.Errorf("title %q", title)
 	}
-	if statusTag("") != "" || statusTag("UNKNOWN") != "" {
+	if statusTag("") != "" || statusTag(storage.PublicationUnknown) != "" {
 		t.Error("a tag for an unknown status")
 	}
 	if !strings.Contains(newMangaState(storage.Manga{ID: 4, Title: "x", Status: storage.PublicationHiatus}).header(), "Hiatus") {

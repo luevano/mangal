@@ -113,7 +113,7 @@ func toAPIMetadata(src client.MetadataSource, m lmmeta.Metadata, score float64) 
 			*f.p = &v
 		}
 	}
-	if s := storage.PublicationStatus(string(m.Status())); s != storage.PublicationUnknown {
+	if s := storage.PublicationStatus(m.Status()); s != storage.PublicationUnknown {
 		r.Status = new(apiv1.PublicationStatus(s))
 	}
 	if n := m.Chapters(); n != 0 {

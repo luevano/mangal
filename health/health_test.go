@@ -104,7 +104,7 @@ func newChecker(t *testing.T) Checker {
 		}
 	}
 
-	if err := lib.SetStatuses(map[int64]string{2: string(metadata.StatusFinished), 4: string(metadata.StatusHiatus)}, now); err != nil {
+	if err := lib.SetStatuses(map[int64]string{2: storage.PublicationFinished, 4: storage.PublicationHiatus}, now); err != nil {
 		t.Fatal(err)
 	}
 	f32 := func(n float32) *float32 { return &n }
@@ -390,7 +390,7 @@ func TestRunNetwork(t *testing.T) {
 	}
 	kagura, _, _ := lib.MangaBySource("mango-mangadex", "kagura")
 	done, _, _ := lib.MangaBySource("mango-mangadex", "done")
-	_ = lib.SetStatuses(map[int64]string{kagura.ID: string(metadata.StatusReleasing), done.ID: string(metadata.StatusFinished)}, now)
+	_ = lib.SetStatuses(map[int64]string{kagura.ID: storage.PublicationReleasing, done.ID: storage.PublicationFinished}, now)
 	var asked []string
 	var fetched bool
 	c.Statuses = func(_ context.Context, _ []storage.Manga, _ []storage.Binding, fetch bool) error {
@@ -696,8 +696,8 @@ func TestHoldChecks(t *testing.T) {
 	c := newChecker(t)
 	now := c.Now()
 	c.Watches = fakeManager{list: []watch.Watch{
-		{ID: 10, Provider: "mango-mangadex", MangaID: "a", Title: "Held", Added: now, Hold: storage.HoldHiatus, Status: string(metadata.StatusFinished)},
-		{ID: 11, Provider: "mango-mangadex", MangaID: "b", Title: "Hiatus", Enabled: true, Added: now.Add(-200 * 24 * time.Hour), Status: string(metadata.StatusHiatus)},
+		{ID: 10, Provider: "mango-mangadex", MangaID: "a", Title: "Held", Added: now, Hold: storage.HoldHiatus, Status: storage.PublicationFinished},
+		{ID: 11, Provider: "mango-mangadex", MangaID: "b", Title: "Hiatus", Enabled: true, Added: now.Add(-200 * 24 * time.Hour), Status: storage.PublicationHiatus},
 		{ID: 12, Provider: "mango-mangadex", MangaID: "c", Title: "Lost", Enabled: true, Added: now, Coverage: "the provider has 3 of the library's 20 chapters"},
 		{ID: 13, Provider: "mango-mangadex", MangaID: "d", Title: "Moving", Enabled: true, Added: now,
 			NeedsRelink: true, RelinkKind: storage.RelinkProvider, RelinkReason: "only has 60-63"},
@@ -839,7 +839,7 @@ func TestSourceGone(t *testing.T) {
 	}
 
 	// finished: nothing is lost; a provider that can't look up by id is a note
-	if err := c.Library.SetStatuses(map[int64]string{3: string(metadata.StatusFinished)}, now); err != nil {
+	if err := c.Library.SetStatuses(map[int64]string{3: storage.PublicationFinished}, now); err != nil {
 		t.Fatal(err)
 	}
 	unsupported = true

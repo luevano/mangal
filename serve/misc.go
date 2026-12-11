@@ -215,7 +215,7 @@ func providerMangaInfo(m mangadata.Manga) *apiv1.MangaInfo {
 		return nil
 	}
 	out := &apiv1.MangaInfo{Description: strings.TrimSpace(meta.Description()), Genres: orEmpty(library.Trimmed(meta.Genres())), Tags: orEmpty(library.Trimmed(meta.Tags()))}
-	if s := storage.PublicationStatus(string(meta.Status())); s != storage.PublicationUnknown {
+	if s := storage.PublicationStatus(meta.Status()); s != storage.PublicationUnknown {
 		out.Status = new(apiv1.PublicationStatus(s))
 	}
 	if start := meta.StartDate(); start.Year != 0 {

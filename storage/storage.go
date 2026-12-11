@@ -166,6 +166,7 @@ CREATE INDEX downloads_manga ON downloads (provider, manga_id)`),
 	sqlMigration(readVolumes),
 	sqlMigration(bindingsPrimary),
 	sqlMigration(libraryDates),
+	sqlMigration(statusNormalize),
 }
 
 // DB is an open SQLite database.
