@@ -84,7 +84,7 @@ func (f Files) MarkContext(ctx context.Context, opts MarkOptions) (MarkResult, e
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		report(f.OnProgress, Progress{Message: "marking", Done: i + 1, Total: len(mangas), Item: m.Title})
+		report(ctx, Progress{Message: "marking", Done: i + 1, Total: len(mangas), Item: m.Title})
 		if m.Dir == "" {
 			continue
 		}

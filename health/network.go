@@ -140,7 +140,7 @@ func (c Checker) loadProbes(ctx context.Context, s *snapshot) error {
 	s.probeOrder = slices.Sorted(maps.Keys(mangas))
 	var mu sync.Mutex
 	done := 0
-	c.progress(fmt.Sprintf("asking the providers: 0/%d", len(mangas)))
+	c.progress(ctx, fmt.Sprintf("asking the providers: 0/%d", len(mangas)))
 	c.parallel(ctx, s.probeOrder, func(provider string) {
 		p := c.Probe(ctx, provider, mangas[provider])
 		mu.Lock()
@@ -148,7 +148,7 @@ func (c Checker) loadProbes(ctx context.Context, s *snapshot) error {
 		s.probes[provider] = p
 		s.probed[provider] = mangas[provider]
 		done++
-		c.progress(fmt.Sprintf("asking the providers: %d/%d (%s)", done, len(mangas), provider))
+		c.progress(ctx, fmt.Sprintf("asking the providers: %d/%d (%s)", done, len(mangas), provider))
 	})
 	return ctx.Err()
 }
@@ -231,7 +231,7 @@ func (c Checker) loadChapters(ctx context.Context, s *snapshot) error {
 	}
 	var mu sync.Mutex
 	done := 0
-	c.progress(fmt.Sprintf("listing chapters: 0/%d", total))
+	c.progress(ctx, fmt.Sprintf("listing chapters: 0/%d", total))
 	c.parallel(ctx, providers, func(provider string) {
 		ids := byProvider[provider]
 		mangas := make([]ProviderManga, len(ids))
@@ -241,7 +241,7 @@ func (c Checker) loadChapters(ctx context.Context, s *snapshot) error {
 		wait := func(msg string) {
 			mu.Lock()
 			defer mu.Unlock()
-			c.progress(msg)
+			c.progress(ctx, msg)
 		}
 		err := c.Chapters(ctx, provider, mangas, wait, func(i int, chapters ProviderChapters, err error) {
 			mu.Lock()
@@ -251,7 +251,7 @@ func (c Checker) loadChapters(ctx context.Context, s *snapshot) error {
 			r.ProviderChapters, r.err = chapters, err
 			s.chapters[t.manga] = r
 			done++
-			c.progress(fmt.Sprintf("listing chapters: %d/%d (%s)", done, total, provider))
+			c.progress(ctx, fmt.Sprintf("listing chapters: %d/%d (%s)", done, total, provider))
 		})
 		if err != nil {
 			mu.Lock()
@@ -289,7 +289,7 @@ func (c Checker) loadSearch(ctx context.Context, s *snapshot) error {
 	if len(queries) == 0 {
 		return errors.Join(errs...)
 	}
-	c.progress(fmt.Sprintf("searching AniList for %s", stringutil.Quantify(len(queries), "manga", "mangas")))
+	c.progress(ctx, fmt.Sprintf("searching AniList for %s", stringutil.Quantify(len(queries), "manga", "mangas")))
 	matches, found, err := c.SearchAnilist(ctx, queries)
 	if err != nil {
 		return errors.Join(append(errs, err)...)
@@ -571,7 +571,7 @@ func (c Checker) loadSources(ctx context.Context, s *snapshot) error {
 	}
 	var mu sync.Mutex
 	done := 0
-	c.progress(fmt.Sprintf("looking up the library's sources: 0/%d", total))
+	c.progress(ctx, fmt.Sprintf("looking up the library's sources: 0/%d", total))
 	c.parallel(ctx, slices.Sorted(maps.Keys(byProvider)), func(provider string) {
 		list := byProvider[provider]
 		ids := make([]string, len(list))
@@ -586,7 +586,7 @@ func (c Checker) loadSources(ctx context.Context, s *snapshot) error {
 				c.looked(provider, list[i].mangaID)
 			}
 			done++
-			c.progress(fmt.Sprintf("looking up the library's sources: %d/%d (%s)", done, total, provider))
+			c.progress(ctx, fmt.Sprintf("looking up the library's sources: %d/%d (%s)", done, total, provider))
 		})
 		mu.Lock()
 		defer mu.Unlock()

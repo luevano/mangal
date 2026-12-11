@@ -51,7 +51,6 @@ func (r MarkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	files.OnProgress = progressOf(ctx)
 	opts, err := c.markOptions(true)
 	if err != nil {
 		return nil, err
@@ -98,7 +97,7 @@ func (r MarkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			}
 			mark.OnMarked = func(m library.Marked) { opts.line(res, MarkedLine("marked", m), false) }
 			return c.journaled(ctx, "mark", summary, res, func(j library.Journal) error {
-				files.Journal, files.OnProgress = j, progressOf(ctx)
+				files.Journal = j
 				if len(r.Mangas) == 0 {
 					result, err := files.MarkContext(ctx, mark)
 					res.Detail = result

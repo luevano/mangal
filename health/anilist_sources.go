@@ -16,7 +16,7 @@ func (c Checker) loadSourceFinds(ctx context.Context, s *snapshot) error {
 	if c.FindSources == nil {
 		return errors.New("not available")
 	}
-	c.progress("searching MangaDex for the mangas without a source")
+	c.progress(ctx, "searching MangaDex for the mangas without a source")
 	finds, err := c.FindSources(ctx, s.mangas)
 	if err != nil {
 		return err

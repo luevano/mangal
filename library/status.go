@@ -46,8 +46,7 @@ type StatusFinder struct {
 	// Fetch gets the AniList metadata of the ids (cache first, the rest batched).
 	Fetch func(ctx context.Context, ids []int) (map[int]metadata.Metadata, error)
 	// Now is time.Now when nil.
-	Now        func() time.Time
-	OnProgress func(Progress)
+	Now func() time.Time
 }
 
 // Update fills in the statuses of the mangas linked to AniList, in place, and saves
@@ -108,7 +107,7 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 			}
 		}
 		if len(missing) != 0 {
-			report(f.OnProgress, Progress{Message: fmt.Sprintf("looking up the status of %d mangas on AniList", len(missing))})
+			report(ctx, Progress{Message: fmt.Sprintf("looking up the status of %d mangas on AniList", len(missing))})
 			fetched, err := f.Fetch(ctx, missing)
 			if err != nil {
 				return fmt.Errorf("AniList metadata: %w", err)

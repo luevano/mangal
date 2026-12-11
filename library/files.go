@@ -34,8 +34,6 @@ type Files struct {
 	// Root is the download directory, with the trash.
 	Root  string
 	Modes Modes
-	// OnProgress, if set, is told where Mark and ApplyMerge are.
-	OnProgress func(Progress)
 	// Journal, if set, records the file changes, for undo.
 	Journal Journal
 }

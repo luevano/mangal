@@ -103,8 +103,7 @@ func TestScanManga(t *testing.T) {
 
 	m, _, _ := library.MangaByFolder(root, "Berserk")
 	var phases []string
-	scanner.OnProgress = func(p Progress) { phases = append(phases, p.String()) }
-	res, err := scanner.ScanManga(m, root, false)
+	res, err := scanner.ScanManga(reporting(&phases), m, root, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +127,7 @@ func TestScanManga(t *testing.T) {
 	if err := os.Rename(folder, filepath.Join(root, "Berserk (1989)")); err != nil {
 		t.Fatal(err)
 	}
-	res, err = scanner.ScanManga(m, root, false)
+	res, err = scanner.ScanManga(context.Background(), m, root, false)
 	if err != nil || res.Relocated != 1 || len(res.Missing) != 0 {
 		t.Fatalf("got %+v, %v", res, err)
 	}
@@ -141,7 +140,7 @@ func TestScanManga(t *testing.T) {
 		t.Fatal(err)
 	}
 	m, _, _ = library.MangaByID(m.ID)
-	res, _ = scanner.ScanManga(m, root, false)
+	res, _ = scanner.ScanManga(context.Background(), m, root, false)
 	if len(res.Missing) != 1 {
 		t.Errorf("got %+v", res)
 	}
@@ -158,8 +157,8 @@ func TestScanAddsMarkedFolders(t *testing.T) {
 	writeCBZ(t, filepath.Join(folder, "[0001.0] x.cbz"), "1")
 
 	var progress []string
-	scanner := Scanner{FS: afero.NewOsFs(), Library: library, OnProgress: func(p Progress) { progress = append(progress, p.String()) }}
-	res, err := scanner.Scan(root, false)
+	scanner := Scanner{FS: afero.NewOsFs(), Library: library}
+	res, err := scanner.ScanContext(reporting(&progress), root, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +169,7 @@ func TestScanAddsMarkedFolders(t *testing.T) {
 		t.Errorf("progress %q, want %q", progress, want)
 	}
 	progress = nil
-	if _, err := scanner.Scan(root, false); err != nil || len(progress) == 0 || progress[0] != "scanning library 1/1 (Vagabond)" {
+	if _, err := scanner.ScanContext(reporting(&progress), root, false); err != nil || len(progress) == 0 || progress[0] != "scanning library 1/1 (Vagabond)" {
 		t.Errorf("progress of the second scan %q, %v", progress, err)
 	}
 	mangas, _ := library.Mangas()
@@ -378,7 +377,7 @@ func TestScanReadsOrigin(t *testing.T) {
 	_ = f.Close()
 
 	m, _, _ := library.MangaByFolder(root, "Dark Gathering")
-	if _, err := (Scanner{FS: afero.NewOsFs(), Library: library}).ScanManga(m, root, false); err != nil {
+	if _, err := (Scanner{FS: afero.NewOsFs(), Library: library}).ScanManga(context.Background(), m, root, false); err != nil {
 		t.Fatal(err)
 	}
 	downloads, _ := library.Downloads(m.ID)
@@ -514,7 +513,7 @@ func TestScanHashes(t *testing.T) {
 	m, _, _ := library.MangaByFolder(root, "Berserk")
 	scan := func() ScanResult {
 		t.Helper()
-		res, err := scanner.ScanManga(m, root, false)
+		res, err := scanner.ScanManga(context.Background(), m, root, false)
 		if err != nil {
 			t.Fatal(err)
 		}

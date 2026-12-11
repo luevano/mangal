@@ -76,7 +76,7 @@ func (r UpgradeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, string(KindUpgrade), p.Summary, res, func(library.Journal) error {
-				if err := library.ApplyUpgrade(c.env.FS, c.env.Storage.Library(), plan, progressOf(ctx)); err != nil {
+				if err := library.ApplyUpgrade(ctx, c.env.FS, c.env.Storage.Library(), plan); err != nil {
 					return err
 				}
 				for _, m := range plan.Mangas {

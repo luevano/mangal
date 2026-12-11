@@ -71,9 +71,6 @@ type Namer struct {
 	// none. Nil looks nothing up.
 	Metadata func(ctx context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error)
 
-	// OnProgress, if set, is told where Plan is.
-	OnProgress func(Progress)
-
 	// Library tells the mangas of the folders when a provider directory's mangas move into
 	// an existing one, and their links (bindings and own ids), which win over the
 	// .libmangal.json's ids; may be zero (only the .libmangal.json files tell then).
@@ -131,7 +128,7 @@ func (n Namer) Plan(ctx context.Context, dir string, providerDirs bool) ([]Renam
 			}
 			ids[i] = linked[i].ids
 		}
-		report(n.OnProgress, Progress{Message: "looking up metadata"})
+		report(ctx, Progress{Message: "looking up metadata"})
 		if metas, err = n.Metadata(ctx, ids); err != nil {
 			return nil, fmt.Errorf("metadata: %w", err)
 		}
@@ -580,14 +577,14 @@ func sameFile(fsys afero.Fs, a, b string) bool {
 // renames (Plan), whose paths they use. A name taken (by a file or another chapter) is
 // skipped, as a chapter without a recorded title: its name may say more than the
 // template would.
-func (n Namer) PlanChapters(mangas []storage.Manga) ([]Rename, error) {
+func (n Namer) PlanChapters(ctx context.Context, mangas []storage.Manga) ([]Rename, error) {
 	if n.ChapterName == nil {
 		return nil, errors.New("no chapter name template")
 	}
 	var renames []Rename
 	taken := map[string]bool{}
 	for i, m := range mangas {
-		report(n.OnProgress, Progress{Message: "planning chapter names", Done: i + 1, Total: len(mangas), Item: m.Title})
+		report(ctx, Progress{Message: "planning chapter names", Done: i + 1, Total: len(mangas), Item: m.Title})
 		downloads, err := n.Library.Downloads(m.ID)
 		if err != nil {
 			return nil, err

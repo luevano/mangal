@@ -122,7 +122,7 @@ func (r RetitleReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			done := 0
 			defer func() { res.Detail = done }()
 			return c.journaled(ctx, "retitle", summary, res, func(j library.Journal) error {
-				rt.Journal, rt.OnProgress = j, progressOf(ctx)
+				rt.Journal = j
 				return rt.ApplyRetitleContext(ctx, rp, func(i int, err error) {
 					if err != nil {
 						opts.line(res, fmt.Sprintf("skipped %s: %s", todo[i].Line(), err), true)

@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/luevano/mangal/v5/health"
-	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -48,9 +47,6 @@ func (h *localHealth) checker(ctx context.Context) (health.Checker, error) {
 	checker, err := h.core.env.Checker(m)
 	if err != nil {
 		return checker, err
-	}
-	if f := progressOf(ctx); f != nil {
-		checker.OnProgress = func(msg string) { f(library.Progress{Message: msg}) }
 	}
 	return checker, nil
 }

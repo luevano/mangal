@@ -33,7 +33,6 @@ func (c *Core) mover(ctx context.Context) (library.Mover, error) {
 	if err != nil {
 		return library.Mover{}, err
 	}
-	files.OnProgress = progressOf(ctx)
 	return library.Mover{
 		Files:        files,
 		ProviderDirs: c.env.ProviderDirs(),
@@ -65,7 +64,7 @@ func (r MoveReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		tables: append(append([]string{}, libraryTables...), watchTables...),
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "move", summary, res, func(j library.Journal) error {
-				mover.Journal, mover.OnProgress = j, progressOf(ctx)
+				mover.Journal = j
 				return mover.ApplyMoveContext(ctx, mp)
 			})
 		},
@@ -106,7 +105,6 @@ type LinkDetail struct {
 
 func (c *Core) linker(ctx context.Context) (library.Linker, error) {
 	files := c.files()
-	files.OnProgress = progressOf(ctx)
 	loaders, err := c.env.Loaders()
 	if err != nil {
 		return library.Linker{}, err
@@ -170,7 +168,7 @@ func (r LinkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			tables: tables,
 			apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 				return c.journaled(ctx, "link", summary, res, func(j library.Journal) error {
-					linker.Journal, linker.OnProgress = j, progressOf(ctx)
+					linker.Journal = j
 					return linker.ApplyLinksContext(ctx, lp, opts)
 				})
 			},
@@ -235,7 +233,6 @@ func (r BackupsReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	finder.Files = c.files()
-	finder.OnProgress = progressOf(ctx)
 	backups, err := finder.Find(ctx, mangas)
 	if err != nil {
 		return nil, err

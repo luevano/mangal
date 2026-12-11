@@ -14,6 +14,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
@@ -347,8 +348,6 @@ type Checker struct {
 	Metadata     func(ctx context.Context, ids [][]metadata.ID, fetch bool) ([]metadata.Metadata, error)
 	// Now is time.Now when nil.
 	Now func() time.Time
-	// OnProgress is told what's loading, may be nil.
-	OnProgress func(string)
 	// Ignores are the dismissed findings, nil when none.
 	Ignores func() ([]storage.HealthIgnore, error)
 
@@ -501,7 +500,7 @@ func (c Checker) Run(ctx context.Context, opts Options) (Report, error) {
 			report.Errors = append(report.Errors, fmt.Sprintf("%s skipped: %s didn't load", ch.id, strings.Join(missing, ", ")))
 			continue
 		}
-		c.progress("checking " + ch.id)
+		c.progress(ctx, "checking "+ch.id)
 		findings, err := runCheck(ch, s)
 		if err != nil {
 			report.Errors = append(report.Errors, fmt.Sprintf("%s: %s", ch.id, err))
@@ -706,10 +705,8 @@ func compareCheck(a, b string) int {
 	return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b))
 }
 
-func (c Checker) progress(msg string) {
-	if c.OnProgress != nil {
-		c.OnProgress(msg)
-	}
+func (c Checker) progress(ctx context.Context, msg string) {
+	progress.Report(ctx, progress.Status{Message: msg})
 }
 
 func (c Checker) now() time.Time {
@@ -735,7 +732,7 @@ func (c Checker) load(ctx context.Context, needed map[part]bool, network bool, r
 		sources: map[int64]sourceResult{}, noByID: map[string]int{}}
 	failed := map[part]error{}
 	if needed[partLibrary] {
-		c.progress("loading the library")
+		c.progress(ctx, "loading the library")
 		if err := s.loadLibrary(c.Library); err != nil {
 			failed[partLibrary] = err
 		} else if c.Statuses != nil {
@@ -745,7 +742,7 @@ func (c Checker) load(ctx context.Context, needed map[part]bool, network bool, r
 		}
 	}
 	if needed[partWatches] {
-		c.progress("loading the watches")
+		c.progress(ctx, "loading the watches")
 		var err error
 		if c.Watches == nil {
 			err = errors.New("no watch manager")
@@ -799,7 +796,7 @@ func (c Checker) load(ctx context.Context, needed map[part]bool, network bool, r
 		}
 	}
 	if needed[partRenames] {
-		c.progress("planning the renames")
+		c.progress(ctx, "planning the renames")
 		if failed[partLibrary] != nil {
 			failed[partRenames] = errors.New("needs the library")
 		} else if err := c.loadRenames(ctx, s, network); err != nil {
@@ -824,7 +821,7 @@ func (c Checker) load(ctx context.Context, needed map[part]bool, network bool, r
 		}
 	}
 	if needed[partIDChecks] && network && failed[partLibrary] == nil {
-		c.progress("checking the adopted ids")
+		c.progress(ctx, "checking the adopted ids")
 		if err := c.loadIDChecks(ctx, s); err != nil {
 			failed[partIDChecks] = err
 		}

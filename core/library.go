@@ -62,7 +62,6 @@ func (r MergeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	files.OnProgress = progressOf(ctx)
 	mp, err := files.PlanMerge(keep, other)
 	if err != nil {
 		return nil, err
@@ -80,7 +79,7 @@ func (r MergeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		tables: libraryTables,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "merge", summary, res, func(j library.Journal) error {
-				files.Journal, files.OnProgress = j, progressOf(ctx)
+				files.Journal = j
 				return files.ApplyMergeContext(ctx, mp)
 			})
 		},

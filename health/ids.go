@@ -88,7 +88,7 @@ func (c Checker) loadFromMAL(ctx context.Context, s *snapshot) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	c.progress(fmt.Sprintf("looking up the AniList ids of %s", stringutil.Quantify(len(ids), "MyAnimeList id", "MyAnimeList ids")))
+	c.progress(ctx, fmt.Sprintf("looking up the AniList ids of %s", stringutil.Quantify(len(ids), "MyAnimeList id", "MyAnimeList ids")))
 	found, err := c.AnilistFromMAL(ctx, ids)
 	if err != nil {
 		return err
@@ -128,7 +128,7 @@ func (c Checker) loadBackups(ctx context.Context, s *snapshot) error {
 	if len(todo) == 0 {
 		return nil
 	}
-	c.progress(fmt.Sprintf("looking up the backup ids of %s", stringutil.Quantify(len(todo), "manga", "mangas")))
+	c.progress(ctx, fmt.Sprintf("looking up the backup ids of %s", stringutil.Quantify(len(todo), "manga", "mangas")))
 	backups, err := c.Backups(ctx, todo)
 	if err != nil {
 		return err

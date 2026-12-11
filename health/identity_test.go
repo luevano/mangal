@@ -17,7 +17,7 @@ func TestChapterRecordsAndUnattached(t *testing.T) {
 			{Kind: library.UpgradeHash, What: library.UpgradeWhat(library.UpgradeHash), Chapters: 900, Mangas: 40}},
 			Mangas: []library.MangaUpgrade{{ID: 3, Title: "Berserk", NoSourceID: []library.ProviderRange{
 				{Provider: "mango-mangadex", Chapters: 1, Ranges: "117"}, {Provider: "mango-batoto", Chapters: 2, Ranges: "1-2"}}}}},
-		loaders: []libmangal.ProviderLoader{loader{libmangal.ProviderInfo{ID: "mango-mangadex"}}},
+		loaders:    []libmangal.ProviderLoader{loader{libmangal.ProviderInfo{ID: "mango-mangadex"}}},
 		unattached: []storage.Unattached{{Provider: "mango-mangasee", MangaID: "b", Rows: 4}, {Provider: "x", MangaID: "y", Rows: 1}},
 		resolve: func(p libmangal.ProviderInfo, id string) (storage.TrackKey, error) {
 			if p.ID == "mango-mangasee" {

@@ -50,7 +50,7 @@ func (l *localLibrary) Scan(ctx context.Context, opts ScanOptions) (ScanReport, 
 		return ScanReport{Root: files.Root}, err
 	}
 	providerDirs := c.env.ProviderDirs()
-	scanner := library.Scanner{FS: c.env.FS, Library: files.Library, OnProgress: progressOf(ctx)}
+	scanner := library.Scanner{FS: c.env.FS, Library: files.Library}
 	rep := ScanReport{Root: files.Root}
 	if rep.Result, err = scanner.ScanContext(ctx, files.Root, providerDirs); err != nil {
 		return rep, err
@@ -84,7 +84,7 @@ func (l *localLibrary) CheckIDs(ctx context.Context) ([]library.IDCheck, error) 
 	if err != nil {
 		return nil, err
 	}
-	checker.FS, checker.OnProgress = c.env.FS, progressOf(ctx)
+	checker.FS = c.env.FS
 	return checker.Check(ctx, mangas)
 }
 

@@ -16,6 +16,7 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/library/pages"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/meta"
@@ -57,16 +58,14 @@ func (r *ScanResult) add(o ScanResult) {
 type Scanner struct {
 	FS      afero.Fs
 	Library storage.Library
-	// OnProgress, if set, is told where Scan is.
-	OnProgress func(Progress)
 }
 
 // ScanManga reconciles a library manga with its folder. A missing folder is looked for
 // under root (the download directory, and its provider directories when providerDirs),
 // recorded files that are gone are looked for in the folder before being forgotten, and
 // chapter files nobody recorded are added.
-func (s Scanner) ScanManga(m storage.Manga, root string, providerDirs bool) (ScanResult, error) {
-	return s.scanManga(m, root, providerDirs, &markedCache{}, s.OnProgress)
+func (s Scanner) ScanManga(ctx context.Context, m storage.Manga, root string, providerDirs bool) (ScanResult, error) {
+	return s.scanManga(ctx, m, root, providerDirs, &markedCache{})
 }
 
 // markedCache keeps the marked folders under root for a whole scan, read when first needed.
@@ -87,9 +86,9 @@ func (s Scanner) marked(c *markedCache, root string, providerDirs bool) ([]manga
 	return folders, nil
 }
 
-// scanManga is ScanManga, its steps told to onProgress (nil within a whole scan, which
-// counts the mangas).
-func (s Scanner) scanManga(m storage.Manga, root string, providerDirs bool, marked *markedCache, onProgress func(Progress)) (ScanResult, error) {
+// scanManga is ScanManga, its steps reported to the ctx (not within a whole scan, which
+// counts the mangas: quiet).
+func (s Scanner) scanManga(ctx context.Context, m storage.Manga, root string, providerDirs bool, marked *markedCache) (ScanResult, error) {
 	var res ScanResult
 	folder := m.Path()
 	exists, err := afero.DirExists(s.FS, folder)
@@ -97,7 +96,7 @@ func (s Scanner) scanManga(m storage.Manga, root string, providerDirs bool, mark
 		return res, err
 	}
 	if !exists {
-		report(onProgress, Progress{Message: "looking for its folder", Item: m.Title})
+		report(ctx, Progress{Message: "looking for its folder", Item: m.Title})
 		found, ok, err := s.locate(m, root, providerDirs, marked)
 		if err != nil {
 			return res, err
@@ -131,14 +130,14 @@ func (s Scanner) scanManga(m storage.Manga, root string, providerDirs bool, mark
 	// without its own folder the chapters share it with other mangas, only check what's recorded
 	var files []chapterFile
 	if m.Dir != "" {
-		report(onProgress, Progress{Message: "reading the chapter files", Item: m.Title})
+		report(ctx, Progress{Message: "reading the chapter files", Item: m.Title})
 		if files, err = s.chapterFiles(folder, known); err != nil {
 			return res, err
 		}
 	}
 
 	for i, dl := range recorded {
-		report(onProgress, Progress{Message: "checking the recorded chapters", Done: i + 1, Total: len(recorded), Item: m.Title})
+		report(ctx, Progress{Message: "checking the recorded chapters", Done: i + 1, Total: len(recorded), Item: m.Title})
 		info, err := s.FS.Stat(dl.Path)
 		if err == nil {
 			if err := s.refreshHash(dl, &res); err != nil {
@@ -180,7 +179,7 @@ func (s Scanner) scanManga(m storage.Manga, root string, providerDirs bool, mark
 		}
 	}
 	if slices.ContainsFunc(files, func(f chapterFile) bool { return !known[f.path] && f.hasNumber }) {
-		report(onProgress, Progress{Message: "adding the new chapters", Item: m.Title})
+		report(ctx, Progress{Message: "adding the new chapters", Item: m.Title})
 	}
 	for _, f := range files {
 		if known[f.path] {
@@ -278,19 +277,20 @@ func (s Scanner) ScanContext(ctx context.Context, root string, providerDirs bool
 		return res, err
 	}
 	marked := &markedCache{}
+	quiet := progress.WithReporter(ctx, nil)
 	for i, m := range mangas {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		report(s.OnProgress, Progress{Message: "scanning library", Done: i + 1, Total: len(mangas), Item: m.Title})
-		r, err := s.scanManga(m, root, providerDirs, marked, nil)
+		report(ctx, Progress{Message: "scanning library", Done: i + 1, Total: len(mangas), Item: m.Title})
+		r, err := s.scanManga(quiet, m, root, providerDirs, marked)
 		if err != nil {
 			return res, err
 		}
 		res.add(r)
 	}
 
-	report(s.OnProgress, Progress{Message: "looking for new manga folders"})
+	report(ctx, Progress{Message: "looking for new manga folders"})
 	folders, err := walkMangaDirs(s.FS, root, providerDirs)
 	if err != nil {
 		return res, err
@@ -300,7 +300,7 @@ func (s Scanner) ScanContext(ctx context.Context, root string, providerDirs bool
 			return res, err
 		}
 		parent, dir := filepath.Dir(folder.path), filepath.Base(folder.path)
-		report(s.OnProgress, Progress{Message: "looking for new manga folders", Done: i + 1, Total: len(folders), Item: dir})
+		report(ctx, Progress{Message: "looking for new manga folders", Done: i + 1, Total: len(folders), Item: dir})
 		if _, ok, err := s.Library.MangaByFolder(parent, dir); err != nil || ok {
 			if err != nil {
 				return res, err
@@ -328,7 +328,7 @@ func (s Scanner) ScanContext(ctx context.Context, root string, providerDirs bool
 		if err != nil {
 			return res, err
 		}
-		r, err := s.scanManga(m, root, providerDirs, marked, nil)
+		r, err := s.scanManga(quiet, m, root, providerDirs, marked)
 		if err != nil {
 			return res, err
 		}

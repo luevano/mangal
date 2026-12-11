@@ -201,8 +201,8 @@ func (l *localLibrary) ChapterFiles(ctx context.Context, req ChapterFilesReq) (C
 	}
 	if out.Found {
 		if req.Scan {
-			scanner := library.Scanner{FS: l.core.env.FS, Library: l.lib(), OnProgress: progressOf(ctx)}
-			if _, err := scanner.ScanManga(out.Manga, l.core.env.Root(), l.core.env.ProviderDirs()); err != nil {
+			scanner := library.Scanner{FS: l.core.env.FS, Library: l.lib()}
+			if _, err := scanner.ScanManga(ctx, out.Manga, l.core.env.Root(), l.core.env.ProviderDirs()); err != nil {
 				out.Errors = append(out.Errors, fmt.Sprintf("library: %s", err))
 			}
 		}
@@ -262,8 +262,8 @@ func (l *localLibrary) ScanManga(ctx context.Context, id int64) (MangaScan, erro
 	if err != nil {
 		return MangaScan{}, err
 	}
-	scanner := library.Scanner{FS: l.core.env.FS, Library: files.Library, OnProgress: progressOf(ctx)}
-	res, err := scanner.ScanManga(m, files.Root, l.core.env.ProviderDirs())
+	scanner := library.Scanner{FS: l.core.env.FS, Library: files.Library}
+	res, err := scanner.ScanManga(ctx, m, files.Root, l.core.env.ProviderDirs())
 	if err != nil {
 		return MangaScan{}, err
 	}

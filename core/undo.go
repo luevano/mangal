@@ -48,7 +48,6 @@ func (r UndoReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		tables: append(append([]string{}, journalTables...), libraryTables...),
 		refuse: up.Refusal,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
-			undoer.OnProgress = progressOf(ctx)
 			ur, snapshot, err := c.ops.Undo(ctx, undoer, up, opts.Force)
 			res.Snapshot, res.Detail = snapshot, UndoDone{Plan: up, Result: ur}
 			for _, s := range ur.Skipped {

@@ -298,13 +298,12 @@ func TestPlanMetadataBatched(t *testing.T) {
 			}
 			return metas, nil
 		},
-		OnProgress: func(p Progress) { progress = append(progress, p.String()) },
 	}
 	writeInfo(t, fsys, "/lib/Berserk (1989) [alid-30002]", libmangal.MangaDirInfo{Manga: mangadata.MangaInfo{Title: "x"}, MetadataIDs: []metadata.ID{al("30002")}})
 	writeInfo(t, fsys, "/lib/One Piece", libmangal.MangaDirInfo{Manga: mangadata.MangaInfo{Title: "One Piece"}, MetadataIDs: []metadata.ID{al("30013")}})
 	writeInfo(t, fsys, "/lib/No ids", libmangal.MangaDirInfo{Manga: mangadata.MangaInfo{Title: "No ids"}})
 
-	renames, err := n.Plan(context.Background(), "/lib", false)
+	renames, err := n.Plan(reporting(&progress), "/lib", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -421,7 +420,7 @@ func TestPlanUsesLinks(t *testing.T) {
 	touch(t, filepath.Join(folder, "3.cbz"))
 	touch(t, filepath.Join(folder, "[0003.0] Three.cbz"))
 	mangas, _ := lib.Mangas()
-	chapters, err := n.PlanChapters(mangas)
+	chapters, err := n.PlanChapters(context.Background(), mangas)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -98,9 +98,8 @@ func TestCheckIDs(t *testing.T) {
 	ani := &fakeIDProvider{name: "Anilist", code: metadata.IDCodeAnilist, titles: map[int]string{30583: "Claymore", 1: "Cowboy Bebop", 2: "Something Else", 656: "Vagabond"}}
 	kitsu := &fakeIDProvider{name: "Kitsu", code: metadata.IDCodeKitsu, titles: map[int]string{12345: "Some Manga"}}
 	var progress []string
-	checker := IDChecker{FS: fs, Providers: map[metadata.IDSource]IDProvider{metadata.IDSourceAnilist: ani, metadata.IDSourceKitsu: kitsu}, Suggest: ani,
-		OnProgress: func(p Progress) { progress = append(progress, p.String()) }}
-	checks, err := checker.Check(context.Background(), mangas)
+	checker := IDChecker{FS: fs, Providers: map[metadata.IDSource]IDProvider{metadata.IDSourceAnilist: ani, metadata.IDSourceKitsu: kitsu}, Suggest: ani}
+	checks, err := checker.Check(reporting(&progress), mangas)
 	if err != nil {
 		t.Fatal(err)
 	}

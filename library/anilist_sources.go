@@ -31,8 +31,7 @@ type SourceFinder struct {
 	InPlace func(m storage.Manga, provider libmangal.ProviderInfo) bool
 	// Metadata is the cached AniList metadata of the mangas (their other titles), nil
 	// searches their own title only.
-	Metadata   func(ctx context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error)
-	OnProgress func(Progress)
+	Metadata func(ctx context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error)
 }
 
 // SourceFind is what the search found for a library manga without a source.
@@ -104,7 +103,7 @@ func (f SourceFinder) Find(ctx context.Context, mangas []storage.Manga) ([]Sourc
 	}
 	for i := range todo {
 		t := &todo[i]
-		report(f.OnProgress, Progress{Message: "searching by AniList id", Done: i + 1, Total: len(todo), Item: t.Manga.Title})
+		report(ctx, Progress{Message: "searching by AniList id", Done: i + 1, Total: len(todo), Item: t.Manga.Title})
 		if err := f.search(ctx, t, titles[i]); err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()

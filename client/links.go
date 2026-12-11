@@ -12,7 +12,6 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
-	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
 	"github.com/luevano/mangal/v5/client/mangaupdates"
@@ -260,7 +259,5 @@ func UpdateLibraryStatuses(ctx context.Context, lib storage.Library, mangas []st
 	if err != nil {
 		return err
 	}
-	finder := LibraryStatuses(lib)
-	finder.OnProgress = func(p library.Progress) { progress.Report(ctx, p) }
-	return finder.Update(ctx, mangas, bindings, fetch)
+	return LibraryStatuses(lib).Update(ctx, mangas, bindings, fetch)
 }

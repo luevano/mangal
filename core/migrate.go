@@ -24,7 +24,7 @@ func (MigrateReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	migration, err := library.FindMigration(c.env.FS, c.env.Storage, files.Root, c.env.ProviderDirs(), loaders, progressOf(ctx))
+	migration, err := library.FindMigration(ctx, c.env.FS, c.env.Storage, files.Root, c.env.ProviderDirs(), loaders)
 	if err != nil {
 		return nil, err
 	}
@@ -39,8 +39,7 @@ func (MigrateReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "migrate", summary, res, func(j library.Journal) error {
 				m := migration
-				m.OnProgress = progressOf(ctx)
-				return m.ApplyTo(c.env.FS, j, c.env.Storage, files.Modes)
+				return m.ApplyTo(ctx, c.env.FS, j, c.env.Storage, files.Modes)
 			})
 		},
 	}, nil

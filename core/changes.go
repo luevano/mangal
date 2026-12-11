@@ -385,11 +385,5 @@ func (o ApplyOpts) line(res *OpResult, text string, warn bool) {
 	}
 }
 
-// progressOf is an OnProgress callback reporting to the ctx (libmangal's progress.Report),
-// for the library code that takes one.
-func progressOf(ctx context.Context) func(library.Progress) {
-	return func(p library.Progress) { progress.Report(ctx, p) }
-}
-
 // report reports p to the ctx (progress.Report).
 func report(ctx context.Context, p library.Progress) { progress.Report(ctx, p) }

@@ -46,7 +46,7 @@ func TestUpgrade(t *testing.T) {
 	if s := plan.Summary(); s.Mangas[0].Chapters != nil || plan.Mangas[0].Chapters == nil || len(s.Mangas[0].Kinds) == 0 || plan.ChapterCount() != 2 {
 		t.Errorf("summary %+v", s)
 	}
-	if err := ApplyUpgrade(fsys, lib, plan, nil); err != nil {
+	if err := ApplyUpgrade(context.Background(), fsys, lib, plan); err != nil {
 		t.Fatal(err)
 	}
 	mangas, _ = lib.Mangas()
@@ -122,7 +122,7 @@ func TestUpgradeSite(t *testing.T) {
 	if ns := plan.Mangas[0].NoSourceID; len(ns) != 1 || ns[0] != (ProviderRange{Provider: "mango-mangapill", Chapters: 1, Ranges: "2"}) {
 		t.Fatalf("no source id %+v", ns)
 	}
-	if err := ApplyUpgrade(afero.NewOsFs(), lib, plan, nil); err != nil {
+	if err := ApplyUpgrade(context.Background(), afero.NewOsFs(), lib, plan); err != nil {
 		t.Fatal(err)
 	}
 	d, _ := lib.Downloads(m.ID)

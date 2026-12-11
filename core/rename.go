@@ -59,7 +59,6 @@ func (r RenameReq) planRenames(ctx context.Context, c *Core, with ...func(*libra
 		ChapterName:  c.env.ChapterName,
 		Metadata:     c.env.MetadataBatch,
 		Library:      files.Library,
-		OnProgress:   progressOf(ctx),
 		Fallback:     r.Fallback,
 		OnDisagree: func(folder string, d []string) {
 			for _, line := range d {
@@ -86,7 +85,7 @@ func (r RenameReq) planRenames(ctx context.Context, c *Core, with ...func(*libra
 		if err != nil {
 			return plan, err
 		}
-		chapters, err := namer.PlanChapters(mangas)
+		chapters, err := namer.PlanChapters(ctx, mangas)
 		if err != nil {
 			return plan, err
 		}

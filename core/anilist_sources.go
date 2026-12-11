@@ -84,7 +84,7 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	finder.Library, finder.OnProgress = lib, progressOf(ctx)
+	finder.Library = lib
 	finds, err := finder.Find(ctx, mangas)
 	if err != nil {
 		return nil, err

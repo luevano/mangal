@@ -50,7 +50,7 @@ func (c Checker) loadFS(ctx context.Context, s *snapshot) error {
 			return err
 		}
 		if i%20 == 0 {
-			c.progress(fmt.Sprintf("reading the folders: %d/%d", i, len(s.mangas)))
+			c.progress(ctx, fmt.Sprintf("reading the folders: %d/%d", i, len(s.mangas)))
 		}
 		if m.Dir == "" {
 			continue
@@ -100,7 +100,6 @@ func (c Checker) loadRenames(ctx context.Context, s *snapshot, network bool) err
 		},
 		NeedMetadata: true,
 		OnNoMetadata: func(string) { d.noMetadata++ },
-		OnProgress:   func(p library.Progress) { c.progress(p.String()) },
 	}
 	var err error
 	if d.renames, err = n.Plan(ctx, c.Root, c.ProviderDirs); err != nil {

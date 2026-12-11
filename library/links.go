@@ -496,7 +496,7 @@ func (l Linker) planRename(ctx context.Context, plan *LinkPlan, final Links) err
 		return nil
 	}
 	id, _ := storage.Binding{Source: primary, ID: final[primary]}.MetadataID()
-	report(l.OnProgress, Progress{Message: "looking up metadata"})
+	report(ctx, Progress{Message: "looking up metadata"})
 	meta, err := l.Metadata(ctx, []metadata.ID{id})
 	if err != nil {
 		return fmt.Errorf("metadata: %w", err)

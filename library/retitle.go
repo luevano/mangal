@@ -195,7 +195,7 @@ func (r Retitler) ApplyRetitleContext(ctx context.Context, plan RetitlePlan, onD
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		report(r.OnProgress, Progress{Message: "retitling", Done: i + 1, Total: len(todo), Item: rt.Title})
+		report(ctx, Progress{Message: "retitling", Done: i + 1, Total: len(todo), Item: rt.Title})
 		err := r.retitle(ctx, batch, rt, plan.From)
 		if onDone != nil {
 			onDone(i, err)

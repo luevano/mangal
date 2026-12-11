@@ -2,6 +2,7 @@ package library
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"maps"
 	"math"
@@ -347,7 +348,7 @@ func PlanUpgrade(lib storage.Library, mangas []storage.Manga, siteProvider func(
 
 // ApplyUpgrade gives the planned chapters what they lack. Only the database changes (no
 // kind rewrites files yet), a chapter keeps its writer.
-func ApplyUpgrade(fsys afero.Fs, lib storage.Library, plan UpgradePlan, onProgress func(Progress)) error {
+func ApplyUpgrade(ctx context.Context, fsys afero.Fs, lib storage.Library, plan UpgradePlan) error {
 	for _, m := range plan.Mangas {
 		if len(m.kindChapters()[UpgradeOrigin]) > 0 {
 			if err := lib.FillOrigins(m.ID); err != nil {
@@ -355,7 +356,7 @@ func ApplyUpgrade(fsys afero.Fs, lib storage.Library, plan UpgradePlan, onProgre
 			}
 		}
 		for i, ch := range m.Chapters {
-			report(onProgress, Progress{Message: "upgrading the chapters", Done: i + 1, Total: len(m.Chapters), Item: m.Title})
+			report(ctx, Progress{Message: "upgrading the chapters", Done: i + 1, Total: len(m.Chapters), Item: m.Title})
 			for _, c := range ch.Changes {
 				switch c.Kind {
 				case UpgradeSite:
