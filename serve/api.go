@@ -559,7 +559,7 @@ func (a *API) ListRuns(ctx context.Context, request apiv1.ListRunsRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.ListRuns200JSONResponse(orEmpty(list)), nil
+	return apiv1.ListRuns200JSONResponse(core.CheckRunsOf(list)), nil
 }
 
 // parseSince is a time (RFC 3339) or a duration ago (7d, 12h).
@@ -579,7 +579,7 @@ func (a *API) GetRun(ctx context.Context, request apiv1.GetRunRequestObject) (ap
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.GetRun200JSONResponse(run), nil
+	return apiv1.GetRun200JSONResponse(core.CheckRunOf(run)), nil
 }
 
 // CancelRun implements apiv1.StrictServerInterface.

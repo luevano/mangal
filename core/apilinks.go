@@ -23,20 +23,12 @@ type Binding struct {
 
 // BindingsOf are the bindings on the API, never nil.
 func BindingsOf(bs []storage.Binding) []Binding {
-	out := make([]Binding, 0, len(bs))
-	for _, b := range bs {
-		out = append(out, Binding(b))
-	}
-	return out
+	return append([]Binding{}, convertSlice(bs, func(b storage.Binding) Binding { return Binding(b) })...)
 }
 
 // StorageBindings are the API's bindings as storage has them.
 func StorageBindings(bs []Binding) []storage.Binding {
-	out := make([]storage.Binding, 0, len(bs))
-	for _, b := range bs {
-		out = append(out, storage.Binding(b))
-	}
-	return out
+	return convertSlice(bs, func(b Binding) storage.Binding { return storage.Binding(b) })
 }
 
 // LinkPick is a link of a library manga to pick on the API (storage.LinkPick).
@@ -61,21 +53,12 @@ type LinkCandidate struct {
 
 // LinkPickOf is the pick on the API.
 func LinkPickOf(p storage.LinkPick) LinkPick {
-	out := LinkPick{Manga: p.Manga, Source: p.Source, AniList: p.AniList, Found: p.Found, Dismissed: p.Dismissed}
-	if p.Candidates != nil {
-		out.Candidates = make([]LinkCandidate, 0, len(p.Candidates))
-	}
-	for _, c := range p.Candidates {
-		out.Candidates = append(out.Candidates, LinkCandidate(c))
-	}
-	return out
+	return LinkPick{Manga: p.Manga, Source: p.Source, AniList: p.AniList, Found: p.Found, Dismissed: p.Dismissed,
+		Candidates: convertSlice(p.Candidates, func(c storage.LinkCandidate) LinkCandidate { return LinkCandidate(c) })}
 }
 
 // Storage is the pick as storage has it.
 func (p LinkPick) Storage() storage.LinkPick {
-	out := storage.LinkPick{Manga: p.Manga, Source: p.Source, AniList: p.AniList, Found: p.Found, Dismissed: p.Dismissed}
-	for _, c := range p.Candidates {
-		out.Candidates = append(out.Candidates, storage.LinkCandidate(c))
-	}
-	return out
+	return storage.LinkPick{Manga: p.Manga, Source: p.Source, AniList: p.AniList, Found: p.Found, Dismissed: p.Dismissed,
+		Candidates: convertSlice(p.Candidates, func(c LinkCandidate) storage.LinkCandidate { return storage.LinkCandidate(c) })}
 }

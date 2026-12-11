@@ -11,7 +11,6 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
-	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/template"
 )
 
@@ -762,7 +761,7 @@ type CheckResult struct {
 }
 
 // CheckRun defines model for CheckRun.
-type CheckRun = storage.CheckRun
+type CheckRun = core.CheckRun
 
 // ClearJobsRequest defines model for ClearJobsRequest.
 type ClearJobsRequest struct {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
@@ -238,7 +239,8 @@ func (w *Watches) Runs(ctx context.Context, filter watch.RunFilter) ([]watch.Che
 	if err != nil {
 		return nil, fmt.Errorf("mangal serve: %w", err)
 	}
-	return watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+	list, err := watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+	return convertRuns(list), err
 }
 
 func (w *Watches) RunDetails(ctx context.Context, id int64) (watch.CheckRun, error) {
@@ -246,7 +248,19 @@ func (w *Watches) RunDetails(ctx context.Context, id int64) (watch.CheckRun, err
 	if err != nil {
 		return watch.CheckRun{}, fmt.Errorf("mangal serve: %w", err)
 	}
-	return watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+	run, err := watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+	return run.Storage(), err
+}
+
+func convertRuns(list []core.CheckRun) []watch.CheckRun {
+	if list == nil {
+		return nil
+	}
+	out := make([]watch.CheckRun, len(list))
+	for i, r := range list {
+		out[i] = r.Storage()
+	}
+	return out
 }
 
 func (w *Watches) RemoveRun(ctx context.Context, id int64) (watch.RemovedRun, error) {

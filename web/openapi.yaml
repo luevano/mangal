@@ -6522,9 +6522,9 @@ components:
                 format: float
     CheckRun:
       type: object
-      x-go-type: storage.CheckRun
+      x-go-type: core.CheckRun
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/storage
+        path: github.com/luevano/mangal/v5/core
       required: [id, kind, started, watches, new_chapters, errors]
       properties:
         id:
