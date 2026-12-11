@@ -31,6 +31,11 @@ export interface MetaID {
   why?: string
   // its own, so it can be unbound (not one bound on a source)
   own?: boolean
+  // the binding's origin (picked, provided, automatic), an automatic one's score and
+  // whether a person approved it
+  origin?: string
+  score?: number
+  approved?: boolean
 }
 
 // a manga's metadata ids, the same badges everywhere: each a menu (open on the site, replace
@@ -45,6 +50,7 @@ const plan = usePlan()
 const sources = useMetadataSources()
 
 const canBind = computed(() => (props.library ? st.allows('POST /v1/library/links') : !!props.provider && st.allows('PUT /v1/bindings')))
+const canApprove = computed(() => (!!props.library || !!props.provider) && st.allows('POST /v1/bindings/approve'))
 const canUnbind = computed(() => (props.library ? st.allows('POST /v1/library/links') : !!props.provider && st.allows('DELETE /v1/bindings')))
 const missing = computed(() => (props.unbound && canBind.value ? sources.value.filter((s) => !props.ids.some((i) => i.source === s.code)) : []))
 const name = (source: string) => sources.value.find((s) => s.code === source)?.name ?? sourceNames[source] ?? source
@@ -107,6 +113,10 @@ function picked(r: MetadataResult, src: MetadataSource, before?: MetadataResult)
 function unbind(m: MetaID) {
   planLink(m.source, '', `Unbind ${name(m.source)} ${m.id}`, 'Unbind')
 }
+function approve(m: MetaID) {
+  const target = props.library ? { manga: props.library } : { provider: props.provider!, manga_id: props.mangaId! }
+  plan.open({ title: `Approve ${name(m.source)} ${m.id}`, verb: 'Approve', run: change('POST', '/bindings/approve', { ...target, source: m.source }) })
+}
 function makePrimary(m: MetaID) {
   planLink(m.source, m.id, `Make ${name(m.source)} ${m.id} the primary`, 'Make primary', undefined, true)
 }
@@ -114,7 +124,10 @@ function makePrimary(m: MetaID) {
 
 <template>
   <span class="d-inline-flex flex-wrap gap-1">
-    <MetaIDBadge v-for="m in ids" :key="m.source + m.id" :source="m.source" :id="m.id" :star="m.default && ids.length > 1" :note="m.why" data-test="meta-badge">
+    <MetaIDBadge v-for="m in ids" :key="m.source + m.id" :source="m.source" :id="m.id" :star="m.default && ids.length > 1" :note="m.why" :origin="m.origin" :score="m.score" :approved="m.approved" data-test="meta-badge">
+      <button v-if="canApprove && m.origin === 'automatic' && !m.approved" class="opens dropdown-item" data-test="approve" @click="approve(m)">
+        <i class="bi bi-check2-circle me-2" />Approve
+      </button>
       <button v-if="canBind" class="opens dropdown-item" @click="bind(m.source)"><i class="bi bi-arrow-repeat me-2" />Replace</button>
       <button v-if="canBind && knowsPrimary && !m.default" class="dropdown-item" data-test="make-primary" @click="makePrimary(m)">
         <i class="bi bi-star me-2" />Make primary

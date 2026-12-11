@@ -112,6 +112,32 @@ button.badge:hover {
   vertical-align: 0;
 }
 
+/* a search's match score inside a metadata badge (composables/match.ts): its band's colour */
+.match-pill {
+  display: inline-block;
+  padding: 0.1em 0.4em;
+  border-radius: 1em;
+  font-size: 0.8em;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.match-good {
+  background-color: var(--bs-success);
+  color: var(--bs-white);
+}
+.match-fair {
+  background-color: var(--bs-warning);
+  color: var(--bs-dark);
+}
+.match-low {
+  background-color: var(--bs-orange);
+  color: var(--bs-dark);
+}
+.match-bad {
+  background-color: var(--bs-danger);
+  color: var(--bs-white);
+}
+
 /* a button that opens a dialog or a plan (not the action itself): a chevron pointing on */
 .opens::after {
   content: '\f231';

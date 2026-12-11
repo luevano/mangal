@@ -70,7 +70,7 @@ const moreActions = computed(
 // default ★ is the downloads' metadata: the current source's, which comes first), where
 // each comes from in the tooltip
 const metaBadges = computed(() => {
-  const out: { source: string; id: string; default: boolean; primary: boolean; why: string[] }[] = []
+  const out: { source: string; id: string; default: boolean; primary: boolean; why: string[]; origin?: string; score?: number; approved?: boolean }[] = []
   const first = detail.data.value?.bindings.find((b) => b.default)
   for (const b of detail.data.value?.bindings ?? []) {
     let m = out.find((x) => x.source === b.source && x.id === b.id)
@@ -78,6 +78,8 @@ const metaBadges = computed(() => {
     m.default ||= b === first
     m.primary ||= b === first && !!b.primary
     m.why.push(b.provider ? `bound on ${providerName(b.provider)} ${b.manga_id}` : "this manga's own id")
+    // a search's binding nobody approved yet wins: it's the one to look at
+    if (b.origin && (!m.origin || (b.origin === 'automatic' && !b.approved))) Object.assign(m, { origin: b.origin, score: b.score, approved: b.approved })
   }
   for (const x of manga.value?.metadata_ids ?? []) {
     if (!out.some((m) => m.source === x.source && m.id === x.id)) out.push({ source: x.source, id: x.id, default: false, primary: false, why: ["this manga's own id"] })

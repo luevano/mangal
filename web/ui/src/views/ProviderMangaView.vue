@@ -196,7 +196,18 @@ function read(c: ProviderChapter) {
         <WatchBadge v-if="pm.data.value.watch" :id="pm.data.value.watch" />
         <MetaIDs
           ref="metaIDs"
-          :ids="pm.data.value.bindings.map((b) => ({ source: b.source, id: b.id, default: b.default, primary: b.primary, why: b.default ? defaultWhy(!!b.primary) : undefined }))"
+          :ids="
+            pm.data.value.bindings.map((b) => ({
+              source: b.source,
+              id: b.id,
+              default: b.default,
+              primary: b.primary,
+              why: b.default ? defaultWhy(!!b.primary) : undefined,
+              origin: b.origin,
+              score: b.score,
+              approved: b.approved
+            }))
+          "
           :provider="provider"
           :manga-id="mangaID"
           :title="pm.data.value.manga.title"
