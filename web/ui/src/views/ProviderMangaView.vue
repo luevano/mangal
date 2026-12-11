@@ -232,7 +232,7 @@ function read(c: ProviderChapter) {
         <button class="btn btn-sm btn-outline-secondary" @click="selectMissing">Select the missing</button>
       </template>
     </div>
-    <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" :marks="canMark" @mark="markSelected" @unselect="sel.clear()">
+    <SelectionBar v-if="selected.size" class="mb-2" :count="selected.size" :busy="action.busy.value" :marks="canMark" @mark="markSelected" @unselect="sel.clear()">
       <button v-if="st.allows('POST /v1/downloads')" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="download(selectorRanges())"><i class="bi bi-download me-1" />Download</button>
     </SelectionBar>
     <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="chapters.data.value && !chapters.data.value.length" empty-text="No chapters. Unavailable ones (external, licensed, 0 pages) are hidden.">

@@ -168,19 +168,19 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
       <h6 class="dropdown-header px-0">Duplicates</h6>
       <TickList :options="[{ value: 'only', label: 'only the duplicates' }]" :off="duplicates ? [] : ['only']" :all-none="false" @set="(off) => (duplicates = !off.includes('only'))" />
     </FilterBox>
-    <span class="small text-secondary text-nowrap"><template v-if="data">{{ data.total }} manga</template></span>
+    <!-- the ticked mangas' actions in the count's place: the list doesn't move -->
+    <SelectionBar v-if="selected.size" class="flex-nowrap text-nowrap" :count="selected.size" :marks="false" @unselect="sel.clear()">
+      <button class="opens btn btn-sm btn-outline-primary py-0" data-test="rewrite-selected" title="ComicInfo.xml, series.json, cover and marker from each one's primary metadata link" @click="plan.open(rewriteMetadata([...selected] as number[]))">
+        Rewrite metadata
+      </button>
+    </SelectionBar>
+    <span v-else class="small text-secondary text-nowrap"><template v-if="data">{{ data.total }} manga</template></span>
     <!-- the actions on the right, folding into one menu as the page narrows -->
     <FoldBar :items="bar" data-test="library-bar" />
   </div>
   <!-- outside the pinned bar: a sticky area keeps what's in it under the pinned tabs -->
   <FolderNamesDialog :open="folderNames" @close="folderNames = false" />
 
-
-  <SelectionBar v-if="selected.size" :count="selected.size" :marks="false" @unselect="sel.clear()">
-    <button class="opens btn btn-sm btn-outline-primary py-0" data-test="rewrite-selected" title="ComicInfo.xml, series.json, cover and marker from each one's primary metadata link" @click="plan.open(rewriteMetadata([...selected] as number[]))">
-      Rewrite metadata
-    </button>
-  </SelectionBar>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.mangas.length" empty-text="No mangas match." />
 
   <table v-if="data?.mangas.length || table.filtering.value" class="table table-sm table-hover" data-test="library-table">

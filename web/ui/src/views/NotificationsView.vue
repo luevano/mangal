@@ -68,7 +68,7 @@ async function clearAll() {
 
 <template>
   <div v-if="canChange" class="d-flex flex-wrap align-items-center gap-2 mb-2">
-    <SelectionBar v-if="selected.size" class="mb-0" :count="selected.size" :busy="action.busy.value" @mark="(unread) => mark(picked(), !unread)" @unselect="sel.clear()">
+    <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" @mark="(unread) => mark(picked(), !unread)" @unselect="sel.clear()">
       <button class="btn btn-sm btn-outline-danger py-0" :disabled="action.busy.value" data-test="clear-selected" @click="clear(picked())"><i class="bi bi-trash me-1" />Remove</button>
     </SelectionBar>
     <span class="me-auto" />

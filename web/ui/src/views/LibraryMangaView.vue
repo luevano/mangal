@@ -280,7 +280,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
 
     <section>
         <h5 class="mt-2">Chapters <small v-if="sorted.length" class="text-secondary">{{ sorted.length }}</small></h5>
-        <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" @mark="markSelected" @unselect="sel.clear()">
+        <SelectionBar v-if="selected.size" class="mb-2" :count="selected.size" :busy="action.busy.value" @mark="markSelected" @unselect="sel.clear()">
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/origin')"
             class="opens btn btn-sm btn-outline-primary py-0"
