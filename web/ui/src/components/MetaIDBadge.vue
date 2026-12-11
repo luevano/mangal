@@ -4,7 +4,7 @@ import DropMenu from '@/components/DropMenu.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { sourceNames, sourceURL } from '@/composables/format'
 import MatchPill from '@/components/MatchPill.vue'
-import { matchWords, percent } from '@/composables/match'
+import { percent } from '@/composables/match'
 import { useMetadataSources } from '@/composables/metadataSources'
 
 // a metadata id (AniList 30583) as a badge with a menu: open it on the site, what the
@@ -24,8 +24,8 @@ const originWhy = computed(() => {
     case 'automatic': {
       const p = percent(props.score ?? 0)
       if (props.approved) return `a search's ${p} match, approved`
-      return matchWords(props.score ?? 0, cutoff.value)
-        ? `a search's ${p} match, under the ${percent(cutoff.value)} the server trusts: it ${matchWords(props.score ?? 0, cutoff.value)}`
+      return (props.score ?? 0) < cutoff.value
+        ? `a search's ${p} match, under the ${percent(cutoff.value)} the server trusts: it needs review`
         : `a search's ${p} match: approve it if it's right`
     }
     case 'provided':
@@ -49,7 +49,7 @@ const title = computed(() =>
     >
     <h6 class="dropdown-header user-select-all">{{ id }}</h6>
     <span v-if="originWhy" class="dropdown-item-text small text-body-secondary" :title="originWhy" data-test="binding-origin"
-      >{{ origin }}<template v-if="automatic"> <MatchPill :score="score ?? 0" :cutoff="cutoff" /></template
+      >{{ origin }}<template v-if="automatic"> <MatchPill :score="score ?? 0" :cutoff="cutoff" words /></template
       ><template v-if="automatic && approved"> · approved</template></span
     >
     <a v-if="url" class="dropdown-item" :href="url" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ name }}</a>

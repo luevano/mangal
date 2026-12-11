@@ -17,8 +17,7 @@ export function percent(score: number): string {
   return `${Math.round(score * 100)}%`
 }
 
-// what a score says of its match, the same words wherever one shows: under the cutoff a
-// person has to look at it
-export function matchWords(score: number, cutoff: number): string {
-  return Math.round(score * 100) < Math.round(cutoff * 100) ? 'needs review' : ''
+// a score in words, wherever one shows with its words (its colour says how good)
+export function matchText(score: number): string {
+  return `match ${percent(score)}`
 }
