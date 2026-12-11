@@ -82,7 +82,7 @@ func (s Storage) Store(owner, bucket string, opts StoreOptions) KV {
 
 // AuthStore is the logins of the owner (e.g. "anilist"), in the OS keyring when keyring.
 func (s Storage) AuthStore(owner string, keyring bool) KV {
-	return KV{DB: s.Data, Table: TableAuthTokens, Owner: owner, Keyring: keyring}
+	return KV{DB: s.Data, Table: TableAuthTokens, Owner: owner, Keyring: keyring, Secure: true}
 }
 
 // AccountsStore is the cached provider accounts, by provider id.

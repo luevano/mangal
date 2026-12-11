@@ -75,6 +75,13 @@ func MoveToKeyring(db *DB, table string, toKeyring bool) (int, error) {
 		return 0, err
 	}
 
+	// the values leave the table: erased from the file, not just replaced
+	exec := func(query string, args ...any) error {
+		return db.inSecureTx(func(tx *sql.Tx) error {
+			_, err := tx.Exec(query, args...)
+			return err
+		})
+	}
 	moved := 0
 	for _, r := range all {
 		kept := bytes.Equal(r.value, inKeyring)
@@ -83,7 +90,7 @@ func MoveToKeyring(db *DB, table string, toKeyring bool) (int, error) {
 			if err := keyringSet(table, r.owner, r.key, r.value); err != nil {
 				return moved, err
 			}
-			if _, err := db.Exec(`UPDATE `+table+` SET value = ? WHERE owner = ? AND key = ?`, inKeyring, r.owner, r.key); err != nil {
+			if err := exec(`UPDATE `+table+` SET value = ? WHERE owner = ? AND key = ?`, inKeyring, r.owner, r.key); err != nil {
 				return moved, err
 			}
 		case !toKeyring && kept:
@@ -92,12 +99,12 @@ func MoveToKeyring(db *DB, table string, toKeyring bool) (int, error) {
 				return moved, err
 			}
 			if !found {
-				if _, err := db.Exec(`DELETE FROM `+table+` WHERE owner = ? AND key = ?`, r.owner, r.key); err != nil {
+				if err := exec(`DELETE FROM `+table+` WHERE owner = ? AND key = ?`, r.owner, r.key); err != nil {
 					return moved, err
 				}
 				continue
 			}
-			if _, err := db.Exec(`UPDATE `+table+` SET value = ? WHERE owner = ? AND key = ?`, data, r.owner, r.key); err != nil {
+			if err := exec(`UPDATE `+table+` SET value = ? WHERE owner = ? AND key = ?`, data, r.owner, r.key); err != nil {
 				return moved, err
 			}
 			if err := keyringDelete(table, r.owner, r.key); err != nil {

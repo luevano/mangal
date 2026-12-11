@@ -27,6 +27,16 @@ type KV struct {
 	// Keyring keeps the values set in the OS keyring, the row only says so. Values already
 	// there are read either way.
 	Keyring bool
+	// Secure erases replaced and deleted values from the file (secrets), see inSecureTx.
+	Secure bool
+}
+
+// inTx runs f in a transaction, a secure one for a Secure store.
+func (s KV) inTx(f func(*sql.Tx) error) error {
+	if s.Secure {
+		return s.DB.inSecureTx(f)
+	}
+	return s.DB.InTx(f)
 }
 
 var codec = encoding.Gob
@@ -49,9 +59,12 @@ func (s KV) Set(k string, v any) error {
 		}
 		data = inKeyring
 	}
-	_, err = s.DB.Exec(`INSERT INTO `+s.Table+` (owner, key, value, expires) VALUES (?, ?, ?, ?)
+	err = s.inTx(func(tx *sql.Tx) error {
+		_, err := tx.Exec(`INSERT INTO `+s.Table+` (owner, key, value, expires) VALUES (?, ?, ?, ?)
 ON CONFLICT (owner, key) DO UPDATE SET value = excluded.value, expires = excluded.expires`,
-		s.Owner, k, data, expires)
+			s.Owner, k, data, expires)
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("set %s %q: %w", s.Table, k, err)
 	}
@@ -66,7 +79,7 @@ func (s KV) Update(k string, v any, change func()) error {
 	if err := util.CheckKeyAndValue(k, v); err != nil {
 		return err
 	}
-	err := s.DB.InTx(func(tx *sql.Tx) error {
+	err := s.inTx(func(tx *sql.Tx) error {
 		var data []byte
 		var expires int64
 		err := tx.QueryRow(`SELECT value, expires FROM `+s.Table+` WHERE owner = ? AND key = ?`, s.Owner, k).Scan(&data, &expires)
@@ -155,7 +168,10 @@ func (s KV) Delete(k string) error {
 			return fmt.Errorf("delete %s %q: %w", s.Table, k, err)
 		}
 	}
-	if _, err := s.DB.Exec(`DELETE FROM `+s.Table+` WHERE owner = ? AND key = ?`, s.Owner, k); err != nil {
+	if err := s.inTx(func(tx *sql.Tx) error {
+		_, err := tx.Exec(`DELETE FROM `+s.Table+` WHERE owner = ? AND key = ?`, s.Owner, k)
+		return err
+	}); err != nil {
 		return fmt.Errorf("delete %s %q: %w", s.Table, k, err)
 	}
 	return nil

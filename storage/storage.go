@@ -6,6 +6,7 @@
 package storage
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -267,6 +268,39 @@ func (db *DB) InTx(f func(*sql.Tx) error) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// inSecureTx is InTx with secure_delete on: what the transaction frees (an old or deleted
+// value) is zeroed in the file, and the WAL is truncated after it so no older copy stays
+// there. For secrets; the pragma only lasts the transaction.
+func (db *DB) inSecureTx(f func(*sql.Tx) error) error {
+	ctx := context.Background()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `PRAGMA secure_delete = ON`); err != nil {
+		return err
+	}
+	defer func() { _, _ = conn.ExecContext(ctx, `PRAGMA secure_delete = OFF`) }()
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if err := f(tx); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	// another process reading keeps WAL frames: the secret is still erased in the file,
+	// the next checkpoint clears the rest
+	if _, err := conn.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+		log.Warn("checkpoint %s after a secret write: %s", db.Path, err)
+	}
+	return nil
 }
 
 // querier is a *DB or a *sql.Tx.
