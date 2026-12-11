@@ -4166,9 +4166,9 @@ components:
           format: date-time
     ProviderStatus:
       type: object
-      x-go-type: watch.ProviderStatus
+      x-go-type: core.ProviderStatus
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
+        path: github.com/luevano/mangal/v5/core
       properties:
         provider:
           type: string
@@ -6221,10 +6221,10 @@ components:
 
     Watch:
       type: object
-      x-go-type: watch.Watch
+      x-go-type: core.Watch
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
-      description: a watch (client/watch.Watch)
+        path: github.com/luevano/mangal/v5/core
+      description: a watch (core.Watch)
       required: [id, provider, manga_id, title, enabled]
       properties:
         id:
@@ -6321,9 +6321,9 @@ components:
           $ref: '#/components/schemas/PublicationStatus'
     AddWatchRequest:
       type: object
-      x-go-type: watch.AddRequest
+      x-go-type: core.AddWatchRequest
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
+        path: github.com/luevano/mangal/v5/core
       required: [provider]
       properties:
         provider:
@@ -6351,9 +6351,9 @@ components:
           type: string
     PatchWatchRequest:
       type: object
-      x-go-type: watch.PatchRequest
+      x-go-type: core.PatchWatchRequest
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
+        path: github.com/luevano/mangal/v5/core
       properties:
         enabled:
           type: boolean
@@ -6373,9 +6373,9 @@ components:
             format: float
     RelinkRequest:
       type: object
-      x-go-type: watch.RelinkOptions
+      x-go-type: core.RelinkRequest
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
+        path: github.com/luevano/mangal/v5/core
       properties:
         provider:
           type: string
@@ -6389,9 +6389,9 @@ components:
           type: integer
     HoldRequest:
       type: object
-      x-go-type: watch.HoldRequest
+      x-go-type: core.HoldRequest
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
+        path: github.com/luevano/mangal/v5/core
       required: [mark]
       properties:
         mark:
@@ -6406,9 +6406,9 @@ components:
           description: pause without checking first
     HoldResult:
       type: object
-      x-go-type: watch.HoldResult
+      x-go-type: core.HoldResult
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
+        path: github.com/luevano/mangal/v5/core
       required: [watches]
       properties:
         manga:
@@ -6426,9 +6426,9 @@ components:
           description: why the check before pausing failed (held anyway)
     CheckRequest:
       type: object
-      x-go-type: watch.CheckRequest
+      x-go-type: core.CheckRequest
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
+        path: github.com/luevano/mangal/v5/core
       properties:
         ids:
           type: array
@@ -6444,9 +6444,9 @@ components:
           type: boolean
     CheckResponse:
       type: object
-      x-go-type: watch.CheckResponse
+      x-go-type: core.CheckResponse
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
+        path: github.com/luevano/mangal/v5/core
       required: [run]
       properties:
         run:
@@ -6458,10 +6458,10 @@ components:
             type: string
     CheckReport:
       type: object
-      x-go-type: watch.Report
+      x-go-type: core.CheckReport
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
-      description: a check's report (client/watch.Report)
+        path: github.com/luevano/mangal/v5/core
+      description: a check's report (core.CheckReport)
       required: [id, kind, started, watches, new_chapters, errors, results]
       properties:
         id:
@@ -6493,7 +6493,7 @@ components:
           items:
             type: string
     CheckResult:
-      description: a watch's check in a report (client/watch.Result)
+      description: a watch's check in a report (core.CheckResult)
       allOf:
         - $ref: '#/components/schemas/WatchRun'
         - type: object
@@ -6649,9 +6649,9 @@ components:
           type: integer
     RemovedRun:
       type: object
-      x-go-type: watch.RemovedRun
+      x-go-type: core.RemovedRun
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/client/watch
+        path: github.com/luevano/mangal/v5/core
       properties:
         run:
           $ref: '#/components/schemas/WatchRun'

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal/metadata"
-	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/template"
 )
@@ -624,7 +623,7 @@ type Account struct {
 }
 
 // AddWatchRequest defines model for AddWatchRequest.
-type AddWatchRequest = watch.AddRequest
+type AddWatchRequest = core.AddWatchRequest
 
 // ApplyFields defines model for ApplyFields.
 type ApplyFields struct {
@@ -716,16 +715,16 @@ type ChapterRef struct {
 	Url *string `json:"url,omitempty"`
 }
 
-// CheckReport a check's report (client/watch.Report)
-type CheckReport = watch.Report
+// CheckReport a check's report (core.CheckReport)
+type CheckReport = core.CheckReport
 
 // CheckRequest defines model for CheckRequest.
-type CheckRequest = watch.CheckRequest
+type CheckRequest = core.CheckRequest
 
 // CheckResponse defines model for CheckResponse.
-type CheckResponse = watch.CheckResponse
+type CheckResponse = core.CheckResponse
 
-// CheckResult a watch's check in a report (client/watch.Result)
+// CheckResult a watch's check in a report (core.CheckResult)
 type CheckResult struct {
 	Chapters *[]RunChapter `json:"chapters,omitempty"`
 	CheckRun int64         `json:"check_run"`
@@ -1190,10 +1189,10 @@ type HistoryClearRequest struct {
 }
 
 // HoldRequest defines model for HoldRequest.
-type HoldRequest = watch.HoldRequest
+type HoldRequest = core.HoldRequest
 
 // HoldResult defines model for HoldResult.
-type HoldResult = watch.HoldResult
+type HoldResult = core.HoldResult
 
 // IDLookupPlan defines model for IDLookupPlan.
 type IDLookupPlan = core.IDLookupPlan
@@ -1849,7 +1848,7 @@ type OriginRequest struct {
 }
 
 // PatchWatchRequest defines model for PatchWatchRequest.
-type PatchWatchRequest = watch.PatchRequest
+type PatchWatchRequest = core.PatchWatchRequest
 
 // Permissions defines model for Permissions.
 type Permissions struct {
@@ -1941,7 +1940,7 @@ type ProviderManga struct {
 }
 
 // ProviderStatus defines model for ProviderStatus.
-type ProviderStatus = watch.ProviderStatus
+type ProviderStatus = core.ProviderStatus
 
 // ProviderUpdate defines model for ProviderUpdate.
 type ProviderUpdate struct {
@@ -2036,10 +2035,10 @@ type ReaderPosition struct {
 }
 
 // RelinkRequest defines model for RelinkRequest.
-type RelinkRequest = watch.RelinkOptions
+type RelinkRequest = core.RelinkRequest
 
 // RemovedRun defines model for RemovedRun.
-type RemovedRun = watch.RemovedRun
+type RemovedRun = core.RemovedRun
 
 // RenameFolder defines model for RenameFolder.
 type RenameFolder = core.RenameFolder
@@ -2329,8 +2328,8 @@ type UserChange struct {
 	Role *string `json:"role,omitempty"`
 }
 
-// Watch a watch (client/watch.Watch)
-type Watch = watch.Watch
+// Watch a watch (core.Watch)
+type Watch = core.Watch
 
 // WatchRun the check of a watch in a run (storage.WatchRun)
 type WatchRun struct {

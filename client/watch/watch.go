@@ -137,12 +137,12 @@ func (w *Watch) UnmarshalJSON(b []byte) error {
 	if err := json.Unmarshal(b, (*plain)(w)); err != nil {
 		return err
 	}
-	w.fillBindings(w.Bindings)
+	w.SetBindings(w.Bindings)
 	return nil
 }
 
-// fillBindings sets Bindings without their provider and manga (the watch's) and AnilistID.
-func (w *Watch) fillBindings(bindings []storage.Binding) {
+// SetBindings sets Bindings without their provider and manga (the watch's) and AnilistID.
+func (w *Watch) SetBindings(bindings []storage.Binding) {
 	w.Bindings, w.AnilistID = nil, 0
 	for _, b := range bindings {
 		if b.Source == metadata.IDCodeAnilist {
@@ -732,7 +732,7 @@ func (s *Service) completeWith(w storage.Watch, since time.Time, view libraryVie
 			}
 		}
 	}
-	full.fillBindings(bindings)
+	full.SetBindings(bindings)
 	full.Hold = w.Hold
 	for _, m := range view.mangas {
 		if m.ID == libraryManga {

@@ -290,7 +290,7 @@ func (a *API) GetLibraryManga(ctx context.Context, request apiv1.GetLibraryManga
 	return apiv1.GetLibraryManga200JSONResponse{
 		Manga:    toAPILibraryManga(m, len(watched[m.ID]) != 0),
 		Bindings: core.BindingsOf(bindings),
-		Watches:  orEmpty(watched[m.ID]),
+		Watches:  core.WatchesOf(watched[m.ID]),
 		Marker:   markerErr == nil,
 		Missing:  statErr != nil,
 		Info: &apiv1.MangaInfo{

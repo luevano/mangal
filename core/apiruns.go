@@ -50,15 +50,17 @@ type RunChapter struct {
 // CheckRunOf is the run on the API.
 func CheckRunOf(r storage.CheckRun) CheckRun {
 	out := CheckRun{ID: r.ID, Kind: r.Kind, Started: r.Started, Finished: r.Finished, Watches: r.Watches, NewChapters: r.NewChapters, Errors: r.Errors}
-	out.Results = convertSlice(r.Results, func(w storage.WatchRun) WatchRun {
-		return WatchRun{
-			ID: w.ID, CheckRun: w.CheckRun, Watch: w.Watch, Provider: w.Provider, MangaID: w.MangaID, Title: w.Title,
-			From: w.From, Status: w.Status, Error: w.Error, Started: w.Started, Finished: w.Finished,
-			Chapters:    convertSlice(w.Chapters, func(c storage.RunChapter) RunChapter { return RunChapter(c) }),
-			NewChapters: w.NewChapters, Skipped: w.Skipped,
-		}
-	})
+	out.Results = convertSlice(r.Results, watchRunOf)
 	return out
+}
+
+func watchRunOf(w storage.WatchRun) WatchRun {
+	return WatchRun{
+		ID: w.ID, CheckRun: w.CheckRun, Watch: w.Watch, Provider: w.Provider, MangaID: w.MangaID, Title: w.Title,
+		From: w.From, Status: w.Status, Error: w.Error, Started: w.Started, Finished: w.Finished,
+		Chapters:    convertSlice(w.Chapters, func(c storage.RunChapter) RunChapter { return RunChapter(c) }),
+		NewChapters: w.NewChapters, Skipped: w.Skipped,
+	}
 }
 
 // CheckRunsOf are the runs on the API, never nil.
@@ -69,15 +71,17 @@ func CheckRunsOf(rs []storage.CheckRun) []CheckRun {
 // Storage is the run as storage has it.
 func (r CheckRun) Storage() storage.CheckRun {
 	out := storage.CheckRun{ID: r.ID, Kind: r.Kind, Started: r.Started, Finished: r.Finished, Watches: r.Watches, NewChapters: r.NewChapters, Errors: r.Errors}
-	out.Results = convertSlice(r.Results, func(w WatchRun) storage.WatchRun {
-		return storage.WatchRun{
-			ID: w.ID, CheckRun: w.CheckRun, Watch: w.Watch, Provider: w.Provider, MangaID: w.MangaID, Title: w.Title,
-			From: w.From, Status: w.Status, Error: w.Error, Started: w.Started, Finished: w.Finished,
-			Chapters:    convertSlice(w.Chapters, func(c RunChapter) storage.RunChapter { return storage.RunChapter(c) }),
-			NewChapters: w.NewChapters, Skipped: w.Skipped,
-		}
-	})
+	out.Results = convertSlice(r.Results, WatchRun.storage)
 	return out
+}
+
+func (w WatchRun) storage() storage.WatchRun {
+	return storage.WatchRun{
+		ID: w.ID, CheckRun: w.CheckRun, Watch: w.Watch, Provider: w.Provider, MangaID: w.MangaID, Title: w.Title,
+		From: w.From, Status: w.Status, Error: w.Error, Started: w.Started, Finished: w.Finished,
+		Chapters:    convertSlice(w.Chapters, func(c RunChapter) storage.RunChapter { return storage.RunChapter(c) }),
+		NewChapters: w.NewChapters, Skipped: w.Skipped,
+	}
 }
 
 // convertSlice maps s, nil for nil (omitempty and null stay as they were).

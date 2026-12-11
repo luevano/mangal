@@ -55,6 +55,17 @@ func watchAnswer[T any](r interface{ StatusCode() int }, body []byte, ok *T, e *
 	return *ok, nil
 }
 
+// convert is the answer as f has it: convert(f)(answer), the zero value with an error.
+func convert[A, B any](f func(A) B) func(A, error) (B, error) {
+	return func(a A, err error) (B, error) {
+		if err != nil {
+			var zero B
+			return zero, err
+		}
+		return f(a), nil
+	}
+}
+
 func watchError(status int, body []byte, e *apiv1.Error) error {
 	if status < 300 {
 		return &watch.APIError{Status: status, Message: fmt.Sprintf("mangal serve: an answer this mangal doesn't read (%d)", status)}
@@ -85,11 +96,11 @@ func noContent(r interface{ StatusCode() int }, body []byte, e *apiv1.Error, err
 }
 
 func (w *Watches) Add(ctx context.Context, opts watch.AddOptions) (watch.Watch, error) {
-	r, err := w.c.API.AddWatchWithResponse(ctx, watch.AddRequest(opts))
+	r, err := w.c.API.AddWatchWithResponse(ctx, core.AddWatchRequest(opts))
 	if err != nil {
 		return watch.Watch{}, fmt.Errorf("mangal serve: %w", err)
 	}
-	return watchAnswer(r, r.Body, r.JSON201, r.JSONDefault, nil)
+	return convert(core.Watch.Watch)(watchAnswer(r, r.Body, r.JSON201, r.JSONDefault, nil))
 }
 
 func (w *Watches) List(ctx context.Context) ([]watch.Watch, error) {
@@ -97,7 +108,7 @@ func (w *Watches) List(ctx context.Context) ([]watch.Watch, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mangal serve: %w", err)
 	}
-	return watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+	return convert(core.Watches)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 }
 
 func (w *Watches) Get(ctx context.Context, id int64) (watch.Watch, error) {
@@ -105,7 +116,7 @@ func (w *Watches) Get(ctx context.Context, id int64) (watch.Watch, error) {
 	if err != nil {
 		return watch.Watch{}, fmt.Errorf("mangal serve: %w", err)
 	}
-	return watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+	return convert(core.Watch.Watch)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 }
 
 func (w *Watches) Remove(ctx context.Context, id int64) error {
@@ -125,19 +136,19 @@ func (w *Watches) Update(ctx context.Context, id int64, opts watch.UpdateOptions
 }
 
 func (w *Watches) patch(ctx context.Context, id int64, req watch.PatchRequest) (watch.Watch, error) {
-	r, err := w.c.API.UpdateWatchWithResponse(ctx, id, req)
+	r, err := w.c.API.UpdateWatchWithResponse(ctx, id, core.PatchWatchRequest(req))
 	if err != nil {
 		return watch.Watch{}, fmt.Errorf("mangal serve: %w", err)
 	}
-	return watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+	return convert(core.Watch.Watch)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 }
 
 func (w *Watches) Relink(ctx context.Context, id int64, opts watch.RelinkOptions) (watch.Watch, error) {
-	r, err := w.c.API.RelinkWatchWithResponse(ctx, id, opts)
+	r, err := w.c.API.RelinkWatchWithResponse(ctx, id, core.RelinkRequest(opts))
 	if err != nil {
 		return watch.Watch{}, fmt.Errorf("mangal serve: %w", err)
 	}
-	return watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+	return convert(core.Watch.Watch)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 }
 
 // Hold checks the watches first as Check does (OnEvent isn't called), then has the server
@@ -165,20 +176,20 @@ func (w *Watches) Hold(ctx context.Context, opts watch.HoldOptions) (watch.HoldR
 		}
 	}
 	checked := res
-	req := watch.HoldRequest{Mark: opts.Mark, Reason: opts.Reason, NoCheck: true}
+	req := core.HoldRequest{Mark: opts.Mark, Reason: opts.Reason, NoCheck: true}
 	var err error
 	if opts.Manga != 0 {
 		r, rerr := w.c.API.HoldLibraryMangaWithResponse(ctx, opts.Manga, req)
 		if rerr != nil {
 			return res, fmt.Errorf("mangal serve: %w", rerr)
 		}
-		res, err = watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+		res, err = convert(core.HoldResult.Watch)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 	} else {
 		r, rerr := w.c.API.HoldWatchWithResponse(ctx, opts.Watch, req)
 		if rerr != nil {
 			return res, fmt.Errorf("mangal serve: %w", rerr)
 		}
-		res, err = watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+		res, err = convert(core.HoldResult.Watch)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 	}
 	res.Check, res.CheckError = checked.Check, checked.CheckError
 	return res, err
@@ -215,7 +226,7 @@ func (w *Watches) Stale(ctx context.Context, since time.Duration) ([]watch.Watch
 	if err != nil {
 		return nil, fmt.Errorf("mangal serve: %w", err)
 	}
-	return watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+	return convert(core.Watches)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 }
 
 func (w *Watches) Runs(ctx context.Context, filter watch.RunFilter) ([]watch.CheckRun, error) {
@@ -239,8 +250,7 @@ func (w *Watches) Runs(ctx context.Context, filter watch.RunFilter) ([]watch.Che
 	if err != nil {
 		return nil, fmt.Errorf("mangal serve: %w", err)
 	}
-	list, err := watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
-	return convertRuns(list), err
+	return convert(convertRuns)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 }
 
 func (w *Watches) RunDetails(ctx context.Context, id int64) (watch.CheckRun, error) {
@@ -248,8 +258,7 @@ func (w *Watches) RunDetails(ctx context.Context, id int64) (watch.CheckRun, err
 	if err != nil {
 		return watch.CheckRun{}, fmt.Errorf("mangal serve: %w", err)
 	}
-	run, err := watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
-	return run.Storage(), err
+	return convert(core.CheckRun.Storage)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 }
 
 func convertRuns(list []core.CheckRun) []watch.CheckRun {
@@ -268,7 +277,7 @@ func (w *Watches) RemoveRun(ctx context.Context, id int64) (watch.RemovedRun, er
 	if err != nil {
 		return watch.RemovedRun{}, fmt.Errorf("mangal serve: %w", err)
 	}
-	return watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+	return convert(core.RemovedRun.Watch)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 }
 
 func (w *Watches) Status(ctx context.Context) (watch.Status, error) {
@@ -294,7 +303,9 @@ func (w *Watches) Status(ctx context.Context) (watch.Status, error) {
 		st.Since = *s.Since
 	}
 	if s.Providers != nil {
-		st.Providers = *s.Providers
+		for _, p := range *s.Providers {
+			st.Providers = append(st.Providers, watch.ProviderStatus(p))
+		}
 	}
 	if s.Run != nil {
 		st.Run = *s.Run
@@ -310,13 +321,13 @@ func (w *Watches) Status(ctx context.Context) (watch.Status, error) {
 
 // Check asks the server to check and waits until it's done.
 func (w *Watches) Check(ctx context.Context, ids []int64, opts watch.CheckOptions) (watch.Report, error) {
-	req := watch.CheckRequest{IDs: ids, Gaps: opts.Gaps, Hold: opts.Kind == watch.KindHold, DryRun: opts.DryRun}
+	req := core.CheckRequest{IDs: ids, Gaps: opts.Gaps, Hold: opts.Kind == watch.KindHold, DryRun: opts.DryRun}
 	r, err := w.c.API.CheckWatchesWithResponse(ctx, req)
 	if err != nil {
 		return watch.Report{}, fmt.Errorf("mangal serve: %w", err)
 	}
 	if opts.DryRun {
-		return watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil)
+		return convert(core.CheckReport.Watch)(watchAnswer(r, r.Body, r.JSON200, r.JSONDefault, nil))
 	}
 	started, err := watchAnswer(r, r.Body, r.JSON202, r.JSONDefault, nil)
 	if err != nil {

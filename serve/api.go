@@ -233,7 +233,7 @@ func (a *API) GetStatus(ctx context.Context, _ apiv1.GetStatusRequestObject) (ap
 	}
 	resp := apiv1.GetStatus200JSONResponse{
 		Server: true, Address: &a.Info.Address, Version: &a.Info.Version, Started: &a.Info.Started,
-		Checking: st.Checking, Providers: new(orEmpty(st.Providers)), NextCheck: optTime(st.NextCheck), Since: optTime(st.Since),
+		Checking: st.Checking, Providers: new(core.ProviderStatusesOf(st.Providers)), NextCheck: optTime(st.NextCheck), Since: optTime(st.Since),
 		ApiVersion: APIVersion, Features: core.APIFeatures(), Scopes: []string{},
 	}
 	runs := a.Runs.running()
@@ -312,12 +312,12 @@ func (a *API) ListWatches(ctx context.Context, _ apiv1.ListWatchesRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.ListWatches200JSONResponse(orEmpty(list)), nil
+	return apiv1.ListWatches200JSONResponse(core.WatchesOf(list)), nil
 }
 
 // AddWatch implements apiv1.StrictServerInterface.
 func (a *API) AddWatch(ctx context.Context, request apiv1.AddWatchRequestObject) (apiv1.AddWatchResponseObject, error) {
-	req := deref(request.Body)
+	req := watch.AddRequest(deref(request.Body))
 	if req.Provider == "" || (req.MangaID == "" && req.Query == "") {
 		return nil, badRequest("provider and manga_id or query are needed")
 	}
@@ -330,7 +330,7 @@ func (a *API) AddWatch(ctx context.Context, request apiv1.AddWatchRequestObject)
 	}
 	log.Info("watching %q from %s (id %d)", added.Title, added.Provider, added.ID)
 	a.changed()
-	return apiv1.AddWatch201JSONResponse(added), nil
+	return apiv1.AddWatch201JSONResponse(core.WatchOf(added)), nil
 }
 
 // ListStaleWatches implements apiv1.StrictServerInterface.
@@ -346,7 +346,7 @@ func (a *API) ListStaleWatches(ctx context.Context, request apiv1.ListStaleWatch
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.ListStaleWatches200JSONResponse(orEmpty(list)), nil
+	return apiv1.ListStaleWatches200JSONResponse(core.WatchesOf(list)), nil
 }
 
 // GetWatch implements apiv1.StrictServerInterface.
@@ -355,12 +355,12 @@ func (a *API) GetWatch(ctx context.Context, request apiv1.GetWatchRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.GetWatch200JSONResponse(got), nil
+	return apiv1.GetWatch200JSONResponse(core.WatchOf(got)), nil
 }
 
 // UpdateWatch implements apiv1.StrictServerInterface.
 func (a *API) UpdateWatch(ctx context.Context, request apiv1.UpdateWatchRequestObject) (apiv1.UpdateWatchResponseObject, error) {
-	req := deref(request.Body)
+	req := watch.PatchRequest(deref(request.Body))
 	update, changes := req.Update()
 	if req.Enabled == nil && !changes {
 		return nil, badRequest("nothing to change")
@@ -384,12 +384,12 @@ func (a *API) UpdateWatch(ctx context.Context, request apiv1.UpdateWatchRequestO
 		}
 	}
 	a.changed()
-	return apiv1.UpdateWatch200JSONResponse(got), nil
+	return apiv1.UpdateWatch200JSONResponse(core.WatchOf(got)), nil
 }
 
 // RelinkWatch implements apiv1.StrictServerInterface.
 func (a *API) RelinkWatch(ctx context.Context, request apiv1.RelinkWatchRequestObject) (apiv1.RelinkWatchResponseObject, error) {
-	req := deref(request.Body)
+	req := watch.RelinkOptions(deref(request.Body))
 	if req.MangaID == "" && req.Query == "" {
 		return nil, badRequest("manga_id or query is needed")
 	}
@@ -399,25 +399,25 @@ func (a *API) RelinkWatch(ctx context.Context, request apiv1.RelinkWatchRequestO
 	}
 	log.Info("re-linked watch %d to %q from %s (%s)", got.ID, got.Title, got.Provider, got.MangaID)
 	a.changed()
-	return apiv1.RelinkWatch200JSONResponse(got), nil
+	return apiv1.RelinkWatch200JSONResponse(core.WatchOf(got)), nil
 }
 
 // HoldWatch implements apiv1.StrictServerInterface.
 func (a *API) HoldWatch(ctx context.Context, request apiv1.HoldWatchRequestObject) (apiv1.HoldWatchResponseObject, error) {
-	res, err := a.hold(ctx, watch.HoldOptions{Watch: request.Id}, deref(request.Body))
+	res, err := a.hold(ctx, watch.HoldOptions{Watch: request.Id}, watch.HoldRequest(deref(request.Body)))
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.HoldWatch200JSONResponse(res), nil
+	return apiv1.HoldWatch200JSONResponse(core.HoldResultOf(res)), nil
 }
 
 // HoldLibraryManga implements apiv1.StrictServerInterface.
 func (a *API) HoldLibraryManga(ctx context.Context, request apiv1.HoldLibraryMangaRequestObject) (apiv1.HoldLibraryMangaResponseObject, error) {
-	res, err := a.hold(ctx, watch.HoldOptions{Manga: request.Id}, deref(request.Body))
+	res, err := a.hold(ctx, watch.HoldOptions{Manga: request.Id}, watch.HoldRequest(deref(request.Body)))
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.HoldLibraryManga200JSONResponse(res), nil
+	return apiv1.HoldLibraryManga200JSONResponse(core.HoldResultOf(res)), nil
 }
 
 func (a *API) hold(ctx context.Context, opts watch.HoldOptions, req watch.HoldRequest) (watch.HoldResult, error) {
@@ -454,12 +454,12 @@ func (a *API) RemoveWatchRun(ctx context.Context, request apiv1.RemoveWatchRunRe
 		return nil, err
 	}
 	log.Info("removed watch run %d from the history (snapshot %s)", request.Id, removed.Snapshot)
-	return apiv1.RemoveWatchRun200JSONResponse(removed), nil
+	return apiv1.RemoveWatchRun200JSONResponse(core.RemovedRunOf(removed)), nil
 }
 
 // CheckWatches implements apiv1.StrictServerInterface.
 func (a *API) CheckWatches(ctx context.Context, request apiv1.CheckWatchesRequestObject) (apiv1.CheckWatchesResponseObject, error) {
-	req := deref(request.Body)
+	req := watch.CheckRequest(deref(request.Body))
 	kind := watch.KindManual
 	switch {
 	case req.Gaps:
@@ -474,7 +474,7 @@ func (a *API) CheckWatches(ctx context.Context, request apiv1.CheckWatchesReques
 			return nil, err
 		}
 		report.Results = orEmpty(report.Results)
-		return apiv1.CheckWatches200JSONResponse(report), nil
+		return apiv1.CheckWatches200JSONResponse(core.CheckReportOf(report)), nil
 	}
 
 	// runs in the server, not cancelled with the request
@@ -523,13 +523,13 @@ func (a *API) CheckWatches(ctx context.Context, request apiv1.CheckWatchesReques
 	}()
 	select {
 	case resp := <-started:
-		return apiv1.CheckWatches202JSONResponse(resp), nil
+		return apiv1.CheckWatches202JSONResponse(core.CheckResponse(resp)), nil
 	case err := <-failed:
 		return nil, err
 	case <-ended:
 		select {
 		case resp := <-started:
-			return apiv1.CheckWatches202JSONResponse(resp), nil
+			return apiv1.CheckWatches202JSONResponse(core.CheckResponse(resp)), nil
 		case err := <-failed:
 			return nil, err
 		default:

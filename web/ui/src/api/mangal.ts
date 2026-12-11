@@ -4048,7 +4048,7 @@ export interface components {
             checked?: string;
             error?: string;
         };
-        /** @description a watch (client/watch.Watch) */
+        /** @description a watch (core.Watch) */
         Watch: {
             /** Format: int64 */
             id: number;
@@ -4170,7 +4170,7 @@ export interface components {
             run: number;
             busy?: string[];
         };
-        /** @description a check's report (client/watch.Report) */
+        /** @description a check's report (core.CheckReport) */
         CheckReport: {
             /** Format: int64 */
             id: number;
@@ -4187,7 +4187,7 @@ export interface components {
             /** @description the providers another run had (their watches skipped) */
             busy?: string[];
         };
-        /** @description a watch's check in a report (client/watch.Result) */
+        /** @description a watch's check in a report (core.CheckResult) */
         CheckResult: components["schemas"]["WatchRun"] & {
             gaps?: boolean;
             unavailable?: number;
