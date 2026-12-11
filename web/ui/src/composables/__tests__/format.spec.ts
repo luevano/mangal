@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ago, chaptersLabel } from '../format'
+import { ago, chaptersLabel, date, timeZone } from '../format'
 
 describe('chaptersLabel', () => {
   it('says chapter for one, chapters for ranges', () => {
@@ -17,5 +17,18 @@ describe('ago', () => {
     expect(ago(at(90 * 86400))).toBe('3mo ago')
     expect(ago(at(800 * 86400))).toBe('2y ago')
     expect(ago(new Date(Date.now() + 2 * 3600 * 1000).toISOString())).toBe('in 2h')
+  })
+})
+
+describe('date', () => {
+  it('shows the time in the display zone', () => {
+    const at = '2026-12-11T18:30:00Z'
+    timeZone.value = 'Asia/Tokyo'
+    expect(date(at)).toBe(new Date(at).toLocaleString(undefined, { timeZone: 'Asia/Tokyo' }))
+    expect(date(at)).toContain('3:30')
+    timeZone.value = 'America/Mexico_City'
+    expect(date(at)).toContain('12:30')
+    timeZone.value = ''
+    expect(date(at)).toBe(new Date(at).toLocaleString())
   })
 })

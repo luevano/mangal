@@ -3,13 +3,14 @@ package client
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/util/cache"
 )
 
-// UserSetting is the user's value of the setting: theirs when set, else its default. Off
+// UserSetting is the user's value of the bool setting: theirs when set, else its default. Off
 // for the whole run in incognito; a value that can't be read is the default (logged).
 func UserSetting(user string, s config.UserSetting) bool {
 	if config.Incognito {
@@ -19,11 +20,13 @@ func UserSetting(user string, s config.UserSetting) bool {
 	if err != nil {
 		log.Warn("%s", err)
 	}
-	return v
+	b, _ := v.(bool)
+	return b
 }
 
-// UserSettingValue is the user's value of the setting, set false when it's the default.
-func UserSettingValue(user string, s config.UserSetting) (value, set bool, err error) {
+// UserSettingValue is the user's value of the setting (its default's type), set false when
+// it's the default.
+func UserSettingValue(user string, s config.UserSetting) (value any, set bool, err error) {
 	st, err := cache.Storage()
 	if err != nil {
 		return s.Default, false, err
@@ -32,22 +35,27 @@ func UserSettingValue(user string, s config.UserSetting) (value, set bool, err e
 	if err != nil || !ok {
 		return s.Default, false, err
 	}
-	if err := json.Unmarshal([]byte(text), &value); err != nil {
-		return s.Default, false, fmt.Errorf("%s of %q: %q isn't a bool", s.Key, user, text)
+	v := reflect.New(reflect.TypeOf(s.Default))
+	if err := json.Unmarshal([]byte(text), v.Interface()); err != nil {
+		return s.Default, false, fmt.Errorf("%s of %q: %q isn't a %T", s.Key, user, text, s.Default)
 	}
-	return value, true, nil
+	return v.Elem().Interface(), true, nil
 }
 
-// SetUserSetting sets the user's value of the setting; its default unsets it (it follows
-// the default then).
-func SetUserSetting(user string, s config.UserSetting, value bool) error {
+// SetUserSetting sets the user's value of the setting (its default's type); its default
+// unsets it (it follows the default then).
+func SetUserSetting(user string, s config.UserSetting, value any) error {
 	st, err := cache.Storage()
 	if err != nil {
 		return err
 	}
 	var text *string
 	if value != s.Default {
-		text = new(fmt.Sprint(value))
+		b, err := json.Marshal(value)
+		if err != nil {
+			return err
+		}
+		text = new(string(b))
 	}
 	return st.UserSettings(user).Set(s.Key, text)
 }

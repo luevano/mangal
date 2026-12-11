@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/spf13/cobra"
@@ -110,7 +111,7 @@ func listOperations(cmd *cobra.Command, svc core.Services) error {
 		state := ""
 		switch {
 		case !op.Undone.IsZero():
-			state = "  undone " + op.Undone.Format(time.DateTime)
+			state = "  undone " + client.DisplayTime(op.Undone).Format(time.DateTime)
 		case op.Finished.IsZero():
 			state = "  never finished"
 		case op.Error != "":
@@ -122,7 +123,7 @@ func listOperations(cmd *cobra.Command, svc core.Services) error {
 		if op.Origin != "" {
 			by = "  by " + op.Origin
 		}
-		cmd.Printf("%d  %s  %s  %s  %d steps%s  %s%s\n", op.ID, op.Started.Format(time.DateTime), op.Kind, op.Summary, op.Steps, by, op.Snapshot, state)
+		cmd.Printf("%d  %s  %s  %s  %d steps%s  %s%s\n", op.ID, client.DisplayTime(op.Started).Format(time.DateTime), op.Kind, op.Summary, op.Steps, by, op.Snapshot, state)
 	}
 	return nil
 }

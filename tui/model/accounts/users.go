@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/style"
@@ -172,7 +173,7 @@ func (s *state) row(r rowRef) table.Row {
 		case !u.Password:
 			last = "no password: only this machine"
 		case !u.LastLogin.IsZero():
-			last = u.LastLogin.Format(time.DateTime)
+			last = client.DisplayTime(u.LastLogin).Format(time.DateTime)
 		}
 		if u.Local && base.CurrentRemote != nil {
 			last += ", the server's machine's user"
@@ -188,7 +189,7 @@ func (s *state) row(r rowRef) table.Row {
 		return table.Row{"no users", "", notes}
 	case rowToken:
 		t := s.tokens[r.i]
-		made := t.Created.Format(time.DateOnly)
+		made := client.DisplayTime(t.Created).Format(time.DateOnly)
 		if t.Owner != "" {
 			made += ", " + t.Owner + "'s"
 		}

@@ -274,7 +274,7 @@ func pickLine(pick storage.LinkPick, flag string) string {
 	for i, c := range pick.Candidates {
 		parts[i] = fmt.Sprintf("%s (%s): --%s %s", c.ID, c.FromName(), flag, c.ID)
 	}
-	return fmt.Sprintf("pick one (found %s for AniList %s): %s; or --dismiss", pick.Found.Format("2006-01-02"), pick.AniList, strings.Join(parts, ", "))
+	return fmt.Sprintf("pick one (found %s for AniList %s): %s; or --dismiss", client.DisplayTime(pick.Found).Format("2006-01-02"), pick.AniList, strings.Join(parts, ", "))
 }
 
 // libraryBackups fills the Kitsu and MyAnimeList links of the mangas (nil: all) from

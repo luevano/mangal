@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
@@ -80,7 +81,7 @@ func FormatTime(t time.Time) string {
 	if t.IsZero() {
 		return "never"
 	}
-	return t.Local().Format("2006-01-02 15:04")
+	return client.DisplayTime(t).Format("2006-01-02 15:04")
 }
 
 // HoldLabel is a hold mark for people.

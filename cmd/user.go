@@ -282,7 +282,7 @@ var userLsCmd = &cobra.Command{
 			case !u.Password:
 				last = "no password: only mangal on this machine"
 			case !u.LastLogin.IsZero():
-				last = "last login " + u.LastLogin.Format(time.DateTime)
+				last = "last login " + client.DisplayTime(u.LastLogin).Format(time.DateTime)
 			}
 			switch {
 			case onServer && u.Local:

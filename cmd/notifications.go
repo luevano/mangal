@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/sanitize"
@@ -74,7 +75,7 @@ same the TUI (alt+l) and the web UI show. On a server connection, your user's th
 			if n.Audience != storage.AudienceYours {
 				to = " (" + n.Audience + ")"
 			}
-			cmd.Printf("%s %d  %s  %s %s%s  %s\n", unread, n.ID, n.At.Local().Format("2006-01-02 15:04"), n.Level, n.Category, to, sanitize.Text(n.Text))
+			cmd.Printf("%s %d  %s  %s %s%s  %s\n", unread, n.ID, client.DisplayTime(n.At).Format("2006-01-02 15:04"), n.Level, n.Category, to, sanitize.Text(n.Text))
 		}
 		return nil
 	},

@@ -1,11 +1,11 @@
 package core
 
 import (
-	"regexp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -243,7 +243,11 @@ func userEntry(ctx context.Context, s config.UserSetting) (ConfigEntry, error) {
 	if err != nil {
 		return ConfigEntry{}, err
 	}
-	e := ConfigEntry{Key: s.Key, Value: value, Default: s.Default, Description: s.Description, Kind: "bool",
+	kind := "bool"
+	if _, text := s.Default.(string); text {
+		kind = "string"
+	}
+	e := ConfigEntry{Key: s.Key, Value: value, Default: s.Default, Description: s.Description, Kind: kind,
 		Stored: config.StoredUser, Source: config.Source{Kind: "default"}, Applies: "now", Side: config.SideServer}
 	if set {
 		e.Source.Kind = config.StoredUser
@@ -253,20 +257,42 @@ func userEntry(ctx context.Context, s config.UserSetting) (ConfigEntry, error) {
 
 // setUserKey sets the ctx's user's value of the user setting.
 func setUserKey(ctx context.Context, s config.UserSetting, value any) (ConfigEntry, error) {
+	v, err := userValue(s, value)
+	if err != nil {
+		return ConfigEntry{}, err
+	}
+	if err := client.SetUserSetting(HistoryUser(ctx), s, v); err != nil {
+		return ConfigEntry{}, err
+	}
+	return userEntry(ctx, s)
+}
+
+// userValue is the value for the user setting, of its default's type and checked.
+func userValue(s config.UserSetting, value any) (any, error) {
+	text, isText := value.(string)
+	if _, ok := s.Default.(string); ok {
+		if !isText {
+			return nil, invalid("%s: %v isn't text", s.Key, value)
+		}
+		text = strings.TrimSpace(text)
+		if s.Check != nil {
+			if err := s.Check(text); err != nil {
+				return nil, invalid("%s: %s", s.Key, err)
+			}
+		}
+		return text, nil
+	}
 	v, ok := value.(bool)
-	if text, isText := value.(string); isText {
+	if isText {
 		var err error
 		if v, err = strconv.ParseBool(strings.TrimSpace(text)); err == nil {
 			ok = true
 		}
 	}
 	if !ok {
-		return ConfigEntry{}, invalid("%s: %v isn't true or false", s.Key, value)
+		return nil, invalid("%s: %v isn't true or false", s.Key, value)
 	}
-	if err := client.SetUserSetting(HistoryUser(ctx), s, v); err != nil {
-		return ConfigEntry{}, err
-	}
-	return userEntry(ctx, s)
+	return v, nil
 }
 
 func setKey(ctx context.Context, key string, value any) (ConfigEntry, error) {

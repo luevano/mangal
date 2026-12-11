@@ -183,7 +183,7 @@ var libraryDownloadsCmd = &cobra.Command{
 			if m.size > 0 {
 				size = ", " + stringutil.HumanSize(m.size)
 			}
-			cmd.Printf("%s  %s %s  %d chapters%s, last %s\n", m.title, m.provider, m.id, m.chapters, size, m.last.Format(time.DateOnly))
+			cmd.Printf("%s  %s %s  %d chapters%s, last %s\n", m.title, m.provider, m.id, m.chapters, size, client.DisplayTime(m.last).Format(time.DateOnly))
 		}
 		return nil
 	},

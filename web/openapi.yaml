@@ -9,6 +9,7 @@ info:
     permission it needs (a user's, or an API token's), a plan of the plan/apply ones
     (x-mangal-plan) too; public ones (the login) need none. A request is a user's (the session cookie of POST /v1/auth/login, or basic
     auth with the user's name and password) or an API token's (Authorization: Bearer).
+    Every date-time the API answers is UTC (Z); GET /v1/auth/me says the zone to show them in.
 servers:
   - url: /api
 paths:
@@ -3866,6 +3867,9 @@ components:
         hide_unavailable:
           type: boolean
           description: serve.hide_unavailable, the web UI hides the actions the scopes don't allow
+        timezone:
+          type: string
+          description: the IANA time zone to show times in (the user's display.user_timezone, else display.timezone), none for the viewer's own device zone; the API's times are always UTC
     Provider:
       type: object
       required:

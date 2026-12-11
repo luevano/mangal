@@ -2775,6 +2775,8 @@ export interface components {
             admin: boolean;
             /** @description serve.hide_unavailable, the web UI hides the actions the scopes don't allow */
             hide_unavailable: boolean;
+            /** @description the IANA time zone to show times in (the user's display.user_timezone, else display.timezone), none for the viewer's own device zone; the API's times are always UTC */
+            timezone?: string;
         };
         Provider: {
             name: string;

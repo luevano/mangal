@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -270,7 +271,7 @@ var watchLsCmd = &cobra.Command{
 func printWatches(out io.Writer, watches []watch.Watch) {
 	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "ID\tPROVIDER\tTITLE\tLAST\tCHECKED\tNEXT\tERRORS")
-	now := time.Now()
+	now := client.DisplayTime(time.Now())
 	for _, w := range watches {
 		next := watch.NextLabel(w, now, config.Watch.Backoff.Get())
 		if w.NeedsRelink {

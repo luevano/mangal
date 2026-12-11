@@ -13,9 +13,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
@@ -246,6 +248,12 @@ func Connect(ctx context.Context, t Target) (*Client, error) {
 	if err := c.ReadConfig(ctx); err != nil {
 		return nil, err
 	}
+	// times show in the login's zone; this machine's when the server can't say
+	me, err := c.Me(ctx)
+	if err != nil {
+		log.Warn("%s: display time zone: %s", c.Name(), err)
+	}
+	client.UseDisplayZone(deref(me.Timezone))
 	return c, nil
 }
 

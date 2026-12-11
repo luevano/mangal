@@ -136,7 +136,7 @@ func writeStream[E any](ctx context.Context, r *http.Request, w http.ResponseWri
 			if !ok {
 				continue
 			}
-			b, err := json.Marshal(e)
+			b, err := json.Marshal(inUTC(e))
 			if err != nil {
 				return
 			}

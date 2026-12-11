@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import type { LiveEvent } from '@/api/schemas'
+import { localeTime } from '@/composables/format'
 
 const props = defineProps<{ events: LiveEvent[]; height?: string }>()
 const box = ref<HTMLElement>()
@@ -18,7 +19,7 @@ watch(
 )
 
 function time(s: string) {
-  return new Date(s).toLocaleTimeString()
+  return localeTime(new Date(s), { timeStyle: 'medium' })
 }
 </script>
 

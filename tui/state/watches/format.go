@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/library"
@@ -40,7 +41,7 @@ func ago(t, now time.Time) string {
 
 // nextCheck is when the watch is checked next (watch.NextLabel).
 func nextCheck(w watch.Watch, backoff int, now time.Time) string {
-	return watch.NextLabel(w, now, backoff)
+	return watch.NextLabel(w, client.DisplayTime(now), backoff)
 }
 
 // result is what a check found: new N, nothing, error.

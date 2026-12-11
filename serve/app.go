@@ -97,7 +97,7 @@ func (a *API) NewApp(opts AppOptions) (*echo.Echo, error) {
 	e.Pre(a.logRequests(), echo.WrapMiddleware(web.Guard(opts.Guard)))
 	e.Use(a.authenticate, a.hidePaths, jsonBodies, web.ImageHeaders)
 
-	strict := apiv1.NewStrictHandler(a, []apiv1.StrictMiddlewareFunc{a.checkScope})
+	strict := apiv1.NewStrictHandler(a, []apiv1.StrictMiddlewareFunc{inUTCMiddleware, a.checkScope})
 	apiRoute := func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			c.Set("apiRoute", true)

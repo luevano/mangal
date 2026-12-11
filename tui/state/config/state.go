@@ -14,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/luevano/mangal/v5/client"
 	mconfig "github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
@@ -239,8 +240,8 @@ func (s *state) serverRefusal(i item) string {
 	case i.secret():
 		return "a secret isn't set over HTTP: mangal config set on the server"
 	case i.e.Stored == mconfig.StoredUser:
-		if !s.remote.Has(core.ScopeProgress) {
-			return "your setting: changing it needs the progress permission on " + s.remote.Name()
+		if us, _ := mconfig.UserSettingOf(i.e.Key); !s.remote.Has(us.Perm) {
+			return "your setting: changing it needs the " + us.Perm + " permission on " + s.remote.Name()
 		}
 	case !s.remote.CanConfig():
 		return "this is " + s.remote.Name() + "'s setting: changing it needs the admin permission there"
@@ -768,7 +769,7 @@ func (s *state) viewHistory() string {
 	for n := first; n < min(len(h.changes), first+height); n++ {
 		c := h.changes[n]
 		cursor := "  "
-		line := fmt.Sprintf("%s  %s: %s → %s  (%s)", c.At.Format("2006-01-02 15:04"), c.Key, value(c.Old), value(c.New), c.Who)
+		line := fmt.Sprintf("%s  %s: %s → %s  (%s)", client.DisplayTime(c.At).Format("2006-01-02 15:04"), c.Key, value(c.Old), value(c.New), c.Who)
 		if n == h.cursor {
 			cursor = style.Bold.Accent.Render(icon.Item.Raw()) + " "
 			line = style.Bold.Base.Render(line)

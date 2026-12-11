@@ -1,4 +1,13 @@
 // formatting helpers for the views
+import { ref } from 'vue'
+
+// the IANA zone times are shown in (GET /v1/auth/me's timezone), '' for this device's
+export const timeZone = ref('')
+
+// a time in timeZone, in the browser's locale (the API's are UTC)
+export function localeTime(d: Date, opts: Intl.DateTimeFormatOptions = {}): string {
+  return d.toLocaleString(undefined, timeZone.value ? { ...opts, timeZone: timeZone.value } : opts)
+}
 
 export function num(n?: number | null): string {
   if (n === undefined || n === null) return ''
@@ -22,7 +31,7 @@ export function date(s?: string): string {
   if (!s) return ''
   const d = new Date(s)
   if (isNaN(d.getTime()) || d.getFullYear() < 2000) return ''
-  return d.toLocaleString()
+  return localeTime(d)
 }
 
 export function ago(s?: string): string {

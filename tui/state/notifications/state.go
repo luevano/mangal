@@ -11,6 +11,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	_list "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
@@ -48,7 +49,7 @@ func (i *item) Description() string {
 	if from != storage.AudienceYours {
 		from = "server, for " + from
 	}
-	return fmt.Sprintf("%s · %s · %s · %s · %s", i.n.At.Format(when), i.n.Level, i.n.Category, from, read)
+	return fmt.Sprintf("%s · %s · %s · %s · %s", client.DisplayTime(i.n.At).Format(when), i.n.Level, i.n.Category, from, read)
 }
 
 type state struct {
@@ -163,7 +164,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		pick := core.NotificationsPick{IDs: []int64{i.n.ID}}
 		switch {
 		case key.Matches(msg, s.keys.open):
-			return base.Viewport(i.n.At.Format(when)+" "+i.n.Level, sanitize.Text(i.n.Text), color.Viewport)
+			return base.Viewport(client.DisplayTime(i.n.At).Format(when)+" "+i.n.Level, sanitize.Text(i.n.Text), color.Viewport)
 		case key.Matches(msg, s.keys.read), key.Matches(msg, s.keys.unread):
 			read := key.Matches(msg, s.keys.read)
 			return s.change(ctx, func(ctx context.Context, n core.Notifications) error {

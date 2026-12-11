@@ -236,3 +236,8 @@ type configServe struct {
 	// HideUnavailable hides the web UI's actions the user may not do.
 	HideUnavailable *entry[bool, bool]
 }
+
+type configDisplay struct {
+	// Timezone is the IANA zone times are shown in, empty for each viewer's device zone.
+	Timezone *entry[string, string]
+}

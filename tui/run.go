@@ -84,6 +84,7 @@ func runOn(ctx context.Context, t remote.Target, notices []string) error {
 		log.Warn("tui: close the providers: %s", err)
 	}
 	base.CurrentRemote, base.CurrentActivity = nil, nil
+	client.ResetDisplayZone()
 	base.Core, watches.Connect = core.Default, localWatches
 	setScreens()
 	base.LocalHeader = len(config.Connections.Get()) > 0 || localServe()

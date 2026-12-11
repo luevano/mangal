@@ -425,10 +425,10 @@ func TestUserSetting(t *testing.T) {
 		t.Error("no user setting line")
 	}
 	press(s, "enter")
-	if v, set, err := client.UserSettingValue(user, mconfig.UserReadKitsu); v || !set || err != nil || s.err != "" {
-		t.Errorf("toggled: %t %t %v %s", v, set, err, s.err)
+	if v, set, err := client.UserSettingValue(user, mconfig.UserReadKitsu); v != false || !set || err != nil || s.err != "" {
+		t.Errorf("toggled: %v %t %v %s", v, set, err, s.err)
 	}
-	if v, _, _ := client.UserSettingValue("someone else", mconfig.UserReadKitsu); !v {
+	if v, _, _ := client.UserSettingValue("someone else", mconfig.UserReadKitsu); v != true {
 		t.Error("another user's changed")
 	}
 }

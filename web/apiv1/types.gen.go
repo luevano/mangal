@@ -1594,6 +1594,9 @@ type Me struct {
 	// Owner the user an API token belongs to, none for the server's (it has no tracker accounts)
 	Owner  *string  `json:"owner,omitempty"`
 	Scopes []string `json:"scopes"`
+
+	// Timezone the IANA time zone to show times in (the user's display.user_timezone, else display.timezone), none for the viewer's own device zone; the API's times are always UTC
+	Timezone *string `json:"timezone,omitempty"`
 }
 
 // MeKind a user, an API token, the server's own CLI and TUI (local), or serve.auth none

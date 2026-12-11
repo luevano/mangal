@@ -30,7 +30,7 @@ const (
 )
 
 var (
-	dbPrefixes = []string{"download.", "watch.", "jobs.", "notification.", "providers.filter.", "providers.headless."}
+	dbPrefixes = []string{"download.", "watch.", "jobs.", "notification.", "providers.filter.", "providers.headless.", "display."}
 	dbKeys     = []string{
 		"metadata.anilist.tag_rank_min", "metadata.kitsu.enabled", "metadata.myanimelist.enabled", "metadata.mangaupdates.enabled",
 		"cache.ttl", "cache.mirror_ttl", "data.backups", "providers.parallelism", "providers.mirrors", "providers.disabled", "providers.refresh_cooldown",

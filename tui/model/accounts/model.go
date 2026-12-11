@@ -325,7 +325,7 @@ func (s *state) View() string {
 func accountRow(e core.Account) table.Row {
 	expires := ""
 	if !e.Expires.IsZero() {
-		expires = e.Expires.Format(time.DateOnly)
+		expires = client.DisplayTime(e.Expires).Format(time.DateOnly)
 	}
 	notes := strings.Join(e.Details, ", ")
 	if e.Error != "" {

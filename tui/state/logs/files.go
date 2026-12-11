@@ -15,6 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/dustin/go-humanize"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
@@ -59,7 +60,7 @@ func (i *item) Description() string {
 	if f.Closed {
 		state = "closed"
 	}
-	return fmt.Sprintf("%s · last written %s · %s", humanize.Bytes(uint64(f.Size)), f.ModTime.Format("2006-01-02 15:04"), state)
+	return fmt.Sprintf("%s · last written %s · %s", humanize.Bytes(uint64(f.Size)), client.DisplayTime(f.ModTime).Format("2006-01-02 15:04"), state)
 }
 
 // KeyView opens the selected file.

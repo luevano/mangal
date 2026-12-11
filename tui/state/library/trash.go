@@ -10,6 +10,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	_list "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -132,7 +133,7 @@ func EmptyTrashQuestion(question string, msg TrashCheckedMsg) string {
 	var b strings.Builder
 	b.WriteString("These operations can't be undone after it:\n")
 	for _, op := range trash.Blocked {
-		fmt.Fprintf(&b, "  %d  %s  %s  %s\n", op.ID, op.Started.Format(time.DateTime), op.Kind, op.Summary)
+		fmt.Fprintf(&b, "  %d  %s  %s  %s\n", op.ID, client.DisplayTime(op.Started).Format(time.DateTime), op.Kind, op.Summary)
 	}
 	return b.String() + "\n" + question
 }

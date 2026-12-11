@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { ApiError, errorMessage } from '@/api/errors'
 import type { Me, Status } from '@/api/schemas'
 import opScopes from '@/api/scopes.json'
+import { timeZone } from '@/composables/format'
 
 export type Scope = 'read' | 'progress' | 'browse' | 'download' | 'manage' | 'tokens' | 'admin'
 // an API v1 operation, "METHOD /v1/path" as the spec has it (api/scopes.json)
@@ -17,6 +18,8 @@ export const useStatus = defineStore('status', () => {
   const loading = ref(false)
   // who the browser is, undefined until known (or when nobody is logged in)
   const me = ref<Me>()
+  // every time shows in the user's zone
+  watch(me, (m) => (timeZone.value = m?.timezone ?? ''))
   const checked = ref(false)
   // the login dialog: open, why, and who waits for it
   const loginAsked = ref(false)

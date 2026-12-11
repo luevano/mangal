@@ -17,7 +17,7 @@ import (
 var _ list.DefaultItem = item{}
 
 // sections in the order shown, the others after them by name.
-var sections = []string{"download", "read", "providers", "metadata", "notification", "watch", "health", "jobs", "serve", "connection", "connections", "remote", "script", "web", "tui", "cache", "data", "log", "auth", "icons", "theme", "cli"}
+var sections = []string{"download", "read", "providers", "metadata", "notification", "watch", "health", "jobs", "serve", "connection", "connections", "remote", "script", "web", "tui", "display", "cache", "data", "log", "auth", "icons", "theme", "cli"}
 
 // summaries say what each section holds, on the section list.
 var summaries = map[string]string{
@@ -36,6 +36,7 @@ var summaries = map[string]string{
 	"script":       "mangal.api without a server: its permissions",
 	"web":          "where mangal web listens",
 	"tui":          "how the TUI looks and behaves",
+	"display":      "the time zone times are shown in: the server's, yours",
 	"cache":        "how long searches, lists and mirrors are kept",
 	"data":         "where the data database is",
 	"log":          "how long log files are kept",

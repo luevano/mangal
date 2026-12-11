@@ -23,6 +23,8 @@ import (
 	"github.com/luevano/mangal/v5/util/netguard"
 	// before the defaults below read the xdg dirs: tests never touch the user's files
 	_ "github.com/luevano/mangal/v5/util/testenv"
+	// display.timezone's zones on a machine without them (a slim container)
+	_ "time/tzdata"
 )
 
 var (
@@ -640,6 +642,31 @@ var Serve = configServe{
 	TLSKey: stringEntry("serve.tls_key", "", "Private key file (PEM) of serve.tls_cert."),
 	HideUnavailable: boolEntry("serve.hide_unavailable", true,
 		"The web UI hides the actions the logged-in user or API token has no permission for (and the pages that are only such actions). false shows every action and the server refuses the ones not allowed."),
+}
+
+var Display = configDisplay{
+	Timezone: reg(entry[string, string]{
+		Key:         "display.timezone",
+		Description: "Time zone every time is shown in (the web UI, the TUI and CLI): an IANA name like America/Mexico_City or UTC. Empty shows each viewer's own device zone. A user can pick their own with display.user_timezone.",
+		Unmarshal:   func(raw string) (string, error) { return strings.TrimSpace(raw), nil },
+		Marshal:     func(s string) (string, error) { return s, nil },
+		Validate:    ValidateTimezone,
+	}),
+}
+
+// ValidateTimezone checks an IANA zone name, empty is fine (the viewer's own zone). Local
+// isn't one: it's the server machine's zone, unknown to a browser.
+func ValidateTimezone(s string) error {
+	if s == "" {
+		return nil
+	}
+	if s == "Local" {
+		return fmt.Errorf("%q isn't an IANA time zone (empty for the device's own)", s)
+	}
+	if _, err := time.LoadLocation(s); err != nil {
+		return fmt.Errorf("%q isn't an IANA time zone like America/Mexico_City or UTC", s)
+	}
+	return nil
 }
 
 var Health = configHealth{

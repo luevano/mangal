@@ -98,11 +98,19 @@ function text(e: ConfigEntry): string {
 // only an admin changes the settings, everyone else sees them read only; a user setting is
 // each user's own, changed by them
 const canSet = computed(() => st.allows('PUT /v1/config/{key}'))
-// every user setting needs progress (config.UserSettings' Perm), a read-only token hasn't it
-const canSetMine = computed(() => st.allows('PUT /v1/me/settings/{key}') && st.scopes.includes('progress'))
-function editable(e: ConfigEntry): boolean {
-  return !e.secret && (e.stored === 'user' ? canSetMine.value : canSet.value)
+// a user setting needs its permission (config.UserSettings' Perm): read.history.* progress,
+// which a read-only token hasn't, the others read
+function canSetMine(e: ConfigEntry): boolean {
+  return st.allows('PUT /v1/me/settings/{key}') && st.scopes.includes(e.key.startsWith('read.history.') ? 'progress' : 'read')
 }
+function editable(e: ConfigEntry): boolean {
+  return !e.secret && (e.stored === 'user' ? canSetMine(e) : canSet.value)
+}
+
+// the time zone settings pick from the browser's zones; the user's own may be "device"
+const zoneKeys = ['display.timezone', 'display.user_timezone']
+// (the vitest config's lib lacks supportedValuesOf)
+const zones: string[] = (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
 
 // an enum's value as listed (the file may have it in another case)
 function enumValue(e: ConfigEntry): string {
@@ -163,7 +171,7 @@ async function save(e: ConfigEntry, value: unknown) {
       `${e.key} saved: it applies when the providers load again (a restart of the server)`
     )
   else toasts.push('success', `${e.key} saved`)
-  await Promise.all([load(), history.load(), st.refresh()])
+  await Promise.all([load(), history.load(), st.refresh(), zoneKeys.includes(e.key) && st.loadMe()])
   // the folders follow a new name template: what it renames (the Library's Rename too)
   if (e.key.startsWith('download.manga.name_template') && st.allows('POST /v1/library/rename')) renameAll()
 }
@@ -276,10 +284,16 @@ async function undo(c: ConfigChange) {
                 <input
                   class="form-control form-control-sm mono"
                   :value="text(e)"
+                  :list="zoneKeys.includes(e.key) ? `zones-${e.key}` : undefined"
+                  :placeholder="zoneKeys.includes(e.key) ? (e.stored === 'user' ? 'search; empty: the server\'s' : 'search; empty: each device\'s own') : undefined"
                   :data-test="`edit-${e.key}`"
                   @input="drafts[e.key] = ($event.target as HTMLInputElement).value"
                   @keyup.enter="saveDraft(e)"
                 />
+                <datalist v-if="zoneKeys.includes(e.key)" :id="`zones-${e.key}`">
+                  <option v-if="e.stored === 'user'" value="device">your device's own zone</option>
+                  <option v-for="z in zones" :key="z" :value="z" />
+                </datalist>
                 <button
                   v-if="e.key in drafts"
                   class="btn btn-outline-primary"

@@ -14,6 +14,7 @@ import (
 	"github.com/alexedwards/argon2id"
 	"github.com/alexedwards/scs/v2"
 	"github.com/luevano/libmangal/netutil"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
@@ -217,6 +218,9 @@ func meOf(id identity) apiv1.Me {
 	}
 	if id.Device != "" {
 		me.Device = &id.Device
+	}
+	if zone := client.DisplayTimezone(id.user()); zone != "" {
+		me.Timezone = &zone
 	}
 	return me
 }

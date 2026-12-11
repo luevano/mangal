@@ -165,7 +165,7 @@ func (r healthJobResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Location", fmt.Sprintf("/api/v1/health/jobs/%d", r.job.ID))
 	w.WriteHeader(http.StatusAccepted)
-	return json.NewEncoder(w).Encode(r.job)
+	return json.NewEncoder(w).Encode(inUTC(r.job))
 }
 
 // GetHealth implements apiv1.StrictServerInterface: the offline report (with the L11
@@ -269,7 +269,7 @@ func (a *API) GetHealthJob(_ context.Context, request apiv1.GetHealthJobRequestO
 func (r healthJobResponse) VisitGetHealthJobResponse(w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
-	return json.NewEncoder(w).Encode(r.job)
+	return json.NewEncoder(w).Encode(inUTC(r.job))
 }
 
 // finding is the finding with the key there now: an offline run of its check, else the

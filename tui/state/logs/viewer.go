@@ -14,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/theme/style"
@@ -772,7 +773,7 @@ func (v *viewer) setEntries(entries []log.Entry, replace bool) {
 	}
 	if len(v.entries) > 0 {
 		first, last := v.entries[0].Time, v.entries[len(v.entries)-1].Time
-		dated := first.Format(time.DateOnly) != last.Format(time.DateOnly)
+		dated := client.DisplayTime(first).Format(time.DateOnly) != client.DisplayTime(last).Format(time.DateOnly)
 		// the stamps' width changes
 		whole = whole || dated != v.dated
 		v.dated = dated
@@ -964,9 +965,9 @@ func (v *viewer) header(i int) string {
 
 func (v *viewer) stamp(e log.Entry) string {
 	if v.dated {
-		return e.Time.Format("01-02 15:04:05")
+		return client.DisplayTime(e.Time).Format("01-02 15:04:05")
 	}
-	return e.Time.Format(time.TimeOnly)
+	return client.DisplayTime(e.Time).Format(time.TimeOnly)
 }
 
 func levelName(l log.Level) string {
