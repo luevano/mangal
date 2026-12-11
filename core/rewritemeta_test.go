@@ -2,23 +2,30 @@ package core
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/storage"
 )
 
 // the series fields from the primary link's metadata, the rest of the file as it was; a
-// zip without a ComicInfo.xml and a PDF only noted; series.json and the cover replaced;
-// undo puts back the originals
+// zip without a ComicInfo.xml and a PDF only noted; series.json replaced, a missing cover
+// fetched as a download would (an existing one stays); a kept field stays; undo puts back
+// the originals
 func TestRewriteMetadata(t *testing.T) {
 	c, root := testCore(t)
 	ctx := context.Background()
+	cover0 := config.Download.Manga.Cover.Get()
+	_ = config.Download.Manga.Cover.Set(true)
+	t.Cleanup(func() { _ = config.Download.Manga.Cover.Set(cover0) })
 	env := c.env
 	env.Metadata = func(_ context.Context, ids []metadata.ID) (metadata.Metadata, error) {
 		if len(ids) == 1 && ids[0].Raw == "30002" {
@@ -28,7 +35,14 @@ func TestRewriteMetadata(t *testing.T) {
 		}
 		return nil, nil
 	}
-	env.Cover = func(context.Context, string) ([]byte, error) { return []byte("new cover"), nil }
+	covers := 0
+	env.Cover = func(_ context.Context, url string) ([]byte, error) {
+		covers++
+		if url != "https://img/b.jpg" {
+			t.Errorf("cover url %q", url)
+		}
+		return []byte("new cover"), nil
+	}
 	c, _ = New(ctx, env)
 	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1, 2)
 	dir := filepath.Join(root, "Berserk")
@@ -45,10 +59,8 @@ func TestRewriteMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	cover, series := filepath.Join(dir, metadata.FilenameCoverJPG), filepath.Join(dir, metadata.FilenameSeriesJSON)
-	for _, f := range []string{cover, series} {
-		if err := os.WriteFile(f, []byte("old"), 0o644); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(series, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 
 	// no link yet
@@ -68,7 +80,7 @@ func TestRewriteMetadata(t *testing.T) {
 		`1 Berserk: from AniList 30002 "Berserk"`,
 		`  Series: "Dark Gathering" -> "Berserk" (1 files)`,
 		`  Writer: none -> "Miura" (1 files)`,
-		`  Publisher: "Shueisha" -> none (1 files)`,
+		`  Publisher: "Shueisha" removed, the metadata has none (1 files)`,
 		`  rewrite the ComicInfo.xml of 1 chapters (0 unchanged)`,
 		`  write series.json, cover.jpg`,
 		`  skipped [0002.0] Chapter 2.cbz (CBZ): no ComicInfo.xml`,
@@ -78,6 +90,23 @@ func TestRewriteMetadata(t *testing.T) {
 			t.Errorf("plan lacks %q:\n%s", want, lines)
 		}
 	}
+	if d := p.Detail.(RewriteMetadataDetail); !slices.Equal(d.Removable, []string{"Publisher"}) {
+		t.Errorf("removable %q", d.Removable)
+	}
+	if _, err := c.Changes.Plan(ctx, RewriteMetadataReq{Mangas: req.Mangas, Keep: []string{"Publishr"}}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("unknown kept field: %v", err)
+	}
+	kept, err := c.Changes.Plan(ctx, RewriteMetadataReq{Mangas: req.Mangas, Keep: []string{"publisher"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Join(kept.Lines, "\n"); strings.Contains(lines, "Publisher: ") || !strings.Contains(lines, "  kept as the files have them: Publisher") {
+		t.Errorf("kept plan:\n%s", lines)
+	}
+	if d := kept.Detail.(RewriteMetadataDetail); !slices.Equal(d.Removable, []string{"Publisher"}) {
+		t.Errorf("kept removable %q", d.Removable)
+	}
+	p = kept
 	res, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{})
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +121,7 @@ func TestRewriteMetadata(t *testing.T) {
 			t.Errorf("ComicInfo.xml lacks %s:\n%s", want, ci)
 		}
 	}
-	if strings.Contains(ci, "Shueisha") || files["0001.jpg"] != "page one" {
+	if !strings.Contains(ci, "<Publisher>Shueisha</Publisher>") || files["0001.jpg"] != "page one" {
 		t.Errorf("ComicInfo.xml:\n%s", ci)
 	}
 	if data, _ := os.ReadFile(cover); string(data) != "new cover" {
@@ -104,17 +133,19 @@ func TestRewriteMetadata(t *testing.T) {
 	if dls, _ := c.env.Storage.Library().Downloads(m.ID); dls[0].Hash == "" {
 		t.Errorf("no hash %+v", dls[0])
 	}
-	if p, err := c.Changes.Plan(ctx, req); err != nil || !p.Nothing {
-		t.Errorf("again: %q %v", p.Lines, err)
+	covers = 0
+	if p, err := c.Changes.Plan(ctx, RewriteMetadataReq{Mangas: req.Mangas, Keep: []string{"Publisher"}}); err != nil || !p.Nothing || covers != 0 {
+		t.Errorf("again: %q %v, %d covers fetched", p.Lines, err, covers)
 	}
 
 	undoLast(t, c)
 	if _, files := readZip(t, ch1); files["ComicInfo.xml"] != old {
 		t.Errorf("not undone:\n%s", files["ComicInfo.xml"])
 	}
-	for _, f := range []string{cover, series} {
-		if data, _ := os.ReadFile(f); string(data) != "old" {
-			t.Errorf("%s not undone: %q", f, data)
-		}
+	if data, _ := os.ReadFile(series); string(data) != "old" {
+		t.Errorf("series.json not undone: %q", data)
+	}
+	if _, err := os.Stat(cover); !os.IsNotExist(err) {
+		t.Errorf("the new cover stays: %v", err)
 	}
 }

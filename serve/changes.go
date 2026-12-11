@@ -229,7 +229,7 @@ func (a *API) MarkLibraryMangas(ctx context.Context, request apiv1.MarkLibraryMa
 // RewriteLibraryMetadata implements apiv1.StrictServerInterface.
 func (a *API) RewriteLibraryMetadata(ctx context.Context, request apiv1.RewriteLibraryMetadataRequestObject) (apiv1.RewriteLibraryMetadataResponseObject, error) {
 	b := deref(request.Body)
-	resp, err := changeResponse(a.change(ctx, core.RewriteMetadataReq{Mangas: b.Mangas}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	resp, err := changeResponse(a.change(ctx, core.RewriteMetadataReq{Mangas: b.Mangas, Keep: deref(b.Keep)}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
 	if err != nil {
 		return nil, err
 	}

@@ -3411,6 +3411,8 @@ export interface components {
         };
         RewriteMetadataRequest: components["schemas"]["ApplyFields"] & {
             mangas: number[];
+            /** @description the ComicInfo.xml series fields the new metadata lacks that stay as the files have them (dropped otherwise; the plan's detail lists them as Removable) */
+            keep?: string[];
         };
         RenameRequest: components["schemas"]["ApplyFields"] & {
             refresh?: boolean;

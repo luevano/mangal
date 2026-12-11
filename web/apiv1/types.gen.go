@@ -2142,8 +2142,11 @@ type RewriteMetadataRequest struct {
 	Expect *string `json:"expect,omitempty"`
 
 	// Force apply a forceable plan with blocked reasons
-	Force  *bool   `json:"force,omitempty"`
-	Mangas []int64 `json:"mangas"`
+	Force *bool `json:"force,omitempty"`
+
+	// Keep the ComicInfo.xml series fields the new metadata lacks that stay as the files have them (dropped otherwise; the plan's detail lists them as Removable)
+	Keep   *[]string `json:"keep,omitempty"`
+	Mangas []int64   `json:"mangas"`
 }
 
 // RunChapter defines model for RunChapter.

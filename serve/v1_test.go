@@ -686,4 +686,7 @@ func TestRewriteMetadataEndpoint(t *testing.T) {
 	if code := s.call(t, "POST", "/api/v1/library/rewrite-metadata", `{"mangas":[99]}`, nil); code != http.StatusNotFound {
 		t.Errorf("no manga %d", code)
 	}
+	if code := s.call(t, "POST", "/api/v1/library/rewrite-metadata", `{"mangas":[1],"keep":["Nope"]}`, nil); code != http.StatusBadRequest {
+		t.Errorf("unknown kept field %d", code)
+	}
 }

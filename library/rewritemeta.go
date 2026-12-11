@@ -15,12 +15,12 @@ import (
 	"github.com/spf13/afero"
 )
 
-// seriesFields are the ComicInfo.xml elements libmangal's ToComicInfoXML fills from the
+// SeriesFields are the ComicInfo.xml elements libmangal's ToComicInfoXML fills from the
 // series' metadata (the rest come from the chapter, or both, like Translator and Notes).
-var seriesFields = []string{"Series", "Count", "Summary", "Writer", "Penciller", "Letterer", "Publisher", "Genre", "Tags",
+var SeriesFields = []string{"Series", "Count", "Summary", "Writer", "Penciller", "Letterer", "Publisher", "Genre", "Tags",
 	"Format", "Manga", "Characters", "AgeRating", "CommunityRating"}
 
-// seriesComicInfo are the texts of the seriesFields a download with the metadata writes
+// seriesComicInfo are the texts of the SeriesFields a download with the metadata writes
 // ("" for none), libmangal's own mapping.
 func seriesComicInfo(meta metadata.Metadata) (map[string]string, error) {
 	ci := metadata.ToComicInfoXML(meta, metadata.Chapter{})
@@ -33,7 +33,7 @@ func seriesComicInfo(meta metadata.Metadata) (map[string]string, error) {
 		return nil, err
 	}
 	out := map[string]string{}
-	for _, name := range seriesFields {
+	for _, name := range SeriesFields {
 		out[name] = texts[name]
 	}
 	return out, nil
@@ -46,11 +46,16 @@ type MetadataRewriter struct {
 	Files
 	// Metadata is the metadata of an id.
 	Metadata func(context.Context, []metadata.ID) (metadata.Metadata, error)
-	// Cover gets the image at a url (the metadata's cover), nil leaves covers alone.
-	Cover func(ctx context.Context, url string) ([]byte, error)
+	// Cover gets the cover a download of the manga writes (libmangal's MangaCover: its
+	// provider's, else the metadata's), nil leaves covers alone.
+	Cover func(ctx context.Context, m storage.Manga, meta metadata.Metadata) ([]byte, error)
 	// SeriesJSON and CoverJPG write them in a folder without one (the download options),
-	// SkipOngoing not a series.json of a manga still releasing.
+	// SkipOngoing not a series.json of a manga still releasing. An existing cover.jpg is
+	// left alone, as a download does.
 	SeriesJSON, SkipOngoing, CoverJPG bool
+	// Keep are the SeriesFields the metadata lacks that stay as the files have them
+	// (dropped otherwise).
+	Keep []string
 }
 
 // ComicInfoChange is a ComicInfo.xml field a metadata rewrite changes: the texts the files have (each
@@ -81,13 +86,26 @@ type MetadataRewrite struct {
 	// the fields already.
 	Chapters  []storage.Download
 	Unchanged int
-	Skipped   []SkippedFile
+	// Kept are the SeriesFields some file has, the metadata lacks and Keep keeps.
+	Kept    []string
+	Skipped []SkippedFile
 	// SeriesJSON, Cover and Marker are true when they're written.
 	SeriesJSON, Cover, Marker bool
 	// Warnings are what couldn't be checked (the cover not downloaded).
 	Warnings []string
 
 	seriesJSON, cover []byte
+}
+
+// Removable are the SeriesFields the files have and the metadata lacks: removed, or kept.
+func (rw MetadataRewrite) Removable() []string {
+	var out []string
+	for _, name := range SeriesFields {
+		if slices.Contains(rw.Kept, name) || slices.ContainsFunc(rw.Fields, func(f ComicInfoChange) bool { return f.Name == name && f.New == "" }) {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // Nothing is true when the rewrite changes nothing.
@@ -169,9 +187,15 @@ func (r MetadataRewriter) planChapters(rw *MetadataRewrite, meta metadata.Metada
 			continue
 		}
 		changed := false
-		for _, name := range seriesFields {
+		for _, name := range SeriesFields {
 			old, now := strings.TrimSpace(texts[name]), series[name]
 			if old == now {
+				continue
+			}
+			if now == "" && slices.Contains(r.Keep, name) {
+				if !slices.Contains(rw.Kept, name) {
+					rw.Kept = append(rw.Kept, name)
+				}
 				continue
 			}
 			changed = true
@@ -191,7 +215,7 @@ func (r MetadataRewriter) planChapters(rw *MetadataRewrite, meta metadata.Metada
 			rw.Unchanged++
 		}
 	}
-	for _, name := range seriesFields {
+	for _, name := range SeriesFields {
 		if fc := changes[name]; fc != nil {
 			rw.Fields = append(rw.Fields, *fc)
 		}
@@ -219,23 +243,20 @@ func (r MetadataRewriter) planSeriesJSON(rw *MetadataRewrite, meta metadata.Meta
 	return nil
 }
 
+// planCover writes a missing cover.jpg as a download would, an existing one stays.
 func (r MetadataRewriter) planCover(ctx context.Context, rw *MetadataRewrite, meta metadata.Metadata) error {
-	url := meta.Cover()
-	if r.Cover == nil || url == "" {
+	if r.Cover == nil || !r.CoverJPG {
 		return nil
 	}
-	old, err := readIfExists(r.FS, filepath.Join(rw.Manga.Path(), metadata.FilenameCoverJPG))
-	if err != nil || old == nil && !r.CoverJPG {
+	if exists, err := afero.Exists(r.FS, filepath.Join(rw.Manga.Path(), metadata.FilenameCoverJPG)); err != nil || exists {
 		return err
 	}
-	data, err := r.Cover(ctx, url)
+	data, err := r.Cover(ctx, rw.Manga, meta)
 	if err != nil {
-		rw.Warnings = append(rw.Warnings, fmt.Sprintf("%s left as it is: %s", metadata.FilenameCoverJPG, err))
+		rw.Warnings = append(rw.Warnings, fmt.Sprintf("%s not written: %s", metadata.FilenameCoverJPG, err))
 		return nil
 	}
-	if !bytes.Equal(old, data) {
-		rw.Cover, rw.cover = true, data
-	}
+	rw.Cover, rw.cover = true, data
 	return nil
 }
 
@@ -255,7 +276,14 @@ func (rw MetadataRewrite) Lines() []string {
 		for _, o := range f.Old {
 			old = append(old, short(o))
 		}
+		if f.New == "" {
+			lines = append(lines, fmt.Sprintf("  %s: %s removed, the metadata has none (%d files)", f.Name, strings.Join(old, " / "), f.Files))
+			continue
+		}
 		lines = append(lines, fmt.Sprintf("  %s: %s -> %s (%d files)", f.Name, strings.Join(old, " / "), short(f.New), f.Files))
+	}
+	if len(rw.Kept) != 0 {
+		lines = append(lines, "  kept as the files have them: "+strings.Join(rw.Kept, ", "))
 	}
 	if len(rw.Chapters) != 0 {
 		lines = append(lines, fmt.Sprintf("  rewrite the %s of %d chapters (%d unchanged)", metadata.FilenameComicInfoXML, len(rw.Chapters), rw.Unchanged))

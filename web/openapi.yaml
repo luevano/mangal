@@ -5038,6 +5038,11 @@ components:
               items:
                 type: integer
                 format: int64
+            keep:
+              description: the ComicInfo.xml series fields the new metadata lacks that stay as the files have them (dropped otherwise; the plan's detail lists them as Removable)
+              type: array
+              items:
+                type: string
     RenameRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'
