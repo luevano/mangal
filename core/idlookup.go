@@ -117,7 +117,7 @@ func (c *Core) cantLookUp(ctx context.Context, provider string) string {
 		return err.Error()
 	}
 	defer release()
-	if _, _, err := cl.ChapterMangaIDContext(ctx, ""); errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) {
+	if _, _, err := cl.MangaIDByChapterURLContext(ctx, ""); errors.Is(err, libmangal.ErrMangaIDByChapterURLUnsupported) {
 		return "the provider has no way to find a manga from one of its chapters' URLs"
 	}
 	return ""
@@ -136,7 +136,7 @@ func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound
 	}
 	defer release()
 	ctx, requests := loader.CountRequests(ctx)
-	if found, missing, err := batchIDs(ctx, cl, pr); !errors.Is(err, libmangal.ErrChapterMangaIDsUnsupported) {
+	if found, missing, err := batchIDs(ctx, cl, pr); !errors.Is(err, libmangal.ErrMangaIDsByChapterURLsUnsupported) {
 		return found, idsLine(pr, len(found), missing, requests.Load(), err), err != nil
 	}
 	l := &idLookup{cl: cl, lists: map[string]map[string]bool{}}
@@ -151,10 +151,10 @@ func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound
 			found = append(found, idFound{f.path, pr.Provider, f.id})
 		}
 		missing += miss
-		if errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) && len(found) == 0 {
+		if errors.Is(err, libmangal.ErrMangaIDByChapterURLUnsupported) && len(found) == 0 {
 			return nil, fmt.Sprintf("%s: skipped, the provider has no way to find a manga from one of its chapters' URLs", pr.Provider), false
 		}
-		if err != nil && !errors.Is(err, libmangal.ErrChapterMangaIDUnsupported) {
+		if err != nil && !errors.Is(err, libmangal.ErrMangaIDByChapterURLUnsupported) {
 			return found, idsLine(pr, len(found), missing, requests.Load(), err), true
 		}
 	}
@@ -174,14 +174,14 @@ func idsLine(pr library.ProviderIDs, found, missing int, requests int64, err err
 	return line + ")"
 }
 
-// batchIDs looks up every chapter at once on sites that can (libmangal.ChapterMangaIDsProvider):
+// batchIDs looks up every chapter at once on sites that can (libmangal.MangaIDsByChapterURLsProvider):
 // their manga ids and how many the site doesn't have; on error, only what it found by then.
 func batchIDs(ctx context.Context, cl *libmangal.Client, pr library.ProviderIDs) ([]idFound, int, error) {
 	urls := make([]string, len(pr.Items))
 	for i, ch := range pr.Items {
 		urls[i] = ch.ChapterURL
 	}
-	ids, err := cl.ChapterMangaIDsContext(ctx, urls)
+	ids, err := cl.MangaIDsByChapterURLsContext(ctx, urls)
 	var found []idFound
 	for _, ch := range pr.Items {
 		if id, ok := ids[ch.ChapterURL]; ok {
@@ -279,7 +279,7 @@ func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter
 			break
 		}
 		chapterURL := pending[[]int{0, len(pending) - 1, len(pending) / 2}[gone]].ChapterURL
-		id, ok, err := l.cl.ChapterMangaIDContext(ctx, chapterURL)
+		id, ok, err := l.cl.MangaIDByChapterURLContext(ctx, chapterURL)
 		if err != nil {
 			return found, missing, err
 		}
@@ -306,8 +306,8 @@ func (l *idLookup) list(ctx context.Context, id string) (map[string]bool, error)
 	if list, ok := l.lists[id]; ok || l.noLists {
 		return list, nil
 	}
-	urls, err := l.cl.MangaChapterURLsContext(ctx, id)
-	if errors.Is(err, libmangal.ErrMangaChapterURLsUnsupported) {
+	urls, err := l.cl.ChapterURLsByMangaIDContext(ctx, id)
+	if errors.Is(err, libmangal.ErrChapterURLsByMangaIDUnsupported) {
 		l.noLists = true
 		return nil, nil
 	}

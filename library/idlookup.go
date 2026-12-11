@@ -10,7 +10,7 @@ import (
 
 // IDLookupPlan are the chapters without a provider manga id whose library manga has no
 // source on their provider (an upgrade can't give them one), by provider: their sites
-// can tell the manga of each chapter by its URL (libmangal.ChapterMangaIDProvider).
+// can tell the manga of each chapter by its URL (libmangal.MangaIDByChapterURLProvider).
 type IDLookupPlan struct {
 	Chapters  int           `json:"chapters"`
 	Providers []ProviderIDs `json:"providers"`

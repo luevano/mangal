@@ -32,7 +32,7 @@ type idProvider struct {
 func (idProvider) Info() libmangal.ProviderInfo { return idLoader{}.Info() }
 func (idProvider) SetLogger(*logger.Logger)     {}
 func (idProvider) Close() error                 { return nil }
-func (p idProvider) ChapterMangaID(_ context.Context, url string) (string, bool, error) {
+func (p idProvider) MangaIDByChapterURL(_ context.Context, url string) (string, bool, error) {
 	id, ok := p.ids[url]
 	return id, ok, nil
 }
@@ -107,13 +107,13 @@ type fakeSite struct {
 	calls  map[string]int
 }
 
-func (s *fakeSite) ChapterMangaID(_ context.Context, url string) (string, bool, error) {
+func (s *fakeSite) MangaIDByChapterURL(_ context.Context, url string) (string, bool, error) {
 	s.calls["lookup"]++
 	id, ok := s.mangas[url]
 	return id, ok, nil
 }
 
-func (s *fakeSite) MangaChapterURLs(_ context.Context, id string) ([]string, error) {
+func (s *fakeSite) ChapterURLsByMangaID(_ context.Context, id string) ([]string, error) {
 	s.calls["list"]++
 	if s.lists != nil {
 		return s.lists[id], nil
@@ -153,14 +153,14 @@ type lookupProvider struct {
 func (p lookupProvider) Info() libmangal.ProviderInfo { return siteLoader{site: p.site}.Info() }
 func (lookupProvider) SetLogger(*logger.Logger)       {}
 func (lookupProvider) Close() error                   { return nil }
-func (p lookupProvider) ChapterMangaID(ctx context.Context, url string) (string, bool, error) {
-	return p.site.ChapterMangaID(ctx, url)
+func (p lookupProvider) MangaIDByChapterURL(ctx context.Context, url string) (string, bool, error) {
+	return p.site.MangaIDByChapterURL(ctx, url)
 }
 
 type listProvider struct{ lookupProvider }
 
-func (p listProvider) MangaChapterURLs(ctx context.Context, id string) ([]string, error) {
-	return p.site.MangaChapterURLs(ctx, id)
+func (p listProvider) ChapterURLsByMangaID(ctx context.Context, id string) ([]string, error) {
+	return p.site.ChapterURLsByMangaID(ctx, id)
 }
 
 type titleProvider struct{ listProvider }
@@ -168,7 +168,7 @@ type titleProvider struct{ listProvider }
 // batchProvider looks many chapters up at once too.
 type batchProvider struct{ titleProvider }
 
-func (p batchProvider) ChapterMangaIDs(_ context.Context, urls []string) (map[string]string, error) {
+func (p batchProvider) MangaIDsByChapterURLs(_ context.Context, urls []string) (map[string]string, error) {
 	p.site.calls["batch"]++
 	ids := map[string]string{}
 	for _, url := range urls {
