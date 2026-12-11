@@ -299,7 +299,7 @@ func (s *state) saveWebhook(ctx context.Context, url string) tea.Cmd {
 		}
 		for i, e := range entries {
 			if e.Discord {
-				entries[i] = core.AccountOf(client.DiscordAccount())
+				entries[i] = core.AccountOf(core.DiscordAccount())
 			}
 		}
 		return entries, nil

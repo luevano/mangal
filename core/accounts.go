@@ -7,7 +7,6 @@ import (
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/auth/oauth"
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/config"
@@ -68,15 +67,24 @@ type Account struct {
 // NewAccounts are mangal's accounts, without the rest of the services.
 func NewAccounts() Accounts { return localAccounts{} }
 
-type localAccounts struct{}
+type localAccounts struct {
+	// core is whose databases, Default when nil
+	core *Core
+}
 
-func (localAccounts) List(ctx context.Context, opts AccountsOptions) ([]Account, error) {
-	var entries []client.AccountEntry
+func (l localAccounts) List(ctx context.Context, opts AccountsOptions) ([]Account, error) {
+	var entries []AccountEntry
 	var err error
 	if opts.Cached {
-		entries, err = client.AccountsCached(ctx)
+		entries, err = accountsCached(ctx)
 	} else {
-		entries, err = client.Accounts(ctx, opts.Refresh)
+		c := l.core
+		if c == nil {
+			if c, err = Default(); err != nil {
+				return nil, err
+			}
+		}
+		entries, err = accountsOf(ctx, c.env.Storage, opts.Refresh)
 	}
 	if err != nil {
 		return nil, err
@@ -139,7 +147,7 @@ func (localAccounts) SetAPIClient(_ context.Context, source, id string, secret *
 }
 
 // AccountOf is the entry's account.
-func AccountOf(e client.AccountEntry) Account {
+func AccountOf(e AccountEntry) Account {
 	a := Account{Account: e.Account, Provider: e.Provider, Metadata: e.Metadata, Checked: e.Checked, Discord: e.Discord, Secret: e.Secret}
 	if e.Err != nil {
 		a.Error = e.Err.Error()

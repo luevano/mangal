@@ -229,7 +229,9 @@ func TestMarkReadAdopted(t *testing.T) {
 // chapters 1 and 2 in volumes 1 and 2: marks, mark up to here and continue go by volume
 func TestMarkReadVolumes(t *testing.T) {
 	c, _ := testCore(t)
-	trackRead = func(context.Context, storage.Storage, string, storage.TrackKey, float32) ([]string, error) { return nil, nil }
+	trackRead = func(context.Context, storage.Storage, string, storage.TrackKey, float32) ([]string, error) {
+		return nil, nil
+	}
 	t.Cleanup(func() { trackRead = defaultTrackRead })
 	ctx := WithHistoryUser(context.Background(), "ana")
 	m := addManga(t, c, "Berserk", "p", "b", "Berserk")

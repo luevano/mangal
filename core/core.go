@@ -258,7 +258,7 @@ func New(_ context.Context, env Env) (*Core, error) {
 	c.Logs = NewLogs(env.LogDir)
 	c.Providers = NewProviders(env.Loaders)
 	c.Config = localConfig{core: c}
-	c.Accounts = NewAccounts()
+	c.Accounts = localAccounts{core: c}
 	c.Users = localUsers{core: c}
 	c.Tracking = &localTracking{core: c}
 	c.Notifications = &localNotifications{core: c}
