@@ -20,7 +20,6 @@ import (
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/util/cache"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/luevano/mangal/v5/web"
 	"github.com/luevano/mangal/v5/web/apiv1"
@@ -653,7 +652,7 @@ func parseDuration(s string) (time.Duration, error) {
 // watchDB runs the data database's watcher until ctx ends: the logins and the "changed"
 // events follow every process's changes (dbChanged).
 func (a *API) watchDB(ctx context.Context) {
-	st, err := cache.Storage()
+	st, err := core.Storage()
 	if err != nil {
 		log.Warn("watch the database: %s", err)
 		return

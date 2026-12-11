@@ -7,6 +7,8 @@ import (
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // Core is the app's services (core.Default). Swapped in tests.
@@ -22,6 +24,15 @@ func Services() (core.Services, error) {
 		return core.Services{}, err
 	}
 	return c.Services, nil
+}
+
+// Searches are this machine's search histories (local on purpose, on a server too).
+func Searches() cache.Searches {
+	c, err := Core()
+	if err != nil {
+		return cache.SearchesFrom(storage.Storage{}, err)
+	}
+	return c.Searches()
 }
 
 // Library is the services' Library.

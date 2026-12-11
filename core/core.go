@@ -280,6 +280,16 @@ func Default() (*Core, error) {
 	return defaultCore()
 }
 
+// Storage is the process' databases, Default's: there's one database per process
+// (docs/core.md "Layers"), the code outside core reaches it here.
+func Storage() (storage.Storage, error) {
+	c, err := Default()
+	if err != nil {
+		return storage.Storage{}, err
+	}
+	return c.env.Storage, nil
+}
+
 // Env is the environment the services work on (the defaults filled in).
 func (c *Core) Env() Env { return c.env }
 

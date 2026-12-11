@@ -95,12 +95,15 @@ var Dial func(address, token string, client *http.Client) (Manager, error)
 func Find(ctx context.Context, dataDB string) (Manager, Discovery, error) {
 	file := DiscoveryPath(dataDB)
 	d, found, err := ReadDiscovery(file)
-	if err != nil || !found || Dial == nil {
+	if err != nil || !found {
 		return nil, d, err
 	}
 	if d.Data != dataDB || !proc.Alive(d.PID) {
 		_ = os.Remove(file)
 		return nil, d, nil
+	}
+	if Dial == nil {
+		return nil, d, fmt.Errorf("mangal serve runs on %s, but this build can't reach it (watch.Dial: core/remote isn't linked)", d.Address)
 	}
 	client, err := LocalClient(d.Address, 5*time.Minute)
 	if err != nil {

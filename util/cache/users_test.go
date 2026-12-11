@@ -28,7 +28,7 @@ func TestClaimUserData(t *testing.T) {
 	if err != nil || local != storage.DefaultUser {
 		t.Fatalf("local user %q %v", local, err)
 	}
-	if err := ClaimUserData("", local); err != nil {
+	if err := ClaimUserData(mustStorage(t), "", local); err != nil {
 		t.Fatal(err)
 	}
 	var history UserHistory
@@ -36,7 +36,7 @@ func TestClaimUserData(t *testing.T) {
 		t.Errorf("local's accounts %v %v %v", history, found, err)
 	}
 	var records Records
-	if found, _ := GetMangasSearchHistory(&records); !found || len(records) != 1 {
+	if found, _ := SearchesFrom(Storage()).Mangas(&records); !found || len(records) != 1 {
 		t.Errorf("local's searches %v", records)
 	}
 	if account, err := AuthFrom(Storage()).AuthAccount(local, AnilistAuthHistory); err != nil || account != "me" {
@@ -49,7 +49,7 @@ func TestClaimUserData(t *testing.T) {
 		t.Errorf("logged out but %q", account)
 	}
 
-	if err := ClaimUserData(local, "kid"); err != nil {
+	if err := ClaimUserData(mustStorage(t), local, "kid"); err != nil {
 		t.Fatal(err)
 	}
 	if found, _ := AuthFrom(Storage()).GetAuthHistory(AnilistAuthHistory, &history); found {
@@ -62,6 +62,19 @@ func TestClaimUserData(t *testing.T) {
 
 func loggedOutOf(user, key string) (bool, error) {
 	var out bool
-	_, err := get(CacheDBNameMangalAuth, BucketNameAuthHistory, user+"/"+key, &out)
+	store, err := CacheStore(CacheDBNameMangalAuth, BucketNameAuthHistory)
+	if err != nil {
+		return false, err
+	}
+	_, err = store.Get(user+"/"+key, &out)
 	return out, err
+}
+
+func mustStorage(t *testing.T) storage.Storage {
+	t.Helper()
+	st, err := Storage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st
 }

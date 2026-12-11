@@ -13,8 +13,8 @@ import (
 	"github.com/luevano/mangal/v5/client/kitsu"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/util/cache"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
@@ -76,7 +76,7 @@ type Scheduler struct {
 	// AuthChanged runs before a provider's run: it reloads the provider when the saved
 	// logins changed (swapped in tests)
 	AuthChanged func(provider string) (bool, error)
-	// AuthFingerprint is cache.AuthFingerprint (nil in tests: no reloads)
+	// AuthFingerprint is authFingerprint (nil in tests: no reloads)
 	AuthFingerprint func() (string, error)
 	// Gate says whether the watches are checked now (jobs.check.enabled, not paused) and
 	// which providers' (jobs.check.providers); nil checks every one.
@@ -105,7 +105,7 @@ func newScheduler(c func() checker, r *runs) *Scheduler {
 		Runs:            r,
 		wake:            make(chan struct{}, 1),
 		AuthChanged:     client.ReleaseIfAuthChanged,
-		AuthFingerprint: cache.AuthFingerprint,
+		AuthFingerprint: authFingerprint,
 		running:         map[string]bool{},
 		waiting:         map[string]bool{},
 		retry:           map[string]time.Time{},
@@ -378,4 +378,13 @@ func logReport(report watch.Report) {
 		stringutil.Quantify(report.Watches, "watch", "watches"),
 		stringutil.Quantify(report.NewChapters, "new chapter", "new chapters"),
 		stringutil.Quantify(report.Errors, "error", "errors"))
+}
+
+// authFingerprint is the process' databases' AuthFingerprint.
+func authFingerprint() (string, error) {
+	st, err := core.Storage()
+	if err != nil {
+		return "", err
+	}
+	return st.AuthFingerprint()
 }

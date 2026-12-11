@@ -7,7 +7,6 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
-	"github.com/luevano/mangal/v5/util/cache"
 	mango "github.com/luevano/mangoprovider"
 	"github.com/luevano/mangoprovider/apis"
 	"github.com/luevano/mangoprovider/scrapers"
@@ -42,7 +41,7 @@ func mangoOptions(filters ...FilterOption) mango.Options {
 	c := commonOptions(filters...)
 	o.HTTPClient = ProviderHTTPClient()
 	o.UserAgent = c.UserAgent
-	o.CacheStore = cache.CacheStore
+	o.CacheStore = cacheStore
 	o.Parallelism = config.Providers.Parallelism.Get()
 	o.Filter = c.Filter
 	o.Headless.UseFlaresolverr = config.Providers.Headless.UseFlaresolverr.Get()
@@ -63,7 +62,7 @@ func mangoOptions(filters ...FilterOption) mango.Options {
 // mangaPlusSecret is the saved secret (mangal accounts), empty if none: then MangaPlus
 // reads its secret_file setting, or uses the free tier.
 func mangaPlusSecret() string {
-	secret, err := cache.AuthFrom(cache.Storage()).MangaPlusSecret()
+	secret, err := auth().MangaPlusSecret()
 	if err != nil {
 		log.Error("MangaPlus secret: %s", err)
 	}
@@ -73,7 +72,7 @@ func mangaPlusSecret() string {
 // mangaPlusFreeSecret is the saved free device, empty if none: then MangaPlus uses its
 // free_secret setting, or registers one (saveMangaPlusFreeSecret).
 func mangaPlusFreeSecret() string {
-	secret, err := cache.AuthFrom(cache.Storage()).MangaPlusFreeSecret()
+	secret, err := auth().MangaPlusFreeSecret()
 	if err != nil {
 		log.Error("MangaPlus free device: %s", err)
 	}
@@ -82,7 +81,7 @@ func mangaPlusFreeSecret() string {
 
 // saveMangaPlusFreeSecret saves a newly registered free device, so it's reused instead of registering a new one.
 func saveMangaPlusFreeSecret(secret string) {
-	if err := cache.AuthFrom(cache.Storage()).SetMangaPlusFreeSecret(secret); err != nil {
+	if err := auth().SetMangaPlusFreeSecret(secret); err != nil {
 		msg := fmt.Sprintf("couldn't save the MangaPlus free device secret: %s", err)
 		log.Warn("%s", msg)
 	}

@@ -118,8 +118,8 @@ func NewManga(opts MangaOptions) *Manga {
 	l := list.New(2, 1, "manga", "mangas", []*MangaItem{}, func(i *MangaItem) _list.DefaultItem { return i })
 	s := &Manga{
 		Screen: searchlist.New(search.New("Search the manga...", opts.Query, 64, 5), l, searchlist.History{
-			Get: cache.GetMangasSearchHistory,
-			Set: cache.SetMangasSearchHistory,
+			Get: func(r *cache.Records) (bool, error) { return base.Searches().Mangas(r) },
+			Set: func(r cache.Records) error { return base.Searches().SetMangas(r) },
 		}),
 		opts:      opts,
 		provider:  opts.Provider,

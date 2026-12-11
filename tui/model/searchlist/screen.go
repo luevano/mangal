@@ -18,8 +18,7 @@ import (
 	"github.com/luevano/mangal/v5/util/cache"
 )
 
-// History reads and saves a search history, e.g. cache.GetMangasSearchHistory and
-// cache.SetMangasSearchHistory.
+// History reads and saves a search history, e.g. base.Searches().Mangas and SetMangas.
 type History struct {
 	Get func(*cache.Records) (bool, error)
 	Set func(cache.Records) error

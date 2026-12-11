@@ -20,7 +20,6 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/meta"
-	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/util/netguard"
 	"github.com/luevano/mangoplus"
 	"github.com/luevano/mangoprovider/scraper/headless/flaresolverr"
@@ -168,7 +167,7 @@ func LuaOptions(dir string, filters ...FilterOption) luaprovider.Options {
 	return luaprovider.Options{
 		HTTPClient:   ProviderHTTPClient(),
 		UserAgent:    c.UserAgent,
-		CacheStore:   cache.CacheStore,
+		CacheStore:   cacheStore,
 		PackagePaths: []string{dir},
 		Filter:       c.Filter,
 		FlareSolverr: flareSolverr(),
@@ -181,7 +180,7 @@ func LuaOptions(dir string, filters ...FilterOption) luaprovider.Options {
 // from the config, cached under name. Close the returned closer when done: it closes what
 // the scripts opened (e.g. headless browsers).
 func SDKOptions(name string) (*sdk.Options, io.Closer, error) {
-	store, err := cache.CacheStore(name, name)
+	store, err := cacheStore(name, name)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -1,7 +1,7 @@
 package cmd
 
 import (
-	"github.com/luevano/mangal/v5/util/cache"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/spf13/cobra"
 )
 
@@ -23,7 +23,7 @@ var cacheClearCmd = &cobra.Command{
 	Args:              cobra.MaximumNArgs(1),
 	ValidArgsFunction: completionFirstProvider,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		st, err := cache.Storage()
+		st, err := core.Storage()
 		if err != nil {
 			return err
 		}

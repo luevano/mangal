@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/luevano/mangal/v5/core"
-	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
@@ -36,7 +35,7 @@ func needAdmin(ctx context.Context) error {
 
 func userOut(u core.User) apiv1.User {
 	out := apiv1.User{Name: u.Name, Perms: u.Perms, Role: u.Role, Password: u.Password, Admin: u.Admin, Created: u.Created}
-	if local, _ := cache.LocalUser(); local == u.Name {
+	if local, _ := core.LocalUser(); local == u.Name {
 		out.Local = new(true)
 	}
 	if !u.LastLogin.IsZero() {

@@ -17,7 +17,6 @@ import (
 	tuijobs "github.com/luevano/mangal/v5/tui/jobs"
 	"github.com/luevano/mangal/v5/tui/model/confirm"
 	"github.com/luevano/mangal/v5/tui/state/pick"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // planFill plans getting the manga's unavailable chapters from the provider's manga.
@@ -31,12 +30,12 @@ var planFill = func(ctx context.Context, req core.FillReq) (core.FillPlan, error
 var (
 	fillProviders = func() []string {
 		var ids []string
-		if _, err := cache.GetFillProviders(&ids); err != nil {
+		if _, err := base.Searches().FillProviders(&ids); err != nil {
 			log.Warn("fill providers: %s", err)
 		}
 		return ids
 	}
-	saveFillProviders = cache.SetFillProviders
+	saveFillProviders = func(ids []string) error { return base.Searches().SetFillProviders(ids) }
 )
 
 // fillCmd opens the providers to search for a fill (the last ones ticked, else every

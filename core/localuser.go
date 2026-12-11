@@ -10,6 +10,22 @@ import (
 	"github.com/luevano/mangal/v5/util/cache"
 )
 
+// LocalUser is the user mangal on this machine is without a login (auth.user, else the
+// first admin, else storage.DefaultUser) in c's databases.
+func (c *Core) LocalUser() (string, error) { return cache.LocalUserOf(c.env.Storage) }
+
+// LocalUser is Default's LocalUser.
+func LocalUser() (string, error) {
+	c, err := Default()
+	if err != nil {
+		return "", err
+	}
+	return c.LocalUser()
+}
+
+// Searches are the local user's search histories in c's databases.
+func (c *Core) Searches() cache.Searches { return cache.SearchesOf(c.env.Storage) }
+
 // EnsureUsers makes sure everything recorded has a user: the user "mangal" when there's
 // none, and the history and search history of before 5.28 given to the local user. The
 // notice says what changed, empty if nothing did.
@@ -27,7 +43,7 @@ func (c *Core) EnsureUsers() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := cache.ClaimUserData("", user); err != nil {
+	if err := cache.ClaimUserData(st, "", user); err != nil {
 		return "", err
 	}
 	seeded, err := seedTracking(st)

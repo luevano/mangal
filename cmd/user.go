@@ -10,7 +10,6 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
-	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/spf13/cobra"
 )
 
@@ -272,7 +271,7 @@ var userLsCmd = &cobra.Command{
 		}
 		local := ""
 		if !onServer {
-			if local, err = cache.LocalUser(); err != nil {
+			if local, err = core.LocalUser(); err != nil {
 				return err
 			}
 		}

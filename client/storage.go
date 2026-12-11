@@ -7,6 +7,7 @@ import (
 
 	"github.com/luevano/mangal/v5/client/internal/logins"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/provider/loader"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
 )
@@ -27,6 +28,7 @@ var app atomic.Pointer[App]
 func Use(a App) {
 	app.Store(&a)
 	logins.Use(a.Storage)
+	loader.Use(a.Storage)
 }
 
 // Stores are the databases Use gave.

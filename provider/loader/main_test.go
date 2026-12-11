@@ -8,6 +8,7 @@ import (
 	"github.com/adrg/xdg"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/util/cache"
 )
 
 func TestMain(m *testing.M) {
@@ -21,6 +22,7 @@ func TestMain(m *testing.M) {
 	os.Setenv("MANGAL_PROVIDERS_PATH", filepath.Join(dir, "providers"))
 	xdg.DataHome = filepath.Join(dir, "data")
 	xdg.StateHome = filepath.Join(dir, "state")
+	Use(cache.Storage)
 	code := m.Run()
 	_ = os.RemoveAll(dir)
 	os.Exit(code)

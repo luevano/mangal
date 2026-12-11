@@ -196,7 +196,7 @@ func listenerAuth(args Args, addr net.Addr) (*Auth, error) {
 	case AuthNone:
 		log.Warn("serve.auth is none: every request that reaches %s may do everything (only behind something that authenticates)", addr)
 	default:
-		if st, err := cache.Storage(); err == nil {
+		if st, err := core.Storage(); err == nil {
 			if users, err := st.Users().List(); err == nil && len(users) == 0 {
 				log.Warn("no users yet: the web UI and OPDS need one, `mangal user add <name>` makes it")
 			}
@@ -219,9 +219,9 @@ func newAuth(args Args) (*Auth, error) {
 	if err != nil {
 		return nil, err
 	}
-	auth := &Auth{Mode: mode, Tokens: cache.AuthFrom(cache.Storage()).ServeTokens, LocalKey: key, TrustedProxies: proxies}
+	auth := &Auth{Mode: mode, Tokens: cache.AuthFrom(core.Storage()).ServeTokens, LocalKey: key, TrustedProxies: proxies}
 	if mode == AuthLogin {
-		st, err := cache.Storage()
+		st, err := core.Storage()
 		if err != nil {
 			return nil, err
 		}

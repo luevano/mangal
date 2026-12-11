@@ -71,10 +71,11 @@ func runOn(ctx context.Context, t remote.Target, notices []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	if config.Server() != "" {
-		s, err := cache.Settings()
+		st, err := core.Storage()
 		if err != nil {
 			return err
 		}
+		s := cache.SettingsOf(st)
 		if err := config.UseLocal(s); err != nil {
 			return err
 		}

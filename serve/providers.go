@@ -33,7 +33,7 @@ var (
 		return install.UpdateEach(ctx, dir, io.Discard)
 	}
 	setMirror                         = config.SetMirror
-	forgetMirror, defaultForgetMirror = cache.DeleteMirror, cache.DeleteMirror
+	forgetMirror, defaultForgetMirror = deleteMirror, deleteMirror
 	defaultUpdateProviders            = updateProviders
 )
 
@@ -191,4 +191,13 @@ func toAPIProvider(info libmangal.ProviderInfo) apiv1.Provider {
 		out.Mirrors = &info.Mirrors
 	}
 	return out
+}
+
+// deleteMirror forgets the mirror that last worked for the provider (cache.DeleteMirror).
+func deleteMirror(id string) error {
+	st, err := core.Storage()
+	if err != nil {
+		return err
+	}
+	return cache.DeleteMirror(st, id)
 }

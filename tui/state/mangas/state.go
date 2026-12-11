@@ -13,11 +13,11 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
-	"github.com/luevano/mangal/v5/core"
 	clientanilist "github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
@@ -113,8 +113,8 @@ func New(client *libmangal.Client, release func()) base.State {
 		return newItem(client.Info().ID, manga, &s.extraInfo, &s.fullExtraInfo)
 	})
 	s.Screen = searchlist.New(search.New("Search manga...", "", 64, 5), l, searchlist.History{
-		Get: cache.GetMangasSearchHistory,
-		Set: cache.SetMangasSearchHistory,
+		Get: func(r *cache.Records) (bool, error) { return base.Searches().Mangas(r) },
+		Set: func(r cache.Records) error { return base.Searches().SetMangas(r) },
 	})
 	s.updateKeys()
 	return s

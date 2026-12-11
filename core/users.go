@@ -304,14 +304,19 @@ type localUsers struct {
 	core *Core
 }
 
+// of is the core whose databases l has.
+func (l localUsers) of() (*Core, error) {
+	if l.core != nil {
+		return l.core, nil
+	}
+	return Default()
+}
+
 // auth is the logins of l's databases.
 func (l localUsers) auth() cache.Auth {
-	c := l.core
-	if c == nil {
-		var err error
-		if c, err = Default(); err != nil {
-			return cache.AuthFrom(storage.Storage{}, err)
-		}
+	c, err := l.of()
+	if err != nil {
+		return cache.AuthFrom(storage.Storage{}, err)
 	}
 	return c.Auth()
 }
@@ -320,12 +325,9 @@ func (l localUsers) store() (storage.Users, error) {
 	if l.users != nil {
 		return *l.users, nil
 	}
-	c := l.core
-	if c == nil {
-		var err error
-		if c, err = Default(); err != nil {
-			return storage.Users{}, err
-		}
+	c, err := l.of()
+	if err != nil {
+		return storage.Users{}, err
 	}
 	return c.env.Storage.Users(), nil
 }
@@ -354,7 +356,11 @@ func (l localUsers) List(context.Context) ([]User, error) {
 	if err != nil {
 		return nil, err
 	}
-	local, err := cache.LocalUser()
+	c, err := l.of()
+	if err != nil {
+		return nil, err
+	}
+	local, err := c.LocalUser()
 	if err != nil {
 		return nil, err
 	}
@@ -518,7 +524,11 @@ func (l localUsers) Rename(_ context.Context, name, to string) error {
 	if err != nil {
 		return err
 	}
-	if err := cache.ClaimUserData(name, to); err != nil {
+	c, err := l.of()
+	if err != nil {
+		return err
+	}
+	if err := cache.ClaimUserData(c.env.Storage, name, to); err != nil {
 		return err
 	}
 	if strings.EqualFold(config.Auth.User.Get(), name) {
@@ -698,11 +708,11 @@ func WithHistoryUser(ctx context.Context, user string) context.Context {
 }
 
 // HistoryUser is whose reads the ctx's work has: serve's login, else the local user
-// (cache.LocalUser).
+// (LocalUser).
 func HistoryUser(ctx context.Context) string {
 	if user, ok := ctx.Value(historyUserKey{}).(string); ok {
 		return user
 	}
-	user, _ := cache.LocalUser()
+	user, _ := LocalUser()
 	return user
 }

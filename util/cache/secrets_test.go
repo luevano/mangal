@@ -72,7 +72,7 @@ func TestAPIClientsBesideLogins(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	before, err := AuthFingerprint()
+	before, err := mustStorage(t).AuthFingerprint()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestAPIClientsBesideLogins(t *testing.T) {
 		t.Fatal(err)
 	}
 	// mangal serve reloads the providers on a change
-	if after, err := AuthFingerprint(); err != nil || after == before {
+	if after, err := mustStorage(t).AuthFingerprint(); err != nil || after == before {
 		t.Errorf("auth fingerprint unchanged by a new client (%v)", err)
 	}
 	if err := AuthFrom(Storage()).SetAnilistClient("al-id", ""); err != nil {

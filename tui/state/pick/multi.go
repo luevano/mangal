@@ -132,8 +132,8 @@ func NewMulti(opts MultiOptions) *Multi {
 	l := list.New(2, 1, "item", "items", []_list.Item{}, func(i _list.Item) _list.DefaultItem { return i.(_list.DefaultItem) })
 	s := &Multi{
 		Screen: searchlist.New(search.New("Search the manga...", opts.Query, 64, 5), l, searchlist.History{
-			Get: cache.GetMangasSearchHistory,
-			Set: cache.SetMangasSearchHistory,
+			Get: func(r *cache.Records) (bool, error) { return base.Searches().Mangas(r) },
+			Set: func(r cache.Records) error { return base.Searches().SetMangas(r) },
 		}),
 		opts:      opts,
 		Assign:    util.Bind(opts.Action, "enter"),

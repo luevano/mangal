@@ -13,7 +13,6 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/util/cache"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
@@ -21,8 +20,11 @@ import (
 var (
 	downloadChapters = client.Download
 	downloadFill     = client.DownloadFill
-	lockStore        = cache.Watches
-	holdClient       = client.HoldByID
+	lockStore        = func() (storage.Watches, error) {
+		st, err := client.Stores()
+		return st.Watches(), err
+	}
+	holdClient = client.HoldByID
 )
 
 // DownloadSpec is the download of the manga's chapters with the client's provider, as a

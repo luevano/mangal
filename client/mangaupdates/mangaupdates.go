@@ -9,9 +9,9 @@ import (
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/metadata/mangaupdates"
+	"github.com/luevano/mangal/v5/client/internal/logins"
 	mlog "github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/provider/loader"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // MangaUpdates is the MangaUpdates metadata provider shared by every client.
@@ -24,7 +24,7 @@ var MangaUpdates = sync.OnceValues(func() (*metadata.ProviderWithCache, error) {
 	}
 	cacheOpts := metadata.DefaultProviderWithCacheOptions()
 	cacheOpts.Provider = mu
-	cacheOpts.CacheStore = cache.CacheStore
+	cacheOpts.CacheStore = logins.Store
 	// mangal binds provider mangas (client/bindings.go), not titles
 	cacheOpts.NoTitleBindings = true
 	cacheOpts.MatchScore = config.Metadata.MatchScore.Get

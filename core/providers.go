@@ -94,7 +94,11 @@ func (p *localProviders) SetMirror(_ context.Context, id, mirror string) error {
 		return fmt.Errorf("set the mirror of %s: %w", id, err)
 	}
 	// the choice wins over the mirror that last worked
-	return cache.DeleteMirror(id)
+	st, err := Storage()
+	if err != nil {
+		return err
+	}
+	return cache.DeleteMirror(st, id)
 }
 
 func (p *localProviders) SetDisabled(ctx context.Context, id string, disabled bool) error {

@@ -7,7 +7,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/core"
-	"github.com/luevano/mangal/v5/util/cache"
 )
 
 // shutdownTimeout is how long quitting waits for the background work to stop.
@@ -64,7 +63,7 @@ func run(ctx context.Context, m *model) error {
 		if r.Events != nil {
 			go r.Events(wctx, send)
 		}
-	} else if st, err := cache.Storage(); err == nil {
+	} else if st, err := core.Storage(); err == nil {
 		go core.NewDBWatcher(st.Data).Run(wctx, send)
 	}
 	_, err := p.Run()

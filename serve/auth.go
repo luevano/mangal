@@ -94,7 +94,7 @@ func (id identity) user() string {
 	case id.Owner != "":
 		return id.Owner
 	case id.Kind == KindLocal || id.Kind == KindNone || id.Kind == KindScript:
-		user, _ := cache.LocalUser()
+		user, _ := core.LocalUser()
 		return user
 	}
 	return "token:" + id.Name

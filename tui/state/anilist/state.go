@@ -143,8 +143,8 @@ func newState(sources []searchSource, query string) *state {
 	}
 	s := &state{
 		Screen: searchlist.New(search.New(placeholder, query, 64, 5), l, searchlist.History{
-			Get: cache.GetAnilistSearchHistory,
-			Set: cache.SetAnilistSearchHistory,
+			Get: func(r *cache.Records) (bool, error) { return base.Searches().Anilist(r) },
+			Set: func(r cache.Records) error { return base.Searches().SetAnilist(r) },
 		}),
 		sources:  sources,
 		confirm:  util.Bind("bind", "enter"),

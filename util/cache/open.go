@@ -112,7 +112,7 @@ func History() (storage.History, error) {
 	if err != nil {
 		return storage.History{}, err
 	}
-	user, err := LocalUser()
+	user, err := LocalUserOf(s)
 	return s.History().Of(user), err
 }
 
@@ -164,13 +164,4 @@ the library entries, downloads, read history, watches and .libmangal.json files 
 ids and the old cache is dropped (it rebuilds). Folders aren't renamed or moved, "mangal
 library rename" does that. Until then everything keeps working through the old ids.`
 	return short, long, nil
-}
-
-// AuthFingerprint is Storage().AuthFingerprint().
-func AuthFingerprint() (string, error) {
-	st, err := Storage()
-	if err != nil {
-		return "", err
-	}
-	return st.AuthFingerprint()
 }

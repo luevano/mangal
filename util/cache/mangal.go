@@ -18,48 +18,8 @@ const (
 	AnilistSearchHistory = "anilist"
 )
 
-// get and set go through the store each time: mangal's stores are views over the
-// databases, opened once per process, so there's nothing to keep open.
-func get(dbName, bucketName, key string, v any) (bool, error) {
-	store, err := CacheStore(dbName, bucketName)
-	if err != nil {
-		return false, err
-	}
-	return store.Get(key, v)
-}
-
-func set(dbName, bucketName, key string, v any) error {
-	store, err := CacheStore(dbName, bucketName)
-	if err != nil {
-		return err
-	}
-	return store.Set(key, v)
-}
-
-// searchKeys are the search history's keys, each user's own (userKey).
+// searchKeys are the search history's keys, each user's own (Searches).
 var searchKeys = []string{MangasSearchHistory, AnilistSearchHistory, FillProviders}
-
-// userKey is the local user's key of a search history ("david/mangas").
-func userKey(key string) (string, error) {
-	user, err := LocalUser()
-	return user + "/" + key, err
-}
-
-func getMine(key string, v any) (bool, error) {
-	k, err := userKey(key)
-	if err != nil {
-		return false, err
-	}
-	return get(CacheDBNameMangal, BucketNameSearchHistory, k, v)
-}
-
-func setMine(key string, v any) error {
-	k, err := userKey(key)
-	if err != nil {
-		return err
-	}
-	return set(CacheDBNameMangal, BucketNameSearchHistory, k, v)
-}
 
 // LocalUser is the user mangal on this machine is without a login (auth.user, else the
 // first admin, else storage.DefaultUser).
@@ -86,10 +46,10 @@ func LocalUserOf(st storage.Storage) (string, error) {
 	return admin, nil
 }
 
-// ClaimUserData moves what's a user's (the search history, the logins: who's logged in,
-// the logouts) from before 5.28 (nobody's) to the user's, or, with from set, from one user
-// to another (a rename).
-func ClaimUserData(from, user string) error {
+// ClaimUserData moves what's a user's in the databases st (the search history, the logins:
+// who's logged in, the logouts) from before 5.28 (nobody's) to the user's, or, with from
+// set, from one user to another (a rename).
+func ClaimUserData(st storage.Storage, from, user string) error {
 	for _, set := range []struct {
 		db, bucket string
 		keys       []string
@@ -97,7 +57,7 @@ func ClaimUserData(from, user string) error {
 		{CacheDBNameMangal, BucketNameSearchHistory, searchKeys},
 		{CacheDBNameMangalAuth, BucketNameAuthHistory, authKeys},
 	} {
-		store, err := CacheStore(set.db, set.bucket)
+		store, err := StoreOf(st, set.db, set.bucket)
 		if err != nil {
 			return err
 		}
@@ -137,35 +97,69 @@ func ClaimUserData(from, user string) error {
 	return nil
 }
 
-// SetMangasSearchHistory will store the manga search history records to the cache.
-func SetMangasSearchHistory(records Records) error {
-	return setMine(MangasSearchHistory, records)
+// Searches are the local user's search histories in the databases st (SearchesOf).
+type Searches struct {
+	st  storage.Storage
+	err error
 }
 
-// GetMangasSearchHistory will populate the given records from the manga search history cache.
-func GetMangasSearchHistory(records *Records) (bool, error) {
-	return getMine(MangasSearchHistory, records)
+// SearchesOf are the local user's search histories in st.
+func SearchesOf(st storage.Storage) Searches { return Searches{st: st} }
+
+// SearchesFrom is SearchesOf, failing with err when it's set.
+func SearchesFrom(st storage.Storage, err error) Searches { return Searches{st: st, err: err} }
+
+func (s Searches) key(key string) (string, error) {
+	if s.err != nil {
+		return "", s.err
+	}
+	user, err := LocalUserOf(s.st)
+	return user + "/" + key, err
 }
 
-// SetAnilistSearchHistory will store the manga search history records to the cache.
-func SetAnilistSearchHistory(records Records) error {
-	return setMine(AnilistSearchHistory, records)
+func (s Searches) get(key string, v any) (bool, error) {
+	k, err := s.key(key)
+	if err != nil {
+		return false, err
+	}
+	store, err := StoreOf(s.st, CacheDBNameMangal, BucketNameSearchHistory)
+	if err != nil {
+		return false, err
+	}
+	return store.Get(k, v)
 }
 
-// GetAnilistSearchHistory will populate the given records from the manga search history cache.
-func GetAnilistSearchHistory(records *Records) (bool, error) {
-	return getMine(AnilistSearchHistory, records)
+func (s Searches) set(key string, v any) error {
+	k, err := s.key(key)
+	if err != nil {
+		return err
+	}
+	store, err := StoreOf(s.st, CacheDBNameMangal, BucketNameSearchHistory)
+	if err != nil {
+		return err
+	}
+	return store.Set(k, v)
+}
+
+// SetMangas stores the manga search history records.
+func (s Searches) SetMangas(records Records) error { return s.set(MangasSearchHistory, records) }
+
+// Mangas populates records from the manga search history.
+func (s Searches) Mangas(records *Records) (bool, error) { return s.get(MangasSearchHistory, records) }
+
+// SetAnilist stores the AniList search history records.
+func (s Searches) SetAnilist(records Records) error { return s.set(AnilistSearchHistory, records) }
+
+// Anilist populates records from the AniList search history.
+func (s Searches) Anilist(records *Records) (bool, error) {
+	return s.get(AnilistSearchHistory, records)
 }
 
 // FillProviders is the key of the providers a fill searched last (the TUI's choice).
 const FillProviders = "fill-providers"
 
 // SetFillProviders stores the provider ids a fill searched.
-func SetFillProviders(ids []string) error {
-	return setMine(FillProviders, ids)
-}
+func (s Searches) SetFillProviders(ids []string) error { return s.set(FillProviders, ids) }
 
-// GetFillProviders reads the provider ids a fill searched last, false when there are none.
-func GetFillProviders(ids *[]string) (bool, error) {
-	return getMine(FillProviders, ids)
-}
+// FillProviders reads the provider ids a fill searched last, false when there are none.
+func (s Searches) FillProviders(ids *[]string) (bool, error) { return s.get(FillProviders, ids) }

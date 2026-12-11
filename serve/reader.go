@@ -27,7 +27,6 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library/pages"
 	"github.com/luevano/mangal/v5/storage"
-	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web"
 	"github.com/luevano/mangal/v5/web/apiv1"
 	"github.com/spf13/afero"
@@ -530,6 +529,6 @@ func writeMangaZip(ctx context.Context, w io.Writer, root string, chapters []*pa
 }
 
 func localUser() string {
-	user, _ := cache.LocalUser()
+	user, _ := core.LocalUser()
 	return user
 }
