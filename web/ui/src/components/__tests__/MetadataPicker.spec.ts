@@ -55,7 +55,7 @@ describe('MetadataPicker', () => {
     await flushPromises()
     const row = w.find('[data-test=metadata-result]')
     expect(row.text()).toContain('Isayama')
-    expect(row.text()).toContain('bad match 40%')
+    expect(row.find('[data-test=metadata-score]').text()).toBe('40% needs review')
     expect(w.find('[data-test=metadata-details]').exists()).toBe(false)
   })
 
@@ -75,7 +75,10 @@ describe('MetadataPicker', () => {
     const items = w.findAll('[data-test=metadata-result]')
     expect(items).toHaveLength(2)
     expect(items[0]!.text()).toContain('One-Punch Man (2012)')
-    expect(items[1]!.text()).toContain('bad match 30%')
+    expect(items[0]!.find('[data-test=metadata-score]').text()).toBe('100%')
+    expect(items[0]!.find('[data-test=metadata-score]').classes()).toContain('match-good')
+    expect(items[1]!.find('[data-test=metadata-score]').text()).toBe('30% needs review')
+    expect(items[1]!.find('[data-test=metadata-score]').classes()).toContain('match-bad')
     expect(w.find('[data-test=metadata-off]').text()).toContain('Kitsu')
     await items[0]!.find('[data-test=metadata-pick]').trigger('click')
     const picked = w.emitted('pick')![0] as [MetadataResult, MetadataSource]

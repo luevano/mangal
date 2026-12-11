@@ -6,6 +6,7 @@ import type { MetadataResult, MetadataSource } from '@/api/schemas'
 import { sourceSearchURL } from '@/composables/format'
 import SiteIcon from '@/components/SiteIcon.vue'
 import MetadataCard from '@/components/MetadataCard.vue'
+import MatchPill from '@/components/MatchPill.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import { useStatus } from '@/stores/status'
 import SettingLink from '@/components/SettingLink.vue'
@@ -181,7 +182,7 @@ onScopeDispose(() => abort?.abort())
                   <MetadataCard :r="r" :source="s.source.code">
                     <template #badges>
                       <span v-if="isBound(s, r)" class="badge text-bg-info ms-2" data-test="metadata-bound">bound now</span>
-                      <span v-if="r.bad" class="badge text-bg-warning ms-2" title="too unlike the search to be used automatically">bad match {{ Math.round(r.score * 100) }}%</span>
+                      <MatchPill class="ms-2" :score="r.score" :cutoff="s.source.match_score" words :title="r.bad ? 'too unlike the search to be bound automatically' : 'how close it is to the search'" data-test="metadata-score" />
                     </template>
                     <div class="d-flex flex-column gap-1">
                       <button v-if="isBound(s, r)" class="btn btn-sm btn-outline-secondary" disabled>Bound</button>

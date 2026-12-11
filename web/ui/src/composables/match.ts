@@ -16,3 +16,9 @@ export function matchLevel(score: number, cutoff: number): MatchLevel {
 export function percent(score: number): string {
   return `${Math.round(score * 100)}%`
 }
+
+// what a score says of its match, the same words wherever one shows: under the cutoff a
+// person has to look at it
+export function matchWords(score: number, cutoff: number): string {
+  return Math.round(score * 100) < Math.round(cutoff * 100) ? 'needs review' : ''
+}
