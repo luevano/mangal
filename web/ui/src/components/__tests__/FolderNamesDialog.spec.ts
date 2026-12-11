@@ -27,6 +27,8 @@ describe('FolderNamesDialog', () => {
       const body = (await input.json()) as { manga_template?: string }
       previews.push(body)
       if (body.manga_template?.includes('{{ .Name |')) return Response.json({ folders: [], manga_error: { message: 'unclosed action', line: 1 } })
+      if (body.manga_template?.includes('Translators'))
+        return Response.json({ folders: [{ from: 'Berserk', to: 'Berserk', manga: 1, gaps: [{ kind: 'template', message: 'index out of range: 0' }] }] })
       return Response.json({ folders })
     })
     const NativeRequest = globalThis.Request
@@ -77,5 +79,12 @@ describe('FolderNamesDialog', () => {
     expect(previews[previews.length - 1]).toEqual({ manga_template: 'x {{ .Manga.ID }} y' })
     expect(w.find('[data-test=template-error]').exists()).toBe(false)
     expect(w.find('[data-test=folder-apply]').text()).toBe('Save and rename')
+
+    // a template failing on a manga's data blocks it too, naming the manga
+    await w.find('[data-test=folder-template]').setValue('{{ index .Metadata.Translators 0 }}')
+    await vi.advanceTimersByTimeAsync(500)
+    await flushPromises()
+    expect(w.find('[data-test=template-fails]').text()).toBe('It fails on 1 manga (Gaps lists them), e.g. Berserk: index out of range: 0')
+    expect(w.find('[data-test=folder-apply]').attributes('disabled')).toBeDefined()
   })
 })

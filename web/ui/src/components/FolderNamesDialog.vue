@@ -40,6 +40,17 @@ const folders = ref<RenameFolder[]>([])
 const error = ref('')
 const loading = ref(false)
 const dirty = computed(() => text.manga !== saved.manga || text.fallback !== saved.fallback)
+// a template that fails on some manga's data (index out of range, ...) is broken too
+const failing = computed(() => {
+  const out: Record<Which, RenameFolder[]> = { manga: [], fallback: [] }
+  for (const f of folders.value) if (f.gaps?.some((g) => g.kind === 'template')) out[f.fallback ? 'fallback' : 'manga'].push(f)
+  return out
+})
+const failText = (w: Which) => {
+  const fs = failing.value[w]
+  const gap = fs[0]?.gaps?.find((g) => g.kind === 'template')
+  return `It fails on ${fs.length === 1 ? '1 manga' : `${fs.length} mangas`} (Gaps lists them), e.g. ${fs[0]?.from}: ${gap?.message}`
+}
 const invalid = computed(() => !!problems.manga || !!problems.fallback)
 
 const reference = ref<Ref[]>([])
@@ -145,12 +156,13 @@ async function apply() {
         :ref="(el) => (inputs[w] = el as HTMLInputElement | null)"
         v-model="text[w]"
         class="form-control font-monospace"
-        :class="{ 'is-invalid': problems[w] }"
+        :class="{ 'is-invalid': problems[w] || failing[w].length }"
         spellcheck="false"
         :data-test="w === 'manga' ? 'folder-template' : 'folder-fallback'"
         @focus="last = w"
       />
       <div v-if="problems[w]" class="invalid-feedback" data-test="template-error">{{ problemText(problems[w]!) }}</div>
+      <div v-else-if="failing[w].length" class="invalid-feedback" data-test="template-fails">{{ failText(w) }}</div>
     </div>
     <button type="button" class="btn btn-link btn-sm text-reset text-decoration-none fw-semibold px-0" :aria-expanded="showRef" data-test="template-reference-toggle" @click="showRef = !showRef">
       <i class="bi small me-1" :class="showRef ? 'bi-chevron-down' : 'bi-chevron-right'" />Fields and functions
@@ -256,7 +268,7 @@ async function apply() {
     </div>
     <template #footer>
       <button type="button" class="btn btn-secondary" @click="emit('close')">Cancel</button>
-      <button type="button" class="opens btn btn-warning" :disabled="busy || loading || invalid || !!error" data-test="folder-apply" @click="apply">
+      <button type="button" class="opens btn btn-warning" :disabled="busy || loading || invalid || !!failing.manga.length || !!failing.fallback.length || !!error" data-test="folder-apply" @click="apply">
         {{ dirty ? 'Save and rename' : 'Rename' }}
       </button>
     </template>
