@@ -23,20 +23,9 @@ import (
 	"github.com/luevano/mangal/v5/util/cache"
 )
 
-// Search searches several providers at once (core.Core.Search). Swapped in tests.
+// Search searches several providers at once (core.Services.Search). Swapped in tests.
 var Search = func(ctx context.Context, req core.SearchReq) <-chan core.SearchResult {
-	if base.CurrentRemote != nil {
-		return core.SearchWith(ctx, req, func(ctx context.Context, provider, query string) (libmangal.ProviderInfo, []mangadata.Manga, error) {
-			c, release, err := base.HoldProvider(ctx, provider)
-			if err != nil {
-				return libmangal.ProviderInfo{}, nil, err
-			}
-			defer release()
-			mangas, err := c.SearchMangasContext(ctx, query)
-			return c.Info(), mangas, err
-		})
-	}
-	c, err := base.Core()
+	svc, err := base.Services()
 	if err != nil {
 		results := make(chan core.SearchResult, len(req.Providers))
 		for _, p := range req.Providers {
@@ -45,7 +34,7 @@ var Search = func(ctx context.Context, req core.SearchReq) <-chan core.SearchRes
 		close(results)
 		return results
 	}
-	return c.Search(ctx, req)
+	return svc.Search(ctx, req)
 }
 
 // MultiOptions say what a Multi screen searches and what enter does.

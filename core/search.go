@@ -38,6 +38,23 @@ func (c *Core) Search(ctx context.Context, req SearchReq) <-chan SearchResult {
 	return SearchWith(ctx, req, c.env.SearchProvider)
 }
 
+// Search searches several providers at once through s's providers (this machine's or a
+// server's).
+func (s Services) Search(ctx context.Context, req SearchReq) <-chan SearchResult {
+	return SearchWith(ctx, req, func(ctx context.Context, provider, query string) (libmangal.ProviderInfo, []mangadata.Manga, error) {
+		c, release, err := s.Providers.Hold(ctx, provider)
+		if err != nil {
+			return libmangal.ProviderInfo{}, nil, err
+		}
+		defer release()
+		mangas, err := c.SearchMangasContext(ctx, query)
+		if err != nil {
+			return c.Info(), nil, fmt.Errorf("search %q: %w", query, err)
+		}
+		return c.Info(), mangas, nil
+	})
+}
+
 // SearchWith is Search over the search of one provider.
 func SearchWith(ctx context.Context, req SearchReq, search func(ctx context.Context, provider, query string) (libmangal.ProviderInfo, []mangadata.Manga, error)) <-chan SearchResult {
 	results := make(chan SearchResult, len(req.Providers))

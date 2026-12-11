@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	lmmeta "github.com/luevano/libmangal/metadata"
@@ -29,6 +30,21 @@ func (c *Client) MetadataSources(ctx context.Context) ([]string, error) {
 		}
 	}
 	return codes, nil
+}
+
+type remoteMetadata struct{ c *Client }
+
+func (m remoteMetadata) Get(ctx context.Context, src client.MetadataSource, id string) (lmmeta.Metadata, error) {
+	n, err := strconv.Atoi(id)
+	if err != nil || n <= 0 {
+		return nil, fmt.Errorf("%s id %q isn't a positive integer", src.Name, id)
+	}
+	meta, _, err := m.c.Metadata(src).SearchByIDContext(ctx, n)
+	return meta, err
+}
+
+func (m remoteMetadata) Search(ctx context.Context, src client.MetadataSource, query string) ([]client.MetadataHit, error) {
+	return m.c.Metadata(src).Hits(ctx, query)
 }
 
 // Metadata searches the source through the server: its logins, its rate limits (browse).

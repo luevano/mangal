@@ -92,6 +92,14 @@ type RetitleDetail struct {
 }
 
 func (r RetitleReq) plan(ctx context.Context, c *Core) (*prepared, error) {
+	if r.Titles == nil {
+		// unresolved, as a server gets it: the titles are found as RetitleSource finds them
+		var err error
+		r, err = c.RetitleSource(ctx, r.Manga, RetitleFrom{Provider: r.Provider.ID, MangaID: r.From.ID, Query: cmp.Or(r.Query, r.From.Title), Selector: r.Selector})
+		if err != nil {
+			return nil, err
+		}
+	}
 	if r.Provider.ID == "" {
 		return nil, invalid("no manga to take the titles from")
 	}

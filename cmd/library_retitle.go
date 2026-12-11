@@ -75,13 +75,8 @@ Only lists what would happen unless --apply is set; "mangal library undo" undoes
 		}
 		ctx = st.Context(ctx)
 		from := core.RetitleFrom{Provider: libraryRetitleArgs.From, MangaID: mangaID, Query: query, Selector: libraryRetitleArgs.Selector}
-		// a server finds the manga itself
+		// unresolved: the backend finds the manga and lists its chapters
 		req := core.RetitleReq{Manga: id, Provider: libmangal.ProviderInfo{ID: from.Provider}, From: mangadata.MangaInfo{ID: from.MangaID}, Query: from.Query, Selector: from.Selector}
-		if c.app != nil {
-			if req, err = c.app.RetitleSource(ctx, id, from); err != nil {
-				return err
-			}
-		}
 		st.Set("planning the retitle")
 		plan, err := c.Changes.Plan(ctx, req)
 		st.Done()

@@ -175,10 +175,8 @@ func (s *linksState) load(ctx context.Context) tea.Cmd {
 				continue
 			}
 			i := &linkItem{src: src, link: link}
-			if r := base.CurrentRemote; r != nil && link.Linked() {
-				i.meta, i.err = r.RemoteMetadata(ctx, src, link.Current())
-			} else if link.Linked() {
-				i.meta, i.err = client.LinkMetadata(ctx, src.Code, link.Current())
+			if link.Linked() {
+				i.meta, i.err = base.MetadataGet(ctx, src, link.Current())
 			}
 			if pick, ok, err := lib.LinkPick(ctx, manga.ID, src.Code); err != nil {
 				return linksLoadedMsg{}, err
@@ -294,12 +292,8 @@ func loadPick(ctx context.Context, pick storage.LinkPick) tea.Cmd {
 		for i, c := range pick.Candidates {
 			// one that doesn't load is still a choice
 			var err error
-			if r := base.CurrentRemote; r != nil {
-				src, _ := client.MetadataSourceOf(pick.Source)
-				msg.metas[i], err = r.RemoteMetadata(ctx, src, c.ID)
-			} else {
-				msg.metas[i], err = client.LinkMetadata(ctx, pick.Source, c.ID)
-			}
+			src, _ := client.MetadataSourceOf(pick.Source)
+			msg.metas[i], err = base.MetadataGet(ctx, src, c.ID)
 			if err != nil {
 				log.Warn("look up %s %s: %s", pick.Source, c.ID, err)
 			}

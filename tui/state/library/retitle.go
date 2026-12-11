@@ -21,24 +21,12 @@ import (
 // planRetitle plans retitling the library manga from the provider's manga. Swapped in
 // tests.
 var planRetitle = func(ctx context.Context, m storage.Manga, provider string, from mangadata.Manga) (core.Plan, error) {
-	if base.CurrentRemote != nil {
-		// the server lists the manga's chapters itself
-		svc, err := base.Services()
-		if err != nil {
-			return core.Plan{}, err
-		}
-		return svc.Changes.Plan(ctx, core.RetitleReq{Manga: m.ID, Provider: libmangal.ProviderInfo{ID: provider}, From: from.Info()})
-	}
-	c, err := base.Core()
+	svc, err := base.Services()
 	if err != nil {
 		return core.Plan{}, err
 	}
-	info := from.Info()
-	req, err := c.RetitleSource(ctx, m.ID, core.RetitleFrom{Provider: provider, MangaID: info.ID, Query: info.Title})
-	if err != nil {
-		return core.Plan{}, err
-	}
-	return c.Changes.Plan(ctx, req)
+	// unresolved: the backend finds the manga and lists its chapters
+	return svc.Changes.Plan(ctx, core.RetitleReq{Manga: m.ID, Provider: libmangal.ProviderInfo{ID: provider}, From: from.Info(), Query: from.Info().Title})
 }
 
 // retitleCmd opens the provider picker of a retitle (the current source's first), the

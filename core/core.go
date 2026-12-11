@@ -231,6 +231,7 @@ type Services struct {
 	Users         Users
 	Tracking      Tracking
 	Notifications Notifications
+	Metadata      Metadata
 	// Watches are the watches: the running mangal serve's, else the local service.
 	Watches func(ctx context.Context) (watch.Manager, error)
 }
@@ -263,6 +264,7 @@ func New(_ context.Context, env Env) (*Core, error) {
 	c.Users = localUsers{core: c}
 	c.Tracking = &localTracking{core: c}
 	c.Notifications = &localNotifications{core: c}
+	c.Metadata = localMetadata{}
 	c.Watches = env.Watches
 	return c, nil
 }
