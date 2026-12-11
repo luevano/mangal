@@ -74,8 +74,8 @@ func TestRetitle(t *testing.T) {
 	c, root := testCore(t)
 	ctx := context.Background()
 	env := c.env
-	env.ChapterName = func(_ libmangal.ProviderInfo, ch mangadata.Chapter) string {
-		return fmt.Sprintf("[%06.1f] %s", ch.Info().Number, ch.Info().Title)
+	env.ChapterName = func(in libmangal.NameInput) string {
+		return fmt.Sprintf("[%06.1f] %s", in.Chapter.Number, in.Chapter.Title)
 	}
 	c, _ = New(ctx, env)
 	m := addManga(t, c, "Dark Gathering", "p", "dg", "Dark Gathering", 1, 2, 3)
@@ -162,7 +162,7 @@ func TestRetitleTaken(t *testing.T) {
 	c, root := testCore(t)
 	ctx := context.Background()
 	env := c.env
-	env.ChapterName = func(_ libmangal.ProviderInfo, ch mangadata.Chapter) string { return ch.Info().Title }
+	env.ChapterName = func(in libmangal.NameInput) string { return in.Chapter.Title }
 	c, _ = New(ctx, env)
 	m := addManga(t, c, "M", "p", "m", "M", 1, 2)
 	if err := os.WriteFile(filepath.Join(root, "M", "Taken.cbz"), nil, 0o644); err != nil {

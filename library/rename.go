@@ -64,7 +64,7 @@ type Namer struct {
 
 	// ProviderName and MangaName are the name templates.
 	ProviderName func(libmangal.ProviderInfo) string
-	MangaName    func(libmangal.ProviderInfo, mangadata.Manga) string
+	MangaName    func(libmangal.NameInput) string
 
 	// Metadata looks up the metadata of several mangas at once (batched), each by its first
 	// id that has some (the primary's comes first): a result per manga, nil when it has
@@ -82,7 +82,7 @@ type Namer struct {
 	OnDisagree func(folder string, disagreements []string)
 
 	// ChapterName is the chapter name template, for PlanChapters.
-	ChapterName func(libmangal.ProviderInfo, mangadata.Chapter) string
+	ChapterName func(libmangal.NameInput) string
 
 	// NeedMetadata leaves out the manga folders Metadata has nothing for (e.g. only the
 	// cached metadata is asked), telling OnNoMetadata: their names aren't worked out.
@@ -98,10 +98,9 @@ type Namer struct {
 
 // NamedFolder is a manga folder Plan named (Namer.OnFolder).
 type NamedFolder struct {
-	Path     string
-	Provider libmangal.ProviderInfo
-	// Manga is what the name template got: its Metadata is nil when none was found.
-	Manga mangadata.Manga
+	Path string
+	// Input is what the name template got: its Metadata is nil when none was found.
+	Input libmangal.NameInput
 	// IDs are the metadata ids looked up: its links over its .libmangal.json's.
 	IDs []metadata.ID
 	// LibraryID is its library manga, 0 when the library has none of the folder.
@@ -164,11 +163,11 @@ func (n Namer) Plan(ctx context.Context, dir string, providerDirs bool) ([]Renam
 			}
 			continue
 		}
-		manga := &dirManga{info: f.info.Manga, meta: metas[i]}
+		in := libmangal.NameInput{Provider: provider, Manga: f.info.Manga, Metadata: metas[i]}
 		if n.OnFolder != nil {
-			n.OnFolder(NamedFolder{Path: f.path, Provider: provider, Manga: manga, IDs: ids[i], LibraryID: linked[i].manga, Unadopted: linked[i].unadopted})
+			n.OnFolder(NamedFolder{Path: f.path, Input: in, IDs: ids[i], LibraryID: linked[i].manga, Unadopted: linked[i].unadopted})
 		}
-		if name := n.MangaName(provider, manga); name != filepath.Base(f.path) {
+		if name := n.MangaName(in); name != filepath.Base(f.path) {
 			r := Rename{From: f.path, To: filepath.Join(filepath.Dir(f.path), name)}
 			r.NoMetadata = n.Metadata != nil && metas[i] == nil && len(ids[i]) != 0
 			switch {
@@ -623,49 +622,22 @@ func (n Namer) PlanChapters(ctx context.Context, mangas []storage.Manga) ([]Rena
 
 // chapterFileName is the file name the chapter name template gives the download, with
 // its format's extension.
-func chapterFileName(template func(libmangal.ProviderInfo, mangadata.Chapter) string, loaders []libmangal.ProviderLoader, dl storage.Download) string {
+func chapterFileName(template func(libmangal.NameInput) string, loaders []libmangal.ProviderLoader, dl storage.Download) string {
 	provider := libmangal.ProviderInfo{ID: dl.Provider, Name: dl.Provider}
 	if loader, _, ok := libmangal.FindLoader(loaders, dl.Provider); ok {
 		provider = loader.Info()
 	}
-	name := template(provider, &dirChapter{
-		info:   mangadata.ChapterInfo{Title: dl.ChapterTitle, URL: dl.ChapterURL, Number: dl.Chapter},
-		volume: &dirVolume{info: mangadata.VolumeInfo{Number: dl.Volume}, manga: &dirManga{info: mangadata.MangaInfo{ID: dl.MangaID, Title: dl.MangaTitle}}},
+	name := template(libmangal.NameInput{
+		Provider: provider,
+		Manga:    mangadata.MangaInfo{ID: dl.MangaID, Title: dl.MangaTitle},
+		Volume:   mangadata.VolumeInfo{Number: dl.Volume},
+		Chapter:  mangadata.ChapterInfo{Title: dl.ChapterTitle, URL: dl.ChapterURL, Number: dl.Chapter},
 	})
 	if format, err := libmangal.FormatString(dl.Format); err == nil {
 		name += format.Extension()
 	}
 	return name
 }
-
-type dirVolume struct {
-	info  mangadata.VolumeInfo
-	manga *dirManga
-}
-
-func (v *dirVolume) String() string             { return fmt.Sprintf("Vol. %g", v.info.Number) }
-func (v *dirVolume) Info() mangadata.VolumeInfo { return v.info }
-func (v *dirVolume) Manga() mangadata.Manga     { return v.manga }
-
-type dirChapter struct {
-	info   mangadata.ChapterInfo
-	volume *dirVolume
-}
-
-func (c *dirChapter) String() string              { return c.info.Title }
-func (c *dirChapter) Info() mangadata.ChapterInfo { return c.info }
-func (c *dirChapter) Volume() mangadata.Volume    { return c.volume }
-
-// dirManga is a manga rebuilt from its directory info, for the name templates.
-type dirManga struct {
-	info mangadata.MangaInfo
-	meta metadata.Metadata
-}
-
-func (m *dirManga) String() string                     { return m.info.Title }
-func (m *dirManga) Info() mangadata.MangaInfo          { return m.info }
-func (m *dirManga) Metadata() metadata.Metadata        { return m.meta }
-func (m *dirManga) SetMetadata(meta metadata.Metadata) { m.meta = meta }
 
 // formatIDs are metadata ids as "al 30002, kt 8".
 func formatIDs(ids []metadata.ID) string {

@@ -102,21 +102,21 @@ func Provider(provider libmangal.ProviderInfo) string {
 	})
 }
 
-func Manga(provider libmangal.ProviderInfo, manga mangadata.Manga) string {
-	return mangaName(config.Download.Manga.NameTemplate.Get(), provider, manga)
+func Manga(in libmangal.NameInput) string {
+	return mangaName(config.Download.Manga.NameTemplate.Get(), in)
 }
 
 // MangaWith is Manga with text and fallback as the name templates (a preview of ones not
 // saved yet; empty is the saved one), not logging their errors.
-func MangaWith(text, fallback string) func(libmangal.ProviderInfo, mangadata.Manga) string {
-	return func(provider libmangal.ProviderInfo, manga mangadata.Manga) string {
-		name, _, _ := MangaChecked(text, fallback, provider, manga)
+func MangaWith(text, fallback string) func(libmangal.NameInput) string {
+	return func(in libmangal.NameInput) string {
+		name, _, _ := MangaChecked(text, fallback, in)
 		return name
 	}
 }
 
-func mangaName(text string, provider libmangal.ProviderInfo, manga mangadata.Manga) string {
-	name, fallback, err := MangaChecked(text, "", provider, manga)
+func mangaName(text string, in libmangal.NameInput) string {
+	name, fallback, err := MangaChecked(text, "", in)
 	if err != nil {
 		key := config.Download.Manga.NameTemplate.Key
 		if fallback {
@@ -127,29 +127,16 @@ func mangaName(text string, provider libmangal.ProviderInfo, manga mangadata.Man
 	return name
 }
 
-func Volume(provider libmangal.ProviderInfo, volume mangadata.Volume) string {
+func Volume(in libmangal.NameInput) string {
 	e := config.Download.Volume.NameTemplate
-	data := volumeTemplateData{
-		Provider: provider,
-		Volume:   volume.Info(),
-		Manga:    volume.Manga().Info(),
-	}
-	return execute(e.Key, e.Get(), data, func() string {
-		return defaults().VolumeName(provider, volume)
-	})
+	data := volumeTemplateData{Provider: in.Provider, Volume: in.Volume, Manga: in.Manga}
+	return execute(e.Key, e.Get(), data, func() string { return libmangal.DefaultVolumeName(in) })
 }
 
-func Chapter(provider libmangal.ProviderInfo, chapter mangadata.Chapter) string {
+func Chapter(in libmangal.NameInput) string {
 	e := config.Download.Chapter.NameTemplate
-	data := chapterTemplateData{
-		Provider: provider,
-		Chapter:  chapter.Info(),
-		Volume:   chapter.Volume().Info(),
-		Manga:    chapter.Volume().Manga().Info(),
-	}
-	return execute(e.Key, e.Get(), data, func() string {
-		return defaults().ChapterName(provider, chapter)
-	})
+	data := chapterTemplateData{Provider: in.Provider, Chapter: in.Chapter, Volume: in.Volume, Manga: in.Manga}
+	return execute(e.Key, e.Get(), data, func() string { return libmangal.DefaultChapterName(in) })
 }
 
 // Exec runs a template with the given data, for trying templates out.

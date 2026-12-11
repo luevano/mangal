@@ -144,11 +144,11 @@ func newChecker(t *testing.T) Checker {
 			}
 			return p.ID
 		},
-		MangaName: func(_ libmangal.ProviderInfo, m mangadata.Manga) string {
-			if m.Metadata() != nil {
-				return m.Metadata().Title()
+		MangaName: func(in libmangal.NameInput) string {
+			if in.Metadata != nil {
+				return in.Metadata.Title()
 			}
-			return m.Info().Title
+			return in.Manga.Title
 		},
 		Metadata: func(_ context.Context, ids [][]metadata.ID, _ bool) ([]metadata.Metadata, error) {
 			metas := make([]metadata.Metadata, len(ids))

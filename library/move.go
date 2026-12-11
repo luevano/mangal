@@ -25,7 +25,7 @@ type Mover struct {
 	ProviderDirs bool
 	// ProviderName and MangaName are the name templates.
 	ProviderName func(libmangal.ProviderInfo) string
-	MangaName    func(libmangal.ProviderInfo, mangadata.Manga) string
+	MangaName    func(libmangal.NameInput) string
 	// Metadata looks up the manga's metadata by one of its ids, nil if there's none.
 	Metadata func(ctx context.Context, ids []metadata.ID) (metadata.Metadata, error)
 }
@@ -151,7 +151,7 @@ func (m Mover) planFolder(ctx context.Context, plan *MovePlan) error {
 			}
 		}
 		plan.NameFromMetadata = metadata.Validate(meta) == nil
-		name = m.MangaName(plan.Provider, &dirManga{info: plan.To, meta: meta})
+		name = m.MangaName(libmangal.NameInput{Provider: plan.Provider, Manga: plan.To, Metadata: meta})
 	}
 	plan.Dir = filepath.Join(parent, name)
 	if plan.Dir == plan.From {

@@ -186,9 +186,9 @@ func CheckManga(text string, fallback bool) *Problem {
 // MangaChecked is the name the manga name templates give (text, or fallbackText without
 // valid metadata; empty is the saved one), with the template's error (a *Problem): the
 // name is then libmangal's default. Fallback tells the fallback template was used.
-func MangaChecked(text, fallbackText string, provider libmangal.ProviderInfo, manga mangadata.Manga) (name string, fallback bool, err error) {
-	meta := manga.Metadata()
-	data := mangaTemplateData{Provider: provider, Manga: manga.Info(), Metadata: meta}
+func MangaChecked(text, fallbackText string, in libmangal.NameInput) (name string, fallback bool, err error) {
+	meta := in.Metadata
+	data := mangaTemplateData{Provider: in.Provider, Manga: in.Manga, Metadata: meta}
 	fallback = metadata.Validate(meta) != nil
 	switch {
 	case fallback && fallbackText == "":
@@ -210,5 +210,5 @@ func MangaChecked(text, fallbackText string, provider libmangal.ProviderInfo, ma
 			}
 		}
 	}
-	return defaults().MangaName(provider, manga), fallback, problemOf(err)
+	return libmangal.DefaultMangaName(in), fallback, problemOf(err)
 }

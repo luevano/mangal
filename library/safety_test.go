@@ -146,7 +146,7 @@ func TestPlanDuplicateTargets(t *testing.T) {
 	n := Namer{
 		FS:           fsys,
 		ProviderName: func(p libmangal.ProviderInfo) string { return p.Name },
-		MangaName:    func(_ libmangal.ProviderInfo, m mangadata.Manga) string { return m.Info().Title },
+		MangaName:    func(in libmangal.NameInput) string { return in.Manga.Title },
 	}
 	writeInfo(t, fsys, "/lib/Berserk 1", libmangal.MangaDirInfo{Provider: "p", Manga: mangadata.MangaInfo{ID: "1", Title: "Berserk"}})
 	writeInfo(t, fsys, "/lib/Berserk 2", libmangal.MangaDirInfo{Provider: "q", Manga: mangadata.MangaInfo{ID: "2", Title: "Berserk"}})

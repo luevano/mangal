@@ -39,11 +39,11 @@ func testLinkCore(t *testing.T) (*Core, string) {
 	env := c.env
 	env.ProviderDirs = func() bool { return true }
 	env.ProviderName = func(p libmangal.ProviderInfo) string { return p.Name }
-	env.MangaName = func(_ libmangal.ProviderInfo, m mangadata.Manga) string {
-		if meta := m.Metadata(); metadata.Validate(meta) == nil {
+	env.MangaName = func(in libmangal.NameInput) string {
+		if meta := in.Metadata; metadata.Validate(meta) == nil {
 			return meta.String()
 		}
-		return m.Info().Title
+		return in.Manga.Title
 	}
 	env.Metadata = func(_ context.Context, ids []metadata.ID) (metadata.Metadata, error) {
 		for _, id := range ids {

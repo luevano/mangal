@@ -299,10 +299,10 @@ func (c *Core) PreviewRename(ctx context.Context, mangaTemplate, fallbackTemplat
 				row.Chapters = append(row.Chapters, RenameChapter{From: from, To: to, Skip: rn.Skip})
 			}
 		}
-		_, fallback, err := template.MangaChecked(mangaTemplate, fallbackTemplate, f.Provider, f.Manga)
+		_, fallback, err := template.MangaChecked(mangaTemplate, fallbackTemplate, f.Input)
 		row.Fallback = fallback
 		if !fallback {
-			id := f.Manga.Metadata().ID()
+			id := f.Input.Metadata.ID()
 			row.MetadataCode, row.MetadataID = string(id.Code), id.Raw
 		}
 		gap := func(kind, format string, args ...any) {

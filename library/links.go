@@ -265,7 +265,7 @@ type Linker struct {
 	Loaders []libmangal.ProviderLoader
 	// MangaName is the manga name template, Metadata looks up the AniList metadata of ids
 	// (nil if none): together they tell the folder name a link implies.
-	MangaName func(libmangal.ProviderInfo, mangadata.Manga) string
+	MangaName func(libmangal.NameInput) string
 	Metadata  func(ctx context.Context, ids []metadata.ID) (metadata.Metadata, error)
 }
 
@@ -506,7 +506,7 @@ func (l Linker) planRename(ctx context.Context, plan *LinkPlan, final Links) err
 		return nil
 	}
 	provider, info := l.folderManga(plan.Info)
-	name := l.MangaName(provider, &dirManga{info: info, meta: meta})
+	name := l.MangaName(libmangal.NameInput{Provider: provider, Manga: info, Metadata: meta})
 	if name == "" || name == m.Dir {
 		return nil
 	}

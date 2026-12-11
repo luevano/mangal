@@ -21,11 +21,11 @@ func newMover(t *testing.T, root string) Mover {
 		FS: afero.NewOsFs(), Library: newLibrary(t), Root: root, Modes: DefaultModes,
 		ProviderDirs: true,
 		ProviderName: func(p libmangal.ProviderInfo) string { return p.Name },
-		MangaName: func(_ libmangal.ProviderInfo, m mangadata.Manga) string {
-			if m.Metadata() != nil {
-				return m.Metadata().Title()
+		MangaName: func(in libmangal.NameInput) string {
+			if in.Metadata != nil {
+				return in.Metadata.Title()
 			}
-			return m.Info().Title
+			return in.Manga.Title
 		},
 	}
 }

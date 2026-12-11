@@ -39,7 +39,7 @@ func TestRetitle(t *testing.T) {
 	m, _, _ := lib.MangaBySource("mango-mangapill", "dg")
 
 	env := useCore(t, lib, afero.NewOsFs(), root).Env()
-	env.ChapterName = func(_ libmangal.ProviderInfo, ch mangadata.Chapter) string { return ch.Info().Title }
+	env.ChapterName = func(in libmangal.NameInput) string { return in.Chapter.Title }
 	env.AllChapters = func(_ context.Context, provider, id, _, _ string) (libmangal.ProviderInfo, mangadata.Manga, []mangadata.Chapter, error) {
 		return libmangal.ProviderInfo{ID: provider}, &testManga{mangadata.MangaInfo{ID: id, Title: "Dark Gathering"}},
 			[]mangadata.Chapter{&testChapter{mangadata.ChapterInfo{Number: 1, Title: "Gathering", Unavailable: "retired"}}}, nil

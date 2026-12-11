@@ -94,15 +94,6 @@ func TestNamesAreOneElement(t *testing.T) {
 	}
 }
 
-type testManga struct {
-	info mangadata.MangaInfo
-	meta metadata.Metadata
-}
-
-func (m testManga) String() string                     { return m.info.Title }
-func (m testManga) Info() mangadata.MangaInfo          { return m.info }
-func (m testManga) Metadata() metadata.Metadata        { return m.meta }
-func (m testManga) SetMetadata(meta metadata.Metadata) {}
 
 // the default name template names folders as the one before it ({{ .Metadata.String }})
 func TestDefaultMangaNameIsTheOldOne(t *testing.T) {
@@ -115,8 +106,8 @@ func TestDefaultMangaNameIsTheOldOne(t *testing.T) {
 		if err := metadata.Validate(meta); err != nil {
 			t.Fatal(err)
 		}
-		m := testManga{info: mangadata.MangaInfo{Title: "x", ID: "1"}, meta: meta}
-		got, want := Manga(provider, m), MangaWith(old, "")(provider, m)
+		in := libmangal.NameInput{Provider: provider, Manga: mangadata.MangaInfo{Title: "x", ID: "1"}, Metadata: meta}
+		got, want := Manga(in), MangaWith(old, "")(in)
 		if got != want || !strings.Contains(got, "100310") {
 			t.Errorf("%s: %q, the old default gives %q", code, got, want)
 		}

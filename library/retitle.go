@@ -67,7 +67,7 @@ type Retitler struct {
 	Files
 	Loaders []libmangal.ProviderLoader
 	// ChapterName is the chapter name template.
-	ChapterName func(libmangal.ProviderInfo, mangadata.Chapter) string
+	ChapterName func(libmangal.NameInput) string
 }
 
 // Retitle is a downloaded chapter's new title.

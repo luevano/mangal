@@ -39,11 +39,11 @@ func TestPlanAndApply(t *testing.T) {
 		FS:           fsys,
 		Loaders:      []libmangal.ProviderLoader{loader{weebCentral}},
 		ProviderName: func(p libmangal.ProviderInfo) string { return p.Name },
-		MangaName: func(_ libmangal.ProviderInfo, m mangadata.Manga) string {
-			if m.Metadata() != nil {
-				return m.Metadata().Title()
+		MangaName: func(in libmangal.NameInput) string {
+			if in.Metadata != nil {
+				return in.Metadata.Title()
 			}
-			return m.Info().Title
+			return in.Manga.Title
 		},
 	}
 
@@ -120,7 +120,7 @@ func TestPlanOldProviderDirs(t *testing.T) {
 		FS:           fsys,
 		Loaders:      []libmangal.ProviderLoader{loader{weebCentral}},
 		ProviderName: func(p libmangal.ProviderInfo) string { return p.ID },
-		MangaName:    func(_ libmangal.ProviderInfo, m mangadata.Manga) string { return m.Info().Title },
+		MangaName:    func(in libmangal.NameInput) string { return in.Manga.Title },
 	}
 	_ = fsys.MkdirAll("/lib/mango-mangasee/Berserk", 0o755)
 	_ = afero.WriteFile(fsys, "/lib/mango-mangasee/Berserk/1.cbz", []byte("x"), 0o644)
@@ -164,7 +164,7 @@ func TestPlanIntoExisting(t *testing.T) {
 		FS:           fsys,
 		Loaders:      []libmangal.ProviderLoader{loader{weebCentral}},
 		ProviderName: func(p libmangal.ProviderInfo) string { return p.ID },
-		MangaName:    func(_ libmangal.ProviderInfo, m mangadata.Manga) string { return m.Info().Title },
+		MangaName:    func(in libmangal.NameInput) string { return in.Manga.Title },
 		Library:      lib,
 	}
 	see, weeb := filepath.Join(root, "mango-mangasee"), filepath.Join(root, "mango-weebcentral")
@@ -255,7 +255,7 @@ func TestPlanMixedProviderDir(t *testing.T) {
 		FS:           fsys,
 		Loaders:      []libmangal.ProviderLoader{loader{weebCentral}, loader{mangadex}},
 		ProviderName: func(p libmangal.ProviderInfo) string { return p.ID },
-		MangaName:    func(_ libmangal.ProviderInfo, m mangadata.Manga) string { return m.Info().Title },
+		MangaName:    func(in libmangal.NameInput) string { return in.Manga.Title },
 	}
 	writeInfo(t, fsys, "/lib/MangaDex/A", libmangal.MangaDirInfo{Provider: "mango-mangadex", Manga: mangadata.MangaInfo{ID: "a", Title: "A"}})
 	writeInfo(t, fsys, "/lib/MangaDex/B", libmangal.MangaDirInfo{Provider: "mango-weebcentral", Manga: mangadata.MangaInfo{ID: "b", Title: "B"}})
@@ -282,11 +282,11 @@ func TestPlanMetadataBatched(t *testing.T) {
 	n := Namer{
 		FS:           fsys,
 		ProviderName: func(p libmangal.ProviderInfo) string { return p.ID },
-		MangaName: func(_ libmangal.ProviderInfo, m mangadata.Manga) string {
-			if m.Metadata() != nil {
-				return m.Metadata().Title()
+		MangaName: func(in libmangal.NameInput) string {
+			if in.Metadata != nil {
+				return in.Metadata.Title()
 			}
-			return m.Info().Title
+			return in.Manga.Title
 		},
 		Metadata: func(_ context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error) {
 			calls = append(calls, ids)
@@ -325,11 +325,11 @@ func TestPlanNeedMetadata(t *testing.T) {
 	n := Namer{
 		FS:           fsys,
 		ProviderName: func(p libmangal.ProviderInfo) string { return p.ID },
-		MangaName: func(_ libmangal.ProviderInfo, m mangadata.Manga) string {
-			if m.Metadata() != nil {
-				return m.Metadata().Title()
+		MangaName: func(in libmangal.NameInput) string {
+			if in.Metadata != nil {
+				return in.Metadata.Title()
 			}
-			return m.Info().Title
+			return in.Manga.Title
 		},
 		Metadata: func(_ context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error) {
 			metas := make([]metadata.Metadata, len(ids))
@@ -372,11 +372,11 @@ func TestPlanUsesLinks(t *testing.T) {
 	n := Namer{
 		FS: afero.NewOsFs(), Library: lib,
 		ProviderName: func(p libmangal.ProviderInfo) string { return p.ID },
-		MangaName: func(_ libmangal.ProviderInfo, m mangadata.Manga) string {
-			if m.Metadata() != nil {
-				return m.Metadata().String()
+		MangaName: func(in libmangal.NameInput) string {
+			if in.Metadata != nil {
+				return in.Metadata.String()
 			}
-			return m.Info().Title
+			return in.Manga.Title
 		},
 		Metadata: func(_ context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error) {
 			asked = ids
@@ -389,8 +389,8 @@ func TestPlanUsesLinks(t *testing.T) {
 			return metas, nil
 		},
 		OnDisagree: func(folder string, d []string) { disagree = append(disagree, d...) },
-		ChapterName: func(_ libmangal.ProviderInfo, c mangadata.Chapter) string {
-			return fmt.Sprintf("[%06.1f] %s", c.Info().Number, c.Info().Title)
+		ChapterName: func(in libmangal.NameInput) string {
+			return fmt.Sprintf("[%06.1f] %s", in.Chapter.Number, in.Chapter.Title)
 		},
 	}
 	renames, err := n.Plan(context.Background(), root, true)
@@ -447,11 +447,11 @@ func TestPlanNoMetadataSkipped(t *testing.T) {
 	n := Namer{
 		FS:           fsys,
 		ProviderName: func(p libmangal.ProviderInfo) string { return p.ID },
-		MangaName: func(_ libmangal.ProviderInfo, m mangadata.Manga) string {
-			if m.Metadata() != nil {
-				return m.Metadata().Title()
+		MangaName: func(in libmangal.NameInput) string {
+			if in.Metadata != nil {
+				return in.Metadata.Title()
 			}
-			return m.Info().Title
+			return in.Manga.Title
 		},
 		Metadata: func(_ context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error) {
 			return make([]metadata.Metadata, len(ids)), nil

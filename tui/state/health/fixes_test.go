@@ -131,7 +131,7 @@ func TestFixesThroughCore(t *testing.T) {
 		BackupsDir:     t.TempDir(),
 		Loaders:        func() ([]libmangal.ProviderLoader, error) { return nil, nil },
 		Watches:        func(context.Context) (watch.Manager, error) { return watches, nil },
-		MangaName:      func(_ libmangal.ProviderInfo, m mangadata.Manga) string { return m.Metadata().String() },
+		MangaName:      func(in libmangal.NameInput) string { return in.Metadata.String() },
 		MetadataCached: cached,
 	})
 	if err != nil {

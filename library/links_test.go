@@ -33,11 +33,11 @@ func newLinker(t *testing.T, root string, metas map[string]metadata.Metadata) Li
 	t.Helper()
 	return Linker{
 		FS: afero.NewOsFs(), Library: newLibrary(t), Root: root, Modes: DefaultModes,
-		MangaName: func(_ libmangal.ProviderInfo, m mangadata.Manga) string {
-			if metadata.Validate(m.Metadata()) == nil {
-				return m.Metadata().String()
+		MangaName: func(in libmangal.NameInput) string {
+			if metadata.Validate(in.Metadata) == nil {
+				return in.Metadata.String()
 			}
-			return m.Info().Title
+			return in.Manga.Title
 		},
 		Metadata: func(_ context.Context, ids []metadata.ID) (metadata.Metadata, error) {
 			for _, id := range ids {

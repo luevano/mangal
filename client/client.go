@@ -421,9 +421,9 @@ func newClient(ctx context.Context, loader libmangal.ProviderLoader) (*libmangal
 	options.ModeDir = config.Download.ModeDir.Get()
 	options.ModeFile = config.Download.ModeFile.Get()
 	options.ProviderName = template.Provider
-	options.MangaName = template.Manga
-	options.VolumeName = template.Volume
-	options.ChapterName = template.Chapter
+	options.MangaNameOf = template.Manga
+	options.VolumeNameOf = template.Volume
+	options.ChapterNameOf = template.Chapter
 	library, err := cache.Library()
 	if err != nil {
 		return nil, fmt.Errorf("open data db: %w", err)

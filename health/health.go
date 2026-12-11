@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal"
-	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client/watch"
@@ -344,7 +343,7 @@ type Checker struct {
 	// mangas by their ids, cached only unless fetch (batched): L4 and L5 plan library
 	// rename with them, nil skips them.
 	ProviderName func(libmangal.ProviderInfo) string
-	MangaName    func(libmangal.ProviderInfo, mangadata.Manga) string
+	MangaName    func(libmangal.NameInput) string
 	Metadata     func(ctx context.Context, ids [][]metadata.ID, fetch bool) ([]metadata.Metadata, error)
 	// Now is time.Now when nil.
 	Now func() time.Time

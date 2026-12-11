@@ -58,8 +58,8 @@ type Env struct {
 	Watches func(ctx context.Context) (watch.Manager, error)
 	// ProviderName, MangaName and ChapterName are the name templates.
 	ProviderName func(libmangal.ProviderInfo) string
-	MangaName    func(libmangal.ProviderInfo, mangadata.Manga) string
-	ChapterName  func(libmangal.ProviderInfo, mangadata.Chapter) string
+	MangaName    func(libmangal.NameInput) string
+	ChapterName  func(libmangal.NameInput) string
 	// Metadata is the AniList metadata of a manga's ids (cached, looked up when not),
 	// MetadataBatch of many mangas', MetadataCached only the cached, MetadataFresh looked
 	// up again.

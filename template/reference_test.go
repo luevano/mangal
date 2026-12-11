@@ -79,12 +79,12 @@ func TestCheckManga(t *testing.T) {
 
 func TestMangaChecked(t *testing.T) {
 	provider := libmangal.ProviderInfo{ID: "p", Name: "Prov"}
-	m := testManga{info: mangadata.MangaInfo{Title: "Berserk", ID: "1"}}
-	name, fallback, err := MangaChecked("{{ .Name }}", "{{ .Manga.Title }} fb", provider, m)
+	in := libmangal.NameInput{Provider: provider, Manga: mangadata.MangaInfo{Title: "Berserk", ID: "1"}}
+	name, fallback, err := MangaChecked("{{ .Name }}", "{{ .Manga.Title }} fb", in)
 	if name != "Berserk fb" || !fallback || err != nil {
 		t.Errorf("no metadata: %q %v %v", name, fallback, err)
 	}
-	name, _, err = MangaChecked("", "{{ .Manga.Nope }}", provider, m)
+	name, _, err = MangaChecked("", "{{ .Manga.Nope }}", in)
 	if p, ok := err.(*Problem); !ok || p.Col == 0 || name == "" {
 		t.Errorf("execution error: %q %#v", name, err)
 	}
