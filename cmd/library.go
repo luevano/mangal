@@ -79,7 +79,7 @@ the year and the id tags) and is listed as a warning; --fallback renames it anyw
 		if err != nil {
 			return err
 		}
-		plan := p.Detail.(client.RenamePlan)
+		plan := p.Detail.(core.RenamePlan)
 		rel, renames := plan.Rel, plan.Renames
 		st.Clear()
 		if len(plan.Disagree) != 0 {

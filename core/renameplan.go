@@ -1,4 +1,4 @@
-package client
+package core
 
 import (
 	"fmt"
@@ -8,7 +8,7 @@ import (
 	"github.com/luevano/mangal/v5/library"
 )
 
-// RenamePlan is what library rename would do.
+// RenamePlan is what library rename would do (the Detail of a RenameReq plan).
 type RenamePlan struct {
 	// Root is the download directory.
 	Root string
@@ -89,6 +89,6 @@ type RenameResult struct {
 	Folders, Files int
 	// Kept are the directories left as they aren't empty, Failed the renames that failed.
 	Kept, Failed int
-	// Snapshot is the database snapshot: "mangal library undo" reverts the rename.
+	// Snapshot is the database snapshot: undoing it reverts the rename.
 	Snapshot string
 }

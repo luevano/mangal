@@ -11,7 +11,6 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/spf13/afero"
@@ -61,7 +60,7 @@ func TestRename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if done := res.Detail.(client.RenameResult); done.Folders != 1 || strings.Join(lines, "\n") != want || res.Summary != "rename 1 folders" {
+	if done := res.Detail.(RenameResult); done.Folders != 1 || strings.Join(lines, "\n") != want || res.Summary != "rename 1 folders" {
 		t.Errorf("result %+v %q", res, lines)
 	}
 	if !exists(filepath.Join(root, "Berserk (1989) [alid-30002]", "[0001.0] Chapter 1.cbz")) {

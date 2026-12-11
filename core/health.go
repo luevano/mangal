@@ -60,7 +60,7 @@ func (r HealthFixReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return r.planForget(ctx, c)
 	case health.ActionRename:
 		return r.wrap(ctx, c, RenameReq{Paths: a.Paths, Cached: true}, "nothing to rename any more", func(res OpResult) string {
-			renamed, _ := res.Detail.(client.RenameResult)
+			renamed, _ := res.Detail.(RenameResult)
 			msg := "renamed " + stringutil.Quantify(renamed.Folders, "folder", "folders")
 			if renamed.Failed != 0 {
 				msg += fmt.Sprintf(", %d skipped (the rename plan says why)", renamed.Failed)

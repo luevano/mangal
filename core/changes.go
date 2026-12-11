@@ -107,7 +107,7 @@ type OpResult struct {
 	Snapshot string `json:"snapshot,omitempty"`
 	Summary  string `json:"summary,omitempty"`
 	Lines    []Line `json:"lines,omitempty"`
-	// Detail is the kind's own result (library.MarkResult, client.RenameResult, ...).
+	// Detail is the kind's own result (library.MarkResult, RenameResult, ...).
 	Detail any `json:"detail,omitempty"`
 }
 

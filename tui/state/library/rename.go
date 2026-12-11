@@ -12,7 +12,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/libmangal"
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/theme/color"
@@ -71,7 +70,7 @@ type renameState struct {
 	paths []string
 	opts  core.RenameReq
 	// plan is the renames shown, of base
-	plan   client.RenamePlan
+	plan   core.RenamePlan
 	base   core.Plan
 	loaded bool
 	// unselected are the renames (by From) the user unselected: they stay so on a new plan
@@ -84,7 +83,7 @@ type renameKeyMap struct {
 }
 
 type renamePlannedMsg struct {
-	plan client.RenamePlan
+	plan core.RenamePlan
 	base core.Plan
 }
 
@@ -187,7 +186,7 @@ func (s *renameState) replan(ctx context.Context, refresh bool) tea.Cmd {
 		if err != nil {
 			return renamePlannedMsg{}, err
 		}
-		return renamePlannedMsg{plan: p.Detail.(client.RenamePlan), base: p}, nil
+		return renamePlannedMsg{plan: p.Detail.(core.RenamePlan), base: p}, nil
 	}, func(msg renamePlannedMsg) tea.Msg { return msg })
 }
 
@@ -335,7 +334,7 @@ func (s *renameState) ask(ctx context.Context) tea.Cmd {
 		return base.Notify(busyNotice)
 	}
 	renames := s.selected()
-	folders, files := client.RenameCounts(renames)
+	folders, files := core.RenameCounts(renames)
 	if folders == 0 && files == 0 {
 		if !s.loaded {
 			return nil
@@ -377,7 +376,7 @@ func (s *renameState) ask(ctx context.Context) tea.Cmd {
 					failed = append(failed, strings.TrimPrefix(l.Text, "skipped "))
 				}
 			}
-			done, _ := res.Detail.(client.RenameResult)
+			done, _ := res.Detail.(core.RenameResult)
 			return reloadMsg{notify: renamedNotice(done, failed)}, nil
 		}}
 	})
@@ -385,7 +384,7 @@ func (s *renameState) ask(ctx context.Context) tea.Cmd {
 }
 
 // renamedNotice says what the rename did.
-func renamedNotice(res client.RenameResult, failed []string) string {
+func renamedNotice(res core.RenameResult, failed []string) string {
 	notify := "renamed " + stringutil.Quantify(res.Folders, "folder", "folders")
 	if res.Files != 0 {
 		notify += ", " + stringutil.Quantify(res.Files, "chapter file", "chapter files")

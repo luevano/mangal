@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -25,10 +24,10 @@ func TestRename(t *testing.T) {
 	applyVariant = func(_ context.Context, _ core.Plan, ch core.Change, _ func(string)) (core.OpResult, error) {
 		req := ch.(core.RenameReq)
 		applied = append(applied, req)
-		return core.OpResult{Detail: client.RenameResult{Folders: len(req.Only)}}, nil
+		return core.OpResult{Detail: core.RenameResult{Folders: len(req.Only)}}, nil
 	}
 	planned := func(chapters bool) renamePlannedMsg {
-		plan := client.RenamePlan{Root: "/dl", Unmarked: 2, Renames: []library.Rename{
+		plan := core.RenamePlan{Root: "/dl", Unmarked: 2, Renames: []library.Rename{
 			{From: "/dl/Berserk", To: "/dl/Berserk (1989)"},
 			{From: "/dl/Vagabond", To: "/dl/Vagabond (1998)"},
 			{From: "/dl/Kagurabachi", To: "/dl/Kagurabachi", Skip: "no metadata", NoMetadata: true},

@@ -38,15 +38,15 @@ func (r RenameReq) forApply() Change {
 	return r
 }
 
-// planRenames is library rename's plan of the download directory (client.RenamePlan),
+// planRenames is library rename's plan of the download directory (RenamePlan),
 // only the renames of Paths when set; with, when set, changes the namer (a preview's).
-func (r RenameReq) planRenames(ctx context.Context, c *Core, with ...func(*library.Namer)) (client.RenamePlan, error) {
+func (r RenameReq) planRenames(ctx context.Context, c *Core, with ...func(*library.Namer)) (RenamePlan, error) {
 	files, err := c.existingFiles()
 	if err != nil {
-		return client.RenamePlan{}, err
+		return RenamePlan{}, err
 	}
 	dir := files.Root
-	plan := client.RenamePlan{Root: dir}
+	plan := RenamePlan{Root: dir}
 	loaders, err := c.env.Loaders()
 	if err != nil {
 		return plan, err
@@ -124,7 +124,7 @@ func (r RenameReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 
 // prepare is the plan of r's renames of all (every rename of r's options), its variants
 // are other selections (Only).
-func (r RenameReq) prepare(c *Core, all client.RenamePlan) *prepared {
+func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 	rp := all
 	if r.Only != nil {
 		rp.Renames = slices.DeleteFunc(slices.Clone(all.Renames), func(rn library.Rename) bool { return !slices.Contains(r.Only, rn.From) })
@@ -144,8 +144,8 @@ func (r RenameReq) prepare(c *Core, all client.RenamePlan) *prepared {
 	if noMetadata := rp.NoMetadata(); len(noMetadata) != 0 {
 		warnings = append(warnings, fmt.Sprintf("%d folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids)", len(noMetadata)))
 	}
-	folders, chapterFiles := client.RenameCounts(renames)
-	summary := client.RenameSummary(folders, chapterFiles)
+	folders, chapterFiles := RenameCounts(renames)
+	summary := RenameSummary(folders, chapterFiles)
 	return &prepared{
 		plan:   Plan{Summary: summary, Lines: lines, Warnings: warnings, Nothing: folders == 0 && chapterFiles == 0, Detail: rp},
 		tables: libraryTables,
@@ -157,13 +157,13 @@ func (r RenameReq) prepare(c *Core, all client.RenamePlan) *prepared {
 			return v.prepare(c, all), true
 		},
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
-			var done client.RenameResult
+			var done RenameResult
 			defer func() { res.Detail = done }()
 			files := c.files()
 			return c.journaled(ctx, "rename", summary, res, func(j library.Journal) error {
 				// the journal says what was renamed, not what was planned
 				if op, ok := j.(interface{ SetSummary(string) }); ok {
-					defer func() { op.SetSummary(client.RenameSummary(done.Folders, done.Files)) }()
+					defer func() { op.SetSummary(RenameSummary(done.Folders, done.Files)) }()
 				}
 				return library.ApplyRenamesContext(ctx, files.FS, files.Modes, files.Library, j, renames, func(i int, err error) {
 					rn := renames[i]

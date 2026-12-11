@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
@@ -20,7 +19,7 @@ var detailTypes = map[Kind][2]reflect.Type{
 	KindLink:         {reflect.TypeFor[LinkDetail]()},
 	KindBackups:      {reflect.TypeFor[BackupsDetail](), reflect.TypeFor[int]()},
 	KindMark:         {reflect.TypeFor[MarkDetail](), reflect.TypeFor[library.MarkResult]()},
-	KindRename:       {reflect.TypeFor[client.RenamePlan](), reflect.TypeFor[client.RenameResult]()},
+	KindRename:       {reflect.TypeFor[RenamePlan](), reflect.TypeFor[RenameResult]()},
 	KindForget:       {reflect.TypeFor[[]storage.Manga]()},
 	KindDelete:       {reflect.TypeFor[DeletePlan]()},
 	KindEmptyTrash:   {reflect.TypeFor[EmptyTrashPlan]()},
