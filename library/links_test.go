@@ -3,7 +3,6 @@ package library
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -102,17 +101,12 @@ func TestLinks(t *testing.T) {
 	if len(plan.Others) != 1 || plan.Others[0].Manga.Title != "One-Punch Man" {
 		t.Errorf("others %+v", plan.Others)
 	}
-	text := strings.Join(append(plan.Lines(), plan.ImpliedLines(ImpliedHow{Rename: "--rename", Watches: "--watches", Merge: func(keep, other int64) string { return fmt.Sprintf("merge %d %d", keep, other) }})...), "\n")
-	for _, want := range []string{
-		"AniList: 1 -> 74347",
-		"in: bindings of mango-mangadex berserk, library, .libmangal.json",
-		"  from mango-mangadex/OPM (2012) [alid-1]\n  to   mango-mangadex/One-Punch Man (2012) [alid-74347]\n  --rename renames it",
-		"watch 1 (mango-weebcentral w1) is bound to AniList 1, not 74347: --watches updates it",
-		`has AniList 74347 too, merge them: merge 1 2`,
-	} {
-		if !strings.Contains(text, want) {
-			t.Errorf("lines miss %q:\n%s", want, text)
-		}
+	if plan.Rename.From != folder || plan.Watches[0].Watch.Provider != "mango-weebcentral" || plan.Others[0].Manga.ID != 2 {
+		t.Errorf("implied: rename %+v, watch %+v, other %+v", plan.Rename, plan.Watches[0], plan.Others[0])
+	}
+	// the one wording check, of the renderer (Lines)
+	if text := strings.Join(plan.Lines(), "\n"); !strings.Contains(text, "AniList: 1 -> 74347") {
+		t.Errorf("lines:\n%s", text)
 	}
 
 	// without the implied changes: the folder and the watch stay

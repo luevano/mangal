@@ -52,9 +52,8 @@ func TestMove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if full.Title != "Berserk (Pill)" || full.Dir != filepath.Join(root, "Mangapill", "Berserk (Pill)") ||
-		!strings.Contains(strings.Join(full.Lines(), "\n"), `title: "Berserk" -> "Berserk (Pill)"`) {
-		t.Errorf("full plan %+v\n%s", full, strings.Join(full.Lines(), "\n"))
+	if full.Title != "Berserk (Pill)" || full.Manga.Title != "Berserk" || full.Dir != filepath.Join(root, "Mangapill", "Berserk (Pill)") {
+		t.Errorf("full plan %+v", full)
 	}
 
 	// the default keeps the title and the folder's name
@@ -66,11 +65,15 @@ func TestMove(t *testing.T) {
 	if plan.Dir != newDir || plan.Watch == nil || plan.Watch.ID != w.ID || len(plan.Bindings) != 1 || plan.Old == nil {
 		t.Fatalf("plan %+v", plan)
 	}
-	lines := strings.Join(plan.Lines(), "\n")
-	for _, want := range []string{"source: add pill 1/berserk (keeps asura berserk)", "folder:\n    from Asura/Berserk\n    to   Mangapill/Berserk\n", ".libmangal.json: asura berserk -> pill 1/berserk", "(re-linked)", "copied: al 30002"} {
-		if !strings.Contains(lines, want) {
-			t.Errorf("lines miss %q:\n%s", want, lines)
-		}
+	// a source added, the old one kept; the folder, its marker, the watch and the binding follow
+	if plan.HasSource || plan.Provider.ID != "pill" || plan.To.ID != "1/berserk" || plan.From != filepath.Join(asura, "Berserk") {
+		t.Errorf("source %+v", plan)
+	}
+	if plan.Old.Provider != "asura" || plan.Old.Manga.ID != "berserk" || plan.Marker.Provider != "pill" || plan.Marker.Manga.ID != "1/berserk" {
+		t.Errorf("marker %+v -> %+v", plan.Old, plan.Marker)
+	}
+	if b := plan.Bindings[0]; b.Source != "al" || b.ID != "30002" {
+		t.Errorf("binding %+v", b)
 	}
 	if err := m.ApplyMove(plan); err != nil {
 		t.Fatal(err)
