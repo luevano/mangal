@@ -141,6 +141,11 @@ func OldIDsNotice(loaders []libmangal.ProviderLoader) (short, long string, err e
 	if err != nil {
 		return "", "", err
 	}
+	return OldIDsNoticeOf(s, loaders)
+}
+
+// OldIDsNoticeOf is OldIDsNotice over the databases s.
+func OldIDsNoticeOf(s storage.Storage, loaders []libmangal.ProviderLoader) (short, long string, err error) {
 	oldIDs, err := s.FindOldIDs(loaders)
 	if err != nil || len(oldIDs) == 0 {
 		return "", "", err

@@ -49,7 +49,13 @@ var (
 
 	// create and authFingerprint are swapped in tests
 	create          = newClient
-	authFingerprint = cache.AuthFingerprint
+	authFingerprint = func() (string, error) {
+		st, err := stores()
+		if err != nil {
+			return "", err
+		}
+		return st.AuthFingerprint()
+	}
 )
 
 // ErrProviderNotFound is a provider id that isn't installed (nor an old id of one).
@@ -270,8 +276,10 @@ func loaderByID(id string, filters ...providerloader.FilterOption) (libmangal.Pr
 		info := loader.Info()
 		warnings = append(warnings, fmt.Sprintf("provider %q is now %q (%s), use that id instead", id, info.ID, info.Name))
 	}
-	if notice, _, err := cache.OldIDsNotice(loaders); err == nil && notice != "" {
-		warnings = append(warnings, notice)
+	if st, err := stores(); err == nil {
+		if notice, _, err := cache.OldIDsNoticeOf(st, loaders); err == nil && notice != "" {
+			warnings = append(warnings, notice)
+		}
 	}
 	for _, w := range warnings {
 		log.Warn("%s", w)
