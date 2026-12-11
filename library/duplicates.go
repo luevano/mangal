@@ -12,11 +12,21 @@ import (
 	"github.com/luevano/mangal/v5/storage"
 )
 
-var duplicateNames = map[metadata.IDCode]string{
+// sourceNames are the metadata sources' names, the one table (client.MetadataSources
+// has them from here).
+var sourceNames = map[metadata.IDCode]string{
 	metadata.IDCodeAnilist:      "AniList",
 	metadata.IDCodeKitsu:        "Kitsu",
 	metadata.IDCodeMyAnimeList:  "MyAnimeList",
 	metadata.IDCodeMangaUpdates: "MangaUpdates",
+}
+
+// SourceName is the name of the metadata source with the code, the code if unknown.
+func SourceName(code metadata.IDCode) string {
+	if name, ok := sourceNames[code]; ok {
+		return name
+	}
+	return string(code)
 }
 
 // DuplicateManga is a library manga of a Duplicate.
@@ -40,7 +50,7 @@ type Duplicate struct {
 func (d Duplicate) Keep() storage.Manga { return d.Mangas[0].Manga }
 
 // Source is the name of the id's source.
-func (d Duplicate) Source() string { return duplicateNames[d.ID] }
+func (d Duplicate) Source() string { return SourceName(d.ID) }
 
 // Duplicates are the metadata ids (AniList, Kitsu, MyAnimeList) shared by library mangas:
 // their own ids and their sources' bindings. AniList ones first; a Kitsu or MyAnimeList id

@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/netutil"
 	"github.com/luevano/mangal/v5/client/anilist"
+	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -59,10 +60,10 @@ func (s MetadataSource) ParseID(id string) (string, error) {
 // MetadataSources are the sources a manga can be bound to, in their order of priority (the
 // first bound one is the default, see storage.Bindings).
 var MetadataSources = []MetadataSource{
-	{Code: metadata.IDCodeAnilist, Source: metadata.IDSourceAnilist, Name: "AniList", Key: "anilist", URL: "https://anilist.co/manga/"},
-	{Code: metadata.IDCodeKitsu, Source: metadata.IDSourceKitsu, Name: "Kitsu", Key: "kitsu", URL: "https://kitsu.app/manga/"},
-	{Code: metadata.IDCodeMyAnimeList, Source: metadata.IDSourceMyAnimeList, Name: "MyAnimeList", Key: "mal", URL: "https://myanimelist.net/manga/"},
-	{Code: metadata.IDCodeMangaUpdates, Source: metadata.IDSourceMangaUpdates, Name: "MangaUpdates", Key: "mangaupdates", URL: "https://www.mangaupdates.com/series/"},
+	{Code: metadata.IDCodeAnilist, Source: metadata.IDSourceAnilist, Name: library.SourceName(metadata.IDCodeAnilist), Key: "anilist", URL: "https://anilist.co/manga/"},
+	{Code: metadata.IDCodeKitsu, Source: metadata.IDSourceKitsu, Name: library.SourceName(metadata.IDCodeKitsu), Key: "kitsu", URL: "https://kitsu.app/manga/"},
+	{Code: metadata.IDCodeMyAnimeList, Source: metadata.IDSourceMyAnimeList, Name: library.SourceName(metadata.IDCodeMyAnimeList), Key: "mal", URL: "https://myanimelist.net/manga/"},
+	{Code: metadata.IDCodeMangaUpdates, Source: metadata.IDSourceMangaUpdates, Name: library.SourceName(metadata.IDCodeMangaUpdates), Key: "mangaupdates", URL: "https://www.mangaupdates.com/series/"},
 }
 
 // MetadataSourceOf is the source with the code.
@@ -87,13 +88,9 @@ func ParseMetadataSource(s string) (MetadataSource, error) {
 	return MetadataSource{}, fmt.Errorf("unknown metadata source %q (anilist, kitsu, mal or mangaupdates)", s)
 }
 
-// SourceName is the name of the source with the code, the code if unknown.
-func SourceName(code metadata.IDCode) string {
-	if s, ok := MetadataSourceOf(code); ok {
-		return s.Name
-	}
-	return string(code)
-}
+// SourceName is the name of the source with the code, the code if unknown
+// (library.SourceName).
+func SourceName(code metadata.IDCode) string { return library.SourceName(code) }
 
 // metadataProvider is a libmangal.Client's metadata providers.
 type metadataProvider interface {

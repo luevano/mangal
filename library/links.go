@@ -623,13 +623,8 @@ func (l Linker) planOthers(plan *LinkPlan, links Links) error {
 	return nil
 }
 
-// sourceName is the name of a link source.
-func sourceName(code metadata.IDCode) string {
-	if name, ok := duplicateNames[code]; ok {
-		return name
-	}
-	return string(code)
-}
+// sourceName is the name of a link source (SourceName).
+func sourceName(code metadata.IDCode) string { return SourceName(code) }
 
 // Lines describe the changes, one per line.
 func (p LinkPlan) Lines() []string {

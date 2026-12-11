@@ -148,7 +148,7 @@ func applyLabel(f health.Finding) string {
 	case health.ActionWatch:
 		return "watch it"
 	case health.ActionLink:
-		name := sourceName(a.Source)
+		name := client.SourceName(a.Source)
 		if len(a.IDs) == 1 {
 			return fmt.Sprintf("link %s %s", name, a.IDs[0])
 		}
@@ -188,13 +188,6 @@ func applyLabel(f health.Finding) string {
 		return "set the backup ids"
 	}
 	return ""
-}
-
-func sourceName(code lmmeta.IDCode) string {
-	if src, ok := client.MetadataSourceOf(code); ok {
-		return src.Name
-	}
-	return string(code)
 }
 
 // state is the findings, or a summary finding's items (summary set): those don't reload.
@@ -696,7 +689,7 @@ func (s *state) apply(ctx context.Context, f health.Finding) tea.Cmd {
 		var choices []confirm.Choice
 		ids := a.IDs[:min(len(a.IDs), maxChoices)]
 		for i, id := range ids {
-			choices = append(choices, confirm.Choice{Key: strconv.Itoa(i + 1), Label: fmt.Sprintf("link %s %s", sourceName(code), id),
+			choices = append(choices, confirm.Choice{Key: strconv.Itoa(i + 1), Label: fmt.Sprintf("link %s %s", client.SourceName(code), id),
 				Cmd: func() tea.Msg { return linkMsg{manga: manga, code: code, id: id} }})
 		}
 		message := f.Message + "\n\nWhich one? (the link's plan comes next)"
