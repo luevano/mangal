@@ -79,6 +79,9 @@ type MetadataRewrite struct {
 	// ID is the primary link's id, Title its metadata's title.
 	ID    metadata.ID
 	Title string
+	// Binding is the primary link's binding (its origin, an automatic one's score), nil
+	// when the id is the library's own.
+	Binding *storage.Binding
 	// Note is why there's nothing to do (no metadata link, no metadata).
 	Note   string
 	Fields []ComicInfoChange
@@ -127,6 +130,11 @@ func (r MetadataRewriter) PlanRewrite(ctx context.Context, m storage.Manga) (Met
 		return rw, nil
 	}
 	rw.ID, _ = storage.Binding{Source: primary, ID: info.Current()[primary]}.MetadataID()
+	for _, s := range info.Sources {
+		if s.Code == primary && len(s.Bindings) != 0 {
+			rw.Binding = &s.Bindings[0]
+		}
+	}
 	report(ctx, Progress{Message: "looking up metadata", Item: m.Title})
 	meta, err := r.Metadata(ctx, []metadata.ID{rw.ID})
 	if err != nil {

@@ -92,6 +92,8 @@ func TestRewriteMetadata(t *testing.T) {
 	}
 	if d := p.Detail.(RewriteMetadataDetail); !slices.Equal(d.Removable, []string{"Publisher"}) {
 		t.Errorf("removable %q", d.Removable)
+	} else if b := d.Rewrites[0].Binding; b == nil || b.ID != "30002" {
+		t.Errorf("binding %+v", b)
 	}
 	if _, err := c.Changes.Plan(ctx, RewriteMetadataReq{Mangas: req.Mangas, Keep: []string{"Publishr"}}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("unknown kept field: %v", err)
