@@ -181,7 +181,7 @@ func TestAddWithLogin(t *testing.T) {
 	if c, _ := Lookup("nas"); c.User != "script" {
 		t.Errorf("%+v", c)
 	}
-	_ = cache.SetRemoteLogins(url, nil)
+	_ = cache.AuthFrom(cache.Storage()).SetRemoteLogins(url, nil)
 }
 
 // 5.29.2's connections (a table of names) and its token saved by address become a
@@ -191,7 +191,7 @@ func TestOldDataMigrates(t *testing.T) {
 	if err := config.Set(config.Connections.Key, map[string]any{"nas": "http://nas.lan:6977/"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := cache.SetRemoteToken("http://nas.lan:6977", "old"); err != nil {
+	if err := cache.AuthFrom(cache.Storage()).SetRemoteToken("http://nas.lan:6977", "old"); err != nil {
 		t.Fatal(err)
 	}
 	conn, err := Lookup("nas")
@@ -201,8 +201,8 @@ func TestOldDataMigrates(t *testing.T) {
 	if token, from, err := Token(conn, ""); token != "old" || from != "token" || err != nil {
 		t.Errorf("%q %q %v", token, from, err)
 	}
-	if old, _ := cache.RemoteToken("http://nas.lan:6977"); old != "" {
+	if old, _ := cache.AuthFrom(cache.Storage()).RemoteToken("http://nas.lan:6977"); old != "" {
 		t.Error("still by address")
 	}
-	_ = cache.SetRemoteLogins("http://nas.lan:6977", nil)
+	_ = cache.AuthFrom(cache.Storage()).SetRemoteLogins("http://nas.lan:6977", nil)
 }

@@ -304,6 +304,18 @@ type localUsers struct {
 	core *Core
 }
 
+// auth is the logins of l's databases.
+func (l localUsers) auth() cache.Auth {
+	c := l.core
+	if c == nil {
+		var err error
+		if c, err = Default(); err != nil {
+			return cache.AuthFrom(storage.Storage{}, err)
+		}
+	}
+	return c.Auth()
+}
+
 func (l localUsers) store() (storage.Users, error) {
 	if l.users != nil {
 		return *l.users, nil
@@ -495,7 +507,7 @@ func (l localUsers) Rename(_ context.Context, name, to string) error {
 	} else if err != nil {
 		return notFound(err)
 	}
-	err = cache.UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
+	err = l.auth().UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
 		for i := range entries {
 			if strings.EqualFold(entries[i].Owner, name) {
 				entries[i].Owner = to
@@ -532,13 +544,13 @@ func (l localUsers) Remove(_ context.Context, name string) error {
 		return err
 	}
 	// its tokens go with it (they'd have nothing left anyway)
-	return cache.UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
+	return l.auth().UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
 		return slices.DeleteFunc(entries, func(t cache.ServeTokenEntry) bool { return strings.EqualFold(t.Owner, name) }), nil
 	})
 }
 
 func (l localUsers) Tokens(context.Context) ([]Token, error) {
-	entries, err := cache.ServeTokens()
+	entries, err := l.auth().ServeTokens()
 	if err != nil {
 		return nil, err
 	}
@@ -586,7 +598,7 @@ func (l localUsers) AddToken(_ context.Context, name, owner string, scopes []str
 		return Token{}, "", err
 	}
 	e := cache.ServeTokenEntry{Name: name, Hash: HashToken(secret), Perms: scopes, Owner: owner, Created: time.Now()}
-	err = cache.UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
+	err = l.auth().UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
 		if slices.ContainsFunc(entries, func(t cache.ServeTokenEntry) bool { return t.Name == name }) {
 			return nil, &RefusedError{Reasons: []string{fmt.Sprintf("there's a token %q already", name)}}
 		}
@@ -606,7 +618,7 @@ func (l localUsers) SetTokenScopes(_ context.Context, name string, scopes []stri
 	if len(scopes) == 0 {
 		return invalid("no permissions given (%s)", strings.Join(Scopes, ", "))
 	}
-	return cache.UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
+	return l.auth().UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
 		i := slices.IndexFunc(entries, func(t cache.ServeTokenEntry) bool { return t.Name == name })
 		if i < 0 {
 			return nil, &NotFoundError{What: fmt.Sprintf("no token %q", name)}
@@ -620,7 +632,7 @@ func (l localUsers) SetTokenScopes(_ context.Context, name string, scopes []stri
 }
 
 func (l localUsers) RemoveToken(_ context.Context, name string) error {
-	return cache.UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
+	return l.auth().UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
 		i := slices.IndexFunc(entries, func(t cache.ServeTokenEntry) bool { return t.Name == name })
 		if i < 0 {
 			return nil, &NotFoundError{What: fmt.Sprintf("no token %q", name)}
@@ -644,7 +656,7 @@ const DevicePrefix = "tui@"
 // there; it always has the user's permissions of the moment (perms is what it's made with) and
 // lasts while their logins do (generation: a new password, a rename, ended logins). Someone
 // else's token of that name stays: this one's name then says whose it is.
-func DeviceToken(owner, device string, generation int64, perms []string) (Token, string, error) {
+func (c *Core) DeviceToken(owner, device string, generation int64, perms []string) (Token, string, error) {
 	if err := CheckDeviceName(device); err != nil {
 		return Token{}, "", err
 	}
@@ -658,7 +670,7 @@ func DeviceToken(owner, device string, generation int64, perms []string) (Token,
 	}
 	device = DevicePrefix + device
 	e := cache.ServeTokenEntry{Name: device, Hash: HashToken(secret), Perms: scopes, Owner: owner, Created: time.Now(), Device: device, Generation: generation}
-	err = cache.UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
+	err = c.Auth().UpdateServeTokens(func(entries []cache.ServeTokenEntry) ([]cache.ServeTokenEntry, error) {
 		entries = slices.DeleteFunc(entries, func(t cache.ServeTokenEntry) bool { return t.Device == device && strings.EqualFold(t.Owner, owner) })
 		taken := func(name string) bool {
 			return slices.ContainsFunc(entries, func(t cache.ServeTokenEntry) bool { return t.Name == name })

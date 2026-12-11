@@ -219,7 +219,7 @@ func newAuth(args Args) (*Auth, error) {
 	if err != nil {
 		return nil, err
 	}
-	auth := &Auth{Mode: mode, Tokens: cache.ServeTokens, LocalKey: key, TrustedProxies: proxies}
+	auth := &Auth{Mode: mode, Tokens: cache.AuthFrom(cache.Storage()).ServeTokens, LocalKey: key, TrustedProxies: proxies}
 	if mode == AuthLogin {
 		st, err := cache.Storage()
 		if err != nil {

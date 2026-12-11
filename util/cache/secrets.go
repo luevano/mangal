@@ -274,25 +274,24 @@ type ServeTokenEntry struct {
 }
 
 // ServeTokens are the named tokens of the `mangal serve` API.
-func ServeTokens() ([]ServeTokenEntry, error) {
-	st, err := Storage()
-	if err != nil {
-		return nil, err
+func (a Auth) ServeTokens() ([]ServeTokenEntry, error) {
+	if a.err != nil {
+		return nil, a.err
 	}
 	var tokens []ServeTokenEntry
-	if _, err := st.AuthStore(authOwnerServe, keyring).Get(keyServeTokens, &tokens); err != nil {
+	if _, err := a.st.AuthStore(authOwnerServe, keyring).Get(keyServeTokens, &tokens); err != nil {
 		return nil, fmt.Errorf("read the serve tokens: %w", err)
 	}
 	return tokens, nil
 }
 
 // SetServeTokens saves the named tokens of the `mangal serve` API, none removes them.
-func SetServeTokens(tokens []ServeTokenEntry) error {
-	st, err := Storage()
-	if err != nil {
-		return err
+func (a Auth) SetServeTokens(tokens []ServeTokenEntry) error {
+	if a.err != nil {
+		return a.err
 	}
-	kv := st.AuthStore(authOwnerServe, keyring)
+	var err error
+	kv := a.st.AuthStore(authOwnerServe, keyring)
 	if len(tokens) == 0 {
 		err = kv.Delete(keyServeTokens)
 	} else {
@@ -312,18 +311,17 @@ const serveTokensLock = "serve-tokens"
 
 // UpdateServeTokens saves the tokens change makes of the saved ones, one change at a time
 // (two at once could undo each other: a revoked token come back).
-func UpdateServeTokens(change func([]ServeTokenEntry) ([]ServeTokenEntry, error)) error {
+func (a Auth) UpdateServeTokens(change func([]ServeTokenEntry) ([]ServeTokenEntry, error)) error {
 	serveTokensMu.Lock()
 	defer serveTokensMu.Unlock()
-	st, err := Storage()
-	if err != nil {
-		return err
+	if a.err != nil {
+		return a.err
 	}
-	lock, err := st.Watches().Lock(serveTokensLock, 10*time.Second)
+	lock, err := a.st.Watches().Lock(serveTokensLock, 10*time.Second)
 	// another process changes them: it takes milliseconds
 	for tries := 0; errors.Is(err, storage.ErrLocked) && tries < 100; tries++ {
 		time.Sleep(50 * time.Millisecond)
-		lock, err = st.Watches().Lock(serveTokensLock, 10*time.Second)
+		lock, err = a.st.Watches().Lock(serveTokensLock, 10*time.Second)
 	}
 	if err != nil {
 		return fmt.Errorf("save the serve tokens: %w", err)
@@ -333,14 +331,14 @@ func UpdateServeTokens(change func([]ServeTokenEntry) ([]ServeTokenEntry, error)
 			log.Warn("%s", err)
 		}
 	}()
-	tokens, err := ServeTokens()
+	tokens, err := a.ServeTokens()
 	if err != nil {
 		return err
 	}
 	if tokens, err = change(tokens); err != nil {
 		return err
 	}
-	return SetServeTokens(tokens)
+	return a.SetServeTokens(tokens)
 }
 
 // authOwnerRemote keeps the logins on the servers (loginsKey) and, from 5.29.2 and before,
@@ -349,21 +347,13 @@ const authOwnerRemote = "remote"
 
 // RemoteToken is the API token 5.29.2 saved for the server at the (normalized) address,
 // empty if none: the connections' logins take it (SetRemoteToken removes it then).
-func RemoteToken(address string) (string, error) {
-	st, err := Storage()
-	if err != nil {
-		return "", err
-	}
-	return AuthOf(st).getString(authOwnerRemote, address)
+func (a Auth) RemoteToken(address string) (string, error) {
+	return a.getString(authOwnerRemote, address)
 }
 
 // SetRemoteToken saves the API token of the server at the address, empty removes it.
-func SetRemoteToken(address, token string) error {
-	st, err := Storage()
-	if err != nil {
-		return err
-	}
-	return AuthOf(st).setString(authOwnerRemote, address, token)
+func (a Auth) SetRemoteToken(address, token string) error {
+	return a.setString(authOwnerRemote, address, token)
 }
 
 // RemoteLogin is a login on a server: its token and who it is there, saved with it so
@@ -383,25 +373,24 @@ func loginsKey(address string) string { return "logins/" + address }
 
 // RemoteLogins are the logins saved for the server at the (normalized) address, by the
 // name they go by (a user, an API token's name).
-func RemoteLogins(address string) (map[string]RemoteLogin, error) {
-	st, err := Storage()
-	if err != nil {
-		return nil, err
+func (a Auth) RemoteLogins(address string) (map[string]RemoteLogin, error) {
+	if a.err != nil {
+		return nil, a.err
 	}
 	logins := map[string]RemoteLogin{}
-	if _, err := st.AuthStore(authOwnerRemote, keyring).Get(loginsKey(address), &logins); err != nil {
+	if _, err := a.st.AuthStore(authOwnerRemote, keyring).Get(loginsKey(address), &logins); err != nil {
 		return nil, fmt.Errorf("read the logins of %s: %w", address, err)
 	}
 	return logins, nil
 }
 
 // SetRemoteLogins saves the logins of the server at the address, none removes them.
-func SetRemoteLogins(address string, logins map[string]RemoteLogin) error {
-	st, err := Storage()
-	if err != nil {
-		return err
+func (a Auth) SetRemoteLogins(address string, logins map[string]RemoteLogin) error {
+	if a.err != nil {
+		return a.err
 	}
-	kv := st.AuthStore(authOwnerRemote, keyring)
+	var err error
+	kv := a.st.AuthStore(authOwnerRemote, keyring)
 	if len(logins) == 0 {
 		err = kv.Delete(loginsKey(address))
 	} else {

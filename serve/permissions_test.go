@@ -95,7 +95,7 @@ func TestReaderRefused(t *testing.T) {
 func TestOwnTokens(t *testing.T) {
 	s := newTestServer(t, "")
 	s.api.Users = core.NewUsersOf(storage.Users{DB: s.svc.Watches.DB})
-	s.api.Auth.Tokens = cache.ServeTokens
+	s.api.Auth.Tokens = cache.AuthFrom(cache.Storage()).ServeTokens
 	addUser(t, s, "kid", "a long password", ScopeRead, ScopeBrowse, ScopeTokens)
 	addUser(t, s, "guest", "a long password", ScopeRead)
 	h := s.handler(t)

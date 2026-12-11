@@ -278,6 +278,9 @@ func Default() (*Core, error) {
 // Env is the environment the services work on (the defaults filled in).
 func (c *Core) Env() Env { return c.env }
 
+// Auth is the logins and secrets saved in core's databases.
+func (c *Core) Auth() cache.Auth { return cache.AuthOf(c.env.Storage) }
+
 // files is the library over the download directory.
 func (c *Core) files() library.Files {
 	return library.Files{FS: c.env.FS, Library: c.env.Storage.Library(), Root: c.env.Root(), Modes: c.env.Modes()}

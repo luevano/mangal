@@ -259,7 +259,7 @@ func TestLogout(t *testing.T) {
 	// 5.29.2's token by address: the connection's login "token"
 	logout := func(url string) string {
 		t.Helper()
-		if err := cache.SetRemoteToken(url, "t0ken"); err != nil {
+		if err := cache.AuthFrom(cache.Storage()).SetRemoteToken(url, "t0ken"); err != nil {
 			t.Fatal(err)
 		}
 		notice, err := Logout(t.Context(), url, "", nil)

@@ -18,6 +18,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
@@ -121,6 +122,15 @@ func Name(url string) string {
 	return host
 }
 
+// auth is the logins saved on this machine, in core's databases.
+func auth() cache.Auth {
+	c, err := core.Default()
+	if err != nil {
+		return cache.AuthFrom(storage.Storage{}, err)
+	}
+	return c.Auth()
+}
+
 // SavedLogin is a login saved for a server, by the name it goes by there: its user's, or a
 // pasted API token's name ("token" for one 5.29.2 saved).
 type SavedLogin struct {
@@ -135,21 +145,21 @@ const oldTokenLogin = "token"
 // Logins are the logins saved for the server at url, by name. The token 5.29.2 saved for
 // the address becomes its login "token" on the first read.
 func Logins(url string) ([]SavedLogin, error) {
-	saved, err := cache.RemoteLogins(url)
+	saved, err := auth().RemoteLogins(url)
 	if err != nil {
 		return nil, err
 	}
 	if len(saved) == 0 {
-		old, err := cache.RemoteToken(url)
+		old, err := auth().RemoteToken(url)
 		if err != nil {
 			return nil, err
 		}
 		if old != "" {
 			saved = map[string]cache.RemoteLogin{oldTokenLogin: {Token: old}}
-			if err := cache.SetRemoteLogins(url, saved); err != nil {
+			if err := auth().SetRemoteLogins(url, saved); err != nil {
 				return nil, err
 			}
-			if err := cache.SetRemoteToken(url, ""); err != nil {
+			if err := auth().SetRemoteToken(url, ""); err != nil {
 				return nil, err
 			}
 		}
@@ -361,19 +371,19 @@ func Add(ctx context.Context, address, name string, cr *Credentials, warn func(s
 	}
 	conn.User = l.Name
 	if err := saveConnection(conn); err != nil {
-		return config.Conn{}, SavedLogin{}, errors.Join(err, cache.SetRemoteLogins(url, nil))
+		return config.Conn{}, SavedLogin{}, errors.Join(err, auth().SetRemoteLogins(url, nil))
 	}
 	return conn, l, nil
 }
 
 // saveLogin saves the login with the server's others, over the one of its name.
 func saveLogin(url string, l SavedLogin) error {
-	saved, err := cache.RemoteLogins(url)
+	saved, err := auth().RemoteLogins(url)
 	if err != nil {
 		return err
 	}
 	saved[l.Name] = l.RemoteLogin
-	return cache.SetRemoteLogins(url, saved)
+	return auth().SetRemoteLogins(url, saved)
 }
 
 // Login logs in to the connection (value: its name or address), adding the login or
@@ -551,12 +561,12 @@ func Logout(ctx context.Context, value, user string, warn func(string)) (notice 
 		return "", fmt.Errorf("%s: no login to drop, name the user", conn.Label())
 	}
 	notice = logout(ctx, conn, l, warn)
-	saved, err := cache.RemoteLogins(conn.Address)
+	saved, err := auth().RemoteLogins(conn.Address)
 	if err != nil {
 		return "", err
 	}
 	delete(saved, l.Name)
-	if err := cache.SetRemoteLogins(conn.Address, saved); err != nil {
+	if err := auth().SetRemoteLogins(conn.Address, saved); err != nil {
 		return "", err
 	}
 	if conn.User == l.Name {
@@ -598,7 +608,7 @@ func Remove(ctx context.Context, value string, warn func(string)) (notices []str
 	for _, l := range logins {
 		notices = append(notices, logout(ctx, conn, l, warn))
 	}
-	if err := cache.SetRemoteLogins(conn.Address, nil); err != nil {
+	if err := auth().SetRemoteLogins(conn.Address, nil); err != nil {
 		return notices, err
 	}
 	conns := slices.DeleteFunc(connections(), func(c config.Conn) bool { return c.Address == conn.Address })

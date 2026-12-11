@@ -131,7 +131,7 @@ func TestSecretErrorsWrapped(t *testing.T) {
 	if err := AuthFrom(Storage()).SetDiscordWebhook("https://discord.test/hook"); err == nil || !strings.Contains(err.Error(), "save the discord webhook: ") {
 		t.Errorf("save: %v", err)
 	}
-	if err := SetServeTokens(nil); err == nil || !strings.Contains(err.Error(), "save the serve tokens: ") {
+	if err := AuthFrom(Storage()).SetServeTokens(nil); err == nil || !strings.Contains(err.Error(), "save the serve tokens: ") {
 		t.Errorf("remove: %v", err)
 	}
 	if _, err := AuthFrom(Storage()).MangaPlusSecret(); err == nil || !strings.Contains(err.Error(), "read the mangaplus secret: ") {

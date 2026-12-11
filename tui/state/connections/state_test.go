@@ -83,7 +83,7 @@ func TestRows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	t.Cleanup(func() { _ = cache.SetRemoteLogins(url, nil) })
+	t.Cleanup(func() { _ = cache.AuthFrom(cache.Storage()).SetRemoteLogins(url, nil) })
 	rows := items(url, "kid")
 	if len(rows) != 4 || rows[0].Title() != "local" || rows[1].Title() != url+"  (in use)" ||
 		rows[2].Title() != "  ├─ david" || rows[2].Description() != "   admin · tui@box" || rows[3].Title() != "  └─ kid  (used)  (in use)" {
@@ -218,7 +218,7 @@ func TestAddForm(t *testing.T) {
 		t.Fatalf("%#v", msgs)
 	}
 	s.Update(ctx, msgs[0])
-	t.Cleanup(func() { _ = cache.SetRemoteLogins(url, nil) })
+	t.Cleanup(func() { _ = cache.AuthFrom(cache.Storage()).SetRemoteLogins(url, nil) })
 	if s.form != nil {
 		t.Error("the form stays")
 	}

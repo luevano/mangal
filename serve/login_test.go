@@ -288,7 +288,7 @@ func TestAuthMode(t *testing.T) {
 func TestUsersAPI(t *testing.T) {
 	s := newTestServer(t, "s3cret")
 	s.api.Users = core.NewUsersOf(storage.Users{DB: s.svc.Watches.DB})
-	s.api.Auth.Tokens = cache.ServeTokens
+	s.api.Auth.Tokens = cache.AuthFrom(cache.Storage()).ServeTokens
 	addUser(t, s, "david", "correct horse", Scopes...)
 	addUser(t, s, "guest", "battery staple", ScopeRead, ScopeDownload, ScopeManage)
 	h := s.handler(t)
@@ -354,7 +354,7 @@ func TestDeviceLogin(t *testing.T) {
 	s := newTestServer(t, "s3cret")
 	addUser(t, s, "reader", "correct horse", ScopeRead, ScopeProgress)
 	addUser(t, s, "other", "battery staple", ScopeRead)
-	s.api.Auth.Tokens = cache.ServeTokens
+	s.api.Auth.Tokens = cache.AuthFrom(cache.Storage()).ServeTokens
 	users := storage.Users{DB: s.svc.Watches.DB}
 	h := s.handler(t)
 	const from = "192.0.2.9:1"
@@ -523,7 +523,7 @@ func TestDeviceLogin(t *testing.T) {
 func TestTokenLastUsed(t *testing.T) {
 	s := newTestServer(t, "s3cret")
 	s.api.Users = core.NewUsersOf(storage.Users{DB: s.svc.Watches.DB})
-	s.api.Auth.Tokens = cache.ServeTokens
+	s.api.Auth.Tokens = cache.AuthFrom(cache.Storage()).ServeTokens
 	addUser(t, s, "david", "correct horse", Scopes...)
 	h := s.handler(t)
 	admin := "Basic " + base64.StdEncoding.EncodeToString([]byte("david:correct horse"))
