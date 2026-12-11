@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/meta"
-	"github.com/luevano/mangal/v5/notify"
 	"github.com/luevano/mangal/v5/web"
 )
 
@@ -35,11 +35,10 @@ func NewLocal(ctx context.Context, perms []string) (*Local, error) {
 	if err != nil {
 		return nil, err
 	}
-	svc, err := watch.New(notify.Watches())
+	svc, err := core.WatchService()
 	if err != nil {
 		return nil, err
 	}
-	svc.OnError = func(err error) { log.Warn("%s", err) }
 	browser, err := web.NewBrowser(io.Discard)
 	if err != nil {
 		return nil, err

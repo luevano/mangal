@@ -22,7 +22,6 @@ import (
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/meta"
-	"github.com/luevano/mangal/v5/notify"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/util/cron"
@@ -65,11 +64,10 @@ func Run(ctx context.Context, args Args, out io.Writer) error {
 	parent := ctx
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
-	svc, err := watch.New(notify.Watches())
+	svc, err := core.WatchService()
 	if err != nil {
 		return err
 	}
-	svc.OnError = func(err error) { log.Warn("%s", err) }
 
 	lock, err := svc.Watches.Lock(lockName, lockStale)
 	if err != nil {
