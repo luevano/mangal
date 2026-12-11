@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiv1"
 	"github.com/maruel/natural"
@@ -25,6 +26,9 @@ func toAPILibraryManga(m storage.Manga, watched bool) apiv1.LibraryManga {
 		MetadataIds: []apiv1.MetadataID{}, Sources: []apiv1.LibrarySource{}}
 	if m.Dir != "" {
 		out.Dir = &m.Dir
+	}
+	if rel, err := filepath.Rel(path.Downloads(), m.Path()); err == nil && rel != "." && filepath.IsLocal(rel) {
+		out.LibraryPath = new(filepath.ToSlash(rel))
 	}
 	out.Status = new(apiv1.PublicationStatus(storage.PublicationStatus(m.Status)))
 	out.StatusUpdated = optTime(m.StatusUpdated)

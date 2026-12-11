@@ -1345,7 +1345,10 @@ type LibraryManga struct {
 	LastDownload *time.Time `json:"last_download,omitempty"`
 
 	// Latest its highest downloaded chapter number; absent when none
-	Latest      *float32     `json:"latest,omitempty"`
+	Latest *float32 `json:"latest,omitempty"`
+
+	// LibraryPath the folder relative to download.path (slashes); absent when it's elsewhere
+	LibraryPath *string      `json:"library_path,omitempty"`
 	MetadataIds []MetadataID `json:"metadata_ids"`
 
 	// NewProvider why it needs another provider (a manga no watch has), empty when it doesn't

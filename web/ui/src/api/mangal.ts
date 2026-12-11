@@ -2954,6 +2954,8 @@ export interface components {
             title: string;
             /** @description the folder */
             path: string;
+            /** @description the folder relative to download.path (slashes); absent when it's elsewhere */
+            library_path?: string;
             /** @description the folder's name */
             dir?: string;
             chapters: number;

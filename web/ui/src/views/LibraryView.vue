@@ -193,10 +193,10 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
           <td v-else-if="c.id === 'last_download'" class="text-nowrap small">{{ date(m.last_download) }}</td>
           <td v-else-if="c.id === 'size'" class="text-end text-nowrap small">{{ m.size ? size(m.size) : '' }}</td>
           <td v-else-if="c.id === 'start_date' || c.id === 'end_date'" class="text-nowrap small">{{ m[c.id] }}</td>
-          <td v-else-if="c.id === 'path'" :class="c.class">{{ m.path }}</td>
+          <td v-else-if="c.id === 'path'" :class="c.class" :title="m.path">{{ m.library_path ?? m.path }}</td>
           <td v-else-if="c.id === 'status'" :class="c.class"><PublicationBadge :status="m.status" /></td>
           <!-- menus: their clicks don't open the manga -->
-          <td v-else-if="c.id === 'sources'" class="small" :class="c.class" @click.stop>
+          <td v-else-if="c.id === 'sources'" :class="c.class" @click.stop>
             <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" class="me-1" :source="s" :star="s.current && m.sources.length > 1" :manga="m.id" />
           </td>
           <td v-else-if="c.id === 'ids'" :class="c.class" @click.stop><MetaIDs :ids="m.metadata_ids" :library="m.id" :title="m.title" :folder="m.dir" unbound compact /></td>

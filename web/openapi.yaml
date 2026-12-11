@@ -4225,6 +4225,9 @@ components:
         path:
           type: string
           description: the folder
+        library_path:
+          type: string
+          description: the folder relative to download.path (slashes); absent when it's elsewhere
         dir:
           type: string
           description: the folder's name
