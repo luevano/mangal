@@ -31,7 +31,6 @@ import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
-import SelectionBar from '@/components/SelectionBar.vue'
 import { rewriteMetadata } from '@/composables/rewriteMetadata'
 import { useSelection } from '@/composables/useSelection'
 import { useStatus, type Operation } from '@/stores/status'
@@ -162,21 +161,25 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
       :table="table"
       :cols="[{ col: 'status', title: 'Status' }, { col: 'sources', title: 'Providers' }, { col: 'watched', title: 'Watched' }]"
       :active="duplicates ? 1 : 0"
+      class="narrowing"
       data-test="library-filter"
       @clear="duplicates = false"
     >
       <h6 class="dropdown-header px-0">Duplicates</h6>
       <TickList :options="[{ value: 'only', label: 'only the duplicates' }]" :off="duplicates ? [] : ['only']" :all-none="false" @set="(off) => (duplicates = !off.includes('only'))" />
     </FilterBox>
-    <!-- the ticked mangas' actions in the count's place: the list doesn't move -->
-    <SelectionBar v-if="selected.size" class="flex-nowrap text-nowrap" :count="selected.size" :marks="false" @unselect="sel.clear()">
-      <button class="opens btn btn-sm btn-outline-primary py-0" data-test="rewrite-selected" title="ComicInfo.xml, series.json, cover and marker from each one's primary metadata link" @click="plan.open(rewriteMetadata([...selected] as number[]))">
-        Rewrite metadata
-      </button>
-    </SelectionBar>
-    <span v-else class="small text-secondary text-nowrap"><template v-if="data">{{ data.total }} manga</template></span>
+    <!-- the count stays, the ticked mangas' actions after it (the header checkbox clears them); nowrap: the list doesn't move -->
+    <span class="d-flex flex-nowrap align-items-center gap-2 small text-secondary text-nowrap" data-test="library-count">
+      <template v-if="data">{{ data.total }} manga</template>
+      <template v-if="selected.size">
+        · {{ selected.size }} selected
+        <button class="opens btn btn-sm btn-outline-primary py-0" data-test="rewrite-selected" title="ComicInfo.xml, series.json, cover and marker from each one's primary metadata link" @click="plan.open(rewriteMetadata([...selected] as number[]))">
+          Rewrite metadata
+        </button>
+      </template>
+    </span>
     <!-- the actions on the right, folding into one menu as the page narrows -->
-    <FoldBar :items="bar" data-test="library-bar" />
+    <FoldBar :items="bar" class="fold-min" data-test="library-bar" />
   </div>
   <!-- outside the pinned bar: a sticky area keeps what's in it under the pinned tabs -->
   <FolderNamesDialog :open="folderNames" @close="folderNames = false" />
@@ -226,3 +229,15 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
 
   <PagerNav v-if="data" v-model="offset" :total="data.total" :size="pageSize" />
 </template>
+
+<style scoped>
+/* the filter box narrows before the bar wraps: a selection's count and actions don't move the list */
+.narrowing {
+  flex: 1 1 10rem;
+  max-width: 22rem;
+}
+/* room for the Tools menu at least: below that the bar wraps rather than overlap */
+.fold-min {
+  min-width: 5rem;
+}
+</style>

@@ -59,6 +59,8 @@ describe('LibraryView', () => {
     const boxes = w.findAll('[data-test=select-manga]')
     await boxes[0]!.setValue(true)
     await boxes[1]!.setValue(true)
+    // the count stays, the selection after it
+    expect(w.find('[data-test=library-count]').text()).toMatch(/^\d+ manga\s+· 2 selected\s+Rewrite metadata$/)
     await w.find('[data-test=rewrite-selected]').trigger('click')
     await flushPromises()
     expect(sent).toEqual([{ url: 'http://localhost/api/v1/library/rewrite-metadata', body: { mangas: [1, 2] } }])
