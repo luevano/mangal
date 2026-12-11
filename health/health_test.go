@@ -583,9 +583,9 @@ func networkChecker(t *testing.T) (Checker, *[]string) {
 	c.Probe = func(_ context.Context, provider string, m ProviderManga) Probe {
 		asked = append(asked, "probe "+provider+" "+m.MangaID)
 		if provider == "mango-weebcentral" {
-			return Probe{Err: errors.New("site down: cloudflare challenge, enable flaresolverr"), Took: time.Second}
+			return Probe{Err: fmt.Errorf("site down: %w", libmangal.ErrChallenged), Took: time.Second}
 		}
-		return Probe{Took: 1234 * time.Millisecond, Statuses: []string{"cloudflare challenge on mangadex.org, solving with flaresolverr"}, Account: "free device"}
+		return Probe{Took: 1234 * time.Millisecond, Challenged: true, Account: "free device"}
 	}
 	c.SearchAnilist = func(_ context.Context, queries []metadata.Query) ([]metadata.Match, []bool, error) {
 		matches := make([]metadata.Match, len(queries))

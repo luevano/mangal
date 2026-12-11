@@ -76,6 +76,9 @@ type Probe struct {
 	// Statuses are what the provider reported meanwhile (a challenge solved, a mirror
 	// down).
 	Statuses []string
+	// Challenged is true when the provider got past a Cloudflare challenge on the way
+	// (a progress.Status.Challenge).
+	Challenged bool
 	// Account is the provider's account as last checked, "" when it has none.
 	Account string
 	// Skipped says why it wasn't asked.
@@ -90,11 +93,6 @@ func (p Probe) answered() bool {
 
 func notFound(err error) bool {
 	return errors.Is(err, watch.ErrMangaNotFound) || errors.Is(err, libmangal.ErrNotFound)
-}
-
-// challenged is true when one of the statuses is a Cloudflare challenge.
-func (p Probe) challenged() bool {
-	return slices.ContainsFunc(p.Statuses, func(s string) bool { return strings.Contains(strings.ToLower(s), "cloudflare challenge") })
 }
 
 // chapterResult is what the network checks found of a library manga on a provider.
@@ -447,7 +445,7 @@ func checkProviders(s *snapshot) []Finding {
 		case p.answered():
 			answered++
 			item.Message = "answered in " + formatTook(p.Took)
-			if p.challenged() {
+			if p.Challenged {
 				item.Message += ", through a Cloudflare challenge"
 			}
 			if p.Err != nil {
@@ -475,9 +473,8 @@ func providerProblem(subject Subject, manga ProviderManga, p Probe) Finding {
 	f := Finding{Severity: Warning, Subject: subject, Network: true,
 		Details: []string{fmt.Sprintf("asked for %s (%s): %s", manga.Title, manga.MangaID, p.Err)}}
 	msg := p.Err.Error()
-	lower := strings.ToLower(msg)
 	switch {
-	case errors.Is(p.Err, libmangal.ErrChallenged) || strings.Contains(lower, "cloudflare") || strings.Contains(lower, "challenge"):
+	case errors.Is(p.Err, libmangal.ErrChallenged):
 		f.Message = "blocked by a Cloudflare challenge"
 		f.Fix.Steps = []Action{{Kind: ActionConfigSet, Key: "providers.headless.use_flaresolverr", Value: "true"}}
 		f.Fix.Note = "FlareSolverr solves them (providers.headless.flaresolverr_url)"
