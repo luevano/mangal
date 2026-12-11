@@ -511,7 +511,7 @@ func (a *API) SetConfig(ctx context.Context, request apiv1.SetConfigRequestObjec
 		return nil, noConfigKey(key)
 	}
 	if config.IsSecret(key) {
-		return nil, newAPIError(http.StatusForbidden, CodeForbidden, "%s isn't set over HTTP (mangal config set, or the accounts)", key)
+		return nil, newAPIError(http.StatusForbidden, CodeForbidden, "%s isn't set over HTTP (it's set on the server's machine, or in the accounts)", key)
 	}
 	body := deref(request.Body)
 	if body.Value == nil {

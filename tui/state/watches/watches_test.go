@@ -869,7 +869,7 @@ func TestStopWatching(t *testing.T) {
 // TestLibraryIssue: the tag, its own color, the filter and the details.
 func TestLibraryIssue(t *testing.T) {
 	m := testManager()
-	m.watches[2].LibraryIssue = "in the library under mango-mangasee (Sousou no Frieren): move it there (X in the library)"
+	m.watches[2].LibraryIssue = "in the library under mango-mangasee (Sousou no Frieren): move it there"
 	m.watches[2].LibraryElsewhere = true
 	s := loaded(t, m)
 	ctx := context.Background()
@@ -897,7 +897,7 @@ func TestLibraryIssue(t *testing.T) {
 	if n := len(s.List.Items()); n != 3 {
 		t.Errorf("unfiltered %d", n)
 	}
-	if got := settings(m.watches[2], 3, now); !strings.Contains(got, "not in library: in the library under mango-mangasee (Sousou no Frieren): move it there (X in the library)") {
+	if got := settings(m.watches[2], 3, now); !strings.Contains(got, "not in library: in the library under mango-mangasee (Sousou no Frieren): move it there") {
 		t.Errorf("details %q", got)
 	}
 	if got := nextCheck(m.watches[2], 3, now); got != "not in library: move it" {

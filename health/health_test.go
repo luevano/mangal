@@ -121,11 +121,11 @@ func newChecker(t *testing.T) Checker {
 			Added: now.Add(-200 * 24 * time.Hour), From: f32(10)},
 		{ID: 7, Provider: "mango-mangadex", MangaID: "dg", Title: "Dungeon Odyssey", Enabled: true, Added: now,
 			Bindings:     []storage.Binding{{Source: metadata.IDCodeAnilist, ID: "555"}},
-			LibraryIssue: "in the library under AsuraScans (Dungeon Odyssey): move it there (X in the library)", LibraryElsewhere: true},
+			LibraryIssue: "in the library under AsuraScans (Dungeon Odyssey): move it there", LibraryElsewhere: true},
 		{ID: 8, Provider: "mango-mangadex", MangaID: "title:Yomi no Tsugai", Title: "Yomi no Tsugai", Enabled: true, Added: now,
 			NeedsRelink: true, RelinkReason: "placeholder manga id", LibraryManga: 6,
 			Bindings:     []storage.Binding{{Source: metadata.IDCodeAnilist, ID: "136899"}},
-			LibraryIssue: "in the library under Weeb Central (Yomi no Tsugai): move it there (X in the library)", LibraryElsewhere: true},
+			LibraryIssue: "in the library under Weeb Central (Yomi no Tsugai): move it there", LibraryElsewhere: true},
 		{ID: 9, Provider: "mango-weebcentral", MangaID: "Gachiakuta", Title: "Gachiakuta", LibraryManga: 7, Added: now},
 	}
 	// 9: no chapters

@@ -1343,7 +1343,7 @@ func TestLibraryLink(t *testing.T) {
 	}
 	report, err := e.svc.Check(ctx, []int64{w.ID}, CheckOptions{})
 	if err != nil || len(report.Results) != 1 || report.Results[0].Status != storage.StatusSkipped ||
-		!strings.Contains(report.Results[0].Error, fmt.Sprintf("move it first (X in the library, or mangal library move %d mango-mangadex)", lib.ID)) {
+		!strings.Contains(report.Results[0].Error, "move it to mango-mangadex first") {
 		t.Fatalf("check by id: %+v, %v", report.Results, err)
 	}
 	if got := e.sources["mango-mangadex"].downloaded; len(got) != 0 {
@@ -1390,7 +1390,7 @@ func TestLibraryIssue(t *testing.T) {
 		want       string
 	}{
 		{storage.LibraryMatch{Linked: true}, true, ""},
-		{elsewhere, false, "in the library under Weeb Central (Berserk): move it there (X in the library)"},
+		{elsewhere, false, "in the library under Weeb Central (Berserk): move it there"},
 		{storage.LibraryMatch{}, true, "its downloads aren't in the library (library scan?)"},
 		{storage.LibraryMatch{}, false, ""},
 	} {

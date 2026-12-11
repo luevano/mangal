@@ -758,7 +758,7 @@ func libraryIssue(match storage.LibraryMatch, downloaded bool) string {
 	case match.Linked:
 		return ""
 	case match.Elsewhere:
-		return fmt.Sprintf("in the library under %s (%s): move it there (X in the library)", filepath.Base(match.Manga.Parent), match.Manga.Title)
+		return fmt.Sprintf("in the library under %s (%s): move it there", filepath.Base(match.Manga.Parent), match.Manga.Title)
 	case downloaded:
 		return "its downloads aren't in the library (library scan?)"
 	}
@@ -780,8 +780,8 @@ func libraryNote(ids []metadata.ID) string {
 // ElsewhereReason is why a watch whose library manga is in another provider's directory
 // isn't checked, with what moves it.
 func ElsewhereReason(m storage.Manga, provider string) string {
-	return fmt.Sprintf("not checked: its library manga %q is under %s, move it first (X in the library, or mangal library move %d %s)",
-		m.Title, filepath.Base(m.Parent), m.ID, provider)
+	return fmt.Sprintf("not checked: its library manga %q is under %s, move it to %s first",
+		m.Title, filepath.Base(m.Parent), provider)
 }
 
 // matchLibrary is the library manga of the watch (its source, else a folder sharing a
@@ -867,7 +867,7 @@ func (s *Service) SetEnabled(ctx context.Context, id int64, enabled bool) (Watch
 			return Watch{}, err
 		}
 		if w.Hold != "" {
-			return Watch{}, fmt.Errorf("watch %d is %w (%s): clearing the mark resumes it (mangal watch hold %d --clear)", id, ErrHeld, w.Hold, id)
+			return Watch{}, fmt.Errorf("watch %d is %w (%s): clearing the mark resumes it", id, ErrHeld, w.Hold)
 		}
 	}
 	return s.update(id, func(w *storage.Watch) {
