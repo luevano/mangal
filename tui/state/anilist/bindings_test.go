@@ -31,3 +31,20 @@ func TestKeys(t *testing.T) {
 		t.Error(keys)
 	}
 }
+
+// an automatic binding shows its match score
+func TestSourceItemScore(t *testing.T) {
+	src := client.MetadataSources[0]
+	i := &sourceItem{src: src, binding: &storage.Binding{Source: src.Code, ID: "7", Default: true, Origin: storage.OriginAutomatic, Score: 0.724}}
+	if got := i.Title(); got != "AniList (default) · 72% match" {
+		t.Errorf("title %q", got)
+	}
+	i.binding.Approved = true
+	if got := i.Title(); got != "AniList (default) · 72% match, approved" {
+		t.Errorf("approved %q", got)
+	}
+	i.binding.Origin = storage.OriginPicked
+	if got := i.Title(); got != "AniList (default)" {
+		t.Errorf("picked %q", got)
+	}
+}

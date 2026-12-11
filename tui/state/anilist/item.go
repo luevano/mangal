@@ -71,9 +71,22 @@ func (i *sourceItem) Title() string {
 	case i.binding == nil:
 		return i.src.Name
 	case i.binding.Default:
-		return i.src.Name + " (default)"
+		return i.src.Name + " (default)" + i.score()
 	}
-	return i.src.Name + " (backup)"
+	return i.src.Name + " (backup)" + i.score()
+}
+
+// score is an automatic binding's match score (TODO: MANGA-114 ports the web's colours
+// and Approve).
+func (i *sourceItem) score() string {
+	b := i.binding
+	if b.Origin != storage.OriginAutomatic {
+		return ""
+	}
+	if b.Approved {
+		return fmt.Sprintf(" · %.0f%% match, approved", b.Score*100)
+	}
+	return fmt.Sprintf(" · %.0f%% match", b.Score*100)
 }
 
 // Description implements list.Item.
