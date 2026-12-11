@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"net/http"
 	"path"
 	"slices"
@@ -32,7 +33,7 @@ func (c *Client) Loaders(ctx context.Context) ([]libmangal.ProviderLoader, error
 	}
 	loaders := make([]libmangal.ProviderLoader, len(list))
 	for i, p := range list {
-		loaders[i] = Loader{c: c, info: providerOf(p), preferred: deref(p.Preferred), disabled: p.Disabled}
+		loaders[i] = Loader{c: c, info: apiconv.ProviderOf(p), preferred: deref(p.Preferred), disabled: p.Disabled}
 	}
 	return loaders, nil
 }

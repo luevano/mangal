@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"io"
 	"net/http"
 	"slices"
@@ -11,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
@@ -93,7 +93,7 @@ func (a *API) SetProviderMirror(_ context.Context, request apiv1.SetProviderMirr
 	if l, err = a.installed(info.ID); err != nil {
 		return nil, err
 	}
-	return apiv1.SetProviderMirror200JSONResponse(toAPIProvider(l.Info())), nil
+	return apiv1.SetProviderMirror200JSONResponse(apiconv.Provider(l.Info())), nil
 }
 
 // SetProviderDisabled implements apiv1.StrictServerInterface: `mangal providers disable`
@@ -122,7 +122,7 @@ func (a *API) SetProviderDisabled(ctx context.Context, request apiv1.SetProvider
 		state = "disabled"
 	}
 	log.Info("%s %s (set through the API)", l.Info().Name, state)
-	return apiv1.SetProviderDisabled200JSONResponse(toAPIProvider(l.Info())), nil
+	return apiv1.SetProviderDisabled200JSONResponse(apiconv.Provider(l.Info())), nil
 }
 
 func cmpOr(a, b string) string {
@@ -169,28 +169,6 @@ func (a *API) UpdateProviders(ctx context.Context, _ apiv1.UpdateProvidersReques
 	}
 	log.Info("providers updated through the API: %d of %d", updated, len(results))
 	return out, nil
-}
-
-func toAPIProvider(info libmangal.ProviderInfo) apiv1.Provider {
-	out := apiv1.Provider{Id: info.ID, Name: info.Name, Version: info.Version, Disabled: config.ProviderDisabled(info.ID)}
-	if info.Description != "" {
-		out.Description = &info.Description
-	}
-	if info.Website != "" {
-		out.Website = &info.Website
-		preferred := cmpOr(config.Providers.Mirrors.Get()[info.ID], info.Website)
-		out.Preferred = &preferred
-	}
-	if info.Icon != "" {
-		out.Icon = &info.Icon
-	}
-	if info.Traits.Hidden {
-		out.Hidden = &info.Traits.Hidden
-	}
-	if len(info.Mirrors) != 0 {
-		out.Mirrors = &info.Mirrors
-	}
-	return out
 }
 
 // deleteMirror forgets the mirror that last worked for the provider (cache.DeleteMirror).

@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
@@ -40,7 +41,7 @@ func (k remoteKinds) Run(ctx context.Context, kind jobs.Kind, all bool) (core.Jo
 	if err != nil {
 		return core.Job{}, err
 	}
-	return k.c.Jobs().keep(jobOf(job), false), nil
+	return k.c.Jobs().keep(apiconv.JobOf(job), false), nil
 }
 
 func (k remoteKinds) Pause(ctx context.Context, kind jobs.Kind, paused bool) (core.JobKind, error) {

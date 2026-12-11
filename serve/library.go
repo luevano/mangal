@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -15,58 +16,10 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
-	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiv1"
 	"github.com/maruel/natural"
 )
-
-func toAPILibraryManga(m storage.Manga, watched bool) apiv1.LibraryManga {
-	out := apiv1.LibraryManga{Id: m.ID, Title: m.Title, Path: m.Path(), Chapters: m.Chapters,
-		MetadataIds: []apiv1.MetadataID{}, Sources: []apiv1.LibrarySource{}}
-	if m.Dir != "" {
-		out.Dir = &m.Dir
-	}
-	if rel, err := filepath.Rel(path.Downloads(), m.Path()); err == nil && rel != "." && filepath.IsLocal(rel) {
-		out.LibraryPath = new(filepath.ToSlash(rel))
-	}
-	out.Status = new(apiv1.PublicationStatus(m.Status))
-	out.StatusUpdated = optTime(m.StatusUpdated)
-	if m.Hold != "" {
-		out.Hold = &m.Hold
-	}
-	if m.NewProvider != "" {
-		out.NewProvider = &m.NewProvider
-	}
-	if m.Size > 0 {
-		out.Size = &m.Size
-	}
-	if m.Latest > 0 {
-		out.Latest = &m.Latest
-	}
-	out.LastDownload = optTime(m.LastDownload)
-	if m.StartDate != "" {
-		out.StartDate = &m.StartDate
-	}
-	if m.EndDate != "" {
-		out.EndDate = &m.EndDate
-	}
-	for _, id := range m.MetadataIDs {
-		out.MetadataIds = append(out.MetadataIds, apiv1.MetadataID{Source: string(id.Code), Id: id.Raw})
-	}
-	for _, s := range m.Sources {
-		src := apiv1.LibrarySource{Provider: s.Provider, MangaId: s.MangaID, Title: s.Title,
-			Moved: optTime(s.Moved), Current: s.Current, Gone: optTime(s.Gone)}
-		if core.WebURL(s.URL) {
-			src.Url = &s.URL
-		}
-		out.Sources = append(out.Sources, src)
-	}
-	if watched {
-		out.Watched = &watched
-	}
-	return out
-}
 
 // watchedMangas are the library mangas with a watch, and the watches by library manga.
 func (a *API) watchedMangas(ctx context.Context) (map[int64][]watch.Watch, error) {
@@ -146,7 +99,7 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 		case p.Watched != nil && *p.Watched != isWatched:
 			continue
 		}
-		list = append(list, toAPILibraryManga(m, isWatched))
+		list = append(list, apiconv.LibraryManga(m, c.Env().Root(), isWatched))
 	}
 	err = sortBy(list, string(deref(p.Sort)), map[string]sortCol[apiv1.LibraryManga]{
 		"title":    textCol(func(m apiv1.LibraryManga) string { return m.Title }),
@@ -308,7 +261,7 @@ func (a *API) GetLibraryManga(ctx context.Context, request apiv1.GetLibraryManga
 	}
 	info := library.ReadInfo(fsys, m.Path(), downloads)
 	return apiv1.GetLibraryManga200JSONResponse{
-		Manga:    toAPILibraryManga(m, len(watched[m.ID]) != 0),
+		Manga:    apiconv.LibraryManga(m, c.Env().Root(), len(watched[m.ID]) != 0),
 		Bindings: core.BindingsOf(bindings),
 		Watches:  core.WatchesOf(watched[m.ID]),
 		Marker:   markerErr == nil,
@@ -378,27 +331,6 @@ func (a *API) GetLibrarySourceURL(ctx context.Context, request apiv1.GetLibraryS
 	return apiv1.GetLibrarySourceURL200JSONResponse{Url: u}, nil
 }
 
-func toAPIDownload(d storage.Download) apiv1.Download {
-	out := apiv1.Download{Path: d.Path, Provider: d.Provider, MangaId: d.MangaID, MangaTitle: d.MangaTitle,
-		Volume: d.Volume, Chapter: d.Chapter, ChapterTitle: d.ChapterTitle, Format: d.Format, Pages: d.Pages, Downloaded: d.Downloaded}
-	if d.ChapterURL != "" {
-		out.ChapterUrl = &d.ChapterURL
-	}
-	if d.TitleProvider != "" {
-		out.TitleProvider, out.TitleMangaId = &d.TitleProvider, &d.TitleMangaID
-	}
-	if !d.TitleChanged.IsZero() {
-		out.TitleChanged = &d.TitleChanged
-	}
-	if d.PageFormat != "" {
-		out.PageFormat = &d.PageFormat
-	}
-	if d.Size > 0 {
-		out.Size = &d.Size
-	}
-	return out
-}
-
 // ListLibraryChapters implements apiv1.StrictServerInterface.
 func (a *API) ListLibraryChapters(ctx context.Context, request apiv1.ListLibraryChaptersRequestObject) (apiv1.ListLibraryChaptersResponseObject, error) {
 	c, err := a.services(ctx)
@@ -415,7 +347,7 @@ func (a *API) ListLibraryChapters(ctx context.Context, request apiv1.ListLibrary
 	}
 	out := apiv1.ListLibraryChapters200JSONResponse{}
 	for _, state := range chapters {
-		ch := apiv1.LibraryChapter{Download: toAPIDownload(state.Download)}
+		ch := apiv1.LibraryChapter{Download: apiconv.Download(state.Download)}
 		if state.Read {
 			ch.Reads, ch.LastRead = state.Reads.Count, optTime(state.Reads.Last)
 		}
@@ -440,7 +372,7 @@ func (a *API) ListDownloads(ctx context.Context, request apiv1.ListDownloadsRequ
 	}
 	list := make([]apiv1.Download, 0, len(downloads))
 	for _, d := range downloads {
-		list = append(list, toAPIDownload(d))
+		list = append(list, apiconv.Download(d))
 	}
 	sortNewest(list)
 	return apiv1.ListDownloads200JSONResponse{Total: len(list), Downloads: orEmpty(page(list, p.Limit, p.Offset))}, nil
@@ -465,7 +397,7 @@ func (a *API) ListDuplicates(ctx context.Context, _ apiv1.ListDuplicatesRequestO
 	for _, d := range dups {
 		dup := apiv1.Duplicate{Source: string(d.ID), Id: d.Raw, Mangas: []apiv1.LibraryManga{}}
 		for _, m := range d.Mangas {
-			dup.Mangas = append(dup.Mangas, toAPILibraryManga(m.Manga, m.Watched))
+			dup.Mangas = append(dup.Mangas, apiconv.LibraryManga(m.Manga, c.Env().Root(), m.Watched))
 		}
 		out = append(out, dup)
 	}
@@ -600,7 +532,7 @@ func (a *API) MatchLibraryManga(ctx context.Context, request apiv1.MatchLibraryM
 		if err != nil {
 			return nil, err
 		}
-		lm := toAPILibraryManga(m, len(watched[m.ID]) != 0)
+		lm := apiconv.LibraryManga(m, c.Env().Root(), len(watched[m.ID]) != 0)
 		out.Manga = &lm
 	}
 	return apiv1.MatchLibraryManga200JSONResponse(out), nil

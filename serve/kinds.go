@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"net/http"
 	"slices"
 	"strings"
@@ -288,7 +289,7 @@ func (a *API) RunJobKind(ctx context.Context, request apiv1.RunJobKindRequestObj
 		what = "all"
 	}
 	log.Info("job %d (%s, %s, asked through the API): %s", job.ID, kind, what, job.Title)
-	return apiv1.RunJobKind202JSONResponse(toAPIJob(job)), nil
+	return apiv1.RunJobKind202JSONResponse(apiconv.Job(job)), nil
 }
 
 func (a *API) pauseKind(ctx context.Context, name string, paused bool) (core.JobKind, error) {

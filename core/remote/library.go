@@ -5,8 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/luevano/libmangal"
@@ -44,7 +44,7 @@ func (l remoteLibrary) list(ctx context.Context, params *apiv1.ListLibraryMangas
 	}
 	mangas := make([]storage.Manga, len(list.Mangas))
 	for i, m := range list.Mangas {
-		mangas[i] = mangaOf(m)
+		mangas[i] = apiconv.LibraryMangaOf(m)
 	}
 	return mangas, nil
 }
@@ -66,7 +66,7 @@ func (l remoteLibrary) Mangas(ctx context.Context, opts core.MangasOptions) (cor
 	}
 	out := core.MangaList{Mangas: make([]storage.Manga, len(list.Mangas)), Missing: deref(list.Missing)}
 	for i, m := range list.Mangas {
-		out.Mangas[i] = mangaOf(m)
+		out.Mangas[i] = apiconv.LibraryMangaOf(m)
 	}
 	return out, nil
 }
@@ -81,7 +81,7 @@ func (l remoteLibrary) detail(ctx context.Context, id int64) (apiv1.LibraryManga
 
 func (l remoteLibrary) Manga(ctx context.Context, id int64) (storage.Manga, error) {
 	d, err := l.detail(ctx, id)
-	return mangaOf(d.Manga), err
+	return apiconv.LibraryMangaOf(d.Manga), err
 }
 
 func (l remoteLibrary) MangaBySource(ctx context.Context, provider, mangaID string) (storage.Manga, bool, error) {
@@ -118,7 +118,7 @@ func (l remoteLibrary) MangaFor(ctx context.Context, provider libmangal.Provider
 	if err != nil || !match.Found || match.Manga == nil {
 		return storage.Manga{}, false, err
 	}
-	return mangaOf(*match.Manga), true, nil
+	return apiconv.LibraryMangaOf(*match.Manga), true, nil
 }
 
 func (l remoteLibrary) Downloads(ctx context.Context, manga int64) ([]storage.Download, error) {
@@ -132,7 +132,7 @@ func (l remoteLibrary) Downloads(ctx context.Context, manga int64) ([]storage.Do
 	}
 	out := make([]storage.Download, len(list))
 	for i, ch := range list {
-		out[i] = downloadOf(ch.Download)
+		out[i] = apiconv.DownloadOf(ch.Download)
 	}
 	return out, nil
 }
@@ -148,7 +148,7 @@ func (l remoteLibrary) ProviderDownloads(ctx context.Context, provider, mangaID 
 	}
 	out := make([]storage.Download, len(list.Downloads))
 	for i, d := range list.Downloads {
-		out[i] = downloadOf(d)
+		out[i] = apiconv.DownloadOf(d)
 	}
 	// the API's are newest first, the library's by manga and chapter
 	slices.SortStableFunc(out, func(a, b storage.Download) int {
@@ -237,7 +237,7 @@ func (l remoteLibrary) Duplicates(ctx context.Context) ([]library.Duplicate, err
 	for i, d := range list {
 		dup := library.Duplicate{ID: lmmeta.IDCode(d.Source), Raw: d.Id}
 		for _, m := range d.Mangas {
-			dup.Mangas = append(dup.Mangas, library.DuplicateManga{Manga: mangaOf(m), Watched: deref(m.Watched)})
+			dup.Mangas = append(dup.Mangas, library.DuplicateManga{Manga: apiconv.LibraryMangaOf(m), Watched: deref(m.Watched)})
 		}
 		out[i] = dup
 	}
@@ -254,7 +254,7 @@ func (l remoteLibrary) Scan(ctx context.Context, opts core.ScanOptions) (core.Sc
 	if err != nil {
 		return core.ScanReport{}, err
 	}
-	j, err := l.c.WaitJob(ctx, jobOf(job))
+	j, err := l.c.WaitJob(ctx, apiconv.JobOf(job))
 	if err != nil {
 		return core.ScanReport{}, err
 	}
@@ -307,7 +307,7 @@ func (l remoteLibrary) LookupSourceURLs(ctx context.Context, opts core.SourceURL
 	if err != nil {
 		return core.SourceURLsReport{}, err
 	}
-	j, err := l.c.WaitJob(ctx, jobOf(job))
+	j, err := l.c.WaitJob(ctx, apiconv.JobOf(job))
 	if err != nil {
 		return core.SourceURLsReport{}, err
 	}
@@ -336,30 +336,6 @@ func (c *Client) WaitJob(ctx context.Context, j core.Job) (core.Job, error) {
 		}
 	}
 	return j, nil
-}
-
-// mangaOf is the API's library manga as the library's row.
-func mangaOf(m apiv1.LibraryManga) storage.Manga {
-	out := storage.Manga{ID: m.Id, Title: m.Title, Parent: m.Path, Chapters: m.Chapters, Status: string(deref(m.Status)),
-		StatusUpdated: deref(m.StatusUpdated), Hold: deref(m.Hold), NewProvider: deref(m.NewProvider), Size: deref(m.Size)}
-	if dir := deref(m.Dir); dir != "" && strings.HasSuffix(m.Path, dir) {
-		out.Parent, out.Dir = strings.TrimRight(strings.TrimSuffix(m.Path, dir), `/\`), dir
-	}
-	for _, id := range m.MetadataIds {
-		out.MetadataIDs = append(out.MetadataIDs, core.MetadataIDOf(id.Source, id.Id))
-	}
-	for _, s := range m.Sources {
-		out.Sources = append(out.Sources, storage.Source{Provider: s.Provider, MangaID: s.MangaId, Title: s.Title,
-			URL: deref(s.Url), Gone: deref(s.Gone), Moved: deref(s.Moved), Current: s.Current})
-	}
-	return out
-}
-
-func downloadOf(d apiv1.Download) storage.Download {
-	return storage.Download{Path: d.Path, Provider: d.Provider, MangaID: d.MangaId, MangaTitle: d.MangaTitle,
-		Volume: d.Volume, Chapter: d.Chapter, ChapterTitle: d.ChapterTitle, ChapterURL: deref(d.ChapterUrl),
-		Format: d.Format, Pages: d.Pages, Downloaded: d.Downloaded, TitleProvider: deref(d.TitleProvider),
-		TitleMangaID: deref(d.TitleMangaId), TitleChanged: deref(d.TitleChanged), PageFormat: deref(d.PageFormat), Size: deref(d.Size)}
 }
 
 // remoteBindings are the server's bindings (core.Bindings).

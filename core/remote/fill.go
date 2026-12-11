@@ -3,20 +3,13 @@ package remote
 import (
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
-
-func fillChaptersOf(list []apiv1.FillChapter) []core.FillChapter {
-	out := make([]core.FillChapter, len(list))
-	for i, ch := range list {
-		out[i] = core.FillChapter{Number: ch.Number, Title: ch.Title, FromTitle: deref(ch.FromTitle), URL: deref(ch.Url)}
-	}
-	return out
-}
 
 func (c *Client) fill(ctx context.Context, req core.FillReq, apply bool) (apiv1.FillPlan, error) {
 	body := apiv1.FillRequest{MangaId: opt(req.MangaID), Query: opt(req.Query), From: req.From.Provider, FromMangaId: opt(req.From.MangaID),
@@ -38,7 +31,7 @@ func (c *Client) PlanFill(ctx context.Context, req core.FillReq) (core.FillPlan,
 	return core.FillPlan{Provider: libmangal.ProviderInfo{ID: p.Provider}, From: libmangal.ProviderInfo{ID: deref(p.From)},
 		Manga:     mangadata.MangaInfo{ID: p.MangaId, Title: p.MangaTitle},
 		FromManga: mangadata.MangaInfo{ID: deref(p.FromMangaId), Title: deref(p.FromMangaTitle)},
-		Folder:    p.Folder, Found: fillChaptersOf(p.Found), NotFound: fillChaptersOf(p.NotFound), Downloaded: fillChaptersOf(p.Downloaded)}, nil
+		Folder:    p.Folder, Found: apiconv.FillChaptersOf(p.Found), NotFound: apiconv.FillChaptersOf(p.NotFound), Downloaded: apiconv.FillChaptersOf(p.Downloaded)}, nil
 }
 
 // ApplyFill plans the fill again and starts its download job on the server.
@@ -51,6 +44,6 @@ func (c *Client) ApplyFill(ctx context.Context, req core.FillReq, origin string)
 	j.mu.Lock()
 	j.origins[p.Job.Id] = origin
 	j.mu.Unlock()
-	j.keep(jobOf(*p.Job), false)
+	j.keep(apiconv.JobOf(*p.Job), false)
 	return nil
 }

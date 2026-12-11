@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"maps"
 	"net/http"
 	"slices"
@@ -108,7 +109,7 @@ func (a *API) ListProviders(_ context.Context, _ apiv1.ListProvidersRequestObjec
 	}
 	out := apiv1.ListProviders200JSONResponse{}
 	for _, l := range loaders {
-		out = append(out, toAPIProvider(l.Info()))
+		out = append(out, apiconv.Provider(l.Info()))
 	}
 	return out, nil
 }
@@ -119,7 +120,7 @@ func (a *API) GetProviderInfo(ctx context.Context, request apiv1.GetProviderInfo
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.GetProviderInfo200JSONResponse(toAPIProvider(info)), nil
+	return apiv1.GetProviderInfo200JSONResponse(apiconv.Provider(info)), nil
 }
 
 // iconCache is how long the browser keeps a site's icon.
@@ -362,22 +363,10 @@ func (a *API) ListReadChapters(ctx context.Context, request apiv1.ListReadChapte
 	out := apiv1.ListReadChapters200JSONResponse{}
 	for _, n := range slices.Sorted(maps.Keys(reads)) {
 		for _, r := range slices.SortedFunc(slices.Values(reads[n]), func(a, b storage.Read) int { return cmp.Compare(a.Volume, b.Volume) }) {
-			out = append(out, toAPIRead(r))
+			out = append(out, apiconv.Read(r))
 		}
 	}
 	return out, nil
-}
-
-func toAPIRead(r storage.Read) apiv1.Read {
-	read := apiv1.Read{Provider: r.Provider, MangaId: r.MangaID, MangaTitle: r.MangaTitle, Volume: r.Volume, Chapter: r.Chapter,
-		ChapterTitle: r.ChapterTitle, Count: r.Count, First: r.First, Last: r.Last, AnyVolume: new(r.AnyVolume)}
-	if r.ChapterURL != "" {
-		read.ChapterUrl = &r.ChapterURL
-	}
-	if r.LibraryManga != 0 {
-		read.LibraryManga = &r.LibraryManga
-	}
-	return read
 }
 
 // ListHistory implements apiv1.StrictServerInterface.
@@ -398,7 +387,7 @@ func (a *API) ListHistory(ctx context.Context, request apiv1.ListHistoryRequestO
 		if p.Provider != nil && !slices.Contains(*p.Provider, r.Provider) || slices.Contains(deref(p.HideProvider), r.Provider) {
 			continue
 		}
-		list = append(list, toAPIRead(r))
+		list = append(list, apiconv.Read(r))
 	}
 	err = sortBy(list, string(deref(p.Sort)), map[string]sortCol[apiv1.Read]{
 		"manga":    textCol(func(r apiv1.Read) string { return r.MangaTitle }),
@@ -412,40 +401,6 @@ func (a *API) ListHistory(ctx context.Context, request apiv1.ListHistoryRequestO
 	}
 	return apiv1.ListHistory200JSONResponse{Total: len(list), Reads: page(list, p.Limit, p.Offset),
 		Providers: slices.Sorted(maps.Keys(providers))}, nil
-}
-
-func toAPIConfig(e core.ConfigEntry) apiv1.ConfigEntry {
-	out := apiv1.ConfigEntry{Key: e.Key, Value: e.Value, Default: e.Default, Description: e.Description, Secret: e.Secret,
-		Applies: apiv1.ConfigEntryApplies(e.Applies), Stored: apiv1.ConfigEntryStored(e.Stored),
-		Source: apiv1.ConfigSource{Kind: apiv1.ConfigSourceKind(e.Source.Kind)}}
-	if e.Side != "" {
-		out.Side = new(apiv1.ConfigEntrySide(e.Side))
-	}
-	if e.Env != "" {
-		out.Env = &e.Env
-	}
-	if e.Source.Name != "" {
-		out.Source.Name = &e.Source.Name
-	}
-	if e.Provider != "" {
-		out.Provider = &e.Provider
-	}
-	if e.Restart {
-		out.Restart = new(true)
-	}
-	if e.Risky {
-		out.Risky = new(true)
-	}
-	if e.ProviderIDs {
-		out.ProviderIds = new(true)
-	}
-	if e.Kind != "" {
-		out.Kind = new(apiv1.ConfigEntryKind(e.Kind))
-	}
-	if len(e.Values) > 0 {
-		out.Values = &e.Values
-	}
-	return out
 }
 
 // seesRisky is true for an admin: the risky keys (config.IsRisky) don't exist for anyone
@@ -471,7 +426,7 @@ func (a *API) ListConfig(ctx context.Context, _ apiv1.ListConfigRequestObject) (
 		if e.Risky && !admin {
 			continue
 		}
-		out = append(out, toAPIConfig(e))
+		out = append(out, apiconv.Config(e))
 	}
 	return out, nil
 }
@@ -511,7 +466,7 @@ func (a *API) SetConfig(ctx context.Context, request apiv1.SetConfigRequestObjec
 		return nil, err
 	}
 	log.Info("config %s = %v set through the API (applies: %s)", key, e.Value, e.Applies)
-	return apiv1.SetConfig200JSONResponse(toAPIConfig(e)), nil
+	return apiv1.SetConfig200JSONResponse(apiconv.Config(e)), nil
 }
 
 // SetMySetting implements apiv1.StrictServerInterface: one of the user's own settings
@@ -535,7 +490,7 @@ func (a *API) SetMySetting(ctx context.Context, request apiv1.SetMySettingReques
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.SetMySetting200JSONResponse(toAPIConfig(e)), nil
+	return apiv1.SetMySetting200JSONResponse(apiconv.Config(e)), nil
 }
 
 // GetMyUIPref implements apiv1.StrictServerInterface: the user's own, anyone may.
@@ -611,7 +566,7 @@ func (a *API) UndoConfigChange(ctx context.Context, request apiv1.UndoConfigChan
 		return nil, err
 	}
 	log.Info("config %s set back to %v through the API (undo of change %d)", e.Key, e.Value, request.Id)
-	return apiv1.UndoConfigChange200JSONResponse(toAPIConfig(e)), nil
+	return apiv1.UndoConfigChange200JSONResponse(apiconv.Config(e)), nil
 }
 
 // ListAccounts implements apiv1.StrictServerInterface.

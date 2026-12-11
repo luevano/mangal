@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
@@ -11,10 +12,6 @@ import (
 
 // remoteNotifications are the token's user's notifications on the server.
 type remoteNotifications struct{ c *Client }
-
-func notificationOf(n apiv1.Notification) storage.Notification {
-	return storage.Notification{ID: n.Id, At: n.At, Level: string(n.Level), Category: string(n.Category), Audience: string(n.Audience), Text: n.Text, Read: n.Read}
-}
 
 func (n remoteNotifications) List(ctx context.Context, f storage.NotificationsFilter) ([]storage.Notification, error) {
 	params := &apiv1.ListNotificationsParams{Unread: opt(f.Unread)}
@@ -34,7 +31,7 @@ func (n remoteNotifications) List(ctx context.Context, f storage.NotificationsFi
 	}
 	out := make([]storage.Notification, len(list.Notifications))
 	for i, x := range list.Notifications {
-		out[i] = notificationOf(x)
+		out[i] = apiconv.NotificationOf(x)
 	}
 	return out, nil
 }

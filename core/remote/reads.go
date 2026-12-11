@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
@@ -54,15 +55,9 @@ func (c *Client) History(ctx context.Context, provider, mangaID string) ([]stora
 	}
 	reads := make([]storage.Read, len(list.Reads))
 	for i, rd := range list.Reads {
-		reads[i] = readOf(rd)
+		reads[i] = apiconv.ReadOf(rd)
 	}
 	return reads, nil
-}
-
-func readOf(rd apiv1.Read) storage.Read {
-	return storage.Read{Provider: rd.Provider, MangaID: rd.MangaId, MangaTitle: rd.MangaTitle, Volume: rd.Volume,
-		Chapter: rd.Chapter, ChapterTitle: rd.ChapterTitle, ChapterURL: deref(rd.ChapterUrl), LibraryManga: deref(rd.LibraryManga),
-		Count: rd.Count, First: rd.First, Last: rd.Last, AnyVolume: rd.AnyVolume == nil || *rd.AnyVolume}
 }
 
 // ReadSet is the chapters of the manga the token's user read (the server resolves a
@@ -80,7 +75,7 @@ func (c *Client) ReadSet(ctx context.Context, key storage.TrackKey) (storage.Rea
 	}
 	set := make(storage.ReadSet, len(list))
 	for _, rd := range list {
-		set[rd.Chapter] = append(set[rd.Chapter], readOf(rd))
+		set[rd.Chapter] = append(set[rd.Chapter], apiconv.ReadOf(rd))
 	}
 	return set, nil
 }

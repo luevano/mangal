@@ -2,17 +2,13 @@ package serve
 
 import (
 	"context"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"strings"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
-
-func toAPINotification(n storage.Notification) apiv1.Notification {
-	return apiv1.Notification{Id: n.ID, At: n.At, Level: apiv1.NotificationLevel(n.Level), Category: apiv1.NotificationCategory(n.Category),
-		Audience: apiv1.NotificationAudience(n.Audience), Text: n.Text, Read: n.Read}
-}
 
 func notificationsPick(ids *[]int64, all *bool) core.NotificationsPick {
 	return core.NotificationsPick{IDs: deref(ids), All: deref(all)}
@@ -45,7 +41,7 @@ func (a *API) ListNotifications(ctx context.Context, request apiv1.ListNotificat
 	shown := page(list, p.Limit, nil)
 	out := apiv1.ListNotifications200JSONResponse{Total: len(list), Notifications: make([]apiv1.Notification, len(shown))}
 	for i, n := range shown {
-		out.Notifications[i] = toAPINotification(n)
+		out.Notifications[i] = apiconv.Notification(n)
 	}
 	return out, nil
 }

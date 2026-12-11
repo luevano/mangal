@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"maps"
 	"net/http"
 	"slices"
@@ -301,14 +302,14 @@ func (h *Events) forwardJobs(ctx context.Context, m *jobs.Manager) {
 			if e.Kind == jobs.EventFinished {
 				kind = "finished"
 			}
-			job := toAPIJob(core.JobOf(e.Job))
+			job := apiconv.Job(core.JobOf(e.Job))
 			h.Publish(TopicJob, kind, fmt.Sprintf("%s %s: %s", job.Kind, kind, job.Title), job)
 		}
 		if time.Since(lastChange) >= jobChangesEvery {
 			lastChange = time.Now()
 			for _, j := range m.Active() {
 				if j.Status == jobs.Running {
-					job := toAPIJob(core.JobOf(j))
+					job := apiconv.Job(core.JobOf(j))
 					h.Publish(TopicJob, "changed", deref(job.Message), job)
 				}
 			}

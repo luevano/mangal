@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"net/http"
 	"slices"
 	"strconv"
@@ -42,21 +43,6 @@ func (c *Client) Jobs() *Jobs {
 	return c.jobs
 }
 
-// jobOf is the API's job as core's.
-func jobOf(j apiv1.Job) core.Job {
-	out := core.Job{ID: j.Id, Title: j.Title, Providers: j.Providers, MangaID: deref(j.MangaId), Message: deref(j.Message),
-		Note: deref(j.Note), Done: deref(j.Done), Total: deref(j.Total), Part: deref(j.Part), Error: deref(j.Error),
-		Added: j.Added, Started: deref(j.Started), Finished: deref(j.Finished), Ahead: deref(j.Ahead), Behind: deref(j.Behind), Read: deref(j.Read), Lines: deref(j.Lines)}
-	// an unknown kind or status (a newer server's) stays the zero one
-	_ = out.Kind.UnmarshalText([]byte(j.Kind))
-	_ = out.Status.UnmarshalText([]byte(j.Status))
-	for _, r := range deref(j.Results) {
-		out.Results = append(out.Results, core.JobResult{Chapter: r.Chapter, Title: r.Title, Path: deref(r.Path), Status: deref(r.Status),
-			Skipped: deref(r.Skipped), Unavailable: deref(r.Unavailable), Error: deref(r.Error)})
-	}
-	return out
-}
-
 // keep caches the job, unless it's an older state of one over (an answer that came
 // after the job's finished event); a retry (requeued) makes it active again.
 func (j *Jobs) keep(job core.Job, requeued bool) core.Job {
@@ -87,7 +73,7 @@ func (c *Client) job(ctx context.Context, id int64) (core.Job, error) {
 	if err != nil {
 		return core.Job{}, err
 	}
-	return c.Jobs().keep(jobOf(job), false), nil
+	return c.Jobs().keep(apiconv.JobOf(job), false), nil
 }
 
 // List is the server's jobs in the order they were added.
@@ -104,7 +90,7 @@ func (j *Jobs) List(ctx context.Context) ([]core.Job, error) {
 	cache := make(map[int64]core.Job, len(list))
 	j.mu.Lock()
 	for i, job := range list {
-		out[i] = jobOf(job)
+		out[i] = apiconv.JobOf(job)
 		out[i].Origin = j.origins[out[i].ID]
 		cache[out[i].ID] = out[i]
 	}
@@ -143,7 +129,7 @@ func (j *Jobs) Cancel(ctx context.Context, id int64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	j.keep(jobOf(job), false)
+	j.keep(apiconv.JobOf(job), false)
 	return true, nil
 }
 
@@ -156,7 +142,7 @@ func (j *Jobs) Retry(ctx context.Context, id int64) (core.Job, error) {
 	if err != nil {
 		return core.Job{}, err
 	}
-	return j.keep(jobOf(job), true), nil
+	return j.keep(apiconv.JobOf(job), true), nil
 }
 
 func (j *Jobs) Remove(ctx context.Context, id int64) (bool, error) {
@@ -264,7 +250,7 @@ func (j *Jobs) Download(ctx context.Context, req core.DownloadReq) (core.Job, er
 		j.origins[job.Id] = req.Origin
 		j.mu.Unlock()
 	}
-	return j.keep(jobOf(job), true), nil
+	return j.keep(apiconv.JobOf(job), true), nil
 }
 
 // Active are the cached active jobs, in the order they were added.
@@ -338,7 +324,7 @@ func (j *Jobs) Subscribe(ctx context.Context, after uint64) (<-chan core.JobEven
 				return
 			}
 			kind := core.JobEventKind(e.Kind)
-			ev := core.JobEvent{Seq: e.Seq, Kind: kind, Job: j.keep(jobOf(api), kind == core.JobAdded)}
+			ev := core.JobEvent{Seq: e.Seq, Kind: kind, Job: j.keep(apiconv.JobOf(api), kind == core.JobAdded)}
 			if ev.Kind == core.JobChanged {
 				// the job isn't sent: the local jobs' changed events have none
 				ev.Job = core.Job{}

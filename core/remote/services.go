@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"slices"
 	"strings"
 	"time"
@@ -199,12 +200,6 @@ func (l remoteLogs) Follow(ctx context.Context, q core.LogQuery, fn func(log.Ent
 // remoteProviders are the server's providers (core.Providers).
 type remoteProviders struct{ c *Client }
 
-func providerOf(p apiv1.Provider) libmangal.ProviderInfo {
-	return libmangal.ProviderInfo{ID: p.Id, Name: p.Name, Version: p.Version, Description: deref(p.Description),
-		Website: deref(p.Website), Icon: deref(p.Icon), Mirrors: deref(p.Mirrors),
-		Traits: libmangal.ProviderTraits{Hidden: deref(p.Hidden)}}
-}
-
 func (p remoteProviders) List(ctx context.Context) ([]libmangal.ProviderInfo, error) {
 	r, err := p.c.API.ListProvidersWithResponse(ctx)
 	if err != nil {
@@ -217,7 +212,7 @@ func (p remoteProviders) List(ctx context.Context) ([]libmangal.ProviderInfo, er
 	var out []libmangal.ProviderInfo
 	for _, info := range list {
 		if !info.Disabled && !deref(info.Hidden) {
-			out = append(out, providerOf(info))
+			out = append(out, apiconv.ProviderOf(info))
 		}
 	}
 	return out, nil
@@ -229,7 +224,7 @@ func (p remoteProviders) Info(ctx context.Context, id string) (libmangal.Provide
 		return libmangal.ProviderInfo{}, fmt.Errorf("mangal serve: %w", err)
 	}
 	info, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
-	return providerOf(info), err
+	return apiconv.ProviderOf(info), err
 }
 
 // UpdateProviders updates the server's installed providers (git pull of each, an
@@ -245,21 +240,6 @@ func (c *Client) UpdateProviders(ctx context.Context) (apiv1.ProvidersUpdate, er
 // remoteConfig is the server's config (core.Config): the keys an admin may change over
 // HTTP, secrets and the risky keys aren't there for the others.
 type remoteConfig struct{ c *Client }
-
-func configOf(e apiv1.ConfigEntry) core.ConfigEntry {
-	out := core.ConfigEntry{Key: e.Key, Value: e.Value, Default: e.Default, Description: e.Description, Secret: e.Secret,
-		Values: deref(e.Values), Env: deref(e.Env), Stored: string(e.Stored), Provider: deref(e.Provider),
-		Source: config.Source{Kind: string(e.Source.Kind), Name: deref(e.Source.Name)}, Applies: string(e.Applies),
-		Restart: deref(e.Restart), Risky: deref(e.Risky), Side: config.Side(e.Key), ProviderIDs: deref(e.ProviderIds)}
-	if e.Kind != nil {
-		out.Kind = string(*e.Kind)
-	}
-	// a server before API 1.1 doesn't say: this mangal's rule
-	if e.Side != nil {
-		out.Side = string(*e.Side)
-	}
-	return out
-}
 
 // configBool is the server's value of the boolean key.
 func (c *Client) configBool(ctx context.Context, key string) (bool, error) {
@@ -287,7 +267,7 @@ func (cf remoteConfig) List(ctx context.Context) ([]core.ConfigEntry, error) {
 	}
 	out := make([]core.ConfigEntry, len(list))
 	for i, e := range list {
-		out[i] = configOf(e)
+		out[i] = apiconv.ConfigOf(e)
 	}
 	return out, nil
 }
@@ -311,14 +291,14 @@ func (cf remoteConfig) Set(ctx context.Context, key string, value any) (core.Con
 			return core.ConfigEntry{}, fmt.Errorf("mangal serve: %w", err)
 		}
 		e, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
-		return configOf(e), err
+		return apiconv.ConfigOf(e), err
 	}
 	r, err := cf.c.API.SetConfigWithResponse(ctx, key, apiv1.ConfigSetRequest{Value: value})
 	if err != nil {
 		return core.ConfigEntry{}, fmt.Errorf("mangal serve: %w", err)
 	}
 	e, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
-	return configOf(e), err
+	return apiconv.ConfigOf(e), err
 }
 
 func (cf remoteConfig) History(ctx context.Context, key string, limit int) ([]core.ConfigChange, error) {
@@ -343,7 +323,7 @@ func (cf remoteConfig) Undo(ctx context.Context, id int64) (core.ConfigEntry, er
 		return core.ConfigEntry{}, fmt.Errorf("mangal serve: %w", err)
 	}
 	e, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
-	return configOf(e), err
+	return apiconv.ConfigOf(e), err
 }
 
 func (remoteConfig) Export(context.Context) ([]byte, error) {
