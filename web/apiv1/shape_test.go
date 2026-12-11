@@ -27,7 +27,9 @@ var update = flag.Bool("update", false, "rewrite testdata/shapes.golden")
 // xGoTypes are the Go types web/openapi.yaml binds with x-go-type: their JSON is the API's
 // without a spec diff.
 var xGoTypes = map[string]reflect.Type{
+	"core.Binding":         reflect.TypeFor[core.Binding](),
 	"core.JobKind":         reflect.TypeFor[core.JobKind](),
+	"core.LinkPick":        reflect.TypeFor[core.LinkPick](),
 	"core.JobSettings":     reflect.TypeFor[core.JobSettings](),
 	"core.MangaScan":       reflect.TypeFor[core.MangaScan](),
 	"core.OpResult":        reflect.TypeFor[core.OpResult](),
@@ -45,9 +47,7 @@ var xGoTypes = map[string]reflect.Type{
 	"library.UpgradePlan":  reflect.TypeFor[library.UpgradePlan](),
 	"metadata.ListStatus":  reflect.TypeFor[metadata.ListStatus](),
 	"metadata.ScoreChoice": reflect.TypeFor[metadata.ScoreChoice](),
-	"storage.Binding":      reflect.TypeFor[storage.Binding](),
 	"storage.CheckRun":     reflect.TypeFor[storage.CheckRun](),
-	"storage.LinkPick":     reflect.TypeFor[storage.LinkPick](),
 	"template.Problem":     reflect.TypeFor[template.Problem](),
 	"template.Ref":         reflect.TypeFor[template.Ref](),
 	"watch.AddRequest":     reflect.TypeFor[watch.AddRequest](),

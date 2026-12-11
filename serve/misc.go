@@ -238,16 +238,17 @@ func (a *API) GetProviderManga(ctx context.Context, request apiv1.GetProviderMan
 			return nil, err
 		}
 		provider, mangaID := c.Info().ID, m.Info().ID
-		out := apiv1.GetProviderManga200JSONResponse{Provider: provider, Manga: toAPIManga(m), Bindings: []storage.Binding{}, Info: providerMangaInfo(m)}
+		out := apiv1.GetProviderManga200JSONResponse{Provider: provider, Manga: toAPIManga(m), Info: providerMangaInfo(m)}
 		svc, err := a.services(ctx)
 		if err != nil {
 			return nil, err
 		}
 		st := svc.Env().Storage
-		if out.Bindings, err = st.Bindings().Get(provider, mangaID); err != nil {
+		bindings, err := st.Bindings().Get(provider, mangaID)
+		if err != nil {
 			return nil, err
 		}
-		out.Bindings = orEmpty(out.Bindings)
+		out.Bindings = core.BindingsOf(bindings)
 		watches, err := a.Manager().List(ctx)
 		if err != nil {
 			return nil, err
@@ -359,7 +360,7 @@ func (a *API) ListBindings(ctx context.Context, request apiv1.ListBindingsReques
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.ListBindings200JSONResponse(orEmpty(list)), nil
+	return apiv1.ListBindings200JSONResponse(core.BindingsOf(list)), nil
 }
 
 // ListReadChapters implements apiv1.StrictServerInterface.

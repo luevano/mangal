@@ -676,7 +676,7 @@ type BindRequest struct {
 }
 
 // Binding defines model for Binding.
-type Binding = storage.Binding
+type Binding = core.Binding
 
 // ChangeResponse defines model for ChangeResponse.
 type ChangeResponse struct {
@@ -1439,7 +1439,7 @@ type LibrarySource struct {
 type LinkInfo = library.LinkInfo
 
 // LinkPick defines model for LinkPick.
-type LinkPick = storage.LinkPick
+type LinkPick = core.LinkPick
 
 // LinkRequest defines model for LinkRequest.
 type LinkRequest struct {

@@ -204,7 +204,7 @@ func (l remoteLibrary) LinkPick(ctx context.Context, id int64, source lmmeta.IDC
 	}
 	for _, p := range links.Picks {
 		if p.Source == source {
-			return p, true, nil
+			return p.Storage(), true, nil
 		}
 	}
 	return storage.LinkPick{}, false, nil
@@ -379,12 +379,13 @@ func (b remoteBindings) List(ctx context.Context, provider, mangaID string) ([]s
 	if err != nil {
 		return nil, fmt.Errorf("mangal serve: %w", err)
 	}
-	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	list, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	return core.StorageBindings(list), err
 }
 
 func (b remoteBindings) OfManga(ctx context.Context, id int64) ([]storage.Binding, error) {
 	d, err := remoteLibrary(b).detail(ctx, id)
-	return d.Bindings, err
+	return core.StorageBindings(d.Bindings), err
 }
 
 func (l remoteLibrary) IDLookup(ctx context.Context, manga int64, providers []string) (library.IDLookupPlan, error) {

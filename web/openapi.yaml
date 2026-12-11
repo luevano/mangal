@@ -4367,9 +4367,9 @@ components:
         path: github.com/luevano/mangal/v5/library
     LinkPick:
       type: object
-      x-go-type: storage.LinkPick
+      x-go-type: core.LinkPick
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/storage
+        path: github.com/luevano/mangal/v5/core
       required: [manga, source, candidates, found]
       properties:
         manga:
@@ -5821,9 +5821,9 @@ components:
           nullable: true
     Binding:
       type: object
-      x-go-type: storage.Binding
+      x-go-type: core.Binding
       x-go-type-import:
-        path: github.com/luevano/mangal/v5/storage
+        path: github.com/luevano/mangal/v5/core
       required: [source, id, default]
       properties:
         provider:

@@ -289,7 +289,7 @@ func (a *API) GetLibraryManga(ctx context.Context, request apiv1.GetLibraryManga
 	info := library.ReadInfo(fsys, m.Path(), downloads)
 	return apiv1.GetLibraryManga200JSONResponse{
 		Manga:    toAPILibraryManga(m, len(watched[m.ID]) != 0),
-		Bindings: orEmpty(bindings),
+		Bindings: core.BindingsOf(bindings),
 		Watches:  orEmpty(watched[m.ID]),
 		Marker:   markerErr == nil,
 		Missing:  statErr != nil,
@@ -331,14 +331,14 @@ func (a *API) GetLibraryLinks(ctx context.Context, request apiv1.GetLibraryLinks
 	if err != nil {
 		return nil, err
 	}
-	out := apiv1.GetLibraryLinks200JSONResponse{Info: info, Picks: []storage.LinkPick{}}
+	out := apiv1.GetLibraryLinks200JSONResponse{Info: info, Picks: []core.LinkPick{}}
 	for _, src := range client.MetadataSources {
 		pick, ok, err := c.Library.LinkPick(ctx, request.Id, src.Code)
 		if err != nil {
 			return nil, err
 		}
 		if ok {
-			out.Picks = append(out.Picks, pick)
+			out.Picks = append(out.Picks, core.LinkPickOf(pick))
 		}
 	}
 	return out, nil
