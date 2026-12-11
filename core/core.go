@@ -37,7 +37,7 @@ func init() {
 }
 
 // MetadataFunc gets the metadata of groups of ids, each by its first id with some
-// (client.MetadataByIDs and its Batch, Cached and Fresh variants).
+// (client.MetadataByIDs and its Batch and Cached variants).
 type MetadataFunc func(context.Context, [][]lmmeta.ID) ([]lmmeta.Metadata, error)
 
 // Env is what the services work on. The zero fields are mangal's own: its databases, the
@@ -66,7 +66,7 @@ type Env struct {
 	ChapterName  func(libmangal.NameInput) string
 	// Metadata is the AniList metadata of a manga's ids (cached, looked up when not),
 	// MetadataBatch of many mangas', MetadataCached only the cached, MetadataFresh looked
-	// up again.
+	// up again (MetadataBatch under libmangal.Fresh).
 	Metadata                                     func(context.Context, []lmmeta.ID) (lmmeta.Metadata, error)
 	MetadataBatch, MetadataCached, MetadataFresh MetadataFunc
 	// CheckLink is the metadata of a source's id, to check it before linking a library
@@ -155,7 +155,10 @@ func (e Env) withDefaults() (Env, error) {
 		e.MetadataCached = client.MetadataByIDsCached
 	}
 	if e.MetadataFresh == nil {
-		e.MetadataFresh = client.MetadataByIDsFresh
+		batch := e.MetadataBatch
+		e.MetadataFresh = func(ctx context.Context, ids [][]lmmeta.ID) ([]lmmeta.Metadata, error) {
+			return batch(libmangal.Fresh(ctx), ids)
+		}
 	}
 	if e.CheckLink == nil {
 		e.CheckLink = client.LinkMetadata

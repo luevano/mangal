@@ -55,12 +55,6 @@ func MetadataByIDsBatch(ctx context.Context, ids [][]metadata.ID) ([]metadata.Me
 	return metadataByIDsBatch(ctx, ids, true, (*metadata.ProviderWithCache).SearchByIDsContext)
 }
 
-// MetadataByIDsFresh is MetadataByIDsBatch past the cache: every id is asked again
-// (batched), the cache gets the answers.
-func MetadataByIDsFresh(ctx context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error) {
-	return metadataByIDsBatch(ctx, ids, true, (*metadata.ProviderWithCache).RefreshByIDsContext)
-}
-
 // MetadataByIDsCached is MetadataByIDsBatch from the cache only, no request: mangas
 // whose metadata isn't cached (or expired) get nil.
 func MetadataByIDsCached(ctx context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error) {

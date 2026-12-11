@@ -25,11 +25,6 @@ func MetadataByIDsBatch(ctx context.Context, ids [][]metadata.ID) ([]metadata.Me
 	return primaryBatch(ctx, ids, anilist.MetadataByIDsBatch, true)
 }
 
-// MetadataByIDsFresh is anilist.MetadataByIDsFresh, another site's id as MetadataByIDs.
-func MetadataByIDsFresh(ctx context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error) {
-	return primaryBatch(ctx, ids, anilist.MetadataByIDsFresh, true)
-}
-
 // MetadataByIDsCached is anilist.MetadataByIDsCached: no request, so a manga whose first
 // id is another site's gets nil.
 func MetadataByIDsCached(ctx context.Context, ids [][]metadata.ID) ([]metadata.Metadata, error) {
