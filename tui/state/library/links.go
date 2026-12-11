@@ -350,13 +350,13 @@ func planLinks(ctx context.Context, manga storage.Manga, links library.Links) te
 func askLinks(d *confirm.Dialog, behind string, msg linkPlannedMsg) tea.Cmd {
 	plan := msg.plan.Detail.(core.LinkDetail).Plan
 	if len(plan.Changes) == 0 && !plan.Implied() {
-		lines := plan.ImpliedLines(nil)
+		lines := plan.ImpliedLines(library.ImpliedHow{})
 		if len(lines) == 0 {
 			return base.Notify("It has these links already")
 		}
 		return base.Viewport("Links", strings.Join(append(plan.Lines(), lines...), "\n"), color.Accent)
 	}
-	message := strings.Join(append(plan.Lines(), plan.ImpliedLines(nil)...), "\n")
+	message := strings.Join(append(plan.Lines(), plan.ImpliedLines(library.ImpliedHow{})...), "\n")
 	req, _ := msg.plan.Change.(core.LinkReq)
 	run := func(opts library.LinkOptions) tea.Cmd {
 		m := plan.Manga()

@@ -680,16 +680,22 @@ func (p LinkPlan) Lines() []string {
 		if p.Marker != nil {
 			where = append(where, libmangal.FilenameMangaDirInfo)
 		} else if p.Info.Marker == nil && m.Dir != "" {
-			where = append(where, "no "+libmangal.FilenameMangaDirInfo+" to update (mangal library scan --mark writes one)")
+			where = append(where, "no "+libmangal.FilenameMangaDirInfo+" to update")
 		}
 		lines = append(lines, "  in: "+strings.Join(where, ", "))
 	}
 	return lines
 }
 
-// ImpliedLines describe the implied changes and how to make them: the flags (CLI) or
-// keys of each, e.g. map[string]string{"rename": "--rename", "watches": "--watches"}.
-func (p LinkPlan) ImpliedLines(how map[string]string) []string {
+// ImpliedHow is how a frontend makes each implied change (its flags, keys or commands),
+// empty for none: Merge of the library mangas keep and other, Mark writes the missing marker.
+type ImpliedHow struct {
+	Rename, Watches, Mark string
+	Merge                 func(keep, other int64) string
+}
+
+// ImpliedLines describe the implied changes and how to make them.
+func (p LinkPlan) ImpliedLines(how ImpliedHow) []string {
 	rel := func(path string) string {
 		if r, err := filepath.Rel(p.Root, path); err == nil && p.Root != "" && isInside(p.Root, path) {
 			return r
@@ -701,7 +707,7 @@ func (p LinkPlan) ImpliedLines(how map[string]string) []string {
 		lines = append(lines, "folder name under the template:", "  from "+rel(r.From), "  to   "+rel(r.To))
 		if r.Skip != "" {
 			lines = append(lines, "  can't rename: "+r.Skip)
-		} else if h := how["rename"]; h != "" {
+		} else if h := how.Rename; h != "" {
 			lines = append(lines, "  "+h+" renames it")
 		}
 	}
@@ -715,7 +721,7 @@ func (p LinkPlan) ImpliedLines(how map[string]string) []string {
 			want = "none"
 		}
 		line := fmt.Sprintf("watch %d (%s %s) is bound to %s %s, not %s", w.Watch.ID, w.Watch.Provider, w.Watch.MangaID, sourceName(w.Code), has, want)
-		if h := how["watches"]; h != "" {
+		if h := how.Watches; h != "" {
 			line += ": " + h + " updates it"
 		}
 		lines = append(lines, line)
@@ -725,8 +731,14 @@ func (p LinkPlan) ImpliedLines(how map[string]string) []string {
 		if compareKeep(DuplicateManga{Manga: other}, DuplicateManga{Manga: keep}) < 0 {
 			keep, other = other, keep
 		}
-		lines = append(lines, fmt.Sprintf("library manga %d %q has %s %s too, merge them: mangal library merge %d %d",
-			o.Manga.ID, o.Manga.Title, sourceName(o.Code), o.ID, keep.ID, other.ID))
+		line := fmt.Sprintf("library manga %d %q has %s %s too, merge them", o.Manga.ID, o.Manga.Title, sourceName(o.Code), o.ID)
+		if how.Merge != nil {
+			line += ": " + how.Merge(keep.ID, other.ID)
+		}
+		lines = append(lines, line)
+	}
+	if how.Mark != "" && len(p.Changes) != 0 && p.Marker == nil && p.Info.Marker == nil && p.Manga().Dir != "" {
+		lines = append(lines, how.Mark+" writes a "+libmangal.FilenameMangaDirInfo)
 	}
 	return lines
 }

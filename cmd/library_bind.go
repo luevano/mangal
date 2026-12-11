@@ -185,7 +185,10 @@ differs is only replaced when you say so (with --apply). Every change can be und
 		if watches {
 			left.Watches = nil
 		}
-		for _, line := range left.ImpliedLines(map[string]string{"rename": "--rename", "watches": "--watches"}) {
+		for _, line := range left.ImpliedLines(library.ImpliedHow{
+			Rename: "--rename", Watches: "--watches", Mark: "mangal library scan --mark",
+			Merge: func(keep, other int64) string { return fmt.Sprintf("mangal library merge %d %d", keep, other) },
+		}) {
 			cmd.Println(line)
 		}
 		if todo && !libraryBindArgs.Apply {
