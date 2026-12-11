@@ -27,16 +27,17 @@ var detailTypes = map[Kind][2]reflect.Type{
 	KindHistoryClear: {reflect.TypeFor[[]storage.Read](), reflect.TypeFor[int64]()},
 	KindUndo:         {reflect.TypeFor[library.UndoPlan](), reflect.TypeFor[UndoDone]()},
 	// a bind's is the source's metadata.Metadata: not decoded
-	KindBind:        {},
-	KindUnbind:      {},
-	KindApprove:     {},
-	KindHealthFix:   {reflect.TypeFor[health.FixResult](), reflect.TypeFor[health.FixResult]()},
-	KindDismissPick: {reflect.TypeFor[storage.LinkPick]()},
-	KindRetitle:     {reflect.TypeFor[RetitleDetail](), reflect.TypeFor[int]()},
-	KindUpgrade:     {reflect.TypeFor[library.UpgradePlan](), reflect.TypeFor[int]()},
-	KindSources:     {reflect.TypeFor[SourcesDetail](), reflect.TypeFor[int]()},
-	KindIDLookup:    {reflect.TypeFor[library.IDLookupPlan](), reflect.TypeFor[int]()},
-	KindOrigin:      {reflect.TypeFor[OriginDetail](), reflect.TypeFor[int]()},
+	KindBind:            {},
+	KindUnbind:          {},
+	KindApprove:         {},
+	KindHealthFix:       {reflect.TypeFor[health.FixResult](), reflect.TypeFor[health.FixResult]()},
+	KindDismissPick:     {reflect.TypeFor[storage.LinkPick]()},
+	KindRetitle:         {reflect.TypeFor[RetitleDetail](), reflect.TypeFor[int]()},
+	KindUpgrade:         {reflect.TypeFor[library.UpgradePlan](), reflect.TypeFor[int]()},
+	KindSources:         {reflect.TypeFor[SourcesDetail](), reflect.TypeFor[int]()},
+	KindIDLookup:        {reflect.TypeFor[library.IDLookupPlan](), reflect.TypeFor[int]()},
+	KindOrigin:          {reflect.TypeFor[OriginDetail](), reflect.TypeFor[int]()},
+	KindRewriteMetadata: {reflect.TypeFor[RewriteMetadataDetail](), reflect.TypeFor[int]()},
 }
 
 // decodeDetail is the kind's detail (plan 0, result 1) in raw, nil when there's none.

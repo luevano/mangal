@@ -77,6 +77,8 @@ type Env struct {
 	IDChecker func(ctx context.Context) (library.IDChecker, error)
 	// BindMetadata is the metadata of a source's id to bind a provider's manga to.
 	BindMetadata func(ctx context.Context, code lmmeta.IDCode, id string) (lmmeta.Metadata, error)
+	// Cover is the image at a url (a metadata cover).
+	Cover func(ctx context.Context, url string) ([]byte, error)
 	// BackupFinder finds the Kitsu and MyAnimeList links of mangas linked to AniList (its
 	// Files are the Env's).
 	BackupFinder func() (library.BackupFinder, error)
@@ -163,6 +165,9 @@ func (e Env) withDefaults() (Env, error) {
 	}
 	if e.BindMetadata == nil {
 		e.BindMetadata = client.BindMetadata
+	}
+	if e.Cover == nil {
+		e.Cover = client.Cover
 	}
 	if e.BackupFinder == nil {
 		e.BackupFinder = client.LibraryBackups

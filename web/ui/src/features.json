@@ -220,6 +220,16 @@
       ]
     },
     {
+      "name": "rewrite metadata",
+      "web": [
+        "library",
+        "library-manga"
+      ],
+      "api": [
+        "rewriteLibraryMetadata"
+      ]
+    },
+    {
       "name": "chapter metadata upgrade",
       "web": [
         "upgrade"

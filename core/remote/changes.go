@@ -93,6 +93,9 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 	case core.SourcesReq:
 		resp, err = sent(api.LinkLibrarySourcesWithResponse(ctx, &apiv1.LinkLibrarySourcesParams{Apply: p},
 			apiv1.SourcesRequest{Mangas: optList(ch.Mangas), Choice: opt(ch.Choice), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+	case core.RewriteMetadataReq:
+		resp, err = sent(api.RewriteLibraryMetadataWithResponse(ctx, &apiv1.RewriteLibraryMetadataParams{Apply: p},
+			apiv1.RewriteMetadataRequest{Mangas: ch.Mangas, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.MarkReq:
 		resp, err = sent(api.MarkLibraryMangasWithResponse(ctx, &apiv1.MarkLibraryMangasParams{Apply: p},
 			apiv1.MarkRequest{Mangas: optList(ch.Mangas), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))

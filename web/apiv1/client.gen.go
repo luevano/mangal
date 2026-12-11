@@ -911,6 +911,20 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/library/rename/reference (the `GetRenameReference` operationId).
 	GetRenameReference(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RewriteLibraryMetadataWithBody Rewrite the metadata in library mangas' files from their primary metadata link (ComicInfo.xml series fields, series.json, cover.jpg, .libmangal.json)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/rewrite-metadata (the `RewriteLibraryMetadata` operationId).
+	RewriteLibraryMetadataWithBody(ctx context.Context, params *RewriteLibraryMetadataParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RewriteLibraryMetadata Rewrite the metadata in library mangas' files from their primary metadata link (ComicInfo.xml series fields, series.json, cover.jpg, .libmangal.json)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/rewrite-metadata (the `RewriteLibraryMetadata` operationId).
+	RewriteLibraryMetadata(ctx context.Context, params *RewriteLibraryMetadataParams, body RewriteLibraryMetadataJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ScanLibraryWithBody Scan the download directory (a job)
 	//
 	// Reconciles the library with the files (rows only, as a download does). Answers 202 with the job.
@@ -3517,6 +3531,40 @@ func (c *Client) PreviewLibraryRename(ctx context.Context, body PreviewLibraryRe
 // Corresponds with GET /v1/library/rename/reference (the `GetRenameReference` operationId).
 func (c *Client) GetRenameReference(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRenameReferenceRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RewriteLibraryMetadataWithBody Rewrite the metadata in library mangas' files from their primary metadata link (ComicInfo.xml series fields, series.json, cover.jpg, .libmangal.json)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/rewrite-metadata (the `RewriteLibraryMetadata` operationId).
+func (c *Client) RewriteLibraryMetadataWithBody(ctx context.Context, params *RewriteLibraryMetadataParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRewriteLibraryMetadataRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RewriteLibraryMetadata Rewrite the metadata in library mangas' files from their primary metadata link (ComicInfo.xml series fields, series.json, cover.jpg, .libmangal.json)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/rewrite-metadata (the `RewriteLibraryMetadata` operationId).
+func (c *Client) RewriteLibraryMetadata(ctx context.Context, params *RewriteLibraryMetadataParams, body RewriteLibraryMetadataJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRewriteLibraryMetadataRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9227,6 +9275,73 @@ func NewGetRenameReferenceRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewRewriteLibraryMetadataRequest calls the generic RewriteLibraryMetadata builder with application/json body
+func NewRewriteLibraryMetadataRequest(server string, params *RewriteLibraryMetadataParams, body RewriteLibraryMetadataJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRewriteLibraryMetadataRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewRewriteLibraryMetadataRequestWithBody constructs an http.Request for the RewriteLibraryMetadata method, with any body, and a specified content type
+func NewRewriteLibraryMetadataRequestWithBody(server string, params *RewriteLibraryMetadataParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/rewrite-metadata")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewScanLibraryRequest calls the generic ScanLibrary builder with application/json body
 func NewScanLibraryRequest(server string, body ScanLibraryJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13504,6 +13619,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/library/rename/reference (the `GetRenameReference` operationId).
 	GetRenameReferenceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetRenameReferenceResponse, error)
+
+	// RewriteLibraryMetadataWithBodyWithResponse Rewrite the metadata in library mangas' files from their primary metadata link (ComicInfo.xml series fields, series.json, cover.jpg, .libmangal.json)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/rewrite-metadata (the `RewriteLibraryMetadata` operationId).
+	RewriteLibraryMetadataWithBodyWithResponse(ctx context.Context, params *RewriteLibraryMetadataParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RewriteLibraryMetadataResponse, error)
+
+	// RewriteLibraryMetadataWithResponse Rewrite the metadata in library mangas' files from their primary metadata link (ComicInfo.xml series fields, series.json, cover.jpg, .libmangal.json)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/rewrite-metadata (the `RewriteLibraryMetadata` operationId).
+	RewriteLibraryMetadataWithResponse(ctx context.Context, params *RewriteLibraryMetadataParams, body RewriteLibraryMetadataJSONRequestBody, reqEditors ...RequestEditorFn) (*RewriteLibraryMetadataResponse, error)
 
 	// ScanLibraryWithBodyWithResponse Scan the download directory (a job)
 	//
@@ -18012,6 +18141,54 @@ func (r GetRenameReferenceResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetRenameReferenceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RewriteLibraryMetadataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RewriteLibraryMetadataResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RewriteLibraryMetadataResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RewriteLibraryMetadataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RewriteLibraryMetadataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RewriteLibraryMetadataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RewriteLibraryMetadataResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22861,6 +23038,32 @@ func (c *ClientWithResponses) GetRenameReferenceWithResponse(ctx context.Context
 	return ParseGetRenameReferenceResponse(rsp)
 }
 
+// RewriteLibraryMetadataWithBodyWithResponse Rewrite the metadata in library mangas' files from their primary metadata link (ComicInfo.xml series fields, series.json, cover.jpg, .libmangal.json)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/rewrite-metadata (the `RewriteLibraryMetadata` operationId).
+func (c *ClientWithResponses) RewriteLibraryMetadataWithBodyWithResponse(ctx context.Context, params *RewriteLibraryMetadataParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RewriteLibraryMetadataResponse, error) {
+	rsp, err := c.RewriteLibraryMetadataWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRewriteLibraryMetadataResponse(rsp)
+}
+
+// RewriteLibraryMetadataWithResponse Rewrite the metadata in library mangas' files from their primary metadata link (ComicInfo.xml series fields, series.json, cover.jpg, .libmangal.json)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/rewrite-metadata (the `RewriteLibraryMetadata` operationId).
+func (c *ClientWithResponses) RewriteLibraryMetadataWithResponse(ctx context.Context, params *RewriteLibraryMetadataParams, body RewriteLibraryMetadataJSONRequestBody, reqEditors ...RequestEditorFn) (*RewriteLibraryMetadataResponse, error) {
+	rsp, err := c.RewriteLibraryMetadata(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRewriteLibraryMetadataResponse(rsp)
+}
+
 // ScanLibraryWithBodyWithResponse Scan the download directory (a job)
 //
 // Reconciles the library with the files (rows only, as a download does). Answers 202 with the job.
@@ -26792,6 +26995,39 @@ func ParseGetRenameReferenceResponse(rsp *http.Response) (*GetRenameReferenceRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []TemplateRef
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRewriteLibraryMetadataResponse parses an HTTP response from a RewriteLibraryMetadataWithResponse call
+func ParseRewriteLibraryMetadataResponse(rsp *http.Response) (*RewriteLibraryMetadataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RewriteLibraryMetadataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

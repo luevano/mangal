@@ -2133,6 +2133,19 @@ type RetitleRequest struct {
 	Selector *string `json:"selector,omitempty"`
 }
 
+// RewriteMetadataRequest defines model for RewriteMetadataRequest.
+type RewriteMetadataRequest struct {
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force  *bool   `json:"force,omitempty"`
+	Mangas []int64 `json:"mangas"`
+}
+
 // RunChapter defines model for RunChapter.
 type RunChapter struct {
 	Number float32 `json:"number"`
@@ -2773,6 +2786,12 @@ type PreviewLibraryRenameJSONBody struct {
 	MangaTemplate *string `json:"manga_template,omitempty"`
 }
 
+// RewriteLibraryMetadataParams defines parameters for RewriteLibraryMetadata.
+type RewriteLibraryMetadataParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // LinkLibrarySourcesParams defines parameters for LinkLibrarySources.
 type LinkLibrarySourcesParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -3078,6 +3097,9 @@ type RenameLibraryJSONRequestBody = RenameRequest
 
 // PreviewLibraryRenameJSONRequestBody defines body for PreviewLibraryRename for application/json ContentType.
 type PreviewLibraryRenameJSONRequestBody PreviewLibraryRenameJSONBody
+
+// RewriteLibraryMetadataJSONRequestBody defines body for RewriteLibraryMetadata for application/json ContentType.
+type RewriteLibraryMetadataJSONRequestBody = RewriteMetadataRequest
 
 // ScanLibraryJSONRequestBody defines body for ScanLibrary for application/json ContentType.
 type ScanLibraryJSONRequestBody = ScanRequest

@@ -113,6 +113,7 @@
   "POST /v1/library/picks/dismiss": "manage",
   "POST /v1/library/rename": "admin",
   "POST /v1/library/rename/preview": "admin",
+  "POST /v1/library/rewrite-metadata": "manage",
   "POST /v1/library/scan": "manage",
   "POST /v1/library/sources": "manage",
   "POST /v1/library/trash/empty": "admin",

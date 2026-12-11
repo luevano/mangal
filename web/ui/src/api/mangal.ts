@@ -974,6 +974,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/rewrite-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rewrite the metadata in library mangas' files from their primary metadata link (ComicInfo.xml series fields, series.json, cover.jpg, .libmangal.json) */
+        post: operations["rewriteLibraryMetadata"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/rename": {
         parameters: {
             query?: never;
@@ -3392,6 +3409,9 @@ export interface components {
             /** @description none for every folder without a marker */
             mangas?: number[];
         };
+        RewriteMetadataRequest: components["schemas"]["ApplyFields"] & {
+            mangas: number[];
+        };
         RenameRequest: components["schemas"]["ApplyFields"] & {
             refresh?: boolean;
             chapters?: boolean;
@@ -5715,6 +5735,26 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["MarkRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    rewriteLibraryMetadata: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RewriteMetadataRequest"];
             };
         };
         responses: {

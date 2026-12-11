@@ -93,6 +93,8 @@ var Features = []Feature{
 	{Name: "move", Web: []string{"library-manga"}, API: []string{"moveLibraryManga"}, Script: "api", CLI: []string{"library move"}, TUI: "X (library)", TUIKey: "X", Change: KindMove},
 	{Name: "link sources by AniList id", Web: []string{"health"}, API: []string{"linkLibrarySources"}, Script: "api", CLI: []string{"library source"}, TUI: "x (health L14, M3)", TUIKey: "x", Change: KindSources},
 	{Name: "retitle", Web: []string{"library-manga"}, API: []string{"retitleLibraryManga"}, Script: "api", CLI: []string{"library retitle"}, TUI: "alt+t (library manga)", TUIKey: "alt+t", Change: KindRetitle},
+	{Name: "rewrite metadata", Web: []string{"library", "library-manga"}, API: []string{"rewriteLibraryMetadata"}, Script: "api", CLI: []string{"library rewrite-metadata"}, Change: KindRewriteMetadata,
+		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "chapter metadata upgrade", Web: []string{"upgrade"}, API: []string{"getLibraryUpgrade", "getLibraryMangaUpgrade", "upgradeLibrary"}, Script: "api", CLI: []string{"library upgrade"},
 		TUI: "alt+s (library, health L12)", TUIKey: "alt+s", Change: KindUpgrade},
 	{Name: "chapter manga id lookup", Web: []string{"upgrade", "health"}, API: []string{"getLibraryIDs", "lookupLibraryIDs"}, Script: "api", CLI: []string{"library ids"},

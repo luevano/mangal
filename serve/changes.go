@@ -226,6 +226,16 @@ func (a *API) MarkLibraryMangas(ctx context.Context, request apiv1.MarkLibraryMa
 	return apiv1.MarkLibraryMangas200JSONResponse{ChangeJSONResponse: resp}, nil
 }
 
+// RewriteLibraryMetadata implements apiv1.StrictServerInterface.
+func (a *API) RewriteLibraryMetadata(ctx context.Context, request apiv1.RewriteLibraryMetadataRequestObject) (apiv1.RewriteLibraryMetadataResponseObject, error) {
+	b := deref(request.Body)
+	resp, err := changeResponse(a.change(ctx, core.RewriteMetadataReq{Mangas: b.Mangas}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.RewriteLibraryMetadata200JSONResponse{ChangeJSONResponse: resp}, nil
+}
+
 // RenameLibrary implements apiv1.StrictServerInterface.
 func (a *API) RenameLibrary(ctx context.Context, request apiv1.RenameLibraryRequestObject) (apiv1.RenameLibraryResponseObject, error) {
 	b := deref(request.Body)
@@ -419,7 +429,7 @@ func (a *API) loaders() ([]libmangal.ProviderLoader, error) {
 // migrate, empty trash, clear history, settings, ...) need admin.
 var manageKinds = []core.Kind{core.KindMerge, core.KindMove, core.KindLink, core.KindBackups, core.KindMark,
 	core.KindForget, core.KindDelete, core.KindRetitle, core.KindHealthFix, core.KindBind, core.KindUnbind, core.KindApprove,
-	core.KindDismissPick, core.KindUpgrade, core.KindSources, core.KindIDLookup, core.KindOrigin, "scan"}
+	core.KindDismissPick, core.KindUpgrade, core.KindSources, core.KindIDLookup, core.KindOrigin, core.KindRewriteMetadata, "scan"}
 
 // canUndo refuses undoing an operation that isn't manage's to whoever isn't an admin.
 func (a *API) canUndo(ctx context.Context, id int64) error {

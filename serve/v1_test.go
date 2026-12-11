@@ -666,3 +666,24 @@ func TestLibraryListUnsure(t *testing.T) {
 		}
 	}
 }
+
+// TestRewriteMetadataEndpoint: a plan through the API (a manga without a link has nothing
+// to do), an unknown manga a 404.
+func TestRewriteMetadataEndpoint(t *testing.T) {
+	s, _, _ := newHealthServer(t)
+	var plan apiv1.ChangeResponse
+	c, err := s.api.services(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Env().FS.MkdirAll("/lib/One-Punch Man", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if code := s.call(t, "POST", "/api/v1/library/rewrite-metadata", `{"mangas":[1]}`, &plan); code != http.StatusOK || plan.Plan == nil ||
+		plan.Plan.Kind != core.KindRewriteMetadata || !plan.Plan.Nothing || !strings.Contains(plan.Plan.Lines[0], "no metadata link") {
+		t.Fatalf("plan %d %+v", code, plan.Plan)
+	}
+	if code := s.call(t, "POST", "/api/v1/library/rewrite-metadata", `{"mangas":[99]}`, nil); code != http.StatusNotFound {
+		t.Errorf("no manga %d", code)
+	}
+}

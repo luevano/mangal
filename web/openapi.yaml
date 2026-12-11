@@ -1223,6 +1223,25 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/rewrite-metadata:
+    post:
+      summary: Rewrite the metadata in library mangas' files from their primary metadata link (ComicInfo.xml series fields, series.json, cover.jpg, .libmangal.json)
+      operationId: rewriteLibraryMetadata
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RewriteMetadataRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/rename:
     post:
       summary: Rename the library's folders (and chapters) to the name templates
@@ -5005,6 +5024,17 @@ components:
             mangas:
               type: array
               description: none for every folder without a marker
+              items:
+                type: integer
+                format: int64
+    RewriteMetadataRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          required: [mangas]
+          properties:
+            mangas:
+              type: array
               items:
                 type: integer
                 format: int64
