@@ -50,15 +50,15 @@ func loggedIn(ctx context.Context, ensure func(context.Context) error, provider 
 }
 
 func recordRead(provider libmangal.ProviderInfo, chapter mangadata.Chapter, at time.Time) error {
-	lib, err := libraryStore()
+	st, err := stores()
 	if err != nil {
 		return err
 	}
-	history, err := cache.History()
+	user, err := cache.LocalUserOf(st)
 	if err != nil {
 		return err
 	}
-	return record(history, lib, provider, chapter, at)
+	return record(st.History().Of(user), st.Library(), provider, chapter, at)
 }
 
 func record(history storage.History, lib storage.Library, provider libmangal.ProviderInfo, chapter mangadata.Chapter, at time.Time) error {
