@@ -190,7 +190,7 @@ func (l *localLibrary) LookupSourceURLs(ctx context.Context, opts SourceURLsOpti
 		}
 	}
 	total := 0
-	settings := config.Jobs.URLs.Providers.Fresh()
+	settings := config.Jobs.URLs.Providers.Current()
 	for _, p := range slices.Clone(providers) {
 		n := len(byProvider[p])
 		skip := ""

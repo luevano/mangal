@@ -3,15 +3,15 @@ package config
 import "slices"
 
 // ProviderDisabled is true for a provider in providers.disabled, read again when another
-// process changed it (Fresh).
+// process changed it (Current).
 func ProviderDisabled(id string) bool {
-	return slices.Contains(Providers.Disabled.Fresh(), id)
+	return slices.Contains(Providers.Disabled.Current(), id)
 }
 
 // WithProviderDisabled is providers.disabled with the provider added (disabled) or removed,
 // the others' order kept.
 func WithProviderDisabled(id string, disabled bool) []string {
-	list := slices.DeleteFunc(slices.Clone(Providers.Disabled.Fresh()), func(s string) bool { return s == id })
+	list := slices.DeleteFunc(slices.Clone(Providers.Disabled.Current()), func(s string) bool { return s == id })
 	if disabled {
 		list = append(list, id)
 	}

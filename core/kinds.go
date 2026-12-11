@@ -285,13 +285,13 @@ func (k *localKinds) Get(ctx context.Context, kind jobs.Kind) (JobKind, error) {
 func providerSettings(kind jobs.Kind) (config.ProviderSettings, string) {
 	switch kind {
 	case jobs.KindCheck:
-		return config.Jobs.Check.Providers.Fresh(), config.Jobs.Check.Providers.Key
+		return config.Jobs.Check.Providers.Current(), config.Jobs.Check.Providers.Key
 	case jobs.KindSourceCheck:
-		return config.Jobs.Sources.Providers.Fresh(), config.Jobs.Sources.Providers.Key
+		return config.Jobs.Sources.Providers.Current(), config.Jobs.Sources.Providers.Key
 	case jobs.KindSourceURLs:
-		return config.Jobs.URLs.Providers.Fresh(), config.Jobs.URLs.Providers.Key
+		return config.Jobs.URLs.Providers.Current(), config.Jobs.URLs.Providers.Key
 	case jobs.KindHealth:
-		return config.Jobs.Health.Providers.Fresh(), config.Jobs.Health.Providers.Key
+		return config.Jobs.Health.Providers.Current(), config.Jobs.Health.Providers.Key
 	}
 	return nil, ""
 }
@@ -309,24 +309,24 @@ func (k *localKinds) get(ctx context.Context, kind jobs.Kind, details bool) (Job
 	switch kind {
 	case jobs.KindCheck:
 		jk.Title, jk.About = "Watch checks", "checks the watched mangas for new chapters and downloads them"
-		jk.Enabled = config.Jobs.Check.Enabled.Fresh()
-		jk.Schedule, jk.ScheduleKey = config.Watch.Schedule.Fresh(), config.Watch.Schedule.Key
+		jk.Enabled = config.Jobs.Check.Enabled.Current()
+		jk.Schedule, jk.ScheduleKey = config.Watch.Schedule.Current(), config.Watch.Schedule.Key
 		if err := k.checkState(ctx, &jk, settings, since); err != nil {
 			return jk, err
 		}
 	case jobs.KindSourceCheck, jobs.KindSourceURLs:
 		if kind == jobs.KindSourceCheck {
 			jk.Title, jk.About = "Source checks", "checks that each library manga's source is still on its provider (health L11)"
-			jk.Enabled = config.Jobs.Sources.Enabled.Fresh()
-			jk.Schedule, jk.ScheduleKey = config.Health.SourceCheckInterval.Fresh(), config.Health.SourceCheckInterval.Key
+			jk.Enabled = config.Jobs.Sources.Enabled.Current()
+			jk.Schedule, jk.ScheduleKey = config.Health.SourceCheckInterval.Current(), config.Health.SourceCheckInterval.Key
 			jk.MissingWhat = "sources not checked within their interval"
 		} else {
 			jk.Title, jk.About = "Source addresses", "looks up the web pages of the library sources without one"
-			jk.Enabled = config.Jobs.URLs.Enabled.Fresh()
-			jk.Schedule, jk.ScheduleKey = config.Jobs.URLs.Interval.Fresh(), config.Jobs.URLs.Interval.Key
+			jk.Enabled = config.Jobs.URLs.Enabled.Current()
+			jk.Schedule, jk.ScheduleKey = config.Jobs.URLs.Interval.Current(), config.Jobs.URLs.Interval.Key
 			jk.MissingWhat = "sources without an address, not asked within their interval"
 		}
-		jk.Delay = config.Jobs.DelayMin.Fresh() + "-" + config.Jobs.DelayMax.Fresh()
+		jk.Delay = config.Jobs.DelayMin.Current() + "-" + config.Jobs.DelayMax.Current()
 		if err := k.sourcesState(&jk, st, settings, since); err != nil {
 			return jk, err
 		}
@@ -749,7 +749,7 @@ func (k *localKinds) checkSpec(ctx context.Context, all bool) (jobs.Spec, error)
 	if err != nil {
 		return jobs.Spec{}, err
 	}
-	settings := config.Jobs.Check.Providers.Fresh()
+	settings := config.Jobs.Check.Providers.Current()
 	now := k.core.env.Now()
 	var ids []int64
 	var providers []string

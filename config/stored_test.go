@@ -109,9 +109,9 @@ func TestStoredKeys(t *testing.T) {
 	if _, set := m.values["watch.gaps"]; set || !slices.Contains(m.history, "test watch.gaps") {
 		t.Errorf("default not unset: %v %v", m.values, m.history)
 	}
-	// another process changed it: Fresh sees it, Get keeps this process's view
+	// another process changed it: Current sees it, Get keeps this process's view
 	m.values["watch.schedule"], m.rev = `"@daily"`, m.rev+1
-	if got := Watch.Schedule.Fresh(); got != "@daily" {
+	if got := Watch.Schedule.Current(); got != "@daily" {
 		t.Errorf("fresh %q", got)
 	}
 	if got, _ := FileValue("watch.schedule"); got != "@daily" {

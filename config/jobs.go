@@ -113,10 +113,10 @@ func providersEntry(key string, defaults ProviderSettings, valid func(string) er
 	})
 }
 
-// Fresh is Get with the config file read again when it sets the key (and the environment
+// Current is Get with the config file read again when it sets the key (and the environment
 // doesn't), or the database's settings when they changed: a long-running mangal (serve)
 // sees what another process wrote.
-func (e *entry[Raw, Value]) Fresh() Value {
+func (e *entry[Raw, Value]) Current() Value {
 	if _, env := EnvVar(e.Key); env {
 		return e.Get()
 	}
@@ -171,11 +171,11 @@ var Jobs = configJobs{
 // JobDelay is a random pause between jobs.delay_min and jobs.delay_max (read again), the
 // one between two requests to a provider in the maintenance jobs.
 func JobDelay() time.Duration {
-	lo, err := time.ParseDuration(Jobs.DelayMin.Fresh())
+	lo, err := time.ParseDuration(Jobs.DelayMin.Current())
 	if err != nil {
 		lo = time.Second
 	}
-	hi, err := time.ParseDuration(Jobs.DelayMax.Fresh())
+	hi, err := time.ParseDuration(Jobs.DelayMax.Current())
 	if err != nil || hi < lo {
 		hi = lo
 	}

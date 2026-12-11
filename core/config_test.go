@@ -78,7 +78,7 @@ func TestConfigImportOldProviderTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = cfg.Set(ctx, "jobs.sources.providers", map[string]any{}) })
-	if on := config.Jobs.Sources.Providers.Fresh().On; on("fake") {
+	if on := config.Jobs.Sources.Providers.Current().On; on("fake") {
 		t.Error("fake still on for the source checks")
 	}
 	s, _ := cache.Settings()

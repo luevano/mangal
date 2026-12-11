@@ -145,7 +145,7 @@ func probeProvider(ctx context.Context, loaders []libmangal.ProviderLoader, prov
 		p.Skipped = "disabled (providers.disabled)"
 		return p
 	}
-	if !config.Jobs.Health.Providers.Fresh().Unattended(loaders, provider) {
+	if !config.Jobs.Health.Providers.Current().Unattended(loaders, provider) {
 		p.Skipped = "turned off in jobs.health.providers"
 		return p
 	}
@@ -202,7 +202,7 @@ func lookupMangas(ctx context.Context, loaders []libmangal.ProviderLoader, provi
 	if config.ProviderDisabled(provider) {
 		return errors.New("not asked: disabled (providers.disabled)")
 	}
-	if !config.Jobs.Sources.Providers.Fresh().Unattended(loaders, provider) {
+	if !config.Jobs.Sources.Providers.Current().Unattended(loaders, provider) {
 		return errors.New("not asked: turned off in jobs.sources.providers")
 	}
 	c, _, release, err := client.HoldByID(ctx, provider)

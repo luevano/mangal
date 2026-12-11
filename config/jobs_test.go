@@ -21,13 +21,13 @@ func TestProviderSettings(t *testing.T) {
 		t.Errorf("watch checks: MangaPlus off by default: %v", p)
 	}
 	m := useMem(t, nil)
-	// another process wrote it: Fresh reads it
+	// another process wrote it: Current reads it
 	m.values["jobs.sources.providers"], m.values["jobs.urls.providers"], m.rev = `{"mango-mangadex":"336h"}`, `{"mango-mangaplus":"On"}`, 1
-	p = Jobs.Sources.Providers.Fresh()
+	p = Jobs.Sources.Providers.Current()
 	if p.Unattended(loaders, plus.ID) || p.Override("mango-mangadex") != "336h" || p.Override(plus.ID) != "" {
 		t.Errorf("fresh: %v", p)
 	}
-	if p := Jobs.URLs.Providers.Fresh(); !p.Unattended(loaders, plus.ID) {
+	if p := Jobs.URLs.Providers.Current(); !p.Unattended(loaders, plus.ID) {
 		t.Errorf("turned on: %v", p)
 	}
 	if err := Set("jobs.sources.providers", map[string]any{"x": "soon"}); err == nil {
@@ -76,7 +76,7 @@ func TestJobsPerProvider(t *testing.T) {
 	if !maps.Equal(m.values, want) {
 		t.Errorf("stored %v", m.values)
 	}
-	if p := Jobs.URLs.Providers.Fresh(); !p.Unattended(loaders, plus.ID) || p.Unattended(loaders, dex.ID) {
+	if p := Jobs.URLs.Providers.Current(); !p.Unattended(loaders, plus.ID) || p.Unattended(loaders, dex.ID) {
 		t.Errorf("table %v", p)
 	}
 
@@ -88,7 +88,7 @@ func TestJobsPerProvider(t *testing.T) {
 	if !maps.Equal(m.values, want) {
 		t.Errorf("stored %v", m.values)
 	}
-	if p := Jobs.URLs.Providers.Fresh(); p.Unattended(loaders, plus.ID) || p.Override(dex.ID) != "48h" {
+	if p := Jobs.URLs.Providers.Current(); p.Unattended(loaders, plus.ID) || p.Override(dex.ID) != "48h" {
 		t.Errorf("table %v", p)
 	}
 	if err := WriteKeyBy("providers.mango-mangadex.job_health", "12h", "test"); err == nil {

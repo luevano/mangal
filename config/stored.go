@@ -235,7 +235,7 @@ func getNested(m map[string]any, path []string) (any, bool) {
 }
 
 // UseStore reads the database keys from s, and keeps using it: writes of database keys
-// go to it, Fresh reads it again when its revision moved.
+// go to it, Current reads it again when its revision moved.
 func UseStore(s Store) error {
 	values, rev, err := s.All()
 	if err != nil {

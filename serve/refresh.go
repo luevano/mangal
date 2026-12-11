@@ -58,7 +58,7 @@ func (e errRefreshLimited) RetryAfterDuration() time.Duration { return e.wait }
 
 // RefreshProviderManga implements apiv1.StrictServerInterface.
 func (a *API) RefreshProviderManga(ctx context.Context, request apiv1.RefreshProviderMangaRequestObject) (apiv1.RefreshProviderMangaResponseObject, error) {
-	cooldown, err := time.ParseDuration(config.Providers.RefreshCooldown.Fresh())
+	cooldown, err := time.ParseDuration(config.Providers.RefreshCooldown.Current())
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", config.Providers.RefreshCooldown.Key, err)
 	}
