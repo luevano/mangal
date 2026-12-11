@@ -334,8 +334,13 @@ func (c *Core) PreviewRename(ctx context.Context, mangaTemplate, fallbackTemplat
 	}
 	for _, path := range unmarked {
 		rel := plan.Rel(path)
-		p.Folders = append(p.Folders, RenameFolder{From: rel, To: rel, Fallback: true,
-			Gaps: []RenameGap{{Kind: "no_marker", Message: "no .libmangal.json: rename can't tell its manga (write markers)"}}})
+		row := RenameFolder{From: rel, To: rel, Fallback: true,
+			Gaps: []RenameGap{{Kind: "no_marker", Message: "no .libmangal.json: rename can't tell its manga (write markers)"}}}
+		// it still moves with its provider folder
+		if rn, ok := dirMoves[filepath.Dir(path)]; ok {
+			row.To, row.Moved = plan.Rel(filepath.Join(rn.To, filepath.Base(path))), true
+		}
+		p.Folders = append(p.Folders, row)
 	}
 	slices.SortFunc(p.Folders, func(a, b RenameFolder) int { return strings.Compare(a.From, b.From) })
 	return p, nil

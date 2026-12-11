@@ -238,3 +238,24 @@ func TestPreviewRename(t *testing.T) {
 		}
 	}
 }
+
+// a provider folder under an old name moves whole: its folders without a marker too
+func TestPreviewRenameProviderMove(t *testing.T) {
+	c, root := testCore(t)
+	env := c.env
+	info := libmangal.ProviderInfo{ID: "mango-weebcentral", Name: "Weeb Central", History: []libmangal.ProviderAlias{{ID: "mango-mangasee"}}}
+	env.ProviderDirs = func() bool { return true }
+	env.ProviderName = func(p libmangal.ProviderInfo) string { return p.ID }
+	env.Loaders = func() ([]libmangal.ProviderLoader, error) { return []libmangal.ProviderLoader{infoLoader{info}}, nil }
+	c, _ = New(context.Background(), env)
+	if err := os.MkdirAll(filepath.Join(root, "mango-mangasee", "Berserk"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p, err := c.PreviewRename(context.Background(), "", "")
+	if err != nil || len(p.Folders) != 1 {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if f := p.Folders[0]; f.From != "mango-mangasee/Berserk" || f.To != "mango-weebcentral/Berserk" || !f.Moved {
+		t.Errorf("%+v", f)
+	}
+}
