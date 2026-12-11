@@ -1,14 +1,11 @@
 package anilist
 
 import (
-	"errors"
 	"fmt"
 
 	luadoc "github.com/luevano/gopher-luadoc"
-	"github.com/luevano/libmangal/metadata"
 	lmanilist "github.com/luevano/libmangal/metadata/anilist"
 	"github.com/luevano/mangal/v5/client/anilist"
-	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/script/lib/util"
 	lua "github.com/yuin/gopher-lua"
@@ -100,23 +97,6 @@ func Lib() *luadoc.Lib {
 					},
 				},
 			},
-			{
-				Name:        "bind_title_with_id",
-				Description: "Binds manga title to anilist manga id",
-				Value:       bindTitleWithID,
-				Params: []*luadoc.Param{
-					{
-						Name:        "title",
-						Description: "Manga title to use for binding",
-						Type:        luadoc.String,
-					},
-					{
-						Name:        "id",
-						Description: "Anilist manga ID to bind to",
-						Type:        luadoc.Number,
-					},
-				},
-			},
 		},
 	}
 }
@@ -185,22 +165,4 @@ func findClosestManga(state *lua.LState) int {
 	util.Push(state, manga, mangaTypeName)
 	state.Push(lua.LTrue)
 	return 2
-}
-
-func bindTitleWithID(state *lua.LState) int {
-	title := state.CheckString(1)
-	id := state.CheckInt(2)
-	if name := config.Server(); name != "" {
-		util.Must(state, fmt.Errorf("bind_title_with_id writes on this machine and this runs on %s: mangal.api.put(\"/bindings\", ...) binds there", name))
-	}
-
-	ani, err := anilist.Anilist()
-	util.Must(state, err)
-	err = ani.BindTitleWithID(title, id)
-	if errors.Is(err, metadata.ErrTitleBindingsOff) {
-		err = fmt.Errorf("bind_title_with_id: %w, mangal binds a provider's manga instead: mangal.api.put(\"/bindings\", ...)", err)
-	}
-	util.Must(state, err)
-
-	return 0
 }

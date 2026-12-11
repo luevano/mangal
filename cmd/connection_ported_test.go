@@ -197,8 +197,7 @@ assert(mangal.api.get("/library/mangas").mangas[1].title == "Berserk")
 local chapters = mangal.client.volume_chapters(mangal.client.manga_volumes(mangas[1])[1])
 local down = mangal.client.download_chapter(chapters[1]):info()
 assert(down.path == "/srv/manga/Frieren/One.cbz" and down.status == "new", down.path)
-local ok, e = pcall(mangal.anilist.bind_title_with_id, "Frieren", 1)
-assert(not ok and string.find(tostring(e), "writes on this machine"), tostring(e))
+assert(mangal.anilist.bind_title_with_id == nil)
 `); err != nil {
 		t.Fatal(err)
 	}
