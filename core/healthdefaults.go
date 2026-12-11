@@ -155,6 +155,11 @@ func probeProvider(ctx context.Context, loaders []libmangal.ProviderLoader, prov
 	var mu sync.Mutex
 	ctx = progress.WithReporter(ctx, func(st progress.Status) {
 		progress.Report(outer, st)
+		if st.Challenge {
+			mu.Lock()
+			p.Challenged = true
+			mu.Unlock()
+		}
 		if st.IsMinor() {
 			return
 		}
