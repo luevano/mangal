@@ -13,6 +13,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/core"
 	clientanilist "github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
@@ -364,7 +365,7 @@ func lookupCmd(ctx context.Context, c *libmangal.Client, i *item) tea.Cmd {
 // searchMetadata is the manga's default metadata binding, else it finds the manga on Anilist,
 // or Kitsu. Without a match the manga still opens, a strict download then says what to do.
 func searchMetadata(ctx context.Context, c *libmangal.Client, manga mangadata.Manga) (lmmeta.Metadata, string) {
-	meta, err := client.SearchMetadata(ctx, c, manga)
+	meta, err := core.SearchMetadata(ctx, c, manga)
 	switch {
 	case err != nil:
 		log.Warn("search metadata for %q: %s", manga, err)

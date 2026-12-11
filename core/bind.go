@@ -37,7 +37,7 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	bindings := c.env.Storage.Bindings()
-	previous, err := client.BoundID(bindings, r.Provider, r.MangaID, r.Code)
+	previous, err := boundID(bindings, r.Provider, r.MangaID, r.Code)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	makePrimary := r.Primary && (len(list) == 0 || list[0].Source != r.Code)
 	set := func() error {
-		if err := client.SetBound(bindings, r.Provider, r.MangaID, nil, r.Code, r.ID, meta); err != nil {
+		if err := setBound(bindings, r.Provider, r.MangaID, nil, r.Code, r.ID, meta); err != nil {
 			return err
 		}
 		if makePrimary {
@@ -148,7 +148,7 @@ func (UnbindReq) Kind() Kind { return KindUnbind }
 
 func (r UnbindReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	bindings := c.env.Storage.Bindings()
-	previous, err := client.BoundID(bindings, r.Provider, r.MangaID, r.Code)
+	previous, err := boundID(bindings, r.Provider, r.MangaID, r.Code)
 	if err != nil {
 		return nil, err
 	}

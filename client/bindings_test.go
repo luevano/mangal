@@ -155,7 +155,13 @@ func bind(ctx context.Context, bindings storage.Bindings, c metadataProvider, pr
 	if err != nil {
 		return nil, err
 	}
-	return meta, SetBound(bindings, provider, mangaID, manga, code, id, meta)
+	if err := bindings.Set(storage.Binding{Provider: provider, MangaID: mangaID, Source: code, ID: id}); err != nil {
+		return nil, err
+	}
+	if d, found, err := bindings.Default(provider, mangaID); err == nil && found && d.Source == code && manga != nil {
+		manga.SetMetadata(meta)
+	}
+	return meta, nil
 }
 
 func TestApplyBinding(t *testing.T) {

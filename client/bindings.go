@@ -311,57 +311,8 @@ func FirstBound(ctx context.Context, c *libmangal.Client, bindings []storage.Bin
 	return firstBound(ctx, c, bindings, manga)
 }
 
-// SearchMetadata is the metadata of the manga's default binding (or the next that can be
-// fetched, see ApplyBinding), else libmangal's search (title bindings, the closest match of
-// each metadata provider).
-func SearchMetadata(ctx context.Context, c *libmangal.Client, manga mangadata.Manga) (metadata.Metadata, error) {
-	bindings, err := bindingsStore()
-	if err != nil {
-		return nil, err
-	}
-	list, err := bindings.Get(c.Info().ID, manga.Info().ID)
-	if err != nil {
-		return nil, err
-	}
-	if len(list) > 0 {
-		loginBound(ctx, bindings, c.Info().ID, manga.Info().ID)
-		return firstBound(ctx, c, list, manga.String())
-	}
-	return c.SearchMetadataContext(ctx, manga)
-}
-
 // BindMetadata is the metadata of the source's id to bind a manga to, from mangal's
 // metadata providers (an error when the source's isn't enabled or configured).
 func BindMetadata(ctx context.Context, code metadata.IDCode, id string) (metadata.Metadata, error) {
 	return BoundMetadata(ctx, metadataSet{}, code, id)
-}
-
-// BoundID is the manga's binding of the source, "" for none.
-func BoundID(bindings storage.Bindings, provider, mangaID string, code metadata.IDCode) (string, error) {
-	list, err := bindings.Get(provider, mangaID)
-	if err != nil {
-		return "", err
-	}
-	for _, b := range list {
-		if b.Source == code {
-			return b.ID, nil
-		}
-	}
-	return "", nil
-}
-
-// SetBound binds the provider's manga to the source's id, whose metadata is meta. When
-// it's the default (the first bound source by priority) and manga isn't nil, the
-// metadata is set on it.
-func SetBound(bindings storage.Bindings, provider, mangaID string, manga mangadata.Manga, code metadata.IDCode, id string, meta metadata.Metadata) error {
-	if err := bindings.Set(storage.Binding{Provider: provider, MangaID: mangaID, Source: code, ID: id}); err != nil {
-		return err
-	}
-	log.Info("bound %s %q to %s %s (%s)", provider, mangaID, SourceName(code), id, meta)
-	if manga != nil {
-		if d, found, err := bindings.Default(provider, mangaID); err == nil && found && d.Source == code {
-			manga.SetMetadata(meta)
-		}
-	}
-	return nil
 }
