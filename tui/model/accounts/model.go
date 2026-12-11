@@ -5,7 +5,6 @@ package accounts
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -332,22 +331,7 @@ func accountRow(e core.Account) table.Row {
 	if e.Error != "" {
 		notes = e.Error
 	}
-	return table.Row{e.Service, e.User, e.Status, expires, notes, ago(e.Checked)}
-}
-
-// ago is how long ago, roughly.
-func ago(t time.Time) string {
-	d := time.Since(t)
-	switch {
-	case t.IsZero():
-		return ""
-	case d < time.Minute:
-		return "now"
-	case d < time.Hour:
-		return fmt.Sprintf("%dm ago", int(d.Minutes()))
-	default:
-		return fmt.Sprintf("%dh ago", int(d.Hours()))
-	}
+	return table.Row{e.Service, e.User, e.Status, expires, notes, util.Ago(e.Checked, time.Now())}
 }
 
 type keyMap struct {

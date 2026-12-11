@@ -2,6 +2,7 @@ package watches
 
 import (
 	"fmt"
+	"github.com/luevano/mangal/v5/tui/util"
 	"strings"
 	"time"
 
@@ -36,7 +37,7 @@ func ago(t, now time.Time) string {
 	if t.IsZero() {
 		return "never"
 	}
-	return short(max(0, now.Sub(t))) + " ago"
+	return util.Ago(t, now)
 }
 
 // nextCheck is when the watch is checked next (display.NextLabel).

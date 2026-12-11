@@ -2,12 +2,11 @@ package download
 
 import (
 	"fmt"
+	"github.com/luevano/mangal/v5/tui/util"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -32,7 +31,7 @@ func (s *state) viewActive() string {
 			icon.Queued.Colored(), s.styles.accent.Render(j.Behind), s.sep,
 			stringutil.Quantify(j.Ahead, "job", "jobs")+" ahead on "+strings.Join(j.Providers, ", "))
 	case jobs.Waiting:
-		head = icon.Timer.Colored() + " " + capitalize(j.Message)
+		head = icon.Timer.Colored() + " " + util.Capitalize(j.Message)
 	default:
 		head = fmt.Sprintf("%s Downloading%s%d/%d", icon.Progress.Colored(), s.sep, min(j.Done+1, j.Total), j.Total)
 	}
@@ -40,7 +39,7 @@ func (s *state) viewActive() string {
 	if j.Total != 0 {
 		progress = min(1, (float64(j.Done)+j.Part)/float64(j.Total))
 	}
-	message := capitalize(j.Message)
+	message := util.Capitalize(j.Message)
 	if j.Status == jobs.Queued {
 		message = "Waiting for its turn"
 	}
@@ -61,15 +60,6 @@ func (s *state) viewActive() string {
 		" ",
 		line,
 	)
-}
-
-// capitalize upper-cases the first letter, client's progress lines are lowercase.
-func capitalize(s string) string {
-	r, size := utf8.DecodeRuneInString(s)
-	if r == utf8.RuneError {
-		return s
-	}
-	return string(unicode.ToUpper(r)) + s[size:]
 }
 
 // getEach are the results to download, downloaded and failed.
@@ -96,9 +86,9 @@ func (s *state) viewDownloaded() string {
 	case s.job.Status == jobs.Cancelled:
 		lines = append(lines, s.styles.warning.Render("Cancelled."))
 	case s.job.Error != "":
-		lines = append(lines, s.styles.failed.Render(capitalize(s.job.Error)))
+		lines = append(lines, s.styles.failed.Render(util.Capitalize(s.job.Error)))
 	case s.job.Status == jobs.Done:
-		lines = append(lines, s.styles.succeed.Render(capitalize(s.job.Message)))
+		lines = append(lines, s.styles.succeed.Render(util.Capitalize(s.job.Message)))
 	}
 	if len(down) != 0 {
 		lines = append(lines, s.viewChapterList("To download:", s.styles.toDownload, down))

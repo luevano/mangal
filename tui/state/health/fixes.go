@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/tui/util"
 	"slices"
 	"strconv"
 	"strings"
@@ -198,7 +199,7 @@ func (s *state) askIDs(plan core.Plan) tea.Cmd {
 // askPlanned asks to apply the planned fix (the renames, the backup links).
 func (s *state) askPlanned(msg fixPlannedMsg) tea.Cmd {
 	if msg.res.Nothing {
-		return base.Notify(capitalize(msg.res.Message))
+		return base.Notify(util.Capitalize(msg.res.Message))
 	}
 	title, question, label := "Rename", "Rename?", "Renaming"
 	switch msg.res.Kind {
@@ -210,13 +211,6 @@ func (s *state) askPlanned(msg fixPlannedMsg) tea.Cmd {
 	apply := func() tea.Msg { return fixMsg{label: label, f: msg.f, choice: msg.choice} }
 	s.Confirm.Ask(title, strings.Join(append(msg.res.Plan, "", question), "\n"), s.View(), apply)
 	return nil
-}
-
-func capitalize(s string) string {
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // scanLibrary scans the library, the notification says what it found.

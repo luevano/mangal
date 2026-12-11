@@ -192,7 +192,7 @@ func (s *state) ask(plan core.Plan) tea.Cmd {
 	if plan.Nothing {
 		return base.Notify("No history")
 	}
-	message := fmt.Sprintf("%s? %s in the library undoes it.", capitalize(plan.Summary), base.KeyUndo.Help().Key)
+	message := fmt.Sprintf("%s? %s in the library undoes it.", util.Capitalize(plan.Summary), base.KeyUndo.Help().Key)
 	s.Confirm.AskDelete("Forget", strings.Join(append(plan.Lines, "", message), "\n"), s.View(), func() tea.Msg {
 		return clearMsg{plan: plan}
 	})
@@ -201,10 +201,3 @@ func (s *state) ask(plan core.Plan) tea.Cmd {
 
 // clearMsg is a confirmed clear, applied with Load.
 type clearMsg struct{ plan core.Plan }
-
-func capitalize(s string) string {
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
-}

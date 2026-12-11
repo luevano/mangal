@@ -80,16 +80,9 @@ func (i *item) Description() string {
 	case jobs.Failed:
 		return j.Kind.String() + " · " + style.Normal.Error.Render(j.Error)
 	case jobs.Cancelled:
-		return j.Kind.String() + " · cancelled " + ago(j.Finished)
+		return j.Kind.String() + " · cancelled " + util.Ago(j.Finished, time.Now())
 	}
-	return j.Kind.String() + " · " + j.Message + " · " + ago(j.Finished)
-}
-
-func ago(t time.Time) string {
-	if t.IsZero() {
-		return ""
-	}
-	return time.Since(t).Round(time.Second).String() + " ago"
+	return j.Kind.String() + " · " + j.Message + " · " + util.Ago(j.Finished, time.Now())
 }
 
 type state struct {

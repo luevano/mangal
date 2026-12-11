@@ -6,6 +6,7 @@ package jobs
 import (
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/tui/util"
 	"slices"
 	"strings"
 	"sync"
@@ -281,21 +282,14 @@ func Notice(e core.JobEvent) string {
 		}
 		switch j.Kind {
 		case jobs.KindCheck:
-			return capitalize(j.Message)
+			return util.Capitalize(j.Message)
 		case jobs.KindDownload:
 			return "Downloaded " + j.Title + ": " + j.Message
 		}
 		// a remote server's scans, lookups
-		return capitalize(j.Title) + ": " + j.Message
+		return util.Capitalize(j.Title) + ": " + j.Message
 	}
 	return ""
-}
-
-func capitalize(s string) string {
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // cached are jobs that keep their list (a remote server's): drawn on every view, no
