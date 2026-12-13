@@ -83,6 +83,10 @@ const downloadTitles = `ALTER TABLE downloads ADD COLUMN title_provider TEXT NOT
 ALTER TABLE downloads ADD COLUMN title_manga_id TEXT NOT NULL DEFAULT '';
 ALTER TABLE downloads ADD COLUMN title_changed INTEGER NOT NULL DEFAULT 0`
 
+// downloadOriginSet: the download's provider manga was set after it (library origin, library
+// ids): it says where the chapter came from, it never makes a source (MANGA-109).
+const downloadOriginSet = `ALTER TABLE downloads ADD COLUMN origin_set INTEGER NOT NULL DEFAULT 0`
+
 // downloadPageFormat (migration 30): what a chapter's pages are underneath.
 const downloadPageFormat = `ALTER TABLE downloads ADD COLUMN page_format TEXT NOT NULL DEFAULT '';
 ALTER TABLE downloads ADD COLUMN page_format_mtime INTEGER NOT NULL DEFAULT 0`
@@ -97,7 +101,8 @@ ON CONFLICT (path) DO UPDATE SET chapter_id = excluded.chapter_id, provider = ex
 	pages = CASE excluded.pages WHEN 0 THEN pages ELSE excluded.pages END, downloaded = excluded.downloaded,
 	title_provider = excluded.title_provider, title_manga_id = excluded.title_manga_id, title_changed = excluded.title_changed,
 	page_format = excluded.page_format, page_format_mtime = excluded.page_format_mtime, writer = excluded.writer, recorded = excluded.recorded,
-	meta_schema = excluded.meta_schema, hash = excluded.hash, size = excluded.size, mtime = excluded.mtime, changed = excluded.changed`,
+	meta_schema = excluded.meta_schema, hash = excluded.hash, size = excluded.size, mtime = excluded.mtime, changed = excluded.changed,
+	origin_set = CASE WHEN excluded.provider = provider AND excluded.manga_id = manga_id THEN origin_set ELSE 0 END`,
 		dl.Path, dl.ChapterID, dl.Provider, dl.MangaID, dl.MangaTitle, dl.Volume, dl.Chapter, dl.ChapterTitle, dl.ChapterURL,
 		dl.Format, dl.Pages, dl.Downloaded.Unix(), dl.TitleProvider, dl.TitleMangaID, unix(dl.TitleChanged), dl.PageFormat, dl.PageFormatMTime,
 		dl.Writer, dl.Recorded, dl.MetaSchema, dl.Hash, dl.Size, dl.MTime, unix(dl.Changed))

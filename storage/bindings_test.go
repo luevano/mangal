@@ -249,7 +249,7 @@ func TestBindingsPrimary(t *testing.T) {
 // TestMigrateBindingsOrigin: the bindings before origins are picked, without a score.
 func TestMigrateBindingsOrigin(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FilenameData)
-	old, err := Open(path, dataMigrations[:len(dataMigrations)-1])
+	old, err := Open(path, dataMigrations[:50])
 	if err != nil {
 		t.Fatal(err)
 	}

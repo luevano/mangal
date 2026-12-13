@@ -372,6 +372,10 @@ SELECT ?, c.id, ?, ?, 'Vagabond', 0, 1, '', '', 'PDF', 0, ? FROM library_chapter
 		t.Fatal(err)
 	}
 	_, _ = watches.Add(Watch{Provider: "dex", MangaID: "m", Title: "Monster", LibraryManga: monster.ID})
+	// Pluto: its chapter's site manga set by hand (library origin) isn't a source
+	if err := library.SetOrigin("/lib/p/Pluto/1.cbz", "dex", "p"); err != nil {
+		t.Fatal(err)
+	}
 
 	found, err := library.BackfillSources()
 	if err != nil || found != (Backfill{FromWatches: 1, FromDownloads: 1}) {

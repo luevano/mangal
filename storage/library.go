@@ -278,10 +278,10 @@ WHERE (d.provider = '' OR d.manga_id = '') AND EXISTS (SELECT 1 FROM library_cha
 	return nil
 }
 
-// SetOrigin records where the download came from: its provider and that provider's manga
-// ("" when the library manga has no source there).
+// SetOrigin records where the download came from after it: its provider and that
+// provider's manga. Only informative: BackfillSources never makes it a source.
 func (l Library) SetOrigin(path, provider, mangaID string) error {
-	if _, err := l.DB.Exec(`UPDATE downloads SET provider = ?, manga_id = ? WHERE path = ?`, provider, mangaID, path); err != nil {
+	if _, err := l.DB.Exec(`UPDATE downloads SET provider = ?, manga_id = ?, origin_set = 1 WHERE path = ?`, provider, mangaID, path); err != nil {
 		return fmt.Errorf("set the origin of %s: %w", path, err)
 	}
 	return nil
@@ -1125,8 +1125,8 @@ type Backfill struct {
 
 // BackfillSources gives the library mangas without a source (adopted by a scan) the ones
 // known elsewhere: their linked watches' mangas, else the provider manga of their recorded
-// downloads (the latest downloaded one when they disagree). A source another library
-// manga has stays its.
+// downloads (the latest downloaded one when they disagree; not one SetOrigin gave). A source
+// another library manga has stays its.
 func (l Library) BackfillSources() (Backfill, error) {
 	var found Backfill
 	err := l.DB.InTx(func(tx *sql.Tx) error {
@@ -1164,7 +1164,7 @@ func (l Library) BackfillSources() (Backfill, error) {
 			}
 			downloaded, err := queryAll(tx, scanSource, `SELECT d.provider, d.manga_id, max(d.manga_title) FROM downloads d
 JOIN library_chapters c ON c.id = d.chapter_id
-WHERE c.manga = ? AND d.provider != '' AND d.manga_id != ''
+WHERE c.manga = ? AND d.provider != '' AND d.manga_id != '' AND d.origin_set = 0
 GROUP BY d.provider, d.manga_id ORDER BY max(d.downloaded) DESC LIMIT 1`, id)
 			if err != nil {
 				return err

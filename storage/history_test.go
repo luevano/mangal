@@ -209,7 +209,7 @@ func TestMarkReadUnread(t *testing.T) {
 // reads before readVolumes count for every volume; new ones only for their own
 func TestReadVolumes(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FilenameData)
-	old, err := Open(path, dataMigrations[:len(dataMigrations)-4])
+	old, err := Open(path, dataMigrations[:47])
 	if err != nil {
 		t.Fatal(err)
 	}
