@@ -137,21 +137,6 @@ func LocalClient(address string, timeout time.Duration) (*http.Client, error) {
 	return tlsutil.PinnedClient(cert, timeout)
 }
 
-// Connect is this machine's Manager (the connection local): the running `mangal serve` of
-// this config's data database (found with its discovery file) when there's one, else the
-// local Service (New) with the notifier (notify.Watches(), which this package can't import).
-// A server's are (*remote.Client).Watches().
-func Connect(ctx context.Context, notifier Notifier) (Manager, error) {
-	remote, _, err := Find(ctx, DataDB())
-	if err != nil {
-		return nil, err
-	}
-	if remote != nil {
-		return remote, nil
-	}
-	return New(notifier)
-}
-
 // LocalAddress is the address to reach a server listening on addr: a loopback one when
 // it listens on every interface.
 func LocalAddress(addr net.Addr) string {

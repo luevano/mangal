@@ -95,9 +95,3 @@ func Settings() (storage.Settings, error) {
 func SettingsOf(st storage.Storage) storage.Settings {
 	return st.Settings(keyring)
 }
-
-// Watches are the watched mangas and their checks.
-func Watches() (storage.Watches, error) {
-	s, err := Storage()
-	return s.Watches(), err
-}
