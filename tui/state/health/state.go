@@ -374,11 +374,19 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	}
 	switch msg := msg.(type) {
 	case loadedMsg:
+		if s.summary != nil {
+			s.onSummaryLoaded(msg.report)
+			return s.setItems()
+		}
 		s.onLoaded(msg)
 		return s.setItems()
 	case base.RestoredMsg:
 		if s.summary != nil {
-			return nil
+			// back from a fix's screen (L12's set source manga): its items again, offline
+			if s.summary.Network || health.IsNetwork(s.summary.Check) {
+				return nil
+			}
+			return s.load(ctx, false)
 		}
 		// offline: the network findings stay while their manga isn't watched
 		return s.load(ctx, false)
@@ -440,6 +448,17 @@ func (s *state) onLoaded(msg loadedMsg) {
 	if s.category != "" && !slices.ContainsFunc(s.report.Findings, func(f health.Finding) bool { return f.Category == s.category }) {
 		s.category = ""
 	}
+}
+
+// onSummaryLoaded takes the summary's items from a new report: none once it's gone.
+func (s *state) onSummaryLoaded(report health.Report) {
+	s.report.Findings = nil
+	for _, f := range report.Findings {
+		if f.Check == s.summary.Check && f.Subject == s.summary.Subject {
+			s.report.Findings = f.Items
+		}
+	}
+	s.dropApplied()
 }
 
 // dropApplied drops the summary's items whose watch was added (they're watched now).

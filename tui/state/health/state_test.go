@@ -119,3 +119,22 @@ func TestLookUpIDsAsks(t *testing.T) {
 		}
 	}
 }
+
+// back from L12's set source manga, the summary lists what's left
+func TestSummaryReload(t *testing.T) {
+	lib := health.Subject{Kind: "library", Name: "library"}
+	item := func(id int64) health.Finding { return health.Finding{Check: "L12", Subject: health.Subject{Kind: "manga", ID: id}} }
+	summary := health.Finding{Check: "L12", Subject: lib, Items: []health.Finding{item(5), item(6)}}
+	s := newState(&summary)
+	s.Update(context.Background(), loadedMsg{report: health.Report{Findings: []health.Finding{
+		{Check: "L11", Subject: lib, Items: []health.Finding{item(9)}},
+		{Check: "L12", Subject: lib, Items: []health.Finding{item(6)}},
+	}}})
+	if len(s.report.Findings) != 1 || s.report.Findings[0].Subject.ID != 6 {
+		t.Errorf("items %+v", s.report.Findings)
+	}
+	s.Update(context.Background(), loadedMsg{})
+	if len(s.report.Findings) != 0 {
+		t.Errorf("gone, items %+v", s.report.Findings)
+	}
+}
