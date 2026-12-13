@@ -26,10 +26,10 @@ var detailTypes = map[Kind][2]reflect.Type{
 	KindMigrate:      {reflect.TypeFor[library.Migration]()},
 	KindHistoryClear: {reflect.TypeFor[[]storage.Read](), reflect.TypeFor[int64]()},
 	KindUndo:         {reflect.TypeFor[library.UndoPlan](), reflect.TypeFor[UndoDone]()},
-	// a bind's is the source's metadata.Metadata: not decoded
-	KindBind:            {},
-	KindUnbind:          {},
-	KindApprove:         {},
+	// a bind's result is the source's metadata.Metadata: not decoded
+	KindBind:            {reflect.TypeFor[BindDetail]()},
+	KindUnbind:          {reflect.TypeFor[BindDetail]()},
+	KindApprove:         {reflect.TypeFor[[]storage.Binding]()},
 	KindHealthFix:       {reflect.TypeFor[health.FixResult](), reflect.TypeFor[health.FixResult]()},
 	KindDismissPick:     {reflect.TypeFor[storage.LinkPick]()},
 	KindRetitle:         {reflect.TypeFor[RetitleDetail](), reflect.TypeFor[int]()},
@@ -38,9 +38,9 @@ var detailTypes = map[Kind][2]reflect.Type{
 	KindIDLookup:        {reflect.TypeFor[library.IDLookupPlan](), reflect.TypeFor[int]()},
 	KindOrigin:          {reflect.TypeFor[OriginDetail](), reflect.TypeFor[int]()},
 	KindRewriteMetadata: {reflect.TypeFor[RewriteMetadataDetail](), reflect.TypeFor[int]()},
-	KindCover:           {},
-	KindVersion:         {},
-	KindRepack:          {},
+	KindCover:           {reflect.TypeFor[CoverDetail]()},
+	KindVersion:         {reflect.TypeFor[VersionDetail]()},
+	KindRepack:          {reflect.TypeFor[RepackDetail]()},
 	KindAdd:             {reflect.TypeFor[AddDetail](), reflect.TypeFor[AddResult]()},
 }
 

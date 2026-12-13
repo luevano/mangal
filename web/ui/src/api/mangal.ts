@@ -3641,6 +3641,87 @@ export interface components {
                 cant_look_up?: string;
             }[];
         };
+        /** @description a cover switch's plan (the plan's detail of kind cover) */
+        CoverDetail: {
+            /** Format: int64 */
+            manga: number;
+            title: string;
+            cover: components["schemas"]["LibraryCover"];
+            /** @description the cover file it becomes, out of .covers/ (cover.png) */
+            file: string;
+            old?: components["schemas"]["LibraryCover"];
+            /** @description the cover file it has now, moving into .covers/ as old's file; old's id is 0 for a cover file no cover is yet */
+            old_file?: string;
+        };
+        /** @description a version switch's plan (the plan's detail of kind version); paths relative to the download directory */
+        VersionDetail: {
+            /** Format: int64 */
+            manga: number;
+            title: string;
+            /** Format: float */
+            chapter: number;
+            /** @description the chapter's file now */
+            path: string;
+            /** @description the file the version becomes */
+            target: string;
+            version: components["schemas"]["ChapterVersion"];
+            active: components["schemas"]["ChapterVersion"];
+        };
+        /** @description a repack's plan (the plan's detail of kind repack) */
+        RepackDetail: {
+            /** Format: int64 */
+            manga: number;
+            title: string;
+            /** @description the new versions stay in .versions/ */
+            inactive?: boolean;
+            /** @description the versions replaced are kept in .versions/, else they go to the trash */
+            keep_original?: boolean;
+            chapters: components["schemas"]["RepackChapterPlan"][];
+        } & components["schemas"]["Processing"];
+        /** @description what a repack does to a chapter (paths relative to the download directory) */
+        RepackChapterPlan: {
+            /** Format: float */
+            chapter: number;
+            path: string;
+            /** @description the file the new version becomes, absent when it stays in .versions/ */
+            target?: string;
+            /** @description the chapter's format now */
+            format: string;
+            /** @description the new version's format */
+            to: string;
+            pages: number;
+            pages_after: number;
+            removed?: number[];
+            upscale?: boolean;
+            /** @description the spreads split */
+            spreads?: number;
+            right_to_left?: boolean;
+            /** @description the chapter doesn't say its direction (right to left then) */
+            direction_unknown?: boolean;
+            webp?: boolean;
+            /** @description the format holds no ComicInfo.xml, the chapter's metadata is dropped */
+            no_comic_info?: boolean;
+            /** @description the options don't change it */
+            nothing?: boolean;
+        };
+        /** @description a bind's or an unbind's plan (the plan's detail of kind bind or unbind) */
+        BindDetail: {
+            provider: string;
+            manga_id: string;
+            source: string;
+            /** @description the id it gets, absent for an unbind */
+            id?: string;
+            /** @description the id's title on the site */
+            title?: string;
+            /** @description the id it had */
+            previous?: string;
+            /** @description it becomes the primary binding */
+            primary?: boolean;
+            /** @description the primary source before */
+            was_primary?: string;
+            /** @description the library manga's .libmangal.json that gets the ids (relative to the download directory) */
+            marker?: string;
+        };
         UpgradePlan: {
             /** @description the chapter metadata schema the chapters are upgraded to */
             schema: number;
@@ -3727,9 +3808,9 @@ export interface components {
         LibraryCover: {
             /** Format: int64 */
             id: number;
-            /** @description a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover.jpg no source gave) */
+            /** @description a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover file no source gave) */
             source: string;
-            /** @description its name in the manga's .covers/ */
+            /** @description its name in the manga's .covers/ (the active one's when it goes back there) */
             file: string;
             /** @description sha256 of the bytes */
             hash: string;
@@ -3741,7 +3822,7 @@ export interface components {
             height?: number;
             /** Format: date-time */
             added: string;
-            /** @description true for the one that is the manga's cover.jpg */
+            /** @description true for the one that is the manga's cover file (cover.jpg, cover.png, ...) */
             active?: boolean;
         };
         CoverList: {
@@ -4592,6 +4673,8 @@ export interface components {
             /** @description the ones the folder has */
             downloaded: components["schemas"]["FillChapter"][];
             lines: string[];
+            /** @description what went wrong finding the chapters (a version fetch's) */
+            warnings?: string[];
             job?: components["schemas"]["Job"];
         };
         LogEntry: {

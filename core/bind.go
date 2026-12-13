@@ -29,6 +29,31 @@ type BindReq struct {
 
 func (BindReq) Kind() Kind { return KindBind }
 
+// BindDetail is a BindReq's or an UnbindReq's plan: the provider manga's binding of Source
+// goes from Previous to ID ("" for none: an unbind's ID). Title is what the id is (the
+// metadata's title). Primary makes it the primary binding over WasPrimary ("" for none);
+// Marker is the library manga's .libmangal.json (relative to the download directory)
+// that gets the ids, "" for none.
+type BindDetail struct {
+	Provider   string        `json:"provider"`
+	MangaID    string        `json:"manga_id"`
+	Source     lmmeta.IDCode `json:"source"`
+	ID         string        `json:"id,omitempty"`
+	Title      string        `json:"title,omitempty"`
+	Previous   string        `json:"previous,omitempty"`
+	Primary    bool          `json:"primary,omitempty"`
+	WasPrimary lmmeta.IDCode `json:"was_primary,omitempty"`
+	Marker     string        `json:"marker,omitempty"`
+}
+
+// markerOf is the manga's .libmangal.json as BindDetail.Marker has it.
+func (c *Core) markerOf(m *storage.Manga) string {
+	if m == nil {
+		return ""
+	}
+	return c.rel(filepath.Join(m.Path(), libmangal.FilenameMangaDirInfo))
+}
+
 func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if r.Provider == "" || r.MangaID == "" {
 		return nil, invalid("a binding needs the provider and the manga id")
@@ -73,10 +98,15 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	lines := []string{fmt.Sprintf("%s: %s", summary, meta)}
+	d := BindDetail{Provider: r.Provider, MangaID: r.MangaID, Source: r.Code, ID: r.ID, Previous: previous, Primary: makePrimary, Marker: c.markerOf(marked)}
+	if meta != nil {
+		d.Title = meta.Title()
+	}
 	if makePrimary {
 		was := "none"
 		if len(list) != 0 {
 			was = client.SourceName(list[0].Source)
+			d.WasPrimary = list[0].Source
 		}
 		lines = append(lines, fmt.Sprintf("primary: %s -> %s: the next downloads' metadata (ComicInfo.xml, series.json) follow it", was, name))
 	}
@@ -85,7 +115,7 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	return &prepared{
 		// the same binding again still sets the metadata on the manga
-		plan:   Plan{Summary: summary, Lines: lines, Detail: meta},
+		plan:   Plan{Summary: summary, Lines: lines, Detail: d},
 		tables: []string{"metadata_bindings"},
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			res.Detail = meta
@@ -176,8 +206,9 @@ func (r UnbindReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	if marked != nil {
 		lines = append(lines, markerLine(*marked))
 	}
+	d := BindDetail{Provider: r.Provider, MangaID: r.MangaID, Source: r.Code, Previous: previous, Marker: c.markerOf(marked)}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines},
+		plan:   Plan{Summary: summary, Lines: lines, Detail: d},
 		tables: []string{"metadata_bindings"},
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "bind", summary, res, func(j library.Journal) error {
@@ -236,7 +267,7 @@ func (r ApproveReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		lines = append(lines, fmt.Sprintf("approve %s %s's %s %s (score %.0f%%)", b.Provider, b.MangaID, name, b.ID, b.Score*100))
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines},
+		plan:   Plan{Summary: summary, Lines: lines, Detail: unsure},
 		tables: []string{"metadata_bindings"},
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "approve", summary, res, func(library.Journal) error {
