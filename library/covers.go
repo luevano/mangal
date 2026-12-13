@@ -24,9 +24,30 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
-// CoversDir is the folder of a manga folder that keeps every cover it had (MANGA-124); its
-// cover.jpg is a copy of one of them.
+// CoversDir is the folder of a manga folder that keeps every cover it had but the active
+// one (MANGA-124): that one is the folder's cover file (CoverFiles), moved out of CoversDir
+// and back, never copied.
 const CoversDir = ".covers"
+
+// CoverFiles are the names a manga folder's cover file has, the one a download writes
+// first.
+var CoverFiles = []string{metadata.FilenameCoverJPG, "cover.jpeg", "cover.png", "cover.webp", "cover.gif", "cover.avif"}
+
+// FindCovers are the cover files (CoverFiles) the manga folder has, in that order: one,
+// unless a download wrote a cover.jpg next to another.
+func FindCovers(fsys afero.Fs, mangaDir string) ([]string, error) {
+	var found []string
+	for _, name := range CoverFiles {
+		exists, err := afero.Exists(fsys, filepath.Join(mangaDir, name))
+		if err != nil {
+			return nil, err
+		}
+		if exists {
+			found = append(found, name)
+		}
+	}
+	return found, nil
+}
 
 // coverDistance is the dHash distance (of 64 bits) up to which two covers are the same art:
 // a re-encode or a resize stays within a few bits, another volume's art is far past it.
@@ -36,19 +57,25 @@ const coverDistance = 8
 type CoverImage struct {
 	// Hash is the sha256 of the bytes, PHash their dHash ("" when they can't be decoded,
 	// Width and Height are 0 then).
-	Hash, PHash   string
-	Size          int64
+	Hash, PHash string
+	Size        int64
+	// Ext is the extension of its format (".png"), ".jpg" for an image of another one.
+	Ext           string
 	Width, Height int
 }
 
 // ReadCoverImage hashes a cover. Bytes that aren't an image are an error; an image Go can't
 // decode (AVIF) only has no PHash.
 func ReadCoverImage(data []byte) (CoverImage, error) {
-	if ct := http.DetectContentType(data); !strings.HasPrefix(ct, "image/") {
+	ct := http.DetectContentType(data)
+	if !strings.HasPrefix(ct, "image/") {
 		return CoverImage{}, fmt.Errorf("not an image (%s)", ct)
 	}
 	sum := sha256.Sum256(data)
-	c := CoverImage{Hash: hex.EncodeToString(sum[:]), Size: int64(len(data))}
+	c := CoverImage{Hash: hex.EncodeToString(sum[:]), Size: int64(len(data)), Ext: ".jpg"}
+	if ext, ok := coverExts[ct]; ok {
+		c.Ext = ext
+	}
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return c, nil
@@ -78,10 +105,12 @@ func SameCover(a, b string) bool {
 	return err == nil && d <= coverDistance
 }
 
-// CoverName is a cover's file name in CoversDir: "<source>-<hash's first 12>.jpg", the
-// extension cover.jpg has whatever the format.
-func CoverName(source, hash string) string {
-	return source + "-" + hash[:min(12, len(hash))] + filepath.Ext(metadata.FilenameCoverJPG)
+var coverExts = map[string]string{"image/png": ".png", "image/webp": ".webp", "image/gif": ".gif", "image/avif": ".avif"}
+
+// CoverName is a cover's file name in CoversDir: "<source>-<hash's first 12><ext>", ext
+// its format's (CoverImage.Ext).
+func CoverName(source, hash, ext string) string {
+	return source + "-" + hash[:min(12, len(hash))] + ext
 }
 
 // CoverSource is the source of a CoversDir file name (CoverName), "" for another name.
@@ -118,13 +147,18 @@ func (f Files) AddCover(mangaDir, name string, data []byte) error {
 	return nil
 }
 
-// SetCover makes data the manga folder's cover.jpg: the old one goes to the trash, never
-// overwritten, the moves recorded in f.Journal (an undo puts it back).
-func (f Files) SetCover(ctx context.Context, mangaDir string, data []byte) error {
-	path := filepath.Join(mangaDir, metadata.FilenameCoverJPG)
+// SetCover makes the cover in CoversDir (its name) the manga folder's cover file,
+// "cover" and its extension: the cover file it has (cur, a CoverFiles name, "" for none)
+// moves into CoversDir as keep. Moves only, recorded in f.Journal: an undo moves them back.
+func (f Files) SetCover(ctx context.Context, mangaDir, cur, keep, cover string) error {
+	dir := filepath.Join(mangaDir, CoversDir)
 	m := &mover{ctx: ctx, files: f}
-	write := func(staged string) error { return afero.WriteFile(f.FS, staged, data, f.Modes.File) }
-	if err := f.replaceFile(newTrashBatch(), "covers", path, path, write, m.move); err != nil {
+	if cur != "" {
+		if err := m.move(filepath.Join(mangaDir, cur), filepath.Join(dir, keep)); err != nil {
+			return m.fail(err)
+		}
+	}
+	if err := m.move(filepath.Join(dir, cover), filepath.Join(mangaDir, "cover"+filepath.Ext(cover))); err != nil {
 		return m.fail(err)
 	}
 	return nil

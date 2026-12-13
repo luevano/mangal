@@ -466,7 +466,7 @@ var (
 	// the default chapter name template is "[%06.1f] title"
 	bracketNumber = regexp.MustCompile(`\[(\d+(?:\.\d+)?)\]`)
 	chapterNumber = regexp.MustCompile(`(?i)\bch(?:apter|\.)?\s*(\d+(?:\.\d+)?)`)
-	notChapters   = []string{metadata.FilenameSeriesJSON, metadata.FilenameCoverJPG, metadata.FilenameBannerJPG}
+	notChapters   = append([]string{metadata.FilenameSeriesJSON, metadata.FilenameBannerJPG}, CoverFiles...)
 )
 
 // chapterFiles finds the chapter files of a manga folder (and its volume folders). The

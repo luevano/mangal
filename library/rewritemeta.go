@@ -251,12 +251,12 @@ func (r MetadataRewriter) planSeriesJSON(rw *MetadataRewrite, meta metadata.Meta
 	return nil
 }
 
-// planCover writes a missing cover.jpg as a download would, an existing one stays.
+// planCover writes a missing cover.jpg as a download would, an existing cover file stays.
 func (r MetadataRewriter) planCover(ctx context.Context, rw *MetadataRewrite, meta metadata.Metadata) error {
 	if r.Cover == nil || !r.CoverJPG {
 		return nil
 	}
-	if exists, err := afero.Exists(r.FS, filepath.Join(rw.Manga.Path(), metadata.FilenameCoverJPG)); err != nil || exists {
+	if found, err := FindCovers(r.FS, rw.Manga.Path()); err != nil || len(found) > 0 {
 		return err
 	}
 	data, err := r.Cover(ctx, rw.Manga, meta)

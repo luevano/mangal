@@ -20,17 +20,18 @@ var libraryCoverUseArgs = struct {
 func init() {
 	libraryCmd.AddCommand(libraryCoverCmd)
 	libraryCoverCmd.AddCommand(libraryCoverLsCmd, libraryCoverFetchCmd, libraryCoverAddCmd, libraryCoverUseCmd, libraryCoverPrecedenceCmd)
-	libraryCoverUseCmd.Flags().BoolVar(&libraryCoverUseArgs.Apply, "apply", false, "Make it the cover.jpg, instead of only listing what would change")
+	libraryCoverUseCmd.Flags().BoolVar(&libraryCoverUseArgs.Apply, "apply", false, "Make it the cover file, instead of only listing what would change")
 }
 
 var libraryCoverCmd = &cobra.Command{
 	Use:   "cover",
 	Short: "A library manga's covers: list, fetch, add, use one, precedence",
-	Long: `Every cover a library manga had is kept in its folder's ` + library.CoversDir + `/ folder; its cover.jpg
-is a copy of the active one. A download, Refresh data and Rewrite metadata (with
+	Long: `The active cover of a library manga is its folder's cover file (cover.jpg, cover.png, ...);
+every other cover it had is kept in its ` + library.CoversDir + `/ folder. Covers move between
+them, never copied. A download, Refresh data and Rewrite metadata (with
 download.manga.cover on) get the cover of each of the manga's sources (its providers, its
 metadata sites) and keep the new ones; the same art re-encoded or resized isn't new. Which new
-one becomes cover.jpg is the precedence (download.manga.cover_precedence, or the manga's own).
+one becomes the cover file is the precedence (download.manga.cover_precedence, or the manga's own).
 Nothing is ever deleted.`,
 }
 
@@ -107,7 +108,7 @@ var libraryCoverFetchCmd = &cobra.Command{
 			cmd.Println("no new covers")
 		}
 		if res.Active != 0 {
-			cmd.Printf("cover %d is now the cover.jpg\n", res.Active)
+			cmd.Printf("cover %d is now the cover file\n", res.Active)
 		}
 		return nil
 	},
@@ -117,7 +118,7 @@ var libraryCoverAddCmd = &cobra.Command{
 	Use:   "add <id> <file>",
 	Short: "Keep an image as a custom cover of a library manga (not made active)",
 	Long: `Keep the image (JPEG, PNG, GIF or WebP, at most 20 MB; - reads it from stdin) in the manga's
-` + library.CoversDir + `/ as a custom cover. "mangal library cover use" makes it the cover.jpg.`,
+` + library.CoversDir + `/ as a custom cover. "mangal library cover use" makes it the cover file.`,
 	Example: "  mangal library cover add 12 ~/covers/vol1.jpg",
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -153,9 +154,10 @@ var libraryCoverAddCmd = &cobra.Command{
 
 var libraryCoverUseCmd = &cobra.Command{
 	Use:   "use <id> <cover>",
-	Short: "Make one of a library manga's covers its cover.jpg",
-	Long: `Make the cover (its number from "mangal library cover ls") the manga's cover.jpg. The old
-cover.jpg goes to the trash, a copy of it stays in ` + library.CoversDir + `/.
+	Short: "Make one of a library manga's covers its cover file",
+	Long: `Make the cover (its number from "mangal library cover ls") the manga's cover file: it moves
+out of ` + library.CoversDir + `/ as cover and its extension (cover.png), the cover file it had
+moves into ` + library.CoversDir + `/.
 
 Only lists what would change unless --apply is set; "mangal library undo" undoes it.`,
 	Example: "  mangal library cover use 12 3 --apply",
@@ -204,9 +206,9 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 
 var libraryCoverPrecedenceCmd = &cobra.Command{
 	Use:   "precedence <id> [pinned|newest|<source order>|default]",
-	Short: "Show or set which new cover becomes a library manga's cover.jpg",
+	Short: "Show or set which new cover becomes a library manga's cover file",
 	Long: `Without a value, shows the manga's precedence. pinned keeps the cover it has, newest makes a
-new one the cover.jpg, a source order (comma separated: provider ids, metadata sites like
+new one the cover file, a source order (comma separated: provider ids, metadata sites like
 anilist, "provider" for any of its providers, custom) takes the newest cover of the first
 source that has one when new ones come. default follows download.manga.cover_precedence.`,
 	Example: `  mangal library cover precedence 12

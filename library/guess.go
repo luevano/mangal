@@ -65,7 +65,7 @@ func (s Scanner) holdsMangas(folder string) bool {
 		if !e.IsDir() {
 			continue
 		}
-		for _, name := range []string{libmangal.FilenameMangaDirInfo, metadata.FilenameSeriesJSON, metadata.FilenameCoverJPG} {
+		for _, name := range append([]string{libmangal.FilenameMangaDirInfo, metadata.FilenameSeriesJSON}, CoverFiles...) {
 			if exists, _ := afero.Exists(s.FS, filepath.Join(folder, e.Name(), name)); exists {
 				return true
 			}
