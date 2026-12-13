@@ -42,6 +42,9 @@ import { useStatus } from '@/stores/status'
 import { useProviders } from '@/stores/providers'
 import ProviderName from '@/components/ProviderName.vue'
 import CoversPanel from '@/components/CoversPanel.vue'
+import VersionBadges from '@/components/VersionBadges.vue'
+import { badgeText, baseOf, byDownload, versionDiff, versionLabel } from '@/composables/versions'
+import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
 
 const route = useRoute()
@@ -58,6 +61,18 @@ const chapters = useLoad(
   () => ok(client.GET('/v1/library/mangas/{id}/chapters', { params: { path: { id: id.value } } })),
   [id, () => changes.version, () => jobs.finished]
 )
+// the chapters' versions (MANGA-102): a tree below each chapter's row, badges on it
+const versions = useLoad(
+  () => (st.allows('GET /v1/library/mangas/{id}/versions') ? ok(client.GET('/v1/library/mangas/{id}/versions', { params: { path: { id: id.value } } })) : Promise.resolve(undefined)),
+  [id, () => changes.version, () => jobs.finished]
+)
+const versionMap = computed(() => byDownload(versions.data.value?.versions))
+const versionsOf = (c: LibraryChapter) => versionMap.value.get(c.download.path) ?? []
+const activeOf = (c: LibraryChapter) => versionsOf(c).find((v) => v.active)
+const alternatives = (c: LibraryChapter) => versionsOf(c).filter((v) => !v.active)
+function useVersion(v: ChapterVersion, c: LibraryChapter) {
+  plan.open({ title: `Use another version of chapter ${num(c.download.chapter)}`, verb: 'Use', run: change('POST', `/library/mangas/${id.value}/versions/use`, { version: v.id }) })
+}
 const providers = useProviders()
 const providerName = providers.name
 
@@ -334,10 +349,15 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
             </tr>
           </thead>
           <tbody>
-            <tr v-for="c in pager.items.value" :key="c.download.path" :class="{ 'table-active': selected.has(c.download.path) }">
+            <template v-for="c in pager.items.value" :key="c.download.path">
+            <tr :class="{ 'table-active': selected.has(c.download.path) }">
               <td v-if="canMark"><input class="form-check-input" type="checkbox" data-test="select-chapter" :checked="sel.has(c)" @change="sel.toggle(c)" /></td>
               <td>{{ num(c.download.chapter) }}</td>
-              <td><a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a></td>
+              <td>
+                <a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a>
+                <span v-if="activeOf(c) && activeOf(c)!.kind !== 'original'" class="badge rounded-pill text-bg-info fw-normal ms-1" :title="`In use: ${versionLabel(activeOf(c)!, providerName)}`" data-test="active-version">{{ badgeText(activeOf(c)!, providerName) }}</span>
+                <VersionBadges v-if="alternatives(c).length" :versions="versionsOf(c)" />
+              </td>
               <td class="d-none d-sm-table-cell small">{{ c.download.volume ? num(c.download.volume) : '' }}</td>
               <td class="d-none d-md-table-cell small"><ProviderName :id="c.download.provider" /></td>
               <td class="d-none d-md-table-cell small">{{ c.download.format }}<span v-if="c.download.page_format" class="text-secondary" data-test="page-format"> ({{ c.download.page_format }})</span></td>
@@ -356,6 +376,24 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
                 <button v-if="st.allows('POST /v1/library/delete')" class="btn btn-sm btn-link text-danger py-0" title="Delete" @click="deleteChapter(c)"><i class="bi bi-trash" /></button>
               </td>
             </tr>
+            <tr v-for="v in alternatives(c)" :key="'v' + v.id" class="version-row small" data-test="version-row">
+              <td v-if="canMark"></td>
+              <td class="text-secondary text-end">└</td>
+              <td>
+                {{ versionLabel(v, providerName) }}
+                <span class="text-secondary">· {{ versionDiff(v, baseOf(versionsOf(c))).join(' · ') }}</span>
+              </td>
+              <td class="d-none d-sm-table-cell"></td>
+              <td class="d-none d-md-table-cell"><ProviderName v-if="v.provider" :id="v.provider" /></td>
+              <td class="d-none d-md-table-cell">{{ v.format }}</td>
+              <td class="d-none d-md-table-cell text-nowrap">{{ v.size ? size(v.size) : '' }}</td>
+              <td class="d-none d-lg-table-cell"><TimeText :at="v.created" /></td>
+              <td></td>
+              <td class="text-end text-nowrap">
+                <button v-if="st.allows('POST /v1/library/mangas/{id}/versions/use')" class="opens btn btn-sm btn-link py-0" title="Make it the chapter; the one in use goes to .versions/" data-test="use-version" @click="useVersion(v, c)">Use this ▸</button>
+              </td>
+            </tr>
+            </template>
           </tbody>
         </table>
         <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
@@ -400,3 +438,10 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     <div class="form-check"><input id="mk" v-model="mergeKeepThis" class="form-check-input" type="checkbox" /><label class="form-check-label" for="mk">keep this one (the other merges into it)</label></div>
   </FormModal>
 </template>
+
+<style scoped>
+.version-row td {
+  border-top: 0;
+  color: var(--bs-secondary-color);
+}
+</style>
