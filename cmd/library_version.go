@@ -157,6 +157,77 @@ default follows download.keep_original (off unless set).`,
 	},
 }
 
+var libraryVersionProcessingArgs = struct {
+	Default, None, Split, WebP bool
+	Direction, Upscale, Model  string
+	Scale, Noise, Quality      int
+}{}
+
+var libraryVersionProcessingCmd = &cobra.Command{
+	Use:   "processing <id>",
+	Short: "Show or set what happens to each new chapter download of a manga",
+	Long: `Each new chapter downloaded for the manga (downloads, watches) is repacked with these steps
+into a new version made the chapter's (as "mangal library version repack" does): --upscale
+(waifu2x or realesrgan, set up in tools.*), --split, --webp. Without flags it shows them.
+--default follows the server's (download.process.*, nothing unless set), --none does
+nothing for this manga. The unprocessed original is kept per keep-original. The chapters
+already there stay as they are: repack them with the same flags.`,
+	Example: `  mangal library version processing 12
+  mangal library version processing 12 --upscale waifu2x --noise 1 --webp
+  mangal library version processing 12 --default`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		svc, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		a := libraryVersionProcessingArgs
+		f := cmd.Flags()
+		set := f.NFlag() != 0
+		var list core.VersionList
+		switch {
+		case !set:
+			list, err = svc.Versions.List(cmd.Context(), id)
+		case a.Default:
+			list, err = svc.Versions.SetProcessing(cmd.Context(), id, nil)
+		default:
+			p := core.Processing{Split: a.Split, Direction: a.Direction, WebP: a.WebP, Quality: a.Quality}
+			if a.Upscale != "" {
+				p.Upscale = &core.Upscale{Tool: a.Upscale, Scale: a.Scale, Noise: a.Noise, Model: a.Model}
+			}
+			list, err = svc.Versions.SetProcessing(cmd.Context(), id, &p)
+		}
+		if err != nil {
+			return err
+		}
+		if list.Processing == nil {
+			info, err := svc.Versions.ProcessingInfo(cmd.Context())
+			if err != nil {
+				return err
+			}
+			cmd.Printf("processing of new chapters: %s (the server's default, download.process.*)\n", processingText(info.Default))
+		} else {
+			cmd.Printf("processing of new chapters: %s (its own)\n", processingText(*list.Processing))
+		}
+		printKeepOriginal(cmd, list)
+		if set {
+			cmd.Printf("the chapters already there stay as they are: mangal library version repack %d <chapter>... with the same flags repacks them\n", id)
+		}
+		return nil
+	},
+}
+
+func processingText(p core.Processing) string {
+	if steps := p.Steps(); len(steps) != 0 {
+		return strings.Join(steps, ", ")
+	}
+	return "nothing"
+}
+
 // planApply plans the change and prints it; with apply it applies it and prints what
 // it did (hint says how to apply it otherwise).
 func planApply(cmd *cobra.Command, ch core.Change, apply bool, hint string) error {
@@ -365,6 +436,30 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
 		}
 		return planApply(cmd, req, a.Apply, "run with --apply to repack")
 	},
+}
+
+func init() {
+	libraryVersionCmd.AddCommand(libraryVersionProcessingCmd)
+	f := libraryVersionProcessingCmd.Flags()
+	a := &libraryVersionProcessingArgs
+	f.BoolVar(&a.Default, "default", false, "Follow the server's default (download.process.*)")
+	f.BoolVar(&a.None, "none", false, "No processing for this manga")
+	f.StringVar(&a.Upscale, "upscale", "", "Upscale with waifu2x or realesrgan (set up in tools.*)")
+	f.IntVar(&a.Scale, "scale", 0, "Upscale factor (2 by default)")
+	f.IntVar(&a.Noise, "noise", 0, "waifu2x denoise level, -1 (none) to 3")
+	f.StringVar(&a.Model, "model", "", "realesrgan model")
+	f.BoolVar(&a.Split, "split", false, "Split the spreads (pages wider than tall) in two")
+	f.StringVar(&a.Direction, "direction", "", "Reading direction of the split halves: rtl or ltr (the chapter's by default)")
+	f.BoolVar(&a.WebP, "webp", false, "Re-encode the pages as WebP")
+	f.IntVar(&a.Quality, "quality", 0, "WebP quality (1-100, 90 by default)")
+	for _, step := range []string{"none", "default"} {
+		for _, other := range []string{"upscale", "split", "webp"} {
+			libraryVersionProcessingCmd.MarkFlagsMutuallyExclusive(step, other)
+		}
+	}
+	libraryVersionProcessingCmd.MarkFlagsMutuallyExclusive("default", "none")
+	_ = libraryVersionProcessingCmd.RegisterFlagCompletionFunc("upscale", cobra.FixedCompletions(library.Upscalers, cobra.ShellCompDirectiveNoFileComp))
+	_ = libraryVersionProcessingCmd.RegisterFlagCompletionFunc("model", cobra.FixedCompletions(library.RealESRGANModels, cobra.ShellCompDirectiveNoFileComp))
 }
 
 func init() {

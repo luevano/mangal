@@ -11,6 +11,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/path"
 )
 
 type chapter struct {
@@ -170,5 +171,18 @@ func TestDownloadNoDelay(t *testing.T) {
 	}
 	if tries[3] != 0 || !results[2].ToDownload() {
 		t.Errorf("chapter 3 tried %d times: %+v", tries[3], results[2])
+	}
+}
+
+func TestNewFiles(t *testing.T) {
+	ok := &Result{Down: &metadata.DownloadedChapter{Filename: "1.cbz", Directory: "/lib/m"}}
+	skipped := &Result{Down: &metadata.DownloadedChapter{Filename: "2.cbz", Directory: "/lib/m", Skipped: "exists"}}
+	failed := &Result{Err: errors.New("x")}
+	got := newFiles(Results{ok, skipped, failed}, libmangal.DownloadOptions{Directory: "/lib"})
+	if len(got) != 1 || got[0] != ok.Down.Path() {
+		t.Errorf("new files %v", got)
+	}
+	if got := newFiles(Results{ok}, libmangal.DownloadOptions{Directory: path.Temp()}); got != nil {
+		t.Errorf("a read's: %v", got)
 	}
 }

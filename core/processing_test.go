@@ -79,3 +79,46 @@ func TestRepackUpscale(t *testing.T) {
 		t.Errorf("versions %+v", list.Versions)
 	}
 }
+
+// a download's processing: the manga's own steps (or the server's default) repack the new
+// chapters, keeping the original when the manga keeps originals; none does nothing
+func TestProcessDownloads(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dl := downloadsOf(t, c, m.ID)[0]
+	portrait := encodePNG(t, image.NewGray(image.Rect(0, 0, 60, 90)))
+	writeTestCBZ(t, dl.Path, portrait, encodePNG(t, image.NewGray(image.Rect(0, 0, 200, 80))))
+
+	c.processDownloads(ctx, []string{dl.Path, "/not/recorded.cbz"})
+	if list, _ := c.Versions.List(ctx, m.ID); len(list.Versions) != 0 || list.Processing != nil {
+		t.Fatalf("processed by default: %+v", list)
+	}
+	if _, err := c.Versions.SetProcessing(ctx, m.ID, &Processing{Upscale: &Upscale{Tool: "gimp"}}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("a made-up upscaler: %v", err)
+	}
+	list, err := c.Versions.SetProcessing(ctx, m.ID, &Processing{Split: true})
+	if err != nil || list.Processing == nil || !list.Processing.Split {
+		t.Fatalf("set %+v %v", list.Processing, err)
+	}
+	if _, err := c.Versions.SetKeepOriginal(ctx, m.ID, storage.KeepOriginalOn); err != nil {
+		t.Fatal(err)
+	}
+	c.processDownloads(ctx, []string{dl.Path})
+	list, _ = c.Versions.List(ctx, m.ID)
+	if len(list.Versions) != 2 || list.Versions[0].Kind != storage.VersionRepack || !list.Versions[0].Active || list.Versions[0].Pages != 3 || list.Versions[1].Kind != storage.VersionOriginal {
+		t.Fatalf("versions %+v", list.Versions)
+	}
+
+	// the server's default, back from its own
+	setConfig(t, config.Download.Process.WebP.Key, true)
+	if list, err = c.Versions.SetProcessing(ctx, m.ID, nil); err != nil || list.Processing != nil {
+		t.Fatalf("default %+v %v", list.Processing, err)
+	}
+	if p, _ := c.processing(m.ID); !p.WebP || p.Split || p.Quality != config.Download.ImageQuality.Get() {
+		t.Errorf("default processing %+v", p)
+	}
+	if info, _ := c.Versions.ProcessingInfo(ctx); !info.Default.WebP || len(info.Upscalers) != 2 {
+		t.Errorf("info %+v", info)
+	}
+}

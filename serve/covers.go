@@ -127,6 +127,32 @@ func (a *API) SetKeepOriginal(ctx context.Context, request apiv1.SetKeepOriginal
 	return apiv1.SetKeepOriginal200JSONResponse(apiconv.VersionList(list)), nil
 }
 
+// SetMangaProcessing implements apiv1.StrictServerInterface.
+func (a *API) SetMangaProcessing(ctx context.Context, request apiv1.SetMangaProcessingRequestObject) (apiv1.SetMangaProcessingResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := c.Versions.SetProcessing(ctx, request.Id, apiconv.ProcessingOf(deref(request.Body).Processing))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SetMangaProcessing200JSONResponse(apiconv.VersionList(list)), nil
+}
+
+// GetProcessingInfo implements apiv1.StrictServerInterface.
+func (a *API) GetProcessingInfo(ctx context.Context, _ apiv1.GetProcessingInfoRequestObject) (apiv1.GetProcessingInfoResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	info, err := c.Versions.ProcessingInfo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.GetProcessingInfo200JSONResponse(apiconv.ProcessingInfo(info)), nil
+}
+
 // UseChapterVersion implements apiv1.StrictServerInterface.
 func (a *API) UseChapterVersion(ctx context.Context, request apiv1.UseChapterVersionRequestObject) (apiv1.UseChapterVersionResponseObject, error) {
 	b := deref(request.Body)

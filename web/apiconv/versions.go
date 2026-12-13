@@ -85,11 +85,10 @@ func ChapterDetailsOf(d apiv1.ChapterDetails) core.ChapterDetails {
 func VersionList(l core.VersionList) apiv1.VersionList {
 	out := apiv1.VersionList{Manga: l.Manga, Versions: make([]apiv1.ChapterVersion, len(l.Versions)), KeepOriginal: optString(l.KeepOriginal), KeepOriginalDefault: l.KeepOriginalDefault}
 	if len(l.Upscalers) != 0 {
-		list := mapList(l.Upscalers, func(u core.UpscalerInfo) apiv1.UpscalerInfo {
-			return apiv1.UpscalerInfo{Tool: u.Tool, Key: u.Key, Ready: u.Ready, Error: optString(u.Error)}
-		})
+		list := mapList(l.Upscalers, UpscalerInfo)
 		out.Upscalers = &list
 	}
+	out.Processing = Processing(l.Processing)
 	for i, v := range l.Versions {
 		out.Versions[i] = Version(v)
 	}
@@ -99,9 +98,7 @@ func VersionList(l core.VersionList) apiv1.VersionList {
 // VersionListOf is the API's chapter versions of a library manga.
 func VersionListOf(l apiv1.VersionList) core.VersionList {
 	out := core.VersionList{Manga: l.Manga, Versions: make([]storage.Version, len(l.Versions)), KeepOriginal: deref(l.KeepOriginal), KeepOriginalDefault: l.KeepOriginalDefault,
-		Upscalers: mapList(deref(l.Upscalers), func(u apiv1.UpscalerInfo) core.UpscalerInfo {
-			return core.UpscalerInfo{Tool: u.Tool, Key: u.Key, Ready: u.Ready, Error: deref(u.Error)}
-		})}
+		Upscalers: mapList(deref(l.Upscalers), UpscalerInfoOf), Processing: ProcessingOf(l.Processing)}
 	for i, v := range l.Versions {
 		out.Versions[i] = VersionOf(v)
 	}
@@ -122,4 +119,40 @@ func UpscaleOf(u *apiv1.Upscale) *core.Upscale {
 		return nil
 	}
 	return &core.Upscale{Tool: u.Tool, Scale: deref(u.Scale), Noise: deref(u.Noise), Model: deref(u.Model)}
+}
+
+// UpscalerInfo is whether an upscaler is set up, as the API answers it.
+func UpscalerInfo(u core.UpscalerInfo) apiv1.UpscalerInfo {
+	return apiv1.UpscalerInfo{Tool: u.Tool, Key: u.Key, Ready: u.Ready, Error: optString(u.Error)}
+}
+
+// UpscalerInfoOf is the API's upscaler info.
+func UpscalerInfoOf(u apiv1.UpscalerInfo) core.UpscalerInfo {
+	return core.UpscalerInfo{Tool: u.Tool, Key: u.Key, Ready: u.Ready, Error: deref(u.Error)}
+}
+
+// Processing is a processing of new chapters as the API takes it, nil for nil.
+func Processing(p *core.Processing) *apiv1.Processing {
+	if p == nil {
+		return nil
+	}
+	return &apiv1.Processing{Split: nonZero(p.Split), Direction: optString(p.Direction), Upscale: Upscale(p.Upscale), Webp: nonZero(p.WebP), Quality: nonZero(p.Quality)}
+}
+
+// ProcessingOf is the API's processing of new chapters.
+func ProcessingOf(p *apiv1.Processing) *core.Processing {
+	if p == nil {
+		return nil
+	}
+	return &core.Processing{Split: deref(p.Split), Direction: deref(p.Direction), Upscale: UpscaleOf(p.Upscale), WebP: deref(p.Webp), Quality: deref(p.Quality)}
+}
+
+// ProcessingInfo is the server's default processing and upscalers as the API answers them.
+func ProcessingInfo(i core.ProcessingInfo) apiv1.ProcessingInfo {
+	return apiv1.ProcessingInfo{Default: *Processing(&i.Default), Upscalers: mapList(i.Upscalers, UpscalerInfo)}
+}
+
+// ProcessingInfoOf is the API's processing info.
+func ProcessingInfoOf(i apiv1.ProcessingInfo) core.ProcessingInfo {
+	return core.ProcessingInfo{Default: *ProcessingOf(&i.Default), Upscalers: mapList(i.Upscalers, UpscalerInfoOf)}
 }

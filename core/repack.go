@@ -43,6 +43,9 @@ type RepackReq struct {
 	Chapters []RepackChapter `json:"chapters"`
 	Processing
 	Inactive bool `json:"inactive,omitempty"`
+	// skipBlocked makes the chapters that can't be repacked warnings (a download's
+	// processing: the others go ahead)
+	skipBlocked bool
 }
 
 func (RepackReq) Kind() Kind { return KindRepack }
@@ -128,8 +131,12 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		items = append(items, repackItem{dl: dl, opts: o})
 	}
 	summary := fmt.Sprintf("repack %s of %d %q", stringutil.Quantify(len(items), "chapter", "chapters"), m.ID, m.Title)
+	var warnings []string
+	if r.skipBlocked {
+		warnings, blocked = blocked, nil
+	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Blocked: blocked, Nothing: len(items) == 0 && len(blocked) == 0},
+		plan:   Plan{Summary: summary, Lines: lines, Warnings: warnings, Blocked: blocked, Nothing: len(items) == 0 && len(blocked) == 0},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, string(KindRepack), summary, res, func(j library.Journal) error {

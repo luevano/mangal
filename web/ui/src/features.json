@@ -264,6 +264,17 @@
       ]
     },
     {
+      "name": "processing per manga",
+      "web": [
+        "library-manga",
+        "provider-manga"
+      ],
+      "api": [
+        "setMangaProcessing",
+        "getProcessingInfo"
+      ]
+    },
+    {
       "name": "compare chapter versions",
       "web": [
         "library-manga"

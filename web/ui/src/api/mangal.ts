@@ -872,6 +872,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/versions/processing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a library manga's own processing of new chapter downloads (upscale, split, WebP), or back to the server's default (no processing in the body)
+         * @description Only new downloads are processed; the chapters already there stay as they are (repackChapters with the same steps does them).
+         */
+        put: operations["setMangaProcessing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/processing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The server's default processing of new chapter downloads (download.process.*) and the upscalers set up on it */
+        get: operations["getProcessingInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/versions/use": {
         parameters: {
             query?: never;
@@ -3802,6 +3839,24 @@ export interface components {
             keep_original_default: boolean;
             /** @description the upscalers and whether each is set up on the server (tools.*) */
             upscalers?: components["schemas"]["UpscalerInfo"][];
+            processing?: components["schemas"]["Processing"];
+        };
+        /** @description what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP */
+        Processing: {
+            split?: boolean;
+            /** @description rtl, ltr, or empty for the chapter's */
+            direction?: string;
+            upscale?: components["schemas"]["Upscale"];
+            webp?: boolean;
+            /** @description the WebP quality, 90 without it */
+            quality?: number;
+        };
+        ProcessingRequest: {
+            processing?: components["schemas"]["Processing"];
+        };
+        ProcessingInfo: {
+            default: components["schemas"]["Processing"];
+            upscalers: components["schemas"]["UpscalerInfo"][];
         };
         /** @description an upscaler run over the pages (an external program set up in the server's tools.*) */
         Upscale: {
@@ -4003,6 +4058,7 @@ export interface components {
         AddLibraryRequest: components["schemas"]["ApplyFields"] & {
             provider: string;
             manga_id: string;
+            processing?: components["schemas"]["Processing"];
             /** @description the bindings to set (picked without an origin); left out, the ones it has, or the one a download would give it */
             bindings?: components["schemas"]["AddBinding"][];
             /**
@@ -6353,6 +6409,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setMangaProcessing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessingRequest"];
+            };
+        };
+        responses: {
+            /** @description the versions, with the manga's own processing (absent, the server's default) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getProcessingInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the default and the upscalers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingInfo"];
                 };
             };
             default: components["responses"]["Error"];

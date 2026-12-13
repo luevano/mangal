@@ -941,6 +941,24 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/library/mangas/{id}/versions/keep-original (the `SetKeepOriginal` operationId).
 	SetKeepOriginal(ctx context.Context, id IDParam, body SetKeepOriginalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetMangaProcessingWithBody Set a library manga's own processing of new chapter downloads (upscale, split, WebP), or back to the server's default (no processing in the body)
+	//
+	// Only new downloads are processed; the chapters already there stay as they are (repackChapters with the same steps does them).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/versions/processing (the `SetMangaProcessing` operationId).
+	SetMangaProcessingWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMangaProcessing Set a library manga's own processing of new chapter downloads (upscale, split, WebP), or back to the server's default (no processing in the body)
+	//
+	// Only new downloads are processed; the chapters already there stay as they are (repackChapters with the same steps does them).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/versions/processing (the `SetMangaProcessing` operationId).
+	SetMangaProcessing(ctx context.Context, id IDParam, body SetMangaProcessingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UseChapterVersionWithBody Make one of a chapter's versions the active one
 	//
 	// It takes the chapter's place (its path, with its format's extension), the active one goes to .versions/. Nothing is replaced or deleted. Undoable.
@@ -1046,6 +1064,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/library/picks/dismiss (the `DismissLinkPick` operationId).
 	DismissLinkPick(ctx context.Context, params *DismissLinkPickParams, body DismissLinkPickJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProcessingInfo The server's default processing of new chapter downloads (download.process.*) and the upscalers set up on it
+	//
+	// Corresponds with GET /v1/library/processing (the `GetProcessingInfo` operationId).
+	GetProcessingInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RenameLibraryWithBody Rename the library's folders (and chapters) to the name templates
 	//
@@ -3774,6 +3797,44 @@ func (c *Client) SetKeepOriginal(ctx context.Context, id IDParam, body SetKeepOr
 	return c.Client.Do(req)
 }
 
+// SetMangaProcessingWithBody Set a library manga's own processing of new chapter downloads (upscale, split, WebP), or back to the server's default (no processing in the body)
+//
+// Only new downloads are processed; the chapters already there stay as they are (repackChapters with the same steps does them).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/versions/processing (the `SetMangaProcessing` operationId).
+func (c *Client) SetMangaProcessingWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMangaProcessingRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMangaProcessing Set a library manga's own processing of new chapter downloads (upscale, split, WebP), or back to the server's default (no processing in the body)
+//
+// Only new downloads are processed; the chapters already there stay as they are (repackChapters with the same steps does them).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/library/mangas/{id}/versions/processing (the `SetMangaProcessing` operationId).
+func (c *Client) SetMangaProcessing(ctx context.Context, id IDParam, body SetMangaProcessingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMangaProcessingRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // UseChapterVersionWithBody Make one of a chapter's versions the active one
 //
 // It takes the chapter's place (its path, with its format's extension), the active one goes to .versions/. Nothing is replaced or deleted. Undoable.
@@ -4010,6 +4071,21 @@ func (c *Client) DismissLinkPickWithBody(ctx context.Context, params *DismissLin
 // Corresponds with POST /v1/library/picks/dismiss (the `DismissLinkPick` operationId).
 func (c *Client) DismissLinkPick(ctx context.Context, params *DismissLinkPickParams, body DismissLinkPickJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDismissLinkPickRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProcessingInfo The server's default processing of new chapter downloads (download.process.*) and the upscalers set up on it
+//
+// Corresponds with GET /v1/library/processing (the `GetProcessingInfo` operationId).
+func (c *Client) GetProcessingInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProcessingInfoRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -10020,6 +10096,53 @@ func NewSetKeepOriginalRequestWithBody(server string, id IDParam, contentType st
 	return req, nil
 }
 
+// NewSetMangaProcessingRequest calls the generic SetMangaProcessing builder with application/json body
+func NewSetMangaProcessingRequest(server string, id IDParam, body SetMangaProcessingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetMangaProcessingRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetMangaProcessingRequestWithBody constructs an http.Request for the SetMangaProcessing method, with any body, and a specified content type
+func NewSetMangaProcessingRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/versions/processing", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewUseChapterVersionRequest calls the generic UseChapterVersion builder with application/json body
 func NewUseChapterVersionRequest(server string, id IDParam, params *UseChapterVersionParams, body UseChapterVersionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -10529,6 +10652,33 @@ func NewDismissLinkPickRequestWithBody(server string, params *DismissLinkPickPar
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetProcessingInfoRequest constructs an http.Request for the GetProcessingInfo method
+func NewGetProcessingInfoRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/processing")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -15050,6 +15200,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/library/mangas/{id}/versions/keep-original (the `SetKeepOriginal` operationId).
 	SetKeepOriginalWithResponse(ctx context.Context, id IDParam, body SetKeepOriginalJSONRequestBody, reqEditors ...RequestEditorFn) (*SetKeepOriginalResponse, error)
 
+	// SetMangaProcessingWithBodyWithResponse Set a library manga's own processing of new chapter downloads (upscale, split, WebP), or back to the server's default (no processing in the body)
+	//
+	// Only new downloads are processed; the chapters already there stay as they are (repackChapters with the same steps does them).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/versions/processing (the `SetMangaProcessing` operationId).
+	SetMangaProcessingWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMangaProcessingResponse, error)
+
+	// SetMangaProcessingWithResponse Set a library manga's own processing of new chapter downloads (upscale, split, WebP), or back to the server's default (no processing in the body)
+	//
+	// Only new downloads are processed; the chapters already there stay as they are (repackChapters with the same steps does them).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/mangas/{id}/versions/processing (the `SetMangaProcessing` operationId).
+	SetMangaProcessingWithResponse(ctx context.Context, id IDParam, body SetMangaProcessingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMangaProcessingResponse, error)
+
 	// UseChapterVersionWithBodyWithResponse Make one of a chapter's versions the active one
 	//
 	// It takes the chapter's place (its path, with its format's extension), the active one goes to .versions/. Nothing is replaced or deleted. Undoable.
@@ -15159,6 +15327,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/library/picks/dismiss (the `DismissLinkPick` operationId).
 	DismissLinkPickWithResponse(ctx context.Context, params *DismissLinkPickParams, body DismissLinkPickJSONRequestBody, reqEditors ...RequestEditorFn) (*DismissLinkPickResponse, error)
+
+	// GetProcessingInfoWithResponse The server's default processing of new chapter downloads (download.process.*) and the upscalers set up on it
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/processing (the `GetProcessingInfo` operationId).
+	GetProcessingInfoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetProcessingInfoResponse, error)
 
 	// RenameLibraryWithBodyWithResponse Rename the library's folders (and chapters) to the name templates
 	//
@@ -19918,6 +20093,54 @@ func (r SetKeepOriginalResponse) ContentType() string {
 	return ""
 }
 
+type SetMangaProcessingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *VersionList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetMangaProcessingResponse) GetJSON200() *VersionList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetMangaProcessingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetMangaProcessingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetMangaProcessingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetMangaProcessingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetMangaProcessingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UseChapterVersionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20296,6 +20519,54 @@ func (r DismissLinkPickResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DismissLinkPickResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProcessingInfoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProcessingInfo
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProcessingInfoResponse) GetJSON200() *ProcessingInfo {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetProcessingInfoResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProcessingInfoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProcessingInfoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProcessingInfoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProcessingInfoResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25393,6 +25664,36 @@ func (c *ClientWithResponses) SetKeepOriginalWithResponse(ctx context.Context, i
 	return ParseSetKeepOriginalResponse(rsp)
 }
 
+// SetMangaProcessingWithBodyWithResponse Set a library manga's own processing of new chapter downloads (upscale, split, WebP), or back to the server's default (no processing in the body)
+//
+// Only new downloads are processed; the chapters already there stay as they are (repackChapters with the same steps does them).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/versions/processing (the `SetMangaProcessing` operationId).
+func (c *ClientWithResponses) SetMangaProcessingWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMangaProcessingResponse, error) {
+	rsp, err := c.SetMangaProcessingWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMangaProcessingResponse(rsp)
+}
+
+// SetMangaProcessingWithResponse Set a library manga's own processing of new chapter downloads (upscale, split, WebP), or back to the server's default (no processing in the body)
+//
+// Only new downloads are processed; the chapters already there stay as they are (repackChapters with the same steps does them).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/mangas/{id}/versions/processing (the `SetMangaProcessing` operationId).
+func (c *ClientWithResponses) SetMangaProcessingWithResponse(ctx context.Context, id IDParam, body SetMangaProcessingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMangaProcessingResponse, error) {
+	rsp, err := c.SetMangaProcessing(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMangaProcessingResponse(rsp)
+}
+
 // UseChapterVersionWithBodyWithResponse Make one of a chapter's versions the active one
 //
 // It takes the chapter's place (its path, with its format's extension), the active one goes to .versions/. Nothing is replaced or deleted. Undoable.
@@ -25585,6 +25886,19 @@ func (c *ClientWithResponses) DismissLinkPickWithResponse(ctx context.Context, p
 		return nil, err
 	}
 	return ParseDismissLinkPickResponse(rsp)
+}
+
+// GetProcessingInfoWithResponse The server's default processing of new chapter downloads (download.process.*) and the upscalers set up on it
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/processing (the `GetProcessingInfo` operationId).
+func (c *ClientWithResponses) GetProcessingInfoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetProcessingInfoResponse, error) {
+	rsp, err := c.GetProcessingInfo(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProcessingInfoResponse(rsp)
 }
 
 // RenameLibraryWithBodyWithResponse Rename the library's folders (and chapters) to the name templates
@@ -29762,6 +30076,39 @@ func ParseSetKeepOriginalResponse(rsp *http.Response) (*SetKeepOriginalResponse,
 	return response, nil
 }
 
+// ParseSetMangaProcessingResponse parses an HTTP response from a SetMangaProcessingWithResponse call
+func ParseSetMangaProcessingResponse(rsp *http.Response) (*SetMangaProcessingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetMangaProcessingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest VersionList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseUseChapterVersionResponse parses an HTTP response from a UseChapterVersionWithResponse call
 func ParseUseChapterVersionResponse(rsp *http.Response) (*UseChapterVersionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -30015,6 +30362,39 @@ func ParseDismissLinkPickResponse(rsp *http.Response) (*DismissLinkPickResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProcessingInfoResponse parses an HTTP response from a GetProcessingInfoWithResponse call
+func ParseGetProcessingInfoResponse(rsp *http.Response) (*GetProcessingInfoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProcessingInfoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProcessingInfo
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

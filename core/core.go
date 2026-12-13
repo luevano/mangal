@@ -35,7 +35,7 @@ import (
 
 func init() {
 	// what client keeps of the app works on the process' databases, core's default Env's
-	client.Use(client.App{Storage: cache.Storage, Operation: OperationContext, Downloaded: collectAfterDownload})
+	client.Use(client.App{Storage: cache.Storage, Operation: OperationContext, Downloaded: collectAfterDownload, Process: processAfterDownload})
 }
 
 // MetadataFunc gets the metadata of groups of ids, each by its first id with some

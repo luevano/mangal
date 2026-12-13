@@ -95,7 +95,27 @@ func Download(ctx context.Context, client *libmangal.Client, chapters []mangadat
 	results := downloadWith(ctx, client, chapters, options, onEvent, downloadChapter)
 	markDownloaded(ctx, client.Info().ID, results, options)
 	tellDownloaded(ctx, client.Info().ID, results, options)
+	if a := app.Load(); a != nil && a.Process != nil && ctx.Err() == nil {
+		if paths := newFiles(results, options); len(paths) != 0 {
+			a.Process(ctx, paths)
+		}
+	}
 	return results
+}
+
+// newFiles are the library files the results wrote: not the skipped ones (there already),
+// nor a read's into the temp dir.
+func newFiles(results Results, options libmangal.DownloadOptions) []string {
+	if options.Directory == path.Temp() {
+		return nil
+	}
+	var out []string
+	for _, r := range results {
+		if r.Succeed() && r.Down.Skipped == "" {
+			out = append(out, r.Down.Path())
+		}
+	}
+	return out
 }
 
 // tellDownloaded tells App.Downloaded the mangas a chapter was downloaded of (not to the

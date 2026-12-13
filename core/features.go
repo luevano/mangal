@@ -103,6 +103,8 @@ var Features = []Feature{
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "repack chapters", Web: []string{"library-manga"}, API: []string{"repackChapters"}, Script: "api", CLI: []string{"library version repack"}, Change: KindRepack,
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
+	{Name: "processing per manga", Web: []string{"library-manga", "provider-manga"}, API: []string{"setMangaProcessing", "getProcessingInfo"}, Script: "api", CLI: []string{"library version processing"},
+		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "compare chapter versions", Web: []string{"library-manga"}, API: []string{"listChapterPages", "getChapterPage"}, Script: "api",
 		NotApplicable: map[Mode]string{ModeCLI: "two pages side by side need a screen: the web UI's", ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "chapter info", Web: []string{"library-manga"}, API: []string{"getChapterInfo"}, Script: "api", CLI: []string{"library version info"},
