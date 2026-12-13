@@ -1329,6 +1329,7 @@ type HealthStatus struct {
 	// Accounts the trackers' saved logins (admins only)
 	Accounts  *[]StatusAccount `json:"accounts,omitempty"`
 	Backups   StatusFolder     `json:"backups"`
+	Covers    StatusFolder     `json:"covers"`
 	Databases []StatusDatabase `json:"databases"`
 
 	// Days the storage numbers recorded once a day, the last 30 days, oldest first
@@ -2511,6 +2512,8 @@ type StatusJobs struct {
 
 // StatusLibrary defines model for StatusLibrary.
 type StatusLibrary struct {
+	// Added the mangas added before any download (no chapters yet)
+	Added      int   `json:"added"`
 	Bytes      int64 `json:"bytes"`
 	Chapters   int   `json:"chapters"`
 	Files      int   `json:"files"`
@@ -2582,7 +2585,10 @@ type StatusWatches struct {
 type StorageDay struct {
 	Backups int64 `json:"backups"`
 	Cache   int64 `json:"cache"`
-	Data    int64 `json:"data"`
+
+	// Covers the mangas' .covers/ (0 on days recorded before it was)
+	Covers int64 `json:"covers"`
+	Data   int64 `json:"data"`
 
 	// Day the UTC date (2006-01-02)
 	Day     string `json:"day"`

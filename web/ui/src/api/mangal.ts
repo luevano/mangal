@@ -3823,6 +3823,8 @@ export interface components {
             disks: components["schemas"]["StatusDisk"][];
             databases: components["schemas"]["StatusDatabase"][];
             logs: components["schemas"]["StatusFolder"];
+            /** @description the mangas' .covers/ files, from the covers table (oldest is when the oldest was added) */
+            covers: components["schemas"]["StatusFolder"];
             trash: components["schemas"]["StatusFolder"];
             backups: components["schemas"]["StatusFolder"];
             snapshots: components["schemas"]["StatusFolder"];
@@ -3891,10 +3893,17 @@ export interface components {
             trash: number;
             /** Format: int64 */
             backups: number;
+            /**
+             * Format: int64
+             * @description the mangas' .covers/ (0 on days recorded before it was)
+             */
+            covers: number;
         };
         StatusLibrary: {
             mangas: number;
             chapters: number;
+            /** @description the mangas added before any download (no chapters yet) */
+            added: number;
             files: number;
             /** Format: int64 */
             bytes: number;

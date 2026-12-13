@@ -99,7 +99,7 @@ func printStatus(w io.Writer, s health.Status) {
 	for _, f := range []struct {
 		name string
 		f    health.Folder
-	}{{"logs", s.Logs}, {"trash", s.Trash}, {"backups", s.Backups}, {"undo snapshots", s.Snapshots}} {
+	}{{"covers", s.Covers}, {"logs", s.Logs}, {"trash", s.Trash}, {"backups", s.Backups}, {"undo snapshots", s.Snapshots}} {
 		text := fmt.Sprintf("%s: %s in %s", f.name, sizeText(f.f.Bytes), stringutil.Quantify(f.f.Count, "file", "files"))
 		if !f.f.Oldest.IsZero() {
 			text += ", oldest " + display.FormatTime(f.f.Oldest)
@@ -110,6 +110,9 @@ func printStatus(w io.Writer, s health.Status) {
 	l := s.Library
 	fmt.Fprintln(w, "library:")
 	line("%s, %s, %s", stringutil.Quantify(l.Mangas, "manga", "mangas"), stringutil.Quantify(l.Chapters, "chapter", "chapters"), stringutil.Quantify(l.Files, "file", "files"))
+	if l.Added != 0 {
+		line("added, no chapters yet: %d", l.Added)
+	}
 	line("without metadata: %d", l.NoMetadata)
 	if len(l.Unapproved) != 0 {
 		var parts []string

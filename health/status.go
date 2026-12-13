@@ -26,8 +26,11 @@ type Status struct {
 	// Databases are the data and cache databases.
 	Databases []Database `json:"databases"`
 	// Logs, Trash, Backups (the databases' copies before a schema migration) and
-	// Snapshots (before each library operation, what an undo restores) are folders.
+	// Snapshots (before each library operation, what an undo restores) are folders,
+	// Covers the files of the mangas' .covers/ (from the covers table, Oldest when the
+	// oldest was added).
 	Logs      Folder `json:"logs"`
+	Covers    Folder `json:"covers"`
 	Trash     Folder `json:"trash"`
 	Backups   Folder `json:"backups"`
 	Snapshots Folder `json:"snapshots"`
@@ -54,7 +57,7 @@ type Status struct {
 
 // StorageDayOf is the status' storage numbers as the day's record.
 func StorageDayOf(s Status, day string) storage.StorageDay {
-	d := storage.StorageDay{Day: day, Library: s.Library.Bytes, Logs: s.Logs.Bytes, Trash: s.Trash.Bytes, Backups: s.Backups.Bytes + s.Snapshots.Bytes}
+	d := storage.StorageDay{Day: day, Library: s.Library.Bytes, Logs: s.Logs.Bytes, Trash: s.Trash.Bytes, Backups: s.Backups.Bytes + s.Snapshots.Bytes, Covers: s.Covers.Bytes}
 	for _, db := range s.Databases {
 		switch db.Name {
 		case "data":
@@ -100,6 +103,8 @@ type Folder struct {
 type LibraryStatus struct {
 	Mangas   int `json:"mangas"`
 	Chapters int `json:"chapters"`
+	// Added are the mangas added before any download, their folder still to be made.
+	Added int `json:"added"`
 	// Files are the recorded chapter files, Bytes their size.
 	Files int   `json:"files"`
 	Bytes int64 `json:"bytes"`

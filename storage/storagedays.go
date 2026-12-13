@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"database/sql"
 	"errors"
 	"fmt"
 	"math"
@@ -13,15 +14,16 @@ import (
 type StorageDay struct {
 	// Day is the UTC date, 2006-01-02.
 	Day string `json:"day"`
-	// Library is the size of the library's recorded files, Data and Cache the databases
-	// (with their WALs), Logs the log files, Trash and Backups those folders (the
-	// snapshots too).
+	// Library is the size of the library's recorded files, Covers of the mangas' .covers/
+	// (0 before it was recorded), Data and Cache the databases (with their WALs), Logs the
+	// log files, Trash and Backups those folders (the snapshots too).
 	Library int64 `json:"library"`
 	Data    int64 `json:"data"`
 	Cache   int64 `json:"cache"`
 	Logs    int64 `json:"logs"`
 	Trash   int64 `json:"trash"`
 	Backups int64 `json:"backups"`
+	Covers  int64 `json:"covers"`
 }
 
 const storageDaysTable = `CREATE TABLE storage_days (
@@ -33,6 +35,8 @@ const storageDaysTable = `CREATE TABLE storage_days (
 	trash   INTEGER NOT NULL,
 	backups INTEGER NOT NULL
 ) WITHOUT ROWID`
+
+const storageDaysCovers = `ALTER TABLE storage_days ADD COLUMN covers INTEGER NOT NULL DEFAULT 0`
 
 // StorageDays are the recorded storage numbers in the data database.
 type StorageDays struct {
@@ -57,8 +61,8 @@ func (s StorageDays) Has(day string) (bool, error) {
 // Record records the day, unless it already is: the first numbers of a day stay.
 func (s StorageDays) Record(d StorageDay) error {
 	s.DB.touch()
-	_, err := s.DB.Exec(`INSERT OR IGNORE INTO storage_days (day, library, data, cache, logs, trash, backups) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		d.Day, d.Library, d.Data, d.Cache, d.Logs, d.Trash, d.Backups)
+	_, err := s.DB.Exec(`INSERT OR IGNORE INTO storage_days (day, library, data, cache, logs, trash, backups, covers) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		d.Day, d.Library, d.Data, d.Cache, d.Logs, d.Trash, d.Backups, d.Covers)
 	if err != nil {
 		return fmt.Errorf("record storage of %s: %w", d.Day, err)
 	}
@@ -67,7 +71,7 @@ func (s StorageDays) Record(d StorageDay) error {
 
 // Since are the days recorded from the day on, oldest first.
 func (s StorageDays) Since(day string) ([]StorageDay, error) {
-	rows, err := s.DB.Query(`SELECT day, library, data, cache, logs, trash, backups FROM storage_days WHERE day >= ? ORDER BY day`, day)
+	rows, err := s.DB.Query(`SELECT day, library, data, cache, logs, trash, backups, covers FROM storage_days WHERE day >= ? ORDER BY day`, day)
 	if err != nil {
 		return nil, fmt.Errorf("storage days: %w", err)
 	}
@@ -75,7 +79,7 @@ func (s StorageDays) Since(day string) ([]StorageDay, error) {
 	var out []StorageDay
 	for rows.Next() {
 		var d StorageDay
-		if err := rows.Scan(&d.Day, &d.Library, &d.Data, &d.Cache, &d.Logs, &d.Trash, &d.Backups); err != nil {
+		if err := rows.Scan(&d.Day, &d.Library, &d.Data, &d.Cache, &d.Logs, &d.Trash, &d.Backups, &d.Covers); err != nil {
 			return nil, fmt.Errorf("storage days: %w", err)
 		}
 		out = append(out, d)
@@ -86,6 +90,8 @@ func (s StorageDays) Since(day string) ([]StorageDay, error) {
 // LibraryStats are the library's numbers.
 type LibraryStats struct {
 	Mangas, Chapters int
+	// Added are the mangas added before any download (StateAdded).
+	Added int
 	// Files are the recorded chapter files, Bytes their size.
 	Files int
 	Bytes int64
@@ -94,21 +100,32 @@ type LibraryStats struct {
 	// Unapproved are the automatic bindings of library sources nobody approved, by their
 	// score in whole percents.
 	Unapproved map[int]int
+	// Covers are the files of the mangas' .covers/, CoverBytes their size, CoversOldest
+	// when the oldest was added (zero without one).
+	Covers       int
+	CoverBytes   int64
+	CoversOldest time.Time
 }
 
 // Stats are the library's numbers.
 func (l Library) Stats() (LibraryStats, error) {
 	var s LibraryStats
+	var oldest sql.NullInt64
 	err := l.DB.QueryRow(`SELECT
 	(SELECT count(*) FROM library_mangas),
+	(SELECT count(*) FROM library_mangas WHERE state = ?),
 	(SELECT count(*) FROM library_chapters),
 	(SELECT count(*) FROM downloads WHERE chapter_id IS NOT NULL),
 	(SELECT coalesce(sum(size), 0) FROM downloads WHERE chapter_id IS NOT NULL),
 	(SELECT count(*) FROM library_mangas m WHERE m.metadata_ids = '[]' AND NOT EXISTS (
-		SELECT 1 FROM library_sources s JOIN metadata_bindings b ON b.provider = s.provider AND b.manga_id = s.manga_id WHERE s.manga = m.id))`).
-		Scan(&s.Mangas, &s.Chapters, &s.Files, &s.Bytes, &s.NoMetadata)
+		SELECT 1 FROM library_sources s JOIN metadata_bindings b ON b.provider = s.provider AND b.manga_id = s.manga_id WHERE s.manga = m.id)),
+	(SELECT count(*) FROM covers), (SELECT coalesce(sum(size), 0) FROM covers), (SELECT min(added) FROM covers)`, StateAdded).
+		Scan(&s.Mangas, &s.Added, &s.Chapters, &s.Files, &s.Bytes, &s.NoMetadata, &s.Covers, &s.CoverBytes, &oldest)
 	if err != nil {
 		return s, fmt.Errorf("library stats: %w", err)
+	}
+	if oldest.Valid {
+		s.CoversOldest = time.Unix(oldest.Int64, 0).UTC()
 	}
 	rows, err := l.DB.Query(`SELECT b.score FROM metadata_bindings b JOIN library_sources s ON b.provider = s.provider AND b.manga_id = s.manga_id
 WHERE b.origin = ? AND b.approved = 0 AND b.score IS NOT NULL`, OriginAutomatic)
