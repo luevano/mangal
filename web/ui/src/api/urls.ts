@@ -8,8 +8,13 @@ export function imageURL(url?: string, referer?: string): string {
   return `/api/v1/image?${q}`
 }
 
-export function coverURL(manga: number): string {
-  return `/api/v1/library/mangas/${manga}/cover`
+// v: what the cover is (its hash), so a changed cover.jpg isn't the browser's cached one
+export function coverURL(manga: number, v?: string): string {
+  return `/api/v1/library/mangas/${manga}/cover${v ? `?v=${v}` : ''}`
+}
+
+export function coverFileURL(manga: number, cover: number): string {
+  return `/api/v1/library/mangas/${manga}/covers/${cover}`
 }
 
 export function libraryPageURL(manga: number, path: string, page: number): string {
