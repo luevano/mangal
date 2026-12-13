@@ -7,7 +7,7 @@ import SourceBadge from '@/components/SourceBadge.vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { chapterFileURL, coverURL, mangaZipURL } from '@/api/urls'
@@ -102,6 +102,7 @@ const manga = computed(() => detail.data.value?.manga)
 const tab = useQueryRef('tab', 'chapters')
 // the cover.jpg's hash once the covers tab changed it, so the header doesn't show the cached one
 const coverV = ref('')
+const added = computed(() => manga.value?.state === 'added')
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: manga.value?.title ?? `#${id.value}` }])
 
 const sorted = computed(() =>
@@ -268,7 +269,8 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
       <template #badges>
         <PublicationBadge v-if="manga.status || info?.publication_run || info?.year" :status="manga.status" :dates="info?.publication_run || info?.year" />
         <span v-if="detail.data.value.missing" class="badge text-bg-danger">folder missing</span>
-        <span v-if="!detail.data.value.marker && !detail.data.value.missing" class="badge text-bg-warning" title="No .libmangal.json in the folder: Mark writes it">no marker</span>
+        <span v-if="added" class="badge text-bg-info" title="Added before downloading: its folder is made by its first download, its name follows the bindings until then" data-test="added-badge">added</span>
+        <span v-if="!detail.data.value.marker && !detail.data.value.missing && !added" class="badge text-bg-warning" title="No .libmangal.json in the folder: Mark writes it">no marker</span>
         <span v-if="manga.hold" class="badge text-bg-secondary" data-test="hold-badge">on hold: {{ manga.hold }}</span>
         <span v-if="needsProvider" class="badge text-bg-warning" :title="manga.new_provider">needs a new provider</span>
         <span v-if="!manga.sources.length" class="badge text-bg-warning" title="A scanned folder: Move links it to a provider">no source</span>
@@ -307,7 +309,13 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
             Set source manga
           </button>
         </SelectionBar>
-        <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!sorted.length" empty-text="No chapters downloaded." />
+        <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!sorted.length" empty-text="No chapters downloaded.">
+          <template v-if="added && manga.sources[0]">
+            Download them from
+            <RouterLink :to="{ name: 'provider-manga', params: { provider: manga.sources[0].provider, manga: manga.sources[0].manga_id } }" data-test="added-source">{{ providerName(manga.sources[0].provider) }}</RouterLink>
+            into <span class="mono">{{ manga.library_path ?? manga.path }}</span>.
+          </template>
+        </LoadState>
         <table v-if="sorted.length" class="table table-sm table-hover" data-test="chapters-table">
           <thead>
             <tr>

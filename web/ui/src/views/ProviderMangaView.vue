@@ -9,6 +9,7 @@ import { errorMessage, mangaGone } from '@/api/errors'
 import { imageURL } from '@/api/urls'
 import type { ProviderChapter } from '@/api/schemas'
 import FillDialog from '@/components/FillDialog.vue'
+import AddToLibraryDialog from '@/components/AddToLibraryDialog.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import DropMenu from '@/components/DropMenu.vue'
 import WatchItem from '@/components/WatchItem.vue'
@@ -152,6 +153,9 @@ async function download(selectors: string[]) {
   sel.clear()
 }
 
+// add to library: before downloading (MANGA-123)
+const addOpen = ref(false)
+
 // fill: the unavailable chapters from another provider
 const fillOpen = ref(false)
 const hasUnavailable = computed(() => (chapters.data.value ?? []).some((c) => c.unavailable))
@@ -182,6 +186,9 @@ function read(c: ProviderChapter) {
       :cover="pm.data.value.manga.cover ? imageURL(pm.data.value.manga.cover, pm.data.value.manga.url) : undefined">
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.number" :title="next.title" :start="starting" @click="read(next)" />
+        <button v-if="!pm.data.value.library && st.allows('POST /v1/library')" class="btn btn-sm btn-primary" title="Into the library before downloading: its folder, bindings and watch" data-test="add-to-library" @click="addOpen = true">
+          <i class="bi bi-plus-lg" /> Add to library
+        </button>
         <BindMenu v-if="st.allows('PUT /v1/bindings')" @pick="(s) => metaIDs?.bind(s)" />
       </template>
       <template #badges>
@@ -281,5 +288,6 @@ function read(c: ProviderChapter) {
     <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
   </template>
 
+  <AddToLibraryDialog :open="addOpen" :provider="provider" :manga-id="mangaID" :title="pm.data.value?.manga.title ?? mangaID" @close="addOpen = false" />
   <FillDialog :open="fillOpen" :provider="provider" :manga-id="mangaID" :title="pm.data.value?.manga.title ?? mangaID" @close="fillOpen = false" />
 </template>

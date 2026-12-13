@@ -613,6 +613,11 @@ paths:
           description: only the watched mangas (true) or the others (false)
           schema:
             type: boolean
+        - name: added
+          in: query
+          description: only the mangas added before downloading, without chapters yet (true), or the others (false)
+          schema:
+            type: boolean
         - name: missing
           in: query
           description: also say which mangas' folders are gone (missing)

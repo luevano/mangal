@@ -5503,6 +5503,8 @@ export interface operations {
                 duplicates?: boolean;
                 /** @description only the watched mangas (true) or the others (false) */
                 watched?: boolean;
+                /** @description only the mangas added before downloading, without chapters yet (true), or the others (false) */
+                added?: boolean;
                 /** @description also say which mangas' folders are gone (missing) */
                 missing?: boolean;
                 /** @description at most this many (0 for all) */

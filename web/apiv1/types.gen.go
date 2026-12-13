@@ -3049,6 +3049,9 @@ type ListLibraryMangasParams struct {
 	// Watched only the watched mangas (true) or the others (false)
 	Watched *bool `form:"watched,omitempty" json:"watched,omitempty"`
 
+	// Added only the mangas added before downloading, without chapters yet (true), or the others (false)
+	Added *bool `form:"added,omitempty" json:"added,omitempty"`
+
 	// Missing also say which mangas' folders are gone (missing)
 	Missing *bool `form:"missing,omitempty" json:"missing,omitempty"`
 
