@@ -44,6 +44,7 @@ import ProviderName from '@/components/ProviderName.vue'
 import CoversPanel from '@/components/CoversPanel.vue'
 import VersionBadges from '@/components/VersionBadges.vue'
 import ChapterInfoDialog from '@/components/ChapterInfoDialog.vue'
+import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
 import { badgeText, baseOf, byDownload, versionDiff, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -71,6 +72,13 @@ const versionMap = computed(() => byDownload(versions.data.value?.versions))
 const versionsOf = (c: LibraryChapter) => versionMap.value.get(c.download.path) ?? []
 const activeOf = (c: LibraryChapter) => versionsOf(c).find((v) => v.active)
 const alternatives = (c: LibraryChapter) => versionsOf(c).filter((v) => !v.active)
+// versions from another provider: of the selected chapters (fetchSelected), else every one
+const fetchOpen = ref(false)
+const fetchSelected = ref(false)
+function openFetch(selectedOnly: boolean) {
+  fetchSelected.value = selectedOnly
+  fetchOpen.value = true
+}
 // the info dialog's chapter
 const infoOf = ref<LibraryChapter>()
 function useVersion(v: ChapterVersion, c: LibraryChapter) {
@@ -84,7 +92,7 @@ const canRemove = computed(() => (detail.data.value?.missing ? st.allows('POST /
 const moreActions = computed(
   () =>
     canRemove.value ||
-    ['POST /v1/library/move', 'POST /v1/library/mangas/{id}/retitle', 'POST /v1/library/mangas/{id}/hold', 'POST /v1/library/merge', 'POST /v1/library/rename', 'POST /v1/library/mark', 'POST /v1/library/rewrite-metadata'].some((op) =>
+    ['POST /v1/library/move', 'POST /v1/library/mangas/{id}/retitle', 'POST /v1/library/mangas/{id}/hold', 'POST /v1/library/merge', 'POST /v1/library/rename', 'POST /v1/library/mark', 'POST /v1/library/rewrite-metadata', 'POST /v1/library/mangas/{id}/versions/fetch'].some((op) =>
       st.allows(op as Parameters<typeof st.allows>[0])
     )
 )
@@ -274,6 +282,15 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           >
             Rewrite metadata
           </button>
+          <button
+            v-if="sorted.length && !detail.data.value.missing && st.allows('POST /v1/library/mangas/{id}/versions/fetch')"
+            class="opens dropdown-item"
+            data-test="fetch-versions"
+            title="Every chapter from another provider, kept as versions next to these"
+            @click="openFetch(false)"
+          >
+            Get versions
+          </button>
           <template v-if="canRemove">
             <div class="dropdown-divider" />
             <button v-if="detail.data.value.missing" class="dropdown-item text-danger" @click="forget">Forget</button>
@@ -325,6 +342,15 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
             @click="originOpen = true"
           >
             Set source manga
+          </button>
+          <button
+            v-if="st.allows('POST /v1/library/mangas/{id}/versions/fetch')"
+            class="opens btn btn-sm btn-outline-primary py-0"
+            title="These chapters from another provider, kept as versions next to them"
+            data-test="fetch-versions-selected"
+            @click="openFetch(true)"
+          >
+            Get versions
           </button>
         </SelectionBar>
         <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!sorted.length" empty-text="No chapters downloaded.">
@@ -428,6 +454,15 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     <p class="small text-secondary">The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.</p>
     <ProviderMangaField v-model="retitle" current="the current source" :query-placeholder="manga?.title" />
   </FormModal>
+
+  <VersionFetchDialog
+    :open="fetchOpen"
+    :manga="id"
+    :title="manga?.title ?? ''"
+    :provider="manga?.sources[0]?.provider"
+    :paths="fetchSelected ? selectedChapters.map((c) => c.download.path) : []"
+    @close="fetchOpen = false"
+  />
 
   <OriginDialog
     :open="originOpen"
