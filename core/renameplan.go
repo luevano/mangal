@@ -11,17 +11,24 @@ import (
 // RenamePlan is what library rename would do (the Detail of a RenameReq plan).
 type RenamePlan struct {
 	// Root is the download directory.
-	Root string
+	Root string `json:"root"`
 	// Renames are the chapter files' (they use the paths of now), then the folders', with
 	// the ones skipped.
-	Renames []library.Rename
+	Renames []library.Rename `json:"renames"`
 	// Disagree are the folders whose ids disagree with their links (the links are used):
 	// "folder: line", the folder relative to Root.
-	Disagree []string
+	Disagree []string `json:"disagree,omitempty"`
 	// Unmarked is how many folders have no .libmangal.json: they aren't renamed.
-	Unmarked int
+	Unmarked int `json:"unmarked,omitempty"`
 	// Untitled is how many chapter files are kept: no chapter title recorded.
-	Untitled int
+	Untitled int `json:"untitled,omitempty"`
+	// Folders are the manga folders the renames change (or skip), as a RenamePreview has
+	// them; Gone the provider folders removed once empty (relative to Root).
+	Folders []RenameFolder `json:"folders,omitempty"`
+	Gone    []string       `json:"gone,omitempty"`
+
+	named    []library.NamedFolder
+	disagree map[string][]string
 }
 
 // Rel is p relative to the download directory.

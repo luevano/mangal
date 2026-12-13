@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -190,7 +191,11 @@ func (r HealthFixReq) wrap(ctx context.Context, c *Core, inner Change, nothing s
 	if err != nil {
 		return nil, err
 	}
-	fix := health.FixResult{Key: f.Key, Kind: f.Fix.Action.Kind, Plan: p.plan.Lines, Nothing: p.plan.Nothing}
+	detail, err := json.Marshal(p.plan.Detail)
+	if err != nil {
+		return nil, err
+	}
+	fix := health.FixResult{Key: f.Key, Kind: f.Fix.Action.Kind, Plan: p.plan.Lines, Nothing: p.plan.Nothing, Change: string(inner.Kind()), Detail: detail}
 	if fix.Plan == nil {
 		fix.Plan = []string{}
 	}
@@ -269,6 +274,7 @@ func (r HealthFixReq) planBackups(ctx context.Context, c *Core) (*prepared, erro
 		return nil, err
 	}
 	var plans []library.LinkPlan
+	var details []LinkDetail
 	var lines []string
 	for _, a := range todo {
 		m, err := c.manga(a.Manga)
@@ -298,10 +304,15 @@ func (r HealthFixReq) planBackups(ctx context.Context, c *Core) (*prepared, erro
 		}
 		if len(lp.Changes) != 0 {
 			plans = append(plans, lp)
+			details = append(details, LinkDetail{Plan: lp})
 			lines = append(lines, lp.Lines()...)
 		}
 	}
-	fix := health.FixResult{Key: f.Key, Kind: health.ActionBackups, Plan: lines}
+	detail, err := json.Marshal(details)
+	if err != nil {
+		return nil, err
+	}
+	fix := health.FixResult{Key: f.Key, Kind: health.ActionBackups, Plan: lines, Change: string(KindLink), Detail: detail}
 	if len(plans) == 0 {
 		return gone(f, "nothing to set any more"), nil
 	}
@@ -361,6 +372,7 @@ func (r HealthFixReq) planWatch(ctx context.Context, c *Core) (*prepared, error)
 			fix.Plan, fix.Nothing, fix.Message = []string{}, true, fmt.Sprintf("watch %d is enabled", w.ID)
 			return &prepared{plan: Plan{Lines: []string{fix.Message}, Nothing: true, Detail: fix}, tables: watchTables, nolock: true}, nil
 		}
+		fix.Watch = &health.FixWatch{ID: w.ID, Title: w.Title, Provider: w.Provider, MangaID: w.MangaID, Hold: w.Hold}
 		fix.Plan = []string{fmt.Sprintf("resume watch %d %s (%s)", w.ID, w.Title, w.Provider)}
 		apply = func(ctx context.Context) (string, error) {
 			if _, err := m.SetEnabled(ctx, w.ID, true); err != nil {
@@ -373,6 +385,7 @@ func (r HealthFixReq) planWatch(ctx context.Context, c *Core) (*prepared, error)
 		if err != nil {
 			return nil, err
 		}
+		fix.Watch = &health.FixWatch{ID: w.ID, Title: w.Title, Provider: w.Provider, MangaID: w.MangaID, Mark: a.Mark, Hold: w.Hold}
 		switch a.Mark {
 		case "":
 			fix.Plan = []string{fmt.Sprintf("clear the marks of watch %d %s (%s): it resumes", w.ID, w.Title, w.Provider)}
@@ -406,6 +419,7 @@ func (r HealthFixReq) planWatch(ctx context.Context, c *Core) (*prepared, error)
 			return msg, nil
 		}
 	default:
+		fix.Watch = &health.FixWatch{Title: f.Subject.Name, Provider: a.Provider, MangaID: a.MangaID}
 		fix.Plan = []string{fmt.Sprintf("watch %s on %s (id %s): its first check downloads the chapters after the library's last", f.Subject.Name, a.Provider, a.MangaID)}
 		apply = func(ctx context.Context) (string, error) {
 			w, err := m.Add(ctx, watch.AddOptions{Provider: a.Provider, MangaID: a.MangaID})

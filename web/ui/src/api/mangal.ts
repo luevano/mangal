@@ -3456,14 +3456,22 @@ export interface components {
             source: string;
             /** @description the AniList id the candidates were found for */
             anilist?: string;
-            candidates: {
-                id: string;
-                /** @description a provider id (its links), or kitsu (Kitsu's mapping) */
-                from: string;
-            }[];
+            candidates: components["schemas"]["LinkCandidate"][];
             /** Format: date-time */
             found: string;
             dismissed?: boolean;
+        };
+        /** @description an id one of a pick's sources gives */
+        LinkCandidate: {
+            id: string;
+            /** @description a provider id (its links), or kitsu (Kitsu's mapping) */
+            from: string;
+            title?: string;
+            /** @description its chapters in language, -1 when they couldn't be listed */
+            chapters?: number;
+            language?: string;
+            /** @description what tells it apart (colored, doujinshi, ...) */
+            hint?: string;
         };
         LibraryMangaDetail: {
             manga: components["schemas"]["LibraryManga"];
@@ -3721,6 +3729,212 @@ export interface components {
             was_primary?: string;
             /** @description the library manga's .libmangal.json that gets the ids (relative to the download directory) */
             marker?: string;
+        };
+        /** @description a rename's plan (the plan's detail of kind rename) */
+        RenamePlan: {
+            /** @description the download directory */
+            root: string;
+            /** @description every rename (Go's library.Rename, absolute paths), the chapter files' first */
+            renames: {
+                From: string;
+                To: string;
+                Skip: string;
+                RemoveEmpty: boolean;
+                Chapter: boolean;
+                NoMetadata: boolean;
+                ProviderDir: string;
+            }[];
+            disagree?: string[];
+            /** @description folders without a .libmangal.json, not renamed */
+            unmarked?: number;
+            /** @description chapter files kept, no chapter title recorded */
+            untitled?: number;
+            /** @description the manga folders the renames change or skip, as the rename preview has them */
+            folders?: components["schemas"]["RenameFolder"][];
+            /** @description provider folders removed once empty (relative to the download directory) */
+            gone?: string[];
+        };
+        /** @description a retitle's plan (the plan's detail of kind retitle); plan is Go's library.RetitlePlan, absolute paths */
+        RetitleDetail: {
+            provider: {
+                id: string;
+                name: string;
+            };
+            from: {
+                title: string;
+                id: string;
+            };
+            plan: {
+                Manga: {
+                    /** Format: int64 */
+                    ID: number;
+                    Title: string;
+                };
+                Retitles: {
+                    Download: {
+                        Path: string;
+                        /** Format: float */
+                        Chapter: number;
+                        ChapterTitle: string;
+                    };
+                    Title: string;
+                    /** @description the file's new path, Download.Path when its name stays */
+                    To: string;
+                    ComicInfo: boolean;
+                    /** @description why it isn't retitled, empty when it is */
+                    Skip: string;
+                }[] | null;
+                /** @description the downloads without a title for their number */
+                Unmatched: {
+                    /** Format: float */
+                    Chapter: number;
+                }[] | null;
+            };
+        };
+        /** @description an origin's plan (the plan's detail of kind origin) */
+        OriginDetail: {
+            /** Format: int64 */
+            manga: number;
+            provider: string;
+            manga_id: string;
+            title?: string;
+            paths: string[];
+            /** @description the chapters given the manga, as ranges (1-5, 7) */
+            ranges?: string;
+            /** @description the chapters that have it already, as ranges */
+            already?: string;
+            /** @description the chapters' other manga ids before, id to ranges */
+            was?: {
+                [key: string]: string;
+            };
+        };
+        /** @description a backups plan (the plan's detail of kind backups); backups are Go's library.Backup */
+        BackupsDetail: {
+            backups: {
+                Manga: {
+                    /** Format: int64 */
+                    ID: number;
+                    Title: string;
+                };
+                AniList: string;
+                /** @description source code to the id it gets */
+                Fill: {
+                    [key: string]: string;
+                } | null;
+                Conflicts: {
+                    Code: string;
+                    Old: string[] | null;
+                    New: string;
+                }[] | null;
+                NoKitsu: boolean;
+                NoMAL: boolean;
+                Disagree: string[] | null;
+                Pick: {
+                    source: string;
+                    candidates: components["schemas"]["LinkCandidate"][];
+                } | null;
+                Failed: string[] | null;
+            }[] | null;
+            /** @description what was found, worded for the CLI */
+            summary?: string;
+            fill: number;
+            conflicts: number;
+            /** @description the mangas whose links are set */
+            to_set: number;
+            /** @description the mangas whose differing links are replaced */
+            replace?: number[];
+        };
+        /** @description a migration's plan (the plan's detail of kind migrate), paths relative to the download directory */
+        MigrateDetail: {
+            old_ids: {
+                Old: string;
+                New: string;
+                Name: string;
+                Sources: number;
+                Downloads: number;
+                Reads: number;
+                Watches: number;
+                WatchRuns: number;
+                Bindings: number;
+                Tracking: number;
+                /** @description cache entries, dropped */
+                Cache: number;
+            }[] | null;
+            markers: {
+                Dir: string;
+                Old: string;
+                New: string;
+            }[] | null;
+            /** @description folders renamed to their current provider tag */
+            tags: {
+                From: string;
+                To: string;
+                Skip: string;
+            }[] | null;
+        };
+        /** @description a sources plan (the plan's detail of kind sources) */
+        SourcesDetail: {
+            results: {
+                /** Format: int64 */
+                manga: number;
+                title: string;
+                anilist: string;
+                /** @description the provider of the manga linked, absent when none */
+                provider?: string;
+                to?: {
+                    title: string;
+                    id: string;
+                };
+                candidates?: components["schemas"]["LinkCandidate"][];
+                dismissed?: boolean;
+                error?: string;
+                /** @description the provider folder it's under, not the found manga's (not linked) */
+                elsewhere?: string;
+                /** @description where a linked one's folder moves */
+                folder?: string;
+                /**
+                 * Format: int64
+                 * @description the watch re-linked
+                 */
+                watch?: number;
+            }[] | null;
+            linked: number;
+            picks: number;
+            none: number;
+            failed: number;
+            elsewhere: number;
+        };
+        /** @description a dismiss-pick's plan (the plan's detail of kind dismiss-pick) */
+        DismissPickDetail: {
+            /** @description the library manga's */
+            title: string;
+        } & components["schemas"]["LinkPick"];
+        /** @description a finding's fix, planned or applied (the plan's and the result's detail of kind health-fix) */
+        HealthFixResult: {
+            key: string;
+            kind: string;
+            /** @description the changes worded, for the CLI */
+            plan: string[];
+            nothing?: boolean;
+            applied: boolean;
+            message?: string;
+            snapshot?: string;
+            /** @description the kind of the library change the fix plans (link, rename, merge, ...) */
+            change?: string;
+            /** @description that change's plan detail (a list of link details for the backups fix) */
+            detail?: unknown;
+            /** @description a resume, hold or watch fix's watch (id absent for one it adds) */
+            watch?: {
+                /** Format: int64 */
+                id?: number;
+                title: string;
+                provider: string;
+                manga_id?: string;
+                /** @description the hold it gets, absent to clear it */
+                mark?: string;
+                /** @description the hold it has */
+                hold?: string;
+            };
         };
         UpgradePlan: {
             /** @description the chapter metadata schema the chapters are upgraded to */

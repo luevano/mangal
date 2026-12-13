@@ -46,7 +46,7 @@ func (r RenameReq) planRenames(ctx context.Context, c *Core, with ...func(*libra
 		return RenamePlan{}, err
 	}
 	dir := files.Root
-	plan := RenamePlan{Root: dir}
+	plan := RenamePlan{Root: dir, disagree: map[string][]string{}}
 	loaders, err := c.env.Loaders()
 	if err != nil {
 		return plan, err
@@ -64,7 +64,9 @@ func (r RenameReq) planRenames(ctx context.Context, c *Core, with ...func(*libra
 			for _, line := range d {
 				plan.Disagree = append(plan.Disagree, fmt.Sprintf("%s: %s", plan.Rel(folder), line))
 			}
+			plan.disagree[folder] = d
 		},
+		OnFolder: func(f library.NamedFolder) { plan.named = append(plan.named, f) },
 	}
 	switch {
 	case r.Cached:
@@ -143,6 +145,13 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 	var warnings []string
 	if noMetadata := rp.NoMetadata(); len(noMetadata) != 0 {
 		warnings = append(warnings, fmt.Sprintf("%d folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids)", len(noMetadata)))
+	}
+	rp.Folders, rp.Gone = rp.folders("", ""), nil
+	rp.Folders = slices.DeleteFunc(rp.Folders, func(f RenameFolder) bool { return !f.Renamed && !f.Moved && len(f.Chapters) == 0 && f.Skip == "" })
+	for _, rn := range renames {
+		if rn.RemoveEmpty {
+			rp.Gone = append(rp.Gone, rp.Rel(rn.From))
+		}
 	}
 	folders, chapterFiles := RenameCounts(renames)
 	summary := RenameSummary(folders, chapterFiles)
@@ -282,16 +291,45 @@ func (c *Core) PreviewRename(ctx context.Context, mangaTemplate, fallbackTemplat
 	if p.MangaError != nil || p.FallbackError != nil {
 		return p, nil
 	}
-	var named []library.NamedFolder
-	disagree := map[string][]string{}
 	plan, err := RenameReq{Chapters: true}.planRenames(ctx, c, func(n *library.Namer) {
 		n.MangaName = template.MangaWith(mangaTemplate, fallbackTemplate)
-		n.OnFolder = func(f library.NamedFolder) { named = append(named, f) }
-		n.OnDisagree = func(folder string, d []string) { disagree[folder] = d }
 	})
 	if err != nil {
 		return p, err
 	}
+	p.Folders = plan.folders(mangaTemplate, fallbackTemplate)
+	dirMoves := plan.dirMoves()
+	unmarked, err := library.Unmarked(c.env.FS, plan.Root, c.env.ProviderDirs())
+	if err != nil {
+		return p, err
+	}
+	for _, path := range unmarked {
+		rel := plan.Rel(path)
+		row := RenameFolder{From: rel, To: rel, Fallback: true,
+			Gaps: []RenameGap{{Kind: "no_marker", Message: "no .libmangal.json: rename can't tell its manga (write markers)"}}}
+		// it still moves with its provider folder
+		if rn, ok := dirMoves[filepath.Dir(path)]; ok {
+			row.To, row.Moved = plan.Rel(filepath.Join(rn.To, filepath.Base(path))), true
+		}
+		p.Folders = append(p.Folders, row)
+	}
+	slices.SortFunc(p.Folders, func(a, b RenameFolder) int { return strings.Compare(a.From, b.From) })
+	return p, nil
+}
+
+// idList are metadata ids as "AniList 30002, Kitsu 8".
+func idList(ids []metadata.ID) string {
+	parts := make([]string, len(ids))
+	for i, id := range ids {
+		parts[i] = client.SourceName(id.Code) + " " + id.Raw
+	}
+	return strings.Join(parts, ", ")
+}
+
+// folders are the manga folders the plan names, as a RenamePreview has them (with these
+// manga name templates, empty: the saved ones).
+func (plan RenamePlan) folders(mangaTemplate, fallbackTemplate string) []RenameFolder {
+	folders := []RenameFolder{}
 	folderRenames := map[string]library.Rename{}
 	dirMoves := map[string]library.Rename{}
 	mangaMoves := map[string]library.Rename{}
@@ -306,7 +344,7 @@ func (c *Core) PreviewRename(ctx context.Context, mangaTemplate, fallbackTemplat
 			mangaMoves[rn.From] = rn
 		}
 	}
-	for _, f := range named {
+	for _, f := range plan.named {
 		row := RenameFolder{From: plan.Rel(f.Path), Manga: f.LibraryID}
 		// to is where it would go, at where it goes before the provider folder's move
 		to, at := f.Path, f.Path
@@ -358,34 +396,21 @@ func (c *Core) PreviewRename(ctx context.Context, mangaTemplate, fallbackTemplat
 		if f.LibraryID == 0 {
 			gap("not_in_library", "not in the library: a scan adds it")
 		}
-		for _, d := range disagree[f.Path] {
+		for _, d := range plan.disagree[f.Path] {
 			gap("disagree", "%s", d)
 		}
-		p.Folders = append(p.Folders, row)
+		folders = append(folders, row)
 	}
-	unmarked, err := library.Unmarked(c.env.FS, plan.Root, c.env.ProviderDirs())
-	if err != nil {
-		return p, err
-	}
-	for _, path := range unmarked {
-		rel := plan.Rel(path)
-		row := RenameFolder{From: rel, To: rel, Fallback: true,
-			Gaps: []RenameGap{{Kind: "no_marker", Message: "no .libmangal.json: rename can't tell its manga (write markers)"}}}
-		// it still moves with its provider folder
-		if rn, ok := dirMoves[filepath.Dir(path)]; ok {
-			row.To, row.Moved = plan.Rel(filepath.Join(rn.To, filepath.Base(path))), true
-		}
-		p.Folders = append(p.Folders, row)
-	}
-	slices.SortFunc(p.Folders, func(a, b RenameFolder) int { return strings.Compare(a.From, b.From) })
-	return p, nil
+	return folders
 }
 
-// idList are metadata ids as "AniList 30002, Kitsu 8".
-func idList(ids []metadata.ID) string {
-	parts := make([]string, len(ids))
-	for i, id := range ids {
-		parts[i] = client.SourceName(id.Code) + " " + id.Raw
+// dirMoves are the plan's provider folder renames, by the folder.
+func (plan RenamePlan) dirMoves() map[string]library.Rename {
+	moves := map[string]library.Rename{}
+	for _, rn := range plan.Renames {
+		if !rn.Chapter && !rn.RemoveEmpty && rn.ProviderDir != "" && rn.From == rn.ProviderDir {
+			moves[rn.From] = rn
+		}
 	}
-	return strings.Join(parts, ", ")
+	return moves
 }

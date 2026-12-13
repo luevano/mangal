@@ -4918,19 +4918,32 @@ components:
         candidates:
           type: array
           items:
-            type: object
-            required: [id, from]
-            properties:
-              id:
-                type: string
-              from:
-                type: string
-                description: a provider id (its links), or kitsu (Kitsu's mapping)
+            $ref: '#/components/schemas/LinkCandidate'
         found:
           type: string
           format: date-time
         dismissed:
           type: boolean
+    LinkCandidate:
+      type: object
+      description: an id one of a pick's sources gives
+      required: [id, from]
+      properties:
+        id:
+          type: string
+        from:
+          type: string
+          description: a provider id (its links), or kitsu (Kitsu's mapping)
+        title:
+          type: string
+        chapters:
+          type: integer
+          description: its chapters in language, -1 when they couldn't be listed
+        language:
+          type: string
+        hint:
+          type: string
+          description: what tells it apart (colored, doujinshi, ...)
     LibraryMangaDetail:
       type: object
       required: [manga, bindings, watches, marker, missing]
@@ -5416,6 +5429,444 @@ components:
         marker:
           type: string
           description: the library manga's .libmangal.json that gets the ids (relative to the download directory)
+    RenamePlan:
+      type: object
+      description: a rename's plan (the plan's detail of kind rename)
+      x-go-type: core.RenamePlan
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [root, renames]
+      properties:
+        root:
+          type: string
+          description: the download directory
+        renames:
+          type: array
+          description: every rename (Go's library.Rename, absolute paths), the chapter files' first
+          items:
+            type: object
+            required: [From, To, Skip, RemoveEmpty, Chapter, NoMetadata, ProviderDir]
+            properties:
+              From:
+                type: string
+              To:
+                type: string
+              Skip:
+                type: string
+              RemoveEmpty:
+                type: boolean
+              Chapter:
+                type: boolean
+              NoMetadata:
+                type: boolean
+              ProviderDir:
+                type: string
+        disagree:
+          type: array
+          items:
+            type: string
+        unmarked:
+          type: integer
+          description: folders without a .libmangal.json, not renamed
+        untitled:
+          type: integer
+          description: chapter files kept, no chapter title recorded
+        folders:
+          type: array
+          description: the manga folders the renames change or skip, as the rename preview has them
+          items:
+            $ref: '#/components/schemas/RenameFolder'
+        gone:
+          type: array
+          description: provider folders removed once empty (relative to the download directory)
+          items:
+            type: string
+    RetitleDetail:
+      type: object
+      description: a retitle's plan (the plan's detail of kind retitle); plan is Go's library.RetitlePlan, absolute paths
+      x-go-type: core.RetitleDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [provider, from, plan]
+      properties:
+        provider:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        from:
+          type: object
+          required: [title, id]
+          properties:
+            title:
+              type: string
+            id:
+              type: string
+        plan:
+          type: object
+          required: [Manga, Retitles, Unmatched]
+          properties:
+            Manga:
+              type: object
+              required: [ID, Title]
+              properties:
+                ID:
+                  type: integer
+                  format: int64
+                Title:
+                  type: string
+            Retitles:
+              type: array
+              nullable: true
+              items:
+                type: object
+                required: [Download, Title, To, ComicInfo, Skip]
+                properties:
+                  Download:
+                    type: object
+                    required: [Path, Chapter, ChapterTitle]
+                    properties:
+                      Path:
+                        type: string
+                      Chapter:
+                        type: number
+                        format: float
+                      ChapterTitle:
+                        type: string
+                  Title:
+                    type: string
+                  To:
+                    type: string
+                    description: the file's new path, Download.Path when its name stays
+                  ComicInfo:
+                    type: boolean
+                  Skip:
+                    type: string
+                    description: why it isn't retitled, empty when it is
+            Unmatched:
+              type: array
+              nullable: true
+              description: the downloads without a title for their number
+              items:
+                type: object
+                required: [Chapter]
+                properties:
+                  Chapter:
+                    type: number
+                    format: float
+    OriginDetail:
+      type: object
+      description: an origin's plan (the plan's detail of kind origin)
+      x-go-type: core.OriginDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [manga, provider, manga_id, paths]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        provider:
+          type: string
+        manga_id:
+          type: string
+        title:
+          type: string
+        paths:
+          type: array
+          items:
+            type: string
+        ranges:
+          type: string
+          description: the chapters given the manga, as ranges (1-5, 7)
+        already:
+          type: string
+          description: the chapters that have it already, as ranges
+        was:
+          type: object
+          description: the chapters' other manga ids before, id to ranges
+          additionalProperties:
+            type: string
+    BackupsDetail:
+      type: object
+      description: a backups plan (the plan's detail of kind backups); backups are Go's library.Backup
+      x-go-type: core.BackupsDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [backups, fill, conflicts, to_set]
+      properties:
+        backups:
+          type: array
+          nullable: true
+          items:
+            type: object
+            required: [Manga, AniList, Fill, Conflicts, NoKitsu, NoMAL, Disagree, Pick, Failed]
+            properties:
+              Manga:
+                type: object
+                required: [ID, Title]
+                properties:
+                  ID:
+                    type: integer
+                    format: int64
+                  Title:
+                    type: string
+              AniList:
+                type: string
+              Fill:
+                type: object
+                nullable: true
+                description: source code to the id it gets
+                additionalProperties:
+                  type: string
+              Conflicts:
+                type: array
+                nullable: true
+                items:
+                  type: object
+                  required: [Code, Old, New]
+                  properties:
+                    Code:
+                      type: string
+                    Old:
+                      type: array
+                      nullable: true
+                      items:
+                        type: string
+                    New:
+                      type: string
+              NoKitsu:
+                type: boolean
+              NoMAL:
+                type: boolean
+              Disagree:
+                type: array
+                nullable: true
+                items:
+                  type: string
+              Pick:
+                nullable: true
+                type: object
+                required: [source, candidates]
+                properties:
+                  source:
+                    type: string
+                  candidates:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LinkCandidate'
+              Failed:
+                type: array
+                nullable: true
+                items:
+                  type: string
+        summary:
+          type: string
+          description: what was found, worded for the CLI
+        fill:
+          type: integer
+        conflicts:
+          type: integer
+        to_set:
+          type: integer
+          description: the mangas whose links are set
+        replace:
+          type: array
+          description: the mangas whose differing links are replaced
+          items:
+            type: integer
+            format: int64
+    MigrateDetail:
+      type: object
+      description: a migration's plan (the plan's detail of kind migrate), paths relative to the download directory
+      x-go-type: core.MigrateDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [old_ids, markers, tags]
+      properties:
+        old_ids:
+          type: array
+          nullable: true
+          items:
+            type: object
+            required: [Old, New, Name, Sources, Downloads, Reads, Watches, WatchRuns, Bindings, Tracking, Cache]
+            properties:
+              Old:
+                type: string
+              New:
+                type: string
+              Name:
+                type: string
+              Sources:
+                type: integer
+              Downloads:
+                type: integer
+              Reads:
+                type: integer
+              Watches:
+                type: integer
+              WatchRuns:
+                type: integer
+              Bindings:
+                type: integer
+              Tracking:
+                type: integer
+              Cache:
+                type: integer
+                description: cache entries, dropped
+        markers:
+          type: array
+          nullable: true
+          items:
+            type: object
+            required: [Dir, Old, New]
+            properties:
+              Dir:
+                type: string
+              Old:
+                type: string
+              New:
+                type: string
+        tags:
+          type: array
+          nullable: true
+          description: folders renamed to their current provider tag
+          items:
+            type: object
+            required: [From, To, Skip]
+            properties:
+              From:
+                type: string
+              To:
+                type: string
+              Skip:
+                type: string
+    SourcesDetail:
+      type: object
+      description: a sources plan (the plan's detail of kind sources)
+      x-go-type: core.SourcesDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [results, linked, picks, none, failed, elsewhere]
+      properties:
+        results:
+          type: array
+          nullable: true
+          items:
+            type: object
+            required: [manga, title, anilist]
+            properties:
+              manga:
+                type: integer
+                format: int64
+              title:
+                type: string
+              anilist:
+                type: string
+              provider:
+                type: string
+                description: the provider of the manga linked, absent when none
+              to:
+                type: object
+                required: [title, id]
+                properties:
+                  title:
+                    type: string
+                  id:
+                    type: string
+              candidates:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LinkCandidate'
+              dismissed:
+                type: boolean
+              error:
+                type: string
+              elsewhere:
+                type: string
+                description: the provider folder it's under, not the found manga's (not linked)
+              folder:
+                type: string
+                description: where a linked one's folder moves
+              watch:
+                type: integer
+                format: int64
+                description: the watch re-linked
+        linked:
+          type: integer
+        picks:
+          type: integer
+        none:
+          type: integer
+        failed:
+          type: integer
+        elsewhere:
+          type: integer
+    DismissPickDetail:
+      type: object
+      description: a dismiss-pick's plan (the plan's detail of kind dismiss-pick)
+      x-go-type: core.DismissPickDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [title]
+      allOf:
+        - $ref: '#/components/schemas/LinkPick'
+      properties:
+        title:
+          type: string
+          description: the library manga's
+    HealthFixResult:
+      type: object
+      description: a finding's fix, planned or applied (the plan's and the result's detail of kind health-fix)
+      x-go-type: health.FixResult
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/health
+      required: [key, kind, plan, applied]
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+        plan:
+          type: array
+          description: the changes worded, for the CLI
+          items:
+            type: string
+        nothing:
+          type: boolean
+        applied:
+          type: boolean
+        message:
+          type: string
+        snapshot:
+          type: string
+        change:
+          type: string
+          description: the kind of the library change the fix plans (link, rename, merge, ...)
+        detail:
+          description: that change's plan detail (a list of link details for the backups fix)
+        watch:
+          type: object
+          description: a resume, hold or watch fix's watch (id absent for one it adds)
+          required: [title, provider]
+          properties:
+            id:
+              type: integer
+              format: int64
+            title:
+              type: string
+            provider:
+              type: string
+            manga_id:
+              type: string
+            mark:
+              type: string
+              description: the hold it gets, absent to clear it
+            hold:
+              type: string
+              description: the hold it has
     UpgradePlan:
       type: object
       x-go-type: core.UpgradePlan

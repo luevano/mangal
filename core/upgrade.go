@@ -53,7 +53,7 @@ func (r UpgradeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := Plan{Detail: plan.Summary()}
+	p := Plan{Detail: UpgradePlanOf(plan.Summary())}
 	for _, k := range plan.Kinds {
 		p.Lines = append(p.Lines, fmt.Sprintf("%s: %s in %s", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters"), stringutil.Quantify(k.Mangas, "manga", "mangas")))
 	}
