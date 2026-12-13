@@ -1088,6 +1088,25 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/chapter-info:
+    get:
+      summary: What a library chapter is
+      description: Its download (provider, date, ...), what its file is made of (format, size, pages, image formats, page sizes; read from the pages' headers when it wasn't, or the file changed since, and kept) and its versions.
+      operationId: getChapterInfo
+      tags: [v1, library]
+      x-mangal-scope: read
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - $ref: '#/components/parameters/ChapterPathParam'
+      responses:
+        '200':
+          description: the chapter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChapterDetails'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/versions:
     get:
       summary: The versions of a library manga's chapters (the active one at the chapter's path, the others in its folder's .versions/) and its "keep the unprocessed original"
@@ -5421,6 +5440,62 @@ components:
           format: date-time
         active:
           type: boolean
+        info:
+          $ref: '#/components/schemas/ChapterFileInfo'
+    ChapterFileInfo:
+      type: object
+      description: what a chapter file is made of, read from its pages' headers
+      required: [size, mtime, pages, read]
+      properties:
+        size:
+          type: integer
+          format: int64
+        mtime:
+          type: integer
+          format: int64
+          description: the file's modification time (unix) when it was read
+        pages:
+          type: integer
+        image_formats:
+          type: object
+          description: pages by image format (jpeg, png, webp, ...)
+          additionalProperties:
+            type: integer
+        min_width:
+          type: integer
+        max_width:
+          type: integer
+        min_height:
+          type: integer
+        max_height:
+          type: integer
+        width:
+          type: integer
+          description: the most common page size's
+        height:
+          type: integer
+        spreads:
+          type: integer
+          description: pages wider than tall
+        image_bytes:
+          type: integer
+          format: int64
+          description: the pages' size, uncompressed
+        read:
+          type: string
+          format: date-time
+    ChapterDetails:
+      type: object
+      required: [download, info]
+      properties:
+        download:
+          $ref: '#/components/schemas/Download'
+        info:
+          $ref: '#/components/schemas/ChapterFileInfo'
+        versions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChapterVersion'
     VersionList:
       type: object
       required: [manga, versions, keep_original_default]
@@ -5822,6 +5897,9 @@ components:
           type: boolean
         statuses:
           type: boolean
+        info:
+          type: boolean
+          description: also read the chapter info of the chapters without one (jobs.scan.chapter_info does it always)
 
     HealthReport:
       type: object

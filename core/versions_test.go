@@ -1,7 +1,11 @@
 package core
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
+	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"testing"
@@ -74,4 +78,51 @@ func downloadsOf(t *testing.T, c *Core, manga int64) []storage.Download {
 		t.Fatalf("downloads %v %v", dls, err)
 	}
 	return dls
+}
+
+// a chapter's info is read on the first request and kept, read again when the file changes
+func TestChapterInfo(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dl := downloadsOf(t, c, m.ID)[0]
+	writeTestCBZ(t, dl.Path, encodePNG(t, testArt(1)), encodePNG(t, image.NewGray(image.Rect(0, 0, 200, 80))))
+	d, err := c.Versions.Info(ctx, m.ID, "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := d.Info
+	if i.Pages != 2 || i.ImageFormats["png"] != 2 || i.Spreads != 2 || i.MinWidth != 90 || i.MaxWidth != 200 || i.Size == 0 {
+		t.Fatalf("info %+v", i)
+	}
+	if _, ok, _ := c.env.Storage.Library().ChapterInfo(dl.Path); !ok {
+		t.Error("not kept")
+	}
+	// the file changed: read again
+	writeTestCBZ(t, dl.Path, encodePNG(t, image.NewGray(image.Rect(0, 0, 50, 70))))
+	if d, err := c.Versions.Info(ctx, m.ID, dl.Path); err != nil || d.Info.Pages != 1 || d.Info.Spreads != 0 {
+		t.Fatalf("again %+v %v", d.Info, err)
+	}
+	if left, err := c.env.Storage.Library().WithoutChapterInfo(m.ID); err != nil || len(left) != 0 {
+		t.Errorf("without info %v %v", left, err)
+	}
+}
+
+func writeTestCBZ(t *testing.T, path string, pages ...[]byte) {
+	t.Helper()
+	var b bytes.Buffer
+	w := zip.NewWriter(&b)
+	for i, p := range pages {
+		f, err := w.Create(fmt.Sprintf("%04d.png", i+1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = f.Write(p)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }

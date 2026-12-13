@@ -815,6 +815,42 @@ type ChangeResponse struct {
 	Undo *string `json:"undo,omitempty"`
 }
 
+// ChapterDetails defines model for ChapterDetails.
+type ChapterDetails struct {
+	Download Download `json:"download"`
+
+	// Info what a chapter file is made of, read from its pages' headers
+	Info     ChapterFileInfo   `json:"info"`
+	Versions *[]ChapterVersion `json:"versions,omitempty"`
+}
+
+// ChapterFileInfo what a chapter file is made of, read from its pages' headers
+type ChapterFileInfo struct {
+	Height *int `json:"height,omitempty"`
+
+	// ImageBytes the pages' size, uncompressed
+	ImageBytes *int64 `json:"image_bytes,omitempty"`
+
+	// ImageFormats pages by image format (jpeg, png, webp, ...)
+	ImageFormats *map[string]int `json:"image_formats,omitempty"`
+	MaxHeight    *int            `json:"max_height,omitempty"`
+	MaxWidth     *int            `json:"max_width,omitempty"`
+	MinHeight    *int            `json:"min_height,omitempty"`
+	MinWidth     *int            `json:"min_width,omitempty"`
+
+	// Mtime the file's modification time (unix) when it was read
+	Mtime int64     `json:"mtime"`
+	Pages int       `json:"pages"`
+	Read  time.Time `json:"read"`
+	Size  int64     `json:"size"`
+
+	// Spreads pages wider than tall
+	Spreads *int `json:"spreads,omitempty"`
+
+	// Width the most common page size's
+	Width *int `json:"width,omitempty"`
+}
+
 // ChapterPage defines model for ChapterPage.
 type ChapterPage struct {
 	Height *int    `json:"height,omitempty"`
@@ -859,6 +895,9 @@ type ChapterVersion struct {
 	File   *string `json:"file,omitempty"`
 	Format string  `json:"format"`
 	Id     int64   `json:"id"`
+
+	// Info what a chapter file is made of, read from its pages' headers
+	Info *ChapterFileInfo `json:"info,omitempty"`
 
 	// Kind original, repack or provider (another provider's copy)
 	Kind     string  `json:"kind"`
@@ -2412,7 +2451,10 @@ type RunChapter struct {
 
 // ScanRequest defines model for ScanRequest.
 type ScanRequest struct {
-	Check    *bool `json:"check,omitempty"`
+	Check *bool `json:"check,omitempty"`
+
+	// Info also read the chapter info of the chapters without one (jobs.scan.chapter_info does it always)
+	Info     *bool `json:"info,omitempty"`
 	Statuses *bool `json:"statuses,omitempty"`
 }
 
@@ -3126,6 +3168,12 @@ type ListLibraryMangasParams struct {
 
 // ListLibraryMangasParamsSort defines parameters for ListLibraryMangas.
 type ListLibraryMangasParamsSort string
+
+// GetChapterInfoParams defines parameters for GetChapterInfo.
+type GetChapterInfoParams struct {
+	// Path the chapter's file, as the manga's chapters list it (download.path)
+	Path ChapterPathParam `form:"path" json:"path"`
+}
 
 // UseLibraryCoverParams defines parameters for UseLibraryCover.
 type UseLibraryCoverParams struct {

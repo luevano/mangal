@@ -26,6 +26,9 @@ type Versions interface {
 	// SetKeepOriginal sets the manga's own "keep the unprocessed original": "" for
 	// download.keep_original, storage.KeepOriginalOn or storage.KeepOriginalOff.
 	SetKeepOriginal(ctx context.Context, manga int64, keep string) (VersionList, error)
+	// Info is what the manga's chapter (its path, file name or number) is: its download, what its
+	// file is made of (read when it wasn't, or the file changed since) and its versions.
+	Info(ctx context.Context, manga int64, path string) (ChapterDetails, error)
 }
 
 // VersionList is the versions of a library manga's chapters.

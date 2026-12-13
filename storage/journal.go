@@ -70,8 +70,11 @@ var unfingerprinted = map[string][]string{
 	"library_mangas": {"status", "status_updated", "start_date", "end_date", "hold", "new_provider", "cover_precedence", "keep_original"},
 	"link_picks":     nil,
 	// read again from the folders' .covers/ (core's cover collection)
-	"covers":    nil,
-	"revisions": nil,
+	"covers": nil,
+	// read again from the files anytime (MANGA-102)
+	"chapter_info":     nil,
+	"chapter_versions": {"info"},
+	"revisions":        nil,
 }
 
 // StepKind is what a journal step did.

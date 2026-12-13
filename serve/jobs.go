@@ -268,7 +268,7 @@ func (a *API) ScanLibrary(ctx context.Context, request apiv1.ScanLibraryRequestO
 		return nil, err
 	}
 	b := deref(request.Body)
-	opts := core.ScanOptions{Check: deref(b.Check), Statuses: deref(b.Statuses)}
+	opts := core.ScanOptions{Check: deref(b.Check), Statuses: deref(b.Statuses), Info: deref(b.Info)}
 	job := m.Add(jobs.Spec{Kind: jobs.KindScan, Title: "library scan", Origin: "api", User: core.RequestUser(ctx), Run: func(ctx context.Context, p *jobs.Progress) error {
 		root, err := c.Library.Root(ctx)
 		if err != nil {

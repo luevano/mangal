@@ -818,6 +818,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/chapter-info": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a library chapter is
+         * @description Its download (provider, date, ...), what its file is made of (format, size, pages, image formats, page sizes; read from the pages' headers when it wasn't, or the file changed since, and kept) and its versions.
+         */
+        get: operations["getChapterInfo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/versions": {
         parameters: {
             query?: never;
@@ -3691,6 +3711,43 @@ export interface components {
             /** Format: date-time */
             created: string;
             active?: boolean;
+            info?: components["schemas"]["ChapterFileInfo"];
+        };
+        /** @description what a chapter file is made of, read from its pages' headers */
+        ChapterFileInfo: {
+            /** Format: int64 */
+            size: number;
+            /**
+             * Format: int64
+             * @description the file's modification time (unix) when it was read
+             */
+            mtime: number;
+            pages: number;
+            /** @description pages by image format (jpeg, png, webp, ...) */
+            image_formats?: {
+                [key: string]: number;
+            };
+            min_width?: number;
+            max_width?: number;
+            min_height?: number;
+            max_height?: number;
+            /** @description the most common page size's */
+            width?: number;
+            height?: number;
+            /** @description pages wider than tall */
+            spreads?: number;
+            /**
+             * Format: int64
+             * @description the pages' size, uncompressed
+             */
+            image_bytes?: number;
+            /** Format: date-time */
+            read: string;
+        };
+        ChapterDetails: {
+            download: components["schemas"]["Download"];
+            info: components["schemas"]["ChapterFileInfo"];
+            versions?: components["schemas"]["ChapterVersion"][];
         };
         VersionList: {
             /** Format: int64 */
@@ -3889,6 +3946,8 @@ export interface components {
         ScanRequest: {
             check?: boolean;
             statuses?: boolean;
+            /** @description also read the chapter info of the chapters without one (jobs.scan.chapter_info does it always) */
+            info?: boolean;
         };
         HealthReport: {
             findings: components["schemas"]["HealthFinding"][];
@@ -6121,6 +6180,32 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getChapterInfo: {
+        parameters: {
+            query: {
+                /** @description the chapter's file, as the manga's chapters list it (download.path) */
+                path: components["parameters"]["ChapterPathParam"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the chapter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterDetails"];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };
