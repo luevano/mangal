@@ -3,6 +3,7 @@ package serve
 import (
 	"bytes"
 	"context"
+	"github.com/luevano/mangal/v5/log"
 	"io"
 	"net/http"
 
@@ -147,4 +148,50 @@ func (a *API) GetChapterInfo(ctx context.Context, request apiv1.GetChapterInfoRe
 		return nil, err
 	}
 	return apiv1.GetChapterInfo200JSONResponse(apiconv.ChapterDetails(d)), nil
+}
+
+// RepackChapters implements apiv1.StrictServerInterface: applied, a job does it.
+func (a *API) RepackChapters(ctx context.Context, request apiv1.RepackChaptersRequestObject) (apiv1.RepackChaptersResponseObject, error) {
+	b := deref(request.Body)
+	req := core.RepackReq{Manga: request.Id, Split: deref(b.Split), Direction: deref(b.Direction), WebP: deref(b.Webp), Quality: deref(b.Quality), Inactive: deref(b.Inactive)}
+	for _, ch := range b.Chapters {
+		req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch.Path, Remove: deref(ch.Remove)})
+	}
+	if !deref(request.Params.Apply) {
+		resp, err := changeResponse(a.change(ctx, req, false, applyFields{}))
+		if err != nil {
+			return nil, err
+		}
+		return apiv1.RepackChapters200JSONResponse{ChangeJSONResponse: resp}, nil
+	}
+	expect := deref(b.Expect)
+	if expect == "" {
+		return nil, badRequest("expect: apply needs the hash of the plan confirmed (POST without apply plans it)")
+	}
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// refused now rather than in the job
+	plan, err := c.Changes.Plan(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if plan.Hash != expect {
+		return nil, &core.PlanChangedError{Plan: plan}
+	}
+	if len(plan.Blocked) != 0 {
+		return nil, &core.RefusedError{Reasons: plan.Blocked}
+	}
+	m, err := a.jobs()
+	if err != nil {
+		return nil, err
+	}
+	spec := c.RepackJob(req, expect, jobOrigin(ctx))
+	spec.User = core.RequestUser(ctx)
+	job := m.Add(spec)
+	log.Info("repack %d (asked through the API): %s", job.ID, job.Title)
+	j := apiconv.Job(core.JobOf(job))
+	return apiv1.RepackChapters200JSONResponse{ChangeJSONResponse: apiv1.ChangeJSONResponse{Applied: true, Job: &j,
+		Result: &core.OpResult{Kind: core.KindRepack, Summary: "queued: " + job.Title}}}, nil
 }

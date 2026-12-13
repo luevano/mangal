@@ -808,6 +808,7 @@ type Binding = core.Binding
 // ChangeResponse defines model for ChangeResponse.
 type ChangeResponse struct {
 	Applied bool      `json:"applied"`
+	Job     *Job      `json:"job,omitempty"`
 	Plan    *Plan     `json:"plan,omitempty"`
 	Result  *OpResult `json:"result,omitempty"`
 
@@ -2400,6 +2401,44 @@ type RenameRequest struct {
 	Refresh *bool     `json:"refresh,omitempty"`
 }
 
+// RepackChapter defines model for RepackChapter.
+type RepackChapter struct {
+	// Path the chapter (its path, file name or number)
+	Path string `json:"path"`
+
+	// Remove the pages (from 1) to leave out
+	Remove *[]int `json:"remove,omitempty"`
+}
+
+// RepackRequest defines model for RepackRequest.
+type RepackRequest struct {
+	Chapters []RepackChapter `json:"chapters"`
+
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Direction rtl, ltr, or empty for the chapter's (ComicInfo.xml Manga; right to left when it doesn't say)
+	Direction *string `json:"direction,omitempty"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force *bool `json:"force,omitempty"`
+
+	// Inactive keep the new versions in .versions/, the chapters keep the ones they have
+	Inactive *bool `json:"inactive,omitempty"`
+
+	// Quality the WebP quality (download.image_quality's default without it)
+	Quality *int `json:"quality,omitempty"`
+
+	// Split split the spreads (pages wider than tall) in two
+	Split *bool `json:"split,omitempty"`
+
+	// Webp encode the pages as WebP (a page keeps its bytes when it's WebP already or the WebP isn't smaller)
+	Webp *bool `json:"webp,omitempty"`
+}
+
 // RetitleRequest defines model for RetitleRequest.
 type RetitleRequest struct {
 	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
@@ -3224,6 +3263,12 @@ type GetChapterPageParams struct {
 	Path ChapterPathParam `form:"path" json:"path"`
 }
 
+// RepackChaptersParams defines parameters for RepackChapters.
+type RepackChaptersParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // RetitleLibraryMangaParams defines parameters for RetitleLibraryManga.
 type RetitleLibraryMangaParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -3619,6 +3664,9 @@ type HoldLibraryMangaJSONRequestBody = HoldRequest
 
 // SetLibraryChapterOriginJSONRequestBody defines body for SetLibraryChapterOrigin for application/json ContentType.
 type SetLibraryChapterOriginJSONRequestBody = OriginRequest
+
+// RepackChaptersJSONRequestBody defines body for RepackChapters for application/json ContentType.
+type RepackChaptersJSONRequestBody = RepackRequest
 
 // RetitleLibraryMangaJSONRequestBody defines body for RetitleLibraryManga for application/json ContentType.
 type RetitleLibraryMangaJSONRequestBody = RetitleRequest

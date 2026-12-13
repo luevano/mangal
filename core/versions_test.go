@@ -170,3 +170,60 @@ func TestKeepFetched(t *testing.T) {
 		t.Errorf("staging left: %v", err)
 	}
 }
+
+// a repack is a new version: kept aside (inactive), or made active with the one it
+// replaces trashed (originals not kept), undo putting it back
+func TestRepackChapters(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dl := downloadsOf(t, c, m.ID)[0]
+	portrait := encodePNG(t, image.NewGray(image.Rect(0, 0, 60, 90)))
+	writeTestCBZ(t, dl.Path, portrait, encodePNG(t, image.NewGray(image.Rect(0, 0, 200, 80))), portrait)
+	original, _ := os.ReadFile(dl.Path)
+
+	req := RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1", Remove: []int{3}}}, Split: true, Inactive: true}
+	p, err := c.Changes.Plan(ctx, req)
+	if err != nil || len(p.Blocked) != 0 || len(p.Lines) != 2 {
+		t.Fatalf("plan %q %q %v", p.Lines, p.Blocked, err)
+	}
+	if want := "chapter 1: removed 1 page, split 1 spread (right to left) (the chapter doesn't say its direction), 3 pages → 3, a new CBZ version"; p.Lines[0] != want {
+		t.Errorf("line %q", p.Lines[0])
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(dl.Path); !bytes.Equal(data, original) {
+		t.Error("inactive repack changed the chapter")
+	}
+	list, _ := c.Versions.List(ctx, m.ID)
+	if len(list.Versions) != 2 || list.Versions[1].Kind != storage.VersionRepack || list.Versions[1].Active || list.Versions[1].Pages != 3 || !list.Versions[0].Active {
+		t.Fatalf("versions %+v", list.Versions)
+	}
+
+	// made active, the original isn't kept: the trash has it
+	req.Inactive, req.Chapters[0].Remove = false, nil
+	if _, err := c.Changes.Apply(ctx, req, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = c.Versions.List(ctx, m.ID)
+	if len(list.Versions) != 2 || !list.Versions[0].Active || list.Versions[0].Pages != 4 || list.Versions[1].Pages != 3 || list.Versions[1].Active {
+		t.Fatalf("versions %+v", list.Versions)
+	}
+	if got := downloadsOf(t, c, m.ID)[0]; got.Path != dl.Path || got.Pages != 4 {
+		t.Errorf("download %+v", got)
+	}
+	up, err := c.Changes.Plan(ctx, UndoReq{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, up, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(dl.Path); !bytes.Equal(data, original) {
+		t.Error("undo didn't bring the original back")
+	}
+	if list, _ = c.Versions.List(ctx, m.ID); len(list.Versions) != 2 || !list.Versions[0].Active || list.Versions[0].Kind != storage.VersionOriginal {
+		t.Errorf("undone versions %+v", list.Versions)
+	}
+}

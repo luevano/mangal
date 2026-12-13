@@ -97,6 +97,13 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 	case core.UseVersionReq:
 		resp, err = sent(api.UseChapterVersionWithResponse(ctx, ch.Manga, &apiv1.UseChapterVersionParams{Apply: p},
 			apiv1.UseVersionRequest{Version: ch.Version, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+	case core.RepackReq:
+		body := apiv1.RepackRequest{Split: opt(ch.Split), Direction: opt(ch.Direction), Webp: opt(ch.WebP), Quality: opt(ch.Quality), Inactive: opt(ch.Inactive),
+			Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}
+		for _, c := range ch.Chapters {
+			body.Chapters = append(body.Chapters, apiv1.RepackChapter{Path: c.Path, Remove: optList(c.Remove)})
+		}
+		resp, err = sent(api.RepackChaptersWithResponse(ctx, ch.Manga, &apiv1.RepackChaptersParams{Apply: p}, body))
 	case core.UseCoverReq:
 		resp, err = sent(api.UseLibraryCoverWithResponse(ctx, ch.Manga, &apiv1.UseLibraryCoverParams{Apply: p},
 			apiv1.UseCoverRequest{Cover: ch.Cover, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))

@@ -221,18 +221,8 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 // has none; the move through files (its journal).
 func (c *Core) keepAsVersion(ctx context.Context, files library.Files, m storage.Manga, dl storage.Download, path string, v storage.Version) (storage.Version, error) {
 	lib := c.env.Storage.Library()
-	list, err := lib.DownloadVersions(dl.Path)
-	if err != nil {
+	if err := c.ensureActiveVersion(dl); err != nil {
 		return v, err
-	}
-	if !slices.ContainsFunc(list, func(v storage.Version) bool { return v.Active }) {
-		active := activeVersion(dl, list)
-		if info, ok, _ := lib.ChapterInfo(dl.Path); ok {
-			active.Size, active.Pages = info.Size, info.Pages
-		}
-		if _, err := lib.AddVersion(active); err != nil {
-			return v, err
-		}
 	}
 	name := library.VersionName(dl.Chapter, path)
 	if err := files.KeepVersion(ctx, path, m.Path(), name); err != nil {

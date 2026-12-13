@@ -1,0 +1,238 @@
+package core
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/luevano/libmangal/progress"
+	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/storage"
+	stringutil "github.com/luevano/mangal/v5/util/string"
+)
+
+// KindRepack repacks chapters into new versions (MANGA-102).
+const KindRepack Kind = "repack"
+
+// Repack directions: the manga's (its ComicInfo.xml's, right to left when it doesn't
+// say), or one.
+const (
+	DirectionAuto = ""
+	DirectionRTL  = "rtl"
+	DirectionLTR  = "ltr"
+)
+
+// RepackChapter is a chapter to repack (its path, file name or number) and the pages
+// (from 1) to leave out.
+type RepackChapter struct {
+	Path   string `json:"path"`
+	Remove []int  `json:"remove,omitempty"`
+}
+
+// RepackReq repacks a library manga's chapters, without upscaling: pages removed,
+// spreads split (in the reading direction), pages encoded as WebP. Each result is a new
+// version (a CBZ): made the active one unless Inactive, the one it replaces kept in
+// .versions/ or, when the manga doesn't keep originals (its setting, else
+// download.keep_original), sent to the trash. Undoable.
+type RepackReq struct {
+	Manga     int64           `json:"manga"`
+	Chapters  []RepackChapter `json:"chapters"`
+	Split     bool            `json:"split,omitempty"`
+	Direction string          `json:"direction,omitempty"`
+	WebP      bool            `json:"webp,omitempty"`
+	Quality   int             `json:"quality,omitempty"`
+	Inactive  bool            `json:"inactive,omitempty"`
+}
+
+func (RepackReq) Kind() Kind { return KindRepack }
+
+type repackItem struct {
+	dl   storage.Download
+	opts library.RepackOptions
+}
+
+func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
+	if r.Direction != DirectionAuto && r.Direction != DirectionRTL && r.Direction != DirectionLTR {
+		return nil, invalid("direction %q: rtl, ltr, or empty for the manga's", r.Direction)
+	}
+	if len(r.Chapters) == 0 {
+		return nil, invalid("give the chapters to repack")
+	}
+	m, err := c.manga(r.Manga)
+	if err != nil {
+		return nil, err
+	}
+	downloads, err := c.env.Storage.Library().Downloads(m.ID)
+	if err != nil {
+		return nil, err
+	}
+	keep, err := c.keepOriginal(m.ID)
+	if err != nil {
+		return nil, err
+	}
+	var items []repackItem
+	var lines, blocked []string
+	seen := map[string]bool{}
+	for i, rc := range r.Chapters {
+		dl, err := findDownload(downloads, rc.Path, m.Path(), c.env.Root())
+		if err != nil {
+			return nil, err
+		}
+		if seen[dl.Path] {
+			continue
+		}
+		seen[dl.Path] = true
+		report(ctx, library.Progress{Message: "reading the pages", Done: i, Total: len(r.Chapters)})
+		number := stringutil.FormatFloat32(dl.Chapter)
+		o := library.RepackOptions{Remove: rc.Remove, Split: r.Split, WebP: r.WebP, Quality: r.Quality, RightToLeft: r.Direction != DirectionLTR}
+		var dir string
+		if r.Split && r.Direction == DirectionAuto {
+			rtl, known := library.RightToLeft(c.env.FS, dl.Path, dl.Format)
+			o.RightToLeft = rtl || !known
+			if !known {
+				dir = " (the chapter doesn't say its direction)"
+			}
+		}
+		p, err := library.PlanRepack(c.env.FS, dl.Path, o)
+		if err != nil {
+			blocked = append(blocked, fmt.Sprintf("chapter %s: %s", number, err))
+			continue
+		}
+		if len(p.Bad) != 0 {
+			blocked = append(blocked, fmt.Sprintf("chapter %s has %d pages, no page %v", number, p.Pages, p.Bad))
+			continue
+		}
+		steps := o.Steps(p.Spreads)
+		if len(steps) == 0 {
+			lines = append(lines, fmt.Sprintf("chapter %s: nothing to do", number))
+			continue
+		}
+		pages := p.Pages - p.Removed + p.Spreads
+		lines = append(lines, fmt.Sprintf("chapter %s: %s%s, %d pages → %d, a new CBZ version", number, strings.Join(steps, ", "), dir, p.Pages, pages))
+		switch {
+		case r.Inactive:
+			lines = append(lines, fmt.Sprintf("  kept in %s/, the chapter keeps the one it has", library.VersionsDir))
+		case keep:
+			lines = append(lines, fmt.Sprintf("  becomes %s, the one it has goes to %s/", c.rel(library.VersionTarget(dl.Path, ".cbz")), library.VersionsDir))
+		default:
+			lines = append(lines, fmt.Sprintf("  becomes %s, the one it has goes to the trash (originals aren't kept: undo or the trash bring it back)", c.rel(library.VersionTarget(dl.Path, ".cbz"))))
+		}
+		items = append(items, repackItem{dl: dl, opts: o})
+	}
+	summary := fmt.Sprintf("repack %s of %d %q", stringutil.Quantify(len(items), "chapter", "chapters"), m.ID, m.Title)
+	return &prepared{
+		plan:   Plan{Summary: summary, Lines: lines, Blocked: blocked, Nothing: len(items) == 0 && len(blocked) == 0},
+		tables: libraryTables,
+		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
+			return c.journaled(ctx, string(KindRepack), summary, res, func(j library.Journal) error {
+				files := c.files()
+				files.Journal = j
+				batch := library.NewTrashBatch()
+				for i, it := range items {
+					number := stringutil.FormatFloat32(it.dl.Chapter)
+					onPage := func(done, total int) {
+						report(ctx, progress.Status{Message: fmt.Sprintf("chapter %s (%d/%d)", number, i+1, len(items)), Done: done, Total: total})
+					}
+					v, err := c.repackChapter(ctx, files, batch, m, it, !r.Inactive, keep, onPage)
+					if err != nil {
+						return fmt.Errorf("chapter %s: %w", number, err)
+					}
+					opts.line(res, fmt.Sprintf("chapter %s: %s", number, VersionLabel(v)), false)
+				}
+				return nil
+			})
+		},
+	}, nil
+}
+
+// repackChapter repacks the download into a new version, made active when active (the
+// one it replaces kept, or trashed when not keep).
+func (c *Core) repackChapter(ctx context.Context, files library.Files, batch string, m storage.Manga, it repackItem, active, keep bool, onPage func(done, total int)) (storage.Version, error) {
+	lib := c.env.Storage.Library()
+	dl := it.dl
+	if err := c.ensureActiveVersion(dl); err != nil {
+		return storage.Version{}, err
+	}
+	name := library.VersionName(dl.Chapter, "x.cbz")
+	res, err := files.RepackVersion(ctx, batch, dl.Path, m.Path(), name, it.opts, onPage)
+	if err != nil {
+		return storage.Version{}, err
+	}
+	v := storage.Version{Download: dl.Path, File: name, Kind: storage.VersionRepack, Steps: res.Steps, Format: "CBZ", Pages: res.Pages, Created: time.Now()}
+	kept := filepath.Join(m.Path(), library.VersionsDir, name)
+	if info, err := library.ReadChapterInfo(c.env.FS, kept); err == nil {
+		v.Size, v.Info = info.Size, &info
+	}
+	if v, err = lib.AddVersion(v); err != nil || !active {
+		return v, err
+	}
+	list, err := lib.DownloadVersions(dl.Path)
+	if err != nil {
+		return v, err
+	}
+	parked, err := c.switchVersion(ctx, files, m, dl, activeVersion(dl, list), v)
+	if err != nil || keep {
+		return v, err
+	}
+	// the one it replaced goes to the trash
+	list, err = lib.DownloadVersions(library.VersionTarget(dl.Path, name))
+	if err != nil {
+		return v, err
+	}
+	if i := slices.IndexFunc(list, func(x storage.Version) bool { return x.File == parked }); i >= 0 {
+		if err := files.TrashVersion(ctx, batch, m.Path(), list[i]); err != nil {
+			return v, err
+		}
+		return v, lib.RemoveVersion(list[i].ID)
+	}
+	return v, nil
+}
+
+// ensureActiveVersion records the download's active version (as its original) when it
+// has none, for a new version to be compared with and switched back to.
+func (c *Core) ensureActiveVersion(dl storage.Download) error {
+	lib := c.env.Storage.Library()
+	list, err := lib.DownloadVersions(dl.Path)
+	if err != nil || slices.ContainsFunc(list, func(v storage.Version) bool { return v.Active }) {
+		return err
+	}
+	active := activeVersion(dl, list)
+	if info, ok, _ := lib.ChapterInfo(dl.Path); ok {
+		active.Size, active.Pages = info.Size, info.Pages
+	}
+	_, err = lib.AddVersion(active)
+	return err
+}
+
+// RepackJob is the job that applies the repack (its plan's hash expect, "" for any),
+// its pages reported as it goes.
+func (c *Core) RepackJob(req RepackReq, expect, origin string) jobs.Spec {
+	title := fmt.Sprintf("repack %s", stringutil.Quantify(len(req.Chapters), "chapter", "chapters"))
+	if m, err := c.manga(req.Manga); err == nil {
+		title = m.Title + ": " + title
+	}
+	return jobs.Spec{Kind: jobs.KindRepack, Title: title, Origin: origin, Run: func(ctx context.Context, p *jobs.Progress) error {
+		p.Running("repacking")
+		ctx = progress.WithReporter(ctx, func(s progress.Status) {
+			p.Message(s.String())
+			if s.Total > 0 {
+				p.Part(float64(s.Done) / float64(s.Total))
+			}
+		})
+		res, err := c.Changes.Apply(ctx, req, ApplyOpts{Expect: expect})
+		lines := make([]string, len(res.Lines))
+		for i, l := range res.Lines {
+			lines[i] = l.Text
+		}
+		p.Lines(lines)
+		if err != nil {
+			return err
+		}
+		p.Message(res.Summary)
+		return nil
+	}}
+}

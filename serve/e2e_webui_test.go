@@ -26,6 +26,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web"
@@ -386,6 +387,38 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("origin set %+v", dls)
 	}
 
+	// versions: chapter 1 of Berserk repacked, its page 2 picked off in the page grid, made
+	// active (the default): the chapter has 2 pages, the original isn't kept (the trash has
+	// it); the info dialog says so, the versions tree lists the repack
+	var berserk storage.Manga
+	if list, err := c.Library.Mangas(context.Background(), core.MangasOptions{}); err == nil {
+		for _, m := range list.Mangas {
+			if filepath.Base(m.Path()) == "Berserk" {
+				berserk = m
+			}
+		}
+	}
+	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, berserk.ID))
+	step().MustElement("[data-test=repack-chapter]").MustClick()
+	step().MustElement("[data-test=repack-dialog]")
+	if n := len(step().MustElements("[data-test=repack-page]")); n != 3 {
+		t.Errorf("%d pages in the grid", n)
+	}
+	step().MustElements("[data-test=repack-page]")[1].MustClick()
+	step().MustElementR("[data-test=repack-outcome]", "go to the trash")
+	step().MustElement("[data-test=repack-dialog] [data-test=form-submit]").MustClick()
+	step().MustElementR("[data-test=plan-lines]", "removed 1 page, 3 pages → 2")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustElement("[data-test=active-version]")
+	step().MustElement("[data-test=chapter-info-button]").MustClick()
+	step().MustElementR("[data-test=info-pages]", "^2 ")
+	step().MustElement("[data-test=chapter-info] .btn-close").MustClick()
+	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 1 || dls[0].Pages != 2 {
+		t.Errorf("downloads after the repack %+v", dls)
+	}
+
 	// the users page (david is an admin): add a user (a reader), make a token
 	step().MustElement("[data-test=nav-users]").MustClick()
 	step().MustElement("[data-test=users-table]")
@@ -462,6 +495,9 @@ func newE2EServer(t *testing.T) *testServer {
 			t.Fatal(err)
 		}
 	}
+	// the repack's job
+	s.api.Jobs = jobs.New(context.Background())
+	t.Cleanup(func() { s.api.Jobs.Shutdown(0) })
 	backups := t.TempDir()
 	cacheDB, err := storage.OpenCache(filepath.Join(t.TempDir(), storage.FilenameCache))
 	if err != nil {

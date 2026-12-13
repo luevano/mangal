@@ -255,6 +255,15 @@
       ]
     },
     {
+      "name": "repack chapters",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "repackChapters"
+      ]
+    },
+    {
       "name": "chapter info",
       "web": [
         "library-manga"

@@ -808,6 +808,24 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/pages/{page} (the `GetChapterPage` operationId).
 	GetChapterPage(ctx context.Context, id IDParam, page PageParam, params *GetChapterPageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RepackChaptersWithBody Repack chapters into new versions (a job), without upscaling
+	//
+	// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/repack (the `RepackChapters` operationId).
+	RepackChaptersWithBody(ctx context.Context, id IDParam, params *RepackChaptersParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RepackChapters Repack chapters into new versions (a job), without upscaling
+	//
+	// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/repack (the `RepackChapters` operationId).
+	RepackChapters(ctx context.Context, id IDParam, params *RepackChaptersParams, body RepackChaptersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RetitleLibraryMangaWithBody Give a library manga's chapters the titles another provider's manga has
 	//
 	// The titles of the provider's manga (the library manga's current source's by default) for the same chapter numbers, every chapter listed (unavailable and retired ones too); the files get the names the chapter name template gives and, zips with a ComicInfo.xml, its Title (the originals go to the trash).
@@ -3443,6 +3461,44 @@ func (c *Client) ListChapterPages(ctx context.Context, id IDParam, params *ListC
 // Corresponds with GET /v1/library/mangas/{id}/pages/{page} (the `GetChapterPage` operationId).
 func (c *Client) GetChapterPage(ctx context.Context, id IDParam, page PageParam, params *GetChapterPageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetChapterPageRequest(c.Server, id, page, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RepackChaptersWithBody Repack chapters into new versions (a job), without upscaling
+//
+// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/repack (the `RepackChapters` operationId).
+func (c *Client) RepackChaptersWithBody(ctx context.Context, id IDParam, params *RepackChaptersParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRepackChaptersRequestWithBody(c.Server, id, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RepackChapters Repack chapters into new versions (a job), without upscaling
+//
+// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/repack (the `RepackChapters` operationId).
+func (c *Client) RepackChapters(ctx context.Context, id IDParam, params *RepackChaptersParams, body RepackChaptersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRepackChaptersRequest(c.Server, id, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9275,6 +9331,80 @@ func NewGetChapterPageRequest(server string, id IDParam, page PageParam, params 
 	return req, nil
 }
 
+// NewRepackChaptersRequest calls the generic RepackChapters builder with application/json body
+func NewRepackChaptersRequest(server string, id IDParam, params *RepackChaptersParams, body RepackChaptersJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRepackChaptersRequestWithBody(server, id, params, "application/json", bodyReader)
+}
+
+// NewRepackChaptersRequestWithBody constructs an http.Request for the RepackChapters method, with any body, and a specified content type
+func NewRepackChaptersRequestWithBody(server string, id IDParam, params *RepackChaptersParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/repack", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRetitleLibraryMangaRequest calls the generic RetitleLibraryManga builder with application/json body
 func NewRetitleLibraryMangaRequest(server string, id IDParam, params *RetitleLibraryMangaParams, body RetitleLibraryMangaJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -14749,6 +14879,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/pages/{page} (the `GetChapterPage` operationId).
 	GetChapterPageWithResponse(ctx context.Context, id IDParam, page PageParam, params *GetChapterPageParams, reqEditors ...RequestEditorFn) (*GetChapterPageResponse, error)
 
+	// RepackChaptersWithBodyWithResponse Repack chapters into new versions (a job), without upscaling
+	//
+	// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/repack (the `RepackChapters` operationId).
+	RepackChaptersWithBodyWithResponse(ctx context.Context, id IDParam, params *RepackChaptersParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RepackChaptersResponse, error)
+
+	// RepackChaptersWithResponse Repack chapters into new versions (a job), without upscaling
+	//
+	// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/repack (the `RepackChapters` operationId).
+	RepackChaptersWithResponse(ctx context.Context, id IDParam, params *RepackChaptersParams, body RepackChaptersJSONRequestBody, reqEditors ...RequestEditorFn) (*RepackChaptersResponse, error)
+
 	// RetitleLibraryMangaWithBodyWithResponse Give a library manga's chapters the titles another provider's manga has
 	//
 	// The titles of the provider's manga (the library manga's current source's by default) for the same chapter numbers, every chapter listed (unavailable and retired ones too); the files get the names the chapter name template gives and, zips with a ComicInfo.xml, its Title (the originals go to the trash).
@@ -19171,6 +19319,54 @@ func (r GetChapterPageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetChapterPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RepackChaptersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RepackChaptersResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RepackChaptersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RepackChaptersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RepackChaptersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RepackChaptersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RepackChaptersResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24924,6 +25120,36 @@ func (c *ClientWithResponses) GetChapterPageWithResponse(ctx context.Context, id
 	return ParseGetChapterPageResponse(rsp)
 }
 
+// RepackChaptersWithBodyWithResponse Repack chapters into new versions (a job), without upscaling
+//
+// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/repack (the `RepackChapters` operationId).
+func (c *ClientWithResponses) RepackChaptersWithBodyWithResponse(ctx context.Context, id IDParam, params *RepackChaptersParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RepackChaptersResponse, error) {
+	rsp, err := c.RepackChaptersWithBody(ctx, id, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRepackChaptersResponse(rsp)
+}
+
+// RepackChaptersWithResponse Repack chapters into new versions (a job), without upscaling
+//
+// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/repack (the `RepackChapters` operationId).
+func (c *ClientWithResponses) RepackChaptersWithResponse(ctx context.Context, id IDParam, params *RepackChaptersParams, body RepackChaptersJSONRequestBody, reqEditors ...RequestEditorFn) (*RepackChaptersResponse, error) {
+	rsp, err := c.RepackChapters(ctx, id, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRepackChaptersResponse(rsp)
+}
+
 // RetitleLibraryMangaWithBodyWithResponse Give a library manga's chapters the titles another provider's manga has
 //
 // The titles of the provider's manga (the library manga's current source's by default) for the same chapter numbers, every chapter listed (unavailable and retired ones too); the files get the names the chapter name template gives and, zips with a ComicInfo.xml, its Title (the originals go to the trash).
@@ -29115,6 +29341,39 @@ func ParseGetChapterPageResponse(rsp *http.Response) (*GetChapterPageResponse, e
 			headers.CacheControl = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRepackChaptersResponse parses an HTTP response from a RepackChaptersWithResponse call
+func ParseRepackChaptersResponse(rsp *http.Response) (*RepackChaptersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RepackChaptersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
 	}
 
 	return response, nil
