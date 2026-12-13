@@ -561,3 +561,18 @@ func TestScanAdoptsFolderTags(t *testing.T) {
 		t.Errorf("ids %+v, want the Kitsu tag adopted, the AniList id kept", m.MetadataIDs)
 	}
 }
+
+func TestScanKeepsAdded(t *testing.T) {
+	library := newLibrary(t)
+	root := t.TempDir()
+	if _, err := library.AddPlanned(root, "Dark Gathering", storage.Source{Provider: "mango-mangadex", MangaID: "dg", Title: "Dark Gathering"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Scanner{FS: afero.NewOsFs(), Library: library}.Scan(root, false)
+	if err != nil || len(res.Missing) != 0 {
+		t.Fatalf("got %+v, %v", res, err)
+	}
+	if mangas, _ := library.Mangas(); len(mangas) != 1 || mangas[0].State != storage.StateAdded {
+		t.Errorf("got %+v", mangas)
+	}
+}

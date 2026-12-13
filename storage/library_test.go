@@ -741,3 +741,46 @@ func TestFillOrigins(t *testing.T) {
 		t.Errorf("added source: %+v", d)
 	}
 }
+
+func TestAddPlanned(t *testing.T) {
+	data := openData(t)
+	library := Library{DB: data}
+	if err := (Bindings{DB: data}).Set(Binding{Provider: "mango-mangadex", MangaID: "dg", Source: metadata.IDCodeAnilist, ID: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	src := Source{Provider: "mango-mangadex", MangaID: "dg", Title: "Dark Gathering"}
+	id, err := library.AddPlanned("/lib", "Dark Gathering [1]", src, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.AddPlanned("/lib", "Other", src, nil); err == nil {
+		t.Error("the source added twice")
+	}
+	m, _, _ := library.MangaByID(id)
+	if m.State != StateAdded || len(m.Sources) != 1 || len(m.MetadataIDs) != 1 || m.MetadataIDs[0].Raw != "1" {
+		t.Fatalf("added %+v", m)
+	}
+	// a binding changed: the plan and the ids follow
+	if err := (Bindings{DB: data}).Set(Binding{Provider: "mango-mangadex", MangaID: "dg", Source: metadata.IDCodeAnilist, ID: "2"}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := library.SetPlanned(id, "/lib", "Dark Gathering [2]"); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	m, _, _ = library.MangaByID(id)
+	if m.Dir != "Dark Gathering [2]" || len(m.MetadataIDs) != 1 || m.MetadataIDs[0].Raw != "2" {
+		t.Fatalf("replanned %+v", m)
+	}
+	// the download goes elsewhere: the added manga follows it, it's a normal one then
+	dl := Download{Path: "/lib/Dark Gathering/1.cbz", Provider: "mango-mangadex", MangaID: "dg", MangaTitle: "Dark Gathering", Chapter: 1, Format: "CBZ"}
+	if err := library.RecordDownload("/lib", "Dark Gathering", dl); err != nil {
+		t.Fatal(err)
+	}
+	mangas, _ := library.Mangas()
+	if len(mangas) != 1 || mangas[0].ID != id || mangas[0].Dir != "Dark Gathering" || mangas[0].State != "" || mangas[0].Chapters != 1 {
+		t.Fatalf("after the download %+v", mangas)
+	}
+	if ok, err := library.SetPlanned(id, "/lib", "x"); err != nil || ok {
+		t.Errorf("replanned a downloaded manga: %t %v", ok, err)
+	}
+}

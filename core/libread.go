@@ -159,6 +159,9 @@ func (l *localLibrary) Mangas(ctx context.Context, opts MangasOptions) (MangaLis
 	}
 	if opts.Missing {
 		for _, m := range mangas {
+			if m.State == storage.StateAdded {
+				continue
+			}
 			exists, err := afero.DirExists(l.core.env.FS, m.Path())
 			if err != nil {
 				return list, err
