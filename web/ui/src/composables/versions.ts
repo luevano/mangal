@@ -64,3 +64,14 @@ export function pageSizes(i?: ChapterFileInfo): string {
   const range = (lo?: number, hi?: number) => (lo === hi ? `${lo}` : `${lo}–${hi}`)
   return `mostly ${i.width}×${i.height} (width ${range(i.min_width, i.max_width)}, height ${range(i.min_height, i.max_height)})`
 }
+
+// the upscalers (tools.* on the server): their programs' names, realesrgan's models (its
+// default first) and the scales each takes
+export const upscalerNames: Record<string, string> = { waifu2x: 'waifu2x-ncnn-vulkan', realesrgan: 'realesrgan-ncnn-vulkan' }
+export const realesrganModels = ['realesr-animevideov3', 'realesrgan-x4plus-anime', 'realesrgan-x4plus']
+export function upscalerScales(tool: string, model: string): number[] {
+  if (tool === 'waifu2x') return [1, 2, 4, 8, 16, 32]
+  if (tool === 'realesrgan') return model === realesrganModels[0] ? [2, 3, 4] : [4]
+  return []
+}
+

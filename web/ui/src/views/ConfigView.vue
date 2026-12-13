@@ -104,7 +104,7 @@ function canSetMine(e: ConfigEntry): boolean {
   return st.allows('PUT /v1/me/settings/{key}') && st.scopes.includes(e.key.startsWith('read.history.') ? 'progress' : 'read')
 }
 function editable(e: ConfigEntry): boolean {
-  return !e.secret && (e.stored === 'user' ? canSetMine(e) : canSet.value)
+  return !e.secret && !e.machine && (e.stored === 'user' ? canSetMine(e) : canSet.value)
 }
 
 // the time zone settings pick from the browser's zones; the user's own may be "device"
