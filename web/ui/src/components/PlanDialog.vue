@@ -6,6 +6,9 @@ import { usePlan } from '@/stores/plan'
 import ModalShell from '@/components/ModalShell.vue'
 import RewritePlan from '@/components/RewritePlan.vue'
 import type { MetadataRewrite } from '@/composables/rewriteMetadata'
+import PlanRow from '@/components/plan/PlanRow.vue'
+import PlanRows from '@/components/plan/PlanRows.vue'
+import { planViews } from '@/components/plan/views'
 
 const p = usePlan()
 
@@ -20,10 +23,13 @@ const op = computed(() => p.result?.result?.op)
 const keepOptions = computed(() => (p.plan && p.spec?.keep?.options(p.plan)) || [])
 // a rewrite metadata plan: its own view instead of the lines
 const rewrites = computed(() => (p.plan?.kind === 'rewrite-metadata' ? (p.plan.detail as { Rewrites?: MetadataRewrite[] } | undefined)?.Rewrites : undefined))
+// the kind's view of the plan's detail (plan/views.ts); the lines only for a kind without one
+const view = computed(() => (p.plan?.detail != null ? planViews[p.plan.kind] : undefined))
+const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg')))
 </script>
 
 <template>
-  <ModalShell :title="p.spec?.title ?? ''" :open="open" :size="rewrites ? 'xl' : 'lg'" data-test="plan-dialog" @close="p.close()">
+  <ModalShell :title="p.spec?.title ?? ''" :open="open" :size="size" data-test="plan-dialog" @close="p.close()">
           <div v-if="p.step === 'planning'" class="text-secondary">
             <span class="spinner-border spinner-border-sm me-2" />Planning…
           </div>
@@ -52,9 +58,11 @@ const rewrites = computed(() => (p.plan?.kind === 'rewrite-metadata' ? (p.plan.d
             <p v-if="p.plan.summary" class="fw-semibold" data-test="plan-summary">{{ p.plan.summary }}</p>
             <p v-if="p.plan.nothing" class="text-secondary">Nothing to do.</p>
             <RewritePlan v-if="rewrites" :rewrites="rewrites" />
-            <ul v-else-if="p.plan.lines.length" class="plan-lines small font-monospace" data-test="plan-lines">
-              <li v-for="(l, i) in p.plan.lines" :key="i">{{ l }}</li>
-            </ul>
+            <component :is="view.component" v-else-if="view" :detail="p.plan.detail" v-bind="view.props" />
+            <!-- shortcut: kinds without a view yet (docs/ui-decisions.md lists them) show their lines as rows -->
+            <PlanRows v-else-if="p.plan.lines.length" data-test="plan-lines">
+              <PlanRow v-for="(l, i) in p.plan.lines" :key="i" :title="l.trim()" :class="{ 'ps-4': l.startsWith('  ') }" />
+            </PlanRows>
             <div v-if="keepOptions.length && !rewrites" class="small my-2" data-test="plan-keep">
               <div>{{ p.spec!.keep!.label }}</div>
               <div v-for="f in keepOptions" :key="f" class="form-check form-check-inline">
@@ -88,9 +96,11 @@ const rewrites = computed(() => (p.plan?.kind === 'rewrite-metadata' ? (p.plan.d
 
           <div v-if="p.step === 'done'" data-test="plan-done">
             <p class="text-success fw-semibold">{{ p.result?.result?.summary || 'Done.' }}</p>
-            <ul v-if="p.result?.result?.lines?.length" class="plan-lines small font-monospace">
-              <li v-for="(l, i) in p.result.result.lines" :key="i" :class="{ 'text-warning': l.warn }">{{ l.text }}</li>
-            </ul>
+            <PlanRows v-if="p.result?.result?.lines?.length">
+              <PlanRow v-for="(l, i) in p.result.result.lines" :key="i" data-test="plan-done-line">
+                <template #title><i class="bi me-1" :class="l.warn ? 'bi-exclamation-triangle text-warning' : 'bi-check2 text-success'" />{{ l.text }}</template>
+              </PlanRow>
+            </PlanRows>
             <p v-if="p.result?.undo" class="small text-secondary mb-0" data-test="plan-undo">
               Undo: {{ p.result.undo }}
               <RouterLink v-if="op" :to="{ name: 'ops', query: { op } }" @click="p.close()">(operations)</RouterLink>
@@ -131,12 +141,3 @@ const rewrites = computed(() => (p.plan?.kind === 'rewrite-metadata' ? (p.plan.d
     </template>
   </ModalShell>
 </template>
-
-<style scoped>
-.plan-lines {
-  max-height: 50vh;
-  overflow: auto;
-  padding-left: 1.2rem;
-  white-space: pre-wrap;
-}
-</style>
