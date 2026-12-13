@@ -4085,6 +4085,11 @@ export interface components {
             watch_gaps?: boolean;
             /** @description a chapter selector (all, 12-) to download once it's added */
             download?: string;
+            /**
+             * Format: int64
+             * @description a library manga to add it to as another source (its downloads go to that manga's folder), instead of in its own folder
+             */
+            as_source_of?: number;
         };
         AddBinding: {
             source: string;

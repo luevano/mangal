@@ -39,13 +39,17 @@ func AddRequest(r core.AddReq, f apiv1.ApplyFields) apiv1.AddLibraryRequest {
 	if r.Download != "" {
 		out.Download = new(r.Download)
 	}
+	if r.AsSourceOf != 0 {
+		out.AsSourceOf = new(r.AsSourceOf)
+	}
 	return out
 }
 
 // AddRequestOf is the API's add as core's: bindings left out stay nil (the plan picks them).
 func AddRequestOf(b apiv1.AddLibraryRequest) core.AddReq {
 	r := core.AddReq{Provider: b.Provider, MangaID: b.MangaId, Watch: string(deref(b.Watch)), WatchFrom: b.WatchFrom,
-		WatchSchedule: deref(b.WatchSchedule), WatchGaps: b.WatchGaps, Download: deref(b.Download)}
+		WatchSchedule: deref(b.WatchSchedule), WatchGaps: b.WatchGaps, Download: deref(b.Download),
+		AsSourceOf: deref(b.AsSourceOf)}
 	if b.Bindings != nil {
 		r.Bindings = make([]core.Binding, len(*b.Bindings))
 		for i, x := range *b.Bindings {

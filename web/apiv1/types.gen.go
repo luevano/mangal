@@ -702,6 +702,9 @@ type AddBinding struct {
 
 // AddLibraryRequest defines model for AddLibraryRequest.
 type AddLibraryRequest struct {
+	// AsSourceOf a library manga to add it to as another source (its downloads go to that manga's folder), instead of in its own folder
+	AsSourceOf *int64 `json:"as_source_of,omitempty"`
+
 	// Bindings the bindings to set (picked without an origin); left out, the ones it has, or the one a download would give it
 	Bindings *[]AddBinding `json:"bindings,omitempty"`
 
