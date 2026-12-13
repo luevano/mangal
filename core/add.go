@@ -74,6 +74,18 @@ type AddDetail struct {
 	// Other is the library manga that has it from another provider (a shared metadata id)
 	// and can take it as another source (AddReq.AsSourceOf), nil for none.
 	Other *AddOther
+	// Provider is the manga's provider; SourceOf the library manga it's added to as another
+	// source (AddReq.AsSourceOf), nil for a folder of its own.
+	Provider string
+	SourceOf *AddOther
+	// Watch is the request's (AddWatchPaused, AddWatchStarted, "" none), WatchID the watch
+	// it has when Watched.
+	Watch   string
+	WatchID int64
+	// Processing is its own processing of new chapters, nil for the server's default;
+	// Download the chapters downloaded once it's added ("" none).
+	Processing *Processing
+	Download   string
 }
 
 // AddOther is the library manga an add can add the manga to as another source.
@@ -189,7 +201,10 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 		target, path = &t, t.Path()
 	}
-	d := AddDetail{Title: manga.Title, Path: path, Folder: c.rel(path), Bindings: BindingsOf(want)}
+	d := AddDetail{Title: manga.Title, Path: path, Folder: c.rel(path), Bindings: BindingsOf(want), Provider: info.ID, Watch: r.Watch, Processing: r.Processing, Download: r.Download}
+	if target != nil {
+		d.SourceOf = &AddOther{ID: target.ID, Title: target.Title, Provider: sourceProvider(*target), Folder: c.rel(target.Path())}
+	}
 	if d.Exists, err = afero.DirExists(c.env.FS, path); err != nil {
 		return nil, err
 	}
@@ -202,6 +217,9 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	d.Watched = watched && r.Watch != ""
+	if d.Watched {
+		d.WatchID = w.ID
+	}
 
 	summary := fmt.Sprintf("add %s from %s", manga.Title, info.ID)
 	var lines []string

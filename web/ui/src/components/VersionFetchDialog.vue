@@ -29,8 +29,8 @@ async function run(apply: boolean): Promise<ChangeResponse> {
   const from = `${providers.name(r.from ?? form.from)}${r.from_manga_title ? ` "${r.from_manga_title}"` : ''}`
   return {
     applied: apply,
-    plan: { kind: 'version', hash: '', summary: `${r.found.length} chapters from ${from}, as versions`, lines: r.lines, nothing: !r.found.length },
-    result: apply ? { kind: 'version', summary: r.job ? `Queued: ${r.job.title}` : 'Nothing to get.' } : undefined
+    plan: { kind: 'version-fetch', hash: '', summary: `${r.found.length} chapters from ${from}, as versions`, lines: r.lines, warnings: r.warnings, nothing: !r.found.length, detail: r },
+    result: apply ? { kind: 'version-fetch', summary: r.job ? `Queued: ${r.job.title}` : 'Nothing to get.' } : undefined
   }
 }
 
