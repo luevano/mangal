@@ -103,7 +103,8 @@ func readyUpscaler(u Upscale) (*library.Upscaler, error) {
 	}
 	s := upscalerStatus(u.Tool)
 	if s.err != nil {
-		return nil, invalid("%s", s.err)
+		// a request's error: without the program's path (Upscalers has it for an admin)
+		return nil, invalid("%s", s.reason)
 	}
 	up.Path = s.path
 	return &up, nil
@@ -298,8 +299,8 @@ func (c *Core) processDownloads(ctx context.Context, paths []string) {
 			continue
 		}
 		if p.Upscale != nil {
-			if err := upscalerStatus(p.Upscale.Tool).err; err != nil {
-				c.processingFailed(id, byManga[id], err)
+			if s := upscalerStatus(p.Upscale.Tool); s.err != nil {
+				c.processingFailed(id, byManga[id], s.reason)
 				continue
 			}
 		}
@@ -317,7 +318,7 @@ func (c *Core) processDownloads(ctx context.Context, paths []string) {
 		}
 		res, err := c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
 		if errors.Is(err, library.ErrUpscalerMissing) {
-			c.processingFailed(id, byManga[id], upscalerStatus(p.Upscale.Tool).err)
+			c.processingFailed(id, byManga[id], upscalerStatus(p.Upscale.Tool).reason)
 			continue
 		}
 		if err != nil {

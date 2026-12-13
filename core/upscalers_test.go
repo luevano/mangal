@@ -37,7 +37,7 @@ func TestUpscalerOnPath(t *testing.T) {
 	if u := Upscalers(); u[0].Ready || !strings.Contains(u[0].Error, "nope") {
 		t.Errorf("broken path %+v", u)
 	}
-	if _, err := c.Changes.Plan(context.Background(), req); err == nil || !strings.Contains(err.Error(), "nope") {
+	if _, err := c.Changes.Plan(context.Background(), req); err == nil || !strings.Contains(err.Error(), "isn't found (tools.waifu2x.path)") {
 		t.Errorf("broken path, PATH used: %v", err)
 	}
 	setConfig(t, config.Tools.Waifu2x.Path.Key, "")

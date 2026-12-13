@@ -23,6 +23,9 @@ type upscalerState struct {
 	// err is why it can't run; unset when it's not set up and not on PATH
 	err   error
 	unset bool
+	// reason is err without the program's path: for whoever can't see tools.* (requests,
+	// notifications)
+	reason string
 }
 
 // upscalers are the upscalers' states, one place for every frontend of this process.
@@ -54,6 +57,12 @@ func upscalerStatus(tool string) upscalerState {
 	s := upscalerState{configured: configured}
 	s.path, s.err = library.Upscaler{Tool: tool, Path: configured}.Check(toolKeys[tool].path)
 	s.unset = s.err != nil && configured == ""
+	switch {
+	case s.unset:
+		s.reason = s.err.Error()
+	case s.err != nil:
+		s.reason = fmt.Sprintf("upscaling with %s: its program isn't found (%s)", tool, toolKeys[tool].path)
+	}
 	upscalers.m[tool] = s
 	return s
 }
@@ -65,6 +74,7 @@ func (c *Core) upscalerGone(tool string) {
 	if s.err != nil {
 		return
 	}
+	s.reason = fmt.Sprintf("%s isn't there anymore: set %s again once it's back (or restart mangal)", library.UpscalerCommands[tool], toolKeys[tool].path)
 	s.err = fmt.Errorf("%s (%s) isn't there anymore: set %s again once it's back (or restart mangal)", library.UpscalerCommands[tool], s.path, toolKeys[tool].path)
 	s.path = ""
 	upscalers.Lock()
@@ -97,7 +107,7 @@ func waitingFor(lib storage.Library, manga int64) string {
 // processingFailed tells that a download's processing failed for its unavailable
 // upscaler: the chapters stay as downloaded, nothing retries them (a repack does once
 // it's back), the watch waits for it.
-func (c *Core) processingFailed(manga int64, chapters []RepackChapter, cause error) {
+func (c *Core) processingFailed(manga int64, chapters []RepackChapter, cause string) {
 	title := fmt.Sprint(manga)
 	if m, err := c.manga(manga); err == nil {
 		title = m.Title
@@ -143,7 +153,7 @@ func (c *Core) SyncUpscalerWatches() {
 	}
 	for _, tool := range paused {
 		if !slices.Contains(told, tool) {
-			c.notifyUser("", storage.CategoryWatch, storage.LevelWarning, fmt.Sprintf("Watches paused, waiting for %s: the processing of their manga upscales with it, %s", tool, upscalerStatus(tool).err))
+			c.notifyUser("", storage.CategoryWatch, storage.LevelWarning, fmt.Sprintf("Watches paused, waiting for %s: the processing of their manga upscales with it, %s", tool, upscalerStatus(tool).reason))
 		}
 	}
 	for _, tool := range told {
@@ -173,4 +183,14 @@ func (c *Core) upscalersUsed() ([]string, error) {
 	}
 	slices.Sort(out)
 	return out, nil
+}
+
+// Public is u for someone who can't see the tools.* keys: ready, not set up or not found,
+// and the key, without the program's path.
+func (u UpscalerInfo) Public() UpscalerInfo {
+	u.Path = ""
+	if u.Error != "" {
+		u.Error = upscalerStatus(u.Tool).reason
+	}
+	return u
 }
