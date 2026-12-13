@@ -47,6 +47,7 @@ import ChapterInfoDialog from '@/components/ChapterInfoDialog.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
 import RepackDialog from '@/components/RepackDialog.vue'
 import CompareDialog, { type CompareSide } from '@/components/CompareDialog.vue'
+import ProcessingDialog from '@/components/ProcessingDialog.vue'
 import { badgeText, baseOf, byDownload, versionDiff, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -90,6 +91,8 @@ function openRepack(list: LibraryChapter[]) {
 }
 // the info dialog's chapter
 const infoOf = ref<LibraryChapter>()
+// the manga's processing of new chapters (MANGA-52)
+const processingOpen = ref(false)
 // two versions side by side: a repack's badge, or the banner once a repack job is done
 const compare = ref<{ path: string; left: CompareSide; right: CompareSide }>()
 function openCompare(v: ChapterVersion, base: ChapterVersion) {
@@ -123,7 +126,7 @@ const canRemove = computed(() => (detail.data.value?.missing ? st.allows('POST /
 const moreActions = computed(
   () =>
     canRemove.value ||
-    ['POST /v1/library/move', 'POST /v1/library/mangas/{id}/retitle', 'POST /v1/library/mangas/{id}/hold', 'POST /v1/library/merge', 'POST /v1/library/rename', 'POST /v1/library/mark', 'POST /v1/library/rewrite-metadata', 'POST /v1/library/mangas/{id}/versions/fetch'].some((op) =>
+    ['POST /v1/library/move', 'POST /v1/library/mangas/{id}/retitle', 'POST /v1/library/mangas/{id}/hold', 'POST /v1/library/merge', 'POST /v1/library/rename', 'POST /v1/library/mark', 'POST /v1/library/rewrite-metadata', 'POST /v1/library/mangas/{id}/versions/fetch', 'PUT /v1/library/mangas/{id}/versions/processing'].some((op) =>
       st.allows(op as Parameters<typeof st.allows>[0])
     )
 )
@@ -321,6 +324,15 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
             @click="openFetch(false)"
           >
             Get versions
+          </button>
+          <button
+            v-if="st.allows('PUT /v1/library/mangas/{id}/versions/processing')"
+            class="opens dropdown-item"
+            data-test="processing"
+            title="Upscale, split, WebP: what happens to each new chapter download"
+            @click="processingOpen = true"
+          >
+            Processing
           </button>
           <template v-if="canRemove">
             <div class="dropdown-divider" />
@@ -521,6 +533,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     @close="repackPaths = []"
     @queued="(_job, paths) => repackQueued(paths)"
   />
+  <ProcessingDialog :open="processingOpen" :manga="id" :title="manga?.title ?? ''" :paths="sorted.map((c) => c.download.path)" @close="processingOpen = false" />
   <CompareDialog v-if="compare" :open="!!compare" :manga="id" :path="compare.path" :left="compare.left" :right="compare.right" @close="compare = undefined" />
 
   <VersionFetchDialog

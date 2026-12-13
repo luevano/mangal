@@ -1,6 +1,6 @@
 // chapter versions (MANGA-102): the active one is the chapter, the others are kept in the
 // manga folder's .versions/; a badge per other one, its differences from the original
-import type { ChapterFileInfo, ChapterVersion } from '@/api/schemas'
+import type { ChapterFileInfo, ChapterVersion, Processing } from '@/api/schemas'
 import { num, size } from './format'
 
 // the versions of each chapter (by its download's path), the active one first
@@ -75,3 +75,11 @@ export function upscalerScales(tool: string, model: string): number[] {
   return []
 }
 
+// a processing's steps in a few words: "upscale 2× (waifu2x), split, WebP 90", "nothing"
+export function processingSteps(p?: Processing | null): string {
+  const out: string[] = []
+  if (p?.upscale) out.push(`upscale ${p.upscale.scale ?? 2}× (${p.upscale.tool}${p.upscale.tool === 'realesrgan' ? `, ${p.upscale.model ?? realesrganModels[0]}` : `, denoise ${p.upscale.noise ?? 0}`})`)
+  if (p?.split) out.push('split double pages')
+  if (p?.webp) out.push(`WebP ${p.quality || 90}`)
+  return out.join(', ') || 'nothing'
+}

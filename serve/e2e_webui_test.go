@@ -454,6 +454,23 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=repack-active]").MustClick()
 	step().MustElement("[data-test=repack-dialog] .btn-close").MustClick()
 
+	// its own processing of new chapters (WebP), then the offered repack of the chapter there
+	// the sticky nav would cover the header's More once the page scrolled
+	page.MustEval(`() => window.scrollTo(0, 0)`)
+	step().MustElement("[data-test=more-actions] button").MustClick()
+	step().MustElement("[data-test=processing]").MustClick()
+	step().MustElement("[data-test=processing-dialog]")
+	step().MustElement("[data-test=processing-mode]").MustSelect("its own steps")
+	step().MustElement("[data-test=processing-webp]").MustClick()
+	step().MustElement("[data-test=processing-dialog] [data-test=form-submit]").MustClick()
+	step().MustElementR("[data-test=processing-offer]", "The 1 chapters already here")
+	step().MustElement("[data-test=processing-repack]").MustClick()
+	step().MustElementR("[data-test=plan-lines]", "webp 90")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	if v, err := s.src.library.Processing(berserk.ID); err != nil || !strings.Contains(v, `"webp":true`) {
+		t.Errorf("processing %q %v", v, err)
+	}
+
 	// the users page (david is an admin): add a user (a reader), make a token
 	step().MustElement("[data-test=nav-users]").MustClick()
 	step().MustElement("[data-test=users-table]")
