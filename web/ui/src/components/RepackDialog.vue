@@ -7,14 +7,16 @@ import FormModal from '@/components/FormModal.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
+import { realesrganModels, upscalerNames, upscalerScales } from '@/composables/versions'
 
 // repacks chapters into new versions (MANGA-102): pages removed (one chapter: picked in
-// its page grid), spreads split, WebP; the plan dialog says what happens and starts the job
+// its page grid), upscaled, spreads split, WebP; the plan dialog says what happens and
+// starts the job (queued: its id, for a compare once it's done)
 const props = defineProps<{ open: boolean; manga: number; title: string; paths: string[]; label: string }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; queued: [job: number, paths: string[]] }>()
 const st = useStatus()
 
-const form = reactive({ split: false, direction: '', webp: false, quality: 90, active: true })
+const form = reactive({ split: false, direction: '', webp: false, quality: 90, active: true, upscale: '', scale: 2, noise: 0, model: 'realesr-animevideov3' })
 const removed = ref(new Set<number>())
 const single = computed(() => (props.paths.length === 1 ? props.paths[0] : undefined))
 
@@ -60,7 +62,14 @@ async function setKeep(v: string) {
   versions.data.value = await ok(client.PUT('/v1/library/mangas/{id}/versions/keep-original', { params: { path: { id: props.manga } }, body: { keep: v } }))
 }
 
-const nothing = computed(() => !form.split && !form.webp && !removed.value.size)
+// the upscalers set up on the server (tools.* in its mangal.toml); the others are offered disabled
+const upscalers = computed(() => versions.data.value?.upscalers ?? [])
+const scales = computed(() => upscalerScales(form.upscale, form.model))
+watch(scales, (list) => {
+  if (list.length && !list.includes(form.scale)) form.scale = list.includes(2) ? 2 : list[0]!
+})
+
+const nothing = computed(() => !form.split && !form.webp && !form.upscale && !removed.value.size)
 const outcome = computed(() => {
   if (!form.active) return 'The new versions go next to the chapters, which stay as they are: switch with "Use this" under a chapter.'
   if (keeps.value) return 'The new versions replace the chapters; the ones they replace are kept next to them, as versions.'
@@ -74,16 +83,27 @@ function submit() {
     direction: form.split && form.direction ? form.direction : undefined,
     webp: form.webp || undefined,
     quality: form.webp && form.quality !== 90 ? form.quality : undefined,
+    upscale: form.upscale
+      ? { tool: form.upscale, scale: form.scale, ...(form.upscale === 'waifu2x' ? { noise: form.noise || undefined } : { model: form.model }) }
+      : undefined,
     inactive: !form.active || undefined
   }
+  const paths = [...props.paths]
   emit('close')
-  usePlan().open({ title: `Repack ${props.label} of ${props.title}`, verb: 'Repack', run: change('POST', `/library/mangas/${props.manga}/repack`, body) })
+  usePlan().open({
+    title: `Repack ${props.label} of ${props.title}`,
+    verb: 'Repack',
+    run: change('POST', `/library/mangas/${props.manga}/repack`, body),
+    onApplied: (res) => {
+      if (res.job) emit('queued', res.job.id, paths)
+    }
+  })
 }
 </script>
 
 <template>
   <FormModal :title="`Repack ${label}`" :open="open" submit-text="Plan" :disabled="nothing" size="xl" data-test="repack-dialog" @close="emit('close')" @submit="submit">
-    <p class="small text-secondary">Each chapter is written again as a new CBZ version, without upscaling. Nothing is lost: undo brings everything back.</p>
+    <p class="small text-secondary">Each chapter is written again as a new CBZ version. Nothing is lost: undo brings everything back.</p>
     <template v-if="single">
       <label class="form-label small mb-1">Pages to remove <span class="text-secondary">(click to pick)</span></label>
       <div v-if="pages.data.value?.pdf" class="small text-secondary mb-2">A PDF has no pages to repack.</div>
@@ -103,6 +123,31 @@ function submit() {
         </button>
       </div>
     </template>
+    <div class="mb-2 d-flex align-items-center gap-2 small flex-wrap">
+      <label for="rp-upscale">Upscale</label>
+      <select id="rp-upscale" v-model="form.upscale" class="form-select form-select-sm w-auto" data-test="repack-upscale">
+        <option value="">no</option>
+        <option v-for="u in upscalers" :key="u.tool" :value="u.tool" :disabled="!u.ready">
+          {{ upscalerNames[u.tool] ?? u.tool }}{{ u.ready ? '' : u.error ? ' (not found: see its setting)' : ` (not set up: ${u.key} in the server's mangal.toml)` }}
+        </option>
+      </select>
+      <template v-if="form.upscale">
+        <select v-if="form.upscale === 'realesrgan'" v-model="form.model" class="form-select form-select-sm w-auto" title="Model" data-test="repack-model">
+          <option v-for="m in realesrganModels" :key="m" :value="m">{{ m }}</option>
+        </select>
+        <select v-model.number="form.scale" class="form-select form-select-sm w-auto" title="Scale" data-test="repack-scale">
+          <option v-for="n in scales" :key="n" :value="n">{{ n }}×</option>
+        </select>
+        <select v-if="form.upscale === 'waifu2x'" v-model.number="form.noise" class="form-select form-select-sm w-auto" title="Denoise level" data-test="repack-noise">
+          <option :value="-1">no denoise</option>
+          <option v-for="n in [0, 1, 2, 3]" :key="n" :value="n">denoise {{ n }}</option>
+        </select>
+      </template>
+    </div>
+    <div v-for="u in upscalers.filter((u) => !u.ready && u.error)" :key="u.tool" class="small text-warning mb-2" data-test="repack-upscaler-error">
+      <i class="bi bi-exclamation-triangle" /> {{ u.error }}
+    </div>
+    <div v-if="form.upscale" class="small text-secondary mb-2">Upscaled pages are PNG: re-encode them as WebP below to keep the files small. Without a GPU it's slow.</div>
     <div class="form-check mb-1">
       <input id="rp-split" v-model="form.split" class="form-check-input" type="checkbox" data-test="repack-split" />
       <label class="form-check-label" for="rp-split">Split double pages (pages wider than tall) in two</label>

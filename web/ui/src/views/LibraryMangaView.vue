@@ -46,6 +46,7 @@ import VersionBadges from '@/components/VersionBadges.vue'
 import ChapterInfoDialog from '@/components/ChapterInfoDialog.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
 import RepackDialog from '@/components/RepackDialog.vue'
+import CompareDialog, { type CompareSide } from '@/components/CompareDialog.vue'
 import { badgeText, baseOf, byDownload, versionDiff, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -89,6 +90,28 @@ function openRepack(list: LibraryChapter[]) {
 }
 // the info dialog's chapter
 const infoOf = ref<LibraryChapter>()
+// two versions side by side: a repack's badge, or the banner once a repack job is done
+const compare = ref<{ path: string; left: CompareSide; right: CompareSide }>()
+function openCompare(v: ChapterVersion, base: ChapterVersion) {
+  compare.value = { path: v.download, left: { version: base.id, label: versionLabel(base, providerName) }, right: { version: v.id, label: versionLabel(v, providerName) } }
+}
+// a queued repack: its chapters and the newest version id then (its versions come after)
+const repackJob = ref<{ paths: string[]; after: number }>()
+function repackQueued(paths: string[]) {
+  repackJob.value = { paths, after: Math.max(0, ...(versions.data.value?.versions ?? []).map((v) => v.id)) }
+}
+// the repacked chapters with something to compare to (no original when it wasn't kept)
+const repacked = computed(() => {
+  const job = repackJob.value
+  if (!job) return []
+  return job.paths.flatMap((path) => {
+    const vs = versionMap.value.get(path) ?? []
+    const v = vs.filter((x) => x.kind === 'repack' && x.id > job.after).sort((a, b) => b.id - a.id)[0]
+    const base = baseOf(vs)
+    const c = sorted.value.find((x) => x.download.path === path)
+    return v && base && base.id !== v.id && c ? [{ v, base, number: num(c.download.chapter) }] : []
+  })
+})
 function useVersion(v: ChapterVersion, c: LibraryChapter) {
   plan.open({ title: `Use another version of chapter ${num(c.download.chapter)}`, verb: 'Use', run: change('POST', `/library/mangas/${id.value}/versions/use`, { version: v.id }) })
 }
@@ -377,6 +400,12 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
             into <span class="mono">{{ manga.library_path ?? manga.path }}</span>.
           </template>
         </LoadState>
+        <div v-if="repacked.length" class="alert alert-success py-2 small d-flex align-items-center gap-2 flex-wrap" data-test="repack-done">
+          Repack done: compare
+          <button v-for="r in repacked.slice(0, 8)" :key="r.v.id" type="button" class="btn btn-sm btn-outline-success py-0" data-test="repack-compare" @click="openCompare(r.v, r.base)">chapter {{ r.number }}</button>
+          <span v-if="repacked.length > 8" class="text-secondary">(the others from their badges)</span>
+          <button type="button" class="btn-close ms-auto" aria-label="Dismiss" @click="repackJob = undefined" />
+        </div>
         <table v-if="sorted.length" class="table table-sm table-hover" data-test="chapters-table">
           <thead>
             <tr>
@@ -401,8 +430,18 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <td>{{ num(c.download.chapter) }}</td>
               <td>
                 <a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a>
-                <span v-if="activeOf(c) && activeOf(c)!.kind !== 'original'" class="badge rounded-pill text-bg-info fw-normal ms-1" :title="`In use: ${versionLabel(activeOf(c)!, providerName)}`" data-test="active-version">{{ badgeText(activeOf(c)!, providerName) }}</span>
-                <VersionBadges v-if="alternatives(c).length" :versions="versionsOf(c)" />
+                <button
+                  v-if="activeOf(c) && activeOf(c)!.kind === 'repack' && baseOf(versionsOf(c))?.id !== activeOf(c)!.id"
+                  type="button"
+                  class="badge rounded-pill text-bg-info border-0 fw-normal ms-1"
+                  :title="`In use: ${versionLabel(activeOf(c)!, providerName)}\nClick to compare it with the original side by side`"
+                  data-test="active-version"
+                  @click="openCompare(activeOf(c)!, baseOf(versionsOf(c))!)"
+                >
+                  {{ badgeText(activeOf(c)!, providerName) }}
+                </button>
+                <span v-else-if="activeOf(c) && activeOf(c)!.kind !== 'original'" class="badge rounded-pill text-bg-info fw-normal ms-1" :title="`In use: ${versionLabel(activeOf(c)!, providerName)}`" data-test="active-version">{{ badgeText(activeOf(c)!, providerName) }}</span>
+                <VersionBadges v-if="alternatives(c).length" :versions="versionsOf(c)" @compare="openCompare" />
               </td>
               <td class="d-none d-sm-table-cell small">{{ c.download.volume ? num(c.download.volume) : '' }}</td>
               <td class="d-none d-md-table-cell small"><ProviderName :id="c.download.provider" /></td>
@@ -473,7 +512,16 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     <ProviderMangaField v-model="retitle" current="the current source" :query-placeholder="manga?.title" />
   </FormModal>
 
-  <RepackDialog :open="!!repackPaths.length" :manga="id" :title="manga?.title ?? ''" :paths="repackPaths" :label="repackLabel" @close="repackPaths = []" />
+  <RepackDialog
+    :open="!!repackPaths.length"
+    :manga="id"
+    :title="manga?.title ?? ''"
+    :paths="repackPaths"
+    :label="repackLabel"
+    @close="repackPaths = []"
+    @queued="(_job, paths) => repackQueued(paths)"
+  />
+  <CompareDialog v-if="compare" :open="!!compare" :manga="id" :path="compare.path" :left="compare.left" :right="compare.right" @close="compare = undefined" />
 
   <VersionFetchDialog
     :open="fetchOpen"

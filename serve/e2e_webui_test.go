@@ -391,14 +391,22 @@ func TestWebUI(t *testing.T) {
 	// active (the default): the chapter has 2 pages, the original isn't kept (the trash has
 	// it); the info dialog says so, the versions tree lists the repack
 	var berserk storage.Manga
-	if list, err := c.Library.Mangas(context.Background(), core.MangasOptions{}); err == nil {
-		for _, m := range list.Mangas {
-			if filepath.Base(m.Path()) == "Berserk" {
-				berserk = m
-			}
+	list, err := c.Library.Mangas(context.Background(), core.MangasOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range list.Mangas {
+		if filepath.Base(m.Path()) == "Berserk" {
+			berserk = m
 		}
 	}
+	if berserk.ID == 0 {
+		t.Fatalf("no Berserk in %+v", list.Mangas)
+	}
 	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, berserk.ID))
+	if _, err := step().Element("[data-test=repack-chapter]"); err != nil {
+		t.Fatalf("no repack button on %s: %s", page.MustInfo().URL, page.MustEval(`() => document.body.innerText`).String())
+	}
 	step().MustElement("[data-test=repack-chapter]").MustClick()
 	step().MustElement("[data-test=repack-dialog]")
 	if n := len(step().MustElements("[data-test=repack-page]")); n != 3 {
@@ -418,6 +426,33 @@ func TestWebUI(t *testing.T) {
 	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 1 || dls[0].Pages != 2 {
 		t.Errorf("downloads after the repack %+v", dls)
 	}
+
+	// a second repack kept aside (WebP): once its job is done the banner compares it with
+	// the chapter side by side, as its badge's menu does
+	step().MustElement("[data-test=repack-chapter]").MustClick()
+	step().MustElement("[data-test=repack-webp]").MustClick()
+	step().MustElement("[data-test=repack-active]").MustClick()
+	step().MustElementR("[data-test=repack-outcome]", "stay as they are")
+	step().MustElement("[data-test=repack-dialog] [data-test=form-submit]").MustClick()
+	step().MustElementR("[data-test=plan-lines]", "webp")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustElement("[data-test=repack-compare]").MustClick()
+	step().MustElement("[data-test=compare-dialog]")
+	step().MustElementR("[data-test=compare-page]", "page 1 of 2")
+	if n := len(step().MustElements("[data-test=compare-image]")); n != 2 {
+		t.Errorf("%d images compared", n)
+	}
+	step().MustElement("[data-test=compare-dialog] .btn-close").MustClick()
+	step().MustElement("[data-test=version-badge]").MustClick()
+	step().MustElement("[data-test=compare-version]").MustClick()
+	step().MustElement("[data-test=compare-dialog]")
+	step().MustElement("[data-test=compare-dialog] .btn-close").MustClick()
+	// "make it active" is remembered off: back on for what follows
+	step().MustElement("[data-test=repack-chapter]").MustClick()
+	step().MustElement("[data-test=repack-active]").MustClick()
+	step().MustElement("[data-test=repack-dialog] .btn-close").MustClick()
 
 	// the users page (david is an admin): add a user (a reader), make a token
 	step().MustElement("[data-test=nav-users]").MustClick()

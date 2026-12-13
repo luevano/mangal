@@ -13,7 +13,17 @@ async function setup(pref: unknown) {
     if (url.pathname.endsWith('/me/ui/repack.active')) return Response.json({ value: pref })
     if (url.pathname.endsWith('/pages')) return Response.json({ format: 'CBZ', pages: [0, 1, 2].map((index) => ({ index, name: `${index}.png`, size: 1, type: 'image/png' })) })
     if (url.pathname.endsWith('/keep-original')) return Response.json({ manga: 7, versions: [], keep_original: body.keep, keep_original_default: false })
-    if (url.pathname.endsWith('/versions')) return Response.json({ manga: 7, versions: [], keep_original: '', keep_original_default: false })
+    if (url.pathname.endsWith('/versions'))
+      return Response.json({
+        manga: 7,
+        versions: [],
+        keep_original: '',
+        keep_original_default: false,
+        upscalers: [
+          { tool: 'waifu2x', key: 'tools.waifu2x.path', ready: true },
+          { tool: 'realesrgan', key: 'tools.realesrgan.path', ready: false }
+        ]
+      })
     return Response.json({ applied: false, plan: { kind: 'repack', hash: 'h', summary: 's', lines: [] } })
   })
   const NativeRequest = globalThis.Request
@@ -67,5 +77,22 @@ describe('RepackDialog', () => {
     await flushPromises()
     expect(w.find('[data-test=repack-disk-warning]').exists()).toBe(true)
     expect(w.find('[data-test=repack-outcome]').text()).toContain('kept next to them')
+  })
+
+  it('offers the upscalers set up, the others disabled naming their setting, and sends the upscale with the job queued', async () => {
+    const { w, calls, plan } = await setup(null)
+    const open = vi.spyOn(plan, 'open').mockResolvedValue()
+    const options = w.findAll('[data-test=repack-upscale] option')
+    expect(options.map((o) => o.attributes('disabled') !== undefined)).toEqual([false, false, true])
+    expect(options[2]!.text()).toContain("not set up: tools.realesrgan.path in the server's mangal.toml")
+    await w.find('[data-test=repack-upscale]').setValue('waifu2x')
+    await w.find('[data-test=repack-noise]').setValue(1)
+    await w.find('[data-test=repack-scale]').setValue(4)
+    await w.find('form').trigger('submit')
+    const spec = open.mock.calls[0]![0]
+    await spec.run(false, {})
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ chapters: [{ path: '/lib/B/1.cbz' }], upscale: { tool: 'waifu2x', scale: 4, noise: 1 } })
+    spec.onApplied!({ applied: true, job: { id: 9 } } as never)
+    expect(w.emitted('queued')).toEqual([[9, ['/lib/B/1.cbz']]])
   })
 })

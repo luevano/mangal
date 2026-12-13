@@ -17,8 +17,11 @@ export function coverFileURL(manga: number, cover: number): string {
   return `/api/v1/library/mangas/${manga}/covers/${cover}`
 }
 
-export function libraryPageURL(manga: number, path: string, page: number): string {
-  return `/api/v1/library/mangas/${manga}/pages/${page}?${new URLSearchParams({ path })}`
+// version: one of the chapter's versions instead of the active one
+export function libraryPageURL(manga: number, path: string, page: number, version?: number): string {
+  const q = new URLSearchParams({ path })
+  if (version !== undefined) q.set('version', String(version))
+  return `/api/v1/library/mangas/${manga}/pages/${page}?${q}`
 }
 
 export function chapterFileURL(manga: number, path: string, inline = false): string {
