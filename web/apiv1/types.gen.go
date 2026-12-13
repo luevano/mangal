@@ -6,6 +6,7 @@ package apiv1
 import (
 	"time"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
 )
@@ -1282,12 +1283,20 @@ type Job struct {
 	Kind string `json:"kind"`
 
 	// Lines what it found, a line each, once it's over (a scan's id checks with `check`)
-	Lines     *[]string `json:"lines,omitempty"`
-	MangaId   *string   `json:"manga_id,omitempty"`
-	Message   *string   `json:"message,omitempty"`
-	Note      *string   `json:"note,omitempty"`
-	Part      *float64  `json:"part,omitempty"`
-	Providers []string  `json:"providers"`
+	Lines   *[]string `json:"lines,omitempty"`
+	MangaId *string   `json:"manga_id,omitempty"`
+	Message *string   `json:"message,omitempty"`
+
+	// Note the provider's latest status (a mirror switch, a rate limit)
+	Note *string `json:"note,omitempty"`
+
+	// NoteAt when note was set
+	NoteAt *time.Time `json:"note_at,omitempty"`
+
+	// Origin the window key of the TUI screen that started it
+	Origin    *string  `json:"origin,omitempty"`
+	Part      *float64 `json:"part,omitempty"`
+	Providers []string `json:"providers"`
 
 	// Read a download for reading
 	Read    *bool        `json:"read,omitempty"`
@@ -1928,6 +1937,9 @@ type Provider struct {
 	// Hidden not offered for new use (searching, browsing, pickers) by the provider itself; its existing downloads, watches and links still load it
 	Hidden *bool `json:"hidden,omitempty"`
 
+	// History its previous ids, names and websites, newest first
+	History *[]ProviderAlias `json:"history,omitempty"`
+
 	// Icon the url of the site's icon, none for the website's /favicon.ico (getProviderIcon serves it)
 	Icon *string `json:"icon,omitempty"`
 	Id   string  `json:"id"`
@@ -1938,9 +1950,18 @@ type Provider struct {
 
 	// Preferred the preferred website (providers.mirrors), the website when none is set
 	Preferred *string `json:"preferred,omitempty"`
-	Version   string  `json:"version"`
-	Website   *string `json:"website,omitempty"`
+
+	// Settings the settings it declares (their values are config keys providers.<id>.<key>)
+	Settings *[]ProviderSetting `json:"settings,omitempty"`
+
+	// Traits how the app treats the provider
+	Traits  *ProviderTraits `json:"traits,omitempty"`
+	Version string          `json:"version"`
+	Website *string         `json:"website,omitempty"`
 }
+
+// ProviderAlias defines model for ProviderAlias.
+type ProviderAlias = libmangal.ProviderAlias
 
 // ProviderChapter defines model for ProviderChapter.
 type ProviderChapter struct {
@@ -1989,8 +2010,14 @@ type ProviderManga struct {
 	Watch *int64 `json:"watch,omitempty"`
 }
 
+// ProviderSetting defines model for ProviderSetting.
+type ProviderSetting = libmangal.ProviderSetting
+
 // ProviderStatus defines model for ProviderStatus.
 type ProviderStatus = core.ProviderStatus
+
+// ProviderTraits how the app treats the provider
+type ProviderTraits = libmangal.ProviderTraits
 
 // ProviderUpdate defines model for ProviderUpdate.
 type ProviderUpdate struct {

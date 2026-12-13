@@ -26,12 +26,23 @@ func Provider(info libmangal.ProviderInfo) apiv1.Provider {
 	if len(info.Mirrors) != 0 {
 		out.Mirrors = &info.Mirrors
 	}
+	if len(info.History) != 0 {
+		out.History = &info.History
+	}
+	if len(info.Settings) != 0 {
+		out.Settings = &info.Settings
+	}
+	if info.Traits != (libmangal.ProviderTraits{}) {
+		out.Traits = &info.Traits
+	}
 	return out
 }
 
 // ProviderOf is the API's provider as libmangal's.
 func ProviderOf(p apiv1.Provider) libmangal.ProviderInfo {
-	return libmangal.ProviderInfo{ID: p.Id, Name: p.Name, Version: p.Version, Description: deref(p.Description),
+	out := libmangal.ProviderInfo{ID: p.Id, Name: p.Name, Version: p.Version, Description: deref(p.Description),
 		Website: deref(p.Website), Icon: deref(p.Icon), Mirrors: deref(p.Mirrors),
-		Traits: libmangal.ProviderTraits{Hidden: deref(p.Hidden)}}
+		History: deref(p.History), Settings: deref(p.Settings), Traits: deref(p.Traits)}
+	out.Traits.Hidden = out.Traits.Hidden || deref(p.Hidden)
+	return out
 }

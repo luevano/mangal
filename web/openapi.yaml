@@ -3980,6 +3980,75 @@ components:
         hidden:
           type: boolean
           description: not offered for new use (searching, browsing, pickers) by the provider itself; its existing downloads, watches and links still load it
+        history:
+          type: array
+          description: its previous ids, names and websites, newest first
+          items:
+            $ref: '#/components/schemas/ProviderAlias'
+        settings:
+          type: array
+          description: the settings it declares (their values are config keys providers.<id>.<key>)
+          items:
+            $ref: '#/components/schemas/ProviderSetting'
+        traits:
+          $ref: '#/components/schemas/ProviderTraits'
+    ProviderAlias:
+      type: object
+      x-go-type: libmangal.ProviderAlias
+      x-go-type-import:
+        path: github.com/luevano/libmangal
+      required: [id]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        website:
+          type: string
+    ProviderSetting:
+      type: object
+      x-go-type: libmangal.ProviderSetting
+      x-go-type-import:
+        path: github.com/luevano/libmangal
+      required: [key, kind]
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        kind:
+          type: string
+          description: bool, string, int, duration, enum, list, path or secret
+        default:
+          type: string
+        values:
+          type: array
+          description: an enum's choices
+          items:
+            type: string
+        warning:
+          type: string
+          description: shown when the user changes it (a risk to the account)
+    ProviderTraits:
+      type: object
+      x-go-type: libmangal.ProviderTraits
+      x-go-type-import:
+        path: github.com/luevano/libmangal
+      description: how the app treats the provider
+      properties:
+        partial_chapters:
+          type: boolean
+          description: lists only some of a manga's chapters
+        avoid_unattended:
+          type: boolean
+          description: background jobs make no requests to it unless turned on (account lockout risk)
+        hidden:
+          type: boolean
+        metadata_links:
+          type: boolean
+          description: its mangas link to the metadata sites' ids
     DisabledRequest:
       type: object
       required: [disabled]
@@ -5520,6 +5589,14 @@ components:
           type: string
         note:
           type: string
+          description: the provider's latest status (a mirror switch, a rate limit)
+        note_at:
+          type: string
+          format: date-time
+          description: when note was set
+        origin:
+          type: string
+          description: the window key of the TUI screen that started it
         done:
           type: integer
         total:

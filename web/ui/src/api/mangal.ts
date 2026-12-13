@@ -2851,6 +2851,38 @@ export interface components {
             disabled: boolean;
             /** @description not offered for new use (searching, browsing, pickers) by the provider itself; its existing downloads, watches and links still load it */
             hidden?: boolean;
+            /** @description its previous ids, names and websites, newest first */
+            history?: components["schemas"]["ProviderAlias"][];
+            /** @description the settings it declares (their values are config keys providers.<id>.<key>) */
+            settings?: components["schemas"]["ProviderSetting"][];
+            traits?: components["schemas"]["ProviderTraits"];
+        };
+        ProviderAlias: {
+            id: string;
+            name?: string;
+            website?: string;
+        };
+        ProviderSetting: {
+            key: string;
+            name?: string;
+            description?: string;
+            /** @description bool, string, int, duration, enum, list, path or secret */
+            kind: string;
+            default?: string;
+            /** @description an enum's choices */
+            values?: string[];
+            /** @description shown when the user changes it (a risk to the account) */
+            warning?: string;
+        };
+        /** @description how the app treats the provider */
+        ProviderTraits: {
+            /** @description lists only some of a manga's chapters */
+            partial_chapters?: boolean;
+            /** @description background jobs make no requests to it unless turned on (account lockout risk) */
+            avoid_unattended?: boolean;
+            hidden?: boolean;
+            /** @description its mangas link to the metadata sites' ids */
+            metadata_links?: boolean;
         };
         DisabledRequest: {
             /** @description true disables the provider, false enables it */
@@ -3647,7 +3679,15 @@ export interface components {
             /** @description a download for reading */
             read?: boolean;
             message?: string;
+            /** @description the provider's latest status (a mirror switch, a rate limit) */
             note?: string;
+            /**
+             * Format: date-time
+             * @description when note was set
+             */
+            note_at?: string;
+            /** @description the window key of the TUI screen that started it */
+            origin?: string;
             done?: number;
             total?: number;
             /** Format: double */

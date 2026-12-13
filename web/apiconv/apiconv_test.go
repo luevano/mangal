@@ -108,9 +108,10 @@ func TestRoundTrip(t *testing.T) {
 		"ChapterID", "PageFormatMTime", "Writer", "Recorded", "MetaSchema", "Hash", "MTime", "Changed")
 	roundTrip(t, "Read", func(r storage.Read) storage.Read { return ReadOf(Read(r)) }, nil)
 	roundTrip(t, "Notification", func(n storage.Notification) storage.Notification { return NotificationOf(Notification(n)) }, nil)
-	// TODO: the API's jobs and providers don't carry these yet (remote parity)
-	roundTrip(t, "Job", func(j core.Job) core.Job { return JobOf(Job(j)) }, func(j *core.Job) { j.Kind, j.Status = 1, 1 }, "Origin", "NoteAt")
-	roundTrip(t, "Fill", func(f core.FillChapter) core.FillChapter { return FillChaptersOf(FillChapters([]core.FillChapter{f}))[0] }, nil)
-	roundTrip(t, "Provider", func(p libmangal.ProviderInfo) libmangal.ProviderInfo { return ProviderOf(Provider(p)) }, nil, "History", "Settings", "Traits")
+	roundTrip(t, "Job", func(j core.Job) core.Job { return JobOf(Job(j)) }, func(j *core.Job) { j.Kind, j.Status = 1, 1 })
+	roundTrip(t, "Fill", func(f core.FillChapter) core.FillChapter {
+		return FillChaptersOf(FillChapters([]core.FillChapter{f}))[0]
+	}, nil)
+	roundTrip(t, "Provider", func(p libmangal.ProviderInfo) libmangal.ProviderInfo { return ProviderOf(Provider(p)) }, nil)
 	roundTrip(t, "Config", func(e core.ConfigEntry) core.ConfigEntry { return ConfigOf(Config(e)) }, nil)
 }

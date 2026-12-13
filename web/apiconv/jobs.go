@@ -8,14 +8,14 @@ import (
 // Job is the job as the API answers it.
 func Job(j core.Job) apiv1.Job {
 	job := apiv1.Job{Id: j.ID, Kind: j.Kind.String(), Title: j.Title, Providers: orEmpty(j.Providers), Status: j.Status.String(),
-		Added: j.Added, Started: optTime(j.Started), Finished: optTime(j.Finished)}
+		Added: j.Added, Started: optTime(j.Started), Finished: optTime(j.Finished), NoteAt: optTime(j.NoteAt)}
 	if j.Read {
 		job.Read = &j.Read
 	}
 	for _, f := range []struct {
 		v string
 		p **string
-	}{{j.MangaID, &job.MangaId}, {j.Message, &job.Message}, {j.Note, &job.Note}, {j.Error, &job.Error}} {
+	}{{j.MangaID, &job.MangaId}, {j.Message, &job.Message}, {j.Note, &job.Note}, {j.Error, &job.Error}, {j.Origin, &job.Origin}} {
 		if f.v != "" {
 			v := f.v
 			*f.p = &v
@@ -56,7 +56,7 @@ func Job(j core.Job) apiv1.Job {
 // JobOf is the API's job as core's.
 func JobOf(j apiv1.Job) core.Job {
 	out := core.Job{ID: j.Id, Title: j.Title, Providers: j.Providers, MangaID: deref(j.MangaId), Message: deref(j.Message),
-		Note: deref(j.Note), Done: deref(j.Done), Total: deref(j.Total), Part: deref(j.Part), Error: deref(j.Error),
+		Note: deref(j.Note), NoteAt: deref(j.NoteAt), Origin: deref(j.Origin), Done: deref(j.Done), Total: deref(j.Total), Part: deref(j.Part), Error: deref(j.Error),
 		Added: j.Added, Started: deref(j.Started), Finished: deref(j.Finished), Ahead: deref(j.Ahead), Behind: deref(j.Behind), Read: deref(j.Read), Lines: deref(j.Lines)}
 	// an unknown kind or status (a newer server's) stays the zero one
 	_ = out.Kind.UnmarshalText([]byte(j.Kind))
