@@ -116,6 +116,9 @@ func TestV1ReadEndpoints(t *testing.T) {
 	if code := s.call(t, "PUT", "/api/v1/config/notification.discord.webhook_url", `{"value":"https://discord.com/api/webhooks/1/x"}`, &e); code != http.StatusForbidden {
 		t.Errorf("a secret over HTTP: %d %+v", code, e)
 	}
+	if code := s.call(t, "PUT", "/api/v1/config/tools.waifu2x.path", `{"value":"/bin/sh"}`, &e); code != http.StatusForbidden {
+		t.Errorf("a program over HTTP: %d %+v", code, e)
+	}
 	if code := s.call(t, "PUT", "/api/v1/config/nope", `{"value":1}`, &e); code != http.StatusNotFound {
 		t.Errorf("unknown key: %d %+v", code, e)
 	}

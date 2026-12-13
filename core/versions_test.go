@@ -182,7 +182,7 @@ func TestRepackChapters(t *testing.T) {
 	writeTestCBZ(t, dl.Path, portrait, encodePNG(t, image.NewGray(image.Rect(0, 0, 200, 80))), portrait)
 	original, _ := os.ReadFile(dl.Path)
 
-	req := RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1", Remove: []int{3}}}, Split: true, Inactive: true}
+	req := RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1", Remove: []int{3}}}, Processing: Processing{Split: true}, Inactive: true}
 	p, err := c.Changes.Plan(ctx, req)
 	if err != nil || len(p.Blocked) != 0 || len(p.Lines) != 2 {
 		t.Fatalf("plan %q %q %v", p.Lines, p.Blocked, err)

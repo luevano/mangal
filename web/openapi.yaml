@@ -1171,8 +1171,8 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/repack:
     post:
-      summary: Repack chapters into new versions (a job), without upscaling
-      description: Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+      summary: Repack chapters into new versions (a job)
+      description: Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
       operationId: repackChapters
       tags: [v1, library, changes, jobs]
       x-mangal-scope: manage
@@ -1233,6 +1233,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/IDParam'
         - $ref: '#/components/parameters/ChapterPathParam'
+        - $ref: '#/components/parameters/VersionParam'
       responses:
         '200':
           description: the pages
@@ -1252,6 +1253,7 @@ paths:
         - $ref: '#/components/parameters/IDParam'
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/ChapterPathParam'
+        - $ref: '#/components/parameters/VersionParam'
       responses:
         '200':
           description: the page's image
@@ -3730,6 +3732,14 @@ components:
       description: the provider's manga id
       schema:
         type: string
+    VersionParam:
+      name: version
+      in: query
+      required: false
+      description: one of the chapter's versions (listChapterVersions' id) instead of the active one, e.g. to compare them
+      schema:
+        type: integer
+        format: int64
     ChapterPathParam:
       name: path
       in: query
@@ -5569,6 +5579,43 @@ components:
         keep_original_default:
           type: boolean
           description: download.keep_original
+        upscalers:
+          type: array
+          description: the upscalers and whether each is set up on the server (tools.*)
+          items:
+            $ref: '#/components/schemas/UpscalerInfo'
+    Upscale:
+      type: object
+      description: an upscaler run over the pages (an external program set up in the server's tools.*)
+      required: [tool]
+      properties:
+        tool:
+          type: string
+          description: waifu2x (waifu2x-ncnn-vulkan) or realesrgan (realesrgan-ncnn-vulkan)
+        scale:
+          type: integer
+          description: waifu2x 1, 2, 4, 8, 16 or 32; realesrgan 2, 3 or 4 (4 for its x4plus models); 2 without it
+        noise:
+          type: integer
+          description: waifu2x's denoise level, -1 (none) to 3, 0 without it
+        model:
+          type: string
+          description: realesrgan's model (realesr-animevideov3, realesrgan-x4plus-anime, realesrgan-x4plus), realesr-animevideov3 without it
+    UpscalerInfo:
+      type: object
+      required: [tool, key, ready]
+      properties:
+        tool:
+          type: string
+        key:
+          type: string
+          description: the setting with its program's path (tools.<tool>.path, set in the server's mangal.toml)
+        ready:
+          type: boolean
+          description: its program is set and found
+        error:
+          type: string
+          description: why it can't run when its path is set
     KeepOriginalRequest:
       type: object
       required: [keep]
@@ -5607,6 +5654,8 @@ components:
             quality:
               type: integer
               description: the WebP quality (download.image_quality's default without it)
+            upscale:
+              $ref: '#/components/schemas/Upscale'
             inactive:
               type: boolean
               description: keep the new versions in .versions/, the chapters keep the ones they have
@@ -7294,6 +7343,9 @@ components:
         risky:
           type: boolean
           description: "a path, network, security, log or secret key: only an admin sees it"
+        machine:
+          type: boolean
+          description: "set only on the server's machine (mangal.toml), never over HTTP: a program it runs (tools.*)"
         kind:
           type: string
           enum: [string, bool, int, map, list]

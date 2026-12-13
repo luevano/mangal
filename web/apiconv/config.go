@@ -29,6 +29,9 @@ func Config(e core.ConfigEntry) apiv1.ConfigEntry {
 	if e.Risky {
 		out.Risky = new(true)
 	}
+	if e.Machine {
+		out.Machine = new(true)
+	}
 	if e.ProviderIDs {
 		out.ProviderIds = new(true)
 	}
@@ -46,7 +49,7 @@ func ConfigOf(e apiv1.ConfigEntry) core.ConfigEntry {
 	out := core.ConfigEntry{Key: e.Key, Value: e.Value, Default: e.Default, Description: e.Description, Secret: e.Secret,
 		Values: deref(e.Values), Env: deref(e.Env), Stored: string(e.Stored), Provider: deref(e.Provider),
 		Source: config.Source{Kind: string(e.Source.Kind), Name: deref(e.Source.Name)}, Applies: string(e.Applies),
-		Restart: deref(e.Restart), Risky: deref(e.Risky), Side: config.Side(e.Key), ProviderIDs: deref(e.ProviderIds)}
+		Restart: deref(e.Restart), Risky: deref(e.Risky), Machine: deref(e.Machine), Side: config.Side(e.Key), ProviderIDs: deref(e.ProviderIds)}
 	if e.Kind != nil {
 		out.Kind = string(*e.Kind)
 	}

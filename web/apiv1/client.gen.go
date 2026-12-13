@@ -808,18 +808,18 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/pages/{page} (the `GetChapterPage` operationId).
 	GetChapterPage(ctx context.Context, id IDParam, page PageParam, params *GetChapterPageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RepackChaptersWithBody Repack chapters into new versions (a job), without upscaling
+	// RepackChaptersWithBody Repack chapters into new versions (a job)
 	//
-	// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+	// Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/repack (the `RepackChapters` operationId).
 	RepackChaptersWithBody(ctx context.Context, id IDParam, params *RepackChaptersParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RepackChapters Repack chapters into new versions (a job), without upscaling
+	// RepackChapters Repack chapters into new versions (a job)
 	//
-	// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+	// Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3471,9 +3471,9 @@ func (c *Client) GetChapterPage(ctx context.Context, id IDParam, page PageParam,
 	return c.Client.Do(req)
 }
 
-// RepackChaptersWithBody Repack chapters into new versions (a job), without upscaling
+// RepackChaptersWithBody Repack chapters into new versions (a job)
 //
-// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+// Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3490,9 +3490,9 @@ func (c *Client) RepackChaptersWithBody(ctx context.Context, id IDParam, params 
 	return c.Client.Do(req)
 }
 
-// RepackChapters Repack chapters into new versions (a job), without upscaling
+// RepackChapters Repack chapters into new versions (a job)
 //
-// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+// Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9253,6 +9253,18 @@ func NewListChapterPagesRequest(server string, id IDParam, params *ListChapterPa
 			}
 		}
 
+		if params.Version != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", *params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -9315,6 +9327,18 @@ func NewGetChapterPageRequest(server string, id IDParam, page PageParam, params 
 			for _, qp := range strings.Split(queryFrag, "&") {
 				rawQueryFragments = append(rawQueryFragments, qp)
 			}
+		}
+
+		if params.Version != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", *params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
@@ -14879,18 +14903,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/pages/{page} (the `GetChapterPage` operationId).
 	GetChapterPageWithResponse(ctx context.Context, id IDParam, page PageParam, params *GetChapterPageParams, reqEditors ...RequestEditorFn) (*GetChapterPageResponse, error)
 
-	// RepackChaptersWithBodyWithResponse Repack chapters into new versions (a job), without upscaling
+	// RepackChaptersWithBodyWithResponse Repack chapters into new versions (a job)
 	//
-	// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+	// Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/repack (the `RepackChapters` operationId).
 	RepackChaptersWithBodyWithResponse(ctx context.Context, id IDParam, params *RepackChaptersParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RepackChaptersResponse, error)
 
-	// RepackChaptersWithResponse Repack chapters into new versions (a job), without upscaling
+	// RepackChaptersWithResponse Repack chapters into new versions (a job)
 	//
-	// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+	// Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -25120,9 +25144,9 @@ func (c *ClientWithResponses) GetChapterPageWithResponse(ctx context.Context, id
 	return ParseGetChapterPageResponse(rsp)
 }
 
-// RepackChaptersWithBodyWithResponse Repack chapters into new versions (a job), without upscaling
+// RepackChaptersWithBodyWithResponse Repack chapters into new versions (a job)
 //
-// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+// Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -25135,9 +25159,9 @@ func (c *ClientWithResponses) RepackChaptersWithBodyWithResponse(ctx context.Con
 	return ParseRepackChaptersResponse(rsp)
 }
 
-// RepackChaptersWithResponse Repack chapters into new versions (a job), without upscaling
+// RepackChaptersWithResponse Repack chapters into new versions (a job)
 //
-// Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+// Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

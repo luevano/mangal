@@ -990,6 +990,9 @@ type ConfigEntry struct {
 	// Kind the value's type
 	Kind *ConfigEntryKind `json:"kind,omitempty"`
 
+	// Machine set only on the server's machine (mangal.toml), never over HTTP: a program it runs (tools.*)
+	Machine *bool `json:"machine,omitempty"`
+
 	// Provider the provider of a provider's setting (providers.<id>.<key>)
 	Provider *string `json:"provider,omitempty"`
 
@@ -2435,6 +2438,9 @@ type RepackRequest struct {
 	// Split split the spreads (pages wider than tall) in two
 	Split *bool `json:"split,omitempty"`
 
+	// Upscale an upscaler run over the pages (an external program set up in the server's tools.*)
+	Upscale *Upscale `json:"upscale,omitempty"`
+
 	// Webp encode the pages as WebP (a page keeps its bytes when it's WebP already or the WebP isn't smaller)
 	Webp *bool `json:"webp,omitempty"`
 }
@@ -2832,6 +2838,34 @@ type UpgradeRequest struct {
 	Manga *int64 `json:"manga,omitempty"`
 }
 
+// Upscale an upscaler run over the pages (an external program set up in the server's tools.*)
+type Upscale struct {
+	// Model realesrgan's model (realesr-animevideov3, realesrgan-x4plus-anime, realesrgan-x4plus), realesr-animevideov3 without it
+	Model *string `json:"model,omitempty"`
+
+	// Noise waifu2x's denoise level, -1 (none) to 3, 0 without it
+	Noise *int `json:"noise,omitempty"`
+
+	// Scale waifu2x 1, 2, 4, 8, 16 or 32; realesrgan 2, 3 or 4 (4 for its x4plus models); 2 without it
+	Scale *int `json:"scale,omitempty"`
+
+	// Tool waifu2x (waifu2x-ncnn-vulkan) or realesrgan (realesrgan-ncnn-vulkan)
+	Tool string `json:"tool"`
+}
+
+// UpscalerInfo defines model for UpscalerInfo.
+type UpscalerInfo struct {
+	// Error why it can't run when its path is set
+	Error *string `json:"error,omitempty"`
+
+	// Key the setting with its program's path (tools.<tool>.path, set in the server's mangal.toml)
+	Key string `json:"key"`
+
+	// Ready its program is set and found
+	Ready bool   `json:"ready"`
+	Tool  string `json:"tool"`
+}
+
 // UseCoverRequest defines model for UseCoverRequest.
 type UseCoverRequest struct {
 	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
@@ -2918,6 +2952,9 @@ type VersionList struct {
 	KeepOriginalDefault bool  `json:"keep_original_default"`
 	Manga               int64 `json:"manga"`
 
+	// Upscalers the upscalers and whether each is set up on the server (tools.*)
+	Upscalers *[]UpscalerInfo `json:"upscalers,omitempty"`
+
 	// Versions by chapter (download), the active one first; a chapter without versions recorded has none
 	Versions []ChapterVersion `json:"versions"`
 }
@@ -2994,6 +3031,9 @@ type TrackerParam string
 
 // TrackingRemoteParam defines model for TrackingRemoteParam.
 type TrackingRemoteParam = bool
+
+// VersionParam defines model for VersionParam.
+type VersionParam = int64
 
 // VolumeNumberParam defines model for VolumeNumberParam.
 type VolumeNumberParam = float32
@@ -3255,12 +3295,18 @@ type SetLibraryChapterOriginParams struct {
 type ListChapterPagesParams struct {
 	// Path the chapter's file, as the manga's chapters list it (download.path)
 	Path ChapterPathParam `form:"path" json:"path"`
+
+	// Version one of the chapter's versions (listChapterVersions' id) instead of the active one, e.g. to compare them
+	Version *VersionParam `form:"version,omitempty" json:"version,omitempty"`
 }
 
 // GetChapterPageParams defines parameters for GetChapterPage.
 type GetChapterPageParams struct {
 	// Path the chapter's file, as the manga's chapters list it (download.path)
 	Path ChapterPathParam `form:"path" json:"path"`
+
+	// Version one of the chapter's versions (listChapterVersions' id) instead of the active one, e.g. to compare them
+	Version *VersionParam `form:"version,omitempty" json:"version,omitempty"`
 }
 
 // RepackChaptersParams defines parameters for RepackChapters.
