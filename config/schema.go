@@ -56,6 +56,7 @@ type configDownload struct {
 	ImageFormat  *entry[string, libmangal.ImageFormat]
 	ImageQuality *entry[int64, int]
 	KeepOriginal *entry[bool, bool]
+	Process      configDownloadProcess
 	Provider     configDownloadProvider
 	Manga        configDownloadManga
 	Volume       configDownloadVolume
@@ -159,6 +160,15 @@ type configNotification struct {
 type configNotificationDiscord struct {
 	Username   *entry[string, string]
 	WebhookURL *entry[string, string]
+}
+
+type configDownloadProcess struct {
+	Split        *entry[bool, bool]
+	Upscale      *entry[string, string]
+	UpscaleScale *entry[int64, int]
+	UpscaleNoise *entry[int64, int]
+	UpscaleModel *entry[string, string]
+	WebP         *entry[bool, bool]
 }
 
 type configTools struct {

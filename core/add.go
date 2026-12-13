@@ -50,6 +50,9 @@ type AddReq struct {
 	// Download is a chapter selector (all, 12-) to download once it's added, "" none: the
 	// jobs' owner queues it (AddDownload), the change itself downloads nothing.
 	Download string `json:"download,omitempty"`
+	// Processing is its own processing of new chapter downloads, nil for the server's
+	// default (Versions.SetProcessing).
+	Processing *Processing `json:"processing,omitempty"`
 }
 
 func (AddReq) Kind() Kind { return KindAdd }
@@ -174,6 +177,16 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	case r.Watch != "":
 		lines = append(lines, "watch: "+r.Watch)
 	}
+	if r.Processing != nil {
+		if err := r.Processing.Validate(); err != nil {
+			return nil, err
+		}
+		steps := "none"
+		if list := r.Processing.Steps(); len(list) != 0 {
+			steps = strings.Join(list, ", ")
+		}
+		lines = append(lines, "processing of new chapters: "+steps)
+	}
 	if r.Download != "" {
 		lines = append(lines, "then download: "+r.Download)
 	}
@@ -230,6 +243,11 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 					return err
 				}
 				result.Manga = id
+				if r.Processing != nil {
+					if err := c.setProcessing(id, r.Processing); err != nil {
+						return err
+					}
+				}
 				if w != nil {
 					result.Watch = w.ID
 				}

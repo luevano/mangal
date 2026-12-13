@@ -124,6 +124,7 @@ func TestRoundTrip(t *testing.T) {
 	roundTrip(t, "ChapterDetails", func(d core.ChapterDetails) core.ChapterDetails { return ChapterDetailsOf(ChapterDetails(d)) }, nil, "Download")
 	roundTrip(t, "VersionList", func(l core.VersionList) core.VersionList { return VersionListOf(VersionList(l)) }, nil)
 	roundTrip(t, "Upscale", func(u core.Upscale) core.Upscale { return *UpscaleOf(Upscale(&u)) }, nil)
+	roundTrip(t, "ProcessingInfo", func(i core.ProcessingInfo) core.ProcessingInfo { return ProcessingInfoOf(ProcessingInfo(i)) }, nil)
 	// a request's bindings are only what's chosen
 	roundTrip(t, "Add", func(r core.AddReq) core.AddReq { return AddRequestOf(AddRequest(r, apiv1.ApplyFields{})) }, func(r *core.AddReq) {
 		for i := range r.Bindings {

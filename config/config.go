@@ -413,6 +413,23 @@ var Download = configDownload{
 		"Quality of the converted pages (download.image_format), 1 to 100."),
 	KeepOriginal: boolEntry("download.keep_original", false,
 		"Keep the unprocessed original of a chapter in its manga's .versions/ folder when a repack becomes the active version (else it goes to the trash). Uses extra disk space: about the chapter's size again for each one. Each manga can have its own."),
+	// the server's default processing of new chapter downloads (MANGA-102, MANGA-52): off
+	Process: configDownloadProcess{
+		Split: boolEntry("download.process.split", false,
+			"Split the double pages (pages wider than tall) of every new chapter download in two, in its reading direction (ComicInfo.xml, right to left when it doesn't say): a repack after the download. Each manga can have its own processing."),
+		Upscale: oneOfEntry("download.process.upscale", "none",
+			"Upscale the pages of every new chapter download: none, waifu2x or realesrgan (the program set in tools.waifu2x.path / tools.realesrgan.path; slow without a GPU). Each manga can have its own processing.",
+			"none", "waifu2x", "realesrgan"),
+		UpscaleScale: intEntry("download.process.upscale_scale", 2, 1, 32,
+			"Upscale factor of download.process.upscale: waifu2x 1, 2, 4, 8, 16 or 32; realesrgan 2, 3 or 4 (4 for its x4plus models)."),
+		UpscaleNoise: intEntry("download.process.upscale_noise", 0, -1, 3,
+			"waifu2x's denoise level for download.process.upscale: -1 (none) to 3."),
+		UpscaleModel: oneOfEntry("download.process.upscale_model", "realesr-animevideov3",
+			"realesrgan's model for download.process.upscale.",
+			"realesr-animevideov3", "realesrgan-x4plus-anime", "realesrgan-x4plus"),
+		WebP: boolEntry("download.process.webp", false,
+			"Re-encode the pages of every new chapter download as WebP (download.image_quality) in a repack after the download, when it's smaller; download.image_format = webp does it during the download instead. Each manga can have its own processing."),
+	},
 	Provider: configDownloadProvider{
 		CreateDir: boolEntry("download.provider.create_dir", false, "Create provider directory."),
 		NameTemplate: templateEntry("download.provider.name_template", "{{ .Name | sanitize }}",

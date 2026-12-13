@@ -23,6 +23,9 @@ type App struct {
 	// Downloaded, if set, is told the provider's manga a Download wrote chapters of into
 	// the library (core keeps its covers).
 	Downloaded func(ctx context.Context, provider, mangaID string)
+	// Process, if set, is given the chapter files a Download wrote into the library, once
+	// it's done (core repacks them with their manga's processing).
+	Process func(ctx context.Context, paths []string)
 }
 
 var app atomic.Pointer[App]

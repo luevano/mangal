@@ -1147,6 +1147,45 @@ paths:
                 $ref: '#/components/schemas/VersionList'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/versions/processing:
+    put:
+      summary: Set a library manga's own processing of new chapter downloads (upscale, split, WebP), or back to the server's default (no processing in the body)
+      description: Only new downloads are processed; the chapters already there stay as they are (repackChapters with the same steps does them).
+      operationId: setMangaProcessing
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessingRequest'
+      responses:
+        '200':
+          description: the versions, with the manga's own processing (absent, the server's default)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionList'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/processing:
+    get:
+      summary: The server's default processing of new chapter downloads (download.process.*) and the upscalers set up on it
+      operationId: getProcessingInfo
+      tags: [v1, library]
+      x-mangal-scope: read
+      responses:
+        '200':
+          description: the default and the upscalers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingInfo'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/versions/use:
     post:
       summary: Make one of a chapter's versions the active one
@@ -5584,6 +5623,39 @@ components:
           description: the upscalers and whether each is set up on the server (tools.*)
           items:
             $ref: '#/components/schemas/UpscalerInfo'
+        processing:
+          $ref: '#/components/schemas/Processing'
+    Processing:
+      type: object
+      description: what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+      properties:
+        split:
+          type: boolean
+        direction:
+          type: string
+          description: rtl, ltr, or empty for the chapter's
+        upscale:
+          $ref: '#/components/schemas/Upscale'
+        webp:
+          type: boolean
+        quality:
+          type: integer
+          description: the WebP quality, 90 without it
+    ProcessingRequest:
+      type: object
+      properties:
+        processing:
+          $ref: '#/components/schemas/Processing'
+    ProcessingInfo:
+      type: object
+      required: [default, upscalers]
+      properties:
+        default:
+          $ref: '#/components/schemas/Processing'
+        upscalers:
+          type: array
+          items:
+            $ref: '#/components/schemas/UpscalerInfo'
     Upscale:
       type: object
       description: an upscaler run over the pages (an external program set up in the server's tools.*)
@@ -5999,6 +6071,8 @@ components:
               type: string
             manga_id:
               type: string
+            processing:
+              $ref: '#/components/schemas/Processing'
             bindings:
               type: array
               description: the bindings to set (picked without an origin); left out, the ones it has, or the one a download would give it

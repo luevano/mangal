@@ -1,10 +1,14 @@
 package core
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
 	"path/filepath"
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 )
 
@@ -109,4 +113,144 @@ func (p Processing) Validate() error {
 		}
 	}
 	return nil
+}
+
+// Steps says what p does: "split spreads", "upscale 2x (waifu2x, noise 0)", "webp 90".
+func (p Processing) Steps() []string {
+	var out []string
+	if p.Upscale != nil {
+		out = append(out, upscaler(*p.Upscale).Step())
+	}
+	if p.Split {
+		out = append(out, "split spreads")
+	}
+	if p.WebP {
+		out = append(out, library.RepackOptions{WebP: true, Quality: p.Quality}.Steps(0)[0])
+	}
+	return out
+}
+
+// DefaultProcessing is the server's processing of new chapter downloads
+// (download.process.*), none by default.
+func DefaultProcessing() Processing {
+	d := config.Download.Process
+	p := Processing{Split: d.Split.Get(), WebP: d.WebP.Get()}
+	if p.WebP {
+		p.Quality = config.Download.ImageQuality.Get()
+	}
+	switch tool := d.Upscale.Get(); tool {
+	case library.UpscalerWaifu2x:
+		p.Upscale = &Upscale{Tool: tool, Scale: d.UpscaleScale.Get(), Noise: d.UpscaleNoise.Get()}
+	case library.UpscalerRealESRGAN:
+		p.Upscale = &Upscale{Tool: tool, Scale: d.UpscaleScale.Get(), Model: d.UpscaleModel.Get()}
+	}
+	return p
+}
+
+// ProcessingInfo is the server's default processing of new chapters and the upscalers
+// set up on it, for a manga's own processing to be picked.
+type ProcessingInfo struct {
+	Default   Processing     `json:"default"`
+	Upscalers []UpscalerInfo `json:"upscalers"`
+}
+
+// processingOf is a manga's processing column: nil for the default.
+func processingOf(v string) (*Processing, error) {
+	if v == "" {
+		return nil, nil
+	}
+	var p Processing
+	if err := json.Unmarshal([]byte(v), &p); err != nil {
+		return nil, fmt.Errorf("processing %q: %w", v, err)
+	}
+	return &p, nil
+}
+
+// processing is the manga's processing of new chapters: its own, else the default.
+func (c *Core) processing(manga int64) (Processing, error) {
+	v, err := c.env.Storage.Library().Processing(manga)
+	if err != nil {
+		return Processing{}, err
+	}
+	own, err := processingOf(v)
+	if err != nil || own == nil {
+		return DefaultProcessing(), err
+	}
+	return *own, nil
+}
+
+// setProcessing sets the manga's own processing (nil for the default), checked.
+func (c *Core) setProcessing(manga int64, p *Processing) error {
+	v := ""
+	if p != nil {
+		if err := p.Validate(); err != nil {
+			return err
+		}
+		data, err := json.Marshal(p)
+		if err != nil {
+			return err
+		}
+		v = string(data)
+	}
+	return c.env.Storage.Library().SetProcessing(manga, v)
+}
+
+// processAfterDownload is client.App.Downloaded's processing: the chapters a Download
+// wrote into the library repacked with their manga's processing (one journaled repack
+// per manga, the original kept as its keep-original says). Failures are logged: the
+// chapters stay as downloaded.
+func processAfterDownload(ctx context.Context, paths []string) {
+	c, err := Default()
+	if err != nil {
+		log.Warn("processing: %s", err)
+		return
+	}
+	c.processDownloads(ctx, paths)
+}
+
+func (c *Core) processDownloads(ctx context.Context, paths []string) {
+	lib := c.env.Storage.Library()
+	var order []int64
+	byManga := map[int64][]RepackChapter{}
+	for _, p := range paths {
+		id, ok, err := lib.DownloadManga(p)
+		if err != nil || !ok {
+			continue
+		}
+		if _, seen := byManga[id]; !seen {
+			order = append(order, id)
+		}
+		byManga[id] = append(byManga[id], RepackChapter{Path: p})
+	}
+	for _, id := range order {
+		if ctx.Err() != nil {
+			return
+		}
+		p, err := c.processing(id)
+		if err != nil {
+			log.Warn("processing of library manga %d: %s", id, err)
+			continue
+		}
+		if !p.Any() {
+			continue
+		}
+		req := RepackReq{Manga: id, Chapters: byManga[id], Processing: p, skipBlocked: true}
+		plan, err := c.Changes.Plan(ctx, req)
+		if err != nil {
+			log.Warn("processing of library manga %d: %s", id, err)
+			continue
+		}
+		for _, w := range plan.Warnings {
+			log.Warn("processing of library manga %d: %s", id, w)
+		}
+		if plan.Nothing {
+			continue
+		}
+		res, err := c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
+		if err != nil {
+			log.Warn("processing of library manga %d: %s", id, err)
+			continue
+		}
+		log.Info("processed: %s", res.Summary)
+	}
 }

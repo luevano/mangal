@@ -715,9 +715,12 @@ type AddLibraryRequest struct {
 	Expect *string `json:"expect,omitempty"`
 
 	// Force apply a forceable plan with blocked reasons
-	Force    *bool  `json:"force,omitempty"`
-	MangaId  string `json:"manga_id"`
-	Provider string `json:"provider"`
+	Force   *bool  `json:"force,omitempty"`
+	MangaId string `json:"manga_id"`
+
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+	Processing *Processing `json:"processing,omitempty"`
+	Provider   string      `json:"provider"`
 
 	// Watch add a watch, paused or started; left out, none
 	Watch *AddLibraryRequestWatch `json:"watch,omitempty"`
@@ -2189,6 +2192,33 @@ type Permissions struct {
 // Plan defines model for Plan.
 type Plan = core.Plan
 
+// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+type Processing struct {
+	// Direction rtl, ltr, or empty for the chapter's
+	Direction *string `json:"direction,omitempty"`
+
+	// Quality the WebP quality, 90 without it
+	Quality *int  `json:"quality,omitempty"`
+	Split   *bool `json:"split,omitempty"`
+
+	// Upscale an upscaler run over the pages (an external program set up in the server's tools.*)
+	Upscale *Upscale `json:"upscale,omitempty"`
+	Webp    *bool    `json:"webp,omitempty"`
+}
+
+// ProcessingInfo defines model for ProcessingInfo.
+type ProcessingInfo struct {
+	// Default what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+	Default   Processing     `json:"default"`
+	Upscalers []UpscalerInfo `json:"upscalers"`
+}
+
+// ProcessingRequest defines model for ProcessingRequest.
+type ProcessingRequest struct {
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+	Processing *Processing `json:"processing,omitempty"`
+}
+
 // Provider defines model for Provider.
 type Provider struct {
 	Description *string `json:"description,omitempty"`
@@ -2951,6 +2981,9 @@ type VersionList struct {
 	// KeepOriginalDefault download.keep_original
 	KeepOriginalDefault bool  `json:"keep_original_default"`
 	Manga               int64 `json:"manga"`
+
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+	Processing *Processing `json:"processing,omitempty"`
 
 	// Upscalers the upscalers and whether each is set up on the server (tools.*)
 	Upscalers *[]UpscalerInfo `json:"upscalers,omitempty"`
@@ -3725,6 +3758,9 @@ type FetchChapterVersionsJSONRequestBody = VersionFetchRequest
 
 // SetKeepOriginalJSONRequestBody defines body for SetKeepOriginal for application/json ContentType.
 type SetKeepOriginalJSONRequestBody = KeepOriginalRequest
+
+// SetMangaProcessingJSONRequestBody defines body for SetMangaProcessing for application/json ContentType.
+type SetMangaProcessingJSONRequestBody = ProcessingRequest
 
 // UseChapterVersionJSONRequestBody defines body for UseChapterVersion for application/json ContentType.
 type UseChapterVersionJSONRequestBody = UseVersionRequest

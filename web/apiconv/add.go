@@ -10,6 +10,7 @@ import (
 func AddRequest(r core.AddReq, f apiv1.ApplyFields) apiv1.AddLibraryRequest {
 	out := apiv1.AddLibraryRequest{Provider: r.Provider, MangaId: r.MangaID, WatchFrom: r.WatchFrom, WatchGaps: r.WatchGaps,
 		Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}
+	out.Processing = Processing(r.Processing)
 	if r.Bindings != nil {
 		list := make([]apiv1.AddBinding, len(r.Bindings))
 		for i, b := range r.Bindings {
@@ -52,5 +53,6 @@ func AddRequestOf(b apiv1.AddLibraryRequest) core.AddReq {
 				Approved: deref(x.Approved), Primary: deref(x.Primary)}
 		}
 	}
+	r.Processing = ProcessingOf(b.Processing)
 	return r
 }

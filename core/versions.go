@@ -26,6 +26,11 @@ type Versions interface {
 	// SetKeepOriginal sets the manga's own "keep the unprocessed original": "" for
 	// download.keep_original, storage.KeepOriginalOn or storage.KeepOriginalOff.
 	SetKeepOriginal(ctx context.Context, manga int64, keep string) (VersionList, error)
+	// SetProcessing sets the manga's own processing of new chapter downloads, nil for the
+	// server's default (download.process.*). The chapters there stay as they are.
+	SetProcessing(ctx context.Context, manga int64, p *Processing) (VersionList, error)
+	// ProcessingInfo is the server's default processing and the upscalers set up on it.
+	ProcessingInfo(ctx context.Context) (ProcessingInfo, error)
 	// Info is what the manga's chapter (its path, file name or number) is: its download, what its
 	// file is made of (read when it wasn't, or the file changed since) and its versions.
 	Info(ctx context.Context, manga int64, path string) (ChapterDetails, error)
@@ -42,6 +47,8 @@ type VersionList struct {
 	KeepOriginalDefault bool   `json:"keep_original_default"`
 	// Upscalers are the upscalers a repack may use and whether each is set up here.
 	Upscalers []UpscalerInfo `json:"upscalers,omitempty"`
+	// Processing is the manga's own processing of new chapters, nil for the default.
+	Processing *Processing `json:"processing,omitempty"`
 }
 
 type localVersions struct{ core *Core }
@@ -67,7 +74,29 @@ func (l localVersions) List(_ context.Context, manga int64) (VersionList, error)
 			}
 		}
 	}
-	return VersionList{Manga: manga, Versions: list, KeepOriginal: keep, KeepOriginalDefault: config.Download.KeepOriginal.Get(), Upscalers: Upscalers()}, nil
+	v, err := lib.Processing(manga)
+	if err != nil {
+		return VersionList{}, err
+	}
+	own, err := processingOf(v)
+	if err != nil {
+		return VersionList{}, err
+	}
+	return VersionList{Manga: manga, Versions: list, KeepOriginal: keep, KeepOriginalDefault: config.Download.KeepOriginal.Get(), Upscalers: Upscalers(), Processing: own}, nil
+}
+
+func (l localVersions) SetProcessing(ctx context.Context, manga int64, p *Processing) (VersionList, error) {
+	if _, err := l.core.manga(manga); err != nil {
+		return VersionList{}, err
+	}
+	if err := l.core.setProcessing(manga, p); err != nil {
+		return VersionList{}, err
+	}
+	return l.List(ctx, manga)
+}
+
+func (l localVersions) ProcessingInfo(context.Context) (ProcessingInfo, error) {
+	return ProcessingInfo{Default: DefaultProcessing(), Upscalers: Upscalers()}, nil
 }
 
 func (l localVersions) SetKeepOriginal(ctx context.Context, manga int64, keep string) (VersionList, error) {

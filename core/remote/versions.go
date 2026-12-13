@@ -32,6 +32,24 @@ func (r remoteVersions) SetKeepOriginal(ctx context.Context, manga int64, keep s
 	return apiconv.VersionListOf(list), err
 }
 
+func (r remoteVersions) SetProcessing(ctx context.Context, manga int64, p *core.Processing) (core.VersionList, error) {
+	resp, err := r.c.API.SetMangaProcessingWithResponse(ctx, manga, apiv1.ProcessingRequest{Processing: apiconv.Processing(p)})
+	if err != nil {
+		return core.VersionList{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	list, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+	return apiconv.VersionListOf(list), err
+}
+
+func (r remoteVersions) ProcessingInfo(ctx context.Context) (core.ProcessingInfo, error) {
+	resp, err := r.c.API.GetProcessingInfoWithResponse(ctx)
+	if err != nil {
+		return core.ProcessingInfo{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	info, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+	return apiconv.ProcessingInfoOf(info), err
+}
+
 func (r remoteVersions) Info(ctx context.Context, manga int64, path string) (core.ChapterDetails, error) {
 	resp, err := r.c.API.GetChapterInfoWithResponse(ctx, manga, &apiv1.GetChapterInfoParams{Path: path})
 	if err != nil {
