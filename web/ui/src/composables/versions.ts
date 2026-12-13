@@ -76,10 +76,14 @@ export function upscalerScales(tool: string, model: string): number[] {
 }
 
 // a processing's steps in a few words: "upscale 2× (waifu2x), split, WebP 90", "nothing"
+// the formats a repack writes (library.RepackFormats); only CBZ and ZIP keep the ComicInfo.xml
+export const repackFormats = ['CBZ', 'ZIP', 'TAR', 'TARGZ']
+
 export function processingSteps(p?: Processing | null): string {
   const out: string[] = []
   if (p?.upscale) out.push(`upscale ${p.upscale.scale ?? 2}× (${p.upscale.tool}${p.upscale.tool === 'realesrgan' ? `, ${p.upscale.model ?? realesrganModels[0]}` : `, denoise ${p.upscale.noise ?? 0}`})`)
-  if (p?.split) out.push('split double pages')
+  if (p?.split) out.push(p.split_mode === 'fold' ? 'split double pages at the fold' : 'split double pages')
   if (p?.webp) out.push(`WebP ${p.quality || 90}`)
+  if (p?.format && p.format.toUpperCase() !== 'CBZ') out.push(`as ${p.format.toUpperCase()}`)
   return out.join(', ') || 'nothing'
 }

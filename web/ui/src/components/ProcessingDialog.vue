@@ -58,7 +58,7 @@ async function save() {
 }
 function repack() {
   const p = effective.value
-  const body = { chapters: props.paths.map((path) => ({ path })), split: p.split, direction: p.direction, upscale: p.upscale, webp: p.webp, quality: p.quality }
+  const body = { chapters: props.paths.map((path) => ({ path })), split: p.split, split_mode: p.split_mode, direction: p.direction, format: p.format, upscale: p.upscale, webp: p.webp, quality: p.quality }
   emit('close')
   usePlan().open({ title: `Repack the chapters of ${props.title}`, verb: 'Repack', run: change('POST', `/library/mangas/${props.manga}/repack`, body) })
 }

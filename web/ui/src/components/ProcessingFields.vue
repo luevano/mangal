@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Processing, ProcessingInfo } from '@/api/schemas'
-import { processingSteps, realesrganModels, upscalerNames, upscalerScales } from '@/composables/versions'
+import { processingSteps, realesrganModels, repackFormats, upscalerNames, upscalerScales } from '@/composables/versions'
 
 // a manga's processing of new chapter downloads (MANGA-102, MANGA-52): the server's
 // default (null) or its own steps; the upscalers not set up on the server are disabled
@@ -57,12 +57,24 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
       </div>
       <div class="form-check mb-1">
         <input :id="`${idPrefix}-split`" :checked="!!model.split" class="form-check-input" type="checkbox" data-test="processing-split" @change="set({ split: ($event.target as HTMLInputElement).checked || undefined })" />
-        <label class="form-check-label" :for="`${idPrefix}-split`">Split double pages in two, in the chapter's reading direction</label>
+        <label class="form-check-label" :for="`${idPrefix}-split`">Split double pages (only pages wider than tall: webtoon strips never are) in two, in the chapter's reading direction</label>
+      </div>
+      <div v-if="model.split" class="ms-4 mb-1">
+        <select :value="model.split_mode ?? ''" class="form-select form-select-sm w-auto" title="Where a double page is cut" data-test="processing-split-mode" @change="set({ split_mode: ($event.target as HTMLSelectElement).value || undefined })">
+          <option value="">Cut in the middle</option>
+          <option value="fold">Cut at the fold (the gutter found near the middle)</option>
+        </select>
       </div>
       <div class="form-check mb-1 d-flex align-items-center gap-2">
         <input :id="`${idPrefix}-webp`" :checked="!!model.webp" class="form-check-input" type="checkbox" data-test="processing-webp" @change="set({ webp: ($event.target as HTMLInputElement).checked || undefined })" />
         <label class="form-check-label" :for="`${idPrefix}-webp`">Re-encode as WebP</label>
         <input v-if="model.webp" :value="model.quality || 90" type="number" min="1" max="100" class="form-control form-control-sm w-auto" title="Quality" @change="set({ quality: Number(($event.target as HTMLInputElement).value) })" />
+      </div>
+      <div class="d-flex align-items-center gap-2 small mb-1">
+        <label :for="`${idPrefix}-format`">Format</label>
+        <select :id="`${idPrefix}-format`" :value="model.format?.toUpperCase() || 'CBZ'" class="form-select form-select-sm w-auto" data-test="processing-format" @change="set({ format: ($event.target as HTMLSelectElement).value === 'CBZ' ? undefined : ($event.target as HTMLSelectElement).value })">
+          <option v-for="f in repackFormats" :key="f" :value="f">{{ f }}{{ f === 'TAR' || f === 'TARGZ' ? ' (no ComicInfo.xml)' : '' }}</option>
+        </select>
       </div>
     </template>
     <div class="small text-secondary">Each new chapter download is repacked with these steps into a new version, made the chapter's.</div>

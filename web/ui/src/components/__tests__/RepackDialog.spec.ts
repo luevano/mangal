@@ -95,4 +95,17 @@ describe('RepackDialog', () => {
     spec.onApplied!({ applied: true, job: { id: 9 } } as never)
     expect(w.emitted('queued')).toEqual([[9, ['/lib/B/1.cbz']]])
   })
+
+  it('sends the split at the fold and another format, a format alone being a repack', async () => {
+    const { w, calls, plan } = await setup(null)
+    const open = vi.spyOn(plan, 'open').mockResolvedValue()
+    expect(w.find('[data-test=repack-split-mode]').exists()).toBe(false)
+    await w.find('[data-test=repack-format]').setValue('ZIP')
+    expect((w.find('[type=submit]').element as HTMLButtonElement).disabled).toBe(false)
+    await w.find('[data-test=repack-split]').setValue(true)
+    await w.find('[data-test=repack-split-mode]').setValue('fold')
+    await w.find('form').trigger('submit')
+    await open.mock.calls[0]![0].run(false, {})
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ chapters: [{ path: '/lib/B/1.cbz' }], split: true, split_mode: 'fold', format: 'ZIP' })
+  })
 })
