@@ -444,7 +444,7 @@ func newClient(ctx context.Context, loader libmangal.ProviderLoader) (*libmangal
 	if err != nil {
 		return nil, fmt.Errorf("open data db: %w", err)
 	}
-	index := libraryIndex{library: library, temp: path.Temp()}
+	index := libraryIndex{library: library, temp: path.Temp(), fs: options.FS, dirMode: options.ModeDir}
 	options.MangaDirIndex = index
 	options.ChapterIndex = index
 

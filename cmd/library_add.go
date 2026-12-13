@@ -14,6 +14,7 @@ var libraryAddArgs = struct {
 	Watch    string
 	From     float32
 	Schedule string
+	SourceOf int64
 	Apply    bool
 }{}
 
@@ -24,6 +25,7 @@ func init() {
 	f.StringVar(&libraryAddArgs.Watch, "watch", "", "Add a watch: paused or started")
 	f.Float32Var(&libraryAddArgs.From, "watch-from", 0, "The watch treats the chapters up to it as done")
 	f.StringVar(&libraryAddArgs.Schedule, "watch-schedule", "", "The watch's cron schedule (default: watch.schedule)")
+	f.Int64Var(&libraryAddArgs.SourceOf, "as-source-of", 0, "Add it as another source of this library manga (its id): downloads go to its folder")
 	f.BoolVar(&libraryAddArgs.Apply, "apply", false, "Add it, instead of only listing what would happen")
 }
 
@@ -39,13 +41,17 @@ metadata search's best match with its score (approve or change it on the web UI'
 page, or with "mangal bind"). While it has no chapters, a binding change names its
 planned folder again. Download it as usual afterwards: the chapters go to that folder.
 
+The same manga from another provider in the library is fine: it gets its own folder,
+unless the name template gives it that manga's folder. With --as-source-of it's added
+to that manga instead (the plan names it), its downloads going to that folder.
+
 Only lists what would happen unless --apply is set; library undo reverts it.`,
 	Example: `  mangal library add mango-mangadex 801513ba-a712-498c-8f57-cae55b38cc92
   mangal library add mango-mangadex 801513ba-a712-498c-8f57-cae55b38cc92 --bind anilist:30002 --watch started --apply`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		a := libraryAddArgs
-		req := core.AddReq{Provider: args[0], MangaID: args[1], Watch: a.Watch, WatchSchedule: a.Schedule}
+		req := core.AddReq{Provider: args[0], MangaID: args[1], Watch: a.Watch, WatchSchedule: a.Schedule, AsSourceOf: a.SourceOf}
 		if cmd.Flags().Changed("watch-from") {
 			req.WatchFrom = &a.From
 		}
@@ -79,6 +85,9 @@ Only lists what would happen unless --apply is set; library undo reverts it.`,
 		}
 		for _, b := range plan.Blocked {
 			cmd.PrintErrln("can't: " + b)
+		}
+		if d, ok := plan.Detail.(core.AddDetail); ok && d.Other != nil && a.SourceOf == 0 {
+			cmd.Printf("or add it as another source of %s: --as-source-of %d\n", d.Other.Title, d.Other.ID)
 		}
 		if len(plan.Blocked) != 0 || !a.Apply {
 			if len(plan.Blocked) == 0 {

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/luevano/libmangal"
@@ -125,5 +127,91 @@ func TestAdd(t *testing.T) {
 	}
 	if _, err := c.Changes.Plan(ctx, AddReq{Provider: "p", MangaID: "dg", Watch: "now"}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("a bad watch: %v", err)
+	}
+}
+
+// the same manga from another provider: its own folder when the name template gives a
+// free one, else (or by choice) another source of the library's (MANGA-123)
+func TestAddOtherProvider(t *testing.T) {
+	c, root := testAddCore(t)
+	ctx := context.Background()
+	lib := c.env.Storage.Library()
+	al2 := []Binding{{Source: metadata.IDCodeAnilist, ID: "2"}}
+	res, err := c.Changes.Apply(ctx, AddReq{Provider: "p", MangaID: "dg", Bindings: al2}, ApplyOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := res.Detail.(AddResult).Manga
+
+	// the same folder: blocked, the other source the way out
+	q := AddReq{Provider: "q", MangaID: "dg", Bindings: al2}
+	p, err := c.Changes.Plan(ctx, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := p.Detail.(AddDetail)
+	if len(p.Blocked) != 1 || !strings.Contains(p.Blocked[0], "another source") || d.Other == nil || d.Other.ID != first || d.Other.Provider != "p" {
+		t.Fatalf("same folder: %+v %+v", p, d)
+	}
+
+	// a free folder: its own, downloads go there
+	c.env.MangaName = func(in libmangal.NameInput) string { return in.Metadata.Title() + " [" + in.Provider.ID + "]" }
+	p, err = c.Changes.Plan(ctx, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d = p.Detail.(AddDetail)
+	if len(p.Blocked) != 0 || d.Folder != "Dark Gathering 2 [q]" || d.Other == nil || !slices.ContainsFunc(p.Lines, func(l string) bool {
+		return l == "the library has Dark Gathering from p in Dark Gathering 2; this one gets its own folder Dark Gathering 2 [q]"
+	}) {
+		t.Fatalf("free folder: %+v %+v", p, d)
+	}
+	res, err = c.Changes.ApplyPlan(ctx, p, ApplyOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := res.Detail.(AddResult).Manga
+	ids := []metadata.ID{{Raw: "2", Source: metadata.IDSourceAnilist, Code: metadata.IDCodeAnilist}}
+	for provider, want := range map[string]int64{"p": first, "q": own} {
+		m, err := lib.Match(libmangal.ProviderInfo{ID: provider}, "dg", ids, false)
+		if err != nil || !m.Linked || m.Manga.ID != want {
+			t.Errorf("%s's downloads go to %+v (%v), want manga %d", provider, m, err, want)
+		}
+	}
+	if dir, found, err := lib.FindMangaDir(root, libmangal.ProviderInfo{ID: "q"}, libmangal.MangaDirInfo{Provider: "q", Manga: mangadata.MangaInfo{ID: "dg"}, MetadataIDs: ids}); err != nil || !found || dir != "Dark Gathering 2 [q]" {
+		t.Errorf("q's folder %q %t %v", dir, found, err)
+	}
+	undoLast(t, c)
+
+	// another source of the library's: its folder, the watch with it, undoable
+	q.AsSourceOf, q.Watch = first, AddWatchStarted
+	p, err = c.Changes.Plan(ctx, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d = p.Detail.(AddDetail); len(p.Blocked) != 0 || d.Folder != "Dark Gathering 2" || !strings.Contains(p.Summary, "as a source of") {
+		t.Fatalf("as a source: %+v %+v", p, d)
+	}
+	if res, err = c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil || res.Detail.(AddResult).Manga != first {
+		t.Fatalf("as a source: %+v %v", res, err)
+	}
+	m, _, _ := lib.MangaByID(first)
+	w, ok, _ := c.env.Storage.Watches().Find("q", "dg")
+	if len(m.Sources) != 2 || !ok || w.LibraryManga != first {
+		t.Fatalf("as a source: %+v, watch %+v", m, w)
+	}
+	if op, ok, _ := c.env.Storage.Journal().Last(); !ok || op.Interfered != "" {
+		t.Fatalf("journal %+v", op)
+	}
+	// one source per provider
+	if p, err := c.Changes.Plan(ctx, AddReq{Provider: "q", MangaID: "dg9", Bindings: al2, AsSourceOf: first}); err != nil || len(p.Blocked) == 0 {
+		t.Errorf("a second q source: %+v %v", p, err)
+	}
+	undoLast(t, c)
+	if m, _, _ = lib.MangaByID(first); len(m.Sources) != 1 {
+		t.Errorf("undone: %+v", m.Sources)
+	}
+	if _, ok, _ := c.env.Storage.Watches().Find("q", "dg"); ok {
+		t.Error("watch not undone")
 	}
 }

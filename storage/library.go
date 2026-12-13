@@ -1259,6 +1259,26 @@ func (l Library) AddPlanned(parent, dir string, src Source, watch *Watch) (int64
 	return id, nil
 }
 
+// AddAsSource links the provider's manga to the library manga as another source, like
+// AddSource, and adds the watch (nil for none) of that manga, in one write like
+// AddPlanned's; false when it didn't (see AddSource).
+func (l Library) AddAsSource(manga int64, src Source, watch *Watch) (bool, error) {
+	var added bool
+	err := l.DB.InTx(func(tx *sql.Tx) (err error) {
+		if added, err = addSource(tx, manga, src); err != nil || !added || watch == nil {
+			return err
+		}
+		w := *watch
+		w.Provider, w.MangaID, w.Title, w.LibraryManga = src.Provider, src.MangaID, src.Title, manga
+		*watch, err = addWatch(tx, w)
+		return err
+	})
+	if err != nil {
+		return false, fmt.Errorf("add source %s %q to library manga %d: %w", src.Provider, src.MangaID, manga, err)
+	}
+	return added, nil
+}
+
 // SetPlanned gives an added manga (StateAdded) another planned folder and its source's
 // bindings' ids again (its bindings changed); false when it isn't an added one.
 func (l Library) SetPlanned(manga int64, parent, dir string) (bool, error) {

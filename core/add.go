@@ -53,6 +53,9 @@ type AddReq struct {
 	// Processing is its own processing of new chapter downloads, nil for the server's
 	// default (Versions.SetProcessing).
 	Processing *Processing `json:"processing,omitempty"`
+	// AsSourceOf, a library manga's id, adds it as another source of that manga instead
+	// of in its own folder: its downloads go to that manga's folder (AddDetail.Other).
+	AsSourceOf int64 `json:"as_source_of,omitempty"`
 }
 
 func (AddReq) Kind() Kind { return KindAdd }
@@ -68,6 +71,17 @@ type AddDetail struct {
 	Watched bool
 	// Exists is true when the folder is on disk already (a scan adopts its chapters).
 	Exists bool
+	// Other is the library manga that has it from another provider (a shared metadata id)
+	// and can take it as another source (AddReq.AsSourceOf), nil for none.
+	Other *AddOther
+}
+
+// AddOther is the library manga an add can add the manga to as another source.
+type AddOther struct {
+	ID    int64
+	Title string
+	// Provider is its current source's, "" for none; Folder relative to the download directory.
+	Provider, Folder string
 }
 
 // AddResult is what an add did.
@@ -149,13 +163,39 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	storage.SortBindings(want)
 
 	lib := c.env.Storage.Library()
-	path, err := c.plannedFolder(ctx, info, manga, want)
+	planned, err := c.plannedFolder(ctx, info, manga, want)
 	if err != nil {
 		return nil, err
+	}
+	m, err := lib.Match(info, manga.ID, storage.BindingIDs(want), c.env.ProviderDirs())
+	if err != nil {
+		return nil, err
+	}
+	thisOne := func(s storage.Source) bool { return info.Matches(s.Provider) && s.MangaID == manga.ID }
+	added := m.Linked && slices.ContainsFunc(m.Manga.Sources, thisOne)
+	var other *storage.Manga
+	if (m.Linked || m.Elsewhere) && !added {
+		other = &m.Manga
+	}
+	path := planned
+	var target *storage.Manga
+	if r.AsSourceOf != 0 {
+		t, ok, err := lib.MangaByID(r.AsSourceOf)
+		switch {
+		case err != nil:
+			return nil, err
+		case !ok:
+			return nil, &NotFoundError{What: fmt.Sprintf("no library manga %d", r.AsSourceOf)}
+		}
+		target, path = &t, t.Path()
 	}
 	d := AddDetail{Title: manga.Title, Path: path, Folder: c.rel(path), Bindings: BindingsOf(want)}
 	if d.Exists, err = afero.DirExists(c.env.FS, path); err != nil {
 		return nil, err
+	}
+	// only a manga in the folder this provider's downloads go to can take them
+	if other != nil && other.Dir != "" && other.Parent == filepath.Dir(planned) {
+		d.Other = &AddOther{ID: other.ID, Title: other.Title, Provider: sourceProvider(*other), Folder: c.rel(other.Path())}
 	}
 	w, watched, err := c.env.Storage.Watches().Find(info.ID, manga.ID)
 	if err != nil {
@@ -164,7 +204,13 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	d.Watched = watched && r.Watch != ""
 
 	summary := fmt.Sprintf("add %s from %s", manga.Title, info.ID)
-	lines := []string{"folder (made by its first download): " + d.Folder}
+	var lines []string
+	if target != nil {
+		summary += " as a source of " + target.Title
+		lines = append(lines, fmt.Sprintf("another source of %s: its downloads go to its folder %s", target.Title, d.Folder))
+	} else {
+		lines = append(lines, "folder (made by its first download): "+d.Folder)
+	}
 	for _, b := range want {
 		lines = append(lines, "binding: "+bindingLine(b))
 	}
@@ -191,22 +237,37 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		lines = append(lines, "then download: "+r.Download)
 	}
 	var warnings, blocked []string
-	if d.Exists {
+	if added {
+		blocked = append(blocked, fmt.Sprintf("it's in the library already: %s (%s)", m.Manga.Title, c.rel(m.Manga.Path())))
+	}
+	switch {
+	case target != nil:
+		switch {
+		case target.Dir == "":
+			blocked = append(blocked, fmt.Sprintf("%s has no folder", target.Title))
+		case target.Parent != filepath.Dir(planned):
+			blocked = append(blocked, fmt.Sprintf("%s's downloads go to %s, %s is elsewhere (%s)", info.ID, c.rel(filepath.Dir(planned)), target.Title, d.Folder))
+		}
+		if !added && slices.ContainsFunc(target.Sources, func(s storage.Source) bool { return info.Matches(s.Provider) }) {
+			blocked = append(blocked, fmt.Sprintf("%s has a source from %s already: one per provider", target.Title, info.ID))
+		}
+	case d.Exists:
 		warnings = append(warnings, "the folder is there already: its chapter files join the manga on the next scan")
 	}
-	m, err := lib.Match(info, manga.ID, storage.BindingIDs(want), c.env.ProviderDirs())
-	switch {
-	case err != nil:
-		return nil, err
-	case m.Linked && slices.ContainsFunc(m.Manga.Sources, func(s storage.Source) bool { return s.Provider == info.ID && s.MangaID == manga.ID }):
-		blocked = append(blocked, fmt.Sprintf("it's in the library already: %s (%s)", m.Manga.Title, c.rel(m.Manga.Path())))
-	case m.Linked:
-		blocked = append(blocked, fmt.Sprintf("the library has it from another provider: %s (%s), its downloads would go there; move or link that one instead", m.Manga.Title, c.rel(m.Manga.Path())))
-	}
-	if other, ok, err := lib.MangaByFolder(filepath.Dir(path), filepath.Base(path)); err != nil {
-		return nil, err
-	} else if ok && !m.Linked {
-		blocked = append(blocked, fmt.Sprintf("%s is another library manga's folder (%s): bind it to its own metadata", d.Folder, other.Title))
+	if target == nil {
+		taken, ok, err := lib.MangaByFolder(filepath.Dir(path), filepath.Base(path))
+		switch {
+		case err != nil:
+			return nil, err
+		case !ok || added && taken.ID == m.Manga.ID:
+		case d.Other != nil && taken.ID == d.Other.ID:
+			blocked = append(blocked, fmt.Sprintf("%s is the folder of %s%s: add it as another source of that one, or bind it to other metadata", d.Folder, taken.Title, fromProvider(d.Other.Provider)))
+		default:
+			blocked = append(blocked, fmt.Sprintf("%s is another library manga's folder (%s): bind it to its own metadata", d.Folder, taken.Title))
+		}
+		if other != nil && (!ok || taken.ID != other.ID) {
+			lines = append(lines, fmt.Sprintf("the library has %s%s in %s; this one gets its own folder %s", other.Title, fromProvider(sourceProvider(*other)), c.rel(other.Path()), d.Folder))
+		}
 	}
 
 	return &prepared{
@@ -238,8 +299,15 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 						w.Gaps = *r.WatchGaps
 					}
 				}
-				id, err := lib.AddPlanned(filepath.Dir(path), filepath.Base(path), storage.Source{Provider: info.ID, MangaID: manga.ID, Title: manga.Title, URL: manga.URL}, w)
-				if err != nil {
+				src := storage.Source{Provider: info.ID, MangaID: manga.ID, Title: manga.Title, URL: manga.URL}
+				id := r.AsSourceOf
+				if target != nil {
+					if ok, err := lib.AddAsSource(id, src, w); err != nil {
+						return err
+					} else if !ok {
+						return fmt.Errorf("%s has a source from %s already, or another manga has this one", target.Title, info.ID)
+					}
+				} else if id, err = lib.AddPlanned(filepath.Dir(path), filepath.Base(path), src, w); err != nil {
 					return err
 				}
 				result.Manga = id
@@ -257,6 +325,22 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			return err
 		},
 	}, nil
+}
+
+// sourceProvider is the provider of the library manga's current source, "" for none.
+func sourceProvider(m storage.Manga) string {
+	if len(m.Sources) == 0 {
+		return ""
+	}
+	return m.Sources[0].Provider
+}
+
+// fromProvider is " from <provider>", "" for none.
+func fromProvider(provider string) string {
+	if provider == "" {
+		return ""
+	}
+	return " from " + provider
 }
 
 // bindingLine is a binding as a plan line: "AniList 30002 (automatic, match 87%)".
@@ -317,7 +401,12 @@ func (c *Core) replanAdded(ctx context.Context, provider, mangaID string) error 
 		}
 	}
 	manga := mangadata.MangaInfo{ID: mangaID, Title: m.Title}
-	if i := slices.IndexFunc(m.Sources, func(s storage.Source) bool { return s.Provider == provider && s.MangaID == mangaID }); i >= 0 {
+	i := slices.IndexFunc(m.Sources, func(s storage.Source) bool { return s.Provider == provider && s.MangaID == mangaID })
+	if i > 0 {
+		// another source added to it (AddReq.AsSourceOf): the folder follows the current one
+		return nil
+	}
+	if i == 0 {
 		manga.Title, manga.URL = m.Sources[i].Title, m.Sources[i].URL
 	}
 	list, err := c.env.Storage.Bindings().Get(provider, mangaID)

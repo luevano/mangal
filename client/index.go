@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/spf13/afero"
 )
 
 // libraryIndex is the library as libmangal's indexes, except for the temp directory: chapters
@@ -16,6 +18,9 @@ import (
 type libraryIndex struct {
 	library storage.Library
 	temp    string
+	// fs, when set, gets the planned folder of an added manga made (FindMangaDir)
+	fs      afero.Fs
+	dirMode fs.FileMode
 }
 
 func (i libraryIndex) inTemp(dir string) bool {
@@ -27,7 +32,18 @@ func (i libraryIndex) FindMangaDir(parent string, provider libmangal.ProviderInf
 	if i.inTemp(parent) {
 		return "", false, nil
 	}
-	return i.library.FindMangaDir(parent, provider, info)
+	name, found, err := i.library.FindMangaDir(parent, provider, info)
+	if err != nil || !found || i.fs == nil {
+		return name, found, err
+	}
+	// the planned folder of the manga added (storage.StateAdded) is made now: libmangal
+	// would scan the disk for a missing one and reuse the folder of the same manga from
+	// another provider (a shared metadata id) instead (MANGA-123)
+	m, ok, err := i.library.MangaBySource(info.Provider, info.Manga.ID)
+	if err != nil || !ok || m.State != storage.StateAdded || m.Parent != parent || m.Dir != name {
+		return name, found, err
+	}
+	return name, found, i.fs.MkdirAll(filepath.Join(parent, name), i.dirMode)
 }
 
 func (i libraryIndex) RememberMangaDir(parent, name string, info libmangal.MangaDirInfo) error {

@@ -6107,6 +6107,10 @@ components:
             download:
               type: string
               description: a chapter selector (all, 12-) to download once it's added
+            as_source_of:
+              type: integer
+              format: int64
+              description: a library manga to add it to as another source (its downloads go to that manga's folder), instead of in its own folder
     AddBinding:
       type: object
       required: [source, id]
