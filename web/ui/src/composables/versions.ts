@@ -44,6 +44,8 @@ export function versionDiff(v: ChapterVersion, base?: ChapterVersion): string[] 
     const pct = Math.round(((v.size - base.size) / base.size) * 100)
     out.push(`size: ${size(base.size)} → ${size(v.size)} (${pct > 0 ? '+' : ''}${num(pct)}%)`)
   }
+  const res = (i?: ChapterFileInfo) => (i?.width ? `${i.width}×${i.height}` : '')
+  if (res(v.info) && res(base.info) && res(v.info) !== res(base.info)) out.push(`page size: ${res(base.info)} → ${res(v.info)}`)
   if (v.provider && v.provider !== base.provider) out.push(`from ${v.provider}`)
   return out
 }

@@ -17,4 +17,10 @@ describe('versions', () => {
     expect(badgeText(other, (p) => p.toUpperCase())).toBe('Q')
     expect(badgeText(repack, (p) => p)).toBe('repack')
   })
+
+  it('says when the page size differs', () => {
+    const base = { id: 1, download: 'd', kind: 'original', format: 'CBZ', size: 100, created: '', active: true, info: { size: 100, mtime: 0, pages: 1, read: '', width: 800, height: 1200 } }
+    const v = { ...base, id: 2, active: false, kind: 'provider', info: { ...base.info, width: 1600, height: 2400 } }
+    expect(versionDiff(v, base)).toContain('page size: 800×1200 → 1600×2400')
+  })
 })
