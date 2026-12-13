@@ -123,6 +123,8 @@ var Features = []Feature{
 	{Name: "unbind", Web: []string{"provider-manga"}, API: []string{"removeBinding"}, Script: "api", CLI: []string{"bind"}, TUI: "d (bindings)", TUIKey: "d", Change: KindUnbind},
 	{Name: "metadata search", Web: []string{"provider-manga", "library-manga"}, API: []string{"listMetadataSources", "searchMetadata", "getMetadataIcon"}, CLI: []string{"bind"}, TUI: "s (bindings)", TUIKey: "s", Script: "anilist.search_mangas"},
 	{Name: "health", Web: []string{"health"}, API: []string{"getHealth", "getHealthJob", "dismissHealthFindings"}, Script: "api", CLI: []string{"health"}, TUI: "! (home)", TUIKey: "!"},
+	{Name: "health status", Web: []string{"health"}, API: []string{"getHealthStatus"}, Script: "api", CLI: []string{"health status"},
+		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI's health page (MANGA-114)"}},
 	{Name: "health fix", Web: []string{"health"}, API: []string{"fixHealthFinding"}, Script: "api", CLI: []string{"health fix"}, TUI: "x (health)", TUIKey: "x", Change: KindHealthFix},
 	{Name: "watches", Web: []string{"watches", "watch"}, API: []string{"listWatches", "addWatch", "getWatch", "updateWatch", "removeWatch", "relinkWatch", "listStaleWatches"}, Script: "api", CLI: []string{"watch ls", "watch add", "watch rm", "watch set", "watch pause", "watch resume", "watch move", "watch stale"}, TUI: "W (home)", TUIKey: "W"},
 	{Name: "hold marks", Web: []string{"watch", "library-manga"}, API: []string{"holdWatch", "holdLibraryManga"}, Script: "api", CLI: []string{"watch hold", "library hold"}, TUI: "alt+p (watches, library)", TUIKey: "alt+p"},

@@ -20,6 +20,7 @@
   "GET /v1/formats": "read",
   "GET /v1/health": "manage",
   "GET /v1/health/jobs/{id}": "manage",
+  "GET /v1/health/status": "manage",
   "GET /v1/history": "read",
   "GET /v1/history/chapters": "read",
   "GET /v1/image": "browse",

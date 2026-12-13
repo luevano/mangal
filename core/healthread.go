@@ -20,6 +20,8 @@ type Health interface {
 	Dismiss(ctx context.Context, req DismissReq) ([]health.Finding, error)
 	// Undismiss brings dismissed findings back, a *NotFoundError for one that isn't.
 	Undismiss(ctx context.Context, keys ...string) error
+	// Status is how the server is doing (the health page's widgets).
+	Status(ctx context.Context) (health.Status, error)
 }
 
 // DismissReq are findings to dismiss.
@@ -48,7 +50,18 @@ func (h *localHealth) checker(ctx context.Context) (health.Checker, error) {
 	if err != nil {
 		return checker, err
 	}
+	if checker.Status == nil {
+		checker.Status = func(ctx context.Context) (health.Status, error) { return h.core.HealthStatus(ctx, m) }
+	}
 	return checker, nil
+}
+
+func (h *localHealth) Status(ctx context.Context) (health.Status, error) {
+	m, err := h.core.env.Watches(ctx)
+	if err != nil {
+		return health.Status{}, err
+	}
+	return h.core.HealthStatus(ctx, m)
 }
 
 func (h *localHealth) Report(ctx context.Context, opts health.Options) (health.Report, error) {

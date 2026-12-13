@@ -1317,6 +1317,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/health/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the server is doing (the health page's widgets)
+         * @description Storage (disks, databases, logs, trash, backups, the daily record), the library's
+         *     numbers, the watches, the providers' watch checks, the jobs; the trackers' logins
+         *     and FlareSolverr only for admins. The status checks (A4-A8, W17) warn from its
+         *     flags. Reading it records today's storage numbers when they aren't yet.
+         */
+        get: operations["getHealthStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs": {
         parameters: {
             query?: never;
@@ -3589,6 +3612,168 @@ export interface components {
             network: boolean;
             errors?: string[];
             dismissed?: number;
+        };
+        HealthStatus: {
+            /** Format: date-time */
+            taken: string;
+            version: string;
+            /**
+             * Format: date-time
+             * @description when mangal serve started
+             */
+            started?: string;
+            disks: components["schemas"]["StatusDisk"][];
+            databases: components["schemas"]["StatusDatabase"][];
+            logs: components["schemas"]["StatusFolder"];
+            trash: components["schemas"]["StatusFolder"];
+            backups: components["schemas"]["StatusFolder"];
+            snapshots: components["schemas"]["StatusFolder"];
+            /** @description the storage numbers recorded once a day, the last 30 days, oldest first */
+            days: components["schemas"]["StorageDay"][];
+            /**
+             * Format: int64
+             * @description the library's growth since the day recorded a week ago (or the closest before)
+             */
+            growth_week?: number;
+            /** Format: int64 */
+            growth_month?: number;
+            library: components["schemas"]["StatusLibrary"];
+            watches: components["schemas"]["StatusWatches"];
+            providers: components["schemas"]["StatusProvider"][];
+            jobs?: components["schemas"]["StatusJobs"];
+            /** @description the trackers' saved logins (admins only) */
+            accounts?: components["schemas"]["StatusAccount"][];
+            flaresolverr?: components["schemas"]["StatusFlareSolverr"];
+            errors?: string[];
+        };
+        StatusDisk: {
+            /** @description what's on it (library, data, cache, logs) */
+            uses: string[];
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            free: number;
+            /** @description under health.disk_free_percent or health.disk_free_min (A4) */
+            low?: boolean;
+        };
+        StatusDatabase: {
+            /** @enum {string} */
+            name: "data" | "cache";
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            wal: number;
+            /**
+             * Format: int64
+             * @description what of the WAL a checkpoint can't write back
+             */
+            backlog: number;
+            /** @description a backlog over health.wal_max (A5) */
+            stuck?: boolean;
+        };
+        StatusFolder: {
+            count: number;
+            /** Format: int64 */
+            bytes: number;
+            /** Format: date-time */
+            oldest?: string;
+        };
+        StorageDay: {
+            /** @description the UTC date (2006-01-02) */
+            day: string;
+            /** Format: int64 */
+            library: number;
+            /** Format: int64 */
+            data: number;
+            /** Format: int64 */
+            cache: number;
+            /** Format: int64 */
+            logs: number;
+            /** Format: int64 */
+            trash: number;
+            /** Format: int64 */
+            backups: number;
+        };
+        StatusLibrary: {
+            mangas: number;
+            chapters: number;
+            files: number;
+            /** Format: int64 */
+            bytes: number;
+            no_metadata: number;
+            /** @description the automatic matches nobody approved, by score in whole percents */
+            unapproved?: {
+                [key: string]: number;
+            };
+        };
+        StatusWatches: {
+            total: number;
+            active: number;
+            paused: number;
+            held: number;
+            failing: number;
+            relink: number;
+            last_run?: components["schemas"]["StatusRun"];
+            /** Format: date-time */
+            next_check?: string;
+            /** @description the active watches not checked for two ticks of their schedule (W17) */
+            overdue?: components["schemas"]["StatusOverdueWatch"][];
+        };
+        /** @description whether FlareSolverr answers, when it's used (admins only) */
+        StatusFlareSolverr: {
+            reachable: boolean;
+            error?: string;
+        };
+        /** @description the last check run */
+        StatusRun: {
+            /** Format: int64 */
+            id: number;
+            kind: string;
+            /** Format: date-time */
+            started: string;
+            /** Format: date-time */
+            finished?: string;
+            watches: number;
+            errors: number;
+        };
+        StatusOverdueWatch: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            provider: string;
+            /** Format: date-time */
+            due: string;
+        };
+        StatusProvider: {
+            provider: string;
+            day: components["schemas"]["StatusProviderCounts"];
+            week: components["schemas"]["StatusProviderCounts"];
+            /** @description the day's error rate over health.provider_error_rate (A6) */
+            failing?: boolean;
+        };
+        /** @description watch checks and how many failed (errors), of which rate-limited, challenged and site down */
+        StatusProviderCounts: {
+            checks: number;
+            errors: number;
+            rate_limited: number;
+            challenged: number;
+            down: number;
+        };
+        StatusJobs: {
+            queued: number;
+            running: number;
+            failed: number;
+            /** Format: date-time */
+            oldest_queued?: string;
+            /** @description a job queued for longer than health.job_stuck (A7) */
+            stuck?: boolean;
+        };
+        StatusAccount: {
+            service: string;
+            user: string;
+            /** Format: date-time */
+            expires?: string;
+            expired?: boolean;
         };
         HealthFinding: {
             check: string;
@@ -6270,6 +6455,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DismissResponse"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getHealthStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthStatus"];
                 };
             };
             default: components["responses"]["Error"];

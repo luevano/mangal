@@ -686,6 +686,16 @@ func ValidateTimezone(s string) error {
 var Health = configHealth{
 	SourceCheckInterval: durationEntry("health.source_check_interval", "168h",
 		"How often `mangal serve` checks on its own that each library manga's current source is still on its provider (health L11: one lookup by id per manga, through the provider's throttle, a pause of jobs.delay_min to jobs.delay_max between them; the result is logged and kept like a network health check's). 168h is a week, counted from each source's last check (across restarts), never at startup; a provider's own interval in jobs.sources.providers; 0 turns it off (as jobs.sources.enabled = false).", false),
+	DiskFreePercent: intEntry("health.disk_free_percent", 10, 0, 100,
+		"Health warns (A4) when a disk the library, the databases or the logs are on has less than this percent free, or less than health.disk_free_min. 0 turns this one off."),
+	DiskFreeMin: sizeEntry("health.disk_free_min", "20GB",
+		"Health warns (A4) when a disk the library, the databases or the logs are on has less than this free (a size like 20GB, 500MiB), or less than health.disk_free_percent. 0 turns this one off."),
+	WALMax: sizeEntry("health.wal_max", "64MB",
+		"Health warns (A5) when this much of a database's write-ahead log can't be written back into it (a process keeps a read open). 0 never warns."),
+	ProviderErrorRate: intEntry("health.provider_error_rate", 50, 0, 100,
+		"Health warns (A6) when more than this percent of a provider's watch checks of the last 24 hours failed (3 checks at least). 0 never warns."),
+	JobStuck: durationEntry("health.job_stuck", "1h",
+		"Health warns (A7) when a job of mangal serve waits in the queue for longer than this. 0 never warns.", false),
 }
 
 var Log = configLog{

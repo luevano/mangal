@@ -489,7 +489,7 @@ var commandClass = map[string]string{
 	"library upgrade": connFollows, "library ids": connFollows, "library origin": connFollows,
 	"read":          connFollows,
 	"notifications": connFollows, "notifications read": connFollows, "notifications unread": connFollows, "notifications clear": connFollows,
-	"migrate": connFollows, "history": connFollows, "history clear": connFollows, "history mark": connFollows, "health": connFollows, "health fix": connFollows,
+	"migrate": connFollows, "history": connFollows, "history clear": connFollows, "history mark": connFollows, "health": connFollows, "health fix": connFollows, "health status": connFollows,
 	"providers up": connFollows, "providers ls": connFollows, "providers disable": connFollows, "providers enable": connFollows, "logs": connFollows, "accounts": connFollows, "api": connFollows, "web": connFollows,
 	"config info": connFollows, "config get": connFollows, "config set": connFollows, "config history": connFollows, "config undo": connFollows,
 	"watch add": connFollows, "watch ls": connFollows, "watch rm": connFollows, "watch check": connFollows, "watch hold": connFollows,

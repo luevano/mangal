@@ -166,6 +166,7 @@ func (a *API) services(ctx context.Context) (*core.Core, error) {
 	a.core = c
 	if a.Jobs != nil {
 		core.NotifyJobs(a.Jobs, c)
+		c.SetJobs(a.Jobs)
 	}
 	return c, nil
 }

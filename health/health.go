@@ -59,7 +59,8 @@ var Categories = []Category{Watches, Gaps, Metadata, Library, Global}
 // Subject is what a finding is about.
 type Subject struct {
 	// Kind is watch, manga (a library manga), provider, account, library (all of it),
-	// folder (a manga folder not in the library) or directory (a provider directory).
+	// folder (a manga folder not in the library), directory (a provider directory), disk
+	// (named after what's on it), database (data, cache) or jobs (the job queue).
 	Kind string `json:"kind"`
 	// ID is the watch's or library manga's id, 0 for the others.
 	ID   int64  `json:"id,omitempty"`
@@ -354,6 +355,8 @@ type Checker struct {
 	Accounts func() (Accounts, error)
 	// Config are the stale keys of the config file, nil skips A3.
 	Config func() ([]ConfigKey, error)
+	// Status is how the server is doing (its flags set), nil skips A4-A8 and W17.
+	Status func(ctx context.Context) (Status, error)
 	// Root is download.path, ProviderDirs download.provider.create_dir.
 	Root         string
 	ProviderDirs bool
@@ -427,6 +430,8 @@ const (
 	partOldIDs
 	partAccounts
 	partConfig
+	// partStatus is how the server is doing (Checker.Status)
+	partStatus
 	// partFS is the folders and markers, partRenames what library rename would do
 	partFS
 	partRenames
@@ -446,7 +451,7 @@ const (
 )
 
 var partNames = map[part]string{partLibrary: "the library", partWatches: "the watches", partOldIDs: "the old provider ids",
-	partAccounts: "the accounts", partConfig: "the config file", partFS: "the folders", partRenames: "the rename plan", partProbes: "the providers' answers",
+	partAccounts: "the accounts", partConfig: "the config file", partStatus: "the server's status", partFS: "the folders", partRenames: "the rename plan", partProbes: "the providers' answers",
 	partChapters: "the providers' chapters", partIDChecks: "the id checks", partSearch: "the AniList search", partBackups: "the backup ids",
 	partSources: "the library sources' lookups", partSourceFinds: "the MangaDex search by AniList id"}
 
@@ -848,6 +853,13 @@ func (c Checker) load(ctx context.Context, needed map[part]bool, network bool, r
 		}
 		if err != nil {
 			failed[partConfig] = err
+		}
+	}
+	if needed[partStatus] && c.Status != nil {
+		c.progress(ctx, "reading the server's status")
+		var err error
+		if s.status, err = c.Status(ctx); err != nil {
+			failed[partStatus] = err
 		}
 	}
 	if needed[partFS] {

@@ -164,6 +164,7 @@ func Run(ctx context.Context, args Args, out io.Writer) error {
 		sched.Run(ctx)
 	}()
 	api.runKinds(ctx)
+	go api.recordStorage(ctx)
 
 	err = web.Serve(ctx, server, listener, func() {
 		// stopped by the caller (its cause may be the signal), not a failure

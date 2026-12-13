@@ -383,6 +383,16 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/health/jobs/{id} (the `GetHealthJob` operationId).
 	GetHealthJob(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetHealthStatus How the server is doing (the health page's widgets)
+	//
+	// Storage (disks, databases, logs, trash, backups, the daily record), the library's
+	// numbers, the watches, the providers' watch checks, the jobs; the trackers' logins
+	// and FlareSolverr only for admins. The status checks (A4-A8, W17) warn from its
+	// flags. Reading it records today's storage numbers when they aren't yet.
+	//
+	// Corresponds with GET /v1/health/status (the `GetHealthStatus` operationId).
+	GetHealthStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListHistory Your read chapters, last read first (each user has their own; admins share the server's)
 	//
 	// Corresponds with GET /v1/history (the `ListHistory` operationId).
@@ -2270,6 +2280,26 @@ func (c *Client) FixHealthFinding(ctx context.Context, params *FixHealthFindingP
 // Corresponds with GET /v1/health/jobs/{id} (the `GetHealthJob` operationId).
 func (c *Client) GetHealthJob(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHealthJobRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetHealthStatus How the server is doing (the health page's widgets)
+//
+// Storage (disks, databases, logs, trash, backups, the daily record), the library's
+// numbers, the watches, the providers' watch checks, the jobs; the trackers' logins
+// and FlareSolverr only for admins. The status checks (A4-A8, W17) warn from its
+// flags. Reading it records today's storage numbers when they aren't yet.
+//
+// Corresponds with GET /v1/health/status (the `GetHealthStatus` operationId).
+func (c *Client) GetHealthStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHealthStatusRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -6390,6 +6420,33 @@ func NewGetHealthJobRequest(server string, id IDParam) (*http.Request, error) {
 	}
 
 	operationPath := fmt.Sprintf("/v1/health/jobs/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetHealthStatusRequest constructs an http.Request for the GetHealthStatus method
+func NewGetHealthStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/health/status")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -13122,6 +13179,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/health/jobs/{id} (the `GetHealthJob` operationId).
 	GetHealthJobWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*GetHealthJobResponse, error)
 
+	// GetHealthStatusWithResponse How the server is doing (the health page's widgets)
+	//
+	// Storage (disks, databases, logs, trash, backups, the daily record), the library's
+	// numbers, the watches, the providers' watch checks, the jobs; the trackers' logins
+	// and FlareSolverr only for admins. The status checks (A4-A8, W17) warn from its
+	// flags. Reading it records today's storage numbers when they aren't yet.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/health/status (the `GetHealthStatus` operationId).
+	GetHealthStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHealthStatusResponse, error)
+
 	// ListHistoryWithResponse Your read chapters, last read first (each user has their own; admins share the server's)
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -15721,6 +15790,54 @@ func (r GetHealthJobResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetHealthJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetHealthStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *HealthStatus
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetHealthStatusResponse) GetJSON200() *HealthStatus {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetHealthStatusResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHealthStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHealthStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHealthStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHealthStatusResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22153,6 +22270,24 @@ func (c *ClientWithResponses) GetHealthJobWithResponse(ctx context.Context, id I
 	return ParseGetHealthJobResponse(rsp)
 }
 
+// GetHealthStatusWithResponse How the server is doing (the health page's widgets)
+//
+// Storage (disks, databases, logs, trash, backups, the daily record), the library's
+// numbers, the watches, the providers' watch checks, the jobs; the trackers' logins
+// and FlareSolverr only for admins. The status checks (A4-A8, W17) warn from its
+// flags. Reading it records today's storage numbers when they aren't yet.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/health/status (the `GetHealthStatus` operationId).
+func (c *ClientWithResponses) GetHealthStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHealthStatusResponse, error) {
+	rsp, err := c.GetHealthStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHealthStatusResponse(rsp)
+}
+
 // ListHistoryWithResponse Your read chapters, last read first (each user has their own; admins share the server's)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -25403,6 +25538,39 @@ func ParseGetHealthJobResponse(rsp *http.Response) (*GetHealthJobResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest HealthJob
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetHealthStatusResponse parses an HTTP response from a GetHealthStatusWithResponse call
+func ParseGetHealthStatusResponse(rsp *http.Response) (*GetHealthStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHealthStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HealthStatus
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

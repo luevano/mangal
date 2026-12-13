@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/luevano/libmangal"
@@ -20,6 +21,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/path"
@@ -242,6 +244,8 @@ type Core struct {
 	env Env
 	ops Ops
 	Services
+	// jobs are the jobs the health status counts (SetJobs), nil for none
+	jobs atomic.Pointer[jobs.Manager]
 }
 
 // New is the services over env (its zero fields mangal's own).

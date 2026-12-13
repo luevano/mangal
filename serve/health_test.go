@@ -314,3 +314,21 @@ func TestSourceCheckRun(t *testing.T) {
 		t.Error("dismissed, still there")
 	}
 }
+
+func TestStatusWithoutAdmin(t *testing.T) {
+	s := health.Status{
+		Disks:        []health.Disk{{Uses: []string{"library", "logs"}}, {Uses: []string{"logs"}}},
+		Logs:         health.Folder{Count: 2},
+		Days:         []storage.StorageDay{{Day: "d", Logs: 5, Library: 1}},
+		Accounts:     []health.Account{{Service: "AniList"}},
+		FlareSolverr: &health.FlareSolverr{},
+	}
+	got := withoutAdmin(s)
+	if len(got.Disks) != 1 || len(got.Disks[0].Uses) != 1 || got.Logs.Count != 0 || got.Days[0].Logs != 0 || got.Days[0].Library != 1 ||
+		got.Accounts != nil || got.FlareSolverr != nil {
+		t.Errorf("%+v", got)
+	}
+	if s.Days[0].Logs != 5 || len(s.Disks[0].Uses) != 2 {
+		t.Error("the status given changed")
+	}
+}

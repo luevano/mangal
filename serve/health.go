@@ -16,6 +16,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
@@ -215,6 +216,58 @@ func (a *API) GetHealth(ctx context.Context, request apiv1.GetHealthRequestObjec
 	}
 	go a.runHealth(job.ID, c.Health, opts, false)
 	return healthJobResponse{job}, nil
+}
+
+// GetHealthStatus implements apiv1.StrictServerInterface: how the server is doing, the
+// logs, the trackers' logins and FlareSolverr only for admins (the Logs and Accounts
+// pages are theirs).
+func (a *API) GetHealthStatus(ctx context.Context, _ apiv1.GetHealthStatusRequestObject) (apiv1.GetHealthStatusResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s, err := c.Health.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.Started = a.Info.Started
+	if !seesRisky(ctx) {
+		s = withoutAdmin(s)
+	}
+	return apiv1.GetHealthStatus200JSONResponse(apiconv.HealthStatus(s)), nil
+}
+
+// withoutAdmin is the status without what only admins see.
+func withoutAdmin(s health.Status) health.Status {
+	s.Accounts, s.FlareSolverr, s.Logs = nil, nil, health.Folder{}
+	var disks []health.Disk
+	for _, d := range s.Disks {
+		if d.Uses = slices.DeleteFunc(slices.Clone(d.Uses), func(u string) bool { return u == "logs" }); len(d.Uses) != 0 {
+			disks = append(disks, d)
+		}
+	}
+	s.Disks = disks
+	s.Days = slices.Clone(s.Days)
+	for i := range s.Days {
+		s.Days[i].Logs = 0
+	}
+	return s
+}
+
+// recordStorage records the storage numbers once a day, checking every hour.
+func (a *API) recordStorage(ctx context.Context) {
+	for {
+		if c, err := a.services(ctx); err == nil {
+			if err := c.RecordStorage(ctx); err != nil && ctx.Err() == nil {
+				log.Warn("record the storage numbers: %s", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
+	}
 }
 
 // runHealth runs the job in the server (not cancelled with the request), its progress as
