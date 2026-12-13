@@ -1,0 +1,74 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import client, { ok } from '@/api/client'
+import LoadState from '@/components/LoadState.vue'
+import ModalShell from '@/components/ModalShell.vue'
+import ProviderName from '@/components/ProviderName.vue'
+import TimeText from '@/components/TimeText.vue'
+import { useLoad } from '@/composables/useLoad'
+import { num, size } from '@/composables/format'
+import { formats, pageSizes, versionDiff, versionLabel } from '@/composables/versions'
+import { useProviders } from '@/stores/providers'
+
+// what a library chapter is (MANGA-102): its file (format, size, pages, image formats,
+// page sizes; read from the pages' headers the first time, then kept), where it's from,
+// what was done to it and its versions
+const props = defineProps<{ open: boolean; manga: number; path: string; title: string }>()
+const emit = defineEmits<{ close: [] }>()
+const providerName = useProviders().name
+const details = useLoad(
+  () => (props.open && props.path ? ok(client.GET('/v1/library/mangas/{id}/chapter-info', { params: { path: { id: props.manga }, query: { path: props.path } } })) : Promise.resolve(undefined)),
+  [() => props.open, () => props.path]
+)
+const active = computed(() => details.data.value?.versions?.find((v) => v.active))
+const others = computed(() => details.data.value?.versions?.filter((v) => !v.active) ?? [])
+
+</script>
+
+<template>
+  <ModalShell :title="`Chapter ${title}`" :open="open" size="lg" data-test="chapter-info" @close="emit('close')">
+    <LoadState :loading="details.loading.value && !details.data.value" :error="details.error.value" />
+    <template v-if="details.data.value">
+      <p class="mono small text-break">{{ details.data.value.download.path }}</p>
+      <dl class="row small mb-0">
+        <dt class="col-sm-3">File</dt>
+        <dd class="col-sm-9" data-test="info-file">{{ details.data.value.download.format }}, {{ size(details.data.value.info.size) }}</dd>
+        <dt class="col-sm-3">Pages</dt>
+        <dd class="col-sm-9" data-test="info-pages">
+          {{ details.data.value.info.pages }}<span v-if="formats(details.data.value.info)" class="text-secondary"> ({{ formats(details.data.value.info) }})</span>
+        </dd>
+        <template v-if="pageSizes(details.data.value.info)">
+          <dt class="col-sm-3">Page size</dt>
+          <dd class="col-sm-9">{{ pageSizes(details.data.value.info) }}</dd>
+        </template>
+        <template v-if="details.data.value.info.spreads">
+          <dt class="col-sm-3">Spreads</dt>
+          <dd class="col-sm-9">{{ details.data.value.info.spreads }} pages wider than tall</dd>
+        </template>
+        <template v-if="details.data.value.info.image_bytes">
+          <dt class="col-sm-3">Images</dt>
+          <dd class="col-sm-9">{{ size(details.data.value.info.image_bytes) }} uncompressed</dd>
+        </template>
+        <dt class="col-sm-3">From</dt>
+        <dd class="col-sm-9">
+          <ProviderName :id="details.data.value.download.provider" />
+          <a v-if="details.data.value.download.chapter_url" class="ms-1" :href="details.data.value.download.chapter_url" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" /></a>
+          · <TimeText :at="details.data.value.download.downloaded" />
+        </dd>
+        <template v-if="active && active.kind !== 'original'">
+          <dt class="col-sm-3">In use</dt>
+          <dd class="col-sm-9" data-test="info-active">{{ versionLabel(active, providerName) }}</dd>
+        </template>
+      </dl>
+      <template v-if="others.length">
+        <h6 class="mt-3">Other versions</h6>
+        <ul class="small mb-0">
+          <li v-for="v in others" :key="v.id">
+            {{ versionLabel(v, providerName) }}, {{ v.format }} {{ size(v.size) }}<span v-if="v.pages">, {{ num(v.pages) }} pages</span>
+            <span class="text-secondary">· {{ versionDiff(v, active).join(' · ') }}</span>
+          </li>
+        </ul>
+      </template>
+    </template>
+  </ModalShell>
+</template>

@@ -1,6 +1,6 @@
 // chapter versions (MANGA-102): the active one is the chapter, the others are kept in the
 // manga folder's .versions/; a badge per other one, its differences from the original
-import type { ChapterVersion } from '@/api/schemas'
+import type { ChapterFileInfo, ChapterVersion } from '@/api/schemas'
 import { num, size } from './format'
 
 // the versions of each chapter (by its download's path), the active one first
@@ -46,4 +46,19 @@ export function versionDiff(v: ChapterVersion, base?: ChapterVersion): string[] 
   }
   if (v.provider && v.provider !== base.provider) out.push(`from ${v.provider}`)
   return out
+}
+
+// a chapter's pages by image format, most first: "jpeg 20, png 2"
+export function formats(i?: ChapterFileInfo): string {
+  return Object.entries(i?.image_formats ?? {})
+    .sort((a, b) => b[1] - a[1])
+    .map(([f, n]) => `${f} ${n}`)
+    .join(', ')
+}
+
+// a chapter's page sizes: the most common, and the range when they differ
+export function pageSizes(i?: ChapterFileInfo): string {
+  if (!i?.width) return ''
+  const range = (lo?: number, hi?: number) => (lo === hi ? `${lo}` : `${lo}–${hi}`)
+  return `mostly ${i.width}×${i.height} (width ${range(i.min_width, i.max_width)}, height ${range(i.min_height, i.max_height)})`
 }
