@@ -95,6 +95,10 @@ func (s Scanner) scanManga(ctx context.Context, m storage.Manga, root string, pr
 	if err != nil {
 		return res, err
 	}
+	if !exists && m.State == storage.StateAdded {
+		// its folder is only planned: made by its first download
+		return res, nil
+	}
 	if !exists {
 		report(ctx, Progress{Message: "looking for its folder", Item: m.Title})
 		found, ok, err := s.locate(m, root, providerDirs, marked)

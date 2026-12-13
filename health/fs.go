@@ -53,7 +53,8 @@ func (c Checker) loadFS(ctx context.Context, s *snapshot) error {
 		if i%20 == 0 {
 			c.progress(ctx, fmt.Sprintf("reading the folders: %d/%d", i, len(s.mangas)))
 		}
-		if m.Dir == "" {
+		// an added manga's folder is planned, made by its first download
+		if m.Dir == "" || m.State == storage.StateAdded {
 			continue
 		}
 		exists, err := afero.DirExists(c.FS, m.Path())
@@ -506,11 +507,12 @@ func staleMarker(s *snapshot, m storage.Manga, marker *libmangal.MangaDirInfo) (
 		}}, true
 }
 
-// L8: library mangas without a chapter (no download recorded) whose folder is there.
+// L8: library mangas without a chapter (no download recorded) whose folder is there, but
+// the added ones (their first download is to come).
 func checkEmpty(s *snapshot) []Finding {
 	var out []Finding
 	for _, m := range s.mangas {
-		if m.Chapters != 0 || s.fs != nil && s.fs.missing[m.ID] {
+		if m.Chapters != 0 || m.State == storage.StateAdded || s.fs != nil && s.fs.missing[m.ID] {
 			continue
 		}
 		where := "no folder of its own"

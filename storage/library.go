@@ -55,7 +55,16 @@ type Manga struct {
 	// NewProvider is why it needs another provider (marked by hand, for a manga no watch
 	// has: a watch's is its re-link flag), "" when it doesn't.
 	NewProvider string
+	// State is StateAdded for a manga added before any download: its folder (Parent, Dir)
+	// is planned, not on disk until its first chapter; "" once one is recorded.
+	State string
 }
+
+// StateAdded is a library manga added before downloading (Manga.State).
+const StateAdded = "added"
+
+// libraryState (MANGA-123): a manga added before downloading, see Manga.State.
+const libraryState = `ALTER TABLE library_mangas ADD COLUMN state TEXT NOT NULL DEFAULT ''`
 
 // Path is the manga's folder.
 func (m Manga) Path() string {
@@ -228,6 +237,9 @@ WHERE m.parent = ? AND m.dir != '' ORDER BY m.dir, m.id`, parent)
 func (l Library) RememberMangaDir(parent, name string, info libmangal.MangaDirInfo) error {
 	l.DB.touch()
 	return l.DB.InTx(func(tx *sql.Tx) error {
+		if err := followAdded(tx, parent, name, Source{Provider: info.Provider, MangaID: info.Manga.ID}); err != nil {
+			return err
+		}
 		if err := rememberDir(tx, parent, name, info); err != nil {
 			return err
 		}
@@ -330,6 +342,19 @@ ON CONFLICT (provider, manga_id) DO UPDATE SET manga = CASE WHEN EXISTS (SELECT 
 	}
 	_, err = tx.Exec(`UPDATE library_sources SET url = ?, gone = 0 WHERE provider = ? AND manga_id = ?`, src.URL, src.Provider, src.MangaID)
 	return id, err
+}
+
+// followAdded moves the added manga (StateAdded) the source belongs to into the folder,
+// when the library has no manga there: its planned folder was only a plan, its download
+// goes where it goes.
+func followAdded(tx *sql.Tx, parent, dir string, src Source) error {
+	if src.Provider == "" || src.MangaID == "" {
+		return nil
+	}
+	_, err := tx.Exec(`UPDATE library_mangas SET parent = ?1, dir = ?2 WHERE state = ?3
+	AND id = (SELECT manga FROM library_sources WHERE provider = ?4 AND manga_id = ?5)
+	AND NOT EXISTS (SELECT 1 FROM library_mangas WHERE parent = ?1 AND dir = ?2)`, parent, dir, StateAdded, src.Provider, src.MangaID)
+	return err
 }
 
 // AddMetadataIDs adds the ids to the library manga's own metadata ids.
@@ -518,6 +543,9 @@ func (l Library) RecordDownload(parent, dir string, dl Download) error {
 func (l Library) RecordFill(parent, dir string, home Source, dl Download) error {
 	l.DB.touch()
 	err := l.DB.InTx(func(tx *sql.Tx) error {
+		if err := followAdded(tx, parent, dir, home); err != nil {
+			return err
+		}
 		manga, err := mangaFor(tx, parent, dir, home)
 		if err != nil {
 			return err
@@ -526,6 +554,9 @@ func (l Library) RecordFill(parent, dir string, home Source, dl Download) error 
 			return err
 		}
 		if err := recordDownload(tx, dl); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE library_mangas SET state = '' WHERE id = ? AND state != ''`, manga); err != nil {
 			return err
 		}
 		return sourcesChanged(tx, manga)
@@ -563,14 +594,14 @@ func (l Library) mangas(where string, args ...any) ([]Manga, error) {
 		var ids string
 		var updated, downloaded int64
 		if err := rows.Scan(&m.ID, &m.Title, &m.Parent, &m.Dir, &ids, &m.Status, &updated, &m.Hold, &m.NewProvider,
-			&m.StartDate, &m.EndDate, &m.Chapters, &m.Size, &m.Latest, &downloaded); err != nil {
+			&m.StartDate, &m.EndDate, &m.State, &m.Chapters, &m.Size, &m.Latest, &downloaded); err != nil {
 			return m, err
 		}
 		m.StatusUpdated = fromUnix(updated)
 		m.LastDownload = fromUnix(downloaded)
 		return m, json.Unmarshal([]byte(ids), &m.MetadataIDs)
 	}, `SELECT m.id, m.title, m.parent, m.dir, m.metadata_ids, m.status, m.status_updated, m.hold, m.new_provider,
-	m.start_date, m.end_date,
+	m.start_date, m.end_date, m.state,
 	(SELECT count(*) FROM library_chapters c WHERE c.manga = m.id AND EXISTS (SELECT 1 FROM downloads d WHERE d.chapter_id = c.id)),
 	(SELECT coalesce(sum(d.size), 0) FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id WHERE c.manga = m.id),
 	(SELECT coalesce(max(c.number), 0) FROM library_chapters c WHERE c.manga = m.id AND EXISTS (SELECT 1 FROM downloads d WHERE d.chapter_id = c.id)),
@@ -1194,4 +1225,57 @@ GROUP BY d.provider, d.manga_id ORDER BY max(d.downloaded) DESC LIMIT 1`, id)
 		return found, fmt.Errorf("find the sources of the library: %w", err)
 	}
 	return found, nil
+}
+
+// AddPlanned adds a library manga before any download (StateAdded): its planned folder
+// and the provider's manga as its source, which no library manga may have yet, and the
+// watch (nil for none) of that manga. The source's bindings give it its metadata ids.
+// A library operation's write, like Move's: not another's activity (see Mark).
+func (l Library) AddPlanned(parent, dir string, src Source, watch *Watch) (int64, error) {
+	var id int64
+	err := l.DB.InTx(func(tx *sql.Tx) error {
+		if err := tx.QueryRow(`INSERT INTO library_mangas (title, parent, dir, state) VALUES (?, ?, ?, ?) RETURNING id`,
+			src.Title, parent, dir, StateAdded).Scan(&id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO library_sources (provider, manga_id, manga, title, url) VALUES (?, ?, ?, ?, ?)`,
+			src.Provider, src.MangaID, id, src.Title, src.URL); err != nil {
+			return err
+		}
+		if watch != nil {
+			w := *watch
+			w.Provider, w.MangaID, w.Title, w.LibraryManga = src.Provider, src.MangaID, src.Title, id
+			added, err := addWatch(tx, w)
+			if err != nil {
+				return err
+			}
+			*watch = added
+		}
+		return sourcesChanged(tx, id)
+	})
+	if err != nil {
+		return 0, fmt.Errorf("add %s %q to the library: %w", src.Provider, src.MangaID, err)
+	}
+	return id, nil
+}
+
+// SetPlanned gives an added manga (StateAdded) another planned folder and its source's
+// bindings' ids again (its bindings changed); false when it isn't an added one.
+func (l Library) SetPlanned(manga int64, parent, dir string) (bool, error) {
+	var changed bool
+	err := l.DB.InTx(func(tx *sql.Tx) error {
+		res, err := tx.Exec(`UPDATE library_mangas SET parent = ?, dir = ?, metadata_ids = '[]' WHERE id = ? AND state = ?`, parent, dir, manga, StateAdded)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return nil
+		}
+		changed = true
+		return sourcesChanged(tx, manga)
+	})
+	if err != nil {
+		return false, fmt.Errorf("plan the folder of library manga %d: %w", manga, err)
+	}
+	return changed, nil
 }
