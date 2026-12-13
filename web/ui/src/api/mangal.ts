@@ -3841,9 +3841,13 @@ export interface components {
             upscalers?: components["schemas"]["UpscalerInfo"][];
             processing?: components["schemas"]["Processing"];
         };
-        /** @description what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP */
+        /** @description what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format */
         Processing: {
             split?: boolean;
+            /** @description where a spread is cut, middle or fold (the gutter found near the middle); middle without it */
+            split_mode?: string;
+            /** @description CBZ, ZIP, TAR or TARGZ; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml) */
+            format?: string;
             /** @description rtl, ltr, or empty for the chapter's */
             direction?: string;
             upscale?: components["schemas"]["Upscale"];
@@ -3888,8 +3892,12 @@ export interface components {
         };
         RepackRequest: components["schemas"]["ApplyFields"] & {
             chapters: components["schemas"]["RepackChapter"][];
-            /** @description split the spreads (pages wider than tall) in two */
+            /** @description split the spreads (pages wider than tall, never webtoon strips) in two */
             split?: boolean;
+            /** @description where a spread is cut, middle or fold (the gutter found near the middle); middle without it */
+            split_mode?: string;
+            /** @description the new versions' format, CBZ, ZIP, TAR or TARGZ; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml) */
+            format?: string;
             /** @description rtl, ltr, or empty for the chapter's (ComicInfo.xml Manga; right to left when it doesn't say) */
             direction?: string;
             /** @description encode the pages as WebP (a page keeps its bytes when it's WebP already or the WebP isn't smaller) */

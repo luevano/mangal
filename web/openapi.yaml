@@ -5627,10 +5627,16 @@ components:
           $ref: '#/components/schemas/Processing'
     Processing:
       type: object
-      description: what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+      description: what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
       properties:
         split:
           type: boolean
+        split_mode:
+          type: string
+          description: where a spread is cut, middle or fold (the gutter found near the middle); middle without it
+        format:
+          type: string
+          description: CBZ, ZIP, TAR or TARGZ; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml)
         direction:
           type: string
           description: rtl, ltr, or empty for the chapter's
@@ -5716,7 +5722,13 @@ components:
                 $ref: '#/components/schemas/RepackChapter'
             split:
               type: boolean
-              description: split the spreads (pages wider than tall) in two
+              description: split the spreads (pages wider than tall, never webtoon strips) in two
+            split_mode:
+              type: string
+              description: where a spread is cut, middle or fold (the gutter found near the middle); middle without it
+            format:
+              type: string
+              description: the new versions' format, CBZ, ZIP, TAR or TARGZ; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml)
             direction:
               type: string
               description: rtl, ltr, or empty for the chapter's (ComicInfo.xml Manga; right to left when it doesn't say)

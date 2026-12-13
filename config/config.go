@@ -416,7 +416,10 @@ var Download = configDownload{
 	// the server's default processing of new chapter downloads (MANGA-102, MANGA-52): off
 	Process: configDownloadProcess{
 		Split: boolEntry("download.process.split", false,
-			"Split the double pages (pages wider than tall) of every new chapter download in two, in its reading direction (ComicInfo.xml, right to left when it doesn't say): a repack after the download. Each manga can have its own processing."),
+			"Split the double pages (pages wider than tall: webtoon strips never are) of every new chapter download in two, in its reading direction (ComicInfo.xml, right to left when it doesn't say): a repack after the download. Each manga can have its own processing."),
+		SplitMode: oneOfEntry("download.process.split_mode", "middle",
+			"Where download.process.split cuts a double page: middle (its exact middle) or fold (the gutter found near the middle, the middle when there's none).",
+			"middle", "fold"),
 		Upscale: oneOfEntry("download.process.upscale", "none",
 			"Upscale the pages of every new chapter download: none, waifu2x or realesrgan (the program set in tools.waifu2x.path / tools.realesrgan.path; slow without a GPU). Each manga can have its own processing.",
 			"none", "waifu2x", "realesrgan"),
@@ -429,6 +432,9 @@ var Download = configDownload{
 			"realesr-animevideov3", "realesrgan-x4plus-anime", "realesrgan-x4plus"),
 		WebP: boolEntry("download.process.webp", false,
 			"Re-encode the pages of every new chapter download as WebP (download.image_quality) in a repack after the download, when it's smaller; download.image_format = webp does it during the download instead. Each manga can have its own processing."),
+		Format: oneOfEntry("download.process.format", "CBZ",
+			"Format of the processed chapters (download.process.*): CBZ, ZIP, TAR or TARGZ. Other than CBZ, it alone converts every new chapter download. Only CBZ and ZIP keep the ComicInfo.xml. Each manga can have its own processing.",
+			"CBZ", "ZIP", "TAR", "TARGZ"),
 	},
 	Provider: configDownloadProvider{
 		CreateDir: boolEntry("download.provider.create_dir", false, "Create provider directory."),

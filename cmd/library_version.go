@@ -158,9 +158,9 @@ default follows download.keep_original (off unless set).`,
 }
 
 var libraryVersionProcessingArgs = struct {
-	Default, None, Split, WebP bool
-	Direction, Upscale, Model  string
-	Scale, Noise, Quality      int
+	Default, None, Split, WebP                   bool
+	Direction, SplitMode, Format, Upscale, Model string
+	Scale, Noise, Quality                        int
 }{}
 
 var libraryVersionProcessingCmd = &cobra.Command{
@@ -168,7 +168,8 @@ var libraryVersionProcessingCmd = &cobra.Command{
 	Short: "Show or set what happens to each new chapter download of a manga",
 	Long: `Each new chapter downloaded for the manga (downloads, watches) is repacked with these steps
 into a new version made the chapter's (as "mangal library version repack" does): --upscale
-(waifu2x or realesrgan, set up in tools.*), --split, --webp. Without flags it shows them.
+(waifu2x or realesrgan, set up in tools.*), --split, --webp, --format. Without flags it
+shows them.
 --default follows the server's (download.process.*, nothing unless set), --none does
 nothing for this manga. The unprocessed original is kept per keep-original. The chapters
 already there stay as they are: repack them with the same flags.`,
@@ -195,7 +196,10 @@ already there stay as they are: repack them with the same flags.`,
 		case a.Default:
 			list, err = svc.Versions.SetProcessing(cmd.Context(), id, nil)
 		default:
-			p := core.Processing{Split: a.Split, Direction: a.Direction, WebP: a.WebP, Quality: a.Quality}
+			if a.SplitMode != "" && !a.Split {
+				return fmt.Errorf("--split-mode goes with --split")
+			}
+			p := core.Processing{Split: a.Split, SplitMode: a.SplitMode, Direction: a.Direction, WebP: a.WebP, Quality: a.Quality, Format: a.Format}
 			if a.Upscale != "" {
 				p.Upscale = &core.Upscale{Tool: a.Upscale, Scale: a.Scale, Noise: a.Noise, Model: a.Model}
 			}
@@ -384,8 +388,10 @@ func init() {
 var libraryVersionRepackArgs = struct {
 	Remove    []int
 	Split     bool
+	SplitMode string
 	Direction string
 	WebP      bool
+	Format    string
 	Quality   int
 	Upscale   string
 	Scale     int
@@ -402,16 +408,19 @@ var libraryVersionRepackCmd = &cobra.Command{
 chapter only), --upscale runs an upscaler over the pages (waifu2x or realesrgan: the program
 installed and set in tools.waifu2x.path / tools.realesrgan.path, mangal never downloads it;
 --scale, --noise for waifu2x, --model for realesrgan, tools.gpu picks the GPU; slow without
-a GPU), --split cuts the spreads (pages wider than tall) in two,
-in the reading direction (--direction, else the chapter's ComicInfo.xml, right to left when
-it doesn't say), --webp encodes the pages as WebP (a page keeps its bytes when it's WebP
-already or the WebP isn't smaller).
+a GPU), --split cuts the spreads (pages wider than tall; webtoon strips never are) in two,
+in the middle or at the fold (--split-mode fold: the gutter found near the middle), in the
+reading direction (--direction, else the chapter's ComicInfo.xml, right to left when it
+doesn't say), --webp encodes the pages as WebP (a page keeps its bytes when it's WebP
+already or the WebP isn't smaller), --format writes another format than CBZ (ZIP, TAR,
+TARGZ; only CBZ and ZIP keep the ComicInfo.xml).
 
-Each result is a new CBZ version, made the chapter's (--inactive keeps it in .versions/
+Each result is a new version, made the chapter's (--inactive keeps it in .versions/
 instead); the one it replaces goes to .versions/, or to the trash when the manga doesn't
 keep originals ("mangal library version keep-original", else download.keep_original, off
 by default). Only lists what would happen unless --apply is set. Undoable.`,
 	Example: `  mangal library version repack 12 3 --split
+  mangal library version repack 12 3 --split --split-mode fold --format zip --apply
   mangal library version repack 12 3 --remove 1,2 --apply
   mangal library version repack 12 1 2 3 --webp --quality 80 --inactive --apply
   mangal library version repack 12 3 --upscale waifu2x --scale 2 --noise 1 --webp --apply`,
@@ -425,7 +434,10 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
 		if len(a.Remove) != 0 && len(args) != 2 {
 			return fmt.Errorf("--remove goes with one chapter")
 		}
-		req := core.RepackReq{Manga: id, Inactive: a.Inactive, Processing: core.Processing{Split: a.Split, Direction: a.Direction, WebP: a.WebP, Quality: a.Quality}}
+		if a.SplitMode != "" && !a.Split {
+			return fmt.Errorf("--split-mode goes with --split")
+		}
+		req := core.RepackReq{Manga: id, Inactive: a.Inactive, Processing: core.Processing{Split: a.Split, SplitMode: a.SplitMode, Direction: a.Direction, WebP: a.WebP, Quality: a.Quality, Format: a.Format}}
 		if a.Upscale != "" {
 			req.Upscale = &core.Upscale{Tool: a.Upscale, Scale: a.Scale, Noise: a.Noise, Model: a.Model}
 		} else if a.Scale != 0 || a.Noise != 0 || a.Model != "" {
@@ -449,17 +461,21 @@ func init() {
 	f.IntVar(&a.Noise, "noise", 0, "waifu2x denoise level, -1 (none) to 3")
 	f.StringVar(&a.Model, "model", "", "realesrgan model")
 	f.BoolVar(&a.Split, "split", false, "Split the spreads (pages wider than tall) in two")
+	f.StringVar(&a.SplitMode, "split-mode", "", "Where a spread is cut: middle (default) or fold (the gutter found near the middle)")
 	f.StringVar(&a.Direction, "direction", "", "Reading direction of the split halves: rtl or ltr (the chapter's by default)")
 	f.BoolVar(&a.WebP, "webp", false, "Re-encode the pages as WebP")
 	f.IntVar(&a.Quality, "quality", 0, "WebP quality (1-100, 90 by default)")
+	f.StringVar(&a.Format, "format", "", "Format of the processed chapters: "+strings.Join(core.RepackFormats(), ", ")+" (CBZ by default)")
 	for _, step := range []string{"none", "default"} {
-		for _, other := range []string{"upscale", "split", "webp"} {
+		for _, other := range []string{"upscale", "split", "split-mode", "webp", "format"} {
 			libraryVersionProcessingCmd.MarkFlagsMutuallyExclusive(step, other)
 		}
 	}
 	libraryVersionProcessingCmd.MarkFlagsMutuallyExclusive("default", "none")
 	_ = libraryVersionProcessingCmd.RegisterFlagCompletionFunc("upscale", cobra.FixedCompletions(library.Upscalers, cobra.ShellCompDirectiveNoFileComp))
 	_ = libraryVersionProcessingCmd.RegisterFlagCompletionFunc("model", cobra.FixedCompletions(library.RealESRGANModels, cobra.ShellCompDirectiveNoFileComp))
+	_ = libraryVersionProcessingCmd.RegisterFlagCompletionFunc("split-mode", cobra.FixedCompletions([]string{core.SplitMiddle, core.SplitFold}, cobra.ShellCompDirectiveNoFileComp))
+	_ = libraryVersionProcessingCmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions(core.RepackFormats(), cobra.ShellCompDirectiveNoFileComp))
 }
 
 func init() {
@@ -467,6 +483,8 @@ func init() {
 	f := libraryVersionRepackCmd.Flags()
 	f.IntSliceVar(&libraryVersionRepackArgs.Remove, "remove", nil, "Pages (from 1) to leave out")
 	f.BoolVar(&libraryVersionRepackArgs.Split, "split", false, "Split the spreads (pages wider than tall) in two")
+	f.StringVar(&libraryVersionRepackArgs.SplitMode, "split-mode", "", "Where a spread is cut: middle (default) or fold (the gutter found near the middle)")
+	f.StringVar(&libraryVersionRepackArgs.Format, "format", "", "Format of the new versions: "+strings.Join(core.RepackFormats(), ", ")+" (CBZ by default)")
 	f.StringVar(&libraryVersionRepackArgs.Direction, "direction", "", "Reading direction of the split halves: rtl or ltr (the chapter's by default, rtl when unknown)")
 	f.BoolVar(&libraryVersionRepackArgs.WebP, "webp", false, "Encode the pages as WebP")
 	f.IntVar(&libraryVersionRepackArgs.Quality, "quality", 0, "WebP quality (1-100, 90 by default)")
@@ -478,5 +496,7 @@ func init() {
 	f.BoolVar(&libraryVersionRepackArgs.Apply, "apply", false, "Repack, instead of only listing what would happen")
 	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("upscale", cobra.FixedCompletions(library.Upscalers, cobra.ShellCompDirectiveNoFileComp))
 	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("model", cobra.FixedCompletions(library.RealESRGANModels, cobra.ShellCompDirectiveNoFileComp))
+	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("split-mode", cobra.FixedCompletions([]string{core.SplitMiddle, core.SplitFold}, cobra.ShellCompDirectiveNoFileComp))
+	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions(core.RepackFormats(), cobra.ShellCompDirectiveNoFileComp))
 	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("direction", cobra.FixedCompletions([]string{"rtl", "ltr"}, cobra.ShellCompDirectiveNoFileComp))
 }

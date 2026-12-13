@@ -11,6 +11,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/luevano/libmangal"
+	"github.com/luevano/mangal/v5/library/pages"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/afero"
 )
 
@@ -101,5 +104,86 @@ func TestRepack(t *testing.T) {
 	res, err = Repack(context.Background(), fsys, "/m/1.cbz", "/m/webp.cbz", 0o644, RepackOptions{WebP: true, Quality: 50}, nil)
 	if err != nil || res.Pages != 3 || !slices.Equal(res.Steps, []string{"webp 50"}) {
 		t.Errorf("webp %+v %v", res, err)
+	}
+}
+
+func TestRepackFormats(t *testing.T) {
+	fsys := afero.NewMemMapFs()
+	red := color.RGBA{255, 0, 0, 255}
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	for i, p := range [][]byte{pngPage(t, 40, 60, red, red), pngPage(t, 40, 60, red, red)} {
+		w, _ := zw.Create(string(rune('a'+i)) + ".png")
+		_, _ = w.Write(p)
+	}
+	w, _ := zw.Create("ComicInfo.xml")
+	_, _ = w.Write([]byte("<ComicInfo><PageCount>2</PageCount></ComicInfo>"))
+	_ = zw.Close()
+	_ = afero.WriteFile(fsys, "/m/1.cbz", b.Bytes(), 0o644)
+	for _, f := range RepackFormats {
+		dst := "/m/out" + f.Extension()
+		res, err := Repack(context.Background(), fsys, "/m/1.cbz", dst, 0o644, RepackOptions{Format: f}, nil)
+		if err != nil || res.Pages != 2 {
+			t.Fatalf("%s: %+v %v", f, res, err)
+		}
+		var want []string
+		if f != libmangal.FormatCBZ {
+			want = []string{"as " + f.String()}
+		}
+		if !slices.Equal(res.Steps, want) {
+			t.Errorf("%s: steps %q", f, res.Steps)
+		}
+		ch, err := pages.Open(fsys, dst)
+		if err != nil || ch.Format != f {
+			t.Fatalf("%s: %+v %v", f, ch, err)
+		}
+		// ComicInfo.xml only where mangal reads it back (a zip), as a page it'd be skipped
+		_, ok, err := comicInfoData(fsys, storage.Download{Path: dst, Format: f.String()})
+		if err != nil || ok != (f == libmangal.FormatCBZ || f == libmangal.FormatZIP) {
+			t.Errorf("%s: comicinfo %v %v", f, ok, err)
+		}
+		if len(ch.Pages) != 2 {
+			t.Errorf("%s: %d pages", f, len(ch.Pages))
+		}
+	}
+}
+
+// spreadWithGutter is a w x h spread of noise with a white gutter of width g at x.
+func spreadWithGutter(w, h, x, g int) image.Image {
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for i := range w {
+		for j := range h {
+			c := color.RGBA{uint8(i * 37 % 251), uint8(j * 91 % 241), uint8((i + j) * 13 % 239), 255}
+			if i >= x && i < x+g {
+				c = color.RGBA{255, 255, 255, 255}
+			}
+			img.Set(i, j, c)
+		}
+	}
+	return img
+}
+
+func TestFindFold(t *testing.T) {
+	// the gutter off the middle: cut in its middle
+	if got := findFold(spreadWithGutter(200, 100, 104, 6)); got != 107 {
+		t.Errorf("fold %d, want 107", got)
+	}
+	// no gutter (art across the fold): the middle
+	if got := findFold(spreadWithGutter(200, 100, 0, 0)); got != 100 {
+		t.Errorf("no gutter %d, want 100", got)
+	}
+	// a gutter outside the middle fifth is the art's, not the fold
+	if got := findFold(spreadWithGutter(200, 100, 40, 6)); got != 100 {
+		t.Errorf("far gutter %d, want 100", got)
+	}
+}
+
+func TestSplitSkipsStrips(t *testing.T) {
+	// a webtoon strip (taller than wide) is never a spread
+	if isSpread(pages.Page{Width: 800, Height: 12000}) || isSpread(pages.Page{Width: 60, Height: 60}) {
+		t.Error("strip or square split")
+	}
+	if !isSpread(pages.Page{Width: 120, Height: 60}) {
+		t.Error("spread not split")
 	}
 }

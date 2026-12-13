@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/library"
@@ -35,7 +36,7 @@ type RepackChapter struct {
 
 // RepackReq repacks a library manga's chapters: pages removed, upscaled (an upscaler set
 // up in tools.*), spreads split (in the reading direction), encoded as WebP. Each result is a new
-// version (a CBZ): made the active one unless Inactive, the one it replaces kept in
+// version (a CBZ, or the Format given): made the active one unless Inactive, the one it replaces kept in
 // .versions/ or, when the manga doesn't keep originals (its setting, else
 // download.keep_original), sent to the trash. Undoable.
 type RepackReq struct {
@@ -95,7 +96,8 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		seen[dl.Path] = true
 		report(ctx, library.Progress{Message: "reading the pages", Done: i, Total: len(r.Chapters)})
 		number := stringutil.FormatFloat32(dl.Chapter)
-		o := library.RepackOptions{Remove: rc.Remove, Upscale: up, TempDir: upscaleTemp(), Split: r.Split, WebP: r.WebP, Quality: r.Quality, RightToLeft: r.Direction != DirectionLTR}
+		o := library.RepackOptions{Remove: rc.Remove, Upscale: up, TempDir: upscaleTemp(), Split: r.Split, Fold: r.SplitMode == SplitFold,
+			WebP: r.WebP, Quality: r.Quality, RightToLeft: r.Direction != DirectionLTR, Format: r.format()}
 		var dir string
 		if r.Split && r.Direction == DirectionAuto {
 			rtl, known := library.RightToLeft(c.env.FS, dl.Path, dl.Format)
@@ -113,20 +115,23 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			blocked = append(blocked, fmt.Sprintf("chapter %s has %d pages, no page %v", number, p.Pages, p.Bad))
 			continue
 		}
-		steps := o.Steps(p.Spreads)
+		steps := o.Steps(p.Spreads, p.Format)
 		if len(steps) == 0 {
 			lines = append(lines, fmt.Sprintf("chapter %s: nothing to do", number))
 			continue
 		}
 		pages := p.Pages - p.Removed + p.Spreads
-		lines = append(lines, fmt.Sprintf("chapter %s: %s%s, %d pages → %d, a new CBZ version", number, strings.Join(steps, ", "), dir, p.Pages, pages))
+		lines = append(lines, fmt.Sprintf("chapter %s: %s%s, %d pages → %d, a new %s version", number, strings.Join(steps, ", "), dir, p.Pages, pages, o.Format))
 		switch {
 		case r.Inactive:
 			lines = append(lines, fmt.Sprintf("  kept in %s/, the chapter keeps the one it has", library.VersionsDir))
 		case keep:
-			lines = append(lines, fmt.Sprintf("  becomes %s, the one it has goes to %s/", c.rel(library.VersionTarget(dl.Path, ".cbz")), library.VersionsDir))
+			lines = append(lines, fmt.Sprintf("  becomes %s, the one it has goes to %s/", c.rel(library.VersionTarget(dl.Path, o.Format.Extension())), library.VersionsDir))
 		default:
-			lines = append(lines, fmt.Sprintf("  becomes %s, the one it has goes to the trash (originals aren't kept: undo or the trash bring it back)", c.rel(library.VersionTarget(dl.Path, ".cbz"))))
+			lines = append(lines, fmt.Sprintf("  becomes %s, the one it has goes to the trash (originals aren't kept: undo or the trash bring it back)", c.rel(library.VersionTarget(dl.Path, o.Format.Extension()))))
+		}
+		if o.Format == libmangal.FormatTAR || o.Format == libmangal.FormatTARGZ {
+			lines = append(lines, fmt.Sprintf("  a %s holds no ComicInfo.xml: the chapter's metadata isn't carried over", o.Format))
 		}
 		items = append(items, repackItem{dl: dl, opts: o})
 	}
@@ -168,12 +173,12 @@ func (c *Core) repackChapter(ctx context.Context, files library.Files, batch str
 	if err := c.ensureActiveVersion(dl); err != nil {
 		return storage.Version{}, err
 	}
-	name := library.VersionName(dl.Chapter, "x.cbz")
+	name := library.VersionName(dl.Chapter, "x"+it.opts.Format.Extension())
 	res, err := files.RepackVersion(ctx, batch, dl.Path, m.Path(), name, it.opts, onPage)
 	if err != nil {
 		return storage.Version{}, err
 	}
-	v := storage.Version{Download: dl.Path, File: name, Kind: storage.VersionRepack, Steps: res.Steps, Format: "CBZ", Pages: res.Pages, Created: time.Now()}
+	v := storage.Version{Download: dl.Path, File: name, Kind: storage.VersionRepack, Steps: res.Steps, Format: it.opts.Format.String(), Pages: res.Pages, Created: time.Now()}
 	kept := filepath.Join(m.Path(), library.VersionsDir, name)
 	if info, err := library.ReadChapterInfo(c.env.FS, kept); err == nil {
 		v.Size, v.Info = info.Size, &info

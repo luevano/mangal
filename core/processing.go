@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
@@ -13,14 +16,25 @@ import (
 )
 
 // Processing is what a repack does to a chapter's pages besides removing some (MANGA-102):
-// upscaled, spreads split (in the reading direction), encoded as WebP.
+// upscaled, spreads split (in the reading direction, SplitMode), encoded as WebP, written
+// as Format.
 type Processing struct {
 	Split     bool     `json:"split,omitempty"`
+	SplitMode string   `json:"split_mode,omitempty"`
 	Direction string   `json:"direction,omitempty"`
 	Upscale   *Upscale `json:"upscale,omitempty"`
 	WebP      bool     `json:"webp,omitempty"`
 	Quality   int      `json:"quality,omitempty"`
+	// Format is library.RepackFormats' name (CBZ, ZIP, TAR, TARGZ), "" for CBZ.
+	Format string `json:"format,omitempty"`
 }
+
+// Split modes: cut in the middle (the default, ""), or at the fold (the gutter found near
+// the middle).
+const (
+	SplitMiddle = "middle"
+	SplitFold   = "fold"
+)
 
 // Upscale is an upscaler's options (library.Upscaler): Tool library.UpscalerWaifu2x or
 // library.UpscalerRealESRGAN, Scale (0 for 2), Noise (waifu2x: -1 to 3), Model
@@ -32,8 +46,19 @@ type Upscale struct {
 	Model string `json:"model,omitempty"`
 }
 
-// Any is whether p does anything.
-func (p Processing) Any() bool { return p.Split || p.Upscale != nil || p.WebP }
+// Any is whether p does anything: a format other than CBZ converts.
+func (p Processing) Any() bool {
+	return p.Split || p.Upscale != nil || p.WebP || p.format() != libmangal.FormatCBZ
+}
+
+// format is p's Format (CBZ when it's not one).
+func (p Processing) format() libmangal.Format {
+	f, err := libmangal.FormatString(p.Format)
+	if err != nil || !slices.Contains(library.RepackFormats, f) {
+		return libmangal.FormatCBZ
+	}
+	return f
+}
 
 // UpscalerInfo is whether an upscaler is set up on this machine.
 type UpscalerInfo struct {
@@ -104,6 +129,14 @@ func (p Processing) Validate() error {
 	if p.Direction != DirectionAuto && p.Direction != DirectionRTL && p.Direction != DirectionLTR {
 		return invalid("direction %q: rtl, ltr, or empty for the manga's", p.Direction)
 	}
+	if p.SplitMode != "" && p.SplitMode != SplitMiddle && p.SplitMode != SplitFold {
+		return invalid("split mode %q: middle or fold", p.SplitMode)
+	}
+	if p.Format != "" {
+		if f, err := libmangal.FormatString(p.Format); err != nil || !slices.Contains(library.RepackFormats, f) {
+			return invalid("format %q: %s", p.Format, strings.Join(RepackFormats(), ", "))
+		}
+	}
 	if p.Quality < 0 || p.Quality > 100 {
 		return invalid("quality %d: 1 to 100", p.Quality)
 	}
@@ -115,17 +148,34 @@ func (p Processing) Validate() error {
 	return nil
 }
 
-// Steps says what p does: "split spreads", "upscale 2x (waifu2x, noise 0)", "webp 90".
+// RepackFormats are the names of the formats a repack writes.
+func RepackFormats() []string {
+	out := make([]string, len(library.RepackFormats))
+	for i, f := range library.RepackFormats {
+		out[i] = f.String()
+	}
+	return out
+}
+
+// Steps says what p does: "split spreads", "upscale 2x (waifu2x, noise 0)", "webp 90",
+// "as ZIP".
 func (p Processing) Steps() []string {
 	var out []string
 	if p.Upscale != nil {
 		out = append(out, upscaler(*p.Upscale).Step())
 	}
 	if p.Split {
-		out = append(out, "split spreads")
+		if p.SplitMode == SplitFold {
+			out = append(out, "split spreads at the fold")
+		} else {
+			out = append(out, "split spreads")
+		}
 	}
 	if p.WebP {
-		out = append(out, library.RepackOptions{WebP: true, Quality: p.Quality}.Steps(0)[0])
+		out = append(out, library.RepackOptions{WebP: true, Quality: p.Quality}.Steps(0, 0)[0])
+	}
+	if f := p.format(); f != libmangal.FormatCBZ {
+		out = append(out, "as "+f.String())
 	}
 	return out
 }
@@ -135,6 +185,12 @@ func (p Processing) Steps() []string {
 func DefaultProcessing() Processing {
 	d := config.Download.Process
 	p := Processing{Split: d.Split.Get(), WebP: d.WebP.Get()}
+	if p.Split && d.SplitMode.Get() != SplitMiddle {
+		p.SplitMode = d.SplitMode.Get()
+	}
+	if f := d.Format.Get(); f != libmangal.FormatCBZ.String() {
+		p.Format = f
+	}
 	if p.WebP {
 		p.Quality = config.Download.ImageQuality.Get()
 	}
