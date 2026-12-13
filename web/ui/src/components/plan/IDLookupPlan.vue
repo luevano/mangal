@@ -12,8 +12,8 @@ const cant = (why: string) => (why === 'not_installed' ? 'not installed' : why =
 </script>
 
 <template>
-  <PlanCounts :parts="[`${detail.chapters} ${detail.chapters === 1 ? 'chapter' : 'chapters'} looked up`]" />
-  <PlanRows>
+  <PlanCounts v-if="detail.chapters" :parts="[`${detail.chapters} ${detail.chapters === 1 ? 'chapter' : 'chapters'} looked up`]" />
+  <PlanRows v-if="detail.providers.length">
     <PlanRow v-for="p in detail.providers" :key="p.provider" data-test="id-lookup-row">
       <template #title><ProviderName :id="p.provider" icon /></template>
       <template #badges>

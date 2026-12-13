@@ -29,7 +29,7 @@ const counts = (id: OldID) =>
   <PlanCounts :parts="[`${detail.old_ids?.length ?? 0} old provider ids`, detail.markers?.length && `${detail.markers.length} markers`, detail.tags?.length && `${detail.tags.length} folder tags`]" />
   <PlanRows>
     <PlanRow v-for="id in detail.old_ids ?? []" :key="id.Old" data-test="migrate-id">
-      <template #title><BeforeAfter :from="id.Old" :to="id.New" /> <span class="text-secondary">{{ id.Name }}</span></template>
+      <template #title><span class="text-secondary">{{ id.Old }}</span> <i class="bi bi-arrow-right text-secondary" /> {{ id.New }} <span class="text-secondary">{{ id.Name }}</span></template>
       <template #badges>
         <span v-for="[n, what] in counts(id)" :key="what" class="badge text-bg-info">{{ n }} {{ what }}</span>
         <span v-if="id.Cache" class="badge text-bg-danger" title="Dropped, filled again as needed">{{ id.Cache }} cache entries</span>

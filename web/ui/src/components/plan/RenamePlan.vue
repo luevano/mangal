@@ -13,7 +13,12 @@ const p = usePlan()
 </script>
 
 <template>
-  <RenameFolders :folders="detail.folders ?? []" filter="all" @navigate="p.close()" />
-  <PlanCounts :parts="[detail.untitled && `${detail.untitled} chapter files kept: no chapter title`, detail.unmarked && `${detail.unmarked} folders without a .libmangal.json left alone`]" />
+  <RenameFolders v-if="detail.folders?.length" :folders="detail.folders" filter="all" @navigate="p.close()" />
+  <PlanCounts
+    :parts="[
+      detail.untitled && `${detail.untitled} ${detail.untitled === 1 ? 'chapter file' : 'chapter files'} kept: no chapter title`,
+      detail.unmarked && `${detail.unmarked} ${detail.unmarked === 1 ? 'folder' : 'folders'} without a .libmangal.json left alone`
+    ]"
+  />
   <PlanFact v-if="detail.gone?.length" label="Removed once empty" class="small"><FileChip v-for="g in detail.gone" :key="g" :path="g" gone /></PlanFact>
 </template>
