@@ -215,6 +215,13 @@ func providerMangaInfo(m mangadata.Manga) *apiv1.MangaInfo {
 		return nil
 	}
 	out := &apiv1.MangaInfo{Description: strings.TrimSpace(meta.Description()), Genres: orEmpty(library.Trimmed(meta.Genres())), Tags: orEmpty(library.Trimmed(meta.Tags()))}
+	setPublication(out, meta)
+	return out
+}
+
+// setPublication sets the info's status, year and publication run from the metadata.
+func setPublication(out *apiv1.MangaInfo, meta metadata.Metadata) {
+	out.Status, out.Year, out.PublicationRun = nil, nil, nil
 	if s := storage.PublicationStatus(meta.Status()); s != storage.PublicationUnknown {
 		out.Status = new(apiv1.PublicationStatus(s))
 	}
@@ -227,7 +234,36 @@ func providerMangaInfo(m mangadata.Manga) *apiv1.MangaInfo {
 		}
 		out.PublicationRun = zeroNil(run)
 	}
-	return out
+}
+
+// boundPublication puts the status and dates of the manga's AniList binding in the info
+// (MangaDex has no end dates, AniList does), cached; the provider's stay when it has none or
+// AniList can't be had.
+func boundPublication(ctx context.Context, c *libmangal.Client, info *apiv1.MangaInfo, bindings []storage.Binding) *apiv1.MangaInfo {
+	// the default (or primary) AniList binding first, else the first one
+	i := slices.IndexFunc(bindings, func(b storage.Binding) bool {
+		return b.Source == metadata.IDCodeAnilist && (b.Default || b.Primary)
+	})
+	if i < 0 {
+		i = slices.IndexFunc(bindings, func(b storage.Binding) bool { return b.Source == metadata.IDCodeAnilist })
+	}
+	if i < 0 {
+		return info
+	}
+	meta, err := client.BoundMetadata(ctx, c, metadata.IDCodeAnilist, bindings[i].ID)
+	if err != nil {
+		log.Debug("provider manga dates: %s", err)
+		return info
+	}
+	if meta.StartDate().Year == 0 && storage.PublicationStatus(meta.Status()) == storage.PublicationUnknown {
+		return info
+	}
+	if info == nil {
+		info = &apiv1.MangaInfo{Genres: []string{}, Tags: []string{}}
+	}
+	setPublication(info, meta)
+	info.DatesFrom = new(client.SourceName(metadata.IDCodeAnilist))
+	return info
 }
 
 // GetProviderManga implements apiv1.StrictServerInterface.
@@ -249,6 +285,7 @@ func (a *API) GetProviderManga(ctx context.Context, request apiv1.GetProviderMan
 			return nil, err
 		}
 		out.Bindings = core.BindingsOf(bindings)
+		out.Info = boundPublication(ctx, c, out.Info, bindings)
 		watches, err := a.Manager().List(ctx)
 		if err != nil {
 			return nil, err

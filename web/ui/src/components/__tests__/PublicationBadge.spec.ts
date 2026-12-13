@@ -19,4 +19,11 @@ describe('PublicationBadge', () => {
       expect(w.find('[data-status]').classes()).toContain(cls)
     }
   })
+
+  it('says where the dates and status come from', () => {
+    const w = mount(PublicationBadge, { props: { status: 'finished', dates: 'May 2001 - October 2014', from: 'AniList' } })
+    expect(w.find('[data-test="publication-run"]').attributes('title')).toBe('Published (from AniList)')
+    expect(w.find('[data-status]').attributes('title')).toBe('From AniList')
+    expect(mount(PublicationBadge, { props: { status: 'finished', dates: 2001 } }).find('[data-status]').attributes('title')).toBeUndefined()
+  })
 })
