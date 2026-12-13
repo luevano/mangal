@@ -173,3 +173,13 @@ export const base = (path: string) => path.split(/[/\\]/).pop() ?? path
 // a manga's folder relative to the download directory: its provider folder and name
 export const folderOf = (m: Manga) => (m.Dir ? `${base(m.Parent)}/${m.Dir}` : '')
 export const chapterNumber = (n: number) => String(Math.round(n * 10) / 10)
+export type RenamePlan = S['RenamePlan']
+export type RetitleDetail = S['RetitleDetail']
+export type OriginDetail = S['OriginDetail']
+export type IDLookupPlan = S['IDLookupPlan']
+export type UpgradePlan = S['UpgradePlan']
+export type BackupsDetail = S['BackupsDetail']
+export type MigrateDetail = S['MigrateDetail']
+export type SourcesDetail = S['SourcesDetail']
+export type DismissPickDetail = S['DismissPickDetail']
+export type HealthFixResult = S['HealthFixResult']

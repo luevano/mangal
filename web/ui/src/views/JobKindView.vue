@@ -8,6 +8,8 @@ import JobKindSummary from '@/components/JobKindSummary.vue'
 import JobStatusBadge from '@/components/JobStatusBadge.vue'
 import KindActions from '@/components/KindActions.vue'
 import TimeText from '@/components/TimeText.vue'
+import PlanRow from '@/components/plan/PlanRow.vue'
+import PlanRows from '@/components/plan/PlanRows.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
@@ -82,12 +84,16 @@ function toggle(p: JobProvider) {
       </tbody>
     </table>
     <h6 v-if="recent.length" class="mt-3">Its jobs here</h6>
-    <ul v-if="recent.length" class="list-unstyled small">
-      <li v-for="j in recent" :key="j.id">
-        <JobStatusBadge :status="j.status" /> #{{ j.id }} {{ j.title }}<span v-if="j.message"> · {{ j.message }}</span>
-        <span v-if="finishedStatuses.includes(j.status) && j.finished" class="text-secondary"> · <TimeText :at="j.finished" /></span>
-        <span v-if="j.error" class="text-danger"> · {{ j.error }}</span>
-      </li>
-    </ul>
+    <PlanRows v-if="recent.length" data-test="kind-jobs">
+      <PlanRow v-for="j in recent" :key="j.id">
+        <template #title><span class="text-secondary">#{{ j.id }}</span> {{ j.title }}</template>
+        <template #badges>
+          <span v-if="finishedStatuses.includes(j.status) && j.finished" class="small text-secondary"><TimeText :at="j.finished" /></span>
+          <JobStatusBadge :status="j.status" />
+        </template>
+        <div v-if="j.message" class="text-secondary">{{ j.message }}</div>
+        <div v-if="j.error" class="text-danger">{{ j.error }}</div>
+      </PlanRow>
+    </PlanRows>
   </template>
 </template>

@@ -23,7 +23,7 @@ const op = computed(() => p.result?.result?.op)
 const keepOptions = computed(() => (p.plan && p.spec?.keep?.options(p.plan)) || [])
 // a rewrite metadata plan: its own view instead of the lines
 const rewrites = computed(() => (p.plan?.kind === 'rewrite-metadata' ? (p.plan.detail as { Rewrites?: MetadataRewrite[] } | undefined)?.Rewrites : undefined))
-// the kind's view of the plan's detail (plan/views.ts); the lines only for a kind without one
+// the kind's view of the plan's detail (plan/views.ts); the lines only for a plan without one
 const view = computed(() => (p.plan?.detail != null ? planViews[p.plan.kind] : undefined))
 const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg')))
 </script>
@@ -59,7 +59,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
             <p v-if="p.plan.nothing" class="text-secondary">Nothing to do.</p>
             <RewritePlan v-if="rewrites" :rewrites="rewrites" />
             <component :is="view.component" v-else-if="view" :detail="p.plan.detail" v-bind="view.props" />
-            <!-- shortcut: kinds without a view yet (docs/ui-decisions.md lists them) show their lines as rows -->
+            <!-- a plan without a detail (why there is nothing to do, an older server) shows its lines as rows -->
             <PlanRows v-else-if="p.plan.lines.length" data-test="plan-lines">
               <PlanRow v-for="(l, i) in p.plan.lines" :key="i" :title="l.trim()" :class="{ 'ps-4': l.startsWith('  ') }" />
             </PlanRows>

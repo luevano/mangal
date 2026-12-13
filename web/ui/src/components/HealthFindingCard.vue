@@ -4,6 +4,8 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { HealthFinding } from '@/api/schemas'
 import PagerNav from '@/components/PagerNav.vue'
+import PlanRow from '@/components/plan/PlanRow.vue'
+import PlanRows from '@/components/plan/PlanRows.vue'
 import { usePager } from '@/composables/usePager'
 import { applyLabel, choiceList, choiceLabel, stepLinks } from '@/composables/health'
 import { change } from '@/api/changes'
@@ -67,9 +69,9 @@ function lookUpIDs() {
           <button v-else class="btn btn-sm btn-outline-secondary py-0" @click="emit('dismiss', f, true)">Bring back</button>
         </template>
       </div>
-      <ul v-if="f.details?.length" class="small mb-1 mt-1">
-        <li v-for="(d, i) in f.details" :key="i">{{ d }}</li>
-      </ul>
+      <PlanRows v-if="f.details?.length" class="mt-1 mb-1" data-test="finding-details">
+        <PlanRow v-for="(d, i) in f.details" :key="i" :title="d" />
+      </PlanRows>
       <div v-if="f.fix.note" class="small text-secondary">{{ f.fix.note }}</div>
       <div v-if="steps.length" class="small" data-test="steps">
         <RouterLink v-for="s in steps" :key="s.label" :to="s.to" class="me-3 d-inline-block">{{ s.label }}</RouterLink>
