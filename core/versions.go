@@ -204,7 +204,7 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			return c.journaled(ctx, string(KindVersion), summary, res, func(j library.Journal) error {
 				files := c.files()
 				files.Journal = j
-				if err := c.switchVersion(ctx, files, m, dl, active, v); err != nil {
+				if _, err := c.switchVersion(ctx, files, m, dl, active, v); err != nil {
 					return err
 				}
 				opts.line(res, fmt.Sprintf("chapter %s is its %s now", number, VersionLabel(v)), false)
@@ -215,13 +215,13 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 }
 
 // switchVersion makes v (kept in .versions/) the download's active version, active going
-// to .versions/ under a new name; the moves through files (its journal).
-func (c *Core) switchVersion(ctx context.Context, files library.Files, m storage.Manga, dl storage.Download, active, v storage.Version) error {
-	parked := library.VersionName(dl.Chapter, dl.Path)
+// to .versions/ under a new name (parked); the moves through files (its journal).
+func (c *Core) switchVersion(ctx context.Context, files library.Files, m storage.Manga, dl storage.Download, active, v storage.Version) (parked string, err error) {
+	parked = library.VersionName(dl.Chapter, dl.Path)
 	target := library.VersionTarget(dl.Path, v.File)
 	if err := files.SwitchVersion(ctx, dl.Path, filepath.Join(m.Path(), library.VersionsDir, parked), library.VersionPath(m.Path(), v), target); err != nil {
-		return err
+		return "", err
 	}
 	sw := library.VersionSwitchOf(c.env.FS, active, v, parked, target)
-	return c.env.Storage.Library().SwitchVersion(sw)
+	return parked, c.env.Storage.Library().SwitchVersion(sw)
 }

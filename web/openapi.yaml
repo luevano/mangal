@@ -1169,6 +1169,28 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/repack:
+    post:
+      summary: Repack chapters into new versions (a job), without upscaling
+      description: Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+      operationId: repackChapters
+      tags: [v1, library, changes, jobs]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepackRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/versions/fetch:
     post:
       summary: Get a library manga's chapters from another provider as versions (a job)
@@ -5127,6 +5149,9 @@ components:
         undo:
           type: string
           description: how to undo it (POST /api/v1/ops/{op}/undo, mangal library undo)
+        job:
+          $ref: '#/components/schemas/Job'
+          description: the job that applies it, for changes applied as a job (repackChapters)
     ApplyFields:
       type: object
       properties:
@@ -5560,6 +5585,43 @@ components:
             version:
               type: integer
               format: int64
+    RepackRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          required: [chapters]
+          properties:
+            chapters:
+              type: array
+              items:
+                $ref: '#/components/schemas/RepackChapter'
+            split:
+              type: boolean
+              description: split the spreads (pages wider than tall) in two
+            direction:
+              type: string
+              description: rtl, ltr, or empty for the chapter's (ComicInfo.xml Manga; right to left when it doesn't say)
+            webp:
+              type: boolean
+              description: encode the pages as WebP (a page keeps its bytes when it's WebP already or the WebP isn't smaller)
+            quality:
+              type: integer
+              description: the WebP quality (download.image_quality's default without it)
+            inactive:
+              type: boolean
+              description: keep the new versions in .versions/, the chapters keep the ones they have
+    RepackChapter:
+      type: object
+      required: [path]
+      properties:
+        path:
+          type: string
+          description: the chapter (its path, file name or number)
+        remove:
+          type: array
+          description: the pages (from 1) to leave out
+          items:
+            type: integer
     VersionFetchRequest:
       type: object
       required: [from]

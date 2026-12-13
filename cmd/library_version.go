@@ -173,6 +173,10 @@ func planApply(cmd *cobra.Command, ch core.Change, apply bool, hint string) erro
 	for _, l := range res.Lines {
 		cmd.Println(l.Text)
 	}
+	// a server's job: "queued: ..."
+	if len(res.Lines) == 0 && res.Summary != "" {
+		cmd.Println(res.Summary)
+	}
 	return nil
 }
 
@@ -285,4 +289,61 @@ func init() {
 	f.BoolVar(&libraryVersionFetchArgs.Apply, "apply", false, "Download them, instead of only listing what would happen")
 	_ = libraryVersionFetchCmd.MarkFlagRequired("from")
 	_ = libraryVersionFetchCmd.RegisterFlagCompletionFunc("from", completionProviderIDs)
+}
+
+var libraryVersionRepackArgs = struct {
+	Remove    []int
+	Split     bool
+	Direction string
+	WebP      bool
+	Quality   int
+	Inactive  bool
+	Apply     bool
+}{}
+
+var libraryVersionRepackCmd = &cobra.Command{
+	Use:   "repack <id> <chapter>...",
+	Short: "Repack chapters into new versions: remove pages, split spreads, WebP",
+	Long: `Repack chapters (numbers, file names or paths) without upscaling: --remove leaves pages
+out (from 1, one chapter only), --split cuts the spreads (pages wider than tall) in two,
+in the reading direction (--direction, else the chapter's ComicInfo.xml, right to left when
+it doesn't say), --webp encodes the pages as WebP (a page keeps its bytes when it's WebP
+already or the WebP isn't smaller).
+
+Each result is a new CBZ version, made the chapter's (--inactive keeps it in .versions/
+instead); the one it replaces goes to .versions/, or to the trash when the manga doesn't
+keep originals ("mangal library version keep-original", else download.keep_original, off
+by default). Only lists what would happen unless --apply is set. Undoable.`,
+	Example: `  mangal library version repack 12 3 --split
+  mangal library version repack 12 3 --remove 1,2 --apply
+  mangal library version repack 12 1 2 3 --webp --quality 80 --inactive --apply`,
+	Args: cobra.MinimumNArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		a := libraryVersionRepackArgs
+		if len(a.Remove) != 0 && len(args) != 2 {
+			return fmt.Errorf("--remove goes with one chapter")
+		}
+		req := core.RepackReq{Manga: id, Split: a.Split, Direction: a.Direction, WebP: a.WebP, Quality: a.Quality, Inactive: a.Inactive}
+		for _, ch := range args[1:] {
+			req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch, Remove: a.Remove})
+		}
+		return planApply(cmd, req, a.Apply, "run with --apply to repack")
+	},
+}
+
+func init() {
+	libraryVersionCmd.AddCommand(libraryVersionRepackCmd)
+	f := libraryVersionRepackCmd.Flags()
+	f.IntSliceVar(&libraryVersionRepackArgs.Remove, "remove", nil, "Pages (from 1) to leave out")
+	f.BoolVar(&libraryVersionRepackArgs.Split, "split", false, "Split the spreads (pages wider than tall) in two")
+	f.StringVar(&libraryVersionRepackArgs.Direction, "direction", "", "Reading direction of the split halves: rtl or ltr (the chapter's by default, rtl when unknown)")
+	f.BoolVar(&libraryVersionRepackArgs.WebP, "webp", false, "Encode the pages as WebP")
+	f.IntVar(&libraryVersionRepackArgs.Quality, "quality", 0, "WebP quality (1-100, 90 by default)")
+	f.BoolVar(&libraryVersionRepackArgs.Inactive, "inactive", false, "Keep the new versions in .versions/: the chapters keep the ones they have")
+	f.BoolVar(&libraryVersionRepackArgs.Apply, "apply", false, "Repack, instead of only listing what would happen")
+	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("direction", cobra.FixedCompletions([]string{"rtl", "ltr"}, cobra.ShellCompDirectiveNoFileComp))
 }

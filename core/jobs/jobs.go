@@ -80,6 +80,8 @@ const (
 	KindSourceCheck
 	// KindHealth is a health check with the network checks.
 	KindHealth
+	// KindRepack repacks library chapters into new versions (MANGA-102).
+	KindRepack
 )
 
 func (k Kind) String() string {
@@ -94,6 +96,8 @@ func (k Kind) String() string {
 		return "sources"
 	case KindHealth:
 		return "health"
+	case KindRepack:
+		return "repack"
 	}
 	return "download"
 }
@@ -101,7 +105,7 @@ func (k Kind) String() string {
 func (k Kind) MarshalText() ([]byte, error) { return []byte(k.String()), nil }
 
 func (k *Kind) UnmarshalText(b []byte) error {
-	for kind := KindDownload; kind <= KindHealth; kind++ {
+	for kind := KindDownload; kind <= KindRepack; kind++ {
 		if kind.String() == string(b) {
 			*k = kind
 			return nil

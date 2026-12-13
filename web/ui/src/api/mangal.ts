@@ -892,6 +892,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/repack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Repack chapters into new versions (a job), without upscaling
+         * @description Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+         */
+        post: operations["repackChapters"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/versions/fetch": {
         parameters: {
             query?: never;
@@ -3545,6 +3565,8 @@ export interface components {
             result?: components["schemas"]["OpResult"];
             /** @description how to undo it (POST /api/v1/ops/{op}/undo, mangal library undo) */
             undo?: string;
+            /** @description the job that applies it, for changes applied as a job (repackChapters) */
+            job?: components["schemas"]["Job"];
         };
         ApplyFields: {
             /** @description the hash of the plan confirmed, needed with apply */
@@ -3786,6 +3808,25 @@ export interface components {
         UseVersionRequest: components["schemas"]["ApplyFields"] & {
             /** Format: int64 */
             version: number;
+        };
+        RepackRequest: components["schemas"]["ApplyFields"] & {
+            chapters: components["schemas"]["RepackChapter"][];
+            /** @description split the spreads (pages wider than tall) in two */
+            split?: boolean;
+            /** @description rtl, ltr, or empty for the chapter's (ComicInfo.xml Manga; right to left when it doesn't say) */
+            direction?: string;
+            /** @description encode the pages as WebP (a page keeps its bytes when it's WebP already or the WebP isn't smaller) */
+            webp?: boolean;
+            /** @description the WebP quality (download.image_quality's default without it) */
+            quality?: number;
+            /** @description keep the new versions in .versions/, the chapters keep the ones they have */
+            inactive?: boolean;
+        };
+        RepackChapter: {
+            /** @description the chapter (its path, file name or number) */
+            path: string;
+            /** @description the pages (from 1) to leave out */
+            remove?: number[];
         };
         VersionFetchRequest: {
             /** @description the provider to get the chapters from */
@@ -6305,6 +6346,28 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UseVersionRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    repackChapters: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepackRequest"];
             };
         };
         responses: {
