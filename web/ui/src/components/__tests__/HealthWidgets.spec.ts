@@ -32,17 +32,19 @@ function status(over: Partial<HealthStatus> = {}): HealthStatus {
     ],
     databases: [{ name: 'data', size: 16e6, wal: 4e6, backlog: 0 }],
     logs: folder,
+    covers: { count: 4, bytes: 2e6, oldest: '2026-11-01T00:00:00Z' },
     trash: folder,
     backups: folder,
     snapshots: { count: 3, bytes: 48e6, oldest: '2026-12-01T00:00:00Z' },
     days: [
-      { day: '2026-12-12', library: 10e9, data: 0, cache: 0, logs: 0, trash: 0, backups: 0 },
-      { day: '2026-12-13', library: 12e9, data: 0, cache: 0, logs: 0, trash: 0, backups: 0 }
+      { day: '2026-12-12', library: 10e9, data: 0, cache: 0, logs: 0, trash: 0, backups: 0, covers: 0 },
+      { day: '2026-12-13', library: 12e9, data: 0, cache: 0, logs: 0, trash: 0, backups: 0, covers: 0 }
     ],
     growth_week: 2e9,
     library: {
       mangas: 3,
       chapters: 40,
+      added: 2,
       files: 40,
       bytes: 12e9,
       no_metadata: 1,
@@ -87,6 +89,10 @@ describe('HealthWidgets', () => {
     expect(disks).toHaveLength(2)
     expect(disks[0]!.find('.text-danger').text()).toContain('50 GB free of 1.0 TB')
     expect(disks[1]!.text()).toContain('Data, cache')
+    expect(w.find('[data-test=covers]').text()).toContain('2.0 MB')
+    expect(w.find('[data-test=covers]').text()).toContain('4 ·')
+    // the added mangas link to the library's Added filter
+    expect(w.find('[data-test=added] a').attributes('href')).toBe('/library?hide.added=with+chapters')
     expect(w.find('[data-test=growth]').text()).toBe('+2.0 GB this week')
     expect(
       w

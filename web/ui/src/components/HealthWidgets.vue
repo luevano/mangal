@@ -185,6 +185,15 @@ const providers = computed(() => (s.value?.providers ?? []).filter((p) => p.week
                   {{ plural(s.logs.count, 'file') }}
                 </td>
               </tr>
+              <tr data-test="covers">
+                <td>Covers</td>
+                <td class="text-end">{{ size(s.covers.bytes) }}</td>
+                <td class="text-end text-secondary" :title="s.covers.oldest ? 'the oldest' : ''">
+                  <template v-if="s.covers.count"
+                    >{{ s.covers.count }} · <TimeText :at="s.covers.oldest" /></template
+                  ><template v-else>none</template>
+                </td>
+              </tr>
               <tr>
                 <td>
                   <RouterLink v-if="st.allows('GET /v1/library/trash')" :to="{ name: 'trash' }"
@@ -242,6 +251,11 @@ const providers = computed(() => (s.value?.providers ?? []).filter((p) => p.week
             </div>
           </div>
           <div class="small d-flex flex-column gap-1">
+            <span v-if="s.library.added" data-test="added"
+              ><RouterLink :to="{ name: 'library', query: { 'hide.added': 'with chapters' } }"
+                >{{ s.library.added }} added</RouterLink
+              >, no chapters yet</span
+            >
             <span :class="{ 'text-secondary': !s.library.no_metadata }"
               >{{ s.library.no_metadata }} without metadata</span
             >

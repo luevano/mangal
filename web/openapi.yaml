@@ -5724,7 +5724,7 @@ components:
           type: integer
     HealthStatus:
       type: object
-      required: [taken, version, disks, databases, logs, trash, backups, snapshots, days, library, watches, providers]
+      required: [taken, version, disks, databases, logs, covers, trash, backups, snapshots, days, library, watches, providers]
       properties:
         taken:
           type: string
@@ -5745,6 +5745,9 @@ components:
             $ref: '#/components/schemas/StatusDatabase'
         logs:
           $ref: '#/components/schemas/StatusFolder'
+        covers:
+          $ref: '#/components/schemas/StatusFolder'
+          description: the mangas' .covers/ files, from the covers table (oldest is when the oldest was added)
         trash:
           $ref: '#/components/schemas/StatusFolder'
         backups:
@@ -5836,7 +5839,7 @@ components:
           format: date-time
     StorageDay:
       type: object
-      required: [day, library, data, cache, logs, trash, backups]
+      required: [day, library, data, cache, logs, trash, backups, covers]
       properties:
         day:
           type: string
@@ -5859,14 +5862,21 @@ components:
         backups:
           type: integer
           format: int64
+        covers:
+          type: integer
+          format: int64
+          description: the mangas' .covers/ (0 on days recorded before it was)
     StatusLibrary:
       type: object
-      required: [mangas, chapters, files, bytes, no_metadata]
+      required: [mangas, chapters, added, files, bytes, no_metadata]
       properties:
         mangas:
           type: integer
         chapters:
           type: integer
+        added:
+          type: integer
+          description: the mangas added before any download (no chapters yet)
         files:
           type: integer
         bytes:

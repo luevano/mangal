@@ -80,8 +80,9 @@ func (c *Core) HealthStatus(ctx context.Context, m watch.Manager) (health.Status
 	if err != nil {
 		fail("library", err)
 	}
-	s.Library = health.LibraryStatus{Mangas: stats.Mangas, Chapters: stats.Chapters, Files: stats.Files, Bytes: stats.Bytes,
+	s.Library = health.LibraryStatus{Mangas: stats.Mangas, Chapters: stats.Chapters, Added: stats.Added, Files: stats.Files, Bytes: stats.Bytes,
 		NoMetadata: stats.NoMetadata, Unapproved: stats.Unapproved}
+	s.Covers = health.Folder{Count: stats.Covers, Bytes: stats.CoverBytes, Oldest: stats.CoversOldest}
 	c.storageDays(&s, now, fail)
 
 	if m != nil {
