@@ -384,6 +384,12 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR(".modal-footer button", "Done").MustClick()
 	step().MustElementR("[data-test=tokens-table] td", "^script$")
 
+	// the health page: the findings beside the status widgets
+	step().MustNavigate(s.URL + "/#/health")
+	step().MustElement("[data-test=widget-storage] [data-test=disk]")
+	step().MustElementR("[data-test=widget-library]", "mangas")
+	step().MustElement("[data-test=widget-server]")
+
 	// logging out goes back to the login page, the API answers no more
 	step().MustElement("[data-test=logout]").MustClick()
 	step().MustElement("[data-test=login-page]")
