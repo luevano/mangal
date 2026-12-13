@@ -102,12 +102,15 @@ type Watch struct {
 	// Hold is its hold mark (storage.HoldHiatus, HoldEnded): its library manga's, else its
 	// own (storage.FoldHold); empty when it isn't on hold. A watch on hold is paused.
 	Hold string `json:"hold,omitempty"`
+	// WaitingFor is the upscaler its manga's processing needs while it's unavailable
+	// (Service.WaitingFor): paused until it's back, apart from Enabled and Hold.
+	WaitingFor string `json:"waiting_for,omitempty"`
 }
 
 // Scheduled is true when the scheduler checks it: enabled, not on hold, its provider
-// installed, no re-link needed, no library issue.
+// installed, no re-link needed, no library issue, not waiting for an upscaler.
 func (w Watch) Scheduled() bool {
-	return w.Enabled && w.Hold == "" && !w.ProviderMissing && !w.NeedsRelink && w.LibraryIssue == ""
+	return w.Enabled && w.Hold == "" && !w.ProviderMissing && !w.NeedsRelink && w.LibraryIssue == "" && w.WaitingFor == ""
 }
 
 // LibraryProblem is why it has no library manga: its issue, else its note; empty when
@@ -280,6 +283,9 @@ type Service struct {
 	Source func(ctx context.Context, provider string) (Source, error)
 	// Installed tells which providers are installed (old ids too); nil = every one is.
 	Installed func() (func(provider string) bool, error)
+	// WaitingFor is the unavailable upscaler the processing of the library manga's new
+	// chapters needs (0: a manga not in the library yet), "" for none; nil = never.
+	WaitingFor func(lib storage.Library, manga int64) string
 	// Providers are the installed providers' infos (to tell their directories); nil = none.
 	Providers func() ([]libmangal.ProviderInfo, error)
 	// Notifier may be nil.
@@ -758,6 +764,9 @@ func (s *Service) completeWith(w storage.Watch, since time.Time, view libraryVie
 		return Watch{}, err
 	}
 	full.LastDownloaded = last
+	if s.WaitingFor != nil {
+		full.WaitingFor = s.WaitingFor(s.Library, libraryManga)
+	}
 	return full, nil
 }
 

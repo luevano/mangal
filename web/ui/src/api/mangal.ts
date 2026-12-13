@@ -3958,10 +3958,14 @@ export interface components {
             tool: string;
             /** @description the setting with its program's path (tools.<tool>.path, set in the server's mangal.toml) */
             key: string;
-            /** @description its program is set and found */
+            /** @description its program is found (its path, else its command on PATH when the path is empty) */
             ready: boolean;
-            /** @description why it can't run when its path is set */
+            /** @description why it can't run when its path is set, or its program is gone since it was found */
             error?: string;
+            /** @description the program found */
+            path?: string;
+            /** @description the program is the command found on PATH (its setting is empty) */
+            from_path?: boolean;
         };
         KeepOriginalRequest: {
             /** @description on, off, or empty for the default */
@@ -5042,6 +5046,8 @@ export interface components {
             /** Format: date-time */
             next_gap_check?: string;
             provider_missing?: boolean;
+            /** @description the upscaler its manga's processing needs while it's unavailable on the server; paused until it's back, apart from enabled and hold */
+            waiting_for?: string;
             bindings?: components["schemas"]["Binding"][];
             library_issue?: string;
             library_elsewhere?: boolean;

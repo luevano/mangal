@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -201,6 +202,9 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 						report(ctx, progress.Status{Message: fmt.Sprintf("chapter %s (%d/%d): %s", number, i+1, len(items), step), Done: done, Total: total})
 					}
 					v, err := c.repackChapter(ctx, files, batch, m, it, !r.Inactive, keep, onPage)
+					if errors.Is(err, library.ErrUpscalerMissing) {
+						c.upscalerGone(r.Upscale.Tool)
+					}
 					if err != nil {
 						return fmt.Errorf("chapter %s: %w", number, err)
 					}

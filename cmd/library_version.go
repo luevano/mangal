@@ -87,12 +87,14 @@ func printUpscalers(cmd *cobra.Command, list core.VersionList) {
 	var out []string
 	for _, u := range list.Upscalers {
 		switch {
+		case u.Ready && u.FromPath:
+			out = append(out, fmt.Sprintf("%s ready (%s, on PATH)", u.Tool, u.Path))
 		case u.Ready:
-			out = append(out, u.Tool+" ready")
+			out = append(out, fmt.Sprintf("%s ready (%s: %s)", u.Tool, u.Key, u.Path))
 		case u.Error != "":
 			out = append(out, u.Tool+": "+u.Error)
 		default:
-			out = append(out, fmt.Sprintf("%s not set up (%s)", u.Tool, u.Key))
+			out = append(out, fmt.Sprintf("%s not set up (%s; empty: the command on PATH, not found)", u.Tool, u.Key))
 		}
 	}
 	if len(out) != 0 {
@@ -406,7 +408,7 @@ var libraryVersionRepackCmd = &cobra.Command{
 	Short: "Repack chapters into new versions: remove pages, upscale, split spreads, WebP",
 	Long: `Repack chapters (numbers, file names or paths): --remove leaves pages out (from 1, one
 chapter only), --upscale runs an upscaler over the pages (waifu2x or realesrgan: the program
-installed and set in tools.waifu2x.path / tools.realesrgan.path, mangal never downloads it;
+installed: its command on PATH, or tools.waifu2x.path / tools.realesrgan.path, mangal never downloads it;
 --scale, --noise for waifu2x, --model for realesrgan, tools.gpu picks the GPU; slow without
 a GPU), --split cuts the spreads (pages wider than tall; webtoon strips never are) in two,
 in the middle or at the fold (--split-mode fold: the gutter found near the middle), in the

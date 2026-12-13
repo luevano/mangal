@@ -209,6 +209,8 @@ after --from.`,
 			state = ", " + w.RelinkLabel() + " (mangal watch move)"
 		case !w.Enabled:
 			state = ", paused"
+		case w.WaitingFor != "":
+			state = ", paused, waiting for " + w.WaitingFor
 		case w.ProviderMissing:
 			state = ", provider missing"
 		}

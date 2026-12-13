@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -27,6 +28,15 @@ const (
 // Upscalers are the upscalers' names.
 var Upscalers = []string{UpscalerWaifu2x, UpscalerRealESRGAN}
 
+// UpscalerCommands are the upscalers' programs, looked up on PATH when their path isn't set.
+var UpscalerCommands = map[string]string{
+	UpscalerWaifu2x:    "waifu2x-ncnn-vulkan",
+	UpscalerRealESRGAN: "realesrgan-ncnn-vulkan",
+}
+
+// ErrUpscalerMissing is matched by Run's error when the program isn't there (anymore).
+var ErrUpscalerMissing = errors.New("upscaler program missing")
+
 // The tools' documented values (their READMEs' usage).
 var (
 	waifu2xScales    = []int{1, 2, 4, 8, 16, 32}
@@ -40,7 +50,8 @@ var (
 type Upscaler struct {
 	// Tool is UpscalerWaifu2x or UpscalerRealESRGAN.
 	Tool string
-	// Path is the program (a path, or a name looked up in PATH); Models its models folder,
+	// Path is the program (a path, or a name looked up in PATH; "" for its command on
+	// PATH, UpscalerCommands); Models its models folder,
 	// "" for the program's own default. GPU is its -g: "" for the program's choice, -1 for
 	// the CPU, or GPU ids ("0", "0,1").
 	Path, Models, GPU string
@@ -98,11 +109,16 @@ func (u Upscaler) Validate() error {
 	return nil
 }
 
-// Check is whether the program can be run: a clear error when its path isn't set, isn't
-// found or isn't executable. key is the setting that has it.
+// Check is whether the program can be run: its command on PATH when Path is empty, else
+// Path alone (no fallback to PATH); a clear error when it isn't found or isn't executable.
+// key is the setting that has it.
 func (u Upscaler) Check(key string) (string, error) {
 	if u.Path == "" {
-		return "", fmt.Errorf("upscaling with %s isn't set up: set %s to the installed program", u.Tool, key)
+		p, err := exec.LookPath(UpscalerCommands[u.Tool])
+		if err != nil {
+			return "", fmt.Errorf("upscaling with %s isn't set up: %s isn't on PATH, install it or set %s to the installed program", u.Tool, UpscalerCommands[u.Tool], key)
+		}
+		return p, nil
 	}
 	p, err := exec.LookPath(u.Path)
 	if err != nil {
@@ -150,6 +166,9 @@ func (u Upscaler) Run(ctx context.Context, in, out string, total int, onPage fun
 		return err
 	}
 	if err := cmd.Start(); err != nil {
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound) {
+			err = fmt.Errorf("%w: %w", ErrUpscalerMissing, err)
+		}
 		return fmt.Errorf("run %s: %w", u.Tool, err)
 	}
 	// the last lines say why it failed

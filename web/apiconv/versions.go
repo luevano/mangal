@@ -123,12 +123,12 @@ func UpscaleOf(u *apiv1.Upscale) *core.Upscale {
 
 // UpscalerInfo is whether an upscaler is set up, as the API answers it.
 func UpscalerInfo(u core.UpscalerInfo) apiv1.UpscalerInfo {
-	return apiv1.UpscalerInfo{Tool: u.Tool, Key: u.Key, Ready: u.Ready, Error: optString(u.Error)}
+	return apiv1.UpscalerInfo{Tool: u.Tool, Key: u.Key, Ready: u.Ready, Error: optString(u.Error), Path: optString(u.Path), FromPath: optTrue(u.FromPath)}
 }
 
 // UpscalerInfoOf is the API's upscaler info.
 func UpscalerInfoOf(u apiv1.UpscalerInfo) core.UpscalerInfo {
-	return core.UpscalerInfo{Tool: u.Tool, Key: u.Key, Ready: u.Ready, Error: deref(u.Error)}
+	return core.UpscalerInfo{Tool: u.Tool, Key: u.Key, Ready: u.Ready, Error: deref(u.Error), Path: deref(u.Path), FromPath: deref(u.FromPath)}
 }
 
 // Processing is a processing of new chapters as the API takes it, nil for nil.

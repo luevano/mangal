@@ -62,6 +62,8 @@ func NextLabel(w watch.Watch, now time.Time, backoff int) string {
 		return "paused, provider missing"
 	case !w.Enabled:
 		return "paused"
+	case w.WaitingFor != "":
+		return "paused, waiting for " + w.WaitingFor
 	case w.ProviderMissing:
 		return "provider missing"
 	case w.LibraryHold() == watch.LibraryMoved:

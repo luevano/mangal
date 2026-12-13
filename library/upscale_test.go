@@ -55,12 +55,23 @@ func TestUpscalerArgs(t *testing.T) {
 }
 
 func TestUpscalerCheck(t *testing.T) {
-	if _, err := (Upscaler{Tool: UpscalerWaifu2x}).Check("tools.waifu2x.path"); err == nil || !strings.Contains(err.Error(), "isn't set up: set tools.waifu2x.path") {
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	if _, err := (Upscaler{Tool: UpscalerWaifu2x}).Check("tools.waifu2x.path"); err == nil || !strings.Contains(err.Error(), "isn't on PATH, install it or set tools.waifu2x.path") {
 		t.Errorf("unset: %v", err)
 	}
+	onPath := filepath.Join(bin, "waifu2x-ncnn-vulkan")
+	_ = os.WriteFile(onPath, []byte("#!/bin/sh\n"), 0o755)
+	if p, err := (Upscaler{Tool: UpscalerWaifu2x}).Check("tools.waifu2x.path"); err != nil || p != onPath {
+		t.Errorf("on PATH: %q %v", p, err)
+	}
+	// a path set is the only one tried, even with the command on PATH
 	missing := filepath.Join(t.TempDir(), "waifu2x-ncnn-vulkan")
 	if _, err := (Upscaler{Tool: UpscalerWaifu2x, Path: missing}).Check("tools.waifu2x.path"); err == nil || !strings.Contains(err.Error(), missing) {
 		t.Errorf("missing: %v", err)
+	}
+	if err := (Upscaler{Tool: UpscalerWaifu2x, Path: missing}).Run(context.Background(), t.TempDir(), t.TempDir(), 1, nil); !errors.Is(err, ErrUpscalerMissing) {
+		t.Errorf("run missing: %v", err)
 	}
 	notExec := filepath.Join(t.TempDir(), "x")
 	_ = os.WriteFile(notExec, []byte("x"), 0o644)

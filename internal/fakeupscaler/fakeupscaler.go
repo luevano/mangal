@@ -111,3 +111,21 @@ func upscale(src, dst string, n int) error {
 	}
 	return w.Close()
 }
+
+// OnPath is Program installed as the command (waifu2x-ncnn-vulkan) in a folder that's
+// the whole PATH: its path, and the arguments' file.
+func OnPath(t interface {
+	Setenv(key, value string)
+	TempDir() string
+	Fatal(args ...any)
+}, mode, command string,
+) (program, argsFile string) {
+	exe, argsFile := Program(t, mode)
+	dir := t.TempDir()
+	program = filepath.Join(dir, command)
+	if err := os.Symlink(exe, program); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	return program, argsFile
+}

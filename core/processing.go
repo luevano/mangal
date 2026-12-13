@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -63,11 +64,16 @@ func (p Processing) format() libmangal.Format {
 // UpscalerInfo is whether an upscaler is set up on this machine.
 type UpscalerInfo struct {
 	Tool string `json:"tool"`
-	// Key is the setting with its program's path (tools.<tool>.path).
+	// Key is the setting with its program's path (tools.<tool>.path), empty for its
+	// command on PATH.
 	Key string `json:"key"`
-	// Ready is false when Key is empty; Error says why it can't run when it's set.
+	// Ready is false when Key is empty and the command isn't on PATH; Error says why it
+	// can't run otherwise (Key's program not found, or gone since it was found).
 	Ready bool   `json:"ready"`
 	Error string `json:"error,omitempty"`
+	// Path is the program found, FromPath true when it's the command on PATH (Key empty).
+	Path     string `json:"path,omitempty"`
+	FromPath bool   `json:"from_path,omitempty"`
 }
 
 // toolKeys are the settings with the upscalers' programs.
@@ -95,26 +101,23 @@ func readyUpscaler(u Upscale) (*library.Upscaler, error) {
 	if err := up.Validate(); err != nil {
 		return nil, invalid("%s", err)
 	}
-	p, err := up.Check(toolKeys[u.Tool].path)
-	if err != nil {
-		return nil, invalid("%s", err)
+	s := upscalerStatus(u.Tool)
+	if s.err != nil {
+		return nil, invalid("%s", s.err)
 	}
-	up.Path = p
+	up.Path = s.path
 	return &up, nil
 }
 
-// Upscalers says which upscalers are set up on this machine.
+// Upscalers says which upscalers are set up on this machine (as last checked:
+// CheckUpscalers).
 func Upscalers() []UpscalerInfo {
 	var out []UpscalerInfo
 	for _, tool := range library.Upscalers {
-		up := upscaler(Upscale{Tool: tool})
-		info := UpscalerInfo{Tool: tool, Key: toolKeys[tool].path}
-		if up.Path != "" {
-			if _, err := up.Check(info.Key); err != nil {
-				info.Error = err.Error()
-			} else {
-				info.Ready = true
-			}
+		s := upscalerStatus(tool)
+		info := UpscalerInfo{Tool: tool, Key: toolKeys[tool].path, Ready: s.err == nil, Path: s.path, FromPath: s.path != "" && s.configured == ""}
+		if s.err != nil && !s.unset {
+			info.Error = s.err.Error()
 		}
 		out = append(out, info)
 	}
@@ -248,7 +251,11 @@ func (c *Core) setProcessing(manga int64, p *Processing) error {
 		}
 		v = string(data)
 	}
-	return c.env.Storage.Library().SetProcessing(manga, v)
+	if err := c.env.Storage.Library().SetProcessing(manga, v); err != nil {
+		return err
+	}
+	c.SyncUpscalerWatches()
+	return nil
 }
 
 // processAfterDownload is client.App.Downloaded's processing: the chapters a Download
@@ -290,6 +297,12 @@ func (c *Core) processDownloads(ctx context.Context, paths []string) {
 		if !p.Any() {
 			continue
 		}
+		if p.Upscale != nil {
+			if err := upscalerStatus(p.Upscale.Tool).err; err != nil {
+				c.processingFailed(id, byManga[id], err)
+				continue
+			}
+		}
 		req := RepackReq{Manga: id, Chapters: byManga[id], Processing: p, skipBlocked: true}
 		plan, err := c.Changes.Plan(ctx, req)
 		if err != nil {
@@ -303,6 +316,10 @@ func (c *Core) processDownloads(ctx context.Context, paths []string) {
 			continue
 		}
 		res, err := c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
+		if errors.Is(err, library.ErrUpscalerMissing) {
+			c.processingFailed(id, byManga[id], upscalerStatus(p.Upscale.Tool).err)
+			continue
+		}
 		if err != nil {
 			log.Warn("processing of library manga %d: %s", id, err)
 			continue

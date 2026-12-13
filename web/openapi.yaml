@@ -5844,10 +5844,16 @@ components:
           description: the setting with its program's path (tools.<tool>.path, set in the server's mangal.toml)
         ready:
           type: boolean
-          description: its program is set and found
+          description: its program is found (its path, else its command on PATH when the path is empty)
         error:
           type: string
-          description: why it can't run when its path is set
+          description: why it can't run when its path is set, or its program is gone since it was found
+        path:
+          type: string
+          description: the program found
+        from_path:
+          type: boolean
+          description: the program is the command found on PATH (its setting is empty)
     KeepOriginalRequest:
       type: object
       required: [keep]
@@ -7765,6 +7771,9 @@ components:
           format: date-time
         provider_missing:
           type: boolean
+        waiting_for:
+          type: string
+          description: the upscaler its manga's processing needs while it's unavailable on the server; paused until it's back, apart from enabled and hold
         bindings:
           type: array
           items:

@@ -421,7 +421,7 @@ var Download = configDownload{
 			"Where download.process.split cuts a double page: middle (its exact middle) or fold (the gutter found near the middle, the middle when there's none).",
 			"middle", "fold"),
 		Upscale: oneOfEntry("download.process.upscale", "none",
-			"Upscale the pages of every new chapter download: none, waifu2x or realesrgan (the program set in tools.waifu2x.path / tools.realesrgan.path; slow without a GPU). Each manga can have its own processing.",
+			"Upscale the pages of every new chapter download: none, waifu2x or realesrgan (the program in tools.waifu2x.path / tools.realesrgan.path, empty: the command on PATH; slow without a GPU). Each manga can have its own processing. While the upscaler is unavailable, the processing fails (the chapter stays as downloaded) and the watches that need it are paused until it's back.",
 			"none", "waifu2x", "realesrgan"),
 		UpscaleScale: intEntry("download.process.upscale_scale", 2, 1, 32,
 			"Upscale factor of download.process.upscale: waifu2x 1, 2, 4, 8, 16 or 32; realesrgan 2, 3 or 4 (4 for its x4plus models)."),
@@ -627,13 +627,13 @@ var gpuIDs = regexp.MustCompile(`^-?\d+(,\d+)*$`)
 var Tools = configTools{
 	Waifu2x: configTool{
 		Path: pathEntry("tools.waifu2x.path", "",
-			"The waifu2x-ncnn-vulkan program (a path, or a name in PATH) a repack upscales with; empty: not set up. mangal never downloads it: install it yourself (Arch: extra/waifu2x-ncnn-vulkan).", false),
+			"The waifu2x-ncnn-vulkan program (a path, or a name in PATH) a repack upscales with; empty: the command on PATH (waifu2x-ncnn-vulkan). When set, only it is used (no fallback to PATH). mangal never downloads it: install it yourself (Arch: extra/waifu2x-ncnn-vulkan).", false),
 		Models: pathEntry("tools.waifu2x.models", "",
 			"waifu2x-ncnn-vulkan's models folder (its -m, e.g. /usr/share/waifu2x-ncnn-vulkan/models-cunet); empty for the program's default.", false),
 	},
 	RealESRGAN: configTool{
 		Path: pathEntry("tools.realesrgan.path", "",
-			"The realesrgan-ncnn-vulkan program (a path, or a name in PATH) a repack upscales with; empty: not set up. mangal never downloads it: install it yourself (Arch: AUR realesrgan-ncnn-vulkan).", false),
+			"The realesrgan-ncnn-vulkan program (a path, or a name in PATH) a repack upscales with; empty: the command on PATH (realesrgan-ncnn-vulkan). When set, only it is used (no fallback to PATH). mangal never downloads it: install it yourself (Arch: AUR realesrgan-ncnn-vulkan).", false),
 		Models: pathEntry("tools.realesrgan.models", "",
 			"realesrgan-ncnn-vulkan's models folder (its -m, e.g. /usr/share/realesrgan-ncnn-vulkan/models); empty for the program's default.", false),
 	},
