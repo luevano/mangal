@@ -144,41 +144,52 @@ searches the title on each and lists the candidates, to run again with one --fro
 			cmd.Printf("started the download on %s (mangal jobs lists it)\n", c.rc.Name())
 			return nil
 		}
-		// the job the TUI and serve queue, run here
-		manager := jobs.New(ctx)
-		// waits for the job's notification too
-		defer manager.Shutdown(10 * time.Second)
-		if c, err := core.Default(); err == nil {
-			core.NotifyJobs(manager, c)
-		}
-		id := manager.Add(plan.Job("cli")).ID
-		var job jobs.Job
-		for {
-			changed := manager.Changed()
-			job, _ = manager.Get(id)
-			if !job.Status.Active() {
-				break
-			}
-			if job.Message != "" {
-				st.Set(job.Message)
-			}
-			<-changed
-		}
-		st.Done()
-		for _, r := range job.Results {
-			n := stringutil.FormatFloat32(r.Chapter.Info().Number)
-			switch {
-			case r.Err != nil:
-				cmd.PrintErrf("error: chapter %s: %s\n", n, r.Err)
-			case r.Down != nil:
-				cmd.Println(r.Down.Path())
-			}
-		}
+		job := runJobHere(ctx, st, plan.Job("cli"))
+		printJobChapters(cmd, job, true)
 		if job.Status == jobs.Cancelled {
 			return ctx.Err()
 		}
 		return job.Err
 	},
+}
+
+// runJobHere runs the job the TUI and serve queue here, until it's over.
+func runJobHere(ctx context.Context, st *status, spec jobs.Spec) jobs.Job {
+	manager := jobs.New(ctx)
+	// waits for the job's notification too
+	defer manager.Shutdown(10 * time.Second)
+	if c, err := core.Default(); err == nil {
+		core.NotifyJobs(manager, c)
+	}
+	id := manager.Add(spec).ID
+	var job jobs.Job
+	for {
+		changed := manager.Changed()
+		job, _ = manager.Get(id)
+		if !job.Status.Active() {
+			break
+		}
+		if job.Message != "" {
+			st.Set(job.Message)
+		}
+		<-changed
+	}
+	st.Done()
+	return job
+}
+
+// printJobChapters prints the errors of the job's chapters, and the files (paths) of
+// those downloaded.
+func printJobChapters(cmd *cobra.Command, job jobs.Job, paths bool) {
+	for _, r := range job.Results {
+		n := stringutil.FormatFloat32(r.Chapter.Info().Number)
+		switch {
+		case r.Err != nil:
+			cmd.PrintErrf("error: chapter %s: %s\n", n, r.Err)
+		case r.Down != nil && paths:
+			cmd.Println(r.Down.Path())
+		}
+	}
 }
 
 // planFill is the fill's plan on the backend.

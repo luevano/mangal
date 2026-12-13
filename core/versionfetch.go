@@ -1,0 +1,250 @@
+package core
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/library/pages"
+	"github.com/luevano/mangal/v5/storage"
+	stringutil "github.com/luevano/mangal/v5/util/string"
+)
+
+// VersionFetchReq gets a library manga's chapters from another provider (From, its
+// Provider needed; the search defaults to the manga's title) as versions of the ones it
+// has (MANGA-102), matched by number. Chapters are paths, file names or numbers, none
+// for every one.
+type VersionFetchReq struct {
+	Manga    int64
+	Chapters []string
+	From     RetitleFrom
+}
+
+// VersionFetchPlan is what a VersionFetchReq gets: Found from From's manga, NotFound
+// (From's manga doesn't have them). Provider and Manga are the library manga's current
+// source, whose titles and series metadata the files get (From's when it can't be
+// had). Job gets Found.
+type VersionFetchPlan struct {
+	FillPlan
+	Warnings []string
+
+	core      *Core
+	library   storage.Manga
+	downloads map[float32]storage.Download
+}
+
+// Title names the job: "Berserk: chapter 3 from Mangapill, as versions".
+func (p VersionFetchPlan) Title() string { return p.FillPlan.Title() + ", as versions" }
+
+// Lines are the plan in lines.
+func (p VersionFetchPlan) Lines() []string {
+	lines := append([]string{}, p.Warnings...)
+	for _, ch := range p.Found {
+		lines = append(lines, fmt.Sprintf("get %s from %s (%q) as a version", ch.line(), p.From.ID, ch.FromTitle))
+	}
+	for _, ch := range p.NotFound {
+		lines = append(lines, fmt.Sprintf("%s: not on %s", ch.line(), cmp.Or(p.From.ID, "the other provider")))
+	}
+	return lines
+}
+
+// Job is the download job of From's provider, its chapters kept as versions once
+// downloaded (one journaled operation: undo takes them back out).
+func (p VersionFetchPlan) Job(origin string) jobs.Spec {
+	spec := jobs.FillSpec(p.fill, p.FromManga.ID, p.chapters, p.options, p.Title(), origin)
+	run := spec.Run
+	spec.Run = func(ctx context.Context, pr *jobs.Progress) error {
+		err := run(ctx, pr)
+		kept, keepErr := p.core.keepFetched(ctx, p, pr.Batch())
+		if kept > 0 {
+			pr.Message(fmt.Sprintf("%s kept as versions", stringutil.Quantify(kept, "chapter", "chapters")))
+		}
+		return errors.Join(err, keepErr)
+	}
+	return spec
+}
+
+// PlanVersionFetch plans getting the manga's chapters from another provider as versions.
+func (c *Core) PlanVersionFetch(ctx context.Context, req VersionFetchReq) (VersionFetchPlan, error) {
+	if req.From.Provider == "" {
+		return VersionFetchPlan{}, invalid("give the provider to get the chapters from")
+	}
+	m, err := c.manga(req.Manga)
+	if err != nil {
+		return VersionFetchPlan{}, err
+	}
+	if err := c.mangaFolder(m); err != nil {
+		return VersionFetchPlan{}, err
+	}
+	all, err := c.env.Storage.Library().Downloads(m.ID)
+	if err != nil {
+		return VersionFetchPlan{}, err
+	}
+	var downloads []storage.Download
+	if len(req.Chapters) == 0 {
+		downloads = all
+	}
+	for _, ch := range req.Chapters {
+		dl, err := findDownload(all, ch, m.Path(), c.env.Root())
+		if err != nil {
+			return VersionFetchPlan{}, err
+		}
+		downloads = append(downloads, dl)
+	}
+	if len(downloads) == 0 {
+		return VersionFetchPlan{}, invalid("%q has no chapters", m.Title)
+	}
+	plan := VersionFetchPlan{core: c, library: m, downloads: map[float32]storage.Download{}}
+	plan.Folder = m.Path()
+
+	from := req.From
+	from.Query = cmp.Or(from.Query, m.Title)
+	report(ctx, library.Progress{Message: "finding the manga on " + from.Provider})
+	fc, fromManga, fromChapters, release, err := c.env.ProviderChapters(ctx, from.Provider, from.MangaID, from.Query, from.Selector)
+	if err != nil {
+		return VersionFetchPlan{}, err
+	}
+	// the job holds the provider's client while it runs
+	release()
+	plan.From, plan.FromManga = fc.Info(), fromManga.Info()
+
+	// the files get the library manga's titles and series metadata: its current source's
+	home, homeManga := fc.Info(), mangadata.Manga(fromManga)
+	if src, ok := currentSource(m); ok && src.Provider != from.Provider {
+		if hc, hm, err := c.sourceManga(ctx, src); err != nil {
+			plan.Warnings = append(plan.Warnings, fmt.Sprintf("the series metadata is %s's (%s: %s)", fc.Info().Name, src.Provider, err))
+		} else {
+			home, homeManga = hc, hm
+		}
+	}
+	plan.Provider, plan.Manga = home, homeManga.Info()
+	plan.options = DownloadOptions(false)
+	plan.fill = client.Fill{Provider: home, Manga: homeManga, From: fc.Info(), Folder: m.Path(), MangaDir: true, Staging: library.VersionStaging(c.env.Root())}
+
+	available := map[float32]mangadata.Chapter{}
+	for _, ch := range fromChapters {
+		info := ch.Info()
+		if _, ok := available[info.Number]; !ok && info.Unavailable == "" {
+			available[info.Number] = ch
+		}
+	}
+	slices.SortStableFunc(downloads, func(a, b storage.Download) int { return cmp.Compare(a.Chapter, b.Chapter) })
+	for _, dl := range downloads {
+		if _, dup := plan.downloads[dl.Chapter]; dup {
+			continue
+		}
+		plan.downloads[dl.Chapter] = dl
+		src, ok := available[dl.Chapter]
+		if !ok {
+			plan.NotFound = append(plan.NotFound, FillChapter{Number: dl.Chapter, Title: dl.ChapterTitle})
+			continue
+		}
+		info := src.Info()
+		plan.Found = append(plan.Found, FillChapter{Number: dl.Chapter, Title: dl.ChapterTitle, FromTitle: info.Title, URL: info.URL})
+		plan.chapters = append(plan.chapters, plan.fill.Chapter(src, dl.ChapterTitle, mangadata.VolumeInfo{Number: dl.Volume}))
+	}
+	return plan, nil
+}
+
+// currentSource is the manga's current source, false without one.
+func currentSource(m storage.Manga) (storage.Source, bool) {
+	if i := slices.IndexFunc(m.Sources, func(s storage.Source) bool { return s.Current }); i >= 0 {
+		return m.Sources[i], true
+	}
+	if len(m.Sources) != 0 {
+		return m.Sources[0], true
+	}
+	return storage.Source{}, false
+}
+
+// sourceManga is the source's provider and manga (one request).
+func (c *Core) sourceManga(ctx context.Context, src storage.Source) (libmangal.ProviderInfo, mangadata.Manga, error) {
+	cl, release, err := c.Providers.Hold(ctx, src.Provider)
+	if err != nil {
+		return libmangal.ProviderInfo{}, nil, err
+	}
+	defer release()
+	pm, found, err := client.Searcher(cl).MangaByID(ctx, src.MangaID)
+	switch {
+	case err != nil:
+		return libmangal.ProviderInfo{}, nil, err
+	case !found:
+		return libmangal.ProviderInfo{}, nil, fmt.Errorf("no manga %q", src.MangaID)
+	}
+	return cl.Info(), pm, nil
+}
+
+// keepFetched keeps the downloaded chapters of the plan as versions, in one journaled
+// operation; how many.
+func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results client.Results) (int, error) {
+	var done []*client.Result
+	for _, r := range results {
+		if r.Succeed() && r.Down.Skipped == "" {
+			done = append(done, r)
+		}
+	}
+	defer func() { _ = c.env.FS.Remove(p.fill.Staging) }()
+	if len(done) == 0 {
+		return 0, nil
+	}
+	summary := fmt.Sprintf("keep %s from %s as versions in %d %q", stringutil.Quantify(len(done), "chapter", "chapters"), p.From.ID, p.library.ID, p.library.Title)
+	var res OpResult
+	err := c.journaled(ctx, string(KindVersion), summary, &res, func(j library.Journal) error {
+		files := c.files()
+		files.Journal = j
+		for _, r := range done {
+			dl, ok := p.downloads[r.Chapter.Info().Number]
+			if !ok {
+				continue
+			}
+			v := storage.Version{Kind: storage.VersionProvider, Provider: p.From.ID, ChapterURL: r.Chapter.Info().URL}
+			if _, err := c.keepAsVersion(ctx, files, p.library, dl, r.Down.Path(), v); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return len(done), err
+}
+
+// keepAsVersion moves the file at path into the manga's .versions/ as a version of the
+// download (v says what it is), recording the download's active version first when it
+// has none; the move through files (its journal).
+func (c *Core) keepAsVersion(ctx context.Context, files library.Files, m storage.Manga, dl storage.Download, path string, v storage.Version) (storage.Version, error) {
+	lib := c.env.Storage.Library()
+	list, err := lib.DownloadVersions(dl.Path)
+	if err != nil {
+		return v, err
+	}
+	if !slices.ContainsFunc(list, func(v storage.Version) bool { return v.Active }) {
+		active := activeVersion(dl, list)
+		if info, ok, _ := lib.ChapterInfo(dl.Path); ok {
+			active.Size, active.Pages = info.Size, info.Pages
+		}
+		if _, err := lib.AddVersion(active); err != nil {
+			return v, err
+		}
+	}
+	name := library.VersionName(dl.Chapter, path)
+	if err := files.KeepVersion(ctx, path, m.Path(), name); err != nil {
+		return v, err
+	}
+	kept := filepath.Join(m.Path(), library.VersionsDir, name)
+	v.Download, v.File, v.Created, v.Active = dl.Path, name, time.Now(), false
+	if format, err := pages.FormatOf(c.env.FS, kept); err == nil {
+		v.Format = format.String()
+	}
+	if info, err := library.ReadChapterInfo(c.env.FS, kept); err == nil {
+		v.Size, v.Pages, v.Info = info.Size, info.Pages, &info
+	}
+	return lib.AddVersion(v)
+}

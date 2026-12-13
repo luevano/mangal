@@ -130,3 +130,9 @@ func VersionSwitchOf(fsys afero.Fs, active, v storage.Version, parked, target st
 	}
 	return sw
 }
+
+// VersionStaging is a new folder in the trash of root where versions are written before
+// they're kept (a download of another provider's): one a failure leaves is a trash batch.
+func VersionStaging(root string) string {
+	return filepath.Join(root, TrashDir, newTrashBatch()+" versions")
+}

@@ -116,6 +116,7 @@
   "POST /v1/library/mangas/{id}/retitle": "manage",
   "POST /v1/library/mangas/{id}/scan": "manage",
   "POST /v1/library/mangas/{id}/tracking/sync": "progress",
+  "POST /v1/library/mangas/{id}/versions/fetch": "manage",
   "POST /v1/library/mangas/{id}/versions/use": "manage",
   "POST /v1/library/mark": "manage",
   "POST /v1/library/merge": "manage",

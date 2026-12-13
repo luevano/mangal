@@ -2854,6 +2854,22 @@ type UserChange struct {
 	Role *string `json:"role,omitempty"`
 }
 
+// VersionFetchRequest defines model for VersionFetchRequest.
+type VersionFetchRequest struct {
+	// Chapters the chapters (paths, file names or numbers), every one without
+	Chapters *[]string `json:"chapters,omitempty"`
+
+	// From the provider to get the chapters from
+	From string `json:"from"`
+
+	// FromMangaId its manga (without it, a search of from_query, else of the manga's title)
+	FromMangaId *string `json:"from_manga_id,omitempty"`
+	FromQuery   *string `json:"from_query,omitempty"`
+
+	// Selector the manga selector of that search (exact by default)
+	Selector *string `json:"selector,omitempty"`
+}
+
 // VersionList defines model for VersionList.
 type VersionList struct {
 	// KeepOriginal the manga's own (on or off), absent when it follows the default
@@ -3244,6 +3260,12 @@ type RemoveLibraryTrackingParamsTracker string
 // SetLibraryTrackingParamsTracker defines parameters for SetLibraryTracking.
 type SetLibraryTrackingParamsTracker string
 
+// FetchChapterVersionsParams defines parameters for FetchChapterVersions.
+type FetchChapterVersionsParams struct {
+	// Apply start the job, else only plan it
+	Apply *bool `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // UseChapterVersionParams defines parameters for UseChapterVersion.
 type UseChapterVersionParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -3603,6 +3625,9 @@ type RetitleLibraryMangaJSONRequestBody = RetitleRequest
 
 // SetLibraryTrackingJSONRequestBody defines body for SetLibraryTracking for application/json ContentType.
 type SetLibraryTrackingJSONRequestBody = TrackingRequest
+
+// FetchChapterVersionsJSONRequestBody defines body for FetchChapterVersions for application/json ContentType.
+type FetchChapterVersionsJSONRequestBody = VersionFetchRequest
 
 // SetKeepOriginalJSONRequestBody defines body for SetKeepOriginal for application/json ContentType.
 type SetKeepOriginalJSONRequestBody = KeepOriginalRequest

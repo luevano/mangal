@@ -891,6 +891,24 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/versions (the `ListChapterVersions` operationId).
 	ListChapterVersions(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// FetchChapterVersionsWithBody Get a library manga's chapters from another provider as versions (a job)
+	//
+	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/versions/fetch (the `FetchChapterVersions` operationId).
+	FetchChapterVersionsWithBody(ctx context.Context, id IDParam, params *FetchChapterVersionsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FetchChapterVersions Get a library manga's chapters from another provider as versions (a job)
+	//
+	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/versions/fetch (the `FetchChapterVersions` operationId).
+	FetchChapterVersions(ctx context.Context, id IDParam, params *FetchChapterVersionsParams, body FetchChapterVersionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetKeepOriginalWithBody Set whether a repack made active keeps the version it replaces in .versions/ for this manga (its own download.keep_original)
 	//
 	// Takes any type of body and a specified content type.
@@ -3618,6 +3636,44 @@ func (c *Client) GetLibraryMangaUpgrade(ctx context.Context, id IDParam, reqEdit
 // Corresponds with GET /v1/library/mangas/{id}/versions (the `ListChapterVersions` operationId).
 func (c *Client) ListChapterVersions(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListChapterVersionsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FetchChapterVersionsWithBody Get a library manga's chapters from another provider as versions (a job)
+//
+// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/versions/fetch (the `FetchChapterVersions` operationId).
+func (c *Client) FetchChapterVersionsWithBody(ctx context.Context, id IDParam, params *FetchChapterVersionsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFetchChapterVersionsRequestWithBody(c.Server, id, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FetchChapterVersions Get a library manga's chapters from another provider as versions (a job)
+//
+// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/versions/fetch (the `FetchChapterVersions` operationId).
+func (c *Client) FetchChapterVersions(ctx context.Context, id IDParam, params *FetchChapterVersionsParams, body FetchChapterVersionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFetchChapterVersionsRequest(c.Server, id, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9689,6 +9745,80 @@ func NewListChapterVersionsRequest(server string, id IDParam) (*http.Request, er
 	return req, nil
 }
 
+// NewFetchChapterVersionsRequest calls the generic FetchChapterVersions builder with application/json body
+func NewFetchChapterVersionsRequest(server string, id IDParam, params *FetchChapterVersionsParams, body FetchChapterVersionsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFetchChapterVersionsRequestWithBody(server, id, params, "application/json", bodyReader)
+}
+
+// NewFetchChapterVersionsRequestWithBody constructs an http.Request for the FetchChapterVersions method, with any body, and a specified content type
+func NewFetchChapterVersionsRequestWithBody(server string, id IDParam, params *FetchChapterVersionsParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/versions/fetch", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSetKeepOriginalRequest calls the generic SetKeepOriginal builder with application/json body
 func NewSetKeepOriginalRequest(server string, id IDParam, body SetKeepOriginalJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -14716,6 +14846,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/versions (the `ListChapterVersions` operationId).
 	ListChapterVersionsWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*ListChapterVersionsResponse, error)
 
+	// FetchChapterVersionsWithBodyWithResponse Get a library manga's chapters from another provider as versions (a job)
+	//
+	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/versions/fetch (the `FetchChapterVersions` operationId).
+	FetchChapterVersionsWithBodyWithResponse(ctx context.Context, id IDParam, params *FetchChapterVersionsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FetchChapterVersionsResponse, error)
+
+	// FetchChapterVersionsWithResponse Get a library manga's chapters from another provider as versions (a job)
+	//
+	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/versions/fetch (the `FetchChapterVersions` operationId).
+	FetchChapterVersionsWithResponse(ctx context.Context, id IDParam, params *FetchChapterVersionsParams, body FetchChapterVersionsJSONRequestBody, reqEditors ...RequestEditorFn) (*FetchChapterVersionsResponse, error)
+
 	// SetKeepOriginalWithBodyWithResponse Set whether a repack made active keeps the version it replaces in .versions/ for this manga (its own download.keep_original)
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -19448,6 +19596,54 @@ func (r ListChapterVersionsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListChapterVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FetchChapterVersionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FillPlan
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FetchChapterVersionsResponse) GetJSON200() *FillPlan {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FetchChapterVersionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FetchChapterVersionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FetchChapterVersionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FetchChapterVersionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FetchChapterVersionsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24891,6 +25087,36 @@ func (c *ClientWithResponses) ListChapterVersionsWithResponse(ctx context.Contex
 	return ParseListChapterVersionsResponse(rsp)
 }
 
+// FetchChapterVersionsWithBodyWithResponse Get a library manga's chapters from another provider as versions (a job)
+//
+// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/versions/fetch (the `FetchChapterVersions` operationId).
+func (c *ClientWithResponses) FetchChapterVersionsWithBodyWithResponse(ctx context.Context, id IDParam, params *FetchChapterVersionsParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FetchChapterVersionsResponse, error) {
+	rsp, err := c.FetchChapterVersionsWithBody(ctx, id, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFetchChapterVersionsResponse(rsp)
+}
+
+// FetchChapterVersionsWithResponse Get a library manga's chapters from another provider as versions (a job)
+//
+// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/versions/fetch (the `FetchChapterVersions` operationId).
+func (c *ClientWithResponses) FetchChapterVersionsWithResponse(ctx context.Context, id IDParam, params *FetchChapterVersionsParams, body FetchChapterVersionsJSONRequestBody, reqEditors ...RequestEditorFn) (*FetchChapterVersionsResponse, error) {
+	rsp, err := c.FetchChapterVersions(ctx, id, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFetchChapterVersionsResponse(rsp)
+}
+
 // SetKeepOriginalWithBodyWithResponse Set whether a repack made active keeps the version it replaces in .versions/ for this manga (its own download.keep_original)
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -29170,6 +29396,39 @@ func ParseListChapterVersionsResponse(rsp *http.Response) (*ListChapterVersionsR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest VersionList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFetchChapterVersionsResponse parses an HTTP response from a FetchChapterVersionsWithResponse call
+func ParseFetchChapterVersionsResponse(rsp *http.Response) (*FetchChapterVersionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FetchChapterVersionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FillPlan
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

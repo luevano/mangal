@@ -7,6 +7,7 @@ import (
 
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/spf13/cobra"
@@ -201,4 +202,87 @@ changed since, and kept.`,
 		}
 		return nil
 	},
+}
+
+var libraryVersionFetchArgs = struct {
+	From     string
+	ID       string
+	Query    string
+	Selector string
+	Apply    bool
+}{}
+
+var libraryVersionFetchCmd = &cobra.Command{
+	Use:   "fetch <id> [chapter...] --from <provider>",
+	Short: "Get a library manga's chapters from another provider as versions",
+	Long: `Get the chapters (numbers, file names or paths; every one without) from another provider's
+manga: the --id, else the one the manga selector picks from a search of --query (the
+manga's title without one). Chapters match by number. They go into the manga's .versions/
+with the manga's titles and series metadata, next to the ones it has, which stay in use
+("mangal library version use" switches). Only lists what would happen unless --apply is set.`,
+	Example: `  mangal library version fetch 12 --from mango-mangapill
+  mangal library version fetch 12 3 4 --from mango-mangapill --apply`,
+	Args: cobra.MinimumNArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		st := newStatus(cmd)
+		defer st.Done()
+		ctx := st.Context(cmd.Context())
+		c, err := newBackend(cmd)
+		if err != nil {
+			return err
+		}
+		a := libraryVersionFetchArgs
+		req := core.VersionFetchReq{Manga: id, Chapters: args[1:], From: core.RetitleFrom{Provider: a.From, MangaID: a.ID, Query: a.Query, Selector: a.Selector}}
+		var plan core.VersionFetchPlan
+		if c.rc != nil {
+			plan, err = c.rc.PlanVersionFetch(ctx, req)
+		} else {
+			plan, err = c.app.PlanVersionFetch(ctx, req)
+		}
+		st.Done()
+		if err != nil {
+			return err
+		}
+		cmd.Printf("chapters of %q from %s %q\n", plan.Manga.Title, plan.From.ID, plan.FromManga.Title)
+		printLines(cmd, plan.Lines())
+		switch {
+		case plan.Nothing():
+			cmd.Println("nothing to get")
+			return nil
+		case !a.Apply:
+			cmd.Println("run with --apply to get them")
+			return nil
+		case c.rc != nil:
+			if err := c.rc.ApplyVersionFetch(ctx, req, "cli"); err != nil {
+				return err
+			}
+			cmd.Printf("started the download on %s (mangal jobs lists it)\n", c.rc.Name())
+			return nil
+		}
+		job := runJobHere(ctx, st, plan.Job("cli"))
+		printJobChapters(cmd, job, false)
+		if job.Message != "" {
+			cmd.Println(job.Message)
+		}
+		if job.Status == jobs.Cancelled {
+			return ctx.Err()
+		}
+		return job.Err
+	},
+}
+
+func init() {
+	libraryVersionCmd.AddCommand(libraryVersionFetchCmd)
+	f := libraryVersionFetchCmd.Flags()
+	f.StringVar(&libraryVersionFetchArgs.From, "from", "", "Provider to get the chapters from")
+	f.StringVar(&libraryVersionFetchArgs.ID, "id", "", "Its manga's id, instead of a search")
+	f.StringVarP(&libraryVersionFetchArgs.Query, "query", "q", "", "Search this instead of the manga's title")
+	f.StringVarP(&libraryVersionFetchArgs.Selector, "manga-selector", "m", "exact", "Manga selector of the search (first|last|exact|closest|<index>)")
+	f.BoolVar(&libraryVersionFetchArgs.Apply, "apply", false, "Download them, instead of only listing what would happen")
+	_ = libraryVersionFetchCmd.MarkFlagRequired("from")
+	_ = libraryVersionFetchCmd.RegisterFlagCompletionFunc("from", completionProviderIDs)
 }

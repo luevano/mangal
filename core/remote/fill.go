@@ -47,3 +47,40 @@ func (c *Client) ApplyFill(ctx context.Context, req core.FillReq, origin string)
 	j.keep(apiconv.JobOf(*p.Job), false)
 	return nil
 }
+
+func (c *Client) versionFetch(ctx context.Context, req core.VersionFetchReq, apply bool) (apiv1.FillPlan, error) {
+	body := apiv1.VersionFetchRequest{From: req.From.Provider, FromMangaId: opt(req.From.MangaID), FromQuery: opt(req.From.Query),
+		Selector: opt(req.From.Selector), Chapters: optList(req.Chapters)}
+	r, err := c.API.FetchChapterVersionsWithResponse(ctx, req.Manga, &apiv1.FetchChapterVersionsParams{Apply: &apply}, body)
+	if err != nil {
+		return apiv1.FillPlan{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+}
+
+// PlanVersionFetch plans getting a library manga's chapters from another provider as
+// versions on the server; ApplyVersionFetch starts its job there.
+func (c *Client) PlanVersionFetch(ctx context.Context, req core.VersionFetchReq) (core.VersionFetchPlan, error) {
+	p, err := c.versionFetch(ctx, req, false)
+	if err != nil {
+		return core.VersionFetchPlan{}, err
+	}
+	return core.VersionFetchPlan{FillPlan: core.FillPlan{Provider: libmangal.ProviderInfo{ID: p.Provider}, From: libmangal.ProviderInfo{ID: deref(p.From)},
+		Manga:     mangadata.MangaInfo{ID: p.MangaId, Title: p.MangaTitle},
+		FromManga: mangadata.MangaInfo{ID: deref(p.FromMangaId), Title: deref(p.FromMangaTitle)},
+		Folder:    p.Folder, Found: apiconv.FillChaptersOf(p.Found), NotFound: apiconv.FillChaptersOf(p.NotFound)}}, nil
+}
+
+// ApplyVersionFetch plans the fetch again and starts its download job on the server.
+func (c *Client) ApplyVersionFetch(ctx context.Context, req core.VersionFetchReq, origin string) error {
+	p, err := c.versionFetch(ctx, req, true)
+	if err != nil || p.Job == nil {
+		return err
+	}
+	j := c.Jobs()
+	j.mu.Lock()
+	j.origins[p.Job.Id] = origin
+	j.mu.Unlock()
+	j.keep(apiconv.JobOf(*p.Job), false)
+	return nil
+}
