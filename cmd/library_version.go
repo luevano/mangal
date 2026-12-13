@@ -1,0 +1,176 @@
+package cmd
+
+import (
+	"fmt"
+	"path/filepath"
+	"strconv"
+
+	"github.com/dustin/go-humanize"
+	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/library"
+	"github.com/spf13/cobra"
+)
+
+var libraryVersionUseArgs = struct {
+	Apply bool
+}{}
+
+func init() {
+	libraryCmd.AddCommand(libraryVersionCmd)
+	libraryVersionCmd.AddCommand(libraryVersionLsCmd, libraryVersionUseCmd, libraryVersionKeepCmd)
+	libraryVersionUseCmd.Flags().BoolVar(&libraryVersionUseArgs.Apply, "apply", false, "Make it the active one, instead of only listing what would change")
+}
+
+var libraryVersionCmd = &cobra.Command{
+	Use:   "version",
+	Short: "Versions of a library manga's chapters: list, use one, keep the original",
+	Long: `A chapter can have versions: a repack, the same chapter from another provider. The active
+one is the chapter at its path (what readers see), the others are kept in the manga folder's
+` + library.VersionsDir + `/ folder. Making another one active swaps the files; nothing is deleted.`,
+}
+
+var libraryVersionLsCmd = &cobra.Command{
+	Use:     "ls <id>",
+	Short:   "List the versions of a library manga's chapters, the active ones marked *",
+	Example: "  mangal library version ls 12",
+	Args:    cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		svc, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		list, err := svc.Versions.List(cmd.Context(), id)
+		if err != nil {
+			return err
+		}
+		printKeepOriginal(cmd, list)
+		last := ""
+		for _, v := range list.Versions {
+			if v.Download != last {
+				cmd.Println(filepath.Base(v.Download))
+				last = v.Download
+			}
+			mark, file := " ", v.File
+			if v.Active {
+				mark, file = "*", "(the chapter)"
+			}
+			cmd.Printf("  %s %4d  %-6s  %s  %8s  %s  %s\n", mark, v.ID, v.Format, display.FormatTime(v.Created), humanize.Bytes(uint64(v.Size)), core.VersionLabel(v), file)
+		}
+		if len(list.Versions) == 0 {
+			cmd.Println("no chapter has versions")
+		}
+		return nil
+	},
+}
+
+func printKeepOriginal(cmd *cobra.Command, list core.VersionList) {
+	if list.KeepOriginal != "" {
+		cmd.Printf("keep the unprocessed original: %s (its own)\n", list.KeepOriginal)
+		return
+	}
+	on := "off"
+	if list.KeepOriginalDefault {
+		on = "on"
+	}
+	cmd.Printf("keep the unprocessed original: %s (download.keep_original)\n", on)
+}
+
+var libraryVersionUseCmd = &cobra.Command{
+	Use:   "use <id> <version>",
+	Short: "Make one of a chapter's versions the active one",
+	Long: `Make the version (its number from "mangal library version ls") the chapter: it takes the
+chapter's place, the one there goes to ` + library.VersionsDir + `/.
+
+Only lists what would change unless --apply is set; "mangal library undo" undoes it.`,
+	Example: "  mangal library version use 12 7 --apply",
+	Args:    cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		version, err := strconv.ParseInt(args[1], 10, 64)
+		if err != nil || version < 1 {
+			return fmt.Errorf("version %q: not a version number", args[1])
+		}
+		return planApply(cmd, core.UseVersionReq{Manga: id, Version: version}, libraryVersionUseArgs.Apply, "run with --apply to use it")
+	},
+}
+
+var libraryVersionKeepCmd = &cobra.Command{
+	Use:   "keep-original <id> [on|off|default]",
+	Short: "Show or set whether a repack made active keeps the unprocessed original",
+	Long: `When a repack becomes a chapter's active version, the version it replaces goes to the trash,
+or with this on stays in ` + library.VersionsDir + `/ (extra disk space: about the chapter's size again).
+default follows download.keep_original (off unless set).`,
+	Example: `  mangal library version keep-original 12
+  mangal library version keep-original 12 on`,
+	Args: cobra.RangeArgs(1, 2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		svc, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		var list core.VersionList
+		switch {
+		case len(args) == 1:
+			list, err = svc.Versions.List(cmd.Context(), id)
+		case args[1] == "default":
+			list, err = svc.Versions.SetKeepOriginal(cmd.Context(), id, "")
+		default:
+			list, err = svc.Versions.SetKeepOriginal(cmd.Context(), id, args[1])
+		}
+		if err != nil {
+			return err
+		}
+		printKeepOriginal(cmd, list)
+		return nil
+	},
+}
+
+// planApply plans the change and prints it; with apply it applies it and prints what
+// it did (hint says how to apply it otherwise).
+func planApply(cmd *cobra.Command, ch core.Change, apply bool, hint string) error {
+	svc, err := newServices(cmd)
+	if err != nil {
+		return err
+	}
+	st := newStatus(cmd)
+	defer st.Done()
+	ctx := changeCtx(cmd, st)
+	plan, err := svc.Changes.Plan(ctx, ch)
+	st.Clear()
+	if err != nil {
+		return err
+	}
+	printLines(cmd, plan.Lines)
+	for _, b := range plan.Blocked {
+		cmd.PrintErrln("refused: " + b)
+	}
+	if plan.Nothing || len(plan.Blocked) != 0 {
+		return nil
+	}
+	if !apply {
+		cmd.Println(hint)
+		return nil
+	}
+	res, err := svc.Changes.ApplyPlan(ctx, plan, applyOpts(st))
+	st.Done()
+	undoHint(cmd, res.Snapshot, err)
+	if err != nil {
+		return err
+	}
+	for _, l := range res.Lines {
+		cmd.Println(l.Text)
+	}
+	return nil
+}

@@ -24,6 +24,9 @@ func (f Files) DeleteMangaContext(ctx context.Context, m storage.Manga) error {
 			return err
 		}
 		for _, dl := range downloads {
+			if err := f.trashVersions(ctx, batch, m.Path(), dl.Path); err != nil {
+				return err
+			}
 			if err := f.trashIfExists(ctx, batch, dl.Path); err != nil {
 				return err
 			}
@@ -39,10 +42,14 @@ func (f Files) DeleteDownload(m storage.Manga, dl storage.Download) error {
 	return f.DeleteDownloadContext(context.Background(), m, dl)
 }
 
-// DeleteDownloadContext moves a chapter file to the trash and forgets it, and removes the
-// volume folder it was in if that's now empty.
+// DeleteDownloadContext moves a chapter file and its versions to the trash and forgets
+// them, and removes the volume folder it was in if that's now empty.
 func (f Files) DeleteDownloadContext(ctx context.Context, m storage.Manga, dl storage.Download) error {
-	if err := f.trashIfExists(ctx, newTrashBatch(), dl.Path); err != nil {
+	batch := newTrashBatch()
+	if err := f.trashVersions(ctx, batch, m.Path(), dl.Path); err != nil {
+		return err
+	}
+	if err := f.trashIfExists(ctx, batch, dl.Path); err != nil {
 		return err
 	}
 	if err := f.Library.RemoveDownload(dl.Path); err != nil {

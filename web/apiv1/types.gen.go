@@ -846,6 +846,30 @@ type ChapterRef struct {
 	Url *string `json:"url,omitempty"`
 }
 
+// ChapterVersion defines model for ChapterVersion.
+type ChapterVersion struct {
+	Active     *bool     `json:"active,omitempty"`
+	ChapterUrl *string   `json:"chapter_url,omitempty"`
+	Created    time.Time `json:"created"`
+
+	// Download the chapter's path (where the active version is)
+	Download string `json:"download"`
+
+	// File its name in the manga's .versions/, absent for the active one
+	File   *string `json:"file,omitempty"`
+	Format string  `json:"format"`
+	Id     int64   `json:"id"`
+
+	// Kind original, repack or provider (another provider's copy)
+	Kind     string  `json:"kind"`
+	Pages    *int    `json:"pages,omitempty"`
+	Provider *string `json:"provider,omitempty"`
+	Size     int64   `json:"size"`
+
+	// Steps what a repack did, in order
+	Steps *[]string `json:"steps,omitempty"`
+}
+
 // CheckReport a check's report (core.CheckReport)
 type CheckReport = core.CheckReport
 
@@ -1520,6 +1544,12 @@ type JobRun struct {
 
 // JobSettings defines model for JobSettings.
 type JobSettings = core.JobSettings
+
+// KeepOriginalRequest defines model for KeepOriginalRequest.
+type KeepOriginalRequest struct {
+	// Keep on, off, or empty for the default
+	Keep string `json:"keep"`
+}
 
 // LibraryChapter defines model for LibraryChapter.
 type LibraryChapter struct {
@@ -2734,6 +2764,19 @@ type UseCoverRequest struct {
 	Force *bool `json:"force,omitempty"`
 }
 
+// UseVersionRequest defines model for UseVersionRequest.
+type UseVersionRequest struct {
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force   *bool `json:"force,omitempty"`
+	Version int64 `json:"version"`
+}
+
 // User defines model for User.
 type User struct {
 	// Admin has the admin permission (manages the users, tokens, settings)
@@ -2767,6 +2810,19 @@ type UserChange struct {
 
 	// Role a role (reader, downloader, manager, admin); perms are added to its
 	Role *string `json:"role,omitempty"`
+}
+
+// VersionList defines model for VersionList.
+type VersionList struct {
+	// KeepOriginal the manga's own (on or off), absent when it follows the default
+	KeepOriginal *string `json:"keep_original,omitempty"`
+
+	// KeepOriginalDefault download.keep_original
+	KeepOriginalDefault bool  `json:"keep_original_default"`
+	Manga               int64 `json:"manga"`
+
+	// Versions by chapter (download), the active one first; a chapter without versions recorded has none
+	Versions []ChapterVersion `json:"versions"`
 }
 
 // Watch a watch (core.Watch)
@@ -3140,6 +3196,12 @@ type RemoveLibraryTrackingParamsTracker string
 // SetLibraryTrackingParamsTracker defines parameters for SetLibraryTracking.
 type SetLibraryTrackingParamsTracker string
 
+// UseChapterVersionParams defines parameters for UseChapterVersion.
+type UseChapterVersionParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // MarkLibraryMangasParams defines parameters for MarkLibraryMangas.
 type MarkLibraryMangasParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -3493,6 +3555,12 @@ type RetitleLibraryMangaJSONRequestBody = RetitleRequest
 
 // SetLibraryTrackingJSONRequestBody defines body for SetLibraryTracking for application/json ContentType.
 type SetLibraryTrackingJSONRequestBody = TrackingRequest
+
+// SetKeepOriginalJSONRequestBody defines body for SetKeepOriginal for application/json ContentType.
+type SetKeepOriginalJSONRequestBody = KeepOriginalRequest
+
+// UseChapterVersionJSONRequestBody defines body for UseChapterVersion for application/json ContentType.
+type UseChapterVersionJSONRequestBody = UseVersionRequest
 
 // MarkLibraryMangasJSONRequestBody defines body for MarkLibraryMangas for application/json ContentType.
 type MarkLibraryMangasJSONRequestBody = MarkRequest

@@ -144,6 +144,9 @@ func (f Files) ApplyMergeContext(ctx context.Context, plan MergePlan) error {
 		if err := step(path); err != nil {
 			return fail(err)
 		}
+		if err := f.trashVersions(ctx, batch, plan.Other.Path(), path); err != nil {
+			return fail(err)
+		}
 		if err := moveToTrash(ctx, f.FS, f.Journal, f.Root, batch, path, f.Modes); err != nil {
 			return fail(fmt.Errorf("trash %s: %w", path, err))
 		}
@@ -162,6 +165,9 @@ func (f Files) ApplyMergeContext(ctx context.Context, plan MergePlan) error {
 		started = true
 		if err := f.Library.MergeDownload(plan.Keep.ID, m); err != nil {
 			return fail(err)
+		}
+		if err := f.moveVersions(ctx, plan.Other.Path(), plan.Keep.Path(), m.To); err != nil {
+			return fail(fmt.Errorf("move the versions of %s: %w", m.From, err))
 		}
 	}
 	if err := f.unplanned(plan); err != nil {

@@ -94,6 +94,9 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 	case core.SourcesReq:
 		resp, err = sent(api.LinkLibrarySourcesWithResponse(ctx, &apiv1.LinkLibrarySourcesParams{Apply: p},
 			apiv1.SourcesRequest{Mangas: optList(ch.Mangas), Choice: opt(ch.Choice), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+	case core.UseVersionReq:
+		resp, err = sent(api.UseChapterVersionWithResponse(ctx, ch.Manga, &apiv1.UseChapterVersionParams{Apply: p},
+			apiv1.UseVersionRequest{Version: ch.Version, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.UseCoverReq:
 		resp, err = sent(api.UseLibraryCoverWithResponse(ctx, ch.Manga, &apiv1.UseLibraryCoverParams{Apply: p},
 			apiv1.UseCoverRequest{Cover: ch.Cover, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))

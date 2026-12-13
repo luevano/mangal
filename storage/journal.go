@@ -67,7 +67,7 @@ var keptTables = []string{
 // watch's pause, which doesn't count either. A chapter's page format is read from its file.
 var unfingerprinted = map[string][]string{
 	"downloads":      {"page_format", "page_format_mtime"},
-	"library_mangas": {"status", "status_updated", "start_date", "end_date", "hold", "new_provider", "cover_precedence"},
+	"library_mangas": {"status", "status_updated", "start_date", "end_date", "hold", "new_provider", "cover_precedence", "keep_original"},
 	"link_picks":     nil,
 	// read again from the folders' .covers/ (core's cover collection)
 	"covers":    nil,
