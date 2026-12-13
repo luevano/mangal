@@ -259,6 +259,9 @@ and sources.`,
 			if m.NewProvider != "" {
 				line += "(needs a new provider: " + firstLine(m.NewProvider, 50) + ")  "
 			}
+			if m.State == storage.StateAdded {
+				line += "(added, folder planned)  "
+			}
 			line += m.Path()
 			if sources := library.SourcesSummary(m.Sources); sources != "" {
 				line += "  [" + sources + "]"

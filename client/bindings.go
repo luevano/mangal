@@ -208,20 +208,9 @@ func autoBind(ctx context.Context, bindings storage.Bindings, c metadataMatcher,
 	}
 	// a match keeps the provider's ids, the binding replaces its metadata
 	keepReportedIDs(c.Info().ID, manga, nil)
-	match, found, err := c.MatchMetadataContext(ctx, manga)
+	b, match, found, err := matchBinding(ctx, c, manga)
 	if !found {
-		if err != nil {
-			log.Warn("search metadata of %q: %s", manga, err)
-		}
-		return false, ctx.Err()
-	}
-	id := match.Metadata.ID()
-	if id.Code == "" || id.Raw == "" {
-		return false, nil
-	}
-	b := storage.Binding{Provider: c.Info().ID, MangaID: manga.Info().ID, Source: id.Code, ID: id.Raw, Origin: storage.OriginAutomatic, Score: match.Score}
-	if match.Bound {
-		b.Origin, b.Score = storage.OriginProvided, 0
+		return false, err
 	}
 	if err := bindings.Set(b); err != nil {
 		return false, err
@@ -233,6 +222,33 @@ func autoBind(ctx context.Context, bindings storage.Bindings, c metadataMatcher,
 	}
 	// its whole metadata (a bad match's may be partial)
 	return applyBinding(ctx, bindings, b.Provider, c, manga)
+}
+
+// MatchBinding is the binding a download would give the manga without bindings (AutoBind):
+// the id its provider gives (OriginProvided), else the metadata search's best match
+// (OriginAutomatic with its score); false when nothing was found.
+func MatchBinding(ctx context.Context, c *libmangal.Client, manga mangadata.Manga) (storage.Binding, bool, error) {
+	b, _, found, err := matchBinding(ctx, c, manga)
+	return b, found, err
+}
+
+func matchBinding(ctx context.Context, c metadataMatcher, manga mangadata.Manga) (storage.Binding, metadata.Match, bool, error) {
+	match, found, err := c.MatchMetadataContext(ctx, manga)
+	if !found {
+		if err != nil {
+			log.Warn("search metadata of %q: %s", manga, err)
+		}
+		return storage.Binding{}, match, false, ctx.Err()
+	}
+	id := match.Metadata.ID()
+	if id.Code == "" || id.Raw == "" {
+		return storage.Binding{}, match, false, nil
+	}
+	b := storage.Binding{Provider: c.Info().ID, MangaID: manga.Info().ID, Source: id.Code, ID: id.Raw, Origin: storage.OriginAutomatic, Score: match.Score}
+	if match.Bound {
+		b.Origin, b.Score = storage.OriginProvided, 0
+	}
+	return b, match, true, nil
 }
 
 // loginBound logs into the sources the manga is bound to that need it (see ensureLogin).

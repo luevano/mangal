@@ -54,7 +54,7 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	makePrimary := r.Primary && (len(list) == 0 || list[0].Source != r.Code)
 	// picking a search's or the provider's binding makes it a person's: a change to undo
 	adopted := slices.ContainsFunc(list, func(b storage.Binding) bool { return b.Source == r.Code && b.Origin != storage.OriginPicked })
-	set := func() error {
+	set := func(ctx context.Context) error {
 		if err := setBound(bindings, r.Provider, r.MangaID, nil, r.Code, r.ID, meta); err != nil {
 			return err
 		}
@@ -66,7 +66,7 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		if d, found, err := bindings.Default(r.Provider, r.MangaID); err == nil && found && d.Source == r.Code && r.Manga != nil {
 			r.Manga.SetMetadata(meta)
 		}
-		return nil
+		return c.replanAdded(ctx, r.Provider, r.MangaID)
 	}
 	marked, err := c.markedSource(r.Provider, r.MangaID)
 	if err != nil {
@@ -100,10 +100,10 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 				journal = changes || makePrimary || adopted
 			}
 			if !journal {
-				return set()
+				return set(ctx)
 			}
 			return c.journaled(ctx, "bind", summary, res, func(j library.Journal) error {
-				if err := set(); err != nil {
+				if err := set(ctx); err != nil {
 					return err
 				}
 				return c.syncMarker(j, marked)
@@ -182,6 +182,9 @@ func (r UnbindReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "bind", summary, res, func(j library.Journal) error {
 				if _, err := bindings.Remove(r.Provider, r.MangaID, r.Code); err != nil {
+					return err
+				}
+				if err := c.replanAdded(ctx, r.Provider, r.MangaID); err != nil {
 					return err
 				}
 				return c.syncMarker(j, marked)

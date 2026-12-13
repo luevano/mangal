@@ -121,6 +121,8 @@ var Features = []Feature{
 	{Name: "undo", Web: []string{"ops"}, API: []string{"listOps", "undoOp"}, Script: "api", CLI: []string{"library undo"}, TUI: "U (library)", TUIKey: "U", Change: KindUndo},
 	{Name: "migrate", Web: []string{"library"}, API: []string{"migrateLibrary"}, Script: "api", CLI: []string{"migrate"}, TUI: "X (home)", TUIKey: "X", Change: KindMigrate},
 	{Name: "bindings", Web: []string{"provider-manga", "library-manga"}, API: []string{"listBindings", "setBinding"}, Script: "api", CLI: []string{"bind", "bind ls"}, TUI: "A (mangas, volumes, chapters)", TUIKey: "A", Change: KindBind},
+	{Name: "add to library", Web: []string{"provider-manga"}, API: []string{"addLibraryManga"}, Script: "api", CLI: []string{"library add"}, Change: KindAdd,
+		NotApplicable: map[Mode]string{ModeTUI: "the add dialog comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "approve binding", Web: []string{"provider-manga", "library-manga"}, API: []string{"approveBinding"}, Script: "api", Change: KindApprove,
 		NotApplicable: map[Mode]string{ModeCLI: "bind ls shows the score, approving is the web UI's for now", ModeTUI: "the bindings list shows the score, approving comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "unbind", Web: []string{"provider-manga"}, API: []string{"removeBinding"}, Script: "api", CLI: []string{"bind"}, TUI: "d (bindings)", TUIKey: "d", Change: KindUnbind},

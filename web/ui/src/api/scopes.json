@@ -100,6 +100,7 @@
   "POST /v1/jobs/kinds/{kind}/run": "manage",
   "POST /v1/jobs/{id}/cancel": "download",
   "POST /v1/jobs/{id}/retry": "download",
+  "POST /v1/library": "manage",
   "POST /v1/library/backups": "manage",
   "POST /v1/library/delete": "manage",
   "POST /v1/library/forget": "manage",

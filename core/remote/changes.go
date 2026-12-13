@@ -10,6 +10,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
@@ -140,6 +141,8 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 	case core.HistoryClearReq:
 		resp, err = sent(api.ClearHistoryWithResponse(ctx, &apiv1.ClearHistoryParams{Apply: p},
 			apiv1.HistoryClearRequest{Provider: opt(ch.Provider), MangaId: opt(ch.MangaID), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+	case core.AddReq:
+		resp, err = sent(api.AddLibraryMangaWithResponse(ctx, &apiv1.AddLibraryMangaParams{Apply: p}, apiconv.AddRequest(ch, f)))
 	case core.BindReq:
 		resp, err = sent(api.SetBindingWithResponse(ctx, &apiv1.SetBindingParams{Apply: p},
 			apiv1.BindRequest{Provider: ch.Provider, MangaId: ch.MangaID, Source: string(ch.Code), Id: ch.ID, Primary: opt(ch.Primary), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))

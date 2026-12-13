@@ -553,6 +553,24 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/jobs/{id}/retry (the `RetryJob` operationId).
 	RetryJob(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AddLibraryMangaWithBody Add a provider's manga to the library before downloading
+	//
+	// A library manga whose folder is planned (named by the name template from its bindings, made by its first download), its bindings, optionally a watch (paused or started) and a first download (a chapter selector, queued once it's added, its job in the result's detail). Without bindings the plan binds what a download would (the provider's id, else the metadata search's best match with its score); send the plan's detail bindings back, changed, to choose. One undoable operation.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library (the `AddLibraryManga` operationId).
+	AddLibraryMangaWithBody(ctx context.Context, params *AddLibraryMangaParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddLibraryManga Add a provider's manga to the library before downloading
+	//
+	// A library manga whose folder is planned (named by the name template from its bindings, made by its first download), its bindings, optionally a watch (paused or started) and a first download (a chapter selector, queued once it's added, its job in the result's detail). Without bindings the plan binds what a download would (the provider's id, else the metadata search's best match with its score); send the plan's detail bindings back, changed, to choose. One undoable operation.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library (the `AddLibraryManga` operationId).
+	AddLibraryManga(ctx context.Context, params *AddLibraryMangaParams, body AddLibraryMangaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// FillBackupLinksWithBody Fill the Kitsu, MyAnimeList and MangaUpdates links of mangas linked to AniList
 	//
 	// Takes any type of body and a specified content type.
@@ -2748,6 +2766,44 @@ func (c *Client) CancelJob(ctx context.Context, id IDParam, reqEditors ...Reques
 // Corresponds with POST /v1/jobs/{id}/retry (the `RetryJob` operationId).
 func (c *Client) RetryJob(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRetryJobRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddLibraryMangaWithBody Add a provider's manga to the library before downloading
+//
+// A library manga whose folder is planned (named by the name template from its bindings, made by its first download), its bindings, optionally a watch (paused or started) and a first download (a chapter selector, queued once it's added, its job in the result's detail). Without bindings the plan binds what a download would (the provider's id, else the metadata search's best match with its score); send the plan's detail bindings back, changed, to choose. One undoable operation.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library (the `AddLibraryManga` operationId).
+func (c *Client) AddLibraryMangaWithBody(ctx context.Context, params *AddLibraryMangaParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddLibraryMangaRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddLibraryManga Add a provider's manga to the library before downloading
+//
+// A library manga whose folder is planned (named by the name template from its bindings, made by its first download), its bindings, optionally a watch (paused or started) and a first download (a chapter selector, queued once it's added, its job in the result's detail). Without bindings the plan binds what a download would (the provider's id, else the metadata search's best match with its score); send the plan's detail bindings back, changed, to choose. One undoable operation.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library (the `AddLibraryManga` operationId).
+func (c *Client) AddLibraryManga(ctx context.Context, params *AddLibraryMangaParams, body AddLibraryMangaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddLibraryMangaRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -7470,6 +7526,73 @@ func NewRetryJobRequest(server string, id IDParam) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewAddLibraryMangaRequest calls the generic AddLibraryManga builder with application/json body
+func NewAddLibraryMangaRequest(server string, params *AddLibraryMangaParams, body AddLibraryMangaJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddLibraryMangaRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewAddLibraryMangaRequestWithBody constructs an http.Request for the AddLibraryManga method, with any body, and a specified content type
+func NewAddLibraryMangaRequestWithBody(server string, params *AddLibraryMangaParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -13839,6 +13962,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/jobs/{id}/retry (the `RetryJob` operationId).
 	RetryJobWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*RetryJobResponse, error)
 
+	// AddLibraryMangaWithBodyWithResponse Add a provider's manga to the library before downloading
+	//
+	// A library manga whose folder is planned (named by the name template from its bindings, made by its first download), its bindings, optionally a watch (paused or started) and a first download (a chapter selector, queued once it's added, its job in the result's detail). Without bindings the plan binds what a download would (the provider's id, else the metadata search's best match with its score); send the plan's detail bindings back, changed, to choose. One undoable operation.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library (the `AddLibraryManga` operationId).
+	AddLibraryMangaWithBodyWithResponse(ctx context.Context, params *AddLibraryMangaParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLibraryMangaResponse, error)
+
+	// AddLibraryMangaWithResponse Add a provider's manga to the library before downloading
+	//
+	// A library manga whose folder is planned (named by the name template from its bindings, made by its first download), its bindings, optionally a watch (paused or started) and a first download (a chapter selector, queued once it's added, its job in the result's detail). Without bindings the plan binds what a download would (the provider's id, else the metadata search's best match with its score); send the plan's detail bindings back, changed, to choose. One undoable operation.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library (the `AddLibraryManga` operationId).
+	AddLibraryMangaWithResponse(ctx context.Context, params *AddLibraryMangaParams, body AddLibraryMangaJSONRequestBody, reqEditors ...RequestEditorFn) (*AddLibraryMangaResponse, error)
+
 	// FillBackupLinksWithBodyWithResponse Fill the Kitsu, MyAnimeList and MangaUpdates links of mangas linked to AniList
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -17214,6 +17355,54 @@ func (r RetryJobResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RetryJobResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddLibraryMangaResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddLibraryMangaResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddLibraryMangaResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddLibraryMangaResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddLibraryMangaResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddLibraryMangaResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddLibraryMangaResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -23426,6 +23615,36 @@ func (c *ClientWithResponses) RetryJobWithResponse(ctx context.Context, id IDPar
 	return ParseRetryJobResponse(rsp)
 }
 
+// AddLibraryMangaWithBodyWithResponse Add a provider's manga to the library before downloading
+//
+// A library manga whose folder is planned (named by the name template from its bindings, made by its first download), its bindings, optionally a watch (paused or started) and a first download (a chapter selector, queued once it's added, its job in the result's detail). Without bindings the plan binds what a download would (the provider's id, else the metadata search's best match with its score); send the plan's detail bindings back, changed, to choose. One undoable operation.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library (the `AddLibraryManga` operationId).
+func (c *ClientWithResponses) AddLibraryMangaWithBodyWithResponse(ctx context.Context, params *AddLibraryMangaParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLibraryMangaResponse, error) {
+	rsp, err := c.AddLibraryMangaWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddLibraryMangaResponse(rsp)
+}
+
+// AddLibraryMangaWithResponse Add a provider's manga to the library before downloading
+//
+// A library manga whose folder is planned (named by the name template from its bindings, made by its first download), its bindings, optionally a watch (paused or started) and a first download (a chapter selector, queued once it's added, its job in the result's detail). Without bindings the plan binds what a download would (the provider's id, else the metadata search's best match with its score); send the plan's detail bindings back, changed, to choose. One undoable operation.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library (the `AddLibraryManga` operationId).
+func (c *ClientWithResponses) AddLibraryMangaWithResponse(ctx context.Context, params *AddLibraryMangaParams, body AddLibraryMangaJSONRequestBody, reqEditors ...RequestEditorFn) (*AddLibraryMangaResponse, error) {
+	rsp, err := c.AddLibraryManga(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddLibraryMangaResponse(rsp)
+}
+
 // FillBackupLinksWithBodyWithResponse Fill the Kitsu, MyAnimeList and MangaUpdates links of mangas linked to AniList
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -27084,6 +27303,39 @@ func ParseRetryJobResponse(rsp *http.Response) (*RetryJobResponse, error) {
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddLibraryMangaResponse parses an HTTP response from a AddLibraryMangaWithResponse call
+func ParseAddLibraryMangaResponse(rsp *http.Response) (*AddLibraryMangaResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddLibraryMangaResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

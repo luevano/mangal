@@ -50,6 +50,24 @@ func (e APIClientSource) Valid() bool {
 	}
 }
 
+// Defines values for AddLibraryRequestWatch.
+const (
+	Paused  AddLibraryRequestWatch = "paused"
+	Started AddLibraryRequestWatch = "started"
+)
+
+// Valid indicates whether the value is a known member of the AddLibraryRequestWatch enum.
+func (e AddLibraryRequestWatch) Valid() bool {
+	switch e {
+	case Paused:
+		return true
+	case Started:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConfigEntryApplies.
 const (
 	Now     ConfigEntryApplies = "now"
@@ -167,6 +185,21 @@ func (e ConfigSourceKind) Valid() bool {
 	case ConfigSourceKindRun:
 		return true
 	case ConfigSourceKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LibraryMangaState.
+const (
+	Added LibraryMangaState = "added"
+)
+
+// Valid indicates whether the value is a known member of the LibraryMangaState enum.
+func (e LibraryMangaState) Valid() bool {
+	switch e {
+	case Added:
 		return true
 	default:
 		return false
@@ -654,6 +687,53 @@ type Account struct {
 	Url      *string    `json:"url,omitempty"`
 	User     *string    `json:"user,omitempty"`
 }
+
+// AddBinding defines model for AddBinding.
+type AddBinding struct {
+	Approved *bool  `json:"approved,omitempty"`
+	Id       string `json:"id"`
+
+	// Origin picked (the default), provided or automatic, as a Binding's
+	Origin  *string  `json:"origin,omitempty"`
+	Primary *bool    `json:"primary,omitempty"`
+	Score   *float64 `json:"score,omitempty"`
+	Source  string   `json:"source"`
+}
+
+// AddLibraryRequest defines model for AddLibraryRequest.
+type AddLibraryRequest struct {
+	// Bindings the bindings to set (picked without an origin); left out, the ones it has, or the one a download would give it
+	Bindings *[]AddBinding `json:"bindings,omitempty"`
+
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Download a chapter selector (all, 12-) to download once it's added
+	Download *string `json:"download,omitempty"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force    *bool  `json:"force,omitempty"`
+	MangaId  string `json:"manga_id"`
+	Provider string `json:"provider"`
+
+	// Watch add a watch, paused or started; left out, none
+	Watch *AddLibraryRequestWatch `json:"watch,omitempty"`
+
+	// WatchFrom the watch treats the chapters up to it as done
+	WatchFrom *float32 `json:"watch_from,omitempty"`
+
+	// WatchGaps the watch's gap filling, watch.gaps when left out
+	WatchGaps *bool `json:"watch_gaps,omitempty"`
+
+	// WatchSchedule a cron schedule for the watch, watch.schedule when empty
+	WatchSchedule *string `json:"watch_schedule,omitempty"`
+}
+
+// AddLibraryRequestWatch add a watch, paused or started; left out, none
+type AddLibraryRequestWatch string
 
 // AddWatchRequest defines model for AddWatchRequest.
 type AddWatchRequest = core.AddWatchRequest
@@ -1519,12 +1599,18 @@ type LibraryManga struct {
 	// StartDate when it started publishing (YYYY, YYYY-MM or YYYY-MM-DD), from the metadata its status comes from; absent when unknown
 	StartDate *string `json:"start_date,omitempty"`
 
+	// State added before any download (addLibraryManga), its folder planned until its first chapter; absent once it has one
+	State *LibraryMangaState `json:"state,omitempty"`
+
 	// Status a manga's publication status, whatever the source spelled (AniList's RELEASING, "ongoing", "completed", ...); unknown when it's none of them or wasn't looked up
 	Status        *PublicationStatus `json:"status,omitempty"`
 	StatusUpdated *time.Time         `json:"status_updated,omitempty"`
 	Title         string             `json:"title"`
 	Watched       *bool              `json:"watched,omitempty"`
 }
+
+// LibraryMangaState added before any download (addLibraryManga), its folder planned until its first chapter; absent once it has one
+type LibraryMangaState string
 
 // LibraryMangaDetail defines model for LibraryMangaDetail.
 type LibraryMangaDetail struct {
@@ -2877,6 +2963,12 @@ type ProxyImageParams struct {
 	Referer *string `form:"referer,omitempty" json:"referer,omitempty"`
 }
 
+// AddLibraryMangaParams defines parameters for AddLibraryManga.
+type AddLibraryMangaParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // FillBackupLinksParams defines parameters for FillBackupLinks.
 type FillBackupLinksParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -3356,6 +3448,9 @@ type RunJobKindJSONRequestBody = JobKindRunRequest
 
 // SetJobKindSettingsJSONRequestBody defines body for SetJobKindSettings for application/json ContentType.
 type SetJobKindSettingsJSONRequestBody = JobSettings
+
+// AddLibraryMangaJSONRequestBody defines body for AddLibraryManga for application/json ContentType.
+type AddLibraryMangaJSONRequestBody = AddLibraryRequest
 
 // FillBackupLinksJSONRequestBody defines body for FillBackupLinks for application/json ContentType.
 type FillBackupLinksJSONRequestBody = BackupsRequest

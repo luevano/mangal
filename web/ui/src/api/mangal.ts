@@ -431,6 +431,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a provider's manga to the library before downloading
+         * @description A library manga whose folder is planned (named by the name template from its bindings, made by its first download), its bindings, optionally a watch (paused or started) and a first download (a chapter selector, queued once it's added, its job in the result's detail). Without bindings the plan binds what a download would (the provider's id, else the metadata search's best match with its score); send the plan's detail bindings back, changed, to choose. One undoable operation.
+         */
+        post: operations["addLibraryManga"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas": {
         parameters: {
             query?: never;
@@ -3252,6 +3272,11 @@ export interface components {
             hold?: string;
             /** @description why it needs another provider (a manga no watch has), empty when it doesn't */
             new_provider?: string;
+            /**
+             * @description added before any download (addLibraryManga), its folder planned until its first chapter; absent once it has one
+             * @enum {string}
+             */
+            state?: "added";
             metadata_ids: components["schemas"]["MetadataID"][];
             sources: components["schemas"]["LibrarySource"][];
             watched?: boolean;
@@ -3729,6 +3754,38 @@ export interface components {
              */
             manga?: number;
             source: string;
+        };
+        AddLibraryRequest: components["schemas"]["ApplyFields"] & {
+            provider: string;
+            manga_id: string;
+            /** @description the bindings to set (picked without an origin); left out, the ones it has, or the one a download would give it */
+            bindings?: components["schemas"]["AddBinding"][];
+            /**
+             * @description add a watch, paused or started; left out, none
+             * @enum {string}
+             */
+            watch?: "paused" | "started";
+            /**
+             * Format: float
+             * @description the watch treats the chapters up to it as done
+             */
+            watch_from?: number;
+            /** @description a cron schedule for the watch, watch.schedule when empty */
+            watch_schedule?: string;
+            /** @description the watch's gap filling, watch.gaps when left out */
+            watch_gaps?: boolean;
+            /** @description a chapter selector (all, 12-) to download once it's added */
+            download?: string;
+        };
+        AddBinding: {
+            source: string;
+            id: string;
+            /** @description picked (the default), provided or automatic, as a Binding's */
+            origin?: string;
+            /** Format: double */
+            score?: number;
+            approved?: boolean;
+            primary?: boolean;
         };
         HealthFixRequest: components["schemas"]["ApplyFields"] & {
             /** @description the finding's (or a summary item's) key, e.g. M1/manga/5 */
@@ -5404,6 +5461,26 @@ export interface operations {
                     "text/event-stream": string;
                 };
             };
+            default: components["responses"]["Error"];
+        };
+    };
+    addLibraryManga: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddLibraryRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
             default: components["responses"]["Error"];
         };
     };

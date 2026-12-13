@@ -152,7 +152,9 @@ func (r LinkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	var build func(r LinkReq) *prepared
 	build = func(r LinkReq) *prepared {
 		d := d
-		opts := library.LinkOptions{Rename: r.Rename, Watches: r.Watches}
+		// an added manga's folder isn't there to rename: its plan follows the links instead
+		added := m.State == storage.StateAdded
+		opts := library.LinkOptions{Rename: r.Rename && !added, Watches: r.Watches}
 		d.Renames = opts.Rename && lp.Rename != nil && lp.Rename.Skip == ""
 		d.BindsWatches = opts.Watches && len(lp.Watches) != 0
 		lines := lp.Lines()
@@ -169,7 +171,10 @@ func (r LinkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 				return c.journaled(ctx, "link", summary, res, func(j library.Journal) error {
 					linker.Journal = j
-					return linker.ApplyLinksContext(ctx, lp, opts)
+					if err := linker.ApplyLinksContext(ctx, lp, opts); err != nil || !added || len(m.Sources) == 0 {
+						return err
+					}
+					return c.replanAdded(ctx, m.Sources[0].Provider, m.Sources[0].MangaID)
 				})
 			},
 			vary: func(ch Change) (*prepared, bool) {
