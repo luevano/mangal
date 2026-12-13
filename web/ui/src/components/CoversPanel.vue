@@ -154,10 +154,10 @@ function use(c: LibraryCover) {
           data-test="cover-precedence"
           @change="precedence !== 'order' && savePrecedence()"
         >
-          <option value="">default ({{ covers.data.value.default }})</option>
-          <option value="pinned">keep the cover (pinned)</option>
-          <option value="newest">use the newest</option>
-          <option value="order">a source order</option>
+          <option value="">Default ({{ covers.data.value.default }})</option>
+          <option value="pinned">Keep the cover</option>
+          <option value="newest">Use the newest</option>
+          <option value="order">Source order</option>
         </select>
         <template v-if="precedence === 'order'">
           <input

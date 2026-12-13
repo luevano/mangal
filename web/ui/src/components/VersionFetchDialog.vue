@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpText from '@/components/HelpText.vue'
 import { reactive } from 'vue'
 import client, { ok } from '@/api/client'
 import type { ChangeResponse, VersionFetchRequest } from '@/api/schemas'
@@ -42,16 +43,14 @@ function submit() {
 
 <template>
   <FormModal title="Get versions from another provider" :open="open" submit-text="Plan" :disabled="!form.from" size="lg" @close="emit('close')" @submit="submit">
-    <p class="small text-secondary">
-      {{ paths.length ? `The ${paths.length} selected chapters` : 'Every chapter' }} of {{ title }} from another provider's manga (matched by number), kept as versions next to the
-      ones you have, which stay in use: switch with "Use this" under a chapter.
-    </p>
+    <HelpText class="mt-0 mb-2">{{ paths.length ? `The ${paths.length} selected chapters` : 'Every chapter' }}, matched by number, kept as versions. Yours stay in use.</HelpText>
     <MultiSearch storage-key="mangal.fill.providers" :query="title" :exclude="provider" :picked="`${form.from}/${form.from_manga_id}`" @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })" />
     <label class="form-label small mb-0">Provider</label>
     <select v-model="form.from" class="form-select form-select-sm mb-2" data-test="version-fetch-from">
       <option v-for="p in providers.enabled" :key="p.id" :value="p.id">{{ p.name }}</option>
     </select>
     <label class="form-label small mb-0">Manga id</label>
-    <input v-model.trim="form.from_manga_id" class="form-control form-control-sm" placeholder="the provider's manga id (without it, a search of the title)" />
+    <input v-model.trim="form.from_manga_id" class="form-control form-control-sm" placeholder="optional" />
+    <HelpText>Without it, the title is searched.</HelpText>
   </FormModal>
 </template>
