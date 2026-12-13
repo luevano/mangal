@@ -41,6 +41,8 @@ import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 import { useProviders } from '@/stores/providers'
 import ProviderName from '@/components/ProviderName.vue'
+import CoversPanel from '@/components/CoversPanel.vue'
+import { useQueryRef } from '@/composables/useQueryRef'
 
 const route = useRoute()
 const router = useRouter()
@@ -96,6 +98,10 @@ const metaBadges = computed(() => {
 })
 
 const manga = computed(() => detail.data.value?.manga)
+// the chapters or the covers, in the URL
+const tab = useQueryRef('tab', 'chapters')
+// the cover.jpg's hash once the covers tab changed it, so the header doesn't show the cached one
+const coverV = ref('')
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: manga.value?.title ?? `#${id.value}` }])
 
 const sorted = computed(() =>
@@ -228,7 +234,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
 <template>
   <LoadState :loading="detail.loading.value && !detail.data.value" :error="detail.error.value" />
   <template v-if="manga && detail.data.value">
-    <MangaHeader :title="manga.title" :cover="coverURL(manga.id)" :description="info?.description" :genres="info?.genres" :tags="info?.tags">
+    <MangaHeader :title="manga.title" :cover="coverURL(manga.id, coverV)" :description="info?.description" :genres="info?.genres" :tags="info?.tags">
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
         <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
@@ -279,8 +285,16 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
       <TrackingPanel v-if="st.allows('GET /v1/library/mangas/{id}/tracking')" :key="trackingKey" :manga="manga.id" :title="manga.title" @marked="chapters.load()" />
     </MangaHeader>
 
-    <section>
-        <h5 class="mt-2">Chapters <small v-if="sorted.length" class="text-secondary">{{ sorted.length }}</small></h5>
+    <ul class="nav nav-tabs mt-2 mb-2">
+      <li class="nav-item">
+        <a href="#" class="nav-link" :class="{ active: tab !== 'covers' }" data-test="tab-chapters" @click.prevent="tab = 'chapters'">Chapters <small v-if="sorted.length" class="text-secondary">{{ sorted.length }}</small></a>
+      </li>
+      <li v-if="!detail.data.value.missing && st.allows('GET /v1/library/mangas/{id}/covers')" class="nav-item">
+        <a href="#" class="nav-link" :class="{ active: tab === 'covers' }" data-test="tab-covers" @click.prevent="tab = 'covers'">Covers</a>
+      </li>
+    </ul>
+    <CoversPanel v-if="tab === 'covers'" :manga="manga.id" :title="manga.title" @active="(h) => (coverV = h)" />
+    <section v-else>
         <SelectionBar v-if="selected.size" class="mb-2" :count="selected.size" :busy="action.busy.value" @mark="markSelected" @unselect="sel.clear()">
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/origin')"

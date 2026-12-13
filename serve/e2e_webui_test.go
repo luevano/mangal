@@ -286,6 +286,37 @@ func TestWebUI(t *testing.T) {
 		t.Error("the adopted folder's chapters read, still a Continue button")
 	}
 
+	// covers: an upload is kept, "Use this" makes it cover.jpg through the plan
+	coverFile := filepath.Join(t.TempDir(), "mine.png")
+	var art bytes.Buffer
+	if err := png.Encode(&art, image.NewGray(image.Rect(0, 0, 50, 70))); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(coverFile, art.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// a folder of its own: the fixture's is missing
+	if err := os.MkdirAll(og.Path(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	page.MustReload()
+	step().MustElement("[data-test=tab-covers]").MustClick()
+	step().MustElementR("[data-test=covers]", "No covers kept yet")
+	step().MustElement("[data-test=upload-cover]").MustSetFiles(coverFile)
+	step().MustElementR(".toast", "Cover uploaded")
+	step().MustElementR("[data-test=cover]", "Uploaded")
+	step().MustElement("[data-test=use-cover]").MustClick()
+	step().MustElementR("[data-test=plan-lines]", "becomes its cover.jpg")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustElement("[data-test=active-cover]")
+	if got, err := os.ReadFile(filepath.Join(og.Path(), metadata.FilenameCoverJPG)); err != nil || !bytes.Equal(got, art.Bytes()) {
+		t.Errorf("cover.jpg isn't the upload: %v", err)
+	}
+	step().MustElement("[data-test=tab-chapters]").MustClick()
+	step().MustElement("[data-test=chapters-table]")
+
 	// folder names: a template's preview, nothing saved on Cancel
 	step().MustNavigate(s.URL + "/#/library")
 	barItem("folder-names-open")
