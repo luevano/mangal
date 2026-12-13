@@ -818,6 +818,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The versions of a library manga's chapters (the active one at the chapter's path, the others in its folder's .versions/) and its "keep the unprocessed original" */
+        get: operations["listChapterVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/versions/keep-original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set whether a repack made active keeps the version it replaces in .versions/ for this manga (its own download.keep_original) */
+        put: operations["setKeepOriginal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/versions/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make one of a chapter's versions the active one
+         * @description It takes the chapter's place (its path, with its format's extension), the active one goes to .versions/. Nothing is replaced or deleted. Undoable.
+         */
+        post: operations["useChapterVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/pages": {
         parameters: {
             query?: never;
@@ -3617,6 +3671,45 @@ export interface components {
             /** Format: int64 */
             cover: number;
         };
+        ChapterVersion: {
+            /** Format: int64 */
+            id: number;
+            /** @description the chapter's path (where the active version is) */
+            download: string;
+            /** @description its name in the manga's .versions/, absent for the active one */
+            file?: string;
+            /** @description original, repack or provider (another provider's copy) */
+            kind: string;
+            /** @description what a repack did, in order */
+            steps?: string[];
+            provider?: string;
+            chapter_url?: string;
+            format: string;
+            /** Format: int64 */
+            size: number;
+            pages?: number;
+            /** Format: date-time */
+            created: string;
+            active?: boolean;
+        };
+        VersionList: {
+            /** Format: int64 */
+            manga: number;
+            /** @description by chapter (download), the active one first; a chapter without versions recorded has none */
+            versions: components["schemas"]["ChapterVersion"][];
+            /** @description the manga's own (on or off), absent when it follows the default */
+            keep_original?: string;
+            /** @description download.keep_original */
+            keep_original_default: boolean;
+        };
+        KeepOriginalRequest: {
+            /** @description on, off, or empty for the default */
+            keep: string;
+        };
+        UseVersionRequest: components["schemas"]["ApplyFields"] & {
+            /** Format: int64 */
+            version: number;
+        };
         RetitleRequest: components["schemas"]["ApplyFields"] & {
             /** @description the provider to take the titles from, the library manga's current source's when empty */
             provider?: string;
@@ -6024,6 +6117,78 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UseCoverRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listChapterVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setKeepOriginal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeepOriginalRequest"];
+            };
+        };
+        responses: {
+            /** @description the versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    useChapterVersion: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseVersionRequest"];
             };
         };
         responses: {

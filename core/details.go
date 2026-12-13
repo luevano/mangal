@@ -39,6 +39,7 @@ var detailTypes = map[Kind][2]reflect.Type{
 	KindOrigin:          {reflect.TypeFor[OriginDetail](), reflect.TypeFor[int]()},
 	KindRewriteMetadata: {reflect.TypeFor[RewriteMetadataDetail](), reflect.TypeFor[int]()},
 	KindCover:           {},
+	KindVersion:         {},
 	KindAdd:             {reflect.TypeFor[AddDetail](), reflect.TypeFor[AddResult]()},
 }
 

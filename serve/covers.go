@@ -99,3 +99,39 @@ func (a *API) UseLibraryCover(ctx context.Context, request apiv1.UseLibraryCover
 	}
 	return apiv1.UseLibraryCover200JSONResponse{ChangeJSONResponse: resp}, nil
 }
+
+// ListChapterVersions implements apiv1.StrictServerInterface.
+func (a *API) ListChapterVersions(ctx context.Context, request apiv1.ListChapterVersionsRequestObject) (apiv1.ListChapterVersionsResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := c.Versions.List(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.ListChapterVersions200JSONResponse(apiconv.VersionList(list)), nil
+}
+
+// SetKeepOriginal implements apiv1.StrictServerInterface.
+func (a *API) SetKeepOriginal(ctx context.Context, request apiv1.SetKeepOriginalRequestObject) (apiv1.SetKeepOriginalResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := c.Versions.SetKeepOriginal(ctx, request.Id, deref(request.Body).Keep)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SetKeepOriginal200JSONResponse(apiconv.VersionList(list)), nil
+}
+
+// UseChapterVersion implements apiv1.StrictServerInterface.
+func (a *API) UseChapterVersion(ctx context.Context, request apiv1.UseChapterVersionRequestObject) (apiv1.UseChapterVersionResponseObject, error) {
+	b := deref(request.Body)
+	resp, err := changeResponse(a.change(ctx, core.UseVersionReq{Manga: request.Id, Version: b.Version}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.UseChapterVersion200JSONResponse{ChangeJSONResponse: resp}, nil
+}

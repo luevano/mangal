@@ -55,6 +55,7 @@ type configDownload struct {
 	SkipIfExists *entry[bool, bool]
 	ImageFormat  *entry[string, libmangal.ImageFormat]
 	ImageQuality *entry[int64, int]
+	KeepOriginal *entry[bool, bool]
 	Provider     configDownloadProvider
 	Manga        configDownloadManga
 	Volume       configDownloadVolume

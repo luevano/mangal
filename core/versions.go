@@ -1,0 +1,216 @@
+package core
+
+import (
+	"context"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/storage"
+	stringutil "github.com/luevano/mangal/v5/util/string"
+	"github.com/spf13/afero"
+)
+
+// KindVersion is making one of a chapter's versions the active one.
+const KindVersion Kind = "version"
+
+// Versions are the versions of the library mangas' chapters: the active one is the
+// chapter at its path, the others are kept in the manga folder's .versions/
+// (library.VersionsDir, MANGA-102).
+type Versions interface {
+	// List is the versions of the manga's chapters and its "keep the unprocessed original".
+	List(ctx context.Context, manga int64) (VersionList, error)
+	// SetKeepOriginal sets the manga's own "keep the unprocessed original": "" for
+	// download.keep_original, storage.KeepOriginalOn or storage.KeepOriginalOff.
+	SetKeepOriginal(ctx context.Context, manga int64, keep string) (VersionList, error)
+}
+
+// VersionList is the versions of a library manga's chapters.
+type VersionList struct {
+	Manga int64 `json:"manga"`
+	// Versions are by chapter (Download), the active one first. A chapter without a
+	// version recorded has none.
+	Versions []storage.Version `json:"versions"`
+	// KeepOriginal is the manga's own, "" when it follows KeepOriginalDefault (the setting).
+	KeepOriginal        string `json:"keep_original,omitempty"`
+	KeepOriginalDefault bool   `json:"keep_original_default"`
+}
+
+type localVersions struct{ core *Core }
+
+func (l localVersions) List(_ context.Context, manga int64) (VersionList, error) {
+	if _, err := l.core.manga(manga); err != nil {
+		return VersionList{}, err
+	}
+	lib := l.core.env.Storage.Library()
+	list, err := lib.Versions(manga)
+	if err != nil {
+		return VersionList{}, err
+	}
+	keep, err := lib.KeepOriginal(manga)
+	if err != nil {
+		return VersionList{}, err
+	}
+	return VersionList{Manga: manga, Versions: list, KeepOriginal: keep, KeepOriginalDefault: config.Download.KeepOriginal.Get()}, nil
+}
+
+func (l localVersions) SetKeepOriginal(ctx context.Context, manga int64, keep string) (VersionList, error) {
+	if keep != "" && keep != storage.KeepOriginalOn && keep != storage.KeepOriginalOff {
+		return VersionList{}, invalid("keep original %q: on, off, or empty for the default", keep)
+	}
+	if _, err := l.core.manga(manga); err != nil {
+		return VersionList{}, err
+	}
+	if err := l.core.env.Storage.Library().SetKeepOriginal(manga, keep); err != nil {
+		return VersionList{}, err
+	}
+	return l.List(ctx, manga)
+}
+
+// keepOriginal is whether a repack made active keeps the version it replaces: the
+// manga's own setting, else download.keep_original.
+func (c *Core) keepOriginal(manga int64) (bool, error) {
+	own, err := c.env.Storage.Library().KeepOriginal(manga)
+	if err != nil {
+		return false, err
+	}
+	if own == "" {
+		return config.Download.KeepOriginal.Get(), nil
+	}
+	return own == storage.KeepOriginalOn, nil
+}
+
+// mangaDownload is the library manga's download at path.
+func (c *Core) mangaDownload(m storage.Manga, path string) (storage.Download, error) {
+	downloads, err := c.env.Storage.Library().Downloads(m.ID)
+	if err != nil {
+		return storage.Download{}, err
+	}
+	i := slices.IndexFunc(downloads, func(d storage.Download) bool { return d.Path == path })
+	if i < 0 {
+		return storage.Download{}, &NotFoundError{What: fmt.Sprintf("%q has no chapter %s", m.Title, path)}
+	}
+	return downloads[i], nil
+}
+
+// activeVersion is the download's active version: its row, else the download as its
+// original (ID 0: not recorded yet).
+func activeVersion(dl storage.Download, list []storage.Version) storage.Version {
+	if i := slices.IndexFunc(list, func(v storage.Version) bool { return v.Active }); i >= 0 {
+		return list[i]
+	}
+	return storage.Version{Download: dl.Path, Kind: storage.VersionOriginal, Provider: dl.Provider, ChapterURL: dl.ChapterURL,
+		Format: dl.Format, Size: dl.Size, Pages: dl.Pages, Created: dl.Downloaded, Active: true}
+}
+
+// VersionLabel says what a version is in a few words: "original from mango-mangadex",
+// "repack (split spreads, webp 80)", "from mango-mangapill".
+func VersionLabel(v storage.Version) string {
+	var s string
+	switch v.Kind {
+	case storage.VersionRepack:
+		s = "repack"
+		if len(v.Steps) != 0 {
+			s += " (" + strings.Join(v.Steps, ", ") + ")"
+		}
+	case storage.VersionProvider:
+		s = "from " + v.Provider
+	default:
+		s = "original"
+		if v.Provider != "" {
+			s += " from " + v.Provider
+		}
+	}
+	if v.Pages != 0 {
+		s += fmt.Sprintf(", %d pages", v.Pages)
+	}
+	return s
+}
+
+// UseVersionReq makes one of a chapter's versions the active one: it takes the chapter's
+// place (its path, with its format's extension), the active one goes to .versions/.
+// Nothing is replaced or deleted.
+type UseVersionReq struct {
+	Manga   int64 `json:"manga"`
+	Version int64 `json:"version"`
+}
+
+func (UseVersionReq) Kind() Kind { return KindVersion }
+
+func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
+	m, err := c.manga(r.Manga)
+	if err != nil {
+		return nil, err
+	}
+	lib := c.env.Storage.Library()
+	v, ok, err := lib.Version(r.Version)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, &NotFoundError{What: fmt.Sprintf("no chapter version %d", r.Version)}
+	}
+	dl, err := c.mangaDownload(m, v.Download)
+	if err != nil {
+		return nil, &NotFoundError{What: fmt.Sprintf("version %d isn't of a chapter of %q", r.Version, m.Title)}
+	}
+	number := stringutil.FormatFloat32(dl.Chapter)
+	summary := fmt.Sprintf("use version %d of chapter %s of %d %q", v.ID, number, m.ID, m.Title)
+	if v.Active {
+		return &prepared{plan: Plan{Summary: summary, Lines: []string{fmt.Sprintf("chapter %s: that version is the active one already", number)}, Nothing: true}, tables: libraryTables}, nil
+	}
+	list, err := lib.DownloadVersions(dl.Path)
+	if err != nil {
+		return nil, err
+	}
+	active := activeVersion(dl, list)
+	from := library.VersionPath(m.Path(), v)
+	target := library.VersionTarget(dl.Path, v.File)
+	var blocked []string
+	if exists, err := afero.Exists(c.env.FS, from); err != nil {
+		return nil, err
+	} else if !exists {
+		blocked = append(blocked, fmt.Sprintf("%s/%s isn't there any more", library.VersionsDir, v.File))
+	}
+	if target != dl.Path {
+		if exists, err := afero.Exists(c.env.FS, target); err != nil {
+			return nil, err
+		} else if exists {
+			blocked = append(blocked, fmt.Sprintf("%s is there already", c.rel(target)))
+		}
+	}
+	lines := []string{
+		fmt.Sprintf("chapter %s: %s/%s (%s) becomes %s", number, library.VersionsDir, v.File, VersionLabel(v), c.rel(target)),
+		fmt.Sprintf("  the one it has (%s) goes to %s/", VersionLabel(active), library.VersionsDir),
+	}
+	return &prepared{
+		plan:   Plan{Summary: summary, Lines: lines, Blocked: blocked},
+		tables: libraryTables,
+		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
+			return c.journaled(ctx, string(KindVersion), summary, res, func(j library.Journal) error {
+				files := c.files()
+				files.Journal = j
+				if err := c.switchVersion(ctx, files, m, dl, active, v); err != nil {
+					return err
+				}
+				opts.line(res, fmt.Sprintf("chapter %s is its %s now", number, VersionLabel(v)), false)
+				return nil
+			})
+		},
+	}, nil
+}
+
+// switchVersion makes v (kept in .versions/) the download's active version, active going
+// to .versions/ under a new name; the moves through files (its journal).
+func (c *Core) switchVersion(ctx context.Context, files library.Files, m storage.Manga, dl storage.Download, active, v storage.Version) error {
+	parked := library.VersionName(dl.Chapter, dl.Path)
+	target := library.VersionTarget(dl.Path, v.File)
+	if err := files.SwitchVersion(ctx, dl.Path, filepath.Join(m.Path(), library.VersionsDir, parked), library.VersionPath(m.Path(), v), target); err != nil {
+		return err
+	}
+	sw := library.VersionSwitchOf(c.env.FS, active, v, parked, target)
+	return c.env.Storage.Library().SwitchVersion(sw)
+}

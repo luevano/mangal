@@ -1088,6 +1088,68 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/versions:
+    get:
+      summary: The versions of a library manga's chapters (the active one at the chapter's path, the others in its folder's .versions/) and its "keep the unprocessed original"
+      operationId: listChapterVersions
+      tags: [v1, library]
+      x-mangal-scope: read
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      responses:
+        '200':
+          description: the versions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionList'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/versions/keep-original:
+    put:
+      summary: Set whether a repack made active keeps the version it replaces in .versions/ for this manga (its own download.keep_original)
+      operationId: setKeepOriginal
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeepOriginalRequest'
+      responses:
+        '200':
+          description: the versions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionList'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/versions/use:
+    post:
+      summary: Make one of a chapter's versions the active one
+      description: It takes the chapter's place (its path, with its format's extension), the active one goes to .versions/. Nothing is replaced or deleted. Undoable.
+      operationId: useChapterVersion
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UseVersionRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/pages:
     get:
       summary: The pages of a downloaded chapter, read from its file (no extraction)
@@ -5320,6 +5382,77 @@ components:
           required: [cover]
           properties:
             cover:
+              type: integer
+              format: int64
+    ChapterVersion:
+      type: object
+      required: [id, download, kind, format, size, created]
+      properties:
+        id:
+          type: integer
+          format: int64
+        download:
+          type: string
+          description: the chapter's path (where the active version is)
+        file:
+          type: string
+          description: its name in the manga's .versions/, absent for the active one
+        kind:
+          type: string
+          description: original, repack or provider (another provider's copy)
+        steps:
+          type: array
+          description: what a repack did, in order
+          items:
+            type: string
+        provider:
+          type: string
+        chapter_url:
+          type: string
+        format:
+          type: string
+        size:
+          type: integer
+          format: int64
+        pages:
+          type: integer
+        created:
+          type: string
+          format: date-time
+        active:
+          type: boolean
+    VersionList:
+      type: object
+      required: [manga, versions, keep_original_default]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        versions:
+          type: array
+          description: by chapter (download), the active one first; a chapter without versions recorded has none
+          items:
+            $ref: '#/components/schemas/ChapterVersion'
+        keep_original:
+          type: string
+          description: the manga's own (on or off), absent when it follows the default
+        keep_original_default:
+          type: boolean
+          description: download.keep_original
+    KeepOriginalRequest:
+      type: object
+      required: [keep]
+      properties:
+        keep:
+          type: string
+          description: on, off, or empty for the default
+    UseVersionRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          required: [version]
+          properties:
+            version:
               type: integer
               format: int64
     RetitleRequest:

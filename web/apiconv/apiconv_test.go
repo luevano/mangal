@@ -120,6 +120,7 @@ func TestRoundTrip(t *testing.T) {
 		func(s *health.Status) { s.Databases[0].Name = "data" })
 	roundTrip(t, "CoverList", func(l core.CoverList) core.CoverList { return CoverListOf(CoverList(l)) }, nil)
 	roundTrip(t, "CoverFetch", func(f core.CoverFetch) core.CoverFetch { return CoverFetchOf(3, CoverFetch(f)) }, nil)
+	roundTrip(t, "VersionList", func(l core.VersionList) core.VersionList { return VersionListOf(VersionList(l)) }, nil)
 	// a request's bindings are only what's chosen
 	roundTrip(t, "Add", func(r core.AddReq) core.AddReq { return AddRequestOf(AddRequest(r, apiv1.ApplyFields{})) }, func(r *core.AddReq) {
 		for i := range r.Bindings {

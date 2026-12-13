@@ -411,6 +411,8 @@ var Download = configDownload{
 		libmangal.ImageFormatString, libmangal.ImageFormatStrings()),
 	ImageQuality: intEntry("download.image_quality", libmangal.DefaultImageQuality, 1, 100,
 		"Quality of the converted pages (download.image_format), 1 to 100."),
+	KeepOriginal: boolEntry("download.keep_original", false,
+		"Keep the unprocessed original of a chapter in its manga's .versions/ folder when a repack becomes the active version (else it goes to the trash). Uses extra disk space: about the chapter's size again for each one. Each manga can have its own."),
 	Provider: configDownloadProvider{
 		CreateDir: boolEntry("download.provider.create_dir", false, "Create provider directory."),
 		NameTemplate: templateEntry("download.provider.name_template", "{{ .Name | sanitize }}",

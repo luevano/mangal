@@ -1,0 +1,33 @@
+package remote
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/web/apiconv"
+	"github.com/luevano/mangal/v5/web/apiv1"
+)
+
+// remoteVersions are the server's chapter versions (core.Versions).
+type remoteVersions struct{ c *Client }
+
+var _ core.Versions = remoteVersions{}
+
+func (r remoteVersions) List(ctx context.Context, manga int64) (core.VersionList, error) {
+	resp, err := r.c.API.ListChapterVersionsWithResponse(ctx, manga)
+	if err != nil {
+		return core.VersionList{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	list, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+	return apiconv.VersionListOf(list), err
+}
+
+func (r remoteVersions) SetKeepOriginal(ctx context.Context, manga int64, keep string) (core.VersionList, error) {
+	resp, err := r.c.API.SetKeepOriginalWithResponse(ctx, manga, apiv1.KeepOriginalRequest{Keep: keep})
+	if err != nil {
+		return core.VersionList{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	list, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+	return apiconv.VersionListOf(list), err
+}
