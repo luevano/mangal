@@ -16,6 +16,8 @@ import { num, size } from '@/composables/format'
 import JobProgress from '@/components/JobProgress.vue'
 import JobStatusBadge from '@/components/JobStatusBadge.vue'
 import TimeText from '@/components/TimeText.vue'
+import PlanRow from '@/components/plan/PlanRow.vue'
+import PlanRows from '@/components/plan/PlanRows.vue'
 import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useJobs, activeStatuses, finishedStatuses } from '@/stores/jobs'
@@ -81,14 +83,19 @@ async function clearQueue() {
         <span v-if="j.error" class="text-danger"> · {{ j.error }}</span>
         <span> · added <TimeText :at="j.added" /></span>
       </div>
-      <ul v-if="j.results?.length" class="small mb-0 mt-1">
-        <li v-for="r in j.results" :key="r.chapter + r.title" :class="{ 'text-danger': r.error }">
-          {{ num(r.chapter) }} {{ r.title }}
-          <span v-if="r.skipped" class="text-secondary"> skipped: {{ r.skipped }}</span>
-          <span v-if="r.unavailable" class="text-warning"> unavailable: {{ r.unavailable }}</span>
-          <span v-if="r.error"> {{ r.error }}</span>
-        </li>
-      </ul>
+      <PlanRows v-if="j.results?.length" class="mt-1 mb-0" data-test="job-results">
+        <PlanRow v-for="r in j.results" :key="r.chapter + r.title" :title="`Chapter ${num(r.chapter)}${r.title ? ` “${r.title}”` : ''}`">
+          <template #badges>
+            <span v-if="r.error" class="badge text-bg-danger">failed</span>
+            <span v-else-if="r.skipped" class="badge text-bg-light border">skipped</span>
+            <span v-else-if="r.unavailable" class="badge text-bg-warning">unavailable</span>
+            <span v-else class="badge text-bg-success">downloaded</span>
+          </template>
+          <div v-if="r.error" class="text-danger">{{ r.error }}</div>
+          <div v-else-if="r.skipped" class="text-secondary">{{ r.skipped }}</div>
+          <div v-else-if="r.unavailable" class="text-warning">{{ r.unavailable }}</div>
+        </PlanRow>
+      </PlanRows>
     </div>
   </div>
   <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />

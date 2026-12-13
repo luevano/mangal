@@ -5,6 +5,8 @@ import client, { ok } from '@/api/client'
 import LoadState from '@/components/LoadState.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import ProviderName from '@/components/ProviderName.vue'
+import PlanRow from '@/components/plan/PlanRow.vue'
+import PlanRows from '@/components/plan/PlanRows.vue'
 import TimeText from '@/components/TimeText.vue'
 import { useLoad } from '@/composables/useLoad'
 import { num, size } from '@/composables/format'
@@ -63,12 +65,16 @@ const others = computed(() => details.data.value?.versions?.filter((v) => !v.act
       </dl>
       <template v-if="others.length">
         <h6 class="mt-3">Other versions</h6>
-        <ul class="small mb-0">
-          <li v-for="v in others" :key="v.id">
-            {{ versionLabel(v, providerName) }}, {{ v.format }} {{ size(v.size) }}<span v-if="v.pages">, {{ num(v.pages) }} pages</span>
-            <span class="text-secondary">· {{ versionDiff(v, active).join(' · ') }}</span>
-          </li>
-        </ul>
+        <PlanRows class="mb-0" data-test="info-others">
+          <PlanRow v-for="v in others" :key="v.id" :title="versionLabel(v, providerName)">
+            <template #badges>
+              <span class="badge text-bg-light border">{{ v.format }}</span>
+              <span class="badge text-bg-light border">{{ size(v.size) }}</span>
+              <span v-if="v.pages" class="badge text-bg-light border">{{ num(v.pages) }} pages</span>
+            </template>
+            <div v-if="versionDiff(v, active).length" class="text-secondary">{{ versionDiff(v, active).join(' · ') }}</div>
+          </PlanRow>
+        </PlanRows>
       </template>
     </template>
   </ModalShell>

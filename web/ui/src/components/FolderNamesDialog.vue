@@ -1,26 +1,11 @@
 <script setup lang="ts">
-import FileChip from '@/components/FileChip.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { components } from '@/api/mangal'
 import ModalShell from '@/components/ModalShell.vue'
-import MarkedChange from '@/components/MarkedChange.vue'
-import MetaIDBadge from '@/components/MetaIDBadge.vue'
+import RenameFolders from '@/components/RenameFolders.vue'
 import { useAction } from '@/composables/useAction'
-import {
-  changes,
-  filterFolders,
-  folderSummary,
-  hasGaps,
-  insertAt,
-  problemText,
-  renameAll,
-  splitPath,
-  type FolderFilter,
-  type RenameFolder,
-  type TemplateProblem
-} from '@/composables/renames'
+import { insertAt, problemText, renameAll, type RenameFolder, type TemplateProblem } from '@/composables/renames'
 
 // the manga folders' name templates (with metadata, and the fallback one without): edit
 // them with the reference of what they can use, checked on the server as they're typed;
@@ -59,17 +44,11 @@ const showRef = ref(false)
 const inputs: Record<Which, HTMLInputElement | null> = { manga: null, fallback: null }
 const last = ref<Which>('manga')
 
-const filter = ref<FolderFilter>('changes')
-const shown = computed(() => filterFolders(folders.value, filter.value))
-const summary = computed(() => folderSummary(folders.value))
-const expanded = reactive(new Set<string>())
 
 watch(
   () => props.open,
   async (open) => {
     if (!open) return
-    expanded.clear()
-    filter.value = 'changes'
     error.value = ''
     try {
       const [entries, refs] = await Promise.all([ok(client.GET('/v1/config')), reference.value.length ? reference.value : ok(client.GET('/v1/library/rename/reference'))])
@@ -126,11 +105,6 @@ async function insert(r: Ref) {
   await nextTick()
   el?.focus()
   el?.setSelectionRange(caret, caret)
-}
-
-function toggle(f: RenameFolder) {
-  if (expanded.has(f.from)) expanded.delete(f.from)
-  else expanded.add(f.from)
 }
 
 async function apply() {
@@ -191,81 +165,7 @@ async function apply() {
     <div v-if="error" class="alert alert-danger small mt-2 mb-0">{{ error }}</div>
     <div v-else-if="invalid" class="small text-danger mt-2">Fix the template to see the folders.</div>
     <div v-else class="mt-2">
-      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-        <span class="small text-secondary me-auto" data-test="folder-summary">
-          <template v-if="loading">Working out the names…</template>
-          <template v-else>
-            {{ summary.renamed }} renamed · {{ summary.moved }} moved to another provider folder · {{ summary.chapters }} only chapter files ·
-            {{ summary.gaps }} with gaps · {{ summary.unchanged }} unchanged
-          </template>
-        </span>
-        <div class="btn-group btn-group-sm" role="group" aria-label="Show">
-          <button
-            v-for="f in ['changes', 'gaps', 'all'] as const"
-            :key="f"
-            type="button"
-            class="btn btn-outline-secondary"
-            :class="{ active: filter === f }"
-            :aria-pressed="filter === f"
-            :data-test="`folder-filter-${f}`"
-            @click="filter = f"
-          >
-            {{ f === 'changes' ? 'Changes' : f === 'gaps' ? 'Gaps' : 'All' }}
-          </button>
-        </div>
-      </div>
-      <div v-if="!loading && !shown.length" class="small text-secondary">
-        {{ filter === 'changes' ? 'Every folder has its name already.' : filter === 'gaps' ? 'No folder lacks anything.' : 'No manga folders.' }}
-      </div>
-      <ul v-else class="list-group small" data-test="folder-renames">
-        <li v-for="f in shown" :key="f.from" class="list-group-item px-2 py-1" data-test="folder-row">
-          <button type="button" class="btn btn-link btn-sm text-reset text-decoration-none text-start w-100 p-0 d-flex gap-2 align-items-baseline" :aria-expanded="expanded.has(f.from)" @click="toggle(f)">
-            <i class="bi small" :class="expanded.has(f.from) ? 'bi-chevron-down' : 'bi-chevron-right'" />
-            <span class="text-break">
-              <template v-if="f.renamed">
-                <span class="text-secondary">{{ splitPath(f.from)[1] }}</span> → <MarkedChange :from="splitPath(f.from)[1]" :to="splitPath(f.to)[1]" />
-              </template>
-              <template v-else>{{ splitPath(f.from)[1] }}</template>
-            </span>
-            <span class="ms-auto d-flex flex-wrap gap-1 justify-content-end">
-              <span v-if="f.moved" class="badge text-bg-info" title="Moves to another provider folder"><i class="bi bi-folder-symlink me-1" />{{ splitPath(f.from)[0] || '(top)' }} → {{ splitPath(f.to)[0] || '(top)' }}</span>
-              <span v-if="f.chapters?.length" class="badge text-bg-secondary">{{ f.chapters.length }} chapter files</span>
-              <span v-if="f.skip" class="badge text-bg-danger">not renamed</span>
-              <span v-if="f.gaps?.length" class="badge text-bg-warning">{{ f.gaps.length }} {{ f.gaps.length === 1 ? 'gap' : 'gaps' }}</span>
-              <span v-if="!changes(f) && !hasGaps(f)" class="badge text-bg-light">unchanged</span>
-            </span>
-          </button>
-          <div v-if="expanded.has(f.from)" class="folder-detail ms-4 my-1" data-test="folder-detail">
-            <div><span class="text-secondary">From</span> <FileChip :path="f.from" /></div>
-            <div v-if="f.to !== f.from">
-              <span class="text-secondary">To</span>
-              <FileChip :path="f.to"
-                ><template v-if="splitPath(f.to)[0]"><MarkedChange :from="splitPath(f.from)[0]" :to="splitPath(f.to)[0]" />/</template><MarkedChange :from="splitPath(f.from)[1]" :to="splitPath(f.to)[1]"
-              /></FileChip>
-            </div>
-            <div v-if="f.skip" class="text-danger">Not renamed: {{ f.skip }}</div>
-            <div class="d-flex flex-wrap gap-2 align-items-center">
-              <span class="text-secondary">Named from</span>
-              <MetaIDBadge v-if="f.metadata_code && f.metadata_id" :source="f.metadata_code" :id="f.metadata_id" />
-              <span v-else>the fallback template: no metadata</span>
-              <RouterLink v-if="f.manga" :to="{ name: 'library-manga', params: { id: f.manga } }" @click="emit('close')">library manga {{ f.manga }}</RouterLink>
-            </div>
-            <ul v-if="f.gaps?.length" class="list-unstyled mb-0" data-test="folder-gaps">
-              <li v-for="g in f.gaps" :key="g.kind + g.message"><i class="bi bi-exclamation-triangle text-warning me-1" />{{ g.message }}</li>
-            </ul>
-            <template v-if="f.chapters?.length">
-              <div class="text-secondary">Chapter files</div>
-              <ul class="list-unstyled mb-0 ms-2">
-                <li v-for="c in f.chapters" :key="c.from" class="text-break">
-                  <span class="text-secondary">{{ c.from }}</span> →
-                  <template v-if="c.skip"><span class="text-danger">kept: {{ c.skip }}</span></template>
-                  <MarkedChange v-else :from="c.from" :to="c.to" />
-                </li>
-              </ul>
-            </template>
-          </div>
-        </li>
-      </ul>
+      <RenameFolders :folders="folders" :loading="loading" @navigate="emit('close')" />
     </div>
     <template #footer>
       <button type="button" class="btn btn-secondary" @click="emit('close')">Cancel</button>

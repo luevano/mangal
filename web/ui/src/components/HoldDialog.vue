@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpText from '@/components/HelpText.vue'
 import { computed, reactive, watch as whenChanged } from 'vue'
 import client, { ok } from '@/api/client'
 import type { HoldRequest, HoldResult } from '@/api/schemas'
@@ -72,8 +73,9 @@ function submit() {
     <input v-if="form.mark === 'provider'" v-model.trim="form.reason" class="form-control form-control-sm mt-2" placeholder="why (e.g. only has 60-63)" />
     <div v-if="form.mark === 'hiatus' || form.mark === 'ended'" class="form-check mt-2">
       <input id="hold-nocheck" v-model="form.noCheck" class="form-check-input" type="checkbox" />
-      <label class="form-check-label" for="hold-nocheck">pause without checking for the last chapters first</label>
+      <label class="form-check-label" for="hold-nocheck">Skip the last check</label>
+      <HelpText>Pause without checking for the last chapters first.</HelpText>
     </div>
-    <p class="small text-secondary mt-2 mb-0">A hold checks the watches once more for the last chapters, then pauses them; "Check now" (with gaps) still gets what's missing anytime. A new provider skips the watch until it's re-linked.</p>
+    <HelpText>A hold checks the watches once more for the last chapters, then pauses them; "Check now" (with gaps) still gets what's missing anytime. A new provider skips the watch until it's re-linked.</HelpText>
   </FormModal>
 </template>

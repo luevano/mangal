@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HelpText from '@/components/HelpText.vue'
 import FileChip from '@/components/FileChip.vue'
 import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import ReadMark from '@/components/ReadMark.vue'
@@ -517,12 +518,12 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
 
   <FormModal title="Move to another provider" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
     <ProviderMangaField v-model="move" :query-placeholder="manga?.title" />
-    <div class="form-check"><input id="mf" v-model="move.full" class="form-check-input" type="checkbox" /><label class="form-check-label" for="mf">adopt the new provider's title and folder name</label></div>
+    <div class="form-check"><input id="mf" v-model="move.full" class="form-check-input" type="checkbox" /><label class="form-check-label" for="mf">Full move</label><HelpText>Adopt the new provider's title and folder name.</HelpText></div>
   </FormModal>
 
   <FormModal title="Retitle the chapters" :open="retitleOpen" submit-text="Plan" @close="retitleOpen = false" @submit="planRetitle">
-    <p class="small text-secondary">The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.</p>
     <ProviderMangaField v-model="retitle" current="the current source" :query-placeholder="manga?.title" />
+    <HelpText>The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.</HelpText>
   </FormModal>
 
   <RepackDialog

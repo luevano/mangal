@@ -88,4 +88,58 @@ describe('plan views', () => {
     expect(w.find('[data-test=fetch-row]').text()).toContain('as a version')
     expect(w.find('[data-test=plan-counts]').text()).toBe('1 to get · 1 not there')
   })
+
+  it('rename: the Rename dialog\'s folder rows, kept and removed', async () => {
+    const folder = { from: 'p/Berserk', to: 'p/Berserk (1989)', renamed: true, metadata_code: 'al', metadata_id: '30002', chapters: [{ from: 'Chapter 1.cbz', to: 'Ch. 1.cbz' }] }
+    const w = await show('rename', { root: '/lib', renames: [], folders: [folder], untitled: 2, gone: ['old-p'] })
+    expect(w.find('[data-test=folder-summary]').text()).toContain('1 renamed')
+    expect(w.find('[data-test=folder-row]').text()).toContain('Berserk → Berserk (1989)')
+    await w.find('[data-test=folder-row] button').trigger('click')
+    expect(w.find('[data-test=folder-detail]').text()).toContain('Ch. 1.cbz')
+    expect(w.text()).toContain('2 chapter files kept')
+    expect(w.findAll('[data-test=file-chip]').some((c) => c.text() === 'old-p')).toBe(true)
+  })
+
+  it('retitle: title and file before → after, skipped, unmatched', async () => {
+    const dl = (n: number, t: string) => ({ Path: `/lib/p/B/${n}.cbz`, Chapter: n, ChapterTitle: t })
+    const w = await show('retitle', { provider: { id: 'p', name: 'P' }, from: { title: 'Berserk', id: 'b' }, plan: { Manga: { ID: 1, Title: 'Berserk' },
+      Retitles: [{ Download: dl(1, ''), Title: 'Black Swordsman', To: '/lib/p/B/1 Black Swordsman.cbz', ComicInfo: true, Skip: '' }, { Download: dl(2, 'x'), Title: 'Brand', To: '/lib/p/B/2.cbz', ComicInfo: false, Skip: 'a file of that name exists' }],
+      Unmatched: [{ Chapter: 3 }] } })
+    expect(w.find('[data-test=plan-counts]').text()).toBe('1 chapter retitled · 1 skipped · 1 without a title there')
+    expect(w.findAll('[data-test=retitle-row]')[0]!.text()).toContain('1 Black Swordsman.cbz')
+    expect(w.findAll('[data-test=retitle-row]')[1]!.text()).toContain('a file of that name exists')
+    expect(w.find('[data-test=retitle-unmatched]').text()).toContain('3')
+  })
+
+  it('origin, id-lookup, upgrade: chapters as ranges, sites, kinds', async () => {
+    let w = await show('origin', { manga: 1, provider: 'p', manga_id: 'x1', title: 'Other', paths: [], ranges: '1-2', already: '3', was: { x0: '2' } })
+    expect(w.find('[data-test=origin-row]').text()).toMatch(/Gets it\s*chapters 1-2/)
+    expect(w.text()).toContain('x0')
+    w = await show('id-lookup', { chapters: 3, providers: [{ provider: 'p', chapters: 3, mangas: 1 }, { provider: 'q', chapters: 2, mangas: 1, cant_look_up: 'not_installed' }] })
+    expect(w.findAll('[data-test=id-lookup-row]')[1]!.text()).toContain('skipped: not installed')
+    w = await show('upgrade', { schema: 3, kinds: [{ kind: 'source', what: 'provider manga', chapters: 4, mangas: 1 }], mangas: [{ id: 1, title: 'Berserk', kinds: [{ kind: 'source', what: 'provider manga', chapters: 4, ranges: '1-4' }] }], up_to_date: 2 })
+    expect(w.find('[data-test=plan-counts]').text()).toBe('1 manga · 2 up to date')
+    expect(w.find('[data-test=upgrade-plan-row]').text()).toContain('source 4')
+  })
+
+  it('backups, migrate, sources, dismiss-pick', async () => {
+    let w = await show('backups', { backups: [{ Manga: { ID: 1, Title: 'Berserk' }, AniList: '30002', Fill: { kt: '8' }, Conflicts: [{ Code: 'mal', Old: ['1'], New: '2' }], NoKitsu: false, NoMAL: false, Disagree: null, Pick: null, Failed: null }], fill: 1, conflicts: 1, to_set: 1 })
+    expect(w.find('[data-test=backups-row]').text()).toContain('1 differ')
+    w = await show('migrate', { old_ids: [{ Old: 'mangadex', New: 'mango-mangadex', Name: 'MangaDex', Sources: 2, Downloads: 5, Reads: 0, Watches: 1, WatchRuns: 0, Bindings: 0, Tracking: 0, Cache: 9 }], markers: [{ Dir: 'p/Berserk', Old: 'mangadex', New: 'mango-mangadex' }], tags: [] })
+    expect(w.find('[data-test=migrate-id]').text()).toContain('2 library mangas')
+    expect(w.find('[data-test=migrate-id]').text()).toContain('9 cache entries')
+    w = await show('sources', { results: [{ manga: 1, title: 'Berserk', anilist: '30002', provider: 'mango-mangadex', to: { title: 'Berserk', id: 'm1' }, folder: 'mango-mangadex/Berserk' }, { manga: 2, title: 'Gantz', anilist: '1', elsewhere: 'q' }], linked: 1, picks: 0, none: 0, failed: 0, elsewhere: 1 })
+    expect(w.find('[data-test=plan-counts]').text()).toBe("1 linked · 1 in another provider's folder")
+    expect(w.findAll('[data-test=sources-row]')[1]!.text()).toContain("another provider's folder")
+    w = await show('dismiss-pick', { manga: 1, source: 'kt', candidates: [{ id: '8', from: 'kitsu' }], found: '2026-12-13T00:00:00Z', title: 'Berserk' })
+    expect(w.text()).toContain('nothing linked')
+  })
+
+  it('health-fix: the inner change\'s view, or the watch', async () => {
+    let w = await show('health-fix', { key: 'M1', kind: 'forget', plan: ['forget 1'], applied: false, change: 'forget', detail: [manga(1, 'Berserk')] })
+    expect(w.findAll('[data-test=plan-row]').length).toBe(1)
+    expect(w.text()).toContain('forgotten')
+    w = await show('health-fix', { key: 'W1', kind: 'hold', plan: ['put on hold'], applied: false, watch: { id: 3, title: 'Berserk', provider: 'p', mark: 'finished' } })
+    expect(w.find('[data-test=health-fix-watch]').text()).toContain('on hold: finished')
+  })
 })

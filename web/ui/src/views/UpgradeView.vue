@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
 import { RouterLink } from 'vue-router'
+import PlanRow from '@/components/plan/PlanRow.vue'
+import PlanRows from '@/components/plan/PlanRows.vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { MangaUpgrade } from '@/api/schemas'
@@ -87,11 +89,17 @@ async function exportJSON() {
   <p class="small text-secondary">What the chapters lack of what mangal records of a chapter now (schema {{ data?.schema }}); only a real gain counts. Export has every chapter and field.</p>
   <LoadState :loading="loading && !data" :error="error" />
   <template v-if="data">
-    <ul class="small" data-test="upgrade-kinds">
-      <li v-for="k in data.kinds" :key="k.kind">{{ k.what }}: {{ k.chapters }} chapters in {{ k.mangas }} mangas</li>
-      <li v-if="data.unfillable" class="text-warning">no provider manga to give (the manga has no source): {{ data.unfillable }} chapters</li>
-      <li>nothing to do: {{ data.up_to_date }} mangas</li>
-    </ul>
+    <PlanRows data-test="upgrade-kinds">
+      <PlanRow v-for="k in data.kinds" :key="k.kind" :title="k.what">
+        <template #badges><span class="badge text-bg-info">{{ k.chapters }} chapters in {{ k.mangas }} mangas</span></template>
+      </PlanRow>
+      <PlanRow v-if="data.unfillable" title="No provider manga to give">
+        <template #badges><span class="badge text-bg-warning">{{ data.unfillable }} chapters, no source</span></template>
+      </PlanRow>
+      <PlanRow title="Nothing to do">
+        <template #badges><span class="badge text-bg-light border">{{ data.up_to_date }} mangas</span></template>
+      </PlanRow>
+    </PlanRows>
     <div v-if="ids?.providers.length" class="mb-3" data-test="ids">
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <span class="small me-auto">No source id: the sites can tell each chapter's manga by its address.</span>

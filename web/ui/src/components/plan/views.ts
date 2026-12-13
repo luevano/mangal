@@ -15,6 +15,16 @@ import MovePlan from './MovePlan.vue'
 import RepackPlan from './RepackPlan.vue'
 import UndoPlan from './UndoPlan.vue'
 import VersionPlan from './VersionPlan.vue'
+import BackupsPlan from './BackupsPlan.vue'
+import DismissPickPlan from './DismissPickPlan.vue'
+import HealthFixPlan from './HealthFixPlan.vue'
+import IDLookupPlan from './IDLookupPlan.vue'
+import MigratePlan from './MigratePlan.vue'
+import OriginPlan from './OriginPlan.vue'
+import RenamePlan from './RenamePlan.vue'
+import RetitlePlan from './RetitlePlan.vue'
+import SourcesPlan from './SourcesPlan.vue'
+import UpgradePlan from './UpgradePlan.vue'
 
 // each plan kind's view in the plan dialog, built from the plan's detail (never its text
 // lines); xl for the list-heavy ones, props passed besides the detail
@@ -42,5 +52,17 @@ export const planViews: Record<string, PlanView> = {
   move: { component: MovePlan, size: 'xl' },
   repack: { component: RepackPlan, size: 'xl' },
   undo: { component: UndoPlan, size: 'xl' },
-  version: { component: VersionPlan }
+  version: { component: VersionPlan },
+  backups: { component: BackupsPlan, size: 'xl' },
+  'dismiss-pick': { component: DismissPickPlan },
+  'id-lookup': { component: IDLookupPlan },
+  migrate: { component: MigratePlan, size: 'xl' },
+  origin: { component: OriginPlan },
+  rename: { component: RenamePlan, size: 'xl' },
+  retitle: { component: RetitlePlan, size: 'xl' },
+  sources: { component: SourcesPlan, size: 'xl' },
+  upgrade: { component: UpgradePlan, size: 'xl' }
 }
+
+// a fix shows its change's view: it gets the registry (no import of it, a cycle)
+planViews['health-fix'] = { component: HealthFixPlan, size: 'xl', props: { views: planViews } }
