@@ -504,6 +504,22 @@ func WriteKeyBy(key string, value any, who string) error {
 	} else if err := writeFile(edited); err != nil {
 		return fmt.Errorf("write config key %q: %w", key, err)
 	}
+	fileChanged(key, raw)
+	return nil
+}
+
+// FileChanged takes the file key's value read again from the file (FileValue) as this
+// run's, as if the file had been loaded with it: what a running serve does with an edit.
+func FileChanged(key string, value any) error {
+	raw, err := Parse(key, value)
+	if err != nil {
+		return err
+	}
+	fileChanged(key, raw)
+	return nil
+}
+
+func fileChanged(key string, raw any) {
 	viperSet(key, raw)
 	// SourceOf says file (or default) from now on
 	lmu.Lock()
@@ -513,7 +529,6 @@ func WriteKeyBy(key string, value any, who string) error {
 		setNested(fileSettings, strings.Split(key, "."), raw)
 	}
 	lmu.Unlock()
-	return nil
 }
 
 // rewriteKey writes the key by re-serialising the whole file.

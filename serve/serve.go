@@ -127,6 +127,12 @@ func Run(ctx context.Context, args Args, out io.Writer) error {
 		ctx:     ctx,
 	}
 	api.watchDB(ctx)
+	rl.toolsChanged = func() {
+		core.CheckUpscalers()
+		if c, err := api.services(ctx); err == nil {
+			c.SyncUpscalerWatches()
+		}
+	}
 	// the services now: the jobs are notified from the first one on
 	if _, err := api.services(ctx); err != nil {
 		log.Warn("%s", err)
@@ -320,16 +326,57 @@ var watchKeys = []string{
 	config.Jobs.Check.Providers.Key,
 }
 
-// reloader re-reads the watch.* keys from the config file at each cycle (edits from the
+// reloader re-reads the watch.* and tools.* keys from the config file at each cycle (edits from the
 // TUI or `config set` apply without a restart; environment variables and flags still win)
 // and swaps the service for one with the new options when they changed.
 type reloader struct {
 	current *atomic.Pointer[watch.Service]
 	// last are the values of the last cycle
 	last map[string]any
+	// toolsChanged is told a tools.* key changed in the file (taken as this run's), may be nil
+	toolsChanged func()
+}
+
+// toolKeys are the tools.* keys re-read from the config file at each cycle: they're set
+// only there (config.MachineOnly).
+var toolKeys = []string{
+	config.Tools.Waifu2x.Path.Key, config.Tools.Waifu2x.Models.Key,
+	config.Tools.RealESRGAN.Path.Key, config.Tools.RealESRGAN.Models.Key, config.Tools.GPU.Key,
+}
+
+// reloadTools takes the file's edits of the tools.* keys (an environment variable or a
+// flag still wins) and tells toolsChanged.
+func (r *reloader) reloadTools() {
+	var changed []string
+	for _, key := range toolKeys {
+		if src := config.SourceOf(key).Kind; src == "env" || src == "flag" || src == "run" {
+			continue
+		}
+		v, err := config.FileValue(key)
+		if err != nil {
+			log.Warn("re-read the config: %s", err)
+			return
+		}
+		if cur, err := config.Get(key); err == nil && fmt.Sprint(cur) == fmt.Sprint(v) {
+			continue
+		}
+		if err := config.FileChanged(key, v); err != nil {
+			log.Warn("re-read the config: %s", err)
+			continue
+		}
+		changed = append(changed, fmt.Sprintf("%s = %v", key, v))
+	}
+	if len(changed) == 0 {
+		return
+	}
+	log.Info("config changed: %s", strings.Join(changed, ", "))
+	if r.toolsChanged != nil {
+		r.toolsChanged()
+	}
 }
 
 func (r *reloader) reload() checker {
+	r.reloadTools()
 	svc := r.current.Load()
 	values := map[string]any{}
 	for _, key := range watchKeys {

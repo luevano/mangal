@@ -111,6 +111,7 @@ func (a *API) ListChapterVersions(ctx context.Context, request apiv1.ListChapter
 	if err != nil {
 		return nil, err
 	}
+	list.Upscalers = upscalersFor(ctx, list.Upscalers)
 	return apiv1.ListChapterVersions200JSONResponse(apiconv.VersionList(list)), nil
 }
 
@@ -124,6 +125,7 @@ func (a *API) SetKeepOriginal(ctx context.Context, request apiv1.SetKeepOriginal
 	if err != nil {
 		return nil, err
 	}
+	list.Upscalers = upscalersFor(ctx, list.Upscalers)
 	return apiv1.SetKeepOriginal200JSONResponse(apiconv.VersionList(list)), nil
 }
 
@@ -137,6 +139,7 @@ func (a *API) SetMangaProcessing(ctx context.Context, request apiv1.SetMangaProc
 	if err != nil {
 		return nil, err
 	}
+	list.Upscalers = upscalersFor(ctx, list.Upscalers)
 	return apiv1.SetMangaProcessing200JSONResponse(apiconv.VersionList(list)), nil
 }
 
@@ -150,6 +153,7 @@ func (a *API) GetProcessingInfo(ctx context.Context, _ apiv1.GetProcessingInfoRe
 	if err != nil {
 		return nil, err
 	}
+	info.Upscalers = upscalersFor(ctx, info.Upscalers)
 	return apiv1.GetProcessingInfo200JSONResponse(apiconv.ProcessingInfo(info)), nil
 }
 
@@ -221,4 +225,17 @@ func (a *API) RepackChapters(ctx context.Context, request apiv1.RepackChaptersRe
 	j := apiconv.Job(core.JobOf(job))
 	return apiv1.RepackChapters200JSONResponse{ChangeJSONResponse: apiv1.ChangeJSONResponse{Applied: true, Job: &j,
 		Result: &core.OpResult{Kind: core.KindRepack, Summary: "queued: " + job.Title}}}, nil
+}
+
+// upscalersFor are the upscalers as the login may see them: their programs' paths only
+// for an admin (the tools.* keys are risky).
+func upscalersFor(ctx context.Context, list []core.UpscalerInfo) []core.UpscalerInfo {
+	if seesRisky(ctx) {
+		return list
+	}
+	out := make([]core.UpscalerInfo, len(list))
+	for i, u := range list {
+		out[i] = u.Public()
+	}
+	return out
 }

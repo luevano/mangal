@@ -39,7 +39,7 @@ func TestRepackUpscale(t *testing.T) {
 		t.Errorf("not set up: %v", err)
 	}
 	setConfig(t, config.Tools.Waifu2x.Path.Key, filepath.Join(t.TempDir(), "nope"))
-	if _, err := c.Changes.Plan(ctx, req); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "tools.waifu2x.path = ") {
+	if _, err := c.Changes.Plan(ctx, req); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "isn't found (tools.waifu2x.path)") {
 		t.Errorf("misconfigured: %v", err)
 	}
 	if u := Upscalers(); u[0].Ready || u[0].Error == "" || u[1].Ready || u[1].Error != "" {
