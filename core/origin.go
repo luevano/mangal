@@ -42,12 +42,18 @@ type OriginReq struct {
 
 func (OriginReq) Kind() Kind { return KindOrigin }
 
-// OriginDetail is an origin's plan: the site manga and the chapter files given it.
+// OriginDetail is an origin's plan: the site manga and the chapter files given it (Ranges
+// their numbers), Already the chapters that have it, Was the chapters' other manga ids
+// before (id: ranges). Manga is the library manga.
 type OriginDetail struct {
-	Provider string   `json:"provider"`
-	MangaID  string   `json:"manga_id"`
-	Title    string   `json:"title,omitempty"`
-	Paths    []string `json:"paths"`
+	Manga    int64             `json:"manga"`
+	Provider string            `json:"provider"`
+	MangaID  string            `json:"manga_id"`
+	Title    string            `json:"title,omitempty"`
+	Paths    []string          `json:"paths"`
+	Ranges   string            `json:"ranges,omitempty"`
+	Already  string            `json:"already,omitempty"`
+	Was      map[string]string `json:"was,omitempty"`
 }
 
 func (r OriginReq) plan(ctx context.Context, c *Core) (*prepared, error) {
@@ -94,22 +100,29 @@ func (r OriginReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			was[d.MangaID] = append(was[d.MangaID], d.Chapter)
 		}
 	}
-	p := Plan{Detail: OriginDetail{Provider: r.Provider, MangaID: id, Title: title, Paths: []string{}}}
+	detail := OriginDetail{Manga: m.ID, Provider: r.Provider, MangaID: id, Title: title, Paths: []string{}}
+	p := Plan{Detail: detail}
 	if note != "" {
 		p.Lines = append(p.Lines, note)
+		p.Warnings = append(p.Warnings, note)
 	}
 	if len(already) != 0 {
-		p.Lines = append(p.Lines, fmt.Sprintf("%s: already %s", library.ChaptersLabel(library.Ranges(already)), site))
+		detail.Already = library.Ranges(already)
+		p.Lines = append(p.Lines, fmt.Sprintf("%s: already %s", library.ChaptersLabel(detail.Already), site))
 	}
 	if len(todo) == 0 {
-		p.Nothing = true
+		p.Nothing, p.Detail = true, detail
 		return &prepared{plan: p, tables: libraryTables}, nil
 	}
-	p.Lines = append(p.Lines, fmt.Sprintf("%s → %s", library.ChaptersLabel(library.Ranges(numbers)), site))
+	detail.Ranges = library.Ranges(numbers)
+	p.Lines = append(p.Lines, fmt.Sprintf("%s → %s", library.ChaptersLabel(detail.Ranges), site))
 	for _, old := range slices.Sorted(maps.Keys(was)) {
-		p.Lines = append(p.Lines, fmt.Sprintf("  %s were %s manga %s", library.ChaptersLabel(library.Ranges(was[old])), r.Provider, old))
+		if detail.Was == nil {
+			detail.Was = map[string]string{}
+		}
+		detail.Was[old] = library.Ranges(was[old])
+		p.Lines = append(p.Lines, fmt.Sprintf("  %s were %s manga %s", library.ChaptersLabel(detail.Was[old]), r.Provider, old))
 	}
-	detail := p.Detail.(OriginDetail)
 	for _, d := range todo {
 		detail.Paths = append(detail.Paths, d.Path)
 	}

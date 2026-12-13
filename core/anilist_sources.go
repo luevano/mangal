@@ -36,14 +36,23 @@ type SourceResult struct {
 	Dismissed  bool                    `json:"dismissed,omitempty"`
 	// Err is why it can't be linked (the search failed, the manga is another's already).
 	Err string `json:"error,omitempty"`
+	// Elsewhere is the provider directory its folder is under when that isn't the found
+	// manga's (not linked). Folder is where a linked one's folder moves (relative to the
+	// download directory), Watch the watch re-linked.
+	Elsewhere string `json:"elsewhere,omitempty"`
+	Folder    string `json:"folder,omitempty"`
+	Watch     int64  `json:"watch,omitempty"`
 }
 
 // SourcesDetail is a SourcesReq's plan: each manga's result and how many of each.
 type SourcesDetail struct {
-	Results                     []SourceResult `json:"results"`
-	Linked, Picks, None, Failed int
+	Results []SourceResult `json:"results"`
+	Linked  int            `json:"linked"`
+	Picks   int            `json:"picks"`
+	None    int            `json:"none"`
+	Failed  int            `json:"failed"`
 	// Elsewhere: found, but the folder is under another provider's directory (not linked)
-	Elsewhere int
+	Elsewhere int `json:"elsewhere"`
 }
 
 // Summary is "2 linked, 1 to pick, 3 not on MangaDex".
@@ -112,6 +121,7 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		case res.Err != "":
 		case f.Elsewhere != "":
 			d.Elsewhere++
+			res.Elsewhere = f.Elsewhere
 			groups[3] = append(groups[3], fmt.Sprintf("%s: its folder is under %s, not MangaDex's: link it there by hand (move it to %s)", head, f.Elsewhere, f.Elsewhere))
 		case to != nil:
 			mp, err := mover.PlanMove(ctx, f.Manga, f.Provider, to, library.MoveOptions{})
@@ -124,9 +134,11 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			d.Linked++
 			groups[0] = append(groups[0], fmt.Sprintf("%s: link MangaDex %q (%s)", head, mp.To.Title, mp.To.ID))
 			if mp.Dir != mp.From {
-				groups[0] = append(groups[0], "  folder to "+c.rel(mp.Dir))
+				res.Folder = c.rel(mp.Dir)
+				groups[0] = append(groups[0], "  folder to "+res.Folder)
 			}
 			if mp.Watch != nil {
+				res.Watch = mp.Watch.ID
 				groups[0] = append(groups[0], fmt.Sprintf("  watch %d re-linked", mp.Watch.ID))
 			}
 		case f.Pick != nil:

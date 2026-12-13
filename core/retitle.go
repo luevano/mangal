@@ -86,9 +86,9 @@ func allChapters(ctx context.Context, provider, id, query, sel string) (libmanga
 
 // RetitleDetail is a retitle's plan.
 type RetitleDetail struct {
-	Provider libmangal.ProviderInfo
-	From     mangadata.MangaInfo
-	Plan     library.RetitlePlan
+	Provider libmangal.ProviderInfo `json:"provider"`
+	From     mangadata.MangaInfo    `json:"from"`
+	Plan     library.RetitlePlan    `json:"plan"`
 }
 
 func (r RetitleReq) plan(ctx context.Context, c *Core) (*prepared, error) {

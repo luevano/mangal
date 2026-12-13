@@ -202,12 +202,15 @@ func (BackupsReq) Kind() Kind { return KindBackups }
 
 // BackupsDetail is what the backups found.
 type BackupsDetail struct {
-	Backups []library.Backup
-	// Summary says what was found (BackupFinder.Summary).
-	Summary string
+	Backups []library.Backup `json:"backups"`
+	// Summary says what was found (BackupFinder.Summary), for the CLI.
+	Summary string `json:"summary,omitempty"`
 	// Fill and Conflicts count the links to fill and those that differ, ToSet the mangas
-	// whose links would be set.
-	Fill, Conflicts, ToSet int
+	// whose links would be set; Replace the mangas whose conflicts are replaced.
+	Fill      int     `json:"fill"`
+	Conflicts int     `json:"conflicts"`
+	ToSet     int     `json:"to_set"`
+	Replace   []int64 `json:"replace,omitempty"`
 }
 
 func (r BackupsReq) replace(id int64) bool {
@@ -261,6 +264,9 @@ func (r BackupsReq) prepare(c *Core, backups []library.Backup, found string, lin
 		if len(b.Links(r.replace(b.Manga.ID))) != 0 {
 			d.ToSet++
 		}
+		if len(b.Conflicts) != 0 && r.replace(b.Manga.ID) {
+			d.Replace = append(d.Replace, b.Manga.ID)
+		}
 	}
 	summary := fmt.Sprintf("backup links of %d mangas", d.ToSet)
 	return &prepared{
@@ -313,6 +319,13 @@ type DismissPickReq struct {
 
 func (DismissPickReq) Kind() Kind { return KindDismissPick }
 
+// DismissPickDetail is a DismissPickReq's plan: the pick dismissed, Title its library
+// manga's.
+type DismissPickDetail struct {
+	LinkPick
+	Title string `json:"title"`
+}
+
 func (r DismissPickReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	m, err := c.manga(r.Manga)
 	if err != nil {
@@ -337,7 +350,7 @@ func (r DismissPickReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	summary := fmt.Sprintf("dismiss the %s pick of %d %q", src.Name, m.ID, m.Title)
 	line := fmt.Sprintf("%s (%s): nothing linked, not asked again until other ids are found", summary, strings.Join(pick.IDs(), " or "))
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: []string{line}, Detail: pick},
+		plan:   Plan{Summary: summary, Lines: []string{line}, Detail: DismissPickDetail{LinkPick: LinkPickOf(pick), Title: m.Title}},
 		tables: libraryTables,
 		apply: func(context.Context, ApplyOpts, *OpResult) error {
 			_, err := lib.DismissLinkPick(m.ID, r.Source)

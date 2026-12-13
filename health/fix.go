@@ -1,6 +1,7 @@
 package health
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -19,6 +20,23 @@ type FixResult struct {
 	// Snapshot is the database snapshot of an applied library change: undoing it reverts
 	// it.
 	Snapshot string `json:"snapshot,omitempty"`
+	// Change is the kind of the library change the fix plans (core.Kind: link, rename,
+	// merge, ...) and Detail its plan's detail (the backups fix: a list of link details),
+	// for a UI to show it as that change's plan; Watch is a watch fix's watch.
+	Change string          `json:"change,omitempty"`
+	Detail json.RawMessage `json:"detail,omitempty"`
+	Watch  *FixWatch       `json:"watch,omitempty"`
+}
+
+// FixWatch is the watch a resume, hold or watch fix changes (ID 0: one it adds), Mark the
+// hold it gets ("" clears it) and Hold the one it has.
+type FixWatch struct {
+	ID       int64  `json:"id,omitempty"`
+	Title    string `json:"title"`
+	Provider string `json:"provider"`
+	MangaID  string `json:"manga_id,omitempty"`
+	Mark     string `json:"mark,omitempty"`
+	Hold     string `json:"hold,omitempty"`
 }
 
 // NotFixableError is a finding without a fix to apply as a change (core.HealthFixReq):

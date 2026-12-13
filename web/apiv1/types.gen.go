@@ -1746,6 +1746,21 @@ type LibrarySource struct {
 	Url *string `json:"url,omitempty"`
 }
 
+// LinkCandidate an id one of a pick's sources gives
+type LinkCandidate struct {
+	// Chapters its chapters in language, -1 when they couldn't be listed
+	Chapters *int `json:"chapters,omitempty"`
+
+	// From a provider id (its links), or kitsu (Kitsu's mapping)
+	From string `json:"from"`
+
+	// Hint what tells it apart (colored, doujinshi, ...)
+	Hint     *string `json:"hint,omitempty"`
+	Id       string  `json:"id"`
+	Language *string `json:"language,omitempty"`
+	Title    *string `json:"title,omitempty"`
+}
+
 // LinkInfo mangal's (core.LinkInfo, Go field names), not a stable API
 type LinkInfo = core.LinkInfo
 

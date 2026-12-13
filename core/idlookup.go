@@ -66,10 +66,12 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	// sites that can't be looked up are listed, never asked
 	var lines []string
 	can := plan.Providers[:0:0]
+	all := plan.Summary()
 	plan.Chapters = 0
-	for _, pr := range plan.Providers {
+	for i, pr := range plan.Providers {
 		line := fmt.Sprintf("%s: %s in %s", pr.Provider, stringutil.Quantify(pr.Chapters, "chapter", "chapters"), stringutil.Quantify(pr.Mangas, "manga", "mangas"))
 		if why := c.cantLookUp(ctx, pr.Provider); why != "" {
+			all.Providers[i].CantLookUp = why
 			lines = append(lines, line+" (can't be looked up: "+cantLookUpText(why)+")")
 			continue
 		}
@@ -78,7 +80,9 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		plan.Chapters += pr.Chapters
 	}
 	plan.Providers = can
-	p := Plan{Detail: plan.Summary(), Lines: lines}
+	all.Chapters = plan.Chapters
+	// the detail lists the sites that can't be looked up too, with why
+	p := Plan{Detail: IDLookupPlanOf(all), Lines: lines}
 	if plan.Chapters == 0 {
 		p.Nothing = true
 		p.Lines = append(p.Lines, "no chapters a site can look up")

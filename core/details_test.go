@@ -17,6 +17,10 @@ func fill(t *testing.T, v reflect.Value, depth int) {
 	if depth > 8 {
 		return
 	}
+	if v.Type() == reflect.TypeFor[json.RawMessage]() {
+		v.SetBytes([]byte(`"x"`))
+		return
+	}
 	switch v.Kind() {
 	case reflect.Pointer:
 		v.Set(reflect.New(v.Type().Elem()))

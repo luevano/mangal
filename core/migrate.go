@@ -3,8 +3,10 @@ package core
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/storage"
 )
 
 // MigrateReq moves the data under old provider ids (renamed providers) to the current
@@ -14,6 +16,25 @@ import (
 type MigrateReq struct{}
 
 func (MigrateReq) Kind() Kind { return KindMigrate }
+
+// MigrateDetail is a MigrateReq's plan (library.Migration), its paths relative to the
+// download directory.
+type MigrateDetail struct {
+	OldIDs  []storage.OldID     `json:"old_ids"`
+	Markers []library.OldMarker `json:"markers"`
+	Tags    []library.Rename    `json:"tags"`
+}
+
+func (c *Core) migrateDetail(m library.Migration) MigrateDetail {
+	d := MigrateDetail{OldIDs: slices.Clone(m.OldIDs), Markers: slices.Clone(m.Markers), Tags: slices.Clone(m.Tags)}
+	for i := range d.Markers {
+		d.Markers[i].Dir = c.rel(d.Markers[i].Dir)
+	}
+	for i := range d.Tags {
+		d.Tags[i].From, d.Tags[i].To = c.rel(d.Tags[i].From), c.rel(d.Tags[i].To)
+	}
+	return d
+}
 
 func (MigrateReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	files, err := c.existingFiles()
@@ -30,11 +51,11 @@ func (MigrateReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	tables := append(append(append([]string{}, libraryTables...), watchTables...), readTables...)
 	if migration.Empty() {
-		return &prepared{plan: Plan{Lines: []string{"nothing to migrate"}, Nothing: true, Detail: migration}, tables: tables}, nil
+		return &prepared{plan: Plan{Lines: []string{"nothing to migrate"}, Nothing: true, Detail: c.migrateDetail(migration)}, tables: tables}, nil
 	}
 	summary := fmt.Sprintf("migrate %d old provider ids, %d markers, %d folder tags", len(migration.OldIDs), len(migration.Markers), len(migration.Tags))
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: migration.Lines(), Detail: migration},
+		plan:   Plan{Summary: summary, Lines: migration.Lines(), Detail: c.migrateDetail(migration)},
 		tables: tables,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "migrate", summary, res, func(j library.Journal) error {
