@@ -7,7 +7,7 @@ import FormModal from '@/components/FormModal.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
-import { realesrganModels, upscalerNames, upscalerScales } from '@/composables/versions'
+import { realesrganModels, repackFormats, upscalerNames, upscalerScales } from '@/composables/versions'
 
 // repacks chapters into new versions (MANGA-102): pages removed (one chapter: picked in
 // its page grid), upscaled, spreads split, WebP; the plan dialog says what happens and
@@ -16,7 +16,7 @@ const props = defineProps<{ open: boolean; manga: number; title: string; paths: 
 const emit = defineEmits<{ close: []; queued: [job: number, paths: string[]] }>()
 const st = useStatus()
 
-const form = reactive({ split: false, direction: '', webp: false, quality: 90, active: true, upscale: '', scale: 2, noise: 0, model: 'realesr-animevideov3' })
+const form = reactive({ split: false, splitMode: '', format: 'CBZ', direction: '', webp: false, quality: 90, active: true, upscale: '', scale: 2, noise: 0, model: 'realesr-animevideov3' })
 const removed = ref(new Set<number>())
 const single = computed(() => (props.paths.length === 1 ? props.paths[0] : undefined))
 
@@ -69,7 +69,7 @@ watch(scales, (list) => {
   if (list.length && !list.includes(form.scale)) form.scale = list.includes(2) ? 2 : list[0]!
 })
 
-const nothing = computed(() => !form.split && !form.webp && !form.upscale && !removed.value.size)
+const nothing = computed(() => !form.split && !form.webp && !form.upscale && form.format === 'CBZ' && !removed.value.size)
 const outcome = computed(() => {
   if (!form.active) return 'The new versions go next to the chapters, which stay as they are: switch with "Use this" under a chapter.'
   if (keeps.value) return 'The new versions replace the chapters; the ones they replace are kept next to them, as versions.'
@@ -80,9 +80,11 @@ function submit() {
   const body = {
     chapters: props.paths.map((path) => ({ path, ...(single.value && removed.value.size ? { remove: [...removed.value].sort((a, b) => a - b) } : {}) })),
     split: form.split || undefined,
+    split_mode: form.split && form.splitMode ? form.splitMode : undefined,
     direction: form.split && form.direction ? form.direction : undefined,
     webp: form.webp || undefined,
     quality: form.webp && form.quality !== 90 ? form.quality : undefined,
+    format: form.format !== 'CBZ' ? form.format : undefined,
     upscale: form.upscale
       ? { tool: form.upscale, scale: form.scale, ...(form.upscale === 'waifu2x' ? { noise: form.noise || undefined } : { model: form.model }) }
       : undefined,
@@ -150,9 +152,13 @@ function submit() {
     <div v-if="form.upscale" class="small text-secondary mb-2">Upscaled pages are PNG: re-encode them as WebP below to keep the files small. Without a GPU it's slow.</div>
     <div class="form-check mb-1">
       <input id="rp-split" v-model="form.split" class="form-check-input" type="checkbox" data-test="repack-split" />
-      <label class="form-check-label" for="rp-split">Split double pages (pages wider than tall) in two</label>
+      <label class="form-check-label" for="rp-split">Split double pages in two (only pages wider than tall: webtoon strips never are)</label>
     </div>
-    <div v-if="form.split" class="ms-4 mb-2">
+    <div v-if="form.split" class="ms-4 mb-2 d-flex flex-column gap-1 align-items-start">
+      <select v-model="form.splitMode" class="form-select form-select-sm w-auto" data-test="repack-split-mode">
+        <option value="">Cut in the middle</option>
+        <option value="fold">Cut at the fold (the gutter found near the middle; the middle when there's none)</option>
+      </select>
       <select v-model="form.direction" class="form-select form-select-sm w-auto" data-test="repack-direction">
         <option value="">Reading direction: the chapter's (right to left when it doesn't say)</option>
         <option value="rtl">Right to left (manga): the right half first</option>
@@ -166,6 +172,12 @@ function submit() {
     <div v-if="form.webp" class="ms-4 mb-2 d-flex align-items-center gap-2 small">
       <label for="rp-q">Quality</label>
       <input id="rp-q" v-model.number="form.quality" type="number" min="1" max="100" class="form-control form-control-sm w-auto" />
+    </div>
+    <div class="mb-2 d-flex align-items-center gap-2 small">
+      <label for="rp-format">Format</label>
+      <select id="rp-format" v-model="form.format" class="form-select form-select-sm w-auto" data-test="repack-format">
+        <option v-for="f in repackFormats" :key="f" :value="f">{{ f }}{{ f === 'TAR' || f === 'TARGZ' ? ' (no ComicInfo.xml: the metadata is lost)' : '' }}</option>
+      </select>
     </div>
     <hr />
     <div class="form-check mb-1">
