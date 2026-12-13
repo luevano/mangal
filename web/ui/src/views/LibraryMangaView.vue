@@ -45,6 +45,7 @@ import CoversPanel from '@/components/CoversPanel.vue'
 import VersionBadges from '@/components/VersionBadges.vue'
 import ChapterInfoDialog from '@/components/ChapterInfoDialog.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
+import RepackDialog from '@/components/RepackDialog.vue'
 import { badgeText, baseOf, byDownload, versionDiff, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -78,6 +79,13 @@ const fetchSelected = ref(false)
 function openFetch(selectedOnly: boolean) {
   fetchSelected.value = selectedOnly
   fetchOpen.value = true
+}
+// repack: a row's chapter, or the selected ones
+const repackPaths = ref<string[]>([])
+const repackLabel = ref('')
+function openRepack(list: LibraryChapter[]) {
+  repackPaths.value = list.map((c) => c.download.path)
+  repackLabel.value = list.length === 1 ? `chapter ${num(list[0]!.download.chapter)}` : `${list.length} chapters`
 }
 // the info dialog's chapter
 const infoOf = ref<LibraryChapter>()
@@ -352,6 +360,15 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           >
             Get versions
           </button>
+          <button
+            v-if="st.allows('POST /v1/library/mangas/{id}/repack')"
+            class="opens btn btn-sm btn-outline-primary py-0"
+            title="Split double pages or re-encode them as WebP, as new versions"
+            data-test="repack-selected"
+            @click="openRepack(selectedChapters)"
+          >
+            Repack
+          </button>
         </SelectionBar>
         <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!sorted.length" empty-text="No chapters downloaded.">
           <template v-if="added && manga.sources[0]">
@@ -396,6 +413,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <td class="text-end text-nowrap">
                 <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" @click="read(c)"><i class="bi bi-book" /></button>
                 <button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" title="Info: format, pages, image sizes, where it's from, versions" data-test="chapter-info-button" @click="infoOf = c"><i class="bi bi-info-circle" /></button>
+                <button v-if="st.allows('POST /v1/library/mangas/{id}/repack')" class="opens btn btn-sm btn-link py-0" title="Repack: remove pages, split double pages, WebP" data-test="repack-chapter" @click="openRepack([c])"><i class="bi bi-scissors" /></button>
                 <template v-if="canMark">
                   <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
                     <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
@@ -454,6 +472,8 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     <p class="small text-secondary">The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.</p>
     <ProviderMangaField v-model="retitle" current="the current source" :query-placeholder="manga?.title" />
   </FormModal>
+
+  <RepackDialog :open="!!repackPaths.length" :manga="id" :title="manga?.title ?? ''" :paths="repackPaths" :label="repackLabel" @close="repackPaths = []" />
 
   <VersionFetchDialog
     :open="fetchOpen"
