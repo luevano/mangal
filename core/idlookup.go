@@ -44,8 +44,19 @@ func (c *Core) planIDLookup(manga int64, providers []string) (library.IDLookupPl
 	return library.PlanIDLookup(c.env.Storage.Library(), mangas, providers)
 }
 
-// idFound is a chapter's manga id its site gave.
+// idFound is a chapter's manga id its site gave, "" when the site no longer has it.
 type idFound struct{ path, provider, id string }
+
+// countGone is how many of found have no id: chapters their site no longer has.
+func countGone(found []idFound) int {
+	n := 0
+	for _, f := range found {
+		if f.id == "" {
+			n++
+		}
+	}
+	return n
+}
 
 func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	plan, err := c.planIDLookup(r.Manga, r.Providers)
@@ -88,15 +99,25 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 					break
 				}
 			}
-			res.Detail = len(found)
+			missing := countGone(found)
+			res.Detail = len(found) - missing
 			if len(found) == 0 {
 				return ctx.Err()
 			}
-			summary := fmt.Sprintf("gave %s their manga id", stringutil.Quantify(len(found), "chapter", "chapters"))
+			summary := fmt.Sprintf("gave %s their manga id", stringutil.Quantify(len(found)-missing, "chapter", "chapters"))
+			if missing != 0 {
+				summary += fmt.Sprintf(", %d not on their site any more", missing)
+			}
 			return c.journaled(ctx, string(KindIDLookup), summary, res, func(library.Journal) error {
 				lib := c.env.Storage.Library()
 				for _, f := range found {
-					if err := lib.SetOrigin(f.path, f.provider, f.id); err != nil {
+					var err error
+					if f.id == "" {
+						err = lib.SetOriginGone(f.path)
+					} else {
+						err = lib.SetOrigin(f.path, f.provider, f.id)
+					}
+					if err != nil {
 						return err
 					}
 				}
@@ -148,29 +169,32 @@ func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound
 	}
 	defer release()
 	ctx, requests := loader.CountRequests(ctx)
-	if found, missing, err := batchIDs(ctx, cl, pr); !errors.Is(err, libmangal.ErrMangaIDsByChapterURLsUnsupported) {
-		return found, idsLine(pr, len(found), missing, requests.Load(), err), err != nil
+	line := func(found []idFound, err error) string {
+		missing := countGone(found)
+		return idsLine(pr, len(found)-missing, missing, requests.Load(), err)
+	}
+	if found, err := batchIDs(ctx, cl, pr); !errors.Is(err, libmangal.ErrMangaIDsByChapterURLsUnsupported) {
+		return found, line(found, err), err != nil
 	}
 	l := &idLookup{cl: cl, lists: map[string]map[string]bool{}}
 	var found []idFound
-	missing, done := 0, 0
+	done := 0
 	for _, group := range byLibraryManga(pr.Items) {
-		ids, miss, err := l.group(ctx, group, func(ch library.IDLookupChapter) {
+		ids, err := l.group(ctx, group, func(ch library.IDLookupChapter) {
 			done++
 			report(ctx, library.Progress{Message: "looking up " + pr.Provider, Done: done, Total: len(pr.Items), Item: ch.Title})
 		})
 		for _, f := range ids {
 			found = append(found, idFound{f.path, pr.Provider, f.id})
 		}
-		missing += miss
 		if errors.Is(err, libmangal.ErrMangaIDByChapterURLUnsupported) && len(found) == 0 {
 			return nil, fmt.Sprintf("%s: skipped, the provider has no way to find a manga from one of its chapters' URLs", pr.Provider), false
 		}
 		if err != nil && !errors.Is(err, libmangal.ErrMangaIDByChapterURLUnsupported) {
-			return found, idsLine(pr, len(found), missing, requests.Load(), err), true
+			return found, line(found, err), true
 		}
 	}
-	return found, idsLine(pr, len(found), missing, requests.Load(), nil), false
+	return found, line(found, nil), false
 }
 
 // idsLine is the provider's line in the result, err the one that stopped it.
@@ -187,8 +211,8 @@ func idsLine(pr library.ProviderIDs, found, missing int, requests int64, err err
 }
 
 // batchIDs looks up every chapter at once on sites that can (libmangal.MangaIDsByChapterURLsProvider):
-// their manga ids and how many the site doesn't have; on error, only what it found by then.
-func batchIDs(ctx context.Context, cl *libmangal.Client, pr library.ProviderIDs) ([]idFound, int, error) {
+// their manga ids, "" for those the site doesn't have; on error, only what it found by then.
+func batchIDs(ctx context.Context, cl *libmangal.Client, pr library.ProviderIDs) ([]idFound, error) {
 	urls := make([]string, len(pr.Items))
 	for i, ch := range pr.Items {
 		urls[i] = ch.ChapterURL
@@ -201,10 +225,15 @@ func batchIDs(ctx context.Context, cl *libmangal.Client, pr library.ProviderIDs)
 		}
 	}
 	if err != nil {
-		return found, 0, err
+		return found, err
+	}
+	for _, ch := range pr.Items {
+		if _, ok := ids[ch.ChapterURL]; !ok {
+			found = append(found, idFound{ch.Path, pr.Provider, ""})
+		}
 	}
 	report(ctx, library.Progress{Message: "looking up " + pr.Provider, Done: len(pr.Items), Total: len(pr.Items)})
-	return found, len(pr.Items) - len(found), nil
+	return found, nil
 }
 
 // byLibraryManga is the chapters by their library manga, in their order.
@@ -239,10 +268,9 @@ const goneProbes = 3
 type pathID struct{ path, id string }
 
 // group looks up the chapters of a library manga, calling progress for each it's done
-// with: their manga ids, how many the site doesn't have, and the error that stopped it.
-func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter, progress func(library.IDLookupChapter)) ([]pathID, int, error) {
+// with: their manga ids ("" for those the site doesn't have), and the error that stopped it.
+func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter, progress func(library.IDLookupChapter)) ([]pathID, error) {
 	var found []pathID
-	missing := 0
 	pending := slices.Clone(chapters)
 	// take gives the id to the pending chapters in list, or at chapterURL
 	take := func(id string, list map[string]bool, chapterURL string) {
@@ -252,11 +280,7 @@ func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter
 				return false
 			}
 			progress(ch)
-			if id == "" {
-				missing++
-			} else {
-				found = append(found, pathID{ch.Path, id})
-			}
+			found = append(found, pathID{ch.Path, id})
 			return true
 		})
 	}
@@ -266,7 +290,7 @@ func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter
 		if errors.Is(err, libmangal.ErrMangaIDsByTitleUnsupported) {
 			l.noTitles = true
 		} else if err != nil {
-			return found, missing, err
+			return found, err
 		}
 		for _, id := range ids {
 			if len(pending) == 0 {
@@ -274,7 +298,7 @@ func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter
 			}
 			list, err := l.list(ctx, id)
 			if err != nil {
-				return found, missing, err
+				return found, err
 			}
 			take(id, list, "")
 		}
@@ -286,14 +310,14 @@ func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter
 		if gone == goneProbes {
 			for _, ch := range pending {
 				progress(ch)
+				found = append(found, pathID{ch.Path, ""})
 			}
-			missing += len(pending)
 			break
 		}
 		chapterURL := pending[[]int{0, len(pending) - 1, len(pending) / 2}[gone]].ChapterURL
 		id, ok, err := l.cl.MangaIDByChapterURLContext(ctx, chapterURL)
 		if err != nil {
-			return found, missing, err
+			return found, err
 		}
 		if !ok {
 			id = ""
@@ -306,11 +330,11 @@ func (l *idLookup) group(ctx context.Context, chapters []library.IDLookupChapter
 		gone = 0
 		list, err := l.list(ctx, id)
 		if err != nil {
-			return found, missing, err
+			return found, err
 		}
 		take(id, list, "")
 	}
-	return found, missing, nil
+	return found, nil
 }
 
 // list is the site manga's chapter URLs (sameURL), asked once; nil if the site can't list them.

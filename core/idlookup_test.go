@@ -261,7 +261,7 @@ func TestIDLookupPerManga(t *testing.T) {
 			site.id, site.calls = "p-"+strings.ReplaceAll(tt.name, " ", "-"), map[string]int{}
 			c := lookupCore(t, tt.p(&site), &site)
 			found, line, warn := c.lookupIDs(context.Background(), library.ProviderIDs{Provider: site.id, Items: tt.items})
-			if warn || len(found) != tt.found {
+			if warn || len(found)-countGone(found) != tt.found || len(found) != len(tt.items) {
 				t.Errorf("found %d, warn %v: %s", len(found), warn, line)
 			}
 			for _, f := range found {

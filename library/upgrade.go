@@ -98,6 +98,9 @@ type ProviderRange struct {
 	Ranges   string `json:"ranges"`
 	// NotInstalled is true when the provider isn't installed: they can't get a manga id.
 	NotInstalled bool `json:"not_installed,omitempty"`
+	// Gone is true for the chapters their site no longer has (storage.OriginGone): moving
+	// the manga to another provider fixes them, not a manga id.
+	Gone bool `json:"gone,omitempty"`
 }
 
 // KindRange is how many chapters of a manga a kind upgrades, which as ranges (1-198, 200.5).
@@ -274,7 +277,7 @@ func PlanUpgrade(lib storage.Library, mangas []storage.Manga, siteProvider func(
 			return plan, err
 		}
 		mu := MangaUpgrade{ID: m.ID, Title: m.Title, Kinds: []KindRange{}}
-		noID := map[string][]float32{}
+		noID, gone := map[string][]float32{}, map[string][]float32{}
 		for _, d := range downloads {
 			var changes []FieldChange
 			// the chapter keeps the provider it came from; the folder follows the manga's current source
@@ -293,7 +296,11 @@ func PlanUpgrade(lib storage.Library, mangas []storage.Manga, siteProvider func(
 				i := slices.IndexFunc(m.Sources, func(s storage.Source) bool { return d.Provider == "" || s.Provider == d.Provider })
 				if i < 0 {
 					mu.Unfillable = append(mu.Unfillable, d.Chapter)
-					noID[d.Provider] = append(noID[d.Provider], d.Chapter)
+					if d.OriginNote == storage.OriginGone {
+						gone[d.Provider] = append(gone[d.Provider], d.Chapter)
+					} else {
+						noID[d.Provider] = append(noID[d.Provider], d.Chapter)
+					}
 				} else {
 					src := m.Sources[i]
 					changes = append(changes, FieldChange{Kind: UpgradeOrigin, Field: "provider manga", Before: d.Provider + " " + d.MangaID, After: src.Provider + " " + src.MangaID})
@@ -317,6 +324,9 @@ func PlanUpgrade(lib storage.Library, mangas []storage.Manga, siteProvider func(
 		mu.UnfillableRanges = Ranges(mu.Unfillable)
 		for _, p := range slices.Sorted(maps.Keys(noID)) {
 			mu.NoSourceID = append(mu.NoSourceID, ProviderRange{Provider: p, Chapters: len(noID[p]), Ranges: Ranges(noID[p])})
+		}
+		for _, p := range slices.Sorted(maps.Keys(gone)) {
+			mu.NoSourceID = append(mu.NoSourceID, ProviderRange{Provider: p, Chapters: len(gone[p]), Ranges: Ranges(gone[p]), Gone: true})
 		}
 		byKind := mu.kindChapters()
 		for _, k := range upgradeKinds {

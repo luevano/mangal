@@ -1035,10 +1035,21 @@ func checkChapterRecords(s *snapshot) []Finding {
 		parts = append(parts, fmt.Sprintf("%s: %s", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters")))
 		f.Details = append(f.Details, fmt.Sprintf("%s: %s in %s", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters"), stringutil.Quantify(k.Mangas, "manga", "mangas")))
 	}
-	noID := 0
+	noID, gone := 0, 0
 	for _, m := range plan.Mangas {
 		for _, p := range m.NoSourceID {
 			if !s.installed(p.Provider) {
+				continue
+			}
+			if p.Gone {
+				// no id can fix them: the manga moves to a provider that has it
+				gone += p.Chapters
+				f.Items = append(f.Items, Finding{Severity: Warning, Subject: Subject{Kind: "manga", ID: m.ID, Name: m.Title}, Part: p.Provider,
+					Message: fmt.Sprintf("%s from %s: the site no longer has them", library.ChaptersLabel(p.Ranges), p.Provider),
+					Fix: Fix{
+						Steps: []Action{{Kind: ActionMove, Manga: m.ID}},
+						Note:  "move the manga to a provider that has it (its missing chapters download from there)",
+					}})
 				continue
 			}
 			noID += p.Chapters
@@ -1054,6 +1065,12 @@ func checkChapterRecords(s *snapshot) []Finding {
 		parts = append(parts, "no source id: "+stringutil.Quantify(noID, "chapter", "chapters"))
 		f.Details = append(f.Details, fmt.Sprintf("%s have no source id: their manga has no source on the site they came from (set their site manga, or look up their ids)",
 			stringutil.Quantify(noID, "chapter", "chapters")))
+	}
+	if gone != 0 {
+		f.Severity = Warning
+		parts = append(parts, "gone from their site: "+stringutil.Quantify(gone, "chapter", "chapters"))
+		f.Details = append(f.Details, fmt.Sprintf("%s are no longer on the site they came from (library ids found none): move their manga to another provider",
+			stringutil.Quantify(gone, "chapter", "chapters")))
 	}
 	if len(parts) == 0 {
 		return nil

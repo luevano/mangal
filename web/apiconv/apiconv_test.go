@@ -105,7 +105,7 @@ func TestRoundTrip(t *testing.T) {
 		})
 	// the file's bookkeeping stays on the server
 	roundTrip(t, "Download", func(d storage.Download) storage.Download { return DownloadOf(Download(d)) }, nil,
-		"ChapterID", "PageFormatMTime", "Writer", "Recorded", "MetaSchema", "Hash", "MTime", "Changed")
+		"ChapterID", "PageFormatMTime", "Writer", "Recorded", "MetaSchema", "Hash", "MTime", "Changed", "OriginNote")
 	roundTrip(t, "Read", func(r storage.Read) storage.Read { return ReadOf(Read(r)) }, nil)
 	roundTrip(t, "Notification", func(n storage.Notification) storage.Notification { return NotificationOf(Notification(n)) }, nil)
 	roundTrip(t, "Job", func(j core.Job) core.Job { return JobOf(Job(j)) }, func(j *core.Job) { j.Kind, j.Status = 1, 1 })

@@ -91,7 +91,13 @@ describe('HealthFindingCard', () => {
     )
     vi.resetModules()
     const { default: Card } = await import('../HealthFindingCard.vue')
-    const item = finding({ check: 'L12', part: 'q', subject: { kind: 'manga', id: 5, name: 'Berserk' }, message: 'chapter 117 from q: no source id' })
+    const item = finding({
+      check: 'L12',
+      part: 'q',
+      subject: { kind: 'manga', id: 5, name: 'Berserk' },
+      message: 'chapter 117 from q: no source id',
+      fix: { steps: [{ kind: 'origin', manga: 5, provider: 'q' }] }
+    })
     const w = mount(Card, { props: { finding: item }, global: { plugins: [router] } })
     await w.find('[data-test=set-origin]').trigger('click')
     await flushPromises()

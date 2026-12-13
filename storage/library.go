@@ -279,10 +279,19 @@ WHERE (d.provider = '' OR d.manga_id = '') AND EXISTS (SELECT 1 FROM library_cha
 }
 
 // SetOrigin records where the download came from after it: its provider and that
-// provider's manga. Only informative: BackfillSources never makes it a source.
+// provider's manga (OriginSet). Only informative: BackfillSources never makes it a source.
 func (l Library) SetOrigin(path, provider, mangaID string) error {
-	if _, err := l.DB.Exec(`UPDATE downloads SET provider = ?, manga_id = ?, origin_set = 1 WHERE path = ?`, provider, mangaID, path); err != nil {
+	if _, err := l.DB.Exec(`UPDATE downloads SET provider = ?, manga_id = ?, origin_note = ? WHERE path = ?`, provider, mangaID, OriginSet, path); err != nil {
 		return fmt.Errorf("set the origin of %s: %w", path, err)
+	}
+	return nil
+}
+
+// SetOriginGone records that the download's site no longer has it (OriginGone): it can't
+// get a provider manga.
+func (l Library) SetOriginGone(path string) error {
+	if _, err := l.DB.Exec(`UPDATE downloads SET origin_note = ? WHERE path = ? AND manga_id = ''`, OriginGone, path); err != nil {
+		return fmt.Errorf("mark %s gone from its site: %w", path, err)
 	}
 	return nil
 }
@@ -1164,7 +1173,7 @@ func (l Library) BackfillSources() (Backfill, error) {
 			}
 			downloaded, err := queryAll(tx, scanSource, `SELECT d.provider, d.manga_id, max(d.manga_title) FROM downloads d
 JOIN library_chapters c ON c.id = d.chapter_id
-WHERE c.manga = ? AND d.provider != '' AND d.manga_id != '' AND d.origin_set = 0
+WHERE c.manga = ? AND d.provider != '' AND d.manga_id != '' AND d.origin_note = ''
 GROUP BY d.provider, d.manga_id ORDER BY max(d.downloaded) DESC LIMIT 1`, id)
 			if err != nil {
 				return err

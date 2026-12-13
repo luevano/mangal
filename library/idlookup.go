@@ -44,7 +44,7 @@ type IDLookupChapter struct {
 }
 
 // PlanIDLookup is what the mangas' chapters an id lookup is for, only the providers'
-// when providers isn't empty.
+// when providers isn't empty; not the chapters an earlier one found gone from their site.
 func PlanIDLookup(lib storage.Library, mangas []storage.Manga, providers []string) (IDLookupPlan, error) {
 	plan := IDLookupPlan{Providers: []ProviderIDs{}}
 	by := map[string]*ProviderIDs{}
@@ -55,7 +55,8 @@ func PlanIDLookup(lib storage.Library, mangas []storage.Manga, providers []strin
 		}
 		seen := map[string]bool{}
 		for _, d := range downloads {
-			if d.MangaID != "" || d.Provider == "" || d.ChapterURL == "" ||
+			// a chapter its site no longer has isn't asked again (health L12 says so)
+			if d.MangaID != "" || d.Provider == "" || d.ChapterURL == "" || d.OriginNote == storage.OriginGone ||
 				(len(providers) != 0 && !slices.Contains(providers, d.Provider)) ||
 				slices.ContainsFunc(m.Sources, func(s storage.Source) bool { return s.Provider == d.Provider }) {
 				continue

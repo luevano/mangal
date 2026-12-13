@@ -54,6 +54,9 @@ type Download struct {
 	Size    int64
 	MTime   int64
 	Changed time.Time
+	// OriginNote is how its provider manga is known when not from the download: OriginSet
+	// (set after it), OriginGone (its site no longer has it), "" from the download.
+	OriginNote string
 }
 
 // ChapterSchema is the chapter metadata schema mangal writes and records now: it goes up
@@ -61,6 +64,16 @@ type Download struct {
 // upgrade knows what an older chapter lacks (library.Upgrade). 1 (5.30.0): the download
 // rows' provider manga, content hash, writer.
 const ChapterSchema = 1
+
+// How a download's provider manga is known (Download.OriginNote), when not from the download.
+const (
+	// OriginSet: set after the download (library origin, library ids); only informative,
+	// BackfillSources never makes it a source
+	OriginSet = "set"
+	// OriginGone: its site no longer has the chapter (library ids found none), so it can't
+	// get one (MANGA-107)
+	OriginGone = "gone"
+)
 
 // How a download was recorded (Download.Recorded).
 const (
@@ -83,9 +96,9 @@ const downloadTitles = `ALTER TABLE downloads ADD COLUMN title_provider TEXT NOT
 ALTER TABLE downloads ADD COLUMN title_manga_id TEXT NOT NULL DEFAULT '';
 ALTER TABLE downloads ADD COLUMN title_changed INTEGER NOT NULL DEFAULT 0`
 
-// downloadOriginSet: the download's provider manga was set after it (library origin, library
-// ids): it says where the chapter came from, it never makes a source (MANGA-109).
-const downloadOriginSet = `ALTER TABLE downloads ADD COLUMN origin_set INTEGER NOT NULL DEFAULT 0`
+// downloadOriginNote: how a download's provider manga is known when not from the download
+// (Download.OriginNote; MANGA-109, MANGA-107).
+const downloadOriginNote = `ALTER TABLE downloads ADD COLUMN origin_note TEXT NOT NULL DEFAULT ''`
 
 // downloadPageFormat (migration 30): what a chapter's pages are underneath.
 const downloadPageFormat = `ALTER TABLE downloads ADD COLUMN page_format TEXT NOT NULL DEFAULT '';
@@ -102,7 +115,7 @@ ON CONFLICT (path) DO UPDATE SET chapter_id = excluded.chapter_id, provider = ex
 	title_provider = excluded.title_provider, title_manga_id = excluded.title_manga_id, title_changed = excluded.title_changed,
 	page_format = excluded.page_format, page_format_mtime = excluded.page_format_mtime, writer = excluded.writer, recorded = excluded.recorded,
 	meta_schema = excluded.meta_schema, hash = excluded.hash, size = excluded.size, mtime = excluded.mtime, changed = excluded.changed,
-	origin_set = CASE WHEN excluded.provider = provider AND excluded.manga_id = manga_id THEN origin_set ELSE 0 END`,
+	origin_note = CASE WHEN excluded.provider = provider AND excluded.manga_id = manga_id THEN origin_note ELSE '' END`,
 		dl.Path, dl.ChapterID, dl.Provider, dl.MangaID, dl.MangaTitle, dl.Volume, dl.Chapter, dl.ChapterTitle, dl.ChapterURL,
 		dl.Format, dl.Pages, dl.Downloaded.Unix(), dl.TitleProvider, dl.TitleMangaID, unix(dl.TitleChanged), dl.PageFormat, dl.PageFormatMTime,
 		dl.Writer, dl.Recorded, dl.MetaSchema, dl.Hash, dl.Size, dl.MTime, unix(dl.Changed))
@@ -140,12 +153,12 @@ func queryDownloads(db *DB, where string, args ...any) ([]Download, error) {
 		var downloaded, titleChanged, changed int64
 		err := rows.Scan(&dl.Path, &dl.ChapterID, &dl.Provider, &dl.MangaID, &dl.MangaTitle, &dl.Volume, &dl.Chapter,
 			&dl.ChapterTitle, &dl.ChapterURL, &dl.Format, &dl.Pages, &downloaded, &dl.TitleProvider, &dl.TitleMangaID, &titleChanged, &dl.PageFormat, &dl.PageFormatMTime,
-			&dl.Writer, &dl.Recorded, &dl.MetaSchema, &dl.Hash, &dl.Size, &dl.MTime, &changed)
+			&dl.Writer, &dl.Recorded, &dl.MetaSchema, &dl.Hash, &dl.Size, &dl.MTime, &changed, &dl.OriginNote)
 		dl.Downloaded, dl.TitleChanged, dl.Changed = time.Unix(downloaded, 0), fromUnix(titleChanged), fromUnix(changed)
 		return dl, err
 	}, `SELECT d.path, coalesce(d.chapter_id, 0), d.provider, d.manga_id, d.manga_title, d.volume, d.chapter,
 	d.chapter_title, d.chapter_url, d.format, d.pages, d.downloaded, d.title_provider, d.title_manga_id, d.title_changed, d.page_format, d.page_format_mtime,
-	d.writer, d.recorded, d.meta_schema, d.hash, d.size, d.mtime, d.changed
+	d.writer, d.recorded, d.meta_schema, d.hash, d.size, d.mtime, d.changed, d.origin_note
 FROM downloads d LEFT JOIN library_chapters c ON c.id = d.chapter_id `+where, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list downloads: %w", err)

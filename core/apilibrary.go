@@ -112,6 +112,7 @@ type ProviderRange struct {
 	Chapters     int    `json:"chapters"`
 	Ranges       string `json:"ranges"`
 	NotInstalled bool   `json:"not_installed,omitempty"`
+	Gone         bool   `json:"gone,omitempty"`
 }
 
 // UpgradePlanOf is the plan on the API.

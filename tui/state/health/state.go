@@ -85,7 +85,7 @@ func (s *state) hint(f health.Finding) string {
 	if f.Check == "L12" && len(f.Items) != 0 {
 		parts = append(parts, s.keys.upgrade.Help().Key+" upgrade")
 	}
-	if f.Check == "L12" {
+	if f.Check == "L12" && (f.Subject.Kind != "manga" || noSourceID(f)) {
 		parts = append(parts, s.keys.ids.Help().Key+" look up ids")
 	}
 	if noSourceID(f) {
@@ -98,9 +98,10 @@ func (s *state) hint(f health.Finding) string {
 }
 
 // noSourceID is true for an L12 item: a manga's chapters of a provider (Part) without a
-// source id.
+// source id, fixed by setting their site manga (not those their site no longer has).
 func noSourceID(f health.Finding) bool {
-	return f.Check == "L12" && f.Subject.Kind == "manga" && f.Part != ""
+	return f.Check == "L12" && f.Subject.Kind == "manga" && f.Part != "" &&
+		slices.ContainsFunc(f.Fix.Steps, func(a health.Action) bool { return a.Kind == health.ActionOrigin })
 }
 
 // jumpLabel is where enter goes from the finding, "" when nowhere.
@@ -116,7 +117,7 @@ func jumpLabel(f health.Finding) string {
 		return "migrate"
 	case f.Check == "L6":
 		return "trash"
-	case f.Check == "L12" && !noSourceID(f):
+	case f.Check == "L12" && f.Subject.Kind != "manga":
 		return "upgrade"
 	case f.Check == "A1" && f.Subject.Name != "Lua providers" && f.Subject.Name != "storage":
 		return "accounts"
@@ -537,8 +538,8 @@ func (s *state) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd, bo
 		}
 		return base.Notify("Not a duplicate"), true
 	case key.Matches(msg, s.keys.ids):
-		if f.Check != "L12" {
-			return base.Notify("Not the chapter records (L12)"), true
+		if f.Check != "L12" || f.Subject.Kind == "manga" && !noSourceID(f) {
+			return base.Notify("Not the chapter records (L12) to look up"), true
 		}
 		req := core.IDLookupReq{}
 		if noSourceID(f) {

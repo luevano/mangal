@@ -140,3 +140,37 @@ func TestChaptersLabel(t *testing.T) {
 		}
 	}
 }
+
+// chapters their site no longer has (library ids) are their own range: moved, not looked up
+func TestUpgradeGone(t *testing.T) {
+	root := t.TempDir()
+	lib := newLibrary(t)
+	if err := lib.RememberMangaDir(root, "Nano", libmangal.MangaDirInfo{}); err != nil {
+		t.Fatal(err)
+	}
+	for i, u := range []string{"https://pill/c/1", "https://pill/c/2", "https://pill/c/3"} {
+		path := filepath.Join(root, "Nano", fmt.Sprintf("%d.cbz", i+1))
+		writeCBZ(t, path, "1")
+		if err := lib.RecordDownload(root, "Nano", storage.Download{Path: path, Provider: "pill", ChapterURL: u, Chapter: float32(i + 1), Format: "CBZ"}); err != nil {
+			t.Fatal(err)
+		}
+		if i > 0 {
+			if err := lib.SetOriginGone(path); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	mangas, _ := lib.Mangas()
+	plan, err := PlanUpgrade(lib, mangas, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []ProviderRange{{Provider: "pill", Chapters: 1, Ranges: "1"}, {Provider: "pill", Chapters: 2, Ranges: "2-3", Gone: true}}
+	if len(plan.Mangas) != 1 || !slices.Equal(plan.Mangas[0].NoSourceID, want) {
+		t.Fatalf("no source id %+v", plan.Mangas)
+	}
+	ids, err := PlanIDLookup(lib, mangas, nil)
+	if err != nil || ids.Chapters != 1 {
+		t.Errorf("id lookup asks the gone ones: %+v, %v", ids, err)
+	}
+}
