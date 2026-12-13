@@ -13,8 +13,10 @@ defineProps<{ detail: UpgradePlan }>()
 
 <template>
   <PlanCounts :parts="[`${detail.mangas.length} ${detail.mangas.length === 1 ? 'manga' : 'mangas'}`, detail.up_to_date && `${detail.up_to_date} up to date`]" />
-  <div class="d-flex flex-wrap gap-1 mb-2 small" data-test="upgrade-plan-kinds">
-    <span v-for="k in detail.kinds" :key="k.kind" class="badge text-bg-info" :title="`${k.chapters} chapters in ${k.mangas} mangas`">{{ k.what }}: {{ k.chapters }}</span>
+  <div class="small mb-2" data-test="upgrade-plan-kinds">
+    <PlanFact v-for="k in detail.kinds" :key="k.kind" :label="k.kind">
+      {{ k.what }} <span class="badge text-bg-info">{{ k.chapters }} chapters in {{ k.mangas }} {{ k.mangas === 1 ? 'manga' : 'mangas' }}</span>
+    </PlanFact>
   </div>
   <PlanRows>
     <PlanRow v-for="m in detail.mangas" :key="m.id" :manga="m.id" :title="m.title" expandable data-test="upgrade-plan-row">

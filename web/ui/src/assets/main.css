@@ -99,6 +99,11 @@ button.badge:hover {
 .badge {
   min-height: 1.9em;
 }
+/* a light badge (unchanged, inactive) stays quiet in the dark theme: Bootstrap's is near white */
+[data-bs-theme='dark'] .badge.text-bg-light {
+  background-color: var(--bs-tertiary-bg) !important;
+  color: var(--bs-body-color) !important;
+}
 /* a badge that opens a menu: a chevron after a divider */
 .badge.dropdown-toggle::after {
   content: '\f229';
