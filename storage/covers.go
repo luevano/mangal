@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// coversTable: every cover a library manga has had, kept in its folder's .covers/; the
-// active one is its cover.jpg. cover_precedence is how a new one becomes active, "" for
+// coversTable: every cover a library manga has had, kept in its folder's .covers/ but the
+// active one, its cover file (cover.jpg, cover.png, ...). cover_precedence is how a new one becomes active, "" for
 // the server's default (MANGA-124).
 const coversTable = `CREATE TABLE covers (
 	id     INTEGER PRIMARY KEY,
@@ -30,9 +30,9 @@ type Cover struct {
 	ID    int64 `json:"id"`
 	Manga int64 `json:"manga"`
 	// Source is where it came from: a provider id, a metadata source (anilist, ...),
-	// "custom" (uploaded) or "file" (a cover.jpg found in the folder).
+	// "custom" (uploaded) or "file" (a cover file found in the folder).
 	Source string `json:"source"`
-	// File is its name in .covers/.
+	// File is its name in .covers/ (where the active one goes when another is used).
 	File string `json:"file"`
 	// Hash is the sha256 of its bytes, PHash its perceptual hash ("" when it couldn't be
 	// decoded).
@@ -43,7 +43,7 @@ type Cover struct {
 	Width  int       `json:"width,omitempty"`
 	Height int       `json:"height,omitempty"`
 	Added  time.Time `json:"added"`
-	// Active is true for the one that is the manga's cover.jpg.
+	// Active is true for the one that is the manga's cover file.
 	Active bool `json:"active,omitempty"`
 }
 

@@ -25,18 +25,19 @@ import (
 const (
 	// CoverCustom is an uploaded cover.
 	CoverCustom = "custom"
-	// CoverFile is a cover.jpg found in the folder that no source gave.
+	// CoverFile is a cover file found in the folder that no source gave.
 	CoverFile = "file"
 )
 
 // MaxCoverUpload is the largest cover uploaded, as the largest a download takes.
 const MaxCoverUpload = 20 << 20
 
-// KindCover is making one of a library manga's covers its cover.jpg.
+// KindCover is making one of a library manga's covers its cover file.
 const KindCover Kind = "cover"
 
-// Covers are the covers of the library mangas: every one they had is kept in their
-// folder's .covers/ (library.CoversDir), cover.jpg is a copy of the active one (MANGA-124).
+// Covers are the covers of the library mangas: the active one is their folder's cover file
+// (library.CoverFiles), every other one they had is kept in its .covers/ (library.CoversDir).
+// A cover moves between them, never copied (MANGA-124).
 type Covers interface {
 	// List is the manga's covers, newest first, and its precedence.
 	List(ctx context.Context, manga int64) (CoverList, error)
@@ -95,7 +96,11 @@ func (l localCovers) Image(_ context.Context, manga, cover int64) ([]byte, error
 	if err != nil {
 		return nil, err
 	}
-	data, err := afero.ReadFile(l.core.env.FS, coverPath(m, cv))
+	path, err := l.core.coverPath(m, cv)
+	if err != nil {
+		return nil, err
+	}
+	data, err := afero.ReadFile(l.core.env.FS, path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, &NotFoundError{What: fmt.Sprintf("cover %s of %q is gone from its folder", cv.File, m.Title)}
 	}
@@ -178,8 +183,17 @@ func (c *Core) cover(manga, id int64) (storage.Manga, storage.Cover, error) {
 	return m, list[i], nil
 }
 
-func coverPath(m storage.Manga, cv storage.Cover) string {
-	return filepath.Join(m.Path(), library.CoversDir, cv.File)
+// coverPath is where the cover is: the folder's cover file for the active one, else in
+// .covers/.
+func (c *Core) coverPath(m storage.Manga, cv storage.Cover) (string, error) {
+	if !cv.Active {
+		return filepath.Join(m.Path(), library.CoversDir, cv.File), nil
+	}
+	found, err := library.FindCovers(c.env.FS, m.Path())
+	if err != nil || len(found) == 0 {
+		return filepath.Join(m.Path(), lmmeta.FilenameCoverJPG), err
+	}
+	return filepath.Join(m.Path(), found[0]), nil
 }
 
 // mangaFolder is nil when the manga has a folder that exists.
@@ -205,18 +219,45 @@ func (c *Core) markCovers(ctx context.Context) (func(), error) {
 
 // keepCover writes a cover into the manga's .covers/ and records it.
 func (c *Core) keepCover(m storage.Manga, source string, data []byte, img library.CoverImage, added time.Time) (storage.Cover, error) {
-	name := library.CoverName(source, img.Hash)
-	if err := c.files().AddCover(m.Path(), name, data); err != nil {
+	cv := newCover(m, source, img, added)
+	if err := c.files().AddCover(m.Path(), cv.File, data); err != nil {
 		return storage.Cover{}, err
 	}
-	return c.env.Storage.Library().AddCover(storage.Cover{Manga: m.ID, Source: source, File: name, Hash: img.Hash, PHash: img.PHash,
-		Size: img.Size, Width: img.Width, Height: img.Height, Added: added})
+	return c.env.Storage.Library().AddCover(cv)
 }
 
-// collectCovers records the manga's covers: the files of its .covers/ and its cover.jpg
+// newCover is a cover of the manga, named as it is in .covers/.
+func newCover(m storage.Manga, source string, img library.CoverImage, added time.Time) storage.Cover {
+	return storage.Cover{Manga: m.ID, Source: source, File: library.CoverName(source, img.Hash, img.Ext), Hash: img.Hash, PHash: img.PHash,
+		Size: img.Size, Width: img.Width, Height: img.Height, Added: added}
+}
+
+// useCover makes the cover in .covers/ the manga's cover file, the active one (list)
+// moving into .covers/ (library.Files.SetCover), and records it.
+func (c *Core) useCover(ctx context.Context, files library.Files, m storage.Manga, list []storage.Cover, cv storage.Cover) error {
+	found, err := library.FindCovers(c.env.FS, m.Path())
+	if err != nil {
+		return err
+	}
+	var cur, keep string
+	if len(found) > 0 {
+		i := slices.IndexFunc(list, func(cv storage.Cover) bool { return cv.Active })
+		if i < 0 {
+			return fmt.Errorf("%s of %q isn't a cover image", found[0], m.Title)
+		}
+		cur, keep = found[0], list[i].File
+	}
+	if err := files.SetCover(ctx, m.Path(), cur, keep, cv.File); err != nil {
+		return err
+	}
+	return c.env.Storage.Library().SetActiveCover(m.ID, cv.ID)
+}
+
+// collectCovers records the manga's covers: the files of its .covers/ and its cover file
 // not recorded yet and, with fetch, each source's cover the manga doesn't have (the same
 // art re-encoded is the one it has, library.SameCover). When fetched ones are new, one
-// becomes active by the manga's precedence. Nothing is ever removed. The caller marks
+// becomes active by the manga's precedence. Nothing is lost: a file is only removed when it's
+// a copy of a cover kept. The caller marks
 // the covers being written (markCovers) or holds the library.
 func (c *Core) collectCovers(ctx context.Context, m storage.Manga, fetch bool) (CoverFetch, error) {
 	var res CoverFetch
@@ -292,14 +333,7 @@ func (c *Core) collectCovers(ctx context.Context, m storage.Manga, fetch bool) (
 	if !ok || target.ID == active {
 		return res, nil
 	}
-	data, err := afero.ReadFile(c.env.FS, coverPath(m, target))
-	if err != nil {
-		return res, err
-	}
-	if err := c.files().SetCover(ctx, m.Path(), data); err != nil {
-		return res, err
-	}
-	if err := lib.SetActiveCover(m.ID, target.ID); err != nil {
+	if err := c.useCover(ctx, c.files(), m, list, target); err != nil {
 		return res, err
 	}
 	res.Active = target.ID
@@ -320,32 +354,91 @@ func (c *Core) markedCollect(ctx context.Context, m storage.Manga) (CoverFetch, 
 	return c.collectCovers(ctx, m, true)
 }
 
-// activeCover finds which cover cover.jpg is (keeping a cover.jpg no cover is) and records
-// it as the active one; 0 without a cover.jpg.
+// activeCover finds which cover the folder's cover file is and records it as the active
+// one (a cover file no cover is becomes one, a "file" cover), 0 without a cover file. The
+// active cover isn't kept in .covers/ too: a copy there is removed. A cover.jpg a download
+// wrote next to the cover file moves into .covers/ (removed when a cover is it already).
 func (c *Core) activeCover(m storage.Manga, list *[]storage.Cover) (int64, error) {
 	lib := c.env.Storage.Library()
-	var active int64
-	data, err := afero.ReadFile(c.env.FS, filepath.Join(m.Path(), lmmeta.FilenameCoverJPG))
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-	case err != nil:
+	found, err := library.FindCovers(c.env.FS, m.Path())
+	if err != nil {
 		return 0, err
-	default:
-		img, err := library.ReadCoverImage(data)
-		if err != nil {
-			log.Warn("cover.jpg of %q: %s", m.Title, err)
-			break
-		}
-		if i := slices.IndexFunc(*list, func(cv storage.Cover) bool { return cv.Hash == img.Hash }); i >= 0 {
-			active = (*list)[i].ID
-			break
-		}
-		cv, err := c.keepCover(m, CoverFile, data, img, time.Now())
+	}
+	type coverFile struct {
+		name string
+		img  library.CoverImage
+		at   int // its cover in list, -1 for none
+	}
+	var files []coverFile
+	for _, name := range found {
+		path := filepath.Join(m.Path(), name)
+		data, err := afero.ReadFile(c.env.FS, path)
 		if err != nil {
 			return 0, err
 		}
-		*list = append([]storage.Cover{cv}, *list...)
-		active = cv.ID
+		img, err := library.ReadCoverImage(data)
+		if err != nil {
+			log.Warn("%s of %q: %s", name, m.Title, err)
+			continue
+		}
+		files = append(files, coverFile{name, img, slices.IndexFunc(*list, func(cv storage.Cover) bool { return cv.Hash == img.Hash })})
+	}
+	// the cover file stays the active cover's, else the first
+	keep := slices.IndexFunc(files, func(f coverFile) bool { return f.at >= 0 && (*list)[f.at].Active })
+	if keep < 0 && len(files) > 0 {
+		keep = 0
+	}
+	var active int64
+	if keep >= 0 {
+		f := files[keep]
+		if f.at < 0 {
+			cv, err := c.recordCoverFile(m, f.name, f.img)
+			if err != nil {
+				return 0, err
+			}
+			*list = append([]storage.Cover{cv}, *list...)
+			active = cv.ID
+		} else {
+			active = (*list)[f.at].ID
+			if err := removeIfThere(c.env.FS, filepath.Join(m.Path(), library.CoversDir, (*list)[f.at].File)); err != nil {
+				return 0, err
+			}
+		}
+	}
+	for i, f := range files {
+		if i == keep {
+			continue
+		}
+		path := filepath.Join(m.Path(), f.name)
+		at := slices.IndexFunc(*list, func(cv storage.Cover) bool { return cv.Hash == f.img.Hash })
+		if at >= 0 && (*list)[at].ID == active {
+			if err := c.env.FS.Remove(path); err != nil {
+				return 0, err
+			}
+			continue
+		}
+		name := library.CoverName(CoverFile, f.img.Hash, f.img.Ext)
+		if at >= 0 {
+			name = (*list)[at].File
+		}
+		to := filepath.Join(m.Path(), library.CoversDir, name)
+		if exists, err := afero.Exists(c.env.FS, to); err != nil {
+			return 0, err
+		} else if exists {
+			err = c.env.FS.Remove(path)
+		} else if err = c.env.FS.MkdirAll(filepath.Dir(to), c.env.Modes().Dir); err == nil {
+			err = c.env.FS.Rename(path, to)
+		}
+		if err != nil {
+			return 0, err
+		}
+		if at < 0 {
+			cv, err := c.recordCoverFile(m, name, f.img)
+			if err != nil {
+				return 0, err
+			}
+			*list = append([]storage.Cover{cv}, *list...)
+		}
 	}
 	was := slices.IndexFunc(*list, func(cv storage.Cover) bool { return cv.Active })
 	if (was < 0 && active == 0) || (was >= 0 && (*list)[was].ID == active) {
@@ -355,6 +448,24 @@ func (c *Core) activeCover(m storage.Manga, list *[]storage.Cover) (int64, error
 		(*list)[i].Active = (*list)[i].ID == active
 	}
 	return active, lib.SetActiveCover(m.ID, active)
+}
+
+// recordCoverFile records a cover file found in the folder (a "file" cover).
+func (c *Core) recordCoverFile(m storage.Manga, name string, img library.CoverImage) (storage.Cover, error) {
+	added := time.Now()
+	if info, err := c.env.FS.Stat(filepath.Join(m.Path(), name)); err == nil {
+		added = info.ModTime()
+	} else if info, err := c.env.FS.Stat(filepath.Join(m.Path(), library.CoversDir, name)); err == nil {
+		added = info.ModTime()
+	}
+	return c.env.Storage.Library().AddCover(newCover(m, CoverFile, img, added))
+}
+
+func removeIfThere(fsys afero.Fs, path string) error {
+	if err := fsys.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // pickCover is the cover the precedence makes active after a fetch added some: pinned
@@ -513,14 +624,27 @@ func collectAfterDownload(ctx context.Context, provider, mangaID string) {
 	c.CollectCovers(ctx, m.ID)
 }
 
-// UseCoverReq makes one of a library manga's covers its cover.jpg: the one it had stays in
-// .covers/ (kept there first if no cover is it), the old cover.jpg goes to the trash.
+// UseCoverReq makes one of a library manga's covers its cover file: it moves out of
+// .covers/ as cover and its extension, the cover file it had moves into .covers/.
 type UseCoverReq struct {
 	Manga int64 `json:"manga"`
 	Cover int64 `json:"cover"`
 }
 
 func (UseCoverReq) Kind() Kind { return KindCover }
+
+// CoverDetail is a UseCoverReq's plan.
+type CoverDetail struct {
+	Manga int64  `json:"manga"`
+	Title string `json:"title"`
+	// Cover becomes the cover file File, out of .covers/.
+	Cover storage.Cover `json:"cover"`
+	File  string        `json:"file"`
+	// Old is the cover it has now, the folder's OldFile, moving into .covers/ as Old.File;
+	// nil without one. Old.ID is 0 for a cover file no cover is yet (a "file" cover then).
+	Old     *storage.Cover `json:"old,omitempty"`
+	OldFile string         `json:"old_file,omitempty"`
+}
 
 func (r UseCoverReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	m, cv, err := c.cover(r.Manga, r.Cover)
@@ -530,47 +654,59 @@ func (r UseCoverReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err := c.mangaFolder(m); err != nil {
 		return nil, err
 	}
-	data, err := afero.ReadFile(c.env.FS, coverPath(m, cv))
+	path, err := c.coverPath(m, cv)
 	if err != nil {
-		return nil, fmt.Errorf("cover %s: %w", cv.File, err)
+		return nil, err
 	}
-	img, err := library.ReadCoverImage(data)
-	if err != nil {
+	if _, err := c.env.FS.Stat(path); err != nil {
 		return nil, fmt.Errorf("cover %s: %w", cv.File, err)
 	}
 	summary := fmt.Sprintf("use the %s cover of %d %q", cv.Source, m.ID, m.Title)
-	cur, err := afero.ReadFile(c.env.FS, filepath.Join(m.Path(), lmmeta.FilenameCoverJPG))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	d := CoverDetail{Manga: m.ID, Title: m.Title, Cover: cv, File: "cover" + filepath.Ext(cv.File)}
+	found, err := library.FindCovers(c.env.FS, m.Path())
+	if err != nil {
 		return nil, err
 	}
-	var curImg library.CoverImage
-	if cur != nil {
-		if curImg, err = library.ReadCoverImage(cur); err != nil {
-			curImg = library.CoverImage{}
+	if len(found) > 0 {
+		data, err := afero.ReadFile(c.env.FS, filepath.Join(m.Path(), found[0]))
+		if err != nil {
+			return nil, err
+		}
+		if img, err := library.ReadCoverImage(data); err == nil {
+			list, err := c.env.Storage.Library().Covers(m.ID)
+			if err != nil {
+				return nil, err
+			}
+			old := newCover(m, CoverFile, img, time.Time{})
+			if i := slices.IndexFunc(list, func(o storage.Cover) bool { return o.Hash == img.Hash }); i >= 0 {
+				old = list[i]
+			}
+			d.Old, d.OldFile = &old, found[0]
 		}
 	}
-	if curImg.Hash == img.Hash {
-		return &prepared{plan: Plan{Summary: summary, Lines: []string{fmt.Sprintf("%s is already the cover of %q", cv.File, m.Title)}, Nothing: true}, tables: libraryTables}, nil
+	if cv.Active || d.Old != nil && d.Old.Hash == cv.Hash {
+		return &prepared{plan: Plan{Summary: summary, Lines: []string{fmt.Sprintf("%s is already the cover of %q", cv.File, m.Title)}, Nothing: true, Detail: d}, tables: libraryTables}, nil
 	}
-	lines := []string{fmt.Sprintf("%s: %s/%s (%s, added %s) becomes its %s", m.Title, library.CoversDir, cv.File, cv.Source, cv.Added.Format(time.DateOnly), lmmeta.FilenameCoverJPG)}
-	if cur != nil {
-		lines = append(lines, fmt.Sprintf("  the %s it has now goes to the trash, a copy stays in %s/", lmmeta.FilenameCoverJPG, library.CoversDir))
+	lines := []string{fmt.Sprintf("%s: %s/%s (%s, added %s) becomes its %s", m.Title, library.CoversDir, cv.File, cv.Source, cv.Added.Format(time.DateOnly), d.File)}
+	if d.Old != nil {
+		lines = append(lines, fmt.Sprintf("  its %s moves into %s/ as %s", d.OldFile, library.CoversDir, d.Old.File))
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines},
+		plan:   Plan{Summary: summary, Lines: lines, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
-			// a cover.jpg no cover is yet is kept first
+			// a cover file no cover is yet is recorded first
 			if _, err := c.collectCovers(ctx, m, false); err != nil {
+				return err
+			}
+			list, err := c.env.Storage.Library().Covers(m.ID)
+			if err != nil {
 				return err
 			}
 			return c.journaled(ctx, string(KindCover), summary, res, func(j library.Journal) error {
 				files := c.files()
 				files.Journal = j
-				if err := files.SetCover(ctx, m.Path(), data); err != nil {
-					return err
-				}
-				if err := c.env.Storage.Library().SetActiveCover(m.ID, cv.ID); err != nil {
+				if err := c.useCover(ctx, files, m, list, cv); err != nil {
 					return err
 				}
 				opts.line(res, fmt.Sprintf("%s is the cover of %s", cv.File, c.rel(m.Path())), false)

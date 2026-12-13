@@ -19,7 +19,6 @@ import (
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
-	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
@@ -36,8 +35,6 @@ import (
 // pageCache is how long the browser keeps a page or a cover.
 const pageCache = "private, max-age=3600"
 
-// covers are the cover files of a manga folder, the first found is served.
-var covers = []string{metadata.FilenameCoverJPG, "cover.jpeg", "cover.png", "cover.webp"}
 
 // GetLibraryCover implements apiv1.StrictServerInterface.
 func (a *API) GetLibraryCover(ctx context.Context, request apiv1.GetLibraryCoverRequestObject) (apiv1.GetLibraryCoverResponseObject, error) {
@@ -50,7 +47,7 @@ func (a *API) GetLibraryCover(ctx context.Context, request apiv1.GetLibraryCover
 		return nil, err
 	}
 	fsys := c.Env().FS
-	for _, name := range covers {
+	for _, name := range library.CoverFiles {
 		p := filepath.Join(m.Path(), name)
 		data, err := afero.ReadFile(fsys, p)
 		if err != nil {

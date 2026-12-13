@@ -119,7 +119,7 @@ func (l Library) Stats() (LibraryStats, error) {
 	(SELECT coalesce(sum(size), 0) FROM downloads WHERE chapter_id IS NOT NULL),
 	(SELECT count(*) FROM library_mangas m WHERE m.metadata_ids = '[]' AND NOT EXISTS (
 		SELECT 1 FROM library_sources s JOIN metadata_bindings b ON b.provider = s.provider AND b.manga_id = s.manga_id WHERE s.manga = m.id)),
-	(SELECT count(*) FROM covers), (SELECT coalesce(sum(size), 0) FROM covers), (SELECT min(added) FROM covers)`, StateAdded).
+	(SELECT count(*) FROM covers WHERE NOT active), (SELECT coalesce(sum(size), 0) FROM covers WHERE NOT active), (SELECT min(added) FROM covers WHERE NOT active)`, StateAdded).
 		Scan(&s.Mangas, &s.Added, &s.Chapters, &s.Files, &s.Bytes, &s.NoMetadata, &s.Covers, &s.CoverBytes, &oldest)
 	if err != nil {
 		return s, fmt.Errorf("library stats: %w", err)

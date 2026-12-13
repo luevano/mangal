@@ -15,7 +15,7 @@ import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 
 // a library manga's covers (MANGA-124): every one it had, kept in its folder's .covers/;
-// "Use this" makes one its cover.jpg (a plan, undoable), Fetch asks every source again,
+// "Use this" makes one its cover file (a plan, undoable), Fetch asks every source again,
 // Upload keeps a custom one, the precedence says which new one a fetch makes the cover
 const props = defineProps<{ manga: number; title: string }>()
 // active: the cover.jpg's hash, after it changed
@@ -144,7 +144,7 @@ function use(c: LibraryCover) {
         <label
           for="cover-precedence"
           class="text-secondary"
-          title="Which new cover a fetch (a download, Refresh data, Rewrite metadata) makes the cover.jpg"
+          title="Which new cover a fetch (a download, Refresh data, Rewrite metadata) makes the cover file"
           >New covers:</label
         >
         <select

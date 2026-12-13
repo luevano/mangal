@@ -102,18 +102,37 @@ func TestCovers(t *testing.T) {
 		t.Fatal("no active cover")
 		return storage.Cover{}
 	}
-	isCover := func(data []byte) {
+	// the folder has one cover file, name, with data; .covers/ has every other cover
+	isCover := func(name string, data []byte) {
 		t.Helper()
-		got, err := os.ReadFile(coverJPG)
+		found, err := library.FindCovers(c.env.FS, dir)
+		if err != nil || len(found) != 1 || found[0] != name {
+			t.Fatalf("cover files %q, want %s (%v)", found, name, err)
+		}
+		got, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil || !bytes.Equal(got, data) {
-			t.Fatalf("cover.jpg isn't the one expected (%v)", err)
+			t.Fatalf("%s isn't the one expected (%v)", name, err)
+		}
+		list, err := c.Covers.List(ctx, m.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, cv := range list.Covers {
+			_, err := os.Stat(filepath.Join(dir, library.CoversDir, cv.File))
+			if cv.Active == (err == nil) {
+				t.Errorf("%s (active %v) in .covers/: %v", cv.File, cv.Active, err)
+			}
 		}
 	}
 
-	// AniList's is cover.jpg: kept as al, active
+	// AniList's is cover.jpg: recorded as al, active, no copy of it in .covers/
 	fetch(1)
-	if cv := active(); cv.Source != "al" || cv.Width != 90 || cv.PHash == "" {
+	if cv := active(); cv.Source != "al" || cv.Width != 90 || cv.PHash == "" || cv.File != library.CoverName("al", cv.Hash, ".png") {
 		t.Fatalf("active %+v", cv)
+	}
+	isCover("cover.jpg", aPNG)
+	if got, err := c.Covers.Image(ctx, m.ID, active().ID); err != nil || !bytes.Equal(got, aPNG) {
+		t.Fatalf("image of the active cover: %v", err)
 	}
 	// re-encoded: the same art
 	served = encodeJPEG(t, a)
@@ -121,8 +140,8 @@ func TestCovers(t *testing.T) {
 	// new art, pinned: kept, not used
 	served = encodePNG(t, b)
 	fetch(1)
-	isCover(aPNG)
-	// newest: the new one is used, the old cover.jpg goes to the trash
+	isCover("cover.jpg", aPNG)
+	// newest: the new one moves out of .covers/ as cover.png, cover.jpg moves in
 	if _, err := c.Covers.SetPrecedence(ctx, m.ID, "newest"); err != nil {
 		t.Fatal(err)
 	}
@@ -130,8 +149,11 @@ func TestCovers(t *testing.T) {
 	if res := fetch(1); res.Active == 0 {
 		t.Fatal("newest didn't make the new one active")
 	}
-	isCover(served)
+	isCover("cover.png", served)
 	ccPNG := served
+	if _, err := os.Stat(filepath.Join(dir, library.CoversDir, library.CoverName("al", active().Hash, ".png"))); err == nil {
+		t.Fatal("the active cover is in .covers/ too")
+	}
 
 	// uploads: not an image, then a custom cover; the same bytes are the same cover
 	if _, err := c.Covers.Add(ctx, m.ID, []byte("hello")); !errors.Is(err, ErrInvalid) {
@@ -146,28 +168,84 @@ func TestCovers(t *testing.T) {
 		t.Fatalf("again %+v %v", again, err)
 	}
 
-	// use: the first cover (A) becomes cover.jpg, undo puts C back
+	// use: the first cover (A) moves out as cover.png, C moves into .covers/ (no trash),
+	// undo moves both back
+	trash := filepath.Join(root, library.TrashDir)
 	list, _ := c.Covers.List(ctx, m.ID)
 	first := list.Covers[len(list.Covers)-1]
+	was := active()
 	p, err := c.Changes.Plan(ctx, UseCoverReq{Manga: m.ID, Cover: first.ID})
 	if err != nil || p.Nothing {
 		t.Fatalf("plan %q %v", p.Lines, err)
 	}
+	if d := p.Detail.(CoverDetail); d.File != "cover.png" || d.Old == nil || d.Old.ID != was.ID || d.OldFile != "cover.png" {
+		t.Fatalf("detail %+v", d)
+	}
 	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
 		t.Fatal(err)
 	}
-	isCover(aPNG)
+	isCover("cover.png", aPNG)
 	if active().ID != first.ID {
 		t.Fatal("not active")
 	}
-	up, err := c.Changes.Plan(ctx, UndoReq{})
-	if err != nil {
+	if entries, _ := os.ReadDir(trash); len(entries) != 0 {
+		t.Fatalf("something went to the trash: %v", entries)
+	}
+	undo := func() {
+		t.Helper()
+		up, err := c.Changes.Plan(ctx, UndoReq{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Changes.ApplyPlan(ctx, up, ApplyOpts{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	undo()
+	isCover("cover.png", ccPNG)
+	if active().ID != was.ID {
+		t.Fatal("undo didn't make it active again")
+	}
+
+	// a JPEG cover becomes cover.jpg, the PNG one moves in; undo restores the names
+	jpegs := 0
+	for _, cv := range list.Covers {
+		if filepath.Ext(cv.File) == ".jpg" {
+			p, err := c.Changes.Plan(ctx, UseCoverReq{Manga: m.ID, Cover: cv.ID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
+				t.Fatal(err)
+			}
+			isCover("cover.jpg", dJPEG)
+			undo()
+			isCover("cover.png", ccPNG)
+			jpegs++
+		}
+	}
+	if jpegs != 1 {
+		t.Fatalf("%d JPEG covers, want the custom one", jpegs)
+	}
+
+	// a download writes a cover.jpg next to cover.png: it's a cover already, removed
+	if err := os.WriteFile(coverJPG, aPNG, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Changes.ApplyPlan(ctx, up, ApplyOpts{}); err != nil {
+	fetch(0)
+	isCover("cover.png", ccPNG)
+	// one no cover is yet moves into .covers/ as a file cover
+	other := encodePNG(t, testArt(9))
+	if err := os.WriteFile(coverJPG, other, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	isCover(ccPNG)
+	served = aPNG
+	fetch(0)
+	isCover("cover.png", ccPNG)
+	list, _ = c.Covers.List(ctx, m.ID)
+	if list.Covers[0].Source != CoverFile || list.Covers[0].Active {
+		t.Fatalf("the stray cover.jpg: %+v", list.Covers[0])
+	}
 
 	// a source order: custom first
 	if _, err := c.Covers.SetPrecedence(ctx, m.ID, "custom, anilist"); err != nil {
@@ -175,17 +253,10 @@ func TestCovers(t *testing.T) {
 	}
 	served = encodePNG(t, testArt(5))
 	fetch(1)
-	isCover(dJPEG)
-
-	// nothing was removed: every cover still in .covers/
+	isCover("cover.jpg", dJPEG)
 	list, _ = c.Covers.List(ctx, m.ID)
-	for _, cv := range list.Covers {
-		if _, err := os.Stat(filepath.Join(dir, library.CoversDir, cv.File)); err != nil {
-			t.Errorf("%s: %v", cv.File, err)
-		}
-	}
-	if len(list.Covers) != 5 {
-		t.Errorf("%d covers, want 5", len(list.Covers))
+	if len(list.Covers) != 6 {
+		t.Errorf("%d covers, want 6", len(list.Covers))
 	}
 	if _, err := c.Covers.SetPrecedence(ctx, m.ID, "pinned, newest"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("bad precedence: %v", err)
