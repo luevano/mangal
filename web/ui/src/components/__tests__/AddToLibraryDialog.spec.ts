@@ -54,6 +54,9 @@ describe('AddToLibraryDialog', () => {
     await w.find('[data-test=add-approve]').setValue(true)
     await w.find('#add-watch-started').setValue(true)
     await w.find('#add-download-all').setValue(true)
+    // its own processing: split
+    await w.find('[data-test=processing-mode]').setValue('own')
+    await w.find('[data-test=processing-split]').setValue(true)
     await w.find('form').trigger('submit')
     await flushPromises()
     const { usePlan } = await import('@/stores/plan')
@@ -64,7 +67,8 @@ describe('AddToLibraryDialog', () => {
       manga_id: 'md',
       bindings: [{ source: 'al', id: '1', origin: 'automatic', score: 0.8, approved: true }],
       watch: 'started',
-      download: 'all'
+      download: 'all',
+      processing: { split: true }
     })
   })
 })

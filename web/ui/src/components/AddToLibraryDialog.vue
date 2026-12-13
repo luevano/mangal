@@ -2,11 +2,14 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { change } from '@/api/changes'
 import { errorMessage } from '@/api/errors'
-import type { AddBinding, AddLibraryRequest, MetadataResult, Plan } from '@/api/schemas'
+import type { AddBinding, AddLibraryRequest, MetadataResult, Plan, Processing } from '@/api/schemas'
+import client, { ok } from '@/api/client'
+import { useLoad } from '@/composables/useLoad'
 import BindMenu from '@/components/BindMenu.vue'
 import MatchPill from '@/components/MatchPill.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import ProcessingFields from '@/components/ProcessingFields.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { sourceNames, sourceURL } from '@/composables/format'
 import { useMetadataSources } from '@/composables/metadataSources'
@@ -48,6 +51,9 @@ const form = reactive({
   download: '' as '' | 'all' | 'from',
   downloadFrom: undefined as number | undefined
 })
+// its processing of new chapter downloads (MANGA-52): the server's default unless picked
+const processing = ref<Processing | null>(null)
+const processingInfo = useLoad(() => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)), [() => props.open])
 const planned = ref<Plan>()
 const detail = computed(() => planned.value?.detail as AddDetail | undefined)
 const default_ = computed(() => detail.value?.Bindings?.find((b) => b.default)?.source)
@@ -57,6 +63,7 @@ const error = ref('')
 function body(): AddLibraryRequest {
   const b: AddLibraryRequest = { provider: props.provider, manga_id: props.mangaId }
   if (bindings.value) b.bindings = bindings.value
+  if (processing.value) b.processing = processing.value
   if (form.watch) {
     b.watch = form.watch
     if (form.from !== undefined && String(form.from) !== '') b.watch_from = Number(form.from)
@@ -101,6 +108,7 @@ watch(
   (open) => {
     if (!open) return
     bindings.value = undefined
+    processing.value = null
     planned.value = undefined
     Object.assign(form, {
       watch: '',
@@ -300,6 +308,11 @@ function add() {
           class="form-control form-control-sm d-inline-block w-auto"
           placeholder="chapter"
         />
+      </div>
+
+      <div class="mb-2">
+        <div class="form-label mb-1">Processing of new chapters</div>
+        <ProcessingFields v-model="processing" :info="processingInfo.data.value" id-prefix="add-proc" />
       </div>
 
       <div
