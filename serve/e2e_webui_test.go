@@ -216,7 +216,7 @@ func TestWebUI(t *testing.T) {
 	// merge the duplicates through the plan dialog, then undo it
 	step().MustNavigate(s.URL + "/#/library/duplicates")
 	step().MustElement("[data-test=merge-into-first]").MustClick()
-	step().MustElement("[data-test=plan-lines]")
+	step().MustElementR("[data-test=plan-rows]", "kept")
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	if mangas, _ := s.api.services(context.Background()); mangas != nil {
@@ -288,7 +288,7 @@ func TestWebUI(t *testing.T) {
 		t.Error("the adopted folder's chapters read, still a Continue button")
 	}
 
-	// covers: an upload is kept, "Use this" makes it cover.jpg through the plan
+	// covers: an upload is kept, "Use this" makes it the cover file through the plan
 	coverFile := filepath.Join(t.TempDir(), "mine.png")
 	var art bytes.Buffer
 	if err := png.Encode(&art, image.NewGray(image.Rect(0, 0, 50, 70))); err != nil {
@@ -308,13 +308,14 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR(".toast", "Cover uploaded")
 	step().MustElementR("[data-test=cover]", "Uploaded")
 	step().MustElement("[data-test=use-cover]").MustClick()
-	step().MustElementR("[data-test=plan-lines]", "becomes its cover.jpg")
+	step().MustElementR("[data-test=cover-plan-new]", `\.covers/custom-.*cover\.png`)
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 	step().MustElement("[data-test=active-cover]")
-	if got, err := os.ReadFile(filepath.Join(og.Path(), metadata.FilenameCoverJPG)); err != nil || !bytes.Equal(got, art.Bytes()) {
-		t.Errorf("cover.jpg isn't the upload: %v", err)
+	// a PNG: it moved out of .covers/ as cover.png
+	if got, err := os.ReadFile(filepath.Join(og.Path(), "cover.png")); err != nil || !bytes.Equal(got, art.Bytes()) {
+		t.Errorf("cover.png isn't the upload: %v", err)
 	}
 	step().MustElement("[data-test=tab-chapters]").MustClick()
 	step().MustElement("[data-test=chapters-table]")
@@ -416,7 +417,8 @@ func TestWebUI(t *testing.T) {
 	step().MustElements("[data-test=repack-page]")[1].MustClick()
 	step().MustElementR("[data-test=repack-outcome]", "go to the trash")
 	step().MustElement("[data-test=repack-dialog] [data-test=form-submit]").MustClick()
-	step().MustElementR("[data-test=plan-lines]", "removed 1 page, 3 pages → 2")
+	step().MustElementR("[data-test=repack-row]", "removes page 2")
+	step().MustElementR("[data-test=repack-row]", "3 → 2 pages")
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
@@ -435,7 +437,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=repack-active]").MustClick()
 	step().MustElementR("[data-test=repack-outcome]", "stay as they are")
 	step().MustElement("[data-test=repack-dialog] [data-test=form-submit]").MustClick()
-	step().MustElementR("[data-test=plan-lines]", "webp")
+	step().MustElementR("[data-test=repack-row]", "WebP 90")
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
@@ -461,12 +463,12 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=more-actions] button").MustClick()
 	step().MustElement("[data-test=processing]").MustClick()
 	step().MustElement("[data-test=processing-dialog]")
-	step().MustElement("[data-test=processing-mode]").MustSelect("its own steps")
+	step().MustElement("[data-test=processing-mode]").MustSelect("Own steps")
 	step().MustElement("[data-test=processing-webp]").MustClick()
 	step().MustElement("[data-test=processing-dialog] [data-test=form-submit]").MustClick()
-	step().MustElementR("[data-test=processing-offer]", "The 1 chapters already here")
+	step().MustElementR("[data-test=processing-offer]", "Repack the 1 chapters already here")
 	step().MustElement("[data-test=processing-repack]").MustClick()
-	step().MustElementR("[data-test=plan-lines]", "webp 90")
+	step().MustElementR("[data-test=repack-row]", "WebP 90")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 	if v, err := s.src.library.Processing(berserk.ID); err != nil || !strings.Contains(v, `"webp":true`) {
 		t.Errorf("processing %q %v", v, err)
@@ -485,7 +487,7 @@ func TestWebUI(t *testing.T) {
 		t.Error("its own folder isn't the default")
 	}
 	step().MustElement("[data-test=add-submit]").MustClick()
-	step().MustElementR("[data-test=plan-lines]", "this one gets its own folder M")
+	step().MustElementR("[data-test=add-plan]", "Also in library\\s*Berserk")
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	if m, ok, err := s.src.library.MangaBySource("reader", "m"); err != nil || !ok || m.Dir != "M" || m.State != storage.StateAdded {

@@ -4,6 +4,9 @@ import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { libraryPageURL } from '@/api/urls'
 import FormModal from '@/components/FormModal.vue'
+import HelpText from '@/components/HelpText.vue'
+import InfoTip from '@/components/InfoTip.vue'
+import SettingLink from '@/components/SettingLink.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
@@ -105,10 +108,10 @@ function submit() {
 
 <template>
   <FormModal :title="`Repack ${label}`" :open="open" submit-text="Plan" :disabled="nothing" size="xl" data-test="repack-dialog" @close="emit('close')" @submit="submit">
-    <p class="small text-secondary">Each chapter is written again as a new CBZ version. Nothing is lost: undo brings everything back.</p>
+    <HelpText class="mt-0 mb-2">Each chapter becomes a new version. Undo brings everything back.</HelpText>
     <template v-if="single">
-      <label class="form-label small mb-1">Pages to remove <span class="text-secondary">(click to pick)</span></label>
-      <div v-if="pages.data.value?.pdf" class="small text-secondary mb-2">A PDF has no pages to repack.</div>
+      <label class="form-label small mb-1">Pages to remove <InfoTip text="Click a page to pick it" /></label>
+      <HelpText v-if="pages.data.value?.pdf" class="mb-2">A PDF has no pages to repack.</HelpText>
       <div v-else class="page-grid mb-3">
         <button
           v-for="p in pages.data.value?.pages ?? []"
@@ -130,7 +133,7 @@ function submit() {
       <select id="rp-upscale" v-model="form.upscale" class="form-select form-select-sm w-auto" data-test="repack-upscale">
         <option value="">no</option>
         <option v-for="u in upscalers" :key="u.tool" :value="u.tool" :disabled="!u.ready">
-          {{ upscalerNames[u.tool] ?? u.tool }}{{ u.ready ? '' : u.error ? ' (not found: see its setting)' : ` (not set up: ${u.key} in the server's mangal.toml)` }}
+          {{ upscalerNames[u.tool] ?? u.tool }}{{ u.ready ? '' : ' (not set up)' }}
         </option>
       </select>
       <template v-if="form.upscale">
@@ -146,28 +149,35 @@ function submit() {
         </select>
       </template>
     </div>
-    <div v-for="u in upscalers.filter((u) => !u.ready && u.error)" :key="u.tool" class="small text-warning mb-2" data-test="repack-upscaler-error">
-      <i class="bi bi-exclamation-triangle" /> {{ u.error }}
+    <div v-if="upscalers.some((u) => !u.ready)" class="d-flex flex-wrap gap-2 align-items-center mb-2" data-test="upscaler-setup">
+      <template v-for="u in upscalers.filter((u) => !u.ready)" :key="u.tool">
+        <SettingLink v-if="st.allows('PUT /v1/config/{key}')" :setting="u.key">Set up {{ upscalerNames[u.tool] ?? u.tool }}</SettingLink>
+        <HelpText v-else class="mt-0">{{ upscalerNames[u.tool] ?? u.tool }}: ask an admin to set {{ u.key }} (mangal.toml)</HelpText>
+        <InfoTip v-if="u.error" :text="u.error" data-test="repack-upscaler-error" />
+      </template>
     </div>
-    <div v-if="form.upscale" class="small text-secondary mb-2">Upscaled pages are PNG: re-encode them as WebP below to keep the files small. Without a GPU it's slow.</div>
+    <HelpText v-if="form.upscale" class="mt-0 mb-2">Pages come out as PNG: add WebP to keep files small. Slow without a GPU.</HelpText>
     <div class="form-check mb-1">
       <input id="rp-split" v-model="form.split" class="form-check-input" type="checkbox" data-test="repack-split" />
-      <label class="form-check-label" for="rp-split">Split double pages in two (only pages wider than tall: webtoon strips never are)</label>
+      <label class="form-check-label" for="rp-split">Split double pages</label>
+      <HelpText class="mt-0">Pages wider than tall. Webtoon strips never.</HelpText>
     </div>
     <div v-if="form.split" class="ms-4 mb-2 d-flex flex-column gap-1 align-items-start">
       <select v-model="form.splitMode" class="form-select form-select-sm w-auto" data-test="repack-split-mode">
-        <option value="">Cut in the middle</option>
-        <option value="fold">Cut at the fold (the gutter found near the middle; the middle when there's none)</option>
+        <option value="">In the middle</option>
+        <option value="fold">At the fold</option>
       </select>
       <select v-model="form.direction" class="form-select form-select-sm w-auto" data-test="repack-direction">
-        <option value="">Reading direction: the chapter's (right to left when it doesn't say)</option>
-        <option value="rtl">Right to left (manga): the right half first</option>
-        <option value="ltr">Left to right: the left half first</option>
+        <option value="">The chapter's direction</option>
+        <option value="rtl">Right to left</option>
+        <option value="ltr">Left to right</option>
       </select>
+      <HelpText class="mt-0">Without a direction in the chapter: right to left.</HelpText>
     </div>
     <div class="form-check mb-1">
       <input id="rp-webp" v-model="form.webp" class="form-check-input" type="checkbox" data-test="repack-webp" />
-      <label class="form-check-label" for="rp-webp">Re-encode the pages as WebP (a page stays as it is when WebP isn't smaller)</label>
+      <label class="form-check-label" for="rp-webp">Re-encode as WebP</label>
+      <InfoTip text="A page stays as it is when WebP isn't smaller" />
     </div>
     <div v-if="form.webp" class="ms-4 mb-2 d-flex align-items-center gap-2 small">
       <label for="rp-q">Quality</label>
@@ -176,7 +186,7 @@ function submit() {
     <div class="mb-2 d-flex align-items-center gap-2 small">
       <label for="rp-format">Format</label>
       <select id="rp-format" v-model="form.format" class="form-select form-select-sm w-auto" data-test="repack-format">
-        <option v-for="f in repackFormats" :key="f" :value="f">{{ f }}{{ f === 'TAR' || f === 'TARGZ' ? ' (no ComicInfo.xml: the metadata is lost)' : '' }}</option>
+        <option v-for="f in repackFormats" :key="f" :value="f">{{ f }}{{ f === 'TAR' || f === 'TARGZ' ? ' (no metadata)' : '' }}</option>
       </select>
     </div>
     <hr />
@@ -185,13 +195,13 @@ function submit() {
       <label class="form-check-label" for="rp-active">Make it the active one</label>
     </div>
     <div v-if="form.active" class="ms-4 mb-2 small">
-      <label class="me-2" for="rp-keep">Keep the unprocessed original</label>
+      <label class="me-2" for="rp-keep">Keep the original</label>
       <select id="rp-keep" :value="keepOwn" class="form-select form-select-sm d-inline-block w-auto" :disabled="!canManage" data-test="repack-keep" @change="setKeep(($event.target as HTMLSelectElement).value)">
-        <option value="">server default ({{ versions.data.value?.keep_original_default ? 'keep' : "don't keep" }})</option>
-        <option value="on">keep, for this manga</option>
-        <option value="off">don't keep, for this manga</option>
+        <option value="">Server default ({{ versions.data.value?.keep_original_default ? 'keep' : "don't keep" }})</option>
+        <option value="on">Keep</option>
+        <option value="off">Don't keep</option>
       </select>
-      <div v-if="keeps" class="text-warning mt-1" data-test="repack-disk-warning"><i class="bi bi-exclamation-triangle" /> Keeping originals takes the disk space of both versions.</div>
+      <div v-if="keeps" class="text-warning mt-1" data-test="repack-disk-warning"><i class="bi bi-exclamation-triangle" /> Takes the disk space of both versions.</div>
     </div>
     <p class="small mb-0" data-test="repack-outcome">{{ outcome }}</p>
   </FormModal>

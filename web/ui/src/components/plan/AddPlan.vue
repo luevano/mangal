@@ -29,6 +29,11 @@ const p = usePlan()
       <span v-if="detail.Exists" class="badge text-bg-warning">there already</span>
       <span v-else class="text-secondary">made by its first download</span>
     </PlanFact>
+    <PlanFact v-if="detail.Other && !detail.SourceOf" label="Also in library">
+      <RouterLink :to="{ name: 'library-manga', params: { id: detail.Other.ID } }" @click="p.close()">{{ detail.Other.Title }}</RouterLink>
+      <template v-if="detail.Other.Provider"><span class="text-secondary">from</span> <ProviderName :id="detail.Other.Provider" /></template>
+      <FileChip :path="detail.Other.Folder" />
+    </PlanFact>
     <PlanFact label="Bindings">
       <MetaIDBadge v-for="b in detail.Bindings ?? []" :key="b.source" :source="b.source" :id="b.id" :star="b.default" :origin="b.origin" :score="b.score" :approved="b.approved" />
       <span v-if="!detail.Bindings?.length" class="text-secondary">none: the folder is named from the provider's title</span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileChip from '@/components/FileChip.vue'
 import { computed } from 'vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
@@ -43,7 +44,7 @@ function empty() {
       <thead><tr><SortTh :t="table" col="batch">Batch</SortTh><SortTh :t="table" col="files" class="text-end">Files</SortTh><SortTh :t="table" col="size" class="text-end">Size</SortTh></tr></thead>
       <tbody>
         <tr v-for="b in pager.items.value" :key="b.path">
-          <td class="mono small">{{ b.name }}</td>
+          <td class="small"><FileChip :path="b.name" /></td>
           <td class="text-end">{{ b.files }}</td>
           <td class="text-end">{{ size(b.size) }}</td>
         </tr>

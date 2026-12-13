@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileChip from '@/components/FileChip.vue'
 import { computed, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { coverURL } from '@/api/urls'
@@ -124,16 +125,16 @@ const extra = (r: MetadataRewrite) =>
         <div v-if="r.Chapters?.length">
           <span class="text-secondary">Rewrites the ComicInfo.xml of</span>
           <ul class="file-list list-unstyled mb-1 ms-2">
-            <li v-for="c in r.Chapters" :key="c.Path" class="text-break">{{ base(c.Path) }}</li>
+            <li v-for="c in r.Chapters" :key="c.Path"><FileChip :path="base(c.Path) ?? c.Path" /></li>
           </ul>
         </div>
         <div v-if="r.Unchanged" class="text-secondary">{{ r.Unchanged }} chapter files have it already</div>
         <ul v-if="r.Skipped?.length" class="list-unstyled mb-1" data-test="rewrite-skipped">
-          <li v-for="s in r.Skipped" :key="s.Download.Path" class="text-break"><i class="bi bi-exclamation-triangle text-warning me-1" />skipped {{ base(s.Download.Path) }} ({{ s.Download.Format }}): {{ s.Why }}</li>
+          <li v-for="s in r.Skipped" :key="s.Download.Path" class="text-break"><i class="bi bi-exclamation-triangle text-warning me-1" />skipped <FileChip :path="base(s.Download.Path) ?? s.Download.Path" /> ({{ s.Download.Format }}): {{ s.Why }}</li>
         </ul>
         <div v-if="!r.Note" class="d-flex flex-wrap gap-3">
           <span v-for="[name, writes] in extra(r)" :key="name"
-            ><span class="font-monospace">{{ name }}</span> <span :class="writes ? 'fw-semibold' : 'text-secondary'">{{ writes ? 'written' : 'as it is' }}</span></span
+            ><FileChip :path="name" /> <span :class="writes ? 'fw-semibold' : 'text-secondary'">{{ writes ? 'written' : 'as it is' }}</span></span
           >
         </div>
         <ul v-if="r.Warnings?.length" class="list-unstyled mb-0">

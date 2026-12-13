@@ -84,7 +84,9 @@ describe('RepackDialog', () => {
     const open = vi.spyOn(plan, 'open').mockResolvedValue()
     const options = w.findAll('[data-test=repack-upscale] option')
     expect(options.map((o) => o.attributes('disabled') !== undefined)).toEqual([false, false, true])
-    expect(options[2]!.text()).toContain("not set up: tools.realesrgan.path in the server's mangal.toml")
+    expect(options[2]!.text()).toContain('(not set up)')
+    // its setting: a link for who may set it, else who to ask
+    expect(w.find('[data-test=upscaler-setup]').text()).toContain('tools.realesrgan.path')
     await w.find('[data-test=repack-upscale]').setValue('waifu2x')
     await w.find('[data-test=repack-noise]').setValue(1)
     await w.find('[data-test=repack-scale]').setValue(4)

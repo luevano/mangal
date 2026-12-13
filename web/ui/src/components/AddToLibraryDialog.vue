@@ -6,6 +6,9 @@ import type { AddBinding, AddLibraryRequest, MetadataResult, Plan, Processing } 
 import client, { ok } from '@/api/client'
 import { useLoad } from '@/composables/useLoad'
 import BindMenu from '@/components/BindMenu.vue'
+import FileChip from '@/components/FileChip.vue'
+import HelpText from '@/components/HelpText.vue'
+import ProviderName from '@/components/ProviderName.vue'
 import MatchPill from '@/components/MatchPill.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -181,8 +184,8 @@ function add() {
       <span class="spinner-border spinner-border-sm me-2" />Finding its metadata…
     </div>
     <template v-if="planned">
-      <div class="mb-3">
-        <div class="form-label mb-1">Folder</div>
+      <section class="add-section" data-test="add-section">
+        <h6 class="add-head"><i class="bi bi-folder2" /> Folder</h6>
         <template v-if="other">
           <div class="form-check">
             <input
@@ -205,33 +208,21 @@ function add() {
               data-test="add-as-source"
             />
             <label class="form-check-label" for="add-as-source">
-              Another source of {{ other.Title
-              }}<template v-if="other.Provider"> (from {{ other.Provider }})</template>: its
-              downloads go to <span class="mono">{{ other.Folder }}</span>
+              Another source of {{ other.Title }}<template v-if="other.Provider"> (from <ProviderName :id="other.Provider" />)</template>
             </label>
           </div>
         </template>
-        <div class="mono" data-test="add-folder">
-          {{ detail?.Folder }}<span v-if="planning" class="spinner-border spinner-border-sm ms-2" />
-        </div>
-        <div v-if="asSourceOf" class="form-text">
-          {{ other?.Title }}'s folder: this provider's downloads go there, next to its other
-          sources'.
-        </div>
-        <div v-else class="form-text">
-          Named by the folder name template from the primary binding; made by the first download,
-          until then it follows the bindings.
-        </div>
-      </div>
+        <div><FileChip :path="detail?.Folder ?? ''" data-test="add-folder" /><span v-if="planning" class="spinner-border spinner-border-sm ms-2" /></div>
+        <HelpText v-if="asSourceOf">Shared with {{ other?.Title }}'s other sources.</HelpText>
+        <HelpText v-else>From the name template and the primary binding; made by the first download.</HelpText>
+      </section>
 
-      <div class="mb-3">
+      <section class="add-section">
         <div class="d-flex align-items-center gap-2 mb-1">
-          <span class="form-label mb-0 me-auto">Bindings</span>
+          <h6 class="add-head mb-0 me-auto"><i class="bi bi-link-45deg" /> Bindings</h6>
           <BindMenu @pick="pick" />
         </div>
-        <p v-if="!bindings?.length" class="small text-secondary mb-0" data-test="add-no-bindings">
-          None: its name and metadata come from the provider.
-        </p>
+        <HelpText v-if="!bindings?.length" class="mt-0" data-test="add-no-bindings">None: name and metadata from the provider.</HelpText>
         <ul v-else class="list-unstyled mb-0" data-test="add-bindings">
           <li
             v-for="b in bindings"
@@ -281,11 +272,11 @@ function add() {
             </span>
           </li>
         </ul>
-      </div>
+      </section>
 
-      <div class="mb-3">
-        <div class="form-label mb-1">Watch</div>
-        <div v-if="detail?.Watched" class="small text-secondary">Already watched.</div>
+      <section class="add-section">
+        <h6 class="add-head"><i class="bi bi-eye" /> Watch</h6>
+        <span v-if="detail?.Watched" class="badge text-bg-light border">watched already</span>
         <template v-else>
           <div
             v-for="(label, w) in {
@@ -327,10 +318,10 @@ function add() {
             </div>
           </div>
         </template>
-      </div>
+      </section>
 
-      <div class="mb-2">
-        <div class="form-label mb-1">Download now</div>
+      <section class="add-section">
+        <h6 class="add-head"><i class="bi bi-download" /> Download now</h6>
         <div
           v-for="(label, d) in { '': 'Nothing', all: 'All chapters', from: 'From chapter' }"
           :key="d"
@@ -354,12 +345,12 @@ function add() {
           class="form-control form-control-sm d-inline-block w-auto"
           placeholder="chapter"
         />
-      </div>
+      </section>
 
-      <div class="mb-2">
-        <div class="form-label mb-1">Processing of new chapters</div>
+      <section class="add-section">
+        <h6 class="add-head"><i class="bi bi-gear-wide-connected" /> Processing</h6>
         <ProcessingFields v-model="processing" :info="processingInfo.data.value" id-prefix="add-proc" />
-      </div>
+      </section>
 
       <div
         v-for="(w, i) in planned.warnings ?? []"
@@ -406,3 +397,17 @@ function add() {
     @pick="picked"
   />
 </template>
+
+<style scoped>
+.add-section {
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.add-head {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+</style>

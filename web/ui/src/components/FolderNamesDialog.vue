@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileChip from '@/components/FileChip.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -235,12 +236,12 @@ async function apply() {
             </span>
           </button>
           <div v-if="expanded.has(f.from)" class="folder-detail ms-4 my-1" data-test="folder-detail">
-            <div><span class="text-secondary">From</span> <span class="font-monospace text-break">{{ f.from }}</span></div>
+            <div><span class="text-secondary">From</span> <FileChip :path="f.from" /></div>
             <div v-if="f.to !== f.from">
               <span class="text-secondary">To</span>
-              <span class="font-monospace text-break">
-                <template v-if="splitPath(f.to)[0]"><MarkedChange :from="splitPath(f.from)[0]" :to="splitPath(f.to)[0]" />/</template><MarkedChange :from="splitPath(f.from)[1]" :to="splitPath(f.to)[1]" />
-              </span>
+              <FileChip :path="f.to"
+                ><template v-if="splitPath(f.to)[0]"><MarkedChange :from="splitPath(f.from)[0]" :to="splitPath(f.to)[0]" />/</template><MarkedChange :from="splitPath(f.from)[1]" :to="splitPath(f.to)[1]"
+              /></FileChip>
             </div>
             <div v-if="f.skip" class="text-danger">Not renamed: {{ f.skip }}</div>
             <div class="d-flex flex-wrap gap-2 align-items-center">
