@@ -264,6 +264,16 @@
       ]
     },
     {
+      "name": "compare chapter versions",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "listChapterPages",
+        "getChapterPage"
+      ]
+    },
+    {
       "name": "chapter info",
       "web": [
         "library-manga"

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/mangal/v5/core"
@@ -50,6 +51,7 @@ var libraryVersionLsCmd = &cobra.Command{
 			return err
 		}
 		printKeepOriginal(cmd, list)
+		printUpscalers(cmd, list)
 		last := ""
 		for _, v := range list.Versions {
 			if v.Download != last {
@@ -79,6 +81,23 @@ func printKeepOriginal(cmd *cobra.Command, list core.VersionList) {
 		on = "on"
 	}
 	cmd.Printf("keep the unprocessed original: %s (download.keep_original)\n", on)
+}
+
+func printUpscalers(cmd *cobra.Command, list core.VersionList) {
+	var out []string
+	for _, u := range list.Upscalers {
+		switch {
+		case u.Ready:
+			out = append(out, u.Tool+" ready")
+		case u.Error != "":
+			out = append(out, u.Tool+": "+u.Error)
+		default:
+			out = append(out, fmt.Sprintf("%s not set up (%s)", u.Tool, u.Key))
+		}
+	}
+	if len(out) != 0 {
+		cmd.Printf("upscalers: %s\n", strings.Join(out, ", "))
+	}
 }
 
 var libraryVersionUseCmd = &cobra.Command{
@@ -297,15 +316,22 @@ var libraryVersionRepackArgs = struct {
 	Direction string
 	WebP      bool
 	Quality   int
+	Upscale   string
+	Scale     int
+	Noise     int
+	Model     string
 	Inactive  bool
 	Apply     bool
 }{}
 
 var libraryVersionRepackCmd = &cobra.Command{
 	Use:   "repack <id> <chapter>...",
-	Short: "Repack chapters into new versions: remove pages, split spreads, WebP",
-	Long: `Repack chapters (numbers, file names or paths) without upscaling: --remove leaves pages
-out (from 1, one chapter only), --split cuts the spreads (pages wider than tall) in two,
+	Short: "Repack chapters into new versions: remove pages, upscale, split spreads, WebP",
+	Long: `Repack chapters (numbers, file names or paths): --remove leaves pages out (from 1, one
+chapter only), --upscale runs an upscaler over the pages (waifu2x or realesrgan: the program
+installed and set in tools.waifu2x.path / tools.realesrgan.path, mangal never downloads it;
+--scale, --noise for waifu2x, --model for realesrgan, tools.gpu picks the GPU; slow without
+a GPU), --split cuts the spreads (pages wider than tall) in two,
 in the reading direction (--direction, else the chapter's ComicInfo.xml, right to left when
 it doesn't say), --webp encodes the pages as WebP (a page keeps its bytes when it's WebP
 already or the WebP isn't smaller).
@@ -316,7 +342,8 @@ keep originals ("mangal library version keep-original", else download.keep_origi
 by default). Only lists what would happen unless --apply is set. Undoable.`,
 	Example: `  mangal library version repack 12 3 --split
   mangal library version repack 12 3 --remove 1,2 --apply
-  mangal library version repack 12 1 2 3 --webp --quality 80 --inactive --apply`,
+  mangal library version repack 12 1 2 3 --webp --quality 80 --inactive --apply
+  mangal library version repack 12 3 --upscale waifu2x --scale 2 --noise 1 --webp --apply`,
 	Args: cobra.MinimumNArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		id, err := parseMangaID(args[0])
@@ -327,7 +354,12 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
 		if len(a.Remove) != 0 && len(args) != 2 {
 			return fmt.Errorf("--remove goes with one chapter")
 		}
-		req := core.RepackReq{Manga: id, Split: a.Split, Direction: a.Direction, WebP: a.WebP, Quality: a.Quality, Inactive: a.Inactive}
+		req := core.RepackReq{Manga: id, Inactive: a.Inactive, Processing: core.Processing{Split: a.Split, Direction: a.Direction, WebP: a.WebP, Quality: a.Quality}}
+		if a.Upscale != "" {
+			req.Upscale = &core.Upscale{Tool: a.Upscale, Scale: a.Scale, Noise: a.Noise, Model: a.Model}
+		} else if a.Scale != 0 || a.Noise != 0 || a.Model != "" {
+			return fmt.Errorf("--scale, --noise and --model go with --upscale")
+		}
 		for _, ch := range args[1:] {
 			req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch, Remove: a.Remove})
 		}
@@ -343,7 +375,13 @@ func init() {
 	f.StringVar(&libraryVersionRepackArgs.Direction, "direction", "", "Reading direction of the split halves: rtl or ltr (the chapter's by default, rtl when unknown)")
 	f.BoolVar(&libraryVersionRepackArgs.WebP, "webp", false, "Encode the pages as WebP")
 	f.IntVar(&libraryVersionRepackArgs.Quality, "quality", 0, "WebP quality (1-100, 90 by default)")
+	f.StringVar(&libraryVersionRepackArgs.Upscale, "upscale", "", "Upscale the pages with waifu2x or realesrgan (set up in tools.*)")
+	f.IntVar(&libraryVersionRepackArgs.Scale, "scale", 0, "Upscale factor (2 by default; waifu2x 1, 2, 4, 8, 16, 32; realesrgan 2, 3, 4)")
+	f.IntVar(&libraryVersionRepackArgs.Noise, "noise", 0, "waifu2x denoise level, -1 (none) to 3")
+	f.StringVar(&libraryVersionRepackArgs.Model, "model", "", "realesrgan model ("+strings.Join(library.RealESRGANModels, ", ")+")")
 	f.BoolVar(&libraryVersionRepackArgs.Inactive, "inactive", false, "Keep the new versions in .versions/: the chapters keep the ones they have")
 	f.BoolVar(&libraryVersionRepackArgs.Apply, "apply", false, "Repack, instead of only listing what would happen")
+	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("upscale", cobra.FixedCompletions(library.Upscalers, cobra.ShellCompDirectiveNoFileComp))
+	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("model", cobra.FixedCompletions(library.RealESRGANModels, cobra.ShellCompDirectiveNoFileComp))
 	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("direction", cobra.FixedCompletions([]string{"rtl", "ltr"}, cobra.ShellCompDirectiveNoFileComp))
 }

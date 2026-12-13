@@ -161,6 +161,17 @@ type configNotificationDiscord struct {
 	WebhookURL *entry[string, string]
 }
 
+type configTools struct {
+	Waifu2x    configTool
+	RealESRGAN configTool
+	GPU        *entry[string, string]
+}
+
+type configTool struct {
+	Path   *entry[string, string]
+	Models *entry[string, string]
+}
+
 type configData struct {
 	Path    *entry[string, string]
 	Backups *entry[int64, int]

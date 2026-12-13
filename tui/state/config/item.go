@@ -17,7 +17,7 @@ import (
 var _ list.DefaultItem = item{}
 
 // sections in the order shown, the others after them by name.
-var sections = []string{"download", "read", "providers", "metadata", "notification", "watch", "health", "jobs", "serve", "connection", "connections", "remote", "script", "web", "tui", "display", "cache", "data", "log", "auth", "icons", "theme", "cli"}
+var sections = []string{"download", "read", "providers", "metadata", "notification", "watch", "health", "jobs", "tools", "serve", "connection", "connections", "remote", "script", "web", "tui", "display", "cache", "data", "log", "auth", "icons", "theme", "cli"}
 
 // summaries say what each section holds, on the section list.
 var summaries = map[string]string{
@@ -29,6 +29,7 @@ var summaries = map[string]string{
 	"watch":        "watched mangas: check schedules, gap filling, notifications",
 	"health":       "mangal serve's own health checks",
 	"jobs":         "the maintenance jobs: on/off, per-provider settings, the pause between requests",
+	"tools":        "the programs a repack runs (upscalers) and their GPU",
 	"serve":        "where mangal serve listens",
 	"connection":   "the backend the TUI and the CLI use: local or a server",
 	"connections":  "the servers added, with their nicknames and logins in use",

@@ -24,6 +24,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/library/pages"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
@@ -61,9 +62,9 @@ func (a *API) GetLibraryCover(ctx context.Context, request apiv1.GetLibraryCover
 	return nil, newAPIError(http.StatusNotFound, watch.CodeNotFound, "%s has no cover", m.Title)
 }
 
-// libraryChapter is the downloaded chapter of the library manga at path: only a file
-// the library recorded as the manga's download is read.
-func (a *API) libraryChapter(ctx context.Context, id int64, path string) (*pages.Chapter, storage.Download, error) {
+// libraryChapter is the downloaded chapter of the library manga at path, or its version
+// (an id, when not nil): only a file the library recorded as the manga's is read.
+func (a *API) libraryChapter(ctx context.Context, id int64, path string, version *int64) (*pages.Chapter, storage.Download, error) {
 	c, err := a.services(ctx)
 	if err != nil {
 		return nil, storage.Download{}, err
@@ -80,6 +81,19 @@ func (a *API) libraryChapter(ctx context.Context, id int64, path string) (*pages
 	i := slices.IndexFunc(downloads, func(d storage.Download) bool { return d.Path == path })
 	if i < 0 {
 		return nil, storage.Download{}, newAPIError(http.StatusNotFound, watch.CodeNotFound, "%s has no chapter %q", m.Title, path)
+	}
+	if version != nil {
+		list, err := c.Versions.List(ctx, m.ID)
+		if err != nil {
+			return nil, storage.Download{}, err
+		}
+		j := slices.IndexFunc(list.Versions, func(v storage.Version) bool { return v.ID == *version && v.Download == path })
+		if j < 0 {
+			return nil, storage.Download{}, newAPIError(http.StatusNotFound, watch.CodeNotFound, "chapter %q has no version %d", path, *version)
+		}
+		if v := list.Versions[j]; v.File != "" {
+			path = library.VersionPath(m.Path(), v)
+		}
 	}
 	ch, err := pages.Open(c.Env().FS, path)
 	if err != nil {
@@ -102,13 +116,13 @@ func toAPIPages(format string, list []pages.Page) apiv1.ChapterPages {
 
 // ListChapterPages implements apiv1.StrictServerInterface.
 func (a *API) ListChapterPages(ctx context.Context, request apiv1.ListChapterPagesRequestObject) (apiv1.ListChapterPagesResponseObject, error) {
-	ch, _, err := a.libraryChapter(ctx, request.Id, request.Params.Path)
+	ch, _, err := a.libraryChapter(ctx, request.Id, request.Params.Path, request.Params.Version)
 	if err != nil {
 		return nil, err
 	}
 	ch.ReadDimensions()
 	// the headers are read: the chapter info comes with them
-	if c, err := a.services(ctx); err == nil {
+	if c, err := a.services(ctx); err == nil && request.Params.Version == nil {
 		c.NoteChapterInfo(ch)
 	}
 	out := toAPIPages(ch.Format.String(), ch.Pages)
@@ -120,7 +134,7 @@ func (a *API) ListChapterPages(ctx context.Context, request apiv1.ListChapterPag
 
 // GetChapterPage implements apiv1.StrictServerInterface.
 func (a *API) GetChapterPage(ctx context.Context, request apiv1.GetChapterPageRequestObject) (apiv1.GetChapterPageResponseObject, error) {
-	ch, _, err := a.libraryChapter(ctx, request.Id, request.Params.Path)
+	ch, _, err := a.libraryChapter(ctx, request.Id, request.Params.Path, request.Params.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -146,7 +160,7 @@ func (a *API) GetChapterPage(ctx context.Context, request apiv1.GetChapterPageRe
 // GetChapterFile implements apiv1.StrictServerInterface: the file streamed (a folder
 // zipped on the way).
 func (a *API) GetChapterFile(ctx context.Context, request apiv1.GetChapterFileRequestObject) (apiv1.GetChapterFileResponseObject, error) {
-	ch, _, err := a.libraryChapter(ctx, request.Id, request.Params.Path)
+	ch, _, err := a.libraryChapter(ctx, request.Id, request.Params.Path, nil)
 	if err != nil {
 		return nil, err
 	}

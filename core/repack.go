@@ -33,19 +33,16 @@ type RepackChapter struct {
 	Remove []int  `json:"remove,omitempty"`
 }
 
-// RepackReq repacks a library manga's chapters, without upscaling: pages removed,
-// spreads split (in the reading direction), pages encoded as WebP. Each result is a new
+// RepackReq repacks a library manga's chapters: pages removed, upscaled (an upscaler set
+// up in tools.*), spreads split (in the reading direction), encoded as WebP. Each result is a new
 // version (a CBZ): made the active one unless Inactive, the one it replaces kept in
 // .versions/ or, when the manga doesn't keep originals (its setting, else
 // download.keep_original), sent to the trash. Undoable.
 type RepackReq struct {
-	Manga     int64           `json:"manga"`
-	Chapters  []RepackChapter `json:"chapters"`
-	Split     bool            `json:"split,omitempty"`
-	Direction string          `json:"direction,omitempty"`
-	WebP      bool            `json:"webp,omitempty"`
-	Quality   int             `json:"quality,omitempty"`
-	Inactive  bool            `json:"inactive,omitempty"`
+	Manga    int64           `json:"manga"`
+	Chapters []RepackChapter `json:"chapters"`
+	Processing
+	Inactive bool `json:"inactive,omitempty"`
 }
 
 func (RepackReq) Kind() Kind { return KindRepack }
@@ -56,11 +53,18 @@ type repackItem struct {
 }
 
 func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
-	if r.Direction != DirectionAuto && r.Direction != DirectionRTL && r.Direction != DirectionLTR {
-		return nil, invalid("direction %q: rtl, ltr, or empty for the manga's", r.Direction)
+	if err := r.Processing.Validate(); err != nil {
+		return nil, err
 	}
 	if len(r.Chapters) == 0 {
 		return nil, invalid("give the chapters to repack")
+	}
+	var up *library.Upscaler
+	if r.Upscale != nil {
+		var err error
+		if up, err = readyUpscaler(*r.Upscale); err != nil {
+			return nil, err
+		}
 	}
 	m, err := c.manga(r.Manga)
 	if err != nil {
@@ -88,7 +92,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		seen[dl.Path] = true
 		report(ctx, library.Progress{Message: "reading the pages", Done: i, Total: len(r.Chapters)})
 		number := stringutil.FormatFloat32(dl.Chapter)
-		o := library.RepackOptions{Remove: rc.Remove, Split: r.Split, WebP: r.WebP, Quality: r.Quality, RightToLeft: r.Direction != DirectionLTR}
+		o := library.RepackOptions{Remove: rc.Remove, Upscale: up, TempDir: upscaleTemp(), Split: r.Split, WebP: r.WebP, Quality: r.Quality, RightToLeft: r.Direction != DirectionLTR}
 		var dir string
 		if r.Split && r.Direction == DirectionAuto {
 			rtl, known := library.RightToLeft(c.env.FS, dl.Path, dl.Format)
@@ -134,8 +138,8 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 				batch := library.NewTrashBatch()
 				for i, it := range items {
 					number := stringutil.FormatFloat32(it.dl.Chapter)
-					onPage := func(done, total int) {
-						report(ctx, progress.Status{Message: fmt.Sprintf("chapter %s (%d/%d)", number, i+1, len(items)), Done: done, Total: total})
+					onPage := func(step string, done, total int) {
+						report(ctx, progress.Status{Message: fmt.Sprintf("chapter %s (%d/%d): %s", number, i+1, len(items), step), Done: done, Total: total})
 					}
 					v, err := c.repackChapter(ctx, files, batch, m, it, !r.Inactive, keep, onPage)
 					if err != nil {
@@ -151,7 +155,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 
 // repackChapter repacks the download into a new version, made active when active (the
 // one it replaces kept, or trashed when not keep).
-func (c *Core) repackChapter(ctx context.Context, files library.Files, batch string, m storage.Manga, it repackItem, active, keep bool, onPage func(done, total int)) (storage.Version, error) {
+func (c *Core) repackChapter(ctx context.Context, files library.Files, batch string, m storage.Manga, it repackItem, active, keep bool, onPage func(step string, done, total int)) (storage.Version, error) {
 	lib := c.env.Storage.Library()
 	dl := it.dl
 	if err := c.ensureActiveVersion(dl); err != nil {

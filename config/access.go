@@ -24,13 +24,17 @@ import (
 // permissions, the log. Over HTTP only an admin sees them; every other key is seen with read,
 // changed by an admin.
 var (
-	riskyPrefixes = []string{"serve.", "auth.", "log.", "remote.", "connection", "script."}
+	riskyPrefixes = []string{"serve.", "auth.", "log.", "remote.", "connection", "script.", "tools."}
 	riskyKeys     = []string{
 		"providers.allow_private_addresses", "providers.private_allowlist", "providers.headless.flaresolverr_url",
 		"providers.mirrors", "providers.disabled", "data.path", "cache.path", "providers.path",
 		"download.path", "download.mode_dir_decimal", "download.mode_file_decimal",
 	}
 )
+
+// MachineOnly is true for a key set only on its machine (mangal.toml, `mangal config set`),
+// never over HTTP: the programs mangal runs (tools.*).
+func MachineOnly(key string) bool { return strings.HasPrefix(key, "tools.") }
 
 // IsRisky is true for a key only an admin may see over HTTP: the keys above, the secrets and
 // a provider's path settings (they read a file of the server).

@@ -24,10 +24,14 @@ import (
 	"github.com/spf13/afero"
 )
 
-// RepackOptions are what a repack does to a chapter (MANGA-102): no upscaling.
+// RepackOptions are what a repack does to a chapter (MANGA-102), in this order: pages
+// removed, upscaled, spreads split, WebP.
 type RepackOptions struct {
 	// Remove are the pages (from 1, in reading order) left out.
 	Remove []int
+	// Upscale, if set, upscales the pages in a folder under TempDir (mangal's cache).
+	Upscale *Upscaler
+	TempDir string
 	// Split cuts the spreads (pages wider than tall) in two, the right half first when
 	// RightToLeft.
 	Split       bool
@@ -44,6 +48,9 @@ func (o RepackOptions) Steps(spreads int) []string {
 	var steps []string
 	if len(o.Remove) != 0 {
 		steps = append(steps, "removed "+quantify(len(o.Remove), "page", "pages"))
+	}
+	if o.Upscale != nil {
+		steps = append(steps, o.Upscale.Step())
 	}
 	if o.Split && spreads != 0 {
 		dir := "left to right"
@@ -141,8 +148,8 @@ type RepackResult struct {
 
 // Repack writes the chapter at src as a new CBZ at dst (never over a file), its pages
 // changed as the options say and its ComicInfo.xml (when it has one) copied with the new
-// PageCount. onPage, if set, is told each page done.
-func Repack(ctx context.Context, fsys afero.Fs, src, dst string, mode os.FileMode, o RepackOptions, onPage func(done, total int)) (RepackResult, error) {
+// PageCount. onPage, if set, is told each page done of each step ("upscaling", "packing").
+func Repack(ctx context.Context, fsys afero.Fs, src, dst string, mode os.FileMode, o RepackOptions, onPage func(step string, done, total int)) (RepackResult, error) {
 	ch, err := pages.Open(fsys, src)
 	if err != nil {
 		return RepackResult{}, err
@@ -168,9 +175,23 @@ func Repack(ctx context.Context, fsys afero.Fs, src, dst string, mode os.FileMod
 	return res, nil
 }
 
-func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, out io.Writer, o RepackOptions, onPage func(done, total int)) (RepackResult, error) {
-	zw := zip.NewWriter(out)
+func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, out io.Writer, o RepackOptions, onPage func(step string, done, total int)) (RepackResult, error) {
+	if onPage == nil {
+		onPage = func(string, int, int) {}
+	}
 	var res RepackResult
+	var up map[int]string
+	if o.Upscale != nil {
+		dir, err := upscaleDir(o.TempDir)
+		if err != nil {
+			return res, fmt.Errorf("upscale: %w", err)
+		}
+		defer os.RemoveAll(dir)
+		if up, err = upscalePages(ctx, ch, dir, o, onPage); err != nil {
+			return res, err
+		}
+	}
+	zw := zip.NewWriter(out)
 	n := 0
 	add := func(data []byte, ext string) error {
 		n++
@@ -188,12 +209,7 @@ func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, out io.Writer
 		if slices.Contains(o.Remove, i+1) {
 			continue
 		}
-		r, _, err := ch.Read(i)
-		if err != nil {
-			return res, fmt.Errorf("page %d: %w", i+1, err)
-		}
-		data, err := io.ReadAll(r)
-		r.Close()
+		data, err := readPage(ch, i, up)
 		if err != nil {
 			return res, fmt.Errorf("page %d: %w", i+1, err)
 		}
@@ -216,15 +232,64 @@ func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, out io.Writer
 				return res, err
 			}
 		}
-		if onPage != nil {
-			onPage(i+1, len(ch.Pages))
-		}
+		onPage("packing", i+1, len(ch.Pages))
 	}
 	if err := copyComicInfo(fsys, ch, zw, n); err != nil {
 		return res, err
 	}
 	res.Pages, res.Steps = n, o.Steps(res.Spreads)
 	return res, zw.Close()
+}
+
+// readPage is the page's bytes: its upscaled file's when up has it.
+func readPage(ch *pages.Chapter, i int, up map[int]string) ([]byte, error) {
+	if f, ok := up[i]; ok {
+		return os.ReadFile(f)
+	}
+	r, _, err := ch.Read(i)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	return io.ReadAll(r)
+}
+
+// upscalePages writes the pages kept to dir/in, runs the upscaler into dir/out and
+// returns the upscaled file of each page (by index).
+func upscalePages(ctx context.Context, ch *pages.Chapter, dir string, o RepackOptions, onPage func(step string, done, total int)) (map[int]string, error) {
+	in, out := filepath.Join(dir, "in"), filepath.Join(dir, "out")
+	for _, d := range []string{in, out} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			return nil, fmt.Errorf("upscale: %w", err)
+		}
+	}
+	names := map[int]string{}
+	for i, pg := range ch.Pages {
+		if slices.Contains(o.Remove, i+1) {
+			continue
+		}
+		data, err := readPage(ch, i, nil)
+		if err != nil {
+			return nil, fmt.Errorf("page %d: %w", i+1, err)
+		}
+		names[i] = fmt.Sprintf("%04d", i+1)
+		if err := os.WriteFile(filepath.Join(in, names[i]+pageExt(data, pg.Name)), data, 0o600); err != nil {
+			return nil, fmt.Errorf("upscale: %w", err)
+		}
+	}
+	onPage("upscaling", 0, len(names))
+	if err := o.Upscale.Run(ctx, in, out, len(names), func(done, total int) { onPage("upscaling", done, total) }); err != nil {
+		return nil, err
+	}
+	up := map[int]string{}
+	for i, name := range names {
+		f, err := upscaled(out, name)
+		if err != nil {
+			return nil, fmt.Errorf("page %d: %w", i+1, err)
+		}
+		up[i] = f
+	}
+	return up, nil
 }
 
 // splitPage is the spread's halves in reading order, encoded as WebP (o.WebP), else as
@@ -316,7 +381,7 @@ func copyComicInfo(fsys afero.Fs, ch *pages.Chapter, zw *zip.Writer, count int) 
 
 // RepackVersion repacks the chapter at src into the manga's VersionsDir as name, written
 // in the trash batch first so the journaled move is what undo takes back.
-func (f Files) RepackVersion(ctx context.Context, batch, src, mangaDir, name string, o RepackOptions, onPage func(done, total int)) (RepackResult, error) {
+func (f Files) RepackVersion(ctx context.Context, batch, src, mangaDir, name string, o RepackOptions, onPage func(step string, done, total int)) (RepackResult, error) {
 	staged, err := freeName(f.FS, inTrash(f.Root, filepath.Join(batch, "repack"), filepath.Join(mangaDir, name)), false, nil)
 	if err != nil {
 		return RepackResult{}, err

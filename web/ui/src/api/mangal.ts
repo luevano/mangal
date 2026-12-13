@@ -902,8 +902,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Repack chapters into new versions (a job), without upscaling
-         * @description Pages removed, spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
+         * Repack chapters into new versions (a job)
+         * @description Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
          */
         post: operations["repackChapters"];
         delete?: never;
@@ -3800,6 +3800,28 @@ export interface components {
             keep_original?: string;
             /** @description download.keep_original */
             keep_original_default: boolean;
+            /** @description the upscalers and whether each is set up on the server (tools.*) */
+            upscalers?: components["schemas"]["UpscalerInfo"][];
+        };
+        /** @description an upscaler run over the pages (an external program set up in the server's tools.*) */
+        Upscale: {
+            /** @description waifu2x (waifu2x-ncnn-vulkan) or realesrgan (realesrgan-ncnn-vulkan) */
+            tool: string;
+            /** @description waifu2x 1, 2, 4, 8, 16 or 32; realesrgan 2, 3 or 4 (4 for its x4plus models); 2 without it */
+            scale?: number;
+            /** @description waifu2x's denoise level, -1 (none) to 3, 0 without it */
+            noise?: number;
+            /** @description realesrgan's model (realesr-animevideov3, realesrgan-x4plus-anime, realesrgan-x4plus), realesr-animevideov3 without it */
+            model?: string;
+        };
+        UpscalerInfo: {
+            tool: string;
+            /** @description the setting with its program's path (tools.<tool>.path, set in the server's mangal.toml) */
+            key: string;
+            /** @description its program is set and found */
+            ready: boolean;
+            /** @description why it can't run when its path is set */
+            error?: string;
         };
         KeepOriginalRequest: {
             /** @description on, off, or empty for the default */
@@ -3819,6 +3841,7 @@ export interface components {
             webp?: boolean;
             /** @description the WebP quality (download.image_quality's default without it) */
             quality?: number;
+            upscale?: components["schemas"]["Upscale"];
             /** @description keep the new versions in .versions/, the chapters keep the ones they have */
             inactive?: boolean;
         };
@@ -4760,6 +4783,8 @@ export interface components {
             restart?: boolean;
             /** @description a path, network, security, log or secret key: only an admin sees it */
             risky?: boolean;
+            /** @description set only on the server's machine (mangal.toml), never over HTTP: a program it runs (tools.*) */
+            machine?: boolean;
             /**
              * @description the value's type
              * @enum {string}
@@ -5089,6 +5114,8 @@ export interface components {
         MangaIDParam: string;
         /** @description the provider's manga id */
         MangaIDRequiredParam: string;
+        /** @description one of the chapter's versions (listChapterVersions' id) instead of the active one, e.g. to compare them */
+        VersionParam: number;
         /** @description the chapter's file, as the manga's chapters list it (download.path) */
         ChapterPathParam: string;
         /** @description the page's index, 0-based */
@@ -6410,6 +6437,8 @@ export interface operations {
             query: {
                 /** @description the chapter's file, as the manga's chapters list it (download.path) */
                 path: components["parameters"]["ChapterPathParam"];
+                /** @description one of the chapter's versions (listChapterVersions' id) instead of the active one, e.g. to compare them */
+                version?: components["parameters"]["VersionParam"];
             };
             header?: never;
             path: {
@@ -6436,6 +6465,8 @@ export interface operations {
             query: {
                 /** @description the chapter's file, as the manga's chapters list it (download.path) */
                 path: components["parameters"]["ChapterPathParam"];
+                /** @description one of the chapter's versions (listChapterVersions' id) instead of the active one, e.g. to compare them */
+                version?: components["parameters"]["VersionParam"];
             };
             header?: never;
             path: {

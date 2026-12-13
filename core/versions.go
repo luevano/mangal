@@ -40,6 +40,8 @@ type VersionList struct {
 	// KeepOriginal is the manga's own, "" when it follows KeepOriginalDefault (the setting).
 	KeepOriginal        string `json:"keep_original,omitempty"`
 	KeepOriginalDefault bool   `json:"keep_original_default"`
+	// Upscalers are the upscalers a repack may use and whether each is set up here.
+	Upscalers []UpscalerInfo `json:"upscalers,omitempty"`
 }
 
 type localVersions struct{ core *Core }
@@ -65,7 +67,7 @@ func (l localVersions) List(_ context.Context, manga int64) (VersionList, error)
 			}
 		}
 	}
-	return VersionList{Manga: manga, Versions: list, KeepOriginal: keep, KeepOriginalDefault: config.Download.KeepOriginal.Get()}, nil
+	return VersionList{Manga: manga, Versions: list, KeepOriginal: keep, KeepOriginalDefault: config.Download.KeepOriginal.Get(), Upscalers: Upscalers()}, nil
 }
 
 func (l localVersions) SetKeepOriginal(ctx context.Context, manga int64, keep string) (VersionList, error) {

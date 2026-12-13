@@ -596,6 +596,36 @@ var Notification = configNotification{
 	},
 }
 
+// gpuIDs is tools.gpu: -1 (the CPU) or GPU ids.
+var gpuIDs = regexp.MustCompile(`^-?\d+(,\d+)*$`)
+
+// Tools are the external programs mangal runs (MANGA-102): installed by the user, never
+// downloaded by mangal, set only in mangal.toml (MachineOnly).
+var Tools = configTools{
+	Waifu2x: configTool{
+		Path: pathEntry("tools.waifu2x.path", "",
+			"The waifu2x-ncnn-vulkan program (a path, or a name in PATH) a repack upscales with; empty: not set up. mangal never downloads it: install it yourself (Arch: extra/waifu2x-ncnn-vulkan).", false),
+		Models: pathEntry("tools.waifu2x.models", "",
+			"waifu2x-ncnn-vulkan's models folder (its -m, e.g. /usr/share/waifu2x-ncnn-vulkan/models-cunet); empty for the program's default.", false),
+	},
+	RealESRGAN: configTool{
+		Path: pathEntry("tools.realesrgan.path", "",
+			"The realesrgan-ncnn-vulkan program (a path, or a name in PATH) a repack upscales with; empty: not set up. mangal never downloads it: install it yourself (Arch: AUR realesrgan-ncnn-vulkan).", false),
+		Models: pathEntry("tools.realesrgan.models", "",
+			"realesrgan-ncnn-vulkan's models folder (its -m, e.g. /usr/share/realesrgan-ncnn-vulkan/models); empty for the program's default.", false),
+	},
+	GPU: reg(entry[string, string]{
+		Key:         "tools.gpu",
+		Description: "The GPU the upscalers run on (their -g): empty for the program's choice, -1 for the CPU, or GPU ids (0, or 0,1 for two).",
+		Validate: func(s string) error {
+			if s != "" && !gpuIDs.MatchString(s) {
+				return fmt.Errorf("%q: -1 for the CPU, or GPU ids (0, or 0,1)", s)
+			}
+			return nil
+		},
+	}),
+}
+
 var Data = configData{
 	Path: pathEntry("data.path", "",
 		"Directory of mangal's data database (library, logins, watches), empty for the XDG data directory (~/.local/share/mangal). Another mangal instance (e.g. a second `mangal serve`) uses another config pointing to another directory.",

@@ -84,6 +84,12 @@ func ChapterDetailsOf(d apiv1.ChapterDetails) core.ChapterDetails {
 // VersionList is a library manga's chapter versions as the API answers them.
 func VersionList(l core.VersionList) apiv1.VersionList {
 	out := apiv1.VersionList{Manga: l.Manga, Versions: make([]apiv1.ChapterVersion, len(l.Versions)), KeepOriginal: optString(l.KeepOriginal), KeepOriginalDefault: l.KeepOriginalDefault}
+	if len(l.Upscalers) != 0 {
+		list := mapList(l.Upscalers, func(u core.UpscalerInfo) apiv1.UpscalerInfo {
+			return apiv1.UpscalerInfo{Tool: u.Tool, Key: u.Key, Ready: u.Ready, Error: optString(u.Error)}
+		})
+		out.Upscalers = &list
+	}
 	for i, v := range l.Versions {
 		out.Versions[i] = Version(v)
 	}
@@ -92,9 +98,28 @@ func VersionList(l core.VersionList) apiv1.VersionList {
 
 // VersionListOf is the API's chapter versions of a library manga.
 func VersionListOf(l apiv1.VersionList) core.VersionList {
-	out := core.VersionList{Manga: l.Manga, Versions: make([]storage.Version, len(l.Versions)), KeepOriginal: deref(l.KeepOriginal), KeepOriginalDefault: l.KeepOriginalDefault}
+	out := core.VersionList{Manga: l.Manga, Versions: make([]storage.Version, len(l.Versions)), KeepOriginal: deref(l.KeepOriginal), KeepOriginalDefault: l.KeepOriginalDefault,
+		Upscalers: mapList(deref(l.Upscalers), func(u apiv1.UpscalerInfo) core.UpscalerInfo {
+			return core.UpscalerInfo{Tool: u.Tool, Key: u.Key, Ready: u.Ready, Error: deref(u.Error)}
+		})}
 	for i, v := range l.Versions {
 		out.Versions[i] = VersionOf(v)
 	}
 	return out
+}
+
+// Upscale is an upscaler's options as the API takes them.
+func Upscale(u *core.Upscale) *apiv1.Upscale {
+	if u == nil {
+		return nil
+	}
+	return &apiv1.Upscale{Tool: u.Tool, Scale: nonZero(u.Scale), Noise: nonZero(u.Noise), Model: optString(u.Model)}
+}
+
+// UpscaleOf is the API's upscaler options.
+func UpscaleOf(u *apiv1.Upscale) *core.Upscale {
+	if u == nil {
+		return nil
+	}
+	return &core.Upscale{Tool: u.Tool, Scale: deref(u.Scale), Noise: deref(u.Noise), Model: deref(u.Model)}
 }

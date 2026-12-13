@@ -86,6 +86,8 @@ type ConfigEntry struct {
 	Restart bool `json:"restart,omitempty"`
 	// Risky keys weaken access when changed: only an admin sees them over HTTP.
 	Risky bool `json:"risky,omitempty"`
+	// Machine keys are set only on their machine, never over HTTP (config.MachineOnly).
+	Machine bool `json:"machine,omitempty"`
 	// Side is "client" for a key each machine keeps (a frontend on a server uses its own),
 	// else "server".
 	Side string `json:"side"`
@@ -153,7 +155,7 @@ func configEntry(key string) (ConfigEntry, error) {
 	e := ConfigEntry{Key: key, Value: config.Masked(key, value), Default: config.Masked(key, def), Description: description,
 		Kind: configKinds[config.KindOf(key)], Secret: config.IsSecret(key), Values: config.Values(key),
 		Stored: string(config.StoredIn(key)), Source: config.SourceOf(key), Provider: config.ProviderOf(key),
-		Applies: config.Applies(key), Restart: slices.Contains(config.RestartNeeded(), key), Risky: config.IsRisky(key), Side: config.Side(key),
+		Applies: config.Applies(key), Restart: slices.Contains(config.RestartNeeded(), key), Risky: config.IsRisky(key), Machine: config.MachineOnly(key), Side: config.Side(key),
 		ProviderIDs: config.ProviderIDs(key)}
 	if name, set := config.EnvVar(key); set {
 		e.Env = name
