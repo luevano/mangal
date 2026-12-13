@@ -137,10 +137,13 @@ func TestMoveUndo(t *testing.T) {
 	}
 }
 
+// TestMoveFolderLines is the wording check, of the renderer; the other tests check fields.
 func TestMoveFolderLines(t *testing.T) {
 	marker := &libmangal.MangaDirInfo{}
-	plan := MovePlan{Root: "/dl", From: "/dl/Asura/Berserk", Dir: "/dl/Pill/Berserk", Marker: marker, Full: true, NameFromMetadata: true}
-	if got := strings.Join(plan.FolderLines(), "\n"); got != "folder:\n  from Asura/Berserk\n  to   Pill/Berserk\n  name unchanged: it uses the AniList title" {
+	plan := MovePlan{Root: "/dl", From: "/dl/Asura/Berserk", Dir: "/dl/Pill/Berserk", Marker: marker, Full: true, NameFromMetadata: true,
+		Provider: libmangal.ProviderInfo{Name: "Mangapill"}, ProviderDirName: "mango-pill"}
+	if got := strings.Join(plan.FolderLines(), "\n"); got != "folder:\n  from Asura/Berserk\n  to   Pill/Berserk\n  name unchanged: it uses the AniList title\n"+
+		"  Pill is Mangapill's old directory name, downloads use it too; a library rename renames it to mango-pill" {
 		t.Errorf("metadata name: %q", got)
 	}
 	plan.NameFromMetadata = false
@@ -155,7 +158,7 @@ func TestMoveFolderLines(t *testing.T) {
 }
 
 // TestMoveOldProviderDir: only the provider's old directory exists, the folder goes there
-// (as downloads do) and the plan says so.
+// (as downloads do) and the plan names the current one.
 func TestMoveOldProviderDir(t *testing.T) {
 	root := t.TempDir()
 	m := newMover(t, root)
@@ -172,9 +175,5 @@ func TestMoveOldProviderDir(t *testing.T) {
 	}
 	if plan.Dir != filepath.Join(root, "mango-mangasee", "Clones") || plan.ProviderDirName != "mango-weebcentral" {
 		t.Fatalf("plan %s, %q", plan.Dir, plan.ProviderDirName)
-	}
-	want := `  mango-mangasee is Weeb Central's old directory name, downloads use it too; a library rename renames it to mango-weebcentral`
-	if lines := strings.Join(plan.Lines(), "\n"); !strings.Contains(lines, want) {
-		t.Errorf("lines miss the old directory:\n%s", lines)
 	}
 }
