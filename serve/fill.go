@@ -52,3 +52,39 @@ func (a *API) FillProviderManga(ctx context.Context, request apiv1.FillProviderM
 	}
 	return apiv1.FillProviderManga200JSONResponse(resp), nil
 }
+
+// FetchChapterVersions implements apiv1.StrictServerInterface.
+func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapterVersionsRequestObject) (apiv1.FetchChapterVersionsResponseObject, error) {
+	b := deref(request.Body)
+	if _, err := a.loader(b.From); err != nil {
+		return nil, err
+	}
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	plan, err := c.PlanVersionFetch(ctx, core.VersionFetchReq{Manga: request.Id, Chapters: deref(b.Chapters),
+		From: core.RetitleFrom{Provider: b.From, MangaID: deref(b.FromMangaId), Query: deref(b.FromQuery), Selector: deref(b.Selector)}})
+	if err != nil {
+		if !errors.Is(err, core.ErrNotFound) && !errors.Is(err, core.ErrInvalid) {
+			err = unprocessable(err)
+		}
+		return nil, err
+	}
+	resp := apiv1.FillPlan{
+		Provider: plan.Provider.ID, MangaId: plan.Manga.ID, MangaTitle: plan.Manga.Title, Folder: plan.Folder, Lines: plan.Lines(),
+		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded),
+		From: new(plan.From.ID), FromMangaId: new(plan.FromManga.ID), FromMangaTitle: new(plan.FromManga.Title),
+	}
+	if deref(request.Params.Apply) && !plan.Nothing() {
+		m, err := a.jobs()
+		if err != nil {
+			return nil, err
+		}
+		job := m.Add(plan.Job(jobOrigin(ctx)))
+		log.Info("download %d (asked through the API): %s", job.ID, job.Title)
+		go a.logDownload(m, job.ID)
+		resp.Job = new(apiconv.Job(core.JobOf(job)))
+	}
+	return apiv1.FetchChapterVersions200JSONResponse(resp), nil
+}

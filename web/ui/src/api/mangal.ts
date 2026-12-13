@@ -892,6 +892,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/versions/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a library manga's chapters from another provider as versions (a job)
+         * @description The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+         */
+        post: operations["fetchChapterVersions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/pages": {
         parameters: {
             query?: never;
@@ -3767,6 +3787,17 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        VersionFetchRequest: {
+            /** @description the provider to get the chapters from */
+            from: string;
+            /** @description its manga (without it, a search of from_query, else of the manga's title) */
+            from_manga_id?: string;
+            from_query?: string;
+            /** @description the manga selector of that search (exact by default) */
+            selector?: string;
+            /** @description the chapters (paths, file names or numbers), every one without */
+            chapters?: string[];
+        };
         RetitleRequest: components["schemas"]["ApplyFields"] & {
             /** @description the provider to take the titles from, the library manga's current source's when empty */
             provider?: string;
@@ -6278,6 +6309,36 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchChapterVersions: {
+        parameters: {
+            query?: {
+                /** @description start the job, else only plan it */
+                apply?: boolean;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionFetchRequest"];
+            };
+        };
+        responses: {
+            /** @description the plan, and the job when applied */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillPlan"];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };

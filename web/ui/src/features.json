@@ -246,6 +246,15 @@
       ]
     },
     {
+      "name": "chapter versions from another provider",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "fetchChapterVersions"
+      ]
+    },
+    {
       "name": "chapter info",
       "web": [
         "library-manga"

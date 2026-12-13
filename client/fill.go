@@ -29,6 +29,9 @@ type Fill struct {
 	// MangaDir whether it's a manga folder (download.manga.create_dir).
 	Folder   string
 	MangaDir bool
+	// Staging, when set, is where the chapters go instead, nothing recorded: versions of
+	// chapters the library has (MANGA-102), adopted after the download.
+	Staging string
 }
 
 // NewFill is the fill of the client's manga from the provider from, its folder the one
@@ -107,6 +110,9 @@ func (f Fill) download(ctx context.Context, client *libmangal.Client, chapter ma
 		}
 	}
 	options.Directory, options.CreateProviderDir, options.CreateMangaDir = f.Folder, false, false
+	if f.Staging != "" {
+		options.Directory, options.CreateVolumeDir = f.Staging, false
+	}
 	if c, ok := chapter.(fillChapter); ok {
 		options.ComicInfoXMLOptions.NotesFooter = notesFooter(c.volume.manga.origin)
 	}
@@ -114,7 +120,7 @@ func (f Fill) download(ctx context.Context, client *libmangal.Client, chapter ma
 	if err != nil && options.Strict && metadata.Validate(manga.Metadata()) != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNoMetadata, err)
 	}
-	if err != nil {
+	if err != nil || f.Staging != "" {
 		return down, err
 	}
 

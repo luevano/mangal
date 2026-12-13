@@ -57,6 +57,14 @@ func (l localVersions) List(_ context.Context, manga int64) (VersionList, error)
 	if err != nil {
 		return VersionList{}, err
 	}
+	// the active ones' info is their chapter's (when known), for comparing
+	for i, v := range list {
+		if v.Active && v.Info == nil {
+			if info, ok, _ := lib.ChapterInfo(v.Download); ok {
+				list[i].Info = &info
+			}
+		}
+	}
 	return VersionList{Manga: manga, Versions: list, KeepOriginal: keep, KeepOriginalDefault: config.Download.KeepOriginal.Get()}, nil
 }
 

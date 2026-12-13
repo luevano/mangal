@@ -1169,6 +1169,36 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/versions/fetch:
+    post:
+      summary: Get a library manga's chapters from another provider as versions (a job)
+      description: The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+      operationId: fetchChapterVersions
+      tags: [v1, library, jobs]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - name: apply
+          in: query
+          description: start the job, else only plan it
+          schema:
+            type: boolean
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionFetchRequest'
+      responses:
+        '200':
+          description: the plan, and the job when applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FillPlan'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/pages:
     get:
       summary: The pages of a downloaded chapter, read from its file (no extraction)
@@ -5530,6 +5560,26 @@ components:
             version:
               type: integer
               format: int64
+    VersionFetchRequest:
+      type: object
+      required: [from]
+      properties:
+        from:
+          type: string
+          description: the provider to get the chapters from
+        from_manga_id:
+          type: string
+          description: its manga (without it, a search of from_query, else of the manga's title)
+        from_query:
+          type: string
+        selector:
+          type: string
+          description: the manga selector of that search (exact by default)
+        chapters:
+          type: array
+          description: the chapters (paths, file names or numbers), every one without
+          items:
+            type: string
     RetitleRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'

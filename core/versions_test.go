@@ -11,6 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -124,5 +127,46 @@ func writeTestCBZ(t *testing.T, path string, pages ...[]byte) {
 	}
 	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// another provider's chapter, downloaded to the staging folder, is kept as a version
+func TestKeepFetched(t *testing.T) {
+	c, root := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dl := downloadsOf(t, c, m.ID)[0]
+	staging := library.VersionStaging(root)
+	if err := os.MkdirAll(staging, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTestCBZ(t, filepath.Join(staging, "1.cbz"), encodePNG(t, testArt(1)))
+	plan := VersionFetchPlan{library: m, downloads: map[float32]storage.Download{dl.Chapter: dl}}
+	plan.From.ID = "other"
+	plan.fill.Staging = staging
+	results := client.Results{{Chapter: fillCh{info: mangadata.ChapterInfo{Number: dl.Chapter, URL: "https://x/1"}}, Down: &metadata.DownloadedChapter{Directory: staging, Filename: "1.cbz", Pages: 1}}}
+	if n, err := c.keepFetched(ctx, plan, results); err != nil || n != 1 {
+		t.Fatalf("kept %d %v", n, err)
+	}
+	list, err := c.Versions.List(ctx, m.ID)
+	if err != nil || len(list.Versions) != 2 {
+		t.Fatalf("versions %+v %v", list, err)
+	}
+	var got storage.Version
+	for _, v := range list.Versions {
+		if !v.Active {
+			got = v
+		} else if v.Kind != storage.VersionOriginal {
+			t.Errorf("active %+v", v)
+		}
+	}
+	if got.Kind != storage.VersionProvider || got.Provider != "other" || got.Pages != 1 || got.Format != "CBZ" || got.Info == nil {
+		t.Errorf("version %+v", got)
+	}
+	if _, err := os.Stat(filepath.Join(m.Path(), library.VersionsDir, got.File)); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(staging); !os.IsNotExist(err) {
+		t.Errorf("staging left: %v", err)
 	}
 }
