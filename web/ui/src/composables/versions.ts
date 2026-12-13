@@ -1,0 +1,49 @@
+// chapter versions (MANGA-102): the active one is the chapter, the others are kept in the
+// manga folder's .versions/; a badge per other one, its differences from the original
+import type { ChapterVersion } from '@/api/schemas'
+import { num, size } from './format'
+
+// the versions of each chapter (by its download's path), the active one first
+export function byDownload(list: ChapterVersion[] = []): Map<string, ChapterVersion[]> {
+  const out = new Map<string, ChapterVersion[]>()
+  for (const v of list) out.set(v.download, [...(out.get(v.download) ?? []), v])
+  return out
+}
+
+// the badge's text: another provider's name, "repack", else the format
+export function badgeText(v: ChapterVersion, providerName: (id: string) => string): string {
+  if (v.kind === 'provider' && v.provider) return providerName(v.provider)
+  if (v.kind === 'repack') return 'repack'
+  return v.format.toLowerCase()
+}
+
+// what a version is, in a few words
+export function versionLabel(v: ChapterVersion, providerName: (id: string) => string): string {
+  if (v.kind === 'repack') return v.steps?.length ? `Repack: ${v.steps.join(', ')}` : 'Repack'
+  if (v.kind === 'provider') return `From ${v.provider ? providerName(v.provider) : 'another provider'}`
+  return v.provider ? `Original from ${providerName(v.provider)}` : 'Original'
+}
+
+// the one the others are compared to: the original (from the provider), else the active one
+export function baseOf(versions: ChapterVersion[]): ChapterVersion | undefined {
+  return versions.find((v) => v.kind === 'original') ?? versions.find((v) => v.active)
+}
+
+// how v differs from base: pages, size, format, steps; one line each
+export function versionDiff(v: ChapterVersion, base?: ChapterVersion): string[] {
+  const out: string[] = []
+  if (v.steps?.length) out.push(`steps: ${v.steps.join(', ')}`)
+  if (!base || base.id === v.id) {
+    out.push(`${v.format}, ${size(v.size)}${v.pages ? `, ${v.pages} pages` : ''}`)
+    return out
+  }
+  if (v.format !== base.format) out.push(`format: ${base.format} → ${v.format}`)
+  if (v.pages && base.pages && v.pages !== base.pages) out.push(`pages: ${base.pages} → ${v.pages} (${v.pages > base.pages ? '+' : ''}${v.pages - base.pages})`)
+  else if (v.pages) out.push(`${v.pages} pages`)
+  if (v.size && base.size) {
+    const pct = Math.round(((v.size - base.size) / base.size) * 100)
+    out.push(`size: ${size(base.size)} → ${size(v.size)} (${pct > 0 ? '+' : ''}${num(pct)}%)`)
+  }
+  if (v.provider && v.provider !== base.provider) out.push(`from ${v.provider}`)
+  return out
+}
