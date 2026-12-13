@@ -246,6 +246,15 @@
       ]
     },
     {
+      "name": "chapter info",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "getChapterInfo"
+      ]
+    },
+    {
       "name": "rewrite metadata",
       "web": [
         "library",

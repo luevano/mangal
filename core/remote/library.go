@@ -246,7 +246,7 @@ func (l remoteLibrary) Duplicates(ctx context.Context) ([]library.Duplicate, err
 
 // Scan runs the server's scan job and waits for it: the report has only its Summary.
 func (l remoteLibrary) Scan(ctx context.Context, opts core.ScanOptions) (core.ScanReport, error) {
-	r, err := l.c.API.ScanLibraryWithResponse(ctx, apiv1.ScanRequest{Check: opt(opts.Check), Statuses: opt(opts.Statuses)})
+	r, err := l.c.API.ScanLibraryWithResponse(ctx, apiv1.ScanRequest{Check: opt(opts.Check), Statuses: opt(opts.Statuses), Info: opt(opts.Info)})
 	if err != nil {
 		return core.ScanReport{}, fmt.Errorf("mangal serve: %w", err)
 	}

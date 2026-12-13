@@ -31,3 +31,12 @@ func (r remoteVersions) SetKeepOriginal(ctx context.Context, manga int64, keep s
 	list, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
 	return apiconv.VersionListOf(list), err
 }
+
+func (r remoteVersions) Info(ctx context.Context, manga int64, path string) (core.ChapterDetails, error) {
+	resp, err := r.c.API.GetChapterInfoWithResponse(ctx, manga, &apiv1.GetChapterInfoParams{Path: path})
+	if err != nil {
+		return core.ChapterDetails{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	d, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+	return apiconv.ChapterDetailsOf(d), err
+}

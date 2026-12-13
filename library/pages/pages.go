@@ -41,6 +41,9 @@ type Page struct {
 	Size int64
 	// Width and Height in pixels, 0 until ReadDimensions (or when its header can't be read).
 	Width, Height int
+	// Format is what its header says it is (jpeg, png, gif, webp, bmp), "" until
+	// ReadDimensions (or when its header can't be read).
+	Format string
 
 	// where a plain tar has its data
 	offset int64
@@ -331,12 +334,13 @@ func (c *Chapter) Read(i int) (io.ReadCloser, Page, error) {
 	return nil, p, fmt.Errorf("format %s has no pages", c.Format)
 }
 
-// ReadDimensions reads the width and height of every page from its header (jpeg, png,
-// gif, webp, bmp; the others stay 0), for the reader's double pages.
+// ReadDimensions reads the width, height and format of every page from its header (jpeg,
+// png, gif, webp, bmp; the others stay 0), for the reader's double pages and the chapter
+// info.
 func (c *Chapter) ReadDimensions() {
 	set := func(i int, r io.Reader) {
-		if cfg, _, err := image.DecodeConfig(r); err == nil {
-			c.Pages[i].Width, c.Pages[i].Height = cfg.Width, cfg.Height
+		if cfg, format, err := image.DecodeConfig(r); err == nil {
+			c.Pages[i].Width, c.Pages[i].Height, c.Pages[i].Format = cfg.Width, cfg.Height, format
 		}
 	}
 	switch c.Format {

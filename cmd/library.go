@@ -193,6 +193,7 @@ var libraryDownloadsCmd = &cobra.Command{
 func init() {
 	libraryCmd.AddCommand(libraryLsCmd)
 	libraryCmd.AddCommand(libraryScanCmd)
+	libraryScanCmd.Flags().BoolVar(&libraryScanArgs.Info, "info", false, "Also read the chapter info (pages, image formats and sizes) of the chapters without one (jobs.scan.chapter_info does it always)")
 	libraryScanCmd.Flags().BoolVar(&libraryScanArgs.Check, "check", false, "Check the metadata ids of the folders without a .libmangal.json on AniList and Kitsu")
 	libraryScanCmd.Flags().BoolVar(&libraryScanArgs.Mark, "mark", false, "List the folders without a .libmangal.json that can get one, from what's known, and those missing metadata ids the library knows")
 	libraryScanCmd.Flags().BoolVar(&libraryScanArgs.Apply, "apply", false, "With --mark, write the .libmangal.json files instead of only listing them")
@@ -289,6 +290,7 @@ func printTrash(cmd *cobra.Command, c core.Services) {
 }
 
 var libraryScanArgs = struct {
+	Info  bool
 	Check bool
 	Mark  bool
 	Apply bool
@@ -330,7 +332,7 @@ Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others o
 			return err
 		}
 		ctx := changeCtx(cmd, st)
-		rep, err := c.Library.Scan(ctx, core.ScanOptions{Check: c.Remote != "" && libraryScanArgs.Check})
+		rep, err := c.Library.Scan(ctx, core.ScanOptions{Check: c.Remote != "" && libraryScanArgs.Check, Info: libraryScanArgs.Info})
 		st.Clear()
 		if err != nil {
 			return err
@@ -363,6 +365,9 @@ Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others o
 
 		cmd.Printf("added %d, moved %d, removed %d chapters; found %d moved manga folders, %d new\n",
 			res.Added, res.Moved, res.Removed, res.Relocated, res.New)
+		if rep.Infos != 0 {
+			cmd.Printf("read the chapter info of %d chapters\n", rep.Infos)
+		}
 		cmd.Printf("hashed %d chapter files, %d with changed content\n", res.Hashed, len(res.Changed))
 		if n := res.Sources.FromWatches + res.Sources.FromDownloads; n > 0 {
 			cmd.Printf("%d sources found from watches/downloads (%d, %d)\n", n, res.Sources.FromWatches, res.Sources.FromDownloads)

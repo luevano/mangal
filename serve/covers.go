@@ -135,3 +135,16 @@ func (a *API) UseChapterVersion(ctx context.Context, request apiv1.UseChapterVer
 	}
 	return apiv1.UseChapterVersion200JSONResponse{ChangeJSONResponse: resp}, nil
 }
+
+// GetChapterInfo implements apiv1.StrictServerInterface.
+func (a *API) GetChapterInfo(ctx context.Context, request apiv1.GetChapterInfoRequestObject) (apiv1.GetChapterInfoResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	d, err := c.Versions.Info(ctx, request.Id, libraryPath(request.Params.Path))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.GetChapterInfo200JSONResponse(apiconv.ChapterDetails(d)), nil
+}

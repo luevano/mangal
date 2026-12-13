@@ -1003,6 +1003,9 @@ func ScanSummary(rep ScanReport) string {
 	if len(rep.Duplicates) != 0 {
 		parts = append(parts, fmt.Sprintf("%d duplicates", len(rep.Duplicates)))
 	}
+	if rep.Infos != 0 {
+		parts = append(parts, fmt.Sprintf("%d chapters' info read", rep.Infos))
+	}
 	if rep.Checked {
 		parts = append(parts, fmt.Sprintf("%d folders' ids to check", len(rep.Checks)))
 	}

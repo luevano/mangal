@@ -7,6 +7,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/kitsu"
+	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 )
@@ -18,6 +19,9 @@ type ScanOptions struct {
 	// when the missing mangas aren't under another root; Statuses then refreshes the
 	// publication statuses from AniList too.
 	Check, Statuses bool
+	// Info reads the chapter info of the chapters without one (jobs.scan.chapter_info
+	// does it too).
+	Info bool
 }
 
 // ScanReport is what a library scan found.
@@ -29,6 +33,8 @@ type ScanReport struct {
 	OtherRoot string
 	// Duplicates are the library mangas sharing a metadata id.
 	Duplicates []library.Duplicate
+	// Infos is how many chapters' info was read (ScanOptions.Info).
+	Infos int
 	// Checked is a scan with the id check: its Checks, or CheckErr.
 	Checked  bool
 	Checks   []library.IDCheck
@@ -58,6 +64,11 @@ func (l *localLibrary) Scan(ctx context.Context, opts ScanOptions) (ScanReport, 
 	rep.OtherRoot = library.OtherRoot(c.env.FS, rep.Result.Missing, files.Root, providerDirs)
 	if rep.Duplicates, err = l.Duplicates(ctx); err != nil {
 		return rep, err
+	}
+	if opts.Info || config.Jobs.Scan.ChapterInfo.Current() {
+		if rep.Infos, err = c.fillChapterInfo(ctx); err != nil {
+			return rep, err
+		}
 	}
 	if opts.Check && rep.OtherRoot == "" {
 		rep.Checked = true

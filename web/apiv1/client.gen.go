@@ -672,6 +672,13 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id} (the `GetLibraryManga` operationId).
 	GetLibraryManga(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetChapterInfo What a library chapter is
+	//
+	// Its download (provider, date, ...), what its file is made of (format, size, pages, image formats, page sizes; read from the pages' headers when it wasn't, or the file changed since, and kept) and its versions.
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/chapter-info (the `GetChapterInfo` operationId).
+	GetChapterInfo(ctx context.Context, id IDParam, params *GetChapterInfoParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListLibraryChapters A library manga's downloaded chapters, with how often each was read
 	//
 	// Corresponds with GET /v1/library/mangas/{id}/chapters (the `ListLibraryChapters` operationId).
@@ -3092,6 +3099,23 @@ func (c *Client) ListLibraryMangas(ctx context.Context, params *ListLibraryManga
 // Corresponds with GET /v1/library/mangas/{id} (the `GetLibraryManga` operationId).
 func (c *Client) GetLibraryManga(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetLibraryMangaRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetChapterInfo What a library chapter is
+//
+// Its download (provider, date, ...), what its file is made of (format, size, pages, image formats, page sizes; read from the pages' headers when it wasn't, or the file changed since, and kept) and its versions.
+//
+// Corresponds with GET /v1/library/mangas/{id}/chapter-info (the `GetChapterInfo` operationId).
+func (c *Client) GetChapterInfo(ctx context.Context, id IDParam, params *GetChapterInfoParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChapterInfoRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -8449,6 +8473,63 @@ func NewGetLibraryMangaRequest(server string, id IDParam) (*http.Request, error)
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetChapterInfoRequest constructs an http.Request for the GetChapterInfo method
+func NewGetChapterInfoRequest(server string, id IDParam, params *GetChapterInfoParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/chapter-info", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -14382,6 +14463,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id} (the `GetLibraryManga` operationId).
 	GetLibraryMangaWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*GetLibraryMangaResponse, error)
 
+	// GetChapterInfoWithResponse What a library chapter is
+	//
+	// Its download (provider, date, ...), what its file is made of (format, size, pages, image formats, page sizes; read from the pages' headers when it wasn't, or the file changed since, and kept) and its versions.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/mangas/{id}/chapter-info (the `GetChapterInfo` operationId).
+	GetChapterInfoWithResponse(ctx context.Context, id IDParam, params *GetChapterInfoParams, reqEditors ...RequestEditorFn) (*GetChapterInfoResponse, error)
+
 	// ListLibraryChaptersWithResponse A library manga's downloaded chapters, with how often each was read
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -18213,6 +18303,54 @@ func (r GetLibraryMangaResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetLibraryMangaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetChapterInfoResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChapterDetails
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetChapterInfoResponse) GetJSON200() *ChapterDetails {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetChapterInfoResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetChapterInfoResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetChapterInfoResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetChapterInfoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetChapterInfoResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24320,6 +24458,21 @@ func (c *ClientWithResponses) GetLibraryMangaWithResponse(ctx context.Context, i
 	return ParseGetLibraryMangaResponse(rsp)
 }
 
+// GetChapterInfoWithResponse What a library chapter is
+//
+// Its download (provider, date, ...), what its file is made of (format, size, pages, image formats, page sizes; read from the pages' headers when it wasn't, or the file changed since, and kept) and its versions.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/mangas/{id}/chapter-info (the `GetChapterInfo` operationId).
+func (c *ClientWithResponses) GetChapterInfoWithResponse(ctx context.Context, id IDParam, params *GetChapterInfoParams, reqEditors ...RequestEditorFn) (*GetChapterInfoResponse, error) {
+	rsp, err := c.GetChapterInfo(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetChapterInfoResponse(rsp)
+}
+
 // ListLibraryChaptersWithResponse A library manga's downloaded chapters, with how often each was read
 //
 // Returns a wrapper object for the known response body format(s).
@@ -28205,6 +28358,39 @@ func ParseGetLibraryMangaResponse(rsp *http.Response) (*GetLibraryMangaResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest LibraryMangaDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetChapterInfoResponse parses an HTTP response from a GetChapterInfoWithResponse call
+func ParseGetChapterInfoResponse(rsp *http.Response) (*GetChapterInfoResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetChapterInfoResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChapterDetails
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

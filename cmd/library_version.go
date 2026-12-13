@@ -18,7 +18,7 @@ var libraryVersionUseArgs = struct {
 
 func init() {
 	libraryCmd.AddCommand(libraryVersionCmd)
-	libraryVersionCmd.AddCommand(libraryVersionLsCmd, libraryVersionUseCmd, libraryVersionKeepCmd)
+	libraryVersionCmd.AddCommand(libraryVersionLsCmd, libraryVersionUseCmd, libraryVersionKeepCmd, libraryVersionInfoCmd)
 	libraryVersionUseCmd.Flags().BoolVar(&libraryVersionUseArgs.Apply, "apply", false, "Make it the active one, instead of only listing what would change")
 }
 
@@ -173,4 +173,32 @@ func planApply(cmd *cobra.Command, ch core.Change, apply bool, hint string) erro
 		cmd.Println(l.Text)
 	}
 	return nil
+}
+
+var libraryVersionInfoCmd = &cobra.Command{
+	Use:   "info <id> <chapter>",
+	Short: "Show what a library chapter is: format, pages, image formats and sizes, origin, versions",
+	Long: `The chapter is its number, file name or path in the manga's folder. Its file's info (pages,
+image formats, page sizes) is read from the pages' headers when it wasn't yet, or the file
+changed since, and kept.`,
+	Example: `  mangal library version info 12 3`,
+	Args:    cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		svc, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		d, err := svc.Versions.Info(cmd.Context(), id, args[1])
+		if err != nil {
+			return err
+		}
+		for _, line := range core.ChapterDetailLines(d) {
+			cmd.Println(line)
+		}
+		return nil
+	},
 }

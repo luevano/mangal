@@ -205,9 +205,14 @@ type configJobs struct {
 	Check    configJobsCheck
 	Sources  configJobsSources
 	URLs     configJobsURLs
+	Scan     configJobsScan
 	Health   configJobsHealth
 	DelayMin *entry[string, string]
 	DelayMax *entry[string, string]
+}
+
+type configJobsScan struct {
+	ChapterInfo *entry[bool, bool]
 }
 
 type configJobsCheck struct {

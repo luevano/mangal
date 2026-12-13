@@ -59,16 +59,23 @@ type Version struct {
 	Pages   int       `json:"pages,omitempty"`
 	Created time.Time `json:"created"`
 	Active  bool      `json:"active,omitempty"`
+	// Info is what its file is made of, nil when unknown; the active one's is its
+	// download's (Library.ChapterInfo).
+	Info *ChapterInfo `json:"info,omitempty"`
 }
 
-const versionColumns = `v.id, v.download, v.file, v.kind, v.steps, v.provider, v.chapter_url, v.format, v.size, v.pages, v.created, v.active`
+const versionColumns = `v.id, v.download, v.file, v.kind, v.steps, v.provider, v.chapter_url, v.format, v.size, v.pages, v.created, v.active, v.info`
 
 func scanVersion(rows *sql.Rows) (Version, error) {
 	var v Version
-	var steps string
+	var steps, info string
 	var created int64
-	if err := rows.Scan(&v.ID, &v.Download, &v.File, &v.Kind, &steps, &v.Provider, &v.ChapterURL, &v.Format, &v.Size, &v.Pages, &created, &v.Active); err != nil {
+	if err := rows.Scan(&v.ID, &v.Download, &v.File, &v.Kind, &steps, &v.Provider, &v.ChapterURL, &v.Format, &v.Size, &v.Pages, &created, &v.Active, &info); err != nil {
 		return v, err
+	}
+	var err error
+	if v.Info, err = unmarshalInfo(info); err != nil {
+		return v, fmt.Errorf("info of version %d: %w", v.ID, err)
 	}
 	v.Created = time.Unix(created, 0).UTC()
 	if err := json.Unmarshal([]byte(steps), &v.Steps); err != nil {
@@ -129,14 +136,18 @@ func addVersion(tx *sql.Tx, v Version) (Version, error) {
 	if v.Steps == nil {
 		steps = []byte("[]")
 	}
+	info, err := marshalInfo(v.Info)
+	if err != nil {
+		return v, err
+	}
 	if v.Active {
 		v.File = ""
 		if _, err := tx.Exec(`UPDATE chapter_versions SET active = 0 WHERE download = ?`, v.Download); err != nil {
 			return v, err
 		}
 	}
-	res, err := tx.Exec(`INSERT INTO chapter_versions (download, file, kind, steps, provider, chapter_url, format, size, pages, created, active)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, v.Download, v.File, v.Kind, string(steps), v.Provider, v.ChapterURL, v.Format, v.Size, v.Pages, v.Created.Unix(), v.Active)
+	res, err := tx.Exec(`INSERT INTO chapter_versions (download, file, kind, steps, provider, chapter_url, format, size, pages, created, active, info)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, v.Download, v.File, v.Kind, string(steps), v.Provider, v.ChapterURL, v.Format, v.Size, v.Pages, v.Created.Unix(), v.Active, info)
 	if err != nil {
 		return v, err
 	}
@@ -179,14 +190,34 @@ type VersionSwitch struct {
 // format, pages and hash, the old active one is kept as Parked.
 func (l Library) SwitchVersion(s VersionSwitch) error {
 	err := l.DB.InTx(func(tx *sql.Tx) error {
+		// the info of the chapter's file goes with it to .versions/, the version's comes
+		var outgoing, incoming string
+		if err := tx.QueryRow(`SELECT coalesce((SELECT info FROM chapter_info WHERE download = ?), '')`, s.From.Download).Scan(&outgoing); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(`SELECT coalesce((SELECT info FROM chapter_versions WHERE id = ?), '')`, s.To.ID).Scan(&incoming); err != nil {
+			return err
+		}
 		from := s.From
 		from.Active, from.File = false, s.Parked
 		if from.ID == 0 {
+			var err error
+			if from.Info, err = unmarshalInfo(outgoing); err != nil {
+				return err
+			}
 			if _, err := addVersion(tx, from); err != nil {
 				return err
 			}
-		} else if _, err := tx.Exec(`UPDATE chapter_versions SET active = 0, file = ? WHERE id = ?`, s.Parked, from.ID); err != nil {
+		} else if _, err := tx.Exec(`UPDATE chapter_versions SET active = 0, file = ?, info = ? WHERE id = ?`, s.Parked, outgoing, from.ID); err != nil {
 			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM chapter_info WHERE download = ?`, s.From.Download); err != nil {
+			return err
+		}
+		if incoming != "" {
+			if _, err := tx.Exec(`INSERT INTO chapter_info (download, info) VALUES (?, ?)`, s.From.Download, incoming); err != nil {
+				return err
+			}
 		}
 		res, err := tx.Exec(`UPDATE downloads SET path = ?, format = ?, pages = CASE ? WHEN 0 THEN pages ELSE ? END, hash = ?, size = ?, mtime = ?,
 	page_format = ?, page_format_mtime = ?, changed = 0 WHERE path = ?`,
@@ -198,7 +229,8 @@ func (l Library) SwitchVersion(s VersionSwitch) error {
 			return fmt.Errorf("no download %s", s.From.Download)
 		}
 		// the versions followed the download's path (ON UPDATE CASCADE)
-		_, err = tx.Exec(`UPDATE chapter_versions SET active = (id = ?), file = CASE id WHEN ? THEN '' ELSE file END WHERE download = ?`, s.To.ID, s.To.ID, s.Path)
+		_, err = tx.Exec(`UPDATE chapter_versions SET active = (id = ?), file = CASE id WHEN ? THEN '' ELSE file END,
+	info = CASE id WHEN ? THEN '' ELSE info END WHERE download = ?`, s.To.ID, s.To.ID, s.To.ID, s.Path)
 		return err
 	})
 	if err != nil {

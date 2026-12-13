@@ -99,6 +99,8 @@ var Features = []Feature{
 	{Name: "chapter versions", Web: []string{"library-manga"}, API: []string{"listChapterVersions", "useChapterVersion", "setKeepOriginal"}, Script: "api",
 		CLI: []string{"library version ls", "library version use", "library version keep-original"}, Change: KindVersion,
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
+	{Name: "chapter info", Web: []string{"library-manga"}, API: []string{"getChapterInfo"}, Script: "api", CLI: []string{"library version info"},
+		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "rewrite metadata", Web: []string{"library", "library-manga"}, API: []string{"rewriteLibraryMetadata"}, Script: "api", CLI: []string{"library rewrite-metadata"}, Change: KindRewriteMetadata,
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "chapter metadata upgrade", Web: []string{"upgrade"}, API: []string{"getLibraryUpgrade", "getLibraryMangaUpgrade", "upgradeLibrary"}, Script: "api", CLI: []string{"library upgrade"},

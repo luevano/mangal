@@ -422,5 +422,12 @@ func recordIn(parent, dir string, home storage.Source, provider string, manga ma
 			dl.PageFormatMTime = file.ModTime().Unix()
 		}
 	}
-	return library.RecordFill(parent, dir, home, dl)
+	if err := library.RecordFill(parent, dir, home, dl); err != nil {
+		return err
+	}
+	// what the file is made of: it was just written, a reader or a scan reads it otherwise
+	if info, err := libfiles.ReadChapterInfo(afs.Afero, dl.Path); err == nil {
+		return library.SetChapterInfo(dl.Path, info)
+	}
+	return nil
 }

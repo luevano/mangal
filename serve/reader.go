@@ -107,6 +107,10 @@ func (a *API) ListChapterPages(ctx context.Context, request apiv1.ListChapterPag
 		return nil, err
 	}
 	ch.ReadDimensions()
+	// the headers are read: the chapter info comes with them
+	if c, err := a.services(ctx); err == nil {
+		c.NoteChapterInfo(ch)
+	}
 	out := toAPIPages(ch.Format.String(), ch.Pages)
 	if ch.Format == libmangal.FormatPDF {
 		out.Pdf = new(true)

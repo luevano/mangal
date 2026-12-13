@@ -33,6 +33,7 @@
   "GET /v1/library/ids": "manage",
   "GET /v1/library/mangas": "read",
   "GET /v1/library/mangas/{id}": "read",
+  "GET /v1/library/mangas/{id}/chapter-info": "read",
   "GET /v1/library/mangas/{id}/chapters": "read",
   "GET /v1/library/mangas/{id}/cover": "read",
   "GET /v1/library/mangas/{id}/covers": "read",
