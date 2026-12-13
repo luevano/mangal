@@ -207,9 +207,9 @@ func TestBackups(t *testing.T) {
 	if b := byTitle["Berserk"]; len(b.Fill) != 0 || len(b.Conflicts) != 1 || b.Conflicts[0].New != "2" || !b.NoKitsu {
 		t.Errorf("Berserk %+v", b)
 	}
-	if got := strings.Join(byTitle["Berserk"].Lines(), "\n"); !strings.Contains(got, `"Berserk": MyAnimeList is 1, AniList 30002 says 2`) ||
-		!strings.Contains(got, "couldn't get the links of mango-mangadex Berserk (mangadex down)") {
-		t.Errorf("lines %q", got)
+	if b := byTitle["Berserk"]; b.AniList != "30002" || len(b.Conflicts) != 1 || b.Conflicts[0].Code != metadata.IDCodeMyAnimeList || b.Conflicts[0].Old[0] != "1" ||
+		len(b.Failed) != 1 || !strings.Contains(b.Failed[0], "mangadex down") {
+		t.Errorf("Berserk %+v", b)
 	}
 	if fill, conflicts, noKitsu, noMAL := BackupSummary(backups); fill != 1 || conflicts != 1 || noKitsu != 1 || noMAL != 0 {
 		t.Errorf("summary %d %d %d %d", fill, conflicts, noKitsu, noMAL)
@@ -265,7 +265,8 @@ func TestBackupsKitsu(t *testing.T) {
 	if b := byTitle["Differs"]; len(b.Conflicts) != 1 || b.Conflicts[0].Old[0] != "21" || b.Conflicts[0].New != "20" {
 		t.Errorf("Differs %+v", b)
 	}
-	if b := byTitle["Disagree"]; b.Fill[metadata.IDCodeKitsu] != "" || b.NoKitsu || len(b.Disagree) != 1 {
+	// the one wording check of Backup.Lines
+	if b := byTitle["Disagree"]; b.Fill[metadata.IDCodeKitsu] != "" || b.NoKitsu || len(b.Disagree) != 1 || b.Pick == nil {
 		t.Errorf("Disagree %+v", b)
 	} else if got := b.Lines()[len(b.Lines())-1]; !strings.Contains(got, "linked to AniList 3, but mango-mangadex links Kitsu 30 and Kitsu maps it to 31 (saved, pick one") {
 		t.Errorf("Disagree line %q", got)
