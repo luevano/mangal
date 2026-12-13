@@ -6,6 +6,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -471,6 +472,27 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("processing %q %v", v, err)
 	}
 
+	// add to library: Berserk from the reader, which the library has from another provider,
+	// in its own folder; the other source offered
+	if err := (storage.Bindings{DB: s.src.library.DB}).Set(storage.Binding{Provider: "reader", MangaID: "m", Source: metadata.IDCodeAnilist, ID: "30002"}); err != nil {
+		t.Fatal(err)
+	}
+	step().MustNavigate(s.URL + "/#/providers/reader/manga/m")
+	step().MustElement("[data-test=add-to-library]").MustClick()
+	step().MustElementR("[data-test=add-folder]", "^M$")
+	step().MustElementR("[data-test=add-dialog] label", "Another source of Berserk")
+	if checked := step().MustElement("[data-test=add-own-folder]").MustProperty("checked").Bool(); !checked {
+		t.Error("its own folder isn't the default")
+	}
+	step().MustElement("[data-test=add-submit]").MustClick()
+	step().MustElementR("[data-test=plan-lines]", "this one gets its own folder M")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	if m, ok, err := s.src.library.MangaBySource("reader", "m"); err != nil || !ok || m.Dir != "M" || m.State != storage.StateAdded {
+		t.Errorf("added %+v %t %v", m, ok, err)
+	}
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+
 	// the users page (david is an admin): add a user (a reader), make a token
 	step().MustElement("[data-test=nav-users]").MustClick()
 	step().MustElement("[data-test=users-table]")
@@ -543,7 +565,7 @@ func newE2EServer(t *testing.T) *testServer {
 			MangaTitle: "Berserk", Chapter: float32(i + 1), ChapterTitle: fmt.Sprint("Chapter ", i+1), Format: "CBZ", Pages: 3}); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.src.library.RememberMangaDir(root, dir, libmangal.MangaDirInfo{MetadataIDs: []metadata.ID{{Code: metadata.IDCodeAnilist, Raw: "30002"}}}); err != nil {
+		if err := s.src.library.RememberMangaDir(root, dir, libmangal.MangaDirInfo{MetadataIDs: []metadata.ID{{Source: metadata.IDSourceAnilist, Code: metadata.IDCodeAnilist, Raw: "30002"}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -568,6 +590,13 @@ func newE2EServer(t *testing.T) *testServer {
 			Metadata:   func(context.Context, []metadata.ID) (metadata.Metadata, error) { return nil, nil },
 			// the provider manga page's marks
 			ProviderChapters: readerChapters,
+			// add to library: the reader's manga, its bindings as they are
+			AddManga: func(context.Context, string, string, bool) (libmangal.ProviderInfo, mangadata.MangaInfo, *storage.Binding, error) {
+				return readerLoader{}.Info(), mangadata.MangaInfo{ID: "m", Title: "M"}, nil, nil
+			},
+			BindMetadata: func(context.Context, metadata.IDCode, string) (metadata.Metadata, error) {
+				return nil, errors.New("no metadata in the e2e")
+			},
 		})
 	}
 	// the live "changed" events of the fixture's data (the notifications' among them)

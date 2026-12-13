@@ -71,4 +71,46 @@ describe('AddToLibraryDialog', () => {
       processing: { split: true }
     })
   })
+
+  it('offers another source of the library manga that has it from another provider', async () => {
+    setActivePinia(createPinia())
+    const posted: Record<string, unknown>[] = []
+    vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
+      if (typeof input !== 'string') return Response.json([])
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>
+      posted.push(body)
+      const Folder = body.as_source_of ? 'Dark Gathering' : 'Dark Gathering [md]'
+      return Response.json({
+        applied: false,
+        plan: {
+          kind: 'add',
+          lines: [],
+          hash: 'h',
+          detail: {
+            Folder,
+            Bindings: [],
+            Other: { ID: 7, Title: 'Dark Gathering', Provider: 'mango-mp', Folder: 'Dark Gathering' }
+          }
+        }
+      })
+    })
+    vi.resetModules()
+    const { default: AddToLibraryDialog } = await import('../AddToLibraryDialog.vue')
+    const w = mount(AddToLibraryDialog, {
+      props: { open: false, provider: 'mango-mangadex', mangaId: 'md', title: 'Dark Gathering' }
+    })
+    await w.setProps({ open: true })
+    await flushPromises()
+    expect(w.find('[data-test=add-folder]').text()).toBe('Dark Gathering [md]')
+    expect(w.text()).toContain('Another source of Dark Gathering (from mango-mp)')
+
+    await w.find('[data-test=add-as-source]').setValue(true)
+    await flushPromises()
+    expect(posted[posted.length - 1]).toMatchObject({ as_source_of: 7 })
+    expect(w.find('[data-test=add-folder]').text()).toBe('Dark Gathering')
+
+    await w.find('[data-test=add-own-folder]').setValue(true)
+    await flushPromises()
+    expect(posted[posted.length - 1]).not.toHaveProperty('as_source_of')
+  })
 })
