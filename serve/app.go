@@ -295,7 +295,12 @@ func jsonBodies(next echo.HandlerFunc) echo.HandlerFunc {
 		case http.MethodGet, http.MethodHead, http.MethodOptions:
 			return next(c)
 		}
-		if mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mediaType != "application/json" {
+		mediaType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+		// an upload's bytes: not a type a page of another site sends without a preflight
+		if mediaType == "application/octet-stream" && r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/covers") {
+			return next(c)
+		}
+		if mediaType != "application/json" {
 			web.LogRefused(r, fmt.Sprintf("content type %q, not JSON", r.Header.Get("Content-Type")))
 			return newAPIError(http.StatusUnsupportedMediaType, CodeUnsupportedType, "the body has to be JSON (Content-Type: application/json)")
 		}

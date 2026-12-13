@@ -20,6 +20,9 @@ type App struct {
 	// Operation runs do as an operation "mangal library undo" can undo (core.Ops.Run) and
 	// returns the snapshot.
 	Operation func(ctx context.Context, kind, summary string, do func(library.Journal) error) (snapshot string, err error)
+	// Downloaded, if set, is told the provider's manga a Download wrote chapters of into
+	// the library (core keeps its covers).
+	Downloaded func(ctx context.Context, provider, mangaID string)
 }
 
 var app atomic.Pointer[App]

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/luevano/libmangal"
@@ -93,7 +94,28 @@ func (e Event) String() string {
 func Download(ctx context.Context, client *libmangal.Client, chapters []mangadata.Chapter, options libmangal.DownloadOptions, onEvent func(Event)) Results {
 	results := downloadWith(ctx, client, chapters, options, onEvent, downloadChapter)
 	markDownloaded(ctx, client.Info().ID, results, options)
+	tellDownloaded(ctx, client.Info().ID, results, options)
 	return results
+}
+
+// tellDownloaded tells App.Downloaded the mangas a chapter was downloaded of (not to the
+// temp dir), when the downloads write covers.
+func tellDownloaded(ctx context.Context, provider string, results Results, options libmangal.DownloadOptions) {
+	a := app.Load()
+	if a == nil || a.Downloaded == nil || !options.DownloadMangaCover || options.Directory == path.Temp() || ctx.Err() != nil {
+		return
+	}
+	var told []string
+	for _, r := range results {
+		if !r.Succeed() {
+			continue
+		}
+		id := r.Chapter.Volume().Manga().Info().ID
+		if !slices.Contains(told, id) {
+			told = append(told, id)
+			a.Downloaded(ctx, provider, id)
+		}
+	}
 }
 
 // downloadWith is Download getting each chapter with get.

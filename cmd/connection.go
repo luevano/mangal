@@ -482,7 +482,7 @@ const (
 var commandClass = map[string]string{
 	"": connFollows,
 
-	"library rename": connFollows, "library mark": connFollows, "library rewrite-metadata": connFollows, "library merge": connFollows, "library rm": connFollows,
+	"library rename": connFollows, "library mark": connFollows, "library rewrite-metadata": connFollows, "library cover ls": connFollows, "library cover fetch": connFollows, "library cover add": connFollows, "library cover use": connFollows, "library cover precedence": connFollows, "library merge": connFollows, "library rm": connFollows,
 	"library trash": connFollows, "library trash empty": connFollows, "library undo": connFollows, "library ls": connFollows,
 	"library downloads": connFollows, "library scan": connFollows, "library hold": connFollows,
 	"library bind": connFollows, "library fill": connFollows, "library retitle": connFollows, "library track": connFollows, "library urls": connFollows, "library move": connFollows, "library source": connFollows,

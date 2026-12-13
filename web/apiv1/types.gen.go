@@ -908,6 +908,32 @@ type Count struct {
 	Count int `json:"count"`
 }
 
+// CoverFetch defines model for CoverFetch.
+type CoverFetch struct {
+	// Active the cover made active, absent when it stayed
+	Active   *int64          `json:"active,omitempty"`
+	Added    *[]LibraryCover `json:"added,omitempty"`
+	Warnings *[]string       `json:"warnings,omitempty"`
+}
+
+// CoverList defines model for CoverList.
+type CoverList struct {
+	Covers []LibraryCover `json:"covers"`
+
+	// Default download.manga.cover_precedence (pinned, newest or a source order)
+	Default string `json:"default"`
+	Manga   int64  `json:"manga"`
+
+	// Precedence the manga's own precedence, absent when it follows the default
+	Precedence *string `json:"precedence,omitempty"`
+}
+
+// CoverPrecedenceRequest defines model for CoverPrecedenceRequest.
+type CoverPrecedenceRequest struct {
+	// Precedence pinned, newest or a source order ("provider, anilist"); empty for the default
+	Precedence string `json:"precedence"`
+}
+
 // DeleteRequest defines model for DeleteRequest.
 type DeleteRequest struct {
 	// Chapter a chapter's number or path, none for the whole manga
@@ -1424,6 +1450,29 @@ type LibraryChapter struct {
 
 	// Reads how many times it was opened (the read history)
 	Reads int `json:"reads"`
+}
+
+// LibraryCover defines model for LibraryCover.
+type LibraryCover struct {
+	// Active true for the one that is the manga's cover.jpg
+	Active *bool     `json:"active,omitempty"`
+	Added  time.Time `json:"added"`
+
+	// File its name in the manga's .covers/
+	File string `json:"file"`
+
+	// Hash sha256 of the bytes
+	Hash   string `json:"hash"`
+	Height *int   `json:"height,omitempty"`
+	Id     int64  `json:"id"`
+
+	// Phash its perceptual hash (dHash, hex), absent when it couldn't be decoded
+	Phash *string `json:"phash,omitempty"`
+	Size  int64   `json:"size"`
+
+	// Source a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover.jpg no source gave)
+	Source string `json:"source"`
+	Width  *int   `json:"width,omitempty"`
 }
 
 // LibraryLinks defines model for LibraryLinks.
@@ -2580,6 +2629,19 @@ type UpgradeRequest struct {
 	Manga *int64 `json:"manga,omitempty"`
 }
 
+// UseCoverRequest defines model for UseCoverRequest.
+type UseCoverRequest struct {
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+	Cover   int64   `json:"cover"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force *bool `json:"force,omitempty"`
+}
+
 // User defines model for User.
 type User struct {
 	// Admin has the admin permission (manages the users, tokens, settings)
@@ -2907,6 +2969,12 @@ type ListLibraryMangasParams struct {
 
 // ListLibraryMangasParamsSort defines parameters for ListLibraryMangas.
 type ListLibraryMangasParamsSort string
+
+// UseLibraryCoverParams defines parameters for UseLibraryCover.
+type UseLibraryCoverParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
 
 // GetChapterFileParams defines parameters for GetChapterFile.
 type GetChapterFileParams struct {
@@ -3303,6 +3371,12 @@ type LookupLibraryIDsJSONRequestBody = IDLookupRequest
 
 // LinkLibraryMangaJSONRequestBody defines body for LinkLibraryManga for application/json ContentType.
 type LinkLibraryMangaJSONRequestBody = LinkRequest
+
+// SetLibraryCoverPrecedenceJSONRequestBody defines body for SetLibraryCoverPrecedence for application/json ContentType.
+type SetLibraryCoverPrecedenceJSONRequestBody = CoverPrecedenceRequest
+
+// UseLibraryCoverJSONRequestBody defines body for UseLibraryCover for application/json ContentType.
+type UseLibraryCoverJSONRequestBody = UseCoverRequest
 
 // HoldLibraryMangaJSONRequestBody defines body for HoldLibraryManga for application/json ContentType.
 type HoldLibraryMangaJSONRequestBody = HoldRequest

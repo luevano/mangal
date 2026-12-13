@@ -1,0 +1,101 @@
+package serve
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http"
+
+	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/web/apiconv"
+	"github.com/luevano/mangal/v5/web/apiv1"
+)
+
+// coverCache is how long the browser keeps one of a manga's covers: its file never changes.
+const coverCache = "private, max-age=31536000, immutable"
+
+// ListLibraryCovers implements apiv1.StrictServerInterface.
+func (a *API) ListLibraryCovers(ctx context.Context, request apiv1.ListLibraryCoversRequestObject) (apiv1.ListLibraryCoversResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := c.Covers.List(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.ListLibraryCovers200JSONResponse(apiconv.CoverList(list)), nil
+}
+
+// AddLibraryCover implements apiv1.StrictServerInterface. The body is read up to
+// core.MaxCoverUpload; core checks it's an image it can decode.
+func (a *API) AddLibraryCover(ctx context.Context, request apiv1.AddLibraryCoverRequestObject) (apiv1.AddLibraryCoverResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	data, err := io.ReadAll(io.LimitReader(request.Body, core.MaxCoverUpload+1))
+	switch {
+	case err != nil:
+		return nil, badRequest("read the cover: %s", err)
+	case len(data) == 0:
+		return nil, badRequest("no cover: the body is the image")
+	case len(data) > core.MaxCoverUpload:
+		return nil, newAPIError(http.StatusRequestEntityTooLarge, CodeInvalid, "the cover is bigger than %d MB", core.MaxCoverUpload>>20)
+	}
+	cv, err := c.Covers.Add(ctx, request.Id, data)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.AddLibraryCover200JSONResponse(apiconv.Cover(cv)), nil
+}
+
+// GetLibraryCoverFile implements apiv1.StrictServerInterface.
+func (a *API) GetLibraryCoverFile(ctx context.Context, request apiv1.GetLibraryCoverFileRequestObject) (apiv1.GetLibraryCoverFileResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	data, err := c.Covers.Image(ctx, request.Id, request.Cover)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.GetLibraryCoverFile200ImageResponse{Body: bytes.NewReader(data), ContentType: http.DetectContentType(data),
+		ContentLength: int64(len(data)), Headers: apiv1.GetLibraryCoverFile200ResponseHeaders{CacheControl: new(coverCache)}}, nil
+}
+
+// FetchLibraryCovers implements apiv1.StrictServerInterface.
+func (a *API) FetchLibraryCovers(ctx context.Context, request apiv1.FetchLibraryCoversRequestObject) (apiv1.FetchLibraryCoversResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.Covers.Fetch(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.FetchLibraryCovers200JSONResponse(apiconv.CoverFetch(res)), nil
+}
+
+// SetLibraryCoverPrecedence implements apiv1.StrictServerInterface.
+func (a *API) SetLibraryCoverPrecedence(ctx context.Context, request apiv1.SetLibraryCoverPrecedenceRequestObject) (apiv1.SetLibraryCoverPrecedenceResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := c.Covers.SetPrecedence(ctx, request.Id, deref(request.Body).Precedence)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SetLibraryCoverPrecedence200JSONResponse(apiconv.CoverList(list)), nil
+}
+
+// UseLibraryCover implements apiv1.StrictServerInterface.
+func (a *API) UseLibraryCover(ctx context.Context, request apiv1.UseLibraryCoverRequestObject) (apiv1.UseLibraryCoverResponseObject, error) {
+	b := deref(request.Body)
+	resp, err := changeResponse(a.change(ctx, core.UseCoverReq{Manga: request.Id, Cover: b.Cover}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.UseLibraryCover200JSONResponse{ChangeJSONResponse: resp}, nil
+}

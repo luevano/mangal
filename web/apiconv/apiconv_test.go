@@ -117,4 +117,6 @@ func TestRoundTrip(t *testing.T) {
 	roundTrip(t, "Config", func(e core.ConfigEntry) core.ConfigEntry { return ConfigOf(Config(e)) }, nil)
 	roundTrip(t, "HealthStatus", func(s health.Status) health.Status { return HealthStatusOf(HealthStatus(s)) },
 		func(s *health.Status) { s.Databases[0].Name = "data" })
+	roundTrip(t, "CoverList", func(l core.CoverList) core.CoverList { return CoverListOf(CoverList(l)) }, nil)
+	roundTrip(t, "CoverFetch", func(f core.CoverFetch) core.CoverFetch { return CoverFetchOf(3, CoverFetch(f)) }, nil)
 }

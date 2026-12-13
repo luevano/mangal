@@ -88,7 +88,7 @@ func (r RewriteMetadataReq) plan(ctx context.Context, c *Core) (*prepared, error
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			done := 0
 			defer func() { res.Detail = done }()
-			return c.journaled(ctx, string(KindRewriteMetadata), summary, res, func(j library.Journal) error {
+			err := c.journaled(ctx, string(KindRewriteMetadata), summary, res, func(j library.Journal) error {
 				rw.Journal = j
 				return rw.ApplyRewriteContext(ctx, d.Rewrites, func(path string, err error) {
 					if err != nil {
@@ -99,6 +99,12 @@ func (r RewriteMetadataReq) plan(ctx context.Context, c *Core) (*prepared, error
 					opts.line(res, "rewrote "+c.rel(path), false)
 				})
 			})
+			// the sources' covers, outside the operation: keeping them changes nothing an
+			// undo puts back, and nothing is removed
+			for _, p := range d.Rewrites {
+				c.CollectCovers(ctx, p.Manga.ID)
+			}
+			return err
 		},
 	}, nil
 }
