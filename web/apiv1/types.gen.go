@@ -718,7 +718,7 @@ type AddLibraryRequest struct {
 	Force   *bool  `json:"force,omitempty"`
 	MangaId string `json:"manga_id"`
 
-	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
 	Processing *Processing `json:"processing,omitempty"`
 	Provider   string      `json:"provider"`
 
@@ -2192,14 +2192,20 @@ type Permissions struct {
 // Plan defines model for Plan.
 type Plan = core.Plan
 
-// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
 type Processing struct {
 	// Direction rtl, ltr, or empty for the chapter's
 	Direction *string `json:"direction,omitempty"`
 
+	// Format CBZ, ZIP, TAR or TARGZ; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml)
+	Format *string `json:"format,omitempty"`
+
 	// Quality the WebP quality, 90 without it
 	Quality *int  `json:"quality,omitempty"`
 	Split   *bool `json:"split,omitempty"`
+
+	// SplitMode where a spread is cut, middle or fold (the gutter found near the middle); middle without it
+	SplitMode *string `json:"split_mode,omitempty"`
 
 	// Upscale an upscaler run over the pages (an external program set up in the server's tools.*)
 	Upscale *Upscale `json:"upscale,omitempty"`
@@ -2208,14 +2214,14 @@ type Processing struct {
 
 // ProcessingInfo defines model for ProcessingInfo.
 type ProcessingInfo struct {
-	// Default what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+	// Default what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
 	Default   Processing     `json:"default"`
 	Upscalers []UpscalerInfo `json:"upscalers"`
 }
 
 // ProcessingRequest defines model for ProcessingRequest.
 type ProcessingRequest struct {
-	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
 	Processing *Processing `json:"processing,omitempty"`
 }
 
@@ -2459,14 +2465,20 @@ type RepackRequest struct {
 	// Force apply a forceable plan with blocked reasons
 	Force *bool `json:"force,omitempty"`
 
+	// Format the new versions' format, CBZ, ZIP, TAR or TARGZ; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml)
+	Format *string `json:"format,omitempty"`
+
 	// Inactive keep the new versions in .versions/, the chapters keep the ones they have
 	Inactive *bool `json:"inactive,omitempty"`
 
 	// Quality the WebP quality (download.image_quality's default without it)
 	Quality *int `json:"quality,omitempty"`
 
-	// Split split the spreads (pages wider than tall) in two
+	// Split split the spreads (pages wider than tall, never webtoon strips) in two
 	Split *bool `json:"split,omitempty"`
+
+	// SplitMode where a spread is cut, middle or fold (the gutter found near the middle); middle without it
+	SplitMode *string `json:"split_mode,omitempty"`
 
 	// Upscale an upscaler run over the pages (an external program set up in the server's tools.*)
 	Upscale *Upscale `json:"upscale,omitempty"`
@@ -2982,7 +2994,7 @@ type VersionList struct {
 	KeepOriginalDefault bool  `json:"keep_original_default"`
 	Manga               int64 `json:"manga"`
 
-	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
 	Processing *Processing `json:"processing,omitempty"`
 
 	// Upscalers the upscalers and whether each is set up on the server (tools.*)

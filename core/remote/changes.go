@@ -98,7 +98,7 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 		resp, err = sent(api.UseChapterVersionWithResponse(ctx, ch.Manga, &apiv1.UseChapterVersionParams{Apply: p},
 			apiv1.UseVersionRequest{Version: ch.Version, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.RepackReq:
-		body := apiv1.RepackRequest{Split: opt(ch.Split), Direction: opt(ch.Direction), Webp: opt(ch.WebP), Quality: opt(ch.Quality), Upscale: apiconv.Upscale(ch.Upscale), Inactive: opt(ch.Inactive),
+		body := apiv1.RepackRequest{Split: opt(ch.Split), SplitMode: opt(ch.SplitMode), Format: opt(ch.Format), Direction: opt(ch.Direction), Webp: opt(ch.WebP), Quality: opt(ch.Quality), Upscale: apiconv.Upscale(ch.Upscale), Inactive: opt(ch.Inactive),
 			Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}
 		for _, c := range ch.Chapters {
 			body.Chapters = append(body.Chapters, apiv1.RepackChapter{Path: c.Path, Remove: optList(c.Remove)})

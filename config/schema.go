@@ -164,11 +164,13 @@ type configNotificationDiscord struct {
 
 type configDownloadProcess struct {
 	Split        *entry[bool, bool]
+	SplitMode    *entry[string, string]
 	Upscale      *entry[string, string]
 	UpscaleScale *entry[int64, int]
 	UpscaleNoise *entry[int64, int]
 	UpscaleModel *entry[string, string]
 	WebP         *entry[bool, bool]
+	Format       *entry[string, string]
 }
 
 type configTools struct {

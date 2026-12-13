@@ -4,10 +4,12 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -225,5 +227,48 @@ func TestRepackChapters(t *testing.T) {
 	}
 	if list, _ = c.Versions.List(ctx, m.ID); len(list.Versions) != 2 || !list.Versions[0].Active || list.Versions[0].Kind != storage.VersionOriginal {
 		t.Errorf("undone versions %+v", list.Versions)
+	}
+}
+
+// a repack in another format (the version and the chapter become it) and at the fold;
+// formats it can't write and made-up split modes are refused
+func TestRepackFormat(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dl := downloadsOf(t, c, m.ID)[0]
+	portrait := encodePNG(t, image.NewGray(image.Rect(0, 0, 60, 90)))
+	writeTestCBZ(t, dl.Path, portrait, encodePNG(t, image.NewGray(image.Rect(0, 0, 200, 80))))
+
+	for _, p := range []Processing{{Format: "PDF"}, {Format: "EPUB"}, {Split: true, SplitMode: "edge"}} {
+		req := RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1"}}, Processing: p}
+		if _, err := c.Changes.Plan(ctx, req); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%+v: %v", p, err)
+		}
+	}
+	req := RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1"}}, Processing: Processing{Split: true, SplitMode: SplitFold, Direction: DirectionLTR, Format: "zip"}}
+	p, err := c.Changes.Plan(ctx, req)
+	if err != nil || len(p.Lines) == 0 {
+		t.Fatalf("plan %q %v", p.Lines, err)
+	}
+	if want := "chapter 1: split 1 spread (left to right, at the fold), as ZIP, 2 pages → 3, a new ZIP version"; p.Lines[0] != want {
+		t.Errorf("line %q", p.Lines[0])
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	got := downloadsOf(t, c, m.ID)[0]
+	if !strings.HasSuffix(got.Path, ".zip") || got.Format != "ZIP" || got.Pages != 3 {
+		t.Errorf("download %+v", got)
+	}
+	list, _ := c.Versions.List(ctx, m.ID)
+	if len(list.Versions) == 0 || !list.Versions[0].Active || list.Versions[0].Format != "ZIP" {
+		t.Errorf("versions %+v", list.Versions)
+	}
+	if s := (Processing{Split: true, SplitMode: SplitFold, Format: "TARGZ"}).Steps(); strings.Join(s, ", ") != "split spreads at the fold, as TARGZ" {
+		t.Errorf("steps %q", s)
+	}
+	if !(Processing{Format: "ZIP"}).Any() || (Processing{Format: "CBZ"}).Any() {
+		t.Error("any")
 	}
 }

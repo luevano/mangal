@@ -136,7 +136,7 @@ func Processing(p *core.Processing) *apiv1.Processing {
 	if p == nil {
 		return nil
 	}
-	return &apiv1.Processing{Split: nonZero(p.Split), Direction: optString(p.Direction), Upscale: Upscale(p.Upscale), Webp: nonZero(p.WebP), Quality: nonZero(p.Quality)}
+	return &apiv1.Processing{Split: nonZero(p.Split), SplitMode: optString(p.SplitMode), Format: optString(p.Format), Direction: optString(p.Direction), Upscale: Upscale(p.Upscale), Webp: nonZero(p.WebP), Quality: nonZero(p.Quality)}
 }
 
 // ProcessingOf is the API's processing of new chapters.
@@ -144,7 +144,7 @@ func ProcessingOf(p *apiv1.Processing) *core.Processing {
 	if p == nil {
 		return nil
 	}
-	return &core.Processing{Split: deref(p.Split), Direction: deref(p.Direction), Upscale: UpscaleOf(p.Upscale), WebP: deref(p.Webp), Quality: deref(p.Quality)}
+	return &core.Processing{Split: deref(p.Split), SplitMode: deref(p.SplitMode), Format: deref(p.Format), Direction: deref(p.Direction), Upscale: UpscaleOf(p.Upscale), WebP: deref(p.Webp), Quality: deref(p.Quality)}
 }
 
 // ProcessingInfo is the server's default processing and upscalers as the API answers them.

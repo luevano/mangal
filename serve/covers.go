@@ -180,7 +180,7 @@ func (a *API) GetChapterInfo(ctx context.Context, request apiv1.GetChapterInfoRe
 func (a *API) RepackChapters(ctx context.Context, request apiv1.RepackChaptersRequestObject) (apiv1.RepackChaptersResponseObject, error) {
 	b := deref(request.Body)
 	req := core.RepackReq{Manga: request.Id, Inactive: deref(b.Inactive),
-		Processing: core.Processing{Split: deref(b.Split), Direction: deref(b.Direction), WebP: deref(b.Webp), Quality: deref(b.Quality), Upscale: apiconv.UpscaleOf(b.Upscale)}}
+		Processing: core.Processing{Split: deref(b.Split), SplitMode: deref(b.SplitMode), Format: deref(b.Format), Direction: deref(b.Direction), WebP: deref(b.Webp), Quality: deref(b.Quality), Upscale: apiconv.UpscaleOf(b.Upscale)}}
 	for _, ch := range b.Chapters {
 		req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch.Path, Remove: deref(ch.Remove)})
 	}
