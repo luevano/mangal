@@ -79,7 +79,9 @@ const table: Table<LibraryManga> = useTable(
     status: { sort: (m) => m.status, filter: (m) => m.status ?? 'unknown', label: (s) => publicationLabels[s] ?? s, all: () => statuses },
     sources: { filter: (m) => m.sources?.map((s) => s.provider), label: providerName, all: () => data.value?.providers, provider: true },
     // the server's watched=true/false: one of the two hidden
-    watched: { filter: (m) => (m.watched ? 'watched' : 'not watched'), all: () => ['watched', 'not watched'] }
+    watched: { filter: (m) => (m.watched ? 'watched' : 'not watched'), all: () => ['watched', 'not watched'] },
+    // the server's added=true/false, the same way
+    added: { filter: (m) => (m.state === 'added' ? 'added' : 'with chapters'), all: () => ['added', 'with chapters'] }
   },
   '',
   true,
@@ -89,7 +91,8 @@ type LibrarySort = NonNullable<operations['listLibraryMangas']['parameters']['qu
 const params = computed(() => {
   const { sort, hide } = table.server.value
   const watched = hide.watched?.length === 1 ? hide.watched[0] === 'not watched' : undefined
-  return { ...filters.value, watched, sort: sort as LibrarySort, hide_status: hide.status, hide_provider: hide.sources }
+  const added = hide.added?.length === 1 ? hide.added[0] === 'with chapters' : undefined
+  return { ...filters.value, watched, added, sort: sort as LibrarySort, hide_status: hide.status, hide_provider: hide.sources }
 })
 watch(() => JSON.stringify(table.server.value), () => (offset.value = 0))
 
@@ -160,7 +163,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
       v-model="q"
       fields="title, folder, provider"
       :table="table"
-      :cols="[{ col: 'status', title: 'Status' }, { col: 'sources', title: 'Providers' }, { col: 'watched', title: 'Watched' }]"
+      :cols="[{ col: 'status', title: 'Status' }, { col: 'sources', title: 'Providers' }, { col: 'watched', title: 'Watched' }, { col: 'added', title: 'Added' }]"
       :active="duplicates ? 1 : 0"
       class="narrowing"
       data-test="library-filter"
@@ -208,6 +211,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
           <td v-else-if="c.id === 'title'" class="text-break">
             <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }" class="text-decoration-none" @click.stop>{{ m.title }}</RouterLink>
             <WatchBadge v-if="m.watched" class="ms-1" />
+            <span v-if="m.state === 'added'" class="badge text-bg-info ms-1" title="Added before downloading: its folder is made by its first download" data-test="added-badge">added</span>
             <div v-if="m.dir && m.dir !== m.title" class="small text-secondary">{{ m.dir }}</div>
           </td>
           <td v-else-if="c.id === 'chapters'" class="text-end">{{ m.chapters }}</td>

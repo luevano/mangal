@@ -98,6 +98,8 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 			continue
 		case p.Watched != nil && *p.Watched != isWatched:
 			continue
+		case p.Added != nil && *p.Added != (m.State == storage.StateAdded):
+			continue
 		}
 		list = append(list, apiconv.LibraryManga(m, c.Env().Root(), isWatched))
 	}
@@ -265,7 +267,8 @@ func (a *API) GetLibraryManga(ctx context.Context, request apiv1.GetLibraryManga
 		Bindings: core.BindingsOf(bindings),
 		Watches:  core.WatchesOf(watched[m.ID]),
 		Marker:   markerErr == nil,
-		Missing:  statErr != nil,
+		// an added manga's folder is only planned
+		Missing: statErr != nil && m.State != storage.StateAdded,
 		Info: &apiv1.MangaInfo{
 			Description:    info.Description,
 			Year:           zeroNil(info.Year),

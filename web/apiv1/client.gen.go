@@ -8239,6 +8239,18 @@ func NewListLibraryMangasRequest(server string, params *ListLibraryMangasParams)
 
 		}
 
+		if params.Added != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "added", *params.Added, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Missing != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "missing", *params.Missing, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
