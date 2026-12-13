@@ -56,6 +56,42 @@ type repackItem struct {
 	opts library.RepackOptions
 }
 
+// RepackDetail is a RepackReq's plan: the options and each chapter's repack.
+type RepackDetail struct {
+	Manga int64  `json:"manga"`
+	Title string `json:"title"`
+	Processing
+	// Inactive keeps the new versions in .versions/; else each becomes the chapter's file
+	// and the one it replaces is kept in .versions/ (KeepOriginal) or goes to the trash.
+	Inactive     bool                `json:"inactive,omitempty"`
+	KeepOriginal bool                `json:"keep_original,omitempty"`
+	Chapters     []RepackChapterPlan `json:"chapters"`
+}
+
+// RepackChapterPlan is what a repack does to a chapter (paths relative to the download
+// directory). Nothing is a chapter the options don't change.
+type RepackChapterPlan struct {
+	Chapter float32 `json:"chapter"`
+	Path    string  `json:"path"`
+	Target  string  `json:"target,omitempty"`
+	// Format is the chapter's now, To the new version's.
+	Format      string `json:"format"`
+	To          string `json:"to"`
+	Pages       int    `json:"pages"`
+	PagesAfter  int    `json:"pages_after"`
+	Removed     []int  `json:"removed,omitempty"`
+	Upscale     bool   `json:"upscale,omitempty"`
+	Spreads     int    `json:"spreads,omitempty"`
+	RightToLeft bool   `json:"right_to_left,omitempty"`
+	// DirectionUnknown is a split chapter that doesn't say its direction (right to left
+	// then).
+	DirectionUnknown bool `json:"direction_unknown,omitempty"`
+	WebP             bool `json:"webp,omitempty"`
+	// NoComicInfo is a format without a ComicInfo.xml: the chapter's metadata is dropped.
+	NoComicInfo bool `json:"no_comic_info,omitempty"`
+	Nothing     bool `json:"nothing,omitempty"`
+}
+
 func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err := r.Processing.Validate(); err != nil {
 		return nil, err
@@ -84,6 +120,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	var items []repackItem
 	var lines, blocked []string
+	d := RepackDetail{Manga: m.ID, Title: m.Title, Processing: r.Processing, Inactive: r.Inactive, KeepOriginal: keep, Chapters: []RepackChapterPlan{}}
 	seen := map[string]bool{}
 	for i, rc := range r.Chapters {
 		dl, err := findDownload(downloads, rc.Path, m.Path(), c.env.Root())
@@ -116,11 +153,21 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			continue
 		}
 		steps := o.Steps(p.Spreads, p.Format)
+		pages := p.Pages - p.Removed + p.Spreads
+		cp := RepackChapterPlan{Chapter: dl.Chapter, Path: c.rel(dl.Path), Format: p.Format.String(), To: o.Format.String(), Pages: p.Pages, PagesAfter: pages,
+			Removed: rc.Remove, Upscale: up != nil, WebP: o.WebP, Nothing: len(steps) == 0,
+			NoComicInfo: o.Format == libmangal.FormatTAR || o.Format == libmangal.FormatTARGZ}
+		if o.Split {
+			cp.Spreads, cp.RightToLeft, cp.DirectionUnknown = p.Spreads, o.RightToLeft, dir != ""
+		}
+		if !r.Inactive {
+			cp.Target = c.rel(library.VersionTarget(dl.Path, o.Format.Extension()))
+		}
+		d.Chapters = append(d.Chapters, cp)
 		if len(steps) == 0 {
 			lines = append(lines, fmt.Sprintf("chapter %s: nothing to do", number))
 			continue
 		}
-		pages := p.Pages - p.Removed + p.Spreads
 		lines = append(lines, fmt.Sprintf("chapter %s: %s%s, %d pages → %d, a new %s version", number, strings.Join(steps, ", "), dir, p.Pages, pages, o.Format))
 		switch {
 		case r.Inactive:
@@ -141,7 +188,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		warnings, blocked = blocked, nil
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Warnings: warnings, Blocked: blocked, Nothing: len(items) == 0 && len(blocked) == 0},
+		plan:   Plan{Summary: summary, Lines: lines, Warnings: warnings, Blocked: blocked, Nothing: len(items) == 0 && len(blocked) == 0, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, string(KindRepack), summary, res, func(j library.Journal) error {

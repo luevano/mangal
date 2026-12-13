@@ -1275,6 +1275,9 @@ type FillPlan struct {
 	// NotFound the ones the other provider's manga doesn't have
 	NotFound []FillChapter `json:"not_found"`
 	Provider string        `json:"provider"`
+
+	// Warnings what went wrong finding the chapters (a version fetch's)
+	Warnings *[]string `json:"warnings,omitempty"`
 }
 
 // FillRequest defines model for FillRequest.
@@ -1614,11 +1617,11 @@ type LibraryChapter struct {
 
 // LibraryCover defines model for LibraryCover.
 type LibraryCover struct {
-	// Active true for the one that is the manga's cover.jpg
+	// Active true for the one that is the manga's cover file (cover.jpg, cover.png, ...)
 	Active *bool     `json:"active,omitempty"`
 	Added  time.Time `json:"added"`
 
-	// File its name in the manga's .covers/
+	// File its name in the manga's .covers/ (the active one's when it goes back there)
 	File string `json:"file"`
 
 	// Hash sha256 of the bytes
@@ -1630,7 +1633,7 @@ type LibraryCover struct {
 	Phash *string `json:"phash,omitempty"`
 	Size  int64   `json:"size"`
 
-	// Source a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover.jpg no source gave)
+	// Source a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover file no source gave)
 	Source string `json:"source"`
 	Width  *int   `json:"width,omitempty"`
 }

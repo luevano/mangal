@@ -5262,6 +5262,160 @@ components:
               cant_look_up:
                 type: string
                 description: why its site can't be asked (not_installed, unsupported, else the error loading it); absent when it can
+    CoverDetail:
+      type: object
+      description: a cover switch's plan (the plan's detail of kind cover)
+      x-go-type: core.CoverDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [manga, title, cover, file]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        title:
+          type: string
+        cover:
+          $ref: '#/components/schemas/LibraryCover'
+        file:
+          type: string
+          description: the cover file it becomes, out of .covers/ (cover.png)
+        old:
+          $ref: '#/components/schemas/LibraryCover'
+        old_file:
+          type: string
+          description: the cover file it has now, moving into .covers/ as old's file; old's id is 0 for a cover file no cover is yet
+    VersionDetail:
+      type: object
+      description: a version switch's plan (the plan's detail of kind version); paths relative to the download directory
+      x-go-type: core.VersionDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [manga, title, chapter, path, target, version, active]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        title:
+          type: string
+        chapter:
+          type: number
+          format: float
+        path:
+          type: string
+          description: the chapter's file now
+        target:
+          type: string
+          description: the file the version becomes
+        version:
+          $ref: '#/components/schemas/ChapterVersion'
+        active:
+          $ref: '#/components/schemas/ChapterVersion'
+    RepackDetail:
+      type: object
+      description: a repack's plan (the plan's detail of kind repack)
+      x-go-type: core.RepackDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [manga, title, chapters]
+      allOf:
+        - $ref: '#/components/schemas/Processing'
+      properties:
+        manga:
+          type: integer
+          format: int64
+        title:
+          type: string
+        inactive:
+          type: boolean
+          description: the new versions stay in .versions/
+        keep_original:
+          type: boolean
+          description: the versions replaced are kept in .versions/, else they go to the trash
+        chapters:
+          type: array
+          items:
+            $ref: '#/components/schemas/RepackChapterPlan'
+    RepackChapterPlan:
+      type: object
+      description: what a repack does to a chapter (paths relative to the download directory)
+      x-go-type: core.RepackChapterPlan
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [chapter, path, format, to, pages, pages_after]
+      properties:
+        chapter:
+          type: number
+          format: float
+        path:
+          type: string
+        target:
+          type: string
+          description: the file the new version becomes, absent when it stays in .versions/
+        format:
+          type: string
+          description: the chapter's format now
+        to:
+          type: string
+          description: the new version's format
+        pages:
+          type: integer
+        pages_after:
+          type: integer
+        removed:
+          type: array
+          items:
+            type: integer
+        upscale:
+          type: boolean
+        spreads:
+          type: integer
+          description: the spreads split
+        right_to_left:
+          type: boolean
+        direction_unknown:
+          type: boolean
+          description: the chapter doesn't say its direction (right to left then)
+        webp:
+          type: boolean
+        no_comic_info:
+          type: boolean
+          description: the format holds no ComicInfo.xml, the chapter's metadata is dropped
+        nothing:
+          type: boolean
+          description: the options don't change it
+    BindDetail:
+      type: object
+      description: a bind's or an unbind's plan (the plan's detail of kind bind or unbind)
+      x-go-type: core.BindDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [provider, manga_id, source]
+      properties:
+        provider:
+          type: string
+        manga_id:
+          type: string
+        source:
+          type: string
+        id:
+          type: string
+          description: the id it gets, absent for an unbind
+        title:
+          type: string
+          description: the id's title on the site
+        previous:
+          type: string
+          description: the id it had
+        primary:
+          type: boolean
+          description: it becomes the primary binding
+        was_primary:
+          type: string
+          description: the primary source before
+        marker:
+          type: string
+          description: the library manga's .libmangal.json that gets the ids (relative to the download directory)
     UpgradePlan:
       type: object
       x-go-type: core.UpgradePlan
@@ -5436,10 +5590,10 @@ components:
           format: int64
         source:
           type: string
-          description: a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover.jpg no source gave)
+          description: a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover file no source gave)
         file:
           type: string
-          description: its name in the manga's .covers/
+          description: its name in the manga's .covers/ (the active one's when it goes back there)
         hash:
           type: string
           description: sha256 of the bytes
@@ -5458,7 +5612,7 @@ components:
           format: date-time
         active:
           type: boolean
-          description: true for the one that is the manga's cover.jpg
+          description: true for the one that is the manga's cover file (cover.jpg, cover.png, ...)
     CoverList:
       type: object
       required: [manga, covers, default]
@@ -7007,6 +7161,11 @@ components:
             $ref: '#/components/schemas/FillChapter'
         lines:
           type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          description: what went wrong finding the chapters (a version fetch's)
           items:
             type: string
         job:

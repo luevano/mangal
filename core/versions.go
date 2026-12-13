@@ -182,6 +182,19 @@ type UseVersionReq struct {
 
 func (UseVersionReq) Kind() Kind { return KindVersion }
 
+// VersionDetail is a UseVersionReq's plan: Version moves out of .versions/ as the chapter's
+// file Target, the one it has (Active, the file Path) moves into .versions/. Paths are
+// relative to the download directory.
+type VersionDetail struct {
+	Manga   int64           `json:"manga"`
+	Title   string          `json:"title"`
+	Chapter float32         `json:"chapter"`
+	Path    string          `json:"path"`
+	Target  string          `json:"target"`
+	Version storage.Version `json:"version"`
+	Active  storage.Version `json:"active"`
+}
+
 func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	m, err := c.manga(r.Manga)
 	if err != nil {
@@ -201,9 +214,6 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	number := stringutil.FormatFloat32(dl.Chapter)
 	summary := fmt.Sprintf("use version %d of chapter %s of %d %q", v.ID, number, m.ID, m.Title)
-	if v.Active {
-		return &prepared{plan: Plan{Summary: summary, Lines: []string{fmt.Sprintf("chapter %s: that version is the active one already", number)}, Nothing: true}, tables: libraryTables}, nil
-	}
 	list, err := lib.DownloadVersions(dl.Path)
 	if err != nil {
 		return nil, err
@@ -211,6 +221,10 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	active := activeVersion(dl, list)
 	from := library.VersionPath(m.Path(), v)
 	target := library.VersionTarget(dl.Path, v.File)
+	d := VersionDetail{Manga: m.ID, Title: m.Title, Chapter: dl.Chapter, Path: c.rel(dl.Path), Target: c.rel(target), Version: v, Active: active}
+	if v.Active {
+		return &prepared{plan: Plan{Summary: summary, Lines: []string{fmt.Sprintf("chapter %s: that version is the active one already", number)}, Nothing: true, Detail: d}, tables: libraryTables}, nil
+	}
 	var blocked []string
 	if exists, err := afero.Exists(c.env.FS, from); err != nil {
 		return nil, err
@@ -229,7 +243,7 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		fmt.Sprintf("  the one it has (%s) goes to %s/", VersionLabel(active), library.VersionsDir),
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Blocked: blocked},
+		plan:   Plan{Summary: summary, Lines: lines, Blocked: blocked, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, string(KindVersion), summary, res, func(j library.Journal) error {

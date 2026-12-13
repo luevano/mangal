@@ -76,6 +76,9 @@ func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapt
 		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded),
 		From: new(plan.From.ID), FromMangaId: new(plan.FromManga.ID), FromMangaTitle: new(plan.FromManga.Title),
 	}
+	if len(plan.Warnings) != 0 {
+		resp.Warnings = &plan.Warnings
+	}
 	if deref(request.Params.Apply) && !plan.Nothing() {
 		m, err := a.jobs()
 		if err != nil {
