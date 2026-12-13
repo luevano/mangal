@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileChip from '@/components/FileChip.vue'
 import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import ReadMark from '@/components/ReadMark.vue'
 import MangaChoices from '@/components/MangaChoices.vue'
@@ -342,7 +343,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         </DropMenu>
       </template>
       <template #subtitle>
-        <span class="mono">{{ manga.path }}</span><span v-if="manga.size" data-test="manga-size"> · {{ size(manga.size) }}</span>
+        <FileChip :path="manga.path" /><span v-if="manga.size" data-test="manga-size"> · {{ size(manga.size) }}</span>
       </template>
       <template #badges>
         <PublicationBadge v-if="manga.status || info?.publication_run || info?.year" :status="manga.status" :dates="info?.publication_run || info?.year" />
@@ -409,7 +410,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           <template v-if="added && manga.sources[0]">
             Download them from
             <RouterLink :to="{ name: 'provider-manga', params: { provider: manga.sources[0].provider, manga: manga.sources[0].manga_id } }" data-test="added-source">{{ providerName(manga.sources[0].provider) }}</RouterLink>
-            into <span class="mono">{{ manga.library_path ?? manga.path }}</span>.
+            into <FileChip :path="manga.library_path ?? manga.path" />.
           </template>
         </LoadState>
         <div v-if="repacked.length" class="alert alert-success py-2 small d-flex align-items-center gap-2 flex-wrap" data-test="repack-done">

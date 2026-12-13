@@ -2,6 +2,10 @@
 import { computed } from 'vue'
 import type { Processing, ProcessingInfo } from '@/api/schemas'
 import { processingSteps, realesrganModels, repackFormats, upscalerNames, upscalerScales } from '@/composables/versions'
+import HelpText from '@/components/HelpText.vue'
+import InfoTip from '@/components/InfoTip.vue'
+import SettingLink from '@/components/SettingLink.vue'
+import { useStatus } from '@/stores/status'
 
 // a manga's processing of new chapter downloads (MANGA-102, MANGA-52): the server's
 // default (null) or its own steps; the upscalers not set up on the server are disabled
@@ -16,6 +20,9 @@ function set(patch: Partial<Processing>) {
   model.value = { ...(model.value ?? {}), ...patch }
 }
 const up = computed(() => model.value?.upscale)
+// the upscalers to set up: a link to their tools.* setting (or who to ask)
+const notReady = computed(() => (props.info?.upscalers ?? []).filter((u) => !u.ready))
+const canConfig = computed(() => useStatus().allows('PUT /v1/config/{key}'))
 function setTool(tool: string) {
   set({ upscale: tool ? { tool, scale: 2, ...(tool === 'realesrgan' ? { model: realesrganModels[0] } : {}) } : undefined })
 }
@@ -30,8 +37,8 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
 <template>
   <div data-test="processing-fields">
     <select :id="`${idPrefix}-mode`" :value="own ? 'own' : ''" class="form-select form-select-sm w-auto mb-2" data-test="processing-mode" @change="setOwn(($event.target as HTMLSelectElement).value === 'own')">
-      <option value="">server default ({{ processingSteps(info?.default) }})</option>
-      <option value="own">its own steps</option>
+      <option value="">Server default: {{ processingSteps(info?.default) }}</option>
+      <option value="own">Own steps</option>
     </select>
     <template v-if="model">
       <div class="d-flex align-items-center gap-2 small flex-wrap mb-1">
@@ -39,7 +46,7 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
         <select :id="`${idPrefix}-upscale`" :value="up?.tool ?? ''" class="form-select form-select-sm w-auto" data-test="processing-upscale" @change="setTool(($event.target as HTMLSelectElement).value)">
           <option value="">no</option>
           <option v-for="u in info?.upscalers ?? []" :key="u.tool" :value="u.tool" :disabled="!u.ready && up?.tool !== u.tool">
-            {{ upscalerNames[u.tool] ?? u.tool }}{{ u.ready ? '' : u.error ? ' (not found: see its setting)' : ` (not set up: ${u.key} in the server's mangal.toml)` }}
+            {{ upscalerNames[u.tool] ?? u.tool }}{{ u.ready ? '' : ' (not set up)' }}
           </option>
         </select>
         <template v-if="up">
@@ -55,14 +62,22 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           </select>
         </template>
       </div>
+      <div v-if="notReady.length" class="d-flex flex-wrap gap-2 align-items-center mb-2" data-test="upscaler-setup">
+        <template v-for="u in notReady" :key="u.tool">
+          <SettingLink v-if="canConfig" :setting="u.key">Set up {{ upscalerNames[u.tool] ?? u.tool }}</SettingLink>
+          <HelpText v-else class="mt-0">{{ upscalerNames[u.tool] ?? u.tool }}: ask an admin to set {{ u.key }} (mangal.toml)</HelpText>
+          <InfoTip v-if="u.error" :text="u.error" />
+        </template>
+      </div>
       <div class="form-check mb-1">
         <input :id="`${idPrefix}-split`" :checked="!!model.split" class="form-check-input" type="checkbox" data-test="processing-split" @change="set({ split: ($event.target as HTMLInputElement).checked || undefined })" />
-        <label class="form-check-label" :for="`${idPrefix}-split`">Split double pages (only pages wider than tall: webtoon strips never are) in two, in the chapter's reading direction</label>
+        <label class="form-check-label" :for="`${idPrefix}-split`">Split double pages</label>
+        <HelpText class="mt-0">Pages wider than tall, in reading order. Webtoon strips never.</HelpText>
       </div>
       <div v-if="model.split" class="ms-4 mb-1">
         <select :value="model.split_mode ?? ''" class="form-select form-select-sm w-auto" title="Where a double page is cut" data-test="processing-split-mode" @change="set({ split_mode: ($event.target as HTMLSelectElement).value || undefined })">
-          <option value="">Cut in the middle</option>
-          <option value="fold">Cut at the fold (the gutter found near the middle)</option>
+          <option value="">In the middle</option>
+          <option value="fold">At the fold</option>
         </select>
       </div>
       <div class="form-check mb-1 d-flex align-items-center gap-2">
@@ -73,10 +88,10 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
       <div class="d-flex align-items-center gap-2 small mb-1">
         <label :for="`${idPrefix}-format`">Format</label>
         <select :id="`${idPrefix}-format`" :value="model.format?.toUpperCase() || 'CBZ'" class="form-select form-select-sm w-auto" data-test="processing-format" @change="set({ format: ($event.target as HTMLSelectElement).value === 'CBZ' ? undefined : ($event.target as HTMLSelectElement).value })">
-          <option v-for="f in repackFormats" :key="f" :value="f">{{ f }}{{ f === 'TAR' || f === 'TARGZ' ? ' (no ComicInfo.xml)' : '' }}</option>
+          <option v-for="f in repackFormats" :key="f" :value="f">{{ f }}{{ f === 'TAR' || f === 'TARGZ' ? ' (no metadata)' : '' }}</option>
         </select>
       </div>
     </template>
-    <div class="small text-secondary">Each new chapter download is repacked with these steps into a new version, made the chapter's.</div>
+    <HelpText>Run on each new chapter download, as a new version.</HelpText>
   </div>
 </template>

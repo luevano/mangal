@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FileChip from '@/components/FileChip.vue'
 import { computed } from 'vue'
 import client, { ok } from '@/api/client'
 import LoadState from '@/components/LoadState.vue'
@@ -29,7 +30,7 @@ const others = computed(() => details.data.value?.versions?.filter((v) => !v.act
   <ModalShell :title="`Chapter ${title}`" :open="open" size="lg" data-test="chapter-info" @close="emit('close')">
     <LoadState :loading="details.loading.value && !details.data.value" :error="details.error.value" />
     <template v-if="details.data.value">
-      <p class="mono small text-break">{{ details.data.value.download.path }}</p>
+      <p class="small"><FileChip :path="details.data.value.download.path" /></p>
       <dl class="row small mb-0">
         <dt class="col-sm-3">File</dt>
         <dd class="col-sm-9" data-test="info-file">{{ details.data.value.download.format }}, {{ size(details.data.value.info.size) }}</dd>

@@ -102,7 +102,7 @@ describe('AddToLibraryDialog', () => {
     await w.setProps({ open: true })
     await flushPromises()
     expect(w.find('[data-test=add-folder]').text()).toBe('Dark Gathering [md]')
-    expect(w.text()).toContain('Another source of Dark Gathering (from mango-mp)')
+    expect(w.text()).toMatch(/Another source of Dark Gathering \(from\s+mango-mp\)/)
 
     await w.find('[data-test=add-as-source]').setValue(true)
     await flushPromises()

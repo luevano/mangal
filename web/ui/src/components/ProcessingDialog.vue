@@ -4,7 +4,9 @@ import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { errorMessage } from '@/api/errors'
 import type { Processing } from '@/api/schemas'
+import HelpText from '@/components/HelpText.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import SettingLink from '@/components/SettingLink.vue'
 import ProcessingFields from '@/components/ProcessingFields.vue'
 import { useLoad } from '@/composables/useLoad'
 import { processingSteps } from '@/composables/versions'
@@ -67,23 +69,24 @@ function repack() {
 <template>
   <ModalShell :title="`Processing of ${title}`" :open="open" size="lg" form data-test="processing-dialog" @close="emit('close')" @submit="save">
     <template v-if="!saved">
-      <p class="small text-secondary">What happens to each new chapter downloaded for this manga, after the download. The server's default is in the Config page (download.process.*).</p>
+      <HelpText class="mt-0 mb-2">Steps run after each new chapter download. <SettingLink setting="download.process">Server default</SettingLink></HelpText>
       <ProcessingFields v-model="processing" :info="info.data.value" id-prefix="pd" />
       <hr />
-      <label class="small me-2" for="pd-keep">Keep the unprocessed original</label>
+      <label class="small me-2" for="pd-keep">Keep the original</label>
       <select id="pd-keep" v-model="keep" class="form-select form-select-sm d-inline-block w-auto" data-test="processing-keep">
-        <option value="">server default ({{ versions.data.value?.keep_original_default ? 'keep' : "don't keep" }})</option>
-        <option value="on">keep, for this manga</option>
-        <option value="off">don't keep, for this manga</option>
+        <option value="">Server default ({{ versions.data.value?.keep_original_default ? 'keep' : "don't keep" }})</option>
+        <option value="on">Keep</option>
+        <option value="off">Don't keep</option>
       </select>
-      <div v-if="keeps" class="small text-warning mt-1" data-test="processing-disk-warning"><i class="bi bi-exclamation-triangle" /> Keeping originals takes the disk space of both versions.</div>
-      <div v-else class="small text-secondary mt-1">The downloaded file goes to the trash once processed (undo or the trash bring it back).</div>
+      <div v-if="keeps" class="small text-warning mt-1" data-test="processing-disk-warning"><i class="bi bi-exclamation-triangle" /> Takes the disk space of both versions.</div>
+      <HelpText v-else>The download goes to the trash once processed.</HelpText>
       <div v-if="error" class="text-danger small mt-2">{{ error }}</div>
     </template>
     <template v-else>
-      <p data-test="processing-offer">
-        Saved. The {{ paths.length }} chapters already here stay as they are: repack them with these steps ({{ processingSteps(effective) }})?
-      </p>
+      <div class="mb-2" data-test="processing-offer">
+        Saved. Repack the {{ paths.length }} chapters already here too?
+        <HelpText>{{ processingSteps(effective) }}</HelpText>
+      </div>
       <div class="d-flex gap-2">
         <button type="button" class="btn btn-primary btn-sm opens" data-test="processing-repack" @click="repack">Repack them</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" @click="emit('close')">Not now</button>
