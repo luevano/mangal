@@ -2,8 +2,9 @@
 import { computed } from 'vue'
 import { publicationLabels } from '@/composables/format'
 
-// dates: the publication run (or year), a lighter badge of the status' color before it
-const props = defineProps<{ status?: string | null; dates?: string | number | null }>()
+// dates: the publication run (or year), a lighter badge of the status' color before it; from:
+// the metadata site both come from when not the page's own (AniList on a provider's manga)
+const props = defineProps<{ status?: string | null; dates?: string | number | null; from?: string | null }>()
 
 // solid badges: their colors read the same on the light and dark themes
 const classes: Record<string, string> = {
@@ -26,8 +27,8 @@ const key = computed(() => (props.status && props.status in classes ? props.stat
 </script>
 
 <template>
-  <span v-if="dates" class="badge pub-dates" :style="{ '--pub-color': colors[key] }" title="Published (the metadata)" data-test="publication-run"><i class="bi bi-calendar3" /> {{ dates }}</span>
-  <span class="badge" :class="classes[key]" :data-status="key">{{ publicationLabels[key] }}</span>
+  <span v-if="dates" class="badge pub-dates" :style="{ '--pub-color': colors[key] }" :title="from ? `Published (from ${from})` : 'Published (the metadata)'" data-test="publication-run"><i class="bi bi-calendar3" /> {{ dates }}</span>
+  <span class="badge" :class="classes[key]" :data-status="key" :title="from ? `From ${from}` : undefined">{{ publicationLabels[key] }}</span>
 </template>
 
 <style scoped>

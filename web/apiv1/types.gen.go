@@ -1544,6 +1544,9 @@ type Manga struct {
 
 // MangaInfo what's known about a manga, for its page: a library manga's from its files (its series.json, its newest chapter's ComicInfo.xml), a provider's manga's from the provider
 type MangaInfo struct {
+	// DatesFrom the metadata site the status, year and publication run come from (AniList, when the provider's manga is bound there), absent when they're the provider's or the files'
+	DatesFrom *string `json:"dates_from,omitempty"`
+
 	// Description may hold html (AniList's br, i, b, links), unsanitized
 	Description    string   `json:"description"`
 	Genres         []string `json:"genres"`

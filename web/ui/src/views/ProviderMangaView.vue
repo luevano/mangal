@@ -185,7 +185,7 @@ function read(c: ProviderChapter) {
         <BindMenu v-if="st.allows('PUT /v1/bindings')" @pick="(s) => metaIDs?.bind(s)" />
       </template>
       <template #badges>
-        <PublicationBadge v-if="pm.data.value.info?.status || pm.data.value.info?.year" :status="pm.data.value.info.status" :dates="pm.data.value.info.publication_run || pm.data.value.info.year" />
+        <PublicationBadge v-if="pm.data.value.info?.status || pm.data.value.info?.year" :status="pm.data.value.info.status" :dates="pm.data.value.info.publication_run || pm.data.value.info.year" :from="pm.data.value.info.dates_from" />
         <DropMenu toggle-class="badge text-bg-info border-0" title="The site's data right now, not the library's" data-test="live-source">
           <template #toggle><SiteIcon :provider="provider" /> {{ providerName }} · live<span class="live-dot" aria-hidden="true" /></template>
           <h6 class="dropdown-header user-select-all">{{ mangaID }}</h6>

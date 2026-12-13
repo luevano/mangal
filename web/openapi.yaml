@@ -4596,6 +4596,11 @@ components:
         status:
           $ref: '#/components/schemas/PublicationStatus'
           description: the provider's (a library manga has its own)
+        dates_from:
+          type: string
+          description: >-
+            the metadata site the status, year and publication run come from (AniList, when the
+            provider's manga is bound there), absent when they're the provider's or the files'
         description:
           type: string
           description: may hold html (AniList's br, i, b, links), unsanitized

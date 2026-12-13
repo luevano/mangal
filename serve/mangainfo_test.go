@@ -1,11 +1,13 @@
 package serve
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
@@ -36,5 +38,23 @@ func TestProviderMangaInfo(t *testing.T) {
 	}
 	if providerMangaInfo(&fakeManga{}) != nil {
 		t.Error("no metadata: want nil")
+	}
+}
+
+// TestBoundPublication: AniList's status and dates replace the provider's, and a manga not
+// bound on AniList makes no lookup (a nil client would panic)
+func TestBoundPublication(t *testing.T) {
+	info := providerMangaInfo(&fakeManga{meta: &mangadata.Metadata{PublicationStatus: metadata.StatusReleasing, DateStart: metadata.Date{Year: 2001, Month: 1}}})
+	bindings := []storage.Binding{{Source: metadata.IDCodeKitsu, ID: "1"}}
+	if got := boundPublication(context.Background(), nil, info, bindings); got != info || got.DatesFrom != nil || *got.PublicationRun != "January 2001 - Present" {
+		t.Errorf("no anilist binding: %+v", got)
+	}
+	setPublication(info, &mangadata.Metadata{PublicationStatus: metadata.StatusFinished, DateStart: metadata.Date{Year: 2001, Month: 5}, DateEnd: metadata.Date{Year: 2014, Month: 10}})
+	if *info.Status != "finished" || *info.Year != 2001 || *info.PublicationRun != "May 2001 - October 2014" {
+		t.Errorf("anilist's: status %v, year %v, run %v", *info.Status, *info.Year, *info.PublicationRun)
+	}
+	setPublication(info, &mangadata.Metadata{})
+	if info.Status != nil || info.Year != nil || info.PublicationRun != nil {
+		t.Errorf("empty: %+v", info)
 	}
 }

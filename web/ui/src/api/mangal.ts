@@ -3185,6 +3185,8 @@ export interface components {
         MangaInfo: {
             /** @description the provider's (a library manga has its own) */
             status?: components["schemas"]["PublicationStatus"];
+            /** @description the metadata site the status, year and publication run come from (AniList, when the provider's manga is bound there), absent when they're the provider's or the files' */
+            dates_from?: string;
             /** @description may hold html (AniList's br, i, b, links), unsanitized */
             description: string;
             year?: number;
