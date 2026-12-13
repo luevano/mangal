@@ -189,6 +189,14 @@ type configLog struct {
 type configHealth struct {
 	// SourceCheckInterval is how often mangal serve runs L11, 0 for never.
 	SourceCheckInterval *entry[string, string]
+	// DiskFreePercent and DiskFreeMin are the free space under which a disk warns (A4),
+	// WALMax the write-ahead log backlog (A5), ProviderErrorRate the share of a day's
+	// failed watch checks (A6), JobStuck how long a job may stay queued (A7).
+	DiskFreePercent   *entry[int64, int]
+	DiskFreeMin       *entry[string, int64]
+	WALMax            *entry[string, int64]
+	ProviderErrorRate *entry[int64, int]
+	JobStuck          *entry[string, string]
 }
 
 type configJobs struct {

@@ -51,7 +51,8 @@ chapter URLs are all on it, e.g. MangaSee slugs on Weeb Central), not on hold bu
 hiatus or ended on AniList (W14: "mangal watch hold"), the provider missing the library's
 chapters (W15: its last check found it; --network, the unwatched mangas' providers too;
 see watch.coverage_min), a hold of its own other than its library manga's (W16: the
-manga's applies meanwhile, "mangal library hold" either one).
+manga's applies meanwhile, "mangal library hold" either one), not checked for two ticks
+of their schedule (W17: is mangal serve running?).
 Gaps: chapters missing between the first and last downloaded (G1, whole numbers only, not
 up to a watch's --from or in its skip list), which of them the provider has (G2,
 --network), chapters to retry (G3).
@@ -81,6 +82,13 @@ Global: expired logins, Lua providers that didn't load, notifications without a 
 webhook (A1); the providers the library and the watches use, each asked for one of its
 mangas (A2, --network: answered, Cloudflare challenge, site down, rate limited, account;
 not the providers off in jobs.health.providers, MangaPlus by default; "--only A2" lists them).
+How mangal is doing ("mangal health status" shows it all): a disk of the library, the
+databases or the logs short of space (A4, health.disk_free_percent and
+health.disk_free_min), a database's write-ahead log that can't be written back (A5,
+health.wal_max), a provider whose watch checks of the last 24 hours fail too often (A6,
+health.provider_error_rate), a job of mangal serve stuck in the queue (A7,
+health.job_stuck), FlareSolverr not answering when it's used (A8: the only request
+without --network).
 
 --network: the publication statuses come from AniList (batched; else from the cached
 metadata), and the unwatched mangas that may still get chapters (ongoing or unknown, with

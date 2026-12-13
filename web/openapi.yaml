@@ -1680,6 +1680,27 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /v1/health/status:
+    get:
+      summary: How the server is doing (the health page's widgets)
+      description: |
+        Storage (disks, databases, logs, trash, backups, the daily record), the library's
+        numbers, the watches, the providers' watch checks, the jobs; the trackers' logins
+        and FlareSolverr only for admins. The status checks (A4-A8, W17) warn from its
+        flags. Reading it records today's storage numbers when they aren't yet.
+      operationId: getHealthStatus
+      tags: [v1, health]
+      x-mangal-scope: manage
+      responses:
+        '200':
+          description: the status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+        default:
+          $ref: '#/components/responses/Error'
+
   /v1/jobs:
     get:
       summary: The server's jobs (downloads, scans), the running and queued first
@@ -5407,6 +5428,289 @@ components:
             type: string
         dismissed:
           type: integer
+    HealthStatus:
+      type: object
+      required: [taken, version, disks, databases, logs, trash, backups, snapshots, days, library, watches, providers]
+      properties:
+        taken:
+          type: string
+          format: date-time
+        version:
+          type: string
+        started:
+          type: string
+          format: date-time
+          description: when mangal serve started
+        disks:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusDisk'
+        databases:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusDatabase'
+        logs:
+          $ref: '#/components/schemas/StatusFolder'
+        trash:
+          $ref: '#/components/schemas/StatusFolder'
+        backups:
+          $ref: '#/components/schemas/StatusFolder'
+        snapshots:
+          $ref: '#/components/schemas/StatusFolder'
+        days:
+          type: array
+          description: the storage numbers recorded once a day, the last 30 days, oldest first
+          items:
+            $ref: '#/components/schemas/StorageDay'
+        growth_week:
+          type: integer
+          format: int64
+          description: the library's growth since the day recorded a week ago (or the closest before)
+        growth_month:
+          type: integer
+          format: int64
+        library:
+          $ref: '#/components/schemas/StatusLibrary'
+        watches:
+          $ref: '#/components/schemas/StatusWatches'
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusProvider'
+        jobs:
+          $ref: '#/components/schemas/StatusJobs'
+        accounts:
+          type: array
+          description: the trackers' saved logins (admins only)
+          items:
+            $ref: '#/components/schemas/StatusAccount'
+        flaresolverr:
+          $ref: '#/components/schemas/StatusFlareSolverr'
+        errors:
+          type: array
+          items:
+            type: string
+    StatusDisk:
+      type: object
+      required: [uses, total, free]
+      properties:
+        uses:
+          type: array
+          description: what's on it (library, data, cache, logs)
+          items:
+            type: string
+        total:
+          type: integer
+          format: int64
+        free:
+          type: integer
+          format: int64
+        low:
+          type: boolean
+          description: under health.disk_free_percent or health.disk_free_min (A4)
+    StatusDatabase:
+      type: object
+      required: [name, size, wal, backlog]
+      properties:
+        name:
+          type: string
+          enum: [data, cache]
+        size:
+          type: integer
+          format: int64
+        wal:
+          type: integer
+          format: int64
+        backlog:
+          type: integer
+          format: int64
+          description: what of the WAL a checkpoint can't write back
+        stuck:
+          type: boolean
+          description: a backlog over health.wal_max (A5)
+    StatusFolder:
+      type: object
+      required: [count, bytes]
+      properties:
+        count:
+          type: integer
+        bytes:
+          type: integer
+          format: int64
+        oldest:
+          type: string
+          format: date-time
+    StorageDay:
+      type: object
+      required: [day, library, data, cache, logs, trash, backups]
+      properties:
+        day:
+          type: string
+          description: the UTC date (2006-01-02)
+        library:
+          type: integer
+          format: int64
+        data:
+          type: integer
+          format: int64
+        cache:
+          type: integer
+          format: int64
+        logs:
+          type: integer
+          format: int64
+        trash:
+          type: integer
+          format: int64
+        backups:
+          type: integer
+          format: int64
+    StatusLibrary:
+      type: object
+      required: [mangas, chapters, files, bytes, no_metadata]
+      properties:
+        mangas:
+          type: integer
+        chapters:
+          type: integer
+        files:
+          type: integer
+        bytes:
+          type: integer
+          format: int64
+        no_metadata:
+          type: integer
+        unapproved:
+          type: object
+          description: the automatic matches nobody approved, by score in whole percents
+          additionalProperties:
+            type: integer
+    StatusWatches:
+      type: object
+      required: [total, active, paused, held, failing, relink]
+      properties:
+        total:
+          type: integer
+        active:
+          type: integer
+        paused:
+          type: integer
+        held:
+          type: integer
+        failing:
+          type: integer
+        relink:
+          type: integer
+        last_run:
+          $ref: '#/components/schemas/StatusRun'
+        next_check:
+          type: string
+          format: date-time
+        overdue:
+          type: array
+          description: the active watches not checked for two ticks of their schedule (W17)
+          items:
+            $ref: '#/components/schemas/StatusOverdueWatch'
+    StatusFlareSolverr:
+      type: object
+      description: whether FlareSolverr answers, when it's used (admins only)
+      required: [reachable]
+      properties:
+        reachable:
+          type: boolean
+        error:
+          type: string
+    StatusRun:
+      type: object
+      description: the last check run
+      required: [id, kind, started, watches, errors]
+      properties:
+        id:
+          type: integer
+          format: int64
+        kind:
+          type: string
+        started:
+          type: string
+          format: date-time
+        finished:
+          type: string
+          format: date-time
+        watches:
+          type: integer
+        errors:
+          type: integer
+    StatusOverdueWatch:
+      type: object
+      required: [id, title, provider, due]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        provider:
+          type: string
+        due:
+          type: string
+          format: date-time
+    StatusProvider:
+      type: object
+      required: [provider, day, week]
+      properties:
+        provider:
+          type: string
+        day:
+          $ref: '#/components/schemas/StatusProviderCounts'
+        week:
+          $ref: '#/components/schemas/StatusProviderCounts'
+        failing:
+          type: boolean
+          description: the day's error rate over health.provider_error_rate (A6)
+    StatusProviderCounts:
+      type: object
+      description: watch checks and how many failed (errors), of which rate-limited, challenged and site down
+      required: [checks, errors, rate_limited, challenged, down]
+      properties:
+        checks:
+          type: integer
+        errors:
+          type: integer
+        rate_limited:
+          type: integer
+        challenged:
+          type: integer
+        down:
+          type: integer
+    StatusJobs:
+      type: object
+      required: [queued, running, failed]
+      properties:
+        queued:
+          type: integer
+        running:
+          type: integer
+        failed:
+          type: integer
+        oldest_queued:
+          type: string
+          format: date-time
+        stuck:
+          type: boolean
+          description: a job queued for longer than health.job_stuck (A7)
+    StatusAccount:
+      type: object
+      required: [service, user]
+      properties:
+        service:
+          type: string
+        user:
+          type: string
+        expires:
+          type: string
+          format: date-time
+        expired:
+          type: boolean
     HealthFinding:
       type: object
       x-go-type: core.HealthFinding

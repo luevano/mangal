@@ -114,6 +114,18 @@ func (h remoteHealth) Undismiss(ctx context.Context, keys ...string) error {
 	return err
 }
 
+func (h remoteHealth) Status(ctx context.Context) (health.Status, error) {
+	r, err := h.c.API.GetHealthStatusWithResponse(ctx)
+	if err != nil {
+		return health.Status{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	s, err := answer(r.StatusCode(), r.Body, r.JSON200, r.JSONDefault)
+	if err != nil {
+		return health.Status{}, err
+	}
+	return apiconv.HealthStatusOf(s), nil
+}
+
 // remoteLogs are the server's log files (core.Logs).
 type remoteLogs struct{ c *Client }
 

@@ -317,6 +317,24 @@ func (e PublicationStatus) Valid() bool {
 	}
 }
 
+// Defines values for StatusDatabaseName.
+const (
+	Cache StatusDatabaseName = "cache"
+	Data  StatusDatabaseName = "data"
+)
+
+// Valid indicates whether the value is a known member of the StatusDatabaseName enum.
+func (e StatusDatabaseName) Valid() bool {
+	switch e {
+	case Cache:
+		return true
+	case Data:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TrackerAccountLogin.
 const (
 	Address  TrackerAccountLogin = "address"
@@ -1199,6 +1217,38 @@ type HealthJob struct {
 
 // HealthReport defines model for HealthReport.
 type HealthReport = core.HealthReport
+
+// HealthStatus defines model for HealthStatus.
+type HealthStatus struct {
+	// Accounts the trackers' saved logins (admins only)
+	Accounts  *[]StatusAccount `json:"accounts,omitempty"`
+	Backups   StatusFolder     `json:"backups"`
+	Databases []StatusDatabase `json:"databases"`
+
+	// Days the storage numbers recorded once a day, the last 30 days, oldest first
+	Days   []StorageDay `json:"days"`
+	Disks  []StatusDisk `json:"disks"`
+	Errors *[]string    `json:"errors,omitempty"`
+
+	// Flaresolverr whether FlareSolverr answers, when it's used (admins only)
+	Flaresolverr *StatusFlareSolverr `json:"flaresolverr,omitempty"`
+	GrowthMonth  *int64              `json:"growth_month,omitempty"`
+
+	// GrowthWeek the library's growth since the day recorded a week ago (or the closest before)
+	GrowthWeek *int64           `json:"growth_week,omitempty"`
+	Jobs       *StatusJobs      `json:"jobs,omitempty"`
+	Library    StatusLibrary    `json:"library"`
+	Logs       StatusFolder     `json:"logs"`
+	Providers  []StatusProvider `json:"providers"`
+	Snapshots  StatusFolder     `json:"snapshots"`
+
+	// Started when mangal serve started
+	Started *time.Time    `json:"started,omitempty"`
+	Taken   time.Time     `json:"taken"`
+	Trash   StatusFolder  `json:"trash"`
+	Version string        `json:"version"`
+	Watches StatusWatches `json:"watches"`
+}
 
 // HealthSummary the library's health in short (the local checks, a few minutes old at most, none before the first); the findings need manage
 type HealthSummary struct {
@@ -2263,6 +2313,147 @@ type Status struct {
 	Since   *time.Time `json:"since,omitempty"`
 	Started *time.Time `json:"started,omitempty"`
 	Version *string    `json:"version,omitempty"`
+}
+
+// StatusAccount defines model for StatusAccount.
+type StatusAccount struct {
+	Expired *bool      `json:"expired,omitempty"`
+	Expires *time.Time `json:"expires,omitempty"`
+	Service string     `json:"service"`
+	User    string     `json:"user"`
+}
+
+// StatusDatabase defines model for StatusDatabase.
+type StatusDatabase struct {
+	// Backlog what of the WAL a checkpoint can't write back
+	Backlog int64              `json:"backlog"`
+	Name    StatusDatabaseName `json:"name"`
+	Size    int64              `json:"size"`
+
+	// Stuck a backlog over health.wal_max (A5)
+	Stuck *bool `json:"stuck,omitempty"`
+	Wal   int64 `json:"wal"`
+}
+
+// StatusDatabaseName defines model for StatusDatabase.Name.
+type StatusDatabaseName string
+
+// StatusDisk defines model for StatusDisk.
+type StatusDisk struct {
+	Free int64 `json:"free"`
+
+	// Low under health.disk_free_percent or health.disk_free_min (A4)
+	Low   *bool `json:"low,omitempty"`
+	Total int64 `json:"total"`
+
+	// Uses what's on it (library, data, cache, logs)
+	Uses []string `json:"uses"`
+}
+
+// StatusFlareSolverr whether FlareSolverr answers, when it's used (admins only)
+type StatusFlareSolverr struct {
+	Error     *string `json:"error,omitempty"`
+	Reachable bool    `json:"reachable"`
+}
+
+// StatusFolder defines model for StatusFolder.
+type StatusFolder struct {
+	Bytes  int64      `json:"bytes"`
+	Count  int        `json:"count"`
+	Oldest *time.Time `json:"oldest,omitempty"`
+}
+
+// StatusJobs defines model for StatusJobs.
+type StatusJobs struct {
+	Failed       int        `json:"failed"`
+	OldestQueued *time.Time `json:"oldest_queued,omitempty"`
+	Queued       int        `json:"queued"`
+	Running      int        `json:"running"`
+
+	// Stuck a job queued for longer than health.job_stuck (A7)
+	Stuck *bool `json:"stuck,omitempty"`
+}
+
+// StatusLibrary defines model for StatusLibrary.
+type StatusLibrary struct {
+	Bytes      int64 `json:"bytes"`
+	Chapters   int   `json:"chapters"`
+	Files      int   `json:"files"`
+	Mangas     int   `json:"mangas"`
+	NoMetadata int   `json:"no_metadata"`
+
+	// Unapproved the automatic matches nobody approved, by score in whole percents
+	Unapproved *map[string]int `json:"unapproved,omitempty"`
+}
+
+// StatusOverdueWatch defines model for StatusOverdueWatch.
+type StatusOverdueWatch struct {
+	Due      time.Time `json:"due"`
+	Id       int64     `json:"id"`
+	Provider string    `json:"provider"`
+	Title    string    `json:"title"`
+}
+
+// StatusProvider defines model for StatusProvider.
+type StatusProvider struct {
+	// Day watch checks and how many failed (errors), of which rate-limited, challenged and site down
+	Day StatusProviderCounts `json:"day"`
+
+	// Failing the day's error rate over health.provider_error_rate (A6)
+	Failing  *bool  `json:"failing,omitempty"`
+	Provider string `json:"provider"`
+
+	// Week watch checks and how many failed (errors), of which rate-limited, challenged and site down
+	Week StatusProviderCounts `json:"week"`
+}
+
+// StatusProviderCounts watch checks and how many failed (errors), of which rate-limited, challenged and site down
+type StatusProviderCounts struct {
+	Challenged  int `json:"challenged"`
+	Checks      int `json:"checks"`
+	Down        int `json:"down"`
+	Errors      int `json:"errors"`
+	RateLimited int `json:"rate_limited"`
+}
+
+// StatusRun the last check run
+type StatusRun struct {
+	Errors   int        `json:"errors"`
+	Finished *time.Time `json:"finished,omitempty"`
+	Id       int64      `json:"id"`
+	Kind     string     `json:"kind"`
+	Started  time.Time  `json:"started"`
+	Watches  int        `json:"watches"`
+}
+
+// StatusWatches defines model for StatusWatches.
+type StatusWatches struct {
+	Active  int `json:"active"`
+	Failing int `json:"failing"`
+	Held    int `json:"held"`
+
+	// LastRun the last check run
+	LastRun   *StatusRun `json:"last_run,omitempty"`
+	NextCheck *time.Time `json:"next_check,omitempty"`
+
+	// Overdue the active watches not checked for two ticks of their schedule (W17)
+	Overdue *[]StatusOverdueWatch `json:"overdue,omitempty"`
+	Paused  int                   `json:"paused"`
+	Relink  int                   `json:"relink"`
+	Total   int                   `json:"total"`
+}
+
+// StorageDay defines model for StorageDay.
+type StorageDay struct {
+	Backups int64 `json:"backups"`
+	Cache   int64 `json:"cache"`
+	Data    int64 `json:"data"`
+
+	// Day the UTC date (2006-01-02)
+	Day     string `json:"day"`
+	Library int64  `json:"library"`
+	Logs    int64  `json:"logs"`
+	Trash   int64  `json:"trash"`
 }
 
 // TemplateProblem defines model for TemplateProblem.

@@ -456,6 +456,15 @@
       ]
     },
     {
+      "name": "health status",
+      "web": [
+        "health"
+      ],
+      "api": [
+        "getHealthStatus"
+      ]
+    },
+    {
       "name": "health fix",
       "web": [
         "health"

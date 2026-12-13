@@ -34,6 +34,7 @@ var checks = []check{
 	{id: "W14", category: Watches, needs: []part{partWatches}, run: checkHoldSuggested},
 	{id: "W15", category: Watches, needs: []part{partWatches}, wants: []part{partLibrary, partChapters}, run: checkCoverage},
 	{id: "W16", category: Watches, needs: []part{partWatches}, run: checkHoldConflict},
+	{id: "W17", category: Watches, needs: []part{partStatus}, run: checkOverdue},
 	{id: "G1", category: Gaps, needs: []part{partLibrary, partWatches}, run: checkGaps},
 	{id: "G2", category: Gaps, needs: []part{partLibrary, partWatches, partChapters}, run: checkGapsConfirmed, network: true},
 	{id: "G3", category: Gaps, needs: []part{partWatches}, run: checkRetry},
@@ -60,6 +61,11 @@ var checks = []check{
 	{id: "A1", category: Global, needs: []part{partAccounts}, wants: []part{partWatches}, run: checkAccounts},
 	{id: "A2", category: Global, needs: []part{partLibrary, partProbes}, wants: []part{partWatches}, run: checkProviders, network: true},
 	{id: "A3", category: Global, needs: []part{partConfig}, run: checkConfig},
+	{id: "A4", category: Global, needs: []part{partStatus}, run: checkDisks},
+	{id: "A5", category: Global, needs: []part{partStatus}, run: checkWAL},
+	{id: "A6", category: Global, needs: []part{partStatus}, run: checkProviderErrors},
+	{id: "A7", category: Global, needs: []part{partStatus}, run: checkJobs},
+	{id: "A8", category: Global, needs: []part{partStatus}, run: checkFlareSolverr},
 }
 
 // W1: watches whose manga id may be wrong, the scheduler skips them.

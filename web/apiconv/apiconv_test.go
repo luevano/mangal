@@ -10,6 +10,7 @@ import (
 	"github.com/luevano/libmangal"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -114,4 +115,6 @@ func TestRoundTrip(t *testing.T) {
 	}, nil)
 	roundTrip(t, "Provider", func(p libmangal.ProviderInfo) libmangal.ProviderInfo { return ProviderOf(Provider(p)) }, nil)
 	roundTrip(t, "Config", func(e core.ConfigEntry) core.ConfigEntry { return ConfigOf(Config(e)) }, nil)
+	roundTrip(t, "HealthStatus", func(s health.Status) health.Status { return HealthStatusOf(HealthStatus(s)) },
+		func(s *health.Status) { s.Databases[0].Name = "data" })
 }
