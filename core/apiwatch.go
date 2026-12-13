@@ -47,6 +47,7 @@ type Watch struct {
 	LibraryNote      string    `json:"library_note,omitempty"`
 	Status           string    `json:"status,omitempty"`
 	Hold             string    `json:"hold,omitempty"`
+	WaitingFor       string    `json:"waiting_for,omitempty"`
 }
 
 // WatchOf is the watch on the API.
@@ -58,7 +59,7 @@ func WatchOf(w watch.Watch) Watch {
 		Retry: w.Retry, Skip: w.Skip, LastDownloaded: w.LastDownloaded, NextCheck: w.NextCheck, NextScheduled: w.NextScheduled,
 		NextGapCheck: w.NextGapCheck, ProviderMissing: w.ProviderMissing,
 		Bindings:     convertSlice(w.Bindings, bindingOf),
-		LibraryIssue: w.LibraryIssue, LibraryElsewhere: w.LibraryElsewhere, LibraryNote: w.LibraryNote, Status: w.Status, Hold: w.Hold}
+		LibraryIssue: w.LibraryIssue, LibraryElsewhere: w.LibraryElsewhere, LibraryNote: w.LibraryNote, Status: w.Status, Hold: w.Hold, WaitingFor: w.WaitingFor}
 }
 
 // WatchesOf are the watches on the API, never nil.
@@ -74,7 +75,7 @@ func (w Watch) Watch() watch.Watch {
 			Retry: w.Retry, Skip: w.Skip},
 		LastDownloaded: w.LastDownloaded, NextCheck: w.NextCheck, NextScheduled: w.NextScheduled, NextGapCheck: w.NextGapCheck,
 		ProviderMissing: w.ProviderMissing,
-		LibraryIssue:    w.LibraryIssue, LibraryElsewhere: w.LibraryElsewhere, LibraryNote: w.LibraryNote, Status: w.Status, Hold: w.Hold}
+		LibraryIssue:    w.LibraryIssue, LibraryElsewhere: w.LibraryElsewhere, LibraryNote: w.LibraryNote, Status: w.Status, Hold: w.Hold, WaitingFor: w.WaitingFor}
 	// the AniList id isn't on the API, its binding is
 	out.SetBindings(StorageBindings(w.Bindings))
 	return out

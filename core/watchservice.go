@@ -41,6 +41,7 @@ func localWatchService(opts WatchOptions) (*watch.Service, error) {
 	if err != nil {
 		return nil, err
 	}
+	svc.WaitingFor = waitingFor
 	svc.OnError = opts.OnError
 	if svc.OnError == nil {
 		svc.OnError = func(err error) { log.Warn("%s", err) }

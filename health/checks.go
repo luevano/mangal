@@ -226,7 +226,7 @@ func checkStale(s *snapshot) []Finding {
 	var out []Finding
 	cutoff := s.now.Add(-s.staleAfter)
 	for _, w := range s.watches {
-		if !w.Enabled || w.NeedsRelink || w.ProviderMissing || watch.SuggestedHold(w.Status) != "" {
+		if !w.Enabled || w.NeedsRelink || w.ProviderMissing || w.WaitingFor != "" || watch.SuggestedHold(w.Status) != "" {
 			// W14 suggests the hold of those AniList says aren't publishing
 			continue
 		}

@@ -126,6 +126,8 @@ func printHold(cmd *cobra.Command, id int64, manga bool, mark string, remote boo
 		switch {
 		case w.NeedsRelink:
 			state = w.RelinkLabel()
+		case w.Enabled && w.WaitingFor != "":
+			state = "paused, waiting for " + w.WaitingFor
 		case w.Enabled:
 			state = "resumed"
 		}

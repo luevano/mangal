@@ -24,6 +24,9 @@ func TestMain(m *testing.M) {
 // configured program with tools.gpu, its pages reported
 func TestRepackUpscale(t *testing.T) {
 	c, _ := testCore(t)
+	t.Setenv("PATH", t.TempDir())
+	t.Cleanup(forgetUpscalers)
+	CheckUpscalers()
 	ctx := context.Background()
 	setConfig(t, config.Cache.Path.Key, t.TempDir())
 	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)

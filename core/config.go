@@ -256,7 +256,16 @@ func (l localConfig) Set(ctx context.Context, key string, value any) (ConfigEntr
 		return l.setUserKey(ctx, s, value)
 	}
 	LoadProviderSettings()
-	return setKey(ctx, key, value)
+	entry, err := setKey(ctx, key, value)
+	if err == nil && (strings.HasPrefix(key, "tools.") || key == config.Download.Process.Upscale.Key) {
+		if strings.HasPrefix(key, "tools.") {
+			CheckUpscalers()
+		}
+		if c, err := l.of(); err == nil {
+			c.SyncUpscalerWatches()
+		}
+	}
+	return entry, err
 }
 
 // userEntry is the ctx's user's value of the user setting.

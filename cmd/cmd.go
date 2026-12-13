@@ -333,6 +333,8 @@ func openStorage(cmd *cobra.Command) (imported string, err error) {
 			cache.AddNotice(n)
 		}
 	}
+	core.CheckUpscalers()
+	c.SyncUpscalerWatches()
 	return imported, nil
 }
 

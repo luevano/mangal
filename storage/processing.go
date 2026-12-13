@@ -49,3 +49,15 @@ func (l Library) DownloadManga(path string) (int64, bool, error) {
 	}
 	return id, true, nil
 }
+
+// ProcessingValues are the mangas' own processings, each once.
+func (l Library) ProcessingValues() ([]string, error) {
+	out, err := queryAll(l.DB, func(rows *sql.Rows) (string, error) {
+		var v string
+		return v, rows.Scan(&v)
+	}, `SELECT DISTINCT processing FROM library_mangas WHERE processing != ''`)
+	if err != nil {
+		return nil, fmt.Errorf("processings: %w", err)
+	}
+	return out, nil
+}

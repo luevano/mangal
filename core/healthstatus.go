@@ -226,7 +226,7 @@ func (c *Core) watchesStatus(ctx context.Context, s *health.Status, m watch.Mana
 			w.Relink++
 		case x.Hold != "":
 			w.Held++
-		case !x.Enabled:
+		case !x.Enabled, x.WaitingFor != "":
 			w.Paused++
 		case x.Scheduled():
 			w.Active++

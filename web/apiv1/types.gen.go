@@ -2903,13 +2903,19 @@ type Upscale struct {
 
 // UpscalerInfo defines model for UpscalerInfo.
 type UpscalerInfo struct {
-	// Error why it can't run when its path is set
+	// Error why it can't run when its path is set, or its program is gone since it was found
 	Error *string `json:"error,omitempty"`
+
+	// FromPath the program is the command found on PATH (its setting is empty)
+	FromPath *bool `json:"from_path,omitempty"`
 
 	// Key the setting with its program's path (tools.<tool>.path, set in the server's mangal.toml)
 	Key string `json:"key"`
 
-	// Ready its program is set and found
+	// Path the program found
+	Path *string `json:"path,omitempty"`
+
+	// Ready its program is found (its path, else its command on PATH when the path is empty)
 	Ready bool   `json:"ready"`
 	Tool  string `json:"tool"`
 }
