@@ -28,6 +28,9 @@ func LibraryManga(m storage.Manga, root string, watched bool) apiv1.LibraryManga
 	if m.NewProvider != "" {
 		out.NewProvider = &m.NewProvider
 	}
+	if m.State != "" {
+		out.State = new(apiv1.LibraryMangaState(m.State))
+	}
 	if m.Size > 0 {
 		out.Size = &m.Size
 	}
@@ -62,7 +65,7 @@ func LibraryManga(m storage.Manga, root string, watched bool) apiv1.LibraryManga
 func LibraryMangaOf(m apiv1.LibraryManga) storage.Manga {
 	out := storage.Manga{ID: m.Id, Title: m.Title, Parent: m.Path, Chapters: m.Chapters, Status: string(deref(m.Status)),
 		StatusUpdated: deref(m.StatusUpdated), Hold: deref(m.Hold), NewProvider: deref(m.NewProvider), Size: deref(m.Size),
-		Latest: deref(m.Latest), LastDownload: deref(m.LastDownload), StartDate: deref(m.StartDate), EndDate: deref(m.EndDate)}
+		Latest: deref(m.Latest), LastDownload: deref(m.LastDownload), StartDate: deref(m.StartDate), EndDate: deref(m.EndDate), State: string(deref(m.State))}
 	if dir := deref(m.Dir); dir != "" && strings.HasSuffix(m.Path, dir) {
 		out.Parent, out.Dir = strings.TrimRight(strings.TrimSuffix(m.Path, dir), `/\`), dir
 	}

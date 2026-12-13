@@ -428,6 +428,15 @@
       ]
     },
     {
+      "name": "add to library",
+      "web": [
+        "provider-manga"
+      ],
+      "api": [
+        "addLibraryManga"
+      ]
+    },
+    {
       "name": "approve binding",
       "web": [
         "provider-manga",

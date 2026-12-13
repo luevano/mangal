@@ -101,6 +101,9 @@ type Env struct {
 	// ProviderManga is the provider's manga with the id (a search of title when the
 	// provider can't get one by id), found false when the provider doesn't have it.
 	ProviderManga func(ctx context.Context, provider, id, title string) (info libmangal.ProviderInfo, manga mangadata.MangaInfo, found bool, err error)
+	// AddManga is the provider's manga to add to the library and, with match, the binding a
+	// download would give it (client.MatchBinding), nil when none.
+	AddManga func(ctx context.Context, provider, id string, match bool) (libmangal.ProviderInfo, mangadata.MangaInfo, *storage.Binding, error)
 	// Sleep waits d, an error when ctx is done first (the pauses between lookups).
 	Sleep func(ctx context.Context, d time.Duration) error
 	// LogDir is the log files' directory.
@@ -194,6 +197,9 @@ func (e Env) withDefaults() (Env, error) {
 	}
 	if e.ProviderManga == nil {
 		e.ProviderManga = providerManga
+	}
+	if e.AddManga == nil {
+		e.AddManga = lookupAddManga
 	}
 	if e.Sleep == nil {
 		e.Sleep = sleep

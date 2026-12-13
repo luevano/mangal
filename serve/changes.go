@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/luevano/libmangal"
 	lmmeta "github.com/luevano/libmangal/metadata"
@@ -16,6 +17,7 @@ import (
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web"
+	"github.com/luevano/mangal/v5/web/apiconv"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
@@ -360,6 +362,35 @@ func (a *API) ApproveBinding(ctx context.Context, request apiv1.ApproveBindingRe
 		return nil, err
 	}
 	return apiv1.ApproveBinding200JSONResponse{ChangeJSONResponse: resp}, nil
+}
+
+// AddLibraryManga implements apiv1.StrictServerInterface: an applied add's download
+// (download) is queued as a job after it, its id in the result's detail.
+func (a *API) AddLibraryManga(ctx context.Context, request apiv1.AddLibraryMangaRequestObject) (apiv1.AddLibraryMangaResponseObject, error) {
+	b := deref(request.Body)
+	req := apiconv.AddRequestOf(b)
+	apply := deref(request.Params.Apply)
+	if who, _ := identityOf(ctx); req.Download != "" && apply && !who.has(ScopeDownload) {
+		return nil, newAPIError(http.StatusForbidden, CodeForbidden, "download needs the download permission, %s has %s", who, strings.Join(who.Scopes, ", "))
+	}
+	resp, err := changeResponse(a.change(ctx, req, apply, applyFields{b.Expect, b.Force, b.Confirm}))
+	if err != nil {
+		return nil, err
+	}
+	if res := resp.Result; res != nil && req.Download != "" {
+		detail, _ := res.Detail.(core.AddResult)
+		svc, err := a.jobService(ctx)
+		if err == nil {
+			var j core.Job
+			j, err = svc.Download(ctx, core.DownloadReq{Provider: req.Provider, MangaID: req.MangaID, Chapters: req.Download, Origin: jobOrigin(ctx)})
+			detail.Job = j.ID
+		}
+		if err != nil {
+			res.Lines = append(res.Lines, core.Line{Text: "download: " + err.Error(), Warn: true})
+		}
+		res.Detail = detail
+	}
+	return apiv1.AddLibraryManga200JSONResponse{ChangeJSONResponse: resp}, nil
 }
 
 // RemoveBinding implements apiv1.StrictServerInterface.

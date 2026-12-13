@@ -537,6 +537,28 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /v1/library:
+    post:
+      summary: Add a provider's manga to the library before downloading
+      description: A library manga whose folder is planned (named by the name template from its bindings, made by its first download), its bindings, optionally a watch (paused or started) and a first download (a chapter selector, queued once it's added, its job in the result's detail). Without bindings the plan binds what a download would (the provider's id, else the metadata search's best match with its score); send the plan's detail bindings back, changed, to choose. One undoable operation.
+      operationId: addLibraryManga
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddLibraryRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
+
   /v1/library/mangas:
     get:
       summary: The library's mangas
@@ -4632,6 +4654,10 @@ components:
         new_provider:
           type: string
           description: why it needs another provider (a manga no watch has), empty when it doesn't
+        state:
+          type: string
+          enum: [added]
+          description: added before any download (addLibraryManga), its folder planned until its first chapter; absent once it has one
         metadata_ids:
           type: array
           items:
@@ -5589,6 +5615,56 @@ components:
               description: the library manga, its sources' bindings (instead of provider and manga_id)
             source:
               type: string
+    AddLibraryRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          required: [provider, manga_id]
+          properties:
+            provider:
+              type: string
+            manga_id:
+              type: string
+            bindings:
+              type: array
+              description: the bindings to set (picked without an origin); left out, the ones it has, or the one a download would give it
+              items:
+                $ref: '#/components/schemas/AddBinding'
+            watch:
+              type: string
+              enum: [paused, started]
+              description: add a watch, paused or started; left out, none
+            watch_from:
+              type: number
+              format: float
+              description: the watch treats the chapters up to it as done
+            watch_schedule:
+              type: string
+              description: a cron schedule for the watch, watch.schedule when empty
+            watch_gaps:
+              type: boolean
+              description: the watch's gap filling, watch.gaps when left out
+            download:
+              type: string
+              description: a chapter selector (all, 12-) to download once it's added
+    AddBinding:
+      type: object
+      required: [source, id]
+      properties:
+        source:
+          type: string
+        id:
+          type: string
+        origin:
+          type: string
+          description: picked (the default), provided or automatic, as a Binding's
+        score:
+          type: number
+          format: double
+        approved:
+          type: boolean
+        primary:
+          type: boolean
     HealthFixRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'

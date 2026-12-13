@@ -12,6 +12,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
 // fill sets every exported field of v (a pointer) to a value that isn't the zero one,
@@ -119,4 +120,11 @@ func TestRoundTrip(t *testing.T) {
 		func(s *health.Status) { s.Databases[0].Name = "data" })
 	roundTrip(t, "CoverList", func(l core.CoverList) core.CoverList { return CoverListOf(CoverList(l)) }, nil)
 	roundTrip(t, "CoverFetch", func(f core.CoverFetch) core.CoverFetch { return CoverFetchOf(3, CoverFetch(f)) }, nil)
+	// a request's bindings are only what's chosen
+	roundTrip(t, "Add", func(r core.AddReq) core.AddReq { return AddRequestOf(AddRequest(r, apiv1.ApplyFields{})) }, func(r *core.AddReq) {
+		for i := range r.Bindings {
+			b := &r.Bindings[i]
+			b.Provider, b.MangaID, b.Default, b.Updated = "", "", false, time.Time{}
+		}
+	})
 }
