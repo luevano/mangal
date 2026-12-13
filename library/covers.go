@@ -12,13 +12,13 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io/fs"
-	"math/bits"
 	"net/http"
 	"path/filepath"
-	"strconv"
 	"strings"
 
-	"github.com/corona10/goimagehash"
+	"github.com/ajdnik/imghash/v2"
+	"github.com/ajdnik/imghash/v2/hashtype"
+	"github.com/ajdnik/imghash/v2/similarity"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/spf13/afero"
 	_ "golang.org/x/image/webp"
@@ -55,17 +55,27 @@ func ReadCoverImage(data []byte) (CoverImage, error) {
 	}
 	b := img.Bounds()
 	c.Width, c.Height = b.Dx(), b.Dy()
-	if h, err := goimagehash.DifferenceHash(img); err == nil {
-		c.PHash = fmt.Sprintf("%016x", h.GetHash())
+	dh, err := imghash.NewDifference()
+	if err != nil {
+		return c, err
+	}
+	if h, err := dh.Calculate(img); err == nil {
+		if b, ok := h.(hashtype.Binary); ok {
+			c.PHash = hex.EncodeToString(b)
+		}
 	}
 	return c, nil
 }
 
 // SameCover is true when two perceptual hashes (CoverImage.PHash) are the same art.
 func SameCover(a, b string) bool {
-	x, errA := strconv.ParseUint(a, 16, 64)
-	y, errB := strconv.ParseUint(b, 16, 64)
-	return errA == nil && errB == nil && bits.OnesCount64(x^y) <= coverDistance
+	x, errA := hex.DecodeString(a)
+	y, errB := hex.DecodeString(b)
+	if errA != nil || errB != nil || len(x) == 0 || len(x) != len(y) {
+		return false
+	}
+	d, err := similarity.Hamming(hashtype.Binary(x), hashtype.Binary(y))
+	return err == nil && d <= coverDistance
 }
 
 // CoverName is a cover's file name in CoversDir: "<source>-<hash's first 12>.jpg", the
