@@ -3657,6 +3657,9 @@ components:
         enabled:
           type: boolean
           description: your switch of it (your read.history.<tracker>), off nothing of yours syncs there
+        off:
+          type: string
+          description: why it isn't enabled — user (your read.history.<tracker>), server (metadata.<site>.enabled off), not_set_up (the server has no client for it); absent when enabled
         account:
           type: string
           description: your account there, none when you aren't logged in
@@ -4881,6 +4884,9 @@ components:
               mangas:
                 type: integer
                 description: the library mangas they're in
+              cant_look_up:
+                type: string
+                description: why its site can't be asked (not_installed, unsupported, else the error loading it); absent when it can
     UpgradePlan:
       type: object
       x-go-type: core.UpgradePlan

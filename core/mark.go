@@ -8,6 +8,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // MarkReq writes the .libmangal.json of library mangas from what the library knows: of
@@ -86,7 +87,10 @@ func (r MarkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			lines = append(lines, MarkedLine("would mark", marked))
 		}
 	}
-	summary := fmt.Sprintf("mark %d folders", len(d.Marked))
+	summary := "mark " + stringutil.Quantify(len(d.Marked), "folder", "folders")
+	if len(mangas) == 1 && len(d.Marked) == 1 {
+		summary = fmt.Sprintf("mark the folder of %d %q", mangas[0].ID, mangas[0].Title)
+	}
 	return &prepared{
 		plan:   Plan{Summary: summary, Lines: lines, Nothing: len(d.Marked) == 0, Detail: d},
 		tables: libraryTables,

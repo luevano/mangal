@@ -69,17 +69,45 @@ func init() {
 // TrackerEnabled is the user's switch of the tracker: their read.history.<tracker> (and
 // the server's metadata.<tracker>.enabled, MyAnimeList's API client). Off, nothing of
 // theirs syncs there.
-func TrackerEnabled(user string, code metadata.IDCode) bool {
+func TrackerEnabled(user string, code metadata.IDCode) bool { return TrackerOff(user, code) == "" }
+
+// Why a tracker is off for a user (TrackerOff).
+const (
+	// TrackerOffServer: the server turned the metadata site off (metadata.<site>.enabled)
+	TrackerOffServer = "server"
+	// TrackerOffNotSetUp: the server has no client for it (MyAnimeList's client id)
+	TrackerOffNotSetUp = "not_set_up"
+	// TrackerOffUser: the user's own read.history.<tracker>
+	TrackerOffUser = "user"
+)
+
+// TrackerOff is why the tracker is off for the user (TrackerOff*), "" when it's on.
+func TrackerOff(user string, code metadata.IDCode) string {
+	var setting config.UserSetting
 	switch code {
 	case metadata.IDCodeAnilist:
-		return UserSetting(user, config.UserReadAnilist)
+		setting = config.UserReadAnilist
 	case metadata.IDCodeKitsu:
 		// without the provider libmangal would fail the sync
-		return config.Metadata.Kitsu.Enabled.Get() && UserSetting(user, config.UserReadKitsu)
+		if !config.Metadata.Kitsu.Enabled.Get() {
+			return TrackerOffServer
+		}
+		setting = config.UserReadKitsu
 	case metadata.IDCodeMyAnimeList:
-		return config.Metadata.MyAnimeList.Enabled.Get() && myanimelist.Configured() && UserSetting(user, config.UserReadMyAnimeList)
+		if !config.Metadata.MyAnimeList.Enabled.Get() {
+			return TrackerOffServer
+		}
+		if !myanimelist.Configured() {
+			return TrackerOffNotSetUp
+		}
+		setting = config.UserReadMyAnimeList
+	default:
+		return TrackerOffServer
 	}
-	return false
+	if !UserSetting(user, setting) {
+		return TrackerOffUser
+	}
+	return ""
 }
 
 // TrackerAccount is the user's account on the tracker, "" when they aren't logged in.

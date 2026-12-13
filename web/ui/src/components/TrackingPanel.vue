@@ -56,6 +56,13 @@ watch(list.data, (l) => {
   for (const t of l ?? []) form[t.tracker] = { ...base(t), on: t.tracked, there: false }
 })
 const statusName = (s: string) => s.replace(/_/g, ' ')
+
+// why a tracker is off (its off): the user's switch, or the server's
+function offTitle(t: Tracking): string {
+  if (t.off === 'not_set_up') return `${t.name} isn't set up on the server (its client id, Config)`
+  if (t.off === 'server') return `Off on the server: metadata.${t.tracker}.enabled (Config)`
+  return `Off: your read.history.${t.tracker} (Config)`
+}
 const anyTracked = computed(() => list.data.value?.some((t) => t.tracked) ?? false)
 const there = (r: NonNullable<Tracking['remote']>) =>
   r.found
@@ -196,7 +203,7 @@ async function sendNow() {
               <button class="btn btn-link btn-sm p-0 align-baseline" :disabled="action.busy.value" data-test="tracking-manga-id" :title="`Back to the manga's id ${t.id} (its link or binding)`" @click="setID(t, '')">use {{ t.id }}</button>
             </template>
           </div>
-          <SettingLink v-if="!t.enabled" class="ms-auto" :to="{ name: 'config', query: { q: `.${t.tracker}` } }" :title="`Off: your read.history.${t.tracker} or the server's metadata.${t.tracker}.enabled (Config)`" data-test="tracking-off">off</SettingLink>
+          <SettingLink v-if="!t.enabled" class="ms-auto" :to="{ name: 'config', query: { q: `.${t.tracker}` } }" :title="offTitle(t)" data-test="tracking-off">{{ t.off === 'not_set_up' ? 'not set up' : 'off' }}</SettingLink>
           <SettingLink v-else-if="!t.account" class="ms-auto" :to="{ name: 'accounts' }" icon="bi-box-arrow-in-right" :title="`Not logged in to ${t.name} (Accounts)`" data-test="tracking-login">log in</SettingLink>
           <span v-else class="text-secondary text-truncate ms-auto" :title="`Logged in as ${t.account}`">{{ t.account }}</span>
           <span v-if="t.pending" class="badge text-bg-warning" data-test="tracking-pending" title="The tracker doesn't have it yet: sent on the next read, login or Send now">pending</span>

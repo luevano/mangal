@@ -2663,6 +2663,8 @@ export interface components {
             library_manga?: number;
             /** @description your switch of it (your read.history.<tracker>), off nothing of yours syncs there */
             enabled: boolean;
+            /** @description why it isn't enabled — user (your read.history.<tracker>), server (metadata.<site>.enabled off), not_set_up (the server has no client for it); absent when enabled */
+            off?: string;
             /** @description your account there, none when you aren't logged in */
             account?: string;
             /** @description the manga's id there (its binding or link), none when it isn't linked */
@@ -3337,6 +3339,8 @@ export interface components {
                 chapters: number;
                 /** @description the library mangas they're in */
                 mangas: number;
+                /** @description why its site can't be asked (not_installed, unsupported, else the error loading it); absent when it can */
+                cant_look_up?: string;
             }[];
         };
         UpgradePlan: {

@@ -23,6 +23,8 @@ type ProviderIDs struct {
 	Chapters int               `json:"chapters"`
 	Mangas   int               `json:"mangas"`
 	Items    []IDLookupChapter `json:"items,omitempty"`
+	// CantLookUp is why its site can't be asked (library.Cant*), "" when it can.
+	CantLookUp string `json:"cant_look_up,omitempty"`
 }
 
 // IDLookupChapter is a chapter of a ProviderIDs.
@@ -37,7 +39,7 @@ type IDLookupChapter struct {
 // IDLookupPlanOf is the plan on the API.
 func IDLookupPlanOf(p library.IDLookupPlan) IDLookupPlan {
 	return IDLookupPlan{Chapters: p.Chapters, Providers: convertSlice(p.Providers, func(p library.ProviderIDs) ProviderIDs {
-		return ProviderIDs{Provider: p.Provider, Chapters: p.Chapters, Mangas: p.Mangas,
+		return ProviderIDs{Provider: p.Provider, Chapters: p.Chapters, Mangas: p.Mangas, CantLookUp: p.CantLookUp,
 			Items: convertSlice(p.Items, func(c library.IDLookupChapter) IDLookupChapter { return IDLookupChapter(c) })}
 	})}
 }
@@ -45,7 +47,7 @@ func IDLookupPlanOf(p library.IDLookupPlan) IDLookupPlan {
 // Library is the plan as the library has it.
 func (p IDLookupPlan) Library() library.IDLookupPlan {
 	return library.IDLookupPlan{Chapters: p.Chapters, Providers: convertSlice(p.Providers, func(p ProviderIDs) library.ProviderIDs {
-		return library.ProviderIDs{Provider: p.Provider, Chapters: p.Chapters, Mangas: p.Mangas,
+		return library.ProviderIDs{Provider: p.Provider, Chapters: p.Chapters, Mangas: p.Mangas, CantLookUp: p.CantLookUp,
 			Items: convertSlice(p.Items, func(c IDLookupChapter) library.IDLookupChapter { return library.IDLookupChapter(c) })}
 	})}
 }

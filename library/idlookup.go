@@ -22,7 +22,17 @@ type ProviderIDs struct {
 	Chapters int               `json:"chapters"`
 	Mangas   int               `json:"mangas"`
 	Items    []IDLookupChapter `json:"items,omitempty"`
+	// CantLookUp is why its site can't be asked (CantNotInstalled, CantUnsupported), ""
+	// when it can.
+	CantLookUp string `json:"cant_look_up,omitempty"`
 }
+
+// Why a provider's chapters can't be looked up (ProviderIDs.CantLookUp).
+const (
+	CantNotInstalled = "not_installed"
+	// CantUnsupported: the provider has no way to find a manga from a chapter's URL
+	CantUnsupported = "unsupported"
+)
 
 // IDLookupChapter is a chapter to look up.
 type IDLookupChapter struct {

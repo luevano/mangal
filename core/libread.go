@@ -246,9 +246,15 @@ func (l *localLibrary) Upgrade(_ context.Context, manga int64, chapters bool) (l
 	return plan.Summary(), nil
 }
 
-func (l *localLibrary) IDLookup(_ context.Context, manga int64, providers []string) (library.IDLookupPlan, error) {
+func (l *localLibrary) IDLookup(ctx context.Context, manga int64, providers []string) (library.IDLookupPlan, error) {
 	plan, err := l.core.planIDLookup(manga, providers)
-	return plan.Summary(), err
+	if err != nil {
+		return plan.Summary(), err
+	}
+	for i, pr := range plan.Providers {
+		plan.Providers[i].CantLookUp = l.core.cantLookUp(ctx, pr.Provider)
+	}
+	return plan.Summary(), nil
 }
 
 // ScanManga reconciles the library manga with its folder (a missing one is looked for

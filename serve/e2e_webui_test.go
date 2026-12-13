@@ -329,16 +329,16 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("export: %d mangas with chapters", n)
 	}
 
-	// the chapters without a source id by site: one site's lookup through the plan dialog
-	// (the site isn't installed: listed in the plan, nothing to look up)
+	// the chapters without a source id by site: a site that isn't installed says so, no lookup
 	if _, err := s.src.library.DB.Exec(`UPDATE downloads SET provider = 'other', manga_id = '', chapter_url = 'https://other/c/' || chapter`); err != nil {
 		t.Fatal(err)
 	}
 	page.MustReload()
 	step().MustElementR("[data-test=ids-provider]", "other")
-	step().MustElement("[data-test=ids-one]").MustClick()
-	step().MustElementR("[data-test=plan-lines]", "other: \\d+ chapters? in \\d+ mangas? \\(can't be looked up: not installed\\)")
-	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustElementR("[data-test=ids-cant]", "not installed")
+	if has, _, _ := page.Has("[data-test=ids-one]"); has {
+		t.Error("a lookup offered on a site that can't")
+	}
 
 	// a manga's selected chapters get a typed site manga (the site isn't installed: not checked)
 	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, og.ID))

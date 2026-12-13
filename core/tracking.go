@@ -41,6 +41,8 @@ type Track struct {
 	// Enabled is the user's switch of it (their read.history.<tracker>): off, nothing of
 	// theirs syncs there.
 	Enabled bool `json:"enabled"`
+	// Off is why it isn't Enabled (client.TrackerOff*), "" when it is.
+	Off string `json:"off,omitempty"`
 	// Account is the user's account there, "" when they aren't logged in.
 	Account string `json:"account,omitempty"`
 	// ID is the manga's id there (a binding, else a library manga's own), "" when it isn't
@@ -170,8 +172,9 @@ func (t *localTracking) Of(ctx context.Context, key storage.TrackKey, remote boo
 	out := make([]Track, 0, len(client.TrackerSources))
 	for _, src := range client.TrackerSources {
 		format := client.TrackerScoreFormat(user, src.Code)
-		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, LibraryManga: key.Manga, Enabled: client.TrackerEnabled(user, src.Code), Suggestion: suggestion,
+		tr := Track{Tracker: client.TrackerKey(src.Code), Name: src.Name, LibraryManga: key.Manga, Off: client.TrackerOff(user, src.Code), Suggestion: suggestion,
 			Statuses: client.TrackerStatuses(src.Code), Scores: format.Scores(), HasPrivate: client.TrackerPrivate(src.Code)}
+		tr.Enabled = tr.Off == ""
 		if tr.Account, err = client.TrackerAccount(user, src.Code); err != nil {
 			return nil, err
 		}

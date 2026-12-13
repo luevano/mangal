@@ -59,7 +59,7 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	for _, pr := range plan.Providers {
 		line := fmt.Sprintf("%s: %s in %s", pr.Provider, stringutil.Quantify(pr.Chapters, "chapter", "chapters"), stringutil.Quantify(pr.Mangas, "manga", "mangas"))
 		if why := c.cantLookUp(ctx, pr.Provider); why != "" {
-			lines = append(lines, line+" (can't be looked up: "+why+")")
+			lines = append(lines, line+" (can't be looked up: "+cantLookUpText(why)+")")
 			continue
 		}
 		lines = append(lines, line)
@@ -106,21 +106,33 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}, nil
 }
 
-// cantLookUp is why the provider's chapters can't be looked up, "" when they can: an empty
-// URL asks nothing of a site that can, and is unsupported where it can't.
+// cantLookUp is why the provider's chapters can't be looked up (library.Cant*, else the
+// error loading it), "" when they can: an empty URL asks nothing of a site that can, and is
+// unsupported where it can't.
 func (c *Core) cantLookUp(ctx context.Context, provider string) string {
 	cl, release, err := c.Providers.Hold(ctx, provider)
 	if errors.Is(err, client.ErrProviderNotFound) {
-		return "not installed"
+		return library.CantNotInstalled
 	}
 	if err != nil {
 		return err.Error()
 	}
 	defer release()
 	if _, _, err := cl.MangaIDByChapterURLContext(ctx, ""); errors.Is(err, libmangal.ErrMangaIDByChapterURLUnsupported) {
-		return "the provider has no way to find a manga from one of its chapters' URLs"
+		return library.CantUnsupported
 	}
 	return ""
+}
+
+// cantLookUpText is a cantLookUp reason for the plan's lines.
+func cantLookUpText(why string) string {
+	switch why {
+	case library.CantNotInstalled:
+		return "not installed"
+	case library.CantUnsupported:
+		return "the provider has no way to find a manga from one of its chapters' URLs"
+	}
+	return why
 }
 
 // lookupIDs gives the provider's chapters the id of the manga their site lists them

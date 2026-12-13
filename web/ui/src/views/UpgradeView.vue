@@ -57,6 +57,13 @@ function lookUp(provider?: string) {
   })
 }
 
+// why a site's chapters can't be looked up (cant_look_up)
+function cantLookUp(why: string): string {
+  if (why === 'not_installed') return "can't look up: not installed"
+  if (why === 'unsupported') return "can't look up: the site can't tell a chapter's manga"
+  return `can't look up: ${why}`
+}
+
 async function exportJSON() {
   try {
     const all = await ok(client.GET('/v1/library/upgrade', { params: { query: { chapters: true } } }))
@@ -88,7 +95,7 @@ async function exportJSON() {
     <div v-if="ids?.providers.length" class="mb-3" data-test="ids">
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <span class="small me-auto">No source id: the sites can tell each chapter's manga by its address.</span>
-        <button v-if="st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="ids-all" @click="lookUp()">Look up all ids</button>
+        <button v-if="ids.providers.some((p) => !p.cant_look_up) && st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="ids-all" @click="lookUp()">Look up all ids</button>
       </div>
       <table class="table table-sm small mb-0">
         <thead>
@@ -100,7 +107,8 @@ async function exportJSON() {
             <td>{{ p.chapters }}</td>
             <td>{{ p.mangas }}</td>
             <td class="text-end">
-              <button v-if="st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="ids-one" @click="lookUp(p.provider)">Look up ids</button>
+              <span v-if="p.cant_look_up" class="text-body-secondary" data-test="ids-cant">{{ cantLookUp(p.cant_look_up) }}</span>
+              <button v-else-if="st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="ids-one" @click="lookUp(p.provider)">Look up ids</button>
             </td>
           </tr>
         </tbody>
