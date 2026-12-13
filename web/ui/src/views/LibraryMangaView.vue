@@ -43,6 +43,7 @@ import { useProviders } from '@/stores/providers'
 import ProviderName from '@/components/ProviderName.vue'
 import CoversPanel from '@/components/CoversPanel.vue'
 import VersionBadges from '@/components/VersionBadges.vue'
+import ChapterInfoDialog from '@/components/ChapterInfoDialog.vue'
 import { badgeText, baseOf, byDownload, versionDiff, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -70,6 +71,8 @@ const versionMap = computed(() => byDownload(versions.data.value?.versions))
 const versionsOf = (c: LibraryChapter) => versionMap.value.get(c.download.path) ?? []
 const activeOf = (c: LibraryChapter) => versionsOf(c).find((v) => v.active)
 const alternatives = (c: LibraryChapter) => versionsOf(c).filter((v) => !v.active)
+// the info dialog's chapter
+const infoOf = ref<LibraryChapter>()
 function useVersion(v: ChapterVersion, c: LibraryChapter) {
   plan.open({ title: `Use another version of chapter ${num(c.download.chapter)}`, verb: 'Use', run: change('POST', `/library/mangas/${id.value}/versions/use`, { version: v.id }) })
 }
@@ -366,6 +369,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <td><ReadMark :reads="c.reads" :last="c.last_read" /></td>
               <td class="text-end text-nowrap">
                 <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" @click="read(c)"><i class="bi bi-book" /></button>
+                <button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" title="Info: format, pages, image sizes, where it's from, versions" data-test="chapter-info-button" @click="infoOf = c"><i class="bi bi-info-circle" /></button>
                 <template v-if="canMark">
                   <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
                     <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
@@ -399,6 +403,8 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
     </section>
   </template>
+
+  <ChapterInfoDialog :open="!!infoOf" :manga="id" :path="infoOf?.download.path ?? ''" :title="infoOf ? num(infoOf.download.chapter) : ''" @close="infoOf = undefined" />
 
   <HoldDialog
     :open="holdOpen"
