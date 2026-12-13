@@ -457,11 +457,11 @@ func TestFingerprint(t *testing.T) {
 	if added == empty {
 		t.Fatal("same fingerprint after a manga was added")
 	}
-	if _, err := data.Exec(`UPDATE library_mangas SET status = 'finished', status_updated = 1`); err != nil {
+	if _, err := data.Exec(`UPDATE library_mangas SET status = 'finished', status_updated = 1, start_date = '2001-01', end_date = '2020-05'`); err != nil {
 		t.Fatal(err)
 	}
 	if sum() != added {
-		t.Error("a publication status changed the fingerprint")
+		t.Error("a publication status or dates changed the fingerprint")
 	}
 	if other, _ := data.Fingerprint("reads"); other == added {
 		t.Error("other tables, same fingerprint")
