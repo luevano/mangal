@@ -1,10 +1,13 @@
 package serve
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"slices"
@@ -708,5 +711,60 @@ func TestLibraryMatch(t *testing.T) {
 	}
 	if code := s.call(t, "GET", "/api/v1/library/match?provider=other&manga_id=x&ids=30", "", nil); code != http.StatusBadRequest {
 		t.Errorf("malformed id %d", code)
+	}
+}
+
+// TestCoverUpload: an upload's body is bytes (application/octet-stream, the only body
+// besides JSON), checked to be an image; the cover is listed and served.
+func TestCoverUpload(t *testing.T) {
+	s, _, _ := newHealthServer(t)
+	c, err := s.api.services(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Env().FS.MkdirAll("/lib/One-Punch Man", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	post := func(contentType string, body []byte, out any) int {
+		t.Helper()
+		req, err := http.NewRequest("POST", s.URL+"/api/v1/library/mangas/1/covers", bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", contentType)
+		req.Header.Set("Authorization", "Bearer "+s.key)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if out != nil {
+			_ = json.NewDecoder(resp.Body).Decode(out)
+		}
+		return resp.StatusCode
+	}
+	var img bytes.Buffer
+	if err := png.Encode(&img, image.NewGray(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	if code := post("text/plain", img.Bytes(), nil); code != http.StatusUnsupportedMediaType {
+		t.Errorf("text/plain %d", code)
+	}
+	if code := post("application/octet-stream", []byte("hello"), nil); code != http.StatusBadRequest {
+		t.Errorf("not an image %d", code)
+	}
+	var cv apiv1.LibraryCover
+	if code := post("application/octet-stream", img.Bytes(), &cv); code != http.StatusOK || cv.Source != core.CoverCustom {
+		t.Fatalf("upload %d %+v", code, cv)
+	}
+	var list apiv1.CoverList
+	if code := s.call(t, "GET", "/api/v1/library/mangas/1/covers", "", &list); code != http.StatusOK || len(list.Covers) != 1 || list.Default != "pinned" {
+		t.Fatalf("list %d %+v", code, list)
+	}
+	if code := s.call(t, "GET", fmt.Sprintf("/api/v1/library/mangas/1/covers/%d", cv.Id), "", nil); code != http.StatusOK {
+		t.Errorf("image %d", code)
+	}
+	if code := s.call(t, "PUT", "/api/v1/library/mangas/1/covers/precedence", `{"precedence":"pinned, x"}`, nil); code != http.StatusBadRequest {
+		t.Errorf("bad precedence %d", code)
 	}
 }

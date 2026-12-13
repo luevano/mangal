@@ -221,6 +221,20 @@
       ]
     },
     {
+      "name": "covers",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "listLibraryCovers",
+        "getLibraryCoverFile",
+        "addLibraryCover",
+        "fetchLibraryCovers",
+        "setLibraryCoverPrecedence",
+        "useLibraryCover"
+      ]
+    },
+    {
       "name": "rewrite metadata",
       "web": [
         "library",

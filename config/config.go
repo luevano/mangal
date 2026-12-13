@@ -420,7 +420,11 @@ var Download = configDownload{
 		CreateDir: boolEntry("download.manga.create_dir", true, "Create manga directory."),
 		ReuseDir: boolEntry("download.manga.reuse_dir", true,
 			"Download into the directory that already has the manga (found by its .libmangal.json) even if the name template now gives another name."),
-		Cover:  boolEntry("download.manga.cover", false, "Download manga cover."),
+		Cover: boolEntry("download.manga.cover", false, "Download manga cover."),
+		CoverPrecedence: reg(entry[string, string]{Key: "download.manga.cover_precedence", Default: CoverPinned, Validate: func(s string) error {
+			_, err := ParseCoverPrecedence(s)
+			return err
+		}, Description: "Which cover becomes a manga's cover.jpg when a download, Refresh data or Rewrite metadata finds a new one (every cover is kept in the manga's .covers/ folder): pinned keeps the one it has, newest takes a new one, or a source order (e.g. \"provider, anilist\": a provider's newest first, else AniList's; provider ids, metadata sites and custom). Each manga can have its own."}),
 		Banner: boolEntry("download.manga.banner", false, "Download manga banner."),
 		NameTemplate: templateEntry("download.manga.name_template", `{{ .Name | sanitize }}`,
 			"Name of the manga directories when there's valid metadata, a Go template of .Name (\"Title (Year) [alid-N]\"), .Provider, .Manga (the provider's info) and .Metadata (e.g. .Metadata.Title)."),

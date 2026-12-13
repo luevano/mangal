@@ -1,0 +1,240 @@
+package cmd
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"strconv"
+
+	"github.com/dustin/go-humanize"
+	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/library"
+	"github.com/spf13/cobra"
+)
+
+var libraryCoverUseArgs = struct {
+	Apply bool
+}{}
+
+func init() {
+	libraryCmd.AddCommand(libraryCoverCmd)
+	libraryCoverCmd.AddCommand(libraryCoverLsCmd, libraryCoverFetchCmd, libraryCoverAddCmd, libraryCoverUseCmd, libraryCoverPrecedenceCmd)
+	libraryCoverUseCmd.Flags().BoolVar(&libraryCoverUseArgs.Apply, "apply", false, "Make it the cover.jpg, instead of only listing what would change")
+}
+
+var libraryCoverCmd = &cobra.Command{
+	Use:   "cover",
+	Short: "A library manga's covers: list, fetch, add, use one, precedence",
+	Long: `Every cover a library manga had is kept in its folder's ` + library.CoversDir + `/ folder; its cover.jpg
+is a copy of the active one. A download, Refresh data and Rewrite metadata (with
+download.manga.cover on) get the cover of each of the manga's sources (its providers, its
+metadata sites) and keep the new ones; the same art re-encoded or resized isn't new. Which new
+one becomes cover.jpg is the precedence (download.manga.cover_precedence, or the manga's own).
+Nothing is ever deleted.`,
+}
+
+var libraryCoverLsCmd = &cobra.Command{
+	Use:     "ls <id>",
+	Short:   "List a library manga's covers, the active one marked *",
+	Example: "  mangal library cover ls 12",
+	Args:    cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		svc, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		list, err := svc.Covers.List(cmd.Context(), id)
+		if err != nil {
+			return err
+		}
+		printCoverPrecedence(cmd, list)
+		for _, c := range list.Covers {
+			mark := " "
+			if c.Active {
+				mark = "*"
+			}
+			dims := ""
+			if c.Width > 0 {
+				dims = fmt.Sprintf("%dx%d", c.Width, c.Height)
+			}
+			cmd.Printf("%s %4d  %-16s  %s  %8s  %-9s  %s\n", mark, c.ID, c.Source, display.FormatTime(c.Added), humanize.Bytes(uint64(c.Size)), dims, c.File)
+		}
+		if len(list.Covers) == 0 {
+			cmd.Println(`no covers recorded yet: "mangal library cover fetch" gets them`)
+		}
+		return nil
+	},
+}
+
+func printCoverPrecedence(cmd *cobra.Command, list core.CoverList) {
+	if list.Precedence != "" {
+		cmd.Printf("precedence: %s (its own)\n", list.Precedence)
+	} else {
+		cmd.Printf("precedence: %s (download.manga.cover_precedence)\n", list.Default)
+	}
+}
+
+var libraryCoverFetchCmd = &cobra.Command{
+	Use:     "fetch <id>",
+	Short:   "Get the cover of each of a library manga's sources and keep the new ones",
+	Example: "  mangal library cover fetch 12",
+	Args:    cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		svc, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		res, err := svc.Covers.Fetch(cmd.Context(), id)
+		if err != nil {
+			return err
+		}
+		for _, w := range res.Warnings {
+			cmd.PrintErrln(w)
+		}
+		for _, c := range res.Added {
+			cmd.Printf("kept %s (%s)\n", c.File, c.Source)
+		}
+		if len(res.Added) == 0 {
+			cmd.Println("no new covers")
+		}
+		if res.Active != 0 {
+			cmd.Printf("cover %d is now the cover.jpg\n", res.Active)
+		}
+		return nil
+	},
+}
+
+var libraryCoverAddCmd = &cobra.Command{
+	Use:   "add <id> <file>",
+	Short: "Keep an image as a custom cover of a library manga (not made active)",
+	Long: `Keep the image (JPEG, PNG, GIF or WebP, at most 20 MB; - reads it from stdin) in the manga's
+` + library.CoversDir + `/ as a custom cover. "mangal library cover use" makes it the cover.jpg.`,
+	Example: "  mangal library cover add 12 ~/covers/vol1.jpg",
+	Args:    cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		var r io.Reader = cmd.InOrStdin()
+		if args[1] != "-" {
+			f, err := os.Open(args[1])
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			r = f
+		}
+		data, err := io.ReadAll(io.LimitReader(r, core.MaxCoverUpload+1))
+		if err != nil {
+			return err
+		}
+		svc, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		c, err := svc.Covers.Add(cmd.Context(), id, data)
+		if err != nil {
+			return err
+		}
+		cmd.Printf("cover %d: %s\n", c.ID, c.File)
+		return nil
+	},
+}
+
+var libraryCoverUseCmd = &cobra.Command{
+	Use:   "use <id> <cover>",
+	Short: "Make one of a library manga's covers its cover.jpg",
+	Long: `Make the cover (its number from "mangal library cover ls") the manga's cover.jpg. The old
+cover.jpg goes to the trash, a copy of it stays in ` + library.CoversDir + `/.
+
+Only lists what would change unless --apply is set; "mangal library undo" undoes it.`,
+	Example: "  mangal library cover use 12 3 --apply",
+	Args:    cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		cover, err := strconv.ParseInt(args[1], 10, 64)
+		if err != nil || cover < 1 {
+			return fmt.Errorf("cover %q: not a cover number", args[1])
+		}
+		svc, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		st := newStatus(cmd)
+		defer st.Done()
+		ctx := changeCtx(cmd, st)
+		plan, err := svc.Changes.Plan(ctx, core.UseCoverReq{Manga: id, Cover: cover})
+		st.Clear()
+		if err != nil {
+			return err
+		}
+		printLines(cmd, plan.Lines)
+		if plan.Nothing {
+			return nil
+		}
+		if !libraryCoverUseArgs.Apply {
+			cmd.Println("run with --apply to use it")
+			return nil
+		}
+		res, err := svc.Changes.ApplyPlan(ctx, plan, applyOpts(st))
+		st.Done()
+		undoHint(cmd, res.Snapshot, err)
+		if err != nil {
+			return err
+		}
+		for _, l := range res.Lines {
+			cmd.Println(l.Text)
+		}
+		return nil
+	},
+}
+
+var libraryCoverPrecedenceCmd = &cobra.Command{
+	Use:   "precedence <id> [pinned|newest|<source order>|default]",
+	Short: "Show or set which new cover becomes a library manga's cover.jpg",
+	Long: `Without a value, shows the manga's precedence. pinned keeps the cover it has, newest makes a
+new one the cover.jpg, a source order (comma separated: provider ids, metadata sites like
+anilist, "provider" for any of its providers, custom) takes the newest cover of the first
+source that has one when new ones come. default follows download.manga.cover_precedence.`,
+	Example: `  mangal library cover precedence 12
+  mangal library cover precedence 12 newest
+  mangal library cover precedence 12 "provider, anilist"`,
+	Args: cobra.RangeArgs(1, 2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		svc, err := newServices(cmd)
+		if err != nil {
+			return err
+		}
+		var list core.CoverList
+		switch {
+		case len(args) == 1:
+			list, err = svc.Covers.List(cmd.Context(), id)
+		case args[1] == "default":
+			list, err = svc.Covers.SetPrecedence(cmd.Context(), id, "")
+		default:
+			list, err = svc.Covers.SetPrecedence(cmd.Context(), id, args[1])
+		}
+		if err != nil {
+			return err
+		}
+		printCoverPrecedence(cmd, list)
+		return nil
+	},
+}

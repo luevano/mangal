@@ -928,6 +928,139 @@ paths:
                 format: binary
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/covers:
+    get:
+      summary: A library manga's covers (every one it had, kept in its folder's .covers/), newest first, and its cover precedence
+      operationId: listLibraryCovers
+      tags: [v1, library]
+      x-mangal-scope: read
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      responses:
+        '200':
+          description: the covers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoverList'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      summary: Keep an uploaded cover (custom) in the manga's .covers/, not made active
+      description: The body is the image (JPEG, PNG, GIF or WebP, at most 20 MB). The same bytes again answer the cover they already are.
+      operationId: addLibraryCover
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: the cover
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryCover'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/covers/{cover}:
+    get:
+      summary: One of a library manga's covers
+      operationId: getLibraryCoverFile
+      tags: [v1, library, reader]
+      x-mangal-scope: read
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - name: cover
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: the cover
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/covers/fetch:
+    post:
+      summary: Get the cover of each of the manga's sources (its providers, its metadata sites) and keep the new ones
+      description: A cover is new unless the manga has it or the same art (a perceptual hash within a few bits); when there are new ones, one becomes active by the manga's precedence. Nothing is removed. A download, Refresh data and Rewrite metadata do it too, with download.manga.cover on.
+      operationId: fetchLibraryCovers
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      responses:
+        '200':
+          description: what was kept
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoverFetch'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/covers/precedence:
+    put:
+      summary: Set which new cover becomes a library manga's cover.jpg (its own download.manga.cover_precedence)
+      operationId: setLibraryCoverPrecedence
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoverPrecedenceRequest'
+      responses:
+        '200':
+          description: the covers
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoverList'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/covers/use:
+    post:
+      summary: Make one of a library manga's covers its cover.jpg
+      description: The old cover.jpg goes to the trash, a copy of it stays in .covers/ (kept there first when no cover is it). Undoable.
+      operationId: useLibraryCover
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UseCoverRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/pages:
     get:
       summary: The pages of a downloaded chapter, read from its file (no extraction)
@@ -5078,6 +5211,86 @@ components:
               items:
                 type: string
               description: the chapter files, instead of chapters
+    LibraryCover:
+      type: object
+      required: [id, source, file, hash, size, added]
+      properties:
+        id:
+          type: integer
+          format: int64
+        source:
+          type: string
+          description: a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover.jpg no source gave)
+        file:
+          type: string
+          description: its name in the manga's .covers/
+        hash:
+          type: string
+          description: sha256 of the bytes
+        phash:
+          type: string
+          description: its perceptual hash (dHash, hex), absent when it couldn't be decoded
+        size:
+          type: integer
+          format: int64
+        width:
+          type: integer
+        height:
+          type: integer
+        added:
+          type: string
+          format: date-time
+        active:
+          type: boolean
+          description: true for the one that is the manga's cover.jpg
+    CoverList:
+      type: object
+      required: [manga, covers, default]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        covers:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryCover'
+        precedence:
+          type: string
+          description: the manga's own precedence, absent when it follows the default
+        default:
+          type: string
+          description: download.manga.cover_precedence (pinned, newest or a source order)
+    CoverFetch:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryCover'
+        active:
+          type: integer
+          format: int64
+          description: the cover made active, absent when it stayed
+        warnings:
+          type: array
+          items:
+            type: string
+    CoverPrecedenceRequest:
+      type: object
+      required: [precedence]
+      properties:
+        precedence:
+          type: string
+          description: pinned, newest or a source order ("provider, anilist"); empty for the default
+    UseCoverRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          required: [cover]
+          properties:
+            cover:
+              type: integer
+              format: int64
     RetitleRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'

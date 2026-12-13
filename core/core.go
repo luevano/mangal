@@ -35,7 +35,7 @@ import (
 
 func init() {
 	// what client keeps of the app works on the process' databases, core's default Env's
-	client.Use(client.App{Storage: cache.Storage, Operation: OperationContext})
+	client.Use(client.App{Storage: cache.Storage, Operation: OperationContext, Downloaded: collectAfterDownload})
 }
 
 // MetadataFunc gets the metadata of groups of ids, each by its first id with some
@@ -234,6 +234,7 @@ type Services struct {
 	Tracking      Tracking
 	Notifications Notifications
 	Metadata      Metadata
+	Covers        Covers
 	// Watches are the watches: the running mangal serve's, else the local service.
 	Watches func(ctx context.Context) (watch.Manager, error)
 }
@@ -269,6 +270,7 @@ func New(_ context.Context, env Env) (*Core, error) {
 	c.Tracking = &localTracking{core: c}
 	c.Notifications = &localNotifications{core: c}
 	c.Metadata = localMetadata{}
+	c.Covers = localCovers{core: c}
 	c.Watches = env.Watches
 	return c, nil
 }

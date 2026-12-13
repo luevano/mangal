@@ -703,6 +703,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/covers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A library manga's covers (every one it had, kept in its folder's .covers/), newest first, and its cover precedence */
+        get: operations["listLibraryCovers"];
+        put?: never;
+        /**
+         * Keep an uploaded cover (custom) in the manga's .covers/, not made active
+         * @description The body is the image (JPEG, PNG, GIF or WebP, at most 20 MB). The same bytes again answer the cover they already are.
+         */
+        post: operations["addLibraryCover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/covers/{cover}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of a library manga's covers */
+        get: operations["getLibraryCoverFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/covers/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get the cover of each of the manga's sources (its providers, its metadata sites) and keep the new ones
+         * @description A cover is new unless the manga has it or the same art (a perceptual hash within a few bits); when there are new ones, one becomes active by the manga's precedence. Nothing is removed. A download, Refresh data and Rewrite metadata do it too, with download.manga.cover on.
+         */
+        post: operations["fetchLibraryCovers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/covers/precedence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set which new cover becomes a library manga's cover.jpg (its own download.manga.cover_precedence) */
+        put: operations["setLibraryCoverPrecedence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/mangas/{id}/covers/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make one of a library manga's covers its cover.jpg
+         * @description The old cover.jpg goes to the trash, a copy of it stays in .covers/ (kept there first when no cover is it). Undoable.
+         */
+        post: operations["useLibraryCover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/pages": {
         parameters: {
             query?: never;
@@ -3451,6 +3546,52 @@ export interface components {
             /** @description the chapter files, instead of chapters */
             paths?: string[];
         };
+        LibraryCover: {
+            /** Format: int64 */
+            id: number;
+            /** @description a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover.jpg no source gave) */
+            source: string;
+            /** @description its name in the manga's .covers/ */
+            file: string;
+            /** @description sha256 of the bytes */
+            hash: string;
+            /** @description its perceptual hash (dHash, hex), absent when it couldn't be decoded */
+            phash?: string;
+            /** Format: int64 */
+            size: number;
+            width?: number;
+            height?: number;
+            /** Format: date-time */
+            added: string;
+            /** @description true for the one that is the manga's cover.jpg */
+            active?: boolean;
+        };
+        CoverList: {
+            /** Format: int64 */
+            manga: number;
+            covers: components["schemas"]["LibraryCover"][];
+            /** @description the manga's own precedence, absent when it follows the default */
+            precedence?: string;
+            /** @description download.manga.cover_precedence (pinned, newest or a source order) */
+            default: string;
+        };
+        CoverFetch: {
+            added?: components["schemas"]["LibraryCover"][];
+            /**
+             * Format: int64
+             * @description the cover made active, absent when it stayed
+             */
+            active?: number;
+            warnings?: string[];
+        };
+        CoverPrecedenceRequest: {
+            /** @description pinned, newest or a source order ("provider, anilist"); empty for the default */
+            precedence: string;
+        };
+        UseCoverRequest: components["schemas"]["ApplyFields"] & {
+            /** Format: int64 */
+            cover: number;
+        };
         RetitleRequest: components["schemas"]["ApplyFields"] & {
             /** @description the provider to take the titles from, the library manga's current source's when empty */
             provider?: string;
@@ -5652,6 +5793,153 @@ export interface operations {
                     "image/*": string;
                 };
             };
+            default: components["responses"]["Error"];
+        };
+    };
+    listLibraryCovers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the covers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addLibraryCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description the cover */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryCover"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLibraryCoverFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+                cover: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the cover */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchLibraryCovers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description what was kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverFetch"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setLibraryCoverPrecedence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverPrecedenceRequest"];
+            };
+        };
+        responses: {
+            /** @description the covers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CoverList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    useLibraryCover: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseCoverRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
             default: components["responses"]["Error"];
         };
     };

@@ -71,6 +71,7 @@ type configDownloadManga struct {
 	CreateDir            *entry[bool, bool]
 	ReuseDir             *entry[bool, bool]
 	Cover                *entry[bool, bool]
+	CoverPrecedence      *entry[string, string]
 	Banner               *entry[bool, bool]
 	NameTemplate         *entry[string, string]
 	NameTemplateFallback *entry[string, string]

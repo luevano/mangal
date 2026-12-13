@@ -67,9 +67,11 @@ var keptTables = []string{
 // watch's pause, which doesn't count either. A chapter's page format is read from its file.
 var unfingerprinted = map[string][]string{
 	"downloads":      {"page_format", "page_format_mtime"},
-	"library_mangas": {"status", "status_updated", "hold", "new_provider"},
+	"library_mangas": {"status", "status_updated", "hold", "new_provider", "cover_precedence"},
 	"link_picks":     nil,
-	"revisions":      nil,
+	// read again from the folders' .covers/ (core's cover collection)
+	"covers":    nil,
+	"revisions": nil,
 }
 
 // StepKind is what a journal step did.
