@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // processingColumn is a library manga's own processing of new chapter downloads
@@ -58,6 +59,58 @@ func (l Library) ProcessingValues() ([]string, error) {
 	}, `SELECT DISTINCT processing FROM library_mangas WHERE processing != ''`)
 	if err != nil {
 		return nil, fmt.Errorf("processings: %w", err)
+	}
+	return out, nil
+}
+
+// processPending (MANGA-102) is when a chapter download's processing failed for its
+// unavailable upscaler (unix), 0 for none: it runs once when the upscaler is back.
+const processPending = `ALTER TABLE downloads ADD COLUMN process_pending INTEGER NOT NULL DEFAULT 0`
+
+// SetProcessPending marks the downloads at paths as waiting for their processing.
+func (l Library) SetProcessPending(paths []string, at time.Time) error {
+	for _, p := range paths {
+		if _, err := l.DB.Exec(`UPDATE downloads SET process_pending = ? WHERE path = ?`, at.Unix(), p); err != nil {
+			return fmt.Errorf("mark %s pending: %w", p, err)
+		}
+	}
+	return nil
+}
+
+// ProcessPending are the paths of the downloads waiting for their processing, by library
+// manga, in chapter order.
+func (l Library) ProcessPending() (map[int64][]string, error) {
+	type row struct {
+		manga int64
+		path  string
+	}
+	rows, err := queryAll(l.DB, func(rows *sql.Rows) (row, error) {
+		var r row
+		return r, rows.Scan(&r.manga, &r.path)
+	}, `SELECT c.manga, d.path FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id
+WHERE d.process_pending != 0 ORDER BY c.manga, c.number, d.path`)
+	if err != nil {
+		return nil, fmt.Errorf("pending processing: %w", err)
+	}
+	out := map[int64][]string{}
+	for _, r := range rows {
+		out[r.manga] = append(out[r.manga], r.path)
+	}
+	return out, nil
+}
+
+// ClaimProcessPending clears the mark of the downloads at paths: the ones it cleared,
+// none another process claimed first.
+func (l Library) ClaimProcessPending(paths []string) ([]string, error) {
+	var out []string
+	for _, p := range paths {
+		res, err := l.DB.Exec(`UPDATE downloads SET process_pending = 0 WHERE path = ? AND process_pending != 0`, p)
+		if err != nil {
+			return out, fmt.Errorf("claim pending %s: %w", p, err)
+		}
+		if n, _ := res.RowsAffected(); n != 0 {
+			out = append(out, p)
+		}
 	}
 	return out, nil
 }

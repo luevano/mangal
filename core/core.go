@@ -254,6 +254,8 @@ type Core struct {
 	Services
 	// jobs are the jobs the health status counts (SetJobs), nil for none
 	jobs atomic.Pointer[jobs.Manager]
+	// background is what it runs on its own (the pending processing), for tests to wait
+	background sync.WaitGroup
 }
 
 // New is the services over env (its zero fields mangal's own).

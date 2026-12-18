@@ -1,11 +1,14 @@
 package core
 
 import (
+	"context"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
@@ -105,21 +108,94 @@ func waitingFor(lib storage.Library, manga int64) string {
 }
 
 // processingFailed tells that a download's processing failed for its unavailable
-// upscaler: the chapters stay as downloaded, nothing retries them (a repack does once
-// it's back), the watch waits for it.
+// upscaler: the chapters stay as downloaded, marked pending to be processed once it's back
+// (processPending), the watch waits for it.
 func (c *Core) processingFailed(manga int64, chapters []RepackChapter, cause string) {
+	paths := make([]string, len(chapters))
+	for i, ch := range chapters {
+		paths[i] = ch.Path
+	}
+	if err := c.env.Storage.Library().SetProcessPending(paths, time.Now()); err != nil {
+		log.Warn("%s", err)
+	}
+	text := fmt.Sprintf("Processing of %s failed, kept as downloaded: %s; it runs once the upscaler is back", c.processingNames(manga, paths), cause)
+	log.Warn("%s", text)
+	c.notifyUser("", storage.CategoryDownload, storage.LevelError, text)
+	c.SyncUpscalerWatches()
+}
+
+// processingNames are the manga's title (its id when it's gone) and the chapters' file
+// names: "Berserk (1.cbz, 2.cbz)".
+func (c *Core) processingNames(manga int64, paths []string) string {
 	title := fmt.Sprint(manga)
 	if m, err := c.manga(manga); err == nil {
 		title = m.Title
 	}
-	names := make([]string, len(chapters))
-	for i, ch := range chapters {
-		names[i] = filepath.Base(ch.Path)
+	names := make([]string, len(paths))
+	for i, p := range paths {
+		names[i] = filepath.Base(p)
 	}
-	text := fmt.Sprintf("Processing of %s (%s) failed, kept as downloaded: %s; repack them once it's back", title, strings.Join(names, ", "), cause)
-	log.Warn("%s", text)
-	c.notifyUser("", storage.CategoryDownload, storage.LevelError, text)
-	c.SyncUpscalerWatches()
+	return fmt.Sprintf("%s (%s)", title, strings.Join(names, ", "))
+}
+
+// pendingRun keeps one run of the pending processing per process.
+var pendingRun sync.Mutex
+
+// processPending runs, once, the processing of the chapters that failed for an
+// unavailable upscaler (processingFailed) of the mangas whose processing can run now: the
+// manga's processing as it is now, through the journaled repack. The chapters are claimed
+// first, so a failure is told (one notification per manga) and never retried; deleted
+// chapters (no download anymore) and repacked ones are skipped.
+func (c *Core) processPending(ctx context.Context) {
+	pendingRun.Lock()
+	defer pendingRun.Unlock()
+	lib := c.env.Storage.Library()
+	pending, err := lib.ProcessPending()
+	if err != nil {
+		log.Warn("%s", err)
+		return
+	}
+	for _, id := range slices.Sorted(maps.Keys(pending)) {
+		if ctx.Err() != nil {
+			return
+		}
+		p, err := c.processing(id)
+		if err != nil {
+			log.Warn("processing of library manga %d: %s", id, err)
+			continue
+		}
+		if p.Upscale != nil && upscalerStatus(p.Upscale.Tool).err != nil {
+			// still waiting
+			continue
+		}
+		claimed, err := lib.ClaimProcessPending(pending[id])
+		if err != nil {
+			log.Warn("%s", err)
+			continue
+		}
+		var chapters []RepackChapter
+		var paths []string
+		for _, path := range claimed {
+			if versions, err := lib.DownloadVersions(path); err == nil && slices.ContainsFunc(versions, func(v storage.Version) bool { return v.Active && v.Kind == storage.VersionRepack }) {
+				continue
+			}
+			chapters = append(chapters, RepackChapter{Path: path})
+			paths = append(paths, path)
+		}
+		if len(chapters) == 0 || !p.Any() {
+			continue
+		}
+		summary, err := c.repackProcessing(ctx, id, chapters, p)
+		switch {
+		case err != nil:
+			text := fmt.Sprintf("Processing of %s failed again, kept as downloaded: %s; repack them to try again", c.processingNames(id, paths), err)
+			log.Warn("%s", text)
+			c.notifyUser("", storage.CategoryDownload, storage.LevelError, text)
+		case summary != "":
+			log.Info("processed: %s", summary)
+			c.notifyUser("", storage.CategoryDownload, storage.LevelSuccess, fmt.Sprintf("Processing of %s ran now that its upscaler is back: %s", c.processingNames(id, paths), summary))
+		}
+	}
 }
 
 // upscalersPausedKey keeps the upscalers whose watches were told paused (in the cache
@@ -128,7 +204,8 @@ var upscalersPausedKey = storage.KV{Table: storage.TableOther, Owner: storage.Ow
 
 // SyncUpscalerWatches tells the watches paused for an upscaler the processing needs
 // (the default's, a manga's own) that's unavailable, and resumed once it's back: once
-// each, whichever process finds it.
+// each, whichever process finds it. Back, the processing that waited for it runs
+// (processPending).
 func (c *Core) SyncUpscalerWatches() {
 	used, err := c.upscalersUsed()
 	if err != nil {
@@ -156,13 +233,20 @@ func (c *Core) SyncUpscalerWatches() {
 			c.notifyUser("", storage.CategoryWatch, storage.LevelWarning, fmt.Sprintf("Watches paused, waiting for %s: the processing of their manga upscales with it, %s", tool, upscalerStatus(tool).reason))
 		}
 	}
+	back := false
 	for _, tool := range told {
 		if !slices.Contains(paused, tool) {
+			back = true
 			c.notifyUser("", storage.CategoryWatch, storage.LevelSuccess, fmt.Sprintf("Watches waiting for %s resumed: it's available again", tool))
 		}
 	}
 	if err := kv.Set("paused", paused); err != nil {
 		log.Warn("upscalers' watches: %s", err)
+	}
+	if back {
+		// in the background: it upscales, and whoever found it back (a config change, a
+		// command starting) doesn't wait
+		c.background.Go(func() { c.processPending(context.Background()) })
 	}
 }
 

@@ -135,12 +135,108 @@ func TestUpscalerGone(t *testing.T) {
 	if s := states(); !slices.Equal(s, []string{"Berserk  scheduled", "Vagabond  scheduled", "Monster  skipped", "Pluto  scheduled"}) {
 		t.Errorf("back %q", s)
 	}
-	if got := texts(t, c, user); !strings.HasPrefix(got[0], "success Watches waiting for waifu2x resumed") {
+	c.background.Wait()
+	got = texts(t, c, user)
+	if !slices.ContainsFunc(got, func(n string) bool { return strings.HasPrefix(n, "success Watches waiting for waifu2x resumed") }) {
 		t.Errorf("resumed %q", got)
 	}
-	// nothing retried the failed processing
-	if repacked(c, own.ID) {
-		t.Error("retried")
+	// the failed processing ran once it was back
+	if !repacked(c, own.ID) || !strings.HasPrefix(got[0], "success Processing of Berserk") {
+		t.Errorf("not processed once back %q", got)
+	}
+}
+
+// a download's processing that waits for its upscaler: marked pending, run once when it's
+// back with the manga's processing then (a deleted chapter skipped), cleared; a run that
+// fails is told once and never retried
+func TestPendingProcessing(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	setConfig(t, config.Cache.Path.Key, t.TempDir())
+	t.Cleanup(forgetUpscalers)
+	lib := c.env.Storage.Library()
+	user := c.user(ctx)
+	page := encodePNG(t, image.NewGray(image.Rect(0, 0, 6, 9)))
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1, 2, 3)
+	var paths []string
+	for _, dl := range downloadsOf(t, c, m.ID) {
+		writeTestCBZ(t, dl.Path, page)
+		paths = append(paths, dl.Path)
+	}
+	if _, err := c.Versions.SetProcessing(ctx, m.ID, &Processing{Upscale: &Upscale{Tool: "waifu2x"}}); err != nil {
+		t.Fatal(err)
+	}
+	countRepacks := func() int {
+		list, _ := c.Versions.List(ctx, m.ID)
+		n := 0
+		for _, v := range list.Versions {
+			if v.Kind == storage.VersionRepack {
+				n++
+			}
+		}
+		return n
+	}
+
+	// not set up: pending
+	t.Setenv("PATH", t.TempDir())
+	CheckUpscalers()
+	c.processDownloads(ctx, paths)
+	if pending, _ := lib.ProcessPending(); !slices.Equal(pending[m.ID], paths) {
+		t.Fatalf("pending %v", pending)
+	}
+	// a chapter deleted meanwhile
+	if err := lib.RemoveDownload(paths[2]); err != nil {
+		t.Fatal(err)
+	}
+
+	// back, but the run fails: one notification, cleared, never run again
+	program, args := fakeupscaler.OnPath(t, "fail", "waifu2x-ncnn-vulkan")
+	setConfig(t, config.Tools.Waifu2x.Path.Key, program)
+	c.SyncUpscalerWatches()
+	c.background.Wait()
+	failed := func() int {
+		n := 0
+		for _, text := range texts(t, c, user) {
+			if strings.HasPrefix(text, "error Processing of Berserk") && strings.Contains(text, "failed again") {
+				n++
+				if strings.Contains(text, filepath.Base(paths[2])) {
+					t.Errorf("the deleted chapter: %q", text)
+				}
+			}
+		}
+		return n
+	}
+	if _, err := os.Stat(args); err != nil || failed() != 1 || countRepacks() != 0 {
+		t.Fatalf("failed run: ran %v, %d notifications, %d repacks", err, failed(), countRepacks())
+	}
+	if pending, _ := lib.ProcessPending(); len(pending) != 0 {
+		t.Errorf("still pending %v", pending)
+	}
+	_ = os.Remove(args)
+	c.processPending(ctx)
+	if _, err := os.Stat(args); err == nil || failed() != 1 {
+		t.Error("ran again")
+	}
+
+	// gone again, then back working: runs once, the chapters repacked since skipped
+	setConfig(t, config.Tools.Waifu2x.Path.Key, filepath.Join(t.TempDir(), "nope"))
+	c.processDownloads(ctx, paths[:2])
+	if _, err := c.Changes.Apply(ctx, RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: paths[0]}}, Processing: Processing{WebP: true}}, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	program, _ = fakeupscaler.OnPath(t, "", "waifu2x-ncnn-vulkan")
+	setConfig(t, config.Tools.Waifu2x.Path.Key, program)
+	c.SyncUpscalerWatches()
+	c.background.Wait()
+	if n := countRepacks(); n != 2 {
+		t.Errorf("%d repacks, want the hand one and chapter 2's", n)
+	}
+	if got := texts(t, c, user); !strings.HasPrefix(got[0], "success Processing of Berserk (") || !strings.Contains(got[0], filepath.Base(paths[1])) || strings.Contains(got[0], filepath.Base(paths[0])) {
+		t.Errorf("done %q", got)
+	}
+	c.processPending(ctx)
+	if n := countRepacks(); n != 2 {
+		t.Errorf("ran twice: %d repacks", n)
 	}
 }
 
