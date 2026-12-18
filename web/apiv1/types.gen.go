@@ -2215,10 +2215,10 @@ type Plan = core.Plan
 
 // Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
 type Processing struct {
-	// Direction rtl, ltr, or empty for the chapter's
+	// Direction rtl, ltr, or empty for the chapter's, the split halves' order and an EPUB's page progression
 	Direction *string `json:"direction,omitempty"`
 
-	// Format CBZ, ZIP, TAR or TARGZ; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml)
+	// Format CBZ, ZIP, TAR, TARGZ, EPUB or PDF; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml, EPUB has its metadata; a PDF can only be read, never repacked again or compared)
 	Format *string `json:"format,omitempty"`
 
 	// Quality the WebP quality, 90 without it
@@ -2477,7 +2477,7 @@ type RepackRequest struct {
 	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
 	Confirm *string `json:"confirm,omitempty"`
 
-	// Direction rtl, ltr, or empty for the chapter's (ComicInfo.xml Manga; right to left when it doesn't say)
+	// Direction rtl, ltr, or empty for the chapter's, the split halves' order and an EPUB's page progression (ComicInfo.xml Manga; right to left when it doesn't say)
 	Direction *string `json:"direction,omitempty"`
 
 	// Expect the hash of the plan confirmed, needed with apply
@@ -2486,7 +2486,7 @@ type RepackRequest struct {
 	// Force apply a forceable plan with blocked reasons
 	Force *bool `json:"force,omitempty"`
 
-	// Format the new versions' format, CBZ, ZIP, TAR or TARGZ; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml)
+	// Format the new versions' format, CBZ, ZIP, TAR, TARGZ, EPUB or PDF; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml, EPUB has its metadata; a PDF can only be read, never repacked again or compared)
 	Format *string `json:"format,omitempty"`
 
 	// Inactive keep the new versions in .versions/, the chapters keep the ones they have

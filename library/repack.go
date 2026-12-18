@@ -1,10 +1,7 @@
 package library
 
 import (
-	"archive/tar"
-	"archive/zip"
 	"bytes"
-	"compress/gzip"
 	"context"
 	"fmt"
 	"image"
@@ -17,7 +14,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/gen2brain/vpx/webp"
 	"github.com/luevano/libmangal"
@@ -27,8 +23,9 @@ import (
 	"github.com/spf13/afero"
 )
 
-// RepackFormats are the formats a repack writes: the ones that hold pages mangal reads back.
-var RepackFormats = []libmangal.Format{libmangal.FormatCBZ, libmangal.FormatZIP, libmangal.FormatTAR, libmangal.FormatTARGZ}
+// RepackFormats are the formats a repack writes. A PDF's pages can't be read back
+// (pages.ErrNoPages): it's only read whole, never repacked again or compared.
+var RepackFormats = []libmangal.Format{libmangal.FormatCBZ, libmangal.FormatZIP, libmangal.FormatTAR, libmangal.FormatTARGZ, libmangal.FormatEPUB, libmangal.FormatPDF}
 
 // RepackOptions are what a repack does to a chapter (MANGA-102), in this order: pages
 // removed, upscaled, spreads split, WebP, written as Format.
@@ -42,7 +39,7 @@ type RepackOptions struct {
 	TempDir string
 	// Split cuts the spreads (pages wider than tall) in two, the right half first when
 	// RightToLeft: in the middle, or at the fold (findFold) with Fold. Taller pages
-	// (webtoon strips) are never cut.
+	// (webtoon strips) are never cut. RightToLeft is also an EPUB's page progression.
 	Split       bool
 	Fold        bool
 	RightToLeft bool
@@ -172,8 +169,10 @@ type RepackResult struct {
 }
 
 // Repack writes the chapter at src as a new file at dst (never over a file) in the
-// options' format, its pages changed as the options say and its ComicInfo.xml (when it has
-// one and the format is a zip, CBZ or ZIP) copied with the new PageCount. onPage, if set, is told each page done of each step ("upscaling", "packing").
+// options' format, its pages changed as the options say. Its ComicInfo.xml (when it has
+// one, a CBZ's or ZIP's) is copied with the new PageCount into a CBZ or ZIP, and is an
+// EPUB's metadata; PDF, TAR and TARGZ carry none. onPage, if set, is told each page done
+// of each step ("upscaling", "packing").
 func Repack(ctx context.Context, fsys afero.Fs, src, dst string, mode os.FileMode, o RepackOptions, onPage func(step string, done, total int)) (RepackResult, error) {
 	ch, err := pages.Open(fsys, src)
 	if err != nil {
@@ -200,7 +199,7 @@ func Repack(ctx context.Context, fsys afero.Fs, src, dst string, mode os.FileMod
 	return res, nil
 }
 
-func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, out io.Writer, o RepackOptions, onPage func(step string, done, total int)) (RepackResult, error) {
+func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, w io.Writer, o RepackOptions, onPage func(step string, done, total int)) (RepackResult, error) {
 	if onPage == nil {
 		onPage = func(string, int, int) {}
 	}
@@ -216,12 +215,9 @@ func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, out io.Writer
 			return res, err
 		}
 	}
-	pw := newPageWriter(out, o.format())
-	n := 0
-	add := func(data []byte, ext string) error {
-		n++
-		return pw.add(fmt.Sprintf("%04d%s", n, ext), data)
-	}
+	// shortcut: the pages are held in memory until written, as a download's are; stream
+	// them if upscaled chapters get too big for that
+	var out []libmangal.PageImage
 	for i, pg := range ch.Pages {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -239,75 +235,51 @@ func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, out io.Writer
 				return res, fmt.Errorf("page %d: %w", i+1, err)
 			}
 			for _, h := range halves {
-				if err := add(h, ext); err != nil {
-					return res, err
-				}
+				out = append(out, libmangal.PageImage{Image: h, Extension: ext})
 			}
 			res.Spreads++
 		} else {
 			if o.WebP {
 				data = toWebP(data, o.quality())
 			}
-			if err := add(data, pageExt(data, pg.Name)); err != nil {
-				return res, err
-			}
+			out = append(out, libmangal.PageImage{Image: data, Extension: pageExt(data, pg.Name)})
 		}
 		onPage("packing", i+1, len(ch.Pages))
 	}
-	if pw.zip != nil {
-		if err := copyComicInfo(fsys, ch, pw, n); err != nil {
-			return res, err
-		}
+	wo, err := writeOptions(fsys, ch, len(out), o)
+	if err != nil {
+		return res, err
 	}
-	res.Pages, res.Steps = n, o.Steps(res.Spreads, ch.Format)
-	return res, pw.close()
+	res.Pages, res.Steps = len(out), o.Steps(res.Spreads, ch.Format)
+	return res, libmangal.WritePagesContext(ctx, w, o.format(), out, wo)
 }
 
-// pageWriter writes a repack's files into a zip (CBZ, ZIP) or a tar (TAR, TARGZ).
-type pageWriter struct {
-	zip *zip.Writer
-	tar *tar.Writer
-	gz  *gzip.Writer
-}
-
-func newPageWriter(out io.Writer, f libmangal.Format) *pageWriter {
-	switch f {
-	case libmangal.FormatTAR:
-		return &pageWriter{tar: tar.NewWriter(out)}
-	case libmangal.FormatTARGZ:
-		gz := gzip.NewWriter(out)
-		return &pageWriter{tar: tar.NewWriter(gz), gz: gz}
+// writeOptions are the chapter's ComicInfo.xml (a CBZ's or ZIP's) with PageCount set to
+// count, kept as it is for a CBZ or ZIP and as an EPUB's metadata, and the EPUB's title and
+// direction.
+func writeOptions(fsys afero.Fs, ch *pages.Chapter, count int, o RepackOptions) (libmangal.WriteOptions, error) {
+	wo := libmangal.WriteOptions{RightToLeft: o.RightToLeft, ComicInfoXMLOptions: metadata.ComicInfoXMLOptions{AddDate: true}}
+	name := filepath.Base(ch.Path)
+	wo.Title = strings.TrimSuffix(name, ch.Format.Extension())
+	data, ok, err := comicInfoData(fsys, storage.Download{Path: ch.Path, Format: ch.Format.String()})
+	if err != nil || !ok {
+		return wo, err
 	}
-	return &pageWriter{zip: zip.NewWriter(out)}
-}
-
-func (p *pageWriter) add(name string, data []byte) error {
-	if p.zip != nil {
-		w, err := p.zip.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Store, Modified: time.Now()})
+	if data, err = setComicInfo(data, []ComicInfoField{{Name: "PageCount", Set: func(string) string { return strconv.Itoa(count) }}}); err != nil {
+		return wo, err
+	}
+	wo.ComicInfoXMLData = data
+	if o.format() == libmangal.FormatEPUB {
+		ci, err := metadata.ReadComicInfoXML(bytes.NewReader(data))
 		if err != nil {
-			return err
+			return wo, err
 		}
-		_, err = w.Write(data)
-		return err
+		wo.ComicInfoXML = &ci
+		if ci.Title != "" {
+			wo.Title = ci.Title
+		}
 	}
-	if err := p.tar.WriteHeader(&tar.Header{Name: name, Size: int64(len(data)), Mode: 0o644, ModTime: time.Now()}); err != nil {
-		return err
-	}
-	_, err := p.tar.Write(data)
-	return err
-}
-
-func (p *pageWriter) close() error {
-	if p.zip != nil {
-		return p.zip.Close()
-	}
-	if err := p.tar.Close(); err != nil {
-		return err
-	}
-	if p.gz != nil {
-		return p.gz.Close()
-	}
-	return nil
+	return wo, nil
 }
 
 // readPage is the page's bytes: its upscaled file's when up has it.
@@ -486,18 +458,6 @@ func pageExt(data []byte, name string) string {
 		return "." + format
 	}
 	return strings.ToLower(filepath.Ext(name))
-}
-
-// copyComicInfo writes the chapter's ComicInfo.xml (a zip's) with PageCount set to pages.
-func copyComicInfo(fsys afero.Fs, ch *pages.Chapter, pw *pageWriter, count int) error {
-	data, ok, err := comicInfoData(fsys, storage.Download{Path: ch.Path, Format: ch.Format.String()})
-	if err != nil || !ok {
-		return err
-	}
-	if data, err = setComicInfo(data, []ComicInfoField{{Name: "PageCount", Set: func(string) string { return strconv.Itoa(count) }}}); err != nil {
-		return err
-	}
-	return pw.add(metadata.FilenameComicInfoXML, data)
 }
 
 // RepackVersion repacks the chapter at src into the manga's VersionsDir as name, written

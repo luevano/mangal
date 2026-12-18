@@ -46,6 +46,15 @@ describe('plan views', () => {
     expect(w.find('[data-test=repack-plan-disk]').exists()).toBe(true)
   })
 
+  it('repack to PDF: a read-only badge and why', async () => {
+    const w = await show('repack', { manga: 1, title: 'Berserk', format: 'PDF', chapters: [
+      { chapter: 1, path: 'p/Berserk/1.cbz', target: 'p/Berserk/1.pdf', format: 'CBZ', to: 'PDF', pages: 20, pages_after: 20, no_comic_info: true, no_pages: true }
+    ] })
+    expect(w.find('[data-test=repack-read-only]').text()).toBe('read only')
+    await w.find('[data-test=repack-row] button').trigger('click')
+    expect(w.find('[data-test=plan-row-detail]').text()).toContain("can't be repacked again or compared")
+  })
+
   it('version: the version it gets, the one it has, the file', async () => {
     const w = await show('version', { manga: 1, title: 'Berserk', chapter: 1, path: 'p/Berserk/1.cbz', target: 'p/Berserk/1.cbz', version: version(2, 'repack', { steps: ['webp 90'] }), active: version(1, 'original') })
     expect(w.text()).toContain('Repack: webp 90')

@@ -90,6 +90,9 @@ type RepackChapterPlan struct {
 	WebP             bool `json:"webp,omitempty"`
 	// NoComicInfo is a format without a ComicInfo.xml: the chapter's metadata is dropped.
 	NoComicInfo bool `json:"no_comic_info,omitempty"`
+	// NoPages is a format whose pages mangal can't read back (a PDF): the version is only
+	// read, never repacked again or compared.
+	NoPages bool `json:"no_pages,omitempty"`
 	Nothing     bool `json:"nothing,omitempty"`
 }
 
@@ -137,7 +140,9 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		o := library.RepackOptions{Remove: rc.Remove, Upscale: up, TempDir: upscaleTemp(), Split: r.Split, Fold: r.SplitMode == SplitFold,
 			WebP: r.WebP, Quality: r.Quality, RightToLeft: r.Direction != DirectionLTR, Format: r.format()}
 		var dir string
-		if r.Split && r.Direction == DirectionAuto {
+		// the direction cuts spreads and is an EPUB's page progression
+		directed := r.Split || o.Format == libmangal.FormatEPUB
+		if directed && r.Direction == DirectionAuto {
 			rtl, known := library.RightToLeft(c.env.FS, dl.Path, dl.Format)
 			o.RightToLeft = rtl || !known
 			if !known {
@@ -157,8 +162,8 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		pages := p.Pages - p.Removed + p.Spreads
 		cp := RepackChapterPlan{Chapter: dl.Chapter, Path: c.rel(dl.Path), Format: p.Format.String(), To: o.Format.String(), Pages: p.Pages, PagesAfter: pages,
 			Removed: rc.Remove, Upscale: up != nil, WebP: o.WebP, Nothing: len(steps) == 0,
-			NoComicInfo: o.Format == libmangal.FormatTAR || o.Format == libmangal.FormatTARGZ}
-		if o.Split {
+			NoComicInfo: noComicInfo(o.Format), NoPages: o.Format == libmangal.FormatPDF}
+		if directed {
 			cp.Spreads, cp.RightToLeft, cp.DirectionUnknown = p.Spreads, o.RightToLeft, dir != ""
 		}
 		if !r.Inactive {
@@ -178,8 +183,11 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		default:
 			lines = append(lines, fmt.Sprintf("  becomes %s, the one it has goes to the trash (originals aren't kept: undo or the trash bring it back)", c.rel(library.VersionTarget(dl.Path, o.Format.Extension()))))
 		}
-		if o.Format == libmangal.FormatTAR || o.Format == libmangal.FormatTARGZ {
+		if noComicInfo(o.Format) {
 			lines = append(lines, fmt.Sprintf("  a %s holds no ComicInfo.xml: the chapter's metadata isn't carried over", o.Format))
+		}
+		if cp.NoPages {
+			lines = append(lines, fmt.Sprintf("  a %s's pages can't be read back: it's only read, never repacked again or compared", o.Format))
 		}
 		items = append(items, repackItem{dl: dl, opts: o})
 	}
@@ -214,6 +222,12 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			})
 		},
 	}, nil
+}
+
+// noComicInfo is a format a repack writes without the chapter's ComicInfo.xml (an EPUB
+// has it in its package document).
+func noComicInfo(f libmangal.Format) bool {
+	return f == libmangal.FormatTAR || f == libmangal.FormatTARGZ || f == libmangal.FormatPDF
 }
 
 // repackChapter repacks the download into a new version, made active when active (the

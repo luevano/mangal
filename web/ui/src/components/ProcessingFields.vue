@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Processing, ProcessingInfo } from '@/api/schemas'
-import { processingSteps, realesrganModels, repackFormats, upscalerNames, upscalerScales } from '@/composables/versions'
+import { processingSteps, pdfHelp, realesrganModels, repackFormatLabel, repackFormats, upscalerNames, upscalerScales } from '@/composables/versions'
 import HelpText from '@/components/HelpText.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import SettingLink from '@/components/SettingLink.vue'
@@ -88,9 +88,10 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
       <div class="d-flex align-items-center gap-2 small mb-1">
         <label :for="`${idPrefix}-format`">Format</label>
         <select :id="`${idPrefix}-format`" :value="model.format?.toUpperCase() || 'CBZ'" class="form-select form-select-sm w-auto" data-test="processing-format" @change="set({ format: ($event.target as HTMLSelectElement).value === 'CBZ' ? undefined : ($event.target as HTMLSelectElement).value })">
-          <option v-for="f in repackFormats" :key="f" :value="f">{{ f }}{{ f === 'TAR' || f === 'TARGZ' ? ' (no metadata)' : '' }}</option>
+          <option v-for="f in repackFormats" :key="f" :value="f">{{ repackFormatLabel(f) }}</option>
         </select>
       </div>
+      <HelpText v-if="model.format?.toUpperCase() === 'PDF'" class="mt-0 mb-1" data-test="processing-pdf-help">{{ pdfHelp }}</HelpText>
     </template>
     <HelpText>Run on each new chapter download, as a new version.</HelpText>
   </div>

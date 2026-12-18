@@ -49,8 +49,9 @@ import ChapterInfoDialog from '@/components/ChapterInfoDialog.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
 import RepackDialog from '@/components/RepackDialog.vue'
 import CompareDialog, { type CompareSide } from '@/components/CompareDialog.vue'
+import InfoTip from '@/components/InfoTip.vue'
 import ProcessingDialog from '@/components/ProcessingDialog.vue'
-import { badgeText, baseOf, byDownload, versionDiff, versionLabel } from '@/composables/versions'
+import { badgeText, baseOf, byDownload, comparable, pdfHelp, versionDiff, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
 
@@ -114,9 +115,15 @@ const repacked = computed(() => {
     const v = vs.filter((x) => x.kind === 'repack' && x.id > job.after).sort((a, b) => b.id - a.id)[0]
     const base = baseOf(vs)
     const c = sorted.value.find((x) => x.download.path === path)
-    return v && base && base.id !== v.id && c ? [{ v, base, number: num(c.download.chapter) }] : []
+    return v && base && comparable(v, base) && c ? [{ v, base, number: num(c.download.chapter) }] : []
   })
 })
+// a repack in use that can't be compared with the original: one of them is a PDF
+function pdfActive(c: LibraryChapter): boolean {
+  const a = activeOf(c)
+  const b = baseOf(versionsOf(c))
+  return a?.kind === 'repack' && !!b && b.id !== a.id && !comparable(a, b)
+}
 function useVersion(v: ChapterVersion, c: LibraryChapter) {
   plan.open({ title: `Use another version of chapter ${num(c.download.chapter)}`, verb: 'Use', run: change('POST', `/library/mangas/${id.value}/versions/use`, { version: v.id }) })
 }
@@ -445,7 +452,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <td>
                 <a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a>
                 <button
-                  v-if="activeOf(c) && activeOf(c)!.kind === 'repack' && baseOf(versionsOf(c))?.id !== activeOf(c)!.id"
+                  v-if="activeOf(c) && activeOf(c)!.kind === 'repack' && comparable(activeOf(c)!, baseOf(versionsOf(c)))"
                   type="button"
                   class="badge rounded-pill text-bg-info border-0 fw-normal ms-1"
                   :title="`In use: ${versionLabel(activeOf(c)!, providerName)}\nClick to compare it with the original side by side`"
@@ -455,6 +462,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
                   {{ badgeText(activeOf(c)!, providerName) }}
                 </button>
                 <span v-else-if="activeOf(c) && activeOf(c)!.kind !== 'original'" class="badge rounded-pill text-bg-info fw-normal ms-1" :title="`In use: ${versionLabel(activeOf(c)!, providerName)}`" data-test="active-version">{{ badgeText(activeOf(c)!, providerName) }}</span>
+                <InfoTip v-if="pdfActive(c)" :text="pdfHelp" data-test="active-version-pdf" />
                 <VersionBadges v-if="alternatives(c).length" :versions="versionsOf(c)" @compare="openCompare" />
               </td>
               <td class="d-none d-sm-table-cell small">{{ c.download.volume ? num(c.download.volume) : '' }}</td>

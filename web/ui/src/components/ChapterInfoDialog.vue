@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import FileChip from '@/components/FileChip.vue'
+import InfoTip from '@/components/InfoTip.vue'
 import { computed } from 'vue'
 import client, { ok } from '@/api/client'
 import LoadState from '@/components/LoadState.vue'
@@ -10,7 +11,7 @@ import PlanRows from '@/components/plan/PlanRows.vue'
 import TimeText from '@/components/TimeText.vue'
 import { useLoad } from '@/composables/useLoad'
 import { num, size } from '@/composables/format'
-import { formats, pageSizes, versionDiff, versionLabel } from '@/composables/versions'
+import { formats, pageSizes, pdfHelp, versionDiff, versionLabel } from '@/composables/versions'
 import { useProviders } from '@/stores/providers'
 
 // what a library chapter is (MANGA-102): its file (format, size, pages, image formats,
@@ -38,7 +39,8 @@ const others = computed(() => details.data.value?.versions?.filter((v) => !v.act
         <dd class="col-sm-9" data-test="info-file">{{ details.data.value.download.format }}, {{ size(details.data.value.info.size) }}</dd>
         <dt class="col-sm-3">Pages</dt>
         <dd class="col-sm-9" data-test="info-pages">
-          {{ details.data.value.info.pages }}<span v-if="formats(details.data.value.info)" class="text-secondary"> ({{ formats(details.data.value.info) }})</span>
+          {{ details.data.value.info.pages || details.data.value.download.pages }}<span v-if="formats(details.data.value.info)" class="text-secondary"> ({{ formats(details.data.value.info) }})</span>
+          <InfoTip v-if="details.data.value.download.format === 'PDF'" :text="pdfHelp" data-test="info-pdf" />
         </dd>
         <template v-if="pageSizes(details.data.value.info)">
           <dt class="col-sm-3">Page size</dt>
