@@ -64,9 +64,10 @@ var keptTables = []string{
 // whose changes don't count as the library changing: looked up or worked out again
 // anytime (publication statuses and dates, the link picks a dry run finds), they'd refuse every
 // undo after a "library ls" or a "library bind" dry run. Hold marks are set like a
-// watch's pause, which doesn't count either. A chapter's page format is read from its file.
+// watch's pause, which doesn't count either. A chapter's page format is read from its
+// file; a pending processing is the download's state, like a watch's.
 var unfingerprinted = map[string][]string{
-	"downloads":      {"page_format", "page_format_mtime"},
+	"downloads":      {"page_format", "page_format_mtime", "process_pending"},
 	"library_mangas": {"status", "status_updated", "start_date", "end_date", "hold", "new_provider", "cover_precedence", "keep_original", "processing"},
 	"link_picks":     nil,
 	// read again from the folders' .covers/ (core's cover collection)

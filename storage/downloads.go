@@ -115,7 +115,7 @@ ON CONFLICT (path) DO UPDATE SET chapter_id = excluded.chapter_id, provider = ex
 	title_provider = excluded.title_provider, title_manga_id = excluded.title_manga_id, title_changed = excluded.title_changed,
 	page_format = excluded.page_format, page_format_mtime = excluded.page_format_mtime, writer = excluded.writer, recorded = excluded.recorded,
 	meta_schema = excluded.meta_schema, hash = excluded.hash, size = excluded.size, mtime = excluded.mtime, changed = excluded.changed,
-	origin_note = CASE WHEN excluded.provider = provider AND excluded.manga_id = manga_id THEN origin_note ELSE '' END`,
+	origin_note = CASE WHEN excluded.provider = provider AND excluded.manga_id = manga_id THEN origin_note ELSE '' END, process_pending = 0`,
 		dl.Path, dl.ChapterID, dl.Provider, dl.MangaID, dl.MangaTitle, dl.Volume, dl.Chapter, dl.ChapterTitle, dl.ChapterURL,
 		dl.Format, dl.Pages, dl.Downloaded.Unix(), dl.TitleProvider, dl.TitleMangaID, unix(dl.TitleChanged), dl.PageFormat, dl.PageFormatMTime,
 		dl.Writer, dl.Recorded, dl.MetaSchema, dl.Hash, dl.Size, dl.MTime, unix(dl.Changed))

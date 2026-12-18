@@ -273,6 +273,9 @@ func processAfterDownload(ctx context.Context, paths []string) {
 }
 
 func (c *Core) processDownloads(ctx context.Context, paths []string) {
+	// what waited for an upscaler that's back, should the process that found it back
+	// have ended before running it
+	c.processPending(ctx)
 	lib := c.env.Storage.Library()
 	var order []int64
 	byManga := map[int64][]RepackChapter{}
@@ -304,27 +307,34 @@ func (c *Core) processDownloads(ctx context.Context, paths []string) {
 				continue
 			}
 		}
-		req := RepackReq{Manga: id, Chapters: byManga[id], Processing: p, skipBlocked: true}
-		plan, err := c.Changes.Plan(ctx, req)
-		if err != nil {
-			log.Warn("processing of library manga %d: %s", id, err)
-			continue
-		}
-		for _, w := range plan.Warnings {
-			log.Warn("processing of library manga %d: %s", id, w)
-		}
-		if plan.Nothing {
-			continue
-		}
-		res, err := c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
-		if errors.Is(err, library.ErrUpscalerMissing) {
+		summary, err := c.repackProcessing(ctx, id, byManga[id], p)
+		switch {
+		case errors.Is(err, library.ErrUpscalerMissing):
 			c.processingFailed(id, byManga[id], upscalerStatus(p.Upscale.Tool).reason)
-			continue
-		}
-		if err != nil {
+		case err != nil:
 			log.Warn("processing of library manga %d: %s", id, err)
-			continue
+		case summary != "":
+			log.Info("processed: %s", summary)
 		}
-		log.Info("processed: %s", res.Summary)
 	}
+}
+
+// repackProcessing repacks the manga's chapters with p, one journaled repack (the
+// chapters that can't be are logged): its summary, "" when there was nothing to do.
+func (c *Core) repackProcessing(ctx context.Context, manga int64, chapters []RepackChapter, p Processing) (string, error) {
+	plan, err := c.Changes.Plan(ctx, RepackReq{Manga: manga, Chapters: chapters, Processing: p, skipBlocked: true})
+	if err != nil {
+		return "", err
+	}
+	for _, w := range plan.Warnings {
+		log.Warn("processing of library manga %d: %s", manga, w)
+	}
+	if plan.Nothing {
+		return "", nil
+	}
+	res, err := c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
+	if err != nil {
+		return "", err
+	}
+	return res.Summary, nil
 }
