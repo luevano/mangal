@@ -240,7 +240,7 @@ func TestRepackFormat(t *testing.T) {
 	portrait := encodePNG(t, image.NewGray(image.Rect(0, 0, 60, 90)))
 	writeTestCBZ(t, dl.Path, portrait, encodePNG(t, image.NewGray(image.Rect(0, 0, 200, 80))))
 
-	for _, p := range []Processing{{Format: "PDF"}, {Format: "EPUB"}, {Split: true, SplitMode: "edge"}} {
+	for _, p := range []Processing{{Format: "Images"}, {Format: "MOBI"}, {Split: true, SplitMode: "edge"}} {
 		req := RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1"}}, Processing: p}
 		if _, err := c.Changes.Plan(ctx, req); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%+v: %v", p, err)
@@ -270,5 +270,38 @@ func TestRepackFormat(t *testing.T) {
 	}
 	if !(Processing{Format: "ZIP"}).Any() || (Processing{Format: "CBZ"}).Any() {
 		t.Error("any")
+	}
+}
+
+// a PDF version says it can't be read back, and isn't repacked again
+func TestRepackPDF(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dl := downloadsOf(t, c, m.ID)[0]
+	writeTestCBZ(t, dl.Path, encodePNG(t, image.NewGray(image.Rect(0, 0, 60, 90))))
+
+	req := RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1"}}, Processing: Processing{Format: "pdf"}}
+	p, err := c.Changes.Plan(ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cp := p.Detail.(RepackDetail).Chapters[0]
+	if !cp.NoPages || !cp.NoComicInfo || !strings.Contains(strings.Join(p.Lines, "\n"), "can't be read back") {
+		t.Errorf("plan %+v %q", cp, p.Lines)
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := downloadsOf(t, c, m.ID)[0]; got.Format != "PDF" {
+		t.Errorf("download %+v", got)
+	}
+	// its info has no pages to read, and doesn't fail
+	if d, err := c.Versions.Info(ctx, m.ID, "1"); err != nil || d.Info.Pages != 0 || len(d.Versions) == 0 || d.Versions[0].Pages != 1 {
+		t.Errorf("info %+v %v", d, err)
+	}
+	req.Processing = Processing{Format: "CBZ", WebP: true}
+	if p, err := c.Changes.Plan(ctx, req); err != nil || len(p.Blocked) == 0 {
+		t.Errorf("repack of a PDF: %q %v", p.Blocked, err)
 	}
 }

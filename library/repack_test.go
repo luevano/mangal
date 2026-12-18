@@ -117,12 +117,12 @@ func TestRepackFormats(t *testing.T) {
 		_, _ = w.Write(p)
 	}
 	w, _ := zw.Create("ComicInfo.xml")
-	_, _ = w.Write([]byte("<ComicInfo><PageCount>2</PageCount></ComicInfo>"))
+	_, _ = w.Write([]byte("<ComicInfo><Title>Ch One</Title><PageCount>2</PageCount></ComicInfo>"))
 	_ = zw.Close()
 	_ = afero.WriteFile(fsys, "/m/1.cbz", b.Bytes(), 0o644)
 	for _, f := range RepackFormats {
 		dst := "/m/out" + f.Extension()
-		res, err := Repack(context.Background(), fsys, "/m/1.cbz", dst, 0o644, RepackOptions{Format: f}, nil)
+		res, err := Repack(context.Background(), fsys, "/m/1.cbz", dst, 0o644, RepackOptions{Format: f, RightToLeft: true}, nil)
 		if err != nil || res.Pages != 2 {
 			t.Fatalf("%s: %+v %v", f, res, err)
 		}
@@ -142,9 +142,28 @@ func TestRepackFormats(t *testing.T) {
 		if err != nil || ok != (f == libmangal.FormatCBZ || f == libmangal.FormatZIP) {
 			t.Errorf("%s: comicinfo %v %v", f, ok, err)
 		}
-		if len(ch.Pages) != 2 {
+		// an EPUB has the ComicInfo.xml's metadata in its package document
+		if f == libmangal.FormatEPUB {
+			data, _ := afero.ReadFile(fsys, dst)
+			zr, _ := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+			opf, _ := zr.Open("OEBPS/content.opf")
+			x, _ := io.ReadAll(opf)
+			if !bytes.Contains(x, []byte("<dc:title>Ch One</dc:title>")) || !bytes.Contains(x, []byte(`page-progression-direction="rtl"`)) {
+				t.Errorf("EPUB package:\n%s", x)
+			}
+		}
+		// a PDF's pages aren't read back, only the file
+		if f == libmangal.FormatPDF {
+			if data, _ := afero.ReadFile(fsys, dst); !bytes.HasPrefix(data, []byte("%PDF-")) {
+				t.Errorf("PDF: not a PDF")
+			}
+		} else if len(ch.Pages) != 2 {
 			t.Errorf("%s: %d pages", f, len(ch.Pages))
 		}
+	}
+	// a PDF has nothing to repack again
+	if _, err := Repack(context.Background(), fsys, "/m/out.pdf", "/m/again.cbz", 0o644, RepackOptions{}, nil); err == nil {
+		t.Error("repacked a PDF")
 	}
 }
 

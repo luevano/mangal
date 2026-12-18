@@ -26,7 +26,7 @@ type Processing struct {
 	Upscale   *Upscale `json:"upscale,omitempty"`
 	WebP      bool     `json:"webp,omitempty"`
 	Quality   int      `json:"quality,omitempty"`
-	// Format is library.RepackFormats' name (CBZ, ZIP, TAR, TARGZ), "" for CBZ.
+	// Format is library.RepackFormats' name (CBZ, ZIP, TAR, TARGZ, EPUB, PDF), "" for CBZ.
 	Format string `json:"format,omitempty"`
 }
 

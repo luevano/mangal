@@ -67,6 +67,13 @@ describe('RepackDialog', () => {
     expect(post.body).toEqual({ chapters: [{ path: '/lib/B/1.cbz', remove: [1, 3] }], split: true })
   })
 
+  it('says a PDF can only be read', async () => {
+    const { w } = await setup(null)
+    expect(w.find('[data-test=repack-pdf-help]').exists()).toBe(false)
+    await w.find('[data-test=repack-format]').setValue('PDF')
+    expect(w.find('[data-test=repack-pdf-help]').text()).toContain("can't be repacked again or compared")
+  })
+
   it('remembers "make it active" off, keeping originals warns about disk space', async () => {
     const { w, calls } = await setup(false)
     expect((w.find('[data-test=repack-active]').element as HTMLInputElement).checked).toBe(false)

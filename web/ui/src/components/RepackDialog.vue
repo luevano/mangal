@@ -10,7 +10,7 @@ import SettingLink from '@/components/SettingLink.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
-import { realesrganModels, repackFormats, upscalerNames, upscalerScales } from '@/composables/versions'
+import { pdfHelp, realesrganModels, repackFormatLabel, repackFormats, upscalerNames, upscalerScales } from '@/composables/versions'
 
 // repacks chapters into new versions (MANGA-102): pages removed (one chapter: picked in
 // its page grid), upscaled, spreads split, WebP; the plan dialog says what happens and
@@ -186,9 +186,10 @@ function submit() {
     <div class="mb-2 d-flex align-items-center gap-2 small">
       <label for="rp-format">Format</label>
       <select id="rp-format" v-model="form.format" class="form-select form-select-sm w-auto" data-test="repack-format">
-        <option v-for="f in repackFormats" :key="f" :value="f">{{ f }}{{ f === 'TAR' || f === 'TARGZ' ? ' (no metadata)' : '' }}</option>
+        <option v-for="f in repackFormats" :key="f" :value="f">{{ repackFormatLabel(f) }}</option>
       </select>
     </div>
+    <HelpText v-if="form.format === 'PDF'" class="mt-0 mb-2" data-test="repack-pdf-help">{{ pdfHelp }}</HelpText>
     <hr />
     <div class="form-check mb-1">
       <input id="rp-active" :checked="form.active" class="form-check-input" type="checkbox" data-test="repack-active" @change="setActive(($event.target as HTMLInputElement).checked)" />

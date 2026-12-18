@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChapterVersion } from '@/api/schemas'
-import { badgeText, baseOf, byDownload, versionDiff } from '../versions'
+import { badgeText, baseOf, byDownload, comparable, repackFormatLabel, versionDiff } from '../versions'
 
 const v = (o: Partial<ChapterVersion>): ChapterVersion => ({ id: 1, download: '/m/1.cbz', kind: 'original', format: 'CBZ', size: 1000, created: '2026-12-13T00:00:00Z', ...o })
 
@@ -22,5 +22,16 @@ describe('versions', () => {
     const base = { id: 1, download: 'd', kind: 'original', format: 'CBZ', size: 100, created: '', active: true, info: { size: 100, mtime: 0, pages: 1, read: '', width: 800, height: 1200 } }
     const v = { ...base, id: 2, active: false, kind: 'provider', info: { ...base.info, width: 1600, height: 2400 } }
     expect(versionDiff(v, base)).toContain('page size: 800×1200 → 1600×2400')
+  })
+
+  it('never compares a PDF', () => {
+    const orig = v({ id: 1, active: false })
+    expect(comparable(v({ id: 2, kind: 'repack', format: 'EPUB' }), orig)).toBe(true)
+    expect(comparable(v({ id: 2, kind: 'repack', format: 'PDF' }), orig)).toBe(false)
+    expect(comparable(v({ id: 2, kind: 'repack' }), v({ id: 1, format: 'PDF' }))).toBe(false)
+    expect(comparable(orig, orig)).toBe(false)
+    expect(comparable(orig, undefined)).toBe(false)
+    expect(repackFormatLabel('PDF')).toBe('PDF (read only)')
+    expect(repackFormatLabel('TARGZ')).toBe('TARGZ (no metadata)')
   })
 })

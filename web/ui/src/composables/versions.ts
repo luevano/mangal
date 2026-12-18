@@ -77,7 +77,18 @@ export function upscalerScales(tool: string, model: string): number[] {
 
 // a processing's steps in a few words: "upscale 2× (waifu2x), split, WebP 90", "nothing"
 // the formats a repack writes (library.RepackFormats); only CBZ and ZIP keep the ComicInfo.xml
-export const repackFormats = ['CBZ', 'ZIP', 'TAR', 'TARGZ']
+// (an EPUB has the metadata in its own), a PDF's pages can't be read back
+export const repackFormats = ['CBZ', 'ZIP', 'TAR', 'TARGZ', 'EPUB', 'PDF']
+export function repackFormatLabel(f: string): string {
+  if (f === 'PDF') return 'PDF (read only)'
+  return f === 'TAR' || f === 'TARGZ' ? `${f} (no metadata)` : f
+}
+export const pdfHelp = "A PDF can only be read: mangal can't read its pages back, so it can't be repacked again or compared side by side."
+
+// a PDF has no pages to compare: false when either version is one
+export function comparable(v: ChapterVersion, base?: ChapterVersion): boolean {
+  return !!base && base.id !== v.id && v.format.toUpperCase() !== 'PDF' && base.format.toUpperCase() !== 'PDF'
+}
 
 export function processingSteps(p?: Processing | null): string {
   const out: string[] = []

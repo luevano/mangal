@@ -40,6 +40,7 @@ const original = computed(() => (props.detail.inactive ? '' : props.detail.keep_
         <span v-if="c.nothing" class="badge text-bg-light border">unchanged</span>
         <span v-else class="badge text-bg-light border">{{ c.pages }} → {{ c.pages_after }} pages</span>
         <span v-if="!c.nothing" class="badge" :class="detail.inactive ? 'text-bg-light border' : 'text-bg-success'">{{ detail.inactive ? 'inactive' : 'active' }}</span>
+        <span v-if="c.no_pages && !c.nothing" class="badge text-bg-warning" data-test="repack-read-only">read only</span>
       </template>
       <div v-if="c.nothing" class="text-secondary">Nothing to do with these options.</div>
       <template v-else>
@@ -47,7 +48,8 @@ const original = computed(() => (props.detail.inactive ? '' : props.detail.keep_
         <div class="text-secondary">
           {{ c.format }} <i class="bi bi-arrow-right" /> {{ c.to }}<template v-if="!detail.inactive"> · original {{ original }}</template>
         </div>
-        <div v-if="c.direction_unknown" class="text-warning"><i class="bi bi-exclamation-triangle me-1" />The chapter doesn't say its reading direction: split right to left.</div>
+        <div v-if="c.direction_unknown" class="text-warning"><i class="bi bi-exclamation-triangle me-1" />The chapter doesn't say its reading direction: right to left.</div>
+        <div v-if="c.no_pages" class="text-warning"><i class="bi bi-exclamation-triangle me-1" />A {{ c.to }} can only be read: it can't be repacked again or compared side by side.</div>
         <div v-if="c.no_comic_info" class="text-warning"><i class="bi bi-exclamation-triangle me-1" />A {{ c.to }} holds no ComicInfo.xml: the chapter's metadata isn't carried over.</div>
       </template>
     </PlanRow>

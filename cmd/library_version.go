@@ -464,10 +464,10 @@ func init() {
 	f.StringVar(&a.Model, "model", "", "realesrgan model")
 	f.BoolVar(&a.Split, "split", false, "Split the spreads (pages wider than tall) in two")
 	f.StringVar(&a.SplitMode, "split-mode", "", "Where a spread is cut: middle (default) or fold (the gutter found near the middle)")
-	f.StringVar(&a.Direction, "direction", "", "Reading direction of the split halves: rtl or ltr (the chapter's by default)")
+	f.StringVar(&a.Direction, "direction", "", "Reading direction of the split halves and an EPUB's pages: rtl or ltr (the chapter's by default)")
 	f.BoolVar(&a.WebP, "webp", false, "Re-encode the pages as WebP")
 	f.IntVar(&a.Quality, "quality", 0, "WebP quality (1-100, 90 by default)")
-	f.StringVar(&a.Format, "format", "", "Format of the processed chapters: "+strings.Join(core.RepackFormats(), ", ")+" (CBZ by default)")
+	f.StringVar(&a.Format, "format", "", "Format of the processed chapters: "+strings.Join(core.RepackFormats(), ", ")+" (CBZ by default; a PDF can only be read, never repacked again)")
 	for _, step := range []string{"none", "default"} {
 		for _, other := range []string{"upscale", "split", "split-mode", "webp", "format"} {
 			libraryVersionProcessingCmd.MarkFlagsMutuallyExclusive(step, other)
@@ -486,8 +486,8 @@ func init() {
 	f.IntSliceVar(&libraryVersionRepackArgs.Remove, "remove", nil, "Pages (from 1) to leave out")
 	f.BoolVar(&libraryVersionRepackArgs.Split, "split", false, "Split the spreads (pages wider than tall) in two")
 	f.StringVar(&libraryVersionRepackArgs.SplitMode, "split-mode", "", "Where a spread is cut: middle (default) or fold (the gutter found near the middle)")
-	f.StringVar(&libraryVersionRepackArgs.Format, "format", "", "Format of the new versions: "+strings.Join(core.RepackFormats(), ", ")+" (CBZ by default)")
-	f.StringVar(&libraryVersionRepackArgs.Direction, "direction", "", "Reading direction of the split halves: rtl or ltr (the chapter's by default, rtl when unknown)")
+	f.StringVar(&libraryVersionRepackArgs.Format, "format", "", "Format of the new versions: "+strings.Join(core.RepackFormats(), ", ")+" (CBZ by default; a PDF can only be read, never repacked again)")
+	f.StringVar(&libraryVersionRepackArgs.Direction, "direction", "", "Reading direction of the split halves and an EPUB's pages: rtl or ltr (the chapter's by default, rtl when unknown)")
 	f.BoolVar(&libraryVersionRepackArgs.WebP, "webp", false, "Encode the pages as WebP")
 	f.IntVar(&libraryVersionRepackArgs.Quality, "quality", 0, "WebP quality (1-100, 90 by default)")
 	f.StringVar(&libraryVersionRepackArgs.Upscale, "upscale", "", "Upscale the pages with waifu2x or realesrgan (set up in tools.*)")

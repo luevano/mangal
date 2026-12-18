@@ -3709,6 +3709,8 @@ export interface components {
             webp?: boolean;
             /** @description the format holds no ComicInfo.xml, the chapter's metadata is dropped */
             no_comic_info?: boolean;
+            /** @description the format's pages can't be read back (a PDF), the version is only read, never repacked again or compared */
+            no_pages?: boolean;
             /** @description the options don't change it */
             nothing?: boolean;
         };
@@ -4141,9 +4143,9 @@ export interface components {
             split?: boolean;
             /** @description where a spread is cut, middle or fold (the gutter found near the middle); middle without it */
             split_mode?: string;
-            /** @description CBZ, ZIP, TAR or TARGZ; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml) */
+            /** @description CBZ, ZIP, TAR, TARGZ, EPUB or PDF; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml, EPUB has its metadata; a PDF can only be read, never repacked again or compared) */
             format?: string;
-            /** @description rtl, ltr, or empty for the chapter's */
+            /** @description rtl, ltr, or empty for the chapter's, the split halves' order and an EPUB's page progression */
             direction?: string;
             upscale?: components["schemas"]["Upscale"];
             webp?: boolean;
@@ -4195,9 +4197,9 @@ export interface components {
             split?: boolean;
             /** @description where a spread is cut, middle or fold (the gutter found near the middle); middle without it */
             split_mode?: string;
-            /** @description the new versions' format, CBZ, ZIP, TAR or TARGZ; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml) */
+            /** @description the new versions' format, CBZ, ZIP, TAR, TARGZ, EPUB or PDF; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml, EPUB has its metadata; a PDF can only be read, never repacked again or compared) */
             format?: string;
-            /** @description rtl, ltr, or empty for the chapter's (ComicInfo.xml Manga; right to left when it doesn't say) */
+            /** @description rtl, ltr, or empty for the chapter's, the split halves' order and an EPUB's page progression (ComicInfo.xml Manga; right to left when it doesn't say) */
             direction?: string;
             /** @description encode the pages as WebP (a page keeps its bytes when it's WebP already or the WebP isn't smaller) */
             webp?: boolean;
