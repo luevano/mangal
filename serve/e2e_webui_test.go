@@ -414,7 +414,7 @@ func TestWebUI(t *testing.T) {
 		t.Fatalf("no repack button on %s: %s", page.MustInfo().URL, page.MustEval(`() => document.body.innerText`).String())
 	}
 	step().MustElement("[data-test=repack-chapter]").MustClick()
-	step().MustElement("[data-test=repack-dialog]")
+	step().MustElement("[data-test=repack-dialog] [data-test=repack-page]")
 	if n := len(step().MustElements("[data-test=repack-page]")); n != 3 {
 		t.Errorf("%d pages in the grid", n)
 	}
@@ -451,8 +451,9 @@ func TestWebUI(t *testing.T) {
 	before := step().MustElement("img[src*='/pages/']").MustProperty("src").String()
 	page.MustNavigateBack()
 
-	// a second repack kept aside (WebP, page 1 left out, its steps saved as a profile and picked): once its job
-	// is done the banner compares it with the chapter side by side, as its row's compare does
+	// a second repack kept aside (page 1 left out, WebP: its steps saved as a profile and
+	// picked): once its job is done the banner compares it with the chapter side by side, as
+	// its row's compare does
 	step().MustElement("[data-test=repack-chapter]").MustClick()
 	step().MustElement("[data-test=repack-page]").MustClick()
 	step().MustElement("[data-test=processing-webp]").MustClick()
