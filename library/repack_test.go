@@ -206,3 +206,77 @@ func TestSplitSkipsStrips(t *testing.T) {
 		t.Error("spread not split")
 	}
 }
+
+// pagesOf are the chapter file's pages' bytes.
+func pagesOf(t *testing.T, fsys afero.Fs, path string) [][]byte {
+	t.Helper()
+	ch, err := pages.Open(fsys, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out [][]byte
+	for i := range ch.Pages {
+		r, _, err := ch.Read(i)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, _ := io.ReadAll(r)
+		r.Close()
+		out = append(out, data)
+	}
+	return out
+}
+
+func TestRepackStream(t *testing.T) {
+	fsys := afero.NewMemMapFs()
+	red, blue := color.RGBA{255, 0, 0, 255}, color.RGBA{0, 0, 255, 255}
+	var b bytes.Buffer
+	zw := zip.NewWriter(&b)
+	for i, p := range [][]byte{pngPage(t, 40, 60, red, red), pngPage(t, 120, 60, red, blue), pngPage(t, 40, 60, blue, blue)} {
+		w, _ := zw.Create(string(rune('a'+i)) + ".png")
+		_, _ = w.Write(p)
+	}
+	w, _ := zw.Create("ComicInfo.xml")
+	_, _ = w.Write([]byte("<ComicInfo><Title>Ch One</Title><PageCount>3</PageCount></ComicInfo>"))
+	_ = zw.Close()
+	_ = afero.WriteFile(fsys, "/m/1.cbz", b.Bytes(), 0o644)
+
+	for _, f := range []libmangal.Format{libmangal.FormatCBZ, libmangal.FormatTARGZ, libmangal.FormatEPUB} {
+		o := RepackOptions{Format: f, Split: true, WebP: true, Remove: []int{3}}
+		memory, streamed := "/m/memory"+f.Extension(), "/m/streamed"+f.Extension()
+		want, err := Repack(context.Background(), fsys, "/m/1.cbz", memory, 0o644, o, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		o.Stream = true
+		got, err := Repack(context.Background(), fsys, "/m/1.cbz", streamed, 0o644, o, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Pages != 3 || got.Pages != want.Pages || !slices.Equal(got.Steps, want.Steps) {
+			t.Errorf("%s: streamed %+v, in memory %+v", f, got, want)
+		}
+		if a, b := pagesOf(t, fsys, streamed), pagesOf(t, fsys, memory); !slices.EqualFunc(a, b, bytes.Equal) || len(a) != 3 {
+			t.Errorf("%s: the streamed pages differ from the ones made in memory", f)
+		}
+		if f == libmangal.FormatCBZ {
+			if data, ok, _ := comicInfoData(fsys, storage.Download{Path: streamed, Format: "CBZ"}); !ok || !bytes.Contains(data, []byte("<PageCount>3</PageCount>")) {
+				t.Errorf("streamed ComicInfo.xml: %s", data)
+			}
+		}
+	}
+
+	// in memory, then written: the same pages, and released
+	r, err := RepackPages(context.Background(), fsys, "/m/1.cbz", RepackOptions{Split: true}, nil)
+	if err != nil || len(r.Pages) != 4 || r.Size() == 0 {
+		t.Fatalf("%d pages, %v", len(r.Pages), err)
+	}
+	var out bytes.Buffer
+	if err := r.Write(context.Background(), &out); err != nil {
+		t.Fatal(err)
+	}
+	r.Release()
+	if r.Pages != nil || r.Size() != 0 {
+		t.Error("released, the pages are still held")
+	}
+}
