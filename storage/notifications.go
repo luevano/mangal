@@ -66,6 +66,35 @@ CREATE TRIGGER rev_notifications_insert AFTER INSERT ON notifications BEGIN UPDA
 CREATE TRIGGER rev_notifications_update AFTER UPDATE ON notifications BEGIN UPDATE revisions SET rev = rev + 1 WHERE topic = 'notifications'; END;
 CREATE TRIGGER rev_notifications_delete AFTER DELETE ON notifications BEGIN UPDATE revisions SET rev = rev + 1 WHERE topic = 'notifications'; END`
 
+// The kinds of a notification's subject.
+const (
+	SubjectManga         = "manga"
+	SubjectWatch         = "watch"
+	SubjectJob           = "job"
+	SubjectOp            = "op"
+	SubjectHealth        = "health"
+	SubjectProviderManga = "provider-manga"
+)
+
+// NotificationSubjects are every subject kind.
+var NotificationSubjects = []string{SubjectManga, SubjectWatch, SubjectJob, SubjectOp, SubjectHealth, SubjectProviderManga}
+
+// Subject is the one item a notification is about, zero for none (its category's page).
+type Subject struct {
+	// Kind is a Subject* kind.
+	Kind string
+	// ID is the library manga's, watch's, job's or operation's id, the health finding's
+	// key or the provider's manga id.
+	ID string
+	// Of is what the id is in: a job's kind, a provider manga's provider.
+	Of string
+}
+
+// notificationSubject (MANGA-127): what a notification is about, empty on older ones.
+const notificationSubject = `ALTER TABLE notifications ADD COLUMN subject_kind TEXT NOT NULL DEFAULT '';
+ALTER TABLE notifications ADD COLUMN subject_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE notifications ADD COLUMN subject_of TEXT NOT NULL DEFAULT ''`
+
 // Notification is something the user was told.
 type Notification struct {
 	ID       int64
@@ -76,6 +105,10 @@ type Notification struct {
 	Audience string
 	Text     string
 	Read     bool
+	Subject  Subject
+	// Gone is true when the subject no longer exists (a removed manga, watch, operation or
+	// job), set when listed.
+	Gone bool
 }
 
 // NotificationsFilter picks notifications: only the unread ones, only these categories
@@ -95,7 +128,12 @@ type Notifications struct {
 // Add keeps a notification of the user's own work, unread, dropping the oldest past
 // NotificationsKept.
 func (n Notifications) Add(category, level, text string, at time.Time) (Notification, error) {
-	out := Notification{At: at, Level: level, Category: category, Audience: AudienceYours, Text: text}
+	return n.AddAbout(Subject{}, category, level, text, at)
+}
+
+// AddAbout is Add of a notification about the subject.
+func (n Notifications) AddAbout(about Subject, category, level, text string, at time.Time) (Notification, error) {
+	out := Notification{At: at, Level: level, Category: category, Audience: AudienceYours, Text: text, Subject: about}
 	err := n.DB.InTx(func(tx *sql.Tx) error {
 		var err error
 		out.ID, err = addNotification(tx, n.User, out)
@@ -113,6 +151,11 @@ var audiencePerm = map[string]string{AudienceEveryone: "read", AudienceManagers:
 // NotifyUsers keeps a notification for every user of the audience (AudienceEveryone,
 // AudienceManagers: manage or admin, AudienceAdmins), a copy each.
 func NotifyUsers(db *DB, audience, category, level, text string, at time.Time) error {
+	return NotifyUsersAbout(db, Subject{}, audience, category, level, text, at)
+}
+
+// NotifyUsersAbout is NotifyUsers of a notification about the subject.
+func NotifyUsersAbout(db *DB, about Subject, audience, category, level, text string, at time.Time) error {
 	perm, ok := audiencePerm[audience]
 	if !ok {
 		return fmt.Errorf("notify %q: not a group", audience)
@@ -126,7 +169,7 @@ func NotifyUsers(db *DB, audience, category, level, text string, at time.Time) e
 			return err
 		}
 		for _, user := range users {
-			if _, err := addNotification(tx, user, Notification{At: at, Level: level, Category: category, Audience: audience, Text: text}); err != nil {
+			if _, err := addNotification(tx, user, Notification{At: at, Level: level, Category: category, Audience: audience, Text: text, Subject: about}); err != nil {
 				return err
 			}
 		}
@@ -140,8 +183,8 @@ func NotifyUsers(db *DB, audience, category, level, text string, at time.Time) e
 
 // addNotification adds n for the user, dropping their oldest past NotificationsKept.
 func addNotification(tx *sql.Tx, user string, n Notification) (int64, error) {
-	res, err := tx.Exec(`INSERT INTO notifications (user, at, level, category, audience, text) VALUES (?, ?, ?, ?, ?, ?)`,
-		user, n.At.UnixMilli(), n.Level, n.Category, n.Audience, n.Text)
+	res, err := tx.Exec(`INSERT INTO notifications (user, at, level, category, audience, text, subject_kind, subject_id, subject_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		user, n.At.UnixMilli(), n.Level, n.Category, n.Audience, n.Text, n.Subject.Kind, n.Subject.ID, n.Subject.Of)
 	if err != nil {
 		return 0, err
 	}
@@ -156,7 +199,7 @@ func addNotification(tx *sql.Tx, user string, n Notification) (int64, error) {
 
 // List is the notifications the filter picks, newest first.
 func (n Notifications) List(f NotificationsFilter) ([]Notification, error) {
-	query, args := `SELECT id, at, level, category, audience, text, read FROM notifications WHERE user = ?`, []any{n.User}
+	query, args := `SELECT id, at, level, category, audience, text, read, subject_kind, subject_id, subject_of, `+subjectGone+` FROM notifications WHERE user = ?`, []any{n.User}
 	if f.Unread {
 		query += ` AND NOT read`
 	}
@@ -171,7 +214,7 @@ func (n Notifications) List(f NotificationsFilter) ([]Notification, error) {
 	list, err := queryAll(n.DB, func(rows *sql.Rows) (Notification, error) {
 		var x Notification
 		var at int64
-		err := rows.Scan(&x.ID, &at, &x.Level, &x.Category, &x.Audience, &x.Text, &x.Read)
+		err := rows.Scan(&x.ID, &at, &x.Level, &x.Category, &x.Audience, &x.Text, &x.Read, &x.Subject.Kind, &x.Subject.ID, &x.Subject.Of, &x.Gone)
 		x.At = time.UnixMilli(at)
 		return x, err
 	}, query+` ORDER BY id DESC`, args...)
@@ -180,6 +223,13 @@ func (n Notifications) List(f NotificationsFilter) ([]Notification, error) {
 	}
 	return list, nil
 }
+
+// subjectGone is whether a notification's subject in this db no longer exists.
+const subjectGone = `CASE subject_kind
+	WHEN 'manga' THEN NOT EXISTS (SELECT 1 FROM library_mangas WHERE id = CAST(subject_id AS INTEGER))
+	WHEN 'watch' THEN NOT EXISTS (SELECT 1 FROM watches WHERE id = CAST(subject_id AS INTEGER))
+	WHEN 'op' THEN NOT EXISTS (SELECT 1 FROM journal WHERE id = CAST(subject_id AS INTEGER))
+	ELSE 0 END`
 
 // Unread is how many are unread.
 func (n Notifications) Unread() (int, error) {
