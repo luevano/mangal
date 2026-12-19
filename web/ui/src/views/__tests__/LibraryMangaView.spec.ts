@@ -19,10 +19,12 @@ const libraryChapter = { download: { path: '/lib/Berserk/1.cbz', provider: 'mang
 async function render(sources: unknown[], scopes = ['read', 'manage'], downloaded: unknown[] = [], versions: unknown[] = [], title = 'Berserk') {
   const manga = { id: 7, title, path: '/lib/Berserk', dir: 'Berserk', chapters: 0, sources, metadata_ids: [] }
   const posts: { path: string; body: unknown }[] = []
+  const gets: string[] = []
   vi.stubGlobal('fetch', async (req: Request | string, init?: RequestInit) => {
     const input = typeof req === 'string' ? new Request(req, init) : req
     const path = new URL(input.url).pathname
     let out: unknown = []
+    if (input.method === 'GET') gets.push(path)
     if (input.method === 'GET' && /\/v1\/library\/mangas\/7$/.test(path)) out = { manga, bindings: [], watches: [], marker: false, missing: false }
     if (input.method === 'GET' && path.endsWith('/v1/providers')) out = [{ id: 'mango-mangadex', name: 'MangaDex' }, { id: 'mango-mangapill', name: 'Mangapill' }]
     if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/chapters')) out = downloaded
@@ -55,7 +57,7 @@ async function render(sources: unknown[], scopes = ['read', 'manage'], downloade
   const w = mount(LibraryMangaView, { global: { plugins: [pinia, router], stubs: { teleport: true } }, attachTo: document.body })
   await flushPromises()
   const open = vi.spyOn(usePlan(), 'open').mockResolvedValue()
-  return { w, open, posts, router }
+  return { w, open, posts, gets, router }
 }
 
 describe('LibraryMangaView badges', () => {
@@ -227,6 +229,58 @@ describe('LibraryMangaView provider chapters', () => {
     expect(posts.length).toBe(1)
     expect((posts[0]!.body as { chapter_refs: unknown[] }).chapter_refs.length).toBe(2)
     expect(applied.result).toMatchObject({ summary: 'Queued: Berserk: chapters 2-3 (2)' })
+  })
+
+  const listed = (gets: string[]) => gets.filter((p) => p.endsWith('/v1/providers/mango-mangadex/chapters')).length
+
+  it('Download all missing after Find reuses its list: one list, apply asks nothing', async () => {
+    const { w, open, gets, posts } = await render([source], all, [libraryChapter])
+    await w.find('[data-test=find-chapters]').trigger('click')
+    await flushPromises()
+    expect(listed(gets)).toBe(1)
+    expect(w.find('[data-test=found-age]').text()).toMatch(/^listed \d+s ago · refresh$/)
+    await w.find('[data-test=download-missing]').trigger('click')
+    const spec = open.mock.lastCall![0]
+    await spec.run(false, {})
+    expect(listed(gets)).toBe(1)
+    const before = gets.length
+    await spec.run(true, {})
+    expect(gets.length).toBe(before)
+    expect(posts.length).toBe(1)
+  })
+
+  it('Download all missing without Find lists once and shows the found rows; after 5 minutes it lists again', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const { w, open, gets } = await render([source], all, [libraryChapter])
+      await w.find('[data-test=download-missing]').trigger('click')
+      await open.mock.lastCall![0].run(false, {})
+      await flushPromises()
+      expect(listed(gets)).toBe(1)
+      expect(w.findAll('[data-test=missing-row]').length).toBe(3)
+      vi.setSystemTime(Date.now() + 4 * 60_000)
+      await w.find('[data-test=download-missing]').trigger('click')
+      await open.mock.lastCall![0].run(false, {})
+      expect(listed(gets)).toBe(1)
+      vi.setSystemTime(Date.now() + 2 * 60_000)
+      await w.find('[data-test=download-missing]').trigger('click')
+      await open.mock.lastCall![0].run(false, {})
+      await flushPromises()
+      expect(listed(gets)).toBe(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('the selection bar takes the tab row: the table stays put', async () => {
+    const { w } = await render([source], all, [libraryChapter])
+    const tabs = w.find('ul.nav-tabs')
+    await w.find('[data-test=chapters-table] [data-test=select-chapter]').trigger('change')
+    expect(tabs.find('[data-test=tab-actions] [data-test=selection-bar]').exists()).toBe(true)
+    expect(w.findAll('[data-test=selection-bar]').length).toBe(1)
+    expect(tabs.find('[data-test=find-chapters]').exists()).toBe(false)
+    // nothing new above the table
+    expect(w.find('section [data-test=selection-bar]').exists()).toBe(false)
   })
 })
 

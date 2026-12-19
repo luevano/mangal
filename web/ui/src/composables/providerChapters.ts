@@ -1,15 +1,76 @@
+import { computed, onScopeDispose, ref } from 'vue'
 import client, { ok } from '@/api/client'
+import { errorMessage } from '@/api/errors'
 import type { ChangeResponse, ChapterRef, Processing, ProviderChapter } from '@/api/schemas'
 import type { FillPlan } from '@/components/plan/types'
 import type { PlanSpec } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 import { defaultFormat } from './versions'
+import { ago } from './format'
 import { hasSteps } from './processing'
 
 // a library manga's chapters on its provider, as the provider page lists them: downloaded
 // is the library's match by number (the same as the watches'), one request per manga
 export function providerChapters(provider: string, mangaId: string) {
   return ok(client.GET('/v1/providers/{provider}/chapters', { params: { path: { provider }, query: { manga_id: mangaId } } }))
+}
+
+// how long a listed manga's chapters are reused: Find chapters, then Download all missing's
+// plan and apply in one go; a revisit, Clear or refresh lists them again
+export const FRESH_MS = 5 * 60_000
+
+// one page's list of a manga's provider chapters, shared by the found rows and Download all
+// missing: get reuses it for FRESH_MS (refresh: always asks), reset drops it; age is how
+// long ago it was listed ("2m ago"), kept current
+export function useProviderChapters(source: () => { provider: string; manga_id: string } | undefined) {
+  const data = ref<ProviderChapter[]>()
+  const at = ref<string>()
+  const loading = ref(false)
+  const error = ref('')
+  let pending: Promise<ProviderChapter[]> | undefined
+  let seq = 0
+  const now = ref(Date.now())
+  const tick = setInterval(() => (now.value = Date.now()), 15_000)
+  onScopeDispose(() => clearInterval(tick))
+  const age = computed(() => (now.value && at.value ? ago(at.value) : ''))
+
+  function get(refresh = false): Promise<ProviderChapter[]> {
+    const s = source()
+    if (!s) return Promise.resolve([])
+    if (!refresh && data.value && at.value && Date.now() - Date.parse(at.value) < FRESH_MS) return Promise.resolve(data.value)
+    if (pending && !refresh) return pending
+    const mine = ++seq
+    loading.value = true
+    const p = providerChapters(s.provider, s.manga_id)
+      .then((list) => {
+        if (mine === seq) {
+          data.value = list
+          at.value = new Date().toISOString()
+          error.value = ''
+        }
+        return list
+      })
+      .catch((e) => {
+        if (mine === seq) error.value = errorMessage(e)
+        throw e
+      })
+      .finally(() => {
+        if (mine === seq) {
+          loading.value = false
+          pending = undefined
+        }
+      })
+    pending = p
+    return p
+  }
+  function reset() {
+    seq++
+    pending = undefined
+    loading.value = false
+    data.value = at.value = undefined
+    error.value = ''
+  }
+  return { data, at, age, loading, error, get, reset }
 }
 
 // the ones the library lacks that can be downloaded, the first of each number
@@ -25,6 +86,8 @@ export function downloadChapters(provider: string, mangaId: string, list: Provid
 }
 
 export interface MissingOptions {
+  // the manga's provider chapters (useProviderChapters' get)
+  list: () => Promise<ProviderChapter[]>
   provider: string
   mangaId: string
   title: string
@@ -34,13 +97,24 @@ export interface MissingOptions {
   profile?: string
 }
 
-// "Download all missing" as the plan dialog's spec (no hash: the list is asked again on
-// apply, like the fill), its plan the fetch's view: the chapters, the folder, format and
-// processing; applied, one download job
+// "Download all missing" as the plan dialog's spec (no hash), its plan the fetch's view: the
+// chapters, the folder, format and processing; applied, one download job of the planned
+// chapters, no new list (the job skips what the library got meanwhile: download.skip_if_exists)
 export function downloadMissingSpec(o: MissingOptions): PlanSpec {
   const providers = useProviders()
+  let planned: { todo: ProviderChapter[]; plan: NonNullable<ChangeResponse['plan']> } | undefined
   async function run(apply: boolean): Promise<ChangeResponse> {
-    const list = await providerChapters(o.provider, o.mangaId)
+    if (!apply || !planned) planned = await makePlan()
+    const { todo, plan } = planned
+    const job = apply && todo.length ? await downloadChapters(o.provider, o.mangaId, todo) : undefined
+    return {
+      applied: apply,
+      plan,
+      result: apply ? { kind: 'download-missing', summary: job ? `Queued: ${job.title}` : 'Nothing to get.' } : undefined
+    }
+  }
+  async function makePlan() {
+    const list = await o.list()
     const todo = missingChapters(list)
     const unavailable = new Set(list.filter((c) => !c.downloaded && c.unavailable).map((c) => c.number)).size
     const config = await ok(client.GET('/v1/config')).catch(() => undefined)
@@ -57,9 +131,8 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
       format: defaultFormat(config)
     }
     if (hasSteps(o.processing)) Object.assign(detail, { processing: o.processing, processing_profile: o.profile })
-    const job = apply && todo.length ? await downloadChapters(o.provider, o.mangaId, todo) : undefined
     return {
-      applied: apply,
+      todo,
       plan: {
         kind: 'download-missing',
         hash: '',
@@ -68,8 +141,7 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
         warnings: unavailable ? [`${unavailable} unavailable on ${providers.name(o.provider)}, skipped: From another provider gets them.`] : undefined,
         nothing: !todo.length,
         detail
-      },
-      result: apply ? { kind: 'download-missing', summary: job ? `Queued: ${job.title}` : 'Nothing to get.' } : undefined
+      }
     }
   }
   return { title: `Download the missing chapters of ${o.title}`, verb: 'Download', run }
