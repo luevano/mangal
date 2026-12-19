@@ -346,7 +346,7 @@ func TestWebUI(t *testing.T) {
 	// the export
 	barItem("upgrade")
 	step().MustElementR("[data-test=upgrade-kinds]", "content hash")
-	step().MustElementR("[data-test=upgrade-kinds]", "no source")
+	step().MustElementR("[data-test=upgrade-kinds]", "no provider")
 	step().MustElementR("[data-test=upgrade-open]", "^Berserk$").MustClick()
 	step().MustElementR("[data-test=upgrade-range]", "chapters? [\\d, -]+: db records the content hash")
 	step().MustElement("[data-test=upgrade-chapters]").MustClick()
@@ -579,7 +579,7 @@ func TestWebUI(t *testing.T) {
 	step().MustNavigate(s.URL + "/#/providers/reader/manga/m")
 	step().MustElement("[data-test=add-to-library]").MustClick()
 	step().MustElementR("[data-test=add-folder]", "^M$")
-	step().MustElementR("[data-test=add-dialog] label", "Another source of Berserk")
+	step().MustElementR("[data-test=add-dialog] label", "Another provider of Berserk")
 	if checked := step().MustElement("[data-test=add-own-folder]").MustProperty("checked").Bool(); !checked {
 		t.Error("its own folder isn't the default")
 	}

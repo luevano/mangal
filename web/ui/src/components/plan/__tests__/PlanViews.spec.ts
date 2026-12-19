@@ -200,7 +200,7 @@ describe('change source: the outcome and its reasons', () => {
     expect(w.find('[data-test=outcome-change]').exists()).toBe(false)
   })
 
-  it('add as another source: nothing moves', async () => {
+  it('add as another provider: nothing moves', async () => {
     const w = await show('add', { Title: 'Berserk', Path: '/lib/p/Berserk', Folder: 'p/Berserk', Bindings: null, Provider: 'q', SourceOf: { ID: 3, Title: 'Berserk', Provider: 'p', Folder: 'p/Berserk' },
       Watch: '', WatchID: 0, Processing: null, Download: '', Outcome: { dir: 'p/Berserk', title: 'Berserk', reasons: [{ code: 'extra_source' }] } })
     expect(w.find('[data-test=reason-extra_source]').text()).toContain('nothing moves')

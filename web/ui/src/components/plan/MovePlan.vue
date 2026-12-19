@@ -21,9 +21,9 @@ const kept = computed(() => (d.value.Manga.Sources ?? []).filter((s) => s.Provid
   <PlanRows>
     <PlanRow :manga="d.Manga.ID" :title="d.Manga.Title">
       <template #badges>
-        <span v-if="d.SourceOnly" class="badge text-bg-light border">source only</span>
+        <span v-if="d.SourceOnly" class="badge text-bg-light border">provider only</span>
       </template>
-      <PlanFact label="Source">
+      <PlanFact label="Provider">
         <span class="badge text-bg-success">{{ d.HasSource ? 'has' : 'adds' }}</span>
         <ProviderName :id="d.Provider.id" icon /> <span>“{{ d.To.title }}”</span>
       </PlanFact>

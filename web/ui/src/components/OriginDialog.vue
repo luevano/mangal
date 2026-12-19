@@ -41,9 +41,9 @@ function lookUp() {
 </script>
 
 <template>
-  <FormModal :title="`Set source manga: ${title}`" :open="open" submit-text="Plan" :disabled="!form.manga_id" size="lg" @close="emit('close')" @submit="submit">
+  <FormModal :title="`Set provider manga: ${title}`" :open="open" submit-text="Plan" :disabled="!form.manga_id" size="lg" @close="emit('close')" @submit="submit">
     <p class="small text-secondary">
-      The {{ providers.name(provider) }} manga {{ what }} came from: only their records change (no source added, nothing moved, no watch touched), library undo reverts it.
+      The {{ providers.name(provider) }} manga {{ what }} came from: only their records change (no provider added, nothing moved, no watch touched), library undo reverts it.
     </p>
     <MultiSearch
       storage-key="mangal.origin.providers"

@@ -154,7 +154,7 @@ function makePrimary(m: MetaID) {
           <div class="form-check form-check-inline" title="The folder's name follows the primary's metadata: renamed when it changes, the plan shows the new name">
             <input :id="`lr${library}`" v-model="rename" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lr${library}`">rename the folder</label>
           </div>
-          <div class="form-check form-check-inline" title="Its watches on providers that aren't its sources get the same id">
+          <div class="form-check form-check-inline" title="Its watches on providers it isn't linked to get the same id">
             <input :id="`lw${library}`" v-model="watches" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lw${library}`">bind its other watches too</label>
           </div>
         </template>

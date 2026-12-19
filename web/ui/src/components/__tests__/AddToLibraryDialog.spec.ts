@@ -72,7 +72,7 @@ describe('AddToLibraryDialog', () => {
     })
   })
 
-  it('offers another source of the library manga that has it from another provider', async () => {
+  it('offers another provider of the library manga that has it from another provider', async () => {
     setActivePinia(createPinia())
     const posted: Record<string, unknown>[] = []
     vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
@@ -102,7 +102,7 @@ describe('AddToLibraryDialog', () => {
     await w.setProps({ open: true })
     await flushPromises()
     expect(w.find('[data-test=add-folder]').text()).toBe('Dark Gathering [md]')
-    expect(w.text()).toMatch(/Another source of Dark Gathering \(from\s+mango-mp\)/)
+    expect(w.text()).toMatch(/Another provider of Dark Gathering \(from\s+mango-mp\)/)
 
     await w.find('[data-test=add-as-source]').setValue(true)
     await flushPromises()

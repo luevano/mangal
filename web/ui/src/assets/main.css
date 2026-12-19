@@ -117,6 +117,20 @@ button.badge:hover {
   vertical-align: 0;
 }
 
+/* a badge with a button joined on its right (the provider badge's change provider) */
+.badge-join {
+  display: inline-flex;
+}
+.badge-join > :first-child > .badge:not(:last-child),
+.badge-join > .badge:not(:last-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.badge-join > .badge:last-child:not(:first-child) {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
 /* a search's match score inside a metadata badge (composables/match.ts): its band's colour */
 .match-pill {
   display: inline-block;

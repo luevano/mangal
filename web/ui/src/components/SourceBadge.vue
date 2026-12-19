@@ -33,7 +33,7 @@ const name = computed(() => providers.name(props.source.provider))
 const cls = computed(() => `badge ${props.source.gone ? 'text-bg-warning' : 'text-bg-secondary'} border-0${off.value ? ' opacity-50' : ''}`)
 const title = computed(() => {
   const s = props.source
-  return `${name.value}: ${s.title ?? ''} (${s.manga_id})${s.current ? ', the current source' : ''}${s.gone ? ', not on the site any more' : ''}${off.value ? ` (${off.value})` : ''}`
+  return `${name.value}: ${s.title ?? ''} (${s.manga_id})${s.current ? ', the current provider' : ''}${s.gone ? ', not on the site any more' : ''}${off.value ? ` (${off.value})` : ''}`
 })
 // the watch on it: given, else from the watches list (the library list doesn't carry it)
 const watchID = computed(() => props.watch ?? watches.list.find((w) => w.provider === props.source.provider && w.manga_id === props.source.manga_id)?.id)
@@ -79,7 +79,7 @@ async function relink() {
 <template>
   <DropMenu v-if="manga || slots.default" :toggle-class="cls" :title="title" data-test="source" @opened="opened">
     <template #toggle>
-      <SiteIcon :provider="source.provider" /> {{ name }}<small v-if="off" class="fst-italic fw-normal ms-1">{{ off }}</small><i v-if="star" class="bi bi-star-fill" title="current source" />
+      <SiteIcon :provider="source.provider" /> {{ name }}<small v-if="off" class="fst-italic fw-normal ms-1">{{ off }}</small><i v-if="star" class="bi bi-star-fill" title="current provider" />
     </template>
     <template v-if="manga">
       <h6 class="dropdown-header"><span class="user-select-all">{{ source.manga_id }}</span><span v-if="source.moved" class="fw-normal"> · moved <TimeText :at="source.moved" /></span></h6>
@@ -106,6 +106,6 @@ async function relink() {
     <slot />
   </DropMenu>
   <span v-else :class="cls" :title="title" data-test="source">
-    <SiteIcon :provider="source.provider" /> {{ name }}<small v-if="off" class="fst-italic fw-normal ms-1">{{ off }}</small><i v-if="star" class="bi bi-star-fill" title="current source" />
+    <SiteIcon :provider="source.provider" /> {{ name }}<small v-if="off" class="fst-italic fw-normal ms-1">{{ off }}</small><i v-if="star" class="bi bi-star-fill" title="current provider" />
   </span>
 </template>

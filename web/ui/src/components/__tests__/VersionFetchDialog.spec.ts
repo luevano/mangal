@@ -42,7 +42,7 @@ describe('VersionFetchDialog', () => {
     expect(p.result?.result?.summary).toBe('Queued: Berserk: chapter 3 from Mangapill, as versions')
   })
 
-  it('without chapters offers the fill and Change source, which plans the move with the settings deciding', async () => {
+  it('without chapters offers the fill and Change provider, which plans the move with the settings deciding', async () => {
     setActivePinia(createPinia())
     const posted: { url: string; body: unknown }[] = []
     // the move goes through change(): fetch(url, init), not a Request

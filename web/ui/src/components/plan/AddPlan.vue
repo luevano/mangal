@@ -21,7 +21,7 @@ const p = usePlan()
       <span class="text-secondary">from</span> <ProviderName :id="detail.Provider" icon />
     </PlanFact>
     <PlanFact v-if="detail.SourceOf" label="Added as">
-      <span class="badge text-bg-info">another source</span> of
+      <span class="badge text-bg-info">another provider</span> of
       <MangaChip :id="detail.SourceOf.ID" :title="detail.SourceOf.Title" @navigate="p.close()" />
       <span class="text-secondary">· its downloads go to</span> <FileChip :path="detail.Folder" />
     </PlanFact>
