@@ -306,7 +306,7 @@ export interface paths {
         put?: never;
         /**
          * Add a user
-         * @description No perms makes the first user an admin, the others readers (read, progress). Every
+         * @description No perms makes the first user an admin, the others readers (read, progress, zip). Every
          *     user has progress, whatever the perms (an API token can go without).
          */
         post: operations["addUser"];
@@ -1169,7 +1169,12 @@ export interface paths {
         };
         /**
          * Every downloaded chapter of a library manga in one zip
-         * @description Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
+         * @description Streamed (stored, not compressed again), the chapter files under their names in the
+         *     manga's folder; a folder of images is zipped inside. At most serve.zip.per_user zips
+         *     stream at once per user (an API token without an owner counts as its own) and
+         *     serve.zip.total in all: past either a 429 with Retry-After, code zip_busy_user or
+         *     zip_busy_server. serve.zip.rate caps each one's speed. Needs the zip permission (a single
+         *     chapter's file is read).
          */
         get: operations["getLibraryMangaZip"];
         put?: never;
@@ -7545,7 +7550,10 @@ export interface operations {
     };
     getLibraryMangaZip: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true only checks that the zip would start now (204), or answers the error it would get (404, 429); nothing is streamed. */
+                check?: boolean;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["IDParam"];
@@ -7563,6 +7571,13 @@ export interface operations {
                 content: {
                     "application/zip": string;
                 };
+            };
+            /** @description the zip would start now (check) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

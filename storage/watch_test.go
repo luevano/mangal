@@ -475,10 +475,10 @@ func TestMigratePermsAndReads(t *testing.T) {
 	if err != nil || len(users) != 2 {
 		t.Fatalf("users %+v %v", users, err)
 	}
-	if got := strings.Join(users[0].Perms, ","); got != "read,progress,browse,download,manage,tokens,admin" {
+	if got := strings.Join(users[0].Perms, ","); got != "read,progress,zip,browse,download,manage,tokens,admin" {
 		t.Errorf("david: %s", got)
 	}
-	if got := strings.Join(users[1].Perms, ","); got != "read,progress,browse" {
+	if got := strings.Join(users[1].Perms, ","); got != "read,progress,zip,browse" {
 		t.Errorf("kid: %s", got)
 	}
 	var kept string
@@ -496,6 +496,35 @@ func TestMigratePermsAndReads(t *testing.T) {
 	}
 	if _, found, _ := (ReaderPositions{DB: data, User: "kid"}).Get(TrackKey{Provider: "p", MangaID: "m"}, 0, 1); found {
 		t.Error("kid has the server's position")
+	}
+}
+
+// TestMigrateZipPerm: every user with read gets zip, the others keep what they had.
+func TestMigrateZipPerm(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FilenameData)
+	n := slices.IndexFunc(dataMigrations, func(m Migration) bool { return fmt.Sprintf("%p", m) == fmt.Sprintf("%p", Migration(migrateZipPerm)) })
+	old, err := Open(path, dataMigrations[:n])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Exec(`INSERT INTO serve_users (name, hash, perms, created) VALUES ('a', 'h', 'read,progress', 1), ('b', 'h', '', 1),
+		('c', 'h', 'read,progress,browse,download,manage,tokens,admin', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	data, err := OpenData(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer data.Close()
+	users, err := Users{DB: data}.List()
+	if err != nil || len(users) != 3 {
+		t.Fatalf("users %+v %v", users, err)
+	}
+	for i, want := range []string{"read,progress,zip", "", "read,progress,browse,download,manage,tokens,admin,zip"} {
+		if got := strings.Join(users[i].Perms, ","); got != want {
+			t.Errorf("%s: %s, want %s", users[i].Name, got, want)
+		}
 	}
 }
 

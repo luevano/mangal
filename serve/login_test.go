@@ -307,7 +307,7 @@ func TestUsersAPI(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &users); err != nil || len(users) != 2 || !users[0].Admin || users[1].Admin {
 		t.Fatalf("list: %d %s", rec.Code, rec.Body)
 	}
-	if rec := do(h, "POST", "/api/v1/users", `{"name":"kid","password":"long enough"}`, remote, admin, nil); rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"perms":["read","progress"]`) {
+	if rec := do(h, "POST", "/api/v1/users", `{"name":"kid","password":"long enough"}`, remote, admin, nil); rec.Code != http.StatusCreated || !strings.Contains(rec.Body.String(), `"perms":["read","progress","zip"]`) {
 		t.Errorf("add: %d %s", rec.Code, rec.Body)
 	}
 	if rec := do(h, "POST", "/api/v1/users", `{"name":"kid","password":"long enough"}`, remote, admin, nil); rec.Code != http.StatusConflict {

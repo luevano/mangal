@@ -253,6 +253,9 @@ func moveConfigClient(data *storage.DB) string {
 	return fmt.Sprintf("Moved the MyAnimeList API client (%s) from the config to mangal's saved logins, it's no longer read from the config (writing the config drops it, the accounts change it).", retiredMyAnimeListClientID)
 }
 
+// TokenPermsZip is ServeTokenEntry.PermsVersion since the zip permission.
+const TokenPermsZip = 1
+
 // ServeTokenEntry is a named token of the `mangal serve` API: only its hash is kept, the
 // token is shown once when made.
 type ServeTokenEntry struct {
@@ -263,6 +266,9 @@ type ServeTokenEntry struct {
 	// tokens made then; Perms are today's.
 	Scopes []string `json:"scopes,omitempty"`
 	Perms  []string `json:"perms,omitempty"`
+	// PermsVersion is TokenPermsZip for Perms saved since the zip permission, 0 before it
+	// (core.TokenScopes adds zip to those with read).
+	PermsVersion int `json:"perms_version,omitempty"`
 	// Owner is the user who made it (it never has more than they do), empty when made
 	// from the CLI or by an admin for the server.
 	Owner   string    `json:"owner,omitempty"`

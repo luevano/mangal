@@ -184,7 +184,7 @@ func TestHealthNotified(t *testing.T) {
 // an older db's notifications keep an empty subject; a subject's gone when its item is
 func TestNotificationSubject(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FilenameData)
-	old, err := Open(path, dataMigrations[:len(dataMigrations)-1])
+	old, err := Open(path, dataMigrations[:len(dataMigrations)-2])
 	if err != nil {
 		t.Fatal(err)
 	}

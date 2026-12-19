@@ -55,9 +55,9 @@ func fakeServe(t *testing.T) string {
 			_, _ = w.Write([]byte(`{"secret":"dev:` + login.Name + `","token":{"name":"tui@box"}}`))
 		case "GET /api/v1/auth/me":
 			user := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer dev:")
-			scopes := `["read","progress"]`
+			scopes := `["read","progress","zip"]`
 			if user == "david" {
-				scopes = `["read","progress","browse","download","manage","tokens","admin"]`
+				scopes = `["read","progress","zip","browse","download","manage","tokens","admin"]`
 			}
 			_, _ = w.Write([]byte(`{"name":"tui@box","kind":"token","device":"box","owner":"` + user + `","scopes":` + scopes + `,"admin":false,"hide_unavailable":false}`))
 		case "DELETE /api/v1/me/token":

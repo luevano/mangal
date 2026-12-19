@@ -24,7 +24,7 @@ func TestSpecOperations(t *testing.T) {
 		}
 		v1++
 		switch o.Scope {
-		case "read", "progress", "browse", "download", "manage", "tokens", "admin", "public":
+		case "read", "progress", "zip", "browse", "download", "manage", "tokens", "admin", "public":
 		default:
 			t.Errorf("%s: scope %q", o.ID, o.Scope)
 		}

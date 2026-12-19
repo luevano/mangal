@@ -172,7 +172,7 @@ func TestConnectionCommands(t *testing.T) {
 	resetConnection(t)
 	asked := fakeAPI(t, map[string]string{
 		"POST /auth/device": `{"secret":"s3cret","token":{"name":"tui@box"}}`,
-		"GET /auth/me":      `{"name":"tui@box","kind":"token","device":"box","owner":"david","scopes":["read","progress"],"admin":false,"hide_unavailable":false}`,
+		"GET /auth/me":      `{"name":"tui@box","kind":"token","device":"box","owner":"david","scopes":["read","progress","zip"],"admin":false,"hide_unavailable":false}`,
 		"DELETE /me/token":  "",
 	})
 	url := remoteArgs.Remote
