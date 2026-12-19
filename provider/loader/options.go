@@ -13,9 +13,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/luevano/libmangal/logger"
 	"github.com/luevano/libmangal/netutil"
 	"github.com/luevano/luaprovider"
 	sdk "github.com/luevano/luaprovider/lib"
+	"github.com/luevano/luaprovider/lib/headless"
 	luaoptions "github.com/luevano/luaprovider/lib/options"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
@@ -23,6 +25,7 @@ import (
 	"github.com/luevano/mangal/v5/util/netguard"
 	"github.com/luevano/mangoplus"
 	"github.com/luevano/mangoprovider/scraper/headless/flaresolverr"
+	mangorod "github.com/luevano/mangoprovider/scraper/headless/rod"
 )
 
 // HTTPTimeout is the timeout of every HTTP request mangal and the providers make.
@@ -173,7 +176,14 @@ func LuaOptions(dir string, filters ...FilterOption) luaprovider.Options {
 		FlareSolverr: flareSolverr(),
 		Debug:        debugLog(),
 		Settings:     config.ProviderValues,
+		Headless:     headlessContext,
 	}
+}
+
+// headlessContext: Lua providers get a context in the browser mangoprovider's providers
+// share, so mangal runs one chromium.
+func headlessContext(log *logger.ProviderLogger) luaprovider.HeadlessContext {
+	return mangorod.NewContext(log)
 }
 
 // SDKOptions are the options of the Lua sdk library outside a provider (mangal script),
@@ -195,6 +205,13 @@ func SDKOptions(name string) (*sdk.Options, io.Closer, error) {
 		Filter:       c.Filter,
 		FlareSolverr: flareSolverr(),
 		Debug:        debugLog(),
+		Headless: func() headless.Context {
+			l := logger.NewLogger()
+			l.SetOnLog(log.ProviderHook(""))
+			pl := logger.NewProviderLogger(name, name)
+			pl.SetLogger(l)
+			return headlessContext(pl)
+		},
 	}, t, nil
 }
 
