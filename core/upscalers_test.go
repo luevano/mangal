@@ -234,6 +234,9 @@ func TestPendingProcessing(t *testing.T) {
 	if got := texts(t, c, user); !strings.HasPrefix(got[0], "success Processing of Berserk (") || !strings.Contains(got[0], filepath.Base(paths[1])) || strings.Contains(got[0], filepath.Base(paths[0])) {
 		t.Errorf("done %q", got)
 	}
+	if list, _ := c.notifications(user).List(storage.NotificationsFilter{}); list[0].Subject != mangaSubject(m.ID) {
+		t.Errorf("about %+v", list[0].Subject)
+	}
 	c.processPending(ctx)
 	if n := countRepacks(); n != 2 {
 		t.Errorf("ran twice: %d repacks", n)

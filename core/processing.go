@@ -324,7 +324,7 @@ func (c *Core) processDownloads(ctx context.Context, paths []string) {
 			// its profile is gone: nothing to wait for, said once per download
 			text := fmt.Sprintf("Processing of %s failed, kept as downloaded: %s", c.processingNames(id, chapterPaths(byManga[id])), err)
 			log.Warn("%s", text)
-			c.notifyUser("", storage.CategoryDownload, storage.LevelError, text)
+			c.notifyAbout("", mangaSubject(id), storage.CategoryDownload, storage.LevelError, text)
 			continue
 		}
 		if err != nil {
