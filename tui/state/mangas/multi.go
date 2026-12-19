@@ -2,11 +2,12 @@ package mangas
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/state/pick"
 )
@@ -32,7 +33,7 @@ type heldMsg struct {
 // NewMulti is the search of the providers at once.
 func NewMulti(providers []libmangal.ProviderInfo) base.State {
 	s := &multiState{releases: map[string]func(){}}
-	s.Multi = pick.NewMulti(pick.MultiOptions{Title: "Search", Providers: providers, Action: "confirm", Pick: s.holdCmd})
+	s.Multi = pick.NewMulti(pick.MultiOptions{Title: i18n.T("tui.mangas.search", nil), Providers: providers, Action: i18n.T("tui.mangas.key_confirm", nil), Pick: s.holdCmd})
 	return s
 }
 
@@ -62,7 +63,7 @@ func (s *multiState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 
 // holdCmd holds the provider's client, then opens the manga with it.
 func (s *multiState) holdCmd(ctx context.Context, provider string, manga mangadata.Manga) tea.Cmd {
-	return base.Load(ctx, fmt.Sprintf("Loading provider %q", provider), func(ctx context.Context) (heldMsg, error) {
+	return base.Load(ctx, i18n.T("tui.providers.loading", map[string]string{"provider": strconv.Quote(provider)}), func(ctx context.Context) (heldMsg, error) {
 		c, release, err := base.HoldProvider(ctx, provider)
 		return heldMsg{client: c, release: release, manga: manga}, err
 	}, func(msg heldMsg) tea.Msg {

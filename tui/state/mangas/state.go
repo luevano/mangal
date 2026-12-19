@@ -3,6 +3,7 @@ package mangas
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"charm.land/bubbles/v2/help"
@@ -18,6 +19,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
@@ -98,7 +100,7 @@ func New(client *libmangal.Client, release func()) base.State {
 		client:  client,
 		release: release,
 		keys: keyMap{
-			confirm:        util.Bind("confirm", "enter"),
+			confirm:        util.Bind(i18n.T("tui.mangas.key_confirm", nil), "enter"),
 			search:         base.KeySearch,
 			anilist:        base.KeyBindings,
 			metadata:       base.KeyMetadata,
@@ -109,10 +111,10 @@ func New(client *libmangal.Client, release func()) base.State {
 			toggleFullMeta: base.KeyFullMetadata,
 		},
 	}
-	l := list.New(2, 1, "manga", "mangas", []mangadata.Manga{}, func(manga mangadata.Manga) _list.DefaultItem {
+	l := list.New(2, 1, i18n.N("tui.mangas.items", 1, nil), i18n.N("tui.mangas.items", 2, nil), []mangadata.Manga{}, func(manga mangadata.Manga) _list.DefaultItem {
 		return newItem(client.Info().ID, manga, &s.extraInfo, &s.fullExtraInfo)
 	})
-	s.Screen = searchlist.New(search.New("Search manga...", "", 64, 5), l, searchlist.History{
+	s.Screen = searchlist.New(search.New(i18n.T("tui.mangas.search_placeholder", nil), "", 64, 5), l, searchlist.History{
 		Get: func(r *cache.Records) (bool, error) { return base.Searches().Mangas(r) },
 		Set: func(r cache.Records) error { return base.Searches().SetMangas(r) },
 	})
@@ -144,7 +146,7 @@ func (s *state) Title() base.Title {
 
 func (s *state) Subtitle() string {
 	if !s.Searched() {
-		return "Search on " + s.client.Info().Name
+		return i18n.T("tui.mangas.search_on", map[string]string{"provider": s.client.Info().Name})
 	}
 	return s.Screen.Subtitle()
 }
@@ -265,7 +267,7 @@ func (s *state) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd, bo
 	case key.Matches(msg, s.keys.jump):
 		w, ok := s.watched.Find(s.client.Info().ID, i.manga.Info().ID)
 		if !ok {
-			return watches.JumpCmd(nil, s.keys.watch.Help().Key+" watches it"), true
+			return watches.JumpCmd(nil, i18n.T("tui.mangas.key_watches_it", map[string]string{"key": s.keys.watch.Help().Key})), true
 		}
 		return watches.JumpCmd([]watch.Watch{w}, ""), true
 	}
@@ -275,9 +277,9 @@ func (s *state) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd, bo
 func (s *state) searchCmd(ctx context.Context, query string) tea.Cmd {
 	n := s.NewSearch()
 	id, title, note := s.MangaQuery(query)
-	label := fmt.Sprintf("Searching for %q", title)
+	label := i18n.T("tui.mangas.searching", map[string]string{"query": strconv.Quote(title)})
 	if id != "" {
-		label = fmt.Sprintf("Getting manga %q", id)
+		label = i18n.T("tui.mangas.getting", map[string]string{"id": strconv.Quote(id)})
 	}
 	var noteCmd tea.Cmd
 	if note != "" {
@@ -317,7 +319,7 @@ func openCmd(ctx context.Context, c *libmangal.Client, i *item, note string) tea
 	if searchMeta {
 		lookup = lookupCmd(ctx, c, i)
 	}
-	open := base.LoadWithStatus(ctx, fmt.Sprintf("Searching volumes for %q", manga), func(ctx context.Context, status func(string)) (openedMsg, error) {
+	open := base.LoadWithStatus(ctx, i18n.T("tui.mangas.searching_volumes", map[string]string{"manga": strconv.Quote(manga.String())}), func(ctx context.Context, status func(string)) (openedMsg, error) {
 		msg := openedMsg{client: c, item: i, notice: note}
 		vols, err := c.MangaVolumesContext(ctx, manga)
 		if err != nil {
@@ -328,14 +330,14 @@ func openCmd(ctx context.Context, c *libmangal.Client, i *item, note string) tea
 		var expand []mangadata.Volume
 		switch {
 		case expandAll:
-			expand, msg.expanded = vols, fmt.Sprintf("Skipped selecting volumes (cfg: %s)", config.TUI.ExpandAllVolumes.Key)
+			expand, msg.expanded = vols, i18n.T("tui.mangas.skipped_volumes", map[string]string{"key": config.TUI.ExpandAllVolumes.Key})
 		case len(vols) == 1 && expandSingle:
-			expand, msg.expanded = vols, fmt.Sprintf("Skipped single volume (cfg: %s)", config.TUI.ExpandSingleVolume.Key)
+			expand, msg.expanded = vols, i18n.T("tui.mangas.skipped_single_volume", map[string]string{"key": config.TUI.ExpandSingleVolume.Key})
 			msg.volume = vols[0]
 		}
 		for n, v := range expand {
 			if len(expand) > 1 {
-				status(fmt.Sprintf("Searching chapters: volume %d/%d", n+1, len(expand)))
+				status(i18n.T("tui.mangas.searching_chapters", map[string]string{"n": strconv.Itoa(n + 1), "total": strconv.Itoa(len(expand))}))
 			}
 			chapters, err := c.VolumeChaptersContext(ctx, v)
 			if err != nil {
@@ -351,7 +353,7 @@ func openCmd(ctx context.Context, c *libmangal.Client, i *item, note string) tea
 // lookupCmd searches the item's manga metadata. What was bound meanwhile stays.
 func lookupCmd(ctx context.Context, c *libmangal.Client, i *item) tea.Cmd {
 	manga := i.manga
-	return base.LookupMetadata(ctx, manga, fmt.Sprintf("Searching metadata for %q", manga), func(ctx context.Context) (func(), string) {
+	return base.LookupMetadata(ctx, manga, i18n.T("tui.mangas.searching_metadata", map[string]string{"manga": strconv.Quote(manga.String())}), func(ctx context.Context) (func(), string) {
 		meta, notice := searchMetadata(ctx, c, manga)
 		return func() {
 			if meta != nil && !hasMetadata(manga.Metadata()) {
@@ -369,14 +371,14 @@ func searchMetadata(ctx context.Context, c *libmangal.Client, manga mangadata.Ma
 	switch {
 	case err != nil:
 		log.Warn("search metadata for %q: %s", manga, err)
-		return nil, fmt.Sprintf("Metadata search failed: %s", err)
+		return nil, i18n.T("tui.mangas.metadata_failed", map[string]string{"error": err.Error()})
 	case meta == nil:
 		log.Info("no metadata found for %q", manga)
-		return nil, fmt.Sprintf("No metadata match for %q", manga)
+		return nil, i18n.T("tui.mangas.no_metadata", map[string]string{"manga": strconv.Quote(manga.String())})
 	}
 	if err := lmmeta.Validate(meta); err != nil {
 		log.Info("metadata %q for %q: %s", meta, manga, err)
-		return nil, fmt.Sprintf("No usable metadata match for %q: %s", manga, err)
+		return nil, i18n.T("tui.mangas.no_usable_metadata", map[string]string{"manga": strconv.Quote(manga.String()), "error": err.Error()})
 	}
 	log.Info("found metadata for %q: %q", manga, meta)
 	return meta, ""
