@@ -4,9 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/spf13/cobra"
 )
@@ -107,30 +109,30 @@ func printHold(cmd *cobra.Command, id int64, manga bool, mark string, remote boo
 		}
 	}
 	if res.CheckError != "" {
-		cmd.PrintErrf("warning: the check before the hold failed (%s): \"mangal watch check <id> --gaps\" gets the chapters later\n", res.CheckError)
+		cmd.PrintErrln(i18n.T("cli.hold.check_failed", map[string]string{"error": res.CheckError}))
 	}
-	subject := fmt.Sprintf("watch %d", id)
+	subject := i18n.T("cli.hold.watch", map[string]string{"watch": strconv.FormatInt(id, 10)})
 	if manga || res.Manga != 0 && mark != watch.MarkProvider {
-		subject = fmt.Sprintf("library manga %d", res.Manga)
+		subject = i18n.T("cli.hold.library_manga", map[string]string{"manga": strconv.FormatInt(res.Manga, 10)})
 	}
 	switch mark {
 	case "":
-		successf(cmd, "cleared the marks of %s", subject)
+		successf(cmd, "%s", i18n.T("cli.hold.cleared", map[string]string{"subject": subject}))
 	case watch.MarkProvider:
-		successf(cmd, "marked %s as needing a new provider", subject)
+		successf(cmd, "%s", i18n.T("cli.hold.needs_provider", map[string]string{"subject": subject}))
 	default:
-		successf(cmd, "%s is %s", subject, library.HoldLabel(mark))
+		successf(cmd, "%s", i18n.T("cli.hold.held", map[string]string{"subject": subject, "hold": library.HoldLabel(mark)}))
 	}
 	for _, w := range res.Watches {
-		state := "paused"
+		state := i18n.T("cli.watch.add.paused", nil)
 		switch {
 		case w.NeedsRelink:
 			state = w.RelinkLabel()
 		case w.Enabled && w.WaitingFor != "":
-			state = "paused, waiting for " + w.WaitingFor
+			state = i18n.T("cli.watch.add.waiting", map[string]string{"what": w.WaitingFor})
 		case w.Enabled:
-			state = "resumed"
+			state = i18n.T("cli.hold.resumed", nil)
 		}
-		cmd.Printf("  watch %d %q from %s: %s\n", w.ID, w.Title, w.Provider, state)
+		cmd.Println("  " + i18n.T("cli.hold.watch_line", map[string]string{"watch": strconv.FormatInt(w.ID, 10), "title": strconv.Quote(w.Title), "provider": w.Provider, "state": state}))
 	}
 }

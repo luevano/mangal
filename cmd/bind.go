@@ -11,6 +11,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/cobra"
 )
@@ -140,10 +141,10 @@ manga) share the bindings.`,
 			}
 			// a server's doesn't send what it found
 			if res.Detail == nil {
-				successf(cmd, "bound to %s %s", s.src.Name, s.id)
+				successf(cmd, "%s", i18n.T("cli.bind.bound", map[string]string{"site": s.src.Name, "id": s.id}))
 				continue
 			}
-			successf(cmd, "bound to %s %s: %s", s.src.Name, s.id, res.Detail)
+			successf(cmd, "%s", i18n.T("cli.bind.bound_found", map[string]string{"site": s.src.Name, "id": s.id, "found": fmt.Sprint(res.Detail)}))
 		}
 		for _, code := range remove {
 			_, err := app.Changes.Apply(ctx, core.UnbindReq{Provider: provider, MangaID: mangaID, Code: code}, core.ApplyOpts{})
@@ -152,7 +153,7 @@ manga) share the bindings.`,
 			case err != nil:
 				return err
 			default:
-				successf(cmd, "removed the %s binding", client.SourceName(code))
+				successf(cmd, "%s", i18n.T("cli.bind.unbound", map[string]string{"site": client.SourceName(code)}))
 			}
 		}
 
@@ -168,7 +169,7 @@ manga) share the bindings.`,
 			if _, err := app.Changes.Apply(ctx, core.BindReq{Provider: provider, MangaID: mangaID, Code: primary, ID: list[i].ID, Primary: true}, core.ApplyOpts{}); err != nil {
 				return err
 			}
-			successf(cmd, "%s is the primary", client.SourceName(primary))
+			successf(cmd, "%s", i18n.T("cli.bind.primary", map[string]string{"site": client.SourceName(primary)}))
 			if list, err = app.Bindings.List(ctx, provider, mangaID); err != nil {
 				return err
 			}
@@ -184,7 +185,7 @@ manga) share the bindings.`,
 			name = fmt.Sprintf("%q (%s)", title, mangaID)
 		}
 		if len(list) == 0 {
-			cmd.Printf("%s %s: no bindings\n", provider, name)
+			cmd.Printf("%s %s: %s\n", provider, name, i18n.T("cli.bind.none", nil))
 			return nil
 		}
 		cmd.Printf("%s %s: %s\n", provider, name, formatBindings(list))
@@ -199,18 +200,19 @@ func formatBindings(bindings []storage.Binding) string {
 		parts[i] = client.SourceName(b.Source) + " " + b.ID
 		switch {
 		case b.Primary:
-			parts[i] += " (primary)"
+			parts[i] += " (" + i18n.T("cli.bind.primary_tag", nil) + ")"
 		case b.Default:
-			parts[i] += " (default)"
+			parts[i] += " (" + i18n.T("cli.bind.default_tag", nil) + ")"
 		default:
-			parts[i] += " (backup)"
+			parts[i] += " (" + i18n.T("cli.bind.backup_tag", nil) + ")"
 		}
 		if b.Origin == storage.OriginAutomatic {
-			parts[i] += fmt.Sprintf(" [a search's %.0f%% match", b.Score*100)
+			score := map[string]string{"score": fmt.Sprintf("%.0f", b.Score*100)}
 			if b.Approved {
-				parts[i] += ", approved"
+				parts[i] += " [" + i18n.T("cli.bind.match_approved", score) + "]"
+			} else {
+				parts[i] += " [" + i18n.T("cli.bind.match", score) + "]"
 			}
-			parts[i] += "]"
 		}
 	}
 	return strings.Join(parts, ", ")
@@ -239,7 +241,7 @@ var bindLsCmd = &cobra.Command{
 			return printJSON(cmd.OutOrStdout(), list)
 		}
 		if len(list) == 0 {
-			cmd.Println("no bindings")
+			cmd.Println(i18n.T("cli.bind.none", nil))
 			return nil
 		}
 		titles := knownTitles(ctxOf(cmd), c)

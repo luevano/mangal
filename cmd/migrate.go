@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/util/sanitize"
 	"github.com/spf13/cobra"
@@ -47,14 +48,14 @@ Only lists what would change unless --apply is set.`,
 			return err
 		}
 		if plan.Nothing {
-			cmd.Println("nothing to move")
+			cmd.Println(i18n.T("cli.migrate.nothing", nil))
 			return nil
 		}
 		for _, line := range plan.Lines {
 			cmd.Println(sanitize.Text(line))
 		}
 		if !migrateArgs.Apply {
-			cmd.Println("run with --apply to move the data")
+			cmd.Println(i18n.T("cli.migrate.apply_hint", nil))
 			return nil
 		}
 		res, err := svc.Changes.ApplyPlan(ctx, plan, applyOpts(status))
@@ -63,7 +64,7 @@ Only lists what would change unless --apply is set.`,
 		if err != nil {
 			return err
 		}
-		cmd.Println("data moved")
+		cmd.Println(i18n.T("cli.migrate.done", nil))
 		return relinkWarning(cmd, svc)
 	},
 }
@@ -88,8 +89,8 @@ func relinkWarning(cmd *cobra.Command, svc core.Services) error {
 	if len(lines) == 0 {
 		return nil
 	}
-	cmd.PrintErrf("warning: %d watches need a re-link, the scheduler skips them until then:\n%s\n", len(lines), sanitize.Text(strings.Join(lines, "\n")))
-	cmd.PrintErrf(`check one ("mangal watch check <id>": finding its manga clears it) or re-link it: "mangal watch move <id> [provider] [title] [--id <manga id>]", or %s on the watch in the TUI's watches (%s on the home screen)`+"\n",
-		base.KeyRelink.Help().Key, base.KeyWatches.Help().Key)
+	cmd.PrintErrln(i18n.N("cli.migrate.relink", len(lines), nil))
+	cmd.PrintErrln(sanitize.Text(strings.Join(lines, "\n")))
+	cmd.PrintErrln(i18n.T("cli.migrate.relink_hint", map[string]string{"relink": base.KeyRelink.Help().Key, "watches": base.KeyWatches.Help().Key}))
 	return nil
 }

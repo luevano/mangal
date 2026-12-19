@@ -8,6 +8,7 @@ import (
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/spf13/cobra"
 )
@@ -63,7 +64,7 @@ Only lists what would happen unless --apply is set.`,
 		ctx := changeCtx(cmd, st)
 		plan, err := svc.Changes.Plan(ctx, core.UndoReq{ID: id})
 		if errors.Is(err, library.ErrNothingToUndo) {
-			cmd.Println("nothing to undo")
+			cmd.Println(i18n.T("cli.undo.nothing", nil))
 			return nil
 		}
 		if err != nil {
@@ -73,10 +74,10 @@ Only lists what would happen unless --apply is set.`,
 		refusal := plan.Detail.(library.UndoPlan).Refusal(libraryUndoArgs.Force)
 		if !libraryUndoArgs.Apply {
 			if refusal != nil {
-				cmd.PrintErrf("can't undo it: %s\n", refusal)
+				cmd.PrintErrln(i18n.T("cli.undo.refused", map[string]string{"reason": refusal.Error()}))
 				return nil
 			}
-			cmd.Println("run with --apply to undo")
+			cmd.Println(i18n.T("cli.undo.apply_hint", nil))
 			return nil
 		}
 		if refusal != nil {
@@ -87,7 +88,7 @@ Only lists what would happen unless --apply is set.`,
 		res, err := svc.Changes.ApplyPlan(ctx, plan, opts)
 		st.Done()
 		if res.Snapshot != "" {
-			cmd.PrintErrf("database snapshot before the undo: %s\n", res.Snapshot)
+			cmd.PrintErrln(i18n.T("cli.undo.snapshot", map[string]string{"path": res.Snapshot}))
 		}
 		printResultLines(cmd, res.Lines)
 		if err != nil {
@@ -104,26 +105,26 @@ func listOperations(cmd *cobra.Command, svc core.Services) error {
 		return err
 	}
 	if len(ops) == 0 {
-		cmd.Println("no operations in the journal")
+		cmd.Println(i18n.T("cli.undo.no_operations", nil))
 		return nil
 	}
 	for _, op := range ops {
 		state := ""
 		switch {
 		case !op.Undone.IsZero():
-			state = "  undone " + display.Time(op.Undone).Format(time.DateTime)
+			state = "  " + i18n.T("cli.undo.undone", map[string]string{"time": display.Time(op.Undone).Format(time.DateTime)})
 		case op.Finished.IsZero():
-			state = "  never finished"
+			state = "  " + i18n.T("cli.undo.never_finished", nil)
 		case op.Error != "":
-			state = "  stopped midway: " + op.Error
+			state = "  " + i18n.T("cli.undo.stopped", map[string]string{"error": op.Error})
 		case op.Interfered != "":
 			state = "  " + op.Interfered
 		}
 		by := ""
 		if op.Origin != "" {
-			by = "  by " + op.Origin
+			by = "  " + i18n.T("cli.undo.by", map[string]string{"origin": op.Origin})
 		}
-		cmd.Printf("%d  %s  %s  %s  %d steps%s  %s%s\n", op.ID, display.Time(op.Started).Format(time.DateTime), op.Kind, op.Summary, op.Steps, by, op.Snapshot, state)
+		cmd.Printf("%d  %s  %s  %s  %s%s  %s%s\n", op.ID, display.Time(op.Started).Format(time.DateTime), op.Kind, op.Summary, i18n.N("cli.undo.steps", op.Steps, nil), by, op.Snapshot, state)
 	}
 	return nil
 }

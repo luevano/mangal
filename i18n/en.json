@@ -3840,6 +3840,53 @@
         "never": "no new chapter since added {time}",
         "last": "last new chapter {chapter} on {time} ({n} day ago) | last new chapter {chapter} on {time} ({n} days ago)"
       }
+    },
+    "hold": {
+      "check_failed": "warning: the check before the hold failed ({error}): \"mangal watch check <id> --gaps\" gets the chapters later",
+      "watch": "watch {watch}",
+      "library_manga": "library manga {manga}",
+      "cleared": "cleared the hold of {subject}",
+      "needs_provider": "put {subject} on hold: needs a new provider",
+      "held": "{subject} is {hold}",
+      "resumed": "resumed",
+      "watch_line": "watch {watch} {title} from {provider}: {state}"
+    },
+    "bind": {
+      "bound": "bound to {site} {id}",
+      "bound_found": "bound to {site} {id}: {found}",
+      "unbound": "unbound {site}",
+      "primary": "{site} is the primary",
+      "none": "no bindings",
+      "primary_tag": "primary",
+      "default_tag": "default",
+      "backup_tag": "backup",
+      "match": "a search's {score}% match",
+      "match_approved": "a search's {score}% match, approved"
+    },
+    "undo": {
+      "nothing": "nothing to undo",
+      "refused": "can't undo it: {reason}",
+      "apply_hint": "run with --apply to undo",
+      "snapshot": "database snapshot before the undo: {path}",
+      "no_operations": "no operations in the journal",
+      "undone": "undone {time}",
+      "never_finished": "never finished",
+      "stopped": "stopped midway: {error}",
+      "by": "by {origin}",
+      "steps": "{n} step | {n} steps"
+    },
+    "migrate": {
+      "nothing": "nothing to move",
+      "apply_hint": "run with --apply to move the data",
+      "done": "data moved",
+      "relink": "warning: {n} watch needs a re-link, the scheduler skips it until then: | warning: {n} watches need a re-link, the scheduler skips them until then:",
+      "relink_hint": "check one (\"mangal watch check <id>\": finding its manga clears it) or re-link it: \"mangal watch move <id> [provider] [title] [--id <manga id>]\", or {relink} on the watch in the TUI's watches ({watches} on the home screen)"
+    },
+    "read": {
+      "all_read": "every chapter is read",
+      "fetching": "fetching chapter {chapter}",
+      "opened": "opened chapter {chapter}: {file}",
+      "marked_error": "read, {error}"
     }
   },
   "tui": {

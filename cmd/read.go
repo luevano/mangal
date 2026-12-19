@@ -7,6 +7,7 @@ import (
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/skratchdot/open-golang/open"
@@ -51,7 +52,7 @@ fetched into the read cache (remote.read_cache) first, the read recorded there.`
 		if args[1] == "continue" {
 			i := slices.IndexFunc(chapters, func(c core.ChapterState) bool { return c.Next })
 			if i < 0 {
-				cmd.Println("every chapter is read")
+				cmd.Println(i18n.T("cli.read.all_read", nil))
 				return nil
 			}
 			d = chapters[i].Download
@@ -76,7 +77,7 @@ fetched into the read cache (remote.read_cache) first, the read recorded there.`
 		file := d.Path
 		if b.rc != nil {
 			st := newStatus(cmd)
-			st.Set(fmt.Sprintf("fetching chapter %s", pos))
+			st.Set(i18n.T("cli.read.fetching", map[string]string{"chapter": pos.String()}))
 			file, err = b.rc.ChapterFile(ctx, base.ReadCache(), id, d.Path)
 			st.Done()
 			if err != nil {
@@ -86,7 +87,7 @@ fetched into the read cache (remote.read_cache) first, the read recorded there.`
 		if err := openChapter(file); err != nil {
 			return fmt.Errorf("open %s: %w", file, err)
 		}
-		cmd.Printf("opened chapter %s: %s\n", pos, file)
+		cmd.Println(i18n.T("cli.read.opened", map[string]string{"chapter": pos.String(), "file": file}))
 		if config.Incognito {
 			return nil
 		}
@@ -96,7 +97,7 @@ fetched into the read cache (remote.read_cache) first, the read recorded there.`
 			return fmt.Errorf("opened, but the read isn't recorded: %w", err)
 		}
 		if m.Error != "" {
-			cmd.PrintErrln("read, " + m.Error)
+			cmd.PrintErrln(i18n.T("cli.read.marked_error", map[string]string{"error": m.Error}))
 		}
 		return nil
 	},
