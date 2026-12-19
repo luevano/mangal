@@ -2989,6 +2989,12 @@ type TemplateProblem = core.TemplateProblem
 // TemplateRef defines model for TemplateRef.
 type TemplateRef = core.TemplateRef
 
+// Text a text as a message of the wording dictionary (mangal's i18n/en.json); args' n is the count of a plural message
+type Text struct {
+	Args *map[string]string `json:"args,omitempty"`
+	Code string             `json:"code"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	Created time.Time `json:"created"`

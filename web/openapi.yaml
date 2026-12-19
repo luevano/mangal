@@ -5047,6 +5047,17 @@ components:
         all:
           type: boolean
           description: every source, not only those without a url
+    Text:
+      type: object
+      description: a text as a message of the wording dictionary (mangal's i18n/en.json); args' n is the count of a plural message
+      required: [code]
+      properties:
+        code:
+          type: string
+        args:
+          type: object
+          additionalProperties:
+            type: string
     MangaRef:
       type: object
       x-go-type: storage.MangaRef
@@ -5449,6 +5460,16 @@ components:
           type: array
           items:
             type: string
+        line_codes:
+          description: the lines as codes of the wording dictionary, in their order (an empty code where there's only the English)
+          type: array
+          items:
+            $ref: '#/components/schemas/Text'
+        refs:
+          type: array
+          description: the library mangas the args of the lines, warnings and blocked reasons name (manga, keep, other), to show as references
+          items:
+            $ref: '#/components/schemas/MangaRef'
         warnings:
           type: array
           items:
@@ -5527,11 +5548,24 @@ components:
           type: array
           items:
             type: object
+            required: [text]
             properties:
               text:
                 type: string
+              code:
+                type: string
+                description: the line's message id in the wording dictionary, empty when it has none
+              args:
+                type: object
+                additionalProperties:
+                  type: string
               warn:
                 type: boolean
+        refs:
+          type: array
+          description: the library mangas the lines' args name, to show as references
+          items:
+            $ref: '#/components/schemas/MangaRef'
         detail:
           description: the kind's own result as mangal's Go type (core.detailTypes), for mangal's clients, not a stable API
     ChangeResponse:

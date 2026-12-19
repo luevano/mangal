@@ -26,3 +26,7 @@ export function tCode(code: string | undefined, args: Record<string, string> | u
   const named = args ?? {}
   return named.n !== undefined ? t(code, named, Number(named.n)) : t(code, named)
 }
+
+// refArgs are the args of a server text that name a library manga by its id (core's
+// refArgs): shown as the manga's reference when the text's refs have it
+export const refArgs = ['manga', 'keep', 'other']

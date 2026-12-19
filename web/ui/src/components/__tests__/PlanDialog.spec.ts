@@ -131,4 +131,26 @@ describe('PlanDialog summary', () => {
     expect(w.text()).toContain('Monster has no folder')
     expect(w.text()).toContain('plain')
   })
+
+  it("shows the library mangas a plan's lines, warnings and result lines name as references", async () => {
+    const refs = [{ id: 3, slug: 'berserk', title: 'Berserk' }]
+    const line = { code: 'plan.summary.move', args: { manga: '3', title: 'Berserk', provider: 'mangadex', id: 'x' } }
+    const p = usePlan()
+    await p.open({
+      title: 'Change provider',
+      verb: 'Apply',
+      run: async (apply): Promise<ChangeResponse> =>
+        apply
+          ? { applied: true, result: { kind: 'move', op: 2, lines: [{ text: 'english', ...line }], refs } }
+          : { applied: false, plan: { kind: 'move', lines: ['english'], line_codes: [line], warnings: ['w'], warning_codes: [line], refs, hash: 'h' } }
+    })
+    const w = mount(PlanDialog, { global: { plugins: [router] } })
+    const lines = w.find('[data-test=plan-lines]')
+    expect(lines.text()).toContain('change the provider of')
+    expect(lines.find('[data-test=manga-ref]').text()).toBe('3/berserk')
+    expect(w.find('.alert-warning [data-test=manga-ref]').text()).toBe('3/berserk')
+    await w.find('[data-test=plan-apply]').trigger('click')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(w.find('[data-test=plan-done-line] [data-test=manga-ref]').text()).toBe('3/berserk')
+  })
 })
