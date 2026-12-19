@@ -25,10 +25,10 @@ const watches = useWatches()
 const notifications = useNotifications()
 let timer: ReturnType<typeof setInterval> | undefined
 
-// a finished plan dialog doesn't follow to another page
+// a finished plan dialog doesn't follow to another page (a manga's slug replaced isn't one)
 const plan = usePlan()
 watch(
-  () => route.fullPath,
+  () => JSON.stringify([route.name, { ...route.params, slug: undefined }, route.query, route.hash]),
   () => {
     if (plan.step === 'done' || plan.step === 'error') plan.close()
   }
