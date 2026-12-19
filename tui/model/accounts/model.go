@@ -19,6 +19,7 @@ import (
 	mconfig "github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/anilist"
@@ -361,7 +362,7 @@ func newKeyMap() keyMap {
 		remove:  base.KeyDelete,
 		rename:  base.KeyRename,
 		beUser:  base.KeyBeUser,
-		save:    util.Bind("save", "enter"),
-		cancel:  util.Bind("cancel", "esc"),
+		save:    util.Bind(i18n.T("tui.key.save", nil), "enter"),
+		cancel:  util.Bind(i18n.T("tui.key.cancel", nil), "esc"),
 	}
 }

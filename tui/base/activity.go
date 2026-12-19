@@ -11,6 +11,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/util"
 )
@@ -96,8 +97,8 @@ func (m *model) quit() tea.Cmd {
 }
 
 var (
-	quitYes = key.NewBinding(key.WithKeys("y", "ctrl+c"), key.WithHelp("y", "quit"))
-	quitNo  = key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", "stay"))
+	quitYes = key.NewBinding(key.WithKeys("y", "ctrl+c"), key.WithHelp("y", i18n.T("tui.key.quit", nil)))
+	quitNo  = key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", i18n.T("tui.key.stay", nil)))
 )
 
 func (m *model) answerQuit(msg tea.KeyPressMsg) tea.Cmd {

@@ -6,6 +6,8 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/luevano/mangal/v5/i18n"
 )
 
 // wrap breaks the message's lines to width, after a space or a path separator when one is
@@ -57,7 +59,7 @@ func scrollKeys(answers []key.Binding) (up, down, pageUp, pageDown key.Binding) 
 	if !taken("j") && !taken("k") {
 		upKeys, downKeys = append(upKeys, "k"), append(downKeys, "j")
 	}
-	return key.NewBinding(key.WithKeys(upKeys...), key.WithHelp("↑/↓", "scroll")),
+	return key.NewBinding(key.WithKeys(upKeys...), key.WithHelp("↑/↓", i18n.T("tui.key.scroll", nil))),
 		key.NewBinding(key.WithKeys(downKeys...)),
 		key.NewBinding(key.WithKeys("pgup")),
 		key.NewBinding(key.WithKeys("pgdown"))

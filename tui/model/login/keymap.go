@@ -3,6 +3,7 @@ package login
 import (
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/util"
 )
@@ -16,8 +17,8 @@ func newKeyMap() keyMap {
 		new:    base.KeyNewLogin,
 		forget: base.KeyForget,
 		client: base.KeyAPIClient,
-		back:   util.Bind("saved logins", "esc"),
-		cancel: util.Bind("cancel", "esc"),
+		back:   util.Bind(i18n.T("tui.key.saved_logins", nil), "esc"),
+		cancel: util.Bind(i18n.T("tui.key.cancel", nil), "esc"),
 	}
 }
 

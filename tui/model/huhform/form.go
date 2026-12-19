@@ -16,6 +16,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/huhtheme"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/util"
@@ -34,11 +35,11 @@ type Form struct {
 func New(fields ...*Field) *Form {
 	f := &Form{
 		Fields: fields,
-		next:   util.BindNamedKey("tab", "next", "tab", "down"),
-		prev:   util.Bind("previous", "shift+tab", "up"),
+		next:   util.BindNamedKey("tab", i18n.T("tui.key.next", nil), "tab", "down"),
+		prev:   util.Bind(i18n.T("tui.key.previous", nil), "shift+tab", "up"),
 		flip:   base.KeyOnOff,
-		submit: util.Bind("save", "enter"),
-		pick:   key.NewBinding(key.WithKeys("left", "right"), key.WithHelp("←/→", "pick")),
+		submit: util.Bind(i18n.T("tui.key.save", nil), "enter"),
+		pick:   key.NewBinding(key.WithKeys("left", "right"), key.WithHelp("←/→", i18n.T("tui.key.pick", nil))),
 	}
 	width := 0
 	for _, fl := range fields {
@@ -76,7 +77,7 @@ func keyMap() *huh.KeyMap {
 	km.Confirm = huh.ConfirmKeyMap{Next: off, Prev: off, Submit: off, Toggle: base.KeyOnOff, Accept: off, Reject: off}
 	// a choice cycles with the arrows only (h and l page elsewhere)
 	km.Select = huh.SelectKeyMap{Next: off, Prev: off, Up: off, Down: off, HalfPageUp: off, HalfPageDown: off, GotoTop: off, GotoBottom: off,
-		Left: key.NewBinding(key.WithKeys("left"), key.WithHelp("←", "previous")), Right: key.NewBinding(key.WithKeys("right"), key.WithHelp("→", "next")),
+		Left: key.NewBinding(key.WithKeys("left"), key.WithHelp("←", i18n.T("tui.key.previous", nil))), Right: key.NewBinding(key.WithKeys("right"), key.WithHelp("→", i18n.T("tui.key.next", nil))),
 		Filter: off, SetFilter: off, ClearFilter: off, Submit: off}
 	return km
 }
