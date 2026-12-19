@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import type { ChapterVersion, LibraryChapter } from '@/api/schemas'
 import { change } from '@/api/changes'
@@ -22,6 +23,7 @@ import { useStatus } from '@/stores/status'
 // [repack from it, save its file, compare with the one in use] [delete it]
 const props = defineProps<{ version: ChapterVersion; versions: ChapterVersion[]; chapter: LibraryChapter; manga: number; mangaTitle?: string; select?: boolean; last?: boolean; cols: ColumnDef[] }>()
 const emit = defineEmits<{ info: []; repack: []; compare: [active: ChapterVersion] }>()
+const { t } = useI18n()
 const st = useStatus()
 const plan = usePlan()
 const router = useRouter()
@@ -40,13 +42,13 @@ function use() {
   // the chapter's file is gone: this version takes its place (the delete's takeover)
   if (props.chapter.download.gone) {
     const body = { manga: props.manga, chapter: props.chapter.download.path, version: props.version.id }
-    plan.open({ title: `Use another version of chapter ${number.value}`, verb: 'Use', run: change('POST', '/library/delete', body), choice: body })
+    plan.open({ title: t('versions.use_title', { n: number.value }), verb: t('plan.verb.use'), run: change('POST', '/library/delete', body), choice: body })
     return
   }
-  plan.open({ title: `Use another version of chapter ${number.value}`, verb: 'Use', run: change('POST', `/library/mangas/${props.manga}/versions/use`, { version: props.version.id }) })
+  plan.open({ title: t('versions.use_title', { n: number.value }), verb: t('plan.verb.use'), run: change('POST', `/library/mangas/${props.manga}/versions/use`, { version: props.version.id }) })
 }
 function remove() {
-  plan.open({ title: `Delete a version of chapter ${number.value}`, verb: 'Delete', run: change('POST', `/library/mangas/${props.manga}/versions/delete`, { version: props.version.id }) })
+  plan.open({ title: t('versions.delete_title', { n: number.value }), verb: t('plan.verb.delete'), run: change('POST', `/library/mangas/${props.manga}/versions/delete`, { version: props.version.id }) })
 }
 </script>
 
@@ -65,17 +67,17 @@ function remove() {
       <template #pages>{{ version.pages || '' }}</template>
     </ColumnCells>
     <RowTools>
-      <template #info><button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" title="Info: the file, where it came from, how it differs" data-test="version-info" @click="emit('info')"><i class="bi bi-info-circle" /></button></template>
+      <template #info><button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" :title="t('versions.info')" data-test="version-info" @click="emit('info')"><i class="bi bi-info-circle" /></button></template>
       <template #read>
-        <button class="btn btn-sm btn-link py-0" title="Read this version (the chapter stays as it is)" data-test="read-version" @click="read"><i class="bi bi-book" /></button>
-        <button v-if="st.allows('POST /v1/library/mangas/{id}/versions/use')" class="opens btn btn-sm btn-link py-0" title="Use this version: it becomes the chapter's file, the one in use is kept here" data-test="use-version" @click="use"><i class="bi bi-arrow-up-square" /></button>
+        <button class="btn btn-sm btn-link py-0" :title="t('versions.read')" data-test="read-version" @click="read"><i class="bi bi-book" /></button>
+        <button v-if="st.allows('POST /v1/library/mangas/{id}/versions/use')" class="opens btn btn-sm btn-link py-0" :title="t('versions.use')" data-test="use-version" @click="use"><i class="bi bi-arrow-up-square" /></button>
       </template>
       <template #file>
-        <button v-if="st.allows('POST /v1/library/mangas/{id}/repack')" class="opens btn btn-sm btn-link py-0" :disabled="isPDF" :title="isPDF ? pdfHelp : 'Repack from this version'" data-test="repack-version" @click="emit('repack')"><i class="bi bi-scissors" /></button>
-        <a class="btn btn-sm btn-link py-0" title="Save the file of this version" data-test="save-version" :href="chapterFileURL(manga, chapter.download.path, false, version.id)"><i class="bi bi-file-earmark-arrow-down" /></a>
-        <button class="opens btn btn-sm btn-link py-0" :disabled="!comparable(version, active)" :title="comparable(version, active) ? 'Compare with the one in use, side by side' : pdfHelp" data-test="compare-version" @click="emit('compare', active!)"><i class="bi bi-layout-split" /></button>
+        <button v-if="st.allows('POST /v1/library/mangas/{id}/repack')" class="opens btn btn-sm btn-link py-0" :disabled="isPDF" :title="isPDF ? pdfHelp : t('versions.repack')" data-test="repack-version" @click="emit('repack')"><i class="bi bi-scissors" /></button>
+        <a class="btn btn-sm btn-link py-0" :title="t('versions.save')" data-test="save-version" :href="chapterFileURL(manga, chapter.download.path, false, version.id)"><i class="bi bi-file-earmark-arrow-down" /></a>
+        <button class="opens btn btn-sm btn-link py-0" :disabled="!comparable(version, active)" :title="comparable(version, active) ? t('versions.compare_tip') : pdfHelp" data-test="compare-version" @click="emit('compare', active!)"><i class="bi bi-layout-split" /></button>
       </template>
-      <template #delete><button v-if="st.allows('POST /v1/library/mangas/{id}/versions/delete')" class="btn btn-sm btn-link text-danger py-0" title="Delete this version (to the trash)" data-test="delete-version" @click="remove"><i class="bi bi-trash" /></button></template>
+      <template #delete><button v-if="st.allows('POST /v1/library/mangas/{id}/versions/delete')" class="btn btn-sm btn-link text-danger py-0" :title="t('versions.delete')" data-test="delete-version" @click="remove"><i class="bi bi-trash" /></button></template>
     </RowTools>
   </tr>
 </template>

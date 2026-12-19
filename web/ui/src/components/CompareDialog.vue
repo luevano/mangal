@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { libraryPageURL, previewPageURL } from '@/api/urls'
 import type { ChapterVersion } from '@/api/schemas'
@@ -24,6 +25,7 @@ export interface CompareSide {
 }
 const props = defineProps<{ open: boolean; manga: number; path: string; left: CompareSide; right: CompareSide; versions?: ChapterVersion[]; mangaTitle?: string }>()
 const emit = defineEmits<{ close: [] }>()
+const { t } = useI18n()
 
 const pagesOf = (side: () => CompareSide) =>
   useLoad(
@@ -111,31 +113,31 @@ const sides = computed(() => {
 // "right +2": the side that is ahead, by how many pages
 const offset = computed(() => {
   const d = sides.value[1]!.page - sides.value[0]!.page
-  return d === 0 ? '' : `${d > 0 ? 'right' : 'left'} +${Math.abs(d)}`
+  return d === 0 ? '' : t(d > 0 ? 'versions.compare.ahead_right' : 'versions.compare.ahead_left', { n: Math.abs(d) })
 })
 </script>
 
 <template>
-  <ModalShell :title="`Compare: ${left.label} and ${right.label}`" :open="open" dialog-class="modal-fullscreen" :dismissable="!$slots.footer" data-test="compare-dialog" @close="emit('close')">
+  <ModalShell :title="t('versions.compare.title', { left: left.label, right: right.label })" :open="open" dialog-class="modal-fullscreen" :dismissable="!$slots.footer" data-test="compare-dialog" @close="emit('close')">
     <div class="d-flex flex-column h-100" tabindex="0" @keydown="onKey">
       <div class="d-flex align-items-center gap-2 mb-2 small flex-wrap">
         <div class="btn-group btn-group-sm">
-          <button type="button" class="btn btn-outline-secondary" :disabled="atStart" title="Both sides a page back (←)" data-test="compare-prev" @click="go(-1)">‹</button>
-          <span class="btn btn-outline-secondary disabled" data-test="compare-page">page {{ sides[0]!.page + 1 }} of {{ last + 1 }}</span>
-          <button type="button" class="btn btn-outline-secondary" :disabled="atEnd" title="Both sides a page on (→)" data-test="compare-next" @click="go(1)">›</button>
+          <button type="button" class="btn btn-outline-secondary" :disabled="atStart" :title="t('versions.compare.both_back')" data-test="compare-prev" @click="go(-1)">‹</button>
+          <span class="btn btn-outline-secondary disabled" data-test="compare-page">{{ t('versions.compare.page_of', { n: sides[0]!.page + 1, total: last + 1 }) }}</span>
+          <button type="button" class="btn btn-outline-secondary" :disabled="atEnd" :title="t('versions.compare.both_on')" data-test="compare-next" @click="go(1)">›</button>
         </div>
-        <span v-if="offset" class="badge rounded-pill text-bg-info fw-normal" title="One side is ahead: the page buttons and keys keep it" data-test="compare-offset">{{ offset }}</span>
-        <button v-if="offset" type="button" class="btn btn-sm btn-outline-secondary" title="Back to the same page on both sides" data-test="compare-line-up" @click="lineUp">Line up</button>
+        <span v-if="offset" class="badge rounded-pill text-bg-info fw-normal" :title="t('versions.compare.offset_title')" data-test="compare-offset">{{ offset }}</span>
+        <button v-if="offset" type="button" class="btn btn-sm btn-outline-secondary" :title="t('versions.compare.line_up_title')" data-test="compare-line-up" @click="lineUp">{{ t('versions.compare.line_up') }}</button>
         <div class="btn-group btn-group-sm">
-          <button type="button" class="btn btn-outline-secondary" title="Zoom out (-)" @click="zoom = Math.max(zoom - 25, 25)">−</button>
-          <button type="button" class="btn btn-outline-secondary" title="Fit the width" data-test="compare-zoom" @click="zoom = 100">{{ zoom }}%</button>
-          <button type="button" class="btn btn-outline-secondary" title="Zoom in (+)" data-test="compare-zoom-in" @click="zoom = Math.min(zoom + 25, 400)">+</button>
+          <button type="button" class="btn btn-outline-secondary" :title="t('versions.compare.zoom_out')" @click="zoom = Math.max(zoom - 25, 25)">−</button>
+          <button type="button" class="btn btn-outline-secondary" :title="t('versions.compare.fit')" data-test="compare-zoom" @click="zoom = 100">{{ zoom }}%</button>
+          <button type="button" class="btn btn-outline-secondary" :title="t('versions.compare.zoom_in')" data-test="compare-zoom-in" @click="zoom = Math.min(zoom + 25, 400)">+</button>
         </div>
-        <div class="form-check form-switch mb-0" title="Off: each side scrolls on its own">
-          <input id="compare-lock" v-model="locked" class="form-check-input" type="checkbox" data-test="compare-lock" /><label class="form-check-label" for="compare-lock">Scroll together</label>
+        <div class="form-check form-switch mb-0" :title="t('versions.compare.lock_title')">
+          <input id="compare-lock" v-model="locked" class="form-check-input" type="checkbox" data-test="compare-lock" /><label class="form-check-label" for="compare-lock">{{ t('versions.compare.lock') }}</label>
         </div>
-        <button type="button" class="btn btn-sm btn-outline-secondary" title="Swap the sides" data-test="compare-swap" @click="swapped = !swapped"><i class="bi bi-arrow-left-right" /></button>
-        <span class="text-secondary ms-auto">←/→ both sides, [ ] the left, { } the right, +/− zoom</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" :title="t('versions.compare.swap')" data-test="compare-swap" @click="swapped = !swapped"><i class="bi bi-arrow-left-right" /></button>
+        <span class="text-secondary ms-auto">{{ t('versions.compare.keys', { left_keys: '[ ]', right_keys: '{ }' }) }}</span>
       </div>
       <div class="row g-2 flex-grow-1 compare-row">
         <div v-for="(s, i) in sides" :key="s.idx" class="col-6 d-flex flex-column" data-test="compare-side">
@@ -146,9 +148,9 @@ const offset = computed(() => {
             </span>
             <VersionBadges v-if="s.side.about" :version="s.side.about" />
             <div class="btn-group btn-group-sm ms-auto">
-              <button type="button" class="btn btn-outline-secondary py-0" :disabled="s.page <= 0" :title="`This side a page back (${i ? '{' : '['})`" data-test="compare-side-prev" @click="shift(s.idx, -1)">‹</button>
-              <span class="btn btn-outline-secondary disabled py-0 text-nowrap" data-test="compare-side-page">page {{ s.page + 1 }} of {{ s.count }}</span>
-              <button type="button" class="btn btn-outline-secondary py-0" :disabled="s.page >= s.count - 1" :title="`This side a page on (${i ? '}' : ']'})`" data-test="compare-side-next" @click="shift(s.idx, 1)">›</button>
+              <button type="button" class="btn btn-outline-secondary py-0" :disabled="s.page <= 0" :title="t('versions.compare.side_back', { key: i ? '{' : '[' })" data-test="compare-side-prev" @click="shift(s.idx, -1)">‹</button>
+              <span class="btn btn-outline-secondary disabled py-0 text-nowrap" data-test="compare-side-page">{{ t('versions.compare.page_of', { n: s.page + 1, total: s.count }) }}</span>
+              <button type="button" class="btn btn-outline-secondary py-0" :disabled="s.page >= s.count - 1" :title="t('versions.compare.side_on', { key: i ? '}' : ']' })" data-test="compare-side-next" @click="shift(s.idx, 1)">›</button>
             </div>
           </div>
           <div ref="panes" class="pane flex-grow-1" data-test="compare-pane" @scroll="onScroll(i)">
@@ -156,10 +158,10 @@ const offset = computed(() => {
               v-if="s.page < s.count"
               :src="pageURL(s.side, s.page, s.key)"
               :style="{ width: `${zoom}%` }"
-              :alt="`${s.side.label}, page ${s.page + 1}`"
+              :alt="t('versions.compare.image_alt', { label: s.side.label, n: s.page + 1 })"
               data-test="compare-image"
             />
-            <div v-else class="text-secondary small p-3">no page {{ s.page + 1 }}</div>
+            <div v-else class="text-secondary small p-3">{{ t('versions.compare.no_page', { n: s.page + 1 }) }}</div>
           </div>
         </div>
       </div>

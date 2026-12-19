@@ -3,6 +3,7 @@ import ExternalLink from '@/components/ExternalLink.vue'
 import FileChip from '@/components/FileChip.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import type { ChapterVersion } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
@@ -24,6 +25,7 @@ import { comparable, formats, originOf, pageSizes, pdfHelp, sourceOf, titleRest,
 // from the one in use, and the chapter's other versions
 const props = defineProps<{ open: boolean; manga: number; path: string; title: string; version?: number; mangaTitle?: string }>()
 const emit = defineEmits<{ close: []; compare: [v: ChapterVersion, base: ChapterVersion] }>()
+const { t } = useI18n()
 const details = useLoad(
   () => (props.open && props.path ? ok(client.GET('/v1/library/mangas/{id}/chapter-info', { params: { path: { id: props.manga }, query: { path: props.path } } })) : Promise.resolve(undefined)),
   [() => props.open, () => props.path]
@@ -54,7 +56,7 @@ const diff = computed(() => (shown.value && active.value && !shown.value.active 
 </script>
 
 <template>
-  <ModalShell :title="`Chapter ${title}${shown && !shown.active ? ', another version' : ''}`" :open="open" size="lg" dismissable data-test="chapter-info" @close="emit('close')">
+  <ModalShell :title="t(shown && !shown.active ? 'chapter.info.title_other' : 'chapter.info.title', { n: title })" :open="open" size="lg" dismissable data-test="chapter-info" @close="emit('close')">
     <LoadState :loading="details.loading.value && !details.data.value" :error="details.error.value" />
     <template v-if="details.data.value">
       <p class="small d-flex flex-wrap gap-2 align-items-center">
@@ -62,61 +64,61 @@ const diff = computed(() => (shown.value && active.value && !shown.value.active 
         <VersionBadges v-if="shown && versions.length > 1" :version="shown" />
       </p>
       <dl class="row small mb-0">
-        <dt class="col-sm-3">File</dt>
+        <dt class="col-sm-3">{{ t('chapter.info.file') }}</dt>
         <dd class="col-sm-9" data-test="info-file">{{ format }}, {{ size(info?.size ?? shown?.size ?? 0) }}</dd>
-        <dt class="col-sm-3">Pages</dt>
+        <dt class="col-sm-3">{{ t('chapter.info.pages') }}</dt>
         <dd class="col-sm-9" data-test="info-pages">
           {{ info?.pages || shown?.pages || details.data.value.download.pages }}<span v-if="formats(info)" class="text-secondary"> ({{ formats(info) }})</span>
           <InfoTip v-if="format === 'PDF'" :text="pdfHelp" data-test="info-pdf" />
         </dd>
         <template v-if="pageSizes(info)">
-          <dt class="col-sm-3">Page size</dt>
+          <dt class="col-sm-3">{{ t('chapter.info.page_size') }}</dt>
           <dd class="col-sm-9">{{ pageSizes(info) }}</dd>
         </template>
         <template v-if="info?.spreads">
-          <dt class="col-sm-3">Spreads</dt>
-          <dd class="col-sm-9">{{ info.spreads }} pages wider than tall</dd>
+          <dt class="col-sm-3">{{ t('chapter.info.spreads') }}</dt>
+          <dd class="col-sm-9">{{ t('chapter.info.spreads_n', { n: info.spreads }) }}</dd>
         </template>
         <template v-if="info?.image_bytes">
-          <dt class="col-sm-3">Images</dt>
-          <dd class="col-sm-9">{{ size(info.image_bytes) }} uncompressed</dd>
+          <dt class="col-sm-3">{{ t('chapter.info.images') }}</dt>
+          <dd class="col-sm-9">{{ t('chapter.info.uncompressed', { size: size(info.image_bytes) }) }}</dd>
         </template>
         <template v-if="shown?.kind === 'repack'">
-          <dt class="col-sm-3">Steps</dt>
-          <dd class="col-sm-9" data-test="info-steps">{{ shown.steps?.join(', ') || 'none' }}</dd>
-          <dt class="col-sm-3">Made from</dt>
+          <dt class="col-sm-3">{{ t('chapter.info.steps') }}</dt>
+          <dd class="col-sm-9" data-test="info-steps">{{ shown.steps?.join(', ') || t('chapter.info.none') }}</dd>
+          <dt class="col-sm-3">{{ t('chapter.info.made_from') }}</dt>
           <dd class="col-sm-9" data-test="info-source">
             <VersionLabel v-if="source" :version="source" :versions="versions" :manga-title="mangaTitle" :chapter-title="details.data.value.download.chapter_title" />
-            <span v-else class="text-secondary">a version not kept</span>
+            <span v-else class="text-secondary">{{ t('chapter.info.not_kept') }}</span>
           </dd>
         </template>
-        <dt class="col-sm-3">From</dt>
+        <dt class="col-sm-3">{{ t('chapter.info.from') }}</dt>
         <dd class="col-sm-9" data-test="info-from">
           <span v-if="origin.provider" class="badge text-bg-light border fw-normal"><ProviderName :id="origin.provider" icon data-test="info-provider" /></span>
-          <ExternalLink v-if="origin.url" class="ms-1 py-0" :href="origin.url" title="The chapter on its site">Chapter page</ExternalLink>
+          <ExternalLink v-if="origin.url" class="ms-1 py-0" :href="origin.url" :title="t('chapter.info.chapter_page_title')">{{ t('chapter.info.chapter_page') }}</ExternalLink>
           · <TimeText :at="origin.at" />
         </dd>
-        <dt class="col-sm-3">Manga there</dt>
+        <dt class="col-sm-3">{{ t('chapter.info.manga_there') }}</dt>
         <dd class="col-sm-9" data-test="info-origin-manga">
           <template v-if="origin.manga">{{ titleParts[0] }}<strong v-if="titleParts[1]">{{ titleParts[1] }}</strong></template>
-          <span v-else class="text-secondary">not recorded</span>
+          <span v-else class="text-secondary">{{ t('chapter.info.not_recorded') }}</span>
         </dd>
-        <dt class="col-sm-3">Chapter there</dt>
+        <dt class="col-sm-3">{{ t('chapter.info.chapter_there') }}</dt>
         <dd class="col-sm-9" data-test="info-origin-chapter">
           <template v-if="origin.number !== undefined">{{ num(origin.number) }}</template
           ><template v-if="origin.chapter"><template v-if="origin.number !== undefined"> · </template>{{ origin.chapter }}</template>
-          <span v-if="origin.number === undefined && !origin.chapter" class="text-secondary">not recorded</span>
+          <span v-if="origin.number === undefined && !origin.chapter" class="text-secondary">{{ t('chapter.info.not_recorded') }}</span>
         </dd>
       </dl>
       <template v-if="diff.length && active && shown">
         <h6 class="mt-3 d-flex align-items-center gap-2">
-          Compared to the one in use
-          <button v-if="comparable(shown, active)" type="button" class="opens btn btn-sm btn-outline-secondary py-0" data-test="info-compare" @click="emit('compare', shown, active)">Side by side</button>
+          {{ t('chapter.info.compared') }}
+          <button v-if="comparable(shown, active)" type="button" class="opens btn btn-sm btn-outline-secondary py-0" data-test="info-compare" @click="emit('compare', shown, active)">{{ t('chapter.info.side_by_side') }}</button>
         </h6>
         <p class="small mb-0" data-test="info-diff">{{ diff.join(' · ') }}</p>
       </template>
       <template v-if="others.length">
-        <h6 class="mt-3">Other versions</h6>
+        <h6 class="mt-3">{{ t('chapter.info.other_versions') }}</h6>
         <PlanRows class="mb-0" data-test="info-others">
           <PlanRow v-for="v in others" :key="v.id">
             <template #title><VersionLabel :version="v" :versions="versions" :manga-title="mangaTitle" :chapter-title="details.data.value.download.chapter_title" /></template>
