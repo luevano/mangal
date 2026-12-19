@@ -560,3 +560,79 @@ table:has(> .pinned-head) {
 .columns-menu .drag {
   cursor: grab;
 }
+
+/* selects never wider than their box (a long option stretched tables past the screen) */
+.form-select {
+  max-width: 100%;
+}
+
+/* the API clients' register urls wrap: the table never outgrows the page */
+[data-test='api-clients'] code,
+[data-test='api-clients'] [data-test='external-link'] {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+/* below 992px a data row's tool groups (a cell each) wrap their buttons when narrow */
+@media (max-width: 991.98px) {
+  .row-tools {
+    white-space: normal !important;
+  }
+  .row-tools .btn {
+    white-space: nowrap;
+  }
+  [data-test='api-clients'] .form-select {
+    width: 100% !important;
+  }
+}
+
+/* phones (below 576px): nothing scrolls sideways, primary taps ~32px */
+@media (max-width: 575.98px) {
+  /* the idle sort hint costs every column its room; the active arrow stays */
+  th .bi-arrow-down-up.opacity-25 {
+    display: none;
+  }
+  .row-tools {
+    padding-left: 0.15rem;
+    padding-right: 0.15rem;
+  }
+  .row-tools .btn {
+    padding: 0.3rem 0.2rem !important;
+  }
+  [data-test='version-badges'] {
+    white-space: normal !important;
+  }
+  /* the API clients: the tracker and its buttons on a line, the client under them */
+  [data-test='api-clients'] thead {
+    display: none;
+  }
+  [data-test='api-clients'] tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  [data-test='api-clients'] td:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  /* Config's keys: the key and its value on a line, the description under them */
+  .config-keys tr {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .config-keys td {
+    width: auto !important;
+  }
+  .config-keys td:last-child {
+    grid-column: 1 / -1;
+  }
+  /* toasts at the bottom: at the top they cover a dialog's title and its × */
+  .toast-container {
+    top: auto !important;
+    bottom: 0;
+  }
+  /* long paths, keys and urls break anywhere in a table */
+  .table :is(.mono, code) {
+    overflow-wrap: anywhere;
+  }
+}

@@ -473,7 +473,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <SortTh :t="table" col="title">Title</SortTh>
               <SortTh :t="table" col="volume" class="d-none d-sm-table-cell">Vol</SortTh>
               <SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh>
-              <SortTh :t="table" col="format" class="d-none d-md-table-cell">Format</SortTh>
+              <SortTh :t="table" col="format" class="d-none d-lg-table-cell">Format</SortTh>
               <SortTh :t="table" col="size" class="d-none d-md-table-cell">Size</SortTh>
               <SortTh :t="table" col="downloaded" class="d-none d-lg-table-cell">Downloaded</SortTh>
               <SortTh :t="table" col="read"><i class="bi bi-check2" title="Read" /></SortTh>
@@ -492,7 +492,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               </td>
               <td class="d-none d-sm-table-cell small">{{ c.download.volume ? num(c.download.volume) : '' }}</td>
               <td class="d-none d-md-table-cell small"><ProviderName :id="providerOf(c)" icon data-test="chapter-provider" /></td>
-              <td class="d-none d-md-table-cell small">{{ c.download.format }}<span v-if="c.download.page_format" class="text-secondary" data-test="page-format"> ({{ c.download.page_format }})</span></td>
+              <td class="d-none d-lg-table-cell small">{{ c.download.format }}<span v-if="c.download.page_format" class="text-secondary" data-test="page-format"> ({{ c.download.page_format }})</span></td>
               <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.download.size ? size(c.download.size) : '' }}</td>
               <td class="d-none d-lg-table-cell small"><TimeText :at="c.download.downloaded" /></td>
               <td><ReadMark :reads="c.reads" :last="c.last_read" /></td>

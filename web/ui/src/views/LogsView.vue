@@ -73,14 +73,14 @@ const levelClass: Record<string, string> = { error: 'text-danger', warn: 'text-w
         <option v-for="l in levels" :key="l" :value="l">{{ l }}+</option>
       </select>
     </div>
-    <div class="col-12 col-md-4"><input v-model.lazy.trim="grep" class="form-control form-control-sm" placeholder="grep (regexp)" /></div>
+    <div class="col-12 col-md"><input v-model.lazy.trim="grep" class="form-control form-control-sm" placeholder="grep (regexp)" /></div>
     <div class="col-8 col-md-3">
       <select v-model="file" class="form-select form-select-sm">
         <option value="">every file</option>
         <option v-for="f in files.data.value ?? []" :key="f.name" :value="f.name">{{ f.name }}</option>
       </select>
     </div>
-    <div class="col-4 col-md-1 d-flex align-items-center">
+    <div class="col-4 col-md-auto d-flex align-items-center">
       <div class="form-check form-switch mb-0">
         <input id="lf" v-model="follow" class="form-check-input" type="checkbox" data-test="logs-follow" />
         <label class="form-check-label small" for="lf">follow</label>

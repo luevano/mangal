@@ -228,11 +228,11 @@ const pasteHint: Record<string, string> = {
     <p class="small text-secondary px-3 pt-2 mb-2">As last checked (no request here). Logins happen in the TUI or the CLI (<code>mangal accounts</code>).<template v-if="st.allows('GET /v1/users')"> Who logs into mangal: <RouterLink :to="{ name: 'users' }">Users</RouterLink>.</template></p>
     <LoadState class="mx-3" :loading="server.loading.value && !server.data.value" :error="server.error.value" :empty="server.data.value && !server.data.value.length" empty-text="No accounts." />
     <table v-if="server.data.value?.length" class="table table-sm table-striped mb-0">
-      <thead><tr><th>Service</th><th>Provider</th><th>User</th><th>Status</th><th class="d-none d-md-table-cell">Expires</th><th class="d-none d-md-table-cell">Checked</th></tr></thead>
+      <thead><tr><th>Service</th><th class="d-none d-sm-table-cell">Provider</th><th>User</th><th>Status</th><th class="d-none d-md-table-cell">Expires</th><th class="d-none d-md-table-cell">Checked</th></tr></thead>
       <tbody>
         <tr v-for="a in server.data.value" :key="a.service + (a.provider ?? '')">
           <td>{{ a.service }}</td>
-          <td class="small">{{ a.provider }}</td>
+          <td class="d-none d-sm-table-cell small">{{ a.provider }}</td>
           <td>{{ a.user }}</td>
           <td>
             {{ a.status }}<span v-if="a.error" class="text-danger small"> · {{ a.error }}</span>
