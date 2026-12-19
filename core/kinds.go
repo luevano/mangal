@@ -436,7 +436,7 @@ func (k *localKinds) checkState(ctx context.Context, jk *JobKind, settings confi
 	if runs, err := m.Runs(ctx, watch.RunFilter{Limit: 1}); err == nil && len(runs) > 0 {
 		r := runs[0]
 		jk.Last = &JobRun{Run: r.ID, Started: r.Started, Finished: r.Finished, All: r.Kind != watch.KindScheduled}
-		jk.Last.say(Text{"jobs.summary.check", map[string]string{"kind": r.Kind, "watches": i18n.N("jobs.summary.part.watches", r.Watches, nil),
+		jk.Last.say(Text{"jobs.summary.check", map[string]string{"kind": r.Kind, "kind_code": "jobs.run_kind." + r.Kind, "watches": i18n.N("jobs.summary.part.watches", r.Watches, nil),
 			"chapters": i18n.N("jobs.summary.part.new_chapters", r.NewChapters, nil), "errors": i18n.N("jobs.summary.part.errors", r.Errors, nil)}})
 	}
 	if status, err := m.Status(ctx); err == nil && status.Checking {
