@@ -37,7 +37,7 @@ import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
-import { num, size } from '@/composables/format'
+import { num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -57,6 +57,7 @@ import RepackDialog from '@/components/RepackDialog.vue'
 import CompareDialog, { type CompareSide } from '@/components/CompareDialog.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import ProcessingDialog from '@/components/ProcessingDialog.vue'
+import SizeWithVersions from '@/components/SizeWithVersions.vue'
 import { baseOf, byDownload, comparable, originOf, pdfHelp, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -87,6 +88,7 @@ const versionMap = computed(() => byDownload(versions.data.value?.versions))
 const versionsOf = (c: LibraryChapter) => versionMap.value.get(c.download.path) ?? []
 const activeOf = (c: LibraryChapter) => versionsOf(c).find((v) => v.active)
 const alternatives = (c: LibraryChapter) => versionsOf(c).filter((v) => !v.active)
+const withVersionsSize = (c: LibraryChapter) => alternatives(c).reduce((n, v) => n + v.size, c.download.size ?? 0)
 // the chapters whose other versions show, collapsed by default; in the URL: "all" or their numbers
 const openVersions = useQueryRef('versions')
 const chapterKey = (c: LibraryChapter) => chapter(c.download.volume, c.download.chapter)
@@ -454,7 +456,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         </DropMenu>
       </template>
       <template #subtitle>
-        <FileChip :path="manga.path" /><span v-if="manga.size" data-test="manga-size"> · {{ size(manga.size) }}</span>
+        <FileChip :path="manga.path" /><span v-if="manga.size" data-test="manga-size"> · <SizeWithVersions :size="manga.size" :all="manga.size_with_versions" /></span>
       </template>
       <template #badges>
         <PublicationBadge v-if="manga.status || info?.publication_run || info?.year" :status="manga.status" :dates="info?.publication_run || info?.year" />
@@ -625,7 +627,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <td class="d-none d-sm-table-cell small">{{ c.download.volume ? num(c.download.volume) : '' }}</td>
               <td class="d-none d-md-table-cell small"><ProviderName :id="providerOf(c)" icon data-test="chapter-provider" /></td>
               <td class="d-none d-lg-table-cell small"><FileFormat :format="c.download.format" :page-format="c.download.page_format" /></td>
-              <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.download.size ? size(c.download.size) : '' }}</td>
+              <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size"><SizeWithVersions :size="c.download.size" :all="withVersionsSize(c)" :others="alternatives(c).length" /></td>
               <td class="d-none d-lg-table-cell small"><TimeText :at="c.download.downloaded" /></td>
               <td><ReadMark :reads="c.reads" :last="c.last_read" /></td>
               <RowTools>

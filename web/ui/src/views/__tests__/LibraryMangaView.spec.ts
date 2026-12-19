@@ -352,6 +352,13 @@ describe('LibraryMangaView versions tree', () => {
     expect(shown(w)).toBe(0)
   })
 
+  it('a chapter\'s size with its other versions in parentheses', async () => {
+    const chapters = data().chapters.map((c) => ({ ...c, download: { ...c.download, size: 10 } }))
+    const { w } = await render([source], ['read'], chapters, data().versions)
+    expect(w.findAll('[data-test=chapter-size]').map((c) => c.text())).toEqual(['10 B (20 B)', '10 B (40 B)', '10 B'])
+    expect(w.find('[data-test=chapter-size] span').attributes('title')).toBe('10 B in use; 20 B with its 1 other version')
+  })
+
   it('no versions: no toggle, no expand all', async () => {
     const { w } = await render([source], ['read'], [ch(3)])
     expect(w.find('[data-test=version-toggle]').exists()).toBe(false)

@@ -24,7 +24,8 @@ import LoadState from '@/components/LoadState.vue'
 import MetaIDs from '@/components/MetaIDs.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import SortTh from '@/components/SortTh.vue'
-import { date, publicationLabels, size } from '@/composables/format'
+import SizeWithVersions from '@/components/SizeWithVersions.vue'
+import { date, publicationLabels } from '@/composables/format'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
@@ -218,7 +219,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
           <td v-else-if="c.id === 'chapters'" class="text-end">{{ m.chapters }}</td>
           <td v-else-if="c.id === 'latest'" class="text-end">{{ m.latest }}</td>
           <td v-else-if="c.id === 'last_download'" class="text-nowrap small">{{ date(m.last_download) }}</td>
-          <td v-else-if="c.id === 'size'" class="text-end text-nowrap small">{{ m.size ? size(m.size) : '' }}</td>
+          <td v-else-if="c.id === 'size'" class="text-end text-nowrap small"><SizeWithVersions :size="m.size" :all="m.size_with_versions" /></td>
           <td v-else-if="c.id === 'start_date' || c.id === 'end_date'" class="text-nowrap small">{{ m[c.id] }}</td>
           <td v-else-if="c.id === 'path'" :class="c.class" :title="m.path">{{ m.library_path ?? m.path }}</td>
           <td v-else-if="c.id === 'status'" :class="c.class"><PublicationBadge :status="m.status" /></td>

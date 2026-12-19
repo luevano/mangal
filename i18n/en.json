@@ -328,7 +328,9 @@
       "show": "Show its other versions",
       "hide": "Hide its other versions",
       "expand_all": "Expand all",
-      "collapse_all": "Collapse all"
+      "collapse_all": "Collapse all",
+      "size_tip": "{used} in use; {all} with its {n} other version | {used} in use; {all} with its {n} other versions",
+      "total_size_tip": "{used} in use; {all} with the chapters' other versions"
     }
   }
 }
