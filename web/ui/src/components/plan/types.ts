@@ -25,6 +25,8 @@ export interface Download {
   Chapter: number
   ChapterTitle: string
   Format: string
+  // when a scan found its file gone (Go's zero time while it's there)
+  Gone?: string
 }
 export interface Binding {
   provider?: string
