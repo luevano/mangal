@@ -49,7 +49,7 @@ watch add).`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var manga int64
 		if len(args) == 1 {
-			id, err := parseMangaID(args[0])
+			id, err := parseMangaID(cmd, args[0])
 			if err != nil {
 				return err
 			}

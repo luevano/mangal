@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
@@ -97,9 +96,9 @@ differs is only replaced when you say so (with --apply). Every change can be und
 			}
 			return libraryBackups(cmd, st, c, nil)
 		}
-		id, err := strconv.ParseInt(args[0], 10, 64)
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
-			return fmt.Errorf("invalid manga id %q", args[0])
+			return err
 		}
 		manga, err := c.Library.Manga(ctx, id)
 		if err != nil {
@@ -244,7 +243,7 @@ func printLinks(ctx context.Context, cmd *cobra.Command, c core.Services, manga 
 	if err != nil {
 		return err
 	}
-	cmd.Printf("library manga %d %q (%s)\n", manga.ID, manga.Title, manga.Path())
+	cmd.Printf("library manga %s %q (%s)\n", manga.Ref(), manga.Title, manga.Path())
 	for _, s := range info.Sources {
 		src, _ := client.MetadataSourceOf(s.Code)
 		switch {

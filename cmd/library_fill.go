@@ -81,7 +81,7 @@ searches the title on each and lists the candidates, to run again with one --fro
 			if len(args) == 0 {
 				return errors.New("give a library manga id, or --provider and --manga-id")
 			}
-			id, err := parseMangaID(args[0])
+			id, err := parseMangaID(cmd, args[0])
 			if err != nil {
 				return err
 			}

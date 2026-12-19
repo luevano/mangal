@@ -48,7 +48,7 @@ Only lists what would happen unless --apply is set.`,
   mangal library origin 12 mango-mangadex --id 801513ba-a712-498c-8f57-cae55b38cc92 -c v2:5,10-12`,
 	Args: cobra.MinimumNArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		manga, err := parseMangaID(args[0])
+		manga, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}

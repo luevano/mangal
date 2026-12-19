@@ -253,8 +253,8 @@ func (n Namer) taken(r Rename) (string, error) {
 			return "", err
 		}
 		if ok && thisOK {
-			return fmt.Sprintf("%s is library manga %d %q's folder, the same manga? merge %d into it",
-				filepath.Base(r.To), other.ID, other.Title, this.ID), nil
+			return fmt.Sprintf("%s is library manga %s %q's folder, the same manga? merge %d into it",
+				filepath.Base(r.To), other.Ref(), other.Title, this.ID), nil
 		}
 	}
 	return filepath.Base(r.To) + " exists", nil
@@ -462,7 +462,7 @@ func (n Namer) intoExisting(r Rename, renames []Rename) ([]Rename, error) {
 func mergeHint(keep, other folderID, dir string) string {
 	where := fmt.Sprintf("%s has it already", filepath.Base(dir))
 	if keep.manga.ID != 0 {
-		where = fmt.Sprintf("%s has it already (library manga %d %q)", filepath.Base(dir), keep.manga.ID, keep.manga.Title)
+		where = fmt.Sprintf("%s has it already (library manga %s %q)", filepath.Base(dir), keep.manga.Ref(), keep.manga.Title)
 	}
 	switch {
 	case keep.manga.ID != 0 && other.manga.ID != 0:

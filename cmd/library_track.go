@@ -121,7 +121,7 @@ your next read, when you log in, or with --sync.`,
 			}
 			key = storage.TrackKey{Provider: a.Provider, MangaID: a.MangaID}
 		case len(args) > 0:
-			id, err := parseMangaID(args[0])
+			id, err := parseMangaID(cmd, args[0])
 			if err != nil {
 				return err
 			}

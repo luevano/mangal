@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
@@ -50,11 +51,19 @@ func printResultLines(cmd *cobra.Command, lines []core.Line) {
 	}
 }
 
-// parseMangaID is a library manga id argument.
-func parseMangaID(arg string) (int64, error) {
-	id, err := strconv.ParseInt(arg, 10, 64)
-	if err != nil {
+// parseMangaID is a library manga argument: its id, its reference (11/shingeki-no-kyojin)
+// or its slug alone when unique (core.ResolveManga), looked up only for a slug.
+func parseMangaID(cmd *cobra.Command, arg string) (int64, error) {
+	id, _, _ := strings.Cut(arg, "/")
+	if n, err := strconv.ParseInt(id, 10, 64); err == nil {
+		return n, nil
+	}
+	if strings.Contains(arg, "/") {
 		return 0, fmt.Errorf("invalid manga id %q", arg)
 	}
-	return id, nil
+	svc, err := newServices(cmd)
+	if err != nil {
+		return 0, err
+	}
+	return core.ResolveManga(ctxOf(cmd), svc.Library, arg)
 }
