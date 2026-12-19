@@ -378,14 +378,6 @@ func sourceProvider(m storage.Manga) string {
 	return m.Sources[0].Provider
 }
 
-// fromProvider is " from <provider>", "" for none.
-func fromProvider(provider string) string {
-	if provider == "" {
-		return ""
-	}
-	return " from " + provider
-}
-
 // bindingLine is a binding as a plan line: "AniList 30002 (automatic, match 87%)".
 func bindingLine(b storage.Binding) i18n.Msg {
 	var codes [2]string

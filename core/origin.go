@@ -111,7 +111,7 @@ func (r OriginReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	if len(already) != 0 {
 		detail.Already = library.Ranges(already)
-		lines.msgs(tx("plan.line.origin.already", "chapters", library.ChaptersLabel(detail.Already), "site", site))
+		lines.msgs(nestTx("plan.line.origin.already", "chapters", library.ChaptersMsg(detail.Already), "site", site))
 	}
 	if len(todo) == 0 {
 		p.Nothing, p.Detail = true, detail
@@ -119,13 +119,13 @@ func (r OriginReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return &prepared{plan: p, tables: libraryTables}, nil
 	}
 	detail.Ranges = library.Ranges(numbers)
-	lines.msgs(tx("plan.line.origin.set", "chapters", library.ChaptersLabel(detail.Ranges), "site", site))
+	lines.msgs(nestTx("plan.line.origin.set", "chapters", library.ChaptersMsg(detail.Ranges), "site", site))
 	for _, old := range slices.Sorted(maps.Keys(was)) {
 		if detail.Was == nil {
 			detail.Was = map[string]string{}
 		}
 		detail.Was[old] = library.Ranges(was[old])
-		lines.msgs(tx("plan.line.origin.were", "chapters", library.ChaptersLabel(detail.Was[old]), "provider", r.Provider, "id", old))
+		lines.msgs(nestTx("plan.line.origin.were", "chapters", library.ChaptersMsg(detail.Was[old]), "provider", r.Provider, "id", old))
 	}
 	for _, d := range todo {
 		detail.Paths = append(detail.Paths, d.Path)

@@ -38,6 +38,9 @@ func markedText(code string, m library.Marked) i18n.Msg {
 	if m.Info.Manga.ID != "" {
 		as += " " + m.Info.Manga.ID
 	}
+	if c := m.Evidence.Code(); c != "" {
+		return tx(code, "path", m.Manga.Path(), "as", as, "evidence", string(m.Evidence), "evidence_code", c)
+	}
 	return tx(code, "path", m.Manga.Path(), "as", as, "evidence", string(m.Evidence))
 }
 
