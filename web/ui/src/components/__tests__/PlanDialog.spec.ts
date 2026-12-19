@@ -116,3 +116,17 @@ describe('PlanDialog', () => {
     expect(w.find('[data-test=plan-dialog]').exists()).toBe(false)
   })
 })
+
+describe('PlanDialog summary', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+
+  it('renders the summary from its code, plural by n', async () => {
+    await usePlan().open({
+      title: 'Forget',
+      verb: 'Forget',
+      run: async (): Promise<ChangeResponse> => ({ applied: false, plan: { kind: 'forget', summary: 'x', summary_code: 'plan.summary.forget', summary_args: { n: '1' }, lines: [], hash: 'h' } })
+    })
+    const w = mount(PlanDialog, { global: { plugins: [router] } })
+    expect(w.find('[data-test=plan-summary]').text()).toBe('forget 1 manga')
+  })
+})
