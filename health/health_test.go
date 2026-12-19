@@ -278,7 +278,7 @@ func TestRun(t *testing.T) {
 		{"M1", Warning, "manga", 4, "check-ids", "no AniList link"},
 		{"M3", Warning, "manga", 3, "rename manga=3", "AniList links disagree: 21"},
 		{"M3", Warning, "manga", 3, "link manga=3 source=kt ids=[31]", "Kitsu: pick between 30 (mango-mangadex) and 31 (Kitsu mapping)"},
-		{"M6", Warning, "manga", 1, "merge mangas=[1 2]", "AniList 74347 is in 2 folders, keep #1 "},
+		{"M6", Warning, "manga", 1, "merge mangas=[1 2]", "AniList 74347 is in 2 folders, keep 1"},
 		{"L3", Warning, "provider", 0, "migrate", "mango-mangasee"},
 		{"L7", Warning, "manga", 4, "move manga=4", "mango-old"},
 		{"A1", Info, "account", 0, "login source=kt", "expired"},
