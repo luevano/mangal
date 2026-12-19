@@ -426,7 +426,6 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
-	step().MustElement("[data-test=active-version]")
 	step().MustElement("[data-test=chapter-info-button]").MustClick()
 	step().MustElementR("[data-test=info-pages]", "^2 ")
 	// an informational dialog closes on a click outside it
@@ -446,9 +445,16 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("downloads after the repack %+v", dls)
 	}
 
-	// a second repack kept aside (WebP, its steps saved as a profile and picked): once its job
-	// is done the banner compares it with the chapter side by side, as its badge's menu does
+	// the reader on the chapter as it is: its page URLs
+	step().MustElement("[data-test=read-chapter]").MustClick()
+	step().MustElementR("[data-test=reader-page]", "^1 / 2$")
+	before := step().MustElement("img[src*='/pages/']").MustProperty("src").String()
+	page.MustNavigateBack()
+
+	// a second repack kept aside (WebP, page 1 left out, its steps saved as a profile and picked): once its job
+	// is done the banner compares it with the chapter side by side, as its row's compare does
 	step().MustElement("[data-test=repack-chapter]").MustClick()
+	step().MustElement("[data-test=repack-page]").MustClick()
 	step().MustElement("[data-test=processing-webp]").MustClick()
 	step().MustElement("[data-test=processing-save-as]").MustClick()
 	step().MustElement("[data-test=processing-save-name]").MustInput("Small")
@@ -472,10 +478,40 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("%d images compared", n)
 	}
 	step().MustElement("[data-test=compare-dialog] .btn-close").MustClick()
-	step().MustElement("[data-test=version-badge]").MustClick()
-	step().MustElement("[data-test=compare-version]").MustClick()
+	step().MustElementR("[data-test=version-row] [data-test=version-kind]", "^repack$")
+	step().MustElement("[data-test=version-row] [data-test=compare-version]").MustClick()
 	step().MustElement("[data-test=compare-dialog]")
 	step().MustElement("[data-test=compare-dialog] .btn-close").MustClick()
+
+	// use it: the reader reads its one page, at other page URLs than the old file's
+	step().MustElement("[data-test=version-row] [data-test=use-version]").MustClick()
+	step().MustElementR("[data-test=plan-dialog]", "Becomes")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustElementR("[data-test=chapters-table] [data-test=version-in-use]", "in use")
+	step().MustElement("[data-test=read-chapter]").MustClick()
+	step().MustElementR("[data-test=reader-page]", "^1 / 1$")
+	if after := step().MustElement("img[src*='/pages/']").MustProperty("src").String(); after == before || !strings.Contains(after, "v=") {
+		t.Errorf("page URL after the switch %q, before %q", after, before)
+	}
+	page.MustNavigateBack()
+	// the one it replaced is read without switching, then deleted (to the trash)
+	step().MustElement("[data-test=version-row] [data-test=read-version]").MustClick()
+	step().MustElementR("[data-test=reader-page]", "^1 / 2$")
+	if src := step().MustElement("img[src*='/pages/']").MustProperty("src").String(); !strings.Contains(src, "version=") {
+		t.Errorf("a version's page URL %q", src)
+	}
+	page.MustNavigateBack()
+	step().MustElement("[data-test=version-row] [data-test=delete-version]").MustClick()
+	step().MustElement("[data-test=version-plan-delete]")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustWait(`() => !document.querySelector('[data-test=version-row]')`)
+	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 1 || dls[0].Pages != 1 {
+		t.Errorf("downloads after the switch %+v", dls)
+	}
 	// "make it active" is remembered off: back on for what follows
 	step().MustElement("[data-test=repack-chapter]").MustClick()
 	step().MustElement("[data-test=repack-active]").MustClick()

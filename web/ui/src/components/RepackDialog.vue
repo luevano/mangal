@@ -15,8 +15,9 @@ import { useProfiles } from '@/stores/profiles'
 
 // repacks chapters into new versions (MANGA-102): pages removed (one chapter: picked in
 // its page grid), upscaled, spreads split, WebP; the plan dialog says what happens and
-// starts the job (queued: its id, for a compare once it's done)
-const props = defineProps<{ open: boolean; manga: number; title: string; paths: string[]; label: string }>()
+// starts the job (queued: its id, for a compare once it's done). version: one chapter's
+// version to repack (a version row's), else the chapters' active ones
+const props = defineProps<{ open: boolean; manga: number; title: string; paths: string[]; label: string; version?: number }>()
 const emit = defineEmits<{ close: []; queued: [job: number, paths: string[]] }>()
 const st = useStatus()
 
@@ -47,8 +48,8 @@ function setActive(v: boolean) {
 
 // the one chapter's pages, for the grid
 const pages = useLoad(
-  () => (props.open && single.value ? ok(client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id: props.manga }, query: { path: single.value } } })) : Promise.resolve(undefined)),
-  [() => props.open, () => single.value]
+  () => (props.open && single.value ? ok(client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id: props.manga }, query: { path: single.value, version: props.version } } })) : Promise.resolve(undefined)),
+  [() => props.open, () => single.value, () => props.version]
 )
 function toggle(n: number) {
   const s = new Set(removed.value)
@@ -89,7 +90,11 @@ const outcome = computed(() => {
 
 function submit() {
   const body = {
-    chapters: props.paths.map((path) => ({ path, ...(single.value && removed.value.size ? { remove: [...removed.value].sort((a, b) => a - b) } : {}) })),
+    chapters: props.paths.map((path) => ({
+      path,
+      ...(single.value && removed.value.size ? { remove: [...removed.value].sort((a, b) => a - b) } : {}),
+      ...(single.value && props.version ? { version: props.version } : {})
+    })),
     ...steps.value,
     inactive: !form.active || undefined
   }
@@ -123,7 +128,7 @@ function submit() {
           data-test="repack-page"
           @click="toggle(p.index + 1)"
         >
-          <img :src="libraryPageURL(manga, single, p.index, undefined, pages.data.value?.key)" loading="lazy" :alt="`page ${p.index + 1}`" />
+          <img :src="libraryPageURL(manga, single, p.index, version, pages.data.value?.key)" loading="lazy" :alt="`page ${p.index + 1}`" />
           <span class="num">{{ p.index + 1 }}</span>
         </button>
       </div>
