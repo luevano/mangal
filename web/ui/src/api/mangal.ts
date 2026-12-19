@@ -5367,8 +5367,12 @@ export interface components {
             /** @description the ones the folder has */
             downloaded: components["schemas"]["FillChapter"][];
             lines: string[];
+            /** @description the lines as codes of the wording dictionary, in their order */
+            line_codes?: components["schemas"]["Text"][];
             /** @description what went wrong finding the chapters (a version fetch's) */
             warnings?: string[];
+            /** @description the warnings as codes, in their order */
+            warning_codes?: components["schemas"]["Text"][];
             processing?: components["schemas"]["Processing"];
             /** @description the name of the processing's profile, absent for none */
             processing_profile?: string;
@@ -5377,6 +5381,8 @@ export interface components {
             memory?: components["schemas"]["Memory"];
             /** @description why it can't be done (the memory, a preview that can't be one) */
             blocked?: string[];
+            /** @description the blocked reasons as codes, in their order */
+            blocked_codes?: components["schemas"]["Text"][];
             /** @description the preview the job makes (with preview; getPreview) */
             preview?: string;
             job?: components["schemas"]["Job"];

@@ -34,7 +34,7 @@ func (a *API) FillProviderManga(ctx context.Context, request apiv1.FillProviderM
 		return nil, err
 	}
 	resp := apiv1.FillPlan{
-		Provider: plan.Provider.ID, MangaId: plan.Manga.ID, MangaTitle: plan.Manga.Title, Folder: plan.Folder, Lines: plan.Lines(),
+		Provider: plan.Provider.ID, MangaId: plan.Manga.ID, MangaTitle: plan.Manga.Title, Folder: plan.Folder, Lines: plan.Lines(), LineCodes: new(plan.Texts()),
 		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded), Format: plan.Format,
 	}
 	if plan.From.ID != "" {
@@ -73,12 +73,12 @@ func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapt
 		return nil, err
 	}
 	resp := apiv1.FillPlan{
-		Provider: plan.Provider.ID, MangaId: plan.Manga.ID, MangaTitle: plan.Manga.Title, Folder: plan.Folder, Lines: plan.Lines(),
+		Provider: plan.Provider.ID, MangaId: plan.Manga.ID, MangaTitle: plan.Manga.Title, Folder: plan.Folder, Lines: plan.Lines(), LineCodes: new(plan.Texts()),
 		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded), Format: plan.Format,
 		From: new(plan.From.ID), FromMangaId: new(plan.FromManga.ID), FromMangaTitle: new(plan.FromManga.Title),
 	}
 	if len(plan.Warnings) != 0 {
-		resp.Warnings = &plan.Warnings
+		resp.Warnings, resp.WarningCodes = &plan.Warnings, &plan.WarningCodes
 	}
 	resp.Processing = apiconv.Processing(plan.Processing)
 	if plan.ProcessingProfile != "" {
@@ -89,7 +89,7 @@ func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapt
 	}
 	resp.Memory = plan.Memory
 	if len(plan.Blocked) != 0 {
-		resp.Blocked = &plan.Blocked
+		resp.Blocked, resp.BlockedCodes = &plan.Blocked, &plan.BlockedCodes
 	}
 	if deref(request.Params.Apply) && !plan.Nothing() {
 		if len(plan.Blocked) != 0 {

@@ -17,6 +17,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -26,6 +27,7 @@ var update = flag.Bool("update", false, "rewrite testdata/shapes.golden")
 // xGoTypes are the Go types web/openapi.yaml binds with x-go-type: their JSON is the API's
 // without a spec diff.
 var xGoTypes = map[string]reflect.Type{
+	"i18n.Msg":                  reflect.TypeFor[i18n.Msg](),
 	"core.CheckRun":             reflect.TypeFor[core.CheckRun](),
 	"core.ProviderStatus":       reflect.TypeFor[core.ProviderStatus](),
 	"core.Watch":                reflect.TypeFor[core.Watch](),
