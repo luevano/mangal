@@ -2573,6 +2573,12 @@
         "scan_checks": "{n} folders' ids to check",
         "scan_check_failed": "the check failed: {error}"
       }
+    },
+    "run_kind": {
+      "scheduled": "scheduled",
+      "manual": "manual",
+      "gaps": "gaps",
+      "import": "import"
     }
   }
 }
