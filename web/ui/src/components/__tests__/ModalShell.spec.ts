@@ -34,6 +34,18 @@ describe('dialogs close by one rule', () => {
     expect(under.emitted('close')).toBeUndefined()
   })
 
+  it('a dialog over another: its own backdrop between them dims the lower one, a stronger shadow', () => {
+    const under = shell({})
+    const top = shell({})
+    const z = (w: VueWrapper, sel: string) => Number((w.find(sel).element as HTMLElement).style.zIndex || 0)
+    expect(under.find('.modal').classes()).not.toContain('stacked')
+    expect(top.find('.modal').classes()).toContain('stacked')
+    // the top's backdrop lies over the lower dialog, under the top one
+    expect(z(top, '[data-test=modal-backdrop]')).toBeGreaterThan(1055)
+    expect(z(top, '.modal')).toBeGreaterThan(z(top, '[data-test=modal-backdrop]'))
+    expect(z(under, '.modal')).toBe(0)
+  })
+
   it('a click outside closes only a dismissable one, a click inside never', async () => {
     const info = shell({ dismissable: true })
     await info.find('.modal-body').trigger('click')
