@@ -6,6 +6,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -51,7 +52,7 @@ func TestProcessingProfiles(t *testing.T) {
 	if err != nil || len(list) != 2 || list[0].ID != global.ID || list[1].Owner != "bob" {
 		t.Fatalf("bob's list %+v %v", list, err)
 	}
-	if _, err := c.Versions.SetProfile(bob, mine.ID, "Mine now", Processing{}); !errors.Is(err, ErrNotFound) {
+	if _, err := c.Versions.SetProfile(bob, mine.ID, "Mine now", Processing{}, nil); !errors.Is(err, ErrNotFound) {
 		t.Errorf("bob changes alice's: %v", err)
 	}
 	if err := c.Versions.RemoveProfile(bob, mine.ID); !errors.Is(err, ErrNotFound) {
@@ -60,7 +61,7 @@ func TestProcessingProfiles(t *testing.T) {
 	if _, err := c.Changes.Plan(bob, RepackReq{Manga: 1, Chapters: []RepackChapter{{Path: "1"}}, Processing: Processing{Profile: mine.ID}}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("bob repacks with alice's: %v", err)
 	}
-	got, err := c.Versions.SetProfile(alice, mine.ID, "WebP 70", Processing{WebP: true, Quality: 70})
+	got, err := c.Versions.SetProfile(alice, mine.ID, "WebP 70", Processing{WebP: true, Quality: 70}, nil)
 	if err != nil || got.Name != "WebP 70" || got.Processing.Quality != 70 {
 		t.Errorf("set %+v %v", got, err)
 	}
@@ -90,7 +91,7 @@ func TestProfileInUse(t *testing.T) {
 		t.Fatalf("set %+v %v", list, err)
 	}
 	// edited after: the manga gets the new steps
-	if _, err := c.Versions.SetProfile(ctx, prof.ID, "Split", Processing{Split: true}); err != nil {
+	if _, err := c.Versions.SetProfile(ctx, prof.ID, "Split", Processing{Split: true}, nil); err != nil {
 		t.Fatal(err)
 	}
 	err = c.Versions.RemoveProfile(ctx, prof.ID)
@@ -132,6 +133,9 @@ func TestProfileInUse(t *testing.T) {
 	if _, err := c.processing(m.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("a gone profile: %v", err)
 	}
+	if v, err := c.Versions.List(ctx, m.ID); err != nil || !v.ProfileDeleted || v.Profile != "" {
+		t.Errorf("a gone profile shown %+v %v", v, err)
+	}
 	if _, err := c.Changes.Plan(ctx, RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1"}}, Processing: Processing{Profile: prof.ID}}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("repack with a gone profile: %v", err)
 	}
@@ -139,6 +143,89 @@ func TestProfileInUse(t *testing.T) {
 	notes, _ := c.notifications(c.user(ctx)).List(storage.NotificationsFilter{})
 	if len(notes) == 0 || !strings.Contains(notes[0].Text, "is gone") {
 		t.Errorf("no notification: %+v", notes)
+	}
+}
+
+// a removed user's profiles stay, without an owner, for the mangas using them; only
+// managers see them (others through the manga), and a manager gives them to someone
+func TestOwnerlessProfiles(t *testing.T) {
+	c, _ := testCore(t)
+	for _, name := range []string{"alice", "bob"} {
+		if err := c.env.Storage.Users().Add(storage.User{Name: name, Perms: []string{ScopeRead, ScopeProgress, ScopeManage}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	alice := WithHistoryUser(context.Background(), "alice")
+	bob := WithHistoryUser(context.Background(), "bob")
+	manager := WithProfileManager(bob)
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+
+	prof, err := c.Versions.AddProfile(alice, ProcessingProfile{Name: "WebP", Processing: Processing{WebP: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Versions.SetProcessing(alice, m.ID, &Processing{Profile: prof.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.env.Storage.Users().Remove("Alice"); err != nil {
+		t.Fatal(err)
+	}
+
+	// still used
+	if p, err := c.processing(m.ID); err != nil || !p.WebP {
+		t.Errorf("processing after the removal %+v %v", p, err)
+	}
+	if v, err := c.Versions.List(bob, m.ID); err != nil || v.Profile != "WebP" || !v.ProfileOwnerless || v.ProfileDeleted {
+		t.Errorf("the manga's %+v %v", v, err)
+	}
+	// seen by the managers only; a new alice doesn't get it
+	if list, _ := c.Versions.Profiles(bob); len(list) != 0 {
+		t.Errorf("bob sees %+v", list)
+	}
+	if list, _ := c.Versions.Profiles(alice); len(list) != 0 {
+		t.Errorf("a new alice sees %+v", list)
+	}
+	list, err := c.Versions.Profiles(manager)
+	if err != nil || len(list) != 1 || !list[0].Ownerless || list[0].Global || list[0].Mine || len(list[0].UsedBy) != 1 {
+		t.Fatalf("a manager sees %+v %v", list, err)
+	}
+	if _, err := c.Changes.Plan(bob, RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1"}}, Processing: Processing{Profile: prof.ID}}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("bob repacks with it: %v", err)
+	}
+	// renamed without an owner: clashes with no global one
+	if _, err := c.Versions.AddProfile(manager, ProcessingProfile{Name: "Global WebP", Global: true, Processing: Processing{WebP: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Versions.SetProfile(manager, prof.ID, "Global WebP", Processing{WebP: true}, nil); err != nil {
+		t.Errorf("rename: %v", err)
+	}
+
+	// given to someone: a manager's, to a user there is, a name they haven't
+	if _, err := c.Versions.SetProfile(bob, prof.ID, "WebP", Processing{WebP: true}, new("bob")); !errors.Is(err, ErrNotFound) {
+		t.Errorf("not a manager: %v", err)
+	}
+	if _, err := c.Versions.SetProfile(manager, prof.ID, "WebP", Processing{WebP: true}, new("carol")); !errors.Is(err, ErrInvalid) {
+		t.Errorf("no such user: %v", err)
+	}
+	if _, err := c.Versions.AddProfile(bob, ProcessingProfile{Name: "webp", Processing: Processing{}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Versions.SetProfile(manager, prof.ID, "WebP", Processing{WebP: true}, new("Bob")); !errors.Is(err, ErrInvalid) {
+		t.Errorf("bob has the name: %v", err)
+	}
+	got, err := c.Versions.SetProfile(manager, prof.ID, "WebP 2", Processing{WebP: true}, new("Bob"))
+	if err != nil || got.Owner != "bob" || got.Ownerless || got.Global {
+		t.Fatalf("given to bob %+v %v", got, err)
+	}
+	if list, _ := c.Versions.Profiles(bob); len(list) != 3 || !slices.ContainsFunc(list, func(p ProcessingProfile) bool { return p.ID == prof.ID && p.Mine }) {
+		t.Errorf("bob's list %+v", list)
+	}
+	got, err = c.Versions.SetProfile(manager, prof.ID, "WebP 2", Processing{WebP: true}, new(""))
+	if err != nil || !got.Global || got.Owner != "" {
+		t.Errorf("made global %+v %v", got, err)
+	}
+	if v, _ := c.Versions.List(bob, m.ID); v.ProfileOwnerless || v.Profile != "WebP 2" {
+		t.Errorf("the manga's after %+v", v)
 	}
 }
 

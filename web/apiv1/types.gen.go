@@ -2318,10 +2318,16 @@ type ProcessingProfile struct {
 	Default *bool `json:"default,omitempty"`
 
 	// Global everyone's (an admin changes it), else its owner's own
-	Global bool    `json:"global"`
-	Id     int64   `json:"id"`
-	Name   string  `json:"name"`
-	Owner  *string `json:"owner,omitempty"`
+	Global bool  `json:"global"`
+	Id     int64 `json:"id"`
+
+	// Mine the login's own (a manager sees everyone's)
+	Mine  *bool   `json:"mine,omitempty"`
+	Name  string  `json:"name"`
+	Owner *string `json:"owner,omitempty"`
+
+	// Ownerless nobody's (its user was removed); kept for whoever uses it, a manager gives it to someone
+	Ownerless *bool `json:"ownerless,omitempty"`
 
 	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
 	Processing Processing `json:"processing"`
@@ -2333,9 +2339,12 @@ type ProcessingProfile struct {
 
 // ProcessingProfileRequest defines model for ProcessingProfileRequest.
 type ProcessingProfileRequest struct {
-	// Global a global profile (admin), else your own; only when adding
+	// Global a global profile (admin), else your own; when changing, makes it global
 	Global *bool  `json:"global,omitempty"`
 	Name   string `json:"name"`
+
+	// Owner when changing, gives it to this user (manage; a global one's is an admin's)
+	Owner *string `json:"owner,omitempty"`
 
 	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
 	Processing Processing `json:"processing"`
@@ -3145,6 +3154,12 @@ type VersionList struct {
 
 	// Profile the name of the effective processing's profile, absent for none
 	Profile *string `json:"profile,omitempty"`
+
+	// ProfileDeleted the processing refers to a profile that isn't there (its downloads fail until another processing is picked)
+	ProfileDeleted *bool `json:"profile_deleted,omitempty"`
+
+	// ProfileOwnerless the processing's profile has no owner (its user was removed); it still works
+	ProfileOwnerless *bool `json:"profile_ownerless,omitempty"`
 
 	// Upscalers the upscalers and whether each is set up on the server (tools.*)
 	Upscalers *[]UpscalerInfo `json:"upscalers,omitempty"`

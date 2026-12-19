@@ -73,6 +73,9 @@ func init() {
 	libraryProfileAddCmd.Flags().BoolVar(&libraryProfileAddGlobal, "global", false, "Everyone's (an admin's to change), instead of your own")
 	libraryProfileSetArgs.register(libraryProfileSetCmd, "format")
 	libraryProfileSetCmd.Flags().StringVar(&libraryProfileSetName, "name", "", "Rename it")
+	libraryProfileSetCmd.Flags().StringVar(&libraryProfileSetOwner, "owner", "", "Give it to this user (a manager's)")
+	libraryProfileSetCmd.Flags().BoolVar(&libraryProfileSetGlobal, "global", false, "Make it global (an admin's)")
+	libraryProfileSetCmd.MarkFlagsMutuallyExclusive("owner", "global")
 }
 
 var libraryProcessingCmd = &cobra.Command{
@@ -87,14 +90,16 @@ var libraryProfileCmd = &cobra.Command{
 	Use:   "profile",
 	Short: "Processing profiles: named steps, global or your own",
 	Long: `A processing profile is a named set of steps. Global ones are everyone's (an admin changes
-them), the others are their user's own. A manga's processing (--profile), the server's default
-(download.process.profile, a global one), a repack and a version fetch (--profile) refer to
-one by its id: changing it changes theirs. One in use can't be removed.`,
+them), the others are their user's own; a removed user's have no owner and keep working, and
+a manager gives them to someone ("set <id> --owner <user>", or "--global"). A manga's
+processing (--profile), the server's default (download.process.profile, a global one), a
+repack and a version fetch (--profile) refer to one by its id: changing it changes theirs.
+One in use can't be removed.`,
 }
 
 var libraryProfileLsCmd = &cobra.Command{
 	Use:     "ls",
-	Short:   "List the processing profiles: the global ones, then yours",
+	Short:   "List the processing profiles: the global ones, then yours (a manager: everyone's)",
 	Example: "  mangal library processing profile ls",
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
@@ -113,8 +118,13 @@ var libraryProfileLsCmd = &cobra.Command{
 		tw := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 		for _, p := range list {
 			whose := "yours"
-			if p.Global {
+			switch {
+			case p.Global:
 				whose = "global"
+			case p.Ownerless:
+				whose = "no owner"
+			case !p.Mine:
+				whose = p.Owner + "'s"
 			}
 			var uses []string
 			if p.Default {
@@ -138,6 +148,8 @@ var (
 	libraryProfileAddGlobal bool
 	libraryProfileSetArgs   processingFlags
 	libraryProfileSetName   string
+	libraryProfileSetOwner  string
+	libraryProfileSetGlobal bool
 )
 
 var libraryProfileAddCmd = &cobra.Command{
@@ -186,7 +198,8 @@ var libraryProfileSetCmd = &cobra.Command{
 	Use:   "set <id>",
 	Short: "Rename a processing profile or set its steps (the steps given replace all of them)",
 	Example: `  mangal library processing profile set 3 --name "Upscaled"
-  mangal library processing profile set 3 --upscale realesrgan --webp --quality 80`,
+  mangal library processing profile set 3 --upscale realesrgan --webp --quality 80
+  mangal library processing profile set 3 --owner alice`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		svc, err := newServices(cmd)
@@ -206,11 +219,25 @@ var libraryProfileSetCmd = &cobra.Command{
 				return err
 			}
 		}
-		prof, err = svc.Versions.SetProfile(cmd.Context(), prof.ID, name, p)
+		var owner *string
+		switch {
+		case libraryProfileSetGlobal:
+			owner = new("")
+		case libraryProfileSetOwner != "":
+			owner = &libraryProfileSetOwner
+		}
+		prof, err = svc.Versions.SetProfile(cmd.Context(), prof.ID, name, p, owner)
 		if err != nil {
 			return err
 		}
 		cmd.Printf("processing profile %d %q: %s\n", prof.ID, prof.Name, processingText(prof.Processing))
+		if owner != nil {
+			whose := "global"
+			if !prof.Global {
+				whose = prof.Owner + "'s"
+			}
+			cmd.Printf("it's %s now\n", whose)
+		}
 		return nil
 	},
 }

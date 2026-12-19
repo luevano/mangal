@@ -85,8 +85,14 @@ func (r remoteVersions) AddProfile(ctx context.Context, p core.ProcessingProfile
 	return apiconv.ProcessingProfileOf(out), err
 }
 
-func (r remoteVersions) SetProfile(ctx context.Context, id int64, name string, p core.Processing) (core.ProcessingProfile, error) {
-	resp, err := r.c.API.SetProcessingProfileWithResponse(ctx, id, apiv1.ProcessingProfileRequest{Name: name, Processing: *apiconv.Processing(&p)})
+func (r remoteVersions) SetProfile(ctx context.Context, id int64, name string, p core.Processing, owner *string) (core.ProcessingProfile, error) {
+	body := apiv1.ProcessingProfileRequest{Name: name, Processing: *apiconv.Processing(&p)}
+	if owner != nil && *owner == "" {
+		body.Global = new(true)
+	} else {
+		body.Owner = owner
+	}
+	resp, err := r.c.API.SetProcessingProfileWithResponse(ctx, id, body)
 	if err != nil {
 		return core.ProcessingProfile{}, fmt.Errorf("mangal serve: %w", err)
 	}

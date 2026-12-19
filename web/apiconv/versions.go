@@ -90,6 +90,7 @@ func VersionList(l core.VersionList) apiv1.VersionList {
 	}
 	out.Processing = Processing(l.Processing)
 	out.Effective, out.Profile = *Processing(&l.Effective), optString(l.Profile)
+	out.ProfileOwnerless, out.ProfileDeleted = optTrue(l.ProfileOwnerless), optTrue(l.ProfileDeleted)
 	for i, v := range l.Versions {
 		out.Versions[i] = Version(v)
 	}
@@ -99,7 +100,8 @@ func VersionList(l core.VersionList) apiv1.VersionList {
 // VersionListOf is the API's chapter versions of a library manga.
 func VersionListOf(l apiv1.VersionList) core.VersionList {
 	out := core.VersionList{Manga: l.Manga, Versions: make([]storage.Version, len(l.Versions)), KeepOriginal: deref(l.KeepOriginal), KeepOriginalDefault: l.KeepOriginalDefault,
-		Upscalers: mapList(deref(l.Upscalers), UpscalerInfoOf), Processing: ProcessingOf(l.Processing), Effective: *ProcessingOf(&l.Effective), Profile: deref(l.Profile)}
+		Upscalers: mapList(deref(l.Upscalers), UpscalerInfoOf), Processing: ProcessingOf(l.Processing), Effective: *ProcessingOf(&l.Effective), Profile: deref(l.Profile),
+		ProfileOwnerless: deref(l.ProfileOwnerless), ProfileDeleted: deref(l.ProfileDeleted)}
 	for i, v := range l.Versions {
 		out.Versions[i] = VersionOf(v)
 	}
@@ -161,7 +163,7 @@ func ProcessingInfoOf(i apiv1.ProcessingInfo) core.ProcessingInfo {
 // ProcessingProfile is a processing profile as the API answers it.
 func ProcessingProfile(p core.ProcessingProfile) apiv1.ProcessingProfile {
 	out := apiv1.ProcessingProfile{Id: p.ID, Name: p.Name, Global: p.Global, Owner: optString(p.Owner), Processing: *Processing(&p.Processing),
-		Created: p.Created, Updated: p.Updated, Default: optTrue(p.Default)}
+		Created: p.Created, Updated: p.Updated, Default: optTrue(p.Default), Ownerless: optTrue(p.Ownerless), Mine: optTrue(p.Mine)}
 	if len(p.UsedBy) != 0 {
 		out.UsedBy = new(mapList(p.UsedBy, func(u core.ProfileUse) apiv1.ProfileUse { return apiv1.ProfileUse{Manga: u.Manga, Title: u.Title} }))
 	}
@@ -171,6 +173,6 @@ func ProcessingProfile(p core.ProcessingProfile) apiv1.ProcessingProfile {
 // ProcessingProfileOf is the API's processing profile.
 func ProcessingProfileOf(p apiv1.ProcessingProfile) core.ProcessingProfile {
 	return core.ProcessingProfile{ID: p.Id, Name: p.Name, Global: p.Global, Owner: deref(p.Owner), Processing: *ProcessingOf(&p.Processing),
-		Created: p.Created, Updated: p.Updated, Default: deref(p.Default),
+		Created: p.Created, Updated: p.Updated, Default: deref(p.Default), Ownerless: deref(p.Ownerless), Mine: deref(p.Mine),
 		UsedBy: mapList(deref(p.UsedBy), func(u apiv1.ProfileUse) core.ProfileUse { return core.ProfileUse{Manga: u.Manga, Title: u.Title} })}
 }

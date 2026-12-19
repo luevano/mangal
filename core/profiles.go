@@ -13,15 +13,18 @@ import (
 )
 
 // ProcessingProfile is a named Processing to pick instead of setting each step (MANGA-102):
-// a global one (everyone's, changed by an admin) or a user's own (only they see it). A
+// a global one (everyone's, changed by an admin), a user's own (theirs and the managers'),
+// or one without an owner (its user removed: the managers', until given to someone). A
 // manga's processing or the server's default (download.process.profile) refer to one by
 // its id: changing the profile changes theirs.
 type ProcessingProfile struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
-	// Global is everyone's; else it's Owner's.
+	// Global is everyone's; else it's Owner's, or nobody's (Ownerless). Mine: the login's own.
 	Global     bool       `json:"global"`
 	Owner      string     `json:"owner,omitempty"`
+	Ownerless  bool       `json:"ownerless,omitempty"`
+	Mine       bool       `json:"mine,omitempty"`
 	Processing Processing `json:"processing"`
 	Created    time.Time  `json:"created"`
 	Updated    time.Time  `json:"updated"`
@@ -38,7 +41,7 @@ type ProfileUse struct {
 }
 
 func profileOf(p storage.Profile) (ProcessingProfile, error) {
-	out := ProcessingProfile{ID: p.ID, Name: p.Name, Global: p.User == "", Owner: p.User, Created: p.Created, Updated: p.Updated}
+	out := ProcessingProfile{ID: p.ID, Name: p.Name, Global: p.User == "" && !p.Ownerless, Owner: p.User, Ownerless: p.Ownerless, Created: p.Created, Updated: p.Updated}
 	if err := json.Unmarshal([]byte(p.Processing), &out.Processing); err != nil {
 		return out, fmt.Errorf("processing profile %q: %w", p.Name, err)
 	}
@@ -76,11 +79,24 @@ func defaultProcessingOf(db *storage.DB) (Processing, error) {
 	return DefaultProcessing(), nil
 }
 
-// visibleProfile is the profile with the id when ctx's user may use it (a global one or
-// their own), not found otherwise.
+type profileManagerKey struct{}
+
+// WithProfileManager lets ctx's login see, use and change every processing profile (serve's
+// manage permission): other users' own and those without an owner. mangal on this machine
+// (no request user) always may.
+func WithProfileManager(ctx context.Context) context.Context {
+	return context.WithValue(ctx, profileManagerKey{}, true)
+}
+
+func managesProfiles(ctx context.Context) bool {
+	return RequestUser(ctx) == "" || ctx.Value(profileManagerKey{}) != nil
+}
+
+// visibleProfile is the profile with the id when ctx's user may use it (a global one,
+// their own, any for a manager), not found otherwise.
 func (c *Core) visibleProfile(ctx context.Context, id int64) (ProcessingProfile, error) {
 	sp, err := c.env.Storage.Profiles().Get(id)
-	if errors.Is(err, storage.ErrProfileNotFound) || err == nil && sp.User != "" && sp.User != c.user(ctx) {
+	if errors.Is(err, storage.ErrProfileNotFound) || err == nil && (sp.Ownerless || sp.User != "" && !strings.EqualFold(sp.User, c.user(ctx))) && !managesProfiles(ctx) {
 		return ProcessingProfile{}, &NotFoundError{What: fmt.Sprintf("no processing profile %d", id)}
 	}
 	if err != nil {
@@ -121,7 +137,14 @@ func (c *Core) profileUses() (map[int64][]ProfileUse, int64, error) {
 
 func (l localVersions) Profiles(ctx context.Context) ([]ProcessingProfile, error) {
 	c := l.core
-	list, err := c.env.Storage.Profiles().List(c.user(ctx))
+	user := c.user(ctx)
+	var list []storage.Profile
+	var err error
+	if managesProfiles(ctx) {
+		list, err = c.env.Storage.Profiles().ListAll()
+	} else {
+		list, err = c.env.Storage.Profiles().List(user)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +159,7 @@ func (l localVersions) Profiles(ctx context.Context) ([]ProcessingProfile, error
 			return nil, err
 		}
 		p.UsedBy, p.Default = uses[p.ID], p.ID == def
+		p.Mine = !p.Global && !p.Ownerless && strings.EqualFold(p.Owner, user)
 		out = append(out, p)
 	}
 	return out, nil
@@ -180,7 +204,7 @@ func (l localVersions) AddProfile(ctx context.Context, p ProcessingProfile) (Pro
 	return profileOf(sp)
 }
 
-func (l localVersions) SetProfile(ctx context.Context, id int64, name string, p Processing) (ProcessingProfile, error) {
+func (l localVersions) SetProfile(ctx context.Context, id int64, name string, p Processing, owner *string) (ProcessingProfile, error) {
 	if _, err := l.core.visibleProfile(ctx, id); err != nil {
 		return ProcessingProfile{}, err
 	}
@@ -188,13 +212,46 @@ func (l localVersions) SetProfile(ctx context.Context, id int64, name string, p 
 	if err != nil {
 		return ProcessingProfile{}, err
 	}
+	if owner != nil {
+		if err := l.core.checkOwner(ctx, id, owner); err != nil {
+			return ProcessingProfile{}, err
+		}
+	}
 	sp, err := l.core.env.Storage.Profiles().Update(id, name, data)
 	if err != nil {
 		return ProcessingProfile{}, profileErr(err)
 	}
+	if owner != nil {
+		if sp, err = l.core.env.Storage.Profiles().SetOwner(id, *owner); err != nil {
+			return ProcessingProfile{}, profileErr(err)
+		}
+	}
 	// its upscaler may be another now
 	l.core.SyncUpscalerWatches()
 	return profileOf(sp)
+}
+
+// checkOwner checks a new owner of the profile ("" global) and makes it the user's own
+// spelling: a manager's to give, to a user there is; the server's default stays global.
+func (c *Core) checkOwner(ctx context.Context, id int64, owner *string) error {
+	if !managesProfiles(ctx) {
+		return &RefusedError{Reasons: []string{"giving a processing profile to someone is a manager's"}}
+	}
+	if *owner == "" {
+		return nil
+	}
+	if int64(config.Download.Process.Profile.Get()) == id {
+		return invalid("processing profile %d is the server's default (%s): it stays global", id, config.Download.Process.Profile.Key)
+	}
+	u, err := c.env.Storage.Users().Get(*owner)
+	if errors.Is(err, storage.ErrUserNotFound) {
+		return invalid("no user %q", *owner)
+	}
+	if err != nil {
+		return err
+	}
+	*owner = u.Name
+	return nil
 }
 
 func (l localVersions) RemoveProfile(ctx context.Context, id int64) error {

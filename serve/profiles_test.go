@@ -1,6 +1,7 @@
 package serve
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -35,15 +36,48 @@ func TestProcessingProfilePermissions(t *testing.T) {
 	if own.Global || !global.Global {
 		t.Errorf("own %+v global %+v", own, global)
 	}
-	path := func(p apiv1.ProcessingProfile) string { return "/api/v1/library/processing/profiles/" + strconv.FormatInt(p.Id, 10) }
+	path := func(p apiv1.ProcessingProfile) string {
+		return "/api/v1/library/processing/profiles/" + strconv.FormatInt(p.Id, 10)
+	}
 	if rec := do(h, "PUT", path(global), `{"name":"G2","processing":{}}`, remote, mia, nil); rec.Code != http.StatusForbidden {
 		t.Errorf("mia changes a global one: %d %s", rec.Code, rec.Body)
 	}
+	// a manager sees everyone's, gives a personal one to a user; global is an admin's
 	var list []apiv1.ProcessingProfile
 	rec := do(h, "GET", "/api/v1/library/processing/profiles", "", remote, admin, nil)
-	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || len(list) != 1 || list[0].Id != global.Id {
-		t.Errorf("another login sees mia's: %s %v", rec.Body, err)
+	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || len(list) != 2 || list[1].Id != own.Id || deref(list[1].Mine) || deref(list[1].Owner) != "mia" {
+		t.Errorf("the admin's list: %s %v", rec.Body, err)
 	}
+	add(mia, `{"name":"X","owner":"rex","processing":{}}`, http.StatusBadRequest)
+	// the core's users (the test's logins are another db's)
+	c, err := s.api.services(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Users.Add(t.Context(), "rex", "a long password", []string{ScopeRead}); err != nil {
+		t.Fatal(err)
+	}
+	// the core's data is the package's: other tests count its users
+	t.Cleanup(func() { _ = c.Users.Remove(context.Background(), "rex") })
+	if rec := do(h, "PUT", path(own), `{"name":"Mine","global":true,"processing":{"webp":true}}`, remote, mia, nil); rec.Code != http.StatusForbidden {
+		t.Errorf("mia makes hers global: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "PUT", path(own), `{"name":"Mine","owner":"nobody","processing":{"webp":true}}`, remote, mia, nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("to nobody: %d %s", rec.Code, rec.Body)
+	}
+	var given apiv1.ProcessingProfile
+	rec = do(h, "PUT", path(own), `{"name":"Mine","owner":"Rex","processing":{"webp":true}}`, remote, mia, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &given); rec.Code != http.StatusOK || err != nil || deref(given.Owner) != "rex" || given.Global {
+		t.Errorf("given to rex: %d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, "PUT", path(own), `{"name":"Mine","global":true,"processing":{"webp":true}}`, remote, admin, nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &given); rec.Code != http.StatusOK || err != nil || !given.Global {
+		t.Errorf("made global: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "DELETE", path(own), "", remote, mia, nil); rec.Code != http.StatusForbidden {
+		t.Errorf("mia removes a global one: %d %s", rec.Code, rec.Body)
+	}
+	own = add(mia, `{"name":"Mine","processing":{"webp":true}}`, http.StatusOK)
 	if rec := do(h, "DELETE", path(own), "", remote, mia, nil); rec.Code != http.StatusNoContent {
 		t.Errorf("mia removes hers: %d %s", rec.Code, rec.Body)
 	}

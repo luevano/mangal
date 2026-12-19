@@ -239,10 +239,24 @@ var userRmCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		// their processing profiles stay, without an owner (only a count: no reason to fail)
+		var kept int
+		if svc, err := newServices(cmd); err == nil {
+			if list, err := svc.Versions.Profiles(cmd.Context()); err == nil {
+				for _, p := range list {
+					if !p.Global && !p.Ownerless && strings.EqualFold(p.Owner, args[0]) {
+						kept++
+					}
+				}
+			}
+		}
 		if err := users.Remove(ctxOf(cmd), args[0]); err != nil {
 			return err
 		}
 		successf(cmd, "removed the user %q", args[0])
+		if kept != 0 {
+			cmd.Printf("%d processing profiles of theirs have no owner now: they keep working, give them to someone with \"mangal library processing profile set <id> --owner <user>\"\n", kept)
+		}
 		return nil
 	},
 }
