@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 
 // a toggle (a button or a badge, its look from toggleClass) opening a menu of items
 // (.dropdown-item links/buttons, .dropdown-header, .dropdown-divider): it closes on a
@@ -30,6 +30,36 @@ function toggle() {
 defineExpose({ close: () => (open.value = false) })
 watch(open, (v) => v || emit('closed'))
 
+// the menu stays inside the window: shifted sideways when it would open past an edge (a
+// toggle near the left with align end, a narrow window), also as it or the window resizes
+const menu = useTemplateRef<HTMLElement>('menu')
+const shift = ref(0)
+const margin = 8
+function fit() {
+  const el = menu.value
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  const vw = document.documentElement.clientWidth
+  let d = 0
+  if (r.right > vw - margin) d = vw - margin - r.right
+  if (r.left + d < margin) d = margin - r.left
+  if (d) shift.value += d
+}
+const resized = new ResizeObserver(fit)
+watch(menu, (el, old) => {
+  if (old) resized.unobserve(old)
+  shift.value = 0
+  if (el) {
+    resized.observe(el)
+    nextTick(fit)
+  }
+})
+watch(open, (v) => (v ? addEventListener('resize', fit) : removeEventListener('resize', fit)))
+onBeforeUnmount(() => {
+  resized.disconnect()
+  removeEventListener('resize', fit)
+})
+
 // escape closes the open menu only, not the dialog it's in
 function escape(e: KeyboardEvent) {
   if (!open.value) return
@@ -50,7 +80,7 @@ function picked(e: MouseEvent) {
     <button type="button" :class="[toggleClass, { 'dropdown-toggle': props.caret }]" :title="title" :aria-label="toggleLabel" :aria-expanded="open" aria-haspopup="menu" :data-test="toggleTest" @click="toggle">
       <slot name="toggle">{{ label }}</slot>
     </button>
-    <div v-if="open" class="dropdown-menu show" :class="[align === 'end' ? 'dropdown-menu-end end-0' : 'start-0', menuClass]" role="menu" tabindex="-1" @click="picked">
+    <div v-if="open" ref="menu" class="dropdown-menu show" :style="shift ? { translate: `${shift}px 0` } : undefined" :class="[align === 'end' ? 'dropdown-menu-end end-0' : 'start-0', menuClass]" role="menu" tabindex="-1" @click="picked">
       <slot />
     </div>
   </div>
@@ -59,6 +89,7 @@ function picked(e: MouseEvent) {
 <style scoped>
 .dropdown-menu {
   top: 100%;
+  max-width: calc(100vw - 1rem);
   margin-top: 0.125rem;
   user-select: text;
 }
