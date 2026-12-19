@@ -18,7 +18,8 @@ export const routes: RouteRecordRaw[] = [
   { path: '/library/upgrade', name: 'upgrade', component: () => import('@/views/UpgradeView.vue') },
   { path: '/library/trash', name: 'trash', component: () => import('@/views/TrashView.vue') },
   { path: '/library/ops', name: 'ops', component: () => import('@/views/OpsView.vue') },
-  { path: '/library/:id(\\d+)', name: 'library-manga', component: () => import('@/views/LibraryMangaView.vue') },
+  // the id decides, the slug is for people (useSlugRoute puts the manga's)
+  { path: '/library/:id(\\d+)/:slug?', name: 'library-manga', component: () => import('@/views/LibraryMangaView.vue') },
   { path: '/history', name: 'history', component: () => import('@/views/HistoryView.vue') },
   { path: '/notifications', name: 'notifications', component: () => import('@/views/NotificationsView.vue') },
   { path: '/watches', name: 'watches', component: () => import('@/views/WatchesView.vue') },
@@ -39,7 +40,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/users', name: 'users', component: () => import('@/views/UsersView.vue') },
   { path: '/config', name: 'config', component: () => import('@/views/ConfigView.vue') },
   { path: '/config/profiles', name: 'processing-profiles', component: () => import('@/views/ProfilesView.vue') },
-  { path: '/read/library/:id(\\d+)', name: 'read-library', component: () => import('@/views/ReaderView.vue'), meta: { bare: true } },
+  { path: '/read/library/:id(\\d+)/:slug?', name: 'read-library', component: () => import('@/views/ReaderView.vue'), meta: { bare: true } },
   { path: '/read/:provider/:manga', name: 'read-online', component: () => import('@/views/ReaderView.vue'), meta: { bare: true } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') }
 ]

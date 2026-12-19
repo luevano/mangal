@@ -25,12 +25,19 @@ function finding(over: Partial<HealthFinding>): HealthFinding {
 describe('HealthFindingCard', () => {
   beforeEach(() => as(['read', 'progress', 'browse', 'download', 'manage']))
 
-  it('asks which manga stays and sends the choice', async () => {
-    const f = finding({ fix: { action: { kind: 'merge', mangas: [5, 6] } } })
+  it('asks which manga stays, each a reference, and sends the choice', async () => {
+    const refs = [
+      { id: 5, slug: 'one-punch-man', title: 'One-Punch Man' },
+      { id: 6, slug: 'onepunch-man', title: 'Onepunch-Man' }
+    ]
+    const f = finding({ fix: { action: { kind: 'merge', mangas: [5, 6] } }, refs })
     const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
-    const opts = w.findAll('[data-test=fix-choice] option')
-    expect(opts.map((o) => o.text())).toEqual(['keep 5 (suggested)', 'keep 6'])
-    await w.find('[data-test=fix-choice]').setValue('6')
+    const keep = w.find('[data-test=keep-refs]')
+    expect(keep.findAll('[data-test=manga-ref]').map((r) => r.text())).toEqual(['5/one-punch-man', '6/onepunch-man'])
+    expect(keep.findAll('[data-test=manga-ref]')[1]!.attributes('title')).toBe('Onepunch-Man')
+    expect(keep.text()).toContain('suggested')
+    expect(keep.text()).not.toContain('(suggested)')
+    await keep.findAll('input[type=radio]')[1]!.setValue()
     await w.find('[data-test=fix]').trigger('click')
     expect(w.emitted('fix')![0]![1]).toBe('6')
   })

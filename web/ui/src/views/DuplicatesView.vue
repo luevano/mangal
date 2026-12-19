@@ -13,6 +13,7 @@ import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
 import SourceBadge from '@/components/SourceBadge.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
+import MangaChip from '@/components/MangaChip.vue'
 
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: 'Duplicates' }])
 const changes = useChanges()
@@ -35,12 +36,13 @@ function merge(d: Duplicate, keep: number, other: number) {
     <div class="card-header small d-flex align-items-center gap-2">Sharing <MetaIDBadge :source="d.source" :id="d.id" /></div>
     <ul class="list-group list-group-flush">
       <li v-for="(m, i) in d.mangas" :key="m.id" class="list-group-item px-2 py-1">
-        <GoToCard flat :title="m.title" :to="{ name: 'library-manga', params: { id: m.id } }" data-test="duplicate-manga">
+        <GoToCard flat :title="m.title" :to="{ name: 'library-manga', params: { id: m.id, slug: m.slug || undefined } }" data-test="duplicate-manga">
           <template #title>
             <span class="badge me-2" :class="i === 0 ? 'text-bg-success' : 'text-bg-secondary'">{{ i === 0 ? 'keep' : 'other' }}</span>{{ m.title }}
           </template>
           <template #side>
-            <span class="small text-secondary">#{{ m.id }} · {{ m.chapters }} chapters</span>
+            <MangaChip :id="m.id" :slug="m.slug" :title="m.title" class="small" />
+            <span class="small text-secondary">{{ m.chapters }} chapters</span>
             <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" :source="s" :star="s.current && m.sources.length > 1" :manga="m.id" />
             <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="opens btn btn-sm btn-outline-primary py-0" data-test="merge-into-first" @click="merge(d, d.mangas[0]!.id, m.id)">Merge into the first</button>
             <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="opens btn btn-sm btn-outline-secondary py-0" @click="merge(d, m.id, d.mangas[0]!.id)">Keep this one</button>

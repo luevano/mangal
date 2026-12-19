@@ -12,6 +12,7 @@ import { applyLabel, choiceList, choiceLabel, stepLinks } from '@/composables/he
 import { change } from '@/api/changes'
 import { usePlan } from '@/stores/plan'
 import OriginDialog from '@/components/OriginDialog.vue'
+import MangaChip from '@/components/MangaChip.vue'
 import { useStatus } from '@/stores/status'
 import { useI18n } from 'vue-i18n'
 
@@ -29,11 +30,17 @@ const note = computed(() => (f.value.fix.note_code && te(f.value.fix.note_code) 
 const choices = computed(() => choiceList(f.value))
 const choice = ref(choices.value[0])
 const label = computed(() => applyLabel(f.value))
+// a merge picks the manga to keep: each a reference (the API's refs), the suggested first
+const keepRefs = computed(() =>
+  f.value.fix.action?.kind === 'merge' && choices.value.length > 1
+    ? choices.value.map((c) => f.value.refs?.find((r) => String(r.id) === c) ?? { id: Number(c), slug: '' })
+    : []
+)
 const steps = computed(() => stepLinks(f.value))
 // the subject's page: its manga, its watch, the trash (L6) or the upgrade page (L12)
 const subjectTo = computed((): RouteLocationRaw | undefined => {
   const sub = f.value.subject
-  if (sub.kind === 'manga' && sub.id) return { name: 'library-manga', params: { id: sub.id } }
+  if (sub.kind === 'manga' && sub.id) return { name: 'library-manga', params: { id: sub.id, slug: f.value.refs?.find((r) => r.id === sub.id)?.slug || undefined } }
   if (sub.kind === 'watch' && sub.id) return { name: 'watch', params: { id: sub.id } }
   if (f.value.check === 'L6') return { name: 'trash' }
   if (f.value.check === 'L12') return { name: 'upgrade' }
@@ -71,7 +78,15 @@ function lookUpIDs() {
         </template>
         <template #side>
           <template v-if="f.fix.action && st.allows('POST /v1/health/fix')">
-            <select v-if="choices.length > 1" v-model="choice" class="form-select form-select-sm w-auto" data-test="fix-choice" :title="f.fix.action.kind === 'merge' ? 'the manga to keep' : 'the id to link'">
+            <span v-if="keepRefs.length" class="d-inline-flex flex-wrap gap-2 align-items-center small" role="radiogroup" aria-label="the manga to keep" data-test="keep-refs">
+              keep
+              <label v-for="(r, i) in keepRefs" :key="r.id" class="d-inline-flex gap-1 align-items-center">
+                <input v-model="choice" class="form-check-input mt-0" type="radio" :value="String(r.id)" />
+                <MangaChip v-bind="r" />
+                <span v-if="i === 0" class="badge text-bg-info">suggested</span>
+              </label>
+            </span>
+            <select v-else-if="choices.length > 1" v-model="choice" class="form-select form-select-sm w-auto" data-test="fix-choice" :title="f.fix.action.kind === 'merge' ? 'the manga to keep' : 'the id to link'">
               <option v-for="c in choices" :key="c" :value="c">{{ choiceLabel(f, c) }}</option>
             </select>
             <button class="btn btn-sm btn-outline-primary py-0" data-test="fix" :title="label" @click="emit('fix', f, choices.length > 1 ? choice : undefined)">{{ label }}</button>

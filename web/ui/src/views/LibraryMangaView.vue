@@ -35,6 +35,7 @@ import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import { useLoad } from '@/composables/useLoad'
+import { useSlugRoute } from '@/composables/slugRoute'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
@@ -267,6 +268,7 @@ const metaBadges = computed(() => {
 })
 
 const manga = computed(() => detail.data.value?.manga)
+useSlugRoute(() => manga.value?.slug)
 // the chapters or the covers, in the URL
 const tab = useQueryRef('tab', 'chapters')
 // the cover.jpg's hash once the covers tab changed it, so the header doesn't show the cached one
