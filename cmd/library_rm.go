@@ -39,7 +39,7 @@ Only lists what would happen unless --apply is set.`,
   mangal library rm 12 "[0003.0] Chapter 3.cbz" --apply`,
 	Args: cobra.RangeArgs(1, 2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}

@@ -170,7 +170,7 @@ is tracked on. --unread forgets their reads; the trackers keep theirs.`,
 		case a.Provider != "" && len(args) > 0:
 			return fmt.Errorf("a library manga or --provider, not both")
 		case len(args) > 0:
-			id, err := parseMangaID(args[0])
+			id, err := parseMangaID(cmd, args[0])
 			if err != nil {
 				return err
 			}

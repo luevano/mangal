@@ -128,7 +128,7 @@ func (r ForgetReq) plan(_ context.Context, c *Core) (*prepared, error) {
 			return nil, err
 		}
 		mangas = append(mangas, m)
-		lines = append(lines, fmt.Sprintf("forget library manga %d %s (%s), its files aren't touched", m.ID, m.Title, m.Path()))
+		lines = append(lines, fmt.Sprintf("forget library manga %s %s (%s), its files aren't touched", m.Ref(), m.Title, m.Path()))
 	}
 	return &prepared{
 		plan:   Plan{Summary: forgetSummary(mangas), Lines: lines, Detail: mangas},
@@ -256,7 +256,7 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	}
 	if !exists {
 		dp.Missing = true
-		lines := []string{fmt.Sprintf("its folder %s is gone: forget library manga %d %s", m.Path(), m.ID, m.Title)}
+		lines := []string{fmt.Sprintf("its folder %s is gone: forget library manga %s %s", m.Path(), m.Ref(), m.Title)}
 		return &prepared{
 			plan:   Plan{Summary: forgetSummary([]storage.Manga{m}), Lines: lines, Detail: dp},
 			tables: libraryTables,
@@ -281,7 +281,7 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	if n := len(dp.Versions); n != 0 {
 		lines = append(lines, fmt.Sprintf("trash the chapters' %s in %s/", stringutil.Quantify(n, "other version", "other versions"), library.VersionsDir))
 	}
-	lines = append(lines, fmt.Sprintf("forget library manga %d %q", m.ID, m.Title))
+	lines = append(lines, fmt.Sprintf("forget library manga %s %q", m.Ref(), m.Title))
 	summary := fmt.Sprintf("delete %d %q", m.ID, m.Title)
 	return &prepared{
 		plan:   Plan{Summary: summary, Lines: lines, Detail: dp},

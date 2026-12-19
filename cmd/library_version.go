@@ -39,7 +39,7 @@ var libraryVersionLsCmd = &cobra.Command{
 	Example: "  mangal library version ls 12",
 	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -113,7 +113,7 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 	Example: "  mangal library version use 12 7 --apply",
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -135,7 +135,7 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 	Example: "  mangal library version rm 12 7 --apply",
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -157,7 +157,7 @@ default follows download.keep_original (off unless set).`,
   mangal library version keep-original 12 on`,
 	Args: cobra.RangeArgs(1, 2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -206,7 +206,7 @@ already there stay as they are: repack them with the same flags.`,
   mangal library version processing 12 --default`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -359,7 +359,7 @@ changed since, and kept.`,
 	Example: `  mangal library version info 12 3`,
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -408,7 +408,7 @@ kept too when the manga keeps originals. Only lists what would happen unless --a
   mangal library version fetch 12 --from mango-mangapill --profile 3 --apply`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -535,7 +535,7 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
   mangal library version repack 12 3 --upscale waifu2x --scale 2 --noise 1 --webp --apply`,
 	Args: cobra.MinimumNArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}

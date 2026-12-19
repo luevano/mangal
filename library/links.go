@@ -629,7 +629,7 @@ func sourceName(code metadata.IDCode) string { return SourceName(code) }
 // Lines describe the changes, one per line.
 func (p LinkPlan) Lines() []string {
 	m := p.Manga()
-	lines := []string{fmt.Sprintf("link %q (library manga %d):", m.Title, m.ID)}
+	lines := []string{fmt.Sprintf("link %q (library manga %s):", m.Title, m.Ref())}
 	if len(p.Changes) == 0 {
 		lines = append(lines, "  has these links already")
 	}
@@ -726,7 +726,7 @@ func (p LinkPlan) ImpliedLines(how ImpliedHow) []string {
 		if compareKeep(DuplicateManga{Manga: other}, DuplicateManga{Manga: keep}) < 0 {
 			keep, other = other, keep
 		}
-		line := fmt.Sprintf("library manga %d %q has %s %s too, merge them", o.Manga.ID, o.Manga.Title, sourceName(o.Code), o.ID)
+		line := fmt.Sprintf("library manga %s %q has %s %s too, merge them", o.Manga.Ref(), o.Manga.Title, sourceName(o.Code), o.ID)
 		if how.Merge != nil {
 			line += ": " + how.Merge(keep.ID, other.ID)
 		}

@@ -62,7 +62,7 @@ Only lists what would happen unless --apply is set; "mangal library undo" undoes
 				return err
 			}
 		}
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}

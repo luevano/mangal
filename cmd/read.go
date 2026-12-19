@@ -31,7 +31,7 @@ last one read (the TUI's continue reading). On a server connection the server's 
 fetched into the read cache (remote.read_cache) first, the read recorded there.`,
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}

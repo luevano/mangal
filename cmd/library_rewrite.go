@@ -37,7 +37,7 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var ids []int64
 		for _, arg := range args {
-			id, err := parseMangaID(arg)
+			id, err := parseMangaID(cmd, arg)
 			if err != nil {
 				return err
 			}

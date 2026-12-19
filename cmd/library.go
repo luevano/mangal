@@ -248,7 +248,7 @@ and sources.`,
 			cmd.Println(`the library is empty, "mangal library scan" adds the mangas already downloaded`)
 		}
 		for _, m := range mangas {
-			line := fmt.Sprintf("%d  %s  %d chapters  ", m.ID, m.Title, m.Chapters)
+			line := fmt.Sprintf("%s  %s  %d chapters  ", m.Ref(), m.Title, m.Chapters)
 			if m.Size > 0 {
 				line += stringutil.HumanSize(m.Size) + "  "
 			}
@@ -382,7 +382,7 @@ Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others o
 		if len(res.Missing) != 0 {
 			cmd.Printf("%d mangas weren't found:\n", len(res.Missing))
 			for _, m := range res.Missing {
-				cmd.Printf("  %d  %s  %s\n", m.ID, m.Title, m.Path())
+				cmd.Printf("  %s  %s  %s\n", m.Ref(), m.Title, m.Path())
 			}
 			if confirm(cmd, "Remove them from the library?") {
 				if err := forgetMissing(cmd, st, res.Missing); err != nil {
@@ -467,7 +467,7 @@ func markFolders(cmd *cobra.Command, st *status, c core.Services, apply bool) er
 	if len(res.Broken) != 0 {
 		cmd.Printf("%d folders have a broken %s, left as they are (\"mangal library mark <id>\" replaces one):\n", len(res.Broken), libmangal.FilenameMangaDirInfo)
 		for _, m := range res.Broken {
-			cmd.Printf("  %d  %s\n", m.ID, m.Path())
+			cmd.Printf("  %s  %s\n", m.Ref(), m.Path())
 		}
 	}
 	if !apply && len(res.Marked) != 0 {
@@ -500,7 +500,7 @@ what it would write unless --apply.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var ids []int64
 		for _, arg := range args {
-			id, err := parseMangaID(arg)
+			id, err := parseMangaID(cmd, arg)
 			if err != nil {
 				return err
 			}
@@ -574,7 +574,7 @@ Only lists what would happen unless --apply is set.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		var ids [2]int64
 		for i, arg := range args {
-			id, err := parseMangaID(arg)
+			id, err := parseMangaID(cmd, arg)
 			if err != nil {
 				return err
 			}
@@ -654,7 +654,7 @@ Only lists what would happen unless --apply is set.`,
 				return err
 			}
 		}
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}

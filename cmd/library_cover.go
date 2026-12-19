@@ -41,7 +41,7 @@ var libraryCoverLsCmd = &cobra.Command{
 	Example: "  mangal library cover ls 12",
 	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -86,7 +86,7 @@ var libraryCoverFetchCmd = &cobra.Command{
 	Example: "  mangal library cover fetch 12",
 	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -122,7 +122,7 @@ var libraryCoverAddCmd = &cobra.Command{
 	Example: "  mangal library cover add 12 ~/covers/vol1.jpg",
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -163,7 +163,7 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 	Example: "  mangal library cover use 12 3 --apply",
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}
@@ -216,7 +216,7 @@ source that has one when new ones come. default follows download.manga.cover_pre
   mangal library cover precedence 12 "provider, anilist"`,
 	Args: cobra.RangeArgs(1, 2),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		id, err := parseMangaID(args[0])
+		id, err := parseMangaID(cmd, args[0])
 		if err != nil {
 			return err
 		}

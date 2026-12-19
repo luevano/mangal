@@ -2,7 +2,9 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/luevano/libmangal"
@@ -72,5 +74,29 @@ func TestSlugFollows(t *testing.T) {
 	undoLast(t, c)
 	if s := slug(); s != "attack-on-titan" {
 		t.Errorf("move undone: %q", s)
+	}
+}
+
+// a manga argument: its id, its reference, a slug alone when unique
+func TestResolveManga(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	a := addManga(t, c, "Berserk", "p", "a", "Berserk", 1)
+	b := addManga(t, c, "Berserk (2)", "q", "b", "Berserk", 1)
+	v := addManga(t, c, "Vagabond", "p", "v", "Vagabond", 1)
+	for arg, want := range map[string]int64{"11": 11, "11/stale-name": 11, "vagabond": v.ID, "Vagabond": v.ID} {
+		if got, err := ResolveManga(ctx, c.Library, arg); err != nil || got != want {
+			t.Errorf("%q: %d %v, want %d", arg, got, err, want)
+		}
+	}
+	_, err := ResolveManga(ctx, c.Library, "berserk")
+	if err == nil || !strings.Contains(err.Error(), a.Ref().String()) || !strings.Contains(err.Error(), b.Ref().String()) {
+		t.Errorf("two with the slug: %v", err)
+	}
+	if _, err := ResolveManga(ctx, c.Library, "monster"); err == nil {
+		t.Error("no such slug")
+	}
+	if a.Ref().String() != fmt.Sprintf("#%d berserk", a.ID) {
+		t.Errorf("ref %q", a.Ref())
 	}
 }
