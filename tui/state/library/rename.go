@@ -2,8 +2,8 @@ package library
 
 import (
 	"context"
-	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -13,13 +13,13 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 var _ base.State = (*renameState)(nil)
@@ -49,11 +49,11 @@ func (i *renameItem) Description() string {
 	r := i.r
 	switch {
 	case r.NoMetadata && r.Skip != "":
-		return fmt.Sprintf("skip: %s (would be %s, %s renames it)", r.Skip, filepath.Base(r.To), i.s.keys.fallback.Help().Key)
+		return i18n.T("tui.library.rename.skip_fallback", map[string]string{"reason": r.Skip, "name": filepath.Base(r.To), "key": i.s.keys.fallback.Help().Key})
 	case r.Skip != "":
-		return "skip: " + r.Skip
+		return i18n.T("tui.library.rename.skip", map[string]string{"reason": r.Skip})
 	case r.RemoveEmpty:
-		return "removed once empty"
+		return i18n.T("tui.library.rename.remove_empty", nil)
 	case r.Chapter:
 		return "-> " + filepath.Base(r.To)
 	}
@@ -98,7 +98,7 @@ func newRenameState(paths []string) *renameState {
 		paths:      paths,
 		unselected: map[string]bool{},
 		keys: renameKeyMap{
-			rename:   util.Bind("rename", "enter"),
+			rename:   util.Bind(i18n.T("tui.library.rename.key.rename", nil), "enter"),
 			toggle:   base.KeyToggle,
 			all:      base.KeySelectAll,
 			none:     base.KeyUnselectAll,
@@ -108,7 +108,7 @@ func newRenameState(paths []string) *renameState {
 			info:     base.KeyInfo,
 		},
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "rename", "renames", []*renameItem{}, func(i *renameItem) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.library.rename.item", 1, nil), i18n.N("tui.library.rename.item", 2, nil), []*renameItem{}, func(i *renameItem) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = newDialog()
 	return s
 }
@@ -126,22 +126,22 @@ func (s *renameState) Key() string {
 	return "library-rename/" + strings.Join(s.paths, "|")
 }
 
-func (s *renameState) Title() base.Title { return base.Title{Text: "Rename"} }
+func (s *renameState) Title() base.Title { return base.Title{Text: i18n.T("health.fix.rename", nil)} }
 
 func (s *renameState) Subtitle() string {
 	onOff := func(on bool) string {
 		if on {
-			return "on"
+			return i18n.T("tui.library.on", nil)
 		}
-		return "off"
+		return i18n.T("tui.library.off", nil)
 	}
 	parts := []string{s.List.Subtitle()}
 	if len(s.paths) != 0 {
-		parts = append(parts, "only "+stringutil.Quantify(len(s.paths), "folder", "folders")+" of the finding")
+		parts = append(parts, i18n.N("tui.library.rename.only_finding", len(s.paths), nil))
 	}
 	parts = append(parts,
-		fmt.Sprintf("chapter files %s (%s)", onOff(s.opts.Chapters), s.keys.chapters.Help().Key),
-		fmt.Sprintf("fallback names %s (%s)", onOff(s.opts.Fallback), s.keys.fallback.Help().Key))
+		i18n.T("tui.library.rename.chapter_files", map[string]string{"state": onOff(s.opts.Chapters), "key": s.keys.chapters.Help().Key}),
+		i18n.T("tui.library.rename.fallback", map[string]string{"state": onOff(s.opts.Fallback), "key": s.keys.fallback.Help().Key}))
 	return strings.Join(parts, " · ")
 }
 
@@ -158,9 +158,9 @@ func (s *renameState) Status() string {
 			selected++
 		}
 	}
-	status := fmt.Sprintf("%d selected, %d skipped", selected, skipped)
+	status := i18n.T("tui.library.rename.status", map[string]string{"selected": strconv.Itoa(selected), "skipped": strconv.Itoa(skipped)})
 	if n := len(s.notes()); n != 0 {
-		status += fmt.Sprintf(" · %s (%s)", stringutil.Quantify(n, "note", "notes"), s.keys.info.Help().Key)
+		status += " · " + i18n.N("tui.library.rename.notes", n, map[string]string{"key": s.keys.info.Help().Key})
 	}
 	return status
 }
@@ -173,9 +173,9 @@ func (s *renameState) Init(ctx context.Context) tea.Cmd {
 func (s *renameState) replan(ctx context.Context, refresh bool) tea.Cmd {
 	req := s.opts
 	req.Refresh, req.Paths = refresh, s.paths
-	label := "Planning the renames"
+	label := i18n.T("tui.library.rename.planning", nil)
 	if refresh {
-		label = "Planning the renames (fresh metadata)"
+		label = i18n.T("tui.library.rename.planning_fresh", nil)
 	}
 	return base.LoadWithStatus(ctx, label, func(ctx context.Context, status func(string)) (renamePlannedMsg, error) {
 		changes, err := base.Changes()
@@ -271,7 +271,7 @@ func (s *renameState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 		if !s.loaded {
 			return nil, true
 		}
-		return base.Viewport("Rename", s.info(), color.Accent), true
+		return base.Viewport(i18n.T("health.fix.rename", nil), s.info(), color.Accent), true
 	case key.Matches(msg, k.rename):
 		return s.ask(ctx), true
 	}
@@ -280,7 +280,7 @@ func (s *renameState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 		return nil, false
 	}
 	if i.r.Skip != "" {
-		return base.Notify("Can't rename it: " + i.r.Skip), true
+		return base.Notify(i18n.T("tui.library.rename.cant", map[string]string{"reason": i.r.Skip})), true
 	}
 	i.selected = !i.selected
 	s.unselected[i.r.From] = !i.selected
@@ -292,19 +292,19 @@ func (s *renameState) notes() []string {
 	p := s.plan
 	var notes []string
 	if len(p.Disagree) != 0 {
-		notes = append(notes, "ids that disagree with the links (the links are used, the links screen shows and fixes them):")
+		notes = append(notes, i18n.T("tui.library.rename.disagree", nil))
 		for _, line := range p.Disagree {
 			notes = append(notes, "  "+line)
 		}
 	}
 	if p.Unmarked != 0 {
-		notes = append(notes, fmt.Sprintf("%d folders without a %s aren't renamed (the library's %s marks them)", p.Unmarked, libmangal.FilenameMangaDirInfo, base.KeyScanIDs.Help().Key))
+		notes = append(notes, i18n.N("tui.library.rename.unmarked", p.Unmarked, map[string]string{"file": libmangal.FilenameMangaDirInfo, "key": base.KeyScanIDs.Help().Key}))
 	}
 	if p.Untitled != 0 {
-		notes = append(notes, fmt.Sprintf("%d chapter files kept: no chapter title recorded", p.Untitled))
+		notes = append(notes, i18n.N("tui.library.rename.untitled", p.Untitled, nil))
 	}
 	if n := len(p.NoMetadata()); n != 0 {
-		notes = append(notes, fmt.Sprintf("%d folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids; %s renames them anyway)", n, s.keys.fallback.Help().Key))
+		notes = append(notes, i18n.N("tui.library.rename.no_metadata", n, map[string]string{"key": s.keys.fallback.Help().Key}))
 	}
 	return notes
 }
@@ -316,12 +316,12 @@ func (s *renameState) info() string {
 		lines = append(lines, "")
 	}
 	if len(s.plan.Renames) == 0 {
-		return strings.Join(append(lines, "nothing to rename"), "\n")
+		return strings.Join(append(lines, i18n.T("tui.library.rename.nothing", nil)), "\n")
 	}
 	for _, i := range s.items() {
 		line := s.plan.Line(i.r)
 		if i.r.Skip == "" && !i.selected {
-			line += " (unselected)"
+			line += " " + i18n.T("tui.library.rename.unselected", nil)
 		}
 		lines = append(lines, line)
 	}
@@ -339,7 +339,7 @@ func (s *renameState) ask(ctx context.Context) tea.Cmd {
 		if !s.loaded {
 			return nil
 		}
-		return base.Notify("Nothing selected to rename")
+		return base.Notify(i18n.T("tui.library.rename.nothing_selected", nil))
 	}
 	plan, shown := s.plan, s.base
 	req, ok := shown.Change.(core.RenameReq)
@@ -357,14 +357,14 @@ func (s *renameState) ask(ctx context.Context) tea.Cmd {
 	}
 	var what []string
 	if folders != 0 {
-		what = append(what, stringutil.Quantify(folders, "folder", "folders"))
+		what = append(what, i18n.N("tui.library.folders", folders, nil))
 	}
 	if files != 0 {
-		what = append(what, stringutil.Quantify(files, "chapter file", "chapter files"))
+		what = append(what, i18n.N("tui.library.chapter_files", files, nil))
 	}
-	question := fmt.Sprintf("Rename %s? %s in the library undoes it.", strings.Join(what, " and "), base.KeyUndo.Help().Key)
-	s.Confirm.Ask("Rename", strings.Join(append(lines, "", question), "\n"), s.View(), func() tea.Msg {
-		return actionMsg{label: "Renaming", do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
+	question := i18n.T("tui.library.rename.ask", map[string]string{"what": strings.Join(what, " "+i18n.T("tui.library.and", nil)+" "), "key": base.KeyUndo.Help().Key})
+	s.Confirm.Ask(i18n.T("health.fix.rename", nil), strings.Join(append(lines, "", question), "\n"), s.View(), func() tea.Msg {
+		return actionMsg{label: i18n.T("tui.library.rename.renaming", nil), do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
 			// only the selected ones, of the plan shown
 			res, err := applyVariant(ctx, shown, req, status)
 			if err != nil {
@@ -385,15 +385,15 @@ func (s *renameState) ask(ctx context.Context) tea.Cmd {
 
 // renamedNotice says what the rename did.
 func renamedNotice(res core.RenameResult, failed []string) string {
-	notify := "renamed " + stringutil.Quantify(res.Folders, "folder", "folders")
+	notify := i18n.T("tui.library.rename.done", map[string]string{"folders": i18n.N("tui.library.folders", res.Folders, nil)})
 	if res.Files != 0 {
-		notify += ", " + stringutil.Quantify(res.Files, "chapter file", "chapter files")
+		notify += ", " + i18n.N("tui.library.chapter_files", res.Files, nil)
 	}
 	if res.Kept != 0 {
-		notify += fmt.Sprintf(", %d kept (not empty)", res.Kept)
+		notify += ", " + i18n.T("tui.library.rename.kept", map[string]string{"count": strconv.Itoa(res.Kept)})
 	}
 	if len(failed) != 0 {
-		notify += fmt.Sprintf(", %d failed (%s)", len(failed), failed[0])
+		notify += ", " + i18n.T("tui.library.rename.failed", map[string]string{"count": strconv.Itoa(len(failed)), "error": failed[0]})
 	}
 	return undoNotice(notify)
 }
@@ -403,7 +403,7 @@ func (s *renameState) View() string {
 		return s.Confirm.View()
 	}
 	if s.loaded && len(s.List.Items()) == 0 && s.List.Unfiltered() {
-		return lipgloss.NewStyle().Foreground(color.Secondary).Render("Nothing to rename.")
+		return lipgloss.NewStyle().Foreground(color.Secondary).Render(i18n.T("tui.library.rename.nothing_shown", nil))
 	}
 	return s.List.View()
 }
