@@ -1325,3 +1325,11 @@ func (l Library) SetPlanned(manga int64, parent, dir string) (bool, error) {
 	}
 	return changed, nil
 }
+
+// AsOperation is the library whose writes are a library operation's: not another's
+// activity (see Mark), as a scan within one.
+func (l Library) AsOperation() Library {
+	db := *l.DB
+	db.activity = nil
+	return Library{DB: &db}
+}
