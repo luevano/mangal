@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -36,7 +37,7 @@ func Badge(meta metadata.Metadata, full bool) string {
 
 // Title is the title of the details, e.g. "[al] Anilist Metadata".
 func Title(meta metadata.Metadata) string {
-	return codePrefix(meta.ID()) + metaIDStyle(meta.ID()).Prefix + " Metadata"
+	return codePrefix(meta.ID()) + i18n.T("tui.metadata.title", map[string]string{"prefix": metaIDStyle(meta.ID()).Prefix})
 }
 
 // Color is the metadata source's color.
@@ -61,7 +62,7 @@ func Status(meta metadata.Metadata, full bool) string {
 func ShowManga(manga mangadata.Manga) tea.Cmd {
 	meta := manga.Metadata()
 	if meta == nil {
-		return base.Notify("No metadata")
+		return base.Notify(i18n.T("tui.metadata.none", nil))
 	}
 	return ShowCmd(meta)
 }

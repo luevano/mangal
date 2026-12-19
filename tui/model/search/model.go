@@ -7,6 +7,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 )
 
@@ -79,7 +80,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 			// Remove all surrounding whitespace
 			q := strings.TrimSpace(m.input.Value())
 			if q == "" {
-				return base.Notify("Can't search whitespace only")
+				return base.Notify(i18n.T("tui.search.whitespace", nil))
 			}
 
 			m.state = searched
@@ -119,7 +120,7 @@ func (m *Model) SuggestionBox() string {
 
 	sugs, idx := m.suggestions()
 	if len(sugs) == 0 {
-		return m.styles.renderSuggestionBox(m.styles.normalSuggestion.Render("<no suggestions>"), width)
+		return m.styles.renderSuggestionBox(m.styles.normalSuggestion.Render(i18n.T("tui.search.no_suggestions", nil)), width)
 	}
 	if len(sugs) > m.maxSuggestions {
 		sugs = sugs[:m.maxSuggestions]

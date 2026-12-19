@@ -6,6 +6,7 @@ import (
 	"charm.land/bubbles/v2/list"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/style"
 )
 
@@ -17,8 +18,8 @@ var (
 // sep is rendered by New, once the icons are configured
 var (
 	sep  string
-	down = style.Bold.Warning.Render("down")
-	read = style.Bold.Warning.Render("read")
+	down = style.Bold.Warning.Render(i18n.T("tui.format.down", nil))
+	read = style.Bold.Warning.Render(i18n.T("tui.format.read", nil))
 )
 
 // item implements list.item.
@@ -55,7 +56,7 @@ func (i *item) Title() string {
 func (i *item) Description() string {
 	ext := i.format.Extension()
 	if ext == "" {
-		return "<none>"
+		return i18n.T("tui.format.none", nil)
 	}
 	return ext
 }

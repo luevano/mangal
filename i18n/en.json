@@ -3582,6 +3582,98 @@
       "client_id": "Client ID",
       "empty_removes_client": "empty removes the client",
       "client_secret": "Client secret"
+    },
+    "jobs": {
+      "more": "{notice} (+{n})",
+      "queued": "Queued {title} behind {behind} ({providers}: {n} ahead)",
+      "downloading": "Downloading {title} ({key}: downloads)",
+      "checking": "Checking {title} ({key}: downloads)",
+      "cancelled": "Cancelled {title}",
+      "ready": "Ready to read: {title}",
+      "downloaded": "Downloaded {title}: {message}",
+      "running": "{n} running",
+      "queued_n": "{n} queued",
+      "continue": "{n} download continues in mangal serve | {n} downloads continue in mangal serve"
+    },
+    "run": {
+      "session_flag": "On {to} for this session: --remote or --local chose this run, the saved connection stays.",
+      "session_env": "On {to} for this session: {env} is set, the saved connection stays.",
+      "session_unsaved": "On {to} for this session, it isn't saved: {error}",
+      "downloads_here": "The downloads run in this mangal: {error}"
+    },
+    "path": {
+      "col_name": "Name",
+      "col_path": "Path",
+      "title": "Mangal Paths",
+      "copied": "Copied the {name} path"
+    },
+    "viewport": {
+      "copied": "Copied content to clipboard"
+    },
+    "metadata": {
+      "field_title": "Title",
+      "field_alternate_titles": "Alternate titles",
+      "field_score": "Score",
+      "field_description": "Description",
+      "field_cover": "Cover",
+      "field_banner": "Banner",
+      "field_tags": "Tags",
+      "field_genres": "Genres",
+      "field_characters": "Characters",
+      "field_authors": "Authors",
+      "field_artists": "Artists",
+      "field_translators": "Translators",
+      "field_letterers": "Letterers",
+      "field_start_date": "Start date",
+      "field_end_date": "End date",
+      "field_publisher": "Publisher",
+      "field_status": "Status",
+      "field_format": "Format",
+      "field_country": "Country",
+      "field_chapters": "Chapters",
+      "field_notes": "Notes",
+      "field_url": "URL",
+      "field_id": "ID",
+      "field_extra_i_ds": "External IDs",
+      "title": "{prefix} Metadata",
+      "none": "No metadata",
+      "mangaupdates_data": "Data from MangaUpdates: https://www.mangaupdates.com/",
+      "provider": "Provider"
+    },
+    "list": {
+      "reversed": "Reversed"
+    },
+    "search": {
+      "by_id_placeholder": "Manga id...",
+      "by_id": "Searching by id",
+      "by_title": "Searching by title",
+      "mid_deprecated": "{'\"'}mid:{'\"'} is deprecated, {key} searches by id",
+      "whitespace": "Can't search whitespace only",
+      "no_suggestions": "<no suggestions>",
+      "placeholder": "Search..."
+    },
+    "huhform": {
+      "on": "on",
+      "off": "off"
+    },
+    "confirm": {
+      "more_up": "↑ more",
+      "more_down": "↓ more",
+      "lines": "{more} ({from}-{to} of {n} lines)"
+    },
+    "format": {
+      "item": "format",
+      "items": "formats",
+      "title": "Formats",
+      "down": "down",
+      "read": "read",
+      "none": "<none>",
+      "set": "{what} format set to {format}"
+    },
+    "util": {
+      "copy_failed": "Copy: {error}",
+      "via_terminal": "{done} (through the terminal, OSC 52)",
+      "ago": "{duration} ago"
     }
   }
 }

@@ -3,7 +3,6 @@ package path
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"charm.land/bubbles/v2/help"
@@ -38,8 +37,8 @@ func New() base.State {
 	_styles := defaultStyles()
 	t := table.New(
 		table.WithColumns([]table.Column{
-			{Title: "Name", Width: 10},
-			{Title: "Path", Width: 40},
+			{Title: i18n.T("tui.path.col_name", nil), Width: 10},
+			{Title: i18n.T("tui.path.col_path", nil), Width: 40},
 		}),
 		table.WithRows(rows),
 		table.WithFocused(true),
@@ -68,7 +67,7 @@ func (s *state) View() string                 { return s.table.View() }
 func (s *state) Key() string { return "path" }
 
 func (s *state) Title() base.Title {
-	return base.Title{Text: "Mangal Paths"}
+	return base.Title{Text: i18n.T("tui.path.title", nil)}
 }
 
 func (s *state) KeyMap() help.KeyMap {
@@ -90,7 +89,7 @@ func (s *state) Update(_ context.Context, msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		return func() tea.Msg {
-			return base.NotificationMsg{Message: util.CopyNotice(row[1], fmt.Sprintf("Copied the %s path", row[0]))}
+			return base.NotificationMsg{Message: util.CopyNotice(row[1], i18n.T("tui.path.copied", map[string]string{"name": row[0]}))}
 		}
 	}
 	var cmd tea.Cmd

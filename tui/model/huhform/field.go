@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/style"
 )
 
@@ -75,7 +76,7 @@ func (f *Field) Secret() bool { return f.secret }
 // Toggle is an on/off field (a huh.Confirm), base.KeyOnOff flips it.
 func Toggle(label string, on bool, hint string) *Field {
 	f := &Field{kind: kindToggle, label: label, hint: hint, on: on}
-	f.confirm = huh.NewConfirm().Inline(true).Affirmative("on").Negative("off").
+	f.confirm = huh.NewConfirm().Inline(true).Affirmative(i18n.T("tui.huhform.on", nil)).Negative(i18n.T("tui.huhform.off", nil)).
 		WithButtonAlignment(lipgloss.Left).Value(&f.on)
 	f.Field = f.confirm
 	return f

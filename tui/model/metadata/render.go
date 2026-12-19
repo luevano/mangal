@@ -8,6 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"charm.land/lipgloss/v2/list"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/icon"
 	_style "github.com/luevano/mangal/v5/theme/style"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -35,7 +36,7 @@ func Details(meta metadata.Metadata, width int) string {
 	)
 	if meta.ID().Code == metadata.IDCodeMangaUpdates {
 		// its acceptable use policy asks for it where its data is shown
-		return jV(view, _style.Normal.Secondary.Render("Data from MangaUpdates: https://www.mangaupdates.com/"))
+		return jV(view, _style.Normal.Secondary.Render(i18n.T("tui.metadata.mangaupdates_data", nil)))
 	}
 	return view
 }

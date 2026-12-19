@@ -11,6 +11,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -56,13 +57,13 @@ func switchTo(t remote.Target, to base.SwitchMsg) (remote.Target, []string) {
 		next = remote.Target{Local: true, Warn: t.Warn}
 	}
 	if t.Remote != "" || t.Local {
-		return next, []string{"On " + to.Value + " for this session: --remote or --local chose this run, the saved connection stays."}
+		return next, []string{i18n.T("tui.run.session_flag", map[string]string{"to": to.Value})}
 	}
 	if env, set := config.EnvVar(config.Connection.Key); set {
-		return next, []string{"On " + to.Value + " for this session: " + env + " is set, the saved connection stays."}
+		return next, []string{i18n.T("tui.run.session_env", map[string]string{"to": to.Value, "env": env})}
 	}
 	if err := remote.Use(to.Value, to.User); err != nil {
-		return next, []string{"On " + to.Value + " for this session, it isn't saved: " + err.Error()}
+		return next, []string{i18n.T("tui.run.session_unsaved", map[string]string{"to": to.Value, "error": err.Error()})}
 	}
 	return remote.Target{Warn: t.Warn}, nil
 }
@@ -129,7 +130,7 @@ func startLocal(ctx context.Context) (base.Activity, string) {
 	rc, err := remote.LocalServe(ctx)
 	if err != nil {
 		log.Warn("tui: %s", err)
-		return jobs.Start(ctx), "The downloads run in this mangal: " + err.Error()
+		return jobs.Start(ctx), i18n.T("tui.run.downloads_here", map[string]string{"error": err.Error()})
 	}
 	if rc == nil {
 		return jobs.Start(ctx), ""

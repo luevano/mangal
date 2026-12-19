@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 )
 
@@ -36,5 +37,5 @@ func (m *Model) setFormat(what forWhat, format libmangal.Format) tea.Cmd {
 	if err != nil {
 		return func() tea.Msg { return fmt.Errorf("set the %s format: %w", what, err) }
 	}
-	return base.Notify(fmt.Sprintf("%s format set to %s", what, format))
+	return base.Notify(i18n.T("tui.format.set", map[string]string{"what": string(what), "format": format.String()}))
 }

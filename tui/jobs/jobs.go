@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -17,12 +18,12 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/notify"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 var (
@@ -249,7 +250,7 @@ more:
 		// the latest, with how many more
 		msg.notice = notices[len(notices)-1]
 		if len(notices) > 1 {
-			msg.notice += fmt.Sprintf(" (+%d)", len(notices)-1)
+			msg.notice = i18n.T("tui.jobs.more", map[string]string{"notice": msg.notice, "n": strconv.Itoa(len(notices) - 1)})
 		}
 	}
 	return msg
@@ -263,28 +264,28 @@ func Notice(e core.JobEvent) string {
 	}
 	if e.Kind == core.JobAdded {
 		if j.Status == jobs.Queued {
-			return fmt.Sprintf("Queued %s behind %s (%s: %d ahead)", j.Title, j.Behind, strings.Join(j.Providers, ", "), j.Ahead)
+			return i18n.T("tui.jobs.queued", map[string]string{"title": j.Title, "behind": j.Behind, "providers": strings.Join(j.Providers, ", "), "n": strconv.Itoa(j.Ahead)})
 		}
-		verb := "Downloading "
+		args := map[string]string{"title": j.Title, "key": base.KeyDownloads.Help().Key}
 		if j.Kind == jobs.KindCheck {
-			verb = "Checking "
+			return i18n.T("tui.jobs.checking", args)
 		}
-		return verb + j.Title + " (" + base.KeyDownloads.Help().Key + ": downloads)"
+		return i18n.T("tui.jobs.downloading", args)
 	}
 	switch j.Status {
 	case jobs.Cancelled:
-		return "Cancelled " + j.Title
+		return i18n.T("tui.jobs.cancelled", map[string]string{"title": j.Title})
 	case jobs.Failed:
 		return j.Title + ": " + j.Error
 	case jobs.Done:
 		if j.Read {
-			return "Ready to read: " + j.Title
+			return i18n.T("tui.jobs.ready", map[string]string{"title": j.Title})
 		}
 		switch j.Kind {
 		case jobs.KindCheck:
 			return util.Capitalize(j.Message)
 		case jobs.KindDownload:
-			return "Downloaded " + j.Title + ": " + j.Message
+			return i18n.T("tui.jobs.downloaded", map[string]string{"title": j.Title, "message": j.Message})
 		}
 		// a remote server's scans, lookups
 		return util.Capitalize(j.Title) + ": " + j.Message
@@ -320,10 +321,10 @@ func (a *activity) Status() string {
 	}
 	var parts []string
 	if running > 0 {
-		parts = append(parts, fmt.Sprintf("%d running", running))
+		parts = append(parts, i18n.T("tui.jobs.running", map[string]string{"n": strconv.Itoa(running)}))
 	}
 	if queued > 0 {
-		parts = append(parts, fmt.Sprintf("%d queued", queued))
+		parts = append(parts, i18n.T("tui.jobs.queued_n", map[string]string{"n": strconv.Itoa(queued)}))
 	}
 	if len(parts) == 0 {
 		return ""
@@ -361,7 +362,7 @@ func (a *activity) Continuing() string {
 	if n == 0 {
 		return ""
 	}
-	return stringutil.Quantify(n, "download continues", "downloads continue") + " in mangal serve"
+	return i18n.N("tui.jobs.continue", n, nil)
 }
 
 func (a *activity) Shutdown(timeout time.Duration) {

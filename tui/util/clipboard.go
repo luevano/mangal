@@ -10,6 +10,8 @@ import (
 	"github.com/atotto/clipboard"
 	"github.com/aymanbagabas/go-osc52/v2"
 	"golang.org/x/term"
+
+	"github.com/luevano/mangal/v5/i18n"
 )
 
 // Copy puts text in the clipboard: the system's (xclip, pbcopy...), else the terminal's
@@ -30,9 +32,9 @@ func Copy(text string) (viaTerminal bool, err error) {
 func CopyNotice(text, done string) string {
 	switch viaTerminal, err := Copy(text); {
 	case err != nil:
-		return "Copy: " + err.Error()
+		return i18n.T("tui.util.copy_failed", map[string]string{"error": err.Error()})
 	case viaTerminal:
-		return done + " (through the terminal, OSC 52)"
+		return i18n.T("tui.util.via_terminal", map[string]string{"done": done})
 	}
 	return done
 }
