@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import PlanDialog from '../PlanDialog.vue'
 import { usePlan } from '@/stores/plan'
+import { useStatus } from '@/stores/status'
 import type { ChangeResponse } from '@/api/schemas'
 
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/ops', name: 'ops', component: { template: '<div/>' } }] })
@@ -33,7 +34,34 @@ describe('PlanDialog', () => {
     await w.find('[data-test=plan-apply]').trigger('click')
     await new Promise((r) => setTimeout(r, 0))
     expect(w.find('[data-test=plan-done]').text()).toContain('undone')
-    expect(w.find('[data-test=plan-undo]').text()).toContain('mangal library undo 4')
+    // the plan stays under the result
+    expect(w.find('[data-test=plan-lines]').text()).toContain('restore 5')
+  })
+
+  it('offers undo and the operations as buttons once done, no Close; undo runs the undo', async () => {
+    useStatus().me = { name: 'ana', kind: 'user', scopes: ['read', 'manage'], admin: false, hide_unavailable: true }
+    const calls: string[] = []
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      calls.push(String(url))
+      return new Response(JSON.stringify({ applied: false, plan: { kind: 'undo', lines: ['restore'], hash: 'u' } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+    const p = usePlan()
+    await p.open({
+      title: 'Use this cover',
+      verb: 'Use',
+      run: async (apply): Promise<ChangeResponse> =>
+        apply ? { applied: true, result: { kind: 'cover', op: 7, summary: 'cover switched' }, undo: 'mangal library undo 7' } : { applied: false, plan: { kind: 'cover', lines: ['x'], hash: 'h' } }
+    })
+    const w = mount(PlanDialog, { global: { plugins: [router] } })
+    await w.find('[data-test=plan-apply]').trigger('click')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(w.find('[data-test=plan-ops]').exists()).toBe(true)
+    expect(w.findAll('.modal-footer button').map((b) => b.text())).not.toContain('Close')
+    await w.find('[data-test=plan-undo]').trigger('click')
+    await vi.waitFor(() => expect(p.step).toBe('review'))
+    expect(calls[0]).toContain('/ops/7/undo')
+    expect(p.spec?.title).toBe('Undo cover #7')
+    fetchMock.mockRestore()
   })
 
   it('plans again with a field ticked to keep, unticked by default', async () => {
@@ -76,9 +104,8 @@ describe('PlanDialog', () => {
     await w.find('[data-test=plan-apply]').trigger('click')
     await new Promise((r) => setTimeout(r, 0))
     expect(planned).toBe(0)
-    const hint = w.find('[data-test=plan-next]')
-    expect(hint.text()).toContain('The files still say the old one:')
-    await hint.find('a').trigger('click')
+    expect(w.find('[data-test=plan-next-hint]').text()).toContain('The files still say the old one:')
+    await w.find('[data-test=plan-next]').trigger('click')
     await new Promise((r) => setTimeout(r, 0))
     expect(planned).toBe(1)
     expect(p.spec?.title).toBe(next.title)
