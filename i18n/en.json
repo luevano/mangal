@@ -922,6 +922,18 @@
     "profile_name_placeholder": "profile name",
     "profile_name": "Profile name",
     "global": "Global",
-    "nothing": "nothing"
+    "nothing": "nothing",
+    "download": {
+      "deleted_profile": "deleted profile",
+      "deleted_profile_tip": "Its processing is a profile that isn't there: the downloads' processing fails",
+      "none": "no processing",
+      "change": "Change",
+      "whose_own": "its own",
+      "whose_manga": "the manga's",
+      "whose_default": "the server's default",
+      "tip_none": "Downloaded as {format}, not processed ({whose}).",
+      "tip_steps": "Downloaded as {format}, then repacked into a new version ({whose}): {steps}.",
+      "tip_steps_profile": "Downloaded as {format}, then repacked into a new version ({whose}, profile {profile}): {steps}."
+    }
   }
 }
