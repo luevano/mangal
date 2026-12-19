@@ -42,7 +42,7 @@ function subjectTo(s: Subject): { to: RouteLocationRaw; op?: Operation } {
       return { to: { name: 'provider-manga', params: { provider: s.of ?? '', manga: s.id } } }
   }
 }
-export const subjectName: Record<Subject['kind'], string> = { manga: 'the manga', watch: 'the watch', job: 'the job', op: 'the operation', health: 'the health finding', 'provider-manga': "the provider's manga" }
+export const subjectName: Record<Subject['kind'], string> = { manga: 'the manga', watch: 'the watch', job: 'the job', op: 'the operation', health: 'the health finding', 'provider-manga': 'the provider page' }
 
 // where a click on a notification goes: what it's about, else its category's page; none when
 // it's gone or without its permission

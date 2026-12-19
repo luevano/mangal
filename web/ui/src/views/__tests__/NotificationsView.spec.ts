@@ -54,7 +54,7 @@ describe('NotificationsView', () => {
     expect(rows[0]!.classes()).toContain('fw-semibold')
     expect(rows[1]!.text()).toContain('server: everyone')
     // a link to what it's about; gone: said, greyed, no link
-    expect(rows[0]!.attributes('aria-label')).toBe("Berserk: not found: go to the provider's manga")
+    expect(rows[0]!.attributes('aria-label')).toBe('Berserk: not found: go to the provider page')
     expect(rows[1]!.text()).toContain('(gone)')
     expect(rows[1]!.classes()).toContain('text-secondary')
     expect(rows[1]!.attributes('role')).toBeUndefined()
