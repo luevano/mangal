@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
@@ -87,7 +89,16 @@ type JobRun struct {
 	Started  time.Time `json:"started,omitzero"`
 	Finished time.Time `json:"finished,omitzero"`
 	Summary  string    `json:"summary,omitempty"`
-	Error    string    `json:"error,omitempty"`
+	// SummaryCode and SummaryArgs are Summary as a code of the wording dictionary, "" when
+	// it has none (a run kept by an older mangal).
+	SummaryCode string            `json:"summary_code,omitempty"`
+	SummaryArgs map[string]string `json:"summary_args,omitempty"`
+	Error       string            `json:"error,omitempty"`
+}
+
+// say sets the run's summary.
+func (r *JobRun) say(t Text) {
+	r.Summary, r.SummaryCode, r.SummaryArgs = t.String(), t.Code, t.Args
 }
 
 // JobProvider is a provider's settings for a kind.
@@ -424,9 +435,9 @@ func (k *localKinds) checkState(ctx context.Context, jk *JobKind, settings confi
 	}
 	if runs, err := m.Runs(ctx, watch.RunFilter{Limit: 1}); err == nil && len(runs) > 0 {
 		r := runs[0]
-		jk.Last = &JobRun{Run: r.ID, Started: r.Started, Finished: r.Finished, All: r.Kind != watch.KindScheduled,
-			Summary: fmt.Sprintf("%s: %s, %s, %s", r.Kind, stringutil.Quantify(r.Watches, "watch", "watches"),
-				stringutil.Quantify(r.NewChapters, "new chapter", "new chapters"), stringutil.Quantify(r.Errors, "error", "errors"))}
+		jk.Last = &JobRun{Run: r.ID, Started: r.Started, Finished: r.Finished, All: r.Kind != watch.KindScheduled}
+		jk.Last.say(Text{"jobs.summary.check", map[string]string{"kind": r.Kind, "watches": i18n.N("jobs.summary.part.watches", r.Watches, nil),
+			"chapters": i18n.N("jobs.summary.part.new_chapters", r.NewChapters, nil), "errors": i18n.N("jobs.summary.part.errors", r.Errors, nil)}})
 	}
 	if status, err := m.Status(ctx); err == nil && status.Checking {
 		var providers []string
@@ -835,10 +846,13 @@ func (k *localKinds) sourceCheckSpec(all bool) (jobs.Spec, error) {
 		if err != nil {
 			run.Error = err.Error()
 		} else {
-			run.Summary = fmt.Sprintf("%d of %d looked up: %s gone", len(looked), len(picked), stringutil.Quantify(countCheck(report, "L11"), "source", "sources"))
+			args := map[string]string{"looked": strconv.Itoa(len(looked)), "picked": strconv.Itoa(len(picked)), "n": strconv.Itoa(countCheck(report, "L11"))}
+			sum := Text{"jobs.summary.source_check", args}
 			if n := len(report.Errors); n > 0 {
-				run.Summary += ", " + stringutil.Quantify(n, "error", "errors")
+				args["errors"] = i18n.N("jobs.summary.part.errors", n, nil)
+				sum.Code = "jobs.summary.source_check_errors"
 			}
+			run.say(sum)
 			// a finished run marks every source picked: one it couldn't ask (an old id, an
 			// error) waits for its interval like the others
 			looked = slices.Collect(maps.Keys(picked))
@@ -904,7 +918,8 @@ func (k *localKinds) urlsSpec(all bool) (jobs.Spec, error) {
 		for _, r := range rep.Results {
 			looked = append(looked, sourceKey(currentID(k.core, r.Provider), r.MangaID))
 		}
-		run := JobRun{Job: p.ID(), All: all, Started: started, Finished: k.core.env.Now(), Summary: SourceURLsSummary(rep)}
+		run := JobRun{Job: p.ID(), All: all, Started: started, Finished: k.core.env.Now()}
+		run.say(SourceURLsText(rep))
 		if err != nil {
 			run.Error = err.Error()
 		} else {
@@ -941,7 +956,9 @@ func (k *localKinds) scanSpec() jobs.Spec {
 		if err != nil {
 			run.Error = err.Error()
 		} else {
-			run.Summary = ScanSummary(rep)
+			if run.Summary = rep.Summary; run.Summary == "" {
+				run.say(ScanText(rep))
+			}
 			p.Message(run.Summary)
 		}
 		k.record(jobs.KindScan, run, nil)
@@ -958,7 +975,7 @@ func (k *localKinds) healthSpec() jobs.Spec {
 		if err != nil {
 			run.Error = err.Error()
 		} else {
-			run.Summary = fmt.Sprintf("%d errors, %d warnings, %d info", report.Counts.Error, report.Counts.Warning, report.Counts.Info)
+			run.say(Text{"jobs.summary.health", map[string]string{"errors": strconv.Itoa(report.Counts.Error), "warnings": strconv.Itoa(report.Counts.Warning), "info": strconv.Itoa(report.Counts.Info)}})
 			p.Message(run.Summary)
 		}
 		run.Run = k.healthRun(opts, started, report, err)
@@ -968,7 +985,10 @@ func (k *localKinds) healthSpec() jobs.Spec {
 }
 
 // SourceURLsSummary is what a source urls lookup found, in a line.
-func SourceURLsSummary(rep SourceURLsReport) string {
+func SourceURLsSummary(rep SourceURLsReport) string { return SourceURLsText(rep).String() }
+
+// SourceURLsText is SourceURLsSummary as a code.
+func SourceURLsText(rep SourceURLsReport) Text {
 	var found, gone, failed int
 	for _, r := range rep.Results {
 		switch {
@@ -980,11 +1000,12 @@ func SourceURLsSummary(rep SourceURLsReport) string {
 			failed++
 		}
 	}
-	s := fmt.Sprintf("%d found, %d gone, %d failed", found, gone, failed)
+	args := map[string]string{"found": strconv.Itoa(found), "gone": strconv.Itoa(gone), "failed": strconv.Itoa(failed)}
 	if len(rep.Skipped) != 0 {
-		s += "; skipped " + strings.Join(rep.Skipped, ", ")
+		args["skipped"] = strings.Join(rep.Skipped, ", ")
+		return Text{"jobs.summary.source_urls_skipped", args}
 	}
-	return s
+	return Text{"jobs.summary.source_urls", args}
 }
 
 // ScanSummary is what a scan found, in a line.
@@ -992,28 +1013,41 @@ func ScanSummary(rep ScanReport) string {
 	if rep.Summary != "" {
 		return rep.Summary
 	}
+	return ScanText(rep).String()
+}
+
+// ScanText is ScanSummary as a code, of a local scan (a remote one has only its Summary).
+func ScanText(rep ScanReport) Text {
 	r := rep.Result
-	parts := []string{fmt.Sprintf("%d chapters added, %d moved, %d removed, %d new folders", r.Added, r.Moved, r.Removed, r.New)}
+	args := map[string]string{"added": strconv.Itoa(r.Added), "moved": strconv.Itoa(r.Moved), "removed": strconv.Itoa(r.Removed), "new": strconv.Itoa(r.New)}
+	// shortcut: the optional parts are one arg rendered here in English (as A2's {more}), a
+	// message per combination when a frontend translates them
+	var more []string
+	part := func(code string, a map[string]string) { more = append(more, i18n.T(code, a)) }
 	if r.Gone != 0 {
-		parts = append(parts, fmt.Sprintf("%d with their file gone (other versions kept)", r.Gone))
+		part("jobs.summary.part.scan_gone", map[string]string{"n": strconv.Itoa(r.Gone)})
 	}
 	if r.Hashed != 0 {
-		parts = append(parts, fmt.Sprintf("%d hashed (%d changed)", r.Hashed, len(r.Changed)))
+		part("jobs.summary.part.scan_hashed", map[string]string{"n": strconv.Itoa(r.Hashed), "changed": strconv.Itoa(len(r.Changed))})
 	}
 	if len(r.Missing) != 0 {
-		parts = append(parts, fmt.Sprintf("%d missing", len(r.Missing)))
+		part("jobs.summary.part.scan_missing", map[string]string{"n": strconv.Itoa(len(r.Missing))})
 	}
 	if len(rep.Duplicates) != 0 {
-		parts = append(parts, fmt.Sprintf("%d duplicates", len(rep.Duplicates)))
+		part("jobs.summary.part.scan_duplicates", map[string]string{"n": strconv.Itoa(len(rep.Duplicates))})
 	}
 	if rep.Infos != 0 {
-		parts = append(parts, fmt.Sprintf("%d chapters' info read", rep.Infos))
+		part("jobs.summary.part.scan_infos", map[string]string{"n": strconv.Itoa(rep.Infos)})
 	}
 	if rep.Checked {
-		parts = append(parts, fmt.Sprintf("%d folders' ids to check", len(rep.Checks)))
+		part("jobs.summary.part.scan_checks", map[string]string{"n": strconv.Itoa(len(rep.Checks))})
 	}
 	if rep.CheckErr != nil {
-		parts = append(parts, "the check failed: "+rep.CheckErr.Error())
+		part("jobs.summary.part.scan_check_failed", map[string]string{"error": rep.CheckErr.Error()})
 	}
-	return strings.Join(parts, ", ")
+	if len(more) == 0 {
+		return Text{"jobs.summary.scan", args}
+	}
+	args["more"] = strings.Join(more, ", ")
+	return Text{"jobs.summary.scan_more", args}
 }

@@ -196,7 +196,7 @@ func TestJobKinds(t *testing.T) {
 		t.Errorf("looked up %q", looked)
 	}
 	src, _ := kinds.Get(ctx, jobs.KindSourceCheck)
-	if src.Last == nil || src.Last.Run != 3 || src.Last.Summary != "3 of 3 looked up: 1 source gone" || len(reported) != 1 {
+	if src.Last == nil || src.Last.Run != 3 || src.Last.Summary != "3 of 3 looked up: 1 provider manga gone" || len(reported) != 1 {
 		t.Errorf("source check %+v", src.Last)
 	}
 	if *src.Missing != 0 || !src.Next.Equal(now.Add(168*time.Hour)) {
