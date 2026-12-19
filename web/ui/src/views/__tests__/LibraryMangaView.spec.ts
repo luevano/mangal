@@ -16,7 +16,7 @@ const providerList = [
 ]
 const libraryChapter = { download: { path: '/lib/Berserk/1.cbz', provider: 'mango-mangadex', manga_id: 'md1', manga_title: 'Berserk', volume: 0, chapter: 1, chapter_title: 'One', format: 'CBZ', pages: 3, downloaded: '2026-12-01T00:00:00Z' }, reads: 0 }
 
-async function render(sources: unknown[], scopes = ['read', 'manage'], downloaded: unknown[] = []) {
+async function render(sources: unknown[], scopes = ['read', 'manage'], downloaded: unknown[] = [], versions: unknown[] = []) {
   const manga = { id: 7, title: 'Berserk', path: '/lib/Berserk', dir: 'Berserk', chapters: 0, sources, metadata_ids: [] }
   const posts: { path: string; body: unknown }[] = []
   vi.stubGlobal('fetch', async (req: Request | string, init?: RequestInit) => {
@@ -26,7 +26,7 @@ async function render(sources: unknown[], scopes = ['read', 'manage'], downloade
     if (input.method === 'GET' && /\/v1\/library\/mangas\/7$/.test(path)) out = { manga, bindings: [], watches: [], marker: false, missing: false }
     if (input.method === 'GET' && path.endsWith('/v1/providers')) out = [{ id: 'mango-mangadex', name: 'MangaDex' }, { id: 'mango-mangapill', name: 'Mangapill' }]
     if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/chapters')) out = downloaded
-    if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/versions')) out = { versions: [], effective: { webp: true, quality: 90 }, profile: 'Small' }
+    if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/versions')) out = { versions, effective: { webp: true, quality: 90 }, profile: 'Small' }
     if (input.method === 'GET' && path.endsWith('/v1/providers/mango-mangadex/chapters')) out = providerList
     if (input.method === 'GET' && path.endsWith('/v1/config')) out = [{ key: 'download.format', value: 'cbz' }]
     if (input.method === 'POST') {
@@ -55,7 +55,7 @@ async function render(sources: unknown[], scopes = ['read', 'manage'], downloade
   const w = mount(LibraryMangaView, { global: { plugins: [pinia, router], stubs: { teleport: true } }, attachTo: document.body })
   await flushPromises()
   const open = vi.spyOn(usePlan(), 'open').mockResolvedValue()
-  return { w, open, posts }
+  return { w, open, posts, router }
 }
 
 describe('LibraryMangaView badges', () => {
@@ -219,5 +219,80 @@ describe('LibraryMangaView provider chapters', () => {
     expect(posts.length).toBe(1)
     expect((posts[0]!.body as { chapter_refs: unknown[] }).chapter_refs.length).toBe(2)
     expect(applied.result).toMatchObject({ summary: 'Queued: Berserk: chapters 2-3 (2)' })
+  })
+})
+
+const ch = (n: number) => ({
+  download: { path: `/lib/Berserk/${n}.cbz`, provider: 'mango-mangadex', manga_id: 'md1', manga_title: 'Berserk', volume: 0, chapter: n, chapter_title: `Ch ${n}`, format: 'CBZ', page_format: 'mixed', pages: 2, downloaded: '2026-12-01T10:00:00Z' },
+  reads: 0
+})
+let ids = 0
+const ver = (n: number, active = false) => ({ id: ++ids, download: `/lib/Berserk/${n}.cbz`, file: active ? undefined : `${n}-${ids}.cbz`, kind: active ? 'original' : 'provider', provider: 'mango-mangadex', format: 'CBZ', page_format: 'webp', size: 10, created: '2026-12-01T10:00:00Z', active: active || undefined })
+
+describe('LibraryMangaView versions tree', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  // chapter 1 has one other version, chapter 2 three, chapter 3 none
+  const data = () => ({ chapters: [ch(1), ch(2), ch(3)], versions: [ver(1, true), ver(1), ver(2, true), ver(2), ver(2), ver(2)] })
+  const shown = (w: Awaited<ReturnType<typeof render>>['w']) => w.findAll('[data-test=version-row]').filter((r) => (r.element as HTMLElement).style.display !== 'none').length
+
+  it('collapsed by default, the count on the chapter row says they are there', async () => {
+    const { w } = await render([source], ['read'], data().chapters, data().versions)
+    const toggles = w.findAll('[data-test=version-toggle]')
+    expect(toggles.map((t) => t.find('[data-test=version-count]').text())).toEqual(['+1 version', '+3 versions'])
+    expect(toggles.map((t) => t.attributes('aria-expanded'))).toEqual(['false', 'false'])
+    expect(w.findAll('[data-test=version-row]')).toHaveLength(4)
+    expect(shown(w)).toBe(0)
+    // every version controlled by its chapter's toggle exists
+    for (const id of toggles[1]!.attributes('aria-controls')!.split(' ')) expect(document.getElementById(id)).not.toBeNull()
+  })
+
+  it('a toggle opens its chapter\'s branches (├ … └), kept in the URL, and closes them', async () => {
+    const { w, router } = await render([source], ['read'], data().chapters, data().versions)
+    await w.findAll('[data-test=version-toggle]')[1]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.versions).toBe('2')
+    expect(shown(w)).toBe(3)
+    const group = w.findAll('tbody')[1]!
+    expect(group.classes()).toContain('versions-open')
+    expect(group.find('.tree-root').exists()).toBe(true)
+    expect(group.findAll('[data-test=tree-branch]').map((b) => b.classes().includes('tree-last'))).toEqual([false, false, true])
+    expect(group.find('[data-test=version-toggle]').attributes('aria-expanded')).toBe('true')
+    expect(w.findAll('tbody')[0]!.classes()).not.toContain('versions-open')
+    await group.find('[data-test=version-toggle]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.versions).toBeUndefined()
+    expect(shown(w)).toBe(0)
+  })
+
+  it('expand all, collapse all', async () => {
+    const { w, router } = await render([source], ['read'], data().chapters, data().versions)
+    const all = w.find('[data-test=versions-all]')
+    expect(all.text()).toBe('Expand all')
+    await all.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.versions).toBe('all')
+    expect(shown(w)).toBe(4)
+    expect(all.text()).toBe('Collapse all')
+    // closing one leaves the other open
+    await w.findAll('[data-test=version-toggle]')[0]!.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.versions).toBe('2')
+    expect(w.find('[data-test=versions-all]').text()).toBe('Expand all')
+    await w.find('[data-test=versions-all]').trigger('click')
+    await flushPromises()
+    expect(shown(w)).toBe(4)
+    await w.find('[data-test=versions-all]').trigger('click')
+    await flushPromises()
+    expect(shown(w)).toBe(0)
+  })
+
+  it('no versions: no toggle, no expand all', async () => {
+    const { w } = await render([source], ['read'], [ch(3)])
+    expect(w.find('[data-test=version-toggle]').exists()).toBe(false)
+    expect(w.find('[data-test=versions-all]').exists()).toBe(false)
   })
 })

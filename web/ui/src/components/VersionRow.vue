@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import type { ChapterVersion, LibraryChapter } from '@/api/schemas'
 import { change } from '@/api/changes'
 import { chapterFileURL } from '@/api/urls'
+import FileFormat from '@/components/FileFormat.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import RowTools from '@/components/RowTools.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -14,10 +15,10 @@ import { comparable, originOf, pdfHelp } from '@/composables/versions'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 
-// one of a chapter's versions that isn't in use, as a row under the chapter's (MANGA-102):
-// the chapter table's columns, its tools in the chapter's groups: [info] [read it, use it]
+// one of a chapter's versions that isn't in use, as a branch under the chapter's row
+// (MANGA-102): the chapter table's columns, its tools in the chapter's groups: [info] [read it, use it]
 // [repack from it, save its file, compare with the one in use] [delete it]
-const props = defineProps<{ version: ChapterVersion; versions: ChapterVersion[]; chapter: LibraryChapter; manga: number; mangaTitle?: string; select?: boolean }>()
+const props = defineProps<{ version: ChapterVersion; versions: ChapterVersion[]; chapter: LibraryChapter; manga: number; mangaTitle?: string; select?: boolean; last?: boolean }>()
 const emit = defineEmits<{ info: []; repack: []; compare: [active: ChapterVersion] }>()
 const st = useStatus()
 const plan = usePlan()
@@ -41,16 +42,16 @@ function remove() {
 <template>
   <tr class="version-row" data-test="version-row">
     <td v-if="select"></td>
-    <td class="text-secondary text-end">└</td>
-    <td>
+    <td class="tree-branch" :class="{ 'tree-last': last }" data-test="tree-branch"></td>
+    <td class="version-title-cell">
       <VersionTitle :version="version" :versions="versions" :manga-title="mangaTitle" :chapter-title="chapter.download.chapter_title" />
       <VersionBadges class="ms-1" :version="version" />
     </td>
     <td class="d-none d-sm-table-cell"></td>
-    <td class="d-none d-md-table-cell small"><ProviderName v-if="provider" :id="provider" icon data-test="version-provider" /></td>
-    <td class="d-none d-lg-table-cell small">{{ version.format }}</td>
-    <td class="d-none d-md-table-cell small text-nowrap">{{ version.size ? size(version.size) : '' }}</td>
-    <td class="d-none d-lg-table-cell small"><TimeText :at="version.created" /></td>
+    <td class="d-none d-md-table-cell small text-secondary"><ProviderName v-if="provider" :id="provider" icon data-test="version-provider" /></td>
+    <td class="d-none d-lg-table-cell small text-secondary"><FileFormat :format="version.format" :page-format="version.page_format" /></td>
+    <td class="d-none d-md-table-cell small text-secondary text-nowrap">{{ version.size ? size(version.size) : '' }}</td>
+    <td class="d-none d-lg-table-cell small text-secondary"><TimeText :at="version.created" /></td>
     <td></td>
     <RowTools>
       <template #info><button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" title="Info: the file, where it came from, how it differs" data-test="version-info" @click="emit('info')"><i class="bi bi-info-circle" /></button></template>
@@ -67,9 +68,3 @@ function remove() {
     </RowTools>
   </tr>
 </template>
-
-<style scoped>
-.version-row td {
-  border-top: 0;
-}
-</style>
