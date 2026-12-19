@@ -40,7 +40,7 @@ func TestSlug(t *testing.T) {
 // the migration fills every manga: its source's title, else its own
 func TestSlugsMigration(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FilenameData)
-	old, err := Open(path, dataMigrations[:len(dataMigrations)-1])
+	old, err := Open(path, dataMigrations[:66]) // before librarySlugs
 	if err != nil {
 		t.Fatal(err)
 	}

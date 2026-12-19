@@ -26,8 +26,9 @@ import (
 
 // ScanResult is what a scan changed in the library.
 type ScanResult struct {
-	// Added, Moved and Removed are recorded chapter files.
-	Added, Moved, Removed int
+	// Added, Moved and Removed are recorded chapter files; Gone the recorded ones whose
+	// file is gone but are kept for their other versions (Download.Gone).
+	Added, Moved, Removed, Gone int
 	// Relocated are manga folders found somewhere else, New are folders added to the library.
 	Relocated, New int
 	// Missing are library mangas whose folder wasn't found.
@@ -46,6 +47,7 @@ func (r *ScanResult) add(o ScanResult) {
 	r.Added += o.Added
 	r.Moved += o.Moved
 	r.Removed += o.Removed
+	r.Gone += o.Gone
 	r.Relocated += o.Relocated
 	r.New += o.New
 	r.Missing = append(r.Missing, o.Missing...)
@@ -144,6 +146,11 @@ func (s Scanner) scanManga(ctx context.Context, m storage.Manga, root string, pr
 		report(ctx, Progress{Message: "checking the recorded chapters", Done: i + 1, Total: len(recorded), Item: m.Title})
 		info, err := s.FS.Stat(dl.Path)
 		if err == nil {
+			if !dl.Gone.IsZero() {
+				if err := s.Library.SetGone(dl.Path, time.Time{}); err != nil {
+					return res, err
+				}
+			}
 			if err := s.refreshHash(dl, &res); err != nil {
 				return res, err
 			}
@@ -162,8 +169,26 @@ func (s Scanner) scanManga(ctx context.Context, m storage.Manga, root string, pr
 			if err := s.refreshPageFormat(dl, f.path, f.modTime); err != nil {
 				return res, err
 			}
+			if !dl.Gone.IsZero() {
+				if err := s.Library.SetGone(f.path, time.Time{}); err != nil {
+					return res, err
+				}
+			}
 			known[f.path] = true
 			res.Moved++
+			continue
+		}
+		// a chapter with other versions stays: one of them takes over (health L15)
+		if keep, err := s.hasVersions(folder, dl.Path); err != nil || keep {
+			if err != nil {
+				return res, err
+			}
+			if dl.Gone.IsZero() {
+				if err := s.Library.SetGone(dl.Path, time.Now()); err != nil {
+					return res, err
+				}
+			}
+			res.Gone++
 			continue
 		}
 		if err := s.Library.RemoveDownload(dl.Path); err != nil {
@@ -218,6 +243,24 @@ func (s Scanner) scanManga(ctx context.Context, m storage.Manga, root string, pr
 		res.Added++
 	}
 	return res, nil
+}
+
+// hasVersions is true when the download has a version not in use whose file is in the
+// manga folder's VersionsDir.
+func (s Scanner) hasVersions(folder, download string) (bool, error) {
+	list, err := s.Library.DownloadVersions(download)
+	if err != nil {
+		return false, err
+	}
+	for _, v := range list {
+		if v.File == "" {
+			continue
+		}
+		if ok, err := afero.Exists(s.FS, VersionPath(folder, v)); err != nil || ok {
+			return ok, err
+		}
+	}
+	return false, nil
 }
 
 // refreshHash reads the content hash of the recorded chapter file when it has none, or

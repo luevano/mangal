@@ -96,3 +96,49 @@ func TestMergeMovesVersions(t *testing.T) {
 		t.Errorf("version not trashed: %v", err)
 	}
 }
+
+func TestScanKeepsGoneChapterWithVersions(t *testing.T) {
+	root := t.TempDir()
+	lib, m, v := versioned(t, root, "Berserk", 1)
+	touch(t, filepath.Join(m.Path(), "[0002.0] Two.cbz"))
+	record(t, lib, root, "Berserk", "[0002.0] Two.cbz", 2, "p")
+	scan := func() ScanResult {
+		t.Helper()
+		res, err := Scanner{FS: afero.NewOsFs(), Library: lib}.ScanManga(context.Background(), m, root, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	one := filepath.Join(m.Path(), "[0001.0] One.cbz")
+	_ = os.Remove(one)
+	_ = os.Remove(filepath.Join(m.Path(), "[0002.0] Two.cbz"))
+	if res := scan(); res.Gone != 1 || res.Removed != 1 {
+		t.Fatalf("scan %+v", res)
+	}
+	dls, _ := lib.Downloads(m.ID)
+	if len(dls) != 1 || dls[0].Path != one || dls[0].Gone.IsZero() {
+		t.Fatalf("downloads %+v", dls)
+	}
+	if list, _ := lib.DownloadVersions(one); len(list) != 1 || list[0].ID != v.ID {
+		t.Errorf("versions %+v", list)
+	}
+	gone, err := lib.GoneDownloads()
+	if err != nil || len(gone[m.ID]) != 1 {
+		t.Errorf("gone %+v, %v", gone, err)
+	}
+
+	// back: no longer gone
+	touch(t, one)
+	scan()
+	if dls, _ := lib.Downloads(m.ID); !dls[0].Gone.IsZero() {
+		t.Errorf("still gone %+v", dls[0])
+	}
+
+	// gone with its version files gone too: forgotten
+	_ = os.Remove(one)
+	_ = os.Remove(VersionPath(m.Path(), v))
+	if res := scan(); res.Removed != 1 || res.Gone != 0 {
+		t.Errorf("scan %+v", res)
+	}
+}

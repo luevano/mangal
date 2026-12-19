@@ -3705,6 +3705,11 @@ export interface components {
              * @description the file's size in bytes (a directory's, of its files) as last recorded by its download, a scan or a change mangal made to it; absent when unknown
              */
             size?: number;
+            /**
+             * Format: date-time
+             * @description when a scan found its file gone; the chapter is kept for its other versions until one takes over (health L15). Absent while the file is there
+             */
+            gone?: string;
         };
         DownloadList: {
             total: number;

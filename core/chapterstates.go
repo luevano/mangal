@@ -40,6 +40,10 @@ func LibraryChapters(ctx context.Context, s Services, id int64) ([]ChapterState,
 		states[i].Download, states[i].Downloaded = d, true
 		states[i].Reads, states[i].Read = reads.Get(d.Volume, d.Chapter)
 		positions[i] = selector.Position{Volume: d.Volume, Number: d.Chapter}
+		// a chapter whose file is gone isn't read next until a version takes over
+		if !d.Gone.IsZero() {
+			positions[i].Number = float32(math.NaN())
+		}
 	}
 	markNext(states, positions, reads)
 	return states, reads, nil

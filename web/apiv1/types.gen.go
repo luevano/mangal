@@ -1219,8 +1219,11 @@ type Download struct {
 	ChapterUrl   *string   `json:"chapter_url,omitempty"`
 	Downloaded   time.Time `json:"downloaded"`
 	Format       string    `json:"format"`
-	MangaId      string    `json:"manga_id"`
-	MangaTitle   string    `json:"manga_title"`
+
+	// Gone when a scan found its file gone; the chapter is kept for its other versions until one takes over (health L15). Absent while the file is there
+	Gone       *time.Time `json:"gone,omitempty"`
+	MangaId    string     `json:"manga_id"`
+	MangaTitle string     `json:"manga_title"`
 
 	// PageFormat what the file's pages are by their names (webp, jpeg, png..., mixed); absent when unknown, as for a PDF
 	PageFormat *string `json:"page_format,omitempty"`

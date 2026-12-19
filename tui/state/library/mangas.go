@@ -516,6 +516,9 @@ func scanReport(res library.ScanResult) string {
 	var report strings.Builder
 	fmt.Fprintf(&report, "Added %d, moved %d, removed %d chapters.\nFound %d moved manga folders, %d new.",
 		res.Added, res.Moved, res.Removed, res.Relocated, res.New)
+	if res.Gone != 0 {
+		fmt.Fprintf(&report, "\n%d chapters' file gone, kept for their other versions (health fixes them).", res.Gone)
+	}
 	fmt.Fprintf(&report, "\nHashed %d chapter files, %d with changed content.", res.Hashed, len(res.Changed))
 	if n := res.Sources.FromWatches + res.Sources.FromDownloads; n > 0 {
 		fmt.Fprintf(&report, "\n%d sources found from watches/downloads.", n)
