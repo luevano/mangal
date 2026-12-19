@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	mconfig "github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 )
 
 // effect is when a change of a key applies, most apply at once: they're read when used.
@@ -52,17 +53,17 @@ func effectOf(key string) effect {
 func (e effect) hint() string {
 	switch e {
 	case applyReload:
-		return "applies to the providers loaded after this (the providers list reloads them)"
+		return i18n.T("tui.config.applies_reload", nil)
 	case applyRestart:
-		return "applies the next time mangal starts"
+		return i18n.T("tui.config.applies_restart", nil)
 	case applyNewScreens:
-		return "applies to the chapter lists opened after this"
+		return i18n.T("tui.config.applies_new_screens", nil)
 	case applyCLI:
-		return "only for the CLI"
+		return i18n.T("tui.config.applies_cli", nil)
 	case applyIcons:
-		return "some screens show the new icons once reopened"
+		return i18n.T("tui.config.applies_icons", nil)
 	case applyTheme:
-		return "inputs and forms take the new colors once reopened"
+		return i18n.T("tui.config.applies_theme", nil)
 	default:
 		return ""
 	}

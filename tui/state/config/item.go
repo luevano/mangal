@@ -6,12 +6,14 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/list"
 	"github.com/charmbracelet/x/ansi"
 	mconfig "github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 )
 
 var _ list.DefaultItem = item{}
@@ -21,30 +23,30 @@ var sections = []string{"download", "read", "providers", "metadata", "notificati
 
 // summaries say what each section holds, on the section list.
 var summaries = map[string]string{
-	"download":     "where and how chapters are saved: path, format, names, metadata files",
-	"read":         "reading from the TUI: format, history, progress sync",
-	"providers":    "manga sources: filters, mirrors, FlareSolverr, MangaPlus",
-	"metadata":     "Kitsu and MyAnimeList, after Anilist",
-	"notification": "Discord notifications after downloads",
-	"watch":        "watched mangas: check schedules, gap filling, notifications",
-	"health":       "mangal serve's own health checks",
-	"jobs":         "the maintenance jobs: on/off, per-provider settings, the pause between requests",
-	"tools":        "the programs a repack runs (upscalers) and their GPU",
-	"serve":        "where mangal serve listens",
-	"connection":   "the backend the TUI and the CLI use: local or a server",
-	"connections":  "the servers added, with their nicknames and logins in use",
-	"remote":       "how to reach a server: its token, CA, timeout, read cache",
-	"script":       "mangal.api without a server: its permissions",
-	"web":          "where mangal web listens",
-	"tui":          "how the TUI looks and behaves",
-	"display":      "the time zone times are shown in: the server's, yours",
-	"cache":        "how long searches, lists and mirrors are kept",
-	"data":         "where the data database is",
-	"log":          "how long log files are kept",
-	"auth":         "where logins and secrets are kept",
-	"icons":        "the icon set",
-	"theme":        "colors for a dark or light terminal",
-	"cli":          "command line output",
+	"download":     i18n.T("tui.config.section.download", nil),
+	"read":         i18n.T("tui.config.section.read", nil),
+	"providers":    i18n.T("tui.config.section.providers", nil),
+	"metadata":     i18n.T("tui.config.section.metadata", nil),
+	"notification": i18n.T("tui.config.section.notification", nil),
+	"watch":        i18n.T("tui.config.section.watch", nil),
+	"health":       i18n.T("tui.config.section.health", nil),
+	"jobs":         i18n.T("tui.config.section.jobs", nil),
+	"tools":        i18n.T("tui.config.section.tools", nil),
+	"serve":        i18n.T("tui.config.section.serve", nil),
+	"connection":   i18n.T("tui.config.section.connection", nil),
+	"connections":  i18n.T("tui.config.section.connections", nil),
+	"remote":       i18n.T("tui.config.section.remote", nil),
+	"script":       i18n.T("tui.config.section.script", nil),
+	"web":          i18n.T("tui.config.section.web", nil),
+	"tui":          i18n.T("tui.config.section.tui", nil),
+	"display":      i18n.T("tui.config.section.display", nil),
+	"cache":        i18n.T("tui.config.section.cache", nil),
+	"data":         i18n.T("tui.config.section.data", nil),
+	"log":          i18n.T("tui.config.section.log", nil),
+	"auth":         i18n.T("tui.config.section.auth", nil),
+	"icons":        i18n.T("tui.config.section.icons", nil),
+	"theme":        i18n.T("tui.config.section.theme", nil),
+	"cli":          i18n.T("tui.config.section.cli", nil),
 }
 
 // item is a config key. Under its section's header it's indented, without the section prefix.
@@ -120,16 +122,16 @@ func (i item) Title() string {
 	}
 	title += " = " + i.displayValue()
 	if i.isDefault() {
-		title += "  (default)"
+		title += "  " + i18n.T("tui.config.default_mark", nil)
 	}
 	if i.e.Stored == mconfig.StoredUser {
-		title += "  (user)"
+		title += "  " + i18n.T("tui.config.user_mark", nil)
 	}
 	switch {
 	case i.e.Env != "" && i.server:
-		title += "  (from " + i.e.Env + " on the server)"
+		title += "  " + i18n.T("tui.config.from_env_server", map[string]string{"env": i.e.Env})
 	case i.e.Env != "":
-		title += "  (from " + i.e.Env + ")"
+		title += "  " + i18n.T("tui.config.from_env", map[string]string{"env": i.e.Env})
 	}
 	return title
 }
@@ -168,14 +170,10 @@ func (i sectionItem) Title() string {
 			changed++
 		}
 	}
-	title := fmt.Sprintf("%s%s  (%d keys", arrow, i.name, len(i.items))
-	if len(i.items) == 1 {
-		title = fmt.Sprintf("%s%s  (1 key", arrow, i.name)
-	}
 	if changed > 0 {
-		title += fmt.Sprintf(", %d changed", changed)
+		return arrow + i.name + "  " + i18n.N("tui.config.section_keys_changed", len(i.items), map[string]string{"changed": strconv.Itoa(changed)})
 	}
-	return title + ")"
+	return arrow + i.name + "  " + i18n.N("tui.config.section_keys", len(i.items), nil)
 }
 
 // Description implements list.DefaultItem.
@@ -185,7 +183,7 @@ func (i sectionItem) Description() string {
 		name = i.items[0].baseSection()
 	}
 	if id, ok := strings.CutPrefix(name, "providers."); ok {
-		return "the settings of the provider " + id + ", stored in the database"
+		return i18n.T("tui.config.provider_section", map[string]string{"provider": id})
 	}
 	return summaries[name]
 }
@@ -248,7 +246,7 @@ const maxValueWidth = 50
 func (i item) displayValue() string {
 	raw, err := i.raw()
 	if err != nil {
-		return "(invalid)"
+		return i18n.T("tui.config.invalid", nil)
 	}
 	if i.secret() {
 		if raw == "" {
@@ -260,7 +258,7 @@ func (i item) displayValue() string {
 	switch v := raw.(type) {
 	case map[string]any:
 		if len(v) == 0 {
-			return "(none)"
+			return i18n.T("tui.config.none", nil)
 		}
 		ids := slices.Sorted(maps.Keys(v))
 		s = fmt.Sprintf("%d: %s", len(ids), strings.Join(ids, ", "))
