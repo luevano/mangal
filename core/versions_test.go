@@ -642,4 +642,8 @@ func TestSizeWithVersions(t *testing.T) {
 	if err != nil || list.Mangas[0].SizeWithVersions != got.SizeWithVersions {
 		t.Fatalf("mangas %+v, %v", list.Mangas, err)
 	}
+	vl, _ := c.Versions.List(ctx, m.ID)
+	if i := slices.IndexFunc(vl.Versions, func(v storage.Version) bool { return v.File == "1-aa.zip" }); i < 0 || vl.Versions[i].Size != 3 {
+		t.Errorf("versions %+v", vl.Versions)
+	}
 }

@@ -105,6 +105,11 @@ func (l localVersions) List(_ context.Context, manga int64) (VersionList, error)
 			}
 		}
 		list[i].PageFormat = l.core.versionPageFormat(m, list[i], pageFormats)
+		if v.Size == 0 && v.File != "" {
+			if info, err := l.core.env.FS.Stat(filepath.Join(m.Path(), library.VersionsDir, v.File)); err == nil {
+				list[i].Size = info.Size()
+			}
+		}
 	}
 	v, err := lib.Processing(manga)
 	if err != nil {
