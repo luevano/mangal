@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ExternalLink from '@/components/ExternalLink.vue'
 import FileChip from '@/components/FileChip.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import { computed } from 'vue'
@@ -57,7 +58,7 @@ const others = computed(() => details.data.value?.versions?.filter((v) => !v.act
         <dt class="col-sm-3">From</dt>
         <dd class="col-sm-9">
           <ProviderName :id="details.data.value.download.provider" />
-          <a v-if="details.data.value.download.chapter_url" class="ms-1" :href="details.data.value.download.chapter_url" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right" /></a>
+          <ExternalLink v-if="details.data.value.download.chapter_url" class="ms-1 py-0" :href="details.data.value.download.chapter_url" title="The chapter on its site" />
           · <TimeText :at="details.data.value.download.downloaded" />
         </dd>
         <template v-if="active && active.kind !== 'original'">

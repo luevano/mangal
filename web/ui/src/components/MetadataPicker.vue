@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ExternalLink from '@/components/ExternalLink.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
@@ -195,7 +196,7 @@ onScopeDispose(() => abort?.abort())
                       >
                         {{ boundOf(s) ? 'Replace' : 'Pick' }}
                       </button>
-                      <a v-if="r.url" class="btn btn-sm btn-outline-secondary text-nowrap" :href="r.url" target="_blank" rel="noopener noreferrer" :title="`Open on ${s.source.name}`" data-test="metadata-open"><i class="bi bi-box-arrow-up-right" /> Open</a>
+                      <ExternalLink v-if="r.url" :href="r.url" :title="`Open on ${s.source.name}`" data-test="metadata-open">Open</ExternalLink>
                       <button v-if="r.partial" class="btn btn-sm btn-outline-secondary" :disabled="!!loadingDetails" data-test="metadata-details" @click="details(s, r)">
                         <span v-if="loadingDetails === r" class="spinner-border spinner-border-sm" role="status" aria-label="Loading" />
                         <template v-else>Details</template>

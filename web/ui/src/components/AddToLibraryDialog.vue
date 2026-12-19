@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ExternalLink from '@/components/ExternalLink.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { change } from '@/api/changes'
 import { errorMessage } from '@/api/errors'
@@ -230,9 +231,7 @@ function add() {
             class="d-flex flex-wrap align-items-center gap-2 py-1"
           >
             <SiteIcon :source="b.source" />
-            <a :href="sourceURL(b.source, b.id)" target="_blank" rel="noopener noreferrer"
-              >{{ sourceNames[b.source] ?? b.source }} {{ b.id }}</a
-            >
+            <ExternalLink class="py-0" :href="sourceURL(b.source, b.id)">{{ sourceNames[b.source] ?? b.source }} {{ b.id }}</ExternalLink>
             <i
               v-if="default_ === b.source && bindings.length > 1"
               class="bi bi-star-fill small"
