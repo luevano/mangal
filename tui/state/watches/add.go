@@ -16,6 +16,7 @@ import (
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/huhform"
@@ -33,7 +34,7 @@ func parseFrom(s string) (*float32, error) {
 	}
 	n, err := strconv.ParseFloat(s, 32)
 	if err != nil || n < 0 {
-		return nil, fmt.Errorf("%q isn't a chapter number, or %q", s, fromAll)
+		return nil, errors.New(i18n.T("tui.watches.bad_from", map[string]string{"value": strconv.Quote(s), "all": strconv.Quote(fromAll)}))
 	}
 	f := float32(n)
 	return &f, nil
@@ -87,16 +88,15 @@ func defaultFrom(libraryLast, latest *float32) string {
 func fromHint(libraryLast, latest *float32) string {
 	var known []string
 	if libraryLast != nil {
-		known = append(known, "the library has up to "+stringutil.FormatFloat32(*libraryLast))
+		known = append(known, i18n.T("tui.watches.library_up_to", map[string]string{"chapter": stringutil.FormatFloat32(*libraryLast)}))
 	}
 	if latest != nil {
-		known = append(known, "the latest is "+stringutil.FormatFloat32(*latest))
+		known = append(known, i18n.T("tui.watches.latest_is", map[string]string{"chapter": stringutil.FormatFloat32(*latest)}))
 	}
-	hint := `chapters up to it count as done, "all" downloads every missing one`
 	if len(known) != 0 {
-		hint += " (" + strings.Join(known, ", ") + ")"
+		return i18n.T("tui.watches.from_hint_known", map[string]string{"all": fromAll, "known": strings.Join(known, ", ")})
 	}
-	return hint
+	return i18n.T("tui.watches.from_hint", map[string]string{"all": fromAll})
 }
 
 var _ base.State = (*addState)(nil)
@@ -144,10 +144,10 @@ func newAddState(connect connector, c *libmangal.Client, manga mangadata.Manga, 
 		manga:    manga,
 		chapters: chapters,
 		connect:  connect,
-		anilist:  huhform.Text("AniList id", formatAnilistID(anilistID(manga)), "the metadata of its downloads, empty to search it as usual", validateAnilistID),
-		gaps:     huhform.Toggle("Gaps", config.Watch.Gaps.Get(), "also download the missing chapters below the last one"),
+		anilist:  huhform.Text(i18n.T("tui.watches.field_anilist", nil), formatAnilistID(anilistID(manga)), i18n.T("tui.watches.field_anilist_add", nil), validateAnilistID),
+		gaps:     huhform.Toggle(i18n.T("tui.watches.field_gaps", nil), config.Watch.Gaps.Get(), i18n.T("tui.watches.field_gaps_about", nil)),
 	}
-	s.from = huhform.Text("From chapter", fromAll, fromHint(nil, nil), validateFrom)
+	s.from = huhform.Text(i18n.T("tui.watches.field_from", nil), fromAll, fromHint(nil, nil), validateFrom)
 	s.form = huhform.New(s.from, s.anilist, s.gaps)
 	return s
 }
@@ -165,7 +165,9 @@ func (s *addState) setFrom(libraryLast, latest *float32) {
 func (s *addState) Backable() bool      { return true }
 func (s *addState) Inputting() bool     { return true }
 func (s *addState) KeyMap() help.KeyMap { return util.KeyMap{Short: s.form.Keys()} }
-func (s *addState) Title() base.Title   { return base.Title{Text: "Watch " + s.manga.String()} }
+func (s *addState) Title() base.Title {
+	return base.Title{Text: i18n.T("tui.watches.add_title", map[string]string{"manga": s.manga.String()})}
+}
 func (s *addState) Key() string {
 	return "watch-add/" + s.client.Info().ID + "/" + s.manga.Info().ID
 }
@@ -177,7 +179,7 @@ func (s *addState) Subtitle() string {
 		sub += " · " + managerName(s.status)
 	}
 	if s.watched {
-		sub += " · already watched"
+		sub += " · " + i18n.T("tui.watches.already_watched", nil)
 	}
 	return sub
 }
@@ -186,7 +188,7 @@ func (s *addState) Resize(size base.Size) tea.Cmd { return nil }
 
 func (s *addState) Init(ctx context.Context) tea.Cmd {
 	c, manga, chapters, connect := s.client, s.manga, s.chapters, s.connect
-	return base.LoadWithStatus(ctx, "Looking up "+manga.String(), func(ctx context.Context, status func(string)) (infoMsg, error) {
+	return base.LoadWithStatus(ctx, i18n.T("tui.watches.looking_up", map[string]string{"manga": manga.String()}), func(ctx context.Context, status func(string)) (infoMsg, error) {
 		var msg infoMsg
 		m, err := connect(ctx)
 		if err != nil {
@@ -205,7 +207,7 @@ func (s *addState) Init(ctx context.Context) tea.Cmd {
 			return msg, err
 		}
 		if chapters == nil {
-			status("Getting the chapters of " + manga.String())
+			status(i18n.T("tui.watches.getting_chapters", map[string]string{"manga": manga.String()}))
 			if chapters, err = client.MangaChapters(ctx, c, manga); err != nil {
 				return msg, err
 			}
@@ -242,7 +244,7 @@ func libraryLast(ctx context.Context, provider libmangal.ProviderInfo, manga man
 // AddCmd watches the provider's manga of a library manga: the manga is looked up (by its
 // id, a title search when the provider can't), the client held while the screen is.
 func AddCmd(ctx context.Context, provider, mangaID, title string) tea.Cmd {
-	return base.Load(ctx, "Looking up "+title+" on "+provider, func(ctx context.Context) (*addState, error) {
+	return base.Load(ctx, i18n.T("tui.watches.looking_up_on", map[string]string{"manga": title, "provider": provider}), func(ctx context.Context) (*addState, error) {
 		c, release, err := base.HoldProvider(ctx, provider)
 		if err != nil {
 			return nil, err
@@ -316,7 +318,7 @@ func (s *addState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		s.setFrom(msg.libraryLast, msg.latest)
 		return nil
 	case addedMsg:
-		return tea.Sequence(base.Back, base.Notify("Watching "+msg.w.Title))
+		return tea.Sequence(base.Back, base.Notify(i18n.T("tui.watches.watching", map[string]string{"manga": msg.w.Title})))
 	case tea.KeyPressMsg:
 		if base.Busy(ctx) {
 			return nil
@@ -327,12 +329,12 @@ func (s *addState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	case !submitted:
 		return cmd
 	case s.manager == nil:
-		return base.Notify("Still looking it up")
+		return base.Notify(i18n.T("tui.watches.still_looking", nil))
 	case s.watched:
-		return base.Notify("Already watched, see the watches (" + base.KeyWatches.Help().Key + " on the home screen)")
+		return base.Notify(i18n.T("tui.watches.already_watched_see", map[string]string{"key": base.KeyWatches.Help().Key}))
 	}
 	m, opts := s.manager, s.options()
-	return base.LoadWithStatus(ctx, "Watching "+s.manga.String(), func(ctx context.Context, _ func(string)) (addedMsg, error) {
+	return base.LoadWithStatus(ctx, i18n.T("tui.watches.watching", map[string]string{"manga": s.manga.String()}), func(ctx context.Context, _ func(string)) (addedMsg, error) {
 		w, err := m.Add(ctx, opts)
 		if errors.Is(err, watch.ErrExists) {
 			return addedMsg{}, fmt.Errorf("already watched: %w", err)

@@ -7,10 +7,10 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/style"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 type item struct {
@@ -38,18 +38,18 @@ func (i *item) Title() string {
 	title := i.w.Title
 	switch {
 	case i.w.Hold != "":
-		title += " " + render(pausedStyle, "(hold: "+i.w.Hold+")")
+		title += " " + render(pausedStyle, i18n.T("tui.watches.title_hold", map[string]string{"hold": i.w.Hold}))
 	case !i.w.Enabled:
-		title += " " + render(pausedStyle, "(paused)")
+		title += " " + render(pausedStyle, i18n.T("tui.watches.title_paused", nil))
 	}
 	switch {
 	case i.w.NeedsRelink:
 		title += " " + render(relinkStyle, "("+i.w.RelinkLabel()+")")
 	case i.w.Coverage != "":
-		title += " " + render(relinkStyle, "(another provider?)")
+		title += " " + render(relinkStyle, i18n.T("tui.watches.title_coverage", nil))
 	}
 	if i.w.LibraryProblem() != "" {
-		title += " " + render(libraryStyle, "(not in library)")
+		title += " " + render(libraryStyle, i18n.T("tui.watches.title_not_in_library", nil))
 	}
 	if _, ok := i.checking(); ok {
 		frame := spinnerFrames[i.s.frame%len(spinnerFrames)]
@@ -73,35 +73,35 @@ func (i *item) checking() (liveWatch, bool) {
 func (i *item) Description() string {
 	w := i.w
 	if lw, ok := i.checking(); ok {
-		state := "checking"
+		state := i18n.T("tui.watches.checking", nil)
 		if lw.state != "" && lw.state != "checking" {
-			state += ": " + lw.state
+			state = i18n.T("tui.watches.checking_state", map[string]string{"state": lw.state})
 		}
 		if !lw.since.IsZero() {
 			state += " (" + short(max(0, i.now.Sub(lw.since))) + ")"
 		}
-		return w.Provider + " · last " + watch.FormatNumber(w.LastDownloaded) + " · " + state
+		return w.Provider + " · " + i18n.T("tui.watches.last", map[string]string{"chapter": watch.FormatNumber(w.LastDownloaded)}) + " · " + state
 	}
 	if w.NeedsRelink {
-		return w.Provider + " · " + w.MangaID + " · last " + watch.FormatNumber(w.LastDownloaded) + " · " + w.RelinkLabel() + ": " + w.RelinkReason
+		return w.Provider + " · " + w.MangaID + " · " + i18n.T("tui.watches.last", map[string]string{"chapter": watch.FormatNumber(w.LastDownloaded)}) + " · " + w.RelinkLabel() + ": " + w.RelinkReason
 	}
 	parts := []string{w.Provider}
 	if status := library.StatusLabel(w.Status); status != "" {
 		parts = append(parts, status)
 	}
 	parts = append(parts,
-		"last "+watch.FormatNumber(w.LastDownloaded),
-		"checked "+ago(w.LastChecked, i.now),
-		"next "+nextCheck(w, i.backoff, i.now),
+		i18n.T("tui.watches.last", map[string]string{"chapter": watch.FormatNumber(w.LastDownloaded)}),
+		i18n.T("tui.watches.checked_ago", map[string]string{"ago": ago(w.LastChecked, i.now)}),
+		i18n.T("tui.watches.next", map[string]string{"next": nextCheck(w, i.backoff, i.now)}),
 	)
 	switch {
 	case i.last != nil:
 		parts = append(parts, result(*i.last))
 	case w.LastError != "":
-		parts = append(parts, "error")
+		parts = append(parts, i18n.T("tui.watches.result_error", nil))
 	}
 	if w.Failures > 0 {
-		parts = append(parts, stringutil.Quantify(w.Failures, "failure", "failures"))
+		parts = append(parts, i18n.N("tui.watches.n_failures", w.Failures, nil))
 	}
 	return strings.Join(parts, " · ")
 }

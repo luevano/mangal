@@ -2,15 +2,14 @@ package watches
 
 import (
 	"context"
-	"fmt"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/model/confirm"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // HoldTarget is what the hold key marks: a watch or a library manga, with its marks now
@@ -35,7 +34,7 @@ func WatchHoldTarget(w watch.Watch) HoldTarget {
 		t.Suggested, t.Why, t.Reason = watch.MarkProvider, w.Coverage, w.Coverage
 	case w.Hold == "":
 		if t.Suggested = watch.SuggestedHold(w.Status); t.Suggested != "" {
-			t.Why = library.StatusLabel(w.Status) + " on AniList"
+			t.Why = i18n.T("library.hold.status_on_anilist", map[string]string{"status": library.StatusLabel(w.Status)})
 		}
 	}
 	return t
@@ -46,7 +45,7 @@ func MangaHoldTarget(m storage.Manga) HoldTarget {
 	t := HoldTarget{Manga: m.ID, Title: m.Title, Hold: m.Hold, Provider: m.NewProvider != ""}
 	if m.Hold == "" {
 		if t.Suggested = watch.SuggestedHold(m.Status); t.Suggested != "" {
-			t.Why = library.StatusLabel(m.Status) + " on AniList"
+			t.Why = i18n.T("library.hold.status_on_anilist", map[string]string{"status": library.StatusLabel(m.Status)})
 		}
 	}
 	return t
@@ -55,7 +54,7 @@ func MangaHoldTarget(m storage.Manga) HoldTarget {
 // markLabel is the mark for people.
 func markLabel(mark string) string {
 	if mark == "" {
-		return "clear the marks"
+		return i18n.T("tui.watches.clear_marks", nil)
 	}
 	return display.HoldLabel(mark)
 }
@@ -72,41 +71,40 @@ func AskHold(d *confirm.Dialog, behind string, t HoldTarget, pick func(watch.Hol
 	}
 	var choices []confirm.Choice
 	if t.Suggested != "" {
-		choices = append(choices, confirm.Choice{Key: "enter", Label: markLabel(t.Suggested) + " (suggested)", Cmd: pick(opts(t.Suggested))})
+		choices = append(choices, confirm.Choice{Key: "enter", Label: i18n.T("tui.watches.suggested", map[string]string{"mark": markLabel(t.Suggested)}), Cmd: pick(opts(t.Suggested))})
 	}
 	choices = append(choices,
-		confirm.Choice{Key: "h", Label: "hiatus", Cmd: pick(opts(storage.HoldHiatus))},
-		confirm.Choice{Key: "e", Label: "ended", Cmd: pick(opts(storage.HoldEnded))},
-		confirm.Choice{Key: "p", Label: "new provider", Cmd: pick(opts(watch.MarkProvider))},
+		confirm.Choice{Key: "h", Label: i18n.T("tui.watches.choice_hiatus", nil), Cmd: pick(opts(storage.HoldHiatus))},
+		confirm.Choice{Key: "e", Label: i18n.T("tui.watches.choice_ended", nil), Cmd: pick(opts(storage.HoldEnded))},
+		confirm.Choice{Key: "p", Label: i18n.T("tui.watches.choice_provider", nil), Cmd: pick(opts(watch.MarkProvider))},
 	)
 	if t.Hold != "" || t.Provider {
-		choices = append(choices, confirm.Choice{Key: "c", Label: "clear", Cmd: pick(opts(""))})
+		choices = append(choices, confirm.Choice{Key: "c", Label: i18n.T("tui.watches.choice_clear", nil), Cmd: pick(opts(""))})
 	}
-	message := t.Title + ": "
+	mark := i18n.T("tui.watches.no_mark", nil)
 	switch {
 	case t.Hold != "":
-		message += markLabel(t.Hold)
+		mark = markLabel(t.Hold)
 	case t.Provider:
-		message += markLabel(watch.MarkProvider)
-	default:
-		message += "no mark"
+		mark = markLabel(watch.MarkProvider)
 	}
+	message := t.Title + ": " + mark
 	if t.Suggested != "" {
-		message += fmt.Sprintf("\nSuggested: %s (%s)", markLabel(t.Suggested), t.Why)
+		message += "\n" + i18n.T("library.hold.suggested", map[string]string{"mark": markLabel(t.Suggested), "why": t.Why})
 	}
-	message += "\n\nA hold (hiatus, ended) checks its watches once more for the last chapters, then pauses them; a check (with gaps) still gets what's missing anytime. A new provider skips it until it's re-linked."
-	d.Choose("Mark", message, behind, choices...)
+	message += "\n\n" + i18n.T("tui.watches.hold_help", nil)
+	d.Choose(i18n.T("tui.watches.hold_title", nil), message, behind, choices...)
 }
 
 // HoldLabel is the label of the loading of a hold.
 func HoldLabel(opts watch.HoldOptions, title string) string {
 	switch opts.Mark {
 	case storage.HoldHiatus, storage.HoldEnded:
-		return "Checking " + title + " once more, then holding it"
+		return i18n.T("tui.watches.holding", map[string]string{"title": title})
 	case "":
-		return "Clearing the marks of " + title
+		return i18n.T("tui.watches.clearing_marks", map[string]string{"title": title})
 	}
-	return "Marking " + title
+	return i18n.T("tui.watches.marking", map[string]string{"title": title})
 }
 
 // Hold marks the target through the watches' manager, the notification says what it did.
@@ -123,15 +121,15 @@ func hold(ctx context.Context, m watch.Manager, opts watch.HoldOptions, title st
 	if err != nil {
 		return "", err
 	}
-	msg := fmt.Sprintf("%s: %s", title, markLabel(opts.Mark))
+	msg := i18n.T("library.hold.done", map[string]string{"title": title, "mark": markLabel(opts.Mark)})
 	if opts.Mark == "" {
-		msg = "cleared the marks of " + title
+		msg = i18n.T("tui.watches.cleared_marks", map[string]string{"title": title})
 	}
 	if res.Check != nil && res.Check.NewChapters > 0 {
-		msg += ", got " + stringutil.Quantify(res.Check.NewChapters, "new chapter", "new chapters") + " first"
+		msg = i18n.N("tui.watches.hold_got_new", res.Check.NewChapters, map[string]string{"done": msg})
 	}
 	if res.CheckError != "" {
-		msg += " (the check before failed: " + res.CheckError + ")"
+		msg = i18n.T("tui.watches.hold_check_failed", map[string]string{"done": msg, "error": res.CheckError})
 	}
 	return msg, nil
 }

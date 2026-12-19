@@ -10,6 +10,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
 )
@@ -43,9 +44,9 @@ var findLibrary = func(ctx context.Context, w watch.Watch) (storage.Manga, bool,
 func libraryCmd(ctx context.Context, w watch.Watch) tea.Cmd {
 	screen := LibraryScreen
 	if screen == nil {
-		return base.Notify("No library screen")
+		return base.Notify(i18n.T("tui.watches.no_library_screen", nil))
 	}
-	return base.Load(ctx, "Looking up "+w.Title+" in the library", func(ctx context.Context) (tea.Msg, error) {
+	return base.Load(ctx, i18n.T("tui.watches.looking_up_library", map[string]string{"title": w.Title}), func(ctx context.Context) (tea.Msg, error) {
 		return libraryScreen(ctx, screen, w)
 	}, func(msg tea.Msg) tea.Msg { return msg })
 }
@@ -61,7 +62,7 @@ func libraryScreen(ctx context.Context, screen func(storage.Manga) (base.State, 
 		if p := w.LibraryProblem(); p != "" {
 			return base.NotificationMsg{Message: w.Title + ": " + p}, nil
 		}
-		return base.NotificationMsg{Message: w.Title + " isn't in the library, nothing of it downloaded yet"}, nil
+		return base.NotificationMsg{Message: i18n.T("tui.watches.not_in_library_yet", map[string]string{"title": w.Title})}, nil
 	}
 	return screen(m)
 }
@@ -70,9 +71,9 @@ func libraryScreen(ctx context.Context, screen func(storage.Manga) (base.State, 
 // can be watched on several providers); not watched says so, with what adds one.
 func JumpCmd(list []watch.Watch, add string) tea.Cmd {
 	if len(list) == 0 {
-		msg := "Not watched"
+		msg := i18n.T("tui.watches.not_watched", nil)
 		if add != "" {
-			msg += ", " + add
+			msg = i18n.T("tui.watches.not_watched_add", map[string]string{"add": add})
 		}
 		return base.Notify(msg)
 	}

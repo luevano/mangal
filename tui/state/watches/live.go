@@ -3,6 +3,7 @@ package watches
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/style"
@@ -145,11 +147,11 @@ func newLiveState(m watch.Manager, w *watch.Watch) *liveState {
 		manager:  m,
 		watch:    w,
 		pinned:   -1,
-		up:       util.BindNamedKey("↑/k", "up", "up", "k"),
-		down:     util.BindNamedKey("↓/j", "down", "down", "j"),
-		pageUp:   util.BindNamedKey("pgup/b", "page up", "pgup", "b"),
-		pageDown: util.BindNamedKey("pgdn/f/space", "page down", "pgdown", "f", "space"),
-		follow:   util.BindNamedKey("G/end", "follow", "G", "end"),
+		up:       util.BindNamedKey("↑/k", i18n.T("tui.watches.key_up", nil), "up", "k"),
+		down:     util.BindNamedKey("↓/j", i18n.T("tui.watches.key_down", nil), "down", "j"),
+		pageUp:   util.BindNamedKey("pgup/b", i18n.T("tui.watches.key_page_up", nil), "pgup", "b"),
+		pageDown: util.BindNamedKey("pgdn/f/space", i18n.T("tui.watches.key_page_down", nil), "pgdown", "f", "space"),
+		follow:   util.BindNamedKey("G/end", i18n.T("tui.watches.key_follow", nil), "G", "end"),
 	}
 }
 
@@ -170,22 +172,22 @@ func (s *liveState) Key() string {
 
 func (s *liveState) Title() base.Title {
 	if s.watch != nil {
-		return base.Title{Text: "Live: " + s.watch.Title}
+		return base.Title{Text: i18n.T("tui.watches.live_title", map[string]string{"title": s.watch.Title})}
 	}
-	return base.Title{Text: "Running checks"}
+	return base.Title{Text: i18n.T("tui.watches.running_checks", nil)}
 }
 
 func (s *liveState) Subtitle() string {
-	what := "every check of this process"
+	what := i18n.T("tui.watches.every_check_local", nil)
 	if _, local := s.manager.(*watch.Service); !local {
-		what = "every check of the server"
+		what = i18n.T("tui.watches.every_check_server", nil)
 	}
 	if s.watch != nil {
 		what = s.watch.Provider
 	}
 	parts := []string{what}
 	if s.offset > 0 {
-		parts = append(parts, fmt.Sprintf("scrolled up %d", s.offset))
+		parts = append(parts, i18n.T("tui.watches.scrolled_up", map[string]string{"n": strconv.Itoa(s.offset)}))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -303,9 +305,9 @@ func (s *liveState) top() int {
 
 func (s *liveState) View() string {
 	if len(s.lines) == 0 {
-		what := "No check is running"
+		what := i18n.T("tui.watches.no_check_running", nil)
 		if s.watch != nil {
-			what = s.watch.Title + " isn't being checked; its next check shows here as it happens"
+			what = i18n.T("tui.watches.not_being_checked", map[string]string{"title": s.watch.Title})
 		}
 		return style.Italic.Secondary.Render(what)
 	}

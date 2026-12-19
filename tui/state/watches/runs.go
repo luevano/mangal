@@ -13,12 +13,12 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // maxRuns is how many check runs the screens show.
@@ -64,7 +64,7 @@ func (i *runItem) Description() string {
 	if i.kind != "" {
 		parts = append(parts, i.kind)
 	}
-	parts = append(parts, "from "+watch.FormatNumber(i.r.From))
+	parts = append(parts, i18n.T("tui.watches.from", map[string]string{"chapter": watch.FormatNumber(i.r.From)}))
 	if i.r.Error != "" {
 		parts = append(parts, i.r.Error)
 	}
@@ -96,16 +96,16 @@ func (i *checkRunItem) Title() string {
 func (i *checkRunItem) Description() string {
 	r := i.run
 	parts := []string{
-		stringutil.Quantify(r.Watches, "watch", "watches"),
-		stringutil.Quantify(r.NewChapters, "new chapter", "new chapters"),
+		i18n.N("tui.watches.n_watches", r.Watches, nil),
+		i18n.N("tui.watches.n_new_chapters", r.NewChapters, nil),
 	}
 	if r.Errors > 0 {
-		parts = append(parts, stringutil.Quantify(r.Errors, "error", "errors"))
+		parts = append(parts, i18n.N("tui.watches.n_errors", r.Errors, nil))
 	}
 	if r.Finished.IsZero() {
-		parts = append(parts, "running")
+		parts = append(parts, i18n.T("tui.watches.running", nil))
 	} else {
-		parts = append(parts, "took "+r.Finished.Sub(r.Started).Round(time.Second).String())
+		parts = append(parts, i18n.T("tui.watches.took", map[string]string{"duration": r.Finished.Sub(r.Started).Round(time.Second).String()}))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -124,8 +124,8 @@ type runsState struct {
 type runsMsg []watch.CheckRun
 
 func newRunsState(m watch.Manager) *runsState {
-	s := &runsState{manager: m, open: util.Bind("results", "enter"), refresh: base.KeyRefresh, history: base.KeyProviderHistory}
-	s.Screen = list.NewScreen(list.New(2, 1, "check run", "check runs", []*checkRunItem{}, func(i *checkRunItem) _list.DefaultItem { return i }), s.keyMap)
+	s := &runsState{manager: m, open: util.Bind(i18n.T("tui.watches.key_results", nil), "enter"), refresh: base.KeyRefresh, history: base.KeyProviderHistory}
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.watches.check_runs", 1, nil), i18n.N("tui.watches.check_runs", 2, nil), []*checkRunItem{}, func(i *checkRunItem) _list.DefaultItem { return i }), s.keyMap)
 	return s
 }
 
@@ -133,10 +133,14 @@ func (s *runsState) keyMap() help.KeyMap {
 	return util.KeyMap{Short: []key.Binding{s.open, s.history, s.refresh}}
 }
 
-func (s *runsState) Key() string       { return "watch-runs" }
-func (s *runsState) Title() base.Title { return base.Title{Text: "Check runs"} }
+func (s *runsState) Key() string { return "watch-runs" }
+func (s *runsState) Title() base.Title {
+	return base.Title{Text: i18n.T("tui.watches.check_runs_title", nil)}
+}
 
-func (s *runsState) Init(ctx context.Context) tea.Cmd { return s.reload(ctx, "Loading the check runs") }
+func (s *runsState) Init(ctx context.Context) tea.Cmd {
+	return s.reload(ctx, i18n.T("tui.watches.loading_check_runs", nil))
+}
 
 func (s *runsState) reload(ctx context.Context, label string) tea.Cmd {
 	m := s.manager
@@ -162,7 +166,7 @@ func (s *runsState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 		switch {
 		case key.Matches(msg, s.refresh):
-			return s.reload(ctx, "Refreshing")
+			return s.reload(ctx, i18n.T("tui.watches.refreshing", nil))
 		case key.Matches(msg, s.history):
 			m := s.manager
 			return func() tea.Msg { return newHistoryState(m, "") }
@@ -196,11 +200,11 @@ func newRunState(m watch.Manager, id int64) *runState {
 	s := &runState{
 		manager: m,
 		id:      id,
-		open:    util.Bind("details", "enter"),
+		open:    util.Bind(i18n.T("tui.watches.key_details", nil), "enter"),
 		history: base.KeyProviderHistory,
 		library: base.KeyLibraryManga,
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "watch", "watches", []*runItem{}, func(i *runItem) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.watches.items", 1, nil), i18n.N("tui.watches.items", 2, nil), []*runItem{}, func(i *runItem) _list.DefaultItem { return i }), s.keyMap)
 	s.remove = newRunRemover(&s.Screen)
 	return s
 }
@@ -212,7 +216,7 @@ func (s *runState) keyMap() help.KeyMap {
 func (s *runState) Key() string { return fmt.Sprintf("watch-run/%d", s.id) }
 
 func (s *runState) Title() base.Title {
-	return base.Title{Text: fmt.Sprintf("Check run %d", s.id)}
+	return base.Title{Text: i18n.T("tui.watches.check_run_title", map[string]string{"id": strconv.FormatInt(s.id, 10)})}
 }
 
 func (s *runState) Subtitle() string {
@@ -224,7 +228,7 @@ func (s *runState) Subtitle() string {
 
 func (s *runState) Init(ctx context.Context) tea.Cmd {
 	m, id := s.manager, s.id
-	return base.Load(ctx, "Loading the check run", func(ctx context.Context) (runMsg, error) {
+	return base.Load(ctx, i18n.T("tui.watches.loading_check_run", nil), func(ctx context.Context) (runMsg, error) {
 		run, err := m.RunDetails(ctx, id)
 		return runMsg(run), err
 	}, func(run runMsg) tea.Msg { return run })

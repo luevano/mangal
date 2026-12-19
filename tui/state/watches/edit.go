@@ -2,6 +2,7 @@ package watches
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/huhform"
 	"github.com/luevano/mangal/v5/tui/util"
@@ -28,7 +30,7 @@ func parseAnilistID(s string) (int, error) {
 	}
 	id, err := strconv.Atoi(s)
 	if err != nil || id < 0 {
-		return 0, fmt.Errorf("%q isn't an AniList id (the number in its URL)", s)
+		return 0, errors.New(i18n.T("tui.watches.bad_anilist_id", map[string]string{"value": strconv.Quote(s)}))
 	}
 	return id, nil
 }
@@ -67,10 +69,10 @@ func mangaDisplay(w watch.Watch) string {
 	if w.NeedsRelink {
 		display += " · " + relinkStyle.Render(w.RelinkLabel()+": "+w.RelinkReason)
 	} else if w.ProviderMissing {
-		display += " · " + relinkStyle.Render("provider missing")
+		display += " · " + relinkStyle.Render(i18n.T("tui.watches.provider_missing", nil))
 	}
 	if p := w.LibraryProblem(); p != "" {
-		display += " · " + libraryStyle.Render("not in library: "+p)
+		display += " · " + libraryStyle.Render(i18n.T("tui.watches.not_in_library", map[string]string{"problem": p}))
 	}
 	return display
 }
@@ -81,13 +83,13 @@ func newEditState(m watch.Manager, w watch.Watch) *editState {
 	s := &editState{
 		manager:  m,
 		w:        w,
-		schedule: huhform.Text("Schedule", w.Schedule, fmt.Sprintf(`cron, e.g. "0 */6 * * *" or @daily; empty for the default (%s)`, config.Watch.Schedule.Get()), validateSchedule),
-		gaps:     huhform.Toggle("Gaps", w.Gaps, "also download the missing chapters below the last one"),
-		anilist:  huhform.Text("AniList id", formatAnilistID(w.AnilistID), "the metadata of its downloads, empty for none", validateAnilistID),
-		skip:     huhform.Text("Skip", watch.FormatNumbers(w.Skip), "chapter numbers never to download (fake or broken ones), e.g. 189.5, 190; remove one to get it again", validateSkip),
+		schedule: huhform.Text(i18n.T("tui.watches.field_schedule", nil), w.Schedule, i18n.T("tui.watches.field_schedule_about", map[string]string{"default": config.Watch.Schedule.Get()}), validateSchedule),
+		gaps:     huhform.Toggle(i18n.T("tui.watches.field_gaps", nil), w.Gaps, i18n.T("tui.watches.field_gaps_about", nil)),
+		anilist:  huhform.Text(i18n.T("tui.watches.field_anilist", nil), formatAnilistID(w.AnilistID), i18n.T("tui.watches.field_anilist_edit", nil), validateAnilistID),
+		skip:     huhform.Text(i18n.T("tui.watches.field_skip", nil), watch.FormatNumbers(w.Skip), i18n.T("tui.watches.field_skip_about", nil), validateSkip),
 	}
-	s.manga = huhform.Action("Manga", mangaDisplay(w), "enter: change it (search a provider), the watch keeps its history and settings",
-		util.Bind("change manga", "enter"), s.relink)
+	s.manga = huhform.Action(i18n.T("tui.watches.field_manga", nil), mangaDisplay(w), i18n.T("tui.watches.field_manga_about", nil),
+		util.Bind(i18n.T("tui.watches.key_change_manga", nil), "enter"), s.relink)
 	s.form = huhform.New(s.manga, s.schedule, s.gaps, s.anilist, s.skip)
 	s.form.Focus(1)
 	return s
@@ -99,12 +101,16 @@ func (s *editState) relink() tea.Cmd {
 	return func() tea.Msg { return newRelinkState(m, w) }
 }
 
-func (s *editState) Backable() bool                { return true }
-func (s *editState) Inputting() bool               { return true }
-func (s *editState) KeyMap() help.KeyMap           { return util.KeyMap{Short: s.form.Keys()} }
-func (s *editState) Key() string                   { return fmt.Sprintf("watch-edit/%d", s.w.ID) }
-func (s *editState) Title() base.Title             { return base.Title{Text: "Edit " + s.w.Title} }
-func (s *editState) Subtitle() string              { return s.w.Provider + " · manga id " + s.w.MangaID }
+func (s *editState) Backable() bool      { return true }
+func (s *editState) Inputting() bool     { return true }
+func (s *editState) KeyMap() help.KeyMap { return util.KeyMap{Short: s.form.Keys()} }
+func (s *editState) Key() string         { return fmt.Sprintf("watch-edit/%d", s.w.ID) }
+func (s *editState) Title() base.Title {
+	return base.Title{Text: i18n.T("tui.watches.edit_title", map[string]string{"title": s.w.Title})}
+}
+func (s *editState) Subtitle() string {
+	return i18n.T("tui.watches.edit_subtitle", map[string]string{"provider": s.w.Provider, "id": s.w.MangaID})
+}
 func (s *editState) Status() string                { return "" }
 func (s *editState) Resize(size base.Size) tea.Cmd { return nil }
 func (s *editState) Init(ctx context.Context) tea.Cmd {
@@ -155,12 +161,12 @@ func (s *editState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	}
 	opts := s.options()
 	if opts == (watch.UpdateOptions{}) {
-		return tea.Sequence(base.Back, base.Notify("Nothing changed"))
+		return tea.Sequence(base.Back, base.Notify(i18n.T("tui.watches.nothing_changed", nil)))
 	}
 	m, w := s.manager, s.w
-	return base.Load(ctx, "Saving", func(ctx context.Context) (savedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.watches.saving", nil), func(ctx context.Context) (savedMsg, error) {
 		_, err := m.Update(ctx, w.ID, opts)
-		return savedMsg{notify: "saved " + w.Title}, err
+		return savedMsg{notify: i18n.T("tui.watches.saved", map[string]string{"title": w.Title})}, err
 	}, func(msg savedMsg) tea.Msg { return msg })
 }
 
