@@ -160,3 +160,14 @@ describe('HealthFindingCard message', () => {
     expect(text(finding({ message: 'from a newer server', message_code: 'health.message.not_here_yet' }))).toContain('from a newer server')
   })
 })
+
+describe('HealthFindingCard message refs', () => {
+  beforeEach(() => as(['read']))
+
+  it('shows a library manga its message names as its reference', () => {
+    const f = finding({ message: 'x', message_code: 'health.message.duplicate', message_args: { site: 'AniList', id: '30002', n: '2', keep: '6' }, refs: [{ id: 6, slug: 'berserk', title: 'Berserk' }] })
+    const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
+    expect(w.text()).toContain('AniList 30002 is in 2 folders, keep')
+    expect(w.find('[data-test=manga-ref]').text()).toContain('6/berserk')
+  })
+})

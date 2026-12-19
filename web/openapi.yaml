@@ -5440,6 +5440,11 @@ components:
           description: the summary's placeholders; n is the count of a plural message
           additionalProperties:
             type: string
+        summary_refs:
+          type: array
+          description: the library mangas the summary's args name (manga, keep, other), to show as references
+          items:
+            $ref: '#/components/schemas/MangaRef'
         lines:
           type: array
           items:
@@ -5513,6 +5518,11 @@ components:
           description: the summary's placeholders; n is the count of a plural message
           additionalProperties:
             type: string
+        summary_refs:
+          type: array
+          description: the library mangas the summary's args name (manga, keep, other), to show as references
+          items:
+            $ref: '#/components/schemas/MangaRef'
         lines:
           type: array
           items:

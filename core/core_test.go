@@ -128,6 +128,10 @@ func TestMerge(t *testing.T) {
 	if strings.Join(p.Lines, "\n") != strings.Join(want, "\n") || p.Kind != KindMerge || !strings.HasPrefix(p.Hash, "sha256:") {
 		t.Fatalf("plan %+v", p)
 	}
+	// the summary's mangas are references
+	if p.SummaryCode != "plan.summary.merge" || len(p.SummaryRefs) != 2 || p.SummaryRefs[0].ID != keep.ID || p.SummaryRefs[1].ID != other.ID {
+		t.Errorf("summary %s %v", p.SummaryCode, p.SummaryRefs)
+	}
 	again, _ := c.Changes.Plan(ctx, MergeReq{Keep: keep.ID, Other: other.ID})
 	if again.Hash != p.Hash {
 		t.Error("same plan, another hash")
