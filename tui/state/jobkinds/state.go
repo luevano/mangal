@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"charm.land/bubbles/v2/help"
@@ -17,6 +18,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -57,17 +59,17 @@ func (i *item) Description() string { return Line(i.k) }
 func State(k core.JobKind) string {
 	switch {
 	case k.Running != nil:
-		return "running"
+		return i18n.T("tui.jobkinds.state.running", nil)
 	case k.Busy != "":
-		return "busy"
+		return i18n.T("tui.jobkinds.state.busy", nil)
 	case k.Manual:
-		return "manual"
+		return i18n.T("tui.jobkinds.state.manual", nil)
 	case !k.Enabled:
-		return "off"
+		return i18n.T("tui.jobkinds.off", nil)
 	case k.Paused:
-		return "paused"
+		return i18n.T("tui.jobkinds.state.paused", nil)
 	}
-	return "on"
+	return i18n.T("tui.jobkinds.on", nil)
 }
 
 const when = "2006-01-02 15:04"
@@ -75,13 +77,13 @@ const when = "2006-01-02 15:04"
 // Line is what the kind does now, its last and next run.
 func Line(k core.JobKind) string {
 	if j := k.Running; j != nil {
-		line := "running: " + j.Message
+		line := i18n.T("tui.jobkinds.running", map[string]string{"message": j.Message})
 		if j.Total > 0 {
 			line += fmt.Sprintf(" (%d/%d)", j.Done, j.Total)
 		}
 		return line
 	}
-	line := "last: never"
+	line := i18n.T("tui.jobkinds.last_never", nil)
 	if k.Last != nil {
 		at := k.Last.Finished
 		if at.IsZero() {
@@ -91,18 +93,18 @@ func Line(k core.JobKind) string {
 		if k.Last.Error != "" {
 			what = style.Normal.Error.Render(k.Last.Error)
 		}
-		line = "last " + display.Time(at).Format(when) + ": " + what
+		line = i18n.T("tui.jobkinds.last", map[string]string{"at": display.Time(at).Format(when), "summary": what})
 	}
 	if k.Busy != "" {
 		line = k.Busy + " · " + line
 	}
 	if !k.Next.IsZero() {
-		line += " · next " + display.Time(k.Next).Format(when)
+		line += " · " + i18n.T("tui.jobkinds.next", map[string]string{"at": display.Time(k.Next).Format(when)})
 	} else if !k.Manual {
 		line += " · " + k.NoNext
 	}
 	if k.Missing != nil {
-		line += fmt.Sprintf(" · %d missing", *k.Missing)
+		line += " · " + i18n.T("tui.jobkinds.missing", map[string]string{"n": strconv.Itoa(*k.Missing)})
 	}
 	return line
 }
@@ -124,13 +126,13 @@ type startedMsg struct{ notify string }
 // New is the Jobs screen.
 func New() base.State {
 	s := &state{keys: keyMap{
-		open:       util.Bind("details", "enter"),
+		open:       util.Bind(i18n.T("tui.jobkinds.key.details", nil), "enter"),
 		runAll:     base.KeyRunAll,
 		runMissing: base.KeyRunMissing,
 		pause:      base.KeyPause,
 		edit:       base.KeyEdit,
 	}}
-	s.Screen = list.NewScreen(list.New(2, 1, "kind", "kinds", []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.jobkinds.item_kind", 1, nil), i18n.N("tui.jobkinds.item_kind", 2, nil), []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
 	return s
 }
 
@@ -140,10 +142,10 @@ func (s *state) keyMap() help.KeyMap {
 }
 
 func (s *state) Key() string       { return "jobs" }
-func (s *state) Title() base.Title { return base.Title{Text: "Jobs"} }
+func (s *state) Title() base.Title { return base.Title{Text: i18n.T("tui.jobkinds.title", nil)} }
 
 func (s *state) Subtitle() string {
-	return "the maintenance jobs; mangal serve runs their schedules (" + base.KeyDownloads.Help().Key + ": downloads)"
+	return i18n.T("tui.jobkinds.subtitle", map[string]string{"key": base.KeyDownloads.Help().Key})
 }
 
 func (s *state) Init(ctx context.Context) tea.Cmd { return s.reload(ctx) }
@@ -226,7 +228,7 @@ func run(ctx context.Context, k core.JobKind, all bool) tea.Cmd {
 	if base.Busy(ctx) {
 		return nil
 	}
-	return base.Load(ctx, "Starting", func(ctx context.Context) (startedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.jobkinds.starting", nil), func(ctx context.Context) (startedMsg, error) {
 		kinds, err := Kinds()
 		if err != nil {
 			return startedMsg{}, err
@@ -234,13 +236,13 @@ func run(ctx context.Context, k core.JobKind, all bool) tea.Cmd {
 		job, err := kinds.Run(ctx, k.Kind, all)
 		switch {
 		case errors.Is(err, core.ErrNothingToDo):
-			return startedMsg{notify: k.Title + ": nothing to do"}, nil
+			return startedMsg{notify: i18n.T("tui.jobkinds.nothing_to_do", map[string]string{"kind": k.Title})}, nil
 		case errors.Is(err, core.ErrRefused):
-			return startedMsg{notify: k.Title + " runs already"}, nil
+			return startedMsg{notify: i18n.T("tui.jobkinds.runs_already", map[string]string{"kind": k.Title})}, nil
 		case err != nil:
 			return startedMsg{}, err
 		}
-		return startedMsg{notify: fmt.Sprintf("Started %s (%s: downloads)", job.Title, base.KeyDownloads.Help().Key)}, nil
+		return startedMsg{notify: i18n.T("tui.jobkinds.started", map[string]string{"job": job.Title, "key": base.KeyDownloads.Help().Key})}, nil
 	}, func(msg startedMsg) tea.Msg { return msg })
 }
 
@@ -256,9 +258,9 @@ func pause(ctx context.Context, k core.JobKind) tea.Cmd {
 			return savedMsg{}, err
 		}
 		if k.Paused {
-			return savedMsg{notify: k.Title + ": paused (a running job goes on)"}, nil
+			return savedMsg{notify: i18n.T("tui.jobkinds.paused", map[string]string{"kind": k.Title})}, nil
 		}
-		return savedMsg{notify: k.Title + ": resumed"}, nil
+		return savedMsg{notify: i18n.T("tui.jobkinds.resumed", map[string]string{"kind": k.Title})}, nil
 	}, func(msg savedMsg) tea.Msg { return msg })
 }
 

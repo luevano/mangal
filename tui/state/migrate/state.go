@@ -3,13 +3,13 @@ package migrate
 
 import (
 	"context"
-	"fmt"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/viewport"
@@ -38,7 +38,7 @@ func New() base.State {
 	plan := viewport.New()
 	// esc goes back
 	plan.KeyMap.Back.SetEnabled(false)
-	return &state{plan: plan, keyMap: keyMap{apply: util.Bind("migrate", "enter")}}
+	return &state{plan: plan, keyMap: keyMap{apply: util.Bind(i18n.T("tui.migrate.key.migrate", nil), "enter")}}
 }
 
 func (s *state) Key() string     { return "migrate" }
@@ -47,15 +47,15 @@ func (s *state) Inputting() bool { return false }
 func (s *state) KeyMap() help.KeyMap {
 	return base.CombinedKeyMap(util.KeyMap{Short: []key.Binding{s.keyMap.apply}}, s.plan.KeyMap)
 }
-func (s *state) Title() base.Title             { return base.Title{Text: "Migrate"} }
+func (s *state) Title() base.Title             { return base.Title{Text: i18n.T("tui.migrate.title", nil)} }
 func (s *state) Status() string                { return "" }
 func (s *state) Resize(size base.Size) tea.Cmd { return s.plan.Resize(size) }
 func (s *state) Subtitle() string {
-	return "data under old provider ids moves to the current ones, the old cache is dropped"
+	return i18n.T("tui.migrate.subtitle", nil)
 }
 
 func (s *state) Init(ctx context.Context) tea.Cmd {
-	return base.PlanChange(ctx, "Looking for old provider ids", core.MigrateReq{}, func(p core.Plan) tea.Msg { return plannedMsg{plan: p} })
+	return base.PlanChange(ctx, i18n.T("tui.migrate.planning", nil), core.MigrateReq{}, func(p core.Plan) tea.Msg { return plannedMsg{plan: p} })
 }
 
 // empty is true for a plan with nothing to migrate.
@@ -69,17 +69,16 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		s.migration = &msg.plan
 		s.keyMap.apply.SetEnabled(!empty(s.migration))
 		if empty(s.migration) {
-			s.plan.SetContent(style.Normal.Secondary.Render("Nothing to migrate."))
+			s.plan.SetContent(style.Normal.Secondary.Render(i18n.T("tui.migrate.nothing", nil)))
 		} else {
 			s.plan.SetContent(strings.Join(msg.plan.Lines, "\n"))
 		}
 	case migratedMsg:
 		if msg.relink > 0 {
-			return tea.Sequence(base.Back, base.NotifyWarning(fmt.Sprintf(
-				"Migrated. %d watches need a re-link (the site may use other ids): %s, then %s lists them, %s re-links one", msg.relink,
-				base.KeyWatches.Help().Key, base.KeyNeedsRelink.Help().Key, base.KeyRelink.Help().Key)))
+			return tea.Sequence(base.Back, base.NotifyWarning(i18n.N("tui.migrate.relink", msg.relink, map[string]string{
+				"watches_key": base.KeyWatches.Help().Key, "list_key": base.KeyNeedsRelink.Help().Key, "relink_key": base.KeyRelink.Help().Key})))
 		}
-		return tea.Sequence(base.Back, base.Notify("Migrated, folders keep their names (mangal library rename renames them)"))
+		return tea.Sequence(base.Back, base.Notify(i18n.T("tui.migrate.done", nil)))
 	case tea.KeyPressMsg:
 		if !key.Matches(msg, s.keyMap.apply) {
 			return s.plan.Update(msg)
@@ -88,7 +87,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		plan := *s.migration
-		return base.LoadWithStatus(ctx, "Migrating", func(ctx context.Context, status func(string)) (migratedMsg, error) {
+		return base.LoadWithStatus(ctx, i18n.T("tui.migrate.migrating", nil), func(ctx context.Context, status func(string)) (migratedMsg, error) {
 			if _, err := base.ApplyPlan(ctx, plan, status); err != nil {
 				return migratedMsg{}, err
 			}

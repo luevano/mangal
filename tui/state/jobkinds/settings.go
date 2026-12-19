@@ -10,6 +10,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/huhform"
 	"github.com/luevano/mangal/v5/tui/util"
@@ -64,22 +65,22 @@ func newSettings(k core.JobKind) base.State {
 	s := &settings{k: k}
 	var fields []*huhform.Field
 	if !k.Manual {
-		s.enabled = huhform.Toggle("On", k.Enabled, "mangal serve runs it on its schedule")
+		s.enabled = huhform.Toggle(i18n.T("tui.jobkinds.field.on", nil), k.Enabled, i18n.T("tui.jobkinds.field.on_hint", nil))
 		fields = append(fields, s.enabled)
 	}
 	if k.ScheduleKey != "" {
-		hint := "a Go duration, 0 off (" + k.ScheduleKey + ")"
+		hint := i18n.T("tui.jobkinds.field.schedule_hint", map[string]string{"key": k.ScheduleKey})
 		if k.Kind == jobs.KindCheck {
-			hint = `cron, e.g. "0 */4 * * *" or @daily (` + k.ScheduleKey + ")"
+			hint = i18n.T("tui.jobkinds.field.schedule_cron_hint", map[string]string{"key": k.ScheduleKey})
 		}
-		s.schedule = huhform.Text("Schedule", k.Schedule, hint, validInterval(jobs.KindSourceCheck))
+		s.schedule = huhform.Text(i18n.T("tui.jobkinds.field.schedule", nil), k.Schedule, hint, validInterval(jobs.KindSourceCheck))
 		if k.Kind == jobs.KindCheck {
 			s.schedule.SetValidate(validInterval(jobs.KindCheck))
 		}
 		fields = append(fields, s.schedule)
 	}
 	if k.Delay != "" {
-		s.delay = huhform.Text("Pause", k.Delay, "between two requests to a provider, min-max (every kind)", validDelay)
+		s.delay = huhform.Text(i18n.T("tui.jobkinds.field.pause", nil), k.Delay, i18n.T("tui.jobkinds.field.pause_hint", nil), validDelay)
 		fields = append(fields, s.delay)
 	}
 	if k.ProvidersKey != "" {
@@ -91,9 +92,9 @@ func newSettings(k core.JobKind) base.State {
 			} else if value == "" && p.Default != "" {
 				value = config.ProviderOn
 			}
-			hint := "on, off or its own interval; empty: the default"
+			hint := i18n.T("tui.jobkinds.field.provider_hint", nil)
 			if p.Default != "" {
-				hint += " (" + p.Default + ")"
+				hint = i18n.T("tui.jobkinds.field.provider_hint_default", map[string]string{"value": p.Default})
 			}
 			f := huhform.Text(p.Name, value, hint, func(v string) error {
 				if v == "" || v == config.ProviderOn || v == config.ProviderOff {
@@ -109,12 +110,16 @@ func newSettings(k core.JobKind) base.State {
 	return s
 }
 
-func (s *settings) Backable() bool               { return true }
-func (s *settings) Inputting() bool              { return true }
-func (s *settings) KeyMap() help.KeyMap          { return util.KeyMap{Short: s.form.Keys()} }
-func (s *settings) Key() string                  { return "jobs-settings/" + s.k.Kind.String() }
-func (s *settings) Title() base.Title            { return base.Title{Text: s.k.Title + " settings"} }
-func (s *settings) Subtitle() string             { return "saved in the config file (" + s.k.ProvidersKey + ")" }
+func (s *settings) Backable() bool      { return true }
+func (s *settings) Inputting() bool     { return true }
+func (s *settings) KeyMap() help.KeyMap { return util.KeyMap{Short: s.form.Keys()} }
+func (s *settings) Key() string         { return "jobs-settings/" + s.k.Kind.String() }
+func (s *settings) Title() base.Title {
+	return base.Title{Text: i18n.T("tui.jobkinds.settings_title", map[string]string{"kind": s.k.Title})}
+}
+func (s *settings) Subtitle() string {
+	return i18n.T("tui.jobkinds.settings_subtitle", map[string]string{"key": s.k.ProvidersKey})
+}
 func (s *settings) Status() string               { return "" }
 func (s *settings) Resize(base.Size) tea.Cmd     { return nil }
 func (s *settings) Init(context.Context) tea.Cmd { return s.form.Focus(0) }
@@ -172,15 +177,15 @@ func (s *settings) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	}
 	c := s.changes()
 	if c.Enabled == nil && c.Schedule == nil && c.DelayMin == nil && c.Providers == nil {
-		return tea.Sequence(base.Back, base.Notify("Nothing changed"))
+		return tea.Sequence(base.Back, base.Notify(i18n.T("tui.jobkinds.nothing_changed", nil)))
 	}
 	kind, title := s.k.Kind, s.k.Title
-	return base.Load(ctx, "Saving", func(ctx context.Context) (savedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.jobkinds.saving", nil), func(ctx context.Context) (savedMsg, error) {
 		kinds, err := Kinds()
 		if err != nil {
 			return savedMsg{}, err
 		}
 		_, err = kinds.Set(ctx, kind, c)
-		return savedMsg{notify: "Saved " + title + " settings"}, err
+		return savedMsg{notify: i18n.T("tui.jobkinds.saved", map[string]string{"kind": title})}, err
 	}, func(msg savedMsg) tea.Msg { return msg })
 }

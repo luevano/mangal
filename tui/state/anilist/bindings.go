@@ -14,6 +14,7 @@ import (
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -54,11 +55,11 @@ func newBindings(c *libmangal.Client, manga mangadata.Manga) base.State {
 	s := &bindingsState{
 		client:   c,
 		manga:    manga,
-		search:   util.Bind("search", "enter", "s"),
+		search:   util.Bind(i18n.T("tui.anilist.key.search", nil), "enter", "s"),
 		remove:   base.KeyRemove,
 		metadata: base.KeyMetadata,
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "source", "sources", []*sourceItem{}, func(i *sourceItem) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.anilist.item_source", 1, nil), i18n.N("tui.anilist.item_source", 2, nil), []*sourceItem{}, func(i *sourceItem) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = confirm.NewDialog(40, color.Warning)
 	return s
 }
@@ -75,7 +76,7 @@ func (s *bindingsState) Key() string {
 }
 
 func (s *bindingsState) Title() base.Title {
-	return base.Title{Text: "Metadata", Background: color.Anilist, Foreground: color.Bright}
+	return base.Title{Text: i18n.T("tui.anilist.bindings_title", nil), Background: color.Anilist, Foreground: color.Bright}
 }
 
 func (s *bindingsState) Subtitle() string {
@@ -88,7 +89,7 @@ func (s *bindingsState) Init(ctx context.Context) tea.Cmd {
 
 func (s *bindingsState) load(ctx context.Context) tea.Cmd {
 	c, manga := s.client, s.manga
-	return base.Load(ctx, "Loading the metadata bindings", func(ctx context.Context) (loadedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.anilist.loading_bindings", nil), func(ctx context.Context) (loadedMsg, error) {
 		app, err := base.Services()
 		if err != nil {
 			return nil, err
@@ -139,7 +140,7 @@ func (s *bindingsState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			if errors.Is(err, core.ErrNothingToDo) {
 				err = nil
 			}
-			return changedMsg{notice: fmt.Sprintf("Removed the %s binding", src.Name)}, err
+			return changedMsg{notice: i18n.T("tui.anilist.unbound", map[string]string{"site": src.Name})}, err
 		}, func(msg changedMsg) tea.Msg { return msg })
 	case loadedMsg:
 		items := make([]_list.Item, len(msg))
@@ -166,8 +167,8 @@ func (s *bindingsState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			return func() tea.Msg { return newSearch(s.client, s.manga) }
 		case key.Matches(msg, s.remove) && i.binding != nil:
 			src := i.src
-			message := fmt.Sprintf("Remove the %s binding of %q (%s)?", src.Name, s.manga.Info().Title, i.binding.ID)
-			s.Confirm.AskDelete("Remove", message, s.View(), func() tea.Msg { return removeMsg{src: src} })
+			message := i18n.T("tui.anilist.unbind_ask", map[string]string{"site": src.Name, "title": s.manga.Info().Title, "site_id": i.binding.ID})
+			s.Confirm.AskDelete(i18n.T("plan.verb.unbind", nil), message, s.View(), func() tea.Msg { return removeMsg{src: src} })
 			return nil
 		case key.Matches(msg, s.metadata):
 			switch {
