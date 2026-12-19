@@ -634,13 +634,7 @@ func (a *API) ListAccounts(ctx context.Context, _ apiv1.ListAccountsRequestObjec
 			acc.StatusCode = &e.StatusCode
 		}
 		if len(e.DetailCodes) != 0 {
-			codes := make([]apiv1.Text, len(e.DetailCodes))
-			for i, m := range e.DetailCodes {
-				codes[i] = apiv1.Text{Code: m.Code}
-				if m.Args != nil {
-					codes[i].Args = &m.Args
-				}
-			}
+			codes := slices.Clone(e.DetailCodes)
 			acc.DetailCodes = &codes
 		}
 		list = append(list, acc)

@@ -9,6 +9,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -1347,6 +1348,9 @@ type FillPlan struct {
 	// Blocked why it can't be done (the memory, a preview that can't be one)
 	Blocked *[]string `json:"blocked,omitempty"`
 
+	// BlockedCodes the blocked reasons as codes, in their order
+	BlockedCodes *[]Text `json:"blocked_codes,omitempty"`
+
 	// Downloaded the ones the folder has
 	Downloaded []FillChapter `json:"downloaded"`
 
@@ -1360,13 +1364,16 @@ type FillPlan struct {
 	Found []FillChapter `json:"found"`
 
 	// From the other provider (empty when nothing was looked up there)
-	From           *string  `json:"from,omitempty"`
-	FromMangaId    *string  `json:"from_manga_id,omitempty"`
-	FromMangaTitle *string  `json:"from_manga_title,omitempty"`
-	Job            *Job     `json:"job,omitempty"`
-	Lines          []string `json:"lines"`
-	MangaId        string   `json:"manga_id"`
-	MangaTitle     string   `json:"manga_title"`
+	From           *string `json:"from,omitempty"`
+	FromMangaId    *string `json:"from_manga_id,omitempty"`
+	FromMangaTitle *string `json:"from_manga_title,omitempty"`
+	Job            *Job    `json:"job,omitempty"`
+
+	// LineCodes the lines as codes of the wording dictionary, in their order
+	LineCodes  *[]Text  `json:"line_codes,omitempty"`
+	Lines      []string `json:"lines"`
+	MangaId    string   `json:"manga_id"`
+	MangaTitle string   `json:"manga_title"`
 
 	// Memory how a repack or processing run of a chapter uses memory (the biggest chapter's for several)
 	Memory *Memory `json:"memory,omitempty"`
@@ -1386,6 +1393,9 @@ type FillPlan struct {
 	// ProcessingProfile the name of the processing's profile, absent for none
 	ProcessingProfile *string `json:"processing_profile,omitempty"`
 	Provider          string  `json:"provider"`
+
+	// WarningCodes the warnings as codes, in their order
+	WarningCodes *[]Text `json:"warning_codes,omitempty"`
 
 	// Warnings what went wrong finding the chapters (a version fetch's)
 	Warnings *[]string `json:"warnings,omitempty"`
@@ -3011,10 +3021,7 @@ type TemplateProblem = core.TemplateProblem
 type TemplateRef = core.TemplateRef
 
 // Text a text as a message of the wording dictionary (mangal's i18n/en.json); args' n is the count of a plural message
-type Text struct {
-	Args *map[string]string `json:"args,omitempty"`
-	Code string             `json:"code"`
-}
+type Text = i18n.Msg
 
 // Token defines model for Token.
 type Token struct {
