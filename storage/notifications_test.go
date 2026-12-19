@@ -180,3 +180,54 @@ func TestHealthNotified(t *testing.T) {
 		t.Errorf("back: %q", fresh)
 	}
 }
+
+// an older db's notifications keep an empty subject; a subject's gone when its item is
+func TestNotificationSubject(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FilenameData)
+	old, err := Open(path, dataMigrations[:len(dataMigrations)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Exec(`INSERT INTO notifications (user, at, level, category, audience, text) VALUES ('david', 1, 'info', 'watch', 'yours', 'old')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Exec(`INSERT INTO library_mangas (id, title, parent, dir) VALUES (7, 'Berserk', '/lib', 'Berserk')`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	db, err := OpenData(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	n := Notifications{DB: db, User: "david"}
+	about := []Subject{
+		{Kind: SubjectManga, ID: "7"},
+		{Kind: SubjectManga, ID: "8"},
+		{Kind: SubjectWatch, ID: "3"},
+		{Kind: SubjectOp, ID: "4"},
+		{Kind: SubjectHealth, ID: "missing:manga:8"},
+		{Kind: SubjectJob, ID: "2", Of: "scan"},
+	}
+	for _, s := range about {
+		if _, err := n.AddAbout(s, CategoryJob, LevelInfo, s.Kind, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := n.List(NotificationsFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := []bool{false, false, true, true, true, false, false} // newest first
+	for i, x := range list {
+		if x.Gone != gone[i] {
+			t.Errorf("%d %+v: gone %v", i, x.Subject, x.Gone)
+		}
+	}
+	if last := list[len(list)-1]; last.Text != "old" || last.Subject != (Subject{}) {
+		t.Errorf("the old one: %+v", last)
+	}
+	if list[0].Subject != about[len(about)-1] {
+		t.Errorf("subject: %+v", list[0].Subject)
+	}
+}
