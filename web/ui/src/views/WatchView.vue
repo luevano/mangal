@@ -7,6 +7,7 @@ import WatchStates from '@/components/WatchStates.vue'
 import { watchStates } from '@/composables/watchState'
 import { computed, reactive, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import GoToRow from '@/components/GoToRow.vue'
 import client, { ok } from '@/api/client'
 import type { CheckResponse } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
@@ -150,15 +151,15 @@ function remove() {
         <h6>Checks</h6>
         <LoadState :loading="runs.loading.value && !runs.data.value" :error="runs.error.value" :empty="runs.data.value && !runs.data.value.length" empty-text="Never checked." />
         <table v-if="runs.data.value?.length" class="table table-sm">
-          <thead><tr><th>Run</th><th>Kind</th><th>Started</th><th class="text-end">New</th><th class="text-end">Errors</th></tr></thead>
+          <thead><tr><th>Run</th><th>Kind</th><th>Started</th><th class="text-end">New</th><th class="text-end">Errors</th><th></th></tr></thead>
           <tbody>
-            <tr v-for="r in runs.data.value" :key="r.id">
-              <td><RouterLink :to="{ name: 'run', params: { id: r.id } }">#{{ r.id }}</RouterLink></td>
+            <GoToRow v-for="r in runs.data.value" :key="r.id" :to="{ name: 'run', params: { id: r.id } }" :label="`Check run ${r.id}: go to it`" data-test="run-row">
+              <td>#{{ r.id }}</td>
               <td class="small">{{ r.kind }}</td>
               <td class="small"><TimeText :at="r.started" mode="date" /></td>
               <td class="text-end">{{ r.new_chapters }}</td>
               <td class="text-end">{{ r.errors }}</td>
-            </tr>
+            </GoToRow>
           </tbody>
         </table>
       </div>
