@@ -2,7 +2,6 @@ package providers
 
 import (
 	"context"
-	"fmt"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
@@ -10,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/util"
@@ -33,7 +33,7 @@ func (i mirrorItem) FilterValue() string { return i.url }
 func (i mirrorItem) Title() string       { return i.url }
 func (i mirrorItem) Description() string {
 	if i.preferred {
-		return i.kind + ", preferred"
+		return i18n.T("tui.providers.preferred", map[string]string{"kind": i.kind})
 	}
 	return i.kind
 }
@@ -51,12 +51,12 @@ func newMirrors(loader libmangal.ProviderLoader) *mirrorsState {
 	sites := append([]string{info.Website}, info.Mirrors...)
 	s := &mirrorsState{
 		info:   info,
-		choose: util.Bind("prefer", "enter"),
+		choose: util.Bind(i18n.T("tui.providers.key_prefer", nil), "enter"),
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "website", "websites", sites, func(site string) _list.DefaultItem {
-		kind := "mirror"
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.providers.websites", 1, nil), i18n.N("tui.providers.websites", 2, nil), sites, func(site string) _list.DefaultItem {
+		kind := i18n.T("tui.providers.mirror", nil)
 		if site == info.Website {
-			kind = "website"
+			kind = i18n.N("tui.providers.websites", 1, nil)
 		}
 		return mirrorItem{url: site, kind: kind, preferred: site == preferred}
 	}), s.keyMap)
@@ -66,8 +66,10 @@ func newMirrors(loader libmangal.ProviderLoader) *mirrorsState {
 func (s *mirrorsState) Key() string { return "mirrors/" + s.info.ID }
 
 func (s *mirrorsState) keyMap() help.KeyMap { return util.KeyMap{Short: []key.Binding{s.choose}} }
-func (s *mirrorsState) Title() base.Title   { return base.Title{Text: s.info.Name + " mirrors"} }
-func (s *mirrorsState) Subtitle() string    { return "tried in order when the preferred one is down" }
+func (s *mirrorsState) Title() base.Title {
+	return base.Title{Text: i18n.T("tui.providers.mirrors_title", map[string]string{"provider": s.info.Name})}
+}
+func (s *mirrorsState) Subtitle() string { return i18n.T("tui.providers.mirrors_subtitle", nil) }
 
 func (s *mirrorsState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	if msg, ok := msg.(tea.KeyPressMsg); ok && !s.List.Filtering() && key.Matches(msg, s.choose) {
@@ -82,7 +84,7 @@ func (s *mirrorsState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 		id, name, where := s.info.ID, s.info.Name, ""
 		if r := base.CurrentRemote; r != nil {
-			where = " on " + r.Host()
+			where = i18n.T("tui.providers.on_host", map[string]string{"host": r.Host()})
 		}
 		return base.Load(ctx, "", func(ctx context.Context) (struct{}, error) {
 			svc, err := base.Services()
@@ -93,7 +95,7 @@ func (s *mirrorsState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}, func(struct{}) tea.Msg {
 			// the loaded providers keep the options they were loaded with
 			base.ReloadProviders()
-			return tea.Sequence(base.Back, base.Notify(fmt.Sprintf("%s prefers %s%s", name, i.url, where)))()
+			return tea.Sequence(base.Back, base.Notify(i18n.T("tui.providers.prefers", map[string]string{"provider": name, "url": i.url, "where": where})))()
 		})
 	}
 	return s.List.Update(msg)

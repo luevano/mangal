@@ -5,6 +5,7 @@ package notifications
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -13,6 +14,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -41,13 +43,13 @@ func (i *item) Title() string {
 }
 
 func (i *item) Description() string {
-	read := "unread"
+	read := i18n.T("tui.notifications.unread", nil)
 	if i.n.Read {
-		read = "read"
+		read = i18n.T("tui.notifications.read", nil)
 	}
 	from := i.n.Audience
 	if from != storage.AudienceYours {
-		from = "server, for " + from
+		from = i18n.T("tui.notifications.server_for", map[string]string{"audience": from})
 	}
 	category := i.n.Category
 	if about := i.n.About(); about != "" {
@@ -73,13 +75,13 @@ type changedMsg struct{}
 // New is the notifications.
 func New() base.State {
 	s := &state{keys: keyMap{
-		open:     util.Bind("full text", "enter"),
+		open:     util.Bind(i18n.T("tui.notifications.key_full_text", nil), "enter"),
 		read:     base.KeyMarkRead,
 		unread:   base.KeyMarkUnread,
 		remove:   base.KeyDelete,
 		clearAll: base.KeyClearAll,
 	}}
-	s.Screen = list.NewScreen(list.New(2, 1, "notification", "notifications", []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.notifications.items", 1, nil), i18n.N("tui.notifications.items", 2, nil), []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = confirm.NewDialog(40, color.Warning)
 	return s
 }
@@ -89,9 +91,9 @@ func (s *state) keyMap() help.KeyMap {
 }
 
 func (s *state) Key() string       { return "notifications" }
-func (s *state) Title() base.Title { return base.Title{Text: "Notifications"} }
+func (s *state) Title() base.Title { return base.Title{Text: i18n.T("tui.notifications.title", nil)} }
 func (s *state) Subtitle() string {
-	return fmt.Sprintf("the last %d: your actions' results and the server's; • is unread, / filters by text, category or audience", storage.NotificationsKept)
+	return i18n.T("tui.notifications.subtitle", map[string]string{"kept": strconv.Itoa(storage.NotificationsKept)})
 }
 
 func (s *state) Init(ctx context.Context) tea.Cmd { return s.reload(ctx) }
@@ -153,9 +155,9 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 		if key.Matches(msg, s.keys.clearAll) {
 			if len(s.List.Items()) == 0 {
-				return base.Notify("No notifications")
+				return base.Notify(i18n.T("tui.notifications.empty", nil))
 			}
-			s.Confirm.AskDelete("Clear", "Clear every notification?", s.View(), s.change(ctx, func(ctx context.Context, n core.Notifications) error {
+			s.Confirm.AskDelete(i18n.T("plan.verb.clear", nil), i18n.T("tui.notifications.ask_clear", nil), s.View(), s.change(ctx, func(ctx context.Context, n core.Notifications) error {
 				_, err := n.Clear(ctx, core.NotificationsPick{All: true})
 				return err
 			}))

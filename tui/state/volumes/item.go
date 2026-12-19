@@ -1,10 +1,9 @@
 package volumes
 
 import (
-	"fmt"
-
 	"charm.land/bubbles/v2/list"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/mangal/v5/i18n"
 )
 
 var (
@@ -19,7 +18,7 @@ type item struct {
 
 // FilterValue implements list.Item.
 func (i *item) FilterValue() string {
-	return fmt.Sprintf("Volume %s", i.volume)
+	return i18n.T("tui.volumes.volume", map[string]string{"volume": i.volume.String()})
 }
 
 // Title implements list.DefaultItem.

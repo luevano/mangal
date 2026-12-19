@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/provider/install"
@@ -108,7 +110,7 @@ type reloadedMsg struct {
 
 func New(loaders []libmangal.ProviderLoader) base.State {
 	s := &state{
-		confirm:  util.Bind("confirm", "enter"),
+		confirm:  util.Bind(i18n.T("tui.providers.key_confirm", nil), "enter"),
 		info:     base.KeyInfo,
 		closeAll: base.KeyCloseAll,
 		mirrors:  base.KeyMirrors,
@@ -116,7 +118,7 @@ func New(loaders []libmangal.ProviderLoader) base.State {
 		toggle:   base.KeyToggle,
 		update:   base.KeyUpdateProviders,
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "provider", "providers", loaders, s.newItem), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.providers.items", 1, nil), i18n.N("tui.providers.items", 2, nil), loaders, s.newItem), s.keyMap)
 	return s
 }
 
@@ -134,7 +136,7 @@ func (s *state) keyMap() help.KeyMap {
 func (s *state) Key() string { return "providers" }
 
 func (s *state) Title() base.Title {
-	return base.Title{Text: "Providers"}
+	return base.Title{Text: i18n.T("tui.providers.title", nil)}
 }
 
 // Init closes the clients left from the last time (back home and in again).
@@ -147,7 +149,7 @@ func (s *state) Init(ctx context.Context) tea.Cmd {
 func (s *state) refresh(ctx context.Context, reload bool) tea.Cmd {
 	label := ""
 	if reload {
-		label = "Reloading providers"
+		label = i18n.T("tui.providers.reloading", nil)
 	}
 	return base.Load(ctx, label, func(ctx context.Context) (reloadedMsg, error) {
 		if err := client.CloseAll(); err != nil {
@@ -172,7 +174,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 		return func() tea.Msg { return mangas.New(msg.client, msg.release) }
 	case closedMsg:
-		return base.Notify("Closed all clients")
+		return base.Notify(i18n.T("tui.providers.closed_all", nil))
 	case base.RestoredMsg:
 		if base.TakeReloadProviders() {
 			return s.refresh(ctx, true)
@@ -181,7 +183,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		if msg.loaders == nil {
 			return nil
 		}
-		return tea.Sequence(s.List.SetItemsKeep(s.items(msg.loaders)), base.Notify("Providers reloaded"))
+		return tea.Sequence(s.List.SetItemsKeep(s.items(msg.loaders)), base.Notify(i18n.T("tui.providers.reloaded", nil)))
 	case updatedMsg:
 		return s.updated(msg)
 	case tea.KeyPressMsg:
@@ -190,12 +192,12 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 		if key.Matches(msg, s.update) {
 			if !base.Can(core.ScopeAdmin) {
-				return base.NotifyWarning("Updating the providers of " + base.CurrentRemote.Name() + " needs admin")
+				return base.NotifyWarning(i18n.T("tui.providers.update_needs_admin", map[string]string{"server": base.CurrentRemote.Name()}))
 			}
 			if base.Busy(ctx) {
 				return nil
 			}
-			return base.LoadWithStatus(ctx, "Updating providers", func(ctx context.Context, status func(string)) (updatedMsg, error) {
+			return base.LoadWithStatus(ctx, i18n.T("tui.providers.updating", nil), func(ctx context.Context, status func(string)) (updatedMsg, error) {
 				msg, err := updateProviders(ctx, status)
 				if err != nil || !slices.ContainsFunc(msg.results, func(r install.UpdateResult) bool { return r.Status == install.StatusUpdated }) {
 					return msg, err
@@ -239,7 +241,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		case key.Matches(msg, s.mirrors):
 			info := i.loader.Info()
 			if len(info.Mirrors) == 0 {
-				return base.Notify(info.Name + " has no mirrors")
+				return base.Notify(i18n.T("tui.providers.no_mirrors", map[string]string{"provider": info.Name}))
 			}
 			loader := i.loader
 			return func() tea.Msg { return newMirrors(loader) }
@@ -263,13 +265,13 @@ func (s *state) updated(msg updatedMsg) tea.Cmd {
 	if msg.loaders != nil {
 		cmds = append(cmds, s.List.SetItemsKeep(s.items(msg.loaders)))
 	}
-	text := "Providers already up to date"
+	text := i18n.T("tui.providers.up_to_date", nil)
 	if len(updated) != 0 {
-		text = "Updated " + strings.Join(updated, ", ")
+		text = i18n.T("tui.providers.updated", map[string]string{"providers": strings.Join(updated, ", ")})
 	}
 	if problems := append(failed, msg.problems...); len(problems) != 0 {
 		if len(updated) == 0 {
-			text = "Update providers"
+			text = i18n.T("tui.providers.update", nil)
 		}
 		return tea.Sequence(append(cmds, base.NotifyWarning(text+"; "+strings.Join(problems, "; ")))...)
 	}
@@ -298,7 +300,7 @@ func (s *state) checked() []libmangal.ProviderInfo {
 // loadCmd opens the provider: its client is held while its screens are shown (the mangas
 // screen releases it), a close all then leaves it to them.
 func (s *state) loadCmd(ctx context.Context, i *item, byID bool) tea.Cmd {
-	return base.Load(ctx, fmt.Sprintf("Loading provider %q", i.loader), func(ctx context.Context) (loadedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.providers.loading", map[string]string{"provider": strconv.Quote(i.loader.String())}), func(ctx context.Context) (loadedMsg, error) {
 		svc, err := base.Services()
 		if err != nil {
 			return loadedMsg{}, err

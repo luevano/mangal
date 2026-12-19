@@ -19,6 +19,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/theme/style"
@@ -30,7 +31,6 @@ import (
 	"github.com/luevano/mangal/v5/tui/state/jobkinds"
 	"github.com/luevano/mangal/v5/tui/state/watches"
 	"github.com/luevano/mangal/v5/tui/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 var _ base.State = (*state)(nil)
@@ -68,7 +68,7 @@ func (i *item) Description() string {
 	j := i.job
 	switch j.Status {
 	case jobs.Queued:
-		return fmt.Sprintf("%s · queued, %s ahead (behind %s)", j.Kind, strconv.Itoa(j.Ahead), j.Behind)
+		return i18n.T("tui.downloads.queued", map[string]string{"kind": j.Kind.String(), "ahead": strconv.Itoa(j.Ahead), "behind": j.Behind})
 	case jobs.Waiting:
 		return j.Kind.String() + " · " + j.Message
 	case jobs.Running:
@@ -80,7 +80,7 @@ func (i *item) Description() string {
 	case jobs.Failed:
 		return j.Kind.String() + " · " + style.Normal.Error.Render(j.Error)
 	case jobs.Cancelled:
-		return j.Kind.String() + " · cancelled " + util.Ago(j.Finished, time.Now())
+		return i18n.T("tui.downloads.cancelled", map[string]string{"kind": j.Kind.String(), "ago": util.Ago(j.Finished, time.Now())})
 	}
 	return j.Kind.String() + " · " + j.Message + " · " + util.Ago(j.Finished, time.Now())
 }
@@ -94,7 +94,7 @@ type state struct {
 }
 
 // KeyOpen opens the selected job's view.
-var KeyOpen = util.Bind("open", "enter")
+var KeyOpen = util.Bind(i18n.T("tui.downloads.key_open", nil), "enter")
 
 type keyMap struct {
 	// cancel is the remove key on a finished job (the same key)
@@ -113,7 +113,7 @@ func New() base.State {
 		cancelAll:   base.KeyCancelAll,
 		jobs:        base.KeyJobs,
 	}}
-	s.Screen = list.NewScreen(list.New(2, 1, "job", "jobs", []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.downloads.items", 1, nil), i18n.N("tui.downloads.items", 2, nil), []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = confirm.NewDialog(40, color.Warning)
 	return s
 }
@@ -125,7 +125,7 @@ func (s *state) keyMap() help.KeyMap {
 }
 
 func (s *state) Key() string       { return "downloads" }
-func (s *state) Title() base.Title { return base.Title{Text: "Downloads"} }
+func (s *state) Title() base.Title { return base.Title{Text: i18n.T("tui.downloads.title", nil)} }
 
 func (s *state) Subtitle() string {
 	running, queued := 0, map[string]int{}
@@ -138,9 +138,9 @@ func (s *state) Subtitle() string {
 			queued[j.group]++
 		}
 	}
-	parts := []string{fmt.Sprintf("%d running", running)}
+	parts := []string{i18n.T("tui.downloads.running", map[string]string{"n": strconv.Itoa(running)})}
 	for _, g := range slices.Sorted(maps.Keys(queued)) {
-		parts = append(parts, fmt.Sprintf("%s %d queued", g, queued[g]))
+		parts = append(parts, i18n.T("tui.downloads.group_queued", map[string]string{"group": g, "n": strconv.Itoa(queued[g])}))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -274,7 +274,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			if err != nil {
 				return "", err
 			}
-			return "Cancelled " + stringutil.Quantify(n, "job", "jobs"), nil
+			return i18n.N("tui.downloads.cancelled_jobs", n, nil), nil
 		}, false)
 	case tea.KeyPressMsg:
 		if s.List.Filtering() {
@@ -292,9 +292,9 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 				}
 			}
 			if active == 0 {
-				return base.Notify("Nothing to cancel")
+				return base.Notify(i18n.T("tui.downloads.nothing_to_cancel", nil))
 			}
-			s.Confirm.Ask("Cancel all", "Cancel "+stringutil.Quantify(active, "job", "jobs")+"? The running ones stop, the queues are cleared; the chapters downloaded stay.", s.View(), func() tea.Msg { return cancelAllMsg{} })
+			s.Confirm.Ask(i18n.T("tui.downloads.cancel_all", nil), i18n.N("tui.downloads.ask_cancel_all", active, nil), s.View(), func() tea.Msg { return cancelAllMsg{} })
 			return nil
 		case key.Matches(msg, k.clearQueues):
 			return s.do(ctx, func(ctx context.Context, svc core.Jobs) (string, error) {
@@ -302,7 +302,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 				if err != nil {
 					return "", err
 				}
-				return "Cleared " + stringutil.Quantify(n, "queued job", "queued jobs"), nil
+				return i18n.N("tui.downloads.cleared", n, nil), nil
 			}, false)
 		}
 		j, ok := s.selected()
@@ -330,7 +330,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 				if ok, err := svc.Cancel(ctx, j.ID); err != nil || !ok {
 					return "", err
 				}
-				return "Cancelling " + j.Title, nil
+				return i18n.T("tui.downloads.cancelling", map[string]string{"title": j.Title}), nil
 			}, false)
 		case key.Matches(msg, k.retry):
 			return s.do(ctx, func(ctx context.Context, svc core.Jobs) (string, error) {
@@ -347,7 +347,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 					}
 					cleared += n
 				}
-				return "Cleared " + stringutil.Quantify(cleared, "queued job", "queued jobs") + " of " + strings.Join(j.Providers, ", "), nil
+				return i18n.N("tui.downloads.cleared_of", cleared, map[string]string{"providers": strings.Join(j.Providers, ", ")}), nil
 			}, false)
 		}
 	}
