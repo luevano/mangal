@@ -5,7 +5,7 @@ import DropMenu from '@/components/DropMenu.vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Notification } from '@/api/schemas'
-import { notificationPage, notificationTo, useNotifications } from '@/stores/notifications'
+import { notificationTarget, notificationTo, useNotifications } from '@/stores/notifications'
 
 // the bell by the status: it opens the latest; on the notifications page it widens (to the left)
 // into that page's open tab, its name growing in
@@ -60,10 +60,10 @@ function open(x: Notification) {
           v-for="x in n.latest"
           :key="x.id"
           class="list-group-item list-group-item-action d-flex gap-2 bell-item"
-          :class="{ 'fw-semibold': !x.read }"
+          :class="{ 'fw-semibold': !x.read, 'text-secondary': x.subject?.gone }"
           :role="notificationTo(x) ? 'link' : 'button'"
           tabindex="0"
-          :aria-label="notificationTo(x) ? `${x.text}: go to ${notificationPage[x.category]}` : undefined"
+          :aria-label="notificationTo(x) ? `${x.text}: go to ${notificationTarget(x)}` : undefined"
           data-test="bell-item"
           @click="open(x)"
           @keydown.enter="open(x)"
@@ -72,7 +72,7 @@ function open(x: Notification) {
           <TimeText class="text-secondary text-nowrap" :at="x.at" />
           <LevelBadge class="align-self-start" :level="x.level" />
           <span v-if="x.audience !== 'yours'" class="badge align-self-start text-bg-secondary" :title="`the server's, for ${x.audience}`">server</span>
-          <span class="text-break me-auto">{{ x.text }}</span>
+          <span class="text-break me-auto">{{ x.text }}<span v-if="x.subject?.gone" data-test="gone"> (gone)</span></span>
           <i v-if="notificationTo(x)" class="bi bi-chevron-right goto-chevron align-self-center" aria-hidden="true" />
         </li>
       </ul>

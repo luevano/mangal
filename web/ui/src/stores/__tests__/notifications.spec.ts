@@ -75,3 +75,46 @@ describe('notification bell', () => {
     expect(router.currentRoute.value.path).toBe('/n')
   })
 })
+
+describe('notification links', () => {
+  it('goes to what it is about, its category page without one, nowhere when gone', async () => {
+    vi.resetModules()
+    const { useStatus } = await import('../status')
+    const { notificationTo } = await import('../notifications')
+    setActivePinia(createPinia())
+    useStatus().me = { name: 'a', kind: 'user', scopes: ['read', 'manage', 'admin'], admin: true, hide_unavailable: true }
+    const stub = { template: '<div/>' }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        ['/library/:id', 'library-manga'],
+        ['/watches/:id', 'watch'],
+        ['/watches', 'watches'],
+        ['/jobs/:kind', 'job-kind'],
+        ['/jobs', 'jobs'],
+        ['/downloads', 'downloads'],
+        ['/ops', 'ops'],
+        ['/health', 'health'],
+        ['/providers/:provider/manga/:manga', 'provider-manga']
+      ].map(([path, name]) => ({ path: path!, name: name!, component: stub }))
+    })
+    const base: Notification = { id: 1, at: '2026-12-18T10:00:00Z', level: 'info', text: 'x', category: 'watch', audience: 'yours', read: false }
+    const to = (subject?: Notification['subject'], category: Notification['category'] = 'watch') => {
+      const t = notificationTo({ ...base, category, subject })
+      return t && router.resolve(t).fullPath
+    }
+    expect(to({ kind: 'manga', id: '7' })).toBe('/library/7')
+    expect(to({ kind: 'watch', id: '3' })).toBe('/watches/3')
+    expect(to({ kind: 'job', id: '5', of: 'scan' }, 'job')).toBe('/jobs/scan?job=5')
+    expect(to({ kind: 'job', id: '5', of: 'repack' }, 'job')).toBe('/jobs')
+    expect(to({ kind: 'op', id: '9' }, 'change')).toBe('/ops?op=9')
+    expect(to({ kind: 'health', id: 'W1/watch/1' }, 'health')).toBe('/health?q=W1/watch/1')
+    expect(to({ kind: 'provider-manga', id: 'berserk', of: 'p' }, 'download')).toBe('/providers/p/manga/berserk')
+    // older ones: the category's page
+    expect(to(undefined, 'download')).toBe('/downloads')
+    expect(to({ kind: 'manga', id: '7', gone: true })).toBeUndefined()
+    // without the page's permission: no link
+    useStatus().me = { name: 'r', kind: 'token', scopes: ['read'], admin: false, hide_unavailable: true }
+    expect(to({ kind: 'op', id: '9' }, 'change')).toBeUndefined()
+  })
+})

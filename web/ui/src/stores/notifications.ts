@@ -9,8 +9,8 @@ import { useStatus, type Operation } from './status'
 // the notifications picked: the ids, or all of them
 export type NotificationsPick = { ids: number[] } | { all: true }
 
-// the page a notification is about, by its category (a notification carries no manga, watch or
-// job id): the watches, downloads, jobs, health or operations; none without its permission
+// the page of a notification's category, for one without a subject (older ones): the watches,
+// downloads, jobs, health or operations
 const pages: Record<Notification['category'], { name: string; op?: Operation }> = {
   watch: { name: 'watches' },
   download: { name: 'downloads' },
@@ -18,11 +18,43 @@ const pages: Record<Notification['category'], { name: string; op?: Operation }> 
   health: { name: 'health', op: 'GET /v1/health' },
   change: { name: 'ops', op: 'GET /v1/ops' }
 }
-export function notificationTo(x: Notification): RouteLocationRaw | undefined {
-  const p = pages[x.category]
-  return p && (!p.op || useStatus().allows(p.op)) ? { name: p.name } : undefined
-}
 export const notificationPage: Record<Notification['category'], string> = { watch: 'Watches', download: 'Downloads', job: 'Jobs', health: 'Health', change: 'Operations' }
+
+type Subject = NonNullable<Notification['subject']>
+// the job kinds with a page of their own (the rest go to Jobs)
+const kindPages = ['check', 'sources', 'urls', 'scan', 'health']
+// where a subject is: its page, a job on its kind's page, an operation or a health finding on
+// their list (picked)
+function subjectTo(s: Subject): { to: RouteLocationRaw; op?: Operation } {
+  switch (s.kind) {
+    case 'manga':
+      return { to: { name: 'library-manga', params: { id: s.id } } }
+    case 'watch':
+      return { to: { name: 'watch', params: { id: s.id } } }
+    case 'job':
+      if (s.of === 'download') return { to: { name: 'downloads' } }
+      return { to: kindPages.includes(s.of ?? '') ? { name: 'job-kind', params: { kind: s.of }, query: { job: s.id } } : { name: 'jobs' } }
+    case 'op':
+      return { to: { name: 'ops', query: { op: s.id } }, op: 'GET /v1/ops' }
+    case 'health':
+      return { to: { name: 'health', query: { q: s.id } }, op: 'GET /v1/health' }
+    case 'provider-manga':
+      return { to: { name: 'provider-manga', params: { provider: s.of ?? '', manga: s.id } } }
+  }
+}
+export const subjectName: Record<Subject['kind'], string> = { manga: 'the manga', watch: 'the watch', job: 'the job', op: 'the operation', health: 'the health finding', 'provider-manga': "the provider's manga" }
+
+// where a click on a notification goes: what it's about, else its category's page; none when
+// it's gone or without its permission
+export function notificationTo(x: Notification): RouteLocationRaw | undefined {
+  if (x.subject?.gone) return undefined
+  const p = x.subject ? subjectTo(x.subject) : { to: { name: pages[x.category].name }, op: pages[x.category].op }
+  return !p.op || useStatus().allows(p.op) ? p.to : undefined
+}
+// what notificationTo goes to, for its label
+export function notificationTarget(x: Notification): string {
+  return x.subject ? subjectName[x.subject.kind] : notificationPage[x.category]
+}
 
 // how many the bell lists
 export const bellSize = 10

@@ -17,7 +17,7 @@ import { useLoad } from '@/composables/useLoad'
 import { usePager } from '@/composables/usePager'
 import { useTable, type Table } from '@/composables/useTable'
 import { crumbs } from '@/stores/crumbs'
-import { notificationPage, notificationTo, useNotifications, type NotificationsPick } from '@/stores/notifications'
+import { notificationTarget, notificationTo, useNotifications, type NotificationsPick } from '@/stores/notifications'
 import GoToRow from '@/components/GoToRow.vue'
 import { useStatus } from '@/stores/status'
 import { useConfirm } from '@/stores/confirm'
@@ -95,12 +95,12 @@ async function clearAll() {
       </tr>
     </thead>
     <tbody>
-      <GoToRow v-for="x in pager.items.value" :key="x.id" :to="notificationTo(x)" :label="`${x.text}: go to ${notificationPage[x.category]}`" :class="{ 'table-active': selected.has(x.id), 'fw-semibold': !x.read }" data-test="notification">
+      <GoToRow v-for="x in pager.items.value" :key="x.id" :to="notificationTo(x)" :label="`${x.text}: go to ${notificationTarget(x)}`" :class="{ 'table-active': selected.has(x.id), 'fw-semibold': !x.read, 'text-secondary': x.subject?.gone }" data-test="notification">
         <td v-if="canChange"><input class="form-check-input" type="checkbox" data-test="select-notification" :checked="sel.has(x)" @change="sel.toggle(x)" /></td>
         <td class="small text-nowrap"><TimeText :at="x.at" /></td>
         <td><LevelBadge :level="x.level" /></td>
         <td class="small">{{ x.category }}</td>
-        <td class="text-break">{{ x.text }}</td>
+        <td class="text-break">{{ x.text }}<span v-if="x.subject?.gone" data-test="gone"> (gone)</span></td>
         <td class="d-none d-md-table-cell small">{{ fromLabel(x.audience) }}</td>
         <td class="d-none d-md-table-cell small">{{ x.read ? 'read' : 'unread' }}</td>
       </GoToRow>

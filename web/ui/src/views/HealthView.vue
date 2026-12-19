@@ -51,13 +51,13 @@ const status = useLoad(
 )
 
 const report = computed(() => network.value ?? offline.data.value)
-// the text filter (subject, message, check) and the funnel's (severity, check) in the query
+// the text filter (subject, message, check, key: a notification's finding) and the funnel's (severity, check) in the query
 const q = useQueryRef('q')
 const shown = computed(() => {
   const t = q.value.toLowerCase()
   return (report.value?.findings ?? []).filter(
     (f) =>
-      (!t || [f.subject.name ?? '', f.message, f.check].some((x) => x.toLowerCase().includes(t)))
+      (!t || [f.subject.name ?? '', f.message, f.check, f.key].some((x) => x.toLowerCase().includes(t)))
   )
 })
 const table = useTable(shown, {
