@@ -117,16 +117,23 @@ button.badge:hover {
   vertical-align: 0;
 }
 
-/* a badge with a button joined on its right (the provider badge's change provider) */
+/* a badge with a button joined on its right (the provider badge's change provider): one
+   pill, the button's background runs on under the badge (positioned, so it paints on top:
+   no stacking context, its menu stays above the page) so no seam shows at any zoom */
 .badge-join {
   display: inline-flex;
 }
-.badge-join > :first-child > .badge:not(:last-child),
+.badge-join > :first-child {
+  position: relative;
+}
+.badge-join > :not(:last-child) > .badge,
 .badge-join > .badge:not(:last-child) {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
 .badge-join > .badge:last-child:not(:first-child) {
+  margin-left: -0.5em;
+  padding-left: calc(var(--bs-badge-padding-x) + 0.5em);
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }

@@ -13,6 +13,7 @@ async function render(sources: unknown[], scopes = ['read', 'manage']) {
     const input = typeof req === 'string' ? new Request(req, init) : req
     let out: unknown = []
     if (input.method === 'GET' && /\/v1\/library\/mangas\/7$/.test(new URL(input.url).pathname)) out = { manga, bindings: [], watches: [], marker: false, missing: false }
+    if (input.method === 'GET' && new URL(input.url).pathname.endsWith('/v1/providers')) out = [{ id: 'mango-mangadex', name: 'MangaDex' }, { id: 'mango-mangapill', name: 'Mangapill' }]
     return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } })
   })
   const NativeRequest = globalThis.Request
@@ -60,7 +61,7 @@ describe('LibraryMangaView badges', () => {
     const vm = w.vm as unknown as { move: { provider: string; manga_id: string }; planMove: () => void }
     Object.assign(vm.move, { provider: 'mango-mangadex', manga_id: 'md1' })
     vm.planMove()
-    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Link Berserk to mango-mangadex', verb: 'Link provider' }))
+    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Link Berserk to MangaDex', verb: 'Link provider' }))
   })
 
   it('a linked provider: the red button on its badge and More say Change provider', async () => {
@@ -69,13 +70,37 @@ describe('LibraryMangaView badges', () => {
     expect(w.find('[data-test=more-actions]').find('.bi-gear').exists()).toBe(true)
     const change = w.find('[data-test=change-provider]')
     expect(change.classes()).toContain('text-bg-danger')
+    // one pill: the badge first, the button joined on its right
+    const join = change.element.parentElement!
+    expect(join.classList).toContain('badge-join')
+    expect(join.firstElementChild!.querySelector('[data-test=source] , .badge')).not.toBeNull()
+    expect(join.lastElementChild).toBe(change.element)
     await change.trigger('click')
     await flushPromises()
     expect(document.querySelector('.modal .modal-title')!.textContent).toBe('Change provider')
     const vm = w.vm as unknown as { move: { provider: string; manga_id: string }; planMove: () => void }
     Object.assign(vm.move, { provider: 'mango-mangadex', manga_id: 'md2' })
     vm.planMove()
-    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Change the provider of Berserk to mango-mangadex', verb: 'Change provider' }))
+    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Change the provider of Berserk to MangaDex', verb: 'Change provider' }))
+  })
+
+  it('Change provider: the providers with their icons, the search filled with the title', async () => {
+    const { w, open } = await render([source])
+    await w.find('[data-test=change-provider]').trigger('click')
+    await flushPromises()
+    const modal = document.querySelector('.modal')!
+    ;(modal.querySelector('[data-test=pm-provider]') as HTMLElement).click()
+    await flushPromises()
+    const items = [...modal.querySelectorAll('.dropdown-item')]
+    expect(items.map((i) => i.textContent!.trim())).toEqual(['MangaDex', 'Mangapill'])
+    expect(items.every((i) => i.querySelector('.site-icon'))).toBe(true)
+    ;(modal.querySelector('[data-test=pm-provider-mango-mangapill]') as HTMLElement).click()
+    await flushPromises()
+    expect(modal.querySelector('[data-test=pm-provider]')!.textContent!.trim()).toBe('Mangapill')
+    expect((modal.querySelector('[data-test=pm-query] input, input[type=search]') as HTMLInputElement).value).toBe('Berserk')
+    ;(modal.querySelector('[data-test=form-submit]') as HTMLButtonElement).click()
+    await flushPromises()
+    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Change the provider of Berserk to Mangapill' }))
   })
 
   it('without the permissions the badges are plain', async () => {
