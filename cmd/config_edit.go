@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strconv"
 
 	"github.com/charmbracelet/x/editor"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -41,16 +43,16 @@ with the key it's in, the file is left as you saved it. The settings stored in t
 		}
 		// a key in the file that isn't read from it would look saved but do nothing
 		for _, m := range config.MovedInFile() {
-			cmd.PrintErrf("warning: %s is stored in the database, the file's value is ignored: mangal config set %s <value>\n", m.Key, m.NewKey)
+			cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": i18n.T("cli.config.moved_in_file", map[string]string{"key": m.Key, "new": m.NewKey})}))
 		}
 		for _, key := range config.Unsupported() {
-			hint := ""
+			w := i18n.T("cli.config.ignored", map[string]string{"key": key})
 			if sug := config.Suggest(key); sug != "" {
-				hint = fmt.Sprintf(" (did you mean %q?)", sug)
+				w = i18n.T("cli.config.ignored_suggest", map[string]string{"key": key, "suggestion": strconv.Quote(sug)})
 			}
-			cmd.PrintErrf("warning: %s isn't a mangal setting%s, it's ignored\n", key, hint)
+			cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": w}))
 		}
-		successf(cmd, "the config in %s is valid", config.Path)
+		successf(cmd, "%s", i18n.T("cli.config.valid", map[string]string{"path": config.Path}))
 		return nil
 	},
 }
