@@ -3,8 +3,10 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -48,7 +50,7 @@ source looked up and what was found.`,
 			return err
 		}
 		for _, s := range rep.Skipped {
-			cmd.Println("skipped " + s)
+			cmd.Println(i18n.T("cli.urls.skipped", map[string]string{"what": s}))
 		}
 		var filled, gone, failed int
 		for _, r := range rep.Results {
@@ -59,18 +61,18 @@ source looked up and what was found.`,
 				line += r.URL
 			case errors.Is(r.Err, core.ErrNotFound):
 				gone++
-				line += "gone: " + r.Err.Error()
+				line += i18n.T("cli.urls.gone", map[string]string{"error": r.Err.Error()})
 			default:
 				failed++
-				line += "error: " + r.Err.Error()
+				line += i18n.T("cli.urls.error", map[string]string{"error": r.Err.Error()})
 			}
 			cmd.Println(line)
 		}
 		if len(rep.Results) == 0 && err == nil {
-			cmd.Println("no source to look up")
+			cmd.Println(i18n.T("cli.urls.nothing", nil))
 			return nil
 		}
-		cmd.Printf("%d found, %d gone, %d failed\n", filled, gone, failed)
+		cmd.Println(i18n.T("cli.urls.done", map[string]string{"found": strconv.Itoa(filled), "gone": strconv.Itoa(gone), "failed": strconv.Itoa(failed)}))
 		return err
 	},
 }

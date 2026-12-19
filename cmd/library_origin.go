@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/luevano/mangal/v5/core"
-	stringutil "github.com/luevano/mangal/v5/util/string"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -72,10 +72,10 @@ Only lists what would happen unless --apply is set.`,
 		printLines(cmd, plan.Lines)
 		switch {
 		case plan.Nothing:
-			cmd.Println("nothing to set")
+			cmd.Println(i18n.T("cli.library.origin.nothing", nil))
 			return nil
 		case !a.Apply:
-			cmd.Println("run with --apply to set it")
+			cmd.Println(i18n.T("cli.library.origin.apply_hint", nil))
 			return nil
 		}
 		res, err := c.Changes.ApplyPlan(ctx, plan, applyOpts(st))
@@ -85,7 +85,7 @@ Only lists what would happen unless --apply is set.`,
 			return err
 		}
 		n, _ := res.Detail.(int)
-		cmd.Printf("set the site manga of %s\n", stringutil.Quantify(n, "chapter", "chapters"))
+		cmd.Println(i18n.N("cli.library.origin.done", n, nil))
 		return nil
 	},
 }

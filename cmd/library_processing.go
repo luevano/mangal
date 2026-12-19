@@ -7,6 +7,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -112,30 +113,30 @@ var libraryProfileLsCmd = &cobra.Command{
 			return err
 		}
 		if len(list) == 0 {
-			cmd.Println("no processing profiles")
+			cmd.Println(i18n.T("cli.library.profile.none", nil))
 			return nil
 		}
 		tw := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 0, 2, ' ', 0)
 		for _, p := range list {
-			whose := "yours"
+			whose := i18n.T("cli.library.profile.yours", nil)
 			switch {
 			case p.Global:
-				whose = "global"
+				whose = i18n.T("cli.library.profile.global", nil)
 			case p.Ownerless:
-				whose = "no owner"
+				whose = i18n.T("cli.library.profile.no_owner", nil)
 			case !p.Mine:
-				whose = p.Owner + "'s"
+				whose = i18n.T("cli.library.profile.owners", map[string]string{"owner": p.Owner})
 			}
 			var uses []string
 			if p.Default {
-				uses = append(uses, "the default")
+				uses = append(uses, i18n.T("cli.library.profile.the_default", nil))
 			}
 			if n := len(p.UsedBy); n != 0 {
-				uses = append(uses, fmt.Sprintf("%d manga", n))
+				uses = append(uses, i18n.N("cli.library.profile.mangas", n, nil))
 			}
 			used := ""
 			if len(uses) != 0 {
-				used = "used by " + strings.Join(uses, ", ")
+				used = i18n.T("cli.library.profile.used_by", map[string]string{"uses": strings.Join(uses, ", ")})
 			}
 			_, _ = fmt.Fprintf(tw, "%d\t%s\t%s\t%s\t%s\n", p.ID, p.Name, whose, processingText(p.Processing), used)
 		}
@@ -171,7 +172,7 @@ var libraryProfileAddCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		cmd.Printf("added processing profile %d %q: %s\n", prof.ID, prof.Name, processingText(prof.Processing))
+		cmd.Println(i18n.T("cli.library.profile.added", map[string]string{"profile": strconv.FormatInt(prof.ID, 10), "name": strconv.Quote(prof.Name), "processing": processingText(prof.Processing)}))
 		return nil
 	},
 }
@@ -230,13 +231,13 @@ var libraryProfileSetCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		cmd.Printf("processing profile %d %q: %s\n", prof.ID, prof.Name, processingText(prof.Processing))
+		cmd.Println(i18n.T("cli.library.profile.set", map[string]string{"profile": strconv.FormatInt(prof.ID, 10), "name": strconv.Quote(prof.Name), "processing": processingText(prof.Processing)}))
 		if owner != nil {
-			whose := "global"
+			whose := i18n.T("cli.library.profile.global", nil)
 			if !prof.Global {
-				whose = prof.Owner + "'s"
+				whose = i18n.T("cli.library.profile.owners", map[string]string{"owner": prof.Owner})
 			}
-			cmd.Printf("it's %s now\n", whose)
+			cmd.Println(i18n.T("cli.library.profile.now", map[string]string{"whose": whose}))
 		}
 		return nil
 	},
@@ -259,7 +260,7 @@ var libraryProfileRmCmd = &cobra.Command{
 		if err := svc.Versions.RemoveProfile(cmd.Context(), prof.ID); err != nil {
 			return err
 		}
-		cmd.Printf("removed processing profile %d %q\n", prof.ID, prof.Name)
+		cmd.Println(i18n.T("cli.library.profile.removed", map[string]string{"profile": strconv.FormatInt(prof.ID, 10), "name": strconv.Quote(prof.Name)}))
 		return nil
 	},
 }

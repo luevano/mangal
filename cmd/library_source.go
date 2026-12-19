@@ -4,8 +4,8 @@ import (
 	"errors"
 
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
 )
 
@@ -67,7 +67,7 @@ func sourceByAniList(cmd *cobra.Command, args []string) error {
 		if _, err := c.Changes.ApplyPlan(ctx, plan, applyOpts(st)); err != nil {
 			return err
 		}
-		cmd.Println("dismissed, no MangaDex manga linked")
+		cmd.Println(i18n.T("cli.library.source.dismissed", nil))
 		return nil
 	}
 	plan, err := c.Changes.Plan(ctx, core.SourcesReq{Mangas: ids})
@@ -80,7 +80,7 @@ func sourceByAniList(cmd *cobra.Command, args []string) error {
 	case plan.Nothing:
 		return nil
 	case !librarySourceArgs.Apply:
-		cmd.Println("run with --apply to link them")
+		cmd.Println(i18n.T("cli.library.source.apply_hint", nil))
 		return nil
 	}
 	res, err := c.Changes.ApplyPlan(ctx, plan, applyOpts(st))
@@ -90,6 +90,6 @@ func sourceByAniList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	n, _ := res.Detail.(int)
-	cmd.Printf("linked %s\n", stringutil.Quantify(n, "manga", "mangas"))
+	cmd.Println(i18n.N("cli.library.source.done", n, nil))
 	return nil
 }

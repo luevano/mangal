@@ -2,10 +2,12 @@ package cmd
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -81,17 +83,17 @@ Only lists what would happen unless --apply is set; library undo reverts it.`,
 		cmd.Println(plan.Summary)
 		printLines(cmd, plan.Lines)
 		for _, w := range plan.Warnings {
-			cmd.PrintErrln("warning: " + w)
+			cmd.PrintErrln(i18n.T("cli.plan.warning", map[string]string{"text": w}))
 		}
 		for _, b := range plan.Blocked {
-			cmd.PrintErrln("can't: " + b)
+			cmd.PrintErrln(i18n.T("cli.plan.blocked", map[string]string{"text": b}))
 		}
 		if d, ok := plan.Detail.(core.AddDetail); ok && d.Other != nil && a.SourceOf == 0 {
-			cmd.Printf("or add it as another source of %s: --as-source-of %d\n", d.Other.Title, d.Other.ID)
+			cmd.Println(i18n.T("cli.library.add.as_source_of", map[string]string{"title": d.Other.Title, "id": strconv.FormatInt(d.Other.ID, 10)}))
 		}
 		if len(plan.Blocked) != 0 || !a.Apply {
 			if len(plan.Blocked) == 0 {
-				cmd.Println("run with --apply to add it")
+				cmd.Println(i18n.T("cli.library.add.apply_hint", nil))
 			}
 			return nil
 		}
@@ -102,9 +104,9 @@ Only lists what would happen unless --apply is set; library undo reverts it.`,
 			return err
 		}
 		r, _ := res.Detail.(core.AddResult)
-		cmd.Printf("added: library manga %d\n", r.Manga)
+		cmd.Println(i18n.T("cli.library.add.done", map[string]string{"manga": strconv.FormatInt(r.Manga, 10)}))
 		if r.Watch != 0 {
-			cmd.Printf("watch %d\n", r.Watch)
+			cmd.Println(i18n.T("cli.library.add.watch", map[string]string{"watch": strconv.FormatInt(r.Watch, 10)}))
 		}
 		return nil
 	},

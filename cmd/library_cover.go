@@ -9,6 +9,7 @@ import (
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/spf13/cobra"
 )
@@ -66,7 +67,7 @@ var libraryCoverLsCmd = &cobra.Command{
 			cmd.Printf("%s %4d  %-16s  %s  %8s  %-9s  %s\n", mark, c.ID, c.Source, display.FormatTime(c.Added), humanize.Bytes(uint64(c.Size)), dims, c.File)
 		}
 		if len(list.Covers) == 0 {
-			cmd.Println(`no covers recorded yet: "mangal library cover fetch" gets them`)
+			cmd.Println(i18n.T("cli.library.cover.none", nil))
 		}
 		return nil
 	},
@@ -74,9 +75,9 @@ var libraryCoverLsCmd = &cobra.Command{
 
 func printCoverPrecedence(cmd *cobra.Command, list core.CoverList) {
 	if list.Precedence != "" {
-		cmd.Printf("precedence: %s (its own)\n", list.Precedence)
+		cmd.Println(i18n.T("cli.library.cover.precedence_own", map[string]string{"precedence": list.Precedence}))
 	} else {
-		cmd.Printf("precedence: %s (download.manga.cover_precedence)\n", list.Default)
+		cmd.Println(i18n.T("cli.library.cover.precedence_default", map[string]string{"precedence": list.Default}))
 	}
 }
 
@@ -102,13 +103,13 @@ var libraryCoverFetchCmd = &cobra.Command{
 			cmd.PrintErrln(w)
 		}
 		for _, c := range res.Added {
-			cmd.Printf("kept %s (%s)\n", c.File, c.Source)
+			cmd.Println(i18n.T("cli.library.cover.kept", map[string]string{"file": c.File, "source": c.Source}))
 		}
 		if len(res.Added) == 0 {
-			cmd.Println("no new covers")
+			cmd.Println(i18n.T("cli.library.cover.no_new", nil))
 		}
 		if res.Active != 0 {
-			cmd.Printf("cover %d is now the cover file\n", res.Active)
+			cmd.Println(i18n.T("cli.library.cover.active", map[string]string{"cover": strconv.FormatInt(res.Active, 10)}))
 		}
 		return nil
 	},
@@ -147,7 +148,7 @@ var libraryCoverAddCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		cmd.Printf("cover %d: %s\n", c.ID, c.File)
+		cmd.Println(i18n.T("cli.library.cover.added", map[string]string{"cover": strconv.FormatInt(c.ID, 10), "file": c.File}))
 		return nil
 	},
 }
@@ -188,7 +189,7 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 			return nil
 		}
 		if !libraryCoverUseArgs.Apply {
-			cmd.Println("run with --apply to use it")
+			cmd.Println(i18n.T("cli.library.cover.apply_hint", nil))
 			return nil
 		}
 		res, err := svc.Changes.ApplyPlan(ctx, plan, applyOpts(st))

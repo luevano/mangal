@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -60,7 +61,7 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 			return nil
 		}
 		if !libraryRewriteArgs.Apply {
-			cmd.Println("run with --apply to rewrite them")
+			cmd.Println(i18n.T("cli.library.rewrite.apply_hint", nil))
 			return nil
 		}
 		opts := applyOpts(st)
@@ -79,7 +80,8 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 		if err != nil {
 			return err
 		}
-		cmd.Printf("rewrote %d files\n", res.Detail)
+		n, _ := res.Detail.(int)
+		cmd.Println(i18n.N("cli.library.rewrite.done", n, nil))
 		printTrash(cmd, svc)
 		return nil
 	},

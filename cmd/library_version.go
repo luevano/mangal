@@ -10,6 +10,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/spf13/cobra"
 )
@@ -61,12 +62,12 @@ var libraryVersionLsCmd = &cobra.Command{
 			}
 			mark, file := " ", v.File
 			if v.Active {
-				mark, file = "*", "(the chapter)"
+				mark, file = "*", "("+i18n.T("cli.version.the_chapter", nil)+")"
 			}
 			cmd.Printf("  %s %4d  %-6s  %s  %8s  %s  %s\n", mark, v.ID, v.Format, display.FormatTime(v.Created), humanize.Bytes(uint64(v.Size)), core.VersionLabel(v), file)
 		}
 		if len(list.Versions) == 0 {
-			cmd.Println("no chapter has versions")
+			cmd.Println(i18n.T("cli.version.none", nil))
 		}
 		return nil
 	},
@@ -74,14 +75,14 @@ var libraryVersionLsCmd = &cobra.Command{
 
 func printKeepOriginal(cmd *cobra.Command, list core.VersionList) {
 	if list.KeepOriginal != "" {
-		cmd.Printf("keep the unprocessed original: %s (its own)\n", list.KeepOriginal)
+		cmd.Println(i18n.T("cli.version.keep_original_own", map[string]string{"value": list.KeepOriginal}))
 		return
 	}
-	on := "off"
+	on := i18n.T("cli.common.off", nil)
 	if list.KeepOriginalDefault {
-		on = "on"
+		on = i18n.T("cli.common.on", nil)
 	}
-	cmd.Printf("keep the unprocessed original: %s (download.keep_original)\n", on)
+	cmd.Println(i18n.T("cli.version.keep_original_default", map[string]string{"value": on}))
 }
 
 func printUpscalers(cmd *cobra.Command, list core.VersionList) {
@@ -89,17 +90,17 @@ func printUpscalers(cmd *cobra.Command, list core.VersionList) {
 	for _, u := range list.Upscalers {
 		switch {
 		case u.Ready && u.FromPath:
-			out = append(out, fmt.Sprintf("%s ready (%s, on PATH)", u.Tool, u.Path))
+			out = append(out, i18n.T("cli.version.upscaler.on_path", map[string]string{"tool": u.Tool, "path": u.Path}))
 		case u.Ready:
-			out = append(out, fmt.Sprintf("%s ready (%s: %s)", u.Tool, u.Key, u.Path))
+			out = append(out, i18n.T("cli.version.upscaler.ready", map[string]string{"tool": u.Tool, "key": u.Key, "path": u.Path}))
 		case u.Error != "":
 			out = append(out, u.Tool+": "+u.Error)
 		default:
-			out = append(out, fmt.Sprintf("%s not set up (%s; empty: the command on PATH, not found)", u.Tool, u.Key))
+			out = append(out, i18n.T("cli.version.upscaler.not_set_up", map[string]string{"tool": u.Tool, "key": u.Key}))
 		}
 	}
 	if len(out) != 0 {
-		cmd.Printf("upscalers: %s\n", strings.Join(out, ", "))
+		cmd.Println(i18n.T("cli.version.upscalers", map[string]string{"upscalers": strings.Join(out, ", ")}))
 	}
 }
 
@@ -121,7 +122,7 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 		if err != nil || version < 1 {
 			return fmt.Errorf("version %q: not a version number", args[1])
 		}
-		return planApply(cmd, core.UseVersionReq{Manga: id, Version: version}, libraryVersionUseArgs.Apply, "run with --apply to use it")
+		return planApply(cmd, core.UseVersionReq{Manga: id, Version: version}, libraryVersionUseArgs.Apply, i18n.T("cli.version.use_apply_hint", nil))
 	},
 }
 
@@ -143,7 +144,7 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 		if err != nil || version < 1 {
 			return fmt.Errorf("version %q: not a version number", args[1])
 		}
-		return planApply(cmd, core.DeleteVersionReq{Manga: id, Version: version}, libraryVersionUseArgs.Apply, "run with --apply to delete it")
+		return planApply(cmd, core.DeleteVersionReq{Manga: id, Version: version}, libraryVersionUseArgs.Apply, i18n.T("cli.version.delete_apply_hint", nil))
 	},
 }
 
@@ -243,13 +244,13 @@ already there stay as they are: repack them with the same flags.`,
 			if err != nil {
 				return err
 			}
-			cmd.Printf("processing of new chapters: %s (the server's default, download.process.*)\n", profileText(info.Default, info.DefaultProfile))
+			cmd.Println(i18n.T("cli.version.processing_default", map[string]string{"processing": profileText(info.Default, info.DefaultProfile)}))
 		} else {
-			cmd.Printf("processing of new chapters: %s (its own)\n", profileText(list.Effective, list.Profile))
+			cmd.Println(i18n.T("cli.version.processing_own", map[string]string{"processing": profileText(list.Effective, list.Profile)}))
 		}
 		printKeepOriginal(cmd, list)
 		if set {
-			cmd.Printf("the chapters already there stay as they are: mangal library version repack %d <chapter>... with the same flags repacks them\n", id)
+			cmd.Println(i18n.T("cli.version.processing_set_hint", map[string]string{"manga": strconv.FormatInt(id, 10)}))
 		}
 		return nil
 	},
@@ -258,7 +259,7 @@ already there stay as they are: repack them with the same flags.`,
 // profileText is processingText with the profile's name when it's one.
 func profileText(p core.Processing, profile string) string {
 	if p.Profile != 0 {
-		return fmt.Sprintf("profile %d %q: %s", p.Profile, profile, processingText(p))
+		return i18n.T("cli.version.profile", map[string]string{"profile": strconv.FormatInt(p.Profile, 10), "name": strconv.Quote(profile), "processing": processingText(p)})
 	}
 	return processingText(p)
 }
@@ -301,7 +302,7 @@ func processingText(p core.Processing) string {
 	if steps := p.Steps(); len(steps) != 0 {
 		return strings.Join(steps, ", ")
 	}
-	return "nothing"
+	return i18n.T("cli.version.no_processing", nil)
 }
 
 // planApply plans the change and prints it; with apply it applies it and prints what
@@ -322,10 +323,10 @@ func planApply(cmd *cobra.Command, ch core.Change, apply bool, hint string) erro
 	printLines(cmd, plan.Lines)
 	// how the run goes: from the memory available now, not in the plan's lines
 	if d, ok := plan.Detail.(core.RepackDetail); ok && d.Memory != nil && len(plan.Blocked) == 0 {
-		cmd.Println("memory: " + d.Memory.Mode())
+		cmd.Println(i18n.T("cli.version.memory", map[string]string{"mode": d.Memory.Mode()}))
 	}
 	for _, b := range plan.Blocked {
-		cmd.PrintErrln("refused: " + b)
+		cmd.PrintErrln(i18n.T("cli.version.refused", map[string]string{"text": b}))
 	}
 	if plan.Nothing || len(plan.Blocked) != 0 {
 		return nil
@@ -434,28 +435,28 @@ kept too when the manga keeps originals. Only lists what would happen unless --a
 		if err != nil {
 			return err
 		}
-		cmd.Printf("chapters of %q from %s %q\n", plan.Manga.Title, plan.From.ID, plan.FromManga.Title)
+		cmd.Println(i18n.T("cli.version.fetch_header", map[string]string{"title": strconv.Quote(plan.Manga.Title), "from": plan.From.ID, "from_title": strconv.Quote(plan.FromManga.Title)}))
 		printLines(cmd, plan.Lines())
 		if plan.Memory != nil && plan.Memory.Blocked == "" {
-			cmd.Println("memory: " + plan.Memory.Mode())
+			cmd.Println(i18n.T("cli.version.memory", map[string]string{"mode": plan.Memory.Mode()}))
 		}
 		for _, b := range plan.Blocked {
-			cmd.PrintErrln("refused: " + b)
+			cmd.PrintErrln(i18n.T("cli.version.refused", map[string]string{"text": b}))
 		}
 		switch {
 		case plan.Nothing():
-			cmd.Println("nothing to get")
+			cmd.Println(i18n.T("cli.library.fill.nothing", nil))
 			return nil
 		case len(plan.Blocked) != 0:
 			return nil
 		case !a.Apply:
-			cmd.Println("run with --apply to get them")
+			cmd.Println(i18n.T("cli.library.fill.apply_hint", nil))
 			return nil
 		case c.rc != nil:
 			if err := c.rc.ApplyVersionFetch(ctx, req, "cli"); err != nil {
 				return err
 			}
-			cmd.Printf("started the download on %s (mangal jobs lists it)\n", c.rc.Name())
+			cmd.Println(i18n.T("cli.library.fill.started", map[string]string{"server": c.rc.Name()}))
 			return nil
 		}
 		job := runJobHere(ctx, st, plan.Job("cli"))
@@ -558,7 +559,7 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
 		for _, ch := range args[1:] {
 			req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch, Remove: a.Remove, Version: a.From})
 		}
-		return planApply(cmd, req, a.Apply, "run with --apply to repack")
+		return planApply(cmd, req, a.Apply, i18n.T("cli.version.repack_apply_hint", nil))
 	},
 }
 

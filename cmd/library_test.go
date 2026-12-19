@@ -121,7 +121,7 @@ func TestLibraryScanMergeTrash(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, err = runCmd(t, libraryScanCmd, func() error { return libraryScanCmd.RunE(libraryScanCmd, nil) })
-	if err != nil || !strings.Contains(out, "1 mangas weren't found") || strings.Contains(out, "removed\n") {
+	if err != nil || !strings.Contains(out, "1 manga wasn't found") || strings.Contains(out, "forgotten\n") {
 		t.Fatalf("scan with a missing folder: %v\n%s", err, out)
 	}
 	if _, ok, err := lib.MangaByID(ids["Keep"]); err != nil || !ok {

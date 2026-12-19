@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/storage"
@@ -84,31 +86,31 @@ the year and the id tags) and is listed as a warning; --fallback renames it anyw
 		rel, renames := plan.Rel, plan.Renames
 		st.Clear()
 		if len(plan.Disagree) != 0 {
-			cmd.Println("ids that disagree with the links (the links are used, \"mangal library bind <id>\" shows and fixes them):")
+			cmd.Println(i18n.T("cli.library.rename.disagree", nil))
 			for _, line := range plan.Disagree {
 				cmd.Println("  " + line)
 			}
 		}
 		if plan.Unmarked != 0 {
-			cmd.Printf("%d folders without a %s aren't renamed (\"mangal library scan --mark\" marks them)\n", plan.Unmarked, libmangal.FilenameMangaDirInfo)
+			cmd.Println(i18n.N("cli.library.rename.unmarked", plan.Unmarked, map[string]string{"file": libmangal.FilenameMangaDirInfo}))
 		}
 		if plan.Untitled != 0 {
-			cmd.Printf("%d chapter files kept: no chapter title recorded\n", plan.Untitled)
+			cmd.Println(i18n.N("cli.library.rename.untitled", plan.Untitled, nil))
 		}
 		if noMetadata := plan.NoMetadata(); len(noMetadata) != 0 {
-			cmd.Printf("warning: %d folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids; --fallback renames them anyway):\n", len(noMetadata))
+			cmd.Println(i18n.N("cli.library.rename.no_metadata", len(noMetadata), nil))
 			for _, r := range noMetadata {
-				cmd.Printf("  %s: %s (would be %s)\n", rel(r.From), r.Skip, filepath.Base(r.To))
+				cmd.Println("  " + i18n.T("cli.library.rename.no_metadata_line", map[string]string{"path": rel(r.From), "reason": r.Skip, "name": filepath.Base(r.To)}))
 			}
 		}
 		if len(renames) == 0 {
-			cmd.Println("nothing to rename")
+			cmd.Println(i18n.T("cli.library.rename.nothing", nil))
 			return nil
 		}
 
 		if !libraryRenameArgs.Apply {
 			printLines(cmd, p.Lines)
-			cmd.Println("run with --apply to rename")
+			cmd.Println(i18n.T("cli.library.rename.apply_hint", nil))
 			return nil
 		}
 		if p.Nothing {
@@ -146,7 +148,7 @@ var libraryDownloadsCmd = &cobra.Command{
 			return err
 		}
 		if len(downloads) == 0 {
-			cmd.Println("no downloads")
+			cmd.Println(i18n.T("cli.library.downloads.none", nil))
 			return nil
 		}
 
@@ -157,9 +159,10 @@ var libraryDownloadsCmd = &cobra.Command{
 					size = stringutil.HumanSize(dl.Size) + "  "
 				}
 				if !dl.Gone.IsZero() {
-					size += "(file gone: mangal health)  "
+					size += "(" + i18n.T("cli.library.downloads.file_gone", nil) + ")  "
 				}
-				cmd.Printf("vol %g ch %g  %s  %s  %d pages  %s%s\n", dl.Volume, dl.Chapter, dl.ChapterTitle, dl.Format, dl.Pages, size, dl.Path)
+				cmd.Println(i18n.T("cli.library.downloads.chapter", map[string]string{"volume": fmt.Sprint(dl.Volume), "chapter": fmt.Sprint(dl.Chapter)}) +
+					fmt.Sprintf("  %s  %s  %s  %s%s", dl.ChapterTitle, dl.Format, i18n.N("cli.common.pages", dl.Pages, nil), size, dl.Path))
 			}
 			return nil
 		}
@@ -187,7 +190,8 @@ var libraryDownloadsCmd = &cobra.Command{
 			if m.size > 0 {
 				size = ", " + stringutil.HumanSize(m.size)
 			}
-			cmd.Printf("%s  %s %s  %d chapters%s, last %s\n", m.title, m.provider, m.id, m.chapters, size, display.Time(m.last).Format(time.DateOnly))
+			cmd.Printf("%s  %s %s  %s%s, %s\n", m.title, m.provider, m.id, i18n.N("cli.common.chapters", m.chapters, nil), size,
+				i18n.T("cli.library.downloads.last", map[string]string{"date": display.Time(m.last).Format(time.DateOnly)}))
 		}
 		return nil
 	},
@@ -245,13 +249,13 @@ and sources.`,
 			if libraryLsArgs.Refresh {
 				return errors.New(list.StatusError)
 			}
-			cmd.PrintErrf("warning: publication statuses: %s\n", list.StatusError)
+			cmd.PrintErrln(i18n.T("cli.library.ls.status_warning", map[string]string{"error": list.StatusError}))
 		}
 		if len(mangas) == 0 {
-			cmd.Println(`the library is empty, "mangal library scan" adds the mangas already downloaded`)
+			cmd.Println(i18n.T("cli.library.ls.empty", nil))
 		}
 		for _, m := range mangas {
-			line := fmt.Sprintf("%s  %s  %d chapters  ", m.Ref(), m.Title, m.Chapters)
+			line := fmt.Sprintf("%s  %s  %s  ", m.Ref(), m.Title, i18n.N("cli.common.chapters", m.Chapters, nil))
 			if m.Size > 0 {
 				line += stringutil.HumanSize(m.Size) + "  "
 			}
@@ -262,10 +266,10 @@ and sources.`,
 				line += "(" + library.HoldLabel(m.Hold) + ")  "
 			}
 			if m.NewProvider != "" {
-				line += "(needs a new provider: " + firstLine(m.NewProvider, 50) + ")  "
+				line += "(" + i18n.T("cli.library.ls.needs_provider", map[string]string{"reason": firstLine(m.NewProvider, 50)}) + ")  "
 			}
 			if m.State == storage.StateAdded {
-				line += "(added, folder planned)  "
+				line += "(" + i18n.T("cli.library.ls.added", nil) + ")  "
 			}
 			line += m.Path()
 			if sources := library.SourcesSummary(m.Sources); sources != "" {
@@ -290,7 +294,7 @@ func printTrash(cmd *cobra.Command, c core.Services) {
 		files += b.Files
 		size += b.Size
 	}
-	cmd.Printf("\n%d files (%s) in the trash, \"mangal library trash empty\" deletes them\n", files, stringutil.HumanSize(size))
+	cmd.Println("\n" + i18n.N("cli.library.trash.waiting", files, map[string]string{"size": stringutil.HumanSize(size)}))
 }
 
 var libraryScanArgs = struct {
@@ -355,7 +359,7 @@ Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others o
 
 		// mangas in another (existing) download directory
 		if dir := rep.OtherRoot; dir != "" &&
-			confirm(cmd, fmt.Sprintf("%d mangas are in %s, but download.path is %s. Use %s as download.path?", len(rep.Result.Missing), dir, rep.Root, dir)) {
+			confirm(cmd, i18n.N("cli.library.scan.other_root", len(rep.Result.Missing), map[string]string{"dir": dir, "root": rep.Root})) {
 			if err := config.WriteKey(config.Download.Path.Key, dir); err != nil {
 				return err
 			}
@@ -367,34 +371,34 @@ Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others o
 		}
 		res := rep.Result
 
-		cmd.Printf("added %d, moved %d, removed %d chapters; found %d moved manga folders, %d new\n",
-			res.Added, res.Moved, res.Removed, res.Relocated, res.New)
+		cmd.Println(i18n.T("cli.library.scan.result", map[string]string{"added": strconv.Itoa(res.Added), "moved": strconv.Itoa(res.Moved),
+			"removed": strconv.Itoa(res.Removed), "relocated": strconv.Itoa(res.Relocated), "new": strconv.Itoa(res.New)}))
 		if rep.Infos != 0 {
-			cmd.Printf("read the chapter info of %d chapters\n", rep.Infos)
+			cmd.Println(i18n.N("cli.library.scan.infos", rep.Infos, nil))
 		}
 		if res.Gone != 0 {
-			cmd.Printf("%d chapters' file gone, kept for their other versions (mangal health fixes them)\n", res.Gone)
+			cmd.Println(i18n.N("cli.library.scan.gone", res.Gone, nil))
 		}
-		cmd.Printf("hashed %d chapter files, %d with changed content\n", res.Hashed, len(res.Changed))
+		cmd.Println(i18n.N("cli.library.scan.hashed", res.Hashed, map[string]string{"changed": strconv.Itoa(len(res.Changed))}))
 		if n := res.Sources.FromWatches + res.Sources.FromDownloads; n > 0 {
-			cmd.Printf("%d sources found from watches/downloads (%d, %d)\n", n, res.Sources.FromWatches, res.Sources.FromDownloads)
+			cmd.Println(i18n.N("cli.library.scan.sources", n, map[string]string{"watches": strconv.Itoa(res.Sources.FromWatches), "downloads": strconv.Itoa(res.Sources.FromDownloads)}))
 		}
 		if len(res.Unrecognized) != 0 {
-			cmd.Printf("%d files without a chapter number:\n", len(res.Unrecognized))
+			cmd.Println(i18n.N("cli.library.scan.unrecognized", len(res.Unrecognized), nil))
 			for _, f := range res.Unrecognized {
 				cmd.Println("  " + f)
 			}
 		}
 		if len(res.Missing) != 0 {
-			cmd.Printf("%d mangas weren't found:\n", len(res.Missing))
+			cmd.Println(i18n.N("cli.library.scan.missing", len(res.Missing), nil))
 			for _, m := range res.Missing {
 				cmd.Printf("  %s  %s  %s\n", m.Ref(), m.Title, m.Path())
 			}
-			if confirm(cmd, "Remove them from the library?") {
+			if confirm(cmd, i18n.T("cli.library.scan.forget_missing", nil)) {
 				if err := forgetMissing(cmd, st, res.Missing); err != nil {
 					return err
 				}
-				cmd.Println("removed")
+				cmd.Println(i18n.T("cli.library.scan.forgotten", nil))
 				if rep.Duplicates, err = c.Library.Duplicates(ctx); err != nil {
 					return err
 				}
@@ -436,10 +440,6 @@ func forgetMissing(cmd *cobra.Command, st *status, missing []storage.Manga) erro
 // what's known.
 func markFolders(cmd *cobra.Command, st *status, c core.Services, apply bool) error {
 	ctx := changeCtx(cmd, st)
-	count := "to mark"
-	if apply {
-		count = "marked"
-	}
 	plan, err := c.Changes.Plan(ctx, core.MarkReq{})
 	if err != nil {
 		return err
@@ -468,16 +468,21 @@ func markFolders(cmd *cobra.Command, st *status, c core.Services, apply bool) er
 	for _, m := range res.Marked {
 		counts[m.Evidence]++
 	}
-	cmd.Printf("%d %s (%d from the library source, %d provider from its directory, %d metadata ids only, %d existing ones getting the library's metadata ids), %d with nothing to go by (not marked)\n",
-		len(res.Marked), count, counts[library.MarkedFromSource], counts[library.MarkedFromDir], counts[library.MarkedFromIDs], counts[library.MarkedIDs], len(res.Unknown))
+	args := map[string]string{"provider": strconv.Itoa(counts[library.MarkedFromSource]), "dir": strconv.Itoa(counts[library.MarkedFromDir]),
+		"ids": strconv.Itoa(counts[library.MarkedFromIDs]), "existing": strconv.Itoa(counts[library.MarkedIDs]), "unknown": strconv.Itoa(len(res.Unknown))}
+	if apply {
+		cmd.Println(i18n.N("cli.library.mark.written", len(res.Marked), args))
+	} else {
+		cmd.Println(i18n.N("cli.library.mark.to_write", len(res.Marked), args))
+	}
 	if len(res.Broken) != 0 {
-		cmd.Printf("%d folders have a broken %s, left as they are (\"mangal library mark <id>\" replaces one):\n", len(res.Broken), libmangal.FilenameMangaDirInfo)
+		cmd.Println(i18n.N("cli.library.mark.broken", len(res.Broken), map[string]string{"file": libmangal.FilenameMangaDirInfo}))
 		for _, m := range res.Broken {
 			cmd.Printf("  %s  %s\n", m.Ref(), m.Path())
 		}
 	}
 	if !apply && len(res.Marked) != 0 {
-		cmd.Println("run with --mark --apply to write them")
+		cmd.Println(i18n.T("cli.library.mark.scan_apply_hint", nil))
 	}
 	return nil
 }
@@ -534,7 +539,7 @@ what it would write unless --apply.`,
 			return nil
 		}
 		if !libraryMarkArgs.Apply {
-			cmd.Println("run with --apply to write them")
+			cmd.Println(i18n.T("cli.library.mark.apply_hint", nil))
 			return nil
 		}
 		opts := applyOpts(st)
@@ -554,10 +559,10 @@ func checkIDs(cmd *cobra.Command, st *status, c core.Services) error {
 		return err
 	}
 	if len(checks) == 0 {
-		cmd.Println("the ids of the folders without a .libmangal.json look right")
+		cmd.Println(i18n.T("cli.library.check_ids.fine", nil))
 		return nil
 	}
-	cmd.Printf("check the ids of %d folders without a .libmangal.json:\n", len(checks))
+	cmd.Println(i18n.N("cli.library.check_ids.check", len(checks), nil))
 	for _, c := range checks {
 		cmd.Println("  " + c.String())
 	}
@@ -599,7 +604,7 @@ Only lists what would happen unless --apply is set.`,
 		}
 		printLines(cmd, plan.Lines)
 		if !libraryMergeArgs.Apply {
-			cmd.Println("run with --apply to merge")
+			cmd.Println(i18n.T("cli.library.merge.apply_hint", nil))
 			return nil
 		}
 		res, err := svc.Changes.ApplyPlan(ctx, plan, applyOpts(st))
@@ -608,7 +613,7 @@ Only lists what would happen unless --apply is set.`,
 		if err != nil {
 			return err
 		}
-		cmd.Println("merged")
+		cmd.Println(i18n.T("cli.library.merge.done", nil))
 		printTrash(cmd, svc)
 		return nil
 	},
@@ -668,7 +673,7 @@ Only lists what would happen unless --apply is set.`,
 		if err != nil {
 			return err
 		}
-		st.Set("loading " + args[1])
+		st.Set(i18n.T("cli.common.loading_provider", map[string]string{"provider": args[1]}))
 		// not in st.Print: ctx reports to the status line, which that holds
 		cl, err := c.acquire(ctx, cmd, args[1])
 		if err != nil {
@@ -683,13 +688,13 @@ Only lists what would happen unless --apply is set.`,
 			query = manga.Title
 		}
 		if query != "" {
-			st.Set(fmt.Sprintf("searching %q on %s", query, cl.Info().Name))
+			st.Set(i18n.T("cli.common.searching", map[string]string{"query": strconv.Quote(query), "provider": cl.Info().Name}))
 		}
 		to, err := selector.Find(ctx, client.Searcher(cl), mangaID, query, libraryMoveArgs.Selector)
 		if err != nil {
 			return err
 		}
-		st.Set("planning the move")
+		st.Set(i18n.T("cli.library.move.planning", nil))
 		ctx = st.Context(ctx)
 		plan, err := c.Changes.Plan(ctx, core.MoveReq{Manga: id, Provider: cl.Info(), To: to, Full: libraryMoveArgs.Full, SourceOnly: libraryMoveArgs.SourceOnly})
 		st.Done()
@@ -698,7 +703,7 @@ Only lists what would happen unless --apply is set.`,
 		}
 		printLines(cmd, plan.Lines)
 		if !libraryMoveArgs.Apply {
-			cmd.Println("run with --apply to move")
+			cmd.Println(i18n.T("cli.library.move.apply_hint", nil))
 			return nil
 		}
 		res, err := c.Changes.ApplyPlan(ctx, plan, applyOpts(st))
@@ -706,7 +711,7 @@ Only lists what would happen unless --apply is set.`,
 		if err != nil {
 			return err
 		}
-		cmd.Println("moved")
+		cmd.Println(i18n.T("cli.library.move.done", nil))
 		return nil
 	},
 }
@@ -725,11 +730,11 @@ var libraryTrashCmd = &cobra.Command{
 			return err
 		}
 		if len(batches) == 0 {
-			cmd.Println("the trash is empty")
+			cmd.Println(i18n.T("cli.library.trash.empty", nil))
 			return nil
 		}
 		for _, b := range batches {
-			cmd.Printf("%s  %d files  %s  %s\n", b.Name, b.Files, stringutil.HumanSize(b.Size), b.Path)
+			cmd.Printf("%s  %s  %s  %s\n", b.Name, i18n.N("cli.common.files", b.Files, nil), stringutil.HumanSize(b.Size), b.Path)
 		}
 		return nil
 	},
@@ -758,23 +763,23 @@ without a terminal it's needed).`,
 			return err
 		}
 		if plan.Nothing {
-			cmd.Println("the trash is empty")
+			cmd.Println(i18n.T("cli.library.trash.empty", nil))
 			return nil
 		}
 		trash := plan.Detail.(core.EmptyTrashPlan)
 		printLines(cmd, trash.BlockedLines())
-		if !libraryTrashEmptyArgs.Yes && !confirm(cmd, fmt.Sprintf("Delete the %d files in the trash?", trash.Files)) {
+		if !libraryTrashEmptyArgs.Yes && !confirm(cmd, i18n.N("cli.library.trash.confirm_empty", trash.Files, nil)) {
 			return nil
 		}
 		res, err := svc.Changes.ApplyPlan(ctxOf(cmd), plan, applyOpts(st))
 		st.Done()
 		if res.Snapshot != "" {
-			cmd.PrintErrf("database snapshot: %s\n", res.Snapshot)
+			cmd.PrintErrln(i18n.T("cli.common.snapshot", map[string]string{"path": res.Snapshot}))
 		}
 		if err != nil {
 			return err
 		}
-		cmd.Println("emptied (can't be undone)")
+		cmd.Println(i18n.T("cli.library.trash.emptied", nil))
 		return nil
 	},
 }
@@ -784,8 +789,8 @@ func undoHint(cmd *cobra.Command, snapshot string, err error) {
 	switch {
 	case snapshot == "":
 	case err != nil:
-		cmd.PrintErrf("database snapshot: %s, \"mangal library undo\" undoes what was done\n", snapshot)
+		cmd.PrintErrln(i18n.T("cli.common.snapshot_failed", map[string]string{"path": snapshot}))
 	default:
-		cmd.PrintErrf("database snapshot: %s, \"mangal library undo\" undoes it\n", snapshot)
+		cmd.PrintErrln(i18n.T("cli.common.snapshot_undo", map[string]string{"path": snapshot}))
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -62,7 +63,7 @@ Only lists what would happen unless --apply is set.`,
 		}
 		printLines(cmd, plan.Lines)
 		if !libraryRmArgs.Apply {
-			cmd.Println("run with --apply to delete")
+			cmd.Println(i18n.T("cli.library.rm.apply_hint", nil))
 			return nil
 		}
 		res, err := svc.Changes.ApplyPlan(ctx, plan, applyOpts(st))
@@ -72,9 +73,9 @@ Only lists what would happen unless --apply is set.`,
 			return err
 		}
 		if plan.Detail.(core.DeletePlan).Missing {
-			cmd.Println("forgotten")
+			cmd.Println(i18n.T("cli.library.rm.forgotten", nil))
 		} else {
-			cmd.Println("deleted (in the trash until emptied)")
+			cmd.Println(i18n.T("cli.library.rm.deleted", nil))
 		}
 		return nil
 	},
