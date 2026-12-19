@@ -149,3 +149,14 @@ describe('HealthFindingCard note', () => {
     expect(mount(HealthFindingCard, { props: { finding: unknown }, global: { plugins: [router] } }).find('[data-test=fix-note]').text()).toBe('from a newer server')
   })
 })
+
+describe('HealthFindingCard message', () => {
+  beforeEach(() => as(['read']))
+
+  it('renders the message from its code, plural by n, with the dismissed items', () => {
+    const text = (f: ReturnType<typeof finding>) => mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } }).text()
+    expect(text(finding({ message: 'x', message_code: 'health.message.chapters_missing', message_args: { n: '1', chapters: '3' } }))).toContain('1 chapter missing: 3')
+    expect(text(finding({ message: 'x', message_code: 'health.message.chapters_missing', message_args: { n: '2', chapters: '3-4' }, dismissed_items: 1 }))).toContain('2 chapters missing: 3-4 (1 dismissed)')
+    expect(text(finding({ message: 'from a newer server', message_code: 'health.message.not_here_yet' }))).toContain('from a newer server')
+  })
+})

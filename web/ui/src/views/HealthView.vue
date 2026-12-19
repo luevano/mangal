@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tCode } from '@/i18n'
 import FilterBox from '@/components/FilterBox.vue'
 import { useTable } from '@/composables/useTable'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -57,7 +58,7 @@ const shown = computed(() => {
   const t = q.value.toLowerCase()
   return (report.value?.findings ?? []).filter(
     (f) =>
-      (!t || [f.subject.name ?? '', f.message, f.check, f.key].some((x) => x.toLowerCase().includes(t)))
+      (!t || [f.subject.name ?? '', tCode(f.message_code, f.message_args, f.message), f.check, f.key].some((x) => x.toLowerCase().includes(t)))
   )
 })
 const table = useTable(shown, {
@@ -271,7 +272,7 @@ function runNetwork() {
     @close="forgetting = undefined"
     @submit="forget"
   >
-    <p>{{ forgetting?.subject.name }}: {{ forgetting?.message }}</p>
+    <p>{{ forgetting?.subject.name }}: {{ forgetting && tCode(forgetting.message_code, forgetting.message_args, forgetting.message) }}</p>
     <p class="small text-secondary mb-2">
       Scan the library (it finds folders that moved), or forget the manga?
     </p>
