@@ -331,6 +331,12 @@
       "collapse_all": "Collapse all",
       "size_tip": "{used} in use; {all} with its {n} other version | {used} in use; {all} with its {n} other versions",
       "total_size_tip": "{used} in use; {all} with the chapters' other versions"
+    },
+    "zip": {
+      "button": "Zip",
+      "title": "Every downloaded chapter in one zip",
+      "busy_user": "A zip of yours is already downloading",
+      "busy_server": "The server is busy with other zips, try again in a moment"
     }
   },
   "chapters": {
