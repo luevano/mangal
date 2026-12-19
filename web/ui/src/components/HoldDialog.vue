@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import HelpText from '@/components/HelpText.vue'
 import { computed, reactive, watch as whenChanged } from 'vue'
+import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import type { HoldRequest, HoldResult } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
@@ -21,12 +22,13 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; done: [] }>()
 const action = useAction()
+const { t } = useI18n()
 
 const suggested = computed(() => {
   if (props.coverage && !props.provider) return { mark: 'provider', why: props.coverage }
   if (props.hold) return undefined
-  if (props.status === 'hiatus') return { mark: 'hiatus', why: 'hiatus on AniList' }
-  if (props.status === 'finished' || props.status === 'cancelled') return { mark: 'ended', why: `${props.status} on AniList` }
+  if (props.status === 'hiatus') return { mark: 'hiatus', why: t('library.hold.hiatus_on_anilist') }
+  if (props.status === 'finished' || props.status === 'cancelled') return { mark: 'ended', why: t('library.hold.status_on_anilist', { status: props.status }) }
   return undefined
 })
 
@@ -41,7 +43,7 @@ whenChanged(
   }
 )
 
-const labels: Record<string, string> = { hiatus: 'On hold: hiatus', ended: 'On hold: ended (no longer releasing)', provider: 'Needs a new provider', '': 'Clear the marks' }
+const labels = computed<Record<string, string>>(() => ({ hiatus: t('library.hold.mark.hiatus'), ended: t('library.hold.mark.ended'), provider: t('library.hold.mark.provider'), '': t('library.hold.mark.clear') }))
 
 function submit() {
   emit('close')
@@ -54,28 +56,27 @@ function submit() {
   action
     .run(run, (r) => {
       const res = r as HoldResult
-      let msg = `${props.title}: ${labels[form.mark ?? '']?.toLowerCase()}`
-      if (res.check?.new_chapters) msg += `, got ${res.check.new_chapters} new chapters first`
-      if (res.check_error) msg += ` (the check before failed: ${res.check_error})`
-      return msg
+      const args = { title: props.title, mark: labels.value[form.mark ?? '']?.toLowerCase() ?? '', n: res.check?.new_chapters ?? 0, error: res.check_error ?? '' }
+      const key = res.check?.new_chapters ? (res.check_error ? 'done_new_failed' : 'done_new') : res.check_error ? 'done_failed' : 'done'
+      return t(`library.hold.${key}`, args)
     })
     .then(() => emit('done'))
 }
 </script>
 
 <template>
-  <FormModal :title="`Hold ${title}`" :open="open" submit-text="Hold" @close="emit('close')" @submit="submit">
-    <p v-if="suggested" class="small" data-test="hold-suggested">Suggested: <strong>{{ labels[suggested.mark] }}</strong> ({{ suggested.why }})</p>
+  <FormModal :title="t('library.hold.title', { title })" :open="open" :submit-text="t('library.action.hold')" @close="emit('close')" @submit="submit">
+    <i18n-t v-if="suggested" keypath="library.hold.suggested" tag="p" scope="global" class="small" data-test="hold-suggested"><template #mark><strong>{{ labels[suggested.mark] }}</strong></template><template #why>{{ suggested.why }}</template></i18n-t>
     <div v-for="(label, mark) in labels" :key="mark" class="form-check">
       <input :id="`hold-${mark}`" v-model="form.mark" class="form-check-input" type="radio" :value="mark" :disabled="mark === '' && !hold && !provider" />
       <label class="form-check-label" :for="`hold-${mark}`">{{ label }}</label>
     </div>
-    <input v-if="form.mark === 'provider'" v-model.trim="form.reason" class="form-control form-control-sm mt-2" placeholder="why (e.g. only has 60-63)" />
+    <input v-if="form.mark === 'provider'" v-model.trim="form.reason" class="form-control form-control-sm mt-2" :placeholder="t('library.hold.reason_placeholder')" />
     <div v-if="form.mark === 'hiatus' || form.mark === 'ended'" class="form-check mt-2">
       <input id="hold-nocheck" v-model="form.noCheck" class="form-check-input" type="checkbox" />
-      <label class="form-check-label" for="hold-nocheck">Skip the last check</label>
-      <HelpText>Pause without checking for the last chapters first.</HelpText>
+      <label class="form-check-label" for="hold-nocheck">{{ t('library.hold.no_check') }}</label>
+      <HelpText>{{ t('library.hold.no_check_help') }}</HelpText>
     </div>
-    <HelpText>A hold checks the watches once more for the last chapters, then pauses them; "Check now" (with gaps) still gets what's missing anytime. A new provider skips the watch until it's re-linked.</HelpText>
+    <HelpText>{{ t('library.hold.help') }}</HelpText>
   </FormModal>
 </template>

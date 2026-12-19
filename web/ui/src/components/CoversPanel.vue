@@ -41,8 +41,8 @@ watch(covers.data, (l) => {
 })
 
 function sourceName(c: LibraryCover): string {
-  if (c.source === 'custom') return 'Uploaded'
-  if (c.source === 'file') return 'Folder'
+  if (c.source === 'custom') return t('covers.uploaded')
+  if (c.source === 'file') return t('covers.folder')
   return sourceNames[c.source] ?? ''
 }
 
@@ -55,8 +55,8 @@ async function fetchCovers() {
     () => ok(client.POST('/v1/library/mangas/{id}/covers/fetch', path.value)),
     (r) =>
       r.added?.length
-        ? `${r.added.length} new ${r.added.length === 1 ? 'cover' : 'covers'}`
-        : 'No new covers'
+        ? t('covers.new_n', r.added.length)
+        : t('covers.none_new')
   )
   if (!r) return
   await covers.load()
@@ -74,7 +74,7 @@ async function upload(e: Event) {
         body: file,
         headers: { 'Content-Type': 'application/octet-stream' }
       }),
-    'Cover uploaded'
+    t('covers.upload_done')
   )
   if (fileInput.value) fileInput.value.value = ''
   await covers.load()
@@ -91,14 +91,14 @@ async function savePrecedence() {
           body: { precedence: p }
         })
       ),
-    'Precedence saved'
+    t('covers.precedence_saved')
   )
   if (r) loaded(r)
 }
 
 function use(c: LibraryCover) {
   plan.open({
-    title: `Use this cover for ${props.title}`,
+    title: t('covers.use_title', { title: props.title }),
     verb: t('plan.verb.use'),
     run: change('POST', `/library/mangas/${props.manga}/covers/use`, { cover: c.id }),
     onApplied: () => {
@@ -116,11 +116,11 @@ function use(c: LibraryCover) {
         v-if="st.allows('POST /v1/library/mangas/{id}/covers/fetch')"
         class="btn btn-sm btn-outline-secondary"
         data-test="fetch-covers"
-        title="Get the cover of each of its providers and metadata sites and keep the new ones"
+        :title="t('covers.fetch_tip')"
         :disabled="action.busy.value"
         @click="fetchCovers"
       >
-        <i class="bi bi-arrow-repeat me-1" />Fetch covers
+        <i class="bi bi-arrow-repeat me-1" />{{ t('covers.fetch') }}
       </button>
       <template v-if="st.allows('POST /v1/library/mangas/{id}/covers')">
         <input
@@ -133,11 +133,11 @@ function use(c: LibraryCover) {
         />
         <button
           class="btn btn-sm btn-outline-secondary"
-          title="Keep an image of yours as a cover (JPEG, PNG, GIF or WebP, 20 MB at most)"
+          :title="t('covers.upload_tip')"
           :disabled="action.busy.value"
           @click="fileInput?.click()"
         >
-          <i class="bi bi-upload me-1" />Upload
+          <i class="bi bi-upload me-1" />{{ t('covers.upload') }}
         </button>
       </template>
       <div
@@ -147,8 +147,8 @@ function use(c: LibraryCover) {
         <label
           for="cover-precedence"
           class="text-secondary"
-          title="Which new cover a fetch (a download, Refresh data, Rewrite metadata) makes the cover file"
-          >New covers:</label
+          :title="t('covers.precedence_tip')"
+          >{{ t('covers.precedence') }}</label
         >
         <select
           id="cover-precedence"
@@ -157,17 +157,17 @@ function use(c: LibraryCover) {
           data-test="cover-precedence"
           @change="precedence !== 'order' && savePrecedence()"
         >
-          <option value="">Default ({{ covers.data.value.default }})</option>
-          <option value="pinned">Keep the cover</option>
-          <option value="newest">Use the newest</option>
-          <option value="order">Source order</option>
+          <option value="">{{ t('covers.default', { value: covers.data.value.default }) }}</option>
+          <option value="pinned">{{ t('covers.pinned') }}</option>
+          <option value="newest">{{ t('covers.newest') }}</option>
+          <option value="order">{{ t('covers.order') }}</option>
         </select>
         <template v-if="precedence === 'order'">
           <input
             v-model.trim="order"
             class="form-control form-control-sm w-auto"
-            placeholder="provider, anilist"
-            title="Comma separated: provider ids, metadata sites (anilist, …), provider (any of its providers), custom"
+            :placeholder="t('covers.order_placeholder')"
+            :title="t('covers.order_tip')"
             @keyup.enter="savePrecedence"
           />
           <button
@@ -175,7 +175,7 @@ function use(c: LibraryCover) {
             :disabled="action.busy.value || !order"
             @click="savePrecedence"
           >
-            Save
+            {{ t('covers.save') }}
           </button>
         </template>
       </div>
@@ -184,7 +184,7 @@ function use(c: LibraryCover) {
       :loading="covers.loading.value && !covers.data.value"
       :error="covers.error.value"
       :empty="covers.data.value && !covers.data.value.covers.length"
-      empty-text="No covers kept yet: Fetch covers gets them."
+      :empty-text="t('covers.none')"
     />
     <div class="row row-cols-3 row-cols-sm-4 row-cols-md-6 row-cols-xl-8 g-2">
       <div v-for="c in covers.data.value?.covers ?? []" :key="c.id" class="col" data-test="cover">
@@ -201,7 +201,7 @@ function use(c: LibraryCover) {
               {{ c.width ? `${c.width}×${c.height} · ` : '' }}{{ size(c.size) }}
             </div>
             <span v-if="c.active" class="badge text-bg-primary" data-test="active-cover"
-              >In use</span
+              >{{ t('covers.in_use') }}</span
             >
             <button
               v-else-if="st.allows('POST /v1/library/mangas/{id}/covers/use')"
@@ -209,7 +209,7 @@ function use(c: LibraryCover) {
               data-test="use-cover"
               @click="use(c)"
             >
-              Use this
+              {{ t('covers.use') }}
             </button>
           </div>
         </div>

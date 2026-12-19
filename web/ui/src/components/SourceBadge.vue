@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useSlots } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { LibrarySource } from '@/api/schemas'
@@ -23,6 +24,7 @@ import { useWatches } from '@/stores/watches'
 // provider page, watch; the slot adds to it; without either it's a plain badge
 const props = defineProps<{ source: LibrarySource; star?: boolean; manga?: number; watch?: number }>()
 const emit = defineEmits<{ changed: [] }>()
+const { t } = useI18n()
 const providers = useProviders()
 const st = useStatus()
 const watches = useWatches()
@@ -33,7 +35,8 @@ const name = computed(() => providers.name(props.source.provider))
 const cls = computed(() => `badge ${props.source.gone ? 'text-bg-warning' : 'text-bg-secondary'} border-0${off.value ? ' opacity-50' : ''}`)
 const title = computed(() => {
   const s = props.source
-  return `${name.value}: ${s.title ?? ''} (${s.manga_id})${s.current ? ', the current provider' : ''}${s.gone ? ', not on the site any more' : ''}${off.value ? ` (${off.value})` : ''}`
+  const parts = [t('library.source.title', { name: name.value, title: s.title ?? '', id: s.manga_id }), s.current ? t('library.source.title_current') : '', s.gone ? t('library.source.title_gone') : '']
+  return parts.filter(Boolean).join(', ') + (off.value ? ` (${off.value})` : '')
 })
 // the watch on it: given, else from the watches list (the library list doesn't carry it)
 const watchID = computed(() => props.watch ?? watches.list.find((w) => w.provider === props.source.provider && w.manga_id === props.source.manga_id)?.id)
@@ -51,11 +54,11 @@ const looking = ref(false)
 async function openSource(refresh = false) {
   const s = props.source
   if (s.gone && !refresh) {
-    useToasts().push('warning', `"${s.title}" isn't on ${name.value} any more (found ${date(s.gone)}), it may have been removed; ↻ asks again`, 8000)
+    useToasts().push('warning', t('library.source.gone_toast', { title: s.title ?? '', name: name.value, date: date(s.gone) }), 8000)
     return
   }
   looking.value = true
-  const toast = useToasts().push('info', `Looking up the address on ${name.value}…`, 0)
+  const toast = useToasts().push('info', t('library.source.looking_up', { name: name.value }), 0)
   try {
     await action.run(() =>
       openLookedUp(async () => {
@@ -79,33 +82,33 @@ async function relink() {
 <template>
   <DropMenu v-if="manga || slots.default" :toggle-class="cls" :title="title" data-test="source" @opened="opened">
     <template #toggle>
-      <SiteIcon :provider="source.provider" /> {{ name }}<small v-if="off" class="fst-italic fw-normal ms-1">{{ off }}</small><i v-if="star" class="bi bi-star-fill" title="current provider" />
+      <SiteIcon :provider="source.provider" /> {{ name }}<small v-if="off" class="fst-italic fw-normal ms-1">{{ off }}</small><i v-if="star" class="bi bi-star-fill" :title="t('library.source.current')" />
     </template>
     <template v-if="manga">
-      <h6 class="dropdown-header"><span class="user-select-all">{{ source.manga_id }}</span><span v-if="source.moved" class="fw-normal"> · moved <TimeText :at="source.moved" /></span></h6>
-      <div v-if="off" class="dropdown-item-text small text-secondary">{{ name }} is {{ off }}: nothing is asked of it</div>
-      <div v-if="source.gone" class="dropdown-item-text small text-warning">Not on {{ name }} any more (found <TimeText :at="source.gone" />)</div>
-      <a v-if="source.url && !source.gone" class="dropdown-item" :href="source.url" target="_blank" rel="noopener noreferrer" data-test="source-url"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ name }}</a>
-      <button v-else-if="!source.gone && !off" class="dropdown-item" :disabled="looking" data-test="source-lookup" @click="openSource()"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ name }}</button>
+      <h6 class="dropdown-header"><span class="user-select-all">{{ source.manga_id }}</span> <i18n-t v-if="source.moved" keypath="library.source.moved" tag="span" scope="global" class="fw-normal"><template #when><TimeText :at="source.moved" /></template></i18n-t></h6>
+      <div v-if="off" class="dropdown-item-text small text-secondary">{{ t('library.source.off', { name, reason: off }) }}</div>
+      <i18n-t v-if="source.gone" keypath="library.source.gone" tag="div" scope="global" class="dropdown-item-text small text-warning"><template #name>{{ name }}</template><template #when><TimeText :at="source.gone" /></template></i18n-t>
+      <a v-if="source.url && !source.gone" class="dropdown-item" :href="source.url" target="_blank" rel="noopener noreferrer" data-test="source-url"><i class="bi bi-box-arrow-up-right me-2" />{{ t('library.source.open_on', { name }) }}</a>
+      <button v-else-if="!source.gone && !off" class="dropdown-item" :disabled="looking" data-test="source-lookup" @click="openSource()"><i class="bi bi-box-arrow-up-right me-2" />{{ t('library.source.open_on', { name }) }}</button>
       <button
         v-if="(source.url || source.gone) && !off && st.allows('GET /v1/library/mangas/{id}/source-url') && !st.allows('POST /v1/providers/{provider}/manga/refresh')"
         class="dropdown-item"
         :disabled="looking"
-        :title="`Ask ${name} for the manga's address again: for a link that's stale or gone`"
+        :title="t('library.source.refresh_link_title', { name })"
         data-test="source-refresh"
         @click="openSource(true)"
       >
-        <i class="bi bi-arrow-repeat me-2" />Refresh the site link
+        <i class="bi bi-arrow-repeat me-2" />{{ t('library.source.refresh_link') }}
       </button>
       <template v-if="!off">
         <RefreshDataButton :provider="source.provider" :manga-id="source.manga_id" item @refreshed="relink" />
-        <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: source.provider, manga: source.manga_id } }" :title="`This manga on ${name}, live, in mangal`" data-test="provider-page"><i class="bi bi-broadcast me-2" />Provider page</RouterLink>
+        <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: source.provider, manga: source.manga_id } }" :title="t('library.source.provider_page_title', { name })" data-test="provider-page"><i class="bi bi-broadcast me-2" />{{ t('library.source.provider_page') }}</RouterLink>
         <WatchItem v-if="source.current || watchID" :provider="source.provider" :manga-id="source.manga_id" :watch="watchID" :title="source.title" @changed="changed" />
       </template>
     </template>
     <slot />
   </DropMenu>
   <span v-else :class="cls" :title="title" data-test="source">
-    <SiteIcon :provider="source.provider" /> {{ name }}<small v-if="off" class="fst-italic fw-normal ms-1">{{ off }}</small><i v-if="star" class="bi bi-star-fill" title="current provider" />
+    <SiteIcon :provider="source.provider" /> {{ name }}<small v-if="off" class="fst-italic fw-normal ms-1">{{ off }}</small><i v-if="star" class="bi bi-star-fill" :title="t('library.source.current')" />
   </span>
 </template>

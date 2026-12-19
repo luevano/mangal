@@ -129,7 +129,7 @@ const repackLabel = ref('')
 const repackVersion = ref<number>()
 function openRepack(list: LibraryChapter[], version?: ChapterVersion) {
   repackPaths.value = list.map((c) => c.download.path)
-  repackLabel.value = list.length === 1 ? `chapter ${num(list[0]!.download.chapter)}${version ? ` from ${versionLabel(version, providerName)}` : ''}` : `${list.length} chapters`
+  repackLabel.value = list.length === 1 ? (version ? t('library.repack_label.chapter_from', { n: num(list[0]!.download.chapter), version: versionLabel(version, providerName) }) : t('library.repack_label.chapter', { n: num(list[0]!.download.chapter) })) : t('library.repack_label.chapters', { n: list.length })
   repackVersion.value = version?.id
 }
 // the info dialog's chapter, and its version (a version row's)
@@ -217,12 +217,12 @@ function readOnline(c: ProviderChapter) {
 }
 async function downloadOne(c: ProviderChapter) {
   const s = live.value
-  if (s) await action.run(() => downloadChapters(s.provider, s.manga_id, [c]), (j) => `Queued: ${j.title}`)
+  if (s) await action.run(() => downloadChapters(s.provider, s.manga_id, [c]), (j) => t('library.queued', { title: j.title }))
 }
 async function downloadSelected() {
   const s = live.value
   const list = missingRows.value.filter((r) => selected.value.has(r.download.path)).map((r) => r.missing!)
-  if (s && (await action.run(() => downloadChapters(s.provider, s.manga_id, list), (j) => `Queued: ${j.title}`))) sel.clear()
+  if (s && (await action.run(() => downloadChapters(s.provider, s.manga_id, list), (j) => t('library.queued', { title: j.title })))) sel.clear()
 }
 function downloadMissing() {
   const s = live.value
@@ -251,12 +251,12 @@ const metaBadges = computed(() => {
     if (!m) out.push((m = { source: b.source, id: b.id, default: false, primary: false, why: [] }))
     m.default ||= b === first
     m.primary ||= b === first && !!b.primary
-    m.why.push(b.provider ? `bound on ${providerName(b.provider)} ${b.manga_id}` : "this manga's own id")
+    m.why.push(b.provider ? t('library.bound_on', { provider: providerName(b.provider), id: b.manga_id }) : t('library.own_id'))
     // a search's binding nobody approved yet wins: it's the one to look at
     if (b.origin && (!m.origin || (b.origin === 'automatic' && !b.approved))) Object.assign(m, { origin: b.origin, score: b.score, approved: b.approved })
   }
   for (const x of manga.value?.metadata_ids ?? []) {
-    if (!out.some((m) => m.source === x.source && m.id === x.id)) out.push({ source: x.source, id: x.id, default: false, primary: false, why: ["this manga's own id"] })
+    if (!out.some((m) => m.source === x.source && m.id === x.id)) out.push({ source: x.source, id: x.id, default: false, primary: false, why: [t('library.own_id')] })
   }
   // no source binds one (a folder of its own): the first of the server's order is the default
   if (!out.some((m) => m.default)) {
@@ -274,7 +274,7 @@ const tab = useQueryRef('tab', 'chapters')
 // the cover.jpg's hash once the covers tab changed it, so the header doesn't show the cached one
 const coverV = ref('')
 const added = computed(() => manga.value?.state === 'added')
-crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: manga.value?.title ?? `#${id.value}` }])
+crumbs(() => [{ title: t('library.crumb'), to: { name: 'library' } }, { title: manga.value?.title ?? `#${id.value}` }])
 
 const byNumber = (a: LibraryChapter, b: LibraryChapter) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter
 const sorted = computed(() => [...(chapters.data.value ?? [])].sort(byNumber))
@@ -370,23 +370,23 @@ function useVersion(c: LibraryChapter) {
 
 function deleteChapter(c: LibraryChapter) {
   const body = { manga: id.value, chapter: c.download.path }
-  plan.open({ title: `Delete chapter ${num(c.download.chapter)}`, verb: 'Delete', run: change('POST', '/library/delete', body), choice: body })
+  plan.open({ title: t('library.title.delete_chapter', { n: num(c.download.chapter) }), verb: t('plan.verb.delete'), run: change('POST', '/library/delete', body), choice: body })
 }
 
 function deleteManga() {
-  plan.open({ title: `Delete ${manga.value?.title}`, verb: 'Delete', run: change('POST', '/library/delete', { manga: id.value }), onApplied: () => router.push({ name: 'library' }) })
+  plan.open({ title: t('library.title.delete', { title: manga.value?.title }), verb: t('plan.verb.delete'), run: change('POST', '/library/delete', { manga: id.value }), onApplied: () => router.push({ name: 'library' }) })
 }
 
 function forget() {
-  plan.open({ title: `Forget ${manga.value?.title}`, verb: 'Forget', run: change('POST', '/library/forget', { mangas: [id.value] }), onApplied: () => router.push({ name: 'library' }) })
+  plan.open({ title: t('library.title.forget', { title: manga.value?.title }), verb: t('plan.verb.forget'), run: change('POST', '/library/forget', { mangas: [id.value] }), onApplied: () => router.push({ name: 'library' }) })
 }
 
 function mark() {
-  plan.open({ title: `Write the marker of ${manga.value?.title}`, verb: 'Write', run: change('POST', '/library/mark', { mangas: [id.value] }) })
+  plan.open({ title: t('library.title.mark', { title: manga.value?.title }), verb: t('plan.verb.write'), run: change('POST', '/library/mark', { mangas: [id.value] }) })
 }
 
 function rename() {
-  plan.open({ title: `Rename ${manga.value?.title}`, verb: 'Rename', run: change('POST', '/library/rename', { paths: [manga.value?.path], chapters: true }) })
+  plan.open({ title: t('library.title.rename', { title: manga.value?.title }), verb: t('plan.verb.rename'), run: change('POST', '/library/rename', { paths: [manga.value?.path], chapters: true }) })
 }
 
 // bind: the manga's own metadata ids (its links: marker, folder tag, watches), one
@@ -395,7 +395,7 @@ function rename() {
 // link a provider (none yet) or change it: the folder and title follow the settings, the
 // plan says how (a rename included)
 const moveOpen = ref(false)
-const moveWord = computed(() => (manga.value?.sources.length ? 'Change provider' : 'Link provider'))
+const moveWord = computed(() => t(manga.value?.sources.length ? 'plan.verb.change_provider' : 'plan.verb.link_provider'))
 const move = reactive({ provider: '', manga_id: '', query: '' })
 // a scanned folder may have no title: its folder's name then
 const moveName = computed(() => manga.value?.title || manga.value?.dir)
@@ -404,7 +404,8 @@ function planMove() {
   const body: Record<string, unknown> = { manga: id.value, provider: move.provider }
   if (move.manga_id) body.manga_id = move.manga_id
   if (move.query) body.query = move.query
-  const title = manga.value?.sources.length ? `Change the provider of ${moveName.value} to ${providerName(move.provider)}` : `Link ${moveName.value} to ${providerName(move.provider)}`
+  const args = { title: moveName.value, provider: providerName(move.provider) }
+  const title = manga.value?.sources.length ? t('library.title.change_provider', args) : t('library.title.link_provider', args)
   plan.open({ title, verb: moveWord.value, run: change('POST', '/library/move', body) })
 }
 
@@ -415,8 +416,8 @@ function planRetitle() {
   retitleOpen.value = false
   const body: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(retitle)) if (v) body[k] = v
-  const from = retitle.provider || 'the current provider'
-  plan.open({ title: `Retitle the chapters of ${manga.value?.title} from ${from}`, verb: 'Retitle', run: change('POST', `/library/mangas/${id.value}/retitle`, body) })
+  const from = retitle.provider || t('library.current_provider')
+  plan.open({ title: t('library.title.retitle', { title: manga.value?.title, from }), verb: t('plan.verb.retitle'), run: change('POST', `/library/mangas/${id.value}/retitle`, body) })
 }
 
 // merge
@@ -434,8 +435,8 @@ function planMerge() {
   const [keep, other] = mergeKeepThis.value ? [id.value, mergeOther.value] : [mergeOther.value, id.value]
   const titleOf = (n: number) => (n === id.value ? manga.value?.title : candidates.data.value?.mangas.find((m) => m.id === n)?.title) ?? `#${n}`
   plan.open({
-    title: `Merge ${titleOf(other)} into ${titleOf(keep)}`,
-    verb: 'Merge',
+    title: t('library.title.merge', { other: titleOf(other), keep: titleOf(keep) }),
+    verb: t('plan.verb.merge'),
     run: change('POST', '/library/merge', { keep, other }),
     onApplied: () => keep !== id.value && router.push({ name: 'library-manga', params: { id: keep } })
   })
@@ -456,39 +457,39 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     <MangaHeader :title="manga.title" :cover="coverURL(manga.id, coverV)" :description="info?.description" :genres="info?.genres" :tags="info?.tags">
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
-        <button v-else-if="findNext" type="button" class="btn btn-sm btn-outline-primary" :title="`Every downloaded chapter is read: list the ones on ${providerName(live!.provider)} to continue`" data-test="find-next" @click="finding = true"><i class="bi bi-book me-1" />All read: find the next</button>
+        <button v-else-if="findNext" type="button" class="btn btn-sm btn-outline-primary" :title="t('library.find_next_tip', { provider: providerName(live!.provider) })" data-test="find-next" @click="finding = true"><i class="bi bi-book me-1" />{{ t('library.find_next') }}</button>
         <ZipButton v-if="sorted.length" :manga="manga.id" />
         <BindMenu v-if="st.allows('POST /v1/library/links')" @pick="(s) => metaIDs?.bind(s)" />
         <DropMenu v-if="moreActions" align="end" data-test="more-actions">
-          <template #toggle><i class="bi bi-gear me-1" />More</template>
+          <template #toggle><i class="bi bi-gear me-1" />{{ t('library.more') }}</template>
           <button v-if="st.allows('POST /v1/library/move')" class="opens dropdown-item" data-test="move" @click="moveOpen = true">{{ moveWord }}</button>
-          <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="opens dropdown-item" data-test="retitle" title="Give the chapters another provider's titles" @click="retitleOpen = true">Retitle</button>
-          <button v-if="st.allows('POST /v1/library/mangas/{id}/hold')" class="opens dropdown-item" data-test="hold" @click="holdOpen = true">Hold</button>
-          <button v-if="st.allows('POST /v1/library/merge')" class="opens dropdown-item" data-test="merge" @click="mergeOpen = true">Merge</button>
-          <button v-if="st.allows('POST /v1/library/rename')" class="opens dropdown-item" @click="rename">Rename</button>
-          <button v-if="!detail.data.value.marker && !detail.data.value.missing && st.allows('POST /v1/library/mark')" class="opens dropdown-item" @click="mark">Write marker</button>
+          <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="opens dropdown-item" data-test="retitle" :title="t('library.action.retitle_tip')" @click="retitleOpen = true">{{ t('library.action.retitle') }}</button>
+          <button v-if="st.allows('POST /v1/library/mangas/{id}/hold')" class="opens dropdown-item" data-test="hold" @click="holdOpen = true">{{ t('library.action.hold') }}</button>
+          <button v-if="st.allows('POST /v1/library/merge')" class="opens dropdown-item" data-test="merge" @click="mergeOpen = true">{{ t('library.action.merge') }}</button>
+          <button v-if="st.allows('POST /v1/library/rename')" class="opens dropdown-item" @click="rename">{{ t('library.action.rename') }}</button>
+          <button v-if="!detail.data.value.marker && !detail.data.value.missing && st.allows('POST /v1/library/mark')" class="opens dropdown-item" @click="mark">{{ t('library.action.write_marker') }}</button>
           <button
             v-if="!detail.data.value.missing && st.allows('POST /v1/library/rewrite-metadata')"
             class="opens dropdown-item"
             data-test="rewrite-metadata"
-            title="ComicInfo.xml, series.json, cover and marker from the primary metadata link"
+            :title="t('library.action.rewrite_tip')"
             @click="plan.open(rewriteMetadata([id], manga.title))"
           >
-            Rewrite metadata
+            {{ t('library.action.rewrite') }}
           </button>
           <button
             v-if="st.allows('PUT /v1/library/mangas/{id}/versions/processing')"
             class="opens dropdown-item"
             data-test="processing"
-            title="Upscale, split, WebP: what happens to each new chapter download"
+            :title="t('library.action.processing_tip')"
             @click="processingOpen = true"
           >
-            Processing
+            {{ t('library.action.processing') }}
           </button>
           <template v-if="canRemove">
             <div class="dropdown-divider" />
-            <button v-if="detail.data.value.missing" class="dropdown-item text-danger" @click="forget">Forget</button>
-            <button v-else class="opens dropdown-item text-danger" data-test="delete-manga" @click="deleteManga">Delete</button>
+            <button v-if="detail.data.value.missing" class="dropdown-item text-danger" @click="forget">{{ t('library.action.forget') }}</button>
+            <button v-else class="opens dropdown-item text-danger" data-test="delete-manga" @click="deleteManga">{{ t('library.action.delete') }}</button>
           </template>
         </DropMenu>
       </template>
@@ -497,28 +498,28 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
       </template>
       <template #badges>
         <PublicationBadge v-if="manga.status || info?.publication_run || info?.year" :status="manga.status" :dates="info?.publication_run || info?.year" />
-        <span v-if="detail.data.value.missing" class="badge text-bg-danger">folder missing</span>
-        <span v-if="added" class="badge text-bg-info" title="Added before downloading: its folder is made by its first download, its name follows the bindings until then" data-test="added-badge">added</span>
+        <span v-if="detail.data.value.missing" class="badge text-bg-danger">{{ t('library.badge.folder_missing') }}</span>
+        <span v-if="added" class="badge text-bg-info" :title="t('library.badge.added_tip')" data-test="added-badge">{{ t('library.badge.added') }}</span>
         <template v-if="!detail.data.value.marker && !detail.data.value.missing && !added">
-          <button v-if="st.allows('POST /v1/library/mark')" type="button" class="opens badge text-bg-warning border-0" title="No .libmangal.json in the folder: write it" data-test="no-marker" @click="mark">no marker</button>
-          <span v-else class="badge text-bg-warning" title="No .libmangal.json in the folder" data-test="no-marker">no marker</span>
+          <button v-if="st.allows('POST /v1/library/mark')" type="button" class="opens badge text-bg-warning border-0" :title="t('library.badge.no_marker_fix_tip')" data-test="no-marker" @click="mark">{{ t('library.badge.no_marker') }}</button>
+          <span v-else class="badge text-bg-warning" :title="t('library.badge.no_marker_tip')" data-test="no-marker">{{ t('library.badge.no_marker') }}</span>
         </template>
-        <span v-if="manga.hold" class="badge text-bg-secondary" data-test="hold-badge">on hold: {{ manga.hold }}</span>
-        <span v-if="needsProvider" class="badge text-bg-warning" :title="manga.new_provider">needs a new provider</span>
+        <span v-if="manga.hold" class="badge text-bg-secondary" data-test="hold-badge">{{ t('library.badge.on_hold', { hold: manga.hold }) }}</span>
+        <span v-if="needsProvider" class="badge text-bg-warning" :title="manga.new_provider">{{ t('library.badge.needs_provider') }}</span>
         <template v-if="!manga.sources.length">
-          <button v-if="st.allows('POST /v1/library/move')" type="button" class="opens badge text-bg-warning border-0" title="A scanned folder: link it to a provider (the plan shows how its folder and title change)" data-test="no-provider" @click="moveOpen = true">no provider</button>
-          <span v-else class="badge text-bg-warning" title="A scanned folder, not linked to a provider" data-test="no-provider">no provider</span>
+          <button v-if="st.allows('POST /v1/library/move')" type="button" class="opens badge text-bg-warning border-0" :title="t('library.badge.no_provider_fix_tip')" data-test="no-provider" @click="moveOpen = true">{{ t('library.badge.no_provider') }}</button>
+          <span v-else class="badge text-bg-warning" :title="t('library.badge.no_provider_tip')" data-test="no-provider">{{ t('library.badge.no_provider') }}</span>
         </template>
         <span v-for="s in manga.sources" :key="s.provider + s.manga_id" class="badge-join">
           <SourceBadge :source="s" :star="s.current && manga.sources.length > 1" :manga="manga.id" :watch="watchOf(s)?.id" @changed="detail.load()" />
-          <button v-if="s === currentSource && st.allows('POST /v1/library/move')" type="button" class="badge text-bg-danger border-0" title="Change provider" aria-label="Change provider" data-test="change-provider" @click="moveOpen = true"><i class="bi bi-arrow-left-right" /></button>
+          <button v-if="s === currentSource && st.allows('POST /v1/library/move')" type="button" class="badge text-bg-danger border-0" :title="t('library.badge.change_provider')" :aria-label="t('library.badge.change_provider')" data-test="change-provider" @click="moveOpen = true"><i class="bi bi-arrow-left-right" /></button>
         </span>
         <WatchBadge
           v-for="w in detail.data.value.watches"
           :key="'w' + w.id"
           :id="w.id"
           :watch="w"
-          :title="`Watch ${w.id} on ${providerName(w.provider)}${w.coverage && !w.needs_relink ? ` · another provider? ${w.coverage}` : ''}`"
+          :title="w.coverage && !w.needs_relink ? t('library.badge.watch_coverage', { id: w.id, provider: providerName(w.provider), coverage: w.coverage }) : t('library.badge.watch', { id: w.id, provider: providerName(w.provider) })"
         />
         <MetaIDs ref="metaIDs" :ids="metaBadges" :library="manga.id" :title="manga.title" :folder="manga.dir" unbound />
       </template>
@@ -527,81 +528,81 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
 
     <ul class="nav nav-tabs mt-2 mb-2 align-items-end">
       <li class="nav-item">
-        <a href="#" class="nav-link" :class="{ active: tab !== 'covers' }" data-test="tab-chapters" @click.prevent="tab = 'chapters'">Chapters <small v-if="sorted.length" class="text-secondary">{{ sorted.length }}</small></a>
+        <a href="#" class="nav-link" :class="{ active: tab !== 'covers' }" data-test="tab-chapters" @click.prevent="tab = 'chapters'">{{ t('library.tab.chapters') }} <small v-if="sorted.length" class="text-secondary">{{ sorted.length }}</small></a>
       </li>
       <li v-if="!detail.data.value.missing && st.allows('GET /v1/library/mangas/{id}/covers')" class="nav-item">
-        <a href="#" class="nav-link" :class="{ active: tab === 'covers' }" data-test="tab-covers" @click.prevent="tab = 'covers'">Covers</a>
+        <a href="#" class="nav-link" :class="{ active: tab === 'covers' }" data-test="tab-covers" @click.prevent="tab = 'covers'">{{ t('library.tab.covers') }}</a>
       </li>
       <!-- the selection's actions take the tab row's right side: ticking a row never moves the list -->
       <li v-if="tab !== 'covers'" class="nav-item ms-auto pb-1 d-flex flex-wrap gap-2 justify-content-end" data-test="tab-actions">
         <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" @mark="markSelected" @unselect="sel.clear()">
-          <button v-if="selectedMissing && canDownload" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="downloadSelected"><i class="bi bi-download me-1" />Download selected</button>
+          <button v-if="selectedMissing && canDownload" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="downloadSelected"><i class="bi bi-download me-1" />{{ t('library.chapters.download_selected') }}</button>
           <DownloadProcessingBadge v-if="selectedMissing && canDownload" :library="manga.id" />
           <template v-if="selectedChapters.length">
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/origin')"
             class="opens btn btn-sm btn-outline-primary py-0"
             :disabled="selectedProviders.length !== 1 || !selectedProviders[0]"
-            :title="selectedProviders.length === 1 ? `The ${selectedProviders[0]} manga they came from` : 'Select the chapters of one provider'"
+            :title="selectedProviders.length === 1 ? t('library.chapters.origin_tip', { provider: selectedProviders[0] }) : t('library.chapters.origin_one_provider')"
             data-test="origin-selected"
             @click="originOpen = true"
           >
-            Set provider manga
+            {{ t('library.chapters.set_origin') }}
           </button>
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/versions/fetch')"
             class="opens btn btn-sm btn-outline-primary py-0"
-            title="These chapters from another provider, kept as versions next to them"
+            :title="t('library.chapters.fetch_tip')"
             data-test="fetch-versions-selected"
             @click="openFetch(selectedChapters)"
           >
-            Get versions
+            {{ t('library.chapters.fetch') }}
           </button>
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/repack')"
             class="opens btn btn-sm btn-outline-primary py-0"
-            title="Split double pages or re-encode them as WebP, as new versions"
+            :title="t('library.chapters.repack_tip')"
             data-test="repack-selected"
             @click="openRepack(selectedChapters)"
           >
-            Repack
+            {{ t('library.chapters.repack') }}
           </button>
           </template>
         </SelectionBar>
         <template v-else>
           <template v-if="canFind">
-            <button v-if="!finding" type="button" class="btn btn-sm btn-outline-primary" :title="`List the chapters on ${providerName(live!.provider)}, the ones not downloaded to pick`" data-test="find-chapters" @click="finding = true"><i class="bi bi-search me-1" />Find chapters</button>
+            <button v-if="!finding" type="button" class="btn btn-sm btn-outline-primary" :title="t('library.chapters.find_tip', { provider: providerName(live!.provider) })" data-test="find-chapters" @click="finding = true"><i class="bi bi-search me-1" />{{ t('library.chapters.find') }}</button>
             <template v-else-if="found.data.value">
               <DownloadProcessingBadge v-if="canDownload" :library="manga.id" />
-              <span class="small text-secondary align-self-center" data-test="found-age" title="Download all missing reuses this list for 5 minutes">listed {{ found.age.value }} · <a href="#" data-test="refresh-found" @click.prevent="found.get(true).catch(() => {})">refresh</a></span>
-              <button type="button" class="btn btn-sm btn-outline-primary" title="Hide the chapters not downloaded" data-test="clear-found" @click="clearFound"><i class="bi bi-x-lg me-1" />Clear</button>
+              <span class="small text-secondary align-self-center" data-test="found-age" :title="t('library.chapters.listed_tip')">{{ t('library.chapters.listed', { age: found.age.value }) }} · <a href="#" data-test="refresh-found" @click.prevent="found.get(true).catch(() => {})">{{ t('library.chapters.refresh') }}</a></span>
+              <button type="button" class="btn btn-sm btn-outline-primary" :title="t('library.chapters.clear_tip')" data-test="clear-found" @click="clearFound"><i class="bi bi-x-lg me-1" />{{ t('library.chapters.clear') }}</button>
             </template>
-            <button v-if="canDownload" type="button" class="opens btn btn-sm btn-primary" :title="`Every chapter on ${providerName(live!.provider)} the library lacks: the plan lists them`" data-test="download-missing" @click="downloadMissing"><i class="bi bi-download me-1" />Download all missing</button>
+            <button v-if="canDownload" type="button" class="opens btn btn-sm btn-primary" :title="t('library.chapters.download_missing_tip', { provider: providerName(live!.provider) })" data-test="download-missing" @click="downloadMissing"><i class="bi bi-download me-1" />{{ t('library.chapters.download_missing') }}</button>
           </template>
-          <button v-else-if="!manga.sources.length && st.allows('POST /v1/library/move')" type="button" class="opens btn btn-sm btn-outline-primary" title="A scanned folder: link it to a provider to download its chapters" data-test="link-provider-tab" @click="moveOpen = true"><i class="bi bi-link-45deg me-1" />Link provider</button>
-          <button v-if="fromOther" type="button" class="opens btn btn-sm btn-outline-secondary" title="Versions of these chapters, the ones you don't have, or a new provider" data-test="from-other-provider" @click="openFetch([])"><i class="bi bi-layers me-1" />From another provider</button>
+          <button v-else-if="!manga.sources.length && st.allows('POST /v1/library/move')" type="button" class="opens btn btn-sm btn-outline-primary" :title="t('library.chapters.link_provider_tip')" data-test="link-provider-tab" @click="moveOpen = true"><i class="bi bi-link-45deg me-1" />{{ t('plan.verb.link_provider') }}</button>
+          <button v-if="fromOther" type="button" class="opens btn btn-sm btn-outline-secondary" :title="t('library.chapters.from_other_tip')" data-test="from-other-provider" @click="openFetch([])"><i class="bi bi-layers me-1" />{{ t('library.chapters.from_other') }}</button>
         </template>
       </li>
     </ul>
     <CoversPanel v-if="tab === 'covers'" :manga="manga.id" :title="manga.title" @active="(h) => (coverV = h)" />
     <section v-else>
         <LoadState v-if="finding" :loading="found.loading.value && !found.data.value" :error="found.error.value" />
-        <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!rows.length && !(finding && found.loading.value)" empty-text="No chapters downloaded.">
+        <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!rows.length && !(finding && found.loading.value)" :empty-text="t('library.chapters.none')">
           <span v-if="canFind && live" data-test="find-hint">
-            <template v-if="finding">None on <ProviderName :id="live.provider" icon /> either.</template>
-            <template v-else>Find chapters lists the ones on <ProviderName :id="live.provider" icon /> to download<template v-if="added"> into <FileChip :path="manga.library_path ?? manga.path" /></template>.</template>
+            <i18n-t :keypath="finding ? 'library.chapters.none_either' : added ? 'library.chapters.find_hint_into' : 'library.chapters.find_hint'" scope="global"
+              ><template #provider><ProviderName :id="live.provider" icon /></template><template #folder><FileChip :path="manga.library_path ?? manga.path" /></template
+            ></i18n-t>
           </span>
-          <template v-else-if="added && manga.sources[0]">
-            Download them from
-            <SourceBadge :source="manga.sources[0]" :manga="manga.id" :watch="watchOf(manga.sources[0])?.id" data-test="added-source" @changed="detail.load()" />
-            into <FileChip :path="manga.library_path ?? manga.path" />.
-          </template>
+          <i18n-t v-else-if="added && manga.sources[0]" keypath="library.chapters.download_from" scope="global">
+            <template #source><SourceBadge :source="manga.sources[0]" :manga="manga.id" :watch="watchOf(manga.sources[0])?.id" data-test="added-source" @changed="detail.load()" /></template>
+            <template #folder><FileChip :path="manga.library_path ?? manga.path" /></template>
+          </i18n-t>
         </LoadState>
         <div v-if="repacked.length" class="alert alert-success py-2 small d-flex align-items-center gap-2 flex-wrap" data-test="repack-done">
-          Repack done: compare
-          <button v-for="r in repacked.slice(0, 8)" :key="r.v.id" type="button" class="btn btn-sm btn-outline-success py-0" data-test="repack-compare" @click="openCompare(r.v, r.base)">chapter {{ r.number }}</button>
-          <span v-if="repacked.length > 8" class="text-secondary">(the others from their badges)</span>
-          <button type="button" class="btn-close ms-auto" aria-label="Dismiss" @click="repackJob = undefined" />
+          {{ t('library.chapters.repack_done') }}
+          <button v-for="r in repacked.slice(0, 8)" :key="r.v.id" type="button" class="btn btn-sm btn-outline-success py-0" data-test="repack-compare" @click="openCompare(r.v, r.base)">{{ t('library.chapters.repack_chapter', { n: r.number }) }}</button>
+          <span v-if="repacked.length > 8" class="text-secondary">{{ t('library.chapters.repack_others') }}</span>
+          <button type="button" class="btn-close ms-auto" :aria-label="t('library.chapters.dismiss')" @click="repackJob = undefined" />
         </div>
         <table v-if="rows.length" class="table table-sm table-hover" data-test="chapters-table">
           <thead>
@@ -625,9 +626,9 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <ColumnCells :cols="columns.shown.value" :cell-class="chapterCells">
                 <template #number>{{ num(c.download.chapter) }}</template>
                 <template #title>
-                  <span v-if="c.missing.unavailable" :title="`Chapter unavailable: ${c.missing.unavailable}`">{{ c.download.chapter_title }} [{{ c.missing.unavailable }}]</span>
-                  <a v-else href="#" class="text-body-secondary" title="Read online" @click.prevent="readOnline(c.missing)">{{ c.download.chapter_title }}</a>
-                  <span class="badge text-bg-light border ms-1" :title="`On ${providerName(c.download.provider)}, not in the library`" data-test="not-downloaded"><i class="bi bi-cloud me-1" />not downloaded</span>
+                  <span v-if="c.missing.unavailable" :title="t('library.chapters.unavailable_tip', { reason: c.missing.unavailable })">{{ c.download.chapter_title }} [{{ c.missing.unavailable }}]</span>
+                  <a v-else href="#" class="text-body-secondary" :title="t('library.chapters.read_online')" @click.prevent="readOnline(c.missing)">{{ c.download.chapter_title }}</a>
+                  <span class="badge text-bg-light border ms-1" :title="t('library.chapters.not_downloaded_tip', { provider: providerName(c.download.provider) })" data-test="not-downloaded"><i class="bi bi-cloud me-1" />{{ t('library.chapters.not_downloaded') }}</span>
                 </template>
                 <template #volume>{{ c.download.volume ? num(c.download.volume) : '' }}</template>
                 <template #provider><ProviderName :id="c.download.provider" icon /></template>
@@ -635,16 +636,16 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               </ColumnCells>
               <RowTools>
                 <template #read>
-                  <button v-if="!c.missing.unavailable" class="btn btn-sm btn-link py-0" title="Read online" data-test="read-online" @click="readOnline(c.missing)"><i class="bi bi-book" /></button>
+                  <button v-if="!c.missing.unavailable" class="btn btn-sm btn-link py-0" :title="t('library.chapters.read_online')" data-test="read-online" @click="readOnline(c.missing)"><i class="bi bi-book" /></button>
                   <template v-if="canMark">
-                    <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
+                    <button class="btn btn-sm btn-link py-0" :title="c.reads ? t('library.chapters.mark_unread') : t('library.chapters.mark_read')" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
                       <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
                     </button>
-                    <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
+                    <button class="btn btn-sm btn-link py-0" :title="t('library.chapters.mark_up_to', { n: num(c.download.chapter) })" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
                   </template>
                 </template>
                 <template #file>
-                  <button v-if="canDownload && !c.missing.unavailable" class="btn btn-sm btn-link py-0" title="Download" data-test="download-chapter" :disabled="action.busy.value" @click="downloadOne(c.missing)"><i class="bi bi-download" /></button>
+                  <button v-if="canDownload && !c.missing.unavailable" class="btn btn-sm btn-link py-0" :title="t('library.chapters.download')" data-test="download-chapter" :disabled="action.busy.value" @click="downloadOne(c.missing)"><i class="bi bi-download" /></button>
                 </template>
               </RowTools>
             </tr>
@@ -672,25 +673,25 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
                 <template #file><FileChip :path="c.download.path" :title="c.download.path">{{ baseName(c.download.path) }}</FileChip></template>
               </ColumnCells>
               <RowTools>
-                <template #info><button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" title="Info: format, pages, image sizes, where it's from, versions" data-test="chapter-info-button" @click="infoOf = { c }"><i class="bi bi-info-circle" /></button></template>
+                <template #info><button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" :title="t('library.chapters.info')" data-test="chapter-info-button" @click="infoOf = { c }"><i class="bi bi-info-circle" /></button></template>
                 <template #read>
-                  <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" :disabled="isGone(c)" @click="read(c)"><i class="bi bi-book" /></button>
+                  <button class="btn btn-sm btn-link py-0" :title="t('library.chapters.read')" data-test="read-chapter" :disabled="isGone(c)" @click="read(c)"><i class="bi bi-book" /></button>
                   <template v-if="canMark">
-                    <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
+                    <button class="btn btn-sm btn-link py-0" :title="c.reads ? t('library.chapters.mark_unread') : t('library.chapters.mark_read')" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
                       <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
                     </button>
-                    <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
+                    <button class="btn btn-sm btn-link py-0" :title="t('library.chapters.mark_up_to', { n: num(c.download.chapter) })" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
                   </template>
                 </template>
                 <template v-if="isGone(c)" #file>
                   <button v-if="st.allows('POST /v1/library/delete')" class="opens btn btn-sm btn-outline-secondary py-0" data-test="use-version" @click="useVersion(c)">{{ t('library.versions.use_version') }}</button>
                 </template>
                 <template v-else #file>
-                  <button v-if="st.allows('POST /v1/library/mangas/{id}/repack')" class="opens btn btn-sm btn-link py-0" title="Repack: remove pages, split double pages, WebP" data-test="repack-chapter" @click="openRepack([c])"><i class="bi bi-scissors" /></button>
-                  <a class="btn btn-sm btn-link py-0" title="Save the file" data-test="save-chapter" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
-                  <button v-if="canFetch" class="opens btn btn-sm btn-link py-0" title="Get a version of this chapter from another provider" data-test="fetch-version-chapter" @click="openFetch([c])"><i class="bi bi-layers" /></button>
+                  <button v-if="st.allows('POST /v1/library/mangas/{id}/repack')" class="opens btn btn-sm btn-link py-0" :title="t('library.chapters.repack_row')" data-test="repack-chapter" @click="openRepack([c])"><i class="bi bi-scissors" /></button>
+                  <a class="btn btn-sm btn-link py-0" :title="t('library.chapters.save')" data-test="save-chapter" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
+                  <button v-if="canFetch" class="opens btn btn-sm btn-link py-0" :title="t('library.chapters.fetch_row')" data-test="fetch-version-chapter" @click="openFetch([c])"><i class="bi bi-layers" /></button>
                 </template>
-                <template #delete><button v-if="st.allows('POST /v1/library/delete')" class="btn btn-sm btn-link text-danger py-0" title="Delete" data-test="delete-chapter" @click="deleteChapter(c)"><i class="bi bi-trash" /></button></template>
+                <template #delete><button v-if="st.allows('POST /v1/library/delete')" class="btn btn-sm btn-link text-danger py-0" :title="t('library.chapters.delete')" data-test="delete-chapter" @click="deleteChapter(c)"><i class="bi bi-trash" /></button></template>
               </RowTools>
             </tr>
             <VersionRow
@@ -740,14 +741,14 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
   />
 
 
-  <FormModal :title="moveWord" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
+  <FormModal :title="moveWord" :open="moveOpen" :submit-text="t('library.plan_submit')" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
     <ProviderMangaField v-model="move" :title="moveName" />
-    <HelpText>The folder and title follow the settings, as a download from it would: the plan shows how and why.</HelpText>
+    <HelpText>{{ t('library.move_help') }}</HelpText>
   </FormModal>
 
-  <FormModal title="Retitle the chapters" :open="retitleOpen" submit-text="Plan" @close="retitleOpen = false" @submit="planRetitle">
-    <ProviderMangaField v-model="retitle" current="the current provider" :current-id="manga?.sources.find((x) => x.current)?.provider" :query-placeholder="manga?.title" />
-    <HelpText>The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.</HelpText>
+  <FormModal :title="t('library.retitle_form')" :open="retitleOpen" :submit-text="t('library.plan_submit')" @close="retitleOpen = false" @submit="planRetitle">
+    <ProviderMangaField v-model="retitle" :current="t('library.current_provider')" :current-id="manga?.sources.find((x) => x.current)?.provider" :query-placeholder="manga?.title" />
+    <HelpText>{{ t('library.retitle_help') }}</HelpText>
   </FormModal>
 
   <RepackDialog
@@ -793,10 +794,10 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     @close="originOpen = false"
   />
 
-  <FormModal title="Merge" :open="mergeOpen" submit-text="Plan" :disabled="!mergeOther" size="lg" @close="mergeOpen = false" @submit="planMerge">
-    <SearchBar v-model="mergeQ" small live class="mb-2" placeholder="find the other manga" data-test="merge-search" />
+  <FormModal :title="t('library.merge_form')" :open="mergeOpen" :submit-text="t('library.plan_submit')" :disabled="!mergeOther" size="lg" @close="mergeOpen = false" @submit="planMerge">
+    <SearchBar v-model="mergeQ" small live class="mb-2" :placeholder="t('library.merge_search')" data-test="merge-search" />
     <MangaChoices v-model="mergeOther" class="mb-2" :mangas="(candidates.data.value?.mangas ?? []).filter((x) => x.id !== id)" />
-    <div class="form-check"><input id="mk" v-model="mergeKeepThis" class="form-check-input" type="checkbox" /><label class="form-check-label" for="mk">keep this one (the other merges into it)</label></div>
+    <div class="form-check"><input id="mk" v-model="mergeKeepThis" class="form-check-input" type="checkbox" /><label class="form-check-label" for="mk">{{ t('library.merge_keep') }}</label></div>
   </FormModal>
 </template>
 

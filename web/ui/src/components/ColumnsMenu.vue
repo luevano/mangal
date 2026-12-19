@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import DropMenu from '@/components/DropMenu.vue'
 import type { Columns } from '@/composables/useColumns'
 
@@ -7,6 +8,7 @@ import type { Columns } from '@/composables/useColumns'
 // reset; widths are dragged on the headers' edges
 defineProps<{ cols: Columns }>()
 const dragging = ref<string>()
+const { t } = useI18n()
 </script>
 
 <template>
@@ -16,12 +18,12 @@ const dragging = ref<string>()
     :caret="false"
     align="end"
     menu-class="p-2 fw-normal"
-    title="Columns: show, hide, reorder"
-    toggle-label="columns"
+    :title="t('library.columns.title')"
+    :toggle-label="t('library.columns.label')"
     toggle-test="columns"
   >
     <template #toggle><i class="bi bi-layout-three-columns" /></template>
-    <h6 class="dropdown-header px-1">Columns</h6>
+    <h6 class="dropdown-header px-1">{{ t('library.columns.header') }}</h6>
     <div
       v-for="c in cols.all.value"
       :key="c.id"
@@ -39,6 +41,6 @@ const dragging = ref<string>()
       <label class="form-check-label text-nowrap flex-grow-1" :for="`col-${c.id}`">{{ c.label }}</label>
     </div>
     <div class="dropdown-divider" />
-    <button type="button" class="btn btn-sm btn-link p-0 px-1" :disabled="!cols.changed.value" @click="cols.reset()">Reset</button>
+    <button type="button" class="btn btn-sm btn-link p-0 px-1" :disabled="!cols.changed.value" @click="cols.reset()">{{ t('library.columns.reset') }}</button>
   </DropMenu>
 </template>

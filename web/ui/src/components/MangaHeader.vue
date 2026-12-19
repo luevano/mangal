@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import CoverImg from '@/components/CoverImg.vue'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { richText } from '@/composables/richText'
 
 // a manga's page header, the same on every manga page: the cover, the title with the
@@ -16,6 +17,7 @@ const props = defineProps<{
 
 // the description fills the height beside the tracking (at least 3 lines), the genres and
 // tags one row under it: each has its own "more" when that cuts something
+const { t } = useI18n()
 const openDesc = ref(false)
 const openTags = ref(false)
 const open = computed(() => openDesc.value || openTags.value)
@@ -134,7 +136,7 @@ onBeforeUnmount(() => resize.disconnect())
               data-test="description-more"
               @click="openDesc = !openDesc"
             >
-              {{ openDesc ? 'less' : 'more' }}
+              {{ openDesc ? t('manga.less') : t('manga.more') }}
             </button>
           </template>
           <div
@@ -157,7 +159,7 @@ onBeforeUnmount(() => resize.disconnect())
               data-test="tags-more"
               @click="toggleTags"
             >
-              {{ openTags ? 'less' : `+${all.length - shown.length} more` }}
+              {{ openTags ? t('manga.less') : t('manga.tags_more', { n: all.length - shown.length }) }}
             </button>
           </div>
           <!-- off screen: every pill's width, for the row's fit -->
@@ -169,7 +171,7 @@ onBeforeUnmount(() => resize.disconnect())
               :class="p.genre ? 'tag-genre' : 'tag'"
               >{{ p.t }}</span
             >
-            <span class="badge rounded-pill tag-more">+{{ all.length }} more</span>
+            <span class="badge rounded-pill tag-more">{{ t('manga.tags_more', { n: all.length }) }}</span>
           </div>
         </div>
         <div v-if="$slots.default" class="min-w-0"><slot /></div>
