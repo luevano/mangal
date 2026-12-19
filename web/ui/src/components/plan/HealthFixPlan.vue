@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import ProviderName from '@/components/ProviderName.vue'
 import PlanFact from './PlanFact.vue'
@@ -6,6 +7,8 @@ import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
 import type { PlanView } from './views'
 import type { HealthFixResult } from './types'
+
+const { t } = useI18n()
 
 // a health finding's fix (kind health-fix): the plan of the change it makes, in that
 // change's own view (several: one each), or the watch it changes
@@ -20,11 +23,11 @@ const details = computed(() => {
 })
 const w = computed(() => props.detail.watch)
 const action = computed(() => {
-  if (props.detail.kind === 'resume') return 'resumed'
-  if (props.detail.kind === 'watch') return 'watched'
-  if (!w.value?.mark) return 'marks cleared'
-  if (w.value.mark === 'provider') return 'needs a new provider'
-  return w.value.hold === w.value.mark ? `kept on hold: ${w.value.mark}` : `on hold: ${w.value.mark}`
+  if (props.detail.kind === 'resume') return t('plan.health_fix.resumed')
+  if (props.detail.kind === 'watch') return t('plan.health_fix.watched')
+  if (!w.value?.mark) return t('plan.health_fix.hold_cleared')
+  if (w.value.mark === 'provider') return t('plan.health_fix.needs_provider')
+  return w.value.hold === w.value.mark ? t('plan.health_fix.kept_on_hold', { mark: w.value.mark }) : t('plan.health_fix.on_hold', { mark: w.value.mark })
 })
 </script>
 
@@ -35,10 +38,10 @@ const action = computed(() => {
   <PlanRows v-else-if="w">
     <PlanRow :title="w.title" data-test="health-fix-watch">
       <template #badges><span class="badge text-bg-info">{{ action }}</span></template>
-      <PlanFact label="Provider"><ProviderName :id="w.provider" icon /> <span v-if="w.manga_id" class="text-secondary">{{ w.manga_id }}</span></PlanFact>
-      <PlanFact v-if="detail.kind === 'watch'" label="First check">downloads the chapters after the library's last</PlanFact>
-      <PlanFact v-else-if="w.mark && w.mark !== 'provider' && w.hold !== w.mark" label="Then">checked once more, then paused</PlanFact>
-      <PlanFact v-else-if="w.mark === 'provider'" label="Then">not checked until re-linked</PlanFact>
+      <PlanFact :label="t('common.provider')"><ProviderName :id="w.provider" icon /> <span v-if="w.manga_id" class="text-secondary">{{ w.manga_id }}</span></PlanFact>
+      <PlanFact v-if="detail.kind === 'watch'" :label="t('plan.health_fix.first_check')">{{ t('plan.health_fix.first_check_downloads') }}</PlanFact>
+      <PlanFact v-else-if="w.mark && w.mark !== 'provider' && w.hold !== w.mark" :label="t('plan.health_fix.then')">{{ t('plan.health_fix.checked_once_more') }}</PlanFact>
+      <PlanFact v-else-if="w.mark === 'provider'" :label="t('plan.health_fix.then')">{{ t('plan.health_fix.not_checked_until_relinked') }}</PlanFact>
     </PlanRow>
   </PlanRows>
   <p v-else-if="detail.message" class="text-secondary small">{{ detail.message }}</p>

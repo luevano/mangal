@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import FileChip from '@/components/FileChip.vue'
 import BeforeAfter from './BeforeAfter.vue'
 import PlanCounts from './PlanCounts.vue'
@@ -6,6 +7,8 @@ import PlanFact from './PlanFact.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
 import type { MigrateDetail } from './types'
+
+const { t } = useI18n()
 
 type OldID = NonNullable<MigrateDetail['old_ids']>[number]
 
@@ -15,7 +18,7 @@ defineProps<{ detail: MigrateDetail }>()
 const counts = (id: OldID) =>
   (
     [
-      [id.Sources, 'library mangas'],
+      [id.Sources, 'library_mangas'],
       [id.Downloads, 'downloads'],
       [id.Reads, 'reads'],
       [id.Watches, 'watches'],
@@ -26,23 +29,23 @@ const counts = (id: OldID) =>
 </script>
 
 <template>
-  <PlanCounts :parts="[`${detail.old_ids?.length ?? 0} old provider ids`, detail.markers?.length && `${detail.markers.length} markers`, detail.tags?.length && `${detail.tags.length} folder tags`]" />
+  <PlanCounts :parts="[t('plan.migrate.old_ids', { n: detail.old_ids?.length ?? 0 }), detail.markers?.length && t('plan.migrate.markers', { n: detail.markers.length }), detail.tags?.length && t('plan.migrate.folder_tags', { n: detail.tags.length })]" />
   <PlanRows>
     <PlanRow v-for="id in detail.old_ids ?? []" :key="id.Old" data-test="migrate-id">
       <template #title><span class="text-secondary">{{ id.Old }}</span> <i class="bi bi-arrow-right text-secondary" /> {{ id.New }} <span class="text-secondary">{{ id.Name }}</span></template>
       <template #badges>
-        <span v-for="[n, what] in counts(id)" :key="what" class="badge text-bg-info">{{ n }} {{ what }}</span>
-        <span v-if="id.Cache" class="badge text-bg-danger" title="Dropped, filled again as needed">{{ id.Cache }} cache entries</span>
+        <span v-for="[n, what] in counts(id)" :key="what" class="badge text-bg-info">{{ t(`plan.migrate.uses.${what}`, { n }) }}</span>
+        <span v-if="id.Cache" class="badge text-bg-danger" :title="t('plan.migrate.cache_dropped')">{{ t('plan.migrate.cache_entries', { n: id.Cache }) }}</span>
       </template>
-      <div v-if="id.Watches" class="text-secondary">Check or re-link the watches after.</div>
+      <div v-if="id.Watches" class="text-secondary">{{ t('plan.migrate.relink_after') }}</div>
     </PlanRow>
-    <PlanRow v-if="detail.markers?.length" expandable :title="`${detail.markers.length} .libmangal.json markers`">
+    <PlanRow v-if="detail.markers?.length" expandable :title="t('plan.migrate.marker_files', { n: detail.markers.length })">
       <PlanFact v-for="m in detail.markers" :key="m.Dir" :label="m.Old"><FileChip :path="m.Dir" /> <i class="bi bi-arrow-right text-secondary" /> {{ m.New }}</PlanFact>
     </PlanRow>
-    <PlanRow v-if="detail.tags?.length" expandable :title="`${detail.tags.length} folder tags`">
-      <div v-for="t in detail.tags" :key="t.From">
-        <BeforeAfter files :from="t.From" :to="t.To" />
-        <span v-if="t.Skip" class="text-warning ms-1">skipped: {{ t.Skip }}</span>
+    <PlanRow v-if="detail.tags?.length" expandable :title="t('plan.migrate.folder_tags', { n: detail.tags.length })">
+      <div v-for="tag in detail.tags" :key="tag.From">
+        <BeforeAfter files :from="tag.From" :to="tag.To" />
+        <span v-if="tag.Skip" class="text-warning ms-1">{{ t('plan.migrate.skipped', { why: tag.Skip }) }}</span>
       </div>
     </PlanRow>
   </PlanRows>

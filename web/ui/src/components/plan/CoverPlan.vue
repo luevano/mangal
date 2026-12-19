@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { coverFileURL, coverURL } from '@/api/urls'
 import CoverImg from '@/components/CoverImg.vue'
 import FileChip from '@/components/FileChip.vue'
 import type { CoverDetail } from './types'
 
+const { t } = useI18n()
+
 // a cover switch (kind cover): the two covers side by side, current → new, and where each file goes
 defineProps<{ detail: CoverDetail }>()
-const source = (s: string) => (s === 'custom' ? 'uploaded' : s === 'file' ? 'found in the folder' : s)
+const source = (s: string) => (s === 'custom' ? t('plan.cover.uploaded') : s === 'file' ? t('plan.cover.found_in_folder') : s)
 </script>
 
 <template>
@@ -14,7 +17,7 @@ const source = (s: string) => (s === 'custom' ? 'uploaded' : s === 'file' ? 'fou
     <figure v-if="detail.old" class="m-0 text-center" data-test="cover-plan-old">
       <div class="cover-plan-img"><CoverImg size="card" :src="detail.old.id ? coverFileURL(detail.manga, detail.old.id) : coverURL(detail.manga)" /></div>
       <figcaption class="mt-1">
-        <div class="text-secondary">Now · {{ source(detail.old.source) }}</div>
+        <div class="text-secondary">{{ t('plan.cover.now', { source: source(detail.old.source) }) }}</div>
         <div><FileChip :path="detail.old_file!" /> <i class="bi bi-arrow-right text-secondary" /> <FileChip :path="`.covers/${detail.old.file}`" /></div>
       </figcaption>
     </figure>
@@ -22,12 +25,12 @@ const source = (s: string) => (s === 'custom' ? 'uploaded' : s === 'file' ? 'fou
     <figure class="m-0 text-center" data-test="cover-plan-new">
       <div class="cover-plan-img"><CoverImg size="card" :src="coverFileURL(detail.manga, detail.cover.id)" /></div>
       <figcaption class="mt-1">
-        <div class="text-secondary">New · {{ source(detail.cover.source) }}</div>
+        <div class="text-secondary">{{ t('plan.cover.new', { source: source(detail.cover.source) }) }}</div>
         <div><FileChip :path="`.covers/${detail.cover.file}`" /> <i class="bi bi-arrow-right text-secondary" /> <FileChip :path="detail.file" /></div>
       </figcaption>
     </figure>
   </div>
-  <p class="small text-secondary mt-2 mb-0">The files move, nothing is copied or trashed.</p>
+  <p class="small text-secondary mt-2 mb-0">{{ t('plan.cover.files_move') }}</p>
 </template>
 
 <style scoped>

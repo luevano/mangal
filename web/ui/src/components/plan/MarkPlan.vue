@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import PlanCounts from './PlanCounts.vue'
@@ -6,13 +7,15 @@ import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
 import type { MarkDetail } from './types'
 
+const { t } = useI18n()
+
 // writing the folders' markers (kind mark): each folder's .libmangal.json, its provider
 // manga and ids
 defineProps<{ detail: MarkDetail }>()
 </script>
 
 <template>
-  <PlanCounts :parts="[`${detail.Marked?.length ?? 0} markers written`, detail.Unchanged?.length && `${detail.Unchanged.length} up to date`]" />
+  <PlanCounts :parts="[t('plan.mark.written', { n: detail.Marked?.length ?? 0 }), detail.Unchanged?.length && t('plan.mark.up_to_date', { n: detail.Unchanged.length })]" />
   <PlanRows>
     <PlanRow v-for="m in detail.Marked ?? []" :key="m.Manga.ID" :manga="m.Manga.ID" :slug="m.Manga.Slug ?? ''" :title="m.Manga.Title">
       <template #badges>
