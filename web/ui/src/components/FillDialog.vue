@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive } from 'vue'
-import client, { ok } from '@/api/client'
-import type { ChangeResponse, FillRequest } from '@/api/schemas'
+import type { FillRequest } from '@/api/schemas'
+import { fillSpec } from '@/composables/fill'
 import FormModal from '@/components/FormModal.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
 import { usePlan } from '@/stores/plan'
@@ -22,20 +22,9 @@ function body(): FillRequest {
   return b
 }
 
-// the fill's plan as the plan dialog's (it has no hash: the job checks again when it runs)
-async function run(apply: boolean): Promise<ChangeResponse> {
-  const r = await ok(client.POST('/v1/providers/{provider}/fill', { params: { path: { provider: props.provider }, query: apply ? { apply: true } : {} }, body: body() }))
-  const from = `${providers.name(r.from ?? form.from)}${r.from_manga_title ? ` "${r.from_manga_title}"` : ''}`
-  return {
-    applied: apply,
-    plan: { kind: 'fill', hash: '', summary: `${r.found.length} chapters from ${from}`, lines: r.lines, warnings: r.warnings, nothing: !r.found.length, detail: r },
-    result: apply ? { kind: 'fill', summary: r.job ? `Queued: ${r.job.title}` : 'Nothing to get.' } : undefined
-  }
-}
-
 function submit() {
   emit('close')
-  usePlan().open({ title: `Get the unavailable chapters of ${props.title}`, verb: 'Get them', run })
+  usePlan().open(fillSpec(props.provider, body, props.title))
 }
 </script>
 

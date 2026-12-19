@@ -78,13 +78,21 @@ const versionMap = computed(() => byDownload(versions.data.value?.versions))
 const versionsOf = (c: LibraryChapter) => versionMap.value.get(c.download.path) ?? []
 const activeOf = (c: LibraryChapter) => versionsOf(c).find((v) => v.active)
 const alternatives = (c: LibraryChapter) => versionsOf(c).filter((v) => !v.active)
-// versions from another provider: of the selected chapters (fetchSelected), else every one
+// another provider: versions of the given chapters (a row's, the selected), else the
+// dialog's choice (versions of every one, the chapters the source lacks, a new source)
 const fetchOpen = ref(false)
-const fetchSelected = ref(false)
-function openFetch(selectedOnly: boolean) {
-  fetchSelected.value = selectedOnly
+const fetchPaths = ref<string[]>([])
+function openFetch(list: LibraryChapter[]) {
+  fetchPaths.value = list.map((c) => c.download.path)
   fetchOpen.value = true
 }
+const canFetch = computed(() => !detail.data.value?.missing && st.allows('POST /v1/library/mangas/{id}/versions/fetch'))
+const fromOther = computed(
+  () =>
+    !detail.data.value?.missing &&
+    ((sorted.value.length && st.allows('POST /v1/library/mangas/{id}/versions/fetch')) || st.allows('POST /v1/providers/{provider}/fill') || st.allows('POST /v1/library/move'))
+)
+const currentSource = computed(() => manga.value?.sources.find((s) => s.current) ?? manga.value?.sources[0])
 // repack: a row's chapter, or the selected ones
 const repackPaths = ref<string[]>([])
 const repackLabel = ref('')
@@ -135,7 +143,7 @@ const canRemove = computed(() => (detail.data.value?.missing ? st.allows('POST /
 const moreActions = computed(
   () =>
     canRemove.value ||
-    ['POST /v1/library/move', 'POST /v1/library/mangas/{id}/retitle', 'POST /v1/library/mangas/{id}/hold', 'POST /v1/library/merge', 'POST /v1/library/rename', 'POST /v1/library/mark', 'POST /v1/library/rewrite-metadata', 'POST /v1/library/mangas/{id}/versions/fetch', 'PUT /v1/library/mangas/{id}/versions/processing'].some((op) =>
+    ['POST /v1/library/move', 'POST /v1/library/mangas/{id}/retitle', 'POST /v1/library/mangas/{id}/hold', 'POST /v1/library/merge', 'POST /v1/library/rename', 'POST /v1/library/mark', 'POST /v1/library/rewrite-metadata', 'PUT /v1/library/mangas/{id}/versions/processing'].some((op) =>
       st.allows(op as Parameters<typeof st.allows>[0])
     )
 )
@@ -326,15 +334,6 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
             Rewrite metadata
           </button>
           <button
-            v-if="sorted.length && !detail.data.value.missing && st.allows('POST /v1/library/mangas/{id}/versions/fetch')"
-            class="opens dropdown-item"
-            data-test="fetch-versions"
-            title="Every chapter from another provider, kept as versions next to these"
-            @click="openFetch(false)"
-          >
-            Get versions
-          </button>
-          <button
             v-if="st.allows('PUT /v1/library/mangas/{id}/versions/processing')"
             class="opens dropdown-item"
             data-test="processing"
@@ -374,12 +373,15 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
       <TrackingPanel v-if="st.allows('GET /v1/library/mangas/{id}/tracking')" :key="trackingKey" :manga="manga.id" :title="manga.title" @marked="chapters.load()" />
     </MangaHeader>
 
-    <ul class="nav nav-tabs mt-2 mb-2">
+    <ul class="nav nav-tabs mt-2 mb-2 align-items-end">
       <li class="nav-item">
         <a href="#" class="nav-link" :class="{ active: tab !== 'covers' }" data-test="tab-chapters" @click.prevent="tab = 'chapters'">Chapters <small v-if="sorted.length" class="text-secondary">{{ sorted.length }}</small></a>
       </li>
       <li v-if="!detail.data.value.missing && st.allows('GET /v1/library/mangas/{id}/covers')" class="nav-item">
         <a href="#" class="nav-link" :class="{ active: tab === 'covers' }" data-test="tab-covers" @click.prevent="tab = 'covers'">Covers</a>
+      </li>
+      <li v-if="tab !== 'covers' && fromOther" class="nav-item ms-auto pb-1">
+        <button type="button" class="opens btn btn-sm btn-outline-secondary" title="Versions of these chapters, the ones you don't have, or a new source" data-test="from-other-provider" @click="openFetch([])">From another provider</button>
       </li>
     </ul>
     <CoversPanel v-if="tab === 'covers'" :manga="manga.id" :title="manga.title" @active="(h) => (coverV = h)" />
@@ -400,7 +402,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
             class="opens btn btn-sm btn-outline-primary py-0"
             title="These chapters from another provider, kept as versions next to them"
             data-test="fetch-versions-selected"
-            @click="openFetch(true)"
+            @click="openFetch(selectedChapters)"
           >
             Get versions
           </button>
@@ -471,18 +473,24 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.download.size ? size(c.download.size) : '' }}</td>
               <td class="d-none d-lg-table-cell small"><TimeText :at="c.download.downloaded" /></td>
               <td><ReadMark :reads="c.reads" :last="c.last_read" /></td>
-              <td class="text-end text-nowrap">
-                <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" @click="read(c)"><i class="bi bi-book" /></button>
-                <button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" title="Info: format, pages, image sizes, where it's from, versions" data-test="chapter-info-button" @click="infoOf = c"><i class="bi bi-info-circle" /></button>
-                <button v-if="st.allows('POST /v1/library/mangas/{id}/repack')" class="opens btn btn-sm btn-link py-0" title="Repack: remove pages, split double pages, WebP" data-test="repack-chapter" @click="openRepack([c])"><i class="bi bi-scissors" /></button>
-                <template v-if="canMark">
-                  <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
-                    <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
-                  </button>
-                  <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
-                </template>
-                <a class="btn btn-sm btn-link py-0" title="Save the file" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
-                <button v-if="st.allows('POST /v1/library/delete')" class="btn btn-sm btn-link text-danger py-0" title="Delete" @click="deleteChapter(c)"><i class="bi bi-trash" /></button>
+              <!-- grouped: info | read, marks | the file: repack, save, a version | delete -->
+              <td class="text-end text-nowrap row-tools">
+                <span v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')"><button class="btn btn-sm btn-link py-0" title="Info: format, pages, image sizes, where it's from, versions" data-test="chapter-info-button" @click="infoOf = c"><i class="bi bi-info-circle" /></button></span>
+                <span>
+                  <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" @click="read(c)"><i class="bi bi-book" /></button>
+                  <template v-if="canMark">
+                    <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
+                      <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
+                    </button>
+                    <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
+                  </template>
+                </span>
+                <span>
+                  <button v-if="st.allows('POST /v1/library/mangas/{id}/repack')" class="opens btn btn-sm btn-link py-0" title="Repack: remove pages, split double pages, WebP" data-test="repack-chapter" @click="openRepack([c])"><i class="bi bi-scissors" /></button>
+                  <a class="btn btn-sm btn-link py-0" title="Save the file" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
+                  <button v-if="canFetch" class="opens btn btn-sm btn-link py-0" title="Get a version of this chapter from another provider" data-test="fetch-version-chapter" @click="openFetch([c])"><i class="bi bi-layers" /></button>
+                </span>
+                <span v-if="st.allows('POST /v1/library/delete')"><button class="btn btn-sm btn-link text-danger py-0" title="Delete" @click="deleteChapter(c)"><i class="bi bi-trash" /></button></span>
               </td>
             </tr>
             <tr v-for="v in alternatives(c)" :key="'v' + v.id" class="version-row small" data-test="version-row">
@@ -550,8 +558,10 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     :open="fetchOpen"
     :manga="id"
     :title="manga?.title ?? ''"
-    :provider="manga?.sources[0]?.provider"
-    :paths="fetchSelected ? selectedChapters.map((c) => c.download.path) : []"
+    :provider="currentSource?.provider"
+    :source-manga-id="currentSource?.manga_id"
+    :paths="fetchPaths"
+    :chapters="sorted.length"
     @close="fetchOpen = false"
   />
 
@@ -572,6 +582,11 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
 </template>
 
 <style scoped>
+.row-tools > span + span {
+  margin-left: 0.5rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--bs-border-color);
+}
 .version-row td {
   border-top: 0;
   color: var(--bs-secondary-color);
