@@ -3,7 +3,9 @@ package core
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core/jobs"
@@ -67,22 +69,27 @@ func (c *Core) user(ctx context.Context) string {
 
 // notify keeps a notification of ctx's work: the request's user's, the server's own for
 // the managers (Env.Server, no login), else this machine's user's.
-func (c *Core) notify(ctx context.Context, category, level, text string) {
-	c.notifyUser(RequestUser(ctx), category, level, text)
+func (c *Core) notify(ctx context.Context, about storage.Subject, category, level, text string) {
+	c.notifyAbout(RequestUser(ctx), about, category, level, text)
 }
 
 // notifyUser keeps a notification for user, "" for whoever runs this: the managers on a
 // server, else this machine's user.
 func (c *Core) notifyUser(user, category, level, text string) {
+	c.notifyAbout(user, storage.Subject{}, category, level, text)
+}
+
+// notifyAbout is notifyUser of a notification about the subject.
+func (c *Core) notifyAbout(user string, about storage.Subject, category, level, text string) {
 	var err error
 	switch {
 	case user == "" && c.env.Server:
-		err = storage.NotifyUsers(c.env.Storage.Data, storage.AudienceManagers, category, level, text, c.env.Now())
+		err = storage.NotifyUsersAbout(c.env.Storage.Data, about, storage.AudienceManagers, category, level, text, c.env.Now())
 	default:
 		if user == "" {
 			user = c.user(context.Background())
 		}
-		_, err = c.notifications(user).Add(category, level, text, c.env.Now())
+		_, err = c.notifications(user).AddAbout(about, category, level, text, c.env.Now())
 	}
 	if err != nil {
 		log.Warn("%s", err)
@@ -100,12 +107,16 @@ func (c *Core) notifyApplied(ctx context.Context, kind Kind, res OpResult, err e
 	if text == "" {
 		text = string(kind)
 	}
+	var about storage.Subject
+	if res.OpID != 0 {
+		about = storage.Subject{Kind: storage.SubjectOp, ID: strconv.FormatInt(res.OpID, 10)}
+	}
 	switch {
 	case err == nil:
-		c.notify(ctx, storage.CategoryChange, storage.LevelSuccess, capitalize(text))
+		c.notify(ctx, about, storage.CategoryChange, storage.LevelSuccess, capitalize(text))
 	case errors.Is(err, ErrPlanChanged), errors.Is(err, ErrNothingToDo), errors.Is(err, ErrInvalid), errors.Is(err, context.Canceled):
 	default:
-		c.notify(ctx, storage.CategoryChange, storage.LevelError, capitalize(text)+": "+err.Error())
+		c.notify(ctx, about, storage.CategoryChange, storage.LevelError, capitalize(text)+": "+err.Error())
 	}
 }
 
@@ -120,8 +131,24 @@ func NotifyJobs(m *jobs.Manager, c *Core) {
 		if text == "" || own && level != storage.LevelError && len(j.Lines) == 0 {
 			return
 		}
-		c.notifyUser(j.User, JobCategory(j.Kind), level, text)
+		c.notifyAbout(j.User, c.jobSubject(j), JobCategory(j.Kind), level, text)
 	})
+}
+
+// jobSubject is what a job's notification is about: a download's manga (the library's,
+// else the provider's), else the job.
+func (c *Core) jobSubject(j jobs.Job) storage.Subject {
+	if j.Kind != jobs.KindDownload || j.MangaID == "" || len(j.Providers) == 0 {
+		return storage.Subject{Kind: storage.SubjectJob, ID: strconv.FormatInt(j.ID, 10), Of: j.Kind.String()}
+	}
+	if m, ok, err := c.env.Storage.Library().MangaBySource(j.Providers[0], j.MangaID); err == nil && ok {
+		return mangaSubject(m.ID)
+	}
+	return storage.Subject{Kind: storage.SubjectProviderManga, ID: j.MangaID, Of: j.Providers[0]}
+}
+
+func mangaSubject(id int64) storage.Subject {
+	return storage.Subject{Kind: storage.SubjectManga, ID: strconv.FormatInt(id, 10)}
 }
 
 // JobCategory is the notifications' category of a kind of job.
@@ -163,7 +190,8 @@ func (c *Core) notifyHealth(opts health.Options, report health.Report) {
 		if f.Category == health.Global {
 			audience = storage.AudienceAdmins
 		}
-		if err := storage.NotifyUsers(c.env.Storage.Data, audience, storage.CategoryHealth, storage.LevelError, f.Check+": "+f.Message, c.env.Now()); err != nil {
+		about := storage.Subject{Kind: storage.SubjectHealth, ID: key}
+		if err := storage.NotifyUsersAbout(c.env.Storage.Data, about, audience, storage.CategoryHealth, storage.LevelError, f.Check+": "+f.Message, c.env.Now()); err != nil {
 			log.Warn("%s", err)
 		}
 	}
@@ -206,7 +234,19 @@ func (n *localNotifications) of(ctx context.Context) storage.Notifications {
 }
 
 func (n *localNotifications) List(ctx context.Context, f storage.NotificationsFilter) ([]storage.Notification, error) {
-	return n.of(ctx).List(f)
+	list, err := n.of(ctx).List(f)
+	// a job's gone once its manager forgot it (the last 50, or a restart)
+	if m := n.core.jobs.Load(); m != nil {
+		for i, x := range list {
+			if x.Subject.Kind == storage.SubjectJob {
+				id, _ := strconv.ParseInt(x.Subject.ID, 10, 64)
+				// ids start over with the process: a newer job of the id isn't it
+				j, ok := m.Get(id)
+				list[i].Gone = !ok || j.Added.Truncate(time.Millisecond).After(x.At)
+			}
+		}
+	}
+	return list, err
 }
 
 func (n *localNotifications) Unread(ctx context.Context) (int, error) {

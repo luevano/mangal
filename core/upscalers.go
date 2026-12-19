@@ -108,7 +108,7 @@ func (c *Core) processingFailed(manga int64, chapters []RepackChapter, cause str
 	}
 	text := fmt.Sprintf("Processing of %s failed, kept as downloaded: %s; it runs once the upscaler is back", c.processingNames(manga, paths), cause)
 	log.Warn("%s", text)
-	c.notifyUser("", storage.CategoryDownload, storage.LevelError, text)
+	c.notifyAbout("", mangaSubject(manga), storage.CategoryDownload, storage.LevelError, text)
 	c.SyncUpscalerWatches()
 }
 
@@ -178,10 +178,10 @@ func (c *Core) processPending(ctx context.Context) {
 		case err != nil:
 			text := fmt.Sprintf("Processing of %s failed again, kept as downloaded: %s; repack them to try again", c.processingNames(id, paths), err)
 			log.Warn("%s", text)
-			c.notifyUser("", storage.CategoryDownload, storage.LevelError, text)
+			c.notifyAbout("", mangaSubject(id), storage.CategoryDownload, storage.LevelError, text)
 		case summary != "":
 			log.Info("processed: %s", summary)
-			c.notifyUser("", storage.CategoryDownload, storage.LevelSuccess, fmt.Sprintf("Processing of %s ran now that its upscaler is back: %s", c.processingNames(id, paths), summary))
+			c.notifyAbout("", mangaSubject(id), storage.CategoryDownload, storage.LevelSuccess, fmt.Sprintf("Processing of %s ran now that its upscaler is back: %s", c.processingNames(id, paths), summary))
 		}
 	}
 }
