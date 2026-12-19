@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
@@ -108,11 +109,11 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			if len(found) == 0 {
 				return ctx.Err()
 			}
-			summary := fmt.Sprintf("gave %s their manga id", stringutil.Quantify(len(found)-missing, "chapter", "chapters"))
+			sum := Text{"journal.summary.id_lookup", map[string]string{"n": strconv.Itoa(len(found) - missing)}}
 			if missing != 0 {
-				summary += fmt.Sprintf(", %d not on their site any more", missing)
+				sum = Text{"journal.summary.id_lookup_gone", map[string]string{"n": strconv.Itoa(len(found) - missing), "gone": strconv.Itoa(missing)}}
 			}
-			return c.journaled(ctx, string(KindIDLookup), summary, res, func(library.Journal) error {
+			return c.journaledText(ctx, string(KindIDLookup), sum.String(), sum, res, func(library.Journal) error {
 				lib := c.env.Storage.Library()
 				for _, f := range found {
 					var err error

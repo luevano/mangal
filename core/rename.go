@@ -173,8 +173,13 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 			files := c.files()
 			return c.journaled(ctx, "rename", summary, res, func(j library.Journal) error {
 				// the journal says what was renamed, not what was planned
-				if op, ok := j.(interface{ SetSummary(string) }); ok {
-					defer func() { op.SetSummary(RenameSummary(done.Folders, done.Files)) }()
+				if op, ok := j.(interface {
+					SetSummaryCode(summary, code string, args map[string]string)
+				}); ok {
+					defer func() {
+						t := renameSummary(done.Folders, done.Files)
+						op.SetSummaryCode(t.String(), t.Code, t.Args)
+					}()
 				}
 				return library.ApplyRenamesContext(ctx, files.FS, files.Modes, files.Library, j, renames, func(i int, err error) {
 					rn := renames[i]

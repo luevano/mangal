@@ -143,6 +143,17 @@ func (o Ops) Undo(ctx context.Context, u library.Undoer, plan library.UndoPlan, 
 	return res, snapshot, err
 }
 
+// RunText is Run with the summary's code of the wording dictionary ("" none) kept in the
+// journal.
+func (o Ops) RunText(ctx context.Context, kind, summary string, code Text, do func(library.Journal) error) (OpInfo, error) {
+	return o.Run(ctx, kind, summary, func(j library.Journal) error {
+		if op, ok := j.(*storage.Op); ok && code.Code != "" {
+			op.SetSummaryCode(summary, code.Code, code.Args)
+		}
+		return do(j)
+	})
+}
+
 // OperationContext is Ops.Run of the default Core's databases (Default): the library's
 // lock waited for (unless ctx holds it, client.HoldingLibrary), the journal's origin the
 // ctx's user. It returns the snapshot. For what has no Core of its own (the watch service).
