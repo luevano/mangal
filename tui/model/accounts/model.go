@@ -83,7 +83,7 @@ func (s *state) Key() string     { return "accounts" }
 func (s *state) Backable() bool  { return !s.inputting }
 func (s *state) Inputting() bool { return s.inputting }
 func (s *state) Title() base.Title {
-	return base.Title{Text: "Accounts"}
+	return base.Title{Text: i18n.T("tui.accounts.title", nil)}
 }
 func (s *state) Status() string { return "" }
 func (s *state) Resize(size base.Size) tea.Cmd {
@@ -94,34 +94,34 @@ func (s *state) Resize(size base.Size) tea.Cmd {
 func (s *state) Subtitle() string {
 	switch s.formKind {
 	case formAddUser:
-		return "a user who logs into mangal serve (the web UI, OPDS)"
+		return i18n.T("tui.accounts.sub_add_user", nil)
 	case formAddToken:
-		return "an API token for a program, shown once"
+		return i18n.T("tui.accounts.sub_add_token", nil)
 	case formPassword:
-		return s.target + ": its logins end"
+		return i18n.T("tui.accounts.sub_password", map[string]string{"target": s.target})
 	case formPerms:
-		return s.target + ": its logins get them at once"
+		return i18n.T("tui.accounts.sub_perms", map[string]string{"target": s.target})
 	case formRename:
-		return s.target + ": their history, tokens and logins follow, their logins end"
+		return i18n.T("tui.accounts.sub_rename", map[string]string{"target": s.target})
 	case formTokenPerms:
-		return "the API token " + s.target + " (its secret stays)"
+		return i18n.T("tui.accounts.sub_token_perms", map[string]string{"target": s.target})
 	case formTrackerPassword:
-		return "the name and password aren't kept, the login is"
+		return i18n.T("tui.accounts.sub_tracker_password", nil)
 	case formTrackerPaste:
-		return "open this address, allow mangal, paste what the page ends on"
+		return i18n.T("tui.accounts.sub_tracker_paste", nil)
 	case formAPIClient:
-		return "the server's API client, every user's login goes through it"
+		return i18n.T("tui.accounts.sub_api_client", nil)
 	}
 	if s.inputting && s.discord {
-		return "the webhook url of the notifications (empty removes it)"
+		return i18n.T("tui.accounts.sub_webhook", nil)
 	}
 	if s.inputting {
-		return "the device secret of the official app (empty removes it), see the mangoplus docs"
+		return i18n.T("tui.accounts.sub_secret", nil)
 	}
 	if r := base.CurrentRemote; r != nil {
-		return "your trackers on " + r.Host() + ", its other accounts as it last checked them"
+		return i18n.T("tui.accounts.sub_remote", map[string]string{"host": r.Host()})
 	}
-	return "cached for 12 hours, " + s.keys.refresh.Help().Key + " fetches them now"
+	return i18n.T("tui.accounts.sub_cached", map[string]string{"key": s.keys.refresh.Help().Key})
 }
 
 func (s *state) KeyMap() help.KeyMap {
@@ -146,9 +146,9 @@ func (s *state) Init(ctx context.Context) tea.Cmd {
 }
 
 func (s *state) load(ctx context.Context, refresh bool) tea.Cmd {
-	label := "Loading the accounts"
+	label := i18n.T("tui.accounts.loading", nil)
 	if refresh {
-		label = "Fetching the accounts"
+		label = i18n.T("tui.accounts.fetching", nil)
 	}
 	return base.Load(ctx, label, func(ctx context.Context) ([]core.Account, error) {
 		svc, err := base.Services()
@@ -216,7 +216,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 
 func copyCmd(url string) tea.Cmd {
 	return func() tea.Msg {
-		return base.NotificationMsg{Message: util.CopyNotice(url, "Copied "+url)}
+		return base.NotificationMsg{Message: util.CopyNotice(url, i18n.T("tui.accounts.copied", map[string]string{"url": url}))}
 	}
 }
 
@@ -245,12 +245,12 @@ func (s *state) login(ctx context.Context) tea.Cmd {
 		return func() tea.Msg { return myanimelist.New() }
 	case entry.Secret:
 		s.inputting, s.discord = true, false
-		return s.openSecret(entry.Service + " secret")
+		return s.openSecret(i18n.T("tui.accounts.service_secret", map[string]string{"service": entry.Service}))
 	case entry.Discord:
 		s.inputting, s.discord = true, true
-		return s.openSecret("Discord webhook")
+		return s.openSecret(i18n.T("tui.accounts.discord_webhook", nil))
 	}
-	return base.Notify("Nothing to log into for " + entry.Service)
+	return base.Notify(i18n.T("tui.accounts.nothing_to_log_into", map[string]string{"service": entry.Service}))
 }
 
 // openSecret opens an empty input of a secret.
@@ -279,7 +279,7 @@ func (s *state) updateSecret(ctx context.Context, msg tea.KeyPressMsg) tea.Cmd {
 			}
 			// the loaded providers keep the secret they started with
 			return base.NotificationWithDurationMsg{
-				Message:  "Saved, used from the next run of mangal",
+				Message:  i18n.T("tui.accounts.saved_next_run", nil),
 				Duration: 3 * time.Second,
 			}
 		}
@@ -294,7 +294,7 @@ func (s *state) saveWebhook(ctx context.Context, url string) tea.Cmd {
 		return base.Notify(err.Error())
 	}
 	entries := slices.Clone(s.entries)
-	return base.Load(ctx, "Saving the webhook", func(context.Context) ([]core.Account, error) {
+	return base.Load(ctx, i18n.T("tui.accounts.saving_webhook", nil), func(context.Context) ([]core.Account, error) {
 		if err := cache.AuthFrom(client.Stores()).SetDiscordWebhook(url); err != nil {
 			return nil, err
 		}

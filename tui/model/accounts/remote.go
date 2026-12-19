@@ -8,6 +8,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/huhform"
 	"github.com/luevano/mangal/v5/tui/util"
@@ -45,7 +46,7 @@ func (s *state) loadClients(ctx context.Context) tea.Cmd {
 		return nil
 	}
 	accounts := base.CurrentRemote.Client.Services().Accounts
-	return base.Load(ctx, "Loading the API clients", func(ctx context.Context) (clientsMsg, error) {
+	return base.Load(ctx, i18n.T("tui.accounts.loading_clients", nil), func(ctx context.Context) (clientsMsg, error) {
 		return accounts.APIClients(ctx)
 	}, func(m clientsMsg) tea.Msg { return m })
 }
@@ -78,7 +79,7 @@ func (s *state) apiClientForm(ctx context.Context) tea.Cmd {
 	entry, _ := s.selected()
 	source := remote.TrackerSource(entry.Metadata)
 	accounts := base.CurrentRemote.Client.Services().Accounts
-	return base.Load(ctx, "Loading the API client", func(ctx context.Context) (apiClientMsg, error) {
+	return base.Load(ctx, i18n.T("tui.accounts.loading_client", nil), func(ctx context.Context) (apiClientMsg, error) {
 		clients, err := accounts.APIClients(ctx)
 		if err != nil {
 			return apiClientMsg{}, err
@@ -104,10 +105,10 @@ func (s *state) saveAPIClient(ctx context.Context, source, id, secret string) te
 		keep = &secret
 	}
 	accounts := base.CurrentRemote.Client.Services().Accounts
-	return base.Load(ctx, "Saving the API client", func(ctx context.Context) (trackerDoneMsg, error) {
-		notice := "Saved the server's API client"
+	return base.Load(ctx, i18n.T("tui.accounts.saving_client", nil), func(ctx context.Context) (trackerDoneMsg, error) {
+		notice := i18n.T("tui.accounts.saved_server_client", nil)
 		if id == "" {
-			notice = "Removed the server's API client"
+			notice = i18n.T("tui.accounts.removed_server_client", nil)
 		}
 		return trackerDoneMsg{notice: notice}, accounts.SetAPIClient(ctx, source, id, keep)
 	}, func(m trackerDoneMsg) tea.Msg { return m })
@@ -123,14 +124,14 @@ func (s *state) trackerLogin(ctx context.Context, r *base.Remote, entry core.Acc
 	source := remote.TrackerSource(entry.Metadata)
 	switch {
 	case source == "":
-		return base.Notify(entry.Service + " is set on the server's machine (mangal accounts there)")
+		return base.Notify(i18n.T("tui.accounts.set_on_server", map[string]string{"service": entry.Service}))
 	case entry.Metadata == metadata.IDSourceKitsu:
 		s.target = source
-		name := huhform.Text("Name", "", "", required)
-		password := huhform.Secret("Password", "", "", required)
+		name := huhform.Text(i18n.T("tui.accounts.name", nil), "", "", required)
+		password := huhform.Secret(i18n.T("tui.accounts.password", nil), "", "", required)
 		return s.openForm(formTrackerPassword, name, password)
 	}
-	return base.Load(ctx, "Starting the login", func(ctx context.Context) (trackerStartedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.accounts.starting_login", nil), func(ctx context.Context) (trackerStartedMsg, error) {
 		started, err := r.Client.TrackerLogin(ctx, source, apiv1.TrackerLogin{})
 		return trackerStartedMsg{source: source, url: lo.FromPtr(started.Url)}, err
 	}, func(m trackerStartedMsg) tea.Msg { return m })
@@ -147,17 +148,17 @@ func trackerWait(ctx context.Context, source string) tea.Cmd {
 
 func (s *state) trackerLoginCmd(ctx context.Context, source string, login apiv1.TrackerLogin) tea.Cmd {
 	rc := base.CurrentRemote.Client
-	return base.Load(ctx, "Logging in", func(ctx context.Context) (trackerDoneMsg, error) {
+	return base.Load(ctx, i18n.T("tui.accounts.logging_in", nil), func(ctx context.Context) (trackerDoneMsg, error) {
 		_, err := rc.TrackerLogin(ctx, source, login)
-		return trackerDoneMsg{notice: "Logged in"}, err
+		return trackerDoneMsg{notice: i18n.T("tui.accounts.logged_in", nil)}, err
 	}, func(m trackerDoneMsg) tea.Msg { return m })
 }
 
 func (s *state) trackerLogout(ctx context.Context) tea.Cmd {
 	entry, _ := s.selected()
 	source, rc := remote.TrackerSource(entry.Metadata), base.CurrentRemote.Client
-	return base.Load(ctx, "Logging out", func(ctx context.Context) (trackerDoneMsg, error) {
-		return trackerDoneMsg{notice: fmt.Sprintf("Logged out of %s", entry.Service)}, rc.TrackerLogout(ctx, source)
+	return base.Load(ctx, i18n.T("tui.accounts.logging_out", nil), func(ctx context.Context) (trackerDoneMsg, error) {
+		return trackerDoneMsg{notice: i18n.T("tui.accounts.logged_out_of", map[string]string{"service": entry.Service})}, rc.TrackerLogout(ctx, source)
 	}, func(m trackerDoneMsg) tea.Msg { return m })
 }
 
@@ -166,11 +167,11 @@ func (s *state) updateTracker(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) 
 	switch msg := msg.(type) {
 	case trackerStartedMsg:
 		s.target, s.loginURL = msg.source, msg.url
-		form := s.openForm(formTrackerPaste, huhform.Text("Paste", "", "the code, or the address the page sends you to", required))
+		form := s.openForm(formTrackerPaste, huhform.Text(i18n.T("tui.accounts.paste", nil), "", i18n.T("tui.accounts.paste_hint", nil), required))
 		return tea.Batch(form, func() tea.Msg {
 			// the address is on the screen and copied if no browser opens
 			_ = open.Start(msg.url)
-			return base.NotificationMsg{Message: util.CopyNotice(msg.url, "Copied the login address")}
+			return base.NotificationMsg{Message: util.CopyNotice(msg.url, i18n.T("tui.accounts.copied_login_address", nil))}
 		}, trackerWait(ctx, msg.source)), true
 	case trackerWaitMsg:
 		// the paste form was left or sent: its own answer says how it went
@@ -184,14 +185,16 @@ func (s *state) updateTracker(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) 
 		if msg.err != nil {
 			return func() tea.Msg { return msg.err }, true
 		}
-		return func() tea.Msg { return trackerDoneMsg{notice: "Logged in as " + msg.account} }, true
+		return func() tea.Msg {
+			return trackerDoneMsg{notice: i18n.T("tui.accounts.logged_in_as", map[string]string{"account": msg.account})}
+		}, true
 	case apiClientMsg:
-		s.target, s.loginURL = msg.Source, "register it at "+msg.RegisterURL+" with the redirect URL "+msg.RedirectURL
-		hint := "(optional)"
+		s.target, s.loginURL = msg.Source, i18n.T("tui.accounts.register_at", map[string]string{"register": msg.RegisterURL, "redirect": msg.RedirectURL})
+		hint := i18n.T("tui.accounts.optional", nil)
 		if msg.Secret {
-			hint = "enter keeps the saved one, - for none"
+			hint = i18n.T("tui.accounts.keeps_saved", nil)
 		}
-		return s.openForm(formAPIClient, huhform.Text("Client ID", msg.ID, "empty removes the client", nil), huhform.Secret("Client secret", "", hint, nil)), true
+		return s.openForm(formAPIClient, huhform.Text(i18n.T("tui.accounts.client_id", nil), msg.ID, i18n.T("tui.accounts.empty_removes_client", nil), nil), huhform.Secret(i18n.T("tui.accounts.client_secret", nil), "", hint, nil)), true
 	case clientsMsg:
 		s.clients = msg
 		s.setRows()
