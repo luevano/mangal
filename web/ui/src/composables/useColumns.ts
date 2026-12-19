@@ -6,10 +6,12 @@ type Operation = Parameters<ReturnType<typeof useStatus>['allows']>[0]
 
 // a table's column: perm hides it from those without the operation (its data is theirs to see
 // only then); fixed can't be hidden or moved; optional ones are hidden until shown; class is
-// its cells' (responsive d-none..., col-fit for as wide as its content)
+// its cells' (responsive d-none..., col-fit for as wide as its content); icon (a bi-* class)
+// is its header instead of the label, the label its tooltip and its name in the columns menu
 export interface ColumnDef {
   id: string
   label: string
+  icon?: string
   perm?: Operation
   fixed?: boolean
   optional?: boolean

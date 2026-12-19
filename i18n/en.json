@@ -332,5 +332,21 @@
       "size_tip": "{used} in use; {all} with its {n} other version | {used} in use; {all} with its {n} other versions",
       "total_size_tip": "{used} in use; {all} with the chapters' other versions"
     }
+  },
+  "chapters": {
+    "column": {
+      "number": "#",
+      "title": "Title",
+      "volume": "Vol",
+      "provider": "Provider",
+      "format": "Format",
+      "size": "Size",
+      "downloaded": "Downloaded",
+      "read": "Read",
+      "pages": "Pages",
+      "last_read": "Last read",
+      "versions": "Versions",
+      "file": "File"
+    }
   }
 }
