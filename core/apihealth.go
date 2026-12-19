@@ -28,18 +28,22 @@ type HealthCounts struct {
 
 // HealthFinding is a finding on the API (health.Finding).
 type HealthFinding struct {
-	Check     string          `json:"check"`
-	Category  string          `json:"category"`
-	Severity  string          `json:"severity"`
-	Subject   HealthSubject   `json:"subject"`
-	Message   string          `json:"message"`
-	Details   []string        `json:"details,omitempty"`
-	Fix       HealthFix       `json:"fix"`
-	Items     []HealthFinding `json:"items,omitempty"`
-	Part      string          `json:"part,omitempty"`
-	Key       string          `json:"key"`
-	Dismissed bool            `json:"dismissed,omitempty"`
-	Network   bool            `json:"network,omitempty"`
+	Check    string        `json:"check"`
+	Category string        `json:"category"`
+	Severity string        `json:"severity"`
+	Subject  HealthSubject `json:"subject"`
+	Message  string        `json:"message"`
+	// MessageCode and MessageArgs are Message as a code of the wording dictionary.
+	MessageCode    string            `json:"message_code,omitempty"`
+	MessageArgs    map[string]string `json:"message_args,omitempty"`
+	DismissedItems int               `json:"dismissed_items,omitempty"`
+	Details        []string          `json:"details,omitempty"`
+	Fix            HealthFix         `json:"fix"`
+	Items          []HealthFinding   `json:"items,omitempty"`
+	Part           string            `json:"part,omitempty"`
+	Key            string            `json:"key"`
+	Dismissed      bool              `json:"dismissed,omitempty"`
+	Network        bool              `json:"network,omitempty"`
 	// Refs are the library mangas it names (health.Finding.Refs).
 	Refs []storage.MangaRef `json:"refs,omitempty"`
 }
@@ -101,7 +105,7 @@ func HealthFindingsOf(fs []health.Finding) []HealthFinding { return convertSlice
 // HealthFindingOf is the finding on the API.
 func HealthFindingOf(f health.Finding) HealthFinding {
 	out := HealthFinding{Check: f.Check, Category: string(f.Category), Severity: string(f.Severity), Subject: HealthSubject(f.Subject),
-		Message: f.Message, Details: f.Details, Items: HealthFindingsOf(f.Items), Part: f.Part, Key: f.Key, Dismissed: f.Dismissed, Network: f.Network,
+		Message: f.Message, MessageCode: f.MessageCode, MessageArgs: f.MessageArgs, DismissedItems: f.DismissedItems, Details: f.Details, Items: HealthFindingsOf(f.Items), Part: f.Part, Key: f.Key, Dismissed: f.Dismissed, Network: f.Network,
 		Refs: f.Refs, Fix: HealthFix{Note: f.Fix.Note, NoteCode: f.Fix.NoteCode, NoteArgs: f.Fix.NoteArgs, Steps: convertSlice(f.Fix.Steps, healthActionOf)}}
 	if f.Fix.Action != nil {
 		a := healthActionOf(*f.Fix.Action)
@@ -137,7 +141,7 @@ func HealthFindings(fs []HealthFinding) []health.Finding {
 // Health is the finding as the health checks have it.
 func (f HealthFinding) Health() health.Finding {
 	out := health.Finding{Check: f.Check, Category: health.Category(f.Category), Severity: health.Severity(f.Severity), Subject: health.Subject(f.Subject),
-		Message: f.Message, Details: f.Details, Items: HealthFindings(f.Items), Part: f.Part, Key: f.Key, Dismissed: f.Dismissed, Network: f.Network,
+		Message: f.Message, MessageCode: f.MessageCode, MessageArgs: f.MessageArgs, DismissedItems: f.DismissedItems, Details: f.Details, Items: HealthFindings(f.Items), Part: f.Part, Key: f.Key, Dismissed: f.Dismissed, Network: f.Network,
 		Refs: f.Refs, Fix: health.Fix{Note: f.Fix.Note, NoteCode: f.Fix.NoteCode, NoteArgs: f.Fix.NoteArgs, Steps: convertSlice(f.Fix.Steps, HealthAction.health)}}
 	if f.Fix.Action != nil {
 		a := f.Fix.Action.health()

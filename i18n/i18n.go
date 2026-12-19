@@ -24,6 +24,8 @@ var en []byte
 type dictionary struct {
 	localizer *goi18n.Localizer
 	ids       map[string]bool
+	// plurals are the ids with "one | other" forms
+	plurals map[string]bool
 }
 
 var load = sync.OnceValues(func() (*dictionary, error) { return parse(en) })
@@ -33,13 +35,14 @@ func parse(file []byte) (*dictionary, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse en.json: %w", err)
 	}
-	ids := make(map[string]bool, len(msgs))
+	ids, plurals := make(map[string]bool, len(msgs)), map[string]bool{}
 	for _, m := range msgs {
 		forms := splitPlural(m.Other)
 		switch len(forms) {
 		case 1:
 		case 2:
 			m.One, m.Other = forms[0], forms[1]
+			plurals[m.ID] = true
 		default:
 			return nil, fmt.Errorf("%s: plurals are \"one | other\", got %d forms", m.ID, len(forms))
 		}
@@ -54,7 +57,7 @@ func parse(file []byte) (*dictionary, error) {
 	if err := bundle.AddMessages(language.English, msgs...); err != nil {
 		return nil, err
 	}
-	return &dictionary{localizer: goi18n.NewLocalizer(bundle, "en"), ids: ids}, nil
+	return &dictionary{localizer: goi18n.NewLocalizer(bundle, "en"), ids: ids, plurals: plurals}, nil
 }
 
 // Check is an error when en.json doesn't load.
@@ -98,10 +101,23 @@ func N(id string, n int, args map[string]string) string {
 	return localize(id, data, n)
 }
 
+// Text is T, or N when args has "n" (the count of a plural message sent as a code: the
+// web's tCode does the same).
+func Text(id string, args map[string]string) string {
+	if n, err := strconv.Atoi(args["n"]); err == nil {
+		return N(id, n, args)
+	}
+	return T(id, args)
+}
+
 func localize(id string, args map[string]string, n any) string {
 	d, err := load()
 	if err != nil {
 		return id
+	}
+	if !d.plurals[id] {
+		// a message with one form is the same for any count (as in vue-i18n)
+		n = nil
 	}
 	out, err := d.localizer.Localize(&goi18n.LocalizeConfig{MessageID: id, TemplateData: args, PluralCount: n, TemplateParser: parser{}})
 	if err != nil {

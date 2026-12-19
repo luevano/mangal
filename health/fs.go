@@ -7,10 +7,12 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -134,7 +136,7 @@ func checkMissing(s *snapshot) []Finding {
 		if !s.fs.missing[m.ID] {
 			continue
 		}
-		f := Finding{Severity: Warning, Subject: mangaSubject(m), Message: "its folder is gone: " + s.rel(m.Path()),
+		f := Finding{Severity: Warning, Subject: mangaSubject(m), MessageCode: "health.message.folder_gone", MessageArgs: map[string]string{"path": s.rel(m.Path())},
 			Fix: Fix{
 				Steps:    []Action{{Kind: ActionScan}, {Kind: ActionForget, Manga: m.ID}},
 				NoteCode: "health.note.scan_finds_folders_that",
@@ -164,7 +166,7 @@ func checkUnmarked(s *snapshot) []Finding {
 		f := Finding{Check: "L2", Category: Library, Severity: Info, Subject: mangaSubject(m)}
 		if evidence == "" {
 			none++
-			f.Message = "no .libmangal.json, nothing to make one from (no source, provider directory nor metadata id)"
+			f.say("health.message.no_marker_nothing", nil)
 			f.Fix = Fix{Steps: []Action{{Kind: ActionLink, Manga: m.ID}},
 				NoteCode: "health.note.link_or_download_then_mark"}
 		} else {
@@ -172,12 +174,12 @@ func checkUnmarked(s *snapshot) []Finding {
 			mark = append(mark, m.ID)
 			as := info.Provider
 			if as == "" {
-				as = "no provider"
+				as = i18n.T("health.message.no_provider", nil)
 			}
 			if info.Manga.ID != "" {
 				as += " " + info.Manga.ID
 			}
-			f.Message = fmt.Sprintf("no .libmangal.json: would mark it as %s (%s)", as, evidence)
+			f.say("health.message.no_marker_would_write", map[string]string{"as": as, "evidence": string(evidence)})
 			f.Fix = Fix{Steps: []Action{{Kind: ActionMark, Manga: m.ID}}, Action: &Action{Kind: ActionMark, Manga: m.ID}}
 		}
 		items = append(items, f)
@@ -186,7 +188,7 @@ func checkUnmarked(s *snapshot) []Finding {
 		return nil
 	}
 	f := Finding{Severity: Warning, Subject: Subject{Kind: "library", Name: "library"},
-		Message: fmt.Sprintf("%s without a .libmangal.json: %d can be marked, %d with nothing to go by", stringutil.Quantify(len(items), "folder", "folders"), len(mark), none),
+		MessageCode: "health.message.no_marker", MessageArgs: map[string]string{"n": strconv.Itoa(len(items)), "mark": strconv.Itoa(len(mark)), "none": strconv.Itoa(none)},
 		Details: []string{
 			"library rename skips them, downloads and scans may not recognize them",
 			fmt.Sprintf("would mark %d from the library source, %d provider from its directory, %d metadata ids only",
@@ -218,16 +220,16 @@ func checkUntracked(s *snapshot) []Finding {
 			continue
 		}
 		items = append(items, Finding{Check: "L9", Category: Library, Severity: Info, Subject: Subject{Kind: "folder", Name: s.rel(folder.Path)},
-			Message: "not in the library", Fix: Fix{Steps: []Action{{Kind: ActionScan}}, Action: &Action{Kind: ActionScan}}})
+			MessageCode: "health.message.not_in_library", Fix: Fix{Steps: []Action{{Kind: ActionScan}}, Action: &Action{Kind: ActionScan}}})
 	}
 	if len(items) == 0 {
 		return nil
 	}
 	f := Finding{Severity: Warning, Subject: Subject{Kind: "library", Name: "library"},
-		Message: fmt.Sprintf("%s aren't in the library", stringutil.Quantify(len(items), "manga folder", "manga folders")), Items: items,
+		MessageCode: "health.message.folders_not_in_library", MessageArgs: map[string]string{"n": strconv.Itoa(len(items))}, Items: items,
 		Fix: Fix{Steps: []Action{{Kind: ActionScan}}, NoteCode: "health.note.adds_finds_moved_folders", Action: &Action{Kind: ActionScan}}}
 	if len(items) == 1 {
-		f.Message = "1 manga folder isn't in the library: " + items[0].Subject.Name
+		f.say("health.message.folder_not_in_library", map[string]string{"folder": items[0].Subject.Name})
 	}
 	for i, item := range items {
 		if i == 10 {
@@ -291,15 +293,18 @@ func checkProviderDirs(s *snapshot) []Finding {
 				to = filepath.Base(r.To)
 			}
 		}
-		if p, ok := s.oldDirOf(name); ok {
-			f.Message = fmt.Sprintf("%s is %s's old directory name, downloads reuse it", name, p)
-		} else {
-			f.Message = fmt.Sprintf("%s isn't the name the provider template gives", name)
-		}
-		if to != "" {
-			f.Message += ": rename it to " + to
-		} else {
-			f.Message += fmt.Sprintf(": its %s move into the current one", stringutil.Quantify(len(renames)-1, "manga folder", "manga folders"))
+		args := map[string]string{"name": name, "to": to, "n": strconv.Itoa(len(renames) - 1)}
+		p, old := s.oldDirOf(name)
+		args["provider"] = p
+		switch {
+		case old && to != "":
+			f.say("health.message.provider_dir_old_rename", args)
+		case old:
+			f.say("health.message.provider_dir_old_merge", args)
+		case to != "":
+			f.say("health.message.provider_dir_template_rename", args)
+		default:
+			f.say("health.message.provider_dir_template_merge", args)
 		}
 		for i, r := range renames {
 			if i == 8 {
@@ -353,9 +358,9 @@ func checkFolderNames(s *snapshot) []Finding {
 			subject = mangaSubject(m)
 		}
 		f := Finding{Check: "L5", Category: Library, Severity: Info, Subject: subject,
-			Message: fmt.Sprintf("folder %s -> %s", s.rel(r.From), filepath.Base(r.To))}
+			MessageCode: "health.message.rename_folder", MessageArgs: map[string]string{"from": s.rel(r.From), "to": filepath.Base(r.To)}}
 		if r.Skip != "" {
-			f.Message += " (can't: " + r.Skip + ")"
+			f.MessageCode, f.MessageArgs["skip"] = "health.message.rename_folder_skip", r.Skip
 		} else {
 			paths = append(paths, r.From)
 			f.Fix = Fix{Steps: []Action{{Kind: ActionRename, Paths: []string{r.From}}}, NoteCode: "health.note.renames_pick_renames",
@@ -365,16 +370,16 @@ func checkFolderNames(s *snapshot) []Finding {
 	}
 	var notChecked string
 	if n := s.renames.noMetadata; n != 0 {
-		notChecked = fmt.Sprintf("%s without cached AniList metadata weren't checked (the network checks look them up)", stringutil.Quantify(n, "folder", "folders"))
+		notChecked = "health.message.rename_unchecked"
 		if s.network {
-			notChecked = fmt.Sprintf("%s without AniList metadata (no AniList id, or not found) weren't checked", stringutil.Quantify(n, "folder", "folders"))
+			notChecked = "health.message.rename_unchecked_network"
 		}
 	}
 	if len(items) == 0 {
 		if notChecked == "" {
 			return nil
 		}
-		f := Finding{Severity: Info, Subject: Subject{Kind: "library", Name: "library"}, Part: "unchecked", Message: notChecked}
+		f := Finding{Severity: Info, Subject: Subject{Kind: "library", Name: "library"}, Part: "unchecked", MessageCode: notChecked, MessageArgs: map[string]string{"n": strconv.Itoa(s.renames.noMetadata)}}
 		if !s.network {
 			f.Fix.Steps = []Action{{Kind: ActionFindings, Checks: []string{"L5"}, Network: true}}
 		} else {
@@ -383,16 +388,16 @@ func checkFolderNames(s *snapshot) []Finding {
 		return []Finding{f}
 	}
 	f := Finding{Severity: Warning, Subject: Subject{Kind: "library", Name: "library"},
-		Message: fmt.Sprintf("%s aren't named by the manga template", stringutil.Quantify(len(items), "folder", "folders")), Items: items,
+		MessageCode: "health.message.folders_not_named", MessageArgs: map[string]string{"n": strconv.Itoa(len(items))}, Items: items,
 		Fix: Fix{
 			Steps:    []Action{{Kind: ActionRename}, {Kind: ActionFindings, Checks: []string{"L5"}}},
 			NoteCode: "health.note.rename_all_undone",
 		}}
 	if len(items) == 1 {
-		f.Message = "1 folder isn't named by the manga template: " + items[0].Message
+		f.say("health.message.folder_not_named", map[string]string{"rename": items[0].MessageText()})
 	}
 	if notChecked != "" {
-		f.Details = []string{notChecked}
+		f.Details = []string{i18n.N(notChecked, s.renames.noMetadata, nil)}
 	}
 	if len(paths) != 0 {
 		f.Fix.Action = &Action{Kind: ActionRename, Paths: paths}
@@ -411,7 +416,8 @@ func checkTrash(s *snapshot) []Finding {
 		return nil
 	}
 	return []Finding{{Severity: Info, Subject: Subject{Kind: "library", Name: "trash"},
-		Message: fmt.Sprintf("%s (%s) in the trash, from %s", stringutil.Quantify(files, "file", "files"), stringutil.HumanSize(size), stringutil.Quantify(len(s.fs.trash), "batch", "batches")),
+		// a second count goes in as its own message
+		MessageCode: "health.message.trash", MessageArgs: map[string]string{"n": strconv.Itoa(files), "size": stringutil.HumanSize(size), "batches": i18n.N("health.message.part.batches", len(s.fs.trash), nil)},
 		Fix: Fix{
 			Steps:    []Action{{Kind: ActionTrash}, {Kind: ActionEmptyTrash}},
 			NoteCode: "health.note.see_batches_emptying_deletes",
@@ -429,7 +435,7 @@ func checkBrokenMarkers(s *snapshot) []Finding {
 			continue
 		}
 		out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m),
-			Message: "broken .libmangal.json: " + markerError(err),
+			MessageCode: "health.message.broken_marker", MessageArgs: map[string]string{"error": markerError(err)},
 			Fix: Fix{
 				Steps:    []Action{{Kind: ActionMark, Manga: m.ID}},
 				NoteCode: "health.note.writes_libmangal_json_place",
@@ -445,7 +451,7 @@ func checkBrokenMarkers(s *snapshot) []Finding {
 		}
 		path := filepath.Join(folder.Path, libmangal.FilenameMangaDirInfo)
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "folder", Name: s.rel(folder.Path)},
-			Message: "broken .libmangal.json: " + markerError(folder.MarkerErr),
+			MessageCode: "health.message.broken_marker", MessageArgs: map[string]string{"error": markerError(folder.MarkerErr)},
 			Fix: Fix{
 				Steps:    []Action{{Kind: ActionDelete, Paths: []string{path}}, {Kind: ActionScan}, {Kind: ActionMark}},
 				NoteCode: "health.note.not_library_delete_scan",
@@ -482,7 +488,7 @@ func markerFindings(s *snapshot) []Finding {
 			}
 			continue
 		}
-		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: "marker", Message: "its .libmangal.json " + what,
+		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: "marker", MessageCode: "health.message.marker_disagrees", MessageArgs: map[string]string{"what": what},
 			Fix: Fix{
 				Steps:    []Action{{Kind: ActionMark, Manga: m.ID}},
 				NoteCode: "health.note.writes_libmangal_json_from",
@@ -504,7 +510,7 @@ func staleMarker(s *snapshot, m storage.Manga, marker *libmangal.MangaDirInfo) (
 	if !info.MarkerStale() || slices.ContainsFunc(info.Sources, func(src library.LinkSource) bool { return len(src.Disagreements()) != 0 }) {
 		return Finding{}, false
 	}
-	return Finding{Severity: Info, Subject: mangaSubject(m), Part: "marker-ids", Message: "its .libmangal.json has other metadata ids than the library",
+	return Finding{Severity: Info, Subject: mangaSubject(m), Part: "marker-ids", MessageCode: "health.message.marker_ids",
 		Fix: Fix{
 			Steps:    []Action{{Kind: ActionMark, Manga: m.ID}},
 			NoteCode: "health.note.writes_library_metadata",
@@ -520,11 +526,11 @@ func checkEmpty(s *snapshot) []Finding {
 		if m.Chapters != 0 || m.State == storage.StateAdded || s.fs != nil && s.fs.missing[m.ID] {
 			continue
 		}
-		where := "no folder of its own"
+		code, args := "health.message.no_chapters_no_folder", map[string]string(nil)
 		if m.Dir != "" {
-			where = s.rel(m.Path())
+			code, args = "health.message.no_chapters", map[string]string{"path": s.rel(m.Path())}
 		}
-		out = append(out, Finding{Severity: Info, Subject: mangaSubject(m), Message: "no chapters recorded (" + where + ")",
+		out = append(out, Finding{Severity: Info, Subject: mangaSubject(m), MessageCode: code, MessageArgs: args,
 			Fix: Fix{
 				Steps:    []Action{{Kind: ActionScan}, {Kind: ActionForget, Manga: m.ID}},
 				NoteCode: "health.note.scan_adds_chapter_files",

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -315,7 +317,7 @@ func checkNewChapters(s *snapshot) []Finding {
 			continue
 		case errors.Is(r.err, watch.ErrMangaNotFound):
 			out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m), Network: true,
-				Message: fmt.Sprintf("not found on %s any more", r.provider),
+				MessageCode: "health.message.not_found_on", MessageArgs: map[string]string{"provider": r.provider},
 				Fix: Fix{
 					Steps:    []Action{{Kind: ActionMove, Manga: m.ID, Provider: r.provider}},
 					NoteCode: "health.note.moved_another_manga_provider",
@@ -325,7 +327,7 @@ func checkNewChapters(s *snapshot) []Finding {
 		case len(r.New) != 0:
 			newest := slices.MaxFunc(r.New, cmp.Compare[float32])
 			out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m), Network: true,
-				Message: fmt.Sprintf("%s on %s (up to %s): watch it?", stringutil.Quantify(len(r.New), "new chapter", "new chapters"), r.provider, stringutil.FormatFloat32(newest)),
+				MessageCode: "health.message.new_chapters", MessageArgs: map[string]string{"n": strconv.Itoa(len(r.New)), "provider": r.provider, "newest": stringutil.FormatFloat32(newest)},
 				Fix: Fix{
 					Steps:    []Action{{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID}},
 					NoteCode: "health.note.first_check_downloads",
@@ -368,13 +370,10 @@ func checkGapsConfirmed(s *snapshot) []Finding {
 		}
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Network: true}
 		if len(there) != 0 {
-			f.Message = fmt.Sprintf("%d of %s on %s, downloadable: %s", len(there), stringutil.Quantify(len(g.missing), "missing chapter", "missing chapters"), r.provider, formatRanges(there))
+			f.say("health.message.gaps_there", map[string]string{"there": strconv.Itoa(len(there)), "n": strconv.Itoa(len(g.missing)), "provider": r.provider, "chapters": formatRanges(there)})
 		} else {
 			f.Severity = Info
-			f.Message = fmt.Sprintf("%s not on %s", stringutil.Quantify(len(g.missing), "missing chapter", "missing chapters"), r.provider)
-			if len(g.missing) > 1 {
-				f.Message = fmt.Sprintf("none of the %d missing chapters on %s", len(g.missing), r.provider)
-			}
+			f.say("health.message.gaps_none", map[string]string{"n": strconv.Itoa(len(g.missing)), "provider": r.provider})
 		}
 		if len(unavailable) != 0 {
 			f.Details = append(f.Details, "listed as unavailable: "+formatRanges(unavailable))
@@ -439,29 +438,34 @@ func checkProviders(s *snapshot) []Finding {
 		manga := s.probed[provider]
 		subject := Subject{Kind: "provider", Name: provider}
 		item := Finding{Severity: Info, Subject: subject, Network: true}
+		// shortcut: the optional parts are their own messages in one arg ({more}), each
+		// starting with its punctuation; fine for English, a language that orders them
+		// otherwise needs whole messages
+		var more string
 		switch {
 		case p.Skipped != "":
-			item.Message = "not asked: " + p.Skipped
+			item.MessageCode, item.MessageArgs = "health.message.probe_skipped", map[string]string{"reason": p.Skipped}
 		case p.answered():
 			answered++
-			item.Message = "answered in " + formatTook(p.Took)
+			item.MessageCode, item.MessageArgs = "health.message.probe_answered", map[string]string{"took": formatTook(p.Took)}
 			if p.Challenged {
-				item.Message += ", through a Cloudflare challenge"
+				more += i18n.T("health.message.part.challenged", nil)
 			}
 			if p.Err != nil {
-				item.Message += fmt.Sprintf(" (%s isn't there any more)", manga.Title)
+				more += i18n.T("health.message.part.probe_gone", map[string]string{"title": manga.Title})
 			}
 		default:
 			out = append(out, providerProblem(subject, manga, p))
 			continue
 		}
 		if p.Account != "" {
-			item.Message += "; account: " + p.Account
+			more += i18n.T("health.message.part.account", map[string]string{"account": p.Account})
 		}
+		item.MessageArgs["more"] = more
 		summary.Items = append(summary.Items, item)
 	}
 	if len(summary.Items) != 0 {
-		summary.Message = fmt.Sprintf("%d of %s answered", answered, stringutil.Quantify(len(s.probeOrder), "provider", "providers"))
+		summary.say("health.message.probes", map[string]string{"answered": strconv.Itoa(answered), "n": strconv.Itoa(len(s.probeOrder))})
 		summary.Fix.NoteCode = "health.note.each_was_asked_for"
 		out = append(out, summary)
 	}
@@ -475,19 +479,19 @@ func providerProblem(subject Subject, manga ProviderManga, p Probe) Finding {
 	msg := p.Err.Error()
 	switch {
 	case errors.Is(p.Err, libmangal.ErrChallenged):
-		f.Message = "blocked by a Cloudflare challenge"
+		f.MessageCode = "health.message.probe_challenged"
 		f.Fix.Steps = []Action{{Kind: ActionConfigSet, Key: "providers.headless.use_flaresolverr", Value: "true"}}
 		f.Fix.NoteCode = "health.note.flaresolverr_solves_providers_headless"
 	case errors.Is(p.Err, libmangal.ErrRateLimited):
-		f.Message = "rate limited"
+		f.MessageCode = "health.message.probe_rate_limited"
 		f.Fix.NoteCode = "health.note.answers_again_later_watch"
 	case errors.Is(p.Err, context.DeadlineExceeded):
-		f.Message = "no answer in " + formatTook(ProbeTimeout)
+		f.MessageCode, f.MessageArgs = "health.message.probe_timeout", map[string]string{"took": formatTook(ProbeTimeout)}
 	case errors.Is(p.Err, libmangal.ErrSiteDown):
-		f.Message = "site down"
+		f.MessageCode = "health.message.probe_site_down"
 		f.Fix.NoteCode = "health.note.watch_checks_fail_until"
 	default:
-		f.Message = "failed: " + msg
+		f.MessageCode, f.MessageArgs = "health.message.probe_failed", map[string]string{"error": msg}
 	}
 	if p.Account != "" {
 		f.Details = append(f.Details, "account: "+p.Account)
@@ -614,7 +618,7 @@ func checkSourceGone(s *snapshot) []Finding {
 			continue
 		}
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Network: true, Part: r.provider + "/" + r.mangaID,
-			Message: fmt.Sprintf("not on %s any more (it may have been removed)", r.provider),
+			MessageCode: "health.message.provider_manga_gone", MessageArgs: map[string]string{"provider": r.provider},
 			Details: []string{"its manga id there: " + r.mangaID}}
 		var w *watch.Watch
 		for _, x := range s.watchesOf(m) {
@@ -626,7 +630,7 @@ func checkSourceGone(s *snapshot) []Finding {
 		switch {
 		case library.StatusDone(m.Status):
 			f.Severity = Info
-			f.Message += fmt.Sprintf(", %s: nothing is lost, its chapters are local", library.StatusLabel(m.Status))
+			f.MessageCode, f.MessageArgs["status"] = "health.message.provider_manga_gone_done", library.StatusLabel(m.Status)
 			f.Fix.Steps = []Action{{Kind: ActionMove, Manga: m.ID}}
 			f.Fix.NoteCode = "health.note.nothing_to_do_move"
 		case w != nil:
@@ -646,7 +650,7 @@ func checkSourceGone(s *snapshot) []Finding {
 	}
 	for _, provider := range slices.Sorted(maps.Keys(s.noByID)) {
 		out = append(out, Finding{Severity: Info, Subject: Subject{Kind: "provider", Name: provider}, Network: true,
-			Message: fmt.Sprintf("can't look mangas up by id: %s not checked", stringutil.Quantify(s.noByID[provider], "library source", "library sources"))})
+			MessageCode: "health.message.no_lookup_by_id", MessageArgs: map[string]string{"n": strconv.Itoa(s.noByID[provider])}})
 	}
 	return out
 }

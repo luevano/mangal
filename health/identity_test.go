@@ -27,16 +27,16 @@ func TestChapterRecordsAndUnattached(t *testing.T) {
 		},
 	}
 	f := checkChapterRecords(s)
-	if len(f) != 1 || f[0].Severity != Warning || !strings.Contains(f[0].Message, "db fills the provider manga (db only): 273 chapters") || len(f[0].Details) != 3 || steps(f[0])[0] != "upgrade" {
+	if len(f) != 1 || f[0].Severity != Warning || !strings.Contains(f[0].MessageText(), "db fills the provider manga (db only): 273 chapters") || len(f[0].Details) != 3 || steps(f[0])[0] != "upgrade" {
 		t.Fatalf("L12 %+v", f)
 	}
 	// the chapters of an installed provider are an item with the fix, mango-batoto's never can be
-	if items := f[0].Items; len(items) != 1 || items[0].Part != "mango-mangadex" || items[0].Subject.ID != 3 || items[0].Message != "chapter 117 from mango-mangadex: no source id" ||
-		steps(items[0])[0] != "origin manga=3 provider=mango-mangadex" || !strings.Contains(f[0].Message, "no source id: 1 chapter") {
+	if items := f[0].Items; len(items) != 1 || items[0].Part != "mango-mangadex" || items[0].Subject.ID != 3 || items[0].MessageText() != "chapter 117 from mango-mangadex: no provider manga id" ||
+		steps(items[0])[0] != "origin manga=3 provider=mango-mangadex" || !strings.Contains(f[0].MessageText(), "no provider manga id: 1 chapter") {
 		t.Errorf("L12 items %+v", f[0])
 	}
 	u := checkUnattached(s)
-	if len(u) != 1 || !strings.Contains(u[0].Message, "the library's Berserk") {
+	if len(u) != 1 || !strings.Contains(u[0].MessageText(), "the library's Berserk") {
 		t.Errorf("L13 %+v", u)
 	}
 	if checkChapterRecords(&snapshot{}) != nil {

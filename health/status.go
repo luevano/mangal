@@ -3,12 +3,12 @@ package health
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/mangal/v5/storage"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // Status is how the server is doing: what the health page shows beside the findings, all
@@ -249,7 +249,7 @@ func checkDisks(s *snapshot) []Finding {
 		}
 		uses := strings.Join(d.Uses, ",")
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "disk", Name: uses},
-			Message: fmt.Sprintf("%s free of %s (%s)", humanize.Bytes(uint64(d.Free)), humanize.Bytes(uint64(d.Total)), percentOf(d.Free, d.Total)),
+			MessageCode: "health.message.disk_free", MessageArgs: map[string]string{"free": humanize.Bytes(uint64(d.Free)), "total": humanize.Bytes(uint64(d.Total)), "percent": percentOf(d.Free, d.Total)},
 			Details: []string{"holds the " + strings.Join(d.Uses, ", ")},
 			Fix: Fix{NoteCode: "health.note.disk_low",
 				Steps: []Action{{Kind: ActionTrash}}}})
@@ -272,8 +272,8 @@ func checkWAL(s *snapshot) []Finding {
 			continue
 		}
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "database", Name: db.Name},
-			Message: fmt.Sprintf("its write-ahead log holds %s that can't be written back (the file is %s)", humanize.Bytes(uint64(db.Backlog)), humanize.Bytes(uint64(db.WAL))),
-			Fix:     Fix{NoteCode: "health.note.wal_stuck"}})
+			MessageCode: "health.message.wal", MessageArgs: map[string]string{"backlog": humanize.Bytes(uint64(db.Backlog)), "size": humanize.Bytes(uint64(db.WAL))},
+			Fix: Fix{NoteCode: "health.note.wal_stuck"}})
 	}
 	return out
 }
@@ -296,7 +296,7 @@ func checkProviderErrors(s *snapshot) []Finding {
 			}
 		}
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "provider", Name: p.Provider},
-			Message: fmt.Sprintf("%d of %s failed in the last 24 hours (%s)", c.Errors, stringutil.Quantify(c.Checks, "watch check", "watch checks"), strings.Join(kinds, ", ")),
+			MessageCode: "health.message.provider_errors", MessageArgs: map[string]string{"errors": strconv.Itoa(c.Errors), "n": strconv.Itoa(c.Checks), "kinds": strings.Join(kinds, ", ")},
 			Fix: Fix{Steps: []Action{{Kind: ActionLog, Provider: p.Provider}},
 				NoteCode: "health.note.provider_errors_limit"}})
 	}
@@ -310,8 +310,8 @@ func checkJobs(s *snapshot) []Finding {
 		return nil
 	}
 	return []Finding{{Severity: Warning, Subject: Subject{Kind: "jobs", Name: "jobs"},
-		Message: fmt.Sprintf("%s queued, the oldest since %s", stringutil.Quantify(j.Queued, "job", "jobs"), j.OldestQueued.Format(time.DateTime)),
-		Fix:     Fix{NoteCode: "health.note.job_stuck"}}}
+		MessageCode: "health.message.jobs_queued", MessageArgs: map[string]string{"n": strconv.Itoa(j.Queued), "since": j.OldestQueued.Format(time.DateTime)},
+		Fix: Fix{NoteCode: "health.note.job_stuck"}}}
 }
 
 // A8: FlareSolverr doesn't answer.
@@ -321,7 +321,7 @@ func checkFlareSolverr(s *snapshot) []Finding {
 		return nil
 	}
 	return []Finding{{Severity: Warning, Subject: Subject{Kind: "account", Name: "FlareSolverr"},
-		Message: "FlareSolverr doesn't answer: " + f.Error,
+		MessageCode: "health.message.flaresolverr", MessageArgs: map[string]string{"error": f.Error},
 		Fix: Fix{Steps: []Action{{Kind: ActionConfigSet, Key: "providers.headless.flaresolverr_url"}},
 			NoteCode: "health.note.flaresolverr_down"}}}
 }
@@ -331,15 +331,15 @@ func checkOverdue(s *snapshot) []Finding {
 	var items []Finding
 	for _, w := range s.status.Watches.Overdue {
 		items = append(items, Finding{Check: "W17", Category: Watches, Severity: Warning,
-			Subject: Subject{Kind: "watch", ID: w.ID, Name: w.Title},
-			Message: fmt.Sprintf("due since %s, not checked", w.Due.Format(time.DateTime)),
-			Fix:     Fix{Steps: []Action{{Kind: ActionCheck, Watch: w.ID}}}})
+			Subject:     Subject{Kind: "watch", ID: w.ID, Name: w.Title},
+			MessageCode: "health.message.overdue_watch", MessageArgs: map[string]string{"since": w.Due.Format(time.DateTime)},
+			Fix: Fix{Steps: []Action{{Kind: ActionCheck, Watch: w.ID}}}})
 	}
 	if len(items) == 0 {
 		return nil
 	}
 	return []Finding{{Severity: Warning, Subject: Subject{Kind: "library", Name: "library"},
-		Message: stringutil.Quantify(len(items), "watch", "watches") + " not checked for two ticks of their schedule",
+		MessageCode: "health.message.overdue", MessageArgs: map[string]string{"n": strconv.Itoa(len(items))},
 		Fix: Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"W17"}}},
 			NoteCode: "health.note.serve_running"},
 		Items: items}}
