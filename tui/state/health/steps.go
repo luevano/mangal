@@ -29,6 +29,10 @@ func stepWhere(a health.Action) string {
 		return "health: apply fix"
 	case health.ActionForget:
 		return "library: delete (forget it)"
+	case health.ActionUseVersion:
+		return "library manga: delete the chapter (a version takes over)"
+	case health.ActionVersionFiles:
+		return "health: apply fix"
 	case health.ActionScan, health.ActionCheckIDs:
 		return "library: scan"
 	case health.ActionRename:

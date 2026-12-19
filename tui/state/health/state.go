@@ -174,6 +174,10 @@ func applyLabel(f health.Finding) string {
 		return "rename"
 	case health.ActionEmptyTrash:
 		return "empty"
+	case health.ActionUseVersion:
+		return "use a version"
+	case health.ActionVersionFiles:
+		return "bring back or delete"
 	case health.ActionSources:
 		switch {
 		case len(a.IDs) > 1:

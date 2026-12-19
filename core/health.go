@@ -72,9 +72,68 @@ func (r HealthFixReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return r.planMerge(ctx, c)
 	case health.ActionEmptyTrash:
 		return r.wrap(ctx, c, EmptyTrashReq{}, "the trash is empty", func(OpResult) string { return "trash emptied" })
+	case health.ActionUseVersion:
+		return r.planUseVersion(ctx, c)
+	case health.ActionVersionFiles:
+		m, ok, err := existing(c, a.Manga)
+		if err != nil || !ok {
+			if err != nil {
+				return nil, err
+			}
+			return gone(f, fmt.Sprintf("library manga %d is gone", a.Manga)), nil
+		}
+		if r.Choice != "" && r.Choice != health.ChoiceDelete && r.Choice != health.ChoiceRestore {
+			return nil, fmt.Errorf("%w: %s or %s", health.ErrChoice, health.ChoiceRestore, health.ChoiceDelete)
+		}
+		del := r.Choice == health.ChoiceDelete
+		return r.wrap(ctx, c, VersionFilesReq{Manga: m.ID, Files: a.Paths, Delete: del}, nothingToDo, func(OpResult) string {
+			if del {
+				return "trashed the .versions/ files of " + m.Title
+			}
+			return "brought back the .versions/ files of " + m.Title
+		})
 	default:
 		return nil, &health.NotFixableError{Kind: a.Kind, Steps: f.Fix.Steps}
 	}
+}
+
+// planUseVersion makes one of the versions of a chapter whose file is gone take its
+// place (the delete's takeover: the newest by default), or deletes them all ("all").
+func (r HealthFixReq) planUseVersion(ctx context.Context, c *Core) (*prepared, error) {
+	a := r.Finding.Fix.Action
+	m, ok, err := existing(c, a.Manga)
+	if err != nil {
+		return nil, err
+	}
+	if !ok || len(a.Paths) == 0 {
+		return gone(r.Finding, fmt.Sprintf("library manga %d is gone", a.Manga)), nil
+	}
+	dl, err := c.mangaDownload(m, a.Paths[0])
+	if errors.Is(err, ErrNotFound) {
+		return gone(r.Finding, "the chapter is gone"), nil
+	} else if err != nil {
+		return nil, err
+	}
+	if dl.Gone.IsZero() {
+		return gone(r.Finding, "its file is back"), nil
+	}
+	req := DeleteReq{Manga: m.ID, Chapter: dl.Path}
+	switch {
+	case r.Choice == health.ChoiceAllVersions:
+		req.AllVersions = true
+	case r.Choice != "":
+		if !slices.Contains(a.IDs, r.Choice) {
+			return nil, fmt.Errorf("%w: one of %s, or %s", health.ErrChoice, strings.Join(a.IDs, ", "), health.ChoiceAllVersions)
+		}
+		req.Version, _ = strconv.ParseInt(r.Choice, 10, 64)
+	}
+	number := stringutil.FormatFloat32(dl.Chapter)
+	return r.wrap(ctx, c, req, nothingToDo, func(OpResult) string {
+		if req.AllVersions {
+			return fmt.Sprintf("deleted chapter %s's versions", number)
+		}
+		return fmt.Sprintf("chapter %s has a file again", number)
+	})
 }
 
 // existing is the library manga, false when it's gone.
