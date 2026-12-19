@@ -782,7 +782,8 @@ func TestWebUI(t *testing.T) {
 
 	// the added manga has no chapters: Find chapters lists the reader's, both ticked go as
 	// one download; Download all missing plans them and queues another. A job holding the
-	// reader keeps them queued (nothing downloads)
+	// reader keeps them queued (nothing downloads). One chapter list for both; ticking a row
+	// puts the selection's actions in the tab row, the table doesn't move
 	hold := s.api.Jobs.Add(jobs.Spec{Title: "hold", Providers: []string{"reader"}, Run: func(ctx context.Context, _ *jobs.Progress) error {
 		<-ctx.Done()
 		return ctx.Err()
@@ -790,14 +791,24 @@ func TestWebUI(t *testing.T) {
 	added, _, _ := s.src.library.MangaBySource("reader", "m")
 	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, added.ID))
 	step().MustElementR("[data-test=find-hint]", "Find chapters lists the ones on")
+	page.MustEval(`() => performance.clearResourceTimings()`)
+	lists := func() int {
+		return page.MustEval(`() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/providers/reader/chapters')).length`).Int()
+	}
 	step().MustElement("[data-test=find-chapters]").MustClick()
 	step().MustElement("[data-test=clear-found]")
 	missing := step().MustElements("[data-test=missing-row]")
 	if len(missing) != 2 {
 		t.Fatalf("%d chapters found", len(missing))
 	}
+	tableY := func() float64 { return step().MustElement("[data-test=chapters-table]").MustShape().Box().Y }
+	y := tableY()
 	for _, r := range missing {
 		r.MustElement("[data-test=select-chapter]").MustClick()
+	}
+	step().MustElement("ul.nav-tabs [data-test=selection-bar]")
+	if after := tableY(); after != y {
+		t.Errorf("ticking a row moved the table from %v to %v", y, after)
 	}
 	step().MustElement("[data-test=download-selected]").MustClick()
 	step().MustElementR(".toast-body", "Queued")
@@ -821,6 +832,9 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=plan-done]")
 	if d := downloads(); len(d) != 2 {
 		t.Errorf("%d downloads queued", len(d))
+	}
+	if n := lists(); n != 1 {
+		t.Errorf("the chapters were listed %d times", n)
 	}
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 	s.api.Jobs.CancelAll()
