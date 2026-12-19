@@ -2,6 +2,7 @@ package health
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -1017,7 +1018,10 @@ func checkDuplicates(s *snapshot) []Finding {
 			if i == 0 {
 				code = "health.detail.duplicate_keep"
 			}
-			f.detail(code, map[string]string{"line": dm.Line(s.root)})
+			line := dm.Text(s.root)
+			args := maps.Clone(line.Args)
+			args["line_code"] = line.Code
+			f.detail(code, args)
 			if i != 0 {
 				f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionMerge, Mangas: []int64{keep.ID, dm.Manga.ID}})
 			}

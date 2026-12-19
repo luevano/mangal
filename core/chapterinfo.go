@@ -6,9 +6,11 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/library/pages"
 	"github.com/luevano/mangal/v5/log"
@@ -115,31 +117,38 @@ func (c *Core) fillChapterInfo(ctx context.Context) (int, error) {
 // ChapterDetailLines are the chapter's details as the CLI prints them.
 func ChapterDetailLines(d ChapterDetails) []string {
 	dl, i := d.Download, d.Info
+	itoa := strconv.Itoa
+	line := func(label, code string, args map[string]string) string {
+		return fmt.Sprintf("%-12s %s", i18n.Text(label, args)+":", i18n.Text(code, args))
+	}
 	lines := []string{
 		dl.Path,
-		fmt.Sprintf("format:      %s, %s", dl.Format, stringutil.HumanSize(i.Size)),
-		fmt.Sprintf("pages:       %d%s", i.Pages, imageFormats(i.ImageFormats)),
+		line("cli.chapter_detail.label.format", "cli.chapter_detail.format", map[string]string{"format": dl.Format, "size": stringutil.HumanSize(i.Size)}),
+		line("cli.chapter_detail.label.pages", "cli.chapter_detail.pages", map[string]string{"pages": itoa(i.Pages), "formats": imageFormats(i.ImageFormats)}),
 	}
 	if i.Width != 0 {
-		lines = append(lines, fmt.Sprintf("page size:   mostly %dx%d (width %d-%d, height %d-%d)", i.Width, i.Height, i.MinWidth, i.MaxWidth, i.MinHeight, i.MaxHeight))
+		lines = append(lines, line("cli.chapter_detail.label.page_size", "cli.chapter_detail.page_size", map[string]string{
+			"width": itoa(i.Width), "height": itoa(i.Height), "min_width": itoa(i.MinWidth), "max_width": itoa(i.MaxWidth), "min_height": itoa(i.MinHeight), "max_height": itoa(i.MaxHeight),
+		}))
 	}
 	if i.Spreads != 0 {
-		lines = append(lines, fmt.Sprintf("spreads:     %d (wider than tall)", i.Spreads))
+		lines = append(lines, line("cli.chapter_detail.label.spreads", "cli.chapter_detail.spreads", map[string]string{"spreads": itoa(i.Spreads)}))
 	}
 	origin := dl.Provider
 	if dl.ChapterURL != "" {
 		origin += " " + dl.ChapterURL
 	}
-	lines = append(lines, fmt.Sprintf("from:        %s, %s", origin, dl.Downloaded.Format(time.DateOnly)))
+	lines = append(lines, line("cli.chapter_detail.label.from", "cli.chapter_detail.from", map[string]string{"origin": origin, "date": dl.Downloaded.Format(time.DateOnly)}))
 	if dl.Writer != "" {
-		lines = append(lines, "written by:  "+dl.Writer)
+		lines = append(lines, line("cli.chapter_detail.label.written_by", "cli.chapter_detail.written_by", map[string]string{"writer": dl.Writer}))
 	}
 	for _, v := range d.Versions {
+		args := map[string]string{"version": strconv.FormatInt(v.ID, 10), "label": VersionLabel(v), "size": stringutil.HumanSize(v.Size), "file": library.VersionsDir + "/" + v.File}
 		if v.Active {
-			lines = append(lines, "in use:      "+VersionLabel(v))
+			lines = append(lines, line("cli.chapter_detail.label.in_use", "cli.chapter_detail.in_use", args))
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("version %d:   %s, %s, %s/%s", v.ID, VersionLabel(v), stringutil.HumanSize(v.Size), library.VersionsDir, v.File))
+		lines = append(lines, line("cli.chapter_detail.label.version", "cli.chapter_detail.version", args))
 	}
 	return lines
 }

@@ -20,7 +20,7 @@ type FixResult struct {
 	Applied bool   `json:"applied"`
 	Message string `json:"message,omitempty"`
 	// PlanCodes are Plan as codes (an empty code where there's only the English), MessageCode
-	// and MessageArgs the Message of a fix with nothing to do (an applied one's is English).
+	// and MessageArgs the Message (nothing to do, or what the applied fix did).
 	PlanCodes   []i18n.Msg        `json:"plan_codes,omitempty"`
 	MessageCode string            `json:"message_code,omitempty"`
 	MessageArgs map[string]string `json:"message_args,omitempty"`

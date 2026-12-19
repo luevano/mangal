@@ -2,13 +2,13 @@ package library
 
 import (
 	"cmp"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -190,21 +190,22 @@ func DuplicateIDs(dups []Duplicate) map[int64]int64 {
 
 // Line describes the manga (folder relative to root): id, title, chapters, sources,
 // watched, folder.
-func (m DuplicateManga) Line(root string) string { return duplicateLine(m, root) }
+func (m DuplicateManga) Line(root string) string { return m.Text(root).String() }
 
-func duplicateLine(m DuplicateManga, root string) string {
+// Text is Line as a message of the dictionary.
+func (m DuplicateManga) Text(root string) i18n.Msg {
 	var how []string
 	if len(m.Manga.Sources) == 0 {
-		how = append(how, "no source")
+		how = append(how, i18n.T("plan.line.duplicate.no_provider", nil))
 	} else {
 		how = append(how, SourcesSummary(m.Manga.Sources))
 	}
 	if m.Watched {
-		how = append(how, "watched")
+		how = append(how, i18n.T("plan.line.duplicate.watched", nil))
 	}
 	folder := m.Manga.Path()
 	if rel, err := filepath.Rel(root, folder); err == nil && root != "" && isInside(root, folder) {
 		folder = rel
 	}
-	return fmt.Sprintf("%d  %s  %d chapters  %s  %s", m.Manga.ID, m.Manga.Title, m.Manga.Chapters, strings.Join(how, ", "), folder)
+	return msg("plan.line.duplicate.line", "manga", strconv.FormatInt(m.Manga.ID, 10), "title", m.Manga.Title, "n", strconv.Itoa(m.Manga.Chapters), "how", strings.Join(how, ", "), "folder", folder)
 }

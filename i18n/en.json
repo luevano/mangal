@@ -854,6 +854,11 @@
         "binding_automatic_primary": "binding: {site} {site_id} (automatic, match {score}%, primary)",
         "binding_automatic_approved": "binding: {site} {site_id} (automatic, match {score}%, approved)",
         "binding_automatic_approved_primary": "binding: {site} {site_id} (automatic, match {score}%, approved, primary)"
+      },
+      "duplicate": {
+        "line": "{manga}  {title}  {n} chapter  {how}  {folder} | {manga}  {title}  {n} chapters  {how}  {folder}",
+        "no_provider": "no provider",
+        "watched": "watched"
       }
     },
     "fill": {
@@ -873,7 +878,20 @@
       "queued": "Queued: {title}",
       "nothing": "Nothing to get."
     },
-    "changed": "The library changed since the plan: review the new one."
+    "changed": "The library changed since the plan: review the new one.",
+    "implied": {
+      "rename": "folder name under the template:",
+      "rename_from": "  from {path}",
+      "rename_to": "  to   {path}",
+      "rename_skip": "  can't rename: {reason}",
+      "rename_how": "  {how} renames it",
+      "none": "none",
+      "watch": "watch {watch} ({provider} {id}) is bound to {site} {has}, not {want}",
+      "watch_how": "watch {watch} ({provider} {id}) is bound to {site} {has}, not {want}: {how} updates it",
+      "merge": "library manga {manga} {title} has {site} {site_id} too, merge them",
+      "merge_how": "library manga {manga} {title} has {site} {site_id} too, merge them: {how}",
+      "mark": "{how} writes a {file}"
+    }
   },
   "health": {
     "note": {
@@ -1370,6 +1388,31 @@
       "forget_it": "Forget it",
       "scan_or_forget": "Scan the library (it finds folders that moved), or forget the manga?",
       "bind": "Bind {title}"
+    },
+    "done": {
+      "renamed": "renamed {n} folder | renamed {n} folders",
+      "renamed_skipped": "renamed {n} folder, {skipped} skipped (the rename plan says why) | renamed {n} folders, {skipped} skipped (the rename plan says why)",
+      "trash_emptied": "trash emptied",
+      "versions_trashed": "trashed the .versions/ files of {title}",
+      "versions_restored": "brought back the .versions/ files of {title}",
+      "marker_one": "wrote the marker of {title}",
+      "markers": "wrote the marker of {n} folder | wrote the markers of {n} folders",
+      "forgot": "forgot {title}",
+      "merged": "merged {other} into {keep}",
+      "linked_mangadex": "linked {n} manga to MangaDex | linked {n} mangas to MangaDex",
+      "set": "set the {summary}",
+      "resumed": "resumed {title}",
+      "cleared": "cleared the marks of {title}{more}",
+      "needs_provider": "{title} needs a new provider{more}",
+      "hold": "{title} is on hold ({hold}){more}",
+      "watching": "watching {title} on {provider} (watch {watch})",
+      "part": {
+        "got_first": ", got {n} new chapter first | , got {n} new chapters first",
+        "check_failed": " (the check before failed: {error})"
+      },
+      "versions_deleted": "deleted chapter {chapter}'s versions",
+      "file_again": "chapter {chapter} has a file again",
+      "bound": "bound {title} to {site} {id}"
     }
   },
   "library": {
@@ -3182,6 +3225,28 @@
       "fill": "Get the chapters you don't have",
       "fill_help": "Those {provider} can't download, into this manga's folder.",
       "source_help": "New chapters and the watch come from it; the folder and title follow the settings (the plan shows how)."
+    }
+  },
+  "cli": {
+    "chapter_detail": {
+      "label": {
+        "format": "format",
+        "pages": "pages",
+        "page_size": "page size",
+        "spreads": "spreads",
+        "from": "from",
+        "written_by": "written by",
+        "in_use": "in use",
+        "version": "version {version}"
+      },
+      "format": "{format}, {size}",
+      "pages": "{pages}{formats}",
+      "page_size": "mostly {width}x{height} (width {min_width}-{max_width}, height {min_height}-{max_height})",
+      "spreads": "{spreads} (wider than tall)",
+      "from": "{origin}, {date}",
+      "written_by": "{writer}",
+      "in_use": "{label}",
+      "version": "{label}, {size}, {file}"
     }
   }
 }

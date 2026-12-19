@@ -705,41 +705,40 @@ func (p LinkPlan) ImpliedLines(how ImpliedHow) []string {
 	}
 	var lines []string
 	if r := p.Rename; r != nil {
-		lines = append(lines, "folder name under the template:", "  from "+rel(r.From), "  to   "+rel(r.To))
+		lines = append(lines, i18n.T("plan.implied.rename", nil),
+			i18n.T("plan.implied.rename_from", map[string]string{"path": rel(r.From)}),
+			i18n.T("plan.implied.rename_to", map[string]string{"path": rel(r.To)}))
 		if r.Skip != "" {
-			lines = append(lines, "  can't rename: "+r.Skip)
+			lines = append(lines, i18n.T("plan.implied.rename_skip", map[string]string{"reason": r.Skip}))
 		} else if h := how.Rename; h != "" {
-			lines = append(lines, "  "+h+" renames it")
+			lines = append(lines, i18n.T("plan.implied.rename_how", map[string]string{"how": h}))
 		}
 	}
 	for _, w := range p.Watches {
-		has := w.Has
-		if has == "" {
-			has = "none"
+		none := i18n.T("plan.implied.none", nil)
+		has, want := cmp.Or(w.Has, none), cmp.Or(w.Want, none)
+		args := map[string]string{"watch": strconv.FormatInt(w.Watch.ID, 10), "provider": w.Watch.Provider, "id": w.Watch.MangaID, "site": sourceName(w.Code), "has": has, "want": want, "how": how.Watches}
+		if how.Watches != "" {
+			lines = append(lines, i18n.T("plan.implied.watch_how", args))
+		} else {
+			lines = append(lines, i18n.T("plan.implied.watch", args))
 		}
-		want := w.Want
-		if want == "" {
-			want = "none"
-		}
-		line := fmt.Sprintf("watch %d (%s %s) is bound to %s %s, not %s", w.Watch.ID, w.Watch.Provider, w.Watch.MangaID, sourceName(w.Code), has, want)
-		if h := how.Watches; h != "" {
-			line += ": " + h + " updates it"
-		}
-		lines = append(lines, line)
 	}
 	for _, o := range p.Others {
 		keep, other := o.Manga, p.Manga()
 		if compareKeep(DuplicateManga{Manga: other}, DuplicateManga{Manga: keep}) < 0 {
 			keep, other = other, keep
 		}
-		line := fmt.Sprintf("library manga %s %q has %s %s too, merge them", o.Manga.Ref(), o.Manga.Title, sourceName(o.Code), o.ID)
+		args := map[string]string{"manga": o.Manga.Ref().String(), "title": strconv.Quote(o.Manga.Title), "site": sourceName(o.Code), "site_id": o.ID}
 		if how.Merge != nil {
-			line += ": " + how.Merge(keep.ID, other.ID)
+			args["how"] = how.Merge(keep.ID, other.ID)
+			lines = append(lines, i18n.T("plan.implied.merge_how", args))
+		} else {
+			lines = append(lines, i18n.T("plan.implied.merge", args))
 		}
-		lines = append(lines, line)
 	}
 	if how.Mark != "" && len(p.Changes) != 0 && p.Marker == nil && p.Info.Marker == nil && p.Manga().Dir != "" {
-		lines = append(lines, how.Mark+" writes a "+libmangal.FilenameMangaDirInfo)
+		lines = append(lines, i18n.T("plan.implied.mark", map[string]string{"how": how.Mark, "file": libmangal.FilenameMangaDirInfo}))
 	}
 	return lines
 }
