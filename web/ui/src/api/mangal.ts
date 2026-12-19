@@ -4647,6 +4647,13 @@ export interface components {
             manga: number;
             /** @description a chapter's number or path, none for the whole manga */
             chapter?: string;
+            /**
+             * Format: int64
+             * @description the chapter's version that takes its file's place, none for the most recently made one
+             */
+            version?: number;
+            /** @description delete the chapter's other versions too, none takes over */
+            all_versions?: boolean;
         };
         HistoryClearRequest: components["schemas"]["ApplyFields"] & {
             provider?: string;

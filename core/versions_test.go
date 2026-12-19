@@ -9,6 +9,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -436,5 +437,132 @@ func TestRepackFromVersion(t *testing.T) {
 	}
 	if newest := list.Versions[1]; newest.Kind != storage.VersionRepack || newest.Source != list.Versions[0].ID {
 		t.Errorf("repack of the chapter %+v", newest)
+	}
+}
+
+// deleting the chapter in use: the most recently made version takes its place (or the
+// one picked), the chapter stays; undo brings the file back in use; all_versions deletes
+// them too; a whole manga's plan names its versions
+func TestDeleteTakesOver(t *testing.T) {
+	c, root := testCore(t)
+	ctx := context.Background()
+	lib := c.env.Storage.Library()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1, 2)
+	dls := downloadsOf(t, c, m.ID)
+	dir := filepath.Join(root, "Berserk", library.VersionsDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	version := func(dl storage.Download, file, kind string, created int64) storage.Version {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(file), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		v, err := lib.AddVersion(storage.Version{Download: dl.Path, File: file, Kind: kind, Provider: "q", Format: strings.ToUpper(strings.TrimPrefix(filepath.Ext(file), ".")), Created: time.Unix(created, 0)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	old := version(dls[0], "1-aa.zip", storage.VersionProvider, 10)
+	newer := version(dls[0], "1-bb.cbz", storage.VersionRepack, 20)
+	two := version(dls[1], "2-cc.cbz", storage.VersionRepack, 30)
+	apply := func(p Plan) {
+		t.Helper()
+		if len(p.Blocked) != 0 {
+			t.Fatalf("blocked %q", p.Blocked)
+		}
+		if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	undo := func() {
+		t.Helper()
+		up, err := c.Changes.Plan(ctx, UndoReq{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		apply(up)
+	}
+	read := func(path string) string {
+		data, _ := os.ReadFile(path)
+		return string(data)
+	}
+
+	// the default: the newest
+	p, err := c.Changes.Plan(ctx, DeleteReq{Manga: m.ID, Chapter: "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := p.Detail.(DeletePlan)
+	if d.TakesOver == nil || d.TakesOver.ID != newer.ID || d.Picked || len(d.Versions) != 2 || !strings.Contains(strings.Join(p.Lines, "\n"), "the most recently made") {
+		t.Fatalf("plan %q %+v", p.Lines, d)
+	}
+	apply(p)
+	if got := read(dls[0].Path); got != "1-bb.cbz" {
+		t.Fatalf("chapter %q", got)
+	}
+	list, _ := lib.DownloadVersions(dls[0].Path)
+	if len(list) != 2 || !list[slices.IndexFunc(list, func(v storage.Version) bool { return v.ID == newer.ID })].Active {
+		t.Fatalf("versions %+v", list)
+	}
+	undo()
+	if got := read(dls[0].Path); got != "cbz" {
+		t.Fatalf("undone chapter %q", got)
+	}
+	if read(filepath.Join(dir, "1-bb.cbz")) != "1-bb.cbz" {
+		t.Fatal("the version isn't back")
+	}
+	if list, _ := lib.DownloadVersions(dls[0].Path); len(list) != 2 || list[0].Active || list[1].Active {
+		t.Fatalf("undone versions %+v", list)
+	}
+
+	// picked: another format, another extension
+	p, err = c.Changes.Plan(ctx, DeleteReq{Manga: m.ID, Chapter: "1", Version: old.ID})
+	if err != nil || !p.Detail.(DeletePlan).Picked {
+		t.Fatalf("picked %v %+v", err, p.Detail)
+	}
+	apply(p)
+	zip := library.VersionTarget(dls[0].Path, "x.zip")
+	if read(zip) != "1-aa.zip" {
+		t.Fatalf("picked chapter %q", read(zip))
+	}
+	if _, err := os.Stat(dls[0].Path); !os.IsNotExist(err) {
+		t.Fatalf("the cbz is still there: %v", err)
+	}
+	// deleting it again (a version with a row now): the other takes over
+	if p, err = c.Changes.Plan(ctx, DeleteReq{Manga: m.ID, Chapter: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	apply(p)
+	if read(dls[0].Path) != "1-bb.cbz" {
+		t.Fatalf("second delete %q", read(dls[0].Path))
+	}
+	if list, _ := lib.DownloadVersions(dls[0].Path); len(list) != 1 || list[0].ID != newer.ID {
+		t.Fatalf("after the second delete %+v", list)
+	}
+
+	if _, err := c.Changes.Plan(ctx, DeleteReq{Manga: m.ID, Chapter: "2", Version: two.ID, AllVersions: true}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("both %v", err)
+	}
+	if _, err := c.Changes.Plan(ctx, DeleteReq{Manga: m.ID, Chapter: "2", Version: old.ID}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("another chapter's version %v", err)
+	}
+
+	// the whole manga names its versions
+	if p, err = c.Changes.Plan(ctx, DeleteReq{Manga: m.ID}); err != nil || len(p.Detail.(DeletePlan).Versions) != 1 || !strings.Contains(strings.Join(p.Lines, "\n"), "1 other version") {
+		t.Fatalf("manga %q %v", p.Lines, err)
+	}
+
+	// all versions: the chapter and its versions go
+	if p, err = c.Changes.Plan(ctx, DeleteReq{Manga: m.ID, Chapter: "2", AllVersions: true}); err != nil || p.Detail.(DeletePlan).TakesOver != nil {
+		t.Fatalf("all %v %+v", err, p.Detail)
+	}
+	apply(p)
+	if _, err := os.Stat(filepath.Join(dir, "2-cc.cbz")); !os.IsNotExist(err) {
+		t.Fatalf("version 2 still there: %v", err)
+	}
+	if dls := downloadsOf(t, c, m.ID); len(dls) != 1 {
+		t.Fatalf("downloads %+v", dls)
 	}
 }

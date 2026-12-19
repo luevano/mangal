@@ -7107,6 +7107,13 @@ components:
             chapter:
               type: string
               description: a chapter's number or path, none for the whole manga
+            version:
+              type: integer
+              format: int64
+              description: the chapter's version that takes its file's place, none for the most recently made one
+            all_versions:
+              type: boolean
+              description: delete the chapter's other versions too, none takes over
     HistoryClearRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'

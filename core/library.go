@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/luevano/mangal/v5/library"
@@ -146,10 +147,14 @@ func (c *Core) forget(ctx context.Context, mangas []storage.Manga, res *OpResult
 
 // DeleteReq deletes a library manga, or only one of its chapters (Chapter: the download's
 // path, file name or chapter number): the files go to the trash, the rows go. A manga
-// whose folder is gone is only forgotten.
+// whose folder is gone is only forgotten. A chapter with other versions keeps its row:
+// one of them takes its file's place (Version, else the most recently made), unless
+// AllVersions deletes them too.
 type DeleteReq struct {
-	Manga   int64  `json:"manga"`
-	Chapter string `json:"chapter,omitempty"`
+	Manga       int64  `json:"manga"`
+	Chapter     string `json:"chapter,omitempty"`
+	Version     int64  `json:"version,omitempty"`
+	AllVersions bool   `json:"all_versions,omitempty"`
 }
 
 func (DeleteReq) Kind() Kind { return KindDelete }
@@ -163,6 +168,13 @@ type DeletePlan struct {
 	Missing bool
 	// Chapters are the manga's.
 	Chapters int
+	// Versions are the chapter's other versions (not in use), every chapter's for a whole
+	// manga (deleted with it). TakesOver is the one that becomes the chapter's file, nil
+	// for none (AllVersions: they're deleted too); Picked when the request named it.
+	Versions    []storage.Version
+	TakesOver   *storage.Version
+	Picked      bool
+	AllVersions bool
 }
 
 // ChapterTitle is the chapter's "number - title".
@@ -195,9 +207,27 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 			return nil, err
 		}
 		dp.Download = &dl
+		list, err := lib.DownloadVersions(dl.Path)
+		if err != nil {
+			return nil, err
+		}
+		dp.Versions = slices.DeleteFunc(slices.Clone(list), func(v storage.Version) bool { return v.Active })
+		dp.AllVersions = r.AllVersions
+		switch {
+		case r.Version != 0 && r.AllVersions:
+			return nil, invalid("pick the version that takes over, or delete them all, not both")
+		case len(dp.Versions) != 0 && !r.AllVersions:
+			return c.planTakeover(r, m, dl, activeVersion(dl, list), dp)
+		case r.Version != 0:
+			return nil, &NotFoundError{What: fmt.Sprintf("chapter %s has no other version %d", stringutil.FormatFloat32(dl.Chapter), r.Version)}
+		}
 		title := ChapterTitle(dl)
 		summary := fmt.Sprintf("delete chapter %s of %d %q", title, m.ID, m.Title)
-		lines := []string{fmt.Sprintf("trash %s", c.rel(dl.Path)), fmt.Sprintf("forget chapter %s of %d %q", title, m.ID, m.Title)}
+		lines := []string{fmt.Sprintf("trash %s", c.rel(dl.Path))}
+		if n := len(dp.Versions); n != 0 {
+			lines = append(lines, fmt.Sprintf("trash its %s in %s/", stringutil.Quantify(n, "other version", "other versions"), library.VersionsDir))
+		}
+		lines = append(lines, fmt.Sprintf("forget chapter %s of %d %q", title, m.ID, m.Title))
 		return &prepared{
 			plan:   Plan{Summary: summary, Lines: lines, Detail: dp},
 			tables: libraryTables,
@@ -232,6 +262,14 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	} else {
 		lines = append(lines, fmt.Sprintf("trash %s (%s)", c.rel(m.Path()), stringutil.Quantify(len(downloads), "chapter", "chapters")))
 	}
+	all, err := lib.Versions(m.ID)
+	if err != nil {
+		return nil, err
+	}
+	dp.Versions = slices.DeleteFunc(all, func(v storage.Version) bool { return v.Active })
+	if n := len(dp.Versions); n != 0 {
+		lines = append(lines, fmt.Sprintf("trash the chapters' %s in %s/", stringutil.Quantify(n, "other version", "other versions"), library.VersionsDir))
+	}
 	lines = append(lines, fmt.Sprintf("forget library manga %d %q", m.ID, m.Title))
 	summary := fmt.Sprintf("delete %d %q", m.ID, m.Title)
 	return &prepared{
@@ -244,6 +282,74 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 			})
 		},
 	}, nil
+}
+
+// planTakeover deletes the chapter's file in use, one of its other versions taking its
+// place as "use this version" does; the chapter stays.
+func (c *Core) planTakeover(r DeleteReq, m storage.Manga, dl storage.Download, active storage.Version, dp DeletePlan) (*prepared, error) {
+	number := stringutil.FormatFloat32(dl.Chapter)
+	v, why := newestVersion(c.env.FS, m, dp.Versions), "the most recently made of its versions"
+	if r.Version != 0 {
+		i := slices.IndexFunc(dp.Versions, func(v storage.Version) bool { return v.ID == r.Version })
+		if i < 0 {
+			return nil, &NotFoundError{What: fmt.Sprintf("chapter %s has no other version %d", number, r.Version)}
+		}
+		v, why, dp.Picked = dp.Versions[i], "picked", true
+	}
+	dp.TakesOver = &v
+	from := library.VersionPath(m.Path(), v)
+	target := library.VersionTarget(dl.Path, v.File)
+	var blocked []string
+	if exists, err := afero.Exists(c.env.FS, from); err != nil {
+		return nil, err
+	} else if !exists {
+		blocked = append(blocked, fmt.Sprintf("%s/%s isn't there any more: pick another version", library.VersionsDir, v.File))
+	}
+	if target != dl.Path {
+		if exists, err := afero.Exists(c.env.FS, target); err != nil {
+			return nil, err
+		} else if exists {
+			blocked = append(blocked, fmt.Sprintf("%s is there already", c.rel(target)))
+		}
+	}
+	summary := fmt.Sprintf("delete chapter %s of %d %q, its version %d takes over", ChapterTitle(dl), m.ID, m.Title, v.ID)
+	lines := []string{
+		fmt.Sprintf("trash %s (%s)", c.rel(dl.Path), VersionLabel(active)),
+		fmt.Sprintf("chapter %s: %s/%s (%s) takes its place as %s: %s", number, library.VersionsDir, v.File, VersionLabel(v), c.rel(target), why),
+	}
+	if n := len(dp.Versions) - 1; n != 0 {
+		lines = append(lines, fmt.Sprintf("  its %s stay", stringutil.Quantify(n, "other version", "other versions")))
+	}
+	return &prepared{
+		plan:   Plan{Summary: summary, Lines: lines, Blocked: blocked, Detail: dp},
+		tables: libraryTables,
+		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
+			return c.journaled(ctx, "delete", summary, res, func(j library.Journal) error {
+				files := c.files()
+				files.Journal = j
+				if err := files.ReplaceWithVersion(ctx, dl.Path, from, target); err != nil {
+					return err
+				}
+				if err := c.env.Storage.Library().SwitchVersion(library.VersionSwitchOf(c.env.FS, active, v, "", target)); err != nil {
+					return err
+				}
+				opts.line(res, fmt.Sprintf("chapter %s is its %s now", number, VersionLabel(v)), false)
+				return nil
+			})
+		},
+	}, nil
+}
+
+// newestVersion is the most recently made of versions (not empty) whose file is there,
+// else the most recently made.
+func newestVersion(fsys afero.Fs, m storage.Manga, versions []storage.Version) storage.Version {
+	sorted := slices.SortedStableFunc(slices.Values(versions), func(a, b storage.Version) int { return b.Created.Compare(a.Created) })
+	for _, v := range sorted {
+		if ok, _ := afero.Exists(fsys, library.VersionPath(m.Path(), v)); ok {
+			return v
+		}
+	}
+	return sorted[0]
 }
 
 // findDownload is the download whose path (absolute, or relative to the manga's folder

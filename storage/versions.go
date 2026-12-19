@@ -204,7 +204,8 @@ func (l Library) RemoveVersion(id int64) error {
 // VersionSwitch is a version becoming the active one of its download.
 type VersionSwitch struct {
 	// To is the version made active, From the active one (ID 0: it had no row yet, one
-	// is recorded), Parked its name in .versions/ now.
+	// is recorded), Parked its name in .versions/ now; "" when From's file was deleted:
+	// its row goes.
 	To, From Version
 	Parked   string
 	// Path is the download's path now (another format, another extension), with its
@@ -230,7 +231,11 @@ func (l Library) SwitchVersion(s VersionSwitch) error {
 		}
 		from := s.From
 		from.Active, from.File = false, s.Parked
-		if from.ID == 0 {
+		if s.Parked == "" {
+			if _, err := tx.Exec(`DELETE FROM chapter_versions WHERE id = ?`, from.ID); err != nil {
+				return err
+			}
+		} else if from.ID == 0 {
 			var err error
 			if from.Info, err = unmarshalInfo(outgoing); err != nil {
 				return err

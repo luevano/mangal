@@ -1,17 +1,24 @@
 package cmd
 
 import (
+	"errors"
+
 	"github.com/luevano/mangal/v5/core"
 	"github.com/spf13/cobra"
 )
 
 var libraryRmArgs = struct {
-	Apply bool
+	Apply       bool
+	Version     int64
+	AllVersions bool
 }{}
 
 func init() {
 	libraryCmd.AddCommand(libraryRmCmd)
 	libraryRmCmd.Flags().BoolVar(&libraryRmArgs.Apply, "apply", false, "Delete, instead of only listing what would happen")
+	libraryRmCmd.Flags().Int64Var(&libraryRmArgs.Version, "version", 0, "The chapter's version that takes its place (\"mangal library version ls\"), instead of the most recently made one")
+	libraryRmCmd.Flags().BoolVar(&libraryRmArgs.AllVersions, "all-versions", false, "Delete the chapter's other versions too, none takes its place")
+	libraryRmCmd.MarkFlagsMutuallyExclusive("version", "all-versions")
 }
 
 var libraryRmCmd = &cobra.Command{
@@ -20,13 +27,15 @@ var libraryRmCmd = &cobra.Command{
 	Long: `Delete the library manga (id from "mangal library ls"): its folder goes to the trash (only
 its chapters when it shares the folder) and it leaves the library. With a chapter (its
 number, file name or path, as "mangal library downloads" lists them) only that chapter
-file goes. A manga whose folder is gone is only forgotten. "mangal library undo" undoes it,
+file goes; when the chapter has other versions, the most recently made one takes its place
+(--version picks another, --all-versions deletes them too). A manga whose folder is gone is only forgotten. "mangal library undo" undoes it,
 until the trash is emptied.
 
 Only lists what would happen unless --apply is set.`,
 	Example: `  mangal library rm 12
   mangal library rm 12 --apply
   mangal library rm 12 3 --apply
+  mangal library rm 12 3 --version 40 --apply
   mangal library rm 12 "[0003.0] Chapter 3.cbz" --apply`,
 	Args: cobra.RangeArgs(1, 2),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -34,9 +43,11 @@ Only lists what would happen unless --apply is set.`,
 		if err != nil {
 			return err
 		}
-		req := core.DeleteReq{Manga: id}
+		req := core.DeleteReq{Manga: id, Version: libraryRmArgs.Version, AllVersions: libraryRmArgs.AllVersions}
 		if len(args) == 2 {
 			req.Chapter = args[1]
+		} else if req.Version != 0 || req.AllVersions {
+			return errors.New("--version and --all-versions are for a chapter")
 		}
 		svc, err := newServices(cmd)
 		if err != nil {
