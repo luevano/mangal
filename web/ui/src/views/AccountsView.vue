@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ExternalLink from '@/components/ExternalLink.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, onUnmounted, ref } from 'vue'
 import client, { ok } from '@/api/client'
@@ -194,7 +195,7 @@ const pasteHint: Record<string, string> = {
               <template v-if="c.configured">{{ c.id }}<span class="small text-secondary"> · {{ c.secret ? 'with a secret' : 'no secret' }}</span></template>
               <span v-else class="text-secondary">not set</span>
               <div class="small text-secondary">
-                Register it at <a :href="c.registerUrl" target="_blank" rel="noopener noreferrer">{{ c.registerUrl }}</a> with the redirect URL <code>{{ c.redirectUrl }}</code>
+                Register it at <ExternalLink class="py-0" :href="c.registerUrl">{{ c.registerUrl }}</ExternalLink> with the redirect URL <code>{{ c.redirectUrl }}</code>
               </div>
               <div v-if="c.redirect" class="small mt-1">
                 Logins:
@@ -260,7 +261,7 @@ const pasteHint: Record<string, string> = {
     <button v-else-if="!url" type="button" class="btn btn-sm btn-primary" :disabled="busy" data-test="login-start" @click="start">Get the login link</button>
     <template v-else>
       <p class="small mb-2">
-        1. <a :href="url" target="_blank" rel="noopener noreferrer">Open the login page</a> and allow mangal: when it comes back to this server, this ends by itself. 2. Else paste
+        1. <ExternalLink class="py-0" :href="url" data-test="login-page">Open the login page</ExternalLink> and allow mangal: when it comes back to this server, this ends by itself. 2. Else paste
         {{ tracker?.login === 'code' ? pasteHint.code : pasteHint.address }}:
       </p>
       <input v-model="paste" class="form-control form-control-sm" autocomplete="off" spellcheck="false" data-test="login-paste" />
