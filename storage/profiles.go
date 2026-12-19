@@ -21,6 +21,29 @@ const processingProfilesTable = `CREATE TABLE processing_profiles (
 	UNIQUE (user, name)
 )`
 
+// profilesOwnerless: user NULL is a profile without an owner (their user removed, MANGA-102),
+// kept for whoever uses it until a manager gives it to someone; NULLs never clash in the
+// UNIQUE. Ids stay never reused (the sequence is carried over).
+const profilesOwnerless = `CREATE TABLE processing_profiles_v1 AS SELECT * FROM processing_profiles;
+CREATE TABLE processing_profiles_seq AS SELECT seq FROM sqlite_sequence WHERE name = 'processing_profiles';
+DROP TABLE processing_profiles;
+CREATE TABLE processing_profiles (
+	id         INTEGER PRIMARY KEY AUTOINCREMENT,
+	user       TEXT DEFAULT '',
+	name       TEXT NOT NULL COLLATE NOCASE,
+	processing TEXT NOT NULL,
+	created    INTEGER NOT NULL,
+	updated    INTEGER NOT NULL,
+	UNIQUE (user, name)
+);
+INSERT INTO processing_profiles SELECT id, user, name, processing, created, updated FROM processing_profiles_v1;
+DELETE FROM sqlite_sequence WHERE name = 'processing_profiles';
+INSERT INTO sqlite_sequence (name, seq) SELECT 'processing_profiles', seq FROM processing_profiles_seq;
+DROP TABLE processing_profiles_v1;
+DROP TABLE processing_profiles_seq;
+UPDATE processing_profiles SET user = NULL WHERE user != '' AND user NOT LIKE 'token:%'
+	AND NOT EXISTS (SELECT 1 FROM serve_users WHERE serve_users.name = processing_profiles.user COLLATE NOCASE)`
+
 var (
 	// ErrProfileNotFound is a processing profile that isn't there, ErrProfileExists a
 	// name its user (or the global ones) has already.
@@ -29,10 +52,11 @@ var (
 )
 
 // Profile is a processing profile: Processing is its steps as JSON, User "" for a global
-// one.
+// one (and Ownerless false).
 type Profile struct {
 	ID         int64
 	User       string
+	Ownerless  bool
 	Name       string
 	Processing string
 	Created    time.Time
@@ -49,10 +73,23 @@ const profileColumns = `id, user, name, processing, created, updated`
 
 func scanProfile(row interface{ Scan(...any) error }) (Profile, error) {
 	var p Profile
+	var user sql.NullString
 	var created, updated int64
-	err := row.Scan(&p.ID, &p.User, &p.Name, &p.Processing, &created, &updated)
+	err := row.Scan(&p.ID, &user, &p.Name, &p.Processing, &created, &updated)
+	p.User, p.Ownerless = user.String, !user.Valid
 	p.Created, p.Updated = time.Unix(created, 0), time.Unix(updated, 0)
 	return p, err
+}
+
+// ListAll is every profile: the global ones, the users' by user, then those without an
+// owner, each by name.
+func (p Profiles) ListAll() ([]Profile, error) {
+	list, err := queryAll(p.DB, func(rows *sql.Rows) (Profile, error) { return scanProfile(rows) },
+		`SELECT `+profileColumns+` FROM processing_profiles ORDER BY user IS NULL, user != '', user, name`)
+	if err != nil {
+		return nil, fmt.Errorf("processing profiles: %w", err)
+	}
+	return list, nil
 }
 
 // List is the global profiles and the user's, the global ones first, by name.
@@ -109,13 +146,36 @@ func (p Profiles) Update(id int64, name, processing string) (Profile, error) {
 	if err != nil {
 		return old, err
 	}
+	// one without an owner clashes with nobody's
 	if taken, err := p.taken(old.User, name, id); err != nil {
 		return old, err
-	} else if taken {
+	} else if taken && !old.Ownerless {
 		return old, fmt.Errorf("rename processing profile %q to %q: %w", old.Name, name, ErrProfileExists)
 	}
 	if _, err := p.DB.Exec(`UPDATE processing_profiles SET name = ?, processing = ?, updated = ? WHERE id = ?`, name, processing, time.Now().Unix(), id); err != nil {
 		return old, fmt.Errorf("update processing profile %d: %w", id, err)
+	}
+	return p.Get(id)
+}
+
+// SetOwner gives the profile to the user, "" makes it global; ErrProfileExists when they
+// have one of its name.
+func (p Profiles) SetOwner(id int64, user string) (Profile, error) {
+	old, err := p.Get(id)
+	if err != nil {
+		return old, err
+	}
+	if taken, err := p.taken(user, old.Name, id); err != nil {
+		return old, err
+	} else if taken {
+		whose := "the global ones"
+		if user != "" {
+			whose = fmt.Sprintf("%q", user)
+		}
+		return old, fmt.Errorf("give processing profile %q to %s: %w", old.Name, whose, ErrProfileExists)
+	}
+	if _, err := p.DB.Exec(`UPDATE processing_profiles SET user = ?, updated = ? WHERE id = ?`, user, time.Now().Unix(), id); err != nil {
+		return old, fmt.Errorf("give processing profile %d to %q: %w", id, user, err)
 	}
 	return p.Get(id)
 }

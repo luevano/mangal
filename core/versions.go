@@ -38,8 +38,9 @@ type Versions interface {
 	// AddProfile adds a profile (Global, Name, Processing): a global one, else ctx's
 	// user's own.
 	AddProfile(ctx context.Context, p ProcessingProfile) (ProcessingProfile, error)
-	// SetProfile renames the profile and sets its steps: whoever uses it gets them.
-	SetProfile(ctx context.Context, id int64, name string, p Processing) (ProcessingProfile, error)
+	// SetProfile renames the profile and sets its steps: whoever uses it gets them. owner
+	// gives it to that user ("" makes it global; nil keeps it): a manager's.
+	SetProfile(ctx context.Context, id int64, name string, p Processing, owner *string) (ProcessingProfile, error)
 	// RemoveProfile removes the profile; refused while a manga or the server's default
 	// uses it.
 	RemoveProfile(ctx context.Context, id int64) error
@@ -65,6 +66,10 @@ type VersionList struct {
 	// profile's name when it's one).
 	Effective Processing `json:"effective"`
 	Profile   string     `json:"profile,omitempty"`
+	// ProfileOwnerless: the processing's profile has no owner (its user removed);
+	// ProfileDeleted: it refers to a profile that isn't there (its downloads fail).
+	ProfileOwnerless bool `json:"profile_ownerless,omitempty"`
+	ProfileDeleted   bool `json:"profile_deleted,omitempty"`
 }
 
 type localVersions struct{ core *Core }
@@ -102,7 +107,14 @@ func (l localVersions) List(_ context.Context, manga int64) (VersionList, error)
 	if out.Effective, err = mangaProcessing(lib, manga); err != nil && !errors.Is(err, ErrNotFound) {
 		return out, err
 	}
-	out.Profile = l.core.profileName(out.Effective.Profile)
+	id := out.Effective.Profile
+	if own != nil {
+		id = own.Profile
+	}
+	if id != 0 {
+		p, err := l.core.env.Storage.Profiles().Get(id)
+		out.Profile, out.ProfileOwnerless, out.ProfileDeleted = p.Name, p.Ownerless, errors.Is(err, storage.ErrProfileNotFound)
+	}
 	return out, nil
 }
 

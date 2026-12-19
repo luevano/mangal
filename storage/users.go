@@ -197,9 +197,10 @@ func (u Users) LoggedIn(name string, at time.Time) error {
 	return nil
 }
 
-// Remove removes the user (its sessions end with it).
+// Remove removes the user (its sessions end with it, its processing profiles stay without
+// an owner).
 func (u Users) Remove(name string) error {
-	return removeUser(u.DB, name)
+	return u.DB.InTx(func(tx *sql.Tx) error { return removeUser(tx, name) })
 }
 
 // RemoveChecked is Remove once check of every user passes (its error otherwise), in one
@@ -215,6 +216,10 @@ func removeUser(ex execer, name string) error {
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("user %q: %w", name, ErrUserNotFound)
+	}
+	// mangas may use them: kept for them, a manager gives them to someone
+	if _, err := ex.Exec(`UPDATE processing_profiles SET user = NULL WHERE user = ? COLLATE NOCASE`, name); err != nil {
+		return fmt.Errorf("remove user %q: %w", name, err)
 	}
 	return nil
 }

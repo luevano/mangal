@@ -270,6 +270,9 @@ func globalProfiles(ctx context.Context) error {
 // AddProcessingProfile implements apiv1.StrictServerInterface.
 func (a *API) AddProcessingProfile(ctx context.Context, request apiv1.AddProcessingProfileRequestObject) (apiv1.AddProcessingProfileResponseObject, error) {
 	b := deref(request.Body)
+	if b.Owner != nil {
+		return nil, badRequest("owner is only for changing a profile: add it, then give it to them")
+	}
 	if deref(b.Global) {
 		if err := globalProfiles(ctx); err != nil {
 			return nil, err
@@ -312,7 +315,22 @@ func (a *API) SetProcessingProfile(ctx context.Context, request apiv1.SetProcess
 		return nil, err
 	}
 	b := deref(request.Body)
-	p, err := c.Versions.SetProfile(ctx, request.Id, b.Name, *apiconv.ProcessingOf(&b.Processing))
+	var owner *string
+	switch {
+	case deref(b.Global) && b.Owner != nil:
+		return nil, badRequest("global or owner, not both")
+	case deref(b.Global):
+		if err := globalProfiles(ctx); err != nil {
+			return nil, err
+		}
+		owner = new("")
+	case b.Owner != nil:
+		if *b.Owner == "" {
+			return nil, badRequest("owner: a user's name (global: true makes it global)")
+		}
+		owner = b.Owner
+	}
+	p, err := c.Versions.SetProfile(ctx, request.Id, b.Name, *apiconv.ProcessingOf(&b.Processing), owner)
 	if err != nil {
 		return nil, err
 	}

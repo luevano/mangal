@@ -117,6 +117,9 @@ type identityKey struct{}
 
 func withIdentity(ctx context.Context, id identity) context.Context {
 	ctx = core.WithWho(context.WithValue(ctx, identityKey{}, id), "api: "+id.String())
+	if id.has(ScopeManage) {
+		ctx = core.WithProfileManager(ctx)
+	}
 	return core.WithHistoryUser(ctx, id.user())
 }
 

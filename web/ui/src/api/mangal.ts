@@ -4200,6 +4200,10 @@ export interface components {
             effective: components["schemas"]["Processing"];
             /** @description the name of the effective processing's profile, absent for none */
             profile?: string;
+            /** @description the processing's profile has no owner (its user was removed); it still works */
+            profile_ownerless?: boolean;
+            /** @description the processing refers to a profile that isn't there (its downloads fail until another processing is picked) */
+            profile_deleted?: boolean;
         };
         /** @description what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile) */
         Processing: {
@@ -4236,6 +4240,10 @@ export interface components {
             /** @description everyone's (an admin changes it), else its owner's own */
             global: boolean;
             owner?: string;
+            /** @description nobody's (its user was removed); kept for whoever uses it, a manager gives it to someone */
+            ownerless?: boolean;
+            /** @description the login's own (a manager sees everyone's) */
+            mine?: boolean;
             processing: components["schemas"]["Processing"];
             /** Format: date-time */
             created: string;
@@ -4253,8 +4261,10 @@ export interface components {
         };
         ProcessingProfileRequest: {
             name: string;
-            /** @description a global profile (admin), else your own; only when adding */
+            /** @description a global profile (admin), else your own; when changing, makes it global */
             global?: boolean;
+            /** @description when changing, gives it to this user (manage; a global one's is an admin's) */
+            owner?: string;
             processing: components["schemas"]["Processing"];
         };
         /** @description an upscaler run over the pages (an external program set up in the server's tools.*) */
