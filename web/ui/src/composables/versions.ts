@@ -1,5 +1,5 @@
 // chapter versions (MANGA-102): the active one is the chapter, the others are kept in the
-// manga folder's .versions/; a badge per other one, its differences from the original
+// manga folder's .versions/, a row each under the chapter's
 import type { ChapterFileInfo, ChapterVersion, Processing } from '@/api/schemas'
 import { num, size } from './format'
 
@@ -10,18 +10,37 @@ export function byDownload(list: ChapterVersion[] = []): Map<string, ChapterVers
   return out
 }
 
-// the badge's text: another provider's name, "repack", else the format
-export function badgeText(v: ChapterVersion, providerName: (id: string) => string): string {
-  if (v.kind === 'provider' && v.provider) return providerName(v.provider)
-  if (v.kind === 'repack') return 'repack'
-  return v.format.toLowerCase()
+// a version's kind in one word, the same on every badge
+export const kindWords: Record<string, string> = { original: 'original', provider: 'other provider', repack: 'repack' }
+
+// the version a repack was made from, when it's still there
+export function sourceOf(v: ChapterVersion, list: ChapterVersion[]): ChapterVersion | undefined {
+  return v.source ? list.find((x) => x.id === v.source) : undefined
+}
+
+// where the version came from: its provider, a repack's source's (up the chain)
+export function originOf(v: ChapterVersion, list: ChapterVersion[]): ChapterVersion {
+  let o = v
+  for (let i = 0; o.kind === 'repack' && i < list.length; i++) {
+    const src = sourceOf(o, list)
+    if (!src) break
+    o = src
+  }
+  return o
 }
 
 // what a version is, in a few words
 export function versionLabel(v: ChapterVersion, providerName: (id: string) => string): string {
   if (v.kind === 'repack') return v.steps?.length ? `Repack: ${v.steps.join(', ')}` : 'Repack'
-  if (v.kind === 'provider') return `From ${v.provider ? providerName(v.provider) : 'another provider'}`
-  return v.provider ? `Original from ${providerName(v.provider)}` : 'Original'
+  const title = v.manga_title ? `: ${v.manga_title}` : ''
+  if (v.kind === 'provider') return `From ${v.provider ? providerName(v.provider) : 'another provider'}${title}`
+  return `Original${v.provider ? ` from ${providerName(v.provider)}` : ''}${title}`
+}
+
+// a title split where it goes past base, only when it literally starts with it: the full
+// title is always shown, the rest (" (Official Colored)") only stands out
+export function titleRest(title: string, base?: string): [string, string] {
+  return base && title.length > base.length && title.startsWith(base) ? [base, title.slice(base.length)] : [title, '']
 }
 
 // the one the others are compared to: the original (from the provider), else the active one
@@ -46,7 +65,6 @@ export function versionDiff(v: ChapterVersion, base?: ChapterVersion): string[] 
   }
   const res = (i?: ChapterFileInfo) => (i?.width ? `${i.width}×${i.height}` : '')
   if (res(v.info) && res(base.info) && res(v.info) !== res(base.info)) out.push(`page size: ${res(base.info)} → ${res(v.info)}`)
-  if (v.provider && v.provider !== base.provider) out.push(`from ${v.provider}`)
   return out
 }
 
