@@ -711,3 +711,8 @@ table:has(> .pinned-head) {
 .version-title-cell {
   padding-left: 0.75rem !important;
 }
+
+/* a greyed table row (gone, off, unavailable): Bootstrap colours the cells, not the row */
+.table > tbody > tr.text-secondary {
+  --bs-table-color: var(--bs-secondary-color);
+}
