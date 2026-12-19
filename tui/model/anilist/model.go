@@ -6,6 +6,7 @@ import (
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/anilist"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/login"
@@ -21,11 +22,11 @@ var service = login.Service{
 	Check:  anilist.EnsureLogin,
 	Status: status,
 	Fields: []login.Input{
-		{Label: "ID", Required: true},
-		{Label: "Secret", Placeholder: "(optional)", Secret: true},
+		{Label: i18n.T("tui.anilist.id_label", nil), Required: true},
+		{Label: i18n.T("tui.anilist.secret", nil), Placeholder: i18n.T("tui.anilist.optional", nil), Secret: true},
 	},
-	FormHint:   "the id and secret of an Anilist API client, the login opens in the browser (none here? mangal anilist login)",
-	LoginLabel: "Logging in, finish it in the browser",
+	FormHint:   i18n.T("tui.anilist.form_hint", nil),
+	LoginLabel: i18n.T("tui.anilist.logging_in", nil),
 	LoginNew: func(ctx context.Context, values []string) (metadata.User, error) {
 		return anilist.LoginNew(ctx, values[0], values[1])
 	},

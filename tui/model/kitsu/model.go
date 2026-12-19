@@ -6,6 +6,7 @@ import (
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/kitsu"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/login"
@@ -21,16 +22,16 @@ var service = login.Service{
 	Check:  kitsu.EnsureLogin,
 	Status: status,
 	Fields: []login.Input{
-		{Label: "Email", Placeholder: "(or user name)", Required: true},
+		{Label: i18n.T("tui.kitsu.email", nil), Placeholder: i18n.T("tui.kitsu.or_user_name", nil), Required: true},
 		// nothing keeps the password once the login is done
-		{Label: "Password", Secret: true, Required: true, Clear: true},
+		{Label: i18n.T("tui.kitsu.password", nil), Secret: true, Required: true, Clear: true},
 	},
-	FormHint:   "your Kitsu account, only the login token is saved, never the password",
-	LoginLabel: "Logging in",
+	FormHint:   i18n.T("tui.kitsu.form_hint", nil),
+	LoginLabel: i18n.T("tui.kitsu.logging_in", nil),
 	LoginNew: func(ctx context.Context, values []string) (metadata.User, error) {
 		return kitsu.LoginPassword(ctx, values[0], values[1])
 	},
-	Rejected: "Wrong email or password",
+	Rejected: i18n.T("tui.kitsu.rejected", nil),
 	LoginSaved: func(ctx context.Context, user string) error {
 		_, err := kitsu.LoginSaved(ctx, user)
 		return err
