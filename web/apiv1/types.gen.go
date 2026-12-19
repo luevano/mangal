@@ -2088,7 +2088,7 @@ type MoveRequest struct {
 	// Force apply a forceable plan with blocked reasons
 	Force *bool `json:"force,omitempty"`
 
-	// Full adopt the new provider's title and folder name
+	// Full the default now (the title and folder name follow the new source), kept for older clients
 	Full  *bool `json:"full,omitempty"`
 	Manga int64 `json:"manga"`
 
@@ -2101,6 +2101,9 @@ type MoveRequest struct {
 
 	// Selector the manga selector of the search (exact by default)
 	Selector *string `json:"selector,omitempty"`
+
+	// SourceOnly keep the library title and the folder's name, only the source changes
+	SourceOnly *bool `json:"source_only,omitempty"`
 }
 
 // NewToken defines model for NewToken.
