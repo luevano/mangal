@@ -272,15 +272,18 @@ function rename() {
 // bind: the manga's own metadata ids (its links: marker, folder tag, watches), one
 // picked at a time, or removed
 
-// change source: the folder and title follow the settings, the plan says how
+// link a provider (none yet) or change it: the folder and title follow the settings, the
+// plan says how (a rename included)
 const moveOpen = ref(false)
+const moveWord = computed(() => (manga.value?.sources.length ? 'Change provider' : 'Link provider'))
 const move = reactive({ provider: '', manga_id: '', query: '' })
 function planMove() {
   moveOpen.value = false
   const body: Record<string, unknown> = { manga: id.value, provider: move.provider }
   if (move.manga_id) body.manga_id = move.manga_id
   if (move.query) body.query = move.query
-  plan.open({ title: `Change the source of ${manga.value?.title} to ${providerName(move.provider)}`, verb: 'Change source', run: change('POST', '/library/move', body) })
+  const title = manga.value?.sources.length ? `Change the provider of ${manga.value?.title} to ${providerName(move.provider)}` : `Link ${manga.value?.title} to ${providerName(move.provider)}`
+  plan.open({ title, verb: moveWord.value, run: change('POST', '/library/move', body) })
 }
 
 // retitle: the titles of another provider's manga (the current source's by default)
@@ -290,7 +293,7 @@ function planRetitle() {
   retitleOpen.value = false
   const body: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(retitle)) if (v) body[k] = v
-  const from = retitle.provider || 'the current source'
+  const from = retitle.provider || 'the current provider'
   plan.open({ title: `Retitle the chapters of ${manga.value?.title} from ${from}`, verb: 'Retitle', run: change('POST', `/library/mangas/${id.value}/retitle`, body) })
 }
 
@@ -333,8 +336,9 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
         <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
         <BindMenu v-if="st.allows('POST /v1/library/links')" @pick="(s) => metaIDs?.bind(s)" />
-        <DropMenu v-if="moreActions" align="end" label="More" data-test="more-actions">
-          <button v-if="st.allows('POST /v1/library/move')" class="opens dropdown-item" @click="moveOpen = true">Change source</button>
+        <DropMenu v-if="moreActions" align="end" data-test="more-actions">
+          <template #toggle><i class="bi bi-gear me-1" />More</template>
+          <button v-if="st.allows('POST /v1/library/move')" class="opens dropdown-item" data-test="move" @click="moveOpen = true">{{ moveWord }}</button>
           <button v-if="st.allows('POST /v1/library/mangas/{id}/retitle')" class="opens dropdown-item" data-test="retitle" title="Give the chapters another provider's titles" @click="retitleOpen = true">Retitle</button>
           <button v-if="st.allows('POST /v1/library/mangas/{id}/hold')" class="opens dropdown-item" data-test="hold" @click="holdOpen = true">Hold</button>
           <button v-if="st.allows('POST /v1/library/merge')" class="opens dropdown-item" data-test="merge" @click="mergeOpen = true">Merge</button>
@@ -372,11 +376,20 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         <PublicationBadge v-if="manga.status || info?.publication_run || info?.year" :status="manga.status" :dates="info?.publication_run || info?.year" />
         <span v-if="detail.data.value.missing" class="badge text-bg-danger">folder missing</span>
         <span v-if="added" class="badge text-bg-info" title="Added before downloading: its folder is made by its first download, its name follows the bindings until then" data-test="added-badge">added</span>
-        <span v-if="!detail.data.value.marker && !detail.data.value.missing && !added" class="badge text-bg-warning" title="No .libmangal.json in the folder: Mark writes it">no marker</span>
+        <template v-if="!detail.data.value.marker && !detail.data.value.missing && !added">
+          <button v-if="st.allows('POST /v1/library/mark')" type="button" class="opens badge text-bg-warning border-0" title="No .libmangal.json in the folder: write it" data-test="no-marker" @click="mark">no marker</button>
+          <span v-else class="badge text-bg-warning" title="No .libmangal.json in the folder" data-test="no-marker">no marker</span>
+        </template>
         <span v-if="manga.hold" class="badge text-bg-secondary" data-test="hold-badge">on hold: {{ manga.hold }}</span>
         <span v-if="needsProvider" class="badge text-bg-warning" :title="manga.new_provider">needs a new provider</span>
-        <span v-if="!manga.sources.length" class="badge text-bg-warning" title="A scanned folder: Change source links it to a provider">no source</span>
-        <SourceBadge v-for="s in manga.sources" :key="s.provider + s.manga_id" :source="s" :star="s.current && manga.sources.length > 1" :manga="manga.id" :watch="watchOf(s)?.id" @changed="detail.load()" />
+        <template v-if="!manga.sources.length">
+          <button v-if="st.allows('POST /v1/library/move')" type="button" class="opens badge text-bg-warning border-0" title="A scanned folder: link it to a provider (the plan shows how its folder and title change)" data-test="no-provider" @click="moveOpen = true">no provider</button>
+          <span v-else class="badge text-bg-warning" title="A scanned folder, not linked to a provider" data-test="no-provider">no provider</span>
+        </template>
+        <span v-for="s in manga.sources" :key="s.provider + s.manga_id" class="badge-join">
+          <SourceBadge :source="s" :star="s.current && manga.sources.length > 1" :manga="manga.id" :watch="watchOf(s)?.id" @changed="detail.load()" />
+          <button v-if="s === currentSource && st.allows('POST /v1/library/move')" type="button" class="badge text-bg-danger border-0" title="Change provider" aria-label="Change provider" data-test="change-provider" @click="moveOpen = true"><i class="bi bi-arrow-left-right" /></button>
+        </span>
         <WatchBadge
           v-for="w in detail.data.value.watches"
           :key="'w' + w.id"
@@ -397,7 +410,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         <a href="#" class="nav-link" :class="{ active: tab === 'covers' }" data-test="tab-covers" @click.prevent="tab = 'covers'">Covers</a>
       </li>
       <li v-if="tab !== 'covers' && fromOther" class="nav-item ms-auto pb-1">
-        <button type="button" class="opens btn btn-sm btn-outline-secondary" title="Versions of these chapters, the ones you don't have, or a new source" data-test="from-other-provider" @click="openFetch([])"><i class="bi bi-layers me-1" />From another provider</button>
+        <button type="button" class="opens btn btn-sm btn-outline-secondary" title="Versions of these chapters, the ones you don't have, or a new provider" data-test="from-other-provider" @click="openFetch([])"><i class="bi bi-layers me-1" />From another provider</button>
       </li>
     </ul>
     <CoversPanel v-if="tab === 'covers'" :manga="manga.id" :title="manga.title" @active="(h) => (coverV = h)" />
@@ -411,7 +424,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
             data-test="origin-selected"
             @click="originOpen = true"
           >
-            Set source manga
+            Set provider manga
           </button>
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/versions/fetch')"
@@ -541,13 +554,13 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
   />
 
 
-  <FormModal title="Change source" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
+  <FormModal :title="moveWord" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
     <ProviderMangaField v-model="move" :query-placeholder="manga?.title" />
     <HelpText>The folder and title follow the settings, as a download from it would: the plan shows how and why.</HelpText>
   </FormModal>
 
   <FormModal title="Retitle the chapters" :open="retitleOpen" submit-text="Plan" @close="retitleOpen = false" @submit="planRetitle">
-    <ProviderMangaField v-model="retitle" current="the current source" :current-id="manga?.sources.find((x) => x.current)?.provider" :query-placeholder="manga?.title" />
+    <ProviderMangaField v-model="retitle" current="the current provider" :current-id="manga?.sources.find((x) => x.current)?.provider" :query-placeholder="manga?.title" />
     <HelpText>The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.</HelpText>
   </FormModal>
 

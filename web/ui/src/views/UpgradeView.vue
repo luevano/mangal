@@ -94,7 +94,7 @@ async function exportJSON() {
         <template #badges><span class="badge text-bg-info">{{ k.chapters }} chapters in {{ k.mangas }} mangas</span></template>
       </PlanRow>
       <PlanRow v-if="data.unfillable" title="No provider manga to give">
-        <template #badges><span class="badge text-bg-warning">{{ data.unfillable }} chapters, no source</span></template>
+        <template #badges><span class="badge text-bg-warning">{{ data.unfillable }} chapters, no provider</span></template>
       </PlanRow>
       <PlanRow title="Nothing to do">
         <template #badges><span class="badge text-bg-light border">{{ data.up_to_date }} mangas</span></template>
@@ -102,7 +102,7 @@ async function exportJSON() {
     </PlanRows>
     <div v-if="ids?.providers.length" class="mb-3" data-test="ids">
       <div class="d-flex flex-wrap gap-2 align-items-center">
-        <span class="small me-auto">No source id: the sites can tell each chapter's manga by its address.</span>
+        <span class="small me-auto">No provider manga id: the sites can tell each chapter's manga by its address.</span>
         <button v-if="ids.providers.some((p) => !p.cant_look_up) && st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="ids-all" @click="lookUp()">Look up all ids</button>
       </div>
       <table class="table table-sm small mb-0">
@@ -128,7 +128,7 @@ async function exportJSON() {
           <template #title><a href="#" class="fw-semibold" data-test="upgrade-open" @click.prevent="toggle(m.id)">{{ m.title }}</a></template>
           <template #side>
             <span v-for="k in m.kinds" :key="k.kind" class="badge text-bg-secondary">{{ k.kind }} {{ k.chapters }}</span>
-            <span v-if="m.unfillable?.length" class="badge text-bg-warning">no source {{ m.unfillable.length }}</span>
+            <span v-if="m.unfillable?.length" class="badge text-bg-warning">no provider {{ m.unfillable.length }}</span>
             <button v-if="st.allows('POST /v1/library/upgrade') && m.kinds.length" class="btn btn-sm btn-outline-primary py-0" data-test="upgrade-one" @click="upgrade(m)">Upgrade</button>
           </template>
         </GoToCard>
@@ -136,7 +136,7 @@ async function exportJSON() {
           <LoadState v-if="o.error || !o.manga" :error="o.error" :loading="!o.manga" />
           <template v-else>
             <div v-for="k in o.manga.kinds" :key="k.kind" data-test="upgrade-range">{{ chaptersLabel(k.ranges) }}: {{ k.what }}</div>
-            <div v-if="o.manga.unfillable_ranges" class="text-warning">{{ chaptersLabel(o.manga.unfillable_ranges) }}: no source to give them a provider manga</div>
+            <div v-if="o.manga.unfillable_ranges" class="text-warning">{{ chaptersLabel(o.manga.unfillable_ranges) }}: no provider to give them a provider manga</div>
             <button v-if="o.manga.chapters?.length" class="btn btn-sm btn-link px-0" data-test="upgrade-chapters" @click="o.chapters = !o.chapters">
               {{ o.chapters ? 'Hide' : 'Show' }} the {{ o.manga.chapters.length }} chapters
             </button>

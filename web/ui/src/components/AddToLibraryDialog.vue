@@ -211,12 +211,12 @@ function add() {
               data-test="add-as-source"
             />
             <label class="form-check-label" for="add-as-source">
-              Another source of {{ other.Title }}<template v-if="other.Provider"> (from <ProviderName :id="other.Provider" />)</template>
+              Another provider of {{ other.Title }}<template v-if="other.Provider"> (from <ProviderName :id="other.Provider" />)</template>
             </label>
           </div>
         </template>
         <div><FileChip :path="detail?.Folder ?? ''" data-test="add-folder" /><span v-if="planning" class="spinner-border spinner-border-sm ms-2" /></div>
-        <HelpText v-if="asSourceOf">Shared with {{ other?.Title }}'s other sources.</HelpText>
+        <HelpText v-if="asSourceOf">Shared with {{ other?.Title }}'s other providers.</HelpText>
         <HelpText v-else>From the name template and the primary binding; made by the first download.</HelpText>
       </section>
 

@@ -33,8 +33,8 @@ function bindFirst() {
           Named from the metadata <MetaIDBadge v-if="outcome.metadata" :source="outcome.metadata.code" :id="outcome.metadata.raw" />
         </template>
         <template v-else-if="r.code === 'name_fallback'">No metadata bound: named from the provider's title</template>
-        <template v-else-if="r.code === 'source_only'">Source only: the folder's name and the title stay</template>
-        <template v-else-if="r.code === 'extra_source'">Another source: nothing moves, its downloads go to this folder</template>
+        <template v-else-if="r.code === 'source_only'">Provider only: the folder's name and the title stay</template>
+        <template v-else-if="r.code === 'extra_source'">Another provider: nothing moves, its downloads go to this folder</template>
         <template v-else>{{ r.code }}</template>
         <span v-if="r.key" @click="p.close()"><SettingLink :setting="r.key" data-test="outcome-change">Change</SettingLink></span>
         <button

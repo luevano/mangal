@@ -113,7 +113,7 @@ function use(c: LibraryCover) {
         v-if="st.allows('POST /v1/library/mangas/{id}/covers/fetch')"
         class="btn btn-sm btn-outline-secondary"
         data-test="fetch-covers"
-        title="Get the cover of each of its sources (providers, metadata sites) and keep the new ones"
+        title="Get the cover of each of its providers and metadata sites and keep the new ones"
         :disabled="action.busy.value"
         @click="fetchCovers"
       >

@@ -22,10 +22,10 @@ defineProps<{ detail: UpgradePlan }>()
     <PlanRow v-for="m in detail.mangas" :key="m.id" :manga="m.id" :title="m.title" expandable data-test="upgrade-plan-row">
       <template #badges>
         <span v-for="k in m.kinds" :key="k.kind" class="badge text-bg-secondary">{{ k.kind }} {{ k.chapters }}</span>
-        <span v-if="m.unfillable?.length" class="badge text-bg-warning">{{ m.unfillable.length }} without a source</span>
+        <span v-if="m.unfillable?.length" class="badge text-bg-warning">{{ m.unfillable.length }} without a provider</span>
       </template>
       <PlanFact v-for="k in m.kinds" :key="k.kind" :label="k.what">{{ chaptersLabel(k.ranges) }}</PlanFact>
-      <PlanFact v-if="m.unfillable_ranges" label="No source"><span class="text-warning">{{ chaptersLabel(m.unfillable_ranges) }}</span></PlanFact>
+      <PlanFact v-if="m.unfillable_ranges" label="No provider"><span class="text-warning">{{ chaptersLabel(m.unfillable_ranges) }}</span></PlanFact>
     </PlanRow>
   </PlanRows>
 </template>

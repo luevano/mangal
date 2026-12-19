@@ -72,8 +72,8 @@ function lookUpIDs() {
             </select>
             <button class="btn btn-sm btn-outline-primary py-0" data-test="fix" :title="label" @click="emit('fix', f, choices.length > 1 ? choice : undefined)">{{ label }}</button>
           </template>
-          <button v-if="noSourceID && st.allows('POST /v1/library/mangas/{id}/origin')" class="opens btn btn-sm btn-outline-primary py-0" data-test="set-origin" title="Pick the site manga they came from" @click="originOpen = true">Set source manga</button>
-          <button v-if="f.check === 'L12' && (f.subject.kind !== 'manga' || noSourceID) && st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="look-up-ids" title="Ask the sites the manga of the chapters without a source id" @click="lookUpIDs">Look up ids</button>
+          <button v-if="noSourceID && st.allows('POST /v1/library/mangas/{id}/origin')" class="opens btn btn-sm btn-outline-primary py-0" data-test="set-origin" title="Pick the site manga they came from" @click="originOpen = true">Set provider manga</button>
+          <button v-if="f.check === 'L12' && (f.subject.kind !== 'manga' || noSourceID) && st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="look-up-ids" title="Ask the sites the manga of the chapters without a provider manga id" @click="lookUpIDs">Look up ids</button>
           <button v-if="f.items?.length" class="btn btn-sm btn-outline-secondary py-0" data-test="items" @click="open = !open">{{ open ? 'Hide' : 'List' }} them ({{ f.items.length }})</button>
           <template v-if="st.allows('POST /v1/health/dismiss')">
             <button v-if="!f.dismissed" class="btn btn-sm btn-outline-secondary py-0" title="Fine as it is" @click="emit('dismiss', f, false)">Dismiss</button>
