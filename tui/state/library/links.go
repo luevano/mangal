@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -13,6 +14,7 @@ import (
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
@@ -44,7 +46,7 @@ func (i *linkItem) FilterValue() string { return i.src.Name }
 func (i *linkItem) Title() string {
 	switch {
 	case !i.link.Linked():
-		return i.src.Name + " · not linked"
+		return i.src.Name + " · " + i18n.T("tui.library.links.not_bound", nil)
 	case i.meta != nil:
 		return fmt.Sprintf("%s %s · %s", i.src.Name, i.link.Current(), i.meta)
 	}
@@ -61,16 +63,16 @@ func (i *linkItem) Description() string {
 		for _, c := range i.pick.Candidates {
 			ids = append(ids, fmt.Sprintf("%s (%s)", c.ID, c.FromName()))
 		}
-		parts = append(parts, "pick "+strings.Join(ids, " or ")+" (enter)")
+		parts = append(parts, i18n.T("tui.library.links.pick", map[string]string{"ids": strings.Join(ids, " "+i18n.T("tui.library.or", nil)+" ")}))
 	}
 	if sug := i.link.Suggested(); sug != "" {
-		parts = append(parts, fmt.Sprintf("the folder says %s (enter searches it)", sug))
+		parts = append(parts, i18n.T("tui.library.links.suggested", map[string]string{"site_id": sug}))
 	}
 	if i.err != nil {
 		parts = append(parts, i.err.Error())
 	}
 	if len(parts) == 0 {
-		return "enter searches it"
+		return i18n.T("tui.library.links.search_hint", nil)
 	}
 	return strings.Join(parts, " · ")
 }
@@ -123,12 +125,12 @@ func linksCmd(m storage.Manga) tea.Cmd {
 func newLinksState(m storage.Manga) *linksState {
 	s := &linksState{
 		manga:    m,
-		search:   util.Bind("search", "enter", "s"),
+		search:   util.Bind(i18n.T("tui.library.links.key.search", nil), "enter", "s"),
 		remove:   base.KeyRemove,
 		backups:  base.KeyBackups,
 		metadata: base.KeyMetadata,
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "source", "sources", []*linkItem{}, func(i *linkItem) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.library.links.item", 1, nil), i18n.N("tui.library.links.item", 2, nil), []*linkItem{}, func(i *linkItem) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = newDialog()
 	return s
 }
@@ -140,7 +142,7 @@ func (s *linksState) keyMap() help.KeyMap {
 func (s *linksState) Key() string { return fmt.Sprintf("library-links/%d", s.manga.ID) }
 
 func (s *linksState) Title() base.Title {
-	return base.Title{Text: "Links", Background: color.Anilist, Foreground: color.Bright}
+	return base.Title{Text: i18n.T("tui.library.links.title", nil), Background: color.Anilist, Foreground: color.Bright}
 }
 
 func (s *linksState) Subtitle() string {
@@ -153,14 +155,14 @@ func (s *linksState) Init(ctx context.Context) tea.Cmd {
 
 func (s *linksState) load(ctx context.Context) tea.Cmd {
 	id := s.manga.ID
-	return base.Load(ctx, "Loading the links", func(ctx context.Context) (linksLoadedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.library.links.loading", nil), func(ctx context.Context) (linksLoadedMsg, error) {
 		lib, err := base.Library()
 		if err != nil {
 			return linksLoadedMsg{}, err
 		}
 		info, err := lib.Links(ctx, id)
 		if errors.Is(err, core.ErrNotFound) {
-			return linksLoadedMsg{}, fmt.Errorf("library manga %d is gone", id)
+			return linksLoadedMsg{}, errors.New(i18n.T("tui.library.gone", map[string]string{"manga": strconv.FormatInt(id, 10)}))
 		}
 		if err != nil {
 			return linksLoadedMsg{}, err
@@ -213,7 +215,7 @@ func (s *linksState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 					return tea.Batch(cmd, loadPick(ctx, *it.pick))
 				}
 			}
-			return tea.Batch(cmd, base.Notify("Nothing to pick any more"))
+			return tea.Batch(cmd, base.Notify(i18n.T("tui.library.links.nothing_to_pick", nil)))
 		}
 		return cmd
 	case base.RestoredMsg:
@@ -287,7 +289,7 @@ func loadPick(ctx context.Context, pick storage.LinkPick) tea.Cmd {
 	if base.Busy(ctx) {
 		return nil
 	}
-	return base.Load(ctx, "Looking the ids up", func(ctx context.Context) (pickLoadedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.library.links.looking_up", nil), func(ctx context.Context) (pickLoadedMsg, error) {
 		msg := pickLoadedMsg{pick: pick, metas: make([]lmmeta.Metadata, len(pick.Candidates))}
 		for i, c := range pick.Candidates {
 			// one that doesn't load is still a choice
@@ -306,7 +308,7 @@ func loadPick(ctx context.Context, pick storage.LinkPick) tea.Cmd {
 // dismiss it.
 func (s *linksState) askPick(msg pickLoadedMsg) {
 	src, _ := client.MetadataSourceOf(msg.pick.Source)
-	lines := []string{fmt.Sprintf("Linked to AniList %s, its sources give two %s ids:", msg.pick.AniList, src.Name)}
+	lines := []string{i18n.T("tui.library.links.pick_ask", map[string]string{"anilist": msg.pick.AniList, "site": src.Name})}
 	var choices []confirm.Choice
 	for i, c := range msg.pick.Candidates {
 		line := fmt.Sprintf("%d. %s %s (%s)", i+1, src.Name, c.ID, c.FromName())
@@ -315,18 +317,18 @@ func (s *linksState) askPick(msg pickLoadedMsg) {
 		}
 		lines = append(lines, line)
 		code, id := msg.pick.Source, c.ID
-		choices = append(choices, confirm.Choice{Key: fmt.Sprint(i + 1), Label: "link " + c.ID, Cmd: func() tea.Msg { return linkPickedMsg{code: code, id: id} }})
+		choices = append(choices, confirm.Choice{Key: fmt.Sprint(i + 1), Label: i18n.T("tui.library.links.bind_id", map[string]string{"site_id": c.ID}), Cmd: func() tea.Msg { return linkPickedMsg{code: code, id: id} }})
 	}
 	req := core.DismissPickReq{Manga: s.manga.ID, Source: msg.pick.Source}
-	choices = append(choices, confirm.Choice{Key: "d", Label: "neither (dismiss)", Cmd: func() tea.Msg {
-		return actionMsg{label: "Dismissing", do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
+	choices = append(choices, confirm.Choice{Key: "d", Label: i18n.T("tui.library.links.neither", nil), Cmd: func() tea.Msg {
+		return actionMsg{label: i18n.T("tui.library.links.dismissing", nil), do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
 			if _, err := applyChange(ctx, req, status); err != nil && !errors.Is(err, core.ErrNothingToDo) {
 				return reloadMsg{}, err
 			}
-			return reloadMsg{notify: "dismissed, nothing linked"}, nil
+			return reloadMsg{notify: i18n.T("tui.library.links.dismissed", nil)}, nil
 		}}
 	}})
-	s.Confirm.Choose("Pick "+src.Name, strings.Join(lines, "\n"), s.View(), choices...)
+	s.Confirm.Choose(i18n.T("health.fix.pick", map[string]string{"source": src.Name}), strings.Join(lines, "\n"), s.View(), choices...)
 }
 
 // planLinks plans giving the manga the links, then asks (linkPlannedMsg).
@@ -334,7 +336,7 @@ func planLinks(ctx context.Context, manga storage.Manga, links library.Links) te
 	if base.Busy(ctx) {
 		return nil
 	}
-	return base.PlanChange(ctx, "Planning the link", core.LinkReq{Manga: manga.ID, Links: links}, func(p core.Plan) tea.Msg {
+	return base.PlanChange(ctx, i18n.T("tui.library.links.planning", nil), core.LinkReq{Manga: manga.ID, Links: links}, func(p core.Plan) tea.Msg {
 		return linkPlannedMsg{plan: p}
 	})
 }
@@ -346,17 +348,17 @@ func askLinks(d *confirm.Dialog, behind string, msg linkPlannedMsg) tea.Cmd {
 	if len(plan.Changes) == 0 && !plan.Implied() {
 		lines := plan.ImpliedLines(library.ImpliedHow{})
 		if len(lines) == 0 {
-			return base.Notify("It has these links already")
+			return base.Notify(i18n.T("tui.library.links.already", nil))
 		}
-		return base.Viewport("Links", strings.Join(append(plan.Lines(), lines...), "\n"), color.Accent)
+		return base.Viewport(i18n.T("tui.library.links.title", nil), strings.Join(append(plan.Lines(), lines...), "\n"), color.Accent)
 	}
 	message := strings.Join(append(plan.Lines(), plan.ImpliedLines(library.ImpliedHow{})...), "\n")
 	req, _ := msg.plan.Change.(core.LinkReq)
 	run := func(opts library.LinkOptions) tea.Cmd {
 		m := plan.Manga()
-		label := "Linking " + m.Title
+		label := i18n.T("tui.library.links.binding", map[string]string{"title": m.Title})
 		if opts.Rename {
-			label = "Linking and renaming " + m.Title
+			label = i18n.T("tui.library.links.binding_renaming", map[string]string{"title": m.Title})
 		}
 		// with the screen's ctx: a rename across drives reports its progress, esc stops it
 		return func() tea.Msg {
@@ -372,30 +374,30 @@ func askLinks(d *confirm.Dialog, behind string, msg linkPlannedMsg) tea.Cmd {
 				if err != nil {
 					return reloadMsg{}, err
 				}
-				return reloadMsg{notify: undoNotice("linked " + m.Title)}, nil
+				return reloadMsg{notify: undoNotice(i18n.T("tui.library.links.bound", map[string]string{"title": m.Title}))}, nil
 			}}
 		}
 	}
 	if !plan.Implied() {
-		d.Ask("Link", message, behind, run(library.LinkOptions{}))
+		d.Ask(i18n.T("tui.library.links.confirm", nil), message, behind, run(library.LinkOptions{}))
 		return nil
 	}
 	var choices []confirm.Choice
 	if len(plan.Changes) != 0 {
-		choices = append(choices, confirm.Choice{Key: "y", Label: "link only", Cmd: run(library.LinkOptions{})})
+		choices = append(choices, confirm.Choice{Key: "y", Label: i18n.T("tui.library.links.bind_only", nil), Cmd: run(library.LinkOptions{})})
 	}
 	rename := plan.Rename != nil && plan.Rename.Skip == ""
 	watches := len(plan.Watches) != 0
 	if rename {
-		choices = append(choices, confirm.Choice{Key: "r", Label: "and rename the folder", Cmd: run(library.LinkOptions{Rename: true})})
+		choices = append(choices, confirm.Choice{Key: "r", Label: i18n.T("tui.library.links.and_rename", nil), Cmd: run(library.LinkOptions{Rename: true})})
 	}
 	if watches {
-		choices = append(choices, confirm.Choice{Key: "w", Label: "and bind the watches", Cmd: run(library.LinkOptions{Watches: true})})
+		choices = append(choices, confirm.Choice{Key: "w", Label: i18n.T("tui.library.links.and_watches", nil), Cmd: run(library.LinkOptions{Watches: true})})
 	}
 	if rename && watches {
-		choices = append(choices, confirm.Choice{Key: "a", Label: "all of it", Cmd: run(library.LinkOptions{Rename: true, Watches: true})})
+		choices = append(choices, confirm.Choice{Key: "a", Label: i18n.T("tui.library.links.all", nil), Cmd: run(library.LinkOptions{Rename: true, Watches: true})})
 	}
-	d.Choose("Link", message, behind, choices...)
+	d.Choose(i18n.T("tui.library.links.confirm", nil), message, behind, choices...)
 	return nil
 }
 
@@ -409,7 +411,7 @@ func findBackups(ctx context.Context, mangas []storage.Manga) tea.Cmd {
 	for i, m := range mangas {
 		ids[i] = m.ID
 	}
-	return base.PlanChange(ctx, "Looking for backup links", core.BackupsReq{Mangas: ids}, func(p core.Plan) tea.Msg {
+	return base.PlanChange(ctx, i18n.T("tui.library.links.backups_looking", nil), core.BackupsReq{Mangas: ids}, func(p core.Plan) tea.Msg {
 		return backupsFoundMsg{plan: p}
 	})
 }
@@ -423,13 +425,13 @@ func askBackups(d *confirm.Dialog, behind string, msg backupsFoundMsg) tea.Cmd {
 	}
 	summary := found.Summary + "."
 	if found.Fill == 0 && found.Conflicts == 0 {
-		return base.Viewport("Backup links", strings.Join(append(lines, "", summary), "\n"), color.Accent)
+		return base.Viewport(i18n.T("tui.library.links.backups_title", nil), strings.Join(append(lines, "", summary), "\n"), color.Accent)
 	}
 	message := strings.Join(append(lines, "", summary), "\n")
 	run := func(replace bool) tea.Cmd {
 		plan := msg.plan
 		return func() tea.Msg {
-			return actionMsg{label: "Linking", do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
+			return actionMsg{label: i18n.T("tui.library.links.backups_binding", nil), do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
 				var res core.OpResult
 				var err error
 				if req, ok := plan.Change.(core.BackupsReq); ok && replace {
@@ -445,18 +447,18 @@ func askBackups(d *confirm.Dialog, behind string, msg backupsFoundMsg) tea.Cmd {
 				if d, ok := res.Detail.(int); ok {
 					n = d
 				}
-				return reloadMsg{notify: fmt.Sprintf("%d mangas: %s", n, undoNotice("backup links set"))}, nil
+				return reloadMsg{notify: i18n.N("tui.library.links.backups_done", n, map[string]string{"notice": undoNotice(i18n.T("tui.library.links.backups_set", nil))})}, nil
 			}}
 		}
 	}
 	if found.Conflicts == 0 {
-		d.Ask("Backup links", message, behind, run(false))
+		d.Ask(i18n.T("tui.library.links.backups_title", nil), message, behind, run(false))
 		return nil
 	}
-	choices := []confirm.Choice{{Key: "a", Label: fmt.Sprintf("also replace the %d that differ", found.Conflicts), Cmd: run(true)}}
+	choices := []confirm.Choice{{Key: "a", Label: i18n.T("tui.library.links.backups_replace", map[string]string{"count": strconv.Itoa(found.Conflicts)}), Cmd: run(true)}}
 	if found.Fill != 0 {
-		choices = append([]confirm.Choice{{Key: "y", Label: "fill the missing only", Cmd: run(false)}}, choices...)
+		choices = append([]confirm.Choice{{Key: "y", Label: i18n.T("tui.library.links.backups_fill", nil), Cmd: run(false)}}, choices...)
 	}
-	d.Choose("Backup links", message, behind, choices...)
+	d.Choose(i18n.T("tui.library.links.backups_title", nil), message, behind, choices...)
 	return nil
 }
