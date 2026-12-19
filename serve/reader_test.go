@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/luevano/libmangal"
 	lmlogger "github.com/luevano/libmangal/logger"
@@ -156,6 +157,67 @@ func TestV1ReaderLibrary(t *testing.T) {
 	}
 	if code, _, _ := s.get(t, "/api/v1/library/mangas/9/cover"); code != http.StatusNotFound {
 		t.Errorf("no manga's cover %d", code)
+	}
+}
+
+// TestV1ReaderVersions: after another version is made the chapter's, its pages are read
+// at the same path under another key (the page URLs' v); a version not in use is read by
+// its id without switching
+func TestV1ReaderVersions(t *testing.T) {
+	s, fsys := newReaderServer(t)
+	q := func(p string) string { return "?path=" + url.QueryEscape(p) }
+	path := "/lib/One-Punch Man/1.cbz"
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, name := range []string{"0001.png", "0002.png", "0003.png"} {
+		w, _ := zw.Create(name)
+		w.Write(pngData)
+	}
+	zw.Close()
+	afero.WriteFile(fsys, "/lib/One-Punch Man/.versions/1-aa.cbz", buf.Bytes(), 0o644)
+	lib := s.src.library
+	orig, err := lib.AddVersion(storage.Version{Download: path, Kind: storage.VersionOriginal, Provider: "fake", Format: "CBZ", Pages: 2, Created: time.Unix(1, 0), Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := lib.AddVersion(storage.Version{Download: path, File: "1-aa.cbz", Kind: storage.VersionProvider, Provider: "q", Format: "CBZ", Pages: 3, Created: time.Unix(2, 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pagesOf := func(query string) apiv1.ChapterPages {
+		t.Helper()
+		var pages apiv1.ChapterPages
+		if code := s.call(t, "GET", "/api/v1/library/mangas/1/pages"+q(path)+query, "", &pages); code != http.StatusOK || pages.Key == nil {
+			t.Fatalf("pages%s: %d %+v", query, code, pages)
+		}
+		return pages
+	}
+	before := pagesOf("")
+	if len(before.Pages) != 2 {
+		t.Fatalf("chapter %+v", before)
+	}
+	if got := pagesOf(fmt.Sprintf("&version=%d", other.ID)); len(got.Pages) != 3 {
+		t.Errorf("the other version read %d pages", len(got.Pages))
+	}
+	if code, _, body := s.get(t, "/api/v1/library/mangas/1/file"+q(path)+fmt.Sprintf("&version=%d", other.ID)); code != http.StatusOK || !bytes.Equal(body, buf.Bytes()) {
+		t.Errorf("the other version's file %d", code)
+	}
+
+	var plan apiv1.ChangeResponse
+	body := fmt.Sprintf(`{"version":%d}`, other.ID)
+	if code := s.call(t, "POST", "/api/v1/library/mangas/1/versions/use", body, &plan); code != http.StatusOK || plan.Plan == nil {
+		t.Fatalf("plan %d %+v", code, plan)
+	}
+	body = fmt.Sprintf(`{"version":%d,"expect":%q}`, other.ID, plan.Plan.Hash)
+	if code := s.call(t, "POST", "/api/v1/library/mangas/1/versions/use?apply=1", body, &plan); code != http.StatusOK || !plan.Applied {
+		t.Fatalf("apply %d %+v", code, plan)
+	}
+	after := pagesOf("")
+	if len(after.Pages) != 3 || *after.Key == *before.Key {
+		t.Errorf("after the switch: %d pages, key %s (was %s)", len(after.Pages), *after.Key, *before.Key)
+	}
+	if got := pagesOf(fmt.Sprintf("&version=%d", orig.ID)); len(got.Pages) != 2 {
+		t.Errorf("the original read %d pages", len(got.Pages))
 	}
 }
 

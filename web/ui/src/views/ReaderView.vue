@@ -127,9 +127,11 @@ watch(incognito, saveIncognito)
 async function loadLibrary() {
   const id = Number(route.params.id)
   const path = String(route.query.path ?? '')
+  // one of the chapter's versions, read without switching to it
+  const version = route.query.version !== undefined ? Number(route.query.version) : undefined
   const [list, pg] = await Promise.all([
     ok(client.GET('/v1/library/mangas/{id}/chapters', { params: { path: { id } } })),
-    ok(client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id }, query: { path } } }))
+    ok(client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id }, query: { path, version } } }))
   ])
   const sorted = [...list].sort((a, b) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter)
   chapters.value = sorted.map((c) => {
@@ -146,12 +148,12 @@ async function loadLibrary() {
   sizes.value = pg.pages.map((p) => ({ width: p.width, height: p.height }))
   if (pg.pdf) {
     // a blob url: the API's answers are sandboxed (CSP), which a pdf viewer can't run in
-    const res = await fetch(chapterFileURL(id, path, true))
+    const res = await fetch(chapterFileURL(id, path, true, version))
     if (!res.ok) throw new ApiError(res.status, undefined, res.statusText)
     pdf.value = URL.createObjectURL(await res.blob())
     urls.value = []
   } else {
-    urls.value = pg.pages.map((p) => libraryPageURL(id, path, p.index))
+    urls.value = pg.pages.map((p) => libraryPageURL(id, path, p.index, version, pg.key))
   }
 }
 

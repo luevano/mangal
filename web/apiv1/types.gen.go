@@ -903,8 +903,11 @@ type ChapterPage struct {
 // ChapterPages defines model for ChapterPages.
 type ChapterPages struct {
 	// Format the chapter's format, libmangal's (CBZ, ZIP, EPUB, TAR, TARGZ, Images, PDF), ONLINE for a provider's
-	Format string        `json:"format"`
-	Pages  []ChapterPage `json:"pages"`
+	Format string `json:"format"`
+
+	// Key what the file is now (its size and modification time), for getChapterPage's v
+	Key   *string       `json:"key,omitempty"`
+	Pages []ChapterPage `json:"pages"`
 
 	// Pdf no pages, the file is read whole (getChapterFile with inline)
 	Pdf *bool `json:"pdf,omitempty"`
@@ -3510,6 +3513,9 @@ type GetChapterFileParams struct {
 	// Path the chapter's file, as the manga's chapters list it (download.path)
 	Path ChapterPathParam `form:"path" json:"path"`
 
+	// Version one of the chapter's versions (listChapterVersions' id) instead of the active one, e.g. to compare them
+	Version *VersionParam `form:"version,omitempty" json:"version,omitempty"`
+
 	// Inline shown in the browser (a PDF), not saved
 	Inline *bool `form:"inline,omitempty" json:"inline,omitempty"`
 }
@@ -3536,6 +3542,9 @@ type GetChapterPageParams struct {
 
 	// Version one of the chapter's versions (listChapterVersions' id) instead of the active one, e.g. to compare them
 	Version *VersionParam `form:"version,omitempty" json:"version,omitempty"`
+
+	// V ignored, the file's key (listChapterPages' key) so a page of another file isn't the browser's cached one
+	V *string `form:"v,omitempty" json:"v,omitempty"`
 }
 
 // RepackChaptersParams defines parameters for RepackChapters.

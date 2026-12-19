@@ -35,7 +35,6 @@ import (
 // pageCache is how long the browser keeps a page or a cover.
 const pageCache = "private, max-age=3600"
 
-
 // GetLibraryCover implements apiv1.StrictServerInterface.
 func (a *API) GetLibraryCover(ctx context.Context, request apiv1.GetLibraryCoverRequestObject) (apiv1.GetLibraryCoverResponseObject, error) {
 	c, err := a.services(ctx)
@@ -113,7 +112,7 @@ func toAPIPages(format string, list []pages.Page) apiv1.ChapterPages {
 
 // ListChapterPages implements apiv1.StrictServerInterface.
 func (a *API) ListChapterPages(ctx context.Context, request apiv1.ListChapterPagesRequestObject) (apiv1.ListChapterPagesResponseObject, error) {
-	ch, _, err := a.libraryChapter(ctx, request.Id, request.Params.Path, request.Params.Version)
+	ch, dl, err := a.libraryChapter(ctx, request.Id, request.Params.Path, request.Params.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -123,6 +122,10 @@ func (a *API) ListChapterPages(ctx context.Context, request apiv1.ListChapterPag
 		c.NoteChapterInfo(ch)
 	}
 	out := toAPIPages(ch.Format.String(), ch.Pages)
+	// the page URLs carry it: after a version switch the same path is another file
+	if info, err := ch.FS.Stat(ch.Path); err == nil {
+		out.Key = new(fmt.Sprintf("%x-%x-%.8s", info.Size(), info.ModTime().UnixNano(), dl.Hash))
+	}
 	if ch.Format == libmangal.FormatPDF {
 		out.Pdf = new(true)
 	}
@@ -157,7 +160,7 @@ func (a *API) GetChapterPage(ctx context.Context, request apiv1.GetChapterPageRe
 // GetChapterFile implements apiv1.StrictServerInterface: the file streamed (a folder
 // zipped on the way).
 func (a *API) GetChapterFile(ctx context.Context, request apiv1.GetChapterFileRequestObject) (apiv1.GetChapterFileResponseObject, error) {
-	ch, _, err := a.libraryChapter(ctx, request.Id, request.Params.Path, nil)
+	ch, _, err := a.libraryChapter(ctx, request.Id, request.Params.Path, request.Params.Version)
 	if err != nil {
 		return nil, err
 	}

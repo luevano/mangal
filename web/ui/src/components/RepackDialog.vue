@@ -123,7 +123,7 @@ function submit() {
           data-test="repack-page"
           @click="toggle(p.index + 1)"
         >
-          <img :src="libraryPageURL(manga, single, p.index)" loading="lazy" :alt="`page ${p.index + 1}`" />
+          <img :src="libraryPageURL(manga, single, p.index, undefined, pages.data.value?.key)" loading="lazy" :alt="`page ${p.index + 1}`" />
           <span class="num">{{ p.index + 1 }}</span>
         </button>
       </div>
