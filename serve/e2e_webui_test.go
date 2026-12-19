@@ -383,7 +383,7 @@ func TestWebUI(t *testing.T) {
 	// sorted descending, chapter 1's "up to here" still marks chapter 1 only (by number, not
 	// by position); the unread filter then shows chapter 2 alone
 	step().MustElement("[data-test=sort-number]").MustClick()
-	step().MustElementR("[data-test=chapters-table] tbody:first-of-type tr:first-child td:nth-child(2)", "^2$")
+	step().MustElementR("[data-test=chapters-table] tbody:first-of-type tr:first-child td[data-col=number]", "^2$")
 	step().MustElement("[data-test=chapters-table] tbody:nth-of-type(2) tr:first-child [data-test=mark-up-to]").MustClick()
 	step().MustElementR(".toast", "Marked 1 chapter read")
 	step().MustElementR("[data-test=read-next]", "Continue: chapter 2")
@@ -406,6 +406,37 @@ func TestWebUI(t *testing.T) {
 	if has, _, _ := page.Has("[data-test=read-next]"); has {
 		t.Error("the adopted folder's chapters read, still a Continue button")
 	}
+
+	// the chapters' columns, the library list's module: Vol hidden in the columns menu, Title
+	// dragged wider on its edge; both kept for the user over a reload, Reset undoes them
+	step().MustElement("[data-test=chapters-table] [data-test=columns]").MustClick()
+	step().MustElement("[data-test=column-volume] input").MustClick()
+	page.Keyboard.MustType(input.Escape)
+	edge := step().MustElement("[data-test=chapters-table] th:has([data-test=sort-title]) .col-resize").MustShape().Box()
+	page.Mouse.MustMoveTo(edge.X+edge.Width/2, edge.Y+edge.Height/2)
+	page.Mouse.MustDown("left")
+	page.Mouse.MustMoveTo(edge.X+edge.Width/2-120, edge.Y+edge.Height/2)
+	page.Mouse.MustUp("left")
+	titleWidth := func() string {
+		return step().MustElement("[data-test=chapters-table] th:has([data-test=sort-title])").MustEval(`function () { return this.style.width }`).Str()
+	}
+	if titleWidth() == "" {
+		t.Error("dragging Title's edge didn't size it")
+	}
+	// the layout is saved after a pause
+	time.Sleep(time.Second)
+	page.MustReload()
+	step().MustElement("[data-test=chapters-table]")
+	if has, _, _ := page.Has("[data-test=chapters-table] [data-col=volume]"); has {
+		t.Error("Vol shown again after the reload")
+	}
+	if titleWidth() == "" {
+		t.Error("Title's width lost over the reload")
+	}
+	step().MustElement("[data-test=chapters-table] [data-test=columns]").MustClick()
+	step().MustElementR("[data-test=chapters-table] .columns-menu button", "Reset").MustClick()
+	step().MustElement("[data-test=chapters-table] [data-col=volume]")
+	page.Keyboard.MustType(input.Escape)
 
 	// covers: an upload is kept, "Use this" makes it the cover file through the plan
 	coverFile := filepath.Join(t.TempDir(), "mine.png")

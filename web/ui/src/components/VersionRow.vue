@@ -7,6 +7,8 @@ import { chapterFileURL } from '@/api/urls'
 import FileFormat from '@/components/FileFormat.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import RowTools from '@/components/RowTools.vue'
+import ColumnCells from '@/components/ColumnCells.vue'
+import type { ColumnDef } from '@/composables/useColumns'
 import TimeText from '@/components/TimeText.vue'
 import VersionBadges from '@/components/VersionBadges.vue'
 import VersionTitle from '@/components/VersionTitle.vue'
@@ -16,9 +18,9 @@ import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 
 // one of a chapter's versions that isn't in use, as a branch under the chapter's row
-// (MANGA-102): the chapter table's columns, its tools in the chapter's groups: [info] [read it, use it]
+// (MANGA-102): the chapter table's columns (cols: the ones shown, in their order), its tools in the chapter's groups: [info] [read it, use it]
 // [repack from it, save its file, compare with the one in use] [delete it]
-const props = defineProps<{ version: ChapterVersion; versions: ChapterVersion[]; chapter: LibraryChapter; manga: number; mangaTitle?: string; select?: boolean; last?: boolean }>()
+const props = defineProps<{ version: ChapterVersion; versions: ChapterVersion[]; chapter: LibraryChapter; manga: number; mangaTitle?: string; select?: boolean; last?: boolean; cols: ColumnDef[] }>()
 const emit = defineEmits<{ info: []; repack: []; compare: [active: ChapterVersion] }>()
 const st = useStatus()
 const plan = usePlan()
@@ -26,6 +28,9 @@ const router = useRouter()
 const active = computed(() => props.versions.find((v) => v.active))
 const provider = computed(() => originOf(props.version, props.versions).provider)
 const number = computed(() => num(props.chapter.download.chapter))
+// its facts are grey: the chapter's row is the main one
+const grey = 'small text-secondary text-nowrap'
+const cellClass = computed(() => ({ number: { 'tree-branch': true, 'tree-last': props.last }, title: 'version-title-cell', provider: grey, format: grey, size: grey, downloaded: grey, pages: grey }))
 const isPDF = computed(() => props.version.format.toUpperCase() === 'PDF')
 
 function read() {
@@ -42,17 +47,17 @@ function remove() {
 <template>
   <tr class="version-row" data-test="version-row">
     <td v-if="select"></td>
-    <td class="tree-branch" :class="{ 'tree-last': last }" data-test="tree-branch"></td>
-    <td class="version-title-cell">
-      <VersionTitle :version="version" :versions="versions" :manga-title="mangaTitle" :chapter-title="chapter.download.chapter_title" />
-      <VersionBadges class="ms-1" :version="version" />
-    </td>
-    <td class="d-none d-sm-table-cell"></td>
-    <td class="d-none d-md-table-cell small text-secondary"><ProviderName v-if="provider" :id="provider" icon data-test="version-provider" /></td>
-    <td class="d-none d-lg-table-cell small text-secondary"><FileFormat :format="version.format" :page-format="version.page_format" /></td>
-    <td class="d-none d-md-table-cell small text-secondary text-nowrap">{{ version.size ? size(version.size) : '' }}</td>
-    <td class="d-none d-lg-table-cell small text-secondary"><TimeText :at="version.created" /></td>
-    <td></td>
+    <ColumnCells :cols="cols" :cell-class="cellClass">
+      <template #title>
+        <VersionTitle :version="version" :versions="versions" :manga-title="mangaTitle" :chapter-title="chapter.download.chapter_title" />
+        <VersionBadges class="ms-1" :version="version" />
+      </template>
+      <template #provider><ProviderName v-if="provider" :id="provider" icon data-test="version-provider" /></template>
+      <template #format><FileFormat :format="version.format" :page-format="version.page_format" /></template>
+      <template #size>{{ version.size ? size(version.size) : '' }}</template>
+      <template #downloaded><TimeText :at="version.created" /></template>
+      <template #pages>{{ version.pages || '' }}</template>
+    </ColumnCells>
     <RowTools>
       <template #info><button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" title="Info: the file, where it came from, how it differs" data-test="version-info" @click="emit('info')"><i class="bi bi-info-circle" /></button></template>
       <template #read>
