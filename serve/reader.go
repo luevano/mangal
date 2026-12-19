@@ -503,9 +503,29 @@ func (a *API) GetLibraryMangaZip(ctx context.Context, request apiv1.GetLibraryMa
 	if len(chapters) == 0 {
 		return nil, newAPIError(http.StatusNotFound, watch.CodeNotFound, "%s has no downloaded chapters", m.Title)
 	}
+	id, _ := identityOf(ctx)
+	release, err := a.zips.take(id.user(), config.Serve.ZipPerUser.Current(), config.Serve.ZipTotal.Current())
+	if err != nil {
+		return nil, err
+	}
 	root := m.Path()
 	pr, pw := io.Pipe()
-	go func() { pw.CloseWithError(writeMangaZip(ctx, pw, root, chapters)) }()
+	w := newZipWriter(ctx, pw, config.Serve.ZipRate.Current())
+	log.Info("zip of %q (%d) for %s: %d chapters", m.Title, m.ID, id, len(chapters))
+	start := time.Now()
+	// the copy to the client closes pr when it ends (a disconnect too), and ctx ends with
+	// the request: either ends the writes, then the slot is free
+	go func() {
+		defer release()
+		err := writeMangaZip(ctx, w, root, chapters)
+		pw.CloseWithError(err)
+		took := time.Since(start).Round(time.Millisecond)
+		if err != nil {
+			log.Warn("zip of %q (%d) for %s ended after %s in %s: %s", m.Title, m.ID, id, zipSize(w.n), took, err)
+			return
+		}
+		log.Info("zip of %q (%d) for %s done: %s in %s", m.Title, m.ID, id, zipSize(w.n), took)
+	}()
 	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": filepath.Base(root) + ".zip"})
 	return apiv1.GetLibraryMangaZip200ApplicationzipResponse{Body: pr, Headers: apiv1.GetLibraryMangaZip200ResponseHeaders{ContentDisposition: &disposition}}, nil
 }

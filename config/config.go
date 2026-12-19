@@ -741,6 +741,12 @@ var Serve = configServe{
 	TLSKey: stringEntry("serve.tls_key", "", "Private key file (PEM) of serve.tls_cert."),
 	HideUnavailable: boolEntry("serve.hide_unavailable", true,
 		"The web UI hides the actions the logged-in user or API token has no permission for (and the pages that are only such actions). false shows every action and the server refuses the ones not allowed."),
+	ZipPerUser: intEntry("serve.zip.per_user", 1, 1, 100,
+		"How many zips of a whole manga (the web UI's Zip button) one user, or an API token without an owner, can download at the same time; one more is refused (429) until one ends."),
+	ZipTotal: intEntry("serve.zip.total", 3, 1, 100,
+		"How many zips of a whole manga the server streams at the same time, everyone's together; one more is refused (429) until one ends."),
+	ZipRate: sizeEntry("serve.zip.rate", "0",
+		"The most each zip of a whole manga is sent at, per second (e.g. 5MB: 5MB a second), so a few zips don't take the server's whole upload. 0 sends them as fast as they go."),
 }
 
 var Display = configDisplay{
