@@ -102,12 +102,44 @@ func N(id string, n int, args map[string]string) string {
 }
 
 // Text is T, or N when args has "n" (the count of a plural message sent as a code: the
-// web's tCode does the same).
+// web's tCode does the same). An arg x_code is a message id: rendered with the same args,
+// it's the arg x (a label from another layer, e.g. a status).
 func Text(id string, args map[string]string) string {
+	args = Nested(args)
 	if n, err := strconv.Atoi(args["n"]); err == nil {
 		return N(id, n, args)
 	}
 	return T(id, args)
+}
+
+// CodeSuffix ends the name of an arg that is a message id (Nested).
+const CodeSuffix = "_code"
+
+// Nested are args with each x_code arg rendered as x (Text), args itself when it has none.
+func Nested(args map[string]string) map[string]string {
+	var out map[string]string
+	for k, v := range args {
+		name, ok := strings.CutSuffix(k, CodeSuffix)
+		if !ok || name == "" || !Has(v) {
+			continue
+		}
+		if out == nil {
+			out = make(map[string]string, len(args))
+			for k2, v2 := range args {
+				out[k2] = v2
+			}
+		}
+		inner := args
+		if n, err := strconv.Atoi(args["n"]); err == nil {
+			out[name] = N(v, n, inner)
+		} else {
+			out[name] = T(v, inner)
+		}
+	}
+	if out == nil {
+		return args
+	}
+	return out
 }
 
 func localize(id string, args map[string]string, n any) string {

@@ -23,8 +23,19 @@ export const t = i18n.global.t
 // the server's English text when this UI doesn't know the code.
 export function tCode(code: string | undefined, args: Record<string, string> | undefined, english: string | undefined): string {
   if (!code || !i18n.global.te(code)) return english ?? ''
-  const named = args ?? {}
+  const named = nested(args)
   return named.n !== undefined ? t(code, named, Number(named.n)) : t(code, named)
+}
+
+// nested are a server text's args with each x_code arg (a message id, e.g. a status's
+// label) rendered with the same args as x (Go's i18n.Nested)
+export function nested(args: Record<string, string> | undefined): Record<string, string> {
+  const out = { ...(args ?? {}) }
+  for (const [k, v] of Object.entries(args ?? {})) {
+    if (!k.endsWith('_code') || k === '_code' || !i18n.global.te(v)) continue
+    out[k.slice(0, -'_code'.length)] = out.n !== undefined ? t(v, args ?? {}, Number(out.n)) : t(v, args ?? {})
+  }
+  return out
 }
 
 // refArgs are the args of a server text that name a library manga by its id (core's

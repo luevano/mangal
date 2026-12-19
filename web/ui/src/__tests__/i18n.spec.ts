@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { t } from '@/i18n'
+import { t, tCode } from '@/i18n'
+import CodeText from '@/components/CodeText.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import FormModal from '@/components/FormModal.vue'
 import { applyLabel, stepLink } from '@/composables/health'
@@ -10,6 +11,12 @@ describe('wording dictionary', () => {
   it('renders messages with their placeholders', () => {
     expect(t('common.cancel')).toBe('Cancel')
     expect(t('pager.range', { from: 1, to: 50, total: 120 })).toBe('1–50 of 120')
+  })
+
+  it('renders an x_code arg as the message x, in tCode and CodeText', () => {
+    const args = { from: '1', to: '2', total_code: 'common.cancel' }
+    expect(tCode('pager.range', args, 'en')).toBe('1–2 of Cancel')
+    expect(mount(CodeText, { props: { code: 'pager.range', args, english: 'en' } }).text()).toBe('1–2 of Cancel')
   })
 
   it('throws on a missing key in tests', () => {

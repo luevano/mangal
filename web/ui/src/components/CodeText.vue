@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { MangaRef } from '@/api/schemas'
 import MangaChip from '@/components/MangaChip.vue'
-import { refArgs } from '@/i18n'
+import { nested, refArgs } from '@/i18n'
 
 // a server text sent as a code (tCode's): its args' n the plural count, the args naming a
 // library manga (manga, keep, other) shown as its reference when refs has it; the server's
@@ -11,7 +11,7 @@ import { refArgs } from '@/i18n'
 const props = defineProps<{ code?: string; args?: Record<string, string>; english?: string; refs?: MangaRef[] }>()
 const { te } = useI18n()
 const known = computed(() => !!props.code && te(props.code))
-const named = computed(() => props.args ?? {})
+const named = computed(() => nested(props.args))
 const plural = computed(() => (named.value.n !== undefined ? Number(named.value.n) : undefined))
 const refOf = (k: string) => (refArgs.includes(k) ? props.refs?.find((r) => String(r.id) === named.value[k]) : undefined)
 </script>
