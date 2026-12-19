@@ -2,12 +2,13 @@ package cmd
 
 import (
 	"errors"
-	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
@@ -75,7 +76,7 @@ database is snapshotted first: "mangal library undo" brings them back.`,
 			return printJSON(cmd.OutOrStdout(), runs)
 		}
 		if len(runs) == 0 {
-			cmd.Println("no checks")
+			cmd.Println(i18n.T("cli.watch.log.none", nil))
 			return nil
 		}
 		for _, run := range slices.Backward(runs) {
@@ -112,33 +113,33 @@ func removeRuns(cmd *cobra.Command, ids []int64) error {
 	}
 	for _, removed := range all {
 		r := removed.Run
-		successf(cmd, "deleted run %d (%s from %s, %s check %d, %s) from the history", r.ID, r.Title, r.Provider, r.Status, r.CheckRun, display.FormatTime(r.Started))
+		successf(cmd, "%s", i18n.T("cli.watch.log.deleted", map[string]string{"run": strconv.FormatInt(r.ID, 10), "title": r.Title, "provider": r.Provider, "status": r.Status,
+			"check": strconv.FormatInt(r.CheckRun, 10), "time": display.FormatTime(r.Started)}))
 		if removed.CheckRunRemoved {
-			cmd.Printf("check %d had no other run, deleted too\n", r.CheckRun)
+			cmd.Println(i18n.T("cli.watch.log.check_deleted", map[string]string{"check": strconv.FormatInt(r.CheckRun, 10)}))
 		}
 	}
 	return err
 }
 
 func printRun(cmd *cobra.Command, run watch.CheckRun) {
-	took := "unfinished"
+	took := i18n.T("cli.watch.log.unfinished", nil)
 	if !run.Finished.IsZero() {
 		took = run.Finished.Sub(run.Started).Round(time.Second).String()
 	}
-	cmd.Printf("# %s check %d, %s (%s): %s, %s, %s\n", run.Kind, run.ID, display.FormatTime(run.Started), took,
-		stringutil.Quantify(run.Watches, "watch", "watches"), stringutil.Quantify(run.NewChapters, "new chapter", "new chapters"),
-		stringutil.Quantify(run.Errors, "error", "errors"))
+	cmd.Println("# " + i18n.T("cli.watch.log.run", map[string]string{"kind": run.Kind, "check": strconv.FormatInt(run.ID, 10), "time": display.FormatTime(run.Started), "took": took,
+		"watches": i18n.N("cli.common.watches", run.Watches, nil), "new": i18n.N("cli.watch.log.new_chapters", run.NewChapters, nil), "errors": i18n.N("cli.health.errors", run.Errors, nil)}))
 	for _, r := range run.Results {
-		from := "all"
+		from := i18n.T("cli.watch.log.all", nil)
 		if r.From != nil {
 			from = stringutil.FormatFloat32(*r.From) + "-"
 		}
-		line := fmt.Sprintf("  run %d  %s (%s) [%s]: ", r.ID, r.Title, r.Provider, from)
+		line := "  " + i18n.T("cli.watch.log.result", map[string]string{"run": strconv.FormatInt(r.ID, 10), "title": r.Title, "provider": r.Provider, "from": from}) + ": "
 		switch r.Status {
 		case storage.StatusNew:
-			line += fmt.Sprintf("%d new", r.New())
+			line += i18n.T("cli.watch.log.new", map[string]string{"count": strconv.Itoa(r.New())})
 		case storage.StatusNone:
-			line += "no new chapters"
+			line += i18n.T("cli.watch.log.no_new", nil)
 		default:
 			line += r.Status
 		}
@@ -146,7 +147,7 @@ func printRun(cmd *cobra.Command, run watch.CheckRun) {
 			line += ": " + r.Error
 		}
 		if len(r.Skipped) > 0 {
-			line += ", skipped " + watch.FormatNumbers(r.Skipped) + " (skip list)"
+			line += ", " + i18n.T("cli.watch.log.skipped", map[string]string{"chapters": watch.FormatNumbers(r.Skipped)})
 		}
 		cmd.Println(line)
 		for _, ch := range r.Chapters {
@@ -190,14 +191,14 @@ var watchStaleCmd = &cobra.Command{
 			return printJSON(cmd.OutOrStdout(), stale)
 		}
 		if len(stale) == 0 {
-			cmd.Printf("every watch had a new chapter in the last %s\n", watchStaleArgs.Since)
+			cmd.Println(i18n.T("cli.watch.stale.none", map[string]string{"since": watchStaleArgs.Since}))
 			return nil
 		}
 		for _, w := range stale {
-			last := "no new chapter since added " + display.FormatTime(w.Added)
+			last := i18n.T("cli.watch.stale.never", map[string]string{"time": display.FormatTime(w.Added)})
 			if !w.LastNewAt.IsZero() {
 				days := int(time.Since(w.LastNewAt).Hours() / 24)
-				last = fmt.Sprintf("last new chapter %s on %s (%s ago)", watch.FormatNumber(w.LastNew), display.FormatTime(w.LastNewAt), stringutil.Quantify(days, "day", "days"))
+				last = i18n.N("cli.watch.stale.last", days, map[string]string{"chapter": watch.FormatNumber(w.LastNew), "time": display.FormatTime(w.LastNewAt)})
 			}
 			cmd.Printf("%d  %s (%s): %s\n", w.ID, w.Title, w.Provider, last)
 		}

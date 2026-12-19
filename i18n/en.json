@@ -3776,6 +3776,70 @@
       "rate_limited": "rate-limited",
       "challenged": "challenged",
       "down": "site down"
+    },
+    "watch": {
+      "add": {
+        "relink": "{label} (mangal watch move)",
+        "paused": "paused",
+        "waiting": "paused, waiting for {what}",
+        "provider_missing": "provider missing",
+        "done": "watching {title} from {provider} (id {watch}), last downloaded {last}"
+      },
+      "library": "library: {problem}",
+      "metadata": "metadata: {bindings}",
+      "ls": {
+        "empty": "no watches, \"mangal watch add\" adds one",
+        "header": "ID\tPROVIDER\tTITLE\tLAST\tCHECKED\tNEXT\tERRORS",
+        "gaps": "gaps",
+        "not_in_library": "not in library",
+        "not_in_library_header": "not in the library:",
+        "coverage_header": "another provider? (mangal watch move <id> <provider>, or mangal watch hold <id> provider):",
+        "skip_header": "never downloaded (skip list):"
+      },
+      "rm": {
+        "would": "would stop watching {watch} {title} from {provider}",
+        "apply_hint": "run with --apply to stop watching them",
+        "done": "stopped watching {title} from {provider}"
+      },
+      "pause": {
+        "none": "no watches of {provider} to pause",
+        "done": "paused {title} from {provider}"
+      },
+      "resume": {
+        "none": "no watches of {provider} to resume",
+        "done": "resumed {title} from {provider}"
+      },
+      "set": {
+        "relinked": "re-linked watch {watch} to {title} from {provider} (manga id {manga})",
+        "done": "updated {title} from {provider}, next check {next}",
+        "skip_empty": "skip list: empty",
+        "skip": "skip list: {chapters}"
+      },
+      "move": {
+        "done": "watch {watch}: {title} from {provider} (manga id {manga}), was {was_provider} {was_manga}, last downloaded {last}"
+      },
+      "check": {
+        "none": "no watches to check",
+        "busy": "{provider} is busy (another check or a download), its watches were skipped"
+      },
+      "log": {
+        "none": "no checks",
+        "deleted": "deleted run {run} ({title} from {provider}, {status} check {check}, {time}) from the history",
+        "check_deleted": "check {check} had no other run, deleted too",
+        "unfinished": "unfinished",
+        "run": "{kind} check {check}, {time} ({took}): {watches}, {new}, {errors}",
+        "new_chapters": "{n} new chapter | {n} new chapters",
+        "all": "all",
+        "result": "run {run}  {title} ({provider}) [{from}]",
+        "new": "{count} new",
+        "no_new": "no new chapters",
+        "skipped": "skipped {chapters} (skip list)"
+      },
+      "stale": {
+        "none": "every watch had a new chapter in the last {since}",
+        "never": "no new chapter since added {time}",
+        "last": "last new chapter {chapter} on {time} ({n} day ago) | last new chapter {chapter} on {time} ({n} days ago)"
+      }
     }
   },
   "tui": {
