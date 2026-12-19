@@ -75,6 +75,9 @@ same the TUI (alt+l) and the web UI show. On a server connection, your user's th
 			if n.Audience != storage.AudienceYours {
 				to = " (" + n.Audience + ")"
 			}
+			if about := n.About(); about != "" {
+				to += " [" + about + "]"
+			}
 			cmd.Printf("%s %d  %s  %s %s%s  %s\n", unread, n.ID, display.Time(n.At).Format("2006-01-02 15:04"), n.Level, n.Category, to, sanitize.Text(n.Text))
 		}
 		return nil

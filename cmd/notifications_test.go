@@ -26,7 +26,7 @@ func TestNotifications(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := n.Add(storage.CategoryChange, storage.LevelSuccess, "new one", time.Now()); err != nil {
+	if _, err := n.AddAbout(storage.Subject{Kind: storage.SubjectManga, ID: "999999"}, storage.CategoryChange, storage.LevelSuccess, "new one", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { notificationsArgs.All, notificationsArgs.Yes, notificationsArgs.Categories = false, false, nil })
@@ -38,7 +38,7 @@ func TestNotifications(t *testing.T) {
 		}
 		return out
 	}
-	if out := list(); strings.Index(out, "new one") > strings.Index(out, "old one") || !strings.Contains(out, "* ") {
+	if out := list(); strings.Index(out, "new one") > strings.Index(out, "old one") || !strings.Contains(out, "* ") || !strings.Contains(out, "[manga 999999 (gone)]") {
 		t.Fatalf("not newest first, unread: %s", out)
 	}
 	notificationsArgs.Categories = []string{storage.CategoryJob}

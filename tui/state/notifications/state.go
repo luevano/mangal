@@ -49,7 +49,11 @@ func (i *item) Description() string {
 	if from != storage.AudienceYours {
 		from = "server, for " + from
 	}
-	return fmt.Sprintf("%s · %s · %s · %s · %s", display.Time(i.n.At).Format(when), i.n.Level, i.n.Category, from, read)
+	category := i.n.Category
+	if about := i.n.About(); about != "" {
+		category += ": " + about
+	}
+	return fmt.Sprintf("%s · %s · %s · %s · %s", display.Time(i.n.At).Format(when), i.n.Level, category, from, read)
 }
 
 type state struct {
