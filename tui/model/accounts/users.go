@@ -14,6 +14,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -82,10 +83,10 @@ type section struct {
 // sections are the rows by section, in their order on the screen; empty ones are left out.
 func (s *state) sections() []section {
 	remote := base.CurrentRemote != nil
-	trackers := section{title: "Trackers", cols: accountCols}
-	others := section{title: "Providers and services", cols: accountCols}
+	trackers := section{title: i18n.T("tui.accounts.trackers", nil), cols: accountCols}
+	others := section{title: i18n.T("tui.accounts.providers_services", nil), cols: accountCols}
 	if remote {
-		trackers.title, others.title = "Your trackers", "The server's accounts"
+		trackers.title, others.title = i18n.T("tui.accounts.your_trackers", nil), i18n.T("tui.accounts.server_accounts", nil)
 	}
 	for i, e := range s.entries {
 		if e.Metadata != 0 {
@@ -94,12 +95,12 @@ func (s *state) sections() []section {
 			others.refs = append(others.refs, rowRef{rowAccount, i})
 		}
 	}
-	clients := section{title: "API clients", cols: clientCols}
+	clients := section{title: i18n.T("tui.accounts.api_clients", nil), cols: clientCols}
 	for i := range s.clients {
 		clients.refs = append(clients.refs, rowRef{rowClient, i})
 	}
-	users := section{title: "Users", cols: userCols}
-	tokens := section{title: "API tokens", cols: tokenCols}
+	users := section{title: i18n.T("tui.accounts.users", nil), cols: userCols}
+	tokens := section{title: i18n.T("tui.accounts.api_tokens", nil), cols: tokenCols}
 	if s.usersLoaded {
 		showUsers, showTokens := usersShown()
 		if showUsers {
@@ -133,17 +134,17 @@ func (s *state) refs() []rowRef {
 
 var (
 	accountCols = []table.Column{
-		{Title: "Service", Width: 13},
-		{Title: "User", Width: 16},
-		{Title: "Status", Width: 14},
-		{Title: "Renews/expires", Width: 15},
-		{Title: "Notes", Width: 38},
-		{Title: "Checked", Width: 10},
+		{Title: i18n.T("tui.accounts.col_service", nil), Width: 13},
+		{Title: i18n.T("tui.accounts.col_user", nil), Width: 16},
+		{Title: i18n.T("tui.accounts.col_status", nil), Width: 14},
+		{Title: i18n.T("tui.accounts.col_renews", nil), Width: 15},
+		{Title: i18n.T("tui.accounts.col_notes", nil), Width: 38},
+		{Title: i18n.T("tui.accounts.col_checked", nil), Width: 10},
 	}
-	userCols  = []table.Column{{Title: "Name", Width: 20}, {Title: "Role", Width: 18}, {Title: "Last login", Width: 60}}
-	tokenCols = []table.Column{{Title: "Name", Width: 20}, {Title: "Role", Width: 18}, {Title: "Made", Width: 40}}
+	userCols  = []table.Column{{Title: i18n.T("tui.accounts.col_name", nil), Width: 20}, {Title: i18n.T("tui.accounts.col_role", nil), Width: 18}, {Title: i18n.T("tui.accounts.col_last_login", nil), Width: 60}}
+	tokenCols = []table.Column{{Title: i18n.T("tui.accounts.col_name", nil), Width: 20}, {Title: i18n.T("tui.accounts.col_role", nil), Width: 18}, {Title: i18n.T("tui.accounts.col_made", nil), Width: 40}}
 	// shortcut: a redirect URL wider than Notes is cut, its form shows it whole
-	clientCols = []table.Column{{Title: "Tracker", Width: 13}, {Title: "Client", Width: 24}, {Title: "Notes", Width: 60}}
+	clientCols = []table.Column{{Title: i18n.T("tui.accounts.col_tracker", nil), Width: 13}, {Title: i18n.T("tui.accounts.col_client", nil), Width: 24}, {Title: i18n.T("tui.accounts.col_notes", nil), Width: 60}}
 )
 
 // usersShown says whether the users and the tokens are listed: on a remote server, only
@@ -168,42 +169,42 @@ func (s *state) row(r rowRef) table.Row {
 		return accountRow(s.entries[r.i])
 	case rowUser:
 		u := s.users[r.i]
-		last := "never logged in"
+		last := i18n.T("tui.accounts.never_logged_in", nil)
 		switch {
 		case !u.Password:
-			last = "no password: only this machine"
+			last = i18n.T("tui.accounts.no_password", nil)
 		case !u.LastLogin.IsZero():
 			last = display.Time(u.LastLogin).Format(time.DateTime)
 		}
 		if u.Local && base.CurrentRemote != nil {
-			last += ", the server's machine's user"
+			last = i18n.T("tui.accounts.server_machine_user", map[string]string{"last": last})
 		} else if u.Local {
-			last += ", this machine's user"
+			last = i18n.T("tui.accounts.this_machine_user", map[string]string{"last": last})
 		}
 		return table.Row{u.Name, u.Role, last}
 	case rowNoUsers:
-		notes := "none: " + s.keys.add.Help().Key + " adds one (the web UI's login)"
+		notes := i18n.T("tui.accounts.no_users_note", map[string]string{"key": s.keys.add.Help().Key})
 		if s.usersErr != "" {
 			notes = s.usersErr
 		}
-		return table.Row{"no users", "", notes}
+		return table.Row{i18n.T("tui.accounts.no_users", nil), "", notes}
 	case rowToken:
 		t := s.tokens[r.i]
 		made := display.Time(t.Created).Format(time.DateOnly)
 		if t.Owner != "" {
-			made += ", " + t.Owner + "'s"
+			made = i18n.T("tui.accounts.token_owner", map[string]string{"made": made, "owner": t.Owner})
 		}
 		return table.Row{t.Name, core.RoleOf(t.Scopes), made}
 	case rowNoTokens:
-		return table.Row{"no API tokens", "", "none: " + s.keys.add.Help().Key + " here makes one (for programs)"}
+		return table.Row{i18n.T("tui.accounts.no_tokens", nil), "", i18n.T("tui.accounts.no_tokens_note", map[string]string{"key": s.keys.add.Help().Key})}
 	case rowClient:
 		c := s.clients[r.i]
-		id, notes := c.ID, "redirect "+c.Redirect
+		id, notes := c.ID, i18n.T("tui.accounts.redirect", map[string]string{"url": c.Redirect})
 		if id == "" {
-			id = "none"
+			id = i18n.T("tui.accounts.none", nil)
 		}
 		if c.Secret {
-			notes = "secret saved, " + notes
+			notes = i18n.T("tui.accounts.secret_saved", map[string]string{"notes": notes})
 		}
 		return table.Row{c.Name, id, notes}
 	}
@@ -265,7 +266,7 @@ func (s *state) usersService() core.Users {
 
 func (s *state) loadUsers(ctx context.Context) tea.Cmd {
 	svc := s.usersService()
-	return base.Load(ctx, "Loading the users", func(ctx context.Context) (usersMsg, error) {
+	return base.Load(ctx, i18n.T("tui.accounts.loading_users", nil), func(ctx context.Context) (usersMsg, error) {
 		var m usersMsg
 		listUsers, listTokens := usersShown()
 		if listUsers {
@@ -304,7 +305,7 @@ func roleOptions() []huh.Option[string] {
 	for _, r := range core.Roles {
 		opts = append(opts, huh.NewOption(r.Name+": "+r.Line, r.Name))
 	}
-	return append(opts, huh.NewOption("custom: the permissions below (mangal user roles --all)", custom))
+	return append(opts, huh.NewOption(i18n.T("tui.accounts.role_custom", nil), custom))
 }
 
 // roleFields are the role (← →), the permissions of a custom one and, with tokens, the
@@ -317,16 +318,16 @@ func roleFields(perms []string, role string, tokens bool) []*huhform.Field {
 			listed = strings.Join(slices.DeleteFunc(slices.Clone(perms), func(p string) bool { return p == core.ScopeTokens }), ",")
 		}
 	}
-	choice := huhform.Choice("Role", roleOptions(), role, "")
-	hint := "for custom: " + strings.Join(core.Scopes, ", ")
+	choice := huhform.Choice(i18n.T("tui.accounts.role", nil), roleOptions(), role, "")
+	hint := i18n.T("tui.accounts.for_custom", map[string]string{"perms": strings.Join(core.Scopes, ", ")})
 	if tokens {
 		// a user always has progress (core.UserScopes)
 		listed = strings.Join(slices.DeleteFunc(strings.Split(listed, ","), func(p string) bool { return p == core.ScopeProgress }), ",")
-		hint = "for custom: " + strings.Join(slices.DeleteFunc(slices.Clone(core.Scopes), func(p string) bool { return p == core.ScopeProgress }), ", ") + " (progress always)"
+		hint = i18n.T("tui.accounts.for_custom_progress", map[string]string{"perms": strings.Join(slices.DeleteFunc(slices.Clone(core.Scopes), func(p string) bool { return p == core.ScopeProgress }), ", ")})
 	}
 	fields := []*huhform.Field{
 		choice,
-		huhform.Text("Permissions", listed, hint, func(v string) error {
+		huhform.Text(i18n.T("tui.accounts.permissions", nil), listed, hint, func(v string) error {
 			if choice.Choice() != custom {
 				return nil
 			}
@@ -338,7 +339,7 @@ func roleFields(perms []string, role string, tokens bool) []*huhform.Field {
 		}),
 	}
 	if tokens {
-		fields = append(fields, huhform.Toggle("API tokens", slices.Contains(perms, core.ScopeTokens) && !slices.Contains(perms, core.ScopeAdmin), "can make their own (never with more than they have)"))
+		fields = append(fields, huhform.Toggle(i18n.T("tui.accounts.api_tokens", nil), slices.Contains(perms, core.ScopeTokens) && !slices.Contains(perms, core.ScopeAdmin), i18n.T("tui.accounts.tokens_toggle_hint", nil)))
 	}
 	return fields
 }
@@ -400,34 +401,34 @@ func (s *state) updateUsersKeys(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 			return s.openForm(formPerms, roleFields(u.Perms, "", true)...), true
 		case key.Matches(msg, s.keys.login):
 			s.target = u.Name
-			return s.openForm(formPassword, huhform.Secret("New password", "", "its logins end", validPassword)), true
+			return s.openForm(formPassword, huhform.Secret(i18n.T("tui.accounts.new_password", nil), "", i18n.T("tui.accounts.logins_end", nil), validPassword)), true
 		case key.Matches(msg, s.keys.rename):
 			s.target = u.Name
-			return s.openForm(formRename, huhform.Text("New name", u.Name, "", func(v string) error {
+			return s.openForm(formRename, huhform.Text(i18n.T("tui.accounts.new_name", nil), u.Name, "", func(v string) error {
 				if err := required(v); err != nil {
 					return err
 				}
 				return core.CheckUserName(v)
 			})), true
 		case key.Matches(msg, s.keys.beUser):
-			where := "this machine"
+			where := i18n.T("tui.accounts.this_machine", nil)
 			if base.CurrentRemote != nil {
-				where = "the server's machine"
+				where = i18n.T("tui.accounts.server_machine", nil)
 			}
-			return s.userAction(ctx, "Switching the user", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
-				return done("mangal on " + where + " is " + u.Name + " now: their history, searches and AniList/Kitsu/MyAnimeList"), svc.UseLocal(ctx, u.Name)
+			return s.userAction(ctx, i18n.T("tui.accounts.switching_user", nil), func(ctx context.Context, svc core.Users) (tea.Msg, error) {
+				return done(i18n.T("tui.accounts.switched_user", map[string]string{"where": where, "user": u.Name})), svc.UseLocal(ctx, u.Name)
 			}), true
 		case key.Matches(msg, s.keys.logout):
-			return s.userAction(ctx, "Ending the logins", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
-				return done("Ended the logins of " + u.Name), svc.EndLogins(ctx, u.Name)
+			return s.userAction(ctx, i18n.T("tui.accounts.ending_logins", nil), func(ctx context.Context, svc core.Users) (tea.Msg, error) {
+				return done(i18n.T("tui.accounts.ended_logins", map[string]string{"user": u.Name})), svc.EndLogins(ctx, u.Name)
 			}), true
 		case key.Matches(msg, s.keys.remove):
 			if !confirmed || pending != "user/"+u.Name {
 				s.confirm = "user/" + u.Name
-				return base.Notify(fmt.Sprintf("Press %s again to remove the user %s", s.keys.remove.Help().Key, u.Name)), true
+				return base.Notify(i18n.T("tui.accounts.press_again_user", map[string]string{"key": s.keys.remove.Help().Key, "user": u.Name})), true
 			}
-			return s.userAction(ctx, "Removing the user", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
-				return done("Removed the user " + u.Name), svc.Remove(ctx, u.Name)
+			return s.userAction(ctx, i18n.T("tui.accounts.removing_user", nil), func(ctx context.Context, svc core.Users) (tea.Msg, error) {
+				return done(i18n.T("tui.accounts.removed_user", map[string]string{"user": u.Name})), svc.Remove(ctx, u.Name)
 			}), true
 		}
 	case rowNoUsers:
@@ -445,10 +446,10 @@ func (s *state) updateUsersKeys(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 		case key.Matches(msg, s.keys.remove):
 			if !confirmed || pending != "token/"+t.Name {
 				s.confirm = "token/" + t.Name
-				return base.Notify(fmt.Sprintf("Press %s again to remove the API token %s", s.keys.remove.Help().Key, t.Name)), true
+				return base.Notify(i18n.T("tui.accounts.press_again_token", map[string]string{"key": s.keys.remove.Help().Key, "token": t.Name})), true
 			}
-			return s.userAction(ctx, "Removing the token", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
-				return done("Removed the API token " + t.Name), svc.RemoveToken(ctx, t.Name)
+			return s.userAction(ctx, i18n.T("tui.accounts.removing_token", nil), func(ctx context.Context, svc core.Users) (tea.Msg, error) {
+				return done(i18n.T("tui.accounts.removed_token", map[string]string{"token": t.Name})), svc.RemoveToken(ctx, t.Name)
 			}), true
 		}
 	case rowNoTokens:
@@ -466,19 +467,19 @@ func (s *state) addUserForm() tea.Cmd {
 		role = "admin"
 	}
 	return s.openForm(formAddUser, append([]*huhform.Field{
-		huhform.Text("Name", "", "", func(v string) error {
+		huhform.Text(i18n.T("tui.accounts.name", nil), "", "", func(v string) error {
 			if err := required(v); err != nil {
 				return err
 			}
 			return core.CheckUserName(v)
 		}),
-		huhform.Secret("Password", "", "", validPassword),
+		huhform.Secret(i18n.T("tui.accounts.password", nil), "", "", validPassword),
 	}, roleFields(nil, role, true)...)...)
 }
 
 func (s *state) addTokenForm() tea.Cmd {
 	return s.openForm(formAddToken, append([]*huhform.Field{
-		huhform.Text("Name", "", "what it's for: a script, an app", required),
+		huhform.Text(i18n.T("tui.accounts.name", nil), "", i18n.T("tui.accounts.token_name_hint", nil), required),
 	}, roleFields([]string{core.ScopeRead}, "", false)...)...)
 }
 
@@ -490,31 +491,31 @@ func (s *state) submitForm(ctx context.Context) tea.Cmd {
 	case formAddUser:
 		name, password := f.Fields[0].Value(), f.Fields[1].Value()
 		perms := permsOf(f.Fields[2:])
-		return s.userAction(ctx, "Adding the user", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
+		return s.userAction(ctx, i18n.T("tui.accounts.adding_user", nil), func(ctx context.Context, svc core.Users) (tea.Msg, error) {
 			u, err := svc.Add(ctx, name, password, perms)
-			return done(fmt.Sprintf("Added the user %s (%s)", u.Name, u.Role)), err
+			return done(i18n.T("tui.accounts.added_user", map[string]string{"user": u.Name, "role": u.Role})), err
 		})
 	case formAddToken:
 		name := f.Fields[0].Value()
 		scopes := permsOf(f.Fields[1:])
-		return s.userAction(ctx, "Making the token", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
+		return s.userAction(ctx, i18n.T("tui.accounts.making_token", nil), func(ctx context.Context, svc core.Users) (tea.Msg, error) {
 			t, secret, err := svc.AddToken(ctx, name, "", scopes)
 			return tokenMadeMsg{token: t, secret: secret}, err
 		})
 	case formTokenPerms:
 		scopes := permsOf(f.Fields)
-		return s.userAction(ctx, "Changing the permissions", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
-			return done("Changed the permissions of the API token " + target), svc.SetTokenScopes(ctx, target, scopes)
+		return s.userAction(ctx, i18n.T("tui.accounts.changing_perms", nil), func(ctx context.Context, svc core.Users) (tea.Msg, error) {
+			return done(i18n.T("tui.accounts.changed_token_perms", map[string]string{"token": target})), svc.SetTokenScopes(ctx, target, scopes)
 		})
 	case formRename:
 		to := f.Fields[0].Value()
-		return s.userAction(ctx, "Renaming the user", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
-			return done("Renamed " + target + " to " + to + ", its logins ended"), svc.Rename(ctx, target, to)
+		return s.userAction(ctx, i18n.T("tui.accounts.renaming_user", nil), func(ctx context.Context, svc core.Users) (tea.Msg, error) {
+			return done(i18n.T("tui.accounts.renamed_user", map[string]string{"user": target, "to": to})), svc.Rename(ctx, target, to)
 		})
 	case formPassword:
 		password := f.Fields[0].Value()
-		return s.userAction(ctx, "Changing the password", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
-			return done("Changed the password of " + target + ", its logins ended"), svc.SetPassword(ctx, target, password)
+		return s.userAction(ctx, i18n.T("tui.accounts.changing_password", nil), func(ctx context.Context, svc core.Users) (tea.Msg, error) {
+			return done(i18n.T("tui.accounts.changed_password", map[string]string{"user": target})), svc.SetPassword(ctx, target, password)
 		})
 	case formTrackerPassword:
 		return s.trackerLoginCmd(ctx, target, apiv1.TrackerLogin{Name: new(f.Fields[0].Value()), Password: new(f.Fields[1].Value())})
@@ -524,8 +525,8 @@ func (s *state) submitForm(ctx context.Context) tea.Cmd {
 		return s.saveAPIClient(ctx, target, f.Fields[0].Value(), f.Fields[1].Value())
 	case formPerms:
 		perms := permsOf(f.Fields)
-		return s.userAction(ctx, "Changing the permissions", func(ctx context.Context, svc core.Users) (tea.Msg, error) {
-			return done("Changed the permissions of " + target + ", its logins have them now"), svc.SetPerms(ctx, target, perms)
+		return s.userAction(ctx, i18n.T("tui.accounts.changing_perms", nil), func(ctx context.Context, svc core.Users) (tea.Msg, error) {
+			return done(i18n.T("tui.accounts.changed_perms", map[string]string{"user": target})), svc.SetPerms(ctx, target, perms)
 		})
 	}
 	return nil
@@ -557,7 +558,7 @@ func (s *state) updateUsers(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) {
 	case usersChangedMsg:
 		return tea.Batch(base.Notify(msg.notice), s.loadUsers(ctx)), true
 	case tokenMadeMsg:
-		notice := util.CopyNotice(msg.secret, fmt.Sprintf("API token %s: %s (copied; it isn't shown again)", msg.token.Name, msg.secret))
+		notice := util.CopyNotice(msg.secret, i18n.T("tui.accounts.token_made", map[string]string{"token": msg.token.Name, "secret": msg.secret}))
 		return tea.Batch(func() tea.Msg {
 			return base.NotificationWithDurationMsg{Message: notice, Duration: time.Minute}
 		}, s.loadUsers(ctx)), true
