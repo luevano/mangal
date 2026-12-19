@@ -53,7 +53,7 @@ func checkGoneChapters(s *snapshot) []Finding {
 			number := stringutil.FormatFloat32(dl.Chapter)
 			a := Action{Kind: ActionUseVersion, Manga: m.ID, Paths: []string{dl.Path}, IDs: ids}
 			out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m), Part: number,
-				Message: "chapter " + number + ": its file is gone, " + stringutil.Quantify(len(versions), "version", "versions") + " left: " + s.rel(dl.Path),
+				MessageCode: "health.message.gone_chapter", MessageArgs: map[string]string{"chapter": number, "n": strconv.Itoa(len(versions)), "path": s.rel(dl.Path)},
 				Fix: Fix{
 					Steps:    []Action{a},
 					NoteCode: "health.note.gone_chapter_version",
@@ -99,7 +99,7 @@ func checkOrphanVersions(s *snapshot) []Finding {
 		}
 		a := Action{Kind: ActionVersionFiles, Manga: m.ID, Paths: files}
 		out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m),
-			Message: stringutil.Quantify(len(files), "file", "files") + " in " + library.VersionsDir + "/ that no chapter version points to",
+			MessageCode: "health.message.orphan_versions", MessageArgs: map[string]string{"n": strconv.Itoa(len(files)), "dir": library.VersionsDir},
 			Details: files,
 			Fix: Fix{
 				Steps:    []Action{a},
