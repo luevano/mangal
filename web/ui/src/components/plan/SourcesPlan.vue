@@ -34,7 +34,7 @@ defineProps<{ detail: SourcesDetail }>()
       <PlanFact v-if="r.folder" label="Folder"><FileChip :path="r.folder" /></PlanFact>
       <SourceOutcome v-if="r.outcome" :outcome="r.outcome" :manga="r.manga" />
       <PlanFact v-if="r.watch" label="Watch"><span class="badge text-bg-info">re-linked</span></PlanFact>
-      <PlanFact v-if="r.elsewhere" label="Folder under"><ProviderName :id="r.elsewhere" /> <span class="text-secondary">link it there by hand</span></PlanFact>
+      <PlanFact v-if="r.elsewhere" label="Folder under"><ProviderName :id="r.elsewhere" /> <span class="text-secondary">not linked by itself: link it on its own to move its folder</span></PlanFact>
       <PlanFact v-for="c in r.candidates ?? []" :key="c.id" label="Candidate">
         {{ c.title || c.id }} <span class="text-secondary">{{ c.id }}</span>
         <span v-if="c.chapters" class="badge text-bg-light border">{{ c.chapters < 0 ? '?' : c.chapters }} chapters</span>

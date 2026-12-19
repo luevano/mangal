@@ -45,7 +45,8 @@ type SourceFind struct {
 	// Pick is the saved pick of several (Dismissed when neither was wanted), nil otherwise.
 	Pick *storage.LinkPick
 	// Elsewhere is the provider directory its folder is in when that isn't the provider's:
-	// what was found isn't linked nor picked, the manga is linked there by hand.
+	// what was found (kept in Found) isn't linked by itself nor picked, only when the manga
+	// is asked for by its id (the folder moves to the provider's).
 	Elsewhere string
 	// Err is why the search failed.
 	Err string
@@ -112,7 +113,7 @@ func (f SourceFinder) Find(ctx context.Context, mangas []storage.Manga) ([]Sourc
 			continue
 		}
 		if len(t.Found) != 0 && f.InPlace != nil && !f.InPlace(t.Manga, t.Provider) {
-			t.Elsewhere, t.Found = filepath.Base(t.Manga.Parent), nil
+			t.Elsewhere = filepath.Base(t.Manga.Parent)
 			continue
 		}
 		if err := f.savePick(ctx, t); err != nil {

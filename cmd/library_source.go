@@ -28,8 +28,8 @@ var librarySourceCmd = &cobra.Command{
 	Long: `Give the library mangas without a source that have an AniList id (all, or those of the ids)
 the MangaDex manga whose own AniList link is theirs, searched by their titles (one search
 each, MangaDex's throttle). Exactly one is linked as their source, when the manga's folder
-is in MangaDex's directory already: a folder never moves to another provider's, those are
-listed to link by hand ("mangal library move <id> <provider>"). Several (colored and normal
+is in MangaDex's directory already. A folder under another provider's directory moves only
+when its id is given (the plan says where and why), else it's listed. Several (colored and normal
 versions, duplicates) are never chosen: they're listed as a pick (also in "mangal health",
 M3) with a command each, --dismiss keeps neither. None is listed too.
 
