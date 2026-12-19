@@ -1280,6 +1280,28 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/versions/delete:
+    post:
+      summary: Delete one of a chapter's versions
+      description: A version that isn't the active one; its file goes to the trash, its record goes. Undoable.
+      operationId: deleteChapterVersion
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UseVersionRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/repack:
     post:
       summary: Repack chapters into new versions (a job)
@@ -5372,7 +5394,7 @@ components:
           description: the cover file it has now, moving into .covers/ as old's file; old's id is 0 for a cover file no cover is yet
     VersionDetail:
       type: object
-      description: a version switch's plan (the plan's detail of kind version); paths relative to the download directory
+      description: a version switch's or delete's plan (the plan's detail of kind version); paths relative to the download directory
       x-go-type: core.VersionDetail
       x-go-type-import:
         path: github.com/luevano/mangal/v5/core
@@ -5391,11 +5413,14 @@ components:
           description: the chapter's file now
         target:
           type: string
-          description: the file the version becomes
+          description: the file the version becomes, empty for a delete
         version:
           $ref: '#/components/schemas/ChapterVersion'
         active:
           $ref: '#/components/schemas/ChapterVersion'
+        delete:
+          type: boolean
+          description: the version goes to the trash (deleteChapterVersion)
     RepackDetail:
       type: object
       description: a repack's plan (the plan's detail of kind repack)
@@ -5437,6 +5462,10 @@ components:
         target:
           type: string
           description: the file the new version becomes, absent when it stays in .versions/
+        version:
+          type: integer
+          format: int64
+          description: the version repacked, absent for the active one
         format:
           type: string
           description: the chapter's format now
@@ -6255,8 +6284,26 @@ components:
             type: string
         provider:
           type: string
+          description: where it was downloaded from (a repack has none, its source's)
         chapter_url:
           type: string
+        manga_id:
+          type: string
+          description: the manga it came from, as the provider names it
+        manga_title:
+          type: string
+          description: that manga's title there ("Chainsaw Man (Official Colored)"), absent when unknown
+        chapter_title:
+          type: string
+          description: the chapter's title there, absent when unknown
+        chapter:
+          type: number
+          format: float
+          description: the chapter's number there
+        source:
+          type: integer
+          format: int64
+          description: the version a repack was made from, absent when unknown or gone
         format:
           type: string
         size:
@@ -6567,6 +6614,10 @@ components:
           description: the pages (from 1) to leave out
           items:
             type: integer
+        version:
+          type: integer
+          format: int64
+          description: the chapter's version to repack (listChapterVersions' id), the active one without it
     VersionFetchRequest:
       type: object
       required: [from]

@@ -20,8 +20,9 @@ var libraryVersionUseArgs = struct {
 
 func init() {
 	libraryCmd.AddCommand(libraryVersionCmd)
-	libraryVersionCmd.AddCommand(libraryVersionLsCmd, libraryVersionUseCmd, libraryVersionKeepCmd, libraryVersionInfoCmd)
+	libraryVersionCmd.AddCommand(libraryVersionLsCmd, libraryVersionUseCmd, libraryVersionRmCmd, libraryVersionKeepCmd, libraryVersionInfoCmd)
 	libraryVersionUseCmd.Flags().BoolVar(&libraryVersionUseArgs.Apply, "apply", false, "Make it the active one, instead of only listing what would change")
+	libraryVersionRmCmd.Flags().BoolVar(&libraryVersionUseArgs.Apply, "apply", false, "Delete it, instead of only listing what would change")
 }
 
 var libraryVersionCmd = &cobra.Command{
@@ -121,6 +122,28 @@ Only lists what would change unless --apply is set; "mangal library undo" undoes
 			return fmt.Errorf("version %q: not a version number", args[1])
 		}
 		return planApply(cmd, core.UseVersionReq{Manga: id, Version: version}, libraryVersionUseArgs.Apply, "run with --apply to use it")
+	},
+}
+
+var libraryVersionRmCmd = &cobra.Command{
+	Use:   "rm <id> <version>",
+	Short: "Delete one of a chapter's versions (not the active one)",
+	Long: `Delete the version (its number from "mangal library version ls"): its file goes to the
+trash. The active one can't be: use another version first.
+
+Only lists what would change unless --apply is set; "mangal library undo" undoes it.`,
+	Example: "  mangal library version rm 12 7 --apply",
+	Args:    cobra.ExactArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, err := parseMangaID(args[0])
+		if err != nil {
+			return err
+		}
+		version, err := strconv.ParseInt(args[1], 10, 64)
+		if err != nil || version < 1 {
+			return fmt.Errorf("version %q: not a version number", args[1])
+		}
+		return planApply(cmd, core.DeleteVersionReq{Manga: id, Version: version}, libraryVersionUseArgs.Apply, "run with --apply to delete it")
 	},
 }
 
@@ -470,6 +493,7 @@ var libraryVersionRepackArgs = struct {
 	Model     string
 	Profile   int64
 	Inactive  bool
+	From      int64
 	Apply     bool
 }{}
 
@@ -507,6 +531,9 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
 		if len(a.Remove) != 0 && len(args) != 2 {
 			return fmt.Errorf("--remove goes with one chapter")
 		}
+		if a.From != 0 && len(args) != 2 {
+			return fmt.Errorf("--from-version goes with one chapter")
+		}
 		if a.SplitMode != "" && !a.Split {
 			return fmt.Errorf("--split-mode goes with --split")
 		}
@@ -517,7 +544,7 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
 			return fmt.Errorf("--scale, --noise and --model go with --upscale")
 		}
 		for _, ch := range args[1:] {
-			req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch, Remove: a.Remove})
+			req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch, Remove: a.Remove, Version: a.From})
 		}
 		return planApply(cmd, req, a.Apply, "run with --apply to repack")
 	},
@@ -571,6 +598,7 @@ func init() {
 		libraryVersionRepackCmd.MarkFlagsMutuallyExclusive("profile", other)
 	}
 	f.BoolVar(&libraryVersionRepackArgs.Inactive, "inactive", false, "Keep the new versions in .versions/: the chapters keep the ones they have")
+	f.Int64Var(&libraryVersionRepackArgs.From, "from-version", 0, `Repack this version of the chapter (its number from "mangal library version ls"), not the active one`)
 	f.BoolVar(&libraryVersionRepackArgs.Apply, "apply", false, "Repack, instead of only listing what would happen")
 	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("upscale", cobra.FixedCompletions(library.Upscalers, cobra.ShellCompDirectiveNoFileComp))
 	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("model", cobra.FixedCompletions(library.RealESRGANModels, cobra.ShellCompDirectiveNoFileComp))

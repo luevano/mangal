@@ -965,6 +965,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/versions/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete one of a chapter's versions
+         * @description A version that isn't the active one; its file goes to the trash, its record goes. Undoable.
+         */
+        post: operations["deleteChapterVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/repack": {
         parameters: {
             query?: never;
@@ -3697,7 +3717,7 @@ export interface components {
             /** @description the cover file it has now, moving into .covers/ as old's file; old's id is 0 for a cover file no cover is yet */
             old_file?: string;
         };
-        /** @description a version switch's plan (the plan's detail of kind version); paths relative to the download directory */
+        /** @description a version switch's or delete's plan (the plan's detail of kind version); paths relative to the download directory */
         VersionDetail: {
             /** Format: int64 */
             manga: number;
@@ -3706,10 +3726,12 @@ export interface components {
             chapter: number;
             /** @description the chapter's file now */
             path: string;
-            /** @description the file the version becomes */
+            /** @description the file the version becomes, empty for a delete */
             target: string;
             version: components["schemas"]["ChapterVersion"];
             active: components["schemas"]["ChapterVersion"];
+            /** @description the version goes to the trash (deleteChapterVersion) */
+            delete?: boolean;
         };
         /** @description a repack's plan (the plan's detail of kind repack) */
         RepackDetail: {
@@ -3729,6 +3751,11 @@ export interface components {
             path: string;
             /** @description the file the new version becomes, absent when it stays in .versions/ */
             target?: string;
+            /**
+             * Format: int64
+             * @description the version repacked, absent for the active one
+             */
+            version?: number;
             /** @description the chapter's format now */
             format: string;
             /** @description the new version's format */
@@ -4138,8 +4165,25 @@ export interface components {
             kind: string;
             /** @description what a repack did, in order */
             steps?: string[];
+            /** @description where it was downloaded from (a repack has none, its source's) */
             provider?: string;
             chapter_url?: string;
+            /** @description the manga it came from, as the provider names it */
+            manga_id?: string;
+            /** @description that manga's title there ("Chainsaw Man (Official Colored)"), absent when unknown */
+            manga_title?: string;
+            /** @description the chapter's title there, absent when unknown */
+            chapter_title?: string;
+            /**
+             * Format: float
+             * @description the chapter's number there
+             */
+            chapter?: number;
+            /**
+             * Format: int64
+             * @description the version a repack was made from, absent when unknown or gone
+             */
+            source?: number;
             format: string;
             /** Format: int64 */
             size: number;
@@ -4327,6 +4371,11 @@ export interface components {
             path: string;
             /** @description the pages (from 1) to leave out */
             remove?: number[];
+            /**
+             * Format: int64
+             * @description the chapter's version to repack (listChapterVersions' id), the active one without it
+             */
+            version?: number;
         };
         VersionFetchRequest: {
             /** @description the provider to get the chapters from */
@@ -7010,6 +7059,28 @@ export interface operations {
         };
     };
     useChapterVersion: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseVersionRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteChapterVersion: {
         parameters: {
             query?: {
                 /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */

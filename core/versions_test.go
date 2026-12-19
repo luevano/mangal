@@ -145,6 +145,8 @@ func TestKeepFetched(t *testing.T) {
 	writeTestCBZ(t, filepath.Join(staging, "1.cbz"), encodePNG(t, testArt(1)))
 	plan := VersionFetchPlan{library: m, downloads: map[float32]storage.Download{dl.Chapter: dl}}
 	plan.From.ID = "other"
+	plan.FromManga.ID, plan.FromManga.Title = "cm-colored", "Berserk (Official Colored)"
+	plan.Found = []FillChapter{{Number: dl.Chapter, Title: dl.ChapterTitle, FromTitle: "The Black Swordsman (colored)"}}
 	plan.fill.Staging = staging
 	results := client.Results{{Chapter: fillCh{info: mangadata.ChapterInfo{Number: dl.Chapter, URL: "https://x/1"}}, Down: &metadata.DownloadedChapter{Directory: staging, Filename: "1.cbz", Pages: 1}}}
 	if n, err := c.keepFetched(ctx, plan, results); err != nil || n != 1 {
@@ -158,9 +160,13 @@ func TestKeepFetched(t *testing.T) {
 	for _, v := range list.Versions {
 		if !v.Active {
 			got = v
-		} else if v.Kind != storage.VersionOriginal {
+		} else if v.Kind != storage.VersionOriginal || v.Provider != "p" || v.MangaID != "b" || v.MangaTitle != dl.MangaTitle || v.ChapterTitle != dl.ChapterTitle || v.Chapter == nil {
 			t.Errorf("active %+v", v)
 		}
+	}
+	// where it came from: the other provider's manga and chapter
+	if got.MangaID != "cm-colored" || got.MangaTitle != "Berserk (Official Colored)" || got.ChapterTitle != "The Black Swordsman (colored)" || got.Chapter == nil || *got.Chapter != dl.Chapter || got.ChapterURL != "https://x/1" {
+		t.Errorf("origin %+v", got)
 	}
 	if got.Kind != storage.VersionProvider || got.Provider != "other" || got.Pages != 1 || got.Format != "CBZ" || got.Info == nil {
 		t.Errorf("version %+v", got)
@@ -303,5 +309,130 @@ func TestRepackPDF(t *testing.T) {
 	req.Processing = Processing{Format: "CBZ", WebP: true}
 	if p, err := c.Changes.Plan(ctx, req); err != nil || len(p.Blocked) == 0 {
 		t.Errorf("repack of a PDF: %q %v", p.Blocked, err)
+	}
+}
+
+// deleting a version is planned first (nothing moves), then trashes its file and forgets
+// it; undo brings both back; the active one can't be deleted
+func TestDeleteVersion(t *testing.T) {
+	c, root := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dl := downloadsOf(t, c, m.ID)[0]
+	file := filepath.Join(root, "Berserk", library.VersionsDir, "1-aa.cbz")
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("other"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.ensureActiveVersion(dl); err != nil {
+		t.Fatal(err)
+	}
+	v, err := c.env.Storage.Library().AddVersion(storage.Version{Download: dl.Path, File: "1-aa.cbz", Kind: storage.VersionProvider, Provider: "q", Format: "CBZ", Created: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	versions := func() []storage.Version {
+		list, err := c.Versions.List(ctx, m.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return list.Versions
+	}
+
+	active := versions()[0]
+	if p, err := c.Changes.Plan(ctx, DeleteVersionReq{Manga: m.ID, Version: active.ID}); err != nil || len(p.Blocked) == 0 {
+		t.Errorf("deleting the active one: %q %v", p.Blocked, err)
+	}
+	p, err := c.Changes.Plan(ctx, DeleteVersionReq{Manga: m.ID, Version: v.ID})
+	if err != nil || len(p.Blocked) != 0 || p.Nothing {
+		t.Fatalf("plan %q %q %v", p.Lines, p.Blocked, err)
+	}
+	if d, ok := p.Detail.(VersionDetail); !ok || !d.Delete || d.Version.ID != v.ID || d.Active.ID != active.ID {
+		t.Errorf("detail %+v", p.Detail)
+	}
+	if _, err := os.Stat(file); err != nil || len(versions()) != 2 {
+		t.Fatalf("the plan changed something: %v", err)
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("version file still there: %v", err)
+	}
+	if list := versions(); len(list) != 1 || list[0].ID != active.ID {
+		t.Errorf("versions %+v", list)
+	}
+	up, err := c.Changes.Plan(ctx, UndoReq{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, up, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(file); err != nil || string(data) != "other" {
+		t.Errorf("undone file %q %v", data, err)
+	}
+	if list := versions(); len(list) != 2 || list[1].ID != v.ID {
+		t.Errorf("undone versions %+v", list)
+	}
+}
+
+// a version that isn't the active one is repacked from its own file, the new version
+// says it came from it; a repack of the chapter comes from the active one
+func TestRepackFromVersion(t *testing.T) {
+	c, root := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dl := downloadsOf(t, c, m.ID)[0]
+	portrait := encodePNG(t, image.NewGray(image.Rect(0, 0, 60, 90)))
+	writeTestCBZ(t, dl.Path, portrait)
+	other := filepath.Join(root, "Berserk", library.VersionsDir, "1-aa.cbz")
+	if err := os.MkdirAll(filepath.Dir(other), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeTestCBZ(t, other, portrait, portrait, portrait)
+	if err := c.ensureActiveVersion(dl); err != nil {
+		t.Fatal(err)
+	}
+	v, err := c.env.Storage.Library().AddVersion(storage.Version{Download: dl.Path, File: "1-aa.cbz", Kind: storage.VersionProvider, Provider: "q", Format: "CBZ", Created: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1", Remove: []int{3}, Version: v.ID}}, Inactive: true}
+	p, err := c.Changes.Plan(ctx, req)
+	if err != nil || len(p.Blocked) != 0 {
+		t.Fatalf("plan %q %q %v", p.Lines, p.Blocked, err)
+	}
+	if d := p.Detail.(RepackDetail); d.Chapters[0].Version != v.ID || d.Chapters[0].Pages != 3 || d.Chapters[0].PagesAfter != 2 {
+		t.Errorf("chapter plan %+v", d.Chapters[0])
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := c.Versions.List(ctx, m.ID)
+	var repack storage.Version
+	for _, x := range list.Versions {
+		if x.Kind == storage.VersionRepack {
+			repack = x
+		}
+	}
+	if repack.Source != v.ID || repack.Pages != 2 {
+		t.Errorf("repack %+v", repack)
+	}
+
+	// the chapter's own (the active one): its source is the original
+	req.Chapters[0].Version, req.Chapters[0].Remove = 0, nil
+	req.WebP = true
+	if _, err := c.Changes.Apply(ctx, req, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = c.Versions.List(ctx, m.ID)
+	if list.Versions[0].Kind != storage.VersionOriginal || !list.Versions[0].Active {
+		t.Fatalf("versions %+v", list.Versions)
+	}
+	if newest := list.Versions[1]; newest.Kind != storage.VersionRepack || newest.Source != list.Versions[0].ID {
+		t.Errorf("repack of the chapter %+v", newest)
 	}
 }

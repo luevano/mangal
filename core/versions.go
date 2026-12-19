@@ -15,7 +15,7 @@ import (
 	"github.com/spf13/afero"
 )
 
-// KindVersion is making one of a chapter's versions the active one.
+// KindVersion is making one of a chapter's versions the active one, or deleting one.
 const KindVersion Kind = "version"
 
 // Versions are the versions of the library mangas' chapters: the active one is the
@@ -191,6 +191,7 @@ func activeVersion(dl storage.Download, list []storage.Version) storage.Version 
 		return list[i]
 	}
 	return storage.Version{Download: dl.Path, Kind: storage.VersionOriginal, Provider: dl.Provider, ChapterURL: dl.ChapterURL,
+		MangaID: dl.MangaID, MangaTitle: dl.MangaTitle, ChapterTitle: dl.ChapterTitle, Chapter: new(dl.Chapter),
 		Format: dl.Format, Size: dl.Size, Pages: dl.Pages, Created: dl.Downloaded, Active: true}
 }
 
@@ -206,6 +207,9 @@ func VersionLabel(v storage.Version) string {
 		}
 	case storage.VersionProvider:
 		s = "from " + v.Provider
+		if v.MangaTitle != "" {
+			s += fmt.Sprintf(" (%q)", v.MangaTitle)
+		}
 	default:
 		s = "original"
 		if v.Provider != "" {
@@ -239,6 +243,8 @@ type VersionDetail struct {
 	Target  string          `json:"target"`
 	Version storage.Version `json:"version"`
 	Active  storage.Version `json:"active"`
+	// Delete is a DeleteVersionReq's: Version goes to the trash, Target is "".
+	Delete bool `json:"delete,omitempty"`
 }
 
 func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
@@ -315,4 +321,61 @@ func (c *Core) switchVersion(ctx context.Context, files library.Files, m storage
 	}
 	sw := library.VersionSwitchOf(c.env.FS, active, v, parked, target)
 	return parked, c.env.Storage.Library().SwitchVersion(sw)
+}
+
+// DeleteVersionReq deletes one of a chapter's versions that isn't the active one: its
+// file goes to the trash, its record goes. Undoable.
+type DeleteVersionReq struct {
+	Manga   int64 `json:"manga"`
+	Version int64 `json:"version"`
+}
+
+func (DeleteVersionReq) Kind() Kind { return KindVersion }
+
+func (r DeleteVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
+	m, err := c.manga(r.Manga)
+	if err != nil {
+		return nil, err
+	}
+	lib := c.env.Storage.Library()
+	v, ok, err := lib.Version(r.Version)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, &NotFoundError{What: fmt.Sprintf("no chapter version %d", r.Version)}
+	}
+	dl, err := c.mangaDownload(m, v.Download)
+	if err != nil {
+		return nil, &NotFoundError{What: fmt.Sprintf("version %d isn't of a chapter of %q", r.Version, m.Title)}
+	}
+	list, err := lib.DownloadVersions(dl.Path)
+	if err != nil {
+		return nil, err
+	}
+	number := stringutil.FormatFloat32(dl.Chapter)
+	summary := fmt.Sprintf("delete version %d of chapter %s of %d %q", v.ID, number, m.ID, m.Title)
+	d := VersionDetail{Manga: m.ID, Title: m.Title, Chapter: dl.Chapter, Path: c.rel(dl.Path), Version: v, Active: activeVersion(dl, list), Delete: true}
+	if v.Active {
+		return &prepared{plan: Plan{Summary: summary, Blocked: []string{fmt.Sprintf("chapter %s: that version is the chapter's file: use another one first, or delete the chapter", number)}, Detail: d}, tables: libraryTables}, nil
+	}
+	lines := []string{fmt.Sprintf("chapter %s: %s/%s (%s) goes to the trash", number, library.VersionsDir, v.File, VersionLabel(v))}
+	return &prepared{
+		plan:   Plan{Summary: summary, Lines: lines, Detail: d},
+		tables: libraryTables,
+		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
+			return c.journaled(ctx, string(KindVersion), summary, res, func(j library.Journal) error {
+				files := c.files()
+				files.Journal = j
+				if err := files.TrashVersion(ctx, library.NewTrashBatch(), m.Path(), v); err != nil {
+					return err
+				}
+				if err := lib.RemoveVersion(v.ID); err != nil {
+					return err
+				}
+				opts.line(res, fmt.Sprintf("chapter %s: its %s is in the trash", number, VersionLabel(v)), false)
+				return nil
+			})
+		},
+	}, nil
 }

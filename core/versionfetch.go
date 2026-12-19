@@ -275,7 +275,11 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 			if !ok {
 				continue
 			}
-			v := storage.Version{Kind: storage.VersionProvider, Provider: p.From.ID, ChapterURL: r.Chapter.Info().URL}
+			v := storage.Version{Kind: storage.VersionProvider, Provider: p.From.ID, ChapterURL: r.Chapter.Info().URL,
+				MangaID: p.FromManga.ID, MangaTitle: p.FromManga.Title, Chapter: new(dl.Chapter)}
+			if j := slices.IndexFunc(p.Found, func(f FillChapter) bool { return f.Number == dl.Chapter }); j >= 0 {
+				v.ChapterTitle = p.Found[j].FromTitle
+			}
 			if p.Processing != nil {
 				number := stringutil.FormatFloat32(dl.Chapter)
 				onPage := func(step string, n, total int) {

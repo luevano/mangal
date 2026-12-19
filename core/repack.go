@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -33,6 +34,8 @@ const (
 type RepackChapter struct {
 	Path   string `json:"path"`
 	Remove []int  `json:"remove,omitempty"`
+	// Version is the chapter's version to repack, 0 for the active one.
+	Version int64 `json:"version,omitempty"`
 }
 
 // RepackReq repacks a library manga's chapters: pages removed, upscaled (an upscaler set
@@ -55,6 +58,10 @@ func (RepackReq) Kind() Kind { return KindRepack }
 type repackItem struct {
 	dl   storage.Download
 	opts library.RepackOptions
+	// src is the file repacked (the chapter's, or a version's in .versions/), from its
+	// version's id (0: the active one)
+	src  string
+	from int64
 }
 
 // RepackDetail is a RepackReq's plan: the options and each chapter's repack.
@@ -75,6 +82,8 @@ type RepackChapterPlan struct {
 	Chapter float32 `json:"chapter"`
 	Path    string  `json:"path"`
 	Target  string  `json:"target,omitempty"`
+	// Version is the version repacked (not the active one), else 0.
+	Version int64 `json:"version,omitempty"`
 	// Format is the chapter's now, To the new version's.
 	Format      string `json:"format"`
 	To          string `json:"to"`
@@ -138,13 +147,17 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		seen[dl.Path] = true
 		report(ctx, library.Progress{Message: "reading the pages", Done: i, Total: len(r.Chapters)})
 		number := stringutil.FormatFloat32(dl.Chapter)
-		o, directed, unknown := c.repackOptions(r.Processing, up, dl.Path, dl.Format)
+		src, srcFormat, from, err := c.repackSource(m, dl, rc.Version)
+		if err != nil {
+			return nil, err
+		}
+		o, directed, unknown := c.repackOptions(r.Processing, up, src, srcFormat)
 		o.Remove = rc.Remove
 		var dir string
 		if unknown {
 			dir = " (the chapter doesn't say its direction)"
 		}
-		p, err := library.PlanRepack(c.env.FS, dl.Path, o)
+		p, err := library.PlanRepack(c.env.FS, src, o)
 		if err != nil {
 			blocked = append(blocked, fmt.Sprintf("chapter %s: %s", number, err))
 			continue
@@ -156,7 +169,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		steps := o.Steps(p.Spreads, p.Format)
 		pages := p.Pages - p.Removed + p.Spreads
 		cp := RepackChapterPlan{Chapter: dl.Chapter, Path: c.rel(dl.Path), Format: p.Format.String(), To: o.Format.String(), Pages: p.Pages, PagesAfter: pages,
-			Removed: rc.Remove, Upscale: up != nil, WebP: o.WebP, Nothing: len(steps) == 0,
+			Removed: rc.Remove, Upscale: up != nil, WebP: o.WebP, Nothing: len(steps) == 0, Version: from,
 			NoComicInfo: noComicInfo(o.Format), NoPages: o.Format == libmangal.FormatPDF}
 		if directed {
 			cp.Spreads, cp.RightToLeft, cp.DirectionUnknown = p.Spreads, o.RightToLeft, dir != ""
@@ -184,7 +197,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		if cp.NoPages {
 			lines = append(lines, fmt.Sprintf("  a %s's pages can't be read back: it's only read, never repacked again or compared", o.Format))
 		}
-		items = append(items, repackItem{dl: dl, opts: o})
+		items = append(items, repackItem{dl: dl, opts: o, src: src, from: from})
 	}
 	summary := fmt.Sprintf("repack %s of %d %q", stringutil.Quantify(len(items), "chapter", "chapters"), m.ID, m.Title)
 	var warnings []string
@@ -247,12 +260,20 @@ func (c *Core) repackChapter(ctx context.Context, files library.Files, batch str
 	if err := c.ensureActiveVersion(dl); err != nil {
 		return storage.Version{}, err
 	}
+	source := it.from
+	if source == 0 {
+		list, err := lib.DownloadVersions(dl.Path)
+		if err != nil {
+			return storage.Version{}, err
+		}
+		source = activeVersion(dl, list).ID
+	}
 	name := library.VersionName(dl.Chapter, "x"+it.opts.Format.Extension())
-	res, err := files.RepackVersion(ctx, batch, dl.Path, m.Path(), name, it.opts, onPage)
+	res, err := files.RepackVersion(ctx, batch, cmp.Or(it.src, dl.Path), m.Path(), name, it.opts, onPage)
 	if err != nil {
 		return storage.Version{}, err
 	}
-	v := storage.Version{Download: dl.Path, File: name, Kind: storage.VersionRepack, Steps: res.Steps, Format: it.opts.Format.String(), Pages: res.Pages, Created: time.Now()}
+	v := storage.Version{Download: dl.Path, File: name, Kind: storage.VersionRepack, Steps: res.Steps, Format: it.opts.Format.String(), Pages: res.Pages, Created: time.Now(), Source: source}
 	kept := filepath.Join(m.Path(), library.VersionsDir, name)
 	if info, err := library.ReadChapterInfo(c.env.FS, kept); err == nil {
 		v.Size, v.Info = info.Size, &info
@@ -280,6 +301,26 @@ func (c *Core) repackChapter(ctx context.Context, files library.Files, batch str
 		return v, lib.RemoveVersion(list[i].ID)
 	}
 	return v, nil
+}
+
+// repackSource is the file a repack of the download reads: the chapter's (version 0 or
+// the active one), else the version's in .versions/ (0 for from when it's the active one).
+func (c *Core) repackSource(m storage.Manga, dl storage.Download, version int64) (src, format string, from int64, err error) {
+	if version == 0 {
+		return dl.Path, dl.Format, 0, nil
+	}
+	list, err := c.env.Storage.Library().DownloadVersions(dl.Path)
+	if err != nil {
+		return "", "", 0, err
+	}
+	i := slices.IndexFunc(list, func(v storage.Version) bool { return v.ID == version })
+	if i < 0 {
+		return "", "", 0, &NotFoundError{What: fmt.Sprintf("chapter %s has no version %d", stringutil.FormatFloat32(dl.Chapter), version)}
+	}
+	if list[i].Active {
+		return dl.Path, dl.Format, 0, nil
+	}
+	return library.VersionPath(m.Path(), list[i]), list[i].Format, version, nil
 }
 
 // ensureActiveVersion records the download's active version (as its original) when it

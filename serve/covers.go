@@ -168,6 +168,16 @@ func (a *API) UseChapterVersion(ctx context.Context, request apiv1.UseChapterVer
 	return apiv1.UseChapterVersion200JSONResponse{ChangeJSONResponse: resp}, nil
 }
 
+// DeleteChapterVersion implements apiv1.StrictServerInterface.
+func (a *API) DeleteChapterVersion(ctx context.Context, request apiv1.DeleteChapterVersionRequestObject) (apiv1.DeleteChapterVersionResponseObject, error) {
+	b := deref(request.Body)
+	resp, err := changeResponse(a.change(ctx, core.DeleteVersionReq{Manga: request.Id, Version: b.Version}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.DeleteChapterVersion200JSONResponse{ChangeJSONResponse: resp}, nil
+}
+
 // GetChapterInfo implements apiv1.StrictServerInterface.
 func (a *API) GetChapterInfo(ctx context.Context, request apiv1.GetChapterInfoRequestObject) (apiv1.GetChapterInfoResponseObject, error) {
 	c, err := a.services(ctx)
@@ -187,7 +197,7 @@ func (a *API) RepackChapters(ctx context.Context, request apiv1.RepackChaptersRe
 	req := core.RepackReq{Manga: request.Id, Inactive: deref(b.Inactive),
 		Processing: core.Processing{Profile: deref(b.Profile), Split: deref(b.Split), SplitMode: deref(b.SplitMode), Format: deref(b.Format), Direction: deref(b.Direction), WebP: deref(b.Webp), Quality: deref(b.Quality), Upscale: apiconv.UpscaleOf(b.Upscale)}}
 	for _, ch := range b.Chapters {
-		req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch.Path, Remove: deref(ch.Remove)})
+		req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch.Path, Remove: deref(ch.Remove), Version: deref(ch.Version)})
 	}
 	if !deref(request.Params.Apply) {
 		resp, err := changeResponse(a.change(ctx, req, false, applyFields{}))
