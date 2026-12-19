@@ -51,7 +51,7 @@ function open(x: Notification) {
     </template>
       <div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom">
         <span class="fw-semibold me-auto">Notifications</span>
-        <button type="button" class="btn btn-sm btn-link p-0" data-test="bell-mark-all" @click="n.mark({ all: true }, true)">Mark all read</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary py-0" data-test="bell-mark-all" @click="n.mark({ all: true }, true)">Mark all read</button>
         <button type="button" class="btn btn-sm btn-outline-secondary py-0" data-test="bell-all" @click="(menu?.close(), router.push({ name: 'notifications' }))">View all</button>
       </div>
       <div v-if="!n.latest.length" class="p-3 text-secondary small">No notifications.</div>
