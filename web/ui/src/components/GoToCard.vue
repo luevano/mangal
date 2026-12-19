@@ -80,6 +80,15 @@ const go = useGoTo(() => props.to)
   gap: 0.25rem 0.5rem;
   font-size: 0.875rem;
 }
+/* phones: a side that doesn't fit beside the title goes under it */
+@media (max-width: 575.98px) {
+  .goto-head {
+    flex-wrap: wrap;
+  }
+  .goto-side {
+    max-width: 100%;
+  }
+}
 .goto-body {
   font-size: 0.875rem;
   margin-top: 0.35rem;

@@ -252,7 +252,7 @@ async function undo(c: ConfigChange) {
     <table
       v-show="!closed.has(s)"
       :id="`config-section-${i}`"
-      class="table table-sm table-striped small align-middle mb-0"
+      class="table table-sm table-striped small align-middle mb-0 config-keys"
     >
       <tbody>
         <tr v-for="e in entries" :key="e.key" :data-test="`key-${e.key}`">

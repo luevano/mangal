@@ -87,7 +87,7 @@ async function clearAll() {
         </th>
         <SortTh :t="table" col="at">When</SortTh>
         <SortTh :t="table" col="level">Level</SortTh>
-        <SortTh :t="table" col="category">About</SortTh>
+        <SortTh :t="table" col="category" class="d-none d-sm-table-cell">About</SortTh>
         <SortTh :t="table" col="text">Text</SortTh>
         <SortTh :t="table" col="from" class="d-none d-md-table-cell">From</SortTh>
         <SortTh :t="table" col="read" class="d-none d-md-table-cell">Read</SortTh>
@@ -99,7 +99,7 @@ async function clearAll() {
         <td v-if="canChange"><input class="form-check-input" type="checkbox" data-test="select-notification" :checked="sel.has(x)" @change="sel.toggle(x)" /></td>
         <td class="small text-nowrap"><TimeText :at="x.at" /></td>
         <td><LevelBadge :level="x.level" /></td>
-        <td class="small">{{ x.category }}</td>
+        <td class="d-none d-sm-table-cell small">{{ x.category }}</td>
         <td class="text-break">{{ x.text }}<span v-if="x.subject?.gone" data-test="gone"> (gone)</span></td>
         <td class="d-none d-md-table-cell small">{{ fromLabel(x.audience) }}</td>
         <td class="d-none d-md-table-cell small">{{ x.read ? 'read' : 'unread' }}</td>

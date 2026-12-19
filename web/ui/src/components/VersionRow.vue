@@ -48,7 +48,7 @@ function remove() {
     </td>
     <td class="d-none d-sm-table-cell"></td>
     <td class="d-none d-md-table-cell small"><ProviderName v-if="provider" :id="provider" icon data-test="version-provider" /></td>
-    <td class="d-none d-md-table-cell small">{{ version.format }}</td>
+    <td class="d-none d-lg-table-cell small">{{ version.format }}</td>
     <td class="d-none d-md-table-cell small text-nowrap">{{ version.size ? size(version.size) : '' }}</td>
     <td class="d-none d-lg-table-cell small"><TimeText :at="version.created" /></td>
     <td></td>

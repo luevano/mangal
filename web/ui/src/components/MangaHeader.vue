@@ -87,21 +87,21 @@ onBeforeUnmount(() => resize.disconnect())
 </script>
 
 <template>
-  <div class="d-flex gap-3 mb-3" data-test="manga-header">
+  <div class="manga-head d-flex gap-3 mb-3" data-test="manga-header">
     <div class="manga-cover flex-shrink-0">
       <CoverImg size="large" :src="cover" />
     </div>
     <div class="manga-side flex-grow-1 min-w-0">
-      <div class="d-flex flex-wrap align-items-start gap-2">
+      <div class="manga-titlerow d-flex flex-wrap align-items-start gap-2">
         <h4 class="mb-0 me-auto text-break" data-test="manga-title">{{ title }}</h4>
         <div class="d-flex flex-wrap gap-2 justify-content-end" data-test="manga-actions">
           <slot name="actions" />
         </div>
       </div>
-      <div v-if="$slots.subtitle" class="small text-secondary mt-1"><slot name="subtitle" /></div>
+      <div v-if="$slots.subtitle" class="manga-sub small text-secondary mt-1"><slot name="subtitle" /></div>
       <div
         v-if="$slots.badges"
-        class="d-flex flex-wrap align-items-center gap-1 mt-2"
+        class="manga-badges d-flex flex-wrap align-items-center gap-1 mt-2"
         data-test="manga-badges"
       >
         <slot name="badges" />
@@ -226,6 +226,40 @@ onBeforeUnmount(() => resize.disconnect())
 }
 .tag-measurer > * {
   flex-shrink: 0;
+}
+/* phones: the title, its line and badges beside the cover, the description and tracking
+   the whole width under it */
+@media (max-width: 575.98px) {
+  .manga-head {
+    display: grid !important;
+    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+    column-gap: 1rem;
+  }
+  .manga-side {
+    display: contents;
+  }
+  .manga-cover {
+    grid-area: 1 / 1 / 4 / 2;
+    align-self: start;
+    width: 96px;
+  }
+  .manga-titlerow {
+    grid-area: 1 / 2;
+  }
+  .manga-sub {
+    grid-area: 2 / 2;
+  }
+  .manga-badges {
+    grid-area: 3 / 2;
+    align-self: start;
+  }
+  .manga-body {
+    grid-area: 4 / 1 / 5 / 3;
+  }
+  .manga-titlerow > [data-test='manga-actions'] {
+    justify-content: flex-start !important;
+  }
 }
 @media (min-width: 992px) {
   .manga-body.with-side {
