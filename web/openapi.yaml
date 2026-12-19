@@ -8015,6 +8015,25 @@ components:
           $ref: '#/components/schemas/NotificationAudience'
         read:
           type: boolean
+        subject:
+          $ref: '#/components/schemas/NotificationSubject'
+    NotificationSubject:
+      type: object
+      description: the one item it's about; none on older ones (its category's page)
+      required: [kind, id]
+      properties:
+        kind:
+          type: string
+          enum: [manga, watch, job, op, health, provider-manga]
+        id:
+          type: string
+          description: the library manga's, watch's, job's or operation's id, the health finding's key or the provider's manga id
+        of:
+          type: string
+          description: what the id is in, a job's kind or a provider manga's provider
+        gone:
+          type: boolean
+          description: it no longer exists (a removed manga, watch, operation or job)
     NotificationCategory:
       type: string
       description: what it's about
