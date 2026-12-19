@@ -184,6 +184,7 @@ CREATE INDEX downloads_manga ON downloads (provider, manga_id)`),
 	sqlMigration(versionOrigin),
 	sqlMigration(profilesTokenOwners),
 	migrateZipPerm,
+	librarySlugs,
 }
 
 // DB is an open SQLite database.
@@ -193,6 +194,8 @@ type DB struct {
 	// activity counts this process's writes that aren't library operations (downloads,
 	// reads, watch checks and edits), see Mark
 	activity *atomic.Int64
+	// slugs is the data database's: InTx works out the changed library slugs
+	slugs bool
 }
 
 // touch counts a write of this process that isn't a library operation's.
@@ -281,6 +284,12 @@ func (db *DB) InTx(f func(*sql.Tx) error) error {
 	if err := f(tx); err != nil {
 		_ = tx.Rollback()
 		return err
+	}
+	if db.slugs {
+		if err := refreshSlugs(tx); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -501,7 +510,12 @@ func OpenData(path string) (*DB, error) {
 		return nil, err
 	}
 	// logins and the library: worth a sync per commit, WSL crashes do happen
-	return open(path, dataMigrations, "FULL", true)
+	db, err := open(path, dataMigrations, "FULL", true)
+	if err != nil {
+		return nil, err
+	}
+	db.slugs = true
+	return db, nil
 }
 
 // makePrivate makes the database (and its directory, when it's mangal's: data.path may

@@ -292,11 +292,17 @@ func (s Bindings) Approve(provider, mangaID string, source metadata.IDCode, appr
 
 // Remove unbinds the manga from source, false if it wasn't bound.
 func (s Bindings) Remove(provider, mangaID string, source metadata.IDCode) (bool, error) {
-	res, err := s.DB.Exec(`DELETE FROM metadata_bindings WHERE provider = ? AND manga_id = ? AND source = ?`, provider, mangaID, source)
+	var n int64
+	err := s.DB.InTx(func(tx *sql.Tx) error {
+		res, err := tx.Exec(`DELETE FROM metadata_bindings WHERE provider = ? AND manga_id = ? AND source = ?`, provider, mangaID, source)
+		if err == nil {
+			n, err = res.RowsAffected()
+		}
+		return err
+	})
 	if err != nil {
 		return false, fmt.Errorf("unbind %s %q from %s: %w", provider, mangaID, source, err)
 	}
-	n, _ := res.RowsAffected()
 	return n != 0, nil
 }
 
