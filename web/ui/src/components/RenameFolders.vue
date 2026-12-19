@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import MangaChip from '@/components/MangaChip.vue'
 import FileChip from '@/components/FileChip.vue'
 import MarkedChange from '@/components/MarkedChange.vue'
@@ -17,6 +18,7 @@ import { changes, filterFolders, folderSummary, hasGaps, splitPath, type FolderF
 const props = withDefaults(defineProps<{ folders: RenameFolder[]; loading?: boolean; filter?: FolderFilter }>(), { filter: 'changes' })
 const emit = defineEmits<{ navigate: [] }>()
 
+const { t } = useI18n()
 const by = ref<FolderFilter>(props.filter)
 const shown = computed(() => filterFolders(props.folders, by.value))
 const n = computed(() => folderSummary(props.folders))
@@ -24,14 +26,14 @@ const n = computed(() => folderSummary(props.folders))
 
 <template>
   <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-    <span v-if="loading" class="small text-secondary me-auto" data-test="folder-summary">Working out the names…</span>
+    <span v-if="loading" class="small text-secondary me-auto" data-test="folder-summary">{{ t('rename.working') }}</span>
     <PlanCounts
       v-else
       class="me-auto mb-0"
       data-test="folder-summary"
-      :parts="[`${n.renamed} renamed`, `${n.moved} moved to another provider folder`, n.chapters && `${n.chapters} only chapter files`, n.gaps && `${n.gaps} with gaps`, n.unchanged && `${n.unchanged} unchanged`]"
+      :parts="[t('rename.count.renamed', { n: n.renamed }), t('rename.count.moved', { n: n.moved }), n.chapters && t('rename.count.chapters', { n: n.chapters }), n.gaps && t('rename.count.gaps', { n: n.gaps }), n.unchanged && t('rename.count.unchanged', { n: n.unchanged })]"
     />
-    <div class="btn-group btn-group-sm" role="group" aria-label="Show">
+    <div class="btn-group btn-group-sm" role="group" :aria-label="t('rename.show')">
       <button
         v-for="f in ['changes', 'gaps', 'all'] as const"
         :key="f"
@@ -42,12 +44,12 @@ const n = computed(() => folderSummary(props.folders))
         :data-test="`folder-filter-${f}`"
         @click="by = f"
       >
-        {{ f === 'changes' ? 'Changes' : f === 'gaps' ? 'Gaps' : 'All' }}
+        {{ t(`rename.filter.${f}`) }}
       </button>
     </div>
   </div>
   <div v-if="!loading && !shown.length" class="small text-secondary">
-    {{ by === 'changes' ? 'Every folder has its name already.' : by === 'gaps' ? 'No folder lacks anything.' : 'No manga folders.' }}
+    {{ t(`rename.empty.${by}`) }}
   </div>
   <PlanRows v-else data-test="folder-renames">
     <PlanRow v-for="f in shown" :key="f.from" expandable data-test="folder-row">
@@ -58,32 +60,32 @@ const n = computed(() => folderSummary(props.folders))
         <template v-else>{{ splitPath(f.from)[1] }}</template>
       </template>
       <template #badges>
-        <span v-if="f.moved" class="badge text-bg-info" title="Moves to another provider folder"><i class="bi bi-folder-symlink me-1" />{{ splitPath(f.from)[0] || '(top)' }} → {{ splitPath(f.to)[0] || '(top)' }}</span>
-        <span v-if="f.chapters?.length" class="badge text-bg-secondary">{{ f.chapters.length }} chapter files</span>
-        <span v-if="f.skip" class="badge text-bg-danger">not renamed</span>
-        <span v-if="f.gaps?.length" class="badge text-bg-warning">{{ f.gaps.length }} {{ f.gaps.length === 1 ? 'gap' : 'gaps' }}</span>
-        <span v-if="!changes(f) && !hasGaps(f)" class="badge text-bg-light border">unchanged</span>
+        <span v-if="f.moved" class="badge text-bg-info" :title="t('rename.moved_tip')"><i class="bi bi-folder-symlink me-1" />{{ splitPath(f.from)[0] || t('rename.top') }} → {{ splitPath(f.to)[0] || t('rename.top') }}</span>
+        <span v-if="f.chapters?.length" class="badge text-bg-secondary">{{ t('rename.chapter_files', { n: f.chapters.length }) }}</span>
+        <span v-if="f.skip" class="badge text-bg-danger">{{ t('rename.not_renamed') }}</span>
+        <span v-if="f.gaps?.length" class="badge text-bg-warning">{{ t('rename.gaps', f.gaps.length) }}</span>
+        <span v-if="!changes(f) && !hasGaps(f)" class="badge text-bg-light border">{{ t('rename.unchanged') }}</span>
       </template>
       <div data-test="folder-detail">
-        <PlanFact label="From"><FileChip :path="f.from" /></PlanFact>
-        <PlanFact v-if="f.to !== f.from" label="To">
+        <PlanFact :label="t('rename.from')"><FileChip :path="f.from" /></PlanFact>
+        <PlanFact v-if="f.to !== f.from" :label="t('rename.to')">
           <FileChip :path="f.to"
             ><template v-if="splitPath(f.to)[0]"><MarkedChange :from="splitPath(f.from)[0]" :to="splitPath(f.to)[0]" />/</template><MarkedChange :from="splitPath(f.from)[1]" :to="splitPath(f.to)[1]"
           /></FileChip>
         </PlanFact>
-        <PlanFact v-if="f.skip" label="Not renamed"><span class="text-danger">{{ f.skip }}</span></PlanFact>
-        <PlanFact label="Named from">
+        <PlanFact v-if="f.skip" :label="t('rename.not_renamed_label')"><span class="text-danger">{{ f.skip }}</span></PlanFact>
+        <PlanFact :label="t('rename.named_from')">
           <MetaIDBadge v-if="f.metadata_code && f.metadata_id" :source="f.metadata_code" :id="f.metadata_id" />
-          <span v-else>the fallback template: no metadata</span>
+          <span v-else>{{ t('rename.fallback') }}</span>
           <MangaChip v-if="f.manga" :id="f.manga" @navigate="emit('navigate')" />
         </PlanFact>
         <ul v-if="f.gaps?.length" class="list-unstyled mb-1" data-test="folder-gaps">
           <li v-for="g in f.gaps" :key="g.kind + g.message"><i class="bi bi-exclamation-triangle text-warning me-1" />{{ g.message }}</li>
         </ul>
-        <PlanFact v-if="f.chapters?.length" label="Chapter files">
+        <PlanFact v-if="f.chapters?.length" :label="t('rename.chapter_files_label')">
           <ul class="list-unstyled mb-0">
             <li v-for="c in f.chapters" :key="c.from">
-              <template v-if="c.skip"><FileChip :path="c.from" /> <span class="text-danger">kept: {{ c.skip }}</span></template>
+              <template v-if="c.skip"><FileChip :path="c.from" /> <span class="text-danger">{{ t('rename.kept', { why: c.skip }) }}</span></template>
               <BeforeAfter v-else files :from="c.from" :to="c.to" />
             </li>
           </ul>

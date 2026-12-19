@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import type { components } from '@/api/mangal'
 import ModalShell from '@/components/ModalShell.vue'
@@ -14,10 +15,12 @@ import { insertAt, problemText, renameAll, type RenameFolder, type TemplateProbl
 type Which = 'manga' | 'fallback'
 type Ref = components['schemas']['TemplateRef']
 const KEYS: Record<Which, string> = { manga: 'download.manga.name_template', fallback: 'download.manga.name_template_fallback' }
-const LABELS: Record<Which, string> = { manga: 'Name template, with metadata', fallback: 'Fallback template, without metadata' }
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const { busy, run } = useAction()
+const { t } = useI18n()
+// the metadata block a field needs in the fallback template
+const metadataBlock = { open: '{{ with .Metadata }}', close: '{{ end }}' }
 
 const saved = reactive<Record<Which, string>>({ manga: '', fallback: '' })
 const text = reactive<Record<Which, string>>({ manga: '', fallback: '' })
@@ -35,7 +38,7 @@ const failing = computed(() => {
 const failText = (w: Which) => {
   const fs = failing.value[w]
   const gap = fs[0]?.gaps?.find((g) => g.kind === 'template')
-  return `It fails on ${fs.length === 1 ? '1 manga' : `${fs.length} mangas`} (Gaps lists them), e.g. ${fs[0]?.from}: ${gap?.message}`
+  return t('rename.template.fails', { folder: fs[0]?.from ?? '', message: gap?.message ?? '' }, fs.length)
 }
 const invalid = computed(() => !!problems.manga || !!problems.fallback)
 
@@ -112,7 +115,7 @@ async function apply() {
     if (text[w] === saved[w]) continue
     const done = await run(
       () => ok(client.PUT('/v1/config/{key}', { params: { path: { key: KEYS[w] } }, body: { value: text[w] } })),
-      () => `${KEYS[w]} saved`
+      () => t('rename.template.saved', { key: KEYS[w] })
     )
     if (!done) return
     saved[w] = text[w]
@@ -123,9 +126,9 @@ async function apply() {
 </script>
 
 <template>
-  <ModalShell title="Rename folders and chapters" :open="open" size="xl" data-test="folder-names" @close="emit('close')">
+  <ModalShell :title="t('rename.template.title')" :open="open" size="xl" data-test="folder-names" @close="emit('close')">
     <div v-for="w in ['manga', 'fallback'] as const" :key="w" class="mb-2">
-      <label class="form-label small text-secondary mb-1" :for="`fn-${w}`">{{ LABELS[w] }} (<code>{{ KEYS[w] }}</code>)</label>
+      <label class="form-label small text-secondary mb-1" :for="`fn-${w}`"><i18n-t keypath="rename.template.label" scope="global"><template #label>{{ t(`rename.template.${w}`) }}</template><template #key><code>{{ KEYS[w] }}</code></template></i18n-t></label>
       <input
         :id="`fn-${w}`"
         :ref="(el) => (inputs[w] = el as HTMLInputElement | null)"
@@ -140,21 +143,21 @@ async function apply() {
       <div v-else-if="failing[w].length" class="invalid-feedback" data-test="template-fails">{{ failText(w) }}</div>
     </div>
     <button type="button" class="btn btn-link btn-sm text-reset text-decoration-none fw-semibold px-0" :aria-expanded="showRef" data-test="template-reference-toggle" @click="showRef = !showRef">
-      <i class="bi small me-1" :class="showRef ? 'bi-chevron-down' : 'bi-chevron-right'" />Fields and functions
-      <span class="small text-secondary fw-normal">click one to insert it; examples for One Piece on MangaDex</span>
+      <i class="bi small me-1" :class="showRef ? 'bi-chevron-down' : 'bi-chevron-right'" />{{ t('rename.template.reference') }}
+      <span class="small text-secondary fw-normal">{{ t('rename.template.reference_note') }}</span>
     </button>
     <div v-if="showRef" class="template-ref border rounded mb-2" data-test="template-reference">
       <table class="table table-sm small align-middle mb-0">
         <tbody>
           <tr v-for="r in reference" :key="r.expr">
             <td>
-              <button type="button" class="btn btn-link btn-sm p-0 font-monospace text-start" :title="`Insert into the ${last === 'manga' ? 'name' : 'fallback'} template`" @click="insert(r)">
+              <button type="button" class="btn btn-link btn-sm p-0 font-monospace text-start" :title="t(last === 'manga' ? 'rename.template.insert_name' : 'rename.template.insert_fallback')" @click="insert(r)">
                 {{ snippet(r) }}
               </button>
             </td>
             <td>
               {{ r.description }}
-              <span v-if="r.metadata" class="text-secondary" title="Empty in the fallback template: wrap it in {{ with .Metadata }}…{{ end }}">(metadata)</span>
+              <span v-if="r.metadata" class="text-secondary" :title="t('rename.template.metadata_tip', metadataBlock)">{{ t('rename.template.metadata') }}</span>
             </td>
             <td class="text-secondary text-break font-monospace">{{ r.example }}</td>
           </tr>
@@ -163,14 +166,14 @@ async function apply() {
     </div>
 
     <div v-if="error" class="alert alert-danger small mt-2 mb-0">{{ error }}</div>
-    <div v-else-if="invalid" class="small text-danger mt-2">Fix the template to see the folders.</div>
+    <div v-else-if="invalid" class="small text-danger mt-2">{{ t('rename.template.fix') }}</div>
     <div v-else class="mt-2">
       <RenameFolders :folders="folders" :loading="loading" @navigate="emit('close')" />
     </div>
     <template #footer>
-      <button type="button" class="btn btn-secondary" @click="emit('close')">Cancel</button>
+      <button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('common.cancel') }}</button>
       <button type="button" class="opens btn btn-warning" :disabled="busy || loading || invalid || !!failing.manga.length || !!failing.fallback.length || !!error" data-test="folder-apply" @click="apply">
-        {{ dirty ? 'Save and rename' : 'Rename' }}
+        {{ dirty ? t('rename.template.save_and_rename') : t('rename.template.rename') }}
       </button>
     </template>
   </ModalShell>

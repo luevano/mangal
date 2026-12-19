@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { ApiError, errorMessage } from '@/api/errors'
 import type { ApplyFields, ChangeResponse, MetadataResult, Plan } from '@/api/schemas'
+import { t } from '@/i18n'
 import { useStatus } from './status'
 import { useChanges } from './changes'
 
@@ -147,7 +148,7 @@ export const usePlan = defineStore('plan', () => {
         return
       }
       if (e instanceof ApiError && e.code === 'busy') {
-        notice.value = `${e.message}: try again in a moment.`
+        notice.value = t('app.busy_retry', { message: e.message })
         step.value = 'review'
         return
       }

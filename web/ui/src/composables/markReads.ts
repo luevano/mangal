@@ -1,6 +1,7 @@
 import client, { ok } from '@/api/client'
 import type { MarkReadsResult as Result } from '@/api/schemas'
 import { loadIncognito } from '@/reader/reader'
+import { t } from '@/i18n'
 
 // the manga whose chapters are marked: a library manga, or a provider's manga
 export type MarkTarget = { library_manga: number } | { provider: string; manga_id: string }
@@ -26,8 +27,8 @@ export const chapter = (volume: number, number: number) => (volume ? `v${volume}
 
 // marked says what a mark did, for a toast.
 export function marked(r: Result, unread = false): string {
-  let s = `Marked ${r.changed} ${r.changed === 1 ? 'chapter' : 'chapters'} ${unread ? 'unread' : 'read'}`
-  if (r.synced.length) s += `, sent to ${r.synced.join(', ')}`
-  if (r.error) s += ` (${r.error})`
+  let s = t(unread ? 'app.marked.unread' : 'app.marked.read', r.changed)
+  if (r.synced.length) s += t('app.marked.synced', { trackers: r.synced.join(', ') })
+  if (r.error) s += t('app.marked.error', { error: r.error })
   return s
 }

@@ -1346,5 +1346,147 @@
     "make_active": "Make it the active one",
     "preview_first": "Preview first",
     "preview_help": "Made in memory and shown next to the chapter: keep it or discard it. Nothing is written before."
+  },
+  "rewrite": {
+    "none_value": "none",
+    "summary": "{n} manga · {files} files changed · {unchanged} unchanged · {skipped} skipped | {n} mangas · {files} files changed · {unchanged} unchanged · {skipped} skipped",
+    "without_metadata": " · {n} without metadata",
+    "show": "Show",
+    "changes": "Changes",
+    "all": "All",
+    "no_changes": "No file changes: All lists every manga.",
+    "chapter_files": "{n} chapter files",
+    "skipped_count": "{n} skipped ({formats})",
+    "unchanged": "unchanged",
+    "from": "From",
+    "title": "“{title}”",
+    "own_id": "the library's own id",
+    "column": {
+      "in_files": "In the files",
+      "new": "New",
+      "files": "Files"
+    },
+    "removed_tip": "The new metadata lacks it: removed from the ComicInfo.xml unless kept (in every manga)",
+    "removed": "removed",
+    "keep_it": "· keep it",
+    "as_it_is": "as it is",
+    "kept": "kept",
+    "rewrites_of": "Rewrites the ComicInfo.xml of",
+    "have_it": "{n} chapter files have it already",
+    "skipped_file": "skipped {file} ({format}): {why}",
+    "written": "written",
+    "plan_title_one": "Rewrite the files' metadata of {title}",
+    "plan_title": "Rewrite the files' metadata of {n} manga",
+    "keep_label": "The new metadata lacks these, so they're removed from the ComicInfo.xml; tick the ones to keep:"
+  },
+  "rename": {
+    "working": "Working out the names…",
+    "count": {
+      "renamed": "{n} renamed",
+      "moved": "{n} moved to another provider folder",
+      "chapters": "{n} only chapter files",
+      "gaps": "{n} with gaps",
+      "unchanged": "{n} unchanged"
+    },
+    "show": "Show",
+    "filter": {
+      "changes": "Changes",
+      "gaps": "Gaps",
+      "all": "All"
+    },
+    "empty": {
+      "changes": "Every folder has its name already.",
+      "gaps": "No folder lacks anything.",
+      "all": "No manga folders."
+    },
+    "moved_tip": "Moves to another provider folder",
+    "top": "(top)",
+    "chapter_files": "{n} chapter files",
+    "not_renamed": "not renamed",
+    "gaps": "{n} gap | {n} gaps",
+    "unchanged": "unchanged",
+    "from": "From",
+    "to": "To",
+    "not_renamed_label": "Not renamed",
+    "named_from": "Named from",
+    "fallback": "the fallback template: no metadata",
+    "chapter_files_label": "Chapter files",
+    "kept": "kept: {why}",
+    "template": {
+      "manga": "Name template, with metadata",
+      "fallback": "Fallback template, without metadata",
+      "fails": "It fails on {n} manga (Gaps lists them), e.g. {folder}: {message} | It fails on {n} mangas (Gaps lists them), e.g. {folder}: {message}",
+      "saved": "{key} saved",
+      "title": "Rename folders and chapters",
+      "label": "{label} ({key})",
+      "reference": "Fields and functions",
+      "reference_note": "click one to insert it; examples for One Piece on MangaDex",
+      "insert_name": "Insert into the name template",
+      "insert_fallback": "Insert into the fallback template",
+      "metadata": "(metadata)",
+      "metadata_tip": "Empty in the fallback template: wrap it in {open}…{close}",
+      "fix": "Fix the template to see the folders.",
+      "save_and_rename": "Save and rename",
+      "rename": "Rename"
+    },
+    "plan_title": "Rename folders and chapters",
+    "at_line": "line {n}",
+    "at_col": "col {n}",
+    "problem": "{at}: {message}"
+  },
+  "app": {
+    "format": {
+      "ago": "{n}{unit} ago",
+      "in": "in {n}{unit}",
+      "chapter": "chapter {ranges}",
+      "chapters": "chapters {ranges}",
+      "status": {
+        "releasing": "Releasing",
+        "finished": "Finished",
+        "hiatus": "Hiatus",
+        "cancelled": "Cancelled",
+        "not_yet_released": "Not yet released",
+        "unknown": "Unknown"
+      }
+    },
+    "notification_page": {
+      "watch": "Watches",
+      "download": "Downloads",
+      "job": "Jobs",
+      "health": "Health",
+      "change": "Operations"
+    },
+    "notification_subject": {
+      "manga": "the manga",
+      "watch": "the watch",
+      "job": "the job",
+      "op": "the operation",
+      "health": "the health finding",
+      "provider_manga": "the provider page"
+    },
+    "provider_off": {
+      "not_installed": "not installed",
+      "disabled": "disabled"
+    },
+    "busy_retry": "{message}: try again in a moment.",
+    "marked": {
+      "read": "Marked {n} chapter read | Marked {n} chapters read",
+      "unread": "Marked {n} chapter unread | Marked {n} chapters unread",
+      "synced": ", sent to {trackers}",
+      "error": " ({error})"
+    },
+    "match": "match {percent}",
+    "watch_state": {
+      "on_hold": "on hold: {hold}",
+      "paused": "paused",
+      "waiting_for": "waiting for {tool}",
+      "waiting_tip": "paused: its manga’s processing upscales with it, it resumes once the upscaler is available",
+      "needs_provider": "needs a new provider",
+      "needs_relink": "needs a re-link",
+      "no_provider": "no provider",
+      "no_provider_tip": "its provider isn’t installed",
+      "error": "error",
+      "errors": "error ×{n}"
+    }
   }
 }

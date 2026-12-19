@@ -1,6 +1,8 @@
 // a metadata search's match score (0 to 1) against the server's cutoff c (metadata.match_score):
 // every band comes from c alone, green from halfway between c and 1, yellow from c, orange
 // down to 0.15 under c, red below
+import { t } from '@/i18n'
+
 export type MatchLevel = 'good' | 'fair' | 'low' | 'bad'
 
 export function matchLevel(score: number, cutoff: number): MatchLevel {
@@ -19,5 +21,5 @@ export function percent(score: number): string {
 
 // a score in words, wherever one shows with its words (its colour says how good)
 export function matchText(score: number): string {
-  return `match ${percent(score)}`
+  return t('app.match', { percent: percent(score) })
 }
