@@ -21,7 +21,7 @@ func init() {
 
 var migrateCmd = &cobra.Command{
 	Use:   "migrate",
-	Short: "Move data under old provider ids to the current ones",
+	Short: "Provider renamed: move the data of the old ids to the current ones",
 	Long: `Providers that were renamed keep their old ids in their history, data saved under an
 old id still works but can be moved to the current id: the library index entries, the
 downloads and the .libmangal.json files of the downloaded mangas get the new id, and the old cache is
@@ -47,14 +47,14 @@ Only lists what would change unless --apply is set.`,
 			return err
 		}
 		if plan.Nothing {
-			cmd.Println("nothing to migrate")
+			cmd.Println("nothing to move")
 			return nil
 		}
 		for _, line := range plan.Lines {
 			cmd.Println(sanitize.Text(line))
 		}
 		if !migrateArgs.Apply {
-			cmd.Println("run with --apply to migrate")
+			cmd.Println("run with --apply to move the data")
 			return nil
 		}
 		res, err := svc.Changes.ApplyPlan(ctx, plan, applyOpts(status))
@@ -63,7 +63,7 @@ Only lists what would change unless --apply is set.`,
 		if err != nil {
 			return err
 		}
-		cmd.Println("migrated")
+		cmd.Println("data moved")
 		return relinkWarning(cmd, svc)
 	},
 }

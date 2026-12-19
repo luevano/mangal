@@ -75,7 +75,7 @@ any more (L11, --network: each looked up by id, a pause of jobs.delay_min to job
 between them, not the providers off in jobs.sources.providers; "mangal serve" runs it on its
 own every health.source_check_interval), chapter records to fill in (L12: a provider manga
 missing though the manga has a source, content hashes, page formats; "library upgrade"),
-history of a provider manga the library has under its new provider id (L13: "migrate"),
+history of a provider manga the library has under its new provider id (L13, provider renamed: "mangal migrate"),
 mangas without a source that MangaDex has (one manga linking their AniList id) or doesn't
 (L14, --network: "library move --anilist"; several are M3's picks).
 Global: expired logins, Lua providers that didn't load, notifications without a Discord

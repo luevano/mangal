@@ -51,9 +51,9 @@ func (MigrateReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	tables := append(append(append([]string{}, libraryTables...), watchTables...), readTables...)
 	if migration.Empty() {
-		return &prepared{plan: Plan{Lines: []string{"nothing to migrate"}, Nothing: true, Detail: c.migrateDetail(migration)}, tables: tables}, nil
+		return &prepared{plan: Plan{Lines: []string{"nothing to move"}, Nothing: true, Detail: c.migrateDetail(migration)}, tables: tables}, nil
 	}
-	summary := fmt.Sprintf("migrate %d old provider ids, %d markers, %d folder tags", len(migration.OldIDs), len(migration.Markers), len(migration.Tags))
+	summary := fmt.Sprintf("provider renamed: move the data of %d old provider ids, %d markers, %d folder tags", len(migration.OldIDs), len(migration.Markers), len(migration.Tags))
 	return &prepared{
 		plan:   Plan{Summary: summary, Lines: migration.Lines(), Detail: c.migrateDetail(migration)},
 		tables: tables,

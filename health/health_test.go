@@ -308,6 +308,12 @@ func TestRun(t *testing.T) {
 			t.Errorf("%s on %s %d: message %q, want %q in it", w.check, w.kind, w.id, f.Message, w.message)
 		}
 	}
+	// a migrate fix says what the web's button does (MANGA-127)
+	for _, w := range []want{{check: "W8", kind: "watch", id: 6}, {check: "L3", kind: "provider"}} {
+		if f, _ := find(report, w); !strings.HasPrefix(f.Fix.Note, "provider renamed: move the data") {
+			t.Errorf("%s note %q", w.check, f.Fix.Note)
+		}
+	}
 	// not problems: the linked manga isn't unwatched, OPM's folder tag agrees, the watch
 	// with a .5 has no gap at 5.5, a watched manga with a from has no gap below it
 	for _, w := range []want{{check: "W10", kind: "manga", id: 1}, {check: "M3", kind: "manga", id: 1}, {check: "M1", kind: "manga", id: 2},
