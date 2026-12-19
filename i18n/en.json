@@ -110,7 +110,8 @@
     "nothing_to_do": "Nothing to do.",
     "done": "Done.",
     "now": "Now",
-    "after": "After"
+    "after": "After",
+    "provider": "Provider"
   },
   "pager": {
     "prev": "‹ Prev",
@@ -155,7 +156,8 @@
       "undo": "Undo",
       "upgrade": "Upgrade",
       "use": "Use",
-      "write": "Write"
+      "write": "Write",
+      "download": "Download"
     },
     "compare": {
       "gone": "Not found on the site any more.",
@@ -211,6 +213,295 @@
       "use_version": "use version {version} of chapter {chapter} of {manga} \"{title}\"",
       "version_keep": "keep chapter {chapter} from {provider} as a version in {manga} \"{title}\", processed (its preview)",
       "gone_version_takes_over": "chapter {chapter} of {manga} \"{title}\": its file is gone, its version {version} takes over"
+    },
+    "from": "from",
+    "of": "of",
+    "none": "none",
+    "stays": "(stays)",
+    "fact": {
+      "manga": "Manga",
+      "folder": "Folder",
+      "bindings": "Bindings",
+      "watch": "Watch",
+      "processing": "Processing",
+      "primary": "Primary",
+      "marker": "Marker",
+      "failed": "Failed"
+    },
+    "add": {
+      "added_as": "Added as",
+      "another_provider": "another provider",
+      "downloads_go_to": "· its downloads go to",
+      "there_already": "there already",
+      "made_by_first_download": "made by its first download",
+      "also_in_library": "Also in library",
+      "no_bindings": "none: the folder is named from the provider's title",
+      "watched_already": "watched already",
+      "watch_paused": "watch, paused",
+      "watch": "watch",
+      "no_watch": "no watch",
+      "server_default": "the server's default",
+      "then_download": "Then download"
+    },
+    "backups": {
+      "to_set": "{n} manga gets ids | {n} mangas get ids",
+      "to_fill": "{n} to fill",
+      "differ": "{n} differ",
+      "differ_replaced": "{n} differ, replaced",
+      "pick": "pick",
+      "failed": "{n} failed",
+      "replaced": "replaced",
+      "kept": "kept",
+      "not_found": "Not found",
+      "to_pick": "To pick",
+      "disagrees": "Disagrees"
+    },
+    "bind": {
+      "binding": "Binding",
+      "unbound": "unbound",
+      "bound_already": "(bound already)",
+      "primary_follows": "the next downloads' metadata follow it",
+      "marker_gets_ids": "gets the ids"
+    },
+    "cover": {
+      "uploaded": "uploaded",
+      "found_in_folder": "found in the folder",
+      "now": "Now · {source}",
+      "new": "New · {source}",
+      "files_move": "The files move, nothing is copied or trashed."
+    },
+    "delete": {
+      "folder_gone": "folder gone: only forgotten",
+      "chapter_stays": "chapter {chapter} stays",
+      "chapter_to_trash": "chapter {chapter} to the trash",
+      "chapters_to_trash": "{n} chapters to the trash",
+      "deletes": "Deletes",
+      "takes_over": "Takes over",
+      "none_all_versions": "None: delete all versions too",
+      "takeover_why": "The most recently made version, as “Use this version” would.",
+      "also_deletes": "Also deletes",
+      "stay": "Stay",
+      "other_versions": "{n} other version | {n} other versions",
+      "whole_folder": "the folder and everything in it, the library forgets the manga",
+      "with_versions": "with its chapters' {n} other version | with its chapters' {n} other versions",
+      "trash_brings_back": "The trash and undo bring it back."
+    },
+    "dismiss_pick": {
+      "nothing_bound": "nothing bound",
+      "dismissed": "Dismissed",
+      "not_asked_again": "Not asked again until other ids are found."
+    },
+    "empty_trash": {
+      "files": "{n} files",
+      "lose_undo": "{n} operations lose their undo",
+      "no_undo_after": "no undo after this"
+    },
+    "chapter": "Chapter {n}",
+    "chapter_titled": "Chapter {n} “{title}”",
+    "chapters_n": "{n} chapters",
+    "mangas_n": "{n} manga | {n} mangas",
+    "fetch": {
+      "to_get": "{n} to get",
+      "not_there": "{n} not there",
+      "here_already_n": "{n} here already",
+      "from": "From",
+      "into": "into",
+      "as": "as",
+      "then": "then",
+      "as_version": "as a version",
+      "download": "download",
+      "not_on": "not on",
+      "the_other_provider": "the other provider",
+      "here_already": "here already"
+    },
+    "forget": {
+      "forgotten_n": "{n} manga forgotten | {n} mangas forgotten",
+      "files_stay": "the files stay",
+      "forgotten": "forgotten"
+    },
+    "health_fix": {
+      "resumed": "resumed",
+      "watched": "watched",
+      "hold_cleared": "hold cleared",
+      "needs_provider": "needs a new provider",
+      "kept_on_hold": "kept on hold: {mark}",
+      "on_hold": "on hold: {mark}",
+      "first_check": "First check",
+      "first_check_downloads": "downloads the chapters after the library's last",
+      "then": "Then",
+      "checked_once_more": "checked once more, then paused",
+      "not_checked_until_relinked": "not checked until re-linked"
+    },
+    "history_clear": {
+      "chapters_forgotten": "{n} chapters forgotten"
+    },
+    "id_lookup": {
+      "not_installed": "not installed",
+      "unsupported": "can't tell a chapter's manga",
+      "looked_up_n": "{n} chapter looked up | {n} chapters looked up",
+      "chapters_in": "{chapters} chapters in {mangas}",
+      "skipped": "skipped: {why}",
+      "looked_up": "looked up"
+    },
+    "link": {
+      "unbound": "unbound",
+      "rebound": "{n} provider mangas rebound",
+      "same_manga": "Same manga",
+      "has": "has",
+      "merge_them": ": merge them"
+    },
+    "mark": {
+      "written": "{n} markers written",
+      "up_to_date": "{n} up to date"
+    },
+    "memory": {
+      "memory": "Memory",
+      "too_big": "Too big: {why}",
+      "about": "about {size}",
+      "of_available": "of {size} available",
+      "change": "Change",
+      "ask_admin": "Ask an admin to change {key}"
+    },
+    "merge": {
+      "moved_in": "{n} chapter files moved in",
+      "to_trash_has": "{n} to the trash (it has them)",
+      "kept": "kept",
+      "merged_in": "merged in, forgotten",
+      "left_to_trash": "what's left goes to the trash",
+      "moved": "{n} chapter files moved",
+      "files_to_trash": "{n} chapter files to the trash"
+    },
+    "migrate": {
+      "old_ids": "{n} old provider ids",
+      "markers": "{n} markers",
+      "folder_tags": "{n} folder tags",
+      "uses": {
+        "library_mangas": "{n} library mangas",
+        "downloads": "{n} downloads",
+        "reads": "{n} reads",
+        "watches": "{n} watches",
+        "bindings": "{n} bindings",
+        "trackings": "{n} trackings"
+      },
+      "cache_dropped": "Dropped, filled again as needed",
+      "cache_entries": "{n} cache entries",
+      "relink_after": "Check or re-link the watches after.",
+      "marker_files": "{n} .libmangal.json markers",
+      "skipped": "skipped: {why}"
+    },
+    "move": {
+      "provider_only": "provider only",
+      "has": "has",
+      "adds": "adds",
+      "keeps": "Keeps",
+      "title": "Title",
+      "no_folder": "none of its own",
+      "old_provider_folder": "in the provider's old folder (a rename makes it {name})",
+      "watch_relinked": "re-linked to the new manga",
+      "follows_already": "follows it already",
+      "bindings_copied": "Bindings copied"
+    },
+    "origin": {
+      "manga": "manga",
+      "gets_it": "Gets it",
+      "has_it": "Has it",
+      "had": "Had"
+    },
+    "rename": {
+      "untitled": "{n} chapter file kept: no chapter title | {n} chapter files kept: no chapter title",
+      "unmarked": "{n} folder without a .libmangal.json left alone | {n} folders without a .libmangal.json left alone",
+      "removed_once_empty": "Removed once empty"
+    },
+    "repack": {
+      "page": "page {n}",
+      "pages": "{n} pages",
+      "removes": "removes {pages}",
+      "upscale": "upscale {scale}×",
+      "splits_rtl": "splits {n} spread right to left | splits {n} spreads right to left",
+      "splits_ltr": "splits {n} spread left to right | splits {n} spreads left to right",
+      "splits_rtl_fold": "splits {n} spread right to left at the fold | splits {n} spreads right to left at the fold",
+      "splits_ltr_fold": "splits {n} spread left to right at the fold | splits {n} spreads left to right at the fold",
+      "webp": "WebP {quality}",
+      "as": "as {format}",
+      "kept_in_versions": "kept in .versions/",
+      "to_trash": "to the trash",
+      "repacked": "{n} chapter repacked | {n} chapters repacked",
+      "unchanged_n": "{n} unchanged",
+      "kept_aside": "new versions kept aside, the chapters stay",
+      "originals": "originals {where}",
+      "preview_first": "a preview first: nothing is written until you keep it",
+      "unchanged": "unchanged",
+      "pages_change": "{from} → {to} pages",
+      "inactive": "inactive",
+      "active": "active",
+      "read_only": "read only",
+      "streamed": "streamed",
+      "nothing_to_do": "Nothing to do with these options.",
+      "original": "original {where}",
+      "direction_unknown": "The chapter doesn't say its reading direction: right to left.",
+      "no_pages": "A {format} can only be read: it can't be repacked again or compared side by side.",
+      "no_comic_info": "A {format} holds no ComicInfo.xml: the chapter's metadata isn't carried over.",
+      "disk": "Keeping originals takes the disk space of both versions.",
+      "undo_brings_back": "Undo or the trash bring the originals back."
+    },
+    "retitle": {
+      "titles_from": "Titles from",
+      "retitled": "{n} chapter retitled | {n} chapters retitled",
+      "skipped_n": "{n} skipped",
+      "without_title": "{n} without a title there",
+      "skipped": "skipped",
+      "no_title_there": "No title there"
+    },
+    "outcome": {
+      "why": "Why",
+      "provider_dir": "Provider folders are on: it goes in",
+      "provider_name": "The provider folder's name comes from its template",
+      "no_provider_dir": "Provider folders are off: it stays in its folder's directory",
+      "name_metadata": "Named from the metadata",
+      "name_fallback": "No metadata bound: named from the provider's title",
+      "source_only": "Provider only: the folder's name and the title stay",
+      "extra_source": "Another provider: nothing moves, its downloads go to this folder",
+      "bind_first": "Bind metadata first"
+    },
+    "sources": {
+      "linked_n": "{n} linked",
+      "to_pick_n": "{n} to pick",
+      "not_on_mangadex_n": "{n} not on MangaDex",
+      "elsewhere_n": "{n} in another provider's folder",
+      "failed": "failed",
+      "linked": "linked",
+      "elsewhere": "another provider's folder",
+      "pick_dismissed": "pick dismissed",
+      "to_pick": "to pick",
+      "not_on_mangadex": "not on MangaDex",
+      "linked_to": "Linked to",
+      "relinked": "re-linked",
+      "folder_under": "Folder under",
+      "not_linked_by_itself": "not linked by itself: link it on its own to move its folder",
+      "candidate": "Candidate"
+    },
+    "undo": {
+      "undone": "{n} file changes undone",
+      "not": "{n} not",
+      "database": "the library database as it was before",
+      "steps": "{n} file steps",
+      "newer": "newer",
+      "title": "Undo {kind} #{id}",
+      "it": "it"
+    },
+    "upgrade": {
+      "without_provider": "{n} without a provider",
+      "no_provider": "No provider"
+    },
+    "version": {
+      "title": "{title}, chapter {n}",
+      "to_trash": "goes to the trash",
+      "file": "File",
+      "in_use": "In use",
+      "stays": "stays",
+      "becomes": "Becomes",
+      "now": "Now",
+      "moves_into_versions": "moves into .versions/"
     }
   },
   "health": {
@@ -548,5 +839,67 @@
       "versions": "Versions",
       "file": "File"
     }
+  },
+  "selection": {
+    "count": "{count} selected:",
+    "mark_read": "Mark read",
+    "mark_unread": "Mark unread",
+    "unselect": "Unselect"
+  },
+  "search": {
+    "providers_searched": "The providers searched",
+    "search": "Search",
+    "placeholder": "search",
+    "clear": "Clear the search"
+  },
+  "filter": {
+    "filters": "Filters",
+    "filter": "Filter",
+    "by": "Filter by {fields}",
+    "clear": "Clear every filter"
+  },
+  "goto": {
+    "its_page": "{name}: go to its page",
+    "library_manga": "Library manga {id}",
+    "library_manga_short": "library manga {id}"
+  },
+  "setting": {
+    "config": "Config: {key}"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unread_label": "Notifications, {n} unread",
+    "again_all": "Again: all of them",
+    "mark_all_read": "Mark all read",
+    "view_all": "View all",
+    "none": "No notifications.",
+    "go_to": "{text}: go to {target}",
+    "unread": "unread",
+    "server_for": "the server's, for {audience}",
+    "server": "server",
+    "gone": "(gone)",
+    "more": "+ {n} more"
+  },
+  "processing": {
+    "none": "None",
+    "this_manga": "This manga's ({steps})",
+    "server_default": "Server default ({steps})",
+    "global_profiles": "Global profiles",
+    "my_profiles": "My profiles",
+    "other_profiles": "Other users' profiles",
+    "no_owner": "no owner",
+    "deleted_profile": "Deleted profile",
+    "custom": "Custom steps",
+    "manage_profiles": "Manage profiles",
+    "deleted_profile_note": "Deleted profile: its downloads fail, pick another processing",
+    "nothing_to_do": "nothing to do",
+    "needs_upscaler": "Needs {tool}, not set up on the server",
+    "set_up": "Set up {tool}",
+    "ask_admin": "Ask an admin to set {key} (mangal.toml)",
+    "save_as": "Save as profile",
+    "profile_name_placeholder": "profile name",
+    "profile_name": "Profile name",
+    "global": "Global",
+    "nothing": "nothing"
   }
 }

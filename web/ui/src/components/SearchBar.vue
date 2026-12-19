@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import FunnelMenu from '@/components/FunnelMenu.vue'
 import ProviderFilter from '@/components/ProviderFilter.vue'
 import { useProviderPicks } from '@/stores/searchPicks'
+
+const { t } = useI18n()
 
 // the search box, one wherever a manga is searched (providers, the library, metadata sites),
 // in FilterBox's look: the funnel with what it searches (picks: the providers asked, under
@@ -23,13 +26,13 @@ function submit() {
 <template>
   <div class="d-flex flex-wrap gap-2 align-items-center" :class="{ 'mb-3': !small }">
     <div class="search-box input-group" :class="{ 'input-group-sm': small, 'search-bar': narrow, 'flex-grow-1 w-auto': !narrow }" role="search" data-test="search-box">
-      <FunnelMenu v-if="picks && p" :count="p.count.value" :on="!!p.count.value" title="The providers searched" toggle-test="search-filters">
+      <FunnelMenu v-if="picks && p" :count="p.count.value" :on="!!p.count.value" :title="t('search.providers_searched')" toggle-test="search-filters">
         <ProviderFilter :storage-key="picks" :ids="pickIds" />
       </FunnelMenu>
-      <span v-else-if="live" class="input-group-text" title="Search"><i class="bi bi-search" /></span>
-      <input v-model="q" type="search" class="form-control" :placeholder="placeholder ?? 'search'" :aria-label="placeholder ?? 'search'" data-test="search-input" @keydown.enter.prevent="submit" />
-      <button v-if="q" type="button" class="btn btn-outline-danger" title="Clear the search" data-test="search-clear" @click="q = ''"><i class="bi bi-x-lg" /></button>
-      <button v-if="!live" class="btn btn-primary" type="button" :disabled="disabled || !q.trim()" data-test="search-submit" @click="submit"><i class="bi bi-search" /><template v-if="!small"> Search</template></button>
+      <span v-else-if="live" class="input-group-text" :title="t('search.search')"><i class="bi bi-search" /></span>
+      <input v-model="q" type="search" class="form-control" :placeholder="placeholder ?? t('search.placeholder')" :aria-label="placeholder ?? t('search.placeholder')" data-test="search-input" @keydown.enter.prevent="submit" />
+      <button v-if="q" type="button" class="btn btn-outline-danger" :title="t('search.clear')" data-test="search-clear" @click="q = ''"><i class="bi bi-x-lg" /></button>
+      <button v-if="!live" class="btn btn-primary" type="button" :disabled="disabled || !q.trim()" data-test="search-submit" @click="submit"><i class="bi bi-search" /><template v-if="!small"> {{ t('search.search') }}</template></button>
     </div>
     <slot />
   </div>
