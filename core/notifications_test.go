@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -165,5 +166,109 @@ func TestNotifyHealth(t *testing.T) {
 	}
 	if list, _ := c.notifications("boss").List(storage.NotificationsFilter{Audiences: []string{storage.AudienceAdmins}}); len(list) != 1 || list[0].Category != storage.CategoryHealth {
 		t.Errorf("boss's admin ones %+v", list)
+	}
+}
+
+// each producer says what its notification is about
+func TestNotificationSubjects(t *testing.T) {
+	c, _ := testCore(t)
+	lib := c.env.Storage.Library()
+	manga, err := lib.AddPlanned("/lib", "Berserk", storage.Source{Provider: "p", MangaID: "berserk", Title: "Berserk"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	latest := func(user string) storage.Notification {
+		t.Helper()
+		list, err := c.Notifications.List(WithHistoryUser(context.Background(), user), storage.NotificationsFilter{})
+		if err != nil || len(list) == 0 {
+			t.Fatalf("%s's: %v", user, err)
+		}
+		return list[0]
+	}
+	m := jobs.New(context.Background())
+	defer m.Shutdown(time.Second)
+	NotifyJobs(m, c)
+	c.SetJobs(m)
+	job := func(spec jobs.Spec) jobs.Job {
+		t.Helper()
+		spec.User = "ana"
+		spec.Run = func(context.Context, *jobs.Progress) error { return nil }
+		j := m.Add(spec)
+		for {
+			changed := m.Changed()
+			if j, _ = m.Get(j.ID); !j.Status.Active() {
+				break
+			}
+			<-changed
+		}
+		// Notify runs after the job's over
+		for range 100 {
+			if list, _ := c.notifications("ana").List(storage.NotificationsFilter{}); len(list) != 0 && list[0].Text == "Downloaded "+spec.Title || len(list) != 0 && list[0].Text == capitalize(spec.Title) {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		return j
+	}
+	ana := WithHistoryUser(context.Background(), "ana")
+	tests := []struct {
+		name string
+		do   func() storage.Subject
+	}{
+		{"change", func() storage.Subject {
+			if err := c.env.Storage.History().Of("ana").Record(storage.Read{Provider: "p", MangaID: "a", Chapter: 1}); err != nil {
+				t.Fatal(err)
+			}
+			res, err := c.Changes.Apply(ana, HistoryClearReq{Provider: "p"}, ApplyOpts{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return storage.Subject{Kind: storage.SubjectOp, ID: fmt.Sprint(res.OpID)}
+		}},
+		{"library download", func() storage.Subject {
+			job(jobs.Spec{Kind: jobs.KindDownload, Title: "Berserk: chapter 1", Providers: []string{"p"}, MangaID: "berserk"})
+			return storage.Subject{Kind: storage.SubjectManga, ID: fmt.Sprint(manga)}
+		}},
+		{"provider download", func() storage.Subject {
+			job(jobs.Spec{Kind: jobs.KindDownload, Title: "Vagabond: chapter 1", Providers: []string{"p"}, MangaID: "vagabond"})
+			return storage.Subject{Kind: storage.SubjectProviderManga, ID: "vagabond", Of: "p"}
+		}},
+		{"job", func() storage.Subject {
+			j := job(jobs.Spec{Kind: jobs.KindScan, Title: "library scan"})
+			return storage.Subject{Kind: storage.SubjectJob, ID: fmt.Sprint(j.ID), Of: "scan"}
+		}},
+		{"processing failed", func() storage.Subject {
+			c.processingFailed(manga, nil, "no upscaler")
+			return storage.Subject{Kind: storage.SubjectManga, ID: fmt.Sprint(manga)}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			want := tt.do()
+			user := "ana"
+			if tt.name == "processing failed" {
+				user = c.user(context.Background())
+			}
+			if got := latest(user); got.Subject != want || got.Gone {
+				t.Errorf("subject %+v (gone %v), want %+v", got.Subject, got.Gone, want)
+			}
+		})
+	}
+
+	if err := c.env.Storage.Users().Add(storage.User{Name: "boss", Perms: Scopes}); err != nil {
+		t.Fatal(err)
+	}
+	c.notifyHealth(health.Options{}, health.Report{Findings: []health.Finding{{Check: "W1", Severity: health.Error, Key: "W1/watch/1", Message: "gone"}}})
+	if got := latest("boss"); got.Subject != (storage.Subject{Kind: storage.SubjectHealth, ID: "W1/watch/1"}) {
+		t.Errorf("health %+v", got.Subject)
+	}
+
+	// a job the manager forgot is gone
+	gone := jobs.New(context.Background())
+	defer gone.Shutdown(time.Second)
+	c.SetJobs(gone)
+	list, _ := c.Notifications.List(ana, storage.NotificationsFilter{Categories: []string{storage.CategoryJob}})
+	if len(list) != 1 || list[0].Subject.Kind != storage.SubjectJob || !list[0].Gone {
+		t.Errorf("forgotten job %+v", list)
 	}
 }

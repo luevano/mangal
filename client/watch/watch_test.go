@@ -429,6 +429,14 @@ func TestCheck(t *testing.T) {
 		}
 	}
 	w, _ = e.svc.Get(ctx, w.ID)
+	// new chapters are about the library manga, the watch without one
+	about := storage.Subject{Kind: storage.SubjectWatch, ID: fmt.Sprint(w.ID)}
+	if w.LibraryManga != 0 {
+		about = storage.Subject{Kind: storage.SubjectManga, ID: fmt.Sprint(w.LibraryManga)}
+	}
+	if kept, _ := (storage.Notifications{DB: e.svc.Watches.DB, User: "reader"}).List(storage.NotificationsFilter{}); len(kept) != 1 || kept[0].Subject != about {
+		t.Errorf("subject %+v, want %+v", kept, about)
+	}
 	if *w.LastNew != 66 || !w.LastNewAt.Equal(e.now) || !w.LastChecked.Equal(e.now) || *w.LastDownloaded != 66 || !w.NextCheck.Equal(e.tick(e.now, 1)) {
 		t.Errorf("watch after %+v", w)
 	}
@@ -1867,5 +1875,19 @@ func TestBindAnilistMarker(t *testing.T) {
 	// as core's unbind: the folder's id stays until another is linked
 	if got := ids(); !slices.Equal(got, []string{"al1"}) || len(ops) != 3 {
 		t.Errorf("unbound: marker %v, ops %q", got, ops)
+	}
+}
+
+// a failed check is about the watch, new chapters about its library manga
+func TestKeepSubjects(t *testing.T) {
+	e := newEnv(t)
+	r := Result{WatchRun: storage.WatchRun{Watch: 4, Title: "Dandadan", Error: "timeout", NewChapters: 1, Chapters: []storage.RunChapter{{Number: 1}}}}
+	e.svc.keep(r, 9)
+	list, err := storage.Notifications{DB: e.svc.Watches.DB, User: "manager"}.List(storage.NotificationsFilter{})
+	if err != nil || len(list) != 2 {
+		t.Fatalf("%+v %v", list, err)
+	}
+	if list[0].Subject != (storage.Subject{Kind: storage.SubjectWatch, ID: "4"}) || list[1].Subject != (storage.Subject{Kind: storage.SubjectManga, ID: "9"}) {
+		t.Errorf("subjects %+v, %+v", list[0].Subject, list[1].Subject)
 	}
 }

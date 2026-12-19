@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -798,11 +799,11 @@ func (s *Service) finish(ctx context.Context, w storage.Watch, r *Result) {
 	} else {
 		r.ID = recorded.ID
 	}
-	s.notify(ctx, *r)
+	s.notify(ctx, *r, w.LibraryManga)
 }
 
-func (s *Service) notify(ctx context.Context, r Result) {
-	s.keep(r)
+func (s *Service) notify(ctx context.Context, r Result, manga int64) {
+	s.keep(r, manga)
 	if s.Notifier == nil {
 		return
 	}
@@ -821,19 +822,24 @@ func (s *Service) notify(ctx context.Context, r Result) {
 	}
 }
 
-// keep notifies the users (storage.NotifyUsers): new chapters everyone, a failed check
-// the managers.
-func (s *Service) keep(r Result) {
+// keep notifies the users (storage.NotifyUsers): new chapters everyone (about the library
+// manga, the watch without one), a failed check the managers (about the watch).
+func (s *Service) keep(r Result, manga int64) {
+	watch := storage.Subject{Kind: storage.SubjectWatch, ID: strconv.FormatInt(r.Watch, 10)}
 	if n := r.New(); n > 0 {
-		s.notifyUsers(storage.AudienceEveryone, storage.LevelSuccess, fmt.Sprintf("%s: %s", r.Title, stringutil.Quantify(n, "new chapter", "new chapters")))
+		about := watch
+		if manga != 0 {
+			about = storage.Subject{Kind: storage.SubjectManga, ID: strconv.FormatInt(manga, 10)}
+		}
+		s.notifyUsers(about, storage.AudienceEveryone, storage.LevelSuccess, fmt.Sprintf("%s: %s", r.Title, stringutil.Quantify(n, "new chapter", "new chapters")))
 	}
 	if r.Error != "" && r.Relink == "" {
-		s.notifyUsers(storage.AudienceManagers, storage.LevelError, fmt.Sprintf("%s: check failed: %s", r.Title, r.Error))
+		s.notifyUsers(watch, storage.AudienceManagers, storage.LevelError, fmt.Sprintf("%s: check failed: %s", r.Title, r.Error))
 	}
 }
 
-func (s *Service) notifyUsers(audience, level, text string) {
-	if err := storage.NotifyUsers(s.Watches.DB, audience, storage.CategoryWatch, level, text, s.now()); err != nil {
+func (s *Service) notifyUsers(about storage.Subject, audience, level, text string) {
+	if err := storage.NotifyUsersAbout(s.Watches.DB, about, audience, storage.CategoryWatch, level, text, s.now()); err != nil {
 		s.warn(err)
 	}
 }
