@@ -16,6 +16,8 @@ import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
 
 const { t } = useI18n()
+// the setting a profile is the server's default by
+const defaultKey = 'download.process.profile'
 
 // the processing profiles (the profiles page, the picker's Manage dialog): a row each
 // (name, whose, the default, its steps; the mangas using it under it), New, Edit (and give
@@ -45,7 +47,7 @@ function saved(p: ProcessingProfile) {
 async function remove(p: ProcessingProfile) {
   if (
     !(await useConfirm().ask({
-      title: `Remove the profile ${p.name}?`,
+      title: t('profiles.remove_title', { name: p.name }),
       verb: t('plan.verb.remove'),
       danger: true
     }))
@@ -53,7 +55,7 @@ async function remove(p: ProcessingProfile) {
     return
   try {
     await profiles.remove(p.id)
-    useToasts().push('success', `${p.name} removed`)
+    useToasts().push('success', t('profiles.removed', { name: p.name }))
   } catch (e) {
     useToasts().push('danger', errorMessage(e))
   }
@@ -63,7 +65,7 @@ async function remove(p: ProcessingProfile) {
 <template>
   <div data-test="profiles-editor">
     <div class="d-flex align-items-center gap-2 mb-2">
-      <span class="small text-secondary">{{ shown.length }} profiles</span>
+      <span class="small text-secondary">{{ t('profiles.count', { n: shown.length }) }}</span>
       <button
         v-if="canAdd"
         type="button"
@@ -71,25 +73,25 @@ async function remove(p: ProcessingProfile) {
         data-test="profile-new"
         @click="edit()"
       >
-        New profile
+        {{ t('profiles.new') }}
       </button>
     </div>
     <LoadState
       :error="profiles.error"
       :empty="!shown.length"
-      empty-text="No profiles yet: make one here, or save a processing's own steps as one."
+      :empty-text="t('profiles.none')"
     />
     <PlanRows v-if="shown.length">
       <PlanRow v-for="p in shown" :key="p.id" :title="p.name" data-test="profile-row">
         <template #badges>
           <ProfileOwnerBadge :profile="p" />
-          <span v-if="p.default" class="badge text-bg-success" title="download.process.profile"
-            >server default</span
+          <span v-if="p.default" class="badge text-bg-success" :title="defaultKey"
+            >{{ t('profiles.server_default') }}</span
           >
           <span v-for="b in stepBadges(p.processing)" :key="b" class="badge text-bg-secondary">{{
             b
           }}</span>
-          <span v-if="!stepBadges(p.processing).length" class="text-secondary">nothing</span>
+          <span v-if="!stepBadges(p.processing).length" class="text-secondary">{{ t('profiles.nothing') }}</span>
           <span v-if="canChange(p)" class="ms-2 d-inline-flex gap-1">
             <button
               type="button"
@@ -97,13 +99,13 @@ async function remove(p: ProcessingProfile) {
               :data-test="`profile-edit-${p.id}`"
               @click="edit(p)"
             >
-              Edit
+              {{ t('profiles.edit') }}
             </button>
             <button
               type="button"
               class="btn btn-outline-danger btn-sm py-0"
-              :title="`Remove ${p.name}`"
-              :aria-label="`Remove ${p.name}`"
+              :title="t('profiles.remove', { name: p.name })"
+              :aria-label="t('profiles.remove', { name: p.name })"
               :data-test="`profile-remove-${p.id}`"
               @click="remove(p)"
             >
@@ -112,7 +114,7 @@ async function remove(p: ProcessingProfile) {
           </span>
         </template>
         <div v-if="p.used_by?.length" class="d-flex flex-wrap align-items-center gap-1">
-          <span class="text-secondary">Used by</span>
+          <span class="text-secondary">{{ t('profiles.used_by') }}</span>
           <MangaChip
             v-for="u in p.used_by"
             :id="u.manga"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { ProcessingInfo } from '@/api/schemas'
 import ModalShell from '@/components/ModalShell.vue'
 import ProfilesEditor from '@/components/ProfilesEditor.vue'
@@ -9,6 +10,7 @@ import ProfilesEditor from '@/components/ProfilesEditor.vue'
 const props = defineProps<{ open: boolean; info?: ProcessingInfo; globalOnly?: boolean }>()
 const emit = defineEmits<{ close: [id?: number] }>()
 const last = ref<number>()
+const { t } = useI18n()
 watch(
   () => props.open,
   (o) => {
@@ -21,7 +23,7 @@ watch(
   <!-- out of the dialog it's opened from: its forms aren't inside that one's form -->
   <Teleport to="body">
     <ModalShell
-      title="Processing profiles"
+      :title="t('profiles.title')"
       :open="open"
       size="lg"
       dismissable

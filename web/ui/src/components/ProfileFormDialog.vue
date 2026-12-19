@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import type { Processing, ProcessingInfo, ProcessingProfile } from '@/api/schemas'
@@ -19,6 +20,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; saved: [p: ProcessingProfile] }>()
 const profiles = useProfiles()
+const { t } = useI18n()
 const st = useStatus()
 
 const name = ref('')
@@ -83,9 +85,9 @@ async function submit() {
 
 <template>
   <FormModal
-    :title="profile ? `Edit ${profile.name}` : 'New processing profile'"
+    :title="profile ? t('profiles.form.edit_title', { name: profile.name }) : t('profiles.form.new_title')"
     :open="open"
-    submit-text="Save"
+    :submit-text="t('plan.verb.save')"
     :disabled="!name.trim()"
     :busy="busy"
     size="lg"
@@ -97,8 +99,8 @@ async function submit() {
       <input
         v-model="name"
         class="form-control form-control-sm w-auto"
-        placeholder="name"
-        aria-label="Name"
+        :placeholder="t('profiles.form.name_placeholder')"
+        :aria-label="t('profiles.form.name')"
         data-test="profile-name"
       />
       <div v-if="!profile && st.canAdmin() && !globalOnly" class="form-check mb-0">
@@ -109,7 +111,7 @@ async function submit() {
           type="checkbox"
           data-test="profile-global-box"
         />
-        <label class="form-check-label small" for="pf-global">Global</label>
+        <label class="form-check-label small" for="pf-global">{{ t('profiles.form.global') }}</label>
       </div>
     </div>
     <div
@@ -117,12 +119,12 @@ async function submit() {
       class="d-flex flex-wrap align-items-center gap-2 mb-2"
       data-test="profile-owner-field"
     >
-      <label class="small" for="pf-owner">Owner</label>
+      <label class="small" for="pf-owner">{{ t('profiles.form.owner') }}</label>
       <input
         id="pf-owner"
         v-model="owner"
         class="form-control form-control-sm w-auto"
-        placeholder="user name"
+        :placeholder="t('profiles.form.owner_placeholder')"
         list="pf-users"
         :disabled="global"
         data-test="profile-owner-input"
@@ -138,18 +140,17 @@ async function submit() {
           type="checkbox"
           data-test="profile-owner-global"
         />
-        <label class="form-check-label small" for="pf-owner-global">Global</label>
+        <label class="form-check-label small" for="pf-owner-global">{{ t('profiles.form.global') }}</label>
       </div>
     </div>
     <HelpText v-if="profile?.ownerless" class="mt-0 mb-2" data-test="profile-ownerless-help"
-      >No owner: its user was removed. It keeps working for whoever uses it; give it to
-      someone.</HelpText
+      >{{ t('profiles.form.ownerless_help') }}</HelpText
     >
     <HelpText v-if="!profile" class="mt-0 mb-2">{{
-      global ? 'Everyone can pick it, an admin changes it.' : 'Only you see it.'
+      global ? t('profiles.form.global_help') : t('profiles.form.own_help')
     }}</HelpText>
     <HelpText v-else-if="profile.used_by?.length || profile.default" class="mt-0 mb-2"
-      >Whoever uses it gets the new steps.</HelpText
+      >{{ t('profiles.form.used_help') }}</HelpText
     >
     <ProcessingFields v-model="processing" :info="info" id-prefix="pf" />
     <div v-if="error" class="text-danger small mt-2">{{ error }}</div>

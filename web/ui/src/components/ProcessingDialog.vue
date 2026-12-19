@@ -66,41 +66,41 @@ async function save() {
 function repack() {
   const body = { chapters: props.paths.map((path) => ({ path })), ...requestOf(choice.value, sources.value) }
   emit('close')
-  usePlan().open({ title: `Repack the chapters of ${props.title}`, verb: t('plan.verb.repack'), run: change('POST', `/library/mangas/${props.manga}/repack`, body) })
+  usePlan().open({ title: t('processing.dialog.repack_title', { title: props.title }), verb: t('plan.verb.repack'), run: change('POST', `/library/mangas/${props.manga}/repack`, body) })
 }
 </script>
 
 <template>
-  <ModalShell :title="`Processing of ${title}`" :open="open" size="lg" form data-test="processing-dialog" @close="emit('close')" @submit="save">
+  <ModalShell :title="t('processing.dialog.title', { title })" :open="open" size="lg" form data-test="processing-dialog" @close="emit('close')" @submit="save">
     <template v-if="!saved">
-      <HelpText class="mt-0 mb-2">Steps run after each new chapter download. <SettingLink setting="download.process">Server default</SettingLink></HelpText>
+      <HelpText class="mt-0 mb-2">{{ t('processing.dialog.intro') }} <SettingLink setting="download.process">{{ t('processing.dialog.server_default') }}</SettingLink></HelpText>
       <ProcessingPicker v-model="choice" :info="info.data.value" :choices="['none', 'default', 'profile', 'custom']" id-prefix="pd" />
       <hr />
-      <label class="small me-2" for="pd-keep">Keep the original</label>
+      <label class="small me-2" for="pd-keep">{{ t('processing.dialog.keep_original') }}</label>
       <select id="pd-keep" v-model="keep" class="form-select form-select-sm d-inline-block w-auto" data-test="processing-keep">
-        <option value="">Server default ({{ versions.data.value?.keep_original_default ? 'keep' : "don't keep" }})</option>
-        <option value="on">Keep</option>
-        <option value="off">Don't keep</option>
+        <option value="">{{ t('processing.dialog.keep_default', { keep: versions.data.value?.keep_original_default ? t('processing.dialog.keep') : t('processing.dialog.dont_keep') }) }}</option>
+        <option value="on">{{ t('processing.dialog.keep_on') }}</option>
+        <option value="off">{{ t('processing.dialog.keep_off') }}</option>
       </select>
-      <div v-if="keeps" class="small text-warning mt-1" data-test="processing-disk-warning"><i class="bi bi-exclamation-triangle" /> Takes the disk space of both versions.</div>
-      <HelpText v-else>The download goes to the trash once processed.</HelpText>
+      <div v-if="keeps" class="small text-warning mt-1" data-test="processing-disk-warning"><i class="bi bi-exclamation-triangle" /> {{ t('processing.dialog.disk_warning') }}</div>
+      <HelpText v-else>{{ t('processing.dialog.trash_note') }}</HelpText>
       <div v-if="error" class="text-danger small mt-2">{{ error }}</div>
     </template>
     <template v-else>
       <div class="mb-2" data-test="processing-offer">
-        Saved. Repack the {{ paths.length }} chapters already here too?
+        {{ t('processing.dialog.saved_offer', { n: paths.length }) }}
         <div class="d-flex flex-wrap gap-1 mt-1">
           <span v-for="b in stepBadges(effective)" :key="b" class="badge text-bg-secondary">{{ b }}</span>
         </div>
       </div>
       <div class="d-flex gap-2">
-        <button type="button" class="btn btn-primary btn-sm opens" data-test="processing-repack" @click="repack">Repack them</button>
-        <button type="button" class="btn btn-outline-secondary btn-sm" @click="emit('close')">Not now</button>
+        <button type="button" class="btn btn-primary btn-sm opens" data-test="processing-repack" @click="repack">{{ t('processing.dialog.repack_them') }}</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" @click="emit('close')">{{ t('processing.dialog.not_now') }}</button>
       </div>
     </template>
     <template v-if="!saved" #footer>
-      <button type="button" class="btn btn-secondary" @click="emit('close')">Cancel</button>
-      <button type="submit" class="btn btn-primary" data-test="form-submit">Save</button>
+      <button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('common.cancel') }}</button>
+      <button type="submit" class="btn btn-primary" data-test="form-submit">{{ t('plan.verb.save') }}</button>
     </template>
   </ModalShell>
 </template>

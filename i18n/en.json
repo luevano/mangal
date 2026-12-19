@@ -839,7 +839,32 @@
       "file_gone": "file gone",
       "file_gone_tip": "A scan found its file gone; its other versions are kept: use one of them",
       "use_version": "Use version",
-      "use_version_title": "Use a version of chapter {n}"
+      "use_version_title": "Use a version of chapter {n}",
+      "kind": {
+        "original": "original",
+        "provider": "other provider",
+        "repack": "repack"
+      },
+      "label": {
+        "repack": "Repack",
+        "repack_steps": "Repack: {steps}",
+        "from": "From {provider}{title}",
+        "another_provider": "another provider",
+        "original": "Original{title}",
+        "original_from": "Original from {provider}{title}",
+        "title": ": {title}"
+      },
+      "diff": {
+        "steps": "steps: {steps}",
+        "file": "{format}, {size}",
+        "file_pages": "{format}, {size}, {pages} pages",
+        "format": "format: {from} → {to}",
+        "pages": "pages: {from} → {to} ({diff})",
+        "pages_n": "{n} pages",
+        "size": "size: {from} → {to} ({pct}%)",
+        "page_size": "page size: {from} → {to}"
+      },
+      "page_sizes": "mostly {size} (width {width}, height {height})"
     },
     "zip": {
       "button": "Zip",
@@ -949,6 +974,82 @@
       "tip_none": "Downloaded as {format}, not processed ({whose}).",
       "tip_steps": "Downloaded as {format}, then repacked into a new version ({whose}): {steps}.",
       "tip_steps_profile": "Downloaded as {format}, then repacked into a new version ({whose}, profile {profile}): {steps}."
+    },
+    "profile_deleted": "deleted profile",
+    "profile_ownerless": "{name} (no owner)",
+    "step": {
+      "upscale": "upscale {scale}× ({tool})",
+      "split": "split",
+      "split_fold": "split at the fold",
+      "webp": "WebP {quality}"
+    },
+    "memory": {
+      "includes": "It counts the pages held until written, a page being worked on and the upscaler program's own memory (it runs first, so the larger of the two counts), not a GPU's memory.",
+      "available": "; {size} available now",
+      "blocked": "Can't run: it {blocked}.",
+      "stream": "Written page by page, too big to hold in memory: about {held} held, {streamed} page by page (an estimate{available}). No preview then. {includes}",
+      "held": "About {held} in memory at most (an estimate{available}): the pages are held until the chapter is written. {includes}",
+      "upscale": "The whole chapter is held in memory while it's written: a 4× upscale of a long chapter can take several GB. Before, the upscaler program's own memory: from about 400 MB to over 1 GB for big pages at 4×.",
+      "mode_always": "streamed page by page",
+      "mode_stream": "streamed: too big for memory",
+      "mode_memory": "in memory"
+    },
+    "fields": {
+      "upscale": "Upscale",
+      "no": "no",
+      "not_set_up": "{name} (not set up)",
+      "model": "Model",
+      "scale": "Scale",
+      "scale_n": "{n}×",
+      "denoise_level": "Denoise level",
+      "no_denoise": "no denoise",
+      "denoise": "denoise {n}",
+      "set_up": "Set up {tool}",
+      "ask_admin": "{tool}: ask an admin to set {key} (mangal.toml)",
+      "split": "Split double pages",
+      "split_help": "Pages wider than tall, in reading order. Webtoon strips never.",
+      "split_where": "Where a double page is cut",
+      "split_middle": "In the middle",
+      "split_fold": "At the fold",
+      "direction_tip": "Order of the halves; right to left when the chapter doesn't say",
+      "direction_chapter": "The chapter's direction",
+      "rtl": "Right to left",
+      "ltr": "Left to right",
+      "webp": "Re-encode as WebP",
+      "quality": "Quality",
+      "format": "Format",
+      "upscale_help": "Pages come out as PNG: add WebP to keep files small. Slow without a GPU."
+    },
+    "dialog": {
+      "title": "Processing of {title}",
+      "repack_title": "Repack the chapters of {title}",
+      "intro": "Steps run after each new chapter download.",
+      "server_default": "Server default",
+      "keep_original": "Keep the original",
+      "keep_default": "Server default ({keep})",
+      "keep": "keep",
+      "dont_keep": "don't keep",
+      "keep_on": "Keep",
+      "keep_off": "Don't keep",
+      "disk_warning": "Takes the disk space of both versions.",
+      "trash_note": "The download goes to the trash once processed.",
+      "saved_offer": "Saved. Repack the {n} chapters already here too?",
+      "repack_them": "Repack them",
+      "not_now": "Not now"
+    },
+    "steps": {
+      "upscale_waifu2x": "upscale {scale}× ({tool}, denoise {noise})",
+      "upscale_model": "upscale {scale}× ({tool}, {model})",
+      "split": "split double pages",
+      "split_fold": "split double pages at the fold",
+      "webp": "WebP {quality}",
+      "as": "as {format}",
+      "nothing": "nothing"
+    },
+    "format": {
+      "pdf": "PDF (read only)",
+      "no_metadata": "{format} (no metadata)",
+      "pdf_help": "A PDF can only be read: mangal can't read its pages back, so it can't be repacked again or compared side by side."
     }
   },
   "users": {
@@ -1103,7 +1204,34 @@
   },
   "profiles": {
     "title": "Processing profiles",
-    "intro": "Named steps picked instead of setting each one: global ones are everyone's (an admin changes them), the others only yours. A manga using one gets its changes."
+    "intro": "Named steps picked instead of setting each one: global ones are everyone's (an admin changes them), the others only yours. A manga using one gets its changes.",
+    "global": "global",
+    "ownerless": "no owner",
+    "ownerless_tip": "Its user was removed: it keeps working, a manager gives it to someone",
+    "owner": "{owner}'s",
+    "remove_title": "Remove the profile {name}?",
+    "removed": "{name} removed",
+    "count": "{n} profiles",
+    "new": "New profile",
+    "none": "No profiles yet: make one here, or save a processing's own steps as one.",
+    "server_default": "server default",
+    "nothing": "nothing",
+    "edit": "Edit",
+    "remove": "Remove {name}",
+    "used_by": "Used by",
+    "form": {
+      "edit_title": "Edit {name}",
+      "new_title": "New processing profile",
+      "name_placeholder": "name",
+      "name": "Name",
+      "global": "Global",
+      "owner": "Owner",
+      "owner_placeholder": "user name",
+      "ownerless_help": "No owner: its user was removed. It keeps working for whoever uses it; give it to someone.",
+      "global_help": "Everyone can pick it, an admin changes it.",
+      "own_help": "Only you see it.",
+      "used_help": "Whoever uses it gets the new steps."
+    }
   },
   "not_found": {
     "title": "Not found",
@@ -1192,5 +1320,31 @@
     "none": "(none)",
     "in_file": "(file)",
     "in_db": "(db)"
+  },
+  "repack": {
+    "no_preview": {
+      "single": "One chapter at a time: pick one to preview it.",
+      "blocked": "It can't run: {blocked}.",
+      "stream": "Too big to hold in memory: it is written page by page, so there is no preview (download.process.memory_limit)."
+    },
+    "outcome": {
+      "inactive": "The new versions go next to the chapters, which stay as they are: switch with \"Use this\" under a chapter.",
+      "keep": "The new versions replace the chapters; the ones they replace are kept next to them, as versions.",
+      "trash": "The new versions replace the chapters; the ones they replace go to the trash (undo or the trash bring them back, until it is emptied)."
+    },
+    "plan_title": "Repack {label} of {title}",
+    "title": "Repack {label}",
+    "plan": "Plan",
+    "intro": "Each chapter becomes a new version. Undo brings everything back.",
+    "pages_to_remove": "Pages to remove",
+    "pick_page": "Click a page to pick it",
+    "pdf": "A PDF has no pages to repack.",
+    "page": "Page {n}",
+    "page_removed": "Page {n} (removed)",
+    "page_alt": "page {n}",
+    "processing": "Processing",
+    "make_active": "Make it the active one",
+    "preview_first": "Preview first",
+    "preview_help": "Made in memory and shown next to the chapter: keep it or discard it. Nothing is written before."
   }
 }
