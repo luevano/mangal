@@ -207,7 +207,7 @@ func TestAskLinks(t *testing.T) {
 		t.Fatal("no choice dialog")
 	}
 	view := d.View()
-	for _, want := range []string{"AniList: 21087 -> 74347", "[alid-74347]", "watch 4", "link only", "rename the folder", "bind the watches", "all of it"} {
+	for _, want := range []string{"AniList: 21087 -> 74347", "[alid-74347]", "watch 4", "bind only", "rename the folder", "bind the watches", "all of it"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("dialog misses %q:\n%s", want, view)
 		}

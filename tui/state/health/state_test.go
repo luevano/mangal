@@ -31,7 +31,7 @@ func TestHints(t *testing.T) {
 			"enter watch details · x resume"},
 		{health.Finding{Check: "M1", Subject: health.Subject{Kind: "manga", ID: 2},
 			Fix: health.Fix{Action: &health.Action{Kind: health.ActionLink, Source: metadata.IDCodeAnilist, IDs: []string{"30021"}}}},
-			"enter links · x bind AniList 30021"},
+			"enter bindings · x bind AniList 30021"},
 		{health.Finding{Check: "M6", Subject: health.Subject{Kind: "manga", ID: 1}, Fix: health.Fix{Action: &health.Action{Kind: health.ActionMerge, Mangas: []int64{1, 2}}}},
 			"enter library manga · x merge · J merge"},
 		{health.Finding{Check: "W10", Subject: health.Subject{Kind: "library", Name: "library"}, Items: make([]health.Finding, 3)},
@@ -64,7 +64,7 @@ func TestHints(t *testing.T) {
 			Fix: health.Fix{Action: &health.Action{Kind: health.ActionBackups, Mangas: []int64{1, 2}}}},
 			"enter list them (2) · x set the backup ids of 2"},
 		{health.Finding{Check: "M2", Subject: health.Subject{Kind: "manga", ID: 1}, Fix: health.Fix{Action: &health.Action{Kind: health.ActionBackups, Manga: 1}}},
-			"enter links · x set the backup ids"},
+			"enter bindings · x set the backup ids"},
 		{health.Finding{Check: "W7", Subject: health.Subject{Kind: "provider", Name: "mango-mangadex"}, Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionLog, Provider: "mango-mangadex"}}}},
 			"watches: details"},
 	} {
