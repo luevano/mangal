@@ -52,10 +52,13 @@ function toggle(p: JobProvider) {
     </div>
     <p class="text-secondary">{{ k.data.value.about }}</p>
     <div class="small mb-3"><JobKindSummary :kind="k.data.value" /></div>
-    <p v-if="kind === 'check'" class="small">
-      The watches and their next checks: <RouterLink :to="{ name: 'watches' }">Watches</RouterLink>, the past checks: <RouterLink :to="{ name: 'runs' }">check runs</RouterLink>.
-    </p>
-    <p v-else-if="kind === 'sources' || kind === 'health'" class="small">What it found: <RouterLink :to="{ name: 'health' }">Health</RouterLink>.</p>
+    <div v-if="kind === 'check'" class="d-flex gap-2 mb-3" data-test="kind-pages">
+      <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'watches' }" title="The watches and their next checks"><i class="bi bi-eye me-1" />Watches</RouterLink>
+      <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'runs' }" title="The past checks"><i class="bi bi-list-check me-1" />Check runs</RouterLink>
+    </div>
+    <div v-else-if="(kind === 'sources' || kind === 'health') && st.allows('GET /v1/health')" class="mb-3" data-test="kind-pages">
+      <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'health' }" title="What it found"><i class="bi bi-heart-pulse me-1" />Health</RouterLink>
+    </div>
     <table v-if="k.data.value.providers?.length" class="table table-sm small" data-test="kind-providers">
       <thead>
         <tr>
