@@ -1,9 +1,8 @@
 <script lang="ts">
+import { t as tg } from '@/i18n'
 // the default's tooltip: picked (primary) or the order's
 export function defaultWhy(primary: boolean) {
-  return primary
-    ? "the primary (picked): the downloads' metadata and the folder name follow it"
-    : "the default (first of AniList, Kitsu, MyAnimeList): the downloads' metadata and the folder name follow it"
+  return tg(primary ? 'metadata.default_why_primary' : 'metadata.default_why_order')
 }
 </script>
 
@@ -86,7 +85,7 @@ function planLink(source: string, id: string, title: string, verb: string, compa
     const run = change('POST', '/library/links', { manga: props.library, links: { [source]: id }, rename: makePrimary || rename.value, watches: !makePrimary && watches.value, primary: prim && id ? source : undefined })
     // the primary's metadata changing: the files still say the old one (not rewritten by itself)
     const primaryChanges = prim || !props.ids.some((i) => i.default) || props.ids.some((i) => i.default && i.source === source)
-    const next = primaryChanges && st.allows('POST /v1/library/rewrite-metadata') ? { hint: "The files' metadata (ComicInfo.xml, series.json, cover) still says the old one:", spec: rewriteMetadata([props.library], props.title) } : undefined
+    const next = primaryChanges && st.allows('POST /v1/library/rewrite-metadata') ? { hint: t('metadata.rewrite_hint'), spec: rewriteMetadata([props.library], props.title) } : undefined
     plan.open({ title, verb, compare, run, next })
   } else if (id) {
     plan.open({ title, verb, compare, run: change('PUT', '/bindings', { provider: props.provider!, manga_id: props.mangaId!, source, id, primary: prim || undefined }) })
@@ -111,20 +110,20 @@ function picked(r: MetadataResult, src: MetadataSource, before?: MetadataResult)
   planLink(
     r.source,
     r.id,
-    `${current ? `Replace ${src.name} ${current.id} with ${r.id}` : `Bind to ${src.name} ${r.id}`}: ${r.title}`,
-    current ? 'Replace' : 'Bind',
+    current ? t('metadata.title.replace', { site: src.name, old: current.id, id: r.id, title: r.title }) : t('metadata.title.bind', { site: src.name, id: r.id, title: r.title }),
+    t(current ? 'plan.verb.replace' : 'plan.verb.bind'),
     { source: r.source, had: !!current, before, after: r }
   )
 }
 function unbind(m: MetaID) {
-  planLink(m.source, '', `Unbind ${name(m.source)} ${m.id}`, 'Unbind')
+  planLink(m.source, '', t('metadata.title.unbind', { site: name(m.source), id: m.id }), t('plan.verb.unbind'))
 }
 function approve(m: MetaID) {
   const target = props.library ? { manga: props.library } : { provider: props.provider!, manga_id: props.mangaId! }
-  plan.open({ title: `Approve ${name(m.source)} ${m.id}`, verb: t('plan.verb.approve'), run: change('POST', '/bindings/approve', { ...target, source: m.source }) })
+  plan.open({ title: t('metadata.title.approve', { site: name(m.source), id: m.id }), verb: t('plan.verb.approve'), run: change('POST', '/bindings/approve', { ...target, source: m.source }) })
 }
 function makePrimary(m: MetaID) {
-  planLink(m.source, m.id, `Make ${name(m.source)} ${m.id} the primary`, 'Make primary', undefined, true)
+  planLink(m.source, m.id, t('metadata.title.make_primary', { site: name(m.source), id: m.id }), t('plan.verb.make_primary'), undefined, true)
 }
 </script>
 
@@ -132,32 +131,32 @@ function makePrimary(m: MetaID) {
   <span class="d-inline-flex flex-wrap gap-1">
     <MetaIDBadge v-for="m in ids" :key="m.source + m.id" :source="m.source" :id="m.id" :star="m.default && ids.length > 1" :note="m.why" :origin="m.origin" :score="m.score" :approved="m.approved" data-test="meta-badge">
       <button v-if="canApprove && m.origin === 'automatic' && !m.approved" class="opens dropdown-item" data-test="approve" @click="approve(m)">
-        <i class="bi bi-check2-circle me-2" />Approve
+        <i class="bi bi-check2-circle me-2" />{{ t('plan.verb.approve') }}
       </button>
-      <button v-if="canBind" class="opens dropdown-item" @click="bind(m.source)"><i class="bi bi-arrow-repeat me-2" />Replace</button>
+      <button v-if="canBind" class="opens dropdown-item" @click="bind(m.source)"><i class="bi bi-arrow-repeat me-2" />{{ t('plan.verb.replace') }}</button>
       <button v-if="canBind && knowsPrimary && !m.default" class="dropdown-item" data-test="make-primary" @click="makePrimary(m)">
-        <i class="bi bi-star me-2" />Make primary
+        <i class="bi bi-star me-2" />{{ t('plan.verb.make_primary') }}
       </button>
-      <span v-else-if="canBind && knowsPrimary" class="dropdown-item disabled" :title="m.why" data-test="is-primary"><i class="bi bi-star-fill me-2" />The primary</span>
-      <button v-if="canUnbind && m.own !== false" class="dropdown-item text-danger" @click="unbind(m)"><i class="bi bi-x-lg me-2" />Unbind</button>
+      <span v-else-if="canBind && knowsPrimary" class="dropdown-item disabled" :title="m.why" data-test="is-primary"><i class="bi bi-star-fill me-2" />{{ t('metadata.menu.the_primary') }}</span>
+      <button v-if="canUnbind && m.own !== false" class="dropdown-item text-danger" @click="unbind(m)"><i class="bi bi-x-lg me-2" />{{ t('plan.verb.unbind') }}</button>
     </MetaIDBadge>
-    <button v-for="s in missing" :key="s.code" type="button" class="badge text-bg-secondary border-0 opacity-50" :title="`No ${s.name} id yet: bind one`" :data-test="`meta-unbound-${s.code}`" @click="bind(s.code)">
+    <button v-for="s in missing" :key="s.code" type="button" class="badge text-bg-secondary border-0 opacity-50" :title="t('metadata.unbound_title', { site: s.name })" :data-test="`meta-unbound-${s.code}`" @click="bind(s.code)">
       <SiteIcon :source="s.code" /><template v-if="!compact"> {{ s.name }}</template> <i class="bi bi-link-45deg" />
     </button>
-    <MetadataPicker :open="open" :title="`Bind ${title ?? ''}`" :query="title" :sources="only ? [only] : undefined" :bound="ids" :folder="tags" @close="open = false" @pick="picked">
+    <MetadataPicker :open="open" :title="t('metadata.title.bind_manga', { title: title ?? '' })" :query="title" :sources="only ? [only] : undefined" :bound="ids" :folder="tags" @close="open = false" @pick="picked">
       <template #options>
         <div
           class="form-check form-check-inline"
-          :title="isPrimary ? 'It\'s the primary already: it stays it' : 'The primary\'s metadata is the downloads\' (ComicInfo.xml, series.json) and the folder name\'s; else the first of AniList, Kitsu, MyAnimeList'"
+          :title="isPrimary ? t('metadata.options.primary_already') : t('metadata.options.primary_why')"
         >
-          <input :id="`lp${library ?? mangaId}`" v-model="primary" class="form-check-input" type="checkbox" :disabled="isPrimary" data-test="bind-primary" /><label class="form-check-label" :for="`lp${library ?? mangaId}`">make it the primary</label>
+          <input :id="`lp${library ?? mangaId}`" v-model="primary" class="form-check-input" type="checkbox" :disabled="isPrimary" data-test="bind-primary" /><label class="form-check-label" :for="`lp${library ?? mangaId}`">{{ t('metadata.options.primary') }}</label>
         </div>
         <template v-if="library">
-          <div class="form-check form-check-inline" title="The folder's name follows the primary's metadata: renamed when it changes, the plan shows the new name">
-            <input :id="`lr${library}`" v-model="rename" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lr${library}`">rename the folder</label>
+          <div class="form-check form-check-inline" :title="t('metadata.options.rename_why')">
+            <input :id="`lr${library}`" v-model="rename" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lr${library}`">{{ t('metadata.options.rename') }}</label>
           </div>
-          <div class="form-check form-check-inline" title="Its watches on providers it isn't linked to get the same id">
-            <input :id="`lw${library}`" v-model="watches" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lw${library}`">bind its other watches too</label>
+          <div class="form-check form-check-inline" :title="t('metadata.options.watches_why')">
+            <input :id="`lw${library}`" v-model="watches" class="form-check-input" type="checkbox" /><label class="form-check-label" :for="`lw${library}`">{{ t('metadata.options.watches') }}</label>
           </div>
         </template>
       </template>

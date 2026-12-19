@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ExternalLink from '@/components/ExternalLink.vue'
 import { computed, onScopeDispose, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import type { MetadataResult, MetadataSource } from '@/api/schemas'
@@ -22,6 +23,7 @@ import { loadMetadataSources } from '@/composables/metadataSources'
 // folder: the ids the folder name's tags give ([alid-N]), offered when not bound
 const props = defineProps<{ open: boolean; title: string; query?: string; source?: string; sources?: string[]; bound?: { source: string; id: string }[]; folder?: { source: string; id: string }[] }>()
 const emit = defineEmits<{ close: []; pick: [result: MetadataResult, source: MetadataSource, before?: MetadataResult] }>()
+const { t } = useI18n()
 
 interface SourceResults {
   source: MetadataSource
@@ -96,7 +98,7 @@ async function details(s: SourceResults, r: MetadataResult) {
   try {
     const [whole] = await ok(client.GET('/v1/metadata/{source}/search', { params: { path: { source: s.source.code }, query: { q: `id:${r.id}` } }, signal: abort?.signal }))
     if (whole && s.results) s.results[s.results.indexOf(r)] = { ...whole, score: r.score, bad: r.bad }
-    else s.error = `${s.source.name} ${r.id} isn't there any more`
+    else s.error = t('metadata.picker.not_there', { site: s.source.name, id: r.id })
   } catch (e) {
     if (!abort?.signal.aborted) s.error = errorMessage(e)
   }
@@ -133,71 +135,71 @@ onScopeDispose(() => abort?.abort())
 <template>
   <ModalShell :title="title" :open="open" size="lg" dialog-class="picker-dialog" data-test="metadata-picker" @close="emit('close')">
     <div class="picker-body">
-            <SearchBar v-model="q" small class="mb-2" placeholder="title, or an id" :disabled="searching || !enabled.length" data-test="metadata-query" @submit="search" />
+            <SearchBar v-model="q" small class="mb-2" :placeholder="t('metadata.picker.placeholder')" :disabled="searching || !enabled.length" data-test="metadata-query" @submit="search" />
             <p v-for="s in sources.filter((s) => !s.enabled)" :key="s.code" class="small text-secondary mb-1" :title="s.reason" data-test="metadata-off">
-              <i class="bi bi-slash-circle me-1" /><SiteIcon :source="s.code" /> {{ s.name }} isn't searched:
+              <i class="bi bi-slash-circle me-1" /><SiteIcon :source="s.code" /> {{ t('metadata.picker.not_searched', { site: s.name }) }}
               <template v-if="needsClient(s)">
-                it needs the server's API client.
-                <SettingLink v-if="st.allows('PUT /v1/accounts/clients/{source}')" class="ms-1" :to="{ name: 'accounts' }" @click="emit('close')">Set it up</SettingLink>
-                <template v-else>Ask an admin to set it up.</template>
+                {{ t('metadata.picker.needs_client') }}
+                <SettingLink v-if="st.allows('PUT /v1/accounts/clients/{source}')" class="ms-1" :to="{ name: 'accounts' }" @click="emit('close')">{{ t('metadata.picker.set_up') }}</SettingLink>
+                <template v-else>{{ t('metadata.picker.ask_set_up') }}</template>
               </template>
               <template v-else>
-                it's turned off.
-                <SettingLink v-if="st.allows('PUT /v1/config/{key}')" class="ms-1" :setting="`metadata.${s.key}.enabled`" @click="emit('close')">Turn it on</SettingLink>
-                <template v-else>Ask an admin to turn it on.</template>
+                {{ t('metadata.picker.turned_off') }}
+                <SettingLink v-if="st.allows('PUT /v1/config/{key}')" class="ms-1" :setting="`metadata.${s.key}.enabled`" @click="emit('close')">{{ t('metadata.picker.turn_on') }}</SettingLink>
+                <template v-else>{{ t('metadata.picker.ask_turn_on') }}</template>
               </template>
             </p>
             <p v-if="error" class="small text-danger">{{ error }}</p>
             <!-- what the manga has now, and what its folder name says, before the results -->
-            <div v-for="t in tops" :key="t.kind + t.source.code" class="card mb-3 bound-now" :data-test="t.kind === 'bound' ? 'metadata-bound-now' : 'metadata-folder'">
+            <div v-for="top in tops" :key="top.kind + top.source.code" class="card mb-3 bound-now" :data-test="top.kind === 'bound' ? 'metadata-bound-now' : 'metadata-folder'">
               <div class="card-header py-1 small d-flex align-items-center gap-2">
-                <SiteIcon :source="t.source.code" />
-                <template v-if="t.kind === 'bound'">Bound now on {{ t.source.name }}: a pick there replaces it</template>
-                <template v-else>In the folder's name: {{ t.source.name }} {{ t.id }}, not bound</template>
+                <SiteIcon :source="top.source.code" />
+                <template v-if="top.kind === 'bound'">{{ t('metadata.picker.bound_now_on', { site: top.source.name }) }}</template>
+                <template v-else>{{ t('metadata.picker.in_folder', { site: top.source.name, id: top.id }) }}</template>
               </div>
               <div class="card-body p-2">
-                <MetadataCard v-if="now[t.key]" :r="now[t.key]!" :source="t.source.code">
-                  <button v-if="t.kind === 'folder'" class="btn btn-sm btn-outline-primary" data-test="metadata-pick-folder" @click="emit('pick', now[t.key]!, t.source, undefined)">Pick</button>
+                <MetadataCard v-if="now[top.key]" :r="now[top.key]!" :source="top.source.code">
+                  <button v-if="top.kind === 'folder'" class="btn btn-sm btn-outline-primary" data-test="metadata-pick-folder" @click="emit('pick', now[top.key]!, top.source, undefined)">{{ t('metadata.picker.pick') }}</button>
                 </MetadataCard>
-                <span v-else-if="now[t.key] === null" class="small">{{ t.source.name }} {{ t.id }} isn't on the site</span>
-                <span v-else class="spinner-border spinner-border-sm" role="status" aria-label="Loading" />
+                <span v-else-if="now[top.key] === null" class="small">{{ t('metadata.picker.not_on_site', { site: top.source.name, id: top.id }) }}</span>
+                <span v-else class="spinner-border spinner-border-sm" role="status" :aria-label="t('metadata.picker.loading')" />
               </div>
             </div>
             <section v-for="s in searches" :key="s.source.code" class="card mb-3" :data-test="`metadata-source-${s.source.code}`">
               <div class="card-header d-flex align-items-center gap-2 py-1">
                 <SiteIcon :source="s.source.code" />
-                <a v-if="sourceSearchURL(s.source.code, q)" class="fw-semibold link-body-emphasis" :href="sourceSearchURL(s.source.code, q)" target="_blank" rel="noopener noreferrer" :title="`This search on ${s.source.name}`">{{ s.source.name }}</a>
+                <a v-if="sourceSearchURL(s.source.code, q)" class="fw-semibold link-body-emphasis" :href="sourceSearchURL(s.source.code, q)" target="_blank" rel="noopener noreferrer" :title="t('metadata.picker.search_on', { site: s.source.name })">{{ s.source.name }}</a>
                 <span v-else class="fw-semibold">{{ s.source.name }}</span>
-                <span v-if="s.loading" class="spinner-border spinner-border-sm" role="status" aria-label="Searching" />
+                <span v-if="s.loading" class="spinner-border spinner-border-sm" role="status" :aria-label="t('search.searching')" />
                 <span v-else-if="s.results" class="badge text-bg-secondary">{{ s.results.length }}</span>
                 <small v-if="s.source.code === 'mu'" class="ms-auto text-secondary" data-test="metadata-credit">
-                  Data from <a href="https://www.mangaupdates.com/" target="_blank" rel="noopener noreferrer">MangaUpdates</a>
+                  <i18n-t keypath="metadata.picker.data_from" scope="global"><template #site><a href="https://www.mangaupdates.com/" target="_blank" rel="noopener noreferrer">MangaUpdates</a></template></i18n-t>
                 </small>
               </div>
               <p v-if="s.error" class="small text-danger m-2" data-test="metadata-error">{{ s.error }}</p>
-              <p v-else-if="s.results && !s.results.length" class="text-secondary small m-2">Nothing found.</p>
+              <p v-else-if="s.results && !s.results.length" class="text-secondary small m-2">{{ t('search.nothing_found') }}</p>
               <div v-if="s.results?.length" class="list-group list-group-flush picker-results">
                 <div v-for="(r, i) in s.results" :key="r.id" class="list-group-item" :class="{ 'top-pick': i === 0 && !r.bad && !isBound(s, r), 'bound-pick': isBound(s, r) }" data-test="metadata-result">
                   <MetadataCard :r="r" :source="s.source.code">
                     <template #badges>
-                      <span v-if="isBound(s, r)" class="badge text-bg-info ms-2" data-test="metadata-bound">bound now</span>
-                      <MatchPill class="ms-2" :score="r.score" :cutoff="s.source.match_score" words :title="r.bad ? 'too unlike the search to be bound automatically' : 'how close it is to the search'" data-test="metadata-score" />
+                      <span v-if="isBound(s, r)" class="badge text-bg-info ms-2" data-test="metadata-bound">{{ t('metadata.picker.bound_now') }}</span>
+                      <MatchPill class="ms-2" :score="r.score" :cutoff="s.source.match_score" words :title="r.bad ? t('metadata.picker.bad_tip') : t('metadata.picker.score_tip')" data-test="metadata-score" />
                     </template>
                     <div class="d-flex flex-column gap-1">
-                      <button v-if="isBound(s, r)" class="btn btn-sm btn-outline-secondary" disabled>Bound</button>
+                      <button v-if="isBound(s, r)" class="btn btn-sm btn-outline-secondary" disabled>{{ t('metadata.picker.bound') }}</button>
                       <button
                         v-else
                         class="btn btn-sm btn-outline-primary"
-                        :title="boundOf(s) ? `Replaces ${s.source.name} ${boundOf(s)!.id}, bound now` : `Bind ${s.source.name} ${r.id}`"
+                        :title="boundOf(s) ? t('metadata.picker.replaces_tip', { site: s.source.name, old: boundOf(s)!.id }) : t('metadata.picker.bind_tip', { site: s.source.name, id: r.id })"
                         data-test="metadata-pick"
                         @click="emit('pick', r, s.source, now['bound' + s.source.code] ?? undefined)"
                       >
-                        {{ boundOf(s) ? 'Replace' : 'Pick' }}
+                        {{ boundOf(s) ? t('plan.verb.replace') : t('metadata.picker.pick') }}
                       </button>
-                      <ExternalLink v-if="r.url" :href="r.url" :title="`Open on ${s.source.name}`" data-test="metadata-open">Open</ExternalLink>
+                      <ExternalLink v-if="r.url" :href="r.url" :title="t('metadata.picker.open_on', { site: s.source.name })" data-test="metadata-open">{{ t('metadata.picker.open') }}</ExternalLink>
                       <button v-if="r.partial" class="btn btn-sm btn-outline-secondary" :disabled="!!loadingDetails" data-test="metadata-details" @click="details(s, r)">
-                        <span v-if="loadingDetails === r" class="spinner-border spinner-border-sm" role="status" aria-label="Loading" />
-                        <template v-else>Details</template>
+                        <span v-if="loadingDetails === r" class="spinner-border spinner-border-sm" role="status" :aria-label="t('metadata.picker.loading')" />
+                        <template v-else>{{ t('metadata.picker.details') }}</template>
                       </button>
                     </div>
                   </MetadataCard>

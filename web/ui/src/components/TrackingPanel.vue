@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import type { MetadataResult, Tracking } from '@/api/schemas'
 import MetadataPicker from '@/components/MetadataPicker.vue'
@@ -21,6 +22,7 @@ const props = defineProps<{ manga?: number; provider?: string; mangaId?: string;
 // marked: chapters were marked read here (the tracker's count applied)
 const emit = defineEmits<{ marked: [] }>()
 const st = useStatus()
+const { t, te } = useI18n()
 const codes: Record<string, string> = { anilist: 'al', kitsu: 'kt', myanimelist: 'mal' }
 const action = useAction()
 // remote asks the trackers what they have (a request each), on demand
@@ -38,62 +40,66 @@ const list = useLoad(get, [() => props.manga, () => props.provider, () => props.
 type Fields = { read: number | ''; started: string; finished: string; status: string; score: number; private: boolean }
 const form = reactive<Record<string, Fields & { on: boolean; there: boolean }>>({})
 // nearest is the choice of the score (a score is never shown as none)
-function nearest(t: Tracking, score: number): number {
-  const choices = t.scores ?? []
+function nearest(tr: Tracking, score: number): number {
+  const choices = tr.scores ?? []
   if (score <= 0 || choices.length < 2) return score
   return choices.slice(1).reduce((best, c) => (Math.abs(c.raw - score) < Math.abs(best.raw - score) ? c : best)).raw
 }
 // base is what the form starts from: the row when tracked, else the read history's suggestion
 // and what the tracker has (once asked), so turning it on shows it and saving sends nothing more
-function base(t: Tracking): Fields {
-  let b: Fields = { read: t.suggestion, started: '', finished: '', status: '', score: 0, private: false }
-  const r = t.remote?.found ? t.remote : undefined
-  if (t.tracked) b = { read: t.progress, started: t.started ?? '', finished: t.finished ?? '', status: t.status ?? '', score: t.score ?? 0, private: !!t.private }
-  else if (r) b = { read: Math.max(t.suggestion, r.progress), started: r.started ?? '', finished: r.finished ?? '', status: r.list_status ?? '', score: r.score ?? 0, private: !!r.private }
-  return { ...b, score: nearest(t, b.score) }
+function base(tr: Tracking): Fields {
+  let b: Fields = { read: tr.suggestion, started: '', finished: '', status: '', score: 0, private: false }
+  const r = tr.remote?.found ? tr.remote : undefined
+  if (tr.tracked) b = { read: tr.progress, started: tr.started ?? '', finished: tr.finished ?? '', status: tr.status ?? '', score: tr.score ?? 0, private: !!tr.private }
+  else if (r) b = { read: Math.max(tr.suggestion, r.progress), started: r.started ?? '', finished: r.finished ?? '', status: r.list_status ?? '', score: r.score ?? 0, private: !!r.private }
+  return { ...b, score: nearest(tr, b.score) }
 }
 watch(list.data, (l) => {
-  for (const t of l ?? []) form[t.tracker] = { ...base(t), on: t.tracked, there: false }
+  for (const tr of l ?? []) form[tr.tracker] = { ...base(tr), on: tr.tracked, there: false }
 })
-const statusName = (s: string) => s.replace(/_/g, ' ')
+const statusName = (s: string) => (te(`tracking.status.${s}`) ? t(`tracking.status.${s}`) : s.replace(/_/g, ' '))
 
 // why a tracker is off (its off): the user's switch, or the server's
-function offTitle(t: Tracking): string {
-  if (t.off === 'not_set_up') return `${t.name} isn't set up on the server (its client id, Config)`
-  if (t.off === 'server') return `Off on the server: metadata.${t.tracker}.enabled (Config)`
-  return `Off: your read.history.${t.tracker} (Config)`
+function offTitle(tr: Tracking): string {
+  const args = { name: tr.name, tracker: tr.tracker }
+  if (tr.off === 'not_set_up') return t('tracking.off.not_set_up', args)
+  if (tr.off === 'server') return t('tracking.off.server', args)
+  return t('tracking.off.user', args)
 }
-const anyTracked = computed(() => list.data.value?.some((t) => t.tracked) ?? false)
+const anyTracked = computed(() => list.data.value?.some((tr) => tr.tracked) ?? false)
 const there = (r: NonNullable<Tracking['remote']>) =>
   r.found
-    ? `There: ${r.progress}${r.chapters ? ` of ${r.chapters}` : ''} read${r.started ? ` since ${r.started}` : ''}${r.finished ? `, finished ${r.finished}` : ''}${r.status ? ` (${r.status.toLowerCase()})` : ''}`
-    : 'There: not in the list'
+    ? t(r.chapters ? 'tracking.there.read_of' : 'tracking.there.read', { progress: r.progress, chapters: r.chapters ?? 0 }) +
+      (r.started ? t('tracking.there.since', { date: r.started }) : '') +
+      (r.finished ? t('tracking.there.finished', { date: r.finished }) : '') +
+      (r.status ? t('tracking.there.status', { status: r.status.toLowerCase() }) : '')
+    : t('tracking.there.not_listed')
 
 // body is what changed from base, set exactly (the rest syncs as a read, never lowering)
-function body(t: Tracking) {
-  const f = form[t.tracker]!
-  const b = base(t)
+function body(tr: Tracking) {
+  const f = form[tr.tracker]!
+  const b = base(tr)
   const out: { progress?: number; started?: string; finished?: string; status?: Tracking['status']; score?: number; private?: boolean } = {}
   if (f.read !== '' && f.read !== b.read) out.progress = Number(f.read)
   if (f.started !== b.started) out.started = f.started
   if (f.finished !== b.finished) out.finished = f.finished
   if (f.status && f.status !== b.status) out.status = f.status as Tracking['status']
   if (f.score !== b.score) out.score = f.score
-  if (t.has_private && f.private !== b.private) out.private = f.private
+  if (tr.has_private && f.private !== b.private) out.private = f.private
   return out
 }
 
-const changed = (t: Tracking) => {
-  const f = form[t.tracker]
+const changed = (tr: Tracking) => {
+  const f = form[tr.tracker]
   if (!f) return false
-  return f.on !== t.tracked || (f.on && Object.keys(body(t)).length > 0)
+  return f.on !== tr.tracked || (f.on && Object.keys(body(tr)).length > 0)
 }
 
-async function save(t: Tracking) {
-  const f = form[t.tracker]
+async function save(tr: Tracking) {
+  const f = form[tr.tracker]
   if (!f) return
-  const provider = { path: { provider: props.provider!, tracker: t.tracker }, query: { manga_id: props.mangaId! } }
-  const library = { path: { id: props.manga!, tracker: t.tracker } }
+  const provider = { path: { provider: props.provider!, tracker: tr.tracker }, query: { manga_id: props.mangaId! } }
+  const library = { path: { id: props.manga!, tracker: tr.tracker } }
   if (!f.on) {
     const there = f.there ? { on_tracker: true } : {}
     await action.run(
@@ -101,27 +107,30 @@ async function save(t: Tracking) {
         byProvider.value
           ? ok(client.DELETE('/v1/providers/{provider}/tracking/{tracker}', { params: { ...provider, query: { ...provider.query, ...there } } }))
           : ok(client.DELETE('/v1/library/mangas/{id}/tracking/{tracker}', { params: { ...library, query: there } })),
-      f.there ? `${t.name}: not tracked, removed there` : `${t.name}: not tracked`
+      t(f.there ? 'tracking.toast.untracked_removed' : 'tracking.toast.untracked', { name: tr.name })
     )
   } else {
-    const req = body(t)
+    const req = body(tr)
     await action.run(
       () =>
         byProvider.value
           ? ok(client.PUT('/v1/providers/{provider}/tracking/{tracker}', { params: provider, body: req }))
           : ok(client.PUT('/v1/library/mangas/{id}/tracking/{tracker}', { params: library, body: req })),
-      (r) => (r.error ? `${r.name}: saved, not sent (${r.error})` : `${r.name}: ${r.progress} chapters read${r.synced ? ', sent' : r.pending ? ', pending' : ''}`)
+      (r) =>
+        r.error
+          ? t('tracking.toast.not_sent', { name: r.name, error: r.error })
+          : t(r.synced ? 'tracking.toast.read_sent' : r.pending ? 'tracking.toast.read_pending' : 'tracking.toast.read', { name: r.name, n: r.progress })
     )
   }
   list.load()
 }
 
 // ahead is the tracker's chapters read when it has more than the read history, else 0
-const ahead = (t: Tracking) => (t.remote?.found && t.remote.progress > t.suggestion ? t.remote.progress : 0)
+const ahead = (tr: Tracking) => (tr.remote?.found && tr.remote.progress > tr.suggestion ? tr.remote.progress : 0)
 
 // markAhead marks every chapter up to the tracker's count read here, not sent back (it has them)
-async function markAhead(t: Tracking) {
-  const n = ahead(t)
+async function markAhead(tr: Tracking) {
+  const n = ahead(tr)
   const target = byProvider.value ? { provider: props.provider!, manga_id: props.mangaId! } : { library_manga: props.manga! }
   if (await action.run(() => markReads(target, `-${n}`, false, false), (r) => marked(r))) {
     list.load()
@@ -134,29 +143,34 @@ const pickFor = ref<Tracking>()
 const canSearch = computed(() => st.allows('GET /v1/metadata/{source}/search'))
 
 // setID makes id your own id there ('' or the manga's: the manga's again), tracking it
-async function setID(t: Tracking, id: string) {
+async function setID(tr: Tracking, id: string) {
   pickFor.value = undefined
-  const body = { id: id === t.id ? '' : id }
-  const provider = { path: { provider: props.provider!, tracker: t.tracker }, query: { manga_id: props.mangaId! } }
-  const library = { path: { id: props.manga!, tracker: t.tracker } }
+  const body = { id: id === tr.id ? '' : id }
+  const provider = { path: { provider: props.provider!, tracker: tr.tracker }, query: { manga_id: props.mangaId! } }
+  const library = { path: { id: props.manga!, tracker: tr.tracker } }
   await action.run(
     () =>
       byProvider.value
         ? ok(client.PUT('/v1/providers/{provider}/tracking/{tracker}', { params: provider, body }))
         : ok(client.PUT('/v1/library/mangas/{id}/tracking/{tracker}', { params: library, body })),
-    (r) => (r.error ? `${r.name}: saved, not sent (${r.error})` : `${r.name}: ${r.own_id ? `your id ${r.own_id}` : `the manga's id ${r.id}`}${r.synced ? ', sent' : ''}`)
+    (r) =>
+      r.error
+        ? t('tracking.toast.not_sent', { name: r.name, error: r.error })
+        : r.own_id
+          ? t(r.synced ? 'tracking.toast.own_id_sent' : 'tracking.toast.own_id', { name: r.name, id: r.own_id })
+          : t(r.synced ? 'tracking.toast.manga_id_sent' : 'tracking.toast.manga_id', { name: r.name, id: r.id })
   )
   list.load()
 }
 const picked = (r: MetadataResult) => pickFor.value && setID(pickFor.value, r.id)
 // pickID searches the tracker, or without browse (the server won't ask the sites) takes the id typed
-function pickID(t: Tracking) {
+function pickID(tr: Tracking) {
   if (canSearch.value) {
-    pickFor.value = t
+    pickFor.value = tr
     return
   }
-  const id = window.prompt(`Your ${t.name} id of it (the number in its ${t.name} address)`, t.own_id || t.id || '')?.trim()
-  if (id) setID(t, id)
+  const id = window.prompt(t('tracking.prompt_id', { name: tr.name }), tr.own_id || tr.id || '')?.trim()
+  if (id) setID(tr, id)
 }
 
 async function sendNow() {
@@ -165,7 +179,7 @@ async function sendNow() {
       byProvider.value
         ? ok(client.POST('/v1/providers/{provider}/tracking/sync', { params: { path: { provider: props.provider! }, query: { manga_id: props.mangaId! } } }))
         : ok(client.POST('/v1/library/mangas/{id}/tracking/sync', { params: { path: { id: props.manga! } } })),
-    (r) => `Sent ${r.sent}, ${r.pending} pending${r.error ? ` (${r.error})` : ''}`
+    (r) => t(r.error ? 'tracking.toast.sent_error' : 'tracking.toast.sent', { sent: r.sent, pending: r.pending, error: r.error ?? '' })
   )
   list.load()
 }
@@ -175,87 +189,87 @@ async function sendNow() {
   <LoadState :loading="list.loading.value && !list.data.value" :error="list.error.value" />
   <template v-if="list.data.value">
     <div class="d-flex flex-wrap gap-2 mb-2">
-      <span class="small fw-semibold align-self-center" title="Your own entry on each tracker, for you alone (the metadata ids under the title are the same for everyone)" data-test="tracking-title"><i class="bi bi-person me-1" />Your tracking</span>
-      <button class="btn btn-sm btn-outline-secondary py-0" :disabled="list.loading.value" data-test="tracking-remote" title="What the trackers have (a request to each)" @click="remote ? list.load() : (remote = true)">
-        <i class="bi bi-cloud-download me-1" />Ask the trackers
+      <span class="small fw-semibold align-self-center" :title="t('tracking.title_tip')" data-test="tracking-title"><i class="bi bi-person me-1" />{{ t('tracking.title') }}</span>
+      <button class="btn btn-sm btn-outline-secondary py-0" :disabled="list.loading.value" data-test="tracking-remote" :title="t('tracking.remote_tip')" @click="remote ? list.load() : (remote = true)">
+        <i class="bi bi-cloud-download me-1" />{{ t('tracking.remote') }}
       </button>
-      <button v-if="anyTracked" class="btn btn-sm btn-outline-secondary py-0" :disabled="action.busy.value" data-test="tracking-sync" title="Send it now, checked against the trackers (and anything pending)" @click="sendNow">
-        <i class="bi bi-arrow-repeat me-1" />Send now
+      <button v-if="anyTracked" class="btn btn-sm btn-outline-secondary py-0" :disabled="action.busy.value" data-test="tracking-sync" :title="t('tracking.sync_tip')" @click="sendNow">
+        <i class="bi bi-arrow-repeat me-1" />{{ t('tracking.sync') }}
       </button>
     </div>
     <ul class="list-group" data-test="tracking">
-      <li v-for="t in list.data.value" :key="t.tracker" class="list-group-item small" :data-test="`tracking-${t.tracker}`">
-        <div v-if="form[t.tracker]" class="d-flex flex-wrap align-items-center column-gap-2">
-          <div class="form-check form-switch mb-0" :title="t.enabled && !t.account && !t.tracked ? `Not logged in to ${t.name}: turned on, it's saved and sent when you log in` : undefined">
-            <input :id="`track-${t.tracker}`" v-model="form[t.tracker]!.on" class="form-check-input" type="checkbox" role="switch" :disabled="!t.id && !t.own_id && !t.tracked" />
-            <label class="form-check-label" :for="`track-${t.tracker}`"><SiteIcon :source="codes[t.tracker]" /> {{ t.name }}</label>
+      <li v-for="tr in list.data.value" :key="tr.tracker" class="list-group-item small" :data-test="`tracking-${tr.tracker}`">
+        <div v-if="form[tr.tracker]" class="d-flex flex-wrap align-items-center column-gap-2">
+          <div class="form-check form-switch mb-0" :title="tr.enabled && !tr.account && !tr.tracked ? t('tracking.logged_out_tip', { name: tr.name }) : undefined">
+            <input :id="`track-${tr.tracker}`" v-model="form[tr.tracker]!.on" class="form-check-input" type="checkbox" role="switch" :disabled="!tr.id && !tr.own_id && !tr.tracked" />
+            <label class="form-check-label" :for="`track-${tr.tracker}`"><SiteIcon :source="codes[tr.tracker]" /> {{ tr.name }}</label>
           </div>
           <div class="text-secondary me-auto">
-            <span v-if="t.own_id" data-test="tracking-own-id" title="Your own id: only your tracking uses it">your id {{ t.own_id }}</span>
-            <span v-else-if="!t.id" :title="'No id yet: Bind gets one, or pick yours'">no id</span>
-            <span v-else>id {{ t.id }}</span>
+            <span v-if="tr.own_id" data-test="tracking-own-id" :title="t('tracking.own_id_tip')">{{ t('tracking.own_id', { id: tr.own_id }) }}</span>
+            <span v-else-if="!tr.id" :title="t('tracking.no_id_tip')">{{ t('tracking.no_id') }}</span>
+            <span v-else>{{ t('tracking.id_label', { id: tr.id }) }}</span>
             ·
-            <button class="btn btn-link btn-sm p-0 align-baseline" :disabled="action.busy.value" data-test="tracking-pick-id" :title="`Your own id of it on ${t.name}: search it (or type the id)`" @click="pickID(t)">
-              {{ t.own_id || t.id ? 'change' : 'pick' }}
+            <button class="btn btn-link btn-sm p-0 align-baseline" :disabled="action.busy.value" data-test="tracking-pick-id" :title="t('tracking.pick_id_tip', { name: tr.name })" @click="pickID(tr)">
+              {{ tr.own_id || tr.id ? t('tracking.change') : t('tracking.pick') }}
             </button>
-            <template v-if="t.own_id && t.id">
+            <template v-if="tr.own_id && tr.id">
               ·
-              <button class="btn btn-link btn-sm p-0 align-baseline" :disabled="action.busy.value" data-test="tracking-manga-id" :title="`Back to the manga's id ${t.id} (its link or binding)`" @click="setID(t, '')">use {{ t.id }}</button>
+              <button class="btn btn-link btn-sm p-0 align-baseline" :disabled="action.busy.value" data-test="tracking-manga-id" :title="t('tracking.manga_id_tip', { id: tr.id })" @click="setID(tr, '')">{{ t('tracking.use_id', { id: tr.id }) }}</button>
             </template>
           </div>
-          <SettingLink v-if="!t.enabled" class="ms-auto" :to="{ name: 'config', query: { q: `.${t.tracker}` } }" :title="offTitle(t)" data-test="tracking-off">{{ t.off === 'not_set_up' ? 'not set up' : 'off' }}</SettingLink>
-          <SettingLink v-else-if="!t.account" class="ms-auto" :to="{ name: 'accounts' }" icon="bi-box-arrow-in-right" :title="`Not logged in to ${t.name} (Accounts)`" data-test="tracking-login">log in</SettingLink>
-          <span v-else class="text-secondary text-truncate ms-auto" :title="`Logged in as ${t.account}`">{{ t.account }}</span>
-          <span v-if="t.pending" class="badge text-bg-warning" data-test="tracking-pending" title="The tracker doesn't have it yet: sent on the next read, login or Send now">pending</span>
-          <button v-if="changed(t)" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="tracking-save" @click="save(t)">Save</button>
+          <SettingLink v-if="!tr.enabled" class="ms-auto" :to="{ name: 'config', query: { q: `.${tr.tracker}` } }" :title="offTitle(tr)" data-test="tracking-off">{{ tr.off === 'not_set_up' ? t('tracking.not_set_up') : t('tracking.off_link') }}</SettingLink>
+          <SettingLink v-else-if="!tr.account" class="ms-auto" :to="{ name: 'accounts' }" icon="bi-box-arrow-in-right" :title="t('tracking.login_tip', { name: tr.name })" data-test="tracking-login">{{ t('tracking.login') }}</SettingLink>
+          <span v-else class="text-secondary text-truncate ms-auto" :title="t('tracking.account_tip', { account: tr.account })">{{ tr.account }}</span>
+          <span v-if="tr.pending" class="badge text-bg-warning" data-test="tracking-pending" :title="t('tracking.pending_tip')">{{ t('tracking.pending') }}</span>
+          <button v-if="changed(tr)" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="tracking-save" @click="save(tr)">{{ t('tracking.save') }}</button>
         </div>
-        <div v-if="t.remote_error" class="text-secondary" data-test="tracking-there">There: {{ t.remote_error }}</div>
-        <div v-else-if="t.remote" class="text-secondary" data-test="tracking-there">{{ there(t.remote) }}</div>
+        <div v-if="tr.remote_error" class="text-secondary" data-test="tracking-there">{{ t('tracking.there.error', { error: tr.remote_error }) }}</div>
+        <div v-else-if="tr.remote" class="text-secondary" data-test="tracking-there">{{ there(tr.remote) }}</div>
         <button
-          v-if="ahead(t) && st.allows('POST /v1/history/mark')"
+          v-if="ahead(tr) && st.allows('POST /v1/history/mark')"
           class="btn btn-sm btn-outline-primary py-0 mt-1"
           :disabled="action.busy.value"
           data-test="tracking-mark-ahead"
-          :title="`${t.name} has ${ahead(t)} read, the read history ${t.suggestion}: every chapter up to ${ahead(t)} read here`"
-          @click="markAhead(t)"
+          :title="t('tracking.mark_ahead_tip', { name: tr.name, n: ahead(tr), history: tr.suggestion })"
+          @click="markAhead(tr)"
         >
-          <i class="bi bi-check2-all me-1" />Mark 1–{{ ahead(t) }} read
+          <i class="bi bi-check2-all me-1" />{{ t('tracking.mark_ahead', { n: ahead(tr) }) }}
         </button>
-        <div v-if="t.tracked && form[t.tracker] && !form[t.tracker]!.on" class="form-check mt-1">
-          <input :id="`there-${t.tracker}`" v-model="form[t.tracker]!.there" class="form-check-input" type="checkbox" data-test="tracking-remove-there" />
-          <label class="form-check-label" :for="`there-${t.tracker}`">Remove it from your {{ t.name }} list too</label>
+        <div v-if="tr.tracked && form[tr.tracker] && !form[tr.tracker]!.on" class="form-check mt-1">
+          <input :id="`there-${tr.tracker}`" v-model="form[tr.tracker]!.there" class="form-check-input" type="checkbox" data-test="tracking-remove-there" />
+          <label class="form-check-label" :for="`there-${tr.tracker}`">{{ t('tracking.remove_there', { name: tr.name }) }}</label>
         </div>
-        <div v-if="form[t.tracker]?.on" class="row g-2 mt-1">
+        <div v-if="form[tr.tracker]?.on" class="row g-2 mt-1">
           <div class="col-6">
-            <label class="form-label mb-0" :for="`status-${t.tracker}`">Status</label>
-            <select :id="`status-${t.tracker}`" v-model="form[t.tracker]!.status" class="form-select form-select-sm" title="a read sets reading, the last chapter completed">
+            <label class="form-label mb-0" :for="`status-${tr.tracker}`">{{ t('tracking.status_label') }}</label>
+            <select :id="`status-${tr.tracker}`" v-model="form[tr.tracker]!.status" class="form-select form-select-sm" :title="t('tracking.status_tip')">
               <option value="" disabled>-</option>
-              <option v-for="s in t.statuses ?? []" :key="s" :value="s">{{ statusName(s) }}</option>
+              <option v-for="s in tr.statuses ?? []" :key="s" :value="s">{{ statusName(s) }}</option>
             </select>
           </div>
           <div class="col-6">
-            <label class="form-label mb-0" :for="`score-${t.tracker}`">Score</label>
-            <select :id="`score-${t.tracker}`" v-model.number="form[t.tracker]!.score" class="form-select form-select-sm" :title="`your score format there: ${t.score_format}`">
-              <option v-for="c in t.scores ?? []" :key="c.raw" :value="c.raw">{{ c.label }}</option>
+            <label class="form-label mb-0" :for="`score-${tr.tracker}`">{{ t('tracking.score') }}</label>
+            <select :id="`score-${tr.tracker}`" v-model.number="form[tr.tracker]!.score" class="form-select form-select-sm" :title="t('tracking.score_tip', { format: tr.score_format })">
+              <option v-for="c in tr.scores ?? []" :key="c.raw" :value="c.raw">{{ c.label }}</option>
             </select>
           </div>
           <div v-for="d in ['started', 'finished'] as const" :key="d" class="col-6">
-            <label class="form-label mb-0" :for="`${d}-${t.tracker}`">{{ d === 'started' ? 'Started' : 'Finished' }}</label>
+            <label class="form-label mb-0" :for="`${d}-${tr.tracker}`">{{ d === 'started' ? t('tracking.started') : t('tracking.finished') }}</label>
             <div class="input-group input-group-sm">
-              <input :id="`${d}-${t.tracker}`" v-model="form[t.tracker]![d]" type="date" class="form-control" :max="new Date().toISOString().slice(0, 10)" :title="d === 'started' ? 'empty: the next read sets it' : 'the last chapter read sets it'" />
-              <button v-if="form[t.tracker]![d]" class="btn btn-outline-secondary" type="button" :data-test="`tracking-clear-${d}`" :title="`Clear it (on ${t.name} too)`" @click="form[t.tracker]![d] = ''">
+              <input :id="`${d}-${tr.tracker}`" v-model="form[tr.tracker]![d]" type="date" class="form-control" :max="new Date().toISOString().slice(0, 10)" :title="d === 'started' ? t('tracking.started_tip') : t('tracking.finished_tip')" />
+              <button v-if="form[tr.tracker]![d]" class="btn btn-outline-secondary" type="button" :data-test="`tracking-clear-${d}`" :title="t('tracking.clear_tip', { name: tr.name })" @click="form[tr.tracker]![d] = ''">
                 <i class="bi bi-x-lg" />
               </button>
             </div>
           </div>
           <div class="col-6">
-            <label class="form-label mb-0" :for="`read-${t.tracker}`">Chapters read</label>
-            <input :id="`read-${t.tracker}`" v-model.number="form[t.tracker]!.read" type="number" min="0" class="form-control form-control-sm" :placeholder="String(t.suggestion)" :title="`read history: ${t.suggestion}; set exactly there when changed`" />
+            <label class="form-label mb-0" :for="`read-${tr.tracker}`">{{ t('tracking.chapters_read') }}</label>
+            <input :id="`read-${tr.tracker}`" v-model.number="form[tr.tracker]!.read" type="number" min="0" class="form-control form-control-sm" :placeholder="String(tr.suggestion)" :title="t('tracking.read_tip', { n: tr.suggestion })" />
           </div>
-          <div v-if="t.has_private" class="col-6 d-flex align-items-end">
+          <div v-if="tr.has_private" class="col-6 d-flex align-items-end">
             <div class="form-check form-switch mb-1">
-              <input :id="`private-${t.tracker}`" v-model="form[t.tracker]!.private" class="form-check-input" type="checkbox" role="switch" />
-              <label class="form-check-label" :for="`private-${t.tracker}`">Private</label>
+              <input :id="`private-${tr.tracker}`" v-model="form[tr.tracker]!.private" class="form-check-input" type="checkbox" role="switch" />
+              <label class="form-check-label" :for="`private-${tr.tracker}`">{{ t('tracking.private') }}</label>
             </div>
           </div>
         </div>
@@ -263,7 +277,7 @@ async function sendNow() {
     </ul>
     <MetadataPicker
       :open="!!pickFor"
-      :title="`Your ${pickFor?.name ?? ''} id of ${title ?? 'the manga'}`"
+      :title="t('tracking.picker_title', { name: pickFor?.name ?? '', title: title ?? t('tracking.the_manga') })"
       :query="title"
       :source="pickFor && codes[pickFor.tracker]"
       :sources="pickFor && [codes[pickFor.tracker]!]"

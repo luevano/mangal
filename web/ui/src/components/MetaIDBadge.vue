@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import DropMenu from '@/components/DropMenu.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { sourceNames, sourceURL } from '@/composables/format'
@@ -14,6 +15,7 @@ import { useMetadataSources } from '@/composables/metadataSources'
 // score inside the badge, coloured by how far it is from the server's cutoff
 const props = defineProps<{ source: string; id: string; star?: boolean; note?: string; url?: string; origin?: string; score?: number; approved?: boolean }>()
 const sources = useMetadataSources()
+const { t } = useI18n()
 const name = computed(() => sourceNames[props.source] ?? props.source)
 const url = computed(() => props.url || sourceURL(props.source, props.id))
 const cutoff = computed(() => sources.value[0]?.match_score ?? 0.85)
@@ -22,19 +24,19 @@ const unsure = computed(() => automatic.value && !props.approved)
 const originWhy = computed(() => {
   switch (props.origin) {
     case 'automatic': {
-      const m = `automatic ${matchText(props.score ?? 0)}`
-      return props.approved ? `${m}, approved` : `${m}: approve it if it's right`
+      const match = matchText(props.score ?? 0)
+      return t(props.approved ? 'metadata.origin.automatic_approved' : 'metadata.origin.automatic_approve', { match })
     }
     case 'provided':
-      return 'the id the provider gives for its manga'
+      return t('metadata.origin.provided_why')
     case 'picked':
-      return 'picked by a person'
+      return t('metadata.origin.picked_why')
   }
   return ''
 })
 // the manga's metadata id, not anyone's tracking (that's the trackers panel, per user)
 const title = computed(() =>
-  [`${name.value} ${props.id}: the manga's metadata id, the same for every user`, unsure.value ? originWhy.value : '', props.note].filter(Boolean).join(' · ')
+  [t('metadata.badge.title', { site: name.value, id: props.id }), unsure.value ? originWhy.value : '', props.note].filter(Boolean).join(' · ')
 )
 </script>
 
@@ -46,10 +48,10 @@ const title = computed(() =>
     >
     <h6 class="dropdown-header user-select-all">{{ id }}</h6>
     <span v-if="originWhy" class="dropdown-item-text small text-body-secondary" :title="originWhy" data-test="binding-origin"
-      >{{ origin }}<template v-if="automatic"> <MatchPill :score="score ?? 0" :cutoff="cutoff" words /></template
-      ><template v-if="automatic && approved"> · approved</template></span
+      >{{ ['automatic', 'provided', 'picked'].includes(origin!) ? t(`metadata.origin.${origin}`) : origin }}<template v-if="automatic"> <MatchPill :score="score ?? 0" :cutoff="cutoff" words /></template
+      ><template v-if="automatic && approved"> {{ t('metadata.badge.approved') }}</template></span
     >
-    <a v-if="url" class="dropdown-item" :href="url" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-2" />Open on {{ name }}</a>
+    <a v-if="url" class="dropdown-item" :href="url" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-2" />{{ t('metadata.badge.open_on', { site: name }) }}</a>
     <slot />
   </DropMenu>
 </template>
