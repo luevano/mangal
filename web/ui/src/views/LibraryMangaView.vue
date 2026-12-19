@@ -381,7 +381,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         <a href="#" class="nav-link" :class="{ active: tab === 'covers' }" data-test="tab-covers" @click.prevent="tab = 'covers'">Covers</a>
       </li>
       <li v-if="tab !== 'covers' && fromOther" class="nav-item ms-auto pb-1">
-        <button type="button" class="opens btn btn-sm btn-outline-secondary" title="Versions of these chapters, the ones you don't have, or a new source" data-test="from-other-provider" @click="openFetch([])">From another provider</button>
+        <button type="button" class="opens btn btn-sm btn-outline-secondary" title="Versions of these chapters, the ones you don't have, or a new source" data-test="from-other-provider" @click="openFetch([])"><i class="bi bi-layers me-1" />From another provider</button>
       </li>
     </ul>
     <CoversPanel v-if="tab === 'covers'" :manga="manga.id" :title="manga.title" @active="(h) => (coverV = h)" />
