@@ -83,7 +83,7 @@ const extra = (r: MetadataRewrite) =>
           />
           <span>“{{ r.Title }}”</span>
           <span v-if="!r.Binding" class="text-secondary">the library's own id</span>
-          <MangaChip class="ms-auto" :id="r.Manga.ID" @navigate="p.close()" />
+          <MangaChip class="ms-auto" :id="r.Manga.ID" :slug="r.Manga.Slug ?? ''" :title="r.Manga.Title" @navigate="p.close()" />
         </div>
         <table v-if="r.Fields?.length || r.Kept?.length" class="table table-sm small align-middle mb-1" data-test="rewrite-fields">
           <thead>

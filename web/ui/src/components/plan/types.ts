@@ -13,6 +13,7 @@ export type Outcome = S['Outcome']
 export interface Manga {
   ID: number
   Title: string
+  Slug?: string
   Parent: string
   Dir: string
   Chapters: number
