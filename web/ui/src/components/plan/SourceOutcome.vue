@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import FileChip from '@/components/FileChip.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
@@ -7,6 +8,8 @@ import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 import PlanFact from './PlanFact.vue'
 import type { Outcome } from './types'
+
+const { t } = useI18n()
 
 // why a new source lands where it does (core's library.Outcome, the same for a change of
 // source, an add and the Sources fix): a short line per reason, a Change button to the
@@ -23,20 +26,20 @@ function bindFirst() {
 </script>
 
 <template>
-  <PlanFact label="Why">
+  <PlanFact :label="t('plan.outcome.why')">
     <span class="d-flex flex-column gap-1" data-test="outcome-reasons">
       <span v-for="r in outcome.reasons" :key="r.code" class="d-flex flex-wrap gap-1 align-items-center" :data-test="`reason-${r.code}`">
-        <template v-if="r.code === 'provider_dir'">Provider folders are on: it goes in <FileChip :path="outcome.provider_dir ?? ''" /></template>
-        <template v-else-if="r.code === 'provider_name'">The provider folder's name comes from its template</template>
-        <template v-else-if="r.code === 'no_provider_dir'">Provider folders are off: it stays in its folder's directory</template>
+        <template v-if="r.code === 'provider_dir'">{{ t('plan.outcome.provider_dir') }} <FileChip :path="outcome.provider_dir ?? ''" /></template>
+        <template v-else-if="r.code === 'provider_name'">{{ t('plan.outcome.provider_name') }}</template>
+        <template v-else-if="r.code === 'no_provider_dir'">{{ t('plan.outcome.no_provider_dir') }}</template>
         <template v-else-if="r.code === 'name_metadata'">
-          Named from the metadata <MetaIDBadge v-if="outcome.metadata" :source="outcome.metadata.code" :id="outcome.metadata.raw" />
+          {{ t('plan.outcome.name_metadata') }} <MetaIDBadge v-if="outcome.metadata" :source="outcome.metadata.code" :id="outcome.metadata.raw" />
         </template>
-        <template v-else-if="r.code === 'name_fallback'">No metadata bound: named from the provider's title</template>
-        <template v-else-if="r.code === 'source_only'">Provider only: the folder's name and the title stay</template>
-        <template v-else-if="r.code === 'extra_source'">Another provider: nothing moves, its downloads go to this folder</template>
+        <template v-else-if="r.code === 'name_fallback'">{{ t('plan.outcome.name_fallback') }}</template>
+        <template v-else-if="r.code === 'source_only'">{{ t('plan.outcome.source_only') }}</template>
+        <template v-else-if="r.code === 'extra_source'">{{ t('plan.outcome.extra_source') }}</template>
         <template v-else>{{ r.code }}</template>
-        <span v-if="r.key" @click="p.close()"><SettingLink :setting="r.key" data-test="outcome-change">Change</SettingLink></span>
+        <span v-if="r.key" @click="p.close()"><SettingLink :setting="r.key" data-test="outcome-change">{{ t('plan.memory.change') }}</SettingLink></span>
         <button
           v-if="r.code === 'name_fallback' && manga && st.allows('POST /v1/library/links')"
           type="button"
@@ -44,7 +47,7 @@ function bindFirst() {
           data-test="bind-first"
           @click="bindFirst"
         >
-          Bind metadata first
+          {{ t('plan.outcome.bind_first') }}
         </button>
       </span>
     </span>

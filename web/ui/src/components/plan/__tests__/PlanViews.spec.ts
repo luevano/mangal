@@ -175,7 +175,7 @@ describe('plan views', () => {
     expect(w.find('[data-test=plan-counts]').text()).toBe("1 linked · 1 in another provider's folder")
     expect(w.findAll('[data-test=sources-row]')[1]!.text()).toContain("another provider's folder")
     w = await show('dismiss-pick', { manga: 1, source: 'kt', candidates: [{ id: '8', from: 'kitsu' }], found: '2026-12-13T00:00:00Z', title: 'Berserk' })
-    expect(w.text()).toContain('nothing linked')
+    expect(w.text()).toContain('nothing bound')
   })
 
   it('health-fix: the inner change\'s view, or the watch', async () => {

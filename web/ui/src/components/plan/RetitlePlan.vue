@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import ProviderName from '@/components/ProviderName.vue'
 import BeforeAfter from './BeforeAfter.vue'
@@ -7,6 +8,8 @@ import PlanFact from './PlanFact.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
 import { base, chapterNumber, type RetitleDetail } from './types'
+
+const { t } = useI18n()
 
 // giving a manga's chapters another provider manga's titles (kind retitle): per chapter its
 // title and file before → after, ComicInfo.xml too, why one is skipped; the chapters without one
@@ -17,12 +20,12 @@ const unmatched = computed(() => [...new Set((props.detail.plan.Unmatched ?? [])
 </script>
 
 <template>
-  <PlanFact label="Titles from"><ProviderName :id="detail.provider.id" icon /> {{ detail.from.title }}</PlanFact>
-  <PlanCounts :parts="[`${todo} ${todo === 1 ? 'chapter' : 'chapters'} retitled`, rows.length > todo && `${rows.length - todo} skipped`, unmatched.length && `${unmatched.length} without a title there`]" />
+  <PlanFact :label="t('plan.retitle.titles_from')"><ProviderName :id="detail.provider.id" icon /> {{ detail.from.title }}</PlanFact>
+  <PlanCounts :parts="[t('plan.retitle.retitled', todo), rows.length > todo && t('plan.retitle.skipped_n', { n: rows.length - todo }), unmatched.length && t('plan.retitle.without_title', { n: unmatched.length })]" />
   <PlanRows v-if="rows.length">
-    <PlanRow v-for="r in rows" :key="r.Download.Path" :title="`Chapter ${chapterNumber(r.Download.Chapter)}`" data-test="retitle-row">
+    <PlanRow v-for="r in rows" :key="r.Download.Path" :title="t('plan.chapter', { n: chapterNumber(r.Download.Chapter) })" data-test="retitle-row">
       <template #badges>
-        <span v-if="r.Skip" class="badge text-bg-warning">skipped</span>
+        <span v-if="r.Skip" class="badge text-bg-warning">{{ t('plan.retitle.skipped') }}</span>
         <span v-else-if="r.ComicInfo" class="badge text-bg-secondary">ComicInfo.xml</span>
       </template>
       <div><BeforeAfter :from="r.Download.ChapterTitle || undefined" :to="r.Title" /></div>
@@ -30,7 +33,7 @@ const unmatched = computed(() => [...new Set((props.detail.plan.Unmatched ?? [])
       <div v-if="r.Skip" class="text-warning"><i class="bi bi-exclamation-triangle me-1" />{{ r.Skip }}</div>
     </PlanRow>
   </PlanRows>
-  <PlanFact v-if="unmatched.length" label="No title there" class="small" data-test="retitle-unmatched">
+  <PlanFact v-if="unmatched.length" :label="t('plan.retitle.no_title_there')" class="small" data-test="retitle-unmatched">
     <span v-for="n in unmatched" :key="n" class="badge text-bg-light border">{{ n }}</span>
   </PlanFact>
 </template>

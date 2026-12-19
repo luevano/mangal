@@ -32,7 +32,7 @@ const canUndo = computed(() => !!op.value && !!p.result?.undo && st.allows('POST
 const hasFooter = computed(() => !['done', 'error'].includes(p.step) || canUndo.value || (!!op.value && st.allows('GET /v1/ops')) || !!p.spec?.next)
 function undo() {
   const o = op.value
-  if (o) p.open({ title: `Undo ${p.result?.result?.kind ?? 'it'} #${o}`, verb: 'Undo', run: change('POST', `/ops/${o}/undo`) })
+  if (o) p.open({ title: t('plan.undo.title', { kind: p.result?.result?.kind ?? t('plan.undo.it'), id: o }), verb: t('plan.verb.undo'), run: change('POST', `/ops/${o}/undo`) })
 }
 const keepOptions = computed(() => (p.plan && p.spec?.keep?.options(p.plan)) || [])
 // a rewrite metadata plan: its own view instead of the lines
