@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
 
+	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
@@ -80,5 +83,41 @@ func TestProcessingProfilePermissions(t *testing.T) {
 	own = add(mia, `{"name":"Mine","processing":{"webp":true}}`, http.StatusOK)
 	if rec := do(h, "DELETE", path(own), "", remote, mia, nil); rec.Code != http.StatusNoContent {
 		t.Errorf("mia removes hers: %d %s", rec.Code, rec.Body)
+	}
+}
+
+// a token without an owner (the old serve.token's: admin; or an admin's for the server)
+// has no user to own a profile: only global ones
+func TestProcessingProfileTokenOfNobody(t *testing.T) {
+	s := newTestServer(t, "s3cret")
+	legacy := cache.ServeTokenEntry{Name: "config", Hash: HashToken("c0nf"), Scopes: config.ServeScopes}
+	if !slices.Contains(core.TokenScopes(legacy), ScopeAdmin) {
+		t.Fatalf("the old serve.token's scopes %v", core.TokenScopes(legacy))
+	}
+	s.api.Auth.Tokens = func() ([]cache.ServeTokenEntry, error) {
+		return []cache.ServeTokenEntry{legacy, {Name: "bot", Hash: HashToken("b0t"), Perms: []string{ScopeRead, ScopeBrowse, ScopeDownload, ScopeManage}}}, nil
+	}
+	h := s.handler(t)
+	const remote = "192.0.2.1:1234"
+	for _, c := range []struct {
+		auth, body string
+		want       int
+	}{
+		{"Bearer c0nf", `{"name":"Own","processing":{}}`, http.StatusBadRequest},
+		{"Bearer c0nf", `{"name":"Everyone's","global":true,"processing":{}}`, http.StatusOK},
+		{"Bearer b0t", `{"name":"Own","processing":{}}`, http.StatusBadRequest},
+		{"Bearer b0t", `{"name":"Bot's","global":true,"processing":{}}`, http.StatusForbidden},
+	} {
+		rec := do(h, "POST", "/api/v1/library/processing/profiles", c.body, remote, c.auth, nil)
+		if rec.Code != c.want {
+			t.Errorf("%s %s: %d %s, want %d", c.auth, c.body, rec.Code, rec.Body, c.want)
+		}
+		// the core's data is the package's
+		var p apiv1.ProcessingProfile
+		if rec.Code == http.StatusOK && json.Unmarshal(rec.Body.Bytes(), &p) == nil {
+			t.Cleanup(func() {
+				do(h, "DELETE", "/api/v1/library/processing/profiles/"+strconv.FormatInt(p.Id, 10), "", remote, "Bearer "+testLocalKey, nil)
+			})
+		}
 	}
 }

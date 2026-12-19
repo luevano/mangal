@@ -294,6 +294,9 @@ func (a *API) AddProcessingProfile(ctx context.Context, request apiv1.AddProcess
 		if err := globalProfiles(ctx); err != nil {
 			return nil, err
 		}
+	} else if who, _ := identityOf(ctx); who.nobodys() {
+		// a profile is its maker's user's: a token of nobody has none
+		return nil, badRequest("%s has no owner: it makes only global profiles", who)
 	}
 	c, err := a.services(ctx)
 	if err != nil {

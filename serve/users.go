@@ -201,13 +201,13 @@ func (a *API) AddToken(ctx context.Context, request apiv1.AddTokenRequestObject)
 // checkTokenScopes refuses what a token of owner (tokenOwner) can't have: more than the
 // request's identity has, or being made by a token of nobody.
 func checkTokenScopes(ctx context.Context, owner string, scopes []string) error {
-	if strings.HasPrefix(owner, "token:") {
+	id, _ := identityOf(ctx)
+	if id.nobodys() && !id.admin() {
 		return newAPIError(http.StatusForbidden, CodeForbidden, "only a user's or an admin's tokens make tokens")
 	}
 	if owner == "" {
 		return nil
 	}
-	id, _ := identityOf(ctx)
 	want, err := core.NormalizeScopes(scopes)
 	if err != nil {
 		return badRequest("%w", err)
