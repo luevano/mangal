@@ -1,24 +1,22 @@
 <script setup lang="ts">
 import { Comment, Fragment, useSlots, type VNode } from 'vue'
-import { useRouter, type RouteLocationRaw } from 'vue-router'
+import type { RouteLocationRaw } from 'vue-router'
+import { useGoTo } from '@/composables/goTo'
 
 // a block that leads to another page (ui-decisions.md, top rules): the whole block is the
 // link, no "Page ›" link in it. On hover or focus it lights up and a › shows on the right;
 // a click or enter goes. One line: the icon and title, then what it says on the right (side);
 // a second line (the default slot) only for more. flat: a row inside a card (no frame).
-// Without to it's the same block, not a link. A GoToCard inside one goes to its own page.
+// Without to it's the same block, not a link. A GoToCard inside one goes to its own page;
+// buttons, links and menus inside keep their own clicks. The title slot replaces the title's
+// text (badges, a toggle); title still names it for screen readers.
 const props = defineProps<{ to?: RouteLocationRaw; title: string; icon?: string; flat?: boolean }>()
-const router = useRouter()
 const slots = useSlots()
 // a body only when the slot renders something (its v-ifs all false: none)
 const shown = (vs: VNode[]): boolean => vs.some((v) => (v.type === Fragment ? Array.isArray(v.children) && shown(v.children as VNode[]) : v.type !== Comment))
 const hasBody = () => !!slots.default && shown(slots.default())
 
-function go(e: Event) {
-  if (!props.to) return
-  e.stopPropagation()
-  void router.push(props.to)
-}
+const go = useGoTo(() => props.to)
 </script>
 
 <template>
@@ -32,7 +30,7 @@ function go(e: Event) {
   >
     <div class="goto-head">
       <i v-if="icon" class="bi" :class="icon" />
-      <span class="goto-title">{{ title }}</span>
+      <span class="goto-title"><slot name="title">{{ title }}</slot></span>
       <div class="goto-side"><slot name="side" /></div>
       <i v-if="to" class="bi bi-chevron-right goto-chevron" aria-hidden="true" />
     </div>
@@ -52,6 +50,9 @@ function go(e: Event) {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+  min-width: 0;
+}
+.goto-title {
   min-width: 0;
 }
 .goto-card > .goto-head > .goto-title {
