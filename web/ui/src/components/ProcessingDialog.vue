@@ -3,13 +3,13 @@ import { computed, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { errorMessage } from '@/api/errors'
-import type { Processing } from '@/api/schemas'
 import HelpText from '@/components/HelpText.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import SettingLink from '@/components/SettingLink.vue'
-import ProcessingFields from '@/components/ProcessingFields.vue'
+import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import { useLoad } from '@/composables/useLoad'
-import { processingSteps } from '@/composables/versions'
+import { choiceOf, hasSteps, requestOf, resolve, stepBadges, storedOf, type ProcessingChoice } from '@/composables/processing'
+import { useProfiles } from '@/stores/profiles'
 import { usePlan } from '@/stores/plan'
 
 // a library manga's processing of new chapter downloads (MANGA-102, MANGA-52) and its
@@ -23,14 +23,14 @@ const versions = useLoad(
   () => (props.open ? ok(client.GET('/v1/library/mangas/{id}/versions', { params: { path: { id: props.manga } } })) : Promise.resolve(undefined)),
   [() => props.open]
 )
-const processing = ref<Processing | null>(null)
+const choice = ref<ProcessingChoice>({ pick: 'default' })
 const keep = ref('')
 const saved = ref(false)
 const error = ref('')
 watch(
   () => versions.data.value,
   (v) => {
-    processing.value = v?.processing ?? null
+    choice.value = choiceOf(v?.processing)
     keep.value = v?.keep_original ?? ''
   }
 )
@@ -42,25 +42,26 @@ watch(
   }
 )
 const keeps = computed(() => (keep.value ? keep.value === 'on' : !!versions.data.value?.keep_original_default))
-// what new chapters get now: its own steps, else the server's
-const effective = computed(() => processing.value ?? info.data.value?.default ?? {})
-const hasSteps = computed(() => processingSteps(effective.value) !== 'nothing')
+// what new chapters get now: its own steps, a profile's, else the server's
+const profiles = useProfiles()
+const sources = computed(() => ({ default: info.data.value?.default, profiles: profiles.list }))
+const effective = computed(() => resolve(choice.value, sources.value))
 
 async function save() {
   error.value = ''
   try {
     const id = { params: { path: { id: props.manga } } }
-    await ok(client.PUT('/v1/library/mangas/{id}/versions/processing', { ...id, body: processing.value ? { processing: processing.value } : {} }))
+    const stored = storedOf(choice.value)
+    await ok(client.PUT('/v1/library/mangas/{id}/versions/processing', { ...id, body: stored ? { processing: stored } : {} }))
     if (keep.value !== (versions.data.value?.keep_original ?? '')) await ok(client.PUT('/v1/library/mangas/{id}/versions/keep-original', { ...id, body: { keep: keep.value } }))
-    if (!hasSteps.value || !props.paths.length) emit('close')
+    if (!hasSteps(effective.value) || !props.paths.length) emit('close')
     else saved.value = true
   } catch (e) {
     error.value = errorMessage(e)
   }
 }
 function repack() {
-  const p = effective.value
-  const body = { chapters: props.paths.map((path) => ({ path })), split: p.split, split_mode: p.split_mode, direction: p.direction, format: p.format, upscale: p.upscale, webp: p.webp, quality: p.quality }
+  const body = { chapters: props.paths.map((path) => ({ path })), ...requestOf(choice.value, sources.value) }
   emit('close')
   usePlan().open({ title: `Repack the chapters of ${props.title}`, verb: 'Repack', run: change('POST', `/library/mangas/${props.manga}/repack`, body) })
 }
@@ -70,7 +71,7 @@ function repack() {
   <ModalShell :title="`Processing of ${title}`" :open="open" size="lg" form data-test="processing-dialog" @close="emit('close')" @submit="save">
     <template v-if="!saved">
       <HelpText class="mt-0 mb-2">Steps run after each new chapter download. <SettingLink setting="download.process">Server default</SettingLink></HelpText>
-      <ProcessingFields v-model="processing" :info="info.data.value" id-prefix="pd" />
+      <ProcessingPicker v-model="choice" :info="info.data.value" :choices="['none', 'default', 'profile', 'custom']" id-prefix="pd" />
       <hr />
       <label class="small me-2" for="pd-keep">Keep the original</label>
       <select id="pd-keep" v-model="keep" class="form-select form-select-sm d-inline-block w-auto" data-test="processing-keep">
@@ -85,7 +86,9 @@ function repack() {
     <template v-else>
       <div class="mb-2" data-test="processing-offer">
         Saved. Repack the {{ paths.length }} chapters already here too?
-        <HelpText>{{ processingSteps(effective) }}</HelpText>
+        <div class="d-flex flex-wrap gap-1 mt-1">
+          <span v-for="b in stepBadges(effective)" :key="b" class="badge text-bg-secondary">{{ b }}</span>
+        </div>
       </div>
       <div class="d-flex gap-2">
         <button type="button" class="btn btn-primary btn-sm opens" data-test="processing-repack" @click="repack">Repack them</button>

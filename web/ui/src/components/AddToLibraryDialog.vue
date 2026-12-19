@@ -3,7 +3,7 @@ import ExternalLink from '@/components/ExternalLink.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { change } from '@/api/changes'
 import { errorMessage } from '@/api/errors'
-import type { AddBinding, AddLibraryRequest, MetadataResult, Plan, Processing } from '@/api/schemas'
+import type { AddBinding, AddLibraryRequest, MetadataResult, Plan } from '@/api/schemas'
 import client, { ok } from '@/api/client'
 import { useLoad } from '@/composables/useLoad'
 import BindMenu from '@/components/BindMenu.vue'
@@ -13,7 +13,8 @@ import ProviderName from '@/components/ProviderName.vue'
 import MatchPill from '@/components/MatchPill.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
 import ModalShell from '@/components/ModalShell.vue'
-import ProcessingFields from '@/components/ProcessingFields.vue'
+import ProcessingPicker from '@/components/ProcessingPicker.vue'
+import { storedOf, type ProcessingChoice } from '@/composables/processing'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { sourceNames, sourceURL } from '@/composables/format'
 import { useMetadataSources } from '@/composables/metadataSources'
@@ -58,7 +59,7 @@ const form = reactive({
   downloadFrom: undefined as number | undefined
 })
 // its processing of new chapter downloads (MANGA-52): the server's default unless picked
-const processing = ref<Processing | null>(null)
+const processing = ref<ProcessingChoice>({ pick: 'default' })
 const processingInfo = useLoad(() => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)), [() => props.open])
 // its own folder (undefined) or another source of the library's manga (MANGA-123)
 const asSourceOf = ref<number>()
@@ -72,7 +73,8 @@ const error = ref('')
 function body(): AddLibraryRequest {
   const b: AddLibraryRequest = { provider: props.provider, manga_id: props.mangaId }
   if (bindings.value) b.bindings = bindings.value
-  if (processing.value) b.processing = processing.value
+  const stored = storedOf(processing.value)
+  if (stored) b.processing = stored
   if (asSourceOf.value) b.as_source_of = asSourceOf.value
   if (form.watch) {
     b.watch = form.watch
@@ -120,7 +122,7 @@ watch(
   (open) => {
     if (!open) return
     bindings.value = undefined
-    processing.value = null
+    processing.value = { pick: 'default' }
     asSourceOf.value = undefined
     other.value = undefined
     planned.value = undefined
@@ -348,7 +350,8 @@ function add() {
 
       <section class="add-section">
         <h6 class="add-head"><i class="bi bi-gear-wide-connected" /> Processing</h6>
-        <ProcessingFields v-model="processing" :info="processingInfo.data.value" id-prefix="add-proc" />
+        <ProcessingPicker v-model="processing" :info="processingInfo.data.value" :choices="['none', 'default', 'profile', 'custom']" id-prefix="add-proc" />
+        <HelpText>Run on each new chapter download, as a new version.</HelpText>
       </section>
 
       <div

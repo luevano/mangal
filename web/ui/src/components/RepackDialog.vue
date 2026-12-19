@@ -6,11 +6,12 @@ import { libraryPageURL } from '@/api/urls'
 import FormModal from '@/components/FormModal.vue'
 import HelpText from '@/components/HelpText.vue'
 import InfoTip from '@/components/InfoTip.vue'
-import SettingLink from '@/components/SettingLink.vue'
+import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
-import { pdfHelp, realesrganModels, repackFormatLabel, repackFormats, upscalerNames, upscalerScales } from '@/composables/versions'
+import { missingUpscaler, requestOf, resolve, type ProcessingChoice } from '@/composables/processing'
+import { useProfiles } from '@/stores/profiles'
 
 // repacks chapters into new versions (MANGA-102): pages removed (one chapter: picked in
 // its page grid), upscaled, spreads split, WebP; the plan dialog says what happens and
@@ -19,7 +20,9 @@ const props = defineProps<{ open: boolean; manga: number; title: string; paths: 
 const emit = defineEmits<{ close: []; queued: [job: number, paths: string[]] }>()
 const st = useStatus()
 
-const form = reactive({ split: false, splitMode: '', format: 'CBZ', direction: '', webp: false, quality: 90, active: true, upscale: '', scale: 2, noise: 0, model: 'realesr-animevideov3' })
+const form = reactive({ active: true })
+// its steps: custom (none yet) when it opens, the manga's, the default, a profile
+const choice = ref<ProcessingChoice>({ pick: 'custom', custom: {} })
 const removed = ref(new Set<number>())
 const single = computed(() => (props.paths.length === 1 ? props.paths[0] : undefined))
 
@@ -30,6 +33,7 @@ watch(
   (open) => {
     if (!open) return
     removed.value = new Set()
+    choice.value = { pick: 'custom', custom: {} }
     ok(client.GET('/v1/me/ui/{key}', pref))
       .then((r) => (form.active = r.value !== false))
       .catch(() => {})
@@ -65,14 +69,18 @@ async function setKeep(v: string) {
   versions.data.value = await ok(client.PUT('/v1/library/mangas/{id}/versions/keep-original', { params: { path: { id: props.manga } }, body: { keep: v } }))
 }
 
-// the upscalers set up on the server (tools.* in its mangal.toml); the others are offered disabled
-const upscalers = computed(() => versions.data.value?.upscalers ?? [])
-const scales = computed(() => upscalerScales(form.upscale, form.model))
-watch(scales, (list) => {
-  if (list.length && !list.includes(form.scale)) form.scale = list.includes(2) ? 2 : list[0]!
-})
-
-const nothing = computed(() => !form.split && !form.webp && !form.upscale && form.format === 'CBZ' && !removed.value.size)
+// the one chapter's info: the memory an upscale of it takes
+const chapterInfo = useLoad(
+  () => (props.open && single.value ? ok(client.GET('/v1/library/mangas/{id}/chapter-info', { params: { path: { id: props.manga }, query: { path: single.value } } })) : Promise.resolve(undefined)),
+  [() => props.open, () => single.value]
+)
+const info = useLoad(() => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)), [() => props.open])
+const profiles = useProfiles()
+const sources = computed(() => ({ manga: versions.data.value?.effective, default: info.data.value?.default, profiles: profiles.list }))
+const steps = computed(() => requestOf(choice.value, sources.value))
+// an upscaler not set up: the picker links to its setting, no plan
+const blocked = computed(() => !!missingUpscaler(resolve(choice.value, sources.value), info.data.value?.upscalers))
+const nothing = computed(() => (!steps.value && !removed.value.size) || blocked.value)
 const outcome = computed(() => {
   if (!form.active) return 'The new versions go next to the chapters, which stay as they are: switch with "Use this" under a chapter.'
   if (keeps.value) return 'The new versions replace the chapters; the ones they replace are kept next to them, as versions.'
@@ -82,15 +90,7 @@ const outcome = computed(() => {
 function submit() {
   const body = {
     chapters: props.paths.map((path) => ({ path, ...(single.value && removed.value.size ? { remove: [...removed.value].sort((a, b) => a - b) } : {}) })),
-    split: form.split || undefined,
-    split_mode: form.split && form.splitMode ? form.splitMode : undefined,
-    direction: form.split && form.direction ? form.direction : undefined,
-    webp: form.webp || undefined,
-    quality: form.webp && form.quality !== 90 ? form.quality : undefined,
-    format: form.format !== 'CBZ' ? form.format : undefined,
-    upscale: form.upscale
-      ? { tool: form.upscale, scale: form.scale, ...(form.upscale === 'waifu2x' ? { noise: form.noise || undefined } : { model: form.model }) }
-      : undefined,
+    ...steps.value,
     inactive: !form.active || undefined
   }
   const paths = [...props.paths]
@@ -128,68 +128,8 @@ function submit() {
         </button>
       </div>
     </template>
-    <div class="mb-2 d-flex align-items-center gap-2 small flex-wrap">
-      <label for="rp-upscale">Upscale</label>
-      <select id="rp-upscale" v-model="form.upscale" class="form-select form-select-sm w-auto" data-test="repack-upscale">
-        <option value="">no</option>
-        <option v-for="u in upscalers" :key="u.tool" :value="u.tool" :disabled="!u.ready">
-          {{ upscalerNames[u.tool] ?? u.tool }}{{ u.ready ? '' : ' (not set up)' }}
-        </option>
-      </select>
-      <template v-if="form.upscale">
-        <select v-if="form.upscale === 'realesrgan'" v-model="form.model" class="form-select form-select-sm w-auto" title="Model" data-test="repack-model">
-          <option v-for="m in realesrganModels" :key="m" :value="m">{{ m }}</option>
-        </select>
-        <select v-model.number="form.scale" class="form-select form-select-sm w-auto" title="Scale" data-test="repack-scale">
-          <option v-for="n in scales" :key="n" :value="n">{{ n }}×</option>
-        </select>
-        <select v-if="form.upscale === 'waifu2x'" v-model.number="form.noise" class="form-select form-select-sm w-auto" title="Denoise level" data-test="repack-noise">
-          <option :value="-1">no denoise</option>
-          <option v-for="n in [0, 1, 2, 3]" :key="n" :value="n">denoise {{ n }}</option>
-        </select>
-      </template>
-    </div>
-    <div v-if="upscalers.some((u) => !u.ready)" class="d-flex flex-wrap gap-2 align-items-center mb-2" data-test="upscaler-setup">
-      <template v-for="u in upscalers.filter((u) => !u.ready)" :key="u.tool">
-        <SettingLink v-if="st.allows('PUT /v1/config/{key}')" :setting="u.key">Set up {{ upscalerNames[u.tool] ?? u.tool }}</SettingLink>
-        <HelpText v-else class="mt-0">{{ upscalerNames[u.tool] ?? u.tool }}: ask an admin to set {{ u.key }} (mangal.toml)</HelpText>
-        <InfoTip v-if="u.error" :text="u.error" data-test="repack-upscaler-error" />
-      </template>
-    </div>
-    <HelpText v-if="form.upscale" class="mt-0 mb-2">Pages come out as PNG: add WebP to keep files small. Slow without a GPU.</HelpText>
-    <div class="form-check mb-1">
-      <input id="rp-split" v-model="form.split" class="form-check-input" type="checkbox" data-test="repack-split" />
-      <label class="form-check-label" for="rp-split">Split double pages</label>
-      <HelpText class="mt-0">Pages wider than tall. Webtoon strips never.</HelpText>
-    </div>
-    <div v-if="form.split" class="ms-4 mb-2 d-flex flex-column gap-1 align-items-start">
-      <select v-model="form.splitMode" class="form-select form-select-sm w-auto" data-test="repack-split-mode">
-        <option value="">In the middle</option>
-        <option value="fold">At the fold</option>
-      </select>
-      <select v-model="form.direction" class="form-select form-select-sm w-auto" data-test="repack-direction">
-        <option value="">The chapter's direction</option>
-        <option value="rtl">Right to left</option>
-        <option value="ltr">Left to right</option>
-      </select>
-      <HelpText class="mt-0">Without a direction in the chapter: right to left.</HelpText>
-    </div>
-    <div class="form-check mb-1">
-      <input id="rp-webp" v-model="form.webp" class="form-check-input" type="checkbox" data-test="repack-webp" />
-      <label class="form-check-label" for="rp-webp">Re-encode as WebP</label>
-      <InfoTip text="A page stays as it is when WebP isn't smaller" />
-    </div>
-    <div v-if="form.webp" class="ms-4 mb-2 d-flex align-items-center gap-2 small">
-      <label for="rp-q">Quality</label>
-      <input id="rp-q" v-model.number="form.quality" type="number" min="1" max="100" class="form-control form-control-sm w-auto" />
-    </div>
-    <div class="mb-2 d-flex align-items-center gap-2 small">
-      <label for="rp-format">Format</label>
-      <select id="rp-format" v-model="form.format" class="form-select form-select-sm w-auto" data-test="repack-format">
-        <option v-for="f in repackFormats" :key="f" :value="f">{{ repackFormatLabel(f) }}</option>
-      </select>
-    </div>
-    <HelpText v-if="form.format === 'PDF'" class="mt-0 mb-2" data-test="repack-pdf-help">{{ pdfHelp }}</HelpText>
+    <label class="form-label small mb-1" for="rp-pick">Processing</label>
+    <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="versions.data.value?.profile" :chapter="chapterInfo.data.value?.info" id-prefix="rp" />
     <hr />
     <div class="form-check mb-1">
       <input id="rp-active" :checked="form.active" class="form-check-input" type="checkbox" data-test="repack-active" @change="setActive(($event.target as HTMLInputElement).checked)" />

@@ -11,6 +11,16 @@ async function setup(pref: unknown) {
     const body = req.method === 'GET' ? undefined : await req.json()
     calls.push({ method: req.method, url: url.pathname, body })
     if (url.pathname.endsWith('/me/ui/repack.active')) return Response.json({ value: pref })
+    if (url.pathname.endsWith('/processing/profiles')) return Response.json([])
+    if (url.pathname.endsWith('/library/processing'))
+      return Response.json({
+        default: {},
+        upscalers: [
+          { tool: 'waifu2x', key: 'tools.waifu2x.path', ready: true },
+          { tool: 'realesrgan', key: 'tools.realesrgan.path', ready: false }
+        ]
+      })
+    if (url.pathname.endsWith('/chapter-info')) return Response.json({ download: {}, info: { pages: 20, width: 1000, height: 1500 } })
     if (url.pathname.endsWith('/pages')) return Response.json({ format: 'CBZ', pages: [0, 1, 2].map((index) => ({ index, name: `${index}.png`, size: 1, type: 'image/png' })) })
     if (url.pathname.endsWith('/keep-original')) return Response.json({ manga: 7, versions: [], keep_original: body.keep, keep_original_default: false })
     if (url.pathname.endsWith('/versions'))
@@ -58,7 +68,7 @@ describe('RepackDialog', () => {
     expect(pages).toHaveLength(3)
     await pages[2]!.trigger('click')
     await pages[0]!.trigger('click')
-    await w.find('[data-test=repack-split]').setValue(true)
+    await w.find('[data-test=processing-split]').setValue(true)
     await w.find('form').trigger('submit')
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ title: 'Repack chapter 1 of Berserk', verb: 'Repack' }))
     await open.mock.calls[0]![0].run(false, {})
@@ -69,9 +79,9 @@ describe('RepackDialog', () => {
 
   it('says a PDF can only be read', async () => {
     const { w } = await setup(null)
-    expect(w.find('[data-test=repack-pdf-help]').exists()).toBe(false)
-    await w.find('[data-test=repack-format]').setValue('PDF')
-    expect(w.find('[data-test=repack-pdf-help]').text()).toContain("can't be repacked again or compared")
+    expect(w.find('[data-test=processing-pdf-help]').exists()).toBe(false)
+    await w.find('[data-test=processing-format]').setValue('PDF')
+    expect(w.find('[data-test=processing-pdf-help]').text()).toContain("can't be repacked again or compared")
   })
 
   it('remembers "make it active" off, keeping originals warns about disk space', async () => {
@@ -89,14 +99,14 @@ describe('RepackDialog', () => {
   it('offers the upscalers set up, the others disabled naming their setting, and sends the upscale with the job queued', async () => {
     const { w, calls, plan } = await setup(null)
     const open = vi.spyOn(plan, 'open').mockResolvedValue()
-    const options = w.findAll('[data-test=repack-upscale] option')
+    const options = w.findAll('[data-test=processing-upscale] option')
     expect(options.map((o) => o.attributes('disabled') !== undefined)).toEqual([false, false, true])
     expect(options[2]!.text()).toContain('(not set up)')
     // its setting: a link for who may set it, else who to ask
     expect(w.find('[data-test=upscaler-setup]').text()).toContain('tools.realesrgan.path')
-    await w.find('[data-test=repack-upscale]').setValue('waifu2x')
-    await w.find('[data-test=repack-noise]').setValue(1)
-    await w.find('[data-test=repack-scale]').setValue(4)
+    await w.find('[data-test=processing-upscale]').setValue('waifu2x')
+    await w.find('[data-test=processing-noise]').setValue(1)
+    await w.find('[data-test=processing-scale]').setValue(4)
     await w.find('form').trigger('submit')
     const spec = open.mock.calls[0]![0]
     await spec.run(false, {})
@@ -108,11 +118,11 @@ describe('RepackDialog', () => {
   it('sends the split at the fold and another format, a format alone being a repack', async () => {
     const { w, calls, plan } = await setup(null)
     const open = vi.spyOn(plan, 'open').mockResolvedValue()
-    expect(w.find('[data-test=repack-split-mode]').exists()).toBe(false)
-    await w.find('[data-test=repack-format]').setValue('ZIP')
+    expect(w.find('[data-test=processing-split-mode]').exists()).toBe(false)
+    await w.find('[data-test=processing-format]').setValue('ZIP')
     expect((w.find('[type=submit]').element as HTMLButtonElement).disabled).toBe(false)
-    await w.find('[data-test=repack-split]').setValue(true)
-    await w.find('[data-test=repack-split-mode]').setValue('fold')
+    await w.find('[data-test=processing-split]').setValue(true)
+    await w.find('[data-test=processing-split-mode]').setValue('fold')
     await w.find('form').trigger('submit')
     await open.mock.calls[0]![0].run(false, {})
     expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ chapters: [{ path: '/lib/B/1.cbz' }], split: true, split_mode: 'fold', format: 'ZIP' })

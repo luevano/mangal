@@ -1,0 +1,70 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+describe('ProfilesView', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  it('lists the profiles with who uses them; an admin edits a global one, removing asks first', async () => {
+    setActivePinia(createPinia())
+    const calls: { method: string; url: string; body?: unknown }[] = []
+    let list = [
+      { id: 1, name: 'Upscaled', global: true, default: true, processing: { webp: true }, used_by: [{ manga: 4, title: 'Berserk' }], created: '', updated: '' },
+      { id: 2, name: 'Split', global: false, owner: 'ana', processing: { split: true }, created: '', updated: '' }
+    ]
+    vi.stubGlobal('fetch', async (input: Request) => {
+      const url = new URL(input.url).pathname
+      const body = input.method === 'PUT' ? await input.json() : undefined
+      calls.push({ method: input.method, url, body })
+      if (url.endsWith('/library/processing')) return Response.json({ default: {}, upscalers: [] })
+      if (input.method === 'PUT') return Response.json({ ...list[0], ...body })
+      if (input.method === 'DELETE') {
+        list = list.filter((p) => p.id !== 2)
+        return new Response(null, { status: 204 })
+      }
+      return Response.json(list)
+    })
+    const NativeRequest = globalThis.Request
+    vi.stubGlobal(
+      'Request',
+      class extends NativeRequest {
+        constructor(input: RequestInfo | URL, init?: RequestInit) {
+          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        }
+      }
+    )
+    vi.resetModules()
+    const { useStatus } = await import('@/stores/status')
+    useStatus().me = { name: 'ana', kind: 'user', scopes: ['read', 'manage', 'admin'], admin: true, hide_unavailable: true }
+    const { useConfirm } = await import('@/stores/confirm')
+    const { default: ProfilesView } = await import('../ProfilesView.vue')
+    const { routes } = await import('@/router')
+    const router = createRouter({ history: createMemoryHistory(), routes })
+    await router.push('/config/profiles')
+    const w = mount(ProfilesView, { attachTo: document.body, global: { plugins: [router] } })
+    await flushPromises()
+    const rows = w.findAll('[data-test=profile-row]')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]!.text()).toContain('global')
+    expect(rows[0]!.text()).toContain('server default')
+    expect(rows[0]!.find('[data-test=manga-chip]').text()).toContain('Berserk')
+
+    await w.find('[data-test=profile-edit-1]').trigger('click')
+    await w.find('[data-test=profile-name]').setValue('Upscaled 2')
+    await w.find('[data-test=processing-split]').setValue(true)
+    await w.find('[data-test=profile-form] form').trigger('submit')
+    await flushPromises()
+    expect(calls.find((c) => c.method === 'PUT')).toEqual({ method: 'PUT', url: '/api/v1/library/processing/profiles/1', body: { name: 'Upscaled 2', processing: { webp: true, split: true } } })
+
+    const ask = vi.spyOn(useConfirm(), 'ask').mockResolvedValue(true)
+    await w.find('[data-test=profile-remove-2]').trigger('click')
+    await flushPromises()
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ verb: 'Remove', danger: true }))
+    expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/profiles/2'))).toBe(true)
+    expect(w.findAll('[data-test=profile-row]')).toHaveLength(1)
+  })
+})

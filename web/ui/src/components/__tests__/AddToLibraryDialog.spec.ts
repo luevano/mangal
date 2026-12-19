@@ -11,7 +11,7 @@ describe('AddToLibraryDialog', () => {
     // the metadata sources through the typed client (a Request), the plans through fetchJSON (a path)
     vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
       if (typeof input !== 'string')
-        return Response.json([{ code: 'al', name: 'AniList', enabled: true, match_score: 0.85 }])
+        return Response.json(input.url.includes('/processing/profiles') ? [] : [{ code: 'al', name: 'AniList', enabled: true, match_score: 0.85 }])
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>
       posted.push({ url: input, body })
       const bindings = (body.bindings as object[] | undefined) ?? [
@@ -55,7 +55,7 @@ describe('AddToLibraryDialog', () => {
     await w.find('#add-watch-started').setValue(true)
     await w.find('#add-download-all').setValue(true)
     // its own processing: split
-    await w.find('[data-test=processing-mode]').setValue('own')
+    await w.find('[data-test=processing-pick]').setValue('custom')
     await w.find('[data-test=processing-split]').setValue(true)
     await w.find('form').trigger('submit')
     await flushPromises()
