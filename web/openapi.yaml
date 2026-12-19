@@ -7599,6 +7599,15 @@ components:
                 $ref: '#/components/schemas/HealthAction'
             note:
               type: string
+              description: the note in English (note_code rendered)
+            note_code:
+              type: string
+              description: the note's message id in the wording dictionary (mangal's i18n/en.json)
+            note_args:
+              type: object
+              description: the note's placeholders
+              additionalProperties:
+                type: string
             action:
               $ref: '#/components/schemas/HealthAction'
         items:

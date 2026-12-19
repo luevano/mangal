@@ -4927,7 +4927,14 @@ export interface components {
             fix: {
                 /** @description what fixes it, alternatives or steps (the note says which); each frontend shows a step its own way */
                 steps?: components["schemas"]["HealthAction"][];
+                /** @description the note in English (note_code rendered) */
                 note?: string;
+                /** @description the note's message id in the wording dictionary (mangal's i18n/en.json) */
+                note_code?: string;
+                /** @description the note's placeholders */
+                note_args?: {
+                    [key: string]: string;
+                };
                 action?: components["schemas"]["HealthAction"];
             };
             /** @description a summary's findings */

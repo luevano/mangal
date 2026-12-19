@@ -131,9 +131,9 @@ func checkMissing(s *snapshot) []Finding {
 		}
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Message: "its folder is gone: " + s.rel(m.Path()),
 			Fix: Fix{
-				Steps:  []Action{{Kind: ActionScan}, {Kind: ActionForget, Manga: m.ID}},
-				Note:   "the scan finds folders that moved (by their .libmangal.json), then offers to forget the ones it didn't find",
-				Action: &Action{Kind: ActionForget, Manga: m.ID},
+				Steps:    []Action{{Kind: ActionScan}, {Kind: ActionForget, Manga: m.ID}},
+				NoteCode: "health.note.scan_finds_folders_that",
+				Action:   &Action{Kind: ActionForget, Manga: m.ID},
 			}}
 		if s.fs.otherRoot != "" {
 			f.Details = []string{fmt.Sprintf("%s has the missing mangas' folders: is download.path (%s) right? the scan offers to switch", s.fs.otherRoot, s.root)}
@@ -161,7 +161,7 @@ func checkUnmarked(s *snapshot) []Finding {
 			none++
 			f.Message = "no .libmangal.json, nothing to make one from (no source, provider directory nor metadata id)"
 			f.Fix = Fix{Steps: []Action{{Kind: ActionLink, Manga: m.ID}},
-				Note: "link it (or download a chapter of it from a provider), then mark it"}
+				NoteCode: "health.note.link_or_download_then_mark"}
 		} else {
 			counts[evidence]++
 			mark = append(mark, m.ID)
@@ -189,13 +189,13 @@ func checkUnmarked(s *snapshot) []Finding {
 		},
 		Items: items,
 		Fix: Fix{
-			Steps: []Action{{Kind: ActionMark}, {Kind: ActionFindings, Checks: []string{"L2"}}},
-			Note:  "writes them (undone from the journal), or list the folders",
+			Steps:    []Action{{Kind: ActionMark}, {Kind: ActionFindings, Checks: []string{"L2"}}},
+			NoteCode: "health.note.writes_undone_from_journal",
 		}}
 	if len(mark) == 0 {
 		f.Severity = Info
 		f.Fix.Steps = f.Fix.Steps[1:]
-		f.Fix.Note = "link them or download from a provider; list them to link each"
+		f.Fix.NoteCode = "health.note.link_or_download_list"
 	} else {
 		f.Fix.Action = &Action{Kind: ActionMark, Mangas: mark}
 	}
@@ -220,7 +220,7 @@ func checkUntracked(s *snapshot) []Finding {
 	}
 	f := Finding{Severity: Warning, Subject: Subject{Kind: "library", Name: "library"},
 		Message: fmt.Sprintf("%s aren't in the library", stringutil.Quantify(len(items), "manga folder", "manga folders")), Items: items,
-		Fix: Fix{Steps: []Action{{Kind: ActionScan}}, Note: "adds them (and finds moved folders)", Action: &Action{Kind: ActionScan}}}
+		Fix: Fix{Steps: []Action{{Kind: ActionScan}}, NoteCode: "health.note.adds_finds_moved_folders", Action: &Action{Kind: ActionScan}}}
 	if len(items) == 1 {
 		f.Message = "1 manga folder isn't in the library: " + items[0].Subject.Name
 	}
@@ -276,9 +276,9 @@ func checkProviderDirs(s *snapshot) []Finding {
 		name := filepath.Base(dir)
 		f := Finding{Severity: Warning, Subject: Subject{Kind: "directory", Name: name},
 			Fix: Fix{
-				Steps:  []Action{{Kind: ActionRename, Paths: []string{dir}}},
-				Note:   "renames it (undone from the journal), or pick the renames",
-				Action: &Action{Kind: ActionRename, Paths: []string{dir}},
+				Steps:    []Action{{Kind: ActionRename, Paths: []string{dir}}},
+				NoteCode: "health.note.rename_one_undone",
+				Action:   &Action{Kind: ActionRename, Paths: []string{dir}},
 			}}
 		to := ""
 		for _, r := range renames {
@@ -353,7 +353,7 @@ func checkFolderNames(s *snapshot) []Finding {
 			f.Message += " (can't: " + r.Skip + ")"
 		} else {
 			paths = append(paths, r.From)
-			f.Fix = Fix{Steps: []Action{{Kind: ActionRename, Paths: []string{r.From}}}, Note: "renames it, or pick the renames",
+			f.Fix = Fix{Steps: []Action{{Kind: ActionRename, Paths: []string{r.From}}}, NoteCode: "health.note.renames_pick_renames",
 				Action: &Action{Kind: ActionRename, Paths: []string{r.From}}}
 		}
 		items = append(items, f)
@@ -373,15 +373,15 @@ func checkFolderNames(s *snapshot) []Finding {
 		if !s.network {
 			f.Fix.Steps = []Action{{Kind: ActionFindings, Checks: []string{"L5"}, Network: true}}
 		} else {
-			f.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"M1"}}}, Note: "the ones without an AniList link"}
+			f.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"M1"}}}, NoteCode: "health.note.ones_without_an_anilist"}
 		}
 		return []Finding{f}
 	}
 	f := Finding{Severity: Warning, Subject: Subject{Kind: "library", Name: "library"},
 		Message: fmt.Sprintf("%s aren't named by the manga template", stringutil.Quantify(len(items), "folder", "folders")), Items: items,
 		Fix: Fix{
-			Steps: []Action{{Kind: ActionRename}, {Kind: ActionFindings, Checks: []string{"L5"}}},
-			Note:  "renames them (undone from the journal), or list them",
+			Steps:    []Action{{Kind: ActionRename}, {Kind: ActionFindings, Checks: []string{"L5"}}},
+			NoteCode: "health.note.rename_all_undone",
 		}}
 	if len(items) == 1 {
 		f.Message = "1 folder isn't named by the manga template: " + items[0].Message
@@ -408,9 +408,9 @@ func checkTrash(s *snapshot) []Finding {
 	return []Finding{{Severity: Info, Subject: Subject{Kind: "library", Name: "trash"},
 		Message: fmt.Sprintf("%s (%s) in the trash, from %s", stringutil.Quantify(files, "file", "files"), stringutil.HumanSize(size), stringutil.Quantify(len(s.fs.trash), "batch", "batches")),
 		Fix: Fix{
-			Steps:  []Action{{Kind: ActionTrash}, {Kind: ActionEmptyTrash}},
-			Note:   "see the batches; emptying deletes them for good (no undo)",
-			Action: &Action{Kind: ActionEmptyTrash},
+			Steps:    []Action{{Kind: ActionTrash}, {Kind: ActionEmptyTrash}},
+			NoteCode: "health.note.see_batches_emptying_deletes",
+			Action:   &Action{Kind: ActionEmptyTrash},
 		}}}
 }
 
@@ -426,9 +426,9 @@ func checkBrokenMarkers(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m),
 			Message: "broken .libmangal.json: " + markerError(err),
 			Fix: Fix{
-				Steps:  []Action{{Kind: ActionMark, Manga: m.ID}},
-				Note:   "writes a .libmangal.json in its place from the library",
-				Action: &Action{Kind: ActionMark, Manga: m.ID},
+				Steps:    []Action{{Kind: ActionMark, Manga: m.ID}},
+				NoteCode: "health.note.writes_libmangal_json_place",
+				Action:   &Action{Kind: ActionMark, Manga: m.ID},
 			}})
 	}
 	for _, folder := range s.fs.folders {
@@ -442,8 +442,8 @@ func checkBrokenMarkers(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "folder", Name: s.rel(folder.Path)},
 			Message: "broken .libmangal.json: " + markerError(folder.MarkerErr),
 			Fix: Fix{
-				Steps: []Action{{Kind: ActionDelete, Paths: []string{path}}, {Kind: ActionScan}, {Kind: ActionMark}},
-				Note:  "not in the library: delete it, the scan adds the folder, then mark it",
+				Steps:    []Action{{Kind: ActionDelete, Paths: []string{path}}, {Kind: ActionScan}, {Kind: ActionMark}},
+				NoteCode: "health.note.not_library_delete_scan",
 			}})
 	}
 	return out
@@ -479,13 +479,13 @@ func markerFindings(s *snapshot) []Finding {
 		}
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: "marker", Message: "its .libmangal.json " + what,
 			Fix: Fix{
-				Steps:  []Action{{Kind: ActionMark, Manga: m.ID}},
-				Note:   "writes the .libmangal.json from the library source (its other ids kept)",
-				Action: &Action{Kind: ActionMark, Manga: m.ID},
+				Steps:    []Action{{Kind: ActionMark, Manga: m.ID}},
+				NoteCode: "health.note.writes_libmangal_json_from",
+				Action:   &Action{Kind: ActionMark, Manga: m.ID},
 			}}
 		if missingID {
 			f.Severity = Info
-			f.Fix.Note += "; the next download from it writes it too"
+			f.Fix.NoteCode = "health.note.marker_next_download"
 		}
 		out = append(out, f)
 	}
@@ -501,9 +501,9 @@ func staleMarker(s *snapshot, m storage.Manga, marker *libmangal.MangaDirInfo) (
 	}
 	return Finding{Severity: Info, Subject: mangaSubject(m), Part: "marker-ids", Message: "its .libmangal.json has other metadata ids than the library",
 		Fix: Fix{
-			Steps:  []Action{{Kind: ActionMark, Manga: m.ID}},
-			Note:   "writes the library's metadata ids into it",
-			Action: &Action{Kind: ActionMark, Manga: m.ID},
+			Steps:    []Action{{Kind: ActionMark, Manga: m.ID}},
+			NoteCode: "health.note.writes_library_metadata",
+			Action:   &Action{Kind: ActionMark, Manga: m.ID},
 		}}, true
 }
 
@@ -521,9 +521,9 @@ func checkEmpty(s *snapshot) []Finding {
 		}
 		out = append(out, Finding{Severity: Info, Subject: mangaSubject(m), Message: "no chapters recorded (" + where + ")",
 			Fix: Fix{
-				Steps:  []Action{{Kind: ActionScan}, {Kind: ActionForget, Manga: m.ID}},
-				Note:   "the scan adds the chapter files in its folder; if there are none, forget it",
-				Action: &Action{Kind: ActionForget, Manga: m.ID},
+				Steps:    []Action{{Kind: ActionScan}, {Kind: ActionForget, Manga: m.ID}},
+				NoteCode: "health.note.scan_adds_chapter_files",
+				Action:   &Action{Kind: ActionForget, Manga: m.ID},
 			}})
 	}
 	return out

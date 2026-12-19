@@ -46,13 +46,13 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 			item := Finding{Severity: Info, Subject: mangaSubject(f.Manga), Network: true,
 				Message: fmt.Sprintf("its folder is under %s: MangaDex isn't linked by itself", f.Elsewhere),
 				Fix: Fix{
-					Steps: []Action{{Kind: ActionMove, Manga: f.Manga.ID, Provider: f.Elsewhere}},
-					Note:  "search it on its folder's provider",
+					Steps:    []Action{{Kind: ActionMove, Manga: f.Manga.ID, Provider: f.Elsewhere}},
+					NoteCode: "health.note.search_folder_provider",
 				}}
 			if m != nil {
 				item.Message = fmt.Sprintf("MangaDex %q (%s) has its AniList id %s, its folder is under %s", m.Info().Title, m.Info().ID, f.AniList, f.Elsewhere)
 				item.Fix.Steps = append([]Action{{Kind: ActionMove, Manga: f.Manga.ID, Provider: f.Provider.ID, MangaID: m.Info().ID}}, item.Fix.Steps...)
-				item.Fix.Note = "link it, its folder moving to MangaDex's directory, or search it on its folder's provider"
+				item.Fix.NoteCode = "health.note.link_or_search_folder_provider"
 				item.Fix.Action = &Action{Kind: ActionSources, Manga: f.Manga.ID}
 			}
 			none.Items = append(none.Items, item)
@@ -69,8 +69,8 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 			none.Items = append(none.Items, Finding{Severity: Info, Subject: mangaSubject(f.Manga), Network: true,
 				Message: "no MangaDex manga with AniList " + f.AniList,
 				Fix: Fix{
-					Steps: []Action{{Kind: ActionMove, Manga: f.Manga.ID}},
-					Note:  "search it on another provider",
+					Steps:    []Action{{Kind: ActionMove, Manga: f.Manga.ID}},
+					NoteCode: "health.note.search_another_provider",
 				}})
 		}
 	}
@@ -78,13 +78,13 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 	if len(ids) != 0 {
 		link.Message = fmt.Sprintf("%s without a source: MangaDex has their AniList id", stringutil.Quantify(len(ids), "manga", "mangas"))
 		link.Details = []string{"each MangaDex manga links that AniList id itself; linking moves the folder to its provider directory, as library move"}
-		link.Fix = Fix{Steps: []Action{{Kind: ActionSources}, {Kind: ActionFindings, Checks: []string{"L14"}}}, Note: "links them all, or list them to link each",
+		link.Fix = Fix{Steps: []Action{{Kind: ActionSources}, {Kind: ActionFindings, Checks: []string{"L14"}}}, NoteCode: "health.note.links_all_list_link",
 			Action: &Action{Kind: ActionSources, Mangas: ids}}
 		out = append(out, link)
 	}
 	if len(none.Items) != 0 {
 		none.Message = fmt.Sprintf("%s without a source not linked by themselves: no MangaDex manga with their AniList id, or their folder is another provider's", stringutil.Quantify(len(none.Items), "manga", "mangas"))
-		none.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"L14"}}}, Note: "they work through their own ids; to link one, move it to a provider"}
+		none.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"L14"}}}, NoteCode: "health.note.own_ids_move_to_link"}
 		out = append(out, none)
 	}
 	return out
@@ -94,7 +94,7 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 func sourcePick(m storage.Manga, p storage.LinkPick) Finding {
 	f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: "pick-" + string(p.Source),
 		Message: fmt.Sprintf("no source: %d MangaDex mangas have its AniList id %s, pick one", len(p.Candidates), p.AniList),
-		Fix: Fix{Note: "pick one, or dismiss the pick if it's neither (asked again when others are found)",
+		Fix: Fix{NoteCode: "health.note.pick_dismiss_pick_s",
 			Action: &Action{Kind: ActionSources, Manga: m.ID, IDs: p.IDs()}}}
 	for _, c := range p.Candidates {
 		f.Details = append(f.Details, library.CandidateLine(c))

@@ -317,8 +317,8 @@ func checkNewChapters(s *snapshot) []Finding {
 			out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m), Network: true,
 				Message: fmt.Sprintf("not found on %s any more", r.provider),
 				Fix: Fix{
-					Steps: []Action{{Kind: ActionMove, Manga: m.ID, Provider: r.provider}},
-					Note:  "moved to another manga id or provider: move it there (searches its title)",
+					Steps:    []Action{{Kind: ActionMove, Manga: m.ID, Provider: r.provider}},
+					NoteCode: "health.note.moved_another_manga_provider",
 				}})
 		case r.err != nil:
 			s.errors = append(s.errors, fmt.Sprintf("W12: manga %d %s on %s: %s", m.ID, m.Title, r.provider, r.err))
@@ -327,9 +327,9 @@ func checkNewChapters(s *snapshot) []Finding {
 			out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m), Network: true,
 				Message: fmt.Sprintf("%s on %s (up to %s): watch it?", stringutil.Quantify(len(r.New), "new chapter", "new chapters"), r.provider, stringutil.FormatFloat32(newest)),
 				Fix: Fix{
-					Steps:  []Action{{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID}},
-					Note:   "its first check downloads them",
-					Action: &Action{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID},
+					Steps:    []Action{{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID}},
+					NoteCode: "health.note.first_check_downloads",
+					Action:   &Action{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID},
 				}})
 		}
 	}
@@ -391,13 +391,13 @@ func checkGapsConfirmed(s *snapshot) []Finding {
 			}
 			if len(notThere) != 0 && len(notThere) <= 20 {
 				f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionEdit, Watch: r.watch, Key: EditSkip, Value: joinInts(notThere, ",")})
-				f.Fix.Note = "the skip list stops gap checks looking for the ones it doesn't have"
+				f.Fix.NoteCode = "health.note.skip_list_stops_gap"
 			}
 		case len(there) != 0:
 			f.Fix.Steps = []Action{{Kind: ActionWatch, Manga: m.ID, Provider: r.provider, MangaID: r.mangaID, Gaps: true}}
-			f.Fix.Note = "not watched: a watch with gap filling downloads them"
+			f.Fix.NoteCode = "health.note.not_watched_watch_with"
 		default:
-			f.Fix.Note = "the provider doesn't have them: another one may, or dismiss it"
+			f.Fix.NoteCode = "health.note.provider_hasnt_them"
 		}
 		out = append(out, f)
 	}
@@ -462,7 +462,7 @@ func checkProviders(s *snapshot) []Finding {
 	}
 	if len(summary.Items) != 0 {
 		summary.Message = fmt.Sprintf("%d of %s answered", answered, stringutil.Quantify(len(s.probeOrder), "provider", "providers"))
-		summary.Fix.Note = "each was asked for one of its mangas; --only A2 lists them"
+		summary.Fix.NoteCode = "health.note.each_was_asked_for"
 		out = append(out, summary)
 	}
 	return out
@@ -477,15 +477,15 @@ func providerProblem(subject Subject, manga ProviderManga, p Probe) Finding {
 	case errors.Is(p.Err, libmangal.ErrChallenged):
 		f.Message = "blocked by a Cloudflare challenge"
 		f.Fix.Steps = []Action{{Kind: ActionConfigSet, Key: "providers.headless.use_flaresolverr", Value: "true"}}
-		f.Fix.Note = "FlareSolverr solves them (providers.headless.flaresolverr_url)"
+		f.Fix.NoteCode = "health.note.flaresolverr_solves_providers_headless"
 	case errors.Is(p.Err, libmangal.ErrRateLimited):
 		f.Message = "rate limited"
-		f.Fix.Note = "it answers again later; its watch checks wait it out"
+		f.Fix.NoteCode = "health.note.answers_again_later_watch"
 	case errors.Is(p.Err, context.DeadlineExceeded):
 		f.Message = "no answer in " + formatTook(ProbeTimeout)
 	case errors.Is(p.Err, libmangal.ErrSiteDown):
 		f.Message = "site down"
-		f.Fix.Note = "its watch checks fail until it's back"
+		f.Fix.NoteCode = "health.note.watch_checks_fail_until"
 	default:
 		f.Message = "failed: " + msg
 	}
@@ -628,18 +628,18 @@ func checkSourceGone(s *snapshot) []Finding {
 			f.Severity = Info
 			f.Message += fmt.Sprintf(", %s: nothing is lost, its chapters are local", library.StatusLabel(m.Status))
 			f.Fix.Steps = []Action{{Kind: ActionMove, Manga: m.ID}}
-			f.Fix.Note = "nothing to do; move it if you want a source to re-download from"
+			f.Fix.NoteCode = "health.note.nothing_to_do_move"
 		case w != nil:
 			reason := fmt.Sprintf("its manga isn't on %s any more", r.provider)
 			f.Fix = Fix{
-				Steps:  []Action{{Kind: ActionRelink, Watch: w.ID}, {Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider}},
-				Note:   "re-link its watch to another provider (or this one, if the manga got a new id there), or mark it to do later",
-				Action: &Action{Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider, Reason: reason},
+				Steps:    []Action{{Kind: ActionRelink, Watch: w.ID}, {Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider}},
+				NoteCode: "health.note.relink_watch_another",
+				Action:   &Action{Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider, Reason: reason},
 			}
 		default:
 			f.Fix = Fix{
-				Steps: []Action{{Kind: ActionMove, Manga: m.ID}, {Kind: ActionHold, Manga: m.ID, Mark: watch.MarkProvider}},
-				Note:  "move it to another provider (or this one, if the manga got a new id there: the move searches its title), or mark it to do later",
+				Steps:    []Action{{Kind: ActionMove, Manga: m.ID}, {Kind: ActionHold, Manga: m.ID, Mark: watch.MarkProvider}},
+				NoteCode: "health.note.move_another_provider_this",
 			}
 		}
 		out = append(out, f)

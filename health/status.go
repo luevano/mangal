@@ -251,7 +251,7 @@ func checkDisks(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "disk", Name: uses},
 			Message: fmt.Sprintf("%s free of %s (%s)", humanize.Bytes(uint64(d.Free)), humanize.Bytes(uint64(d.Total)), percentOf(d.Free, d.Total)),
 			Details: []string{"holds the " + strings.Join(d.Uses, ", ")},
-			Fix: Fix{Note: "free up space (the trash, old backups), or move the library elsewhere; the warning's limits are health.disk_free_percent and health.disk_free_min",
+			Fix: Fix{NoteCode: "health.note.disk_low",
 				Steps: []Action{{Kind: ActionTrash}}}})
 	}
 	return out
@@ -273,7 +273,7 @@ func checkWAL(s *snapshot) []Finding {
 		}
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "database", Name: db.Name},
 			Message: fmt.Sprintf("its write-ahead log holds %s that can't be written back (the file is %s)", humanize.Bytes(uint64(db.Backlog)), humanize.Bytes(uint64(db.WAL))),
-			Fix:     Fix{Note: "a mangal process (or a backup tool) keeps a read open on it: restart the long-running ones (mangal serve, a TUI); the limit is health.wal_max"}})
+			Fix:     Fix{NoteCode: "health.note.wal_stuck"}})
 	}
 	return out
 }
@@ -298,7 +298,7 @@ func checkProviderErrors(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "provider", Name: p.Provider},
 			Message: fmt.Sprintf("%d of %s failed in the last 24 hours (%s)", c.Errors, stringutil.Quantify(c.Checks, "watch check", "watch checks"), strings.Join(kinds, ", ")),
 			Fix: Fix{Steps: []Action{{Kind: ActionLog, Provider: p.Provider}},
-				Note: "the checks' errors say why; the limit is health.provider_error_rate"}})
+				NoteCode: "health.note.provider_errors_limit"}})
 	}
 	return out
 }
@@ -311,7 +311,7 @@ func checkJobs(s *snapshot) []Finding {
 	}
 	return []Finding{{Severity: Warning, Subject: Subject{Kind: "jobs", Name: "jobs"},
 		Message: fmt.Sprintf("%s queued, the oldest since %s", stringutil.Quantify(j.Queued, "job", "jobs"), j.OldestQueued.Format(time.DateTime)),
-		Fix:     Fix{Note: "a job of its provider may hang: cancel it, or clear the queue; the limit is health.job_stuck"}}}
+		Fix:     Fix{NoteCode: "health.note.job_stuck"}}}
 }
 
 // A8: FlareSolverr doesn't answer.
@@ -323,7 +323,7 @@ func checkFlareSolverr(s *snapshot) []Finding {
 	return []Finding{{Severity: Warning, Subject: Subject{Kind: "account", Name: "FlareSolverr"},
 		Message: "FlareSolverr doesn't answer: " + f.Error,
 		Fix: Fix{Steps: []Action{{Kind: ActionConfigSet, Key: "providers.headless.flaresolverr_url"}},
-			Note: "start it, or fix its address; the Cloudflare sites fail meanwhile"}}}
+			NoteCode: "health.note.flaresolverr_down"}}}
 }
 
 // W17: active watches not checked for two ticks of their schedule.
@@ -341,6 +341,6 @@ func checkOverdue(s *snapshot) []Finding {
 	return []Finding{{Severity: Warning, Subject: Subject{Kind: "library", Name: "library"},
 		Message: stringutil.Quantify(len(items), "watch", "watches") + " not checked for two ticks of their schedule",
 		Fix: Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"W17"}}},
-			Note: "is mangal serve running? It checks the watches on schedule; check them now meanwhile"},
+			NoteCode: "health.note.serve_running"},
 		Items: items}}
 }
