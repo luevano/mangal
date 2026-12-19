@@ -502,6 +502,28 @@
       "becomes": "Becomes",
       "now": "Now",
       "moves_into_versions": "moves into .versions/"
+    },
+    "blocked": {
+      "chapter_error": "chapter {chapter}: {error}",
+      "chapter_memory": "chapter {chapter} {why}",
+      "file_exists": "{path} is there already",
+      "folder_elsewhere": "{provider}'s downloads go to {dir}, {title} is elsewhere ({folder})",
+      "folder_of": "{folder} is the folder of {title}: add it as another provider of that one, or bind it to other metadata",
+      "folder_of_from": "{folder} is the folder of {title} from {provider}: add it as another provider of that one, or bind it to other metadata",
+      "folder_taken": "{folder} is another library manga's folder ({title}): bind it to its own metadata",
+      "in_library": "it's in the library already: {title} ({path})",
+      "no_folder": "{title} has no folder",
+      "no_page": "chapter {chapter} has {n} pages, no page {page}",
+      "preview_one": "a preview is of one chapter: pick one, or repack without a preview",
+      "preview_too_big": "too big for a preview: it's held in memory, and this chapter is written page by page (download.process.memory_limit)",
+      "provider_already": "{title} has a provider manga from {provider} already: one per provider",
+      "version_gone": "{file} isn't there any more",
+      "version_gone_pick": "{file} isn't there any more: pick another version",
+      "version_in_use": "chapter {chapter}: that version is the chapter's file: use another one first, or delete the chapter"
+    },
+    "warning": {
+      "folder_exists": "the folder is there already: its chapter files join the manga on the next scan",
+      "no_metadata": "{n} folder not renamed, no metadata found for its ids (the fallback name would drop the year and ids) | {n} folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids)"
     }
   },
   "health": {

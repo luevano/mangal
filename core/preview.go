@@ -57,7 +57,7 @@ type Preview struct {
 
 type previewKeep struct {
 	kind    Kind
-	summary text
+	summary Text
 	lines   []string
 	detail  any
 	tables  []string
@@ -279,7 +279,7 @@ func (r KeepPreviewReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		blocked = append(blocked, err.Error())
 	}
 	return &prepared{
-		plan:   Plan{Summary: keep.summary.String(), SummaryCode: keep.summary.code, SummaryArgs: keep.summary.args, Lines: keep.lines, Blocked: blocked, Detail: keep.detail},
+		plan:   Plan{Summary: keep.summary.String(), SummaryCode: keep.summary.Code, SummaryArgs: keep.summary.Args, Lines: keep.lines, Blocked: blocked, Detail: keep.detail},
 		tables: keep.tables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			held, ok := c.previews.take(r.ID)

@@ -53,10 +53,10 @@ func (MigrateReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if migration.Empty() {
 		return &prepared{plan: Plan{Lines: []string{"nothing to move"}, Nothing: true, Detail: c.migrateDetail(migration)}, tables: tables}, nil
 	}
-	sum := text{"plan.summary.migrate", map[string]string{"ids": strconv.Itoa(len(migration.OldIDs)), "markers": strconv.Itoa(len(migration.Markers)), "tags": strconv.Itoa(len(migration.Tags))}}
+	sum := Text{"plan.summary.migrate", map[string]string{"ids": strconv.Itoa(len(migration.OldIDs)), "markers": strconv.Itoa(len(migration.Markers)), "tags": strconv.Itoa(len(migration.Tags))}}
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: migration.Lines(), Detail: c.migrateDetail(migration)},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: migration.Lines(), Detail: c.migrateDetail(migration)},
 		tables: tables,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "migrate", summary, res, func(j library.Journal) error {

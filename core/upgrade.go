@@ -70,9 +70,9 @@ func (r UpgradeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return &prepared{plan: p, tables: libraryTables}, nil
 	}
 	// the mangas' count is its own message in an arg
-	p.say(text{"plan.summary.upgrade", map[string]string{"n": strconv.Itoa(chapters), "mangas": i18n.N("plan.summary.part.mangas", len(plan.Mangas), nil)}})
+	p.say(Text{"plan.summary.upgrade", map[string]string{"n": strconv.Itoa(chapters), "mangas": i18n.N("plan.summary.part.mangas", len(plan.Mangas), nil)}})
 	if r.Manga != 0 && len(plan.Mangas) == 1 {
-		p.say(text{"plan.summary.upgrade_one", map[string]string{"n": strconv.Itoa(chapters), "title": plan.Mangas[0].Title}})
+		p.say(Text{"plan.summary.upgrade_one", map[string]string{"n": strconv.Itoa(chapters), "title": plan.Mangas[0].Title}})
 	}
 	return &prepared{
 		plan:   p,

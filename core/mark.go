@@ -87,13 +87,13 @@ func (r MarkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			lines = append(lines, MarkedLine("would mark", marked))
 		}
 	}
-	sum := text{"plan.summary.mark", map[string]string{"n": strconv.Itoa(len(d.Marked))}}
+	sum := Text{"plan.summary.mark", map[string]string{"n": strconv.Itoa(len(d.Marked))}}
 	if len(mangas) == 1 && len(d.Marked) == 1 {
-		sum = text{"plan.summary.mark_one", map[string]string{"manga": strconv.FormatInt(mangas[0].ID, 10), "title": mangas[0].Title}}
+		sum = Text{"plan.summary.mark_one", map[string]string{"manga": strconv.FormatInt(mangas[0].ID, 10), "title": mangas[0].Title}}
 	}
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Nothing: len(d.Marked) == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Nothing: len(d.Marked) == 0, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			mark, err := c.markOptions(false)

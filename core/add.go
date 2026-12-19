@@ -226,10 +226,10 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		d.WatchID = w.ID
 	}
 
-	sum := text{"plan.summary.add", map[string]string{"title": manga.Title, "id": info.ID}}
+	sum := Text{"plan.summary.add", map[string]string{"title": manga.Title, "id": info.ID}}
 	var lines []string
 	if target != nil {
-		sum = text{"plan.summary.add_to", map[string]string{"title": manga.Title, "id": info.ID, "target": target.Title}}
+		sum = Text{"plan.summary.add_to", map[string]string{"title": manga.Title, "id": info.ID, "target": target.Title}}
 		lines = append(lines, fmt.Sprintf("another source of %s: its downloads go to its folder %s", target.Title, d.Folder))
 	} else {
 		lines = append(lines, "folder (made by its first download): "+d.Folder)
@@ -265,23 +265,23 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if r.Download != "" {
 		lines = append(lines, "then download: "+r.Download)
 	}
-	var warnings, blocked []string
+	var warnings, blocked planTexts
 	if added {
-		blocked = append(blocked, fmt.Sprintf("it's in the library already: %s (%s)", m.Manga.Title, c.rel(m.Manga.Path())))
+		blocked.add("plan.blocked.in_library", map[string]string{"title": m.Manga.Title, "path": c.rel(m.Manga.Path())})
 	}
 	switch {
 	case target != nil:
 		switch {
 		case target.Dir == "":
-			blocked = append(blocked, fmt.Sprintf("%s has no folder", target.Title))
+			blocked.add("plan.blocked.no_folder", map[string]string{"title": target.Title})
 		case target.Parent != filepath.Dir(planned):
-			blocked = append(blocked, fmt.Sprintf("%s's downloads go to %s, %s is elsewhere (%s)", info.ID, c.rel(filepath.Dir(planned)), target.Title, d.Folder))
+			blocked.add("plan.blocked.folder_elsewhere", map[string]string{"provider": info.ID, "dir": c.rel(filepath.Dir(planned)), "title": target.Title, "folder": d.Folder})
 		}
 		if !added && slices.ContainsFunc(target.Sources, func(s storage.Source) bool { return info.Matches(s.Provider) }) {
-			blocked = append(blocked, fmt.Sprintf("%s has a source from %s already: one per provider", target.Title, info.ID))
+			blocked.add("plan.blocked.provider_already", map[string]string{"title": target.Title, "provider": info.ID})
 		}
 	case d.Exists:
-		warnings = append(warnings, "the folder is there already: its chapter files join the manga on the next scan")
+		warnings.add("plan.warning.folder_exists", nil)
 	}
 	if target == nil {
 		taken, ok, err := lib.MangaByFolder(filepath.Dir(path), filepath.Base(path))
@@ -290,9 +290,13 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			return nil, err
 		case !ok || added && taken.ID == m.Manga.ID:
 		case d.Other != nil && taken.ID == d.Other.ID:
-			blocked = append(blocked, fmt.Sprintf("%s is the folder of %s%s: add it as another source of that one, or bind it to other metadata", d.Folder, taken.Title, fromProvider(d.Other.Provider)))
+			if d.Other.Provider == "" {
+				blocked.add("plan.blocked.folder_of", map[string]string{"folder": d.Folder, "title": taken.Title})
+			} else {
+				blocked.add("plan.blocked.folder_of_from", map[string]string{"folder": d.Folder, "title": taken.Title, "provider": d.Other.Provider})
+			}
 		default:
-			blocked = append(blocked, fmt.Sprintf("%s is another library manga's folder (%s): bind it to its own metadata", d.Folder, taken.Title))
+			blocked.add("plan.blocked.folder_taken", map[string]string{"folder": d.Folder, "title": taken.Title})
 		}
 		if other != nil && (!ok || taken.ID != other.ID) {
 			lines = append(lines, fmt.Sprintf("the library has %s%s in %s; this one gets its own folder %s", other.Title, fromProvider(sourceProvider(*other)), c.rel(other.Path()), d.Folder))
@@ -300,7 +304,7 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Warnings: warnings, Blocked: blocked, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Warnings: warnings.en, WarningCodes: warnings.codes, Blocked: blocked.en, BlockedCodes: blocked.codes, Detail: d},
 		tables: append(slices.Clone(libraryTables), "watches"),
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			result := AddResult{}

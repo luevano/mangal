@@ -174,10 +174,10 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		d.Results = append(d.Results, res)
 	}
 	lines := append([]string{d.Summary()}, slices.Concat(groups...)...)
-	sum := text{"plan.summary.sources", map[string]string{"n": strconv.Itoa(len(plans))}}
+	sum := Text{"plan.summary.sources", map[string]string{"n": strconv.Itoa(len(plans))}}
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Nothing: len(plans) == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Nothing: len(plans) == 0, Detail: d},
 		tables: append(append([]string{}, libraryTables...), watchTables...),
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			n := 0
