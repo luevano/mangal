@@ -65,7 +65,7 @@ func (r MoveReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	summary := fmt.Sprintf("move %d %q to %s %s", mp.Manga.ID, mp.Manga.Title, mp.Provider.ID, mp.To.ID)
+	summary := fmt.Sprintf("change the source of %d %q to %s %s", mp.Manga.ID, mp.Manga.Title, mp.Provider.ID, mp.To.ID)
 	return &prepared{
 		plan:   Plan{Summary: summary, Lines: mp.Lines(), Detail: mp},
 		tables: append(append([]string{}, libraryTables...), watchTables...),
