@@ -37,9 +37,9 @@ func TestDuplicateLines(t *testing.T) {
 		"1 AniList id is in more than one folder (merge them into the keep):",
 		"  AniList 74347:",
 		"    keep 2  One-Punch Man  40 chapters  mango-mangadex  mango-mangadex/One-Punch Man (2012) [alid-74347]",
-		"         1  OPM  3 chapters  no source  mango-mangadex/OPM [alid-74347]",
+		"         1  OPM  3 chapters  no provider  mango-mangadex/OPM [alid-74347]",
 		"1 MyAnimeList id is in more than one folder",
-		"    keep 3  Berserk  10 chapters  no source, watched  mango-mangadex/Berserk",
+		"    keep 3  Berserk  10 chapters  no provider, watched  mango-mangadex/Berserk",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("lines miss %q:\n%s", want, got)

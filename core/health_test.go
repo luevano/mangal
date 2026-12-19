@@ -75,7 +75,7 @@ func TestHealthFixes(t *testing.T) {
 		t.Fatalf("plan %+v %v", plan, err)
 	}
 	res, err := fix(t, c, link, "30002", true)
-	if err != nil || !res.Applied || res.Snapshot == "" || res.Message != "linked Berserk to AniList 30002" {
+	if err != nil || !res.Applied || res.Snapshot == "" || res.Message != "bound Berserk to AniList 30002" {
 		t.Fatalf("applied %+v %v", res, err)
 	}
 	if again, err := fix(t, c, link, "30002", true); err != nil || !again.Nothing || again.Applied {
@@ -98,7 +98,7 @@ func TestHealthFixes(t *testing.T) {
 
 	// mark, a gone manga left out
 	mark := health.Finding{Fix: health.Fix{Action: &health.Action{Kind: health.ActionMark, Mangas: []int64{berserk.ID, 99}}}}
-	if res, err := fix(t, c, mark, "", true); err != nil || !res.Applied || res.Message != "marked Berserk" {
+	if res, err := fix(t, c, mark, "", true); err != nil || !res.Applied || res.Message != "wrote the marker of Berserk" {
 		t.Fatalf("mark %+v %v", res, err)
 	}
 	if res, _ := fix(t, c, mark, "", false); !res.Nothing || res.Message != "nothing to mark any more" {
