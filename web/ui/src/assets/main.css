@@ -95,6 +95,22 @@ a.badge:hover,
 button.badge:hover {
   filter: brightness(1.15);
 }
+/* hover animates its colour, never its size or place */
+.badge,
+.btn {
+  transition:
+    color 0.15s ease-in-out,
+    background-color 0.15s ease-in-out,
+    border-color 0.15s ease-in-out,
+    filter 0.15s ease-in-out,
+    box-shadow 0.15s ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge,
+  .btn {
+    transition: none;
+  }
+}
 /* every badge the same height: the tallest, one with a site icon (1.15em + padding) */
 .badge {
   min-height: 1.9em;
@@ -136,6 +152,12 @@ button.badge:hover {
   padding-left: calc(var(--bs-badge-padding-x) + 0.5em);
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
+}
+/* a filter would lift the button over the badge (its own stacking context) and show the
+   part under it: an inset shadow brightens it in place */
+.badge-join > button.badge:last-child:not(:first-child):hover {
+  filter: none;
+  box-shadow: inset 0 0 0 100vmax rgb(255 255 255 / 15%);
 }
 
 /* a search's match score inside a metadata badge (composables/match.ts): its band's colour */

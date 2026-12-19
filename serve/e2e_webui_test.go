@@ -91,6 +91,17 @@ func TestWebUI(t *testing.T) {
 	if title := step().MustElement("[data-test=manga-title]").MustText(); title != "Berserk" {
 		t.Fatalf("manga page %q", title)
 	}
+	// the change provider button joined to the provider badge: hover changes its colour only,
+	// its box stays and the badge stays painted over the part of it running under the badge
+	chg := step().MustElement("[data-test=change-provider]")
+	joined := func() (string, string) {
+		return fmt.Sprint(*chg.MustShape().Box()), chg.MustEval(`() => { const r = this.getBoundingClientRect(); return document.elementFromPoint(r.x + 2, r.y + r.height / 2).closest('.badge').dataset.test ?? 'badge' }`).String()
+	}
+	restBox, restTop := joined()
+	chg.MustHover()
+	if box, top := joined(); box != restBox || top != restTop || top != "badge" {
+		t.Errorf("change provider at rest %s (%s on top), hovered %s (%s on top)", restBox, restTop, box, top)
+	}
 
 	// the reader: paged, a page turned with the arrow, then webtoon
 	step().MustElement("[data-test=read-next]").MustClick()
