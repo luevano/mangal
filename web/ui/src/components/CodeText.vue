@@ -13,7 +13,8 @@ const { te } = useI18n()
 const known = computed(() => !!props.code && te(props.code))
 const named = computed(() => nested(props.args))
 const plural = computed(() => (named.value.n !== undefined ? Number(named.value.n) : undefined))
-const refOf = (k: string) => (refArgs.includes(k) ? props.refs?.find((r) => String(r.id) === named.value[k]) : undefined)
+// the arg is the id, or a reference as the server prints it ("#11 slug")
+const refOf = (k: string) => (refArgs.includes(k) ? props.refs?.find((r) => String(r.id) === named.value[k]?.replace(/^#(\d+)( .*)?$/, '$1')) : undefined)
 </script>
 
 <template>

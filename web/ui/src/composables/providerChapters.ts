@@ -124,7 +124,7 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
       found: todo.map((c) => ({ number: c.number, title: c.title, url: c.url })),
       not_found: [],
       downloaded: [],
-      lines: todo.map((c) => `download chapter ${c.number} ${JSON.stringify(c.title)}`),
+      lines: todo.map((c) => t('plan.download_missing.line', { n: c.number, title: JSON.stringify(c.title) })),
       format: what.format
     }
     return {
@@ -132,13 +132,13 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
       plan: {
         kind: 'download-missing',
         hash: '',
-        summary: `${todo.length} chapters from ${providers.name(o.provider)}`,
+        summary: t('plan.fill.summary', { from: providers.name(o.provider) }, todo.length),
         lines: detail.lines,
-        warnings: unavailable ? [`${unavailable} unavailable on ${providers.name(o.provider)}, skipped: From another provider gets them.`] : undefined,
+        warnings: unavailable ? [t('plan.download_missing.unavailable', { n: unavailable, provider: providers.name(o.provider) })] : undefined,
         nothing: !todo.length,
         detail
       }
     }
   }
-  return { title: `Download the missing chapters of ${o.title}`, verb: t('plan.verb.download'), run }
+  return { title: t('plan.download_missing.title', { title: o.title }), verb: t('plan.verb.download'), run }
 }
