@@ -104,7 +104,7 @@ func TestRoundTrip(t *testing.T) {
 			m.Parent, m.Dir, m.Status = "/lib/p", "d", "releasing"
 			m.MetadataIDs = []lmmeta.ID{core.MetadataIDOf("al", "30")}
 			m.Sources[0].URL = "https://example.com/m"
-		})
+		}, "UnsizedVersions")
 	// the file's bookkeeping stays on the server
 	roundTrip(t, "Download", func(d storage.Download) storage.Download { return DownloadOf(Download(d)) }, nil,
 		"ChapterID", "PageFormatMTime", "Writer", "Recorded", "MetaSchema", "Hash", "MTime", "Changed", "OriginNote")

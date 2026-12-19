@@ -1759,8 +1759,11 @@ type LibraryManga struct {
 	Path string `json:"path"`
 
 	// Size the bytes of its chapter files as recorded (each download's size); absent when unknown
-	Size    *int64          `json:"size,omitempty"`
-	Sources []LibrarySource `json:"sources"`
+	Size *int64 `json:"size,omitempty"`
+
+	// SizeWithVersions size plus its chapters' other versions (in .versions/, as recorded, else their files' size); absent when it has none
+	SizeWithVersions *int64          `json:"size_with_versions,omitempty"`
+	Sources          []LibrarySource `json:"sources"`
 
 	// StartDate when it started publishing (YYYY, YYYY-MM or YYYY-MM-DD), from the metadata its status comes from; absent when unknown
 	StartDate *string `json:"start_date,omitempty"`

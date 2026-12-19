@@ -151,6 +151,9 @@ func (l *localLibrary) Mangas(ctx context.Context, opts MangasOptions) (MangaLis
 	if err != nil {
 		return MangaList{}, err
 	}
+	for i := range mangas {
+		l.core.statVersions(&mangas[i])
+	}
 	list := MangaList{Mangas: mangas}
 	if opts.Statuses {
 		if err := client.UpdateLibraryStatuses(ctx, l.lib(), mangas, opts.Fetch); err != nil {

@@ -22,7 +22,18 @@ func (c *Core) manga(id int64) (storage.Manga, error) {
 	if !ok {
 		return m, &NotFoundError{What: fmt.Sprintf("no manga %d in the library", id)}
 	}
+	c.statVersions(&m)
 	return m, nil
+}
+
+// statVersions adds the sizes of m's versions with none recorded from their files.
+func (c *Core) statVersions(m *storage.Manga) {
+	for _, f := range m.UnsizedVersions {
+		if info, err := c.env.FS.Stat(filepath.Join(m.Path(), library.VersionsDir, f)); err == nil {
+			m.SizeWithVersions += info.Size()
+		}
+	}
+	m.UnsizedVersions = nil
 }
 
 // rel is p relative to the download directory when it's inside it.
