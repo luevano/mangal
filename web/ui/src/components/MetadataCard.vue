@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { MetadataResult } from '@/api/schemas'
 import { richText } from '@/composables/richText'
 import { imageURL } from '@/api/urls'
@@ -13,6 +14,7 @@ import PublicationBadge from '@/components/PublicationBadge.vue'
 // id and the description; badges adds next to the id, the default slot on the right (buttons)
 defineProps<{ r: MetadataResult; source: string }>()
 // the description: 2 lines, "more" opens it whole (only when it's cut)
+const { t } = useI18n()
 const desc = ref<HTMLElement>()
 const cut = ref(false)
 const whole = ref(false)
@@ -27,7 +29,7 @@ onMounted(() => nextTick(() => (cut.value = !!desc.value && desc.value.scrollHei
       <div class="small text-secondary dot-list">
         <span v-if="r.format">{{ r.format.toLowerCase() }}</span>
         <span v-if="r.status"><PublicationBadge :status="r.status" /></span>
-        <span v-if="r.chapters">{{ num(r.chapters) }} chapters</span>
+        <span v-if="r.chapters">{{ t('metadata.chapters', { n: num(r.chapters) }) }}</span>
         <span v-if="r.authors?.length">{{ r.authors.slice(0, 2).join(', ') }}</span>
       </div>
       <div class="small">
@@ -37,7 +39,7 @@ onMounted(() => nextTick(() => (cut.value = !!desc.value && desc.value.scrollHei
       <template v-if="r.description">
         <!-- eslint-disable-next-line vue/no-v-html -- sanitized by richText -->
         <div ref="desc" class="small mt-1 card-description" :class="{ 'clamp-2': !whole }" v-html="richText(r.description)" />
-        <button v-if="cut" type="button" class="btn btn-link btn-sm p-0" @click="whole = !whole">{{ whole ? 'less' : 'more' }}</button>
+        <button v-if="cut" type="button" class="btn btn-link btn-sm p-0" @click="whole = !whole">{{ whole ? t('manga.less') : t('manga.more') }}</button>
       </template>
     </div>
     <slot />
