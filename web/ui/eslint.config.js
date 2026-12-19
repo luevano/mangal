@@ -36,6 +36,8 @@ export default defineConfigWithVueTs(
             'mangal.toml', '.libmangal.json', 'ComicInfo.xml', 'series.json', 'cover.jpg',
             '.cbz', '.cbr', '.zip', '.epub', '.pdf', '.jpg', '.png', '.webp', '.avif', '.jxl'
           ],
+          // commands, settings and code are never wording
+          ignoreNodes: ['code', 'kbd'],
           attributes: { '/.+/': ['title', 'placeholder', 'aria-label', 'alt', 'label'] }
         }
       ]
