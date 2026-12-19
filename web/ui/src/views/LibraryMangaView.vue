@@ -473,7 +473,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
                 <InfoTip v-if="pdfActive(c)" :text="pdfHelp" data-test="active-version-pdf" />
               </td>
               <td class="d-none d-sm-table-cell small">{{ c.download.volume ? num(c.download.volume) : '' }}</td>
-              <td class="d-none d-md-table-cell small"><ProviderName :id="providerOf(c)" data-test="chapter-provider" /></td>
+              <td class="d-none d-md-table-cell small"><ProviderName :id="providerOf(c)" icon data-test="chapter-provider" /></td>
               <td class="d-none d-md-table-cell small">{{ c.download.format }}<span v-if="c.download.page_format" class="text-secondary" data-test="page-format"> ({{ c.download.page_format }})</span></td>
               <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.download.size ? size(c.download.size) : '' }}</td>
               <td class="d-none d-lg-table-cell small"><TimeText :at="c.download.downloaded" /></td>

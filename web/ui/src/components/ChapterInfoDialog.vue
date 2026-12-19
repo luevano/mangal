@@ -119,13 +119,11 @@ const diff = computed(() => (shown.value && active.value && !shown.value.active 
       <template v-if="others.length">
         <h6 class="mt-3">Other versions</h6>
         <PlanRows class="mb-0" data-test="info-others">
-          <PlanRow v-for="v in others" :key="v.id" :title="versionLabel(v, providerName)">
-            <template #badges>
-              <VersionBadges :version="v" />
-              <span class="badge text-bg-light border">{{ v.format }}</span>
-              <span class="badge text-bg-light border">{{ size(v.size) }}</span>
-              <span v-if="v.pages" class="badge text-bg-light border">{{ num(v.pages) }} pages</span>
-            </template>
+          <PlanRow v-for="v in others" :key="v.id">
+            <template #title
+              >{{ versionLabel(v, providerName) }}<span class="text-secondary"> · {{ v.format }} · {{ size(v.size) }}<template v-if="v.pages"> · {{ num(v.pages) }} pages</template></span></template
+            >
+            <template #badges><VersionBadges :version="v" /></template>
           </PlanRow>
         </PlanRows>
       </template>
