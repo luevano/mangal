@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -52,5 +53,41 @@ func TestVersions(t *testing.T) {
 	}
 	if list, _ := lib.DownloadVersions("/lib/M/1 a.cbz"); len(list) != 0 {
 		t.Errorf("versions left %+v", list)
+	}
+}
+
+// the versions recorded before their origin: the originals get their download's manga and
+// chapter, a provider's keeps what it had (its titles unknown)
+func TestMigrateVersionOrigin(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FilenameData)
+	// the schema before versionOrigin (its index in dataMigrations)
+	old, err := Open(path, dataMigrations[:62])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := (Library{DB: old}).RecordDownload("/lib", "M", Download{Path: "/lib/M/1.cbz", Provider: "p", MangaID: "m", MangaTitle: "Chainsaw Man", Chapter: 1,
+		ChapterTitle: "Dog & Chainsaw", ChapterURL: "https://p/1", Format: "CBZ", Pages: 10}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.Exec(`INSERT INTO chapter_versions (download, file, kind, provider, chapter_url, format, created, active) VALUES
+('/lib/M/1.cbz', '', 'original', 'p', 'https://p/1', 'CBZ', 1, 1), ('/lib/M/1.cbz', '1-aa.cbz', 'provider', 'q', 'https://q/1', 'CBZ', 2, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	data, err := OpenData(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer data.Close()
+	list, err := Library{DB: data}.DownloadVersions("/lib/M/1.cbz")
+	if err != nil || len(list) != 2 {
+		t.Fatalf("versions %+v %v", list, err)
+	}
+	orig, other := list[0], list[1]
+	if orig.MangaID != "m" || orig.MangaTitle != "Chainsaw Man" || orig.ChapterTitle != "Dog & Chainsaw" || orig.Chapter == nil || *orig.Chapter != 1 || orig.Provider != "p" {
+		t.Errorf("original %+v", orig)
+	}
+	if other.Provider != "q" || other.ChapterURL != "https://q/1" || other.MangaTitle != "" || other.ChapterTitle != "" || other.Chapter != nil || other.Source != 0 {
+		t.Errorf("provider version %+v", other)
 	}
 }

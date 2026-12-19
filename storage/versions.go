@@ -30,6 +30,19 @@ const versionsTable = `CREATE TABLE chapter_versions (
 CREATE INDEX chapter_versions_download ON chapter_versions (download);
 ALTER TABLE library_mangas ADD COLUMN keep_original TEXT NOT NULL DEFAULT ''`
 
+// versionOrigin: where a version came from. A provider's (and the original's) manga and
+// chapter as that provider names them, a repack's source version. The originals get
+// their download's; an older provider version's titles aren't known.
+const versionOrigin = `ALTER TABLE chapter_versions ADD COLUMN manga_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE chapter_versions ADD COLUMN manga_title TEXT NOT NULL DEFAULT '';
+ALTER TABLE chapter_versions ADD COLUMN chapter_title TEXT NOT NULL DEFAULT '';
+ALTER TABLE chapter_versions ADD COLUMN chapter REAL;
+ALTER TABLE chapter_versions ADD COLUMN source INTEGER REFERENCES chapter_versions (id) ON DELETE SET NULL;
+UPDATE chapter_versions SET manga_id = d.manga_id, manga_title = d.manga_title, chapter_title = d.chapter_title, chapter = d.chapter,
+	provider = CASE chapter_versions.provider WHEN '' THEN d.provider ELSE chapter_versions.provider END,
+	chapter_url = CASE chapter_versions.chapter_url WHEN '' THEN d.chapter_url ELSE chapter_versions.chapter_url END
+	FROM downloads d WHERE d.path = chapter_versions.download AND chapter_versions.kind = 'original'`
+
 // What a chapter version is (Version.Kind).
 const (
 	// VersionOriginal is the chapter as it was downloaded (or found).
@@ -50,11 +63,20 @@ type Version struct {
 	Kind string `json:"kind"`
 	// Steps are what a repack did, in order ("removed pages 3, 4", "split spreads", ...).
 	Steps []string `json:"steps,omitempty"`
-	// Provider and ChapterURL are where it was downloaded from, "" when unknown.
+	// Provider and ChapterURL are where it was downloaded from, "" when unknown (a
+	// repack: its Source's).
 	Provider   string `json:"provider,omitempty"`
 	ChapterURL string `json:"chapter_url,omitempty"`
-	Format     string `json:"format"`
-	Size       int64  `json:"size"`
+	// MangaID, MangaTitle, ChapterTitle and Chapter (its number) are the manga and chapter
+	// as Provider names them ("Chainsaw Man (Official Colored)"), "" and nil when unknown.
+	MangaID      string   `json:"manga_id,omitempty"`
+	MangaTitle   string   `json:"manga_title,omitempty"`
+	ChapterTitle string   `json:"chapter_title,omitempty"`
+	Chapter      *float32 `json:"chapter,omitempty"`
+	// Source is the version a repack was made from, 0 when unknown or gone.
+	Source int64  `json:"source,omitempty"`
+	Format string `json:"format"`
+	Size   int64  `json:"size"`
 	// Pages is 0 when unknown.
 	Pages   int       `json:"pages,omitempty"`
 	Created time.Time `json:"created"`
@@ -64,14 +86,20 @@ type Version struct {
 	Info *ChapterInfo `json:"info,omitempty"`
 }
 
-const versionColumns = `v.id, v.download, v.file, v.kind, v.steps, v.provider, v.chapter_url, v.format, v.size, v.pages, v.created, v.active, v.info`
+const versionColumns = `v.id, v.download, v.file, v.kind, v.steps, v.provider, v.chapter_url, v.format, v.size, v.pages, v.created, v.active, v.info,
+	v.manga_id, v.manga_title, v.chapter_title, v.chapter, coalesce(v.source, 0)`
 
 func scanVersion(rows *sql.Rows) (Version, error) {
 	var v Version
 	var steps, info string
 	var created int64
-	if err := rows.Scan(&v.ID, &v.Download, &v.File, &v.Kind, &steps, &v.Provider, &v.ChapterURL, &v.Format, &v.Size, &v.Pages, &created, &v.Active, &info); err != nil {
+	var chapter sql.NullFloat64
+	if err := rows.Scan(&v.ID, &v.Download, &v.File, &v.Kind, &steps, &v.Provider, &v.ChapterURL, &v.Format, &v.Size, &v.Pages, &created, &v.Active, &info,
+		&v.MangaID, &v.MangaTitle, &v.ChapterTitle, &chapter, &v.Source); err != nil {
 		return v, err
+	}
+	if chapter.Valid {
+		v.Chapter = new(float32(chapter.Float64))
 	}
 	var err error
 	if v.Info, err = unmarshalInfo(info); err != nil {
@@ -146,8 +174,10 @@ func addVersion(tx *sql.Tx, v Version) (Version, error) {
 			return v, err
 		}
 	}
-	res, err := tx.Exec(`INSERT INTO chapter_versions (download, file, kind, steps, provider, chapter_url, format, size, pages, created, active, info)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, v.Download, v.File, v.Kind, string(steps), v.Provider, v.ChapterURL, v.Format, v.Size, v.Pages, v.Created.Unix(), v.Active, info)
+	res, err := tx.Exec(`INSERT INTO chapter_versions (download, file, kind, steps, provider, chapter_url, format, size, pages, created, active, info,
+	manga_id, manga_title, chapter_title, chapter, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		v.Download, v.File, v.Kind, string(steps), v.Provider, v.ChapterURL, v.Format, v.Size, v.Pages, v.Created.Unix(), v.Active, info,
+		v.MangaID, v.MangaTitle, v.ChapterTitle, v.Chapter, sql.NullInt64{Int64: v.Source, Valid: v.Source != 0})
 	if err != nil {
 		return v, err
 	}
