@@ -443,10 +443,18 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("downloads after the repack %+v", dls)
 	}
 
-	// a second repack kept aside (WebP): once its job is done the banner compares it with
-	// the chapter side by side, as its badge's menu does
+	// a second repack kept aside (WebP, its steps saved as a profile and picked): once its job
+	// is done the banner compares it with the chapter side by side, as its badge's menu does
 	step().MustElement("[data-test=repack-chapter]").MustClick()
-	step().MustElement("[data-test=repack-webp]").MustClick()
+	step().MustElement("[data-test=processing-webp]").MustClick()
+	step().MustElement("[data-test=processing-save-as]").MustClick()
+	step().MustElement("[data-test=processing-save-name]").MustInput("Small")
+	step().MustElement("[data-test=processing-save]").MustClick()
+	step().MustElementR("[data-test=processing-steps]", "Small")
+	step().MustElementR("[data-test=processing-step]", "WebP 90")
+	if profiles, err := (storage.Profiles{DB: s.src.library.DB}).List("david"); err != nil || len(profiles) != 1 || profiles[0].Name != "Small" || profiles[0].User != "david" {
+		t.Errorf("profiles %+v %v", profiles, err)
+	}
 	step().MustElement("[data-test=repack-active]").MustClick()
 	step().MustElementR("[data-test=repack-outcome]", "stay as they are")
 	step().MustElement("[data-test=repack-dialog] [data-test=form-submit]").MustClick()
@@ -476,7 +484,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=more-actions] button").MustClick()
 	step().MustElement("[data-test=processing]").MustClick()
 	step().MustElement("[data-test=processing-dialog]")
-	step().MustElement("[data-test=processing-mode]").MustSelect("Own steps")
+	step().MustElement("[data-test=processing-pick]").MustSelect("Custom steps")
 	step().MustElement("[data-test=processing-webp]").MustClick()
 	step().MustElement("[data-test=processing-dialog] [data-test=form-submit]").MustClick()
 	step().MustElementR("[data-test=processing-offer]", "Repack the 1 chapters already here")
@@ -486,6 +494,13 @@ func TestWebUI(t *testing.T) {
 	if v, err := s.src.library.Processing(berserk.ID); err != nil || !strings.Contains(v, `"webp":true`) {
 		t.Errorf("processing %q %v", v, err)
 	}
+
+	// another provider's versions: their format, the profile picked, its steps shown
+	step().MustElement("[data-test=from-other-provider]").MustClick()
+	step().MustElement("[data-test=fetch-options] [data-test=fetch-format]")
+	step().MustElement("[data-test=fetch-options] [data-test=processing-pick]").MustSelect("Small")
+	step().MustElementR("[data-test=fetch-options] [data-test=processing-step]", "WebP 90")
+	page.Keyboard.MustType(input.Escape)
 
 	// add to library: Berserk from the reader, which the library has from another provider,
 	// in its own folder; the other source offered
