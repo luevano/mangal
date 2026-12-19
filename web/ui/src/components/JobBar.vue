@@ -3,8 +3,10 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useJobs, activeStatuses } from '@/stores/jobs'
 import JobProgress from '@/components/JobProgress.vue'
+import { useI18n } from 'vue-i18n'
 
 const jobs = useJobs()
+const { t } = useI18n()
 const current = computed(() => jobs.list.find((j) => activeStatuses.includes(j.status)))
 </script>
 
@@ -16,7 +18,7 @@ const current = computed(() => jobs.list.find((j) => activeStatuses.includes(j.s
     data-test="jobbar"
   >
     <span class="spinner-grow spinner-grow-sm text-info" />
-    <span>{{ jobs.running }} running · {{ jobs.queued }} queued</span>
+    <span>{{ t('jobs.bar.counts', { running: jobs.running, queued: jobs.queued }) }}</span>
     <span v-if="current" class="text-secondary text-truncate">— {{ current.title }}{{ current.message ? ': ' + current.message : '' }}</span>
     <JobProgress v-if="current?.part" class="flex-grow-1 jobbar-progress" :part="current.part" />
   </RouterLink>

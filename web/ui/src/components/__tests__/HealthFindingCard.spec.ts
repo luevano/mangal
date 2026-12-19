@@ -170,4 +170,18 @@ describe('HealthFindingCard message refs', () => {
     expect(w.text()).toContain('AniList 30002 is in 2 folders, keep')
     expect(w.find('[data-test=manga-ref]').text()).toContain('6/berserk')
   })
+
+  it('says its details from their codes, a library manga as its reference, the English without one', () => {
+    const f = finding({
+      message: 'x',
+      details: ['library manga 6 Berserk: Berserk', 'plain line'],
+      detail_codes: [{ code: 'health.detail.library_manga_at', args: { manga: '6', title: 'Berserk', path: 'Berserk' } }, { code: '' }],
+      refs: [{ id: 6, slug: 'berserk', title: 'Berserk' }]
+    })
+    const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
+    const rows = w.find('[data-test=finding-details]')
+    expect(rows.find('[data-test=manga-ref]').text()).toContain('6/berserk')
+    expect(rows.text()).toContain('library manga')
+    expect(rows.text()).toContain('plain line')
+  })
 })

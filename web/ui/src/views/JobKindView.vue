@@ -17,8 +17,10 @@ import { kindState } from '@/composables/jobKinds'
 import { crumbs } from '@/stores/crumbs'
 import { useJobs, finishedStatuses } from '@/stores/jobs'
 import { useStatus } from '@/stores/status'
+import { useI18n } from 'vue-i18n'
 
 const route = useRoute()
+const { t } = useI18n()
 const kind = computed(() => String(route.params.kind))
 const jobs = useJobs()
 const st = useStatus()
@@ -27,17 +29,17 @@ const action = useAction()
 const admin = computed(() => st.allows('PUT /v1/jobs/kinds/{kind}/settings'))
 
 const k = useLoad(() => ok(client.GET('/v1/jobs/kinds/{kind}', { params: { path: { kind: kind.value } } })), [kind, () => jobs.finished, () => jobs.running])
-crumbs(() => [{ title: 'Jobs', to: { name: 'jobs' } }, { title: k.data.value?.title ?? kind.value }])
+crumbs(() => [{ title: t('jobs.kind.jobs'), to: { name: 'jobs' } }, { title: k.data.value?.title ?? kind.value }])
 // its jobs here, the newest first
 const recent = computed(() => jobs.list.filter((j) => j.kind === kind.value).sort((a, b) => b.id - a.id))
-const items = computed(() => ({ check: 'watches', sources: 'sources', urls: 'sources' })[kind.value] ?? 'items')
+const items = computed(() => t(({ check: 'jobs.kind.items_watches', sources: 'jobs.kind.items_sources', urls: 'jobs.kind.items_sources' } as Record<string, string>)[kind.value] ?? 'jobs.kind.items'))
 
 // toggle turns the provider on or off for the kind (an admin's)
 function toggle(p: JobProvider) {
   action
     .run(
       () => ok(client.PUT('/v1/jobs/kinds/{kind}/settings', { params: { path: { kind: kind.value } }, body: { providers: { [p.provider]: p.on ? 'off' : 'on' } } })),
-      `${p.name} ${p.on ? 'off' : 'on'}`
+      t(p.on ? 'jobs.kind.turned_off' : 'jobs.kind.turned_on', { name: p.name })
     )
     .then(() => k.load())
 }
@@ -53,21 +55,21 @@ function toggle(p: JobProvider) {
     <p class="text-secondary">{{ k.data.value.about }}</p>
     <div class="small mb-3"><JobKindSummary :kind="k.data.value" /></div>
     <div v-if="kind === 'check'" class="d-flex gap-2 mb-3" data-test="kind-pages">
-      <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'watches' }" title="The watches and their next checks"><i class="bi bi-eye me-1" />Watches</RouterLink>
-      <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'runs' }" title="The past checks"><i class="bi bi-list-check me-1" />Check runs</RouterLink>
+      <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'watches' }" :title="t('jobs.kind.watches_title')"><i class="bi bi-eye me-1" />{{ t('jobs.runs.watches') }}</RouterLink>
+      <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'runs' }" :title="t('jobs.kind.runs_title')"><i class="bi bi-list-check me-1" />{{ t('jobs.runs.title') }}</RouterLink>
     </div>
     <div v-else-if="(kind === 'sources' || kind === 'health') && st.allows('GET /v1/health')" class="mb-3" data-test="kind-pages">
-      <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'health' }" title="What it found"><i class="bi bi-heart-pulse me-1" />Health</RouterLink>
+      <RouterLink class="btn btn-sm btn-outline-secondary" :to="{ name: 'health' }" :title="t('jobs.kind.health_title')"><i class="bi bi-heart-pulse me-1" />{{ t('health.page.title') }}</RouterLink>
     </div>
     <table v-if="k.data.value.providers?.length" class="table table-sm small" data-test="kind-providers">
       <thead>
         <tr>
-          <th>Provider</th>
-          <th>On</th>
-          <th>Interval</th>
+          <th>{{ t('common.provider') }}</th>
+          <th>{{ t('jobs.kind.on') }}</th>
+          <th>{{ t('jobs.kind.interval') }}</th>
           <th v-if="!k.data.value.manual" class="text-end">{{ items }}</th>
-          <th v-if="!k.data.value.manual" class="text-end">Missing</th>
-          <th v-if="!k.data.value.manual" class="d-none d-md-table-cell">Next</th>
+          <th v-if="!k.data.value.manual" class="text-end">{{ t('jobs.kind.missing') }}</th>
+          <th v-if="!k.data.value.manual" class="d-none d-md-table-cell">{{ t('jobs.kind.next') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -75,9 +77,9 @@ function toggle(p: JobProvider) {
           <td><ProviderName :id="p.provider" /></td>
           <td>
             <div class="form-check form-switch mb-0">
-              <input class="form-check-input" type="checkbox" role="switch" :checked="p.on" :disabled="!admin" :aria-label="`${p.name} on`" @change="toggle(p)" />
+              <input class="form-check-input" type="checkbox" role="switch" :checked="p.on" :disabled="!admin" :aria-label="t('jobs.kind.provider_on', { name: p.name })" @change="toggle(p)" />
             </div>
-            <span v-if="p.default" class="text-secondary">default {{ p.default }}</span>
+            <span v-if="p.default" class="text-secondary">{{ t('jobs.kind.default', { value: p.default }) }}</span>
           </td>
           <td>{{ p.interval || '-' }}</td>
           <td v-if="!k.data.value.manual" class="text-end">{{ p.items }}</td>
@@ -86,7 +88,7 @@ function toggle(p: JobProvider) {
         </tr>
       </tbody>
     </table>
-    <h6 v-if="recent.length" class="mt-3">Its jobs here</h6>
+    <h6 v-if="recent.length" class="mt-3">{{ t('jobs.kind.its_jobs') }}</h6>
     <PlanRows v-if="recent.length" data-test="kind-jobs">
       <PlanRow v-for="j in recent" :key="j.id" :class="{ 'list-group-item-primary': String(j.id) === String(route.query.job) }">
         <template #title><span class="text-secondary">#{{ j.id }}</span> {{ j.title }}</template>

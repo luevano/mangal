@@ -5,10 +5,11 @@ import GoToCard from '@/components/GoToCard.vue'
 import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import TimeText from '@/components/TimeText.vue'
-import { plural, size } from '@/composables/format'
+import { size } from '@/composables/format'
 import { matchLevel, type MatchLevel } from '@/composables/match'
 import { useMetadataSources } from '@/composables/metadataSources'
 import { useStatus } from '@/stores/status'
+import { useI18n } from 'vue-i18n'
 
 // HealthWidgets is the health page's second column: how the server is doing, a card per
 // domain, compact (its numbers on the title's line), the card itself going to the page that
@@ -21,6 +22,7 @@ const props = defineProps<{
   report?: HealthReport
 }>()
 const st = useStatus()
+const { t } = useI18n()
 const sources = useMetadataSources()
 
 const s = computed(() => props.status)
@@ -61,12 +63,7 @@ const bands = computed(() => {
     .filter((b) => out[b])
     .map((b) => ({ band: b, n: out[b] }))
 })
-const bandNames: Record<MatchLevel, string> = {
-  good: 'good',
-  fair: 'fair',
-  low: 'low',
-  bad: 'under the cutoff'
-}
+const bandName = (b: MatchLevel) => t(`health.widget.band.${b}`)
 
 // the folders whose .libmangal.json is missing (L2) or broken (M4), from the report
 const markers = computed(() =>
@@ -79,10 +76,10 @@ function took(r?: { started: string; finished?: string }) {
   if (!r?.finished) return ''
   const sec = Math.round((new Date(r.finished).getTime() - new Date(r.started).getTime()) / 1000)
   return sec < 60
-    ? `${sec}s`
+    ? t('health.widget.took_s', { n: sec })
     : sec < 3600
-      ? `${Math.round(sec / 60)} min`
-      : `${(sec / 3600).toFixed(1)} h`
+      ? t('health.widget.took_min', { n: Math.round(sec / 60) })
+      : t('health.widget.took_h', { n: (sec / 3600).toFixed(1) })
 }
 
 const errorRate = (c: { checks: number; errors: number }) =>
@@ -94,11 +91,11 @@ const folders = computed(() => {
   if (!v) return []
   const ops = st.allows('GET /v1/ops') ? { name: 'ops' } : undefined
   return [
-    { name: 'Logs', f: v.logs, to: st.allows('GET /v1/logs/files') ? { name: 'logs' } : undefined, test: 'logs', count: plural(v.logs.count, 'file'), none: 'none' },
-    { name: 'Covers', f: v.covers, test: 'covers', none: 'none' },
-    { name: 'Trash', f: v.trash, to: st.allows('GET /v1/library/trash') ? { name: 'trash' } : undefined, test: 'trash', none: 'empty', noCount: true },
-    { name: 'Undo snapshots', f: v.snapshots, to: ops, test: 'snapshots', none: 'none' },
-    { name: 'Backups', f: v.backups, to: ops, test: 'backups', none: 'none' }
+    { name: t('health.widget.logs'), f: v.logs, to: st.allows('GET /v1/logs/files') ? { name: 'logs' } : undefined, test: 'logs', count: t('health.widget.files', v.logs.count), none: t('health.widget.none') },
+    { name: t('health.widget.covers'), f: v.covers, test: 'covers', none: t('health.widget.none') },
+    { name: t('health.widget.trash'), f: v.trash, to: st.allows('GET /v1/library/trash') ? { name: 'trash' } : undefined, test: 'trash', none: t('health.widget.empty'), noCount: true },
+    { name: t('health.widget.snapshots'), f: v.snapshots, to: ops, test: 'snapshots', none: t('health.widget.none') },
+    { name: t('health.widget.backups'), f: v.backups, to: ops, test: 'backups', none: t('health.widget.none') }
   ] as { name: string; f: { count: number; bytes: number; oldest?: string }; to?: { name: string }; test: string; count?: string; none: string; noCount?: boolean }[]
 })
 </script>
@@ -107,16 +104,16 @@ const folders = computed(() => {
   <div class="health-widgets" data-test="health-widgets">
     <LoadState :loading="loading && !status" :error="error" />
     <template v-if="s">
-      <GoToCard class="mb-2" icon="bi-hdd" title="Storage" data-test="widget-storage">
+      <GoToCard class="mb-2" icon="bi-hdd" :title="t('health.widget.storage')" data-test="widget-storage">
         <template #side>
-          <span class="stat-inline" title="the library">{{ size(s.library.bytes) }}</span>
+          <span class="stat-inline" :title="t('health.widget.the_library')">{{ size(s.library.bytes) }}</span>
           <span v-if="s.growth_week != null || s.growth_month != null" class="small text-secondary" data-test="growth">
-            <span v-if="s.growth_week != null">{{ growth(s.growth_week) }} this week</span>
+            <span v-if="s.growth_week != null">{{ t('health.widget.this_week', { size: growth(s.growth_week) }) }}</span>
             <span v-if="s.growth_week != null && s.growth_month != null"> · </span>
-            <span v-if="s.growth_month != null">{{ growth(s.growth_month) }} this month</span>
+            <span v-if="s.growth_month != null">{{ t('health.widget.this_month', { size: growth(s.growth_month) }) }}</span>
           </span>
         </template>
-        <svg v-if="spark" class="spark" :viewBox="`0 0 ${spark.w} ${spark.h}`" preserveAspectRatio="none" aria-label="the library's size, the last 30 days">
+        <svg v-if="spark" class="spark" :viewBox="`0 0 ${spark.w} ${spark.h}`" preserveAspectRatio="none" :aria-label="t('health.widget.spark')">
           <polyline :points="spark.line" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
           <rect v-for="(p, i) in spark.pts" :key="i" :x="p.x - 50 / spark.pts.length" y="0" :width="100 / spark.pts.length" :height="spark.h" fill="transparent">
             <title>{{ p.tip }}</title>
@@ -125,23 +122,23 @@ const folders = computed(() => {
         <div v-for="d in s.disks" :key="uses(d.uses)" class="mb-1" data-test="disk">
           <div class="d-flex small">
             <span class="me-auto">{{ uses(d.uses) }}</span>
-            <span :class="d.low ? 'text-danger fw-semibold' : 'text-secondary'"><i v-if="d.low" class="bi bi-exclamation-triangle-fill me-1" />{{ size(d.free) }} free of {{ size(d.total) }}</span>
+            <span :class="d.low ? 'text-danger fw-semibold' : 'text-secondary'"><i v-if="d.low" class="bi bi-exclamation-triangle-fill me-1" />{{ t('health.widget.free_of', { free: size(d.free), total: size(d.total) }) }}</span>
           </div>
-          <div class="meter" role="meter" :aria-valuenow="used(d)" aria-valuemin="0" aria-valuemax="100" :title="`${used(d)}% used`">
+          <div class="meter" role="meter" :aria-valuenow="used(d)" aria-valuemin="0" aria-valuemax="100" :title="t('health.widget.used', { n: used(d) })">
             <div :class="['meter-fill', d.low ? 'bg-danger' : 'meter-ok']" :style="{ width: used(d) + '%' }" />
           </div>
         </div>
         <div class="mt-2">
-          <GoToCard v-for="db in s.databases" :key="db.name" flat :title="`${cap(db.name)} database`">
+          <GoToCard v-for="db in s.databases" :key="db.name" flat :title="t('health.widget.database', { name: cap(db.name) })">
             <template #side>
               <span class="num">{{ size(db.size) }}</span>
-              <span class="detail" :class="db.stuck ? 'text-danger fw-semibold' : 'text-secondary'" :title="db.stuck ? `${size(db.backlog)} can't be written back` : 'write-ahead log'"><i v-if="db.stuck" class="bi bi-exclamation-triangle-fill me-1" />WAL {{ size(db.wal) }}</span>
+              <span class="detail" :class="db.stuck ? 'text-danger fw-semibold' : 'text-secondary'" :title="db.stuck ? t('health.widget.wal_stuck', { size: size(db.backlog) }) : t('health.widget.wal_title')"><i v-if="db.stuck" class="bi bi-exclamation-triangle-fill me-1" />{{ t('health.widget.wal', { size: size(db.wal) }) }}</span>
             </template>
           </GoToCard>
           <GoToCard v-for="f in folders" :key="f.name" flat :title="f.name" :to="f.to" :data-test="f.test">
             <template #side>
               <span class="num">{{ size(f.f.bytes) }}</span>
-              <span class="detail text-secondary" :title="f.f.oldest ? 'the oldest' : ''">
+              <span class="detail text-secondary" :title="f.f.oldest ? t('health.widget.the_oldest') : ''">
                 <template v-if="f.count">{{ f.count }}</template>
                 <TimeText v-else-if="f.noCount" :at="f.f.oldest" :none="f.none" />
                 <template v-else-if="f.f.count">{{ f.f.count }} · <TimeText :at="f.f.oldest" /></template>
@@ -152,83 +149,83 @@ const folders = computed(() => {
         </div>
       </GoToCard>
 
-      <GoToCard class="mb-2" icon="bi-collection" title="Library" :to="{ name: 'library' }" data-test="widget-library">
+      <GoToCard class="mb-2" icon="bi-collection" :title="t('health.widget.library')" :to="{ name: 'library' }" data-test="widget-library">
         <template #side>
-          <span><b>{{ s.library.mangas }}</b> <span class="text-secondary">mangas</span></span>
-          <span><b>{{ s.library.chapters }}</b> <span class="text-secondary">chapters</span></span>
-          <span><b>{{ s.library.files }}</b> <span class="text-secondary">files</span></span>
+          <i18n-t keypath="health.widget.count_mangas" tag="span" scope="global"><template #n><b>{{ s.library.mangas }}</b></template></i18n-t>
+          <i18n-t keypath="health.widget.count_chapters" tag="span" scope="global"><template #n><b>{{ s.library.chapters }}</b></template></i18n-t>
+          <i18n-t keypath="health.widget.count_files" tag="span" scope="global"><template #n><b>{{ s.library.files }}</b></template></i18n-t>
         </template>
         <template v-if="s.library.added || s.library.no_metadata || bands.length || markers">
-          <GoToCard v-if="s.library.added" flat :title="`${s.library.added} added, no chapters yet`" :to="{ name: 'library', query: { 'hide.added': 'with chapters' } }" data-test="added" />
+          <GoToCard v-if="s.library.added" flat :title="t('health.widget.added', { n: s.library.added })" :to="{ name: 'library', query: { 'hide.added': 'with chapters' } }" data-test="added" />
           <div class="d-flex flex-wrap gap-2 px-1">
-            <span v-if="s.library.no_metadata">{{ s.library.no_metadata }} without metadata</span>
+            <span v-if="s.library.no_metadata">{{ t('health.widget.no_metadata', { n: s.library.no_metadata }) }}</span>
             <span v-if="bands.length" data-test="unapproved"
-              >Matches to approve:<span v-for="b in bands" :key="b.band" :class="['match-pill', 'match-' + b.band, 'ms-1']" :title="`${b.n} ${bandNames[b.band]}`">{{ b.n }}</span></span
+              >{{ t('health.widget.matches') }}<span v-for="b in bands" :key="b.band" :class="['match-pill', 'match-' + b.band, 'ms-1']" :title="`${b.n} ${bandName(b.band)}`">{{ b.n }}</span></span
             >
-            <span v-if="markers" data-test="markers">{{ plural(markers, 'marker') }} to write (L2, M4)</span>
+            <span v-if="markers" data-test="markers">{{ t('health.widget.markers', markers) }}</span>
           </div>
         </template>
       </GoToCard>
 
-      <GoToCard class="mb-2" icon="bi-eye" title="Watches" :to="{ name: 'watches' }" data-test="widget-watches">
+      <GoToCard class="mb-2" icon="bi-eye" :title="t('health.widget.watches')" :to="{ name: 'watches' }" data-test="widget-watches">
         <template #side>
-          <span class="badge text-bg-success">{{ s.watches.active }} active</span>
-          <span v-if="s.watches.paused" class="badge text-bg-secondary">{{ s.watches.paused }} paused</span>
-          <span v-if="s.watches.held" class="badge text-bg-warning">{{ s.watches.held }} on hold</span>
-          <span v-if="s.watches.failing" class="badge text-bg-danger">{{ s.watches.failing }} failing</span>
-          <span v-if="s.watches.relink" class="badge text-bg-warning">{{ s.watches.relink }} to re-link</span>
+          <span class="badge text-bg-success">{{ t('health.widget.active', { n: s.watches.active }) }}</span>
+          <span v-if="s.watches.paused" class="badge text-bg-secondary">{{ t('health.widget.paused', { n: s.watches.paused }) }}</span>
+          <span v-if="s.watches.held" class="badge text-bg-warning">{{ t('health.widget.held', { n: s.watches.held }) }}</span>
+          <span v-if="s.watches.failing" class="badge text-bg-danger">{{ t('health.widget.failing', { n: s.watches.failing }) }}</span>
+          <span v-if="s.watches.relink" class="badge text-bg-warning">{{ t('health.widget.relink', { n: s.watches.relink }) }}</span>
         </template>
-        <GoToCard v-if="s.watches.last_run" flat title="Last check" :to="{ name: 'run', params: { id: s.watches.last_run.id } }" data-test="last-run">
+        <GoToCard v-if="s.watches.last_run" flat :title="t('health.widget.last_check')" :to="{ name: 'run', params: { id: s.watches.last_run.id } }" data-test="last-run">
           <template #side>
             <TimeText :at="s.watches.last_run.started" />
-            <span class="text-secondary">{{ plural(s.watches.last_run.watches, 'watch', 'watches') }}<template v-if="took(s.watches.last_run)"> in {{ took(s.watches.last_run) }}</template></span>
-            <span v-if="s.watches.last_run.errors" class="text-danger">{{ s.watches.last_run.errors }} failed</span>
-            <span v-if="s.watches.next_check" class="text-secondary">next <TimeText :at="s.watches.next_check" /></span>
+            <span class="text-secondary">{{ took(s.watches.last_run) ? t('health.widget.watches_in', { took: took(s.watches.last_run) }, s.watches.last_run.watches) : t('health.widget.watches_n', s.watches.last_run.watches) }}</span>
+            <span v-if="s.watches.last_run.errors" class="text-danger">{{ t('health.widget.failed', { n: s.watches.last_run.errors }) }}</span>
+            <i18n-t v-if="s.watches.next_check" keypath="health.widget.next" tag="span" class="text-secondary" scope="global"><template #at><TimeText :at="s.watches.next_check" /></template></i18n-t>
           </template>
         </GoToCard>
-        <div v-if="s.watches.overdue?.length" class="text-danger fw-semibold px-1" data-test="overdue"><i class="bi bi-exclamation-triangle-fill me-1" />{{ s.watches.overdue.length }} not checked for two ticks</div>
+        <div v-if="s.watches.overdue?.length" class="text-danger fw-semibold px-1" data-test="overdue"><i class="bi bi-exclamation-triangle-fill me-1" />{{ t('health.widget.overdue', { n: s.watches.overdue.length }) }}</div>
       </GoToCard>
 
-      <GoToCard class="mb-2" icon="bi-globe2" title="Providers" :to="{ name: 'providers' }" data-test="widget-providers">
+      <GoToCard class="mb-2" icon="bi-globe2" :title="t('health.widget.providers')" :to="{ name: 'providers' }" data-test="widget-providers">
         <template #side>
-          <span v-if="!providers.length" class="text-secondary">no watch checks this week</span>
-          <span v-else class="text-secondary small">failed checks: 24 h · 7 days</span>
+          <span v-if="!providers.length" class="text-secondary">{{ t('health.widget.no_checks') }}</span>
+          <span v-else class="text-secondary small">{{ t('health.widget.failed_checks') }}</span>
         </template>
         <template v-if="providers.length">
           <div v-for="p in providers" :key="p.provider" class="d-flex gap-3 px-1" data-test="provider-row">
             <ProviderName class="me-auto" :id="p.provider" icon />
-            <span :class="p.failing ? 'text-danger fw-semibold' : p.day.errors ? '' : 'text-secondary'" :title="`${p.day.errors} of ${p.day.checks}: ${p.day.rate_limited} rate-limited, ${p.day.challenged} challenged, ${p.day.down} site down`">{{ p.day.errors }}/{{ p.day.checks }}</span>
-            <span :class="p.week.errors ? '' : 'text-secondary'" :title="`${errorRate(p.week)}% failed: ${p.week.rate_limited} rate-limited, ${p.week.challenged} challenged, ${p.week.down} site down`">{{ p.week.errors }}/{{ p.week.checks }}</span>
+            <span :class="p.failing ? 'text-danger fw-semibold' : p.day.errors ? '' : 'text-secondary'" :title="t('health.widget.day_title', { errors: p.day.errors, checks: p.day.checks, limited: p.day.rate_limited, challenged: p.day.challenged, down: p.day.down })">{{ p.day.errors }}/{{ p.day.checks }}</span>
+            <span :class="p.week.errors ? '' : 'text-secondary'" :title="t('health.widget.week_title', { rate: errorRate(p.week), limited: p.week.rate_limited, challenged: p.week.challenged, down: p.week.down })">{{ p.week.errors }}/{{ p.week.checks }}</span>
           </div>
         </template>
       </GoToCard>
 
-      <GoToCard v-if="s.jobs" class="mb-2" icon="bi-list-task" title="Jobs" :to="{ name: 'jobs' }" data-test="widget-jobs">
+      <GoToCard v-if="s.jobs" class="mb-2" icon="bi-list-task" :title="t('health.widget.jobs')" :to="{ name: 'jobs' }" data-test="widget-jobs">
         <template #side>
-          <span class="badge text-bg-info">{{ s.jobs.running }} running</span>
-          <span class="badge text-bg-secondary">{{ s.jobs.queued }} queued</span>
-          <span v-if="s.jobs.failed" class="badge text-bg-danger">{{ s.jobs.failed }} failed</span>
+          <span class="badge text-bg-info">{{ t('health.widget.running', { n: s.jobs.running }) }}</span>
+          <span class="badge text-bg-secondary">{{ t('health.widget.queued', { n: s.jobs.queued }) }}</span>
+          <span v-if="s.jobs.failed" class="badge text-bg-danger">{{ t('health.widget.failed', { n: s.jobs.failed }) }}</span>
         </template>
-        <div v-if="s.jobs.oldest_queued" class="px-1" :class="{ 'text-danger fw-semibold': s.jobs.stuck }"><i v-if="s.jobs.stuck" class="bi bi-exclamation-triangle-fill me-1" />Oldest queued <TimeText :at="s.jobs.oldest_queued" /></div>
+        <div v-if="s.jobs.oldest_queued" class="px-1" :class="{ 'text-danger fw-semibold': s.jobs.stuck }"><i v-if="s.jobs.stuck" class="bi bi-exclamation-triangle-fill me-1" /><i18n-t keypath="health.widget.oldest_queued" tag="span" scope="global"><template #at><TimeText :at="s.jobs.oldest_queued" /></template></i18n-t></div>
       </GoToCard>
 
-      <GoToCard v-if="s.accounts?.length || s.flaresolverr" class="mb-2" icon="bi-person-badge" title="Accounts" :to="st.allows('GET /v1/accounts') ? { name: 'accounts' } : undefined" data-test="widget-accounts">
+      <GoToCard v-if="s.accounts?.length || s.flaresolverr" class="mb-2" icon="bi-person-badge" :title="t('health.widget.accounts')" :to="st.allows('GET /v1/accounts') ? { name: 'accounts' } : undefined" data-test="widget-accounts">
         <div v-for="a in s.accounts ?? []" :key="a.service" class="d-flex px-1">
           <span class="me-auto">{{ a.service }} <span class="text-secondary">{{ a.user }}</span></span>
-          <span v-if="a.expired" class="text-danger">expired</span>
-          <span v-else-if="a.expires" class="text-secondary">expires <TimeText :at="a.expires" /></span>
+          <span v-if="a.expired" class="text-danger">{{ t('health.widget.expired') }}</span>
+          <i18n-t v-else-if="a.expires" keypath="health.widget.expires" tag="span" class="text-secondary" scope="global"><template #at><TimeText :at="a.expires" /></template></i18n-t>
         </div>
         <div v-if="s.flaresolverr" class="d-flex px-1" data-test="flaresolverr">
           <span class="me-auto">FlareSolverr</span>
-          <span v-if="s.flaresolverr.reachable" class="text-success"><i class="bi bi-check-circle-fill me-1" />answers</span>
-          <span v-else class="text-danger" :title="s.flaresolverr.error"><i class="bi bi-x-circle-fill me-1" />doesn't answer</span>
+          <span v-if="s.flaresolverr.reachable" class="text-success"><i class="bi bi-check-circle-fill me-1" />{{ t('health.widget.answers') }}</span>
+          <span v-else class="text-danger" :title="s.flaresolverr.error"><i class="bi bi-x-circle-fill me-1" />{{ t('health.widget.no_answer') }}</span>
         </div>
       </GoToCard>
 
-      <GoToCard class="mb-2" icon="bi-server" title="Server" data-test="widget-server">
+      <GoToCard class="mb-2" icon="bi-server" :title="t('health.widget.server')" data-test="widget-server">
         <template #side>
-          <span>mangal {{ s.version }}</span>
-          <span v-if="s.started" class="text-secondary">up since <TimeText :at="s.started" /></span>
+          <span>{{ t('health.widget.version', { version: s.version }) }}</span>
+          <i18n-t v-if="s.started" keypath="health.widget.up_since" tag="span" class="text-secondary" scope="global"><template #at><TimeText :at="s.started" /></template></i18n-t>
         </template>
       </GoToCard>
       <div v-for="e in s.errors ?? []" :key="e" class="alert alert-warning py-1 small">{{ e }}</div>

@@ -52,17 +52,17 @@ const open = ref(false)
 const items = computed(() => (open.value ? f.value.items : undefined))
 const pager = usePager(items, 50)
 
-// L12's chapters without a source id: their sites tell their manga (the Upgrade page has them by site);
-// an item is a manga's of one provider (part), its site manga set from a search there
-// an L12 item fixed by setting its site manga (not chapters their site no longer has: those move)
+// L12's chapters without a provider manga id: their sites tell their manga (the Upgrade page
+// has them by site); an item is a manga's of one provider (part), fixed by setting its
+// provider manga from a search there (not chapters their site no longer has: those move)
 const noSourceID = computed(() => f.value.check === 'L12' && f.value.subject.kind === 'manga' && !!f.value.part && !!f.value.fix?.steps?.some((a) => a.kind === 'origin'))
 const originOpen = ref(false)
 function lookUpIDs() {
   if (noSourceID.value) {
-    usePlan().open({ title: `Look up the ${f.value.part} manga ids of ${f.value.subject.name}`, verb: 'Look up', run: change('POST', '/library/ids', { manga: f.value.subject.id, providers: [f.value.part] }) })
+    usePlan().open({ title: t('health.card.look_up_title_of', { provider: f.value.part ?? '', title: f.value.subject.name ?? '' }), verb: t('plan.verb.look_up'), run: change('POST', '/library/ids', { manga: f.value.subject.id, providers: [f.value.part] }) })
     return
   }
-  usePlan().open({ title: "Look up the manga ids of every site's chapters", verb: 'Look up', run: change('POST', '/library/ids') })
+  usePlan().open({ title: t('health.card.look_up_title'), verb: t('plan.verb.look_up'), run: change('POST', '/library/ids') })
 }
 </script>
 
@@ -80,7 +80,7 @@ function lookUpIDs() {
         </template>
         <template #side>
           <template v-if="f.fix.action && st.allows('POST /v1/health/fix')">
-            <span v-if="keepRefs.length" class="d-inline-flex flex-wrap gap-2 align-items-center small" role="radiogroup" aria-label="the manga to keep" data-test="keep-refs">
+            <span v-if="keepRefs.length" class="d-inline-flex flex-wrap gap-2 align-items-center small" role="radiogroup" :aria-label="t('health.card.manga_to_keep')" data-test="keep-refs">
               <label v-for="(r, i) in keepRefs" :key="r.id" class="d-inline-flex gap-1 align-items-center">
                 <input v-model="choice" class="form-check-input mt-0" type="radio" :value="String(r.id)" />
                 <i18n-t :keypath="i === 0 ? 'health.fix.keep_suggested' : 'health.fix.keep'" tag="span" scope="global">
@@ -88,22 +88,24 @@ function lookUpIDs() {
                 </i18n-t>
               </label>
             </span>
-            <select v-else-if="choices.length > 1" v-model="choice" class="form-select form-select-sm w-auto" data-test="fix-choice" :title="f.fix.action.kind === 'merge' ? 'the manga to keep' : 'the id to link'">
+            <select v-else-if="choices.length > 1" v-model="choice" class="form-select form-select-sm w-auto" data-test="fix-choice" :title="f.fix.action.kind === 'merge' ? t('health.card.manga_to_keep') : t('health.card.id_to_bind')">
               <option v-for="c in choices" :key="c" :value="c">{{ choiceLabel(f, c) }}</option>
             </select>
             <button class="btn btn-sm btn-outline-primary py-0" data-test="fix" :title="label" @click="emit('fix', f, choices.length > 1 ? choice : undefined)">{{ label }}</button>
           </template>
-          <button v-if="noSourceID && st.allows('POST /v1/library/mangas/{id}/origin')" class="opens btn btn-sm btn-outline-primary py-0" data-test="set-origin" title="Pick the site manga they came from" @click="originOpen = true">Set provider manga</button>
-          <button v-if="f.check === 'L12' && (f.subject.kind !== 'manga' || noSourceID) && st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="look-up-ids" title="Ask the sites the manga of the chapters without a provider manga id" @click="lookUpIDs">Look up ids</button>
-          <button v-if="f.items?.length" class="btn btn-sm btn-outline-secondary py-0" data-test="items" @click="open = !open">{{ open ? 'Hide' : 'List' }} them ({{ f.items.length }})</button>
+          <button v-if="noSourceID && st.allows('POST /v1/library/mangas/{id}/origin')" class="opens btn btn-sm btn-outline-primary py-0" data-test="set-origin" :title="t('health.card.set_origin_title')" @click="originOpen = true">{{ t('health.step.origin') }}</button>
+          <button v-if="f.check === 'L12' && (f.subject.kind !== 'manga' || noSourceID) && st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="look-up-ids" :title="t('health.card.look_up_ids_title')" @click="lookUpIDs">{{ t('health.step.look_up_ids') }}</button>
+          <button v-if="f.items?.length" class="btn btn-sm btn-outline-secondary py-0" data-test="items" @click="open = !open">{{ t(open ? 'health.card.hide_items' : 'health.card.list_items', { n: f.items.length }) }}</button>
           <template v-if="st.allows('POST /v1/health/dismiss')">
-            <button v-if="!f.dismissed" class="btn btn-sm btn-outline-secondary py-0" title="Fine as it is" @click="emit('dismiss', f, false)">Dismiss</button>
-            <button v-else class="btn btn-sm btn-outline-secondary py-0" @click="emit('dismiss', f, true)">Bring back</button>
+            <button v-if="!f.dismissed" class="btn btn-sm btn-outline-secondary py-0" :title="t('health.card.dismiss_title')" @click="emit('dismiss', f, false)">{{ t('health.card.dismiss') }}</button>
+            <button v-else class="btn btn-sm btn-outline-secondary py-0" @click="emit('dismiss', f, true)">{{ t('health.card.bring_back') }}</button>
           </template>
         </template>
       </GoToCard>
       <PlanRows v-if="f.details?.length" class="mt-1 mb-1" data-test="finding-details">
-        <PlanRow v-for="(d, i) in f.details" :key="i" :title="d" />
+        <PlanRow v-for="(d, i) in f.details" :key="i">
+          <template #title><CodeText :code="f.detail_codes?.[i]?.code" :args="f.detail_codes?.[i]?.args" :english="d" :refs="f.refs" /></template>
+        </PlanRow>
       </PlanRows>
       <div v-if="note" class="small text-secondary" data-test="fix-note">{{ note }}</div>
       <div v-if="steps.length" class="d-flex flex-wrap gap-2 mt-1" data-test="steps">
