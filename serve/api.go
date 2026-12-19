@@ -105,6 +105,7 @@ type API struct {
 	healthJobs healthJobs
 	summary    healthSummary
 	streams    streams
+	zips       zipSlots
 	// dbWatch tells what changed in the data database (watchDB), nil without
 	dbWatch   *core.DBWatcher
 	opWatch   *opWatch

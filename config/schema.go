@@ -276,6 +276,11 @@ type configServe struct {
 	TLSKey  *entry[string, string]
 	// HideUnavailable hides the web UI's actions the user may not do.
 	HideUnavailable *entry[bool, bool]
+	// ZipPerUser and ZipTotal are how many whole-manga zips stream at once, per identity and
+	// for the server; ZipRate caps each one's bytes per second (0: no cap).
+	ZipPerUser *entry[int64, int]
+	ZipTotal   *entry[int64, int]
+	ZipRate    *entry[string, int64]
 }
 
 type configDisplay struct {
