@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"maps"
 	"strconv"
 	"strings"
@@ -239,17 +240,20 @@ func (b BackupFinder) kitsuIDs(ctx context.Context, anilist []string) (map[strin
 
 // Summary sums the backups up: mangas to fill, links that differ, and those nothing gave
 // a Kitsu or MyAnimeList id.
-func (b BackupFinder) Summary(backups []Backup) string {
+func (b BackupFinder) Summary(backups []Backup) string { return b.SummaryText(backups).String() }
+
+// SummaryText is Summary as a message of the dictionary.
+func (b BackupFinder) SummaryText(backups []Backup) i18n.Msg {
 	fill, conflicts, noKitsu, noMAL := BackupSummary(backups)
-	kitsu := fmt.Sprintf("no Kitsu id for %d", noKitsu)
+	code := "plan.line.backup.found"
 	switch {
 	case noKitsu == 0:
 	case b.KitsuIDs == nil:
-		kitsu += " (no MangaDex source with a Kitsu link, Kitsu isn't asked: metadata.kitsu.enabled is off)"
+		code = "plan.line.backup.found_kitsu_off"
 	default:
-		kitsu += " (Kitsu maps none of their AniList ids, no MangaDex source links one)"
+		code = "plan.line.backup.found_kitsu_none"
 	}
-	return fmt.Sprintf("%d mangas to fill, %d links differ; %s, no MyAnimeList id for %d", fill, conflicts, kitsu, noMAL)
+	return msg(code, "fill", strconv.Itoa(fill), "conflicts", strconv.Itoa(conflicts), "no_kitsu", strconv.Itoa(noKitsu), "no_mal", strconv.Itoa(noMAL))
 }
 
 // Links are the links to set: the fills, and the conflicts' new ids when replace.
@@ -265,27 +269,31 @@ func (b Backup) Links(replace bool) Links {
 }
 
 // Lines describe the backup: what it fills and what disagrees.
-func (b Backup) Lines() []string {
-	var lines []string
+func (b Backup) Lines() []string { return i18n.Strings(b.Texts()) }
+
+// Texts are Lines as messages of the dictionary.
+func (b Backup) Texts() []i18n.Msg {
+	var out []i18n.Msg
+	manga := strconv.FormatInt(b.Manga.ID, 10)
 	for _, code := range backupCodes {
 		if id, ok := b.Fill[code]; ok {
-			lines = append(lines, fmt.Sprintf("%d %q: %s %s", b.Manga.ID, b.Manga.Title, sourceName(code), id))
+			out = append(out, msg("plan.line.backup.fill", "manga", manga, "title", b.Manga.Title, "site", sourceName(code), "site_id", id))
 		}
 	}
 	for _, c := range b.Conflicts {
-		lines = append(lines, fmt.Sprintf("%d %q: %s is %s, AniList %s says %s (not replaced unless asked)", b.Manga.ID, b.Manga.Title, sourceName(c.Code), c.Old[0], b.AniList, c.New))
+		out = append(out, msg("plan.line.backup.conflict", "manga", manga, "title", b.Manga.Title, "site", sourceName(c.Code), "old", c.Old[0], "anilist", b.AniList, "new", c.New))
 	}
 	for _, d := range b.Disagree {
-		hint := "check it"
+		code := "plan.line.backup.disagree"
 		if b.Pick != nil && strings.Contains(d, " Kitsu ") {
-			hint = "saved, pick one"
+			code = "plan.line.backup.disagree_pick"
 		}
-		lines = append(lines, fmt.Sprintf("%d %q: linked to AniList %s, but %s (%s in its links)", b.Manga.ID, b.Manga.Title, b.AniList, d, hint))
+		out = append(out, msg(code, "manga", manga, "title", b.Manga.Title, "anilist", b.AniList, "disagree", d))
 	}
 	for _, f := range b.Failed {
-		lines = append(lines, fmt.Sprintf("%d %q: couldn't get the links of %s, try again later", b.Manga.ID, b.Manga.Title, f))
+		out = append(out, msg("plan.line.backup.failed", "manga", manga, "title", b.Manga.Title, "site", f))
 	}
-	return lines
+	return out
 }
 
 // BackupSummary counts the backups: mangas filled, conflicts, and those that got nothing

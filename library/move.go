@@ -7,12 +7,14 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/afero"
 )
@@ -269,70 +271,73 @@ func (m Mover) planBindings(plan *MovePlan) error {
 	return nil
 }
 
-// Lines describe what the move does, one per line.
-func (p MovePlan) Lines() []string {
-	to := fmt.Sprintf("%s %q (%s)", p.Provider.ID, p.To.Title, p.To.ID)
-	lines := []string{fmt.Sprintf("move %q (library manga %s) to %s", p.Manga.Title, p.Manga.Ref(), to)}
+// Lines are the plan in lines, for the CLI.
+func (p MovePlan) Lines() []string { return i18n.Strings(p.Texts()) }
+
+// Texts are Lines as messages of the dictionary.
+func (p MovePlan) Texts() []i18n.Msg {
+	out := []i18n.Msg{msg("plan.line.move.head", "title", p.Manga.Title, "manga", p.Manga.Ref().String(),
+		"provider", p.Provider.ID, "to_title", p.To.Title, "to_id", p.To.ID)}
 	var kept []string
 	for _, src := range p.Manga.Sources {
 		if src.Provider != p.Provider.ID || src.MangaID != p.To.ID {
 			kept = append(kept, src.Provider+" "+src.MangaID)
 		}
 	}
-	source := "  source: add " + p.Provider.ID + " " + p.To.ID
-	if p.HasSource {
-		source = "  source: has " + p.Provider.ID + " " + p.To.ID + " already"
-	}
-	if len(kept) != 0 {
-		source += " (keeps " + strings.Join(kept, ", ") + ")"
-	}
-	lines = append(lines, source)
+	source := map[[2]bool]string{{false, false}: "plan.line.move.source_add", {false, true}: "plan.line.move.source_add_keeps",
+		{true, false}: "plan.line.move.source_has", {true, true}: "plan.line.move.source_has_keeps"}[[2]bool{p.HasSource, len(kept) != 0}]
+	out = append(out, msg(source, "provider", p.Provider.ID, "id", p.To.ID, "keeps", strings.Join(kept, ", ")))
 	if !p.SourceOnly {
-		lines = append(lines, "  title: "+p.TitleChange())
+		out = append(out, nest("plan.line.move.title", "change", p.titleChange()))
 	}
-	for _, line := range p.FolderLines() {
-		lines = append(lines, "  "+line)
+	for _, m := range p.FolderTexts() {
+		out = append(out, Indent(m))
 	}
 	if p.Outcome != nil {
-		for _, line := range p.Outcome.Lines() {
-			lines = append(lines, "  why: "+line)
+		for _, r := range p.Outcome.Reasons {
+			out = append(out, p.Outcome.reasonText(r, "plan.line.move.why", "plan.line.move.why_key"))
 		}
 	}
 	if p.Marker != nil {
-		was := "none"
+		m := msg("plan.line.move.marker_new", "file", libmangal.FilenameMangaDirInfo, "provider", p.Marker.Provider, "id", p.Marker.Manga.ID)
 		if p.Old != nil {
-			was = p.Old.Provider + " " + p.Old.Manga.ID
+			m = msg("plan.line.move.marker", "file", libmangal.FilenameMangaDirInfo, "was", p.Old.Provider+" "+p.Old.Manga.ID, "provider", p.Marker.Provider, "id", p.Marker.Manga.ID)
 		}
-		lines = append(lines, fmt.Sprintf("  %s: %s -> %s %s", libmangal.FilenameMangaDirInfo, was, p.Marker.Provider, p.Marker.Manga.ID))
+		out = append(out, m)
 	}
 	switch {
 	case p.Watch != nil:
-		lines = append(lines, fmt.Sprintf("  watch %d: %s %s -> %s %s (re-linked)", p.Watch.ID, p.Watch.Provider, p.Watch.MangaID, p.Provider.ID, p.To.ID))
+		out = append(out, msg("plan.line.move.watch_relinked", "watch", strconv.FormatInt(p.Watch.ID, 10), "from_provider", p.Watch.Provider, "from_id", p.Watch.MangaID, "provider", p.Provider.ID, "id", p.To.ID))
 	case p.Watched != nil:
-		lines = append(lines, fmt.Sprintf("  watch %d follows %s %s already", p.Watched.ID, p.Provider.ID, p.To.ID))
+		out = append(out, msg("plan.line.move.watched", "watch", strconv.FormatInt(p.Watched.ID, 10), "provider", p.Provider.ID, "id", p.To.ID))
 	}
 	if len(p.Bindings) != 0 {
 		var bindings []string
 		for _, b := range p.Bindings {
 			bindings = append(bindings, string(b.Source)+" "+b.ID)
 		}
-		lines = append(lines, "  metadata bindings copied: "+strings.Join(bindings, ", "))
+		out = append(out, msg("plan.line.move.bindings", "bindings", strings.Join(bindings, ", ")))
 	}
-	return lines
+	return out
 }
 
 // TitleChange is the library title's change: "old -> new", or unchanged.
-func (p MovePlan) TitleChange() string {
+func (p MovePlan) TitleChange() string { return p.titleChange().String() }
+
+func (p MovePlan) titleChange() i18n.Msg {
 	if p.Title == p.Manga.Title {
-		return fmt.Sprintf("%q (unchanged)", p.Title)
+		return msg("plan.line.move.title_unchanged", "to", p.Title)
 	}
-	return fmt.Sprintf("%q -> %q", p.Manga.Title, p.Title)
+	return msg("plan.line.move.title_changed", "from", p.Manga.Title, "to", p.Title)
 }
 
 // FolderLines say what happens to the folder (paths relative to the root): "folder:"
 // with "from" and "to" lines when it moves, else that it stays; why its name doesn't
 // change, and when it goes to the provider's old directory.
-func (p MovePlan) FolderLines() []string {
+func (p MovePlan) FolderLines() []string { return i18n.Strings(p.FolderTexts()) }
+
+// FolderTexts are FolderLines as messages of the dictionary.
+func (p MovePlan) FolderTexts() []i18n.Msg {
 	rel := func(path string) string {
 		if r, err := filepath.Rel(p.Root, path); err == nil && p.Root != "" && isInside(p.Root, path) {
 			return r
@@ -340,32 +345,31 @@ func (p MovePlan) FolderLines() []string {
 		return path
 	}
 	if p.Marker == nil {
-		return []string{"folder: none of its own, the files stay in " + rel(p.From)}
+		return []i18n.Msg{msg("plan.line.folder.none", "dir", rel(p.From))}
 	}
 	var note string
 	switch {
 	case p.SourceOnly || filepath.Base(p.Dir) != filepath.Base(p.From):
 	case p.NameFromMetadata:
-		note = "name unchanged: it comes from the metadata"
+		note = "name_metadata"
 	default:
-		note = "name unchanged"
+		note = "name_unchanged"
 	}
 	if p.Dir == p.From {
-		line := "folder: stays " + rel(p.From)
-		if note != "" {
-			line += " (" + note + ")"
-		}
-		return []string{line}
+		code := map[string]string{"": "plan.line.folder.stays", "name_metadata": "plan.line.folder.stays_name_metadata", "name_unchanged": "plan.line.folder.stays_name_unchanged"}[note]
+		return []i18n.Msg{msg(code, "dir", rel(p.From))}
 	}
-	lines := []string{"folder:", "  from " + rel(p.From), "  to   " + rel(p.Dir)}
-	if note != "" {
-		lines = append(lines, "  "+note)
+	out := []i18n.Msg{msg("plan.line.folder.moves"), msg("plan.line.folder.from", "dir", rel(p.From)), msg("plan.line.folder.to", "dir", rel(p.Dir))}
+	switch note {
+	case "name_metadata":
+		out = append(out, msg("plan.line.folder.name_metadata"))
+	case "name_unchanged":
+		out = append(out, msg("plan.line.folder.name_unchanged"))
 	}
 	if p.ProviderDirName != "" {
-		lines = append(lines, fmt.Sprintf("  %s is %s's old directory name, downloads use it too; a library rename renames it to %s",
-			filepath.Base(filepath.Dir(p.Dir)), p.Provider.Name, p.ProviderDirName))
+		out = append(out, msg("plan.line.folder.old_provider_dir", "dir", filepath.Base(filepath.Dir(p.Dir)), "provider", p.Provider.Name, "name", p.ProviderDirName))
 	}
-	return lines
+	return out
 }
 
 // ApplyMove does the plan: the folder moves and gets its new .libmangal.json, then the

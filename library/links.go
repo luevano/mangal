@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"io/fs"
 	"maps"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -627,11 +629,14 @@ func (l Linker) planOthers(plan *LinkPlan, links Links) error {
 func sourceName(code metadata.IDCode) string { return SourceName(code) }
 
 // Lines describe the changes, one per line.
-func (p LinkPlan) Lines() []string {
+func (p LinkPlan) Lines() []string { return i18n.Strings(p.Texts()) }
+
+// Texts are Lines as messages of the dictionary.
+func (p LinkPlan) Texts() []i18n.Msg {
 	m := p.Manga()
-	lines := []string{fmt.Sprintf("link %q (library manga %s):", m.Title, m.Ref())}
+	out := []i18n.Msg{msg("plan.line.link.head", "title", m.Title, "manga", m.Ref().String())}
 	if len(p.Changes) == 0 {
-		lines = append(lines, "  has these links already")
+		out = append(out, msg("plan.line.link.has_them"))
 	}
 	for _, c := range p.Changes {
 		var was []string
@@ -640,23 +645,24 @@ func (p LinkPlan) Lines() []string {
 				was = append(was, o)
 			}
 		}
-		old := "none"
-		if len(was) != 0 {
-			old = strings.Join(was, ", ")
-		}
-		switch c.New {
-		case "":
-			lines = append(lines, fmt.Sprintf("  %s: remove %s", sourceName(c.Code), old))
+		old := strings.Join(was, ", ")
+		switch {
+		case c.New == "" && old == "":
+			out = append(out, msg("plan.line.link.remove_none", "site", sourceName(c.Code)))
+		case c.New == "":
+			out = append(out, msg("plan.line.link.remove", "site", sourceName(c.Code), "old", old))
+		case old == "":
+			out = append(out, msg("plan.line.link.set", "site", sourceName(c.Code), "new", c.New))
 		default:
-			lines = append(lines, fmt.Sprintf("  %s: %s -> %s", sourceName(c.Code), old, c.New))
+			out = append(out, msg("plan.line.link.change", "site", sourceName(c.Code), "old", old, "new", c.New))
 		}
 	}
 	if p.Primary != "" {
-		was := "the priority's"
 		if p.WasPrimary != "" {
-			was = sourceName(p.WasPrimary)
+			out = append(out, msg("plan.line.link.primary", "was", sourceName(p.WasPrimary), "site", sourceName(p.Primary)))
+		} else {
+			out = append(out, msg("plan.line.link.primary_default", "site", sourceName(p.Primary)))
 		}
-		lines = append(lines, fmt.Sprintf("  primary: %s -> %s: the next downloads' metadata (ComicInfo.xml, series.json) and the folder name follow it", was, sourceName(p.Primary)))
 	}
 	if len(p.Changes) != 0 {
 		var where []string
@@ -664,22 +670,22 @@ func (p LinkPlan) Lines() []string {
 			var b []string
 			for i, k := range p.Bindings {
 				if i < len(p.Watched) && p.Watched[i] != 0 {
-					b = append(b, fmt.Sprintf("%s %s (watch %d)", k[0], k[1], p.Watched[i]))
+					b = append(b, i18n.T("plan.line.part.binding_watch", map[string]string{"provider": k[0], "id": k[1], "watch": strconv.FormatInt(p.Watched[i], 10)}))
 				} else {
 					b = append(b, k[0]+" "+k[1])
 				}
 			}
-			where = append(where, "bindings of "+strings.Join(b, ", "))
+			where = append(where, i18n.T("plan.line.part.bindings_of", map[string]string{"bindings": strings.Join(b, ", ")}))
 		}
-		where = append(where, "library")
+		where = append(where, i18n.T("plan.line.part.library", nil))
 		if p.Marker != nil {
 			where = append(where, libmangal.FilenameMangaDirInfo)
 		} else if p.Info.Marker == nil && m.Dir != "" {
-			where = append(where, "no "+libmangal.FilenameMangaDirInfo+" to update")
+			where = append(where, i18n.T("plan.line.part.no_marker", map[string]string{"file": libmangal.FilenameMangaDirInfo}))
 		}
-		lines = append(lines, "  in: "+strings.Join(where, ", "))
+		out = append(out, msg("plan.line.link.in", "where", strings.Join(where, ", ")))
 	}
-	return lines
+	return out
 }
 
 // ImpliedHow is how a frontend makes each implied change (its flags, keys or commands),

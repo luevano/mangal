@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -196,38 +198,55 @@ func (p UndoPlan) Refusal(force bool) error {
 }
 
 // Lines describe the undo, paths through rel (e.g. relative to the download directory).
-func (p UndoPlan) Lines(rel func(string) string) []string {
-	when := p.Op.Started.Format(time.DateTime)
+func (p UndoPlan) Lines(rel func(string) string) []string { return i18n.Strings(p.Texts(rel)) }
+
+// Texts are Lines as messages of the dictionary.
+func (p UndoPlan) Texts(rel func(string) string) []i18n.Msg {
+	code := "plan.line.undo.head"
 	if p.Op.Origin != "" {
-		when += " by " + p.Op.Origin
+		code = "plan.line.undo.head_by"
 	}
-	lines := []string{fmt.Sprintf("undo %d %s: %s (%s, %d steps)", p.Op.ID, p.Op.Kind, p.Op.Summary, when, p.Op.Steps)}
+	out := []i18n.Msg{msg(code, "op", strconv.FormatInt(p.Op.ID, 10), "kind", p.Op.Kind, "summary", p.Op.Summary,
+		"when", p.Op.Started.Format(time.DateTime), "origin", p.Op.Origin, "steps", strconv.Itoa(p.Op.Steps))}
 	if p.Op.Error != "" {
-		lines = append(lines, "  it stopped midway: "+p.Op.Error)
+		out = append(out, msg("plan.line.undo.stopped", "error", p.Op.Error))
 	}
 	for _, s := range p.Steps {
-		lines = append(lines, "  "+s.Line(rel))
+		out = append(out, Indent(s.Text(rel)))
 	}
 	if p.SnapshotErr == nil {
-		lines = append(lines, "  restore the database from "+p.Op.Snapshot)
+		out = append(out, msg("plan.line.undo.restore_db", "snapshot", p.Op.Snapshot))
 	}
-	return lines
+	return out
 }
 
 // Line describes the undo of the step.
-func (s UndoStep) Line(rel func(string) string) string {
+func (s UndoStep) Line(rel func(string) string) string { return s.Text(rel).String() }
+
+// undoStepCodes are the actions' messages.
+var undoStepCodes = map[UndoAction]string{
+	UndoMoveBack: "plan.line.undo.step.move_back", UndoRemoveDir: "plan.line.undo.step.remove_if_empty", UndoMakeDir: "plan.line.undo.step.recreate",
+	UndoRestore: "plan.line.undo.step.restore", UndoRemove: "plan.line.undo.step.remove", UndoNothing: "plan.line.undo.step.nothing", UndoBlocked: "plan.line.undo.step.blocked",
+}
+
+// Text is Line as a message of the dictionary.
+func (s UndoStep) Text(rel func(string) string) i18n.Msg {
 	path := rel(s.Step.Path)
+	code, ok := undoStepCodes[s.Action]
+	if !ok {
+		code = "plan.line.undo.step.unknown"
+	}
 	switch s.Action {
 	case UndoMoveBack:
-		return fmt.Sprintf("move back %s -> %s", rel(s.Step.Dest), path)
+		return msg(code, "from", rel(s.Step.Dest), "path", path)
 	case UndoNothing, UndoBlocked:
 		what := path
 		if s.Step.Kind == storage.StepMove {
 			what = fmt.Sprintf("%s -> %s", path, rel(s.Step.Dest))
 		}
-		return fmt.Sprintf("%s: %s %s: %s", s.Action, s.Step.Kind, what, s.Reason)
+		return msg(code, "kind", string(s.Step.Kind), "what", what, "reason", s.Reason)
 	}
-	return fmt.Sprintf("%s %s", s.Action, path)
+	return msg(code, "action", string(s.Action), "path", path)
 }
 
 // existsFS answers what check needs, for the files as they are or as they'd be.

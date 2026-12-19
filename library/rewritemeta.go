@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -269,32 +271,35 @@ func (r MetadataRewriter) planCover(ctx context.Context, rw *MetadataRewrite, me
 }
 
 // Lines describe the rewrite.
-func (rw MetadataRewrite) Lines() []string {
-	head := fmt.Sprintf("%d %s", rw.Manga.ID, rw.Manga.Title)
+func (rw MetadataRewrite) Lines() []string { return i18n.Strings(rw.Texts()) }
+
+// Texts are Lines as messages of the dictionary.
+func (rw MetadataRewrite) Texts() []i18n.Msg {
+	manga := strconv.FormatInt(rw.Manga.ID, 10)
 	if rw.Note != "" {
-		return []string{head + ": " + rw.Note}
+		return []i18n.Msg{msg("plan.line.rewrite.note", "manga", manga, "title", rw.Manga.Title, "note", rw.Note)}
 	}
-	head += fmt.Sprintf(": from %s %s %q", sourceName(rw.ID.Code), rw.ID.Raw, rw.Title)
+	code := "plan.line.rewrite.head"
 	if rw.Nothing() {
-		head += ", nothing to change"
+		code = "plan.line.rewrite.head_nothing"
 	}
-	lines := []string{head}
+	out := []i18n.Msg{msg(code, "manga", manga, "title", rw.Manga.Title, "site", sourceName(rw.ID.Code), "site_id", rw.ID.Raw, "meta_title", rw.Title)}
 	for _, f := range rw.Fields {
 		var old []string
 		for _, o := range f.Old {
 			old = append(old, short(o))
 		}
 		if f.New == "" {
-			lines = append(lines, fmt.Sprintf("  %s: %s removed, the metadata has none (%d files)", f.Name, strings.Join(old, " / "), f.Files))
+			out = append(out, msg("plan.line.rewrite.field_removed", "field", f.Name, "old", strings.Join(old, " / "), "files", strconv.Itoa(f.Files)))
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("  %s: %s -> %s (%d files)", f.Name, strings.Join(old, " / "), short(f.New), f.Files))
+		out = append(out, msg("plan.line.rewrite.field", "field", f.Name, "old", strings.Join(old, " / "), "new", short(f.New), "files", strconv.Itoa(f.Files)))
 	}
 	if len(rw.Kept) != 0 {
-		lines = append(lines, "  kept as the files have them: "+strings.Join(rw.Kept, ", "))
+		out = append(out, msg("plan.line.rewrite.kept", "fields", strings.Join(rw.Kept, ", ")))
 	}
 	if len(rw.Chapters) != 0 {
-		lines = append(lines, fmt.Sprintf("  rewrite the %s of %d chapters (%d unchanged)", metadata.FilenameComicInfoXML, len(rw.Chapters), rw.Unchanged))
+		out = append(out, msg("plan.line.rewrite.chapters", "file", metadata.FilenameComicInfoXML, "chapters", strconv.Itoa(len(rw.Chapters)), "unchanged", strconv.Itoa(rw.Unchanged)))
 	}
 	var files []string
 	for _, f := range []struct {
@@ -306,15 +311,15 @@ func (rw MetadataRewrite) Lines() []string {
 		}
 	}
 	if len(files) != 0 {
-		lines = append(lines, "  write "+strings.Join(files, ", "))
+		out = append(out, msg("plan.line.rewrite.write", "files", strings.Join(files, ", ")))
 	}
 	for _, s := range rw.Skipped {
-		lines = append(lines, fmt.Sprintf("  skipped %s (%s): %s", filepath.Base(s.Download.Path), s.Download.Format, s.Why))
+		out = append(out, msg("plan.line.rewrite.skipped", "file", filepath.Base(s.Download.Path), "format", s.Download.Format, "why", s.Why))
 	}
 	for _, w := range rw.Warnings {
-		lines = append(lines, "  "+w)
+		out = append(out, msg("plan.line.indent", "line", w))
 	}
-	return lines
+	return out
 }
 
 // short is a text quoted, cut at 60 characters, "none" when empty.

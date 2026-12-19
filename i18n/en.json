@@ -527,6 +527,126 @@
     "warning": {
       "folder_exists": "the folder is there already: its chapter files join the manga on the next scan",
       "no_metadata": "{n} folder not renamed, no metadata found for its ids (the fallback name would drop the year and ids) | {n} folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids)"
+    },
+    "line": {
+      "backup": {
+        "conflict": "{manga} \"{title}\": {site} is {old}, AniList {anilist} says {new} (not replaced unless asked)",
+        "disagree": "{manga} \"{title}\": linked to AniList {anilist}, but {disagree} (check it in its links)",
+        "disagree_pick": "{manga} \"{title}\": linked to AniList {anilist}, but {disagree} (saved, pick one in its links)",
+        "failed": "{manga} \"{title}\": couldn't get the links of {site}, try again later",
+        "fill": "{manga} \"{title}\": {site} {site_id}",
+        "found": "{fill} mangas to fill, {conflicts} links differ; no Kitsu id for {no_kitsu}, no MyAnimeList id for {no_mal}",
+        "found_kitsu_none": "{fill} mangas to fill, {conflicts} links differ; no Kitsu id for {no_kitsu} (Kitsu maps none of their AniList ids, no MangaDex source links one), no MyAnimeList id for {no_mal}",
+        "found_kitsu_off": "{fill} mangas to fill, {conflicts} links differ; no Kitsu id for {no_kitsu} (no MangaDex source with a Kitsu link, Kitsu isn't asked: metadata.kitsu.enabled is off), no MyAnimeList id for {no_mal}"
+      },
+      "candidate": {
+        "chapters": "\"{title}\" ({site_id}): {chapters} chapters",
+        "chapters_hint": "\"{title}\" ({site_id}): {hint}, {chapters} chapters",
+        "chapters_language": "\"{title}\" ({site_id}): {chapters} chapters ({language})",
+        "chapters_language_hint": "\"{title}\" ({site_id}): {hint}, {chapters} chapters ({language})",
+        "not_listed": "\"{title}\" ({site_id}): chapters not listed",
+        "not_listed_hint": "\"{title}\" ({site_id}): {hint}, chapters not listed"
+      },
+      "folder": {
+        "from": "  from {dir}",
+        "moves": "folder:",
+        "name_metadata": "  name unchanged: it comes from the metadata",
+        "name_unchanged": "  name unchanged",
+        "none": "folder: none of its own, the files stay in {dir}",
+        "old_provider_dir": "  {dir} is {provider}'s old directory name, downloads use it too; a library rename renames it to {name}",
+        "stays": "folder: stays {dir}",
+        "stays_name_metadata": "folder: stays {dir} (name unchanged: it comes from the metadata)",
+        "stays_name_unchanged": "folder: stays {dir} (name unchanged)",
+        "to": "  to   {dir}"
+      },
+      "indent": "  {line}",
+      "link": {
+        "change": "  {site}: {old} -> {new}",
+        "has_them": "  has these links already",
+        "head": "link \"{title}\" (library manga {manga}):",
+        "in": "  in: {where}",
+        "primary": "  primary: {was} -> {site}: the next downloads' metadata (ComicInfo.xml, series.json) and the folder name follow it",
+        "primary_default": "  primary: the priority's -> {site}: the next downloads' metadata (ComicInfo.xml, series.json) and the folder name follow it",
+        "remove": "  {site}: remove {old}",
+        "remove_none": "  {site}: remove none",
+        "set": "  {site}: none -> {new}"
+      },
+      "migrate": {
+        "marker": "{dir}: {old} -> {new}",
+        "old_id": "{old} -> {new} ({name}): {sources} library mangas, {downloads} downloads, {reads} read chapters, {cache} cache entries (dropped)",
+        "old_id_watches": "{old} -> {new} ({name}): {sources} library mangas, {downloads} downloads, {reads} read chapters, {cache} cache entries (dropped), {watches} watches (to check or re-link after)",
+        "tag": "{from} -> {to}",
+        "tag_skipped": "{from} -> {to} (skipped: {skip})"
+      },
+      "move": {
+        "bindings": "  metadata bindings copied: {bindings}",
+        "head": "move \"{title}\" (library manga {manga}) to {provider} \"{to_title}\" ({to_id})",
+        "marker": "  {file}: {was} -> {provider} {id}",
+        "marker_new": "  {file}: none -> {provider} {id}",
+        "source_add": "  source: add {provider} {id}",
+        "source_add_keeps": "  source: add {provider} {id} (keeps {keeps})",
+        "source_has": "  source: has {provider} {id} already",
+        "source_has_keeps": "  source: has {provider} {id} already (keeps {keeps})",
+        "title": "  title: {change}",
+        "title_changed": "\"{from}\" -> \"{to}\"",
+        "title_unchanged": "\"{to}\" (unchanged)",
+        "watched": "  watch {watch} follows {provider} {id} already",
+        "watch_relinked": "  watch {watch}: {from_provider} {from_id} -> {provider} {id} (re-linked)",
+        "why": "  why: {reason}",
+        "why_key": "  why: {reason} ({key})"
+      },
+      "outcome": {
+        "extra_source": "another source: nothing moves, its downloads go to this folder",
+        "name_fallback": "no metadata linked: the name from the fallback template (the provider's title)",
+        "name_metadata": "the name from the metadata",
+        "name_metadata_id": "the name from the metadata ({site} {site_id})",
+        "no_provider_dir": "no provider directories: the folder stays in its directory",
+        "provider_dir": "in the provider's directory {dir}",
+        "provider_name": "the provider directory's name from its template",
+        "reason": "{reason}",
+        "reason_key": "{reason} ({key})",
+        "source_only": "source only: the folder's name and the title stay"
+      },
+      "part": {
+        "bindings_of": "bindings of {bindings}",
+        "binding_watch": "{provider} {id} (watch {watch})",
+        "library": "library",
+        "no_marker": "no {file} to update"
+      },
+      "retitle": {
+        "chapter": "{chapter} ({format}): \"{from}\" -> \"{to}\"",
+        "chapter_comicinfo": "{chapter} ({format}): \"{from}\" -> \"{to}\", ComicInfo.xml too",
+        "chapter_skipped": "{chapter} ({format}): \"{from}\" -> \"{to}\", skipped: {skip}",
+        "file": "  {from} -> {to}",
+        "no_title": "no title for chapters {chapters}"
+      },
+      "rewrite": {
+        "chapters": "  rewrite the {file} of {chapters} chapters ({unchanged} unchanged)",
+        "field": "  {field}: {old} -> {new} ({files} files)",
+        "field_removed": "  {field}: {old} removed, the metadata has none ({files} files)",
+        "head": "{manga} {title}: from {site} {site_id} \"{meta_title}\"",
+        "head_nothing": "{manga} {title}: from {site} {site_id} \"{meta_title}\", nothing to change",
+        "kept": "  kept as the files have them: {fields}",
+        "note": "{manga} {title}: {note}",
+        "skipped": "  skipped {file} ({format}): {why}",
+        "write": "  write {files}"
+      },
+      "undo": {
+        "head": "undo {op} {kind}: {summary} ({when}, {steps} steps)",
+        "head_by": "undo {op} {kind}: {summary} ({when} by {origin}, {steps} steps)",
+        "restore_db": "  restore the database from {snapshot}",
+        "step": {
+          "blocked": "blocked: {kind} {what}: {reason}",
+          "move_back": "move back {from} -> {path}",
+          "nothing": "nothing to do: {kind} {what}: {reason}",
+          "recreate": "recreate {path}",
+          "remove": "remove {path}",
+          "remove_if_empty": "remove if empty {path}",
+          "restore": "restore {path}",
+          "unknown": "{action} {path}"
+        },
+        "stopped": "  it stopped midway: {error}"
+      }
     }
   },
   "health": {
