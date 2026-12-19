@@ -44,7 +44,7 @@ var providersAddCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		successf(cmd, "installed %s (%s)", providerInfo.Name, providerInfo.ID)
+		successf(cmd, "%s", i18n.T("cli.providers.installed", map[string]string{"name": providerInfo.Name, "provider": providerInfo.ID}))
 		return nil
 	},
 }
@@ -192,9 +192,9 @@ func setProviderDisabled(cmd *cobra.Command, id string, disabled bool) error {
 		return err
 	}
 	if disabled {
-		successf(cmd, "disabled %s", id)
+		successf(cmd, "%s", i18n.T("cli.providers.disabled_now", map[string]string{"provider": id}))
 	} else {
-		successf(cmd, "enabled %s", id)
+		successf(cmd, "%s", i18n.T("cli.providers.enabled_now", map[string]string{"provider": id}))
 	}
 	return nil
 }
@@ -238,7 +238,7 @@ unless --force. It asks first (--yes doesn't; without a terminal it's needed).`,
 			if err := install.Remove(dir, tag); err != nil {
 				return err
 			}
-			successf(cmd, "removed %s", tag)
+			successf(cmd, "%s", i18n.T("cli.providers.removed", map[string]string{"provider": tag}))
 		}
 		return nil
 	},
@@ -278,7 +278,7 @@ var providersNewCmd = &cobra.Command{
 		if err := install.New(dir, info.Info{ProviderInfo: providerInfo, Type: info.TypeLua}); err != nil {
 			return err
 		}
-		successf(cmd, "created %s", filepath.Join(dir, providerInfo.ID))
+		successf(cmd, "%s", i18n.T("cli.providers.created", map[string]string{"path": filepath.Join(dir, providerInfo.ID)}))
 		return nil
 	},
 }

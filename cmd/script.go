@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/meta"
 	"github.com/luevano/mangal/v5/script"
 	"github.com/luevano/mangal/v5/script/lib"
@@ -120,7 +121,7 @@ var scriptDocCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("write library specs: %w", err)
 		}
-		successf(cmd, "library specs written to %s", filename)
+		successf(cmd, "%s", i18n.T("cli.script.specs_written", map[string]string{"path": filename}))
 		return nil
 	},
 }

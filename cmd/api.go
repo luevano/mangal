@@ -19,6 +19,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core/remote"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/script/lib/api"
 	"github.com/luevano/mangal/v5/serve"
 	"github.com/luevano/mangal/v5/web"
@@ -200,7 +201,7 @@ func newLocalAPI(cmd *cobra.Command, write bool) (*serve.Local, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: the API in this process: %w", config.Script.APIScopes.Key, err)
 	}
-	cmd.PrintErrf("no mangal serve: the API in this process (%s)\n", strings.Join(perms, ", "))
+	cmd.PrintErrln(i18n.T("cli.api.local", map[string]string{"perms": strings.Join(perms, ", ")}))
 	return local, nil
 }
 
@@ -209,7 +210,7 @@ func closeLocal(cmd *cobra.Command, local *serve.Local) error {
 	ctx := ctxOf(cmd)
 	n := local.Active()
 	if n > 0 && ctx.Err() == nil {
-		cmd.PrintErrf("waiting for %d job(s) of this process (ctrl+c cancels)\n", n)
+		cmd.PrintErrln(i18n.N("cli.api.waiting", n, nil))
 	}
 	local.Close(ctx)
 	if n > 0 && ctx.Err() != nil {

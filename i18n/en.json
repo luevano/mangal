@@ -3272,7 +3272,10 @@
       "no_login": "none (mangal connection login)",
       "status_server": "server: {address} ({name})",
       "status_login": "login: {login}",
-      "status_as": "as: {kind} {name} ({scopes})"
+      "status_as": "as: {kind} {name} ({scopes})",
+      "ask_user": "User on {url} (empty for an API token)",
+      "ask_token": "API token for {url}",
+      "ask_password": "Password of {user}"
     },
     "login": {
       "client_id": "{name} client ID",
@@ -3366,7 +3369,10 @@
     "notifications": {
       "none": "no notifications",
       "remove_all_ask": "Remove every notification?",
-      "remove_no": "nothing removed (--yes removes them without asking)"
+      "remove_no": "nothing removed (--yes removes them without asking)",
+      "marked_read": "marked {n} notification read | marked {n} notifications read",
+      "marked_unread": "marked {n} notification unread | marked {n} notifications unread",
+      "removed": "removed {n} notification | removed {n} notifications"
     },
     "providers": {
       "skipped": "skipped {error}",
@@ -3374,7 +3380,12 @@
       "preferred": "(preferred)",
       "remove_ask": "Remove provider {provider}?",
       "remove_work_ask": "Remove provider {provider} and its local work ({work})?",
-      "remove_no": "{provider} not removed (--yes removes without asking)"
+      "remove_no": "{provider} not removed (--yes removes without asking)",
+      "installed": "installed {name} ({provider})",
+      "disabled_now": "disabled {provider}",
+      "enabled_now": "enabled {provider}",
+      "removed": "removed {provider}",
+      "created": "created {path}"
     },
     "token": {
       "saved": "saved the API token {name} ({role}: {scopes}); it isn't shown again",
@@ -3416,6 +3427,54 @@
       "implies": "[with {perms}]",
       "password": "Password",
       "password_again": "Again"
+    },
+    "jobs": {
+      "state": {
+        "running": "running",
+        "busy": "busy",
+        "manual": "manual",
+        "off": "off",
+        "paused": "paused",
+        "on": "on"
+      },
+      "never": "never",
+      "failed": "failed: {error}",
+      "kinds_header": "KIND\tSTATE\tSCHEDULE\tMISSING\tLAST\tNEXT",
+      "kind_state": "state: {state}",
+      "kind_schedule": "schedule: {schedule} ({key})",
+      "kind_last": "last: {last}",
+      "kind_next": "next: {next}",
+      "kind_running": "running: job {job} {message}",
+      "kind_busy": "busy: {busy}",
+      "kind_missing": "missing: {missing} {what}",
+      "kind_providers": "providers ({key}):",
+      "providers_header": "PROVIDER\tON\tINTERVAL\tITEMS\tMISSING\tNEXT",
+      "provider_default": "{state} (default {default})",
+      "server_runs": "{title}: the server runs it (job {job}, mangal jobs shows it)",
+      "paused": "{title}: {state}, next {next}"
+    },
+    "api": {
+      "local": "no mangal serve: the API in this process ({perms})",
+      "waiting": "waiting for {n} job of this process (ctrl+c cancels) | waiting for {n} jobs of this process (ctrl+c cancels)"
+    },
+    "logs": {
+      "none": "no log entries",
+      "none_period": "no log entries in the current period (--all reads every file)",
+      "no_files": "no log files",
+      "open": "open",
+      "closed": "closed"
+    },
+    "search": {
+      "searching": "searching {query} on {n} provider | searching {query} on {n} providers",
+      "error": "{provider}: error: {error}",
+      "results": "{provider}: {n} result | {provider}: {n} results",
+      "left": "searching {query}: {n} provider left | searching {query}: {n} providers left"
+    },
+    "mid_deprecated": "\"mid:\" is deprecated, use --{flag} {id}",
+    "no": "No",
+    "yes": "Yes",
+    "script": {
+      "specs_written": "library specs written to {path}"
     }
   },
   "tui": {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -99,23 +101,23 @@ func newKinds(m *jobs.Manager) (core.JobKinds, error) {
 func kindState(k core.JobKind) string {
 	switch {
 	case k.Running != nil:
-		return "running"
+		return i18n.T("cli.jobs.state.running", nil)
 	case k.Busy != "":
-		return "busy"
+		return i18n.T("cli.jobs.state.busy", nil)
 	case k.Manual:
-		return "manual"
+		return i18n.T("cli.jobs.state.manual", nil)
 	case !k.Enabled:
-		return "off"
+		return i18n.T("cli.jobs.state.off", nil)
 	case k.Paused:
-		return "paused"
+		return i18n.T("cli.jobs.state.paused", nil)
 	}
-	return "on"
+	return i18n.T("cli.jobs.state.on", nil)
 }
 
 // lastRun is the kind's last run in a line.
 func lastRun(k core.JobKind) string {
 	if k.Last == nil {
-		return "never"
+		return i18n.T("cli.jobs.never", nil)
 	}
 	at := k.Last.Finished
 	if at.IsZero() {
@@ -123,7 +125,7 @@ func lastRun(k core.JobKind) string {
 	}
 	what := k.Last.Summary
 	if k.Last.Error != "" {
-		what = "failed: " + k.Last.Error
+		what = i18n.T("cli.jobs.failed", map[string]string{"error": k.Last.Error})
 	}
 	if what == "" {
 		return display.Time(at).Format(time.DateTime)
@@ -140,7 +142,7 @@ func nextRun(k core.JobKind) string {
 
 func printJobKinds(out io.Writer, list []core.JobKind) {
 	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "KIND\tSTATE\tSCHEDULE\tMISSING\tLAST\tNEXT")
+	fmt.Fprintln(tw, i18n.T("cli.jobs.kinds_header", nil))
 	for _, k := range list {
 		missing := "-"
 		if k.Missing != nil {
@@ -153,33 +155,34 @@ func printJobKinds(out io.Writer, list []core.JobKind) {
 
 func printJobKind(out io.Writer, k core.JobKind) {
 	fmt.Fprintf(out, "%s (%s): %s\n", k.Title, k.Kind, k.About)
-	fmt.Fprintf(out, "state: %s\n", kindState(k))
+	fmt.Fprintln(out, i18n.T("cli.jobs.kind_state", map[string]string{"state": kindState(k)}))
 	if k.ScheduleKey != "" {
-		fmt.Fprintf(out, "schedule: %s (%s)\n", k.Schedule, k.ScheduleKey)
+		fmt.Fprintln(out, i18n.T("cli.jobs.kind_schedule", map[string]string{"schedule": k.Schedule, "key": k.ScheduleKey}))
 	}
-	fmt.Fprintf(out, "last: %s\nnext: %s\n", lastRun(k), nextRun(k))
+	fmt.Fprintln(out, i18n.T("cli.jobs.kind_last", map[string]string{"last": lastRun(k)}))
+	fmt.Fprintln(out, i18n.T("cli.jobs.kind_next", map[string]string{"next": nextRun(k)}))
 	if k.Running != nil {
-		fmt.Fprintf(out, "running: job %d %s\n", k.Running.ID, k.Running.Message)
+		fmt.Fprintln(out, i18n.T("cli.jobs.kind_running", map[string]string{"job": strconv.FormatInt(k.Running.ID, 10), "message": k.Running.Message}))
 	}
 	if k.Busy != "" {
-		fmt.Fprintf(out, "busy: %s\n", k.Busy)
+		fmt.Fprintln(out, i18n.T("cli.jobs.kind_busy", map[string]string{"busy": k.Busy}))
 	}
 	if k.Missing != nil {
-		fmt.Fprintf(out, "missing: %d %s\n", *k.Missing, k.MissingWhat)
+		fmt.Fprintln(out, i18n.T("cli.jobs.kind_missing", map[string]string{"missing": fmt.Sprint(*k.Missing), "what": k.MissingWhat}))
 	}
 	if len(k.Providers) == 0 {
 		return
 	}
-	fmt.Fprintf(out, "\nproviders (%s):\n", k.ProvidersKey)
+	fmt.Fprintf(out, "\n%s\n", i18n.T("cli.jobs.kind_providers", map[string]string{"key": k.ProvidersKey}))
 	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "PROVIDER\tON\tINTERVAL\tITEMS\tMISSING\tNEXT")
+	fmt.Fprintln(tw, i18n.T("cli.jobs.providers_header", nil))
 	for _, p := range k.Providers {
-		on := "on"
+		on := i18n.T("cli.jobs.state.on", nil)
 		if !p.On {
-			on = "off"
+			on = i18n.T("cli.jobs.state.off", nil)
 		}
 		if p.Default != "" {
-			on += " (default " + p.Default + ")"
+			on = i18n.T("cli.jobs.provider_default", map[string]string{"state": on, "default": p.Default})
 		}
 		next := "-"
 		if !p.Next.IsZero() {
@@ -227,7 +230,7 @@ everything. The providers off for the kind (jobs.<kind>.providers) are skipped.`
 			if err != nil {
 				return err
 			}
-			cmd.Printf("%s: the server runs it (job %d, mangal jobs shows it)\n", job.Title, job.ID)
+			cmd.Println(i18n.T("cli.jobs.server_runs", map[string]string{"title": job.Title, "job": strconv.FormatInt(job.ID, 10)}))
 			return nil
 		}
 		m := jobs.New(ctx)
@@ -377,7 +380,7 @@ func init() {
 				if err != nil {
 					return err
 				}
-				cmd.Printf("%s: %s, next %s\n", k.Title, kindState(k), nextRun(k))
+				cmd.Println(i18n.T("cli.jobs.paused", map[string]string{"title": k.Title, "state": kindState(k), "next": nextRun(k)}))
 				return nil
 			},
 		})
