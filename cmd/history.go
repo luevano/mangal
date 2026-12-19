@@ -2,14 +2,15 @@ package cmd
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/sanitize"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
 )
 
@@ -58,14 +59,14 @@ is set (the default).`,
 			return err
 		}
 		if len(reads) == 0 {
-			cmd.Println("no history")
+			cmd.Println(i18n.T("cli.history.none", nil))
 			return nil
 		}
 
 		const when = "2006-01-02 15:04"
 		if mangaID != "" {
 			for _, r := range reads {
-				cmd.Printf("vol %g ch %g  %s  read %s, last %s\n", r.Volume, r.Chapter, sanitize.Text(r.ChapterTitle), times(r.Count), display.Time(r.Last).Format(when))
+				cmd.Println(i18n.N("cli.history.chapter", r.Count, map[string]string{"volume": fmt.Sprint(r.Volume), "chapter": fmt.Sprint(r.Chapter), "title": sanitize.Text(r.ChapterTitle), "last": display.Time(r.Last).Format(when)}))
 			}
 			return nil
 		}
@@ -90,17 +91,10 @@ is set (the default).`,
 			m.chapters++
 		}
 		for _, m := range mangas {
-			cmd.Printf("%s  %s %s  %s, last ch %g on %s\n", sanitize.Text(m.title), m.provider, sanitize.Text(m.id), stringutil.Quantify(m.chapters, "chapter", "chapters"), m.last, display.Time(m.lastRead).Format(when))
+			cmd.Println(i18n.N("cli.history.manga", m.chapters, map[string]string{"title": sanitize.Text(m.title), "provider": m.provider, "manga_id": sanitize.Text(m.id), "chapter": fmt.Sprint(m.last), "last": display.Time(m.lastRead).Format(when)}))
 		}
 		return nil
 	},
-}
-
-func times(n int) string {
-	if n == 1 {
-		return "once"
-	}
-	return fmt.Sprintf("%d times", n)
 }
 
 var historyClearArgs = struct {
@@ -124,12 +118,12 @@ var historyClearCmd = &cobra.Command{
 			return err
 		}
 		if plan.Nothing {
-			cmd.Println("no history")
+			cmd.Println(i18n.T("cli.history.none", nil))
 			return nil
 		}
 		reads := plan.Detail.([]storage.Read)
-		if !historyClearArgs.Yes && !confirm(cmd, fmt.Sprintf("Forget %s?", stringutil.Quantify(len(reads), "read chapter", "read chapters"))) {
-			cmd.Println("nothing cleared (--yes clears without asking)")
+		if !historyClearArgs.Yes && !confirm(cmd, i18n.N("cli.history.clear_ask", len(reads), nil)) {
+			cmd.Println(i18n.T("cli.history.clear_no", nil))
 			return nil
 		}
 		st := newStatus(cmd)
@@ -193,15 +187,16 @@ is tracked on. --unread forgets their reads; the trackers keep theirs.`,
 
 // printMarked says what a mark did.
 func printMarked(cmd *cobra.Command, m core.MarkedRead, unread bool) {
-	verb := "read"
+	args := map[string]string{"selected": strconv.Itoa(m.Chapters)}
 	if unread {
-		verb = "unread"
+		cmd.Println(i18n.N("cli.history.marked_unread", m.Changed, args))
+	} else {
+		cmd.Println(i18n.N("cli.history.marked_read", m.Changed, args))
 	}
-	cmd.Printf("marked %s %s (of %d selected)\n", stringutil.Quantify(m.Changed, "chapter", "chapters"), verb, m.Chapters)
 	if len(m.Synced) != 0 {
-		cmd.Printf("sent to %s\n", strings.Join(m.Synced, ", "))
+		cmd.Println(i18n.T("cli.history.sent", map[string]string{"trackers": strings.Join(m.Synced, ", ")}))
 	}
 	if m.Error != "" {
-		cmd.PrintErrf("warning: %s\n", m.Error)
+		cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": m.Error}))
 	}
 }

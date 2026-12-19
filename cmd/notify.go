@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/i18n"
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/util/cache"
@@ -39,10 +40,10 @@ The url is read from the terminal without echo, or from stdin.`,
 			if err := cache.AuthFrom(client.Stores()).SetDiscordWebhook(""); err != nil {
 				return err
 			}
-			successf(cmd, "removed the saved Discord webhook")
+			successf(cmd, "%s", i18n.T("cli.notify.webhook_removed", nil))
 			return nil
 		}
-		url, err := readSecret(cmd, bufio.NewReader(cmd.InOrStdin()), "Discord webhook URL: ")
+		url, err := readSecret(cmd, bufio.NewReader(cmd.InOrStdin()), i18n.T("cli.notify.webhook_url", nil)+": ")
 		if err != nil {
 			return err
 		}
@@ -55,7 +56,7 @@ The url is read from the terminal without echo, or from stdin.`,
 		if err := cache.AuthFrom(client.Stores()).SetDiscordWebhook(url); err != nil {
 			return err
 		}
-		successf(cmd, "saved the Discord webhook")
+		successf(cmd, "%s", i18n.T("cli.notify.webhook_saved", nil))
 		return nil
 	},
 }

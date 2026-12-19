@@ -8,6 +8,7 @@ import (
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/sanitize"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -60,7 +61,7 @@ same the TUI (alt+l) and the web UI show. On a server connection, your user's th
 			return err
 		}
 		if len(list) == 0 {
-			cmd.Println("no notifications")
+			cmd.Println(i18n.T("cli.notifications.none", nil))
 			return nil
 		}
 		if n := notificationsArgs.Limit; n > 0 && len(list) > n {
@@ -151,8 +152,8 @@ var notificationsClearCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if pick.All && !notificationsArgs.Yes && !confirm(cmd, "Remove every notification?") {
-			cmd.Println("nothing removed (--yes removes them without asking)")
+		if pick.All && !notificationsArgs.Yes && !confirm(cmd, i18n.T("cli.notifications.remove_all_ask", nil)) {
+			cmd.Println(i18n.T("cli.notifications.remove_no", nil))
 			return nil
 		}
 		svc, err := newServices(cmd)

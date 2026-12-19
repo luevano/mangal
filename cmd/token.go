@@ -1,9 +1,11 @@
 package cmd
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -85,7 +87,7 @@ var tokenPermsCmd = &cobra.Command{
 			return err
 		}
 		scopes, _ := core.NormalizeScopes(perms)
-		successf(cmd, "the API token %q has %s now", args[0], strings.Join(scopes, ", "))
+		successf(cmd, "%s", i18n.T("cli.token.scopes", map[string]string{"name": strconv.Quote(args[0]), "scopes": strings.Join(scopes, ", ")}))
 		return nil
 	},
 }

@@ -3352,6 +3352,70 @@
       "local": "--local works on this machine",
       "local_providers": "--local uses this machine's providers",
       "bind": "bind the manga (mangal bind), or set {key} = false"
+    },
+    "history": {
+      "none": "no history",
+      "chapter": "vol {volume} ch {chapter}  {title}  read once, last {last} | vol {volume} ch {chapter}  {title}  read {n} times, last {last}",
+      "manga": "{title}  {provider} {manga_id}  {n} chapter, last ch {chapter} on {last} | {title}  {provider} {manga_id}  {n} chapters, last ch {chapter} on {last}",
+      "clear_ask": "Forget {n} read chapter? | Forget {n} read chapters?",
+      "clear_no": "nothing cleared (--yes clears without asking)",
+      "marked_read": "marked {n} chapter read (of {selected} selected) | marked {n} chapters read (of {selected} selected)",
+      "marked_unread": "marked {n} chapter unread (of {selected} selected) | marked {n} chapters unread (of {selected} selected)",
+      "sent": "sent to {trackers}"
+    },
+    "notifications": {
+      "none": "no notifications",
+      "remove_all_ask": "Remove every notification?",
+      "remove_no": "nothing removed (--yes removes them without asking)"
+    },
+    "providers": {
+      "skipped": "skipped {error}",
+      "disabled": "{provider} (disabled)",
+      "preferred": "(preferred)",
+      "remove_ask": "Remove provider {provider}?",
+      "remove_work_ask": "Remove provider {provider} and its local work ({work})?",
+      "remove_no": "{provider} not removed (--yes removes without asking)"
+    },
+    "token": {
+      "saved": "saved the API token {name} ({role}: {scopes}); it isn't shown again",
+      "revoked": "revoked the API token {name}",
+      "made": "made {date}",
+      "made_owner": "made {date}, {owner}'s",
+      "never_used": "never used",
+      "used": "used {date} from {address}",
+      "none": "no API tokens",
+      "auth_none": "serve.auth is none: the server takes no tokens",
+      "scopes": "the API token {name} has {scopes} now"
+    },
+    "notify": {
+      "webhook_removed": "removed the saved Discord webhook",
+      "webhook_url": "Discord webhook URL",
+      "webhook_saved": "saved the Discord webhook"
+    },
+    "web": {
+      "address": "the web UI of {name}: {url}"
+    },
+    "cache": {
+      "cleared": "deleted {n} cache entry | deleted {n} cache entries"
+    },
+    "user": {
+      "added": "added the user {name} ({role}: {perms})",
+      "password_changed": "changed the password of {name}, its logins ended",
+      "perms_changed": "changed the permissions of {name}, its logins have them now",
+      "renamed": "renamed the user {old} to {new}",
+      "server_user": "mangal on the server's machine is {name} now",
+      "local_user": "mangal on this machine is {name} now",
+      "logins_ended": "ended the logins of {name}",
+      "removed": "removed the user {name}",
+      "profiles_kept": "{n} processing profile of theirs has no owner now: it keeps working, give it to someone with \"mangal library processing profile set <id> --owner <user>\" | {n} processing profiles of theirs have no owner now: they keep working, give them to someone with \"mangal library processing profile set <id> --owner <user>\"",
+      "none": "no users (mangal user add <name>)",
+      "never_logged_in": "never logged in",
+      "no_password": "no password: only mangal on this machine",
+      "last_login": "last login {date}",
+      "roles_tokens": "tokens can be added to any of them (--perms tokens): they make their own API tokens.",
+      "implies": "[with {perms}]",
+      "password": "Password",
+      "password_again": "Again"
     }
   },
   "tui": {
