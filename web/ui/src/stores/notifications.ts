@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { Notification } from '@/api/schemas'
+import { t } from '@/i18n'
 import { useEvents } from './events'
 import { useStatus, type Operation } from './status'
 
@@ -18,7 +19,7 @@ const pages: Record<Notification['category'], { name: string; op?: Operation }> 
   health: { name: 'health', op: 'GET /v1/health' },
   change: { name: 'ops', op: 'GET /v1/ops' }
 }
-export const notificationPage: Record<Notification['category'], string> = { watch: 'Watches', download: 'Downloads', job: 'Jobs', health: 'Health', change: 'Operations' }
+export const notificationPage = Object.fromEntries((['watch', 'download', 'job', 'health', 'change'] as const).map((c) => [c, t(`app.notification_page.${c}`)])) as Record<Notification['category'], string>
 
 type Subject = NonNullable<Notification['subject']>
 // the job kinds with a page of their own (the rest go to Jobs)
@@ -42,7 +43,7 @@ function subjectTo(s: Subject): { to: RouteLocationRaw; op?: Operation } {
       return { to: { name: 'provider-manga', params: { provider: s.of ?? '', manga: s.id } } }
   }
 }
-export const subjectName: Record<Subject['kind'], string> = { manga: 'the manga', watch: 'the watch', job: 'the job', op: 'the operation', health: 'the health finding', 'provider-manga': 'the provider page' }
+export const subjectName = Object.fromEntries((['manga', 'watch', 'job', 'op', 'health', 'provider-manga'] as const).map((k) => [k, t(`app.notification_subject.${k.replace('-', '_')}`)])) as Record<Subject['kind'], string>
 
 // where a click on a notification goes: what it's about, else its category's page; none when
 // it's gone or without its permission

@@ -1,5 +1,6 @@
 // formatting helpers for the views
 import { ref } from 'vue'
+import { t } from '@/i18n'
 
 // the IANA zone times are shown in (GET /v1/auth/me's timezone), '' for this device's
 export const timeZone = ref('')
@@ -36,10 +37,10 @@ export function date(s?: string): string {
 
 export function ago(s?: string): string {
   if (!s) return ''
-  const t = new Date(s)
-  const d = t.getTime()
+  const at = new Date(s)
+  const d = at.getTime()
   // a zero time (year 1) is none, like date's
-  if (isNaN(d) || t.getFullYear() < 2000) return ''
+  if (isNaN(d) || at.getFullYear() < 2000) return ''
   const sec = Math.round((Date.now() - d) / 1000)
   const abs = Math.abs(sec)
   const day = 86400
@@ -55,13 +56,13 @@ export function ago(s?: string): string {
             : abs < 365 * day
               ? [Math.round(abs / (30 * day)), 'mo']
               : [Math.round(abs / (365 * day)), 'y']
-  return sec >= 0 ? `${unit[0]}${unit[1]} ago` : `in ${unit[0]}${unit[1]}`
+  return t(sec >= 0 ? 'app.format.ago' : 'app.format.in', { n: unit[0]!, unit: unit[1]! })
 }
 
 // chaptersLabel is library ranges after their word: "chapter 117" for one chapter,
 // "chapters 1-79, 117" for more (library.ChaptersLabel)
 export function chaptersLabel(ranges: string): string {
-  return /^-?\d+(\.\d+)?$/.test(ranges.trim()) ? `chapter ${ranges}` : `chapters ${ranges}`
+  return t(/^-?\d+(\.\d+)?$/.test(ranges.trim()) ? 'app.format.chapter' : 'app.format.chapters', { ranges })
 }
 
 export function plural(n: number, one: string, many = one + 's'): string {
@@ -108,11 +109,6 @@ export function sourceSearchURL(source: string, q: string): string {
 }
 
 // the publication statuses (the API's PublicationStatus) for people, unknown for none
-export const publicationLabels: Record<string, string> = {
-  releasing: 'Releasing',
-  finished: 'Finished',
-  hiatus: 'Hiatus',
-  cancelled: 'Cancelled',
-  not_yet_released: 'Not yet released',
-  unknown: 'Unknown'
-}
+export const publicationLabels: Record<string, string> = Object.fromEntries(
+  ['releasing', 'finished', 'hiatus', 'cancelled', 'not_yet_released', 'unknown'].map((s) => [s, t(`app.format.status.${s}`)])
+)

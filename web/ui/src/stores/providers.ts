@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import type { Provider } from '@/api/schemas'
+import { t } from '@/i18n'
 
 // the providers, loaded once for every page (names for ids, the pickers); reload after a
 // change to them (enabling, updates). list leaves out the hidden ones (not offered for new
@@ -31,7 +32,7 @@ export const useProviders = defineStore('providers', () => {
   const isInstalled = (id: string) => !!get(id)
   const isDisabled = (id: string) => !!get(id)?.disabled
   // why a record's provider can't be used: 'disabled', 'not installed', or '' (unknown until loaded)
-  const offReason = (id: string) => (!all.value.length ? '' : !get(id) ? 'not installed' : get(id)!.disabled ? 'disabled' : '')
+  const offReason = (id: string) => (!all.value.length ? '' : !get(id) ? t('app.provider_off.not_installed') : get(id)!.disabled ? t('app.provider_off.disabled') : '')
   // the ones to offer for searching and browsing
   const enabled = computed(() => list.value.filter((p) => !p.disabled))
 

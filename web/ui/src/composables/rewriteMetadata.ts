@@ -7,11 +7,11 @@ import type { PlanSpec } from '@/stores/plan'
 export function rewriteMetadata(mangas: number[], title?: string): PlanSpec {
   const kept: string[] = []
   return {
-    title: mangas.length === 1 && title ? `Rewrite the files' metadata of ${title}` : `Rewrite the files' metadata of ${mangas.length} manga`,
+    title: mangas.length === 1 && title ? t('rewrite.plan_title_one', { title }) : t('rewrite.plan_title', { n: mangas.length }),
     verb: t('plan.verb.rewrite'),
     run: (apply, fields) => change('POST', '/library/rewrite-metadata', kept.length ? { mangas, keep: kept } : { mangas })(apply, fields),
     keep: {
-      label: "The new metadata lacks these, so they're removed from the ComicInfo.xml; tick the ones to keep:",
+      label: t('rewrite.keep_label'),
       options: (plan) => (plan.detail as { Removable?: string[] } | undefined)?.Removable ?? [],
       kept
     }
