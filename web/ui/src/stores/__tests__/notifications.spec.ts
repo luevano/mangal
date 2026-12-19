@@ -41,7 +41,7 @@ describe('notification bell', () => {
     setActivePinia(pinia)
     // a read-only login has its own
     useStatus().me = { name: 'r', kind: 'token', scopes: ['read'], admin: false, hide_unavailable: true }
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/n', name: 'notifications', component: { template: '<div/>' } }] })
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/n', name: 'notifications', component: { template: '<div/>' } }, { path: '/d', name: 'downloads', component: { template: '<div/>' } }, { path: '/w', name: 'watches', component: { template: '<div/>' } }] })
     const w = mount(NotificationBell, { global: { plugins: [pinia, router] } })
     await w.find('[data-test=bell]').trigger('click')
     await flushPromises()
@@ -51,15 +51,27 @@ describe('notification bell', () => {
     expect(items[0]!.text()).toContain('notification 12')
     expect(items[1]!.text()).toContain('server')
     expect(w.find('[data-test=bell-more]').text()).toBe('+ 2 more')
-    expect(w.find('[data-test=bell-all]').attributes('href')).toBe('/n')
+    // about a download: the downloads page, the › with it
+    expect(items[0]!.attributes('role')).toBe('link')
+    expect(items[0]!.find('.goto-chevron').exists()).toBe(true)
 
     await items[0]!.trigger('click')
-    await items[5]!.trigger('click') // read already
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/d')
+    await w.find('[data-test=bell]').trigger('click')
+    await flushPromises()
+    await w.findAll('[data-test=bell-item]')[5]!.trigger('click') // read already
+    await flushPromises()
+    await w.find('[data-test=bell]').trigger('click')
+    await flushPromises()
     await w.find('[data-test=bell-mark-all]').trigger('click')
     await flushPromises()
     expect(sent).toEqual([
       { url: '/v1/notifications/mark', body: { ids: [12], read: true } },
       { url: '/v1/notifications/mark', body: { all: true, read: true } }
     ])
+    await w.find('[data-test=bell-all]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/n')
   })
 })

@@ -1,12 +1,28 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { Notification } from '@/api/schemas'
 import { useEvents } from './events'
-import { useStatus } from './status'
+import { useStatus, type Operation } from './status'
 
 // the notifications picked: the ids, or all of them
 export type NotificationsPick = { ids: number[] } | { all: true }
+
+// the page a notification is about, by its category (a notification carries no manga, watch or
+// job id): the watches, downloads, jobs, health or operations; none without its permission
+const pages: Record<Notification['category'], { name: string; op?: Operation }> = {
+  watch: { name: 'watches' },
+  download: { name: 'downloads' },
+  job: { name: 'jobs' },
+  health: { name: 'health', op: 'GET /v1/health' },
+  change: { name: 'ops', op: 'GET /v1/ops' }
+}
+export function notificationTo(x: Notification): RouteLocationRaw | undefined {
+  const p = pages[x.category]
+  return p && (!p.op || useStatus().allows(p.op)) ? { name: p.name } : undefined
+}
+export const notificationPage: Record<Notification['category'], string> = { watch: 'Watches', download: 'Downloads', job: 'Jobs', health: 'Health', change: 'Operations' }
 
 // how many the bell lists
 export const bellSize = 10
