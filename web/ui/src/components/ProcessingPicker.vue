@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { errorMessage } from '@/api/errors'
-import type { ChapterFileInfo, Processing, ProcessingInfo } from '@/api/schemas'
+import type { Memory, Processing, ProcessingInfo } from '@/api/schemas'
 import HelpText from '@/components/HelpText.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import ProcessingFields from '@/components/ProcessingFields.vue'
@@ -38,8 +38,8 @@ const props = withDefaults(
     // only the global profiles (the server's default)
     globalOnly?: boolean
     noneLabel?: string
-    // the chapter it's for (its info), for the memory an upscale takes
-    chapter?: ChapterFileInfo
+    // the server's memory estimate of the picked steps for the chapters (useMemoryEstimate)
+    memory?: Memory
   }>(),
   {
     choices: () => ['none', 'manga', 'default', 'profile', 'custom'],
@@ -47,7 +47,7 @@ const props = withDefaults(
     manga: undefined,
     mangaProfile: undefined,
     info: undefined,
-    chapter: undefined
+    memory: undefined
   }
 )
 
@@ -93,7 +93,7 @@ const profile = computed(() =>
 const deleted = computed(
   () => model.value.pick === 'profile' && profiles.loaded && !profile.value
 )
-const memory = computed(() => memoryNote(resolved.value, props.chapter))
+const memoryText = computed(() => memoryNote(resolved.value, props.memory))
 const missing = computed(() => missingUpscaler(resolved.value, props.info?.upscalers))
 const label = (p?: Processing, name?: string) =>
   `${name ? `${name}: ` : ''}${stepBadges(p).join(', ') || 'nothing'}`
@@ -190,7 +190,7 @@ function managed(id?: number) {
         data-test="processing-step"
         >{{ b }}</span
       >
-      <InfoTip v-if="memory" :text="memory" data-test="processing-memory" />
+      <InfoTip v-if="memoryText" :text="memoryText" data-test="processing-memory" />
       <span v-if="!badges.length && !deleted" class="text-secondary">nothing to do</span>
     </div>
     <div

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import BeforeAfter from './BeforeAfter.vue'
+import MemoryLine from './MemoryLine.vue'
 import PlanCounts from './PlanCounts.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
@@ -30,9 +31,11 @@ const original = computed(() => (props.detail.inactive ? '' : props.detail.keep_
     :parts="[
       `${todo.length} ${todo.length === 1 ? 'chapter' : 'chapters'} repacked`,
       detail.chapters.length > todo.length && `${detail.chapters.length - todo.length} unchanged`,
-      detail.inactive ? 'new versions kept aside, the chapters stay' : `originals ${original}`
+      detail.inactive ? 'new versions kept aside, the chapters stay' : `originals ${original}`,
+      detail.preview && 'a preview first: nothing is written until you keep it'
     ]"
   />
+  <MemoryLine v-if="detail.memory" :memory="detail.memory" />
   <PlanRows>
     <PlanRow v-for="c in detail.chapters" :key="c.path" expandable :title="`Chapter ${chapterNumber(c.chapter)}`" data-test="repack-row">
       <template #badges>
@@ -41,6 +44,7 @@ const original = computed(() => (props.detail.inactive ? '' : props.detail.keep_
         <span v-else class="badge text-bg-light border">{{ c.pages }} → {{ c.pages_after }} pages</span>
         <span v-if="!c.nothing" class="badge" :class="detail.inactive ? 'text-bg-light border' : 'text-bg-success'">{{ detail.inactive ? 'inactive' : 'active' }}</span>
         <span v-if="c.no_pages && !c.nothing" class="badge text-bg-warning" data-test="repack-read-only">read only</span>
+        <span v-if="c.stream" class="badge text-bg-warning" data-test="repack-streamed">streamed</span>
       </template>
       <div v-if="c.nothing" class="text-secondary">Nothing to do with these options.</div>
       <template v-else>

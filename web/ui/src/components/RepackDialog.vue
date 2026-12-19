@@ -6,22 +6,27 @@ import { libraryPageURL } from '@/api/urls'
 import FormModal from '@/components/FormModal.vue'
 import HelpText from '@/components/HelpText.vue'
 import InfoTip from '@/components/InfoTip.vue'
+import PreviewDialog from '@/components/PreviewDialog.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
-import { mangaProfileName, missingUpscaler, requestOf, resolve, type ProcessingChoice } from '@/composables/processing'
+import { mangaProfileName, missingUpscaler, requestOf, resolve, useMemoryEstimate, type ProcessingChoice } from '@/composables/processing'
 import { useProfiles } from '@/stores/profiles'
 
 // repacks chapters into new versions (MANGA-102): pages removed (one chapter: picked in
 // its page grid), upscaled, spreads split, WebP; the plan dialog says what happens and
 // starts the job (queued: its id, for a compare once it's done). version: one chapter's
-// version to repack (a version row's), else the chapters' active ones
+// version to repack (a version row's), else the chapters' active ones. One chapter held in
+// memory can be previewed first (ui-decisions.md "Preview before keeping"): the job makes
+// it, the compare shows it with Keep / Discard.
 const props = defineProps<{ open: boolean; manga: number; title: string; paths: string[]; label: string; version?: number }>()
 const emit = defineEmits<{ close: []; queued: [job: number, paths: string[]] }>()
 const st = useStatus()
 
-const form = reactive({ active: true })
+const form = reactive({ active: true, preview: true })
+// the preview being made or shown (its id)
+const previewing = ref<string>()
 // its steps: custom (none yet) when it opens, the manga's, the default, a profile
 const choice = ref<ProcessingChoice>({ pick: 'custom', custom: {} })
 const removed = ref(new Set<number>())
@@ -35,6 +40,7 @@ watch(
     if (!open) return
     removed.value = new Set()
     choice.value = { pick: 'custom', custom: {} }
+    form.preview = true
     ok(client.GET('/v1/me/ui/{key}', pref))
       .then((r) => (form.active = r.value !== false))
       .catch(() => {})
@@ -70,15 +76,23 @@ async function setKeep(v: string) {
   versions.data.value = await ok(client.PUT('/v1/library/mangas/{id}/versions/keep-original', { params: { path: { id: props.manga } }, body: { keep: v } }))
 }
 
-// the one chapter's info: the memory an upscale of it takes
-const chapterInfo = useLoad(
-  () => (props.open && single.value ? ok(client.GET('/v1/library/mangas/{id}/chapter-info', { params: { path: { id: props.manga }, query: { path: single.value } } })) : Promise.resolve(undefined)),
-  [() => props.open, () => single.value]
-)
 const info = useLoad(() => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)), [() => props.open])
 const profiles = useProfiles()
 const sources = computed(() => ({ manga: versions.data.value?.effective, default: info.data.value?.default, profiles: profiles.list }))
 const steps = computed(() => requestOf(choice.value, sources.value))
+// the server's estimate of the steps for these chapters: the picker's note, and whether a
+// preview (held in memory) can be made
+const memory = useMemoryEstimate(
+  () => (props.open ? props.manga : undefined),
+  () => props.paths,
+  () => steps.value
+)
+const noPreview = computed(() => {
+  if (!single.value) return 'One chapter at a time: pick one to preview it.'
+  if (memory.value?.blocked) return `It can't run: ${memory.value.blocked}.`
+  if (memory.value?.stream) return 'Too big to hold in memory: it is written page by page, so there is no preview (download.process.memory_limit).'
+  return ''
+})
 // an upscaler not set up: the picker links to its setting, no plan
 const blocked = computed(() => !!missingUpscaler(resolve(choice.value, sources.value), info.data.value?.upscalers))
 const nothing = computed(() => (!steps.value && !removed.value.size) || blocked.value)
@@ -96,16 +110,20 @@ function submit() {
       ...(single.value && props.version ? { version: props.version } : {})
     })),
     ...steps.value,
-    inactive: !form.active || undefined
+    inactive: !form.active || undefined,
+    preview: (form.preview && !noPreview.value) || undefined
   }
   const paths = [...props.paths]
   emit('close')
   usePlan().open({
     title: `Repack ${props.label} of ${props.title}`,
-    verb: 'Repack',
+    verb: body.preview ? 'Make the preview' : 'Repack',
     run: change('POST', `/library/mangas/${props.manga}/repack`, body),
     onApplied: (res) => {
-      if (res.job) emit('queued', res.job.id, paths)
+      if (res.preview) {
+        usePlan().close()
+        previewing.value = res.preview
+      } else if (res.job) emit('queued', res.job.id, paths)
     }
   })
 }
@@ -134,7 +152,7 @@ function submit() {
       </div>
     </template>
     <label class="form-label small mb-1" for="rp-pick">Processing</label>
-    <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="mangaProfileName(versions.data.value)" :chapter="chapterInfo.data.value?.info" id-prefix="rp" />
+    <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="mangaProfileName(versions.data.value)" :memory="memory" id-prefix="rp" />
     <hr />
     <div class="form-check mb-1">
       <input id="rp-active" :checked="form.active" class="form-check-input" type="checkbox" data-test="repack-active" @change="setActive(($event.target as HTMLInputElement).checked)" />
@@ -150,7 +168,14 @@ function submit() {
       <div v-if="keeps" class="text-warning mt-1" data-test="repack-disk-warning"><i class="bi bi-exclamation-triangle" /> Takes the disk space of both versions.</div>
     </div>
     <p class="small mb-0" data-test="repack-outcome">{{ outcome }}</p>
+    <div class="form-check mt-2 mb-0">
+      <input id="rp-preview" v-model="form.preview" class="form-check-input" type="checkbox" :disabled="!!noPreview" data-test="repack-preview" />
+      <label class="form-check-label" for="rp-preview">Preview first</label>
+      <InfoTip v-if="noPreview" :text="noPreview" data-test="repack-no-preview" />
+    </div>
+    <HelpText v-if="!noPreview && form.preview" class="mt-0 ms-4">Made in memory and shown next to the chapter: keep it or discard it. Nothing is written before.</HelpText>
   </FormModal>
+  <PreviewDialog v-if="previewing" :id="previewing" :manga="manga" :title="title" :version="version" @close="previewing = undefined" />
 </template>
 
 <style scoped>
