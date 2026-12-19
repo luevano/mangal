@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { storedProviders, storeProviders } from '@/composables/multiSearch'
+import { useProviders } from './providers'
 
 // which providers a search asks, per storage key (the providers page and the search share
 // one; each dialog has its own), remembered in this browser and kept in step across tabs.
@@ -26,3 +27,14 @@ export const useSearchPicks = defineStore('searchPicks', () => {
   })
   return { isOn, set, toggle }
 })
+
+// useProviderPicks is a search's provider picks under key: the ones it may ask (ids, else
+// every enabled one), those on, and the funnel's count ("2/5", none while all are on)
+export function useProviderPicks(key: () => string, ids: () => string[] | undefined) {
+  const providers = useProviders()
+  const picks = useSearchPicks()
+  const among = computed(() => ids() ?? providers.enabled.map((p) => p.id))
+  const on = computed(() => among.value.filter((id) => picks.isOn(key(), id)))
+  const count = computed(() => (on.value.length < among.value.length ? `${on.value.length}/${among.value.length}` : undefined))
+  return { among, on, count, name: providers.name, set: (ids: string[]) => picks.set(key(), ids) }
+}

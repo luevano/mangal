@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import LoadState from '@/components/LoadState.vue'
 import MangaCard from '@/components/MangaCard.vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import type { Manga } from '@/api/schemas'
-import ProviderFilter from '@/components/ProviderFilter.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { useMultiSearch } from '@/composables/multiSearch'
@@ -14,13 +13,14 @@ import { useSearchPicks } from '@/stores/searchPicks'
 // box filling in as it answers: two rows of mangas that scroll sideways, a card click picks
 // the manga, "show all" (expand) opens the provider's whole answer. only: that provider
 // alone, without the filter; goes: a pick opens the manga (the cards show the ›)
-const props = defineProps<{ storageKey: string; query?: string; exclude?: string; only?: string; picked?: string; expand?: boolean; goes?: boolean }>()
-const emit = defineEmits<{ search: [q: string]; pick: [provider: string, manga: Manga]; expand: [provider: string, q: string] }>()
+const props = defineProps<{ storageKey: string; query?: string; exclude?: string; only?: string; picked?: string; expand?: boolean; goes?: boolean; small?: boolean; placeholder?: string }>()
+const emit = defineEmits<{ search: [q: string]; input: [q: string]; pick: [provider: string, manga: Manga]; expand: [provider: string, q: string] }>()
 
 const providers = useProviders()
 const picks = useSearchPicks()
 const loadError = ref('')
 const input = ref(props.query ?? '')
+watch(input, (q) => emit('input', q))
 const searched = ref('')
 const { results, search } = useMultiSearch()
 // covers that failed to load show the placeholder
@@ -49,9 +49,7 @@ function submit(q: string) {
 </script>
 
 <template>
-  <SearchBar v-model="input" narrow :disabled="!asked.length" @submit="submit">
-    <ProviderFilter v-if="!only" :storage-key="storageKey" :ids="listed.map((p) => p.id)" />
-  </SearchBar>
+  <SearchBar v-model="input" narrow :small="small" :class="{ 'mb-2': small }" :disabled="!asked.length" :picks="only ? undefined : storageKey" :pick-ids="listed.map((p) => p.id)" :placeholder="placeholder" @submit="submit" />
   <LoadState :error="loadError" />
   <section v-for="r in ordered" :key="r.provider.id" class="card mb-3" data-test="multi-section">
     <div class="card-header d-flex align-items-center gap-2 py-1">
