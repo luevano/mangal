@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
@@ -13,6 +14,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/cobra"
@@ -119,7 +121,7 @@ differs is only replaced when you say so (with --apply). Every change can be und
 			if _, err := c.Changes.ApplyPlan(ctx, plan, applyOpts(st)); err != nil {
 				return err
 			}
-			cmd.Println("dismissed, no Kitsu id linked")
+			cmd.Println(i18n.T("cli.library.bind.dismissed", nil))
 			return nil
 		}
 		if len(links) == 0 && !libraryBindArgs.Rename && !libraryBindArgs.Watches {
@@ -140,7 +142,7 @@ differs is only replaced when you say so (with --apply). Every change can be und
 		for _, checked := range detail.Checked {
 			src, _ := client.MetadataSourceOf(checked.Code)
 			if checked.Found == "" {
-				cmd.Printf("%s %s (not checked: no MyAnimeList API client)\n", src.Name, checked.ID)
+				cmd.Println(i18n.T("cli.library.bind.not_checked", map[string]string{"site": src.Name, "id": checked.ID}))
 			} else {
 				cmd.Printf("%s %s: %s\n", src.Name, checked.ID, checked.Found)
 			}
@@ -151,13 +153,13 @@ differs is only replaced when you say so (with --apply). Every change can be und
 		todo := !plan.Nothing
 		if todo && !libraryBindArgs.Apply {
 			if len(lp.Changes) != 0 {
-				cmd.Println("would link")
+				cmd.Println(i18n.T("cli.library.bind.would_bind", nil))
 			}
 			if renames {
-				cmd.Printf("would rename to %s\n", filepath.Base(lp.Rename.To))
+				cmd.Println(i18n.T("cli.library.bind.would_rename", map[string]string{"name": filepath.Base(lp.Rename.To)}))
 			}
 			if watches {
-				cmd.Printf("would bind %d watches\n", len(lp.Watches))
+				cmd.Println(i18n.N("cli.library.bind.would_bind_watches", len(lp.Watches), nil))
 			}
 		}
 		if todo && libraryBindArgs.Apply {
@@ -168,13 +170,13 @@ differs is only replaced when you say so (with --apply). Every change can be und
 				return err
 			}
 			if len(lp.Changes) != 0 {
-				cmd.Println("linked")
+				cmd.Println(i18n.T("cli.library.bind.bound", nil))
 			}
 			if renames {
-				cmd.Printf("renamed to %s\n", filepath.Base(lp.Rename.To))
+				cmd.Println(i18n.T("cli.library.bind.renamed", map[string]string{"name": filepath.Base(lp.Rename.To)}))
 			}
 			if watches {
-				cmd.Printf("bound %d watches\n", len(lp.Watches))
+				cmd.Println(i18n.N("cli.library.bind.bound_watches", len(lp.Watches), nil))
 			}
 		}
 		// what's left to do
@@ -192,7 +194,7 @@ differs is only replaced when you say so (with --apply). Every change can be und
 			cmd.Println(line)
 		}
 		if todo && !libraryBindArgs.Apply {
-			cmd.Println("run with --apply to do it")
+			cmd.Println(i18n.T("cli.library.bind.apply_hint", nil))
 		}
 		if libraryBindArgs.Backups {
 			return libraryBackups(cmd, st, c, []int64{manga.ID})
@@ -243,20 +245,20 @@ func printLinks(ctx context.Context, cmd *cobra.Command, c core.Services, manga 
 	if err != nil {
 		return err
 	}
-	cmd.Printf("library manga %s %q (%s)\n", manga.Ref(), manga.Title, manga.Path())
+	cmd.Println(i18n.T("cli.library.bind.manga", map[string]string{"manga": manga.Ref().String(), "title": strconv.Quote(manga.Title), "path": manga.Path()}))
 	for _, s := range info.Sources {
 		src, _ := client.MetadataSourceOf(s.Code)
 		switch {
 		case s.Linked():
-			line := fmt.Sprintf("  %s: %s (%s)", src.Name, s.Current(), s.Where())
 			if sug := s.Suggested(); sug != "" {
-				line += fmt.Sprintf(", the folder says %s: --%s %s", sug, src.Key, sug)
+				cmd.Println("  " + i18n.T("cli.library.bind.bound_folder_says", map[string]string{"site": src.Name, "id": s.Current(), "where": s.Where(), "suggested": sug, "flag": src.Key}))
+			} else {
+				cmd.Println("  " + i18n.T("cli.library.bind.bound_line", map[string]string{"site": src.Name, "id": s.Current(), "where": s.Where()}))
 			}
-			cmd.Println(line)
 		case s.Suggested() != "":
-			cmd.Printf("  %s: not linked, the folder suggests %s (%s): --%s %s\n", src.Name, s.Suggested(), s.Where(), src.Key, s.Suggested())
+			cmd.Println("  " + i18n.T("cli.library.bind.unbound_suggested", map[string]string{"site": src.Name, "suggested": s.Suggested(), "where": s.Where(), "flag": src.Key}))
 		default:
-			cmd.Printf("  %s: not linked\n", src.Name)
+			cmd.Println("  " + i18n.T("cli.library.bind.unbound", map[string]string{"site": src.Name}))
 		}
 		if pick, ok, err := c.Library.LinkPick(ctx, manga.ID, s.Code); err != nil {
 			return err
@@ -265,7 +267,7 @@ func printLinks(ctx context.Context, cmd *cobra.Command, c core.Services, manga 
 		}
 	}
 	if info.Marker == nil && manga.Dir != "" {
-		cmd.Printf("  no %s (mangal library scan --mark writes one)\n", libmangal.FilenameMangaDirInfo)
+		cmd.Println("  " + i18n.T("cli.library.bind.no_marker", map[string]string{"file": libmangal.FilenameMangaDirInfo}))
 	}
 	return nil
 }
@@ -277,7 +279,7 @@ func pickLine(pick storage.LinkPick, flag string) string {
 	for i, c := range pick.Candidates {
 		parts[i] = fmt.Sprintf("%s (%s): --%s %s", c.ID, c.FromName(), flag, c.ID)
 	}
-	return fmt.Sprintf("pick one (found %s for AniList %s): %s; or --dismiss", display.Time(pick.Found).Format("2006-01-02"), pick.AniList, strings.Join(parts, ", "))
+	return i18n.T("cli.library.bind.pick", map[string]string{"date": display.Time(pick.Found).Format("2006-01-02"), "anilist": pick.AniList, "candidates": strings.Join(parts, ", ")})
 }
 
 // libraryBackups fills the Kitsu and MyAnimeList links of the mangas (nil: all) from
@@ -300,7 +302,7 @@ func libraryBackups(cmd *cobra.Command, st *status, c core.Services, mangas []in
 		for _, b := range found.Backups {
 			for _, conflict := range b.Conflicts {
 				src, _ := client.MetadataSourceOf(conflict.Code)
-				if confirm(cmd, fmt.Sprintf("Replace the %s link of %q (%s) with AniList's %s?", src.Name, b.Manga.Title, conflict.Old[0], conflict.New)) && !slices.Contains(req.Replace, b.Manga.ID) {
+				if confirm(cmd, i18n.T("cli.library.bind.confirm_replace", map[string]string{"site": src.Name, "title": strconv.Quote(b.Manga.Title), "old": conflict.Old[0], "new": conflict.New})) && !slices.Contains(req.Replace, b.Manga.ID) {
 					req.Replace = append(req.Replace, b.Manga.ID)
 				}
 			}
@@ -317,21 +319,21 @@ func libraryBackups(cmd *cobra.Command, st *status, c core.Services, mangas []in
 	switch {
 	case todo == 0:
 	case !libraryBindArgs.Apply:
-		cmd.Printf("would set the links of %d mangas\n", todo)
-	case libraryBindArgs.Yes || confirm(cmd, fmt.Sprintf("Set the links of %d mangas?", todo)):
+		cmd.Println(i18n.N("cli.library.bind.would_set", todo, nil))
+	case libraryBindArgs.Yes || confirm(cmd, i18n.N("cli.library.bind.confirm_set", todo, nil)):
 		res, err := c.Changes.ApplyPlan(ctx, plan, applyOpts(st))
 		st.Done()
 		undoHint(cmd, res.Snapshot, err)
 		if err != nil {
 			return err
 		}
-		cmd.Printf("set the links of %d mangas\n", todo)
+		cmd.Println(i18n.N("cli.library.bind.set", todo, nil))
 	default:
-		cmd.Println("nothing set")
+		cmd.Println(i18n.T("cli.library.bind.nothing_set", nil))
 	}
 	cmd.Println(found.Summary)
 	if todo != 0 && !libraryBindArgs.Apply {
-		cmd.Println("run with --apply to set them")
+		cmd.Println(i18n.T("cli.library.bind.set_apply_hint", nil))
 	}
 	return nil
 }

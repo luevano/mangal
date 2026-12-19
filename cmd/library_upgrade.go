@@ -7,10 +7,12 @@ import (
 	"maps"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
@@ -102,12 +104,12 @@ watch add).`,
 
 func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 	for _, k := range plan.Kinds {
-		cmd.Printf("%s: %s in %s\n", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters"), stringutil.Quantify(k.Mangas, "manga", "mangas"))
+		cmd.Println(i18n.T("cli.upgrade.kind", map[string]string{"what": k.What, "chapters": i18n.N("cli.common.chapters", k.Chapters, nil), "mangas": i18n.N("cli.common.mangas", k.Mangas, nil)}))
 	}
 	if plan.Unfillable != 0 {
-		cmd.Printf("no source id (their manga has no source on the site they came from): %s\n", noSourceID(plan))
+		cmd.Println(i18n.T("cli.upgrade.unfillable", map[string]string{"chapters": noSourceID(plan)}))
 	}
-	cmd.Printf("nothing to do: %s\n", stringutil.Quantify(plan.UpToDate, "manga", "mangas"))
+	cmd.Println(i18n.N("cli.upgrade.up_to_date", plan.UpToDate, nil))
 	switch {
 	case libraryUpgradeArgs.Chapters:
 		for _, m := range plan.Mangas {
@@ -124,7 +126,7 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 				cmd.Printf("  %s  %s  (%s)\n", stringutil.FormatFloat32(ch.Chapter), strings.Join(gains, ", "), ch.Path)
 			}
 			for _, p := range m.NoSourceID {
-				cmd.Printf("  no source id on %s: %s\n", noSourceSite(p), library.ChaptersLabel(p.Ranges))
+				cmd.Println("  " + i18n.T("cli.upgrade.no_provider_manga_on", map[string]string{"provider": noSourceSite(p), "chapters": library.ChaptersLabel(p.Ranges)}))
 			}
 		}
 	case manga != 0:
@@ -133,13 +135,13 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 				cmd.Printf("%s: %s\n", library.ChaptersLabel(k.Ranges), k.What)
 			}
 			for _, p := range m.NoSourceID {
-				cmd.Printf("%s: no source id on %s\n", library.ChaptersLabel(p.Ranges), noSourceSite(p))
+				cmd.Println(i18n.T("cli.upgrade.range_no_provider_manga", map[string]string{"provider": noSourceSite(p), "chapters": library.ChaptersLabel(p.Ranges)}))
 			}
 		}
 	default:
 		for i, m := range plan.Mangas {
 			if i == libraryUpgradeArgs.Top {
-				cmd.Printf("+ %d more\n", len(plan.Mangas)-i)
+				cmd.Println(i18n.T("cli.upgrade.more", map[string]string{"n": strconv.Itoa(len(plan.Mangas) - i)}))
 				break
 			}
 			var parts []string
@@ -147,13 +149,13 @@ func printUpgrade(cmd *cobra.Command, plan library.UpgradePlan, manga int64) {
 				parts = append(parts, fmt.Sprintf("%s %d", k.Kind, k.Chapters))
 			}
 			for _, p := range m.NoSourceID {
-				parts = append(parts, fmt.Sprintf("no source id %s %d", noSourceSite(p), p.Chapters))
+				parts = append(parts, i18n.T("cli.upgrade.no_provider_manga_count", map[string]string{"provider": noSourceSite(p), "count": strconv.Itoa(p.Chapters)}))
 			}
 			cmd.Printf("%d  %s  %s\n", m.ID, m.Title, strings.Join(parts, ", "))
 		}
 	}
 	if !libraryUpgradeArgs.Apply && len(plan.Kinds) != 0 {
-		cmd.Println("\n--apply upgrades them")
+		cmd.Println("\n" + i18n.T("cli.upgrade.apply_hint", nil))
 	}
 }
 
@@ -171,17 +173,19 @@ func noSourceID(plan library.UpgradePlan) string {
 	for i, p := range providers {
 		parts[i] = fmt.Sprintf("%s %s", p, humanize.Comma(int64(counts[p])))
 	}
-	return stringutil.Quantify(plan.Unfillable, "chapter", "chapters") + " (" + strings.Join(parts, ", ") + ")"
+	return i18n.N("cli.common.chapters", plan.Unfillable, nil) + " (" + strings.Join(parts, ", ") + ")"
 }
 
-// siteName is the provider a chapter came from, "unknown site" for none recorded.
-func siteName(provider string) string { return cmp.Or(provider, "unknown site") }
+// siteName is the provider a chapter came from, "unknown provider" for none recorded.
+func siteName(provider string) string {
+	return cmp.Or(provider, i18n.T("cli.upgrade.unknown_provider", nil))
+}
 
 // noSourceSite is the site of chapters without a source id, marked when it isn't installed:
 // they never get one.
 func noSourceSite(p library.ProviderRange) string {
 	if p.NotInstalled && p.Provider != "" {
-		return p.Provider + " (provider not installed)"
+		return i18n.T("cli.upgrade.not_installed", map[string]string{"provider": p.Provider})
 	}
 	return siteName(p.Provider)
 }

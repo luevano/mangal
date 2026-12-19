@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/path"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
@@ -126,22 +128,22 @@ searches the title on each and lists the candidates, to run again with one --fro
 			return err
 		}
 		if plan.From.ID != "" {
-			cmd.Printf("chapters of %s %q from %s %q\n", plan.Provider.ID, plan.Manga.Title, plan.From.ID, plan.FromManga.Title)
+			cmd.Println(i18n.T("cli.library.fill.header", map[string]string{"provider": plan.Provider.ID, "title": strconv.Quote(plan.Manga.Title), "from": plan.From.ID, "from_title": strconv.Quote(plan.FromManga.Title)}))
 		}
 		printLines(cmd, plan.Lines())
 		if plan.Nothing() {
-			cmd.Println("nothing to get")
+			cmd.Println(i18n.T("cli.library.fill.nothing", nil))
 			return nil
 		}
 		if !libraryFillArgs.Apply {
-			cmd.Println("run with --apply to get them")
+			cmd.Println(i18n.T("cli.library.fill.apply_hint", nil))
 			return nil
 		}
 		if c.rc != nil {
 			if err := c.rc.ApplyFill(ctx, req, "cli"); err != nil {
 				return err
 			}
-			cmd.Printf("started the download on %s (mangal jobs lists it)\n", c.rc.Name())
+			cmd.Println(i18n.T("cli.library.fill.started", map[string]string{"server": c.rc.Name()}))
 			return nil
 		}
 		job := runJobHere(ctx, st, plan.Job("cli"))
@@ -185,7 +187,7 @@ func printJobChapters(cmd *cobra.Command, job jobs.Job, paths bool) {
 		n := stringutil.FormatFloat32(r.Chapter.Info().Number)
 		switch {
 		case r.Err != nil:
-			cmd.PrintErrf("error: chapter %s: %s\n", n, r.Err)
+			cmd.PrintErrln(i18n.T("cli.common.chapter_error", map[string]string{"chapter": n, "error": r.Err.Error()}))
 		case r.Down != nil && paths:
 			cmd.Println(r.Down.Path())
 		}

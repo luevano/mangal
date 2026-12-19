@@ -3475,6 +3475,247 @@
     "yes": "Yes",
     "script": {
       "specs_written": "library specs written to {path}"
+    },
+    "common": {
+      "chapters": "{n} chapter | {n} chapters",
+      "pages": "{n} page | {n} pages",
+      "files": "{n} file | {n} files",
+      "loading_provider": "loading {provider}",
+      "searching": "searching {query} on {provider}",
+      "snapshot": "database snapshot: {path}",
+      "snapshot_failed": "database snapshot: {path}, \"mangal library undo\" undoes what was done",
+      "snapshot_undo": "database snapshot: {path}, \"mangal library undo\" undoes it",
+      "chapter_error": "error: chapter {chapter}: {error}",
+      "mangas": "{n} manga | {n} mangas",
+      "on": "on",
+      "off": "off"
+    },
+    "library": {
+      "rename": {
+        "disagree": "ids that disagree with the bindings (the bindings are used, \"mangal library bind <id>\" shows and fixes them):",
+        "unmarked": "{n} folder without a {file} isn't renamed (\"mangal library scan --mark\" writes it) | {n} folders without a {file} aren't renamed (\"mangal library scan --mark\" writes them)",
+        "untitled": "{n} chapter file kept: no chapter title recorded | {n} chapter files kept: no chapter title recorded",
+        "no_metadata": "warning: {n} folder not renamed, no metadata found for its ids (the fallback name would drop the year and ids; --fallback renames it anyway): | warning: {n} folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids; --fallback renames them anyway):",
+        "no_metadata_line": "{path}: {reason} (would be {name})",
+        "nothing": "nothing to rename",
+        "apply_hint": "run with --apply to rename"
+      },
+      "downloads": {
+        "none": "no downloads",
+        "file_gone": "file gone: mangal health",
+        "chapter": "vol {volume} ch {chapter}",
+        "last": "last {date}"
+      },
+      "ls": {
+        "status_warning": "warning: publication statuses: {error}",
+        "empty": "the library is empty, \"mangal library scan\" adds the mangas already downloaded",
+        "needs_provider": "needs a new provider: {reason}",
+        "added": "added, folder planned"
+      },
+      "trash": {
+        "waiting": "{n} file ({size}) in the trash, \"mangal library trash empty\" deletes it | {n} files ({size}) in the trash, \"mangal library trash empty\" deletes them",
+        "empty": "the trash is empty",
+        "confirm_empty": "Delete the {n} file in the trash? | Delete the {n} files in the trash?",
+        "emptied": "emptied (can't be undone)"
+      },
+      "scan": {
+        "other_root": "{n} manga is in {dir}, but download.path is {root}. Use {dir} as download.path? | {n} mangas are in {dir}, but download.path is {root}. Use {dir} as download.path?",
+        "result": "added {added}, moved {moved}, removed {removed} chapters; found {relocated} moved manga folders, {new} new",
+        "infos": "read the chapter info of {n} chapter | read the chapter info of {n} chapters",
+        "gone": "{n} chapter's file gone, kept for its other versions (mangal health fixes it) | {n} chapters' file gone, kept for their other versions (mangal health fixes them)",
+        "hashed": "hashed {n} chapter file, {changed} with changed content | hashed {n} chapter files, {changed} with changed content",
+        "sources": "{n} provider manga found from watches/downloads ({watches}, {downloads}) | {n} provider mangas found from watches/downloads ({watches}, {downloads})",
+        "unrecognized": "{n} file without a chapter number: | {n} files without a chapter number:",
+        "missing": "{n} manga wasn't found: | {n} mangas weren't found:",
+        "forget_missing": "Forget them?",
+        "forgotten": "forgotten"
+      },
+      "mark": {
+        "to_write": "{n} marker to write ({provider} from the library's provider manga, {dir} provider from its directory, {ids} metadata ids only, {existing} existing ones getting the library's metadata ids), {unknown} with nothing to go by (no marker) | {n} markers to write ({provider} from the library's provider manga, {dir} provider from its directory, {ids} metadata ids only, {existing} existing ones getting the library's metadata ids), {unknown} with nothing to go by (no marker)",
+        "written": "{n} marker written ({provider} from the library's provider manga, {dir} provider from its directory, {ids} metadata ids only, {existing} existing ones getting the library's metadata ids), {unknown} with nothing to go by (no marker) | {n} markers written ({provider} from the library's provider manga, {dir} provider from its directory, {ids} metadata ids only, {existing} existing ones getting the library's metadata ids), {unknown} with nothing to go by (no marker)",
+        "broken": "{n} folder has a broken {file}, left as it is (\"mangal library mark <id>\" replaces it): | {n} folders have a broken {file}, left as they are (\"mangal library mark <id>\" replaces one):",
+        "scan_apply_hint": "run with --mark --apply to write them",
+        "apply_hint": "run with --apply to write them"
+      },
+      "check_ids": {
+        "fine": "the ids of the folders without a .libmangal.json look right",
+        "check": "check the ids of {n} folder without a .libmangal.json: | check the ids of {n} folders without a .libmangal.json:"
+      },
+      "merge": {
+        "apply_hint": "run with --apply to merge",
+        "done": "merged"
+      },
+      "move": {
+        "planning": "planning the move",
+        "apply_hint": "run with --apply to move",
+        "done": "moved"
+      },
+      "add": {
+        "as_source_of": "or add it as another provider manga of {title}: --as-source-of {id}",
+        "apply_hint": "run with --apply to add it",
+        "done": "added: library manga {manga}",
+        "watch": "watch {watch}"
+      },
+      "bind": {
+        "dismissed": "dismissed, no Kitsu id bound",
+        "not_checked": "{site} {id} (not checked: no MyAnimeList API client)",
+        "would_bind": "would bind",
+        "would_rename": "would rename to {name}",
+        "would_bind_watches": "would bind {n} watch | would bind {n} watches",
+        "bound": "bound",
+        "renamed": "renamed to {name}",
+        "bound_watches": "bound {n} watch | bound {n} watches",
+        "apply_hint": "run with --apply to do it",
+        "manga": "library manga {manga} {title} ({path})",
+        "bound_line": "{site}: {id} ({where})",
+        "bound_folder_says": "{site}: {id} ({where}), the folder says {suggested}: --{flag} {suggested}",
+        "unbound_suggested": "{site}: unbound, the folder suggests {suggested} ({where}): --{flag} {suggested}",
+        "unbound": "{site}: unbound",
+        "no_marker": "no {file} (mangal library scan --mark writes one)",
+        "pick": "pick one (found {date} for AniList {anilist}): {candidates}; or --dismiss",
+        "confirm_replace": "Replace the {site} binding of {title} ({old}) with AniList's {new}?",
+        "would_set": "would set the bindings of {n} manga | would set the bindings of {n} mangas",
+        "confirm_set": "Set the bindings of {n} manga? | Set the bindings of {n} mangas?",
+        "set": "set the bindings of {n} manga | set the bindings of {n} mangas",
+        "nothing_set": "nothing set",
+        "set_apply_hint": "run with --apply to set them"
+      },
+      "cover": {
+        "none": "no covers recorded yet: \"mangal library cover fetch\" gets them",
+        "precedence_own": "precedence: {precedence} (its own)",
+        "precedence_default": "precedence: {precedence} (download.manga.cover_precedence)",
+        "kept": "kept {file} ({source})",
+        "no_new": "no new covers",
+        "active": "cover {cover} is now the cover file",
+        "added": "cover {cover}: {file}",
+        "apply_hint": "run with --apply to use it"
+      },
+      "fill": {
+        "header": "chapters of {provider} {title} from {from} {from_title}",
+        "nothing": "nothing to get",
+        "apply_hint": "run with --apply to get them",
+        "started": "started the download on {server} (mangal jobs lists it)"
+      },
+      "ids": {
+        "apply_hint": "run with --apply to look them up (--provider for only some providers)",
+        "done": "recorded the manga id of {n} chapter | recorded the manga id of {n} chapters"
+      },
+      "origin": {
+        "nothing": "nothing to set",
+        "apply_hint": "run with --apply to set it",
+        "done": "set the provider manga of {n} chapter | set the provider manga of {n} chapters"
+      },
+      "profile": {
+        "none": "no processing profiles",
+        "yours": "yours",
+        "global": "global",
+        "no_owner": "no owner",
+        "owners": "{owner}'s",
+        "the_default": "the default",
+        "mangas": "{n} manga | {n} manga",
+        "used_by": "used by {uses}",
+        "added": "added processing profile {profile} {name}: {processing}",
+        "set": "processing profile {profile} {name}: {processing}",
+        "now": "it's {whose} now",
+        "removed": "removed processing profile {profile} {name}"
+      },
+      "retitle": {
+        "planning": "planning the retitle",
+        "header": "titles from {provider} {title}",
+        "nothing": "nothing to retitle",
+        "apply_hint": "run with --apply to retitle",
+        "done": "retitled {n} chapter | retitled {n} chapters"
+      },
+      "rewrite": {
+        "apply_hint": "run with --apply to rewrite them",
+        "done": "rewrote {n} file | rewrote {n} files"
+      },
+      "rm": {
+        "apply_hint": "run with --apply to delete",
+        "forgotten": "forgotten",
+        "deleted": "deleted (in the trash until emptied)"
+      },
+      "source": {
+        "dismissed": "dismissed, no MangaDex manga linked",
+        "apply_hint": "run with --apply to link them",
+        "done": "linked {n} manga | linked {n} mangas"
+      }
+    },
+    "plan": {
+      "warning": "warning: {text}",
+      "blocked": "can't: {text}"
+    },
+    "track": {
+      "sent": "sent {sent}, {pending} pending",
+      "off_removed": "not tracked on {name} anymore, removed from your list there",
+      "off": "not tracked on {name} anymore",
+      "not_sent": "warning: saved, but not sent to {name} (pending): {error}",
+      "history_off": "note: your read.history.{tracker} is off, nothing of yours syncs there",
+      "logged_out": "note: not logged into {name}, it's sent once you are",
+      "not_ahead": "{name} isn't ahead of the read history ({there} there, {here} here): nothing to mark",
+      "line": {
+        "tracked": "tracked, {n} chapter read | tracked, {n} chapters read",
+        "started": "started {date}",
+        "finished": "finished {date}",
+        "score": "score {score}",
+        "private": "private",
+        "no_id": "not tracked (no id: bind it first, or --id)",
+        "not_tracked": "not tracked",
+        "manga_id": "id {id}",
+        "pending": "pending",
+        "history": "read history: {read}",
+        "off": "off (your read.history.{tracker})",
+        "logged_out": "not logged in",
+        "account": "as {account}",
+        "there_error": "there: {error}",
+        "there_not_listed": "there: not in the list",
+        "there": "there: {progress} read",
+        "there_since": "there: {progress} read since {date}",
+        "there_status": "there: {progress} read ({status})",
+        "there_since_status": "there: {progress} read since {date} ({status})"
+      }
+    },
+    "upgrade": {
+      "kind": "{what}: {chapters} in {mangas}",
+      "unfillable": "no provider manga (their manga has none on the provider they came from): {chapters}",
+      "up_to_date": "nothing to do: {n} manga | nothing to do: {n} mangas",
+      "no_provider_manga_on": "no provider manga on {provider}: {chapters}",
+      "range_no_provider_manga": "{chapters}: no provider manga on {provider}",
+      "more": "+ {n} more",
+      "no_provider_manga_count": "no provider manga {provider} {count}",
+      "apply_hint": "--apply upgrades them",
+      "unknown_provider": "unknown provider",
+      "not_installed": "{provider} (provider not installed)"
+    },
+    "urls": {
+      "skipped": "skipped {what}",
+      "gone": "gone: {error}",
+      "error": "error: {error}",
+      "nothing": "no provider manga to look up",
+      "done": "{found} found, {gone} gone, {failed} failed"
+    },
+    "version": {
+      "the_chapter": "the chapter",
+      "none": "no chapter has versions",
+      "keep_original_own": "keep the unprocessed original: {value} (its own)",
+      "keep_original_default": "keep the unprocessed original: {value} (download.keep_original)",
+      "upscaler": {
+        "on_path": "{tool} ready ({path}, on PATH)",
+        "ready": "{tool} ready ({key}: {path})",
+        "not_set_up": "{tool} not set up ({key}; empty: the command on PATH, not found)"
+      },
+      "upscalers": "upscalers: {upscalers}",
+      "use_apply_hint": "run with --apply to use it",
+      "delete_apply_hint": "run with --apply to delete it",
+      "repack_apply_hint": "run with --apply to repack",
+      "processing_default": "processing of new chapters: {processing} (the server's default, download.process.*)",
+      "processing_own": "processing of new chapters: {processing} (its own)",
+      "processing_set_hint": "the chapters already there stay as they are: mangal library version repack {manga} <chapter>... with the same flags repacks them",
+      "profile": "profile {profile} {name}: {processing}",
+      "no_processing": "nothing",
+      "memory": "memory: {mode}",
+      "refused": "refused: {text}",
+      "fetch_header": "chapters of {title} from {from} {from_title}"
     }
   },
   "tui": {

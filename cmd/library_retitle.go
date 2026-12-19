@@ -1,11 +1,13 @@
 package cmd
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/spf13/cobra"
 )
@@ -77,21 +79,21 @@ Only lists what would happen unless --apply is set; "mangal library undo" undoes
 		from := core.RetitleFrom{Provider: libraryRetitleArgs.From, MangaID: mangaID, Query: query, Selector: libraryRetitleArgs.Selector}
 		// unresolved: the backend finds the manga and lists its chapters
 		req := core.RetitleReq{Manga: id, Provider: libmangal.ProviderInfo{ID: from.Provider}, From: mangadata.MangaInfo{ID: from.MangaID}, Query: from.Query, Selector: from.Selector}
-		st.Set("planning the retitle")
+		st.Set(i18n.T("cli.library.retitle.planning", nil))
 		plan, err := c.Changes.Plan(ctx, req)
 		st.Done()
 		if err != nil {
 			return err
 		}
 		d := plan.Detail.(core.RetitleDetail)
-		cmd.Printf("titles from %s %q\n", d.Provider.ID, d.From.Title)
+		cmd.Println(i18n.T("cli.library.retitle.header", map[string]string{"provider": d.Provider.ID, "title": strconv.Quote(d.From.Title)}))
 		printLines(cmd, plan.Lines)
 		if plan.Nothing {
-			cmd.Println("nothing to retitle")
+			cmd.Println(i18n.T("cli.library.retitle.nothing", nil))
 			return nil
 		}
 		if !libraryRetitleArgs.Apply {
-			cmd.Println("run with --apply to retitle")
+			cmd.Println(i18n.T("cli.library.retitle.apply_hint", nil))
 			return nil
 		}
 		res, err := c.Changes.ApplyPlan(ctx, plan, applyOpts(st))
@@ -101,7 +103,8 @@ Only lists what would happen unless --apply is set; "mangal library undo" undoes
 			return err
 		}
 		printResultLines(cmd, res.Lines)
-		cmd.Printf("retitled %d chapters\n", res.Detail)
+		n, _ := res.Detail.(int)
+		cmd.Println(i18n.N("cli.library.retitle.done", n, nil))
 		printTrash(cmd, c.Services)
 		return nil
 	},

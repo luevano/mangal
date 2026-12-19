@@ -3,11 +3,13 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/cobra"
 )
@@ -147,9 +149,9 @@ your next read, when you log in, or with --sync.`,
 				if err != nil {
 					return err
 				}
-				cmd.Printf("sent %d, %d pending\n", r.Sent, r.Pending)
+				cmd.Println(i18n.T("cli.track.sent", map[string]string{"sent": strconv.Itoa(r.Sent), "pending": strconv.Itoa(r.Pending)}))
 				if r.Error != "" {
-					cmd.PrintErrf("warning: %s\n", r.Error)
+					cmd.PrintErrln(i18n.T("cli.plan.warning", map[string]string{"text": r.Error}))
 				}
 				if key == (storage.TrackKey{}) {
 					return nil
@@ -181,9 +183,9 @@ your next read, when you log in, or with --sync.`,
 			code, _ := core.TrackerCode(tracker)
 			src, _ := client.MetadataSourceOf(code)
 			if a.OnTracker {
-				cmd.Printf("not tracked on %s anymore, removed from your list there\n", src.Name)
+				cmd.Println(i18n.T("cli.track.off_removed", map[string]string{"name": src.Name}))
 			} else {
-				cmd.Printf("not tracked on %s anymore\n", src.Name)
+				cmd.Println(i18n.T("cli.track.off", map[string]string{"name": src.Name}))
 			}
 			return nil
 		}
@@ -220,11 +222,11 @@ your next read, when you log in, or with --sync.`,
 		cmd.Println(trackLine(t))
 		switch {
 		case t.Error != "":
-			cmd.PrintErrf("warning: saved, but not sent to %s (pending): %s\n", t.Name, t.Error)
+			cmd.PrintErrln(i18n.T("cli.track.not_sent", map[string]string{"name": t.Name, "error": t.Error}))
 		case !t.Synced && !t.Enabled:
-			cmd.PrintErrf("note: your read.history.%s is off, nothing of yours syncs there\n", t.Tracker)
+			cmd.PrintErrln(i18n.T("cli.track.history_off", map[string]string{"tracker": string(t.Tracker)}))
 		case !t.Synced && t.Account == "":
-			cmd.PrintErrf("note: not logged into %s, it's sent once you are\n", t.Name)
+			cmd.PrintErrln(i18n.T("cli.track.logged_out", map[string]string{"name": t.Name}))
 		}
 		return nil
 	},
@@ -235,67 +237,64 @@ func trackLine(t core.Track) string {
 	fields := []string{t.Name}
 	switch {
 	case t.Tracked:
-		chapters := "chapters"
-		if t.Progress == 1 {
-			chapters = "chapter"
-		}
-		fields = append(fields, fmt.Sprintf("tracked, %d %s read", t.Progress, chapters))
+		fields = append(fields, i18n.N("cli.track.line.tracked", t.Progress, nil))
 		if t.Status != "" {
 			fields = append(fields, strings.ReplaceAll(string(t.Status), "_", " "))
 		}
 		if t.Started != "" {
-			fields = append(fields, "started "+t.Started)
+			fields = append(fields, i18n.T("cli.track.line.started", map[string]string{"date": t.Started}))
 		}
 		if t.Finished != "" {
-			fields = append(fields, "finished "+t.Finished)
+			fields = append(fields, i18n.T("cli.track.line.finished", map[string]string{"date": t.Finished}))
 		}
 		if t.Score != 0 {
-			fields = append(fields, "score "+t.ScoreLabel)
+			fields = append(fields, i18n.T("cli.track.line.score", map[string]string{"score": t.ScoreLabel}))
 		}
 		if t.Private {
-			fields = append(fields, "private")
+			fields = append(fields, i18n.T("cli.track.line.private", nil))
 		}
-	case t.ID == "" && t.LibraryManga == 0:
-		fields = append(fields, "not tracked (no id: bind it first, or --id)")
 	case t.ID == "":
-		fields = append(fields, "not tracked (no id: link it first, or --id)")
+		fields = append(fields, i18n.T("cli.track.line.no_id", nil))
 	default:
-		fields = append(fields, "not tracked")
+		fields = append(fields, i18n.T("cli.track.line.not_tracked", nil))
 	}
 	switch {
 	case t.OwnID != "":
-		fields = append(fields, "your id "+t.OwnID)
+		fields = append(fields, i18n.T("tracking.own_id", map[string]string{"id": t.OwnID}))
 	case t.ID != "":
-		fields = append(fields, "id "+t.ID)
+		fields = append(fields, i18n.T("cli.track.line.manga_id", map[string]string{"id": t.ID}))
 	}
 	if t.Pending {
-		fields = append(fields, "pending")
+		fields = append(fields, i18n.T("cli.track.line.pending", nil))
 	}
 	if t.Suggestion > 0 {
-		fields = append(fields, fmt.Sprintf("read history: %d", t.Suggestion))
+		fields = append(fields, i18n.T("cli.track.line.history", map[string]string{"read": strconv.Itoa(t.Suggestion)}))
 	}
 	switch {
 	case !t.Enabled:
-		fields = append(fields, "off (your read.history."+t.Tracker+")")
+		fields = append(fields, i18n.T("cli.track.line.off", map[string]string{"tracker": string(t.Tracker)}))
 	case t.Account == "":
-		fields = append(fields, "not logged in")
+		fields = append(fields, i18n.T("cli.track.line.logged_out", nil))
 	default:
-		fields = append(fields, "as "+t.Account)
+		fields = append(fields, i18n.T("cli.track.line.account", map[string]string{"account": t.Account}))
 	}
 	switch r := t.Remote; {
 	case t.RemoteError != "":
-		fields = append(fields, "there: "+t.RemoteError)
+		fields = append(fields, i18n.T("cli.track.line.there_error", map[string]string{"error": t.RemoteError}))
 	case r != nil && !r.Found:
-		fields = append(fields, "there: not in the list")
+		fields = append(fields, i18n.T("cli.track.line.there_not_listed", nil))
 	case r != nil:
-		there := fmt.Sprintf("there: %d read", r.Progress)
-		if r.Started != "" {
-			there += " since " + r.Started
+		args := map[string]string{"progress": strconv.Itoa(r.Progress), "date": r.Started, "status": strings.ToLower(r.Status)}
+		switch {
+		case r.Started != "" && r.Status != "":
+			fields = append(fields, i18n.T("cli.track.line.there_since_status", args))
+		case r.Started != "":
+			fields = append(fields, i18n.T("cli.track.line.there_since", args))
+		case r.Status != "":
+			fields = append(fields, i18n.T("cli.track.line.there_status", args))
+		default:
+			fields = append(fields, i18n.T("cli.track.line.there", args))
 		}
-		if r.Status != "" {
-			there += " (" + strings.ToLower(r.Status) + ")"
-		}
-		fields = append(fields, there)
 	}
 	return strings.Join(fields, "  ")
 }
@@ -340,7 +339,7 @@ func markTracked(cmd *cobra.Command, c core.Services, key storage.TrackKey, trac
 		case t.Remote == nil:
 			return fmt.Errorf("%s can't be asked (off, not logged in or no id): %s", t.Name, trackLine(t))
 		case n == 0:
-			cmd.Printf("%s isn't ahead of the read history (%d there, %d here): nothing to mark\n", t.Name, t.Remote.Progress, t.Suggestion)
+			cmd.Println(i18n.T("cli.track.not_ahead", map[string]string{"name": t.Name, "there": strconv.Itoa(t.Remote.Progress), "here": strconv.Itoa(t.Suggestion)}))
 			return nil
 		}
 		m, err := c.History.Mark(cmd.Context(), core.MarkTrackedReq(key, n))

@@ -2,7 +2,7 @@ package cmd
 
 import (
 	"github.com/luevano/mangal/v5/core"
-	stringutil "github.com/luevano/mangal/v5/util/string"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -60,7 +60,7 @@ limit) stops its lookups, keeping what was found.`,
 		case plan.Nothing:
 			return nil
 		case !libraryIDsArgs.Apply:
-			cmd.Println("run with --apply to look them up (--provider for only some sites)")
+			cmd.Println(i18n.T("cli.library.ids.apply_hint", nil))
 			return nil
 		}
 		res, err := c.Changes.ApplyPlan(ctx, plan, applyOpts(st))
@@ -71,7 +71,7 @@ limit) stops its lookups, keeping what was found.`,
 			return err
 		}
 		n, _ := res.Detail.(int)
-		cmd.Printf("recorded the manga id of %s\n", stringutil.Quantify(n, "chapter", "chapters"))
+		cmd.Println(i18n.N("cli.library.ids.done", n, nil))
 		return nil
 	},
 }
