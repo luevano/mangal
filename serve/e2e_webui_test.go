@@ -772,6 +772,45 @@ func TestWebUI(t *testing.T) {
 	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 1 || dls[0].Pages != 1 {
 		t.Errorf("downloads after the switch %+v", dls)
 	}
+	// the chapter's file deleted outside mangal while it has a version: a scan keeps it,
+	// greyed with "file gone"; Use version ▸ plans the takeover, the row is normal again
+	{
+		dls, err := s.src.library.Downloads(berserk.ID)
+		if err != nil || len(dls) != 1 {
+			t.Fatalf("downloads %+v %v", dls, err)
+		}
+		dl := dls[0]
+		data, err := os.ReadFile(dl.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(berserk.Path(), library.VersionsDir, "1-e2e.cbz"), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.src.library.AddVersion(storage.Version{Download: dl.Path, File: "1-e2e.cbz", Kind: storage.VersionOriginal, Format: dl.Format, Created: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(dl.Path); err != nil {
+			t.Fatal(err)
+		}
+		if res, err := (library.Scanner{FS: afero.NewOsFs(), Library: s.src.library}).ScanManga(context.Background(), berserk, filepath.Dir(berserk.Path()), false); err != nil || res.Gone != 1 {
+			t.Fatalf("scan %+v %v", res, err)
+		}
+	}
+	page.MustReload()
+	step().MustElement("[data-test=gone-row].text-secondary [data-test=file-gone]")
+	step().MustElementR("[data-test=gone-row] [data-test=use-version]", "Use version").MustClick()
+	step().MustElement("[data-test=delete-file-gone]")
+	step().MustElement("[data-test=delete-stays]")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustWait(`() => !document.querySelector('[data-test=gone-row]')`)
+	step().MustElement("[data-test=chapters-table] [data-test=save-chapter]")
+	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 1 || !dls[0].Gone.IsZero() {
+		t.Errorf("downloads after the takeover %+v", dls)
+	}
+
 	// "make it active" is remembered off: back on for what follows
 	step().MustElement("[data-test=repack-chapter]").MustClick()
 	step().MustElement("[data-test=repack-active]").MustClick()
