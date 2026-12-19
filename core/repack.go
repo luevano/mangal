@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -229,7 +230,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 		items = append(items, repackItem{dl: dl, opts: o, src: src, from: from, memory: mem.Bytes})
 	}
-	summary := fmt.Sprintf("repack %s of %d %q", stringutil.Quantify(len(items), "chapter", "chapters"), m.ID, m.Title)
+	sum := text{"plan.summary.repack", map[string]string{"n": strconv.Itoa(len(items)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
 	if most.Bytes > 0 {
 		d.Memory = &most
 	}
@@ -240,14 +241,15 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		case items[0].opts.Stream:
 			blocked = append(blocked, "too big for a preview: it's held in memory, and this chapter is written page by page (download.process.memory_limit)")
 		}
-		summary = "preview: " + summary
+		sum.code = "plan.summary.repack_preview"
 	}
+	summary := sum.String()
 	var warnings []string
 	if r.skipBlocked {
 		warnings, blocked = blocked, nil
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Warnings: warnings, Blocked: blocked, Nothing: len(items) == 0 && len(blocked) == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Warnings: warnings, Blocked: blocked, Nothing: len(items) == 0 && len(blocked) == 0, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			if r.Preview {
@@ -400,8 +402,7 @@ func (c *Core) makePreview(ctx context.Context, r RepackReq, m storage.Manga, it
 		return fmt.Errorf("chapter %s: %w", number, err)
 	}
 	d.Preview = false
-	summary := fmt.Sprintf("repack chapter %s of %d %q (its preview)", number, m.ID, m.Title)
-	kp := &previewKeep{kind: KindRepack, summary: summary, lines: lines, detail: d, tables: libraryTables,
+	kp := &previewKeep{kind: KindRepack, summary: text{"plan.summary.repack_keep", map[string]string{"chapter": number, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}, lines: lines, detail: d, tables: libraryTables,
 		check: func() error {
 			if ok, err := c.env.Storage.Library().HasDownload(it.dl.Path); err != nil || !ok {
 				return fmt.Errorf("chapter %s isn't in the library any more", number)

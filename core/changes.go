@@ -12,6 +12,7 @@ import (
 
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -55,10 +56,14 @@ type Change interface {
 // of what they were planned from (the library's tables), so a stale plan is never applied.
 type Plan struct {
 	Kind Kind `json:"kind"`
-	// Summary is the operation's, as the journal says it.
-	Summary  string   `json:"summary,omitempty"`
-	Lines    []string `json:"lines"`
-	Warnings []string `json:"warnings,omitempty"`
+	// Summary is the operation's, as the journal says it: SummaryCode's English.
+	Summary string `json:"summary,omitempty"`
+	// SummaryCode and SummaryArgs are the summary as a code of the wording dictionary
+	// (i18n/en.json), "" when it has none.
+	SummaryCode string            `json:"summary_code,omitempty"`
+	SummaryArgs map[string]string `json:"summary_args,omitempty"`
+	Lines       []string          `json:"lines"`
+	Warnings    []string          `json:"warnings,omitempty"`
 	// Blocked are why it's refused; Force applies it anyway when Forceable.
 	Blocked   []string `json:"blocked,omitempty"`
 	Forceable bool     `json:"forceable,omitempty"`
@@ -107,7 +112,11 @@ type OpResult struct {
 	// Snapshot is the database snapshot taken before it, "" when none.
 	Snapshot string `json:"snapshot,omitempty"`
 	Summary  string `json:"summary,omitempty"`
-	Lines    []Line `json:"lines,omitempty"`
+	// SummaryCode and SummaryArgs are the plan's (Plan.SummaryCode), none when the journal
+	// says otherwise.
+	SummaryCode string            `json:"summary_code,omitempty"`
+	SummaryArgs map[string]string `json:"summary_args,omitempty"`
+	Lines       []Line            `json:"lines,omitempty"`
 	// Detail is the kind's own result (library.MarkResult, RenameResult, ...).
 	Detail any `json:"detail,omitempty"`
 }
@@ -357,7 +366,7 @@ func (c *changes) apply(ctx context.Context, ch Change, prep *prepared, opts App
 	} else if len(p.Blocked) != 0 && !(opts.Force && p.Forceable) {
 		return OpResult{}, &RefusedError{Reasons: p.Blocked}
 	}
-	res := OpResult{Kind: p.Kind, Summary: p.Summary}
+	res := OpResult{Kind: p.Kind, Summary: p.Summary, SummaryCode: p.SummaryCode, SummaryArgs: p.SummaryArgs}
 	err := prep.apply(ctx, opts, &res)
 	return res, err
 }
@@ -368,8 +377,8 @@ func (c *Core) journaled(ctx context.Context, kind, summary string, res *OpResul
 	info, err := c.ops.Run(ctx, kind, summary, func(j library.Journal) error {
 		err := do(j)
 		// the journal says what was done (SetSummary), so does the result
-		if op, ok := j.(*storage.Op); ok {
-			res.Summary = op.Summary
+		if op, ok := j.(*storage.Op); ok && op.Summary != res.Summary {
+			res.Summary, res.SummaryCode, res.SummaryArgs = op.Summary, "", nil
 		}
 		return err
 	})
@@ -388,3 +397,16 @@ func (o ApplyOpts) line(res *OpResult, text string, warn bool) {
 
 // report reports p to the ctx (progress.Report).
 func report(ctx context.Context, p library.Progress) { progress.Report(ctx, p) }
+
+// text is a text of the wording dictionary: its code and args ("n" the plural count).
+type text struct {
+	code string
+	args map[string]string
+}
+
+func (t text) String() string { return i18n.Text(t.code, t.args) }
+
+// say sets the plan's summary.
+func (p *Plan) say(t text) {
+	p.Summary, p.SummaryCode, p.SummaryArgs = t.String(), t.code, t.args
+}

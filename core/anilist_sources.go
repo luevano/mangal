@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // SourcesReq links the library mangas without a source (Mangas, none: every one) to the
@@ -174,9 +174,10 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		d.Results = append(d.Results, res)
 	}
 	lines := append([]string{d.Summary()}, slices.Concat(groups...)...)
-	summary := "link " + stringutil.Quantify(len(plans), "manga", "mangas") + " to MangaDex by AniList id"
+	sum := text{"plan.summary.sources", map[string]string{"n": strconv.Itoa(len(plans))}}
+	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Nothing: len(plans) == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Nothing: len(plans) == 0, Detail: d},
 		tables: append(append([]string{}, libraryTables...), watchTables...),
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			n := 0

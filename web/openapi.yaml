@@ -5431,6 +5431,15 @@ components:
           type: string
         summary:
           type: string
+          description: the summary in English (summary_code rendered)
+        summary_code:
+          type: string
+          description: the summary's message id in the wording dictionary (mangal's i18n/en.json)
+        summary_args:
+          type: object
+          description: the summary's placeholders; n is the count of a plural message
+          additionalProperties:
+            type: string
         lines:
           type: array
           items:
@@ -5469,6 +5478,15 @@ components:
           type: string
         summary:
           type: string
+          description: the summary in English (summary_code rendered)
+        summary_code:
+          type: string
+          description: the summary's message id in the wording dictionary (mangal's i18n/en.json)
+        summary_args:
+          type: object
+          description: the summary's placeholders; n is the count of a plural message
+          additionalProperties:
+            type: string
         lines:
           type: array
           items:

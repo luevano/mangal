@@ -190,7 +190,7 @@ func TestAddOtherProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d = p.Detail.(AddDetail); len(p.Blocked) != 0 || d.Folder != "Dark Gathering 2" || !strings.Contains(p.Summary, "as a source of") ||
+	if d = p.Detail.(AddDetail); len(p.Blocked) != 0 || d.Folder != "Dark Gathering 2" || !strings.Contains(p.Summary, "as another provider of") ||
 		d.Outcome.Dir != d.Folder || !slices.Equal(reasonCodes(&d.Outcome), []string{library.ReasonExtraSource}) {
 		t.Fatalf("as a source: %+v %+v", p, d)
 	}

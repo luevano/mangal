@@ -68,10 +68,11 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	name := client.SourceName(r.Code)
-	summary := fmt.Sprintf("bind %s %s to %s %s", r.Provider, r.MangaID, name, r.ID)
+	sum := text{"plan.summary.bind", map[string]string{"provider": r.Provider, "id": r.MangaID, "site": name, "site_id": r.ID}}
 	if previous != "" && previous != r.ID {
-		summary += fmt.Sprintf(" (was %s)", previous)
+		sum.code, sum.args["previous"] = "plan.summary.bind_was", previous
 	}
+	summary := sum.String()
 	list, err := bindings.Get(r.Provider, r.MangaID)
 	if err != nil {
 		return nil, err
@@ -115,7 +116,7 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	return &prepared{
 		// the same binding again still sets the metadata on the manga
-		plan:   Plan{Summary: summary, Lines: lines, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Detail: d},
 		tables: []string{"metadata_bindings"},
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			res.Detail = meta
@@ -197,7 +198,8 @@ func (r UnbindReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	if previous == "" {
 		return &prepared{plan: Plan{Lines: []string{fmt.Sprintf("%s %s isn't bound to %s", r.Provider, r.MangaID, name)}, Nothing: true}, tables: []string{"metadata_bindings"}}, nil
 	}
-	summary := fmt.Sprintf("unbind %s %s from %s %s", r.Provider, r.MangaID, name, previous)
+	sum := text{"plan.summary.unbind", map[string]string{"provider": r.Provider, "id": r.MangaID, "site": name, "site_id": previous}}
+	summary := sum.String()
 	marked, err := c.markedSource(r.Provider, r.MangaID)
 	if err != nil {
 		return nil, err
@@ -208,7 +210,7 @@ func (r UnbindReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	}
 	d := BindDetail{Provider: r.Provider, MangaID: r.MangaID, Source: r.Code, Previous: previous, Marker: c.markerOf(marked)}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Detail: d},
 		tables: []string{"metadata_bindings"},
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "bind", summary, res, func(j library.Journal) error {
@@ -261,13 +263,14 @@ func (r ApproveReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	if len(unsure) == 0 {
 		return &prepared{plan: Plan{Lines: []string{fmt.Sprintf("no %s binding to approve", name)}, Nothing: true}, tables: []string{"metadata_bindings"}}, nil
 	}
-	summary := fmt.Sprintf("approve %s %s", name, unsure[0].ID)
+	sum := text{"plan.summary.approve", map[string]string{"site": name, "site_id": unsure[0].ID}}
+	summary := sum.String()
 	var lines []string
 	for _, b := range unsure {
 		lines = append(lines, fmt.Sprintf("approve %s %s's %s %s (score %.0f%%)", b.Provider, b.MangaID, name, b.ID, b.Score*100))
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Detail: unsure},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Detail: unsure},
 		tables: []string{"metadata_bindings"},
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "approve", summary, res, func(library.Journal) error {

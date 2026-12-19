@@ -226,14 +226,15 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		d.WatchID = w.ID
 	}
 
-	summary := fmt.Sprintf("add %s from %s", manga.Title, info.ID)
+	sum := text{"plan.summary.add", map[string]string{"title": manga.Title, "id": info.ID}}
 	var lines []string
 	if target != nil {
-		summary += " as a source of " + target.Title
+		sum = text{"plan.summary.add_to", map[string]string{"title": manga.Title, "id": info.ID, "target": target.Title}}
 		lines = append(lines, fmt.Sprintf("another source of %s: its downloads go to its folder %s", target.Title, d.Folder))
 	} else {
 		lines = append(lines, "folder (made by its first download): "+d.Folder)
 	}
+	summary := sum.String()
 	for _, b := range want {
 		lines = append(lines, "binding: "+bindingLine(b))
 	}
@@ -299,7 +300,7 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Warnings: warnings, Blocked: blocked, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Warnings: warnings, Blocked: blocked, Detail: d},
 		tables: append(slices.Clone(libraryTables), "watches"),
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			result := AddResult{}

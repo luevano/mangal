@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/mangal/v5/config"
@@ -281,7 +282,8 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, &NotFoundError{What: fmt.Sprintf("version %d isn't of a chapter of %q", r.Version, m.Title)}
 	}
 	number := stringutil.FormatFloat32(dl.Chapter)
-	summary := fmt.Sprintf("use version %d of chapter %s of %d %q", v.ID, number, m.ID, m.Title)
+	sum := text{"plan.summary.use_version", map[string]string{"version": strconv.FormatInt(v.ID, 10), "chapter": number, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
+	summary := sum.String()
 	list, err := lib.DownloadVersions(dl.Path)
 	if err != nil {
 		return nil, err
@@ -291,7 +293,7 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	target := library.VersionTarget(dl.Path, v.File)
 	d := VersionDetail{Manga: m.ID, Title: m.Title, Chapter: dl.Chapter, Path: c.rel(dl.Path), Target: c.rel(target), Version: v, Active: active}
 	if v.Active {
-		return &prepared{plan: Plan{Summary: summary, Lines: []string{fmt.Sprintf("chapter %s: that version is the active one already", number)}, Nothing: true, Detail: d}, tables: libraryTables}, nil
+		return &prepared{plan: Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: []string{fmt.Sprintf("chapter %s: that version is the active one already", number)}, Nothing: true, Detail: d}, tables: libraryTables}, nil
 	}
 	var blocked []string
 	if exists, err := afero.Exists(c.env.FS, from); err != nil {
@@ -311,7 +313,7 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		fmt.Sprintf("  the one it has (%s) goes to %s/", VersionLabel(active), library.VersionsDir),
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Blocked: blocked, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Blocked: blocked, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, string(KindVersion), summary, res, func(j library.Journal) error {
@@ -370,14 +372,15 @@ func (r DeleteVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) 
 		return nil, err
 	}
 	number := stringutil.FormatFloat32(dl.Chapter)
-	summary := fmt.Sprintf("delete version %d of chapter %s of %d %q", v.ID, number, m.ID, m.Title)
+	sum := text{"plan.summary.delete_version", map[string]string{"version": strconv.FormatInt(v.ID, 10), "chapter": number, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
+	summary := sum.String()
 	d := VersionDetail{Manga: m.ID, Title: m.Title, Chapter: dl.Chapter, Path: c.rel(dl.Path), Version: v, Active: activeVersion(dl, list), Delete: true}
 	if v.Active {
-		return &prepared{plan: Plan{Summary: summary, Blocked: []string{fmt.Sprintf("chapter %s: that version is the chapter's file: use another one first, or delete the chapter", number)}, Detail: d}, tables: libraryTables}, nil
+		return &prepared{plan: Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Blocked: []string{fmt.Sprintf("chapter %s: that version is the chapter's file: use another one first, or delete the chapter", number)}, Detail: d}, tables: libraryTables}, nil
 	}
 	lines := []string{fmt.Sprintf("chapter %s: %s/%s (%s) goes to the trash", number, library.VersionsDir, v.File, VersionLabel(v))}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, string(KindVersion), summary, res, func(j library.Journal) error {

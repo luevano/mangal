@@ -144,7 +144,7 @@ func TestLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if found := p.Detail.(BackupsDetail); found.ToSet != 1 || found.Fill != 1 || p.Summary != "backup links of 1 mangas" {
+	if found := p.Detail.(BackupsDetail); found.ToSet != 1 || found.Fill != 1 || p.Summary != "backup ids of 1 manga" {
 		t.Fatalf("backups %+v\n%q", found, p.Lines)
 	}
 	res, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{})

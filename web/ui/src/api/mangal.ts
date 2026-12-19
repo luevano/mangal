@@ -3763,7 +3763,14 @@ export interface components {
         };
         Plan: {
             kind: string;
+            /** @description the summary in English (summary_code rendered) */
             summary?: string;
+            /** @description the summary's message id in the wording dictionary (mangal's i18n/en.json) */
+            summary_code?: string;
+            /** @description the summary's placeholders; n is the count of a plural message */
+            summary_args?: {
+                [key: string]: string;
+            };
             lines: string[];
             warnings?: string[];
             blocked?: string[];
@@ -3779,7 +3786,14 @@ export interface components {
             /** Format: int64 */
             op?: number;
             snapshot?: string;
+            /** @description the summary in English (summary_code rendered) */
             summary?: string;
+            /** @description the summary's message id in the wording dictionary (mangal's i18n/en.json) */
+            summary_code?: string;
+            /** @description the summary's placeholders; n is the count of a plural message */
+            summary_args?: {
+                [key: string]: string;
+            };
             lines?: {
                 text?: string;
                 warn?: boolean;

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -661,7 +662,8 @@ func (r UseCoverReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if _, err := c.env.FS.Stat(path); err != nil {
 		return nil, fmt.Errorf("cover %s: %w", cv.File, err)
 	}
-	summary := fmt.Sprintf("use the %s cover of %d %q", cv.Source, m.ID, m.Title)
+	sum := text{"plan.summary.cover", map[string]string{"source": cv.Source, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
+	summary := sum.String()
 	d := CoverDetail{Manga: m.ID, Title: m.Title, Cover: cv, File: "cover" + filepath.Ext(cv.File)}
 	found, err := library.FindCovers(c.env.FS, m.Path())
 	if err != nil {
@@ -685,14 +687,14 @@ func (r UseCoverReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 	}
 	if cv.Active || d.Old != nil && d.Old.Hash == cv.Hash {
-		return &prepared{plan: Plan{Summary: summary, Lines: []string{fmt.Sprintf("%s is already the cover of %q", cv.File, m.Title)}, Nothing: true, Detail: d}, tables: libraryTables}, nil
+		return &prepared{plan: Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: []string{fmt.Sprintf("%s is already the cover of %q", cv.File, m.Title)}, Nothing: true, Detail: d}, tables: libraryTables}, nil
 	}
 	lines := []string{fmt.Sprintf("%s: %s/%s (%s, added %s) becomes its %s", m.Title, library.CoversDir, cv.File, cv.Source, cv.Added.Format(time.DateOnly), d.File)}
 	if d.Old != nil {
 		lines = append(lines, fmt.Sprintf("  its %s moves into %s/ as %s", d.OldFile, library.CoversDir, d.Old.File))
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			// a cover file no cover is yet is recorded first

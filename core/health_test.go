@@ -178,7 +178,7 @@ func TestHealthFixBackups(t *testing.T) {
 		t.Errorf("plan %q", plan.Plan)
 	}
 	res, err := fix(t, c, summary, "", true)
-	if err != nil || !res.Applied || res.Snapshot == "" || res.Message != `set the backup links of 1 "Berserk"` {
+	if err != nil || !res.Applied || res.Snapshot == "" || res.Message != `set the backup ids of 1 "Berserk"` {
 		t.Fatalf("applied %+v %v", res, err)
 	}
 	m, _ := c.Library.Manga(t.Context(), berserk.ID)

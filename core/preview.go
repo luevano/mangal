@@ -57,7 +57,7 @@ type Preview struct {
 
 type previewKeep struct {
 	kind    Kind
-	summary string
+	summary text
 	lines   []string
 	detail  any
 	tables  []string
@@ -279,14 +279,14 @@ func (r KeepPreviewReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		blocked = append(blocked, err.Error())
 	}
 	return &prepared{
-		plan:   Plan{Summary: keep.summary, Lines: keep.lines, Blocked: blocked, Detail: keep.detail},
+		plan:   Plan{Summary: keep.summary.String(), SummaryCode: keep.summary.code, SummaryArgs: keep.summary.args, Lines: keep.lines, Blocked: blocked, Detail: keep.detail},
 		tables: keep.tables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			held, ok := c.previews.take(r.ID)
 			if !ok {
 				return &NotFoundError{What: "the preview expired: make it again"}
 			}
-			err := c.journaled(ctx, string(keep.kind), keep.summary, res, func(j library.Journal) error {
+			err := c.journaled(ctx, string(keep.kind), keep.summary.String(), res, func(j library.Journal) error {
 				files := c.files()
 				files.Journal = j
 				lines, err := keep.apply(ctx, files, library.NewTrashBatch(), held.repacked)
