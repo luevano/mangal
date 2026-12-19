@@ -134,7 +134,7 @@ func (a *API) opsChanged() {
 	}
 	for _, e := range events {
 		logOp(e)
-		a.Events.Publish(TopicOp, e.kind, e.op.Summary, toAPIOp(e.op))
+		a.Events.Publish(TopicOp, e.kind, e.op.Summary, toAPIOp(e.op, nil))
 	}
 }
 

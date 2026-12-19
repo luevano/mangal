@@ -469,9 +469,18 @@ func toAPITrash(b library.TrashBatch) apiv1.TrashBatch {
 	return apiv1.TrashBatch{Name: b.Name, Path: b.Path, Files: b.Files, Size: b.Size}
 }
 
-func toAPIOp(op storage.Op) apiv1.Op {
+// toAPIOp is the op for the API, its summary's references from c (nil: none).
+func toAPIOp(op storage.Op, c *core.Core) apiv1.Op {
 	out := apiv1.Op{Id: op.ID, Kind: op.Kind, Summary: op.Summary, Started: op.Started, Steps: op.Steps,
 		Finished: optTime(op.Finished), Undone: optTime(op.Undone)}
+	if op.SummaryCode != "" {
+		out.SummaryCode, out.SummaryArgs = &op.SummaryCode, &op.SummaryArgs
+		if c != nil {
+			if refs := c.SummaryRefs(op.SummaryArgs); len(refs) != 0 {
+				out.SummaryRefs = &refs
+			}
+		}
+	}
 	if op.Error != "" {
 		out.Error = &op.Error
 	}
@@ -499,7 +508,7 @@ func (a *API) ListOps(ctx context.Context, request apiv1.ListOpsRequestObject) (
 	}
 	out := apiv1.ListOps200JSONResponse{}
 	for _, op := range ops {
-		out = append(out, toAPIOp(op))
+		out = append(out, toAPIOp(op, c))
 	}
 	return out, nil
 }

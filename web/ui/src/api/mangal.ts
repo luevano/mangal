@@ -3755,6 +3755,14 @@ export interface components {
             id: number;
             kind: string;
             summary: string;
+            /** @description the summary's message id in the wording dictionary (mangal's i18n/en.json), absent when it has none */
+            summary_code?: string;
+            /** @description the summary's placeholders; n is the count of a plural message */
+            summary_args?: {
+                [key: string]: string;
+            };
+            /** @description the library mangas the summary's args name (manga, keep, other), to show as references */
+            summary_refs?: components["schemas"]["MangaRef"][];
             /** Format: date-time */
             started: string;
             /** Format: date-time */
@@ -4244,6 +4252,13 @@ export interface components {
             nothing?: boolean;
             applied: boolean;
             message?: string;
+            /** @description the plan's lines as codes of the wording dictionary, in their order (an empty code where there's only the English) */
+            plan_codes?: components["schemas"]["Text"][];
+            /** @description the message's id in the wording dictionary, for a fix with nothing to do (an applied fix's message is English only) */
+            message_code?: string;
+            message_args?: {
+                [key: string]: string;
+            };
             snapshot?: string;
             /** @description the kind of the library change the fix plans (link, rename, merge, ...) */
             change?: string;
@@ -5051,6 +5066,8 @@ export interface components {
             /** @description its items dismissed, said after the message (health.dismissed_items) */
             dismissed_items?: number;
             details?: string[];
+            /** @description the details as codes of the wording dictionary, in their order (an empty code where there's only the English) */
+            detail_codes?: components["schemas"]["Text"][];
             fix: {
                 /** @description what fixes it, alternatives or steps (the note says which); each frontend shows a step its own way */
                 steps?: components["schemas"]["HealthAction"][];
@@ -5214,6 +5231,12 @@ export interface components {
             /** Format: date-time */
             finished?: string;
             summary?: string;
+            /** @description the summary's message id in the wording dictionary (mangal's i18n/en.json), absent when it has none */
+            summary_code?: string;
+            /** @description the summary's placeholders; n is the count of a plural message */
+            summary_args?: {
+                [key: string]: string;
+            };
             error?: string;
         };
         JobProvider: {

@@ -1703,6 +1703,12 @@ type JobRun struct {
 	Run     *int64     `json:"run,omitempty"`
 	Started *time.Time `json:"started,omitempty"`
 	Summary *string    `json:"summary,omitempty"`
+
+	// SummaryArgs the summary's placeholders; n is the count of a plural message
+	SummaryArgs *map[string]string `json:"summary_args,omitempty"`
+
+	// SummaryCode the summary's message id in the wording dictionary (mangal's i18n/en.json), absent when it has none
+	SummaryCode *string `json:"summary_code,omitempty"`
 }
 
 // JobSettings defines model for JobSettings.
@@ -2296,12 +2302,21 @@ type Op struct {
 	Kind       string     `json:"kind"`
 
 	// Origin who did it, e.g. "mangal library merge", "tui", "api: user david"
-	Origin   *string    `json:"origin,omitempty"`
-	Snapshot *string    `json:"snapshot,omitempty"`
-	Started  time.Time  `json:"started"`
-	Steps    int        `json:"steps"`
-	Summary  string     `json:"summary"`
-	Undone   *time.Time `json:"undone,omitempty"`
+	Origin   *string   `json:"origin,omitempty"`
+	Snapshot *string   `json:"snapshot,omitempty"`
+	Started  time.Time `json:"started"`
+	Steps    int       `json:"steps"`
+	Summary  string    `json:"summary"`
+
+	// SummaryArgs the summary's placeholders; n is the count of a plural message
+	SummaryArgs *map[string]string `json:"summary_args,omitempty"`
+
+	// SummaryCode the summary's message id in the wording dictionary (mangal's i18n/en.json), absent when it has none
+	SummaryCode *string `json:"summary_code,omitempty"`
+
+	// SummaryRefs the library mangas the summary's args name (manga, keep, other), to show as references
+	SummaryRefs *[]MangaRef `json:"summary_refs,omitempty"`
+	Undone      *time.Time  `json:"undone,omitempty"`
 }
 
 // OpResult defines model for OpResult.
