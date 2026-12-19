@@ -909,6 +909,24 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/versions (the `ListChapterVersions` operationId).
 	ListChapterVersions(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteChapterVersionWithBody Delete one of a chapter's versions
+	//
+	// A version that isn't the active one; its file goes to the trash, its record goes. Undoable.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/versions/delete (the `DeleteChapterVersion` operationId).
+	DeleteChapterVersionWithBody(ctx context.Context, id IDParam, params *DeleteChapterVersionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteChapterVersion Delete one of a chapter's versions
+	//
+	// A version that isn't the active one; its file goes to the trash, its record goes. Undoable.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/versions/delete (the `DeleteChapterVersion` operationId).
+	DeleteChapterVersion(ctx context.Context, id IDParam, params *DeleteChapterVersionParams, body DeleteChapterVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// FetchChapterVersionsWithBody Get a library manga's chapters from another provider as versions (a job)
 	//
 	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
@@ -3753,6 +3771,44 @@ func (c *Client) GetLibraryMangaUpgrade(ctx context.Context, id IDParam, reqEdit
 // Corresponds with GET /v1/library/mangas/{id}/versions (the `ListChapterVersions` operationId).
 func (c *Client) ListChapterVersions(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListChapterVersionsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteChapterVersionWithBody Delete one of a chapter's versions
+//
+// A version that isn't the active one; its file goes to the trash, its record goes. Undoable.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/versions/delete (the `DeleteChapterVersion` operationId).
+func (c *Client) DeleteChapterVersionWithBody(ctx context.Context, id IDParam, params *DeleteChapterVersionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteChapterVersionRequestWithBody(c.Server, id, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteChapterVersion Delete one of a chapter's versions
+//
+// A version that isn't the active one; its file goes to the trash, its record goes. Undoable.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/versions/delete (the `DeleteChapterVersion` operationId).
+func (c *Client) DeleteChapterVersion(ctx context.Context, id IDParam, params *DeleteChapterVersionParams, body DeleteChapterVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteChapterVersionRequest(c.Server, id, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10111,6 +10167,80 @@ func NewListChapterVersionsRequest(server string, id IDParam) (*http.Request, er
 	return req, nil
 }
 
+// NewDeleteChapterVersionRequest calls the generic DeleteChapterVersion builder with application/json body
+func NewDeleteChapterVersionRequest(server string, id IDParam, params *DeleteChapterVersionParams, body DeleteChapterVersionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeleteChapterVersionRequestWithBody(server, id, params, "application/json", bodyReader)
+}
+
+// NewDeleteChapterVersionRequestWithBody constructs an http.Request for the DeleteChapterVersion method, with any body, and a specified content type
+func NewDeleteChapterVersionRequestWithBody(server string, id IDParam, params *DeleteChapterVersionParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/versions/delete", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewFetchChapterVersionsRequest calls the generic FetchChapterVersions builder with application/json body
 func NewFetchChapterVersionsRequest(server string, id IDParam, params *FetchChapterVersionsParams, body FetchChapterVersionsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -15452,6 +15582,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/versions (the `ListChapterVersions` operationId).
 	ListChapterVersionsWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*ListChapterVersionsResponse, error)
 
+	// DeleteChapterVersionWithBodyWithResponse Delete one of a chapter's versions
+	//
+	// A version that isn't the active one; its file goes to the trash, its record goes. Undoable.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/versions/delete (the `DeleteChapterVersion` operationId).
+	DeleteChapterVersionWithBodyWithResponse(ctx context.Context, id IDParam, params *DeleteChapterVersionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteChapterVersionResponse, error)
+
+	// DeleteChapterVersionWithResponse Delete one of a chapter's versions
+	//
+	// A version that isn't the active one; its file goes to the trash, its record goes. Undoable.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/versions/delete (the `DeleteChapterVersion` operationId).
+	DeleteChapterVersionWithResponse(ctx context.Context, id IDParam, params *DeleteChapterVersionParams, body DeleteChapterVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteChapterVersionResponse, error)
+
 	// FetchChapterVersionsWithBodyWithResponse Get a library manga's chapters from another provider as versions (a job)
 	//
 	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
@@ -20317,6 +20465,54 @@ func (r ListChapterVersionsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListChapterVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteChapterVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteChapterVersionResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteChapterVersionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteChapterVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteChapterVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteChapterVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteChapterVersionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26119,6 +26315,36 @@ func (c *ClientWithResponses) ListChapterVersionsWithResponse(ctx context.Contex
 	return ParseListChapterVersionsResponse(rsp)
 }
 
+// DeleteChapterVersionWithBodyWithResponse Delete one of a chapter's versions
+//
+// A version that isn't the active one; its file goes to the trash, its record goes. Undoable.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/versions/delete (the `DeleteChapterVersion` operationId).
+func (c *ClientWithResponses) DeleteChapterVersionWithBodyWithResponse(ctx context.Context, id IDParam, params *DeleteChapterVersionParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteChapterVersionResponse, error) {
+	rsp, err := c.DeleteChapterVersionWithBody(ctx, id, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteChapterVersionResponse(rsp)
+}
+
+// DeleteChapterVersionWithResponse Delete one of a chapter's versions
+//
+// A version that isn't the active one; its file goes to the trash, its record goes. Undoable.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/versions/delete (the `DeleteChapterVersion` operationId).
+func (c *ClientWithResponses) DeleteChapterVersionWithResponse(ctx context.Context, id IDParam, params *DeleteChapterVersionParams, body DeleteChapterVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteChapterVersionResponse, error) {
+	rsp, err := c.DeleteChapterVersion(ctx, id, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteChapterVersionResponse(rsp)
+}
+
 // FetchChapterVersionsWithBodyWithResponse Get a library manga's chapters from another provider as versions (a job)
 //
 // The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
@@ -30582,6 +30808,39 @@ func ParseListChapterVersionsResponse(rsp *http.Response) (*ListChapterVersionsR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest VersionList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteChapterVersionResponse parses an HTTP response from a DeleteChapterVersionWithResponse call
+func ParseDeleteChapterVersionResponse(rsp *http.Response) (*DeleteChapterVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteChapterVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

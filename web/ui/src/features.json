@@ -242,6 +242,7 @@
       "api": [
         "listChapterVersions",
         "useChapterVersion",
+        "deleteChapterVersion",
         "setKeepOriginal"
       ]
     },

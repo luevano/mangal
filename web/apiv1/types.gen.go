@@ -921,9 +921,15 @@ type ChapterRef struct {
 
 // ChapterVersion defines model for ChapterVersion.
 type ChapterVersion struct {
-	Active     *bool     `json:"active,omitempty"`
-	ChapterUrl *string   `json:"chapter_url,omitempty"`
-	Created    time.Time `json:"created"`
+	Active *bool `json:"active,omitempty"`
+
+	// Chapter the chapter's number there
+	Chapter *float32 `json:"chapter,omitempty"`
+
+	// ChapterTitle the chapter's title there, absent when unknown
+	ChapterTitle *string   `json:"chapter_title,omitempty"`
+	ChapterUrl   *string   `json:"chapter_url,omitempty"`
+	Created      time.Time `json:"created"`
 
 	// Download the chapter's path (where the active version is)
 	Download string `json:"download"`
@@ -937,10 +943,21 @@ type ChapterVersion struct {
 	Info *ChapterFileInfo `json:"info,omitempty"`
 
 	// Kind original, repack or provider (another provider's copy)
-	Kind     string  `json:"kind"`
-	Pages    *int    `json:"pages,omitempty"`
+	Kind string `json:"kind"`
+
+	// MangaId the manga it came from, as the provider names it
+	MangaId *string `json:"manga_id,omitempty"`
+
+	// MangaTitle that manga's title there ("Chainsaw Man (Official Colored)"), absent when unknown
+	MangaTitle *string `json:"manga_title,omitempty"`
+	Pages      *int    `json:"pages,omitempty"`
+
+	// Provider where it was downloaded from (a repack has none, its source's)
 	Provider *string `json:"provider,omitempty"`
 	Size     int64   `json:"size"`
+
+	// Source the version a repack was made from, absent when unknown or gone
+	Source *int64 `json:"source,omitempty"`
 
 	// Steps what a repack did, in order
 	Steps *[]string `json:"steps,omitempty"`
@@ -2584,6 +2601,9 @@ type RepackChapter struct {
 
 	// Remove the pages (from 1) to leave out
 	Remove *[]int `json:"remove,omitempty"`
+
+	// Version the chapter's version to repack (listChapterVersions' id), the active one without it
+	Version *int64 `json:"version,omitempty"`
 }
 
 // RepackRequest defines model for RepackRequest.
@@ -3560,6 +3580,12 @@ type RemoveLibraryTrackingParamsTracker string
 // SetLibraryTrackingParamsTracker defines parameters for SetLibraryTracking.
 type SetLibraryTrackingParamsTracker string
 
+// DeleteChapterVersionParams defines parameters for DeleteChapterVersion.
+type DeleteChapterVersionParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // FetchChapterVersionsParams defines parameters for FetchChapterVersions.
 type FetchChapterVersionsParams struct {
 	// Apply start the job, else only plan it
@@ -3928,6 +3954,9 @@ type RetitleLibraryMangaJSONRequestBody = RetitleRequest
 
 // SetLibraryTrackingJSONRequestBody defines body for SetLibraryTracking for application/json ContentType.
 type SetLibraryTrackingJSONRequestBody = TrackingRequest
+
+// DeleteChapterVersionJSONRequestBody defines body for DeleteChapterVersion for application/json ContentType.
+type DeleteChapterVersionJSONRequestBody = UseVersionRequest
 
 // FetchChapterVersionsJSONRequestBody defines body for FetchChapterVersions for application/json ContentType.
 type FetchChapterVersionsJSONRequestBody = VersionFetchRequest
