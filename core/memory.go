@@ -1,12 +1,9 @@
 package core
 
 import (
-	"bufio"
-	"bytes"
 	"cmp"
 	"context"
 	"fmt"
-	"os"
 	"runtime/debug"
 
 	"github.com/dustin/go-humanize"
@@ -14,6 +11,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/shirou/gopsutil/v4/mem"
 )
 
 // Memory is how a repack or processing run of a chapter uses memory (MANGA-102): its
@@ -88,22 +86,14 @@ func estimateMemory(info storage.ChapterInfo, o library.RepackOptions, removed i
 // memAvailable is the memory available now, 0 when not known (a var for the tests).
 var memAvailable = readMemAvailable
 
-// readMemAvailable is MemAvailable of /proc/meminfo (Linux), 0 elsewhere or unreadable.
-// shortcut: Linux only (no cross-platform package in the workspace), other systems
-// never stream on auto nor block; gopsutil would cover them.
+// readMemAvailable is the memory available now (Linux: MemAvailable of /proc/meminfo;
+// Windows, macOS, the BSDs: their own counters), 0 when not known.
 func readMemAvailable() int64 {
-	data, err := os.ReadFile("/proc/meminfo")
+	vm, err := mem.VirtualMemory()
 	if err != nil {
 		return 0
 	}
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	for sc.Scan() {
-		var kb int64
-		if n, _ := fmt.Sscanf(sc.Text(), "MemAvailable: %d kB", &kb); n == 1 {
-			return kb << 10
-		}
-	}
-	return 0
+	return int64(vm.Available)
 }
 
 // decide fills m's choice for a run with download.process.memory_limit as it's set now.
