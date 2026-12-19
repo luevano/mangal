@@ -2,6 +2,7 @@ import { globalIgnores } from 'eslint/config'
 import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
 import pluginVue from 'eslint-plugin-vue'
 import skipFormatting from '@vue/eslint-config-prettier/skip-formatting'
+import vueI18n from '@intlify/eslint-plugin-vue-i18n'
 
 export default defineConfigWithVueTs(
   {
@@ -13,5 +14,22 @@ export default defineConfigWithVueTs(
 
   pluginVue.configs['flat/essential'],
   vueTsConfigs.recommended,
-  skipFormatting
+  skipFormatting,
+
+  // the wording dictionary (docs: ui-decisions.md "Wording dictionary"): a key that isn't in
+  // en.json is an error; hardcoded text warns until the pages are converted, then errors
+  {
+    name: 'app/i18n',
+    files: ['src/**/*.{vue,ts}'],
+    ignores: ['src/**/__tests__/**'],
+    plugins: { '@intlify/vue-i18n': vueI18n },
+    settings: { 'vue-i18n': { localeDir: '../../i18n/*.json', messageSyntaxVersion: '^11.0.0' } },
+    rules: {
+      '@intlify/vue-i18n/no-missing-keys': 'error',
+      '@intlify/vue-i18n/no-raw-text': [
+        'warn',
+        { ignorePattern: '^[-–—·•:;,.()/|×✕✓★›‹▸▾+#%…\\s\\d]+$' }
+      ]
+    }
+  }
 )
