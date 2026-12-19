@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -35,7 +36,7 @@ var cacheClearCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		cmd.Printf("deleted %d cache entries\n", n)
+		cmd.Println(i18n.N("cli.cache.cleared", int(n), nil))
 		return nil
 	},
 }

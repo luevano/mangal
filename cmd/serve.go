@@ -2,13 +2,14 @@ package cmd
 
 import (
 	"errors"
-	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/serve"
 	"github.com/spf13/cobra"
 )
@@ -124,7 +125,7 @@ func generateNamedToken(cmd *cobra.Command, users core.Users, name string, scope
 		return err
 	}
 	cmd.Println(secret)
-	successf(cmd, "saved the API token %q (%s: %s); it isn't shown again", t.Name, core.RoleOf(t.Scopes), strings.Join(t.Scopes, ", "))
+	successf(cmd, "%s", i18n.T("cli.token.saved", map[string]string{"name": strconv.Quote(t.Name), "role": core.RoleOf(t.Scopes), "scopes": strings.Join(t.Scopes, ", ")}))
 	return nil
 }
 
@@ -132,7 +133,7 @@ func revokeServeToken(cmd *cobra.Command, users core.Users, name string) error {
 	if err := users.RemoveToken(ctxOf(cmd), name); err != nil {
 		return err
 	}
-	successf(cmd, "revoked the API token %q", name)
+	successf(cmd, "%s", i18n.T("cli.token.revoked", map[string]string{"name": strconv.Quote(name)}))
 	return nil
 }
 
@@ -142,21 +143,21 @@ func listServeTokens(cmd *cobra.Command, users core.Users, remote bool) error {
 		return err
 	}
 	for _, t := range tokens {
-		owner := ""
+		made := i18n.T("cli.token.made", map[string]string{"date": display.Time(t.Created).Format(time.DateOnly)})
 		if t.Owner != "" {
-			owner = ", " + t.Owner + "'s"
+			made = i18n.T("cli.token.made_owner", map[string]string{"date": display.Time(t.Created).Format(time.DateOnly), "owner": t.Owner})
 		}
-		used := ", never used"
+		used := i18n.T("cli.token.never_used", nil)
 		if !t.LastUsed.IsZero() {
-			used = fmt.Sprintf(", used %s from %s", display.Time(t.LastUsed).Format(time.DateTime), t.LastAddress)
+			used = i18n.T("cli.token.used", map[string]string{"date": display.Time(t.LastUsed).Format(time.DateTime), "address": t.LastAddress})
 		}
-		cmd.Printf("%s  %s: %s  (made %s%s%s)\n", t.Name, core.RoleOf(t.Scopes), strings.Join(t.Scopes, ", "), display.Time(t.Created).Format(time.DateOnly), owner, used)
+		cmd.Printf("%s  %s: %s  (%s, %s)\n", t.Name, core.RoleOf(t.Scopes), strings.Join(t.Scopes, ", "), made, used)
 	}
 	if len(tokens) == 0 {
-		cmd.Println("no API tokens")
+		cmd.Println(i18n.T("cli.token.none", nil))
 	}
 	if !remote && config.Serve.Auth.Get() == serve.AuthNone {
-		cmd.Println("serve.auth is none: the server takes no tokens")
+		cmd.Println(i18n.T("cli.token.auth_none", nil))
 	}
 	return nil
 }

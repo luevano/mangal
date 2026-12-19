@@ -4,10 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core/remote"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/provider/info"
 	"github.com/luevano/mangal/v5/provider/install"
@@ -89,7 +91,7 @@ func updateRemoteProviders(cmd *cobra.Command, rc *remote.Client) error {
 	}
 	if res.Problems != nil {
 		for _, problem := range *res.Problems {
-			cmd.PrintErrln("warning: " + problem)
+			cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": problem}))
 		}
 	}
 	return errors.Join(errs...)
@@ -121,7 +123,7 @@ var providersLsCmd = &cobra.Command{
 				return err
 			}
 			for _, p := range problems {
-				cmd.PrintErrf("warning: skipped %s\n", p)
+				cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": i18n.T("cli.providers.skipped", map[string]string{"error": p.Error()})}))
 			}
 		}
 
@@ -136,7 +138,7 @@ var providersLsCmd = &cobra.Command{
 				disabled = l.Disabled()
 			}
 			if disabled {
-				cmd.Println(info.ID + " (disabled)")
+				cmd.Println(i18n.T("cli.providers.disabled", map[string]string{"provider": info.ID}))
 			} else {
 				cmd.Println(info.ID)
 			}
@@ -148,7 +150,7 @@ var providersLsCmd = &cobra.Command{
 				for _, site := range append([]string{info.Website}, info.Mirrors...) {
 					mark := ""
 					if site == preferred || (preferred == "" && site == info.Website) {
-						mark = " (preferred)"
+						mark = " " + i18n.T("cli.providers.preferred", nil)
 					}
 					cmd.Printf("  %s%s\n", site, mark)
 				}
@@ -222,15 +224,15 @@ unless --force. It asks first (--yes doesn't; without a terminal it's needed).`,
 			if err != nil {
 				return err
 			}
-			question := fmt.Sprintf("Remove provider %q?", tag)
+			question := i18n.T("cli.providers.remove_ask", map[string]string{"provider": strconv.Quote(tag)})
 			if work != "" {
 				if !providersRmArgs.Force {
 					return fmt.Errorf("provider %q has local work (%s): --force removes it anyway", tag, work)
 				}
-				question = fmt.Sprintf("Remove provider %q and its local work (%s)?", tag, work)
+				question = i18n.T("cli.providers.remove_work_ask", map[string]string{"provider": strconv.Quote(tag), "work": work})
 			}
 			if !providersRmArgs.Yes && !confirm(cmd, question) {
-				cmd.Printf("%s not removed (--yes removes without asking)\n", tag)
+				cmd.Println(i18n.T("cli.providers.remove_no", map[string]string{"provider": tag}))
 				continue
 			}
 			if err := install.Remove(dir, tag); err != nil {

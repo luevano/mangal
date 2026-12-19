@@ -3,6 +3,7 @@ package cmd
 import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core/remote"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/serve"
 	"github.com/skratchdot/open-golang/open"
 	"github.com/spf13/cobra"
@@ -40,7 +41,7 @@ it says the server's address (--open opens it, the browser logs in there).`,
 			return err
 		}
 		if url != "" {
-			cmd.Printf("the web UI of %s: %s\n", remote.Name(url), url)
+			cmd.Println(i18n.T("cli.web.address", map[string]string{"name": remote.Name(url), "url": url}))
 			if webArgs.Open {
 				return open.Start(url)
 			}

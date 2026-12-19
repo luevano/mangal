@@ -4,12 +4,14 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -81,7 +83,7 @@ progress (their own reads and trackers), whatever the permissions given.`,
 		if err != nil {
 			return err
 		}
-		successf(cmd, "added the user %q (%s: %s)", u.Name, u.Role, strings.Join(u.Perms, ", "))
+		successf(cmd, "%s", i18n.T("cli.user.added", map[string]string{"name": strconv.Quote(u.Name), "role": u.Role, "perms": strings.Join(u.Perms, ", ")}))
 		return nil
 	},
 }
@@ -106,7 +108,7 @@ var userPasswdCmd = &cobra.Command{
 		if err := users.SetPassword(ctxOf(cmd), args[0], password); err != nil {
 			return err
 		}
-		successf(cmd, "changed the password of %q, its logins ended", args[0])
+		successf(cmd, "%s", i18n.T("cli.user.password_changed", map[string]string{"name": strconv.Quote(args[0])}))
 		return nil
 	},
 }
@@ -146,7 +148,7 @@ progress (their own reads and trackers); an API token can go without (mangal tok
 		if err := users.SetPerms(ctxOf(cmd), args[0], perms); err != nil {
 			return err
 		}
-		successf(cmd, "changed the permissions of %q, its logins have them now", args[0])
+		successf(cmd, "%s", i18n.T("cli.user.perms_changed", map[string]string{"name": strconv.Quote(args[0])}))
 		return nil
 	},
 }
@@ -167,7 +169,7 @@ var userRenameCmd = &cobra.Command{
 		if err := users.Rename(ctxOf(cmd), args[0], args[1]); err != nil {
 			return err
 		}
-		successf(cmd, "renamed the user %q to %q", args[0], args[1])
+		successf(cmd, "%s", i18n.T("cli.user.renamed", map[string]string{"old": strconv.Quote(args[0]), "new": strconv.Quote(args[1])}))
 		return nil
 	},
 }
@@ -192,13 +194,13 @@ password needed, whoever runs mangal here owns its files anyway.`,
 			if err := users.UseLocal(ctxOf(cmd), args[0]); err != nil {
 				return err
 			}
-			successf(cmd, "mangal on the server's machine is %q now", args[0])
+			successf(cmd, "%s", i18n.T("cli.user.server_user", map[string]string{"name": strconv.Quote(args[0])}))
 			return nil
 		}
 		if err := core.NewUsers().UseLocal(ctxOf(cmd), args[0]); err != nil {
 			return err
 		}
-		successf(cmd, "mangal on this machine is %q now", args[0])
+		successf(cmd, "%s", i18n.T("cli.user.local_user", map[string]string{"name": strconv.Quote(args[0])}))
 		restartNotice(cmd, "auth.user")
 		return nil
 	},
@@ -220,7 +222,7 @@ var userLogoutCmd = &cobra.Command{
 		if err := users.EndLogins(ctxOf(cmd), args[0]); err != nil {
 			return err
 		}
-		successf(cmd, "ended the logins of %q", args[0])
+		successf(cmd, "%s", i18n.T("cli.user.logins_ended", map[string]string{"name": strconv.Quote(args[0])}))
 		return nil
 	},
 }
@@ -253,9 +255,9 @@ var userRmCmd = &cobra.Command{
 		if err := users.Remove(ctxOf(cmd), args[0]); err != nil {
 			return err
 		}
-		successf(cmd, "removed the user %q", args[0])
+		successf(cmd, "%s", i18n.T("cli.user.removed", map[string]string{"name": strconv.Quote(args[0])}))
 		if kept != 0 {
-			cmd.Printf("%d processing profiles of theirs have no owner now: they keep working, give them to someone with \"mangal library processing profile set <id> --owner <user>\"\n", kept)
+			cmd.Println(i18n.N("cli.user.profiles_kept", kept, nil))
 		}
 		return nil
 	},
@@ -280,7 +282,7 @@ var userLsCmd = &cobra.Command{
 			return err
 		}
 		if len(list) == 0 {
-			cmd.Println("no users (mangal user add <name>)")
+			cmd.Println(i18n.T("cli.user.none", nil))
 			return nil
 		}
 		local := ""
@@ -290,12 +292,12 @@ var userLsCmd = &cobra.Command{
 			}
 		}
 		for _, u := range list {
-			last := "never logged in"
+			last := i18n.T("cli.user.never_logged_in", nil)
 			switch {
 			case !u.Password:
-				last = "no password: only mangal on this machine"
+				last = i18n.T("cli.user.no_password", nil)
 			case !u.LastLogin.IsZero():
-				last = "last login " + display.Time(u.LastLogin).Format(time.DateTime)
+				last = i18n.T("cli.user.last_login", map[string]string{"date": display.Time(u.LastLogin).Format(time.DateTime)})
 			}
 			switch {
 			case onServer && u.Local:
@@ -337,7 +339,7 @@ var userRolesCmd = &cobra.Command{
 		for _, r := range roles {
 			cmd.Printf("%-10s  %s\n            (%s)\n", r.Name, r.Line, strings.Join(r.Perms, ", "))
 		}
-		cmd.Println("tokens can be added to any of them (--perms tokens): they make their own API tokens.")
+		cmd.Println(i18n.T("cli.user.roles_tokens", nil))
 		if !userRolesArgs.All {
 			return nil
 		}
@@ -345,7 +347,7 @@ var userRolesCmd = &cobra.Command{
 		for _, p := range perms {
 			implies := ""
 			if len(p.Implies) != 0 {
-				implies = " [with " + strings.Join(p.Implies, ", ") + "]"
+				implies = " " + i18n.T("cli.user.implies", map[string]string{"perms": strings.Join(p.Implies, ", ")})
 			}
 			cmd.Printf("%-10s  %s%s\n", p.Name, p.Line, implies)
 		}
@@ -370,7 +372,7 @@ func passwordUsers(cmd *cobra.Command) (core.Users, error) {
 // askPassword reads a new password (twice on a terminal).
 func askPassword(cmd *cobra.Command) (string, error) {
 	in := bufio.NewReader(cmd.InOrStdin())
-	password, err := readSecret(cmd, in, "Password: ")
+	password, err := readSecret(cmd, in, i18n.T("cli.user.password", nil)+": ")
 	if err != nil {
 		return "", err
 	}
@@ -378,7 +380,7 @@ func askPassword(cmd *cobra.Command) (string, error) {
 		return "", fmt.Errorf("the password needs %d characters or more", core.MinPasswordLen)
 	}
 	if _, ok := terminal(cmd.InOrStdin()); ok {
-		again, err := readSecret(cmd, in, "Again: ")
+		again, err := readSecret(cmd, in, i18n.T("cli.user.password_again", nil)+": ")
 		if err != nil {
 			return "", err
 		}
