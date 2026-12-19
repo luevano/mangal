@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { ChapterVersion, LibraryChapter } from '@/api/schemas'
+import { libraryChapterColumns } from '@/composables/chapterColumns'
 
 const chapter = {
   download: { path: '/lib/C/1.cbz', provider: 'mango-mangaplus', manga_id: 'm', manga_title: 'Chainsaw Man', volume: 0, chapter: 1, chapter_title: 'Dog & Chainsaw', format: 'CBZ', pages: 55, downloaded: '2026-12-01T10:00:00Z' },
@@ -36,7 +37,7 @@ async function setup(scopes: string[], version: ChapterVersion, last = false) {
   const { default: VersionRow } = await import('../VersionRow.vue')
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/read/library/:id', name: 'read-library', component: { template: '<div/>' } }] })
   const w = mount(
-    { components: { VersionRow }, props: ['version', 'last'], template: `<table><tbody><VersionRow :version="version" :versions="versions" :chapter="chapter" :manga="11" manga-title="Chainsaw Man" :last="last" /></tbody></table>`, data: () => ({ versions, chapter }) },
+    { components: { VersionRow }, props: ['version', 'last'], template: `<table><tbody><VersionRow :version="version" :versions="versions" :chapter="chapter" :manga="11" manga-title="Chainsaw Man" :last="last" :cols="cols" /></tbody></table>`, data: () => ({ versions, chapter, cols: libraryChapterColumns() }) },
     { props: { version, last }, global: { plugins: [router] } }
   )
   await flushPromises()
@@ -111,8 +112,10 @@ describe('VersionRow', () => {
 
   it('a branch of the tree: ├ in the middle, └ the last', async () => {
     let { w } = await setup(['read'], colored)
-    expect(w.find('[data-test=tree-branch]').classes()).toEqual(['tree-branch'])
+    // in the # column, whatever its place
+    expect(w.find('td[data-col=number]').classes()).toContain('tree-branch')
+    expect(w.find('td.tree-branch').classes()).not.toContain('tree-last')
     ;({ w } = await setup(['read'], colored, true))
-    expect(w.find('[data-test=tree-branch]').classes()).toEqual(['tree-branch', 'tree-last'])
+    expect(w.find('td.tree-branch').classes()).toContain('tree-last')
   })
 })

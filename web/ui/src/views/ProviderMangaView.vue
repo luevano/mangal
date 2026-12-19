@@ -24,6 +24,10 @@ import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import SortTh from '@/components/SortTh.vue'
+import ColumnCells from '@/components/ColumnCells.vue'
+import ColumnsMenu from '@/components/ColumnsMenu.vue'
+import { useColumns } from '@/composables/useColumns'
+import { providerChapterColumns } from '@/composables/chapterColumns'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
@@ -97,6 +101,8 @@ const table: Table<ProviderChapter> = useTable(
   'number'
 )
 const pager = usePager(table.rows, 100)
+// the columns as the user set them, as the library manga's chapters
+const columns = useColumns('provider-chapters', providerChapterColumns())
 const sel = useSelection(table.rows, key, (c) => !c.unavailable)
 const selected = sel.selected
 // continue: the first chapter above the highest read (the server's), none when all are read
@@ -254,25 +260,25 @@ function read(c: ProviderChapter) {
           <th class="col-select">
             <SelectAllCheckbox v-if="canSelect" :sel="sel" />
           </th>
-          <SortTh :t="table" col="number">#</SortTh>
-          <SortTh :t="table" col="title">Title</SortTh>
-          <SortTh :t="table" col="volume" class="d-none d-sm-table-cell">Vol</SortTh>
-          <SortTh :t="table" col="downloaded"><i class="bi bi-download" title="Downloaded" /></SortTh>
-          <SortTh :t="table" col="size" class="d-none d-md-table-cell">Size</SortTh>
-          <SortTh :t="table" col="read"><i class="bi bi-check2" title="Read" /></SortTh>
-          <th></th>
+          <SortTh v-for="col in columns.shown.value" :key="col.id" :t="table" :col="col.id" :columns="columns" :class="col.class" />
+          <!-- the row tools: always there, last, with the columns button -->
+          <th class="text-end" data-test="tools-head"><ColumnsMenu :cols="columns" /></th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="c in pager.items.value" :key="key(c)" :class="{ 'table-active': selected.has(key(c)), 'text-secondary': c.unavailable }">
           <td><input v-if="canSelect" class="form-check-input" type="checkbox" data-test="select-chapter" :checked="sel.has(c)" :disabled="!!c.unavailable" @change="sel.toggle(c)" /></td>
-          <td>{{ num(c.number) }}</td>
-          <td v-if="c.unavailable" data-test="unavailable" :title="`Chapter unavailable: ${c.unavailable}`">{{ c.title }} [{{ c.unavailable }}]</td>
-          <td v-else><a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.title }}</a></td>
-          <td class="d-none d-sm-table-cell small">{{ c.volume ? num(c.volume) : '' }}</td>
-          <td><i v-if="c.downloaded" class="bi bi-download text-success" title="downloaded" /></td>
-          <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.size ? size(c.size) : '' }}</td>
-          <td><ReadMark :reads="c.reads" /></td>
+          <ColumnCells :cols="columns.shown.value" :cell-class="{ volume: 'small', size: 'small text-nowrap' }">
+            <template #number>{{ num(c.number) }}</template>
+            <template #title>
+              <span v-if="c.unavailable" data-test="unavailable" :title="`Chapter unavailable: ${c.unavailable}`">{{ c.title }} [{{ c.unavailable }}]</span>
+              <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.title }}</a>
+            </template>
+            <template #volume>{{ c.volume ? num(c.volume) : '' }}</template>
+            <template #downloaded><i v-if="c.downloaded" class="bi bi-download text-success" title="downloaded" /></template>
+            <template #size><span data-test="chapter-size">{{ c.size ? size(c.size) : '' }}</span></template>
+            <template #read><ReadMark :reads="c.reads" /></template>
+          </ColumnCells>
           <td class="text-end text-nowrap">
             <button v-if="!c.unavailable" class="btn btn-sm btn-link py-0" :title="c.downloaded ? 'Read (downloaded)' : 'Read online'" data-test="read-online" @click="read(c)"><i class="bi bi-book" /></button>
             <button v-if="!c.downloaded && !c.unavailable && st.allows('POST /v1/downloads')" class="btn btn-sm btn-link py-0" title="Download" @click="download([num(c.number)])"><i class="bi bi-download" /></button>

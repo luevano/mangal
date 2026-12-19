@@ -16,10 +16,12 @@ const providerList = [
 ]
 const libraryChapter = { download: { path: '/lib/Berserk/1.cbz', provider: 'mango-mangadex', manga_id: 'md1', manga_title: 'Berserk', volume: 0, chapter: 1, chapter_title: 'One', format: 'CBZ', pages: 3, downloaded: '2026-12-01T00:00:00Z' }, reads: 0 }
 
-async function render(sources: unknown[], scopes = ['read', 'manage'], downloaded: unknown[] = [], versions: unknown[] = [], title = 'Berserk') {
+// layout: the user's saved chapter columns (GET /v1/me/ui/columns.chapters); puts: what's saved
+async function render(sources: unknown[], scopes = ['read', 'manage'], downloaded: unknown[] = [], versions: unknown[] = [], title = 'Berserk', layout: unknown = null) {
   const manga = { id: 7, title, path: '/lib/Berserk', dir: 'Berserk', chapters: 0, sources, metadata_ids: [] }
   const posts: { path: string; body: unknown }[] = []
   const gets: string[] = []
+  const puts: { path: string; body: unknown }[] = []
   vi.stubGlobal('fetch', async (req: Request | string, init?: RequestInit) => {
     const input = typeof req === 'string' ? new Request(req, init) : req
     const path = new URL(input.url).pathname
@@ -31,6 +33,8 @@ async function render(sources: unknown[], scopes = ['read', 'manage'], downloade
     if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/versions')) out = { versions, effective: { webp: true, quality: 90 }, profile: 'Small' }
     if (input.method === 'GET' && path.endsWith('/v1/providers/mango-mangadex/chapters')) out = providerList
     if (input.method === 'GET' && path.endsWith('/v1/config')) out = [{ key: 'download.format', value: 'cbz' }]
+    if (input.method === 'GET' && path.endsWith('/v1/me/ui/columns.chapters')) out = { value: layout }
+    if (input.method === 'PUT') puts.push({ path, body: await input.clone().json() })
     if (input.method === 'POST') {
       posts.push({ path, body: await input.clone().json() })
       if (path.endsWith('/v1/downloads')) out = { id: 9, title: 'Berserk: chapters 2-3 (2)' }
@@ -57,7 +61,7 @@ async function render(sources: unknown[], scopes = ['read', 'manage'], downloade
   const w = mount(LibraryMangaView, { global: { plugins: [pinia, router], stubs: { teleport: true } }, attachTo: document.body })
   await flushPromises()
   const open = vi.spyOn(usePlan(), 'open').mockResolvedValue()
-  return { w, open, posts, gets, router }
+  return { w, open, posts, gets, puts, router }
 }
 
 describe('LibraryMangaView badges', () => {
@@ -170,7 +174,7 @@ describe('LibraryMangaView provider chapters', () => {
     await w.find('[data-test=find-chapters]').trigger('click')
     await flushPromises()
     const rows = w.findAll('[data-test=chapters-table] tbody tr')
-    expect(rows.map((r) => r.find('td:nth-child(2)').text())).toEqual(['1', '2', '3', '4'])
+    expect(rows.map((r) => r.find('td[data-col=number]').text())).toEqual(['1', '2', '3', '4'])
     expect(w.findAll('[data-test=missing-row]').length).toBe(3)
     expect(w.findAll('[data-test=not-downloaded]').length).toBe(3)
     expect(rows[3]!.find('[data-test=select-chapter]').attributes('disabled')).toBeDefined()
@@ -321,7 +325,7 @@ describe('LibraryMangaView versions tree', () => {
     const group = w.findAll('tbody')[1]!
     expect(group.classes()).toContain('versions-open')
     expect(group.find('.tree-root').exists()).toBe(true)
-    expect(group.findAll('[data-test=tree-branch]').map((b) => b.classes().includes('tree-last'))).toEqual([false, false, true])
+    expect(group.findAll('td.tree-branch').map((b) => b.classes().includes('tree-last'))).toEqual([false, false, true])
     expect(group.find('[data-test=version-toggle]').attributes('aria-expanded')).toBe('true')
     expect(w.findAll('tbody')[0]!.classes()).not.toContain('versions-open')
     await group.find('[data-test=version-toggle]').trigger('click')
@@ -363,5 +367,99 @@ describe('LibraryMangaView versions tree', () => {
     const { w } = await render([source], ['read'], [ch(3)])
     expect(w.find('[data-test=version-toggle]').exists()).toBe(false)
     expect(w.find('[data-test=versions-all]').exists()).toBe(false)
+  })
+})
+
+describe('LibraryMangaView chapter columns (the library list\'s module)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+  const read = (n: number) => ({ ...ch(n), reads: 1 })
+  type W = Awaited<ReturnType<typeof render>>['w']
+  const heads = (w: W) => w.findAll('[data-test=chapters-table] thead th').map((th) => th.text() || (th.find('i[title]').exists() ? th.find('i[title]').attributes('title') : ''))
+  const cells = (r: ReturnType<W['find']>) => r.findAll('td[data-col]').map((td) => td.attributes('data-col'))
+  const numbers = (w: W) => w.findAll('[data-test=chapters-table] tbody > tr:first-child td[data-col=number]').map((td) => td.text())
+  const allIDs = ['number', 'title', 'volume', 'provider', 'format', 'size', 'downloaded', 'read', 'pages', 'versions', 'last_read', 'file']
+
+  it("today's columns by default, the row tools last and not in the columns menu", async () => {
+    const { w } = await render([source], ['read', 'progress'], [ch(1)])
+    expect(heads(w)).toEqual(['', '#', 'Title', 'Vol', 'Provider', 'Format', 'Size', 'Downloaded', 'Read', ''])
+    const row = w.find('[data-test=chapters-table] tbody tr')
+    expect(cells(row)).toEqual(['number', 'title', 'volume', 'provider', 'format', 'size', 'downloaded', 'read'])
+    expect(row.findAll('td.row-tools')).toHaveLength(4)
+    expect(w.find('[data-test=tools-head]').attributes('colspan')).toBe('4')
+    // responsive defaults: phones keep #, Title and read
+    expect(w.findAll('[data-test=chapters-table] thead th.d-none').length).toBe(5)
+    await w.find('[data-test=columns]').trigger('click')
+    const menu = w.findAll('[data-test^=column-]')
+    expect(menu.map((m) => m.attributes('data-test'))).toEqual(allIDs.map((id) => `column-${id}`))
+    expect(menu.filter((m) => m.find('input').attributes('disabled') !== undefined).map((m) => m.text())).toEqual(['#', 'Title'])
+    expect(menu.filter((m) => (m.find('input').element as HTMLInputElement).checked)).toHaveLength(8)
+  })
+
+  it("the user's saved layout: order, hidden, shown and widths, version rows in the same columns", async () => {
+    const order = ['number', 'title', 'size', 'volume', 'provider', 'format', 'downloaded', 'read', 'pages', 'versions', 'last_read', 'file']
+    const { w } = await render([source], ['read'], [ch(1)], [ver(1, true), ver(1)], 'Berserk', { order, hidden: ['provider'], shown: ['pages', 'versions'], widths: { title: 300 } })
+    const shown = ['number', 'title', 'size', 'volume', 'format', 'downloaded', 'read', 'pages', 'versions']
+    expect(cells(w.find('[data-test=chapters-table] tbody tr'))).toEqual(shown)
+    expect(w.find('[data-test=chapters-table] tbody tr td[data-col=pages]').text()).toBe('2')
+    expect(w.find('[data-test=chapters-table] tbody tr td[data-col=versions]').text()).toBe('1')
+    expect(cells(w.find('[data-test=version-row]'))).toEqual(shown)
+    expect(w.find('[data-test=version-row] td[data-col=number]').classes()).toContain('tree-branch')
+    const title = w.find('[data-test=sort-title]').element.closest('th')!
+    expect(title.style.width).toBe('300px')
+  })
+
+  it('hiding a column and dragging a width are saved for the user', async () => {
+    HTMLElement.prototype.setPointerCapture ??= () => {}
+    const { w, puts } = await render([source], ['read'], [ch(1)])
+    await w.find('[data-test=columns]').trigger('click')
+    const vol = w.find('[data-test=column-volume] input')
+    ;(vol.element as HTMLInputElement).checked = false
+    await vol.trigger('change')
+    expect(cells(w.find('[data-test=chapters-table] tbody tr'))).not.toContain('volume')
+    const edge = w.find('[data-test=sort-title]').element.closest('th')!.querySelector('.col-resize')!
+    edge.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, bubbles: true }))
+    edge.dispatchEvent(new MouseEvent('pointermove', { clientX: 280 }))
+    edge.dispatchEvent(new MouseEvent('pointerup', {}))
+    await flushPromises()
+    expect(w.find('[data-test=sort-title]').element.closest('th')!.style.width).toBe('180px')
+    await new Promise((r) => setTimeout(r, 600))
+    await flushPromises()
+    expect(puts).toEqual([{ path: '/api/v1/me/ui/columns.chapters', body: { value: { order: [], hidden: ['volume'], shown: [], widths: { title: 180 } } } }])
+  })
+
+  it("sorts and filters with the headers' controls", async () => {
+    const { w, router } = await render([source], ['read'], [ch(1), read(2), ch(3)])
+    expect(numbers(w)).toEqual(['1', '2', '3'])
+    await w.find('[data-test=sort-number]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query['ch.sort']).toBe('-number')
+    expect(numbers(w)).toEqual(['3', '2', '1'])
+    await w.find('[data-test=filter-read]').trigger('click')
+    await w.find('[data-test=filter-value-read]').trigger('click')
+    await flushPromises()
+    expect(numbers(w)).toEqual(['3', '1'])
+  })
+
+  it('selection: a tick per chapter, the header ticks them all from none', async () => {
+    const { w } = await render([source], ['read', 'progress'], [ch(1), ch(2)])
+    await w.find('[data-test=select-chapter]').trigger('change')
+    expect(w.find('[data-test=selection-bar]').text()).toContain('1 selected')
+    expect(w.findAll('[data-test=chapters-table] tbody tr.table-active')).toHaveLength(1)
+    const all = w.find('[data-test=chapters-table] thead input[type=checkbox]')
+    await all.trigger('change')
+    expect(w.find('[data-test=selection-bar]').exists()).toBe(false)
+    await all.trigger('change')
+    expect(w.findAll('[data-test=chapters-table] tbody tr.table-active')).toHaveLength(2)
+  })
+
+  it('the tools stay when every other column is hidden', async () => {
+    const { w } = await render([source], ['read'], [ch(1)], [], 'Berserk', { hidden: allIDs })
+    const row = w.find('[data-test=chapters-table] tbody tr')
+    expect(cells(row)).toEqual(['number', 'title'])
+    expect(row.findAll('td.row-tools')).toHaveLength(4)
+    expect(row.find('[data-test=read-chapter]').exists()).toBe(true)
   })
 })
