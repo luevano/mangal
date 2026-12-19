@@ -300,6 +300,27 @@
       ]
     },
     {
+      "name": "processing memory estimate",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "estimateProcessingMemory"
+      ]
+    },
+    {
+      "name": "preview a repack",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "getPreview",
+        "getPreviewPage",
+        "keepPreview",
+        "discardPreview"
+      ]
+    },
+    {
       "name": "chapter info",
       "web": [
         "library-manga"

@@ -45,6 +45,8 @@ var xGoTypes = map[string]reflect.Type{
 	"core.VersionDetail":        reflect.TypeFor[core.VersionDetail](),
 	"core.RepackDetail":         reflect.TypeFor[core.RepackDetail](),
 	"core.RepackChapterPlan":    reflect.TypeFor[core.RepackChapterPlan](),
+	"core.Memory":               reflect.TypeFor[core.Memory](),
+	"core.Preview":              reflect.TypeFor[core.Preview](),
 	"core.BindDetail":           reflect.TypeFor[core.BindDetail](),
 	"core.RenamePlan":           reflect.TypeFor[core.RenamePlan](),
 	"core.RetitleDetail":        reflect.TypeFor[core.RetitleDetail](),

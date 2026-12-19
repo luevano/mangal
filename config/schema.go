@@ -172,6 +172,7 @@ type configDownloadProcess struct {
 	WebP         *entry[bool, bool]
 	Format       *entry[string, string]
 	Profile      *entry[int64, int]
+	MemoryLimit  *entry[string, string]
 }
 
 type configTools struct {

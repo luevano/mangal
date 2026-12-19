@@ -143,6 +143,26 @@ func intEntry(key string, def, minimum, maximum int, description string) *entry[
 	})
 }
 
+// download.process.memory_limit's words; any other value is a size.
+const (
+	MemoryLimitAuto   = "auto"
+	MemoryLimitAlways = "always"
+	MemoryLimitNever  = "never"
+)
+
+// ParseMemoryLimit is download.process.memory_limit's value: one of its words (mode), or
+// a size (mode "", size its bytes).
+func ParseMemoryLimit(s string) (mode string, size int64, err error) {
+	switch s = strings.ToLower(strings.TrimSpace(s)); s {
+	case MemoryLimitAuto, MemoryLimitAlways, MemoryLimitNever:
+		return s, 0, nil
+	}
+	if size, err = parseSize(s); err != nil || size <= 0 {
+		return "", 0, fmt.Errorf("%q: auto, always, never or a size like 2GB", s)
+	}
+	return "", size, nil
+}
+
 // sizeEntry is a size in bytes written like 10MB or 512KiB, 0 for none.
 func sizeEntry(key, def, description string) *entry[string, int64] {
 	return reg(entry[string, int64]{
@@ -437,6 +457,10 @@ var Download = configDownload{
 			"CBZ", "ZIP", "TAR", "TARGZ", "EPUB", "PDF"),
 		Profile: intEntry("download.process.profile", 0, 0, math.MaxInt32,
 			"A global processing profile (its id: mangal library processing profile ls) as the server's default processing of new chapter downloads, 0 for none: then the other download.process.* keys are the default. Each manga can have its own processing."),
+		MemoryLimit: reg(entry[string, string]{Key: "download.process.memory_limit", Default: MemoryLimitAuto, Validate: func(s string) error {
+			_, _, err := ParseMemoryLimit(s)
+			return err
+		}, Description: "When a repack or processing writes a chapter page by page instead of holding its pages in memory until written: auto (when its estimate is over half the available memory), a size like 2GB (above it), always, or never (in memory; a chapter estimated over the available memory is refused). In memory, a manual repack can be previewed before it's kept. A PDF is always written whole."}),
 	},
 	Provider: configDownloadProvider{
 		CreateDir: boolEntry("download.provider.create_dir", false, "Create provider directory."),

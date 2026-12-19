@@ -808,6 +808,28 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/pages/{page} (the `GetChapterPage` operationId).
 	GetChapterPage(ctx context.Context, id IDParam, page PageParam, params *GetChapterPageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// EstimateProcessingMemoryWithBody The memory a repack or processing of the chapters would take
+	//
+	// An estimate of the biggest chapter's run (from its page sizes, read from the pages' headers when
+	// they weren't), the memory available now (Linux; absent when not known) and what
+	// download.process.memory_limit makes of it: in memory, streamed page by page, or blocked.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/processing/memory (the `EstimateProcessingMemory` operationId).
+	EstimateProcessingMemoryWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EstimateProcessingMemory The memory a repack or processing of the chapters would take
+	//
+	// An estimate of the biggest chapter's run (from its page sizes, read from the pages' headers when
+	// they weren't), the memory available now (Linux; absent when not known) and what
+	// download.process.memory_limit makes of it: in memory, streamed page by page, or blocked.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/processing/memory (the `EstimateProcessingMemory` operationId).
+	EstimateProcessingMemory(ctx context.Context, id IDParam, body EstimateProcessingMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RepackChaptersWithBody Repack chapters into new versions (a job)
 	//
 	// Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
@@ -1082,6 +1104,41 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/library/picks/dismiss (the `DismissLinkPick` operationId).
 	DismissLinkPick(ctx context.Context, params *DismissLinkPickParams, body DismissLinkPickJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DiscardPreview Discard a preview (its memory freed)
+	//
+	// Corresponds with DELETE /v1/library/previews/{preview} (the `DiscardPreview` operationId).
+	DiscardPreview(ctx context.Context, preview PreviewParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPreview A repack's preview (being made, ready or failed)
+	//
+	// A repack or a version fetch with preview holds the processed chapter in memory, not written, for the login that asked; it's dropped 10 minutes after it's ready, when a newer one of the login replaces it, when it's kept or discarded.
+	//
+	// Corresponds with GET /v1/library/previews/{preview} (the `GetPreview` operationId).
+	GetPreview(ctx context.Context, preview PreviewParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// KeepPreviewWithBody Keep a preview
+	//
+	// Written as its run would have (a repack's new version, made active or not, the one it replaces kept or trashed; a fetch's processed version, the unprocessed one too when the manga keeps originals); undoable. The preview is dropped once kept.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/previews/{preview}/keep (the `KeepPreview` operationId).
+	KeepPreviewWithBody(ctx context.Context, preview PreviewParam, params *KeepPreviewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// KeepPreview Keep a preview
+	//
+	// Written as its run would have (a repack's new version, made active or not, the one it replaces kept or trashed; a fetch's processed version, the unprocessed one too when the manga keeps originals); undoable. The preview is dropped once kept.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/previews/{preview}/keep (the `KeepPreview` operationId).
+	KeepPreview(ctx context.Context, preview PreviewParam, params *KeepPreviewParams, body KeepPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPreviewPage A page of a preview (0-based)
+	//
+	// Corresponds with GET /v1/library/previews/{preview}/pages/{page} (the `GetPreviewPage` operationId).
+	GetPreviewPage(ctx context.Context, preview PreviewParam, page PageParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetProcessingInfo The server's default processing of new chapter downloads (download.process.*) and the upscalers set up on it
 	//
@@ -3550,6 +3607,48 @@ func (c *Client) GetChapterPage(ctx context.Context, id IDParam, page PageParam,
 	return c.Client.Do(req)
 }
 
+// EstimateProcessingMemoryWithBody The memory a repack or processing of the chapters would take
+//
+// An estimate of the biggest chapter's run (from its page sizes, read from the pages' headers when
+// they weren't), the memory available now (Linux; absent when not known) and what
+// download.process.memory_limit makes of it: in memory, streamed page by page, or blocked.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/processing/memory (the `EstimateProcessingMemory` operationId).
+func (c *Client) EstimateProcessingMemoryWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEstimateProcessingMemoryRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EstimateProcessingMemory The memory a repack or processing of the chapters would take
+//
+// An estimate of the biggest chapter's run (from its page sizes, read from the pages' headers when
+// they weren't), the memory available now (Linux; absent when not known) and what
+// download.process.memory_limit makes of it: in memory, streamed page by page, or blocked.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/mangas/{id}/processing/memory (the `EstimateProcessingMemory` operationId).
+func (c *Client) EstimateProcessingMemory(ctx context.Context, id IDParam, body EstimateProcessingMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEstimateProcessingMemoryRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // RepackChaptersWithBody Repack chapters into new versions (a job)
 //
 // Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
@@ -4165,6 +4264,91 @@ func (c *Client) DismissLinkPickWithBody(ctx context.Context, params *DismissLin
 // Corresponds with POST /v1/library/picks/dismiss (the `DismissLinkPick` operationId).
 func (c *Client) DismissLinkPick(ctx context.Context, params *DismissLinkPickParams, body DismissLinkPickJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDismissLinkPickRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DiscardPreview Discard a preview (its memory freed)
+//
+// Corresponds with DELETE /v1/library/previews/{preview} (the `DiscardPreview` operationId).
+func (c *Client) DiscardPreview(ctx context.Context, preview PreviewParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDiscardPreviewRequest(c.Server, preview)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPreview A repack's preview (being made, ready or failed)
+//
+// A repack or a version fetch with preview holds the processed chapter in memory, not written, for the login that asked; it's dropped 10 minutes after it's ready, when a newer one of the login replaces it, when it's kept or discarded.
+//
+// Corresponds with GET /v1/library/previews/{preview} (the `GetPreview` operationId).
+func (c *Client) GetPreview(ctx context.Context, preview PreviewParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPreviewRequest(c.Server, preview)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// KeepPreviewWithBody Keep a preview
+//
+// Written as its run would have (a repack's new version, made active or not, the one it replaces kept or trashed; a fetch's processed version, the unprocessed one too when the manga keeps originals); undoable. The preview is dropped once kept.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/previews/{preview}/keep (the `KeepPreview` operationId).
+func (c *Client) KeepPreviewWithBody(ctx context.Context, preview PreviewParam, params *KeepPreviewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewKeepPreviewRequestWithBody(c.Server, preview, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// KeepPreview Keep a preview
+//
+// Written as its run would have (a repack's new version, made active or not, the one it replaces kept or trashed; a fetch's processed version, the unprocessed one too when the manga keeps originals); undoable. The preview is dropped once kept.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/previews/{preview}/keep (the `KeepPreview` operationId).
+func (c *Client) KeepPreview(ctx context.Context, preview PreviewParam, params *KeepPreviewParams, body KeepPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewKeepPreviewRequest(c.Server, preview, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPreviewPage A page of a preview (0-based)
+//
+// Corresponds with GET /v1/library/previews/{preview}/pages/{page} (the `GetPreviewPage` operationId).
+func (c *Client) GetPreviewPage(ctx context.Context, preview PreviewParam, page PageParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPreviewPageRequest(c.Server, preview, page)
 	if err != nil {
 		return nil, err
 	}
@@ -9647,6 +9831,53 @@ func NewGetChapterPageRequest(server string, id IDParam, page PageParam, params 
 	return req, nil
 }
 
+// NewEstimateProcessingMemoryRequest calls the generic EstimateProcessingMemory builder with application/json body
+func NewEstimateProcessingMemoryRequest(server string, id IDParam, body EstimateProcessingMemoryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewEstimateProcessingMemoryRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewEstimateProcessingMemoryRequestWithBody constructs an http.Request for the EstimateProcessingMemory method, with any body, and a specified content type
+func NewEstimateProcessingMemoryRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/mangas/%s/processing/memory", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRepackChaptersRequest calls the generic RepackChapters builder with application/json body
 func NewRepackChaptersRequest(server string, id IDParam, params *RepackChaptersParams, body RepackChaptersJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -10942,6 +11173,189 @@ func NewDismissLinkPickRequestWithBody(server string, params *DismissLinkPickPar
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDiscardPreviewRequest constructs an http.Request for the DiscardPreview method
+func NewDiscardPreviewRequest(server string, preview PreviewParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "preview", preview, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/previews/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPreviewRequest constructs an http.Request for the GetPreview method
+func NewGetPreviewRequest(server string, preview PreviewParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "preview", preview, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/previews/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewKeepPreviewRequest calls the generic KeepPreview builder with application/json body
+func NewKeepPreviewRequest(server string, preview PreviewParam, params *KeepPreviewParams, body KeepPreviewJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewKeepPreviewRequestWithBody(server, preview, params, "application/json", bodyReader)
+}
+
+// NewKeepPreviewRequestWithBody constructs an http.Request for the KeepPreview method, with any body, and a specified content type
+func NewKeepPreviewRequestWithBody(server string, preview PreviewParam, params *KeepPreviewParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "preview", preview, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/previews/%s/keep", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Apply != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "apply", *params.Apply, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetPreviewPageRequest constructs an http.Request for the GetPreviewPage method
+func NewGetPreviewPageRequest(server string, preview PreviewParam, page PageParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "preview", preview, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/previews/%s/pages/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -15491,6 +15905,28 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/library/mangas/{id}/pages/{page} (the `GetChapterPage` operationId).
 	GetChapterPageWithResponse(ctx context.Context, id IDParam, page PageParam, params *GetChapterPageParams, reqEditors ...RequestEditorFn) (*GetChapterPageResponse, error)
 
+	// EstimateProcessingMemoryWithBodyWithResponse The memory a repack or processing of the chapters would take
+	//
+	// An estimate of the biggest chapter's run (from its page sizes, read from the pages' headers when
+	// they weren't), the memory available now (Linux; absent when not known) and what
+	// download.process.memory_limit makes of it: in memory, streamed page by page, or blocked.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/processing/memory (the `EstimateProcessingMemory` operationId).
+	EstimateProcessingMemoryWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EstimateProcessingMemoryResponse, error)
+
+	// EstimateProcessingMemoryWithResponse The memory a repack or processing of the chapters would take
+	//
+	// An estimate of the biggest chapter's run (from its page sizes, read from the pages' headers when
+	// they weren't), the memory available now (Linux; absent when not known) and what
+	// download.process.memory_limit makes of it: in memory, streamed page by page, or blocked.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/mangas/{id}/processing/memory (the `EstimateProcessingMemory` operationId).
+	EstimateProcessingMemoryWithResponse(ctx context.Context, id IDParam, body EstimateProcessingMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*EstimateProcessingMemoryResponse, error)
+
 	// RepackChaptersWithBodyWithResponse Repack chapters into new versions (a job)
 	//
 	// Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
@@ -15783,6 +16219,47 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/library/picks/dismiss (the `DismissLinkPick` operationId).
 	DismissLinkPickWithResponse(ctx context.Context, params *DismissLinkPickParams, body DismissLinkPickJSONRequestBody, reqEditors ...RequestEditorFn) (*DismissLinkPickResponse, error)
+
+	// DiscardPreviewWithResponse Discard a preview (its memory freed)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/library/previews/{preview} (the `DiscardPreview` operationId).
+	DiscardPreviewWithResponse(ctx context.Context, preview PreviewParam, reqEditors ...RequestEditorFn) (*DiscardPreviewResponse, error)
+
+	// GetPreviewWithResponse A repack's preview (being made, ready or failed)
+	//
+	// A repack or a version fetch with preview holds the processed chapter in memory, not written, for the login that asked; it's dropped 10 minutes after it's ready, when a newer one of the login replaces it, when it's kept or discarded.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/previews/{preview} (the `GetPreview` operationId).
+	GetPreviewWithResponse(ctx context.Context, preview PreviewParam, reqEditors ...RequestEditorFn) (*GetPreviewResponse, error)
+
+	// KeepPreviewWithBodyWithResponse Keep a preview
+	//
+	// Written as its run would have (a repack's new version, made active or not, the one it replaces kept or trashed; a fetch's processed version, the unprocessed one too when the manga keeps originals); undoable. The preview is dropped once kept.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/previews/{preview}/keep (the `KeepPreview` operationId).
+	KeepPreviewWithBodyWithResponse(ctx context.Context, preview PreviewParam, params *KeepPreviewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*KeepPreviewResponse, error)
+
+	// KeepPreviewWithResponse Keep a preview
+	//
+	// Written as its run would have (a repack's new version, made active or not, the one it replaces kept or trashed; a fetch's processed version, the unprocessed one too when the manga keeps originals); undoable. The preview is dropped once kept.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/previews/{preview}/keep (the `KeepPreview` operationId).
+	KeepPreviewWithResponse(ctx context.Context, preview PreviewParam, params *KeepPreviewParams, body KeepPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*KeepPreviewResponse, error)
+
+	// GetPreviewPageWithResponse A page of a preview (0-based)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/previews/{preview}/pages/{page} (the `GetPreviewPage` operationId).
+	GetPreviewPageWithResponse(ctx context.Context, preview PreviewParam, page PageParam, reqEditors ...RequestEditorFn) (*GetPreviewPageResponse, error)
 
 	// GetProcessingInfoWithResponse The server's default processing of new chapter downloads (download.process.*) and the upscalers set up on it
 	//
@@ -20022,6 +20499,54 @@ func (r GetChapterPageResponse) ContentType() string {
 	return ""
 }
 
+type EstimateProcessingMemoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Memory
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EstimateProcessingMemoryResponse) GetJSON200() *Memory {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r EstimateProcessingMemoryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r EstimateProcessingMemoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EstimateProcessingMemoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EstimateProcessingMemoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EstimateProcessingMemoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RepackChaptersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21065,6 +21590,184 @@ func (r DismissLinkPickResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DismissLinkPickResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DiscardPreviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DiscardPreviewResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DiscardPreviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DiscardPreviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DiscardPreviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DiscardPreviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPreviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Preview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPreviewResponse) GetJSON200() *Preview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPreviewResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPreviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPreviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPreviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPreviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type KeepPreviewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Change
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r KeepPreviewResponse) GetJSON200() *Change {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r KeepPreviewResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r KeepPreviewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r KeepPreviewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r KeepPreviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r KeepPreviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPreviewPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPreviewPageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPreviewPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPreviewPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPreviewPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPreviewPageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26146,6 +26849,40 @@ func (c *ClientWithResponses) GetChapterPageWithResponse(ctx context.Context, id
 	return ParseGetChapterPageResponse(rsp)
 }
 
+// EstimateProcessingMemoryWithBodyWithResponse The memory a repack or processing of the chapters would take
+//
+// An estimate of the biggest chapter's run (from its page sizes, read from the pages' headers when
+// they weren't), the memory available now (Linux; absent when not known) and what
+// download.process.memory_limit makes of it: in memory, streamed page by page, or blocked.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/processing/memory (the `EstimateProcessingMemory` operationId).
+func (c *ClientWithResponses) EstimateProcessingMemoryWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EstimateProcessingMemoryResponse, error) {
+	rsp, err := c.EstimateProcessingMemoryWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEstimateProcessingMemoryResponse(rsp)
+}
+
+// EstimateProcessingMemoryWithResponse The memory a repack or processing of the chapters would take
+//
+// An estimate of the biggest chapter's run (from its page sizes, read from the pages' headers when
+// they weren't), the memory available now (Linux; absent when not known) and what
+// download.process.memory_limit makes of it: in memory, streamed page by page, or blocked.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/mangas/{id}/processing/memory (the `EstimateProcessingMemory` operationId).
+func (c *ClientWithResponses) EstimateProcessingMemoryWithResponse(ctx context.Context, id IDParam, body EstimateProcessingMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*EstimateProcessingMemoryResponse, error) {
+	rsp, err := c.EstimateProcessingMemory(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEstimateProcessingMemoryResponse(rsp)
+}
+
 // RepackChaptersWithBodyWithResponse Repack chapters into new versions (a job)
 //
 // Pages removed, upscaled (an upscaler set up in the server's tools.*), spreads split in the reading direction, pages encoded as WebP; each result is a new CBZ version, made the active one unless inactive, the one it replaces kept in .versions/ or sent to the trash when the manga doesn't keep originals (setKeepOriginal, else download.keep_original). Applied, a job does it (the response's job); undoable.
@@ -26647,6 +27384,77 @@ func (c *ClientWithResponses) DismissLinkPickWithResponse(ctx context.Context, p
 		return nil, err
 	}
 	return ParseDismissLinkPickResponse(rsp)
+}
+
+// DiscardPreviewWithResponse Discard a preview (its memory freed)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/library/previews/{preview} (the `DiscardPreview` operationId).
+func (c *ClientWithResponses) DiscardPreviewWithResponse(ctx context.Context, preview PreviewParam, reqEditors ...RequestEditorFn) (*DiscardPreviewResponse, error) {
+	rsp, err := c.DiscardPreview(ctx, preview, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDiscardPreviewResponse(rsp)
+}
+
+// GetPreviewWithResponse A repack's preview (being made, ready or failed)
+//
+// A repack or a version fetch with preview holds the processed chapter in memory, not written, for the login that asked; it's dropped 10 minutes after it's ready, when a newer one of the login replaces it, when it's kept or discarded.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/previews/{preview} (the `GetPreview` operationId).
+func (c *ClientWithResponses) GetPreviewWithResponse(ctx context.Context, preview PreviewParam, reqEditors ...RequestEditorFn) (*GetPreviewResponse, error) {
+	rsp, err := c.GetPreview(ctx, preview, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPreviewResponse(rsp)
+}
+
+// KeepPreviewWithBodyWithResponse Keep a preview
+//
+// Written as its run would have (a repack's new version, made active or not, the one it replaces kept or trashed; a fetch's processed version, the unprocessed one too when the manga keeps originals); undoable. The preview is dropped once kept.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/previews/{preview}/keep (the `KeepPreview` operationId).
+func (c *ClientWithResponses) KeepPreviewWithBodyWithResponse(ctx context.Context, preview PreviewParam, params *KeepPreviewParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*KeepPreviewResponse, error) {
+	rsp, err := c.KeepPreviewWithBody(ctx, preview, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseKeepPreviewResponse(rsp)
+}
+
+// KeepPreviewWithResponse Keep a preview
+//
+// Written as its run would have (a repack's new version, made active or not, the one it replaces kept or trashed; a fetch's processed version, the unprocessed one too when the manga keeps originals); undoable. The preview is dropped once kept.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/previews/{preview}/keep (the `KeepPreview` operationId).
+func (c *ClientWithResponses) KeepPreviewWithResponse(ctx context.Context, preview PreviewParam, params *KeepPreviewParams, body KeepPreviewJSONRequestBody, reqEditors ...RequestEditorFn) (*KeepPreviewResponse, error) {
+	rsp, err := c.KeepPreview(ctx, preview, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseKeepPreviewResponse(rsp)
+}
+
+// GetPreviewPageWithResponse A page of a preview (0-based)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/previews/{preview}/pages/{page} (the `GetPreviewPage` operationId).
+func (c *ClientWithResponses) GetPreviewPageWithResponse(ctx context.Context, preview PreviewParam, page PageParam, reqEditors ...RequestEditorFn) (*GetPreviewPageResponse, error) {
+	rsp, err := c.GetPreviewPage(ctx, preview, page, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPreviewPageResponse(rsp)
 }
 
 // GetProcessingInfoWithResponse The server's default processing of new chapter downloads (download.process.*) and the upscalers set up on it
@@ -30523,6 +31331,39 @@ func ParseGetChapterPageResponse(rsp *http.Response) (*GetChapterPageResponse, e
 	return response, nil
 }
 
+// ParseEstimateProcessingMemoryResponse parses an HTTP response from a EstimateProcessingMemoryWithResponse call
+func ParseEstimateProcessingMemoryResponse(rsp *http.Response) (*EstimateProcessingMemoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EstimateProcessingMemoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Memory
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseRepackChaptersResponse parses an HTTP response from a RepackChaptersWithResponse call
 func ParseRepackChaptersResponse(rsp *http.Response) (*RepackChaptersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -31239,6 +32080,127 @@ func ParseDismissLinkPickResponse(rsp *http.Response) (*DismissLinkPickResponse,
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDiscardPreviewResponse parses an HTTP response from a DiscardPreviewWithResponse call
+func ParseDiscardPreviewResponse(rsp *http.Response) (*DiscardPreviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DiscardPreviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPreviewResponse parses an HTTP response from a GetPreviewWithResponse call
+func ParseGetPreviewResponse(rsp *http.Response) (*GetPreviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPreviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Preview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseKeepPreviewResponse parses an HTTP response from a KeepPreviewWithResponse call
+func ParseKeepPreviewResponse(rsp *http.Response) (*KeepPreviewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &KeepPreviewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Change
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPreviewPageResponse parses an HTTP response from a GetPreviewPageWithResponse call
+func ParseGetPreviewPageResponse(rsp *http.Response) (*GetPreviewPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPreviewPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
