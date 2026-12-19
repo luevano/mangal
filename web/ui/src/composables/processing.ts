@@ -6,6 +6,7 @@ import type { Memory, Processing, ProcessingProfile, UpscalerInfo, VersionList }
 import { useLoad } from './useLoad'
 import { size } from './format'
 import { upscalerNames } from './versions'
+import { t } from '@/i18n'
 
 export type ProcessingPick = 'none' | 'manga' | 'default' | 'profile' | 'custom'
 export interface ProcessingChoice {
@@ -24,8 +25,8 @@ export function choiceOf(p: Processing | null | undefined): ProcessingChoice {
 // the name of a manga's profile as its versions give it: "no owner" after one whose user
 // was removed, "deleted profile" for one that isn't there
 export function mangaProfileName(v?: VersionList): string | undefined {
-  if (v?.profile_deleted) return 'deleted profile'
-  return v?.profile && v.profile_ownerless ? `${v.profile} (no owner)` : v?.profile
+  if (v?.profile_deleted) return t('processing.profile_deleted')
+  return v?.profile && v.profile_ownerless ? t('processing.profile_ownerless', { name: v.profile }) : v?.profile
 }
 
 // a manga's own processing from a choice: null the default, {} none
@@ -87,38 +88,32 @@ export function missingUpscaler(
 export function stepBadges(p?: Processing | null): string[] {
   const out: string[] = []
   if (p?.upscale)
-    out.push(
-      `upscale ${p.upscale.scale ?? 2}× (${upscalerNames[p.upscale.tool]?.split('-')[0] ?? p.upscale.tool})`
-    )
-  if (p?.split) out.push(p.split_mode === 'fold' ? 'split at the fold' : 'split')
-  if (p?.webp) out.push(`WebP ${p.quality || 90}`)
+    out.push(t('processing.step.upscale', { scale: p.upscale.scale ?? 2, tool: upscalerNames[p.upscale.tool]?.split('-')[0] ?? p.upscale.tool }))
+  if (p?.split) out.push(t(p.split_mode === 'fold' ? 'processing.step.split_fold' : 'processing.step.split'))
+  if (p?.webp) out.push(t('processing.step.webp', { quality: p.quality || 90 }))
   if (p?.format && p.format.toUpperCase() !== 'CBZ') out.push(p.format.toUpperCase())
   return out
 }
-
-// what the server's estimate counts (core.estimateMemory)
-const memoryIncludes =
-  "It counts the pages held until written, a page being worked on and the upscaler program's own memory (it runs first, so the larger of the two counts), not a GPU's memory."
 
 // the memory note of the picker's InfoTip: the server's estimate for the chapters
 // (estimateProcessingMemory) and how the run goes, else, for an upscale, the warning in
 // general; "" when there's nothing to say
 export function memoryNote(p: Processing, m?: Memory): string {
   if (m?.bytes) {
-    const avail = m.available ? `; ${size(m.available)} available now` : ''
-    if (m.blocked) return `Can't run: it ${m.blocked}.`
-    if (m.stream)
-      return `Written page by page, too big to hold in memory: about ${size(m.bytes)} held, ${size(m.streamed)} page by page (an estimate${avail}). No preview then. ${memoryIncludes}`
-    return `About ${size(m.bytes)} in memory at most (an estimate${avail}): the pages are held until the chapter is written. ${memoryIncludes}`
+    // what the server's estimate counts (core.estimateMemory)
+    const args = { available: m.available ? t('processing.memory.available', { size: size(m.available) }) : '', includes: t('processing.memory.includes'), held: size(m.bytes) }
+    if (m.blocked) return t('processing.memory.blocked', { blocked: m.blocked })
+    if (m.stream) return t('processing.memory.stream', { ...args, streamed: size(m.streamed) })
+    return t('processing.memory.held', args)
   }
   if (!p.upscale) return ''
-  return "The whole chapter is held in memory while it's written: a 4× upscale of a long chapter can take several GB. Before, the upscaler program's own memory: from about 400 MB to over 1 GB for big pages at 4×."
+  return t('processing.memory.upscale')
 }
 
 // how a run goes, for a plan's memory line
 export function memoryMode(m: Memory): string {
-  if (m.stream) return m.limit === 'always' ? 'streamed page by page' : 'streamed: too big for memory'
-  return 'in memory'
+  if (m.stream) return t(m.limit === 'always' ? 'processing.memory.mode_always' : 'processing.memory.mode_stream')
+  return t('processing.memory.mode_memory')
 }
 
 // the server's memory estimate of the steps for the manga's chapters (every one without),
