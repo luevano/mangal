@@ -320,6 +320,36 @@ func (e NotificationLevel) Valid() bool {
 	}
 }
 
+// Defines values for NotificationSubjectKind.
+const (
+	NotificationSubjectKindHealth        NotificationSubjectKind = "health"
+	NotificationSubjectKindJob           NotificationSubjectKind = "job"
+	NotificationSubjectKindManga         NotificationSubjectKind = "manga"
+	NotificationSubjectKindOp            NotificationSubjectKind = "op"
+	NotificationSubjectKindProviderManga NotificationSubjectKind = "provider-manga"
+	NotificationSubjectKindWatch         NotificationSubjectKind = "watch"
+)
+
+// Valid indicates whether the value is a known member of the NotificationSubjectKind enum.
+func (e NotificationSubjectKind) Valid() bool {
+	switch e {
+	case NotificationSubjectKindHealth:
+		return true
+	case NotificationSubjectKindJob:
+		return true
+	case NotificationSubjectKindManga:
+		return true
+	case NotificationSubjectKindOp:
+		return true
+	case NotificationSubjectKindProviderManga:
+		return true
+	case NotificationSubjectKindWatch:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PublicationStatus.
 const (
 	PublicationCancelled      PublicationStatus = "cancelled"
@@ -2113,7 +2143,10 @@ type Notification struct {
 	Id       int64                `json:"id"`
 	Level    NotificationLevel    `json:"level"`
 	Read     bool                 `json:"read"`
-	Text     string               `json:"text"`
+
+	// Subject the one item it's about; none on older ones (its category's page)
+	Subject *NotificationSubject `json:"subject,omitempty"`
+	Text    string               `json:"text"`
 }
 
 // NotificationAudience whom it was for, yours or the server's for a group (a copy each)
@@ -2132,6 +2165,22 @@ type NotificationList struct {
 	// Total how many the filters pick (the list stops at limit)
 	Total int `json:"total"`
 }
+
+// NotificationSubject the one item it's about; none on older ones (its category's page)
+type NotificationSubject struct {
+	// Gone it no longer exists (a removed manga, watch, operation or job)
+	Gone *bool `json:"gone,omitempty"`
+
+	// Id the library manga's, watch's, job's or operation's id, the health finding's key or the provider's manga id
+	Id   string                  `json:"id"`
+	Kind NotificationSubjectKind `json:"kind"`
+
+	// Of what the id is in, a job's kind or a provider manga's provider
+	Of *string `json:"of,omitempty"`
+}
+
+// NotificationSubjectKind defines model for NotificationSubject.Kind.
+type NotificationSubjectKind string
 
 // NotificationsCount defines model for NotificationsCount.
 type NotificationsCount struct {

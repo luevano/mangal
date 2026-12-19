@@ -5120,6 +5120,18 @@ export interface components {
             category: components["schemas"]["NotificationCategory"];
             audience: components["schemas"]["NotificationAudience"];
             read: boolean;
+            subject?: components["schemas"]["NotificationSubject"];
+        };
+        /** @description the one item it's about; none on older ones (its category's page) */
+        NotificationSubject: {
+            /** @enum {string} */
+            kind: "manga" | "watch" | "job" | "op" | "health" | "provider-manga";
+            /** @description the library manga's, watch's, job's or operation's id, the health finding's key or the provider's manga id */
+            id: string;
+            /** @description what the id is in, a job's kind or a provider manga's provider */
+            of?: string;
+            /** @description it no longer exists (a removed manga, watch, operation or job) */
+            gone?: boolean;
         };
         /**
          * @description what it's about
