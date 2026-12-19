@@ -19,8 +19,8 @@ import { useWatches } from '@/stores/watches'
 // a library manga's source, the same badge on every page: its provider's icon and name, ★
 // for the current one (when there are several), yellow when the site lost it, dimmed with
 // the reason when the provider is disabled or not installed. With manga (the library manga's
-// id) it's the full menu: the id, open on the site (looked up when unknown), refresh, view
-// live, watch; the slot adds to it; without either it's a plain badge
+// id) it's the full menu: the id, open on the site (looked up when unknown), refresh, the
+// provider page, watch; the slot adds to it; without either it's a plain badge
 const props = defineProps<{ source: LibrarySource; star?: boolean; manga?: number; watch?: number }>()
 const emit = defineEmits<{ changed: [] }>()
 const providers = useProviders()
@@ -99,7 +99,7 @@ async function relink() {
       </button>
       <template v-if="!off">
         <RefreshDataButton :provider="source.provider" :manga-id="source.manga_id" item @refreshed="relink" />
-        <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: source.provider, manga: source.manga_id } }"><i class="bi bi-broadcast me-2" />View live in mangal</RouterLink>
+        <RouterLink class="dropdown-item" :to="{ name: 'provider-manga', params: { provider: source.provider, manga: source.manga_id } }" :title="`This manga on ${name}, live, in mangal`" data-test="provider-page"><i class="bi bi-broadcast me-2" />Provider page</RouterLink>
         <WatchItem v-if="source.current || watchID" :provider="source.provider" :manga-id="source.manga_id" :watch="watchID" :title="source.title" @changed="changed" />
       </template>
     </template>
