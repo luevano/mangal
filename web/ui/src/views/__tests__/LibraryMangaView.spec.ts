@@ -7,13 +7,32 @@ import { useStatus } from '@/stores/status'
 
 const source = { provider: 'mango-mangadex', manga_id: 'md1', title: 'Berserk', current: true }
 
-async function render(sources: unknown[], scopes = ['read', 'manage']) {
+// the provider's chapters: 1 downloaded, 2 and 3 not, 4 unavailable
+const providerList = [
+  { volume: 0, number: 1, title: 'One', downloaded: true, path: '/lib/Berserk/1.cbz', reads: 0 },
+  { volume: 0, number: 2, title: 'Two', url: 'https://md/c/2', downloaded: false, reads: 0 },
+  { volume: 0, number: 3, title: 'Three', url: 'https://md/c/3', downloaded: false, reads: 0 },
+  { volume: 0, number: 4, title: 'Four', downloaded: false, unavailable: 'external', reads: 0 }
+]
+const libraryChapter = { download: { path: '/lib/Berserk/1.cbz', provider: 'mango-mangadex', manga_id: 'md1', manga_title: 'Berserk', volume: 0, chapter: 1, chapter_title: 'One', format: 'CBZ', pages: 3, downloaded: '2026-12-01T00:00:00Z' }, reads: 0 }
+
+async function render(sources: unknown[], scopes = ['read', 'manage'], downloaded: unknown[] = []) {
   const manga = { id: 7, title: 'Berserk', path: '/lib/Berserk', dir: 'Berserk', chapters: 0, sources, metadata_ids: [] }
+  const posts: { path: string; body: unknown }[] = []
   vi.stubGlobal('fetch', async (req: Request | string, init?: RequestInit) => {
     const input = typeof req === 'string' ? new Request(req, init) : req
+    const path = new URL(input.url).pathname
     let out: unknown = []
-    if (input.method === 'GET' && /\/v1\/library\/mangas\/7$/.test(new URL(input.url).pathname)) out = { manga, bindings: [], watches: [], marker: false, missing: false }
-    if (input.method === 'GET' && new URL(input.url).pathname.endsWith('/v1/providers')) out = [{ id: 'mango-mangadex', name: 'MangaDex' }, { id: 'mango-mangapill', name: 'Mangapill' }]
+    if (input.method === 'GET' && /\/v1\/library\/mangas\/7$/.test(path)) out = { manga, bindings: [], watches: [], marker: false, missing: false }
+    if (input.method === 'GET' && path.endsWith('/v1/providers')) out = [{ id: 'mango-mangadex', name: 'MangaDex' }, { id: 'mango-mangapill', name: 'Mangapill' }]
+    if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/chapters')) out = downloaded
+    if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/versions')) out = { versions: [], effective: { webp: true, quality: 90 }, profile: 'Small' }
+    if (input.method === 'GET' && path.endsWith('/v1/providers/mango-mangadex/chapters')) out = providerList
+    if (input.method === 'GET' && path.endsWith('/v1/config')) out = [{ key: 'download.format', value: 'cbz' }]
+    if (input.method === 'POST') {
+      posts.push({ path, body: await input.clone().json() })
+      if (path.endsWith('/v1/downloads')) out = { id: 9, title: 'Berserk: chapters 2-3 (2)' }
+    }
     return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } })
   })
   const NativeRequest = globalThis.Request
@@ -36,7 +55,7 @@ async function render(sources: unknown[], scopes = ['read', 'manage']) {
   const w = mount(LibraryMangaView, { global: { plugins: [pinia, router], stubs: { teleport: true } }, attachTo: document.body })
   await flushPromises()
   const open = vi.spyOn(usePlan(), 'open').mockResolvedValue()
-  return { w, open }
+  return { w, open, posts }
 }
 
 describe('LibraryMangaView badges', () => {
@@ -108,5 +127,97 @@ describe('LibraryMangaView badges', () => {
     expect(w.find('span[data-test=no-provider]').exists()).toBe(true)
     expect(w.find('span[data-test=no-marker]').exists()).toBe(true)
     expect(w.find('button[data-test=no-provider]').exists()).toBe(false)
+  })
+})
+
+describe('LibraryMangaView provider chapters', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+  const all = ['read', 'manage', 'browse', 'download']
+
+  it('the empty page points to Find chapters, next to the accent buttons', async () => {
+    const { w } = await render([source], all)
+    expect(w.find('[data-test=find-hint]').text()).toContain('Find chapters lists the ones on')
+    const find = w.find('[data-test=find-chapters]')
+    expect(find.classes()).toContain('btn-outline-primary')
+    expect(find.find('.bi-search').exists()).toBe(true)
+    expect(w.find('[data-test=download-missing]').classes()).toContain('btn-primary')
+    expect(w.find('[data-test=clear-found]').exists()).toBe(false)
+  })
+
+  it('without a provider: Link provider instead', async () => {
+    const { w } = await render([], all)
+    expect(w.find('[data-test=find-chapters]').exists()).toBe(false)
+    expect(w.find('[data-test=download-missing]').exists()).toBe(false)
+    expect(w.find('[data-test=link-provider-tab]').exists()).toBe(true)
+  })
+
+  it('Find merges the chapters not downloaded, Clear drops them', async () => {
+    const { w } = await render([source], all, [libraryChapter])
+    expect(w.findAll('[data-test=chapters-table] tbody tr').length).toBe(1)
+    await w.find('[data-test=find-chapters]').trigger('click')
+    await flushPromises()
+    const rows = w.findAll('[data-test=chapters-table] tbody tr')
+    expect(rows.map((r) => r.find('td:nth-child(2)').text())).toEqual(['1', '2', '3', '4'])
+    expect(w.findAll('[data-test=missing-row]').length).toBe(3)
+    expect(w.findAll('[data-test=not-downloaded]').length).toBe(3)
+    expect(rows[3]!.find('[data-test=select-chapter]').attributes('disabled')).toBeDefined()
+    await w.find('[data-test=clear-found]').trigger('click')
+    await flushPromises()
+    expect(w.findAll('[data-test=chapters-table] tbody tr').length).toBe(1)
+    expect(w.find('[data-test=find-chapters]').exists()).toBe(true)
+  })
+
+  it('Download selected queues one job of the ticked chapters', async () => {
+    const { w, posts } = await render([source], all)
+    await w.find('[data-test=find-chapters]').trigger('click')
+    await flushPromises()
+    for (const r of w.findAll('[data-test=missing-row]').slice(0, 2)) await r.find('[data-test=select-chapter]').trigger('change')
+    // library actions only for library chapters
+    expect(w.find('[data-test=repack-selected]').exists()).toBe(false)
+    await w.find('[data-test=download-selected]').trigger('click')
+    await flushPromises()
+    expect(posts).toEqual([
+      {
+        path: '/api/v1/downloads',
+        body: {
+          provider: 'mango-mangadex',
+          manga_id: 'md1',
+          chapter_refs: [
+            { number: 2, title: 'Two', url: 'https://md/c/2' },
+            { number: 3, title: 'Three', url: 'https://md/c/3' }
+          ]
+        }
+      }
+    ])
+    expect(w.find('[data-test=selection-bar]').exists()).toBe(false)
+  })
+
+  it('Download all missing plans the missing ones with the format and processing, applied one job', async () => {
+    const { w, open, posts } = await render([source], all, [libraryChapter])
+    await w.find('[data-test=download-missing]').trigger('click')
+    const spec = open.mock.lastCall![0]
+    expect(spec).toMatchObject({ title: 'Download the missing chapters of Berserk', verb: 'Download' })
+    const planned = await spec.run(false, {})
+    expect(posts).toEqual([])
+    expect(planned.plan).toMatchObject({ kind: 'download-missing', nothing: false })
+    expect(planned.plan!.warnings![0]).toContain('1 unavailable')
+    expect(planned.plan!.detail).toMatchObject({
+      from: 'mango-mangadex',
+      folder: '/lib/Berserk',
+      format: 'CBZ',
+      processing: { webp: true, quality: 90 },
+      processing_profile: 'Small',
+      found: [
+        { number: 2, title: 'Two', url: 'https://md/c/2' },
+        { number: 3, title: 'Three', url: 'https://md/c/3' }
+      ]
+    })
+    const applied = await spec.run(true, {})
+    expect(posts.length).toBe(1)
+    expect((posts[0]!.body as { chapter_refs: unknown[] }).chapter_refs.length).toBe(2)
+    expect(applied.result).toMatchObject({ summary: 'Queued: Berserk: chapters 2-3 (2)' })
   })
 })

@@ -43,6 +43,7 @@ export const planViews: Record<string, PlanView> = {
   delete: { component: DeletePlan },
   'empty-trash': { component: EmptyTrashPlan },
   fill: { component: FetchPlan, size: 'xl' },
+  'download-missing': { component: FetchPlan, size: 'xl' },
   'version-fetch': { component: FetchPlan, size: 'xl', props: { versions: true } },
   forget: { component: ForgetPlan },
   'history-clear': { component: HistoryClearPlan, size: 'xl' },
