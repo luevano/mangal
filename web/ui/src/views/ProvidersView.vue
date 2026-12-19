@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { Provider, ProvidersUpdate } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
-import ProviderFilter from '@/components/ProviderFilter.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { useAction } from '@/composables/useAction'
@@ -77,8 +76,7 @@ const queries = ref<Record<string, string>>({})
 </script>
 
 <template>
-  <SearchBar v-model="q" narrow placeholder="search the providers switched on" @submit="(s) => router.push({ name: 'multi-search', query: { q: s } })">
-    <ProviderFilter :storage-key="searchKey" />
+  <SearchBar v-model="q" narrow placeholder="search the providers switched on" :picks="searchKey" @submit="(s) => router.push({ name: 'multi-search', query: { q: s } })">
     <span class="me-auto" />
     <button v-if="st.allows('POST /v1/providers/update')" class="btn btn-sm btn-outline-primary" :disabled="action.busy.value" title="git pull of each installed provider (installing one is mangal providers add)" data-test="update-providers" @click="updateAll">
       <span v-if="action.busy.value" class="spinner-border spinner-border-sm me-1" />Update providers

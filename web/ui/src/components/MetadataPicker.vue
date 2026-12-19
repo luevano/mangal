@@ -6,6 +6,7 @@ import { errorMessage } from '@/api/errors'
 import type { MetadataResult, MetadataSource } from '@/api/schemas'
 import { sourceSearchURL } from '@/composables/format'
 import SiteIcon from '@/components/SiteIcon.vue'
+import SearchBar from '@/components/SearchBar.vue'
 import MetadataCard from '@/components/MetadataCard.vue'
 import MatchPill from '@/components/MatchPill.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -132,10 +133,7 @@ onScopeDispose(() => abort?.abort())
 <template>
   <ModalShell :title="title" :open="open" size="lg" dialog-class="picker-dialog" data-test="metadata-picker" @close="emit('close')">
     <div class="picker-body">
-            <form class="d-flex flex-wrap gap-2 mb-2" @submit.prevent="search">
-              <input v-model="q" class="form-control form-control-sm flex-grow-1 w-auto" placeholder="title, or an id" data-test="metadata-query" />
-              <button class="btn btn-sm btn-primary" type="submit" :disabled="searching || !enabled.length"><i class="bi bi-search" /></button>
-            </form>
+            <SearchBar v-model="q" small class="mb-2" placeholder="title, or an id" :disabled="searching || !enabled.length" data-test="metadata-query" @submit="search" />
             <p v-for="s in sources.filter((s) => !s.enabled)" :key="s.code" class="small text-secondary mb-1" :title="s.reason" data-test="metadata-off">
               <i class="bi bi-slash-circle me-1" /><SiteIcon :source="s.code" /> {{ s.name }} isn't searched:
               <template v-if="needsClient(s)">

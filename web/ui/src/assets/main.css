@@ -359,7 +359,8 @@ a.crumb:hover {
     animation: none;
   }
 }
-.filter-box > .dropdown > .btn {
+.filter-box > .dropdown > .btn,
+.search-box > .dropdown > .btn {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }

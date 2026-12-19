@@ -33,7 +33,7 @@ describe('MultiSearch', () => {
     const w = mount(MultiSearch, { props: { storageKey: 'k', query: 'frieren', exclude: 'own' } })
     await flushPromises()
     // every one but the excluded, searched at once
-    await w.find('[data-test=provider-filter] .dropdown-toggle').trigger('click')
+    await w.find('[data-test=search-filters]').trigger('click')
     expect(w.findAll('[data-test=provider-filter] label').map((l) => l.text().trim())).toEqual(['Alpha', 'Beta', 'Gamma'])
     expect(searched.sort()).toEqual(['a: frieren', 'b: frieren', 'c: frieren'])
     const sections = () => w.findAll('[data-test=multi-section]')
@@ -61,7 +61,7 @@ describe('MultiSearch', () => {
 
     const again = mount(MultiSearch, { props: { storageKey: 'k', exclude: 'own' } })
     await flushPromises()
-    await again.find('[data-test=provider-filter] .dropdown-toggle').trigger('click')
+    await again.find('[data-test=search-filters]').trigger('click')
     expect(again.findAll('input[type=checkbox]').map((i) => (i.element as HTMLInputElement).checked)).toEqual([true, false, true])
   })
 })
