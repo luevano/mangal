@@ -2,6 +2,7 @@
 import MetadataCard from '@/components/MetadataCard.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { tCode } from '@/i18n'
 import { RouterLink } from 'vue-router'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
@@ -51,7 +52,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
     <!-- the result in place: the plan stays under it, nothing swaps -->
     <Transition name="plan-done">
       <div v-if="done" class="alert alert-success py-2 small" data-test="plan-done">
-        <div class="fw-semibold"><i class="bi bi-check-circle-fill me-1" />{{ p.result?.result?.summary || t('common.done') }}</div>
+        <div class="fw-semibold"><i class="bi bi-check-circle-fill me-1" />{{ tCode(p.result?.result?.summary_code, p.result?.result?.summary_args, p.result?.result?.summary) || t('common.done') }}</div>
         <PlanRows v-if="p.result?.result?.lines?.length" class="mt-2 mb-0">
           <PlanRow v-for="(l, i) in p.result.result.lines" :key="i" data-test="plan-done-line">
             <template #title><i class="bi me-1" :class="l.warn ? 'bi-exclamation-triangle text-warning' : 'bi-check2 text-success'" />{{ l.text }}</template>
@@ -82,7 +83,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
       </div>
     </div>
     <template v-if="p.plan && ['review', 'applying', 'confirm', 'done'].includes(p.step)">
-      <p v-if="p.plan.summary && !done" class="fw-semibold" data-test="plan-summary">{{ p.plan.summary }}</p>
+      <p v-if="p.plan.summary && !done" class="fw-semibold" data-test="plan-summary">{{ tCode(p.plan.summary_code, p.plan.summary_args, p.plan.summary) }}</p>
       <p v-if="p.plan.nothing" class="text-secondary">{{ t('common.nothing_to_do') }}</p>
       <RewritePlan v-if="rewrites" :rewrites="rewrites" />
       <component :is="view.component" v-else-if="view" :detail="p.plan.detail" v-bind="view.props" />
