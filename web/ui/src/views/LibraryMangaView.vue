@@ -6,6 +6,7 @@ import ReadMark from '@/components/ReadMark.vue'
 import MangaChoices from '@/components/MangaChoices.vue'
 import { useSelection } from '@/composables/useSelection'
 import SourceBadge from '@/components/SourceBadge.vue'
+import SearchBar from '@/components/SearchBar.vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, reactive, ref } from 'vue'
@@ -284,7 +285,7 @@ const mergeQ = ref('')
 const mergeOther = ref<number>()
 const mergeKeepThis = ref(true)
 const candidates = useLoad(
-  () => (mergeOpen.value ? ok(client.GET('/v1/library/mangas', { params: { query: { q: mergeQ.value || undefined, limit: 30 } } })) : Promise.resolve(undefined)),
+  () => (mergeOpen.value ? ok(client.GET('/v1/library/mangas', { params: { query: { q: mergeQ.value.trim() || undefined, limit: 30 } } })) : Promise.resolve(undefined)),
   [mergeOpen, mergeQ]
 )
 function planMerge() {
@@ -538,7 +539,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
   </FormModal>
 
   <FormModal title="Retitle the chapters" :open="retitleOpen" submit-text="Plan" @close="retitleOpen = false" @submit="planRetitle">
-    <ProviderMangaField v-model="retitle" current="the current source" :query-placeholder="manga?.title" />
+    <ProviderMangaField v-model="retitle" current="the current source" :current-id="manga?.sources.find((x) => x.current)?.provider" :query-placeholder="manga?.title" />
     <HelpText>The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.</HelpText>
   </FormModal>
 
@@ -575,7 +576,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
   />
 
   <FormModal title="Merge" :open="mergeOpen" submit-text="Plan" :disabled="!mergeOther" size="lg" @close="mergeOpen = false" @submit="planMerge">
-    <input v-model.trim="mergeQ" class="form-control form-control-sm mb-2" placeholder="find the other manga" />
+    <SearchBar v-model="mergeQ" small live class="mb-2" placeholder="find the other manga" data-test="merge-search" />
     <MangaChoices v-model="mergeOther" class="mb-2" :mangas="(candidates.data.value?.mangas ?? []).filter((x) => x.id !== id)" />
     <div class="form-check"><input id="mk" v-model="mergeKeepThis" class="form-check-input" type="checkbox" /><label class="form-check-label" for="mk">keep this one (the other merges into it)</label></div>
   </FormModal>
