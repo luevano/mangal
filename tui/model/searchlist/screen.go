@@ -4,13 +4,13 @@ package searchlist
 
 import (
 	"context"
-	"fmt"
 
 	"charm.land/bubbles/v2/help"
 	_list "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/mangal/v5/client/selector"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/model/search"
@@ -78,7 +78,7 @@ func (s *Screen) SetByID(on bool) {
 	}
 	s.ByID = on
 	if on {
-		s.Search.SetPlaceholder("Manga id...")
+		s.Search.SetPlaceholder(i18n.T("tui.search.by_id_placeholder", nil))
 	} else {
 		s.Search.SetPlaceholder(s.titlePlaceholder)
 	}
@@ -88,9 +88,9 @@ func (s *Screen) SetByID(on bool) {
 func (s *Screen) ToggleByID() tea.Cmd {
 	s.SetByID(!s.ByID)
 	if s.ByID {
-		return base.Notify("Searching by id")
+		return base.Notify(i18n.T("tui.search.by_id", nil))
 	}
-	return base.Notify("Searching by title")
+	return base.Notify(i18n.T("tui.search.by_title", nil))
 }
 
 // MangaQuery is the manga id or the title a query is: an id when searching by id, or
@@ -100,7 +100,7 @@ func (s *Screen) MangaQuery(query string) (id, title, note string) {
 		return query, "", ""
 	}
 	if id, ok := selector.IDQuery(query); ok {
-		return id, "", fmt.Sprintf(`"mid:" is deprecated, %s searches by id`, base.KeyByID.Help().Key)
+		return id, "", i18n.T("tui.search.mid_deprecated", map[string]string{"key": base.KeyByID.Help().Key})
 	}
 	return "", query, ""
 }

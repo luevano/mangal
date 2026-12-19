@@ -6,6 +6,7 @@ import (
 	_list "charm.land/bubbles/v2/list"
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/libmangal"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -16,7 +17,7 @@ import (
 func New(accentColor color.Color) *Model {
 	list := list.New(
 		2, 0,
-		"format", "formats",
+		i18n.T("tui.format.item", nil), i18n.T("tui.format.items", nil),
 		libmangal.FormatValues(),
 		func(format libmangal.Format) _list.DefaultItem {
 			return &item{format: format}
@@ -28,7 +29,7 @@ func New(accentColor color.Color) *Model {
 		Background(accentColor).
 		Padding(0, 1).
 		Margin(0, 1, 1, 1).
-		Render("Formats")
+		Render(i18n.T("tui.format.title", nil))
 	// rendered here: at init the icons aren't configured yet
 	sep = style.Bold.Warning.Padding(0, 1).Render(icon.Separator.Raw())
 

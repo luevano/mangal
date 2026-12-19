@@ -8,6 +8,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 )
@@ -82,7 +83,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 		items := slices.Clone(m.Items())
 		slices.Reverse(items)
 		m.replace(items)
-		return base.Notify("Reversed")
+		return base.Notify(i18n.T("tui.list.reversed", nil))
 	}
 	list, cmd := m.Model.Update(msg)
 	m.Model = list

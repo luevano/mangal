@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/util"
 )
 
@@ -119,7 +120,7 @@ func (m *Model) Update(msg tea.Msg) tea.Cmd {
 
 func copyCmd(content string) tea.Cmd {
 	return func() tea.Msg {
-		return NotificationMsg{Message: util.CopyNotice(content, "Copied content to clipboard")}
+		return NotificationMsg{Message: util.CopyNotice(content, i18n.T("tui.viewport.copied", nil))}
 	}
 }
 

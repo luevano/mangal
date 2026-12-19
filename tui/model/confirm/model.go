@@ -1,8 +1,8 @@
 package confirm
 
 import (
-	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -91,12 +91,12 @@ func (m *Model) preRender() {
 	if m.overflows() {
 		var more []string
 		if m.offset > 0 {
-			more = append(more, "↑ more")
+			more = append(more, i18n.T("tui.confirm.more_up", nil))
 		}
 		if m.offset+m.height < len(m.lines) {
-			more = append(more, "↓ more")
+			more = append(more, i18n.T("tui.confirm.more_down", nil))
 		}
-		parts = append(parts, m.styles.more.Render(fmt.Sprintf("%s (%d-%d of %d lines)", strings.Join(more, ", "), m.offset+1, m.offset+m.height, len(m.lines))))
+		parts = append(parts, m.styles.more.Render(i18n.T("tui.confirm.lines", map[string]string{"more": strings.Join(more, ", "), "from": strconv.Itoa(m.offset + 1), "to": strconv.Itoa(m.offset + m.height), "n": strconv.Itoa(len(m.lines))})))
 	}
 	helpStr := lipgloss.PlaceHorizontal(m.width, lipgloss.Center, m.help.View(m.keyMap))
 	m.view = lipgloss.JoinVertical(lipgloss.Left, append(parts, " ", helpStr)...)

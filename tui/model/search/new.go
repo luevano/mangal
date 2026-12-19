@@ -3,6 +3,7 @@ package search
 import (
 	"strings"
 
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/tui/util"
 )
@@ -12,7 +13,7 @@ func New(placeholder, initialQuery string, width, maxSuggestions int) *Model {
 	input := util.NewInput()
 	input.Placeholder = placeholder
 	if input.Placeholder == "" {
-		input.Placeholder = "Search..."
+		input.Placeholder = i18n.T("tui.search.placeholder", nil)
 	}
 
 	input.ShowSuggestions = true

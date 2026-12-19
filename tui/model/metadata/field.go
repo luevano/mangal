@@ -1,6 +1,10 @@
 package metadata
 
-import "github.com/luevano/libmangal/metadata"
+import (
+	"github.com/luevano/libmangal/metadata"
+
+	"github.com/luevano/mangal/v5/i18n"
+)
 
 const (
 	titleSize       = 80
@@ -60,29 +64,29 @@ type fields struct {
 
 func allFields(meta metadata.Metadata) fields {
 	return fields{
-		title:           field{"Title", meta.Title(), titleSize},
-		alternateTitles: field{"Alternate titles", meta.AlternateTitles(), titleSize},
-		score:           field{"Score", meta.Score(), scoreSize},
-		description:     field{"Description", meta.Description(), descriptionSize},
-		cover:           field{"Cover", meta.Cover(), urlSize},
-		banner:          field{"Banner", meta.Banner(), urlSize},
-		tags:            field{"Tags", meta.Tags(), tagsSize},
-		genres:          field{"Genres", meta.Genres(), tagsSize},
-		characters:      field{"Characters", meta.Characters(), peopleSize},
-		authors:         field{"Authors", meta.Authors(), peopleSize},
-		artists:         field{"Artists", meta.Artists(), peopleSize},
-		translators:     field{"Translators", meta.Translators(), peopleSize},
-		letterers:       field{"Letterers", meta.Letterers(), peopleSize},
-		startDate:       field{"Start date", meta.StartDate(), dateSize},
-		endDate:         field{"End date", meta.EndDate(), dateSize},
-		publisher:       field{"Publisher", meta.Publisher(), publisherSize},
-		status:          field{"Status", meta.Status(), statusSize},
-		format:          field{"Format", meta.Format(), formatSize},
-		country:         field{"Country", meta.Country(), countrySize},
-		chapters:        field{"Chapters", meta.Chapters(), chaptersSize},
-		notes:           field{"Notes", meta.Notes(), descriptionSize},
-		url:             field{"URL", meta.URL(), urlSize},
-		id:              field{"ID", meta.ID(), idSize},
-		extraIDs:        field{"External IDs", meta.ExtraIDs(), extraIDsSize},
+		title:           field{i18n.T("tui.metadata.field_title", nil), meta.Title(), titleSize},
+		alternateTitles: field{i18n.T("tui.metadata.field_alternate_titles", nil), meta.AlternateTitles(), titleSize},
+		score:           field{i18n.T("tui.metadata.field_score", nil), meta.Score(), scoreSize},
+		description:     field{i18n.T("tui.metadata.field_description", nil), meta.Description(), descriptionSize},
+		cover:           field{i18n.T("tui.metadata.field_cover", nil), meta.Cover(), urlSize},
+		banner:          field{i18n.T("tui.metadata.field_banner", nil), meta.Banner(), urlSize},
+		tags:            field{i18n.T("tui.metadata.field_tags", nil), meta.Tags(), tagsSize},
+		genres:          field{i18n.T("tui.metadata.field_genres", nil), meta.Genres(), tagsSize},
+		characters:      field{i18n.T("tui.metadata.field_characters", nil), meta.Characters(), peopleSize},
+		authors:         field{i18n.T("tui.metadata.field_authors", nil), meta.Authors(), peopleSize},
+		artists:         field{i18n.T("tui.metadata.field_artists", nil), meta.Artists(), peopleSize},
+		translators:     field{i18n.T("tui.metadata.field_translators", nil), meta.Translators(), peopleSize},
+		letterers:       field{i18n.T("tui.metadata.field_letterers", nil), meta.Letterers(), peopleSize},
+		startDate:       field{i18n.T("tui.metadata.field_start_date", nil), meta.StartDate(), dateSize},
+		endDate:         field{i18n.T("tui.metadata.field_end_date", nil), meta.EndDate(), dateSize},
+		publisher:       field{i18n.T("tui.metadata.field_publisher", nil), meta.Publisher(), publisherSize},
+		status:          field{i18n.T("tui.metadata.field_status", nil), meta.Status(), statusSize},
+		format:          field{i18n.T("tui.metadata.field_format", nil), meta.Format(), formatSize},
+		country:         field{i18n.T("tui.metadata.field_country", nil), meta.Country(), countrySize},
+		chapters:        field{i18n.T("tui.metadata.field_chapters", nil), meta.Chapters(), chaptersSize},
+		notes:           field{i18n.T("tui.metadata.field_notes", nil), meta.Notes(), descriptionSize},
+		url:             field{i18n.T("tui.metadata.field_url", nil), meta.URL(), urlSize},
+		id:              field{i18n.T("tui.metadata.field_id", nil), meta.ID(), idSize},
+		extraIDs:        field{i18n.T("tui.metadata.field_extra_i_ds", nil), meta.ExtraIDs(), extraIDsSize},
 	}
 }
