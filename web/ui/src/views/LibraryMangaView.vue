@@ -46,13 +46,15 @@ import { useProviders } from '@/stores/providers'
 import ProviderName from '@/components/ProviderName.vue'
 import CoversPanel from '@/components/CoversPanel.vue'
 import VersionBadges from '@/components/VersionBadges.vue'
+import VersionRow from '@/components/VersionRow.vue'
+import RowTools from '@/components/RowTools.vue'
 import ChapterInfoDialog from '@/components/ChapterInfoDialog.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
 import RepackDialog from '@/components/RepackDialog.vue'
 import CompareDialog, { type CompareSide } from '@/components/CompareDialog.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import ProcessingDialog from '@/components/ProcessingDialog.vue'
-import { badgeText, baseOf, byDownload, comparable, pdfHelp, versionDiff, versionLabel } from '@/composables/versions'
+import { baseOf, byDownload, comparable, originOf, pdfHelp, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
 
@@ -97,12 +99,20 @@ const currentSource = computed(() => manga.value?.sources.find((s) => s.current)
 // repack: a row's chapter, or the selected ones
 const repackPaths = ref<string[]>([])
 const repackLabel = ref('')
-function openRepack(list: LibraryChapter[]) {
+// a version row's: that version, not the chapter's active one
+const repackVersion = ref<number>()
+function openRepack(list: LibraryChapter[], version?: ChapterVersion) {
   repackPaths.value = list.map((c) => c.download.path)
-  repackLabel.value = list.length === 1 ? `chapter ${num(list[0]!.download.chapter)}` : `${list.length} chapters`
+  repackLabel.value = list.length === 1 ? `chapter ${num(list[0]!.download.chapter)}${version ? ` from ${versionLabel(version, providerName)}` : ''}` : `${list.length} chapters`
+  repackVersion.value = version?.id
 }
-// the info dialog's chapter
-const infoOf = ref<LibraryChapter>()
+// the info dialog's chapter, and its version (a version row's)
+const infoOf = ref<{ c: LibraryChapter; version?: number }>()
+// the chapter's provider: where its file in use came from
+const providerOf = (c: LibraryChapter) => {
+  const a = activeOf(c)
+  return a ? (originOf(a, versionsOf(c)).provider ?? '') : c.download.provider
+}
 // the manga's processing of new chapters (MANGA-52)
 const processingOpen = ref(false)
 // two versions side by side: a repack's badge, or the banner once a repack job is done
@@ -132,9 +142,6 @@ function pdfActive(c: LibraryChapter): boolean {
   const a = activeOf(c)
   const b = baseOf(versionsOf(c))
   return a?.kind === 'repack' && !!b && b.id !== a.id && !comparable(a, b)
-}
-function useVersion(v: ChapterVersion, c: LibraryChapter) {
-  plan.open({ title: `Use another version of chapter ${num(c.download.chapter)}`, verb: 'Use', run: change('POST', `/library/mangas/${id.value}/versions/use`, { version: v.id }) })
 }
 const providers = useProviders()
 const providerName = providers.name
@@ -462,29 +469,18 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <td>{{ num(c.download.chapter) }}</td>
               <td>
                 <a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a>
-                <button
-                  v-if="activeOf(c) && activeOf(c)!.kind === 'repack' && comparable(activeOf(c)!, baseOf(versionsOf(c)))"
-                  type="button"
-                  class="badge rounded-pill text-bg-info border-0 fw-normal ms-1"
-                  :title="`In use: ${versionLabel(activeOf(c)!, providerName)}\nClick to compare it with the original side by side`"
-                  data-test="active-version"
-                  @click="openCompare(activeOf(c)!, baseOf(versionsOf(c))!)"
-                >
-                  {{ badgeText(activeOf(c)!, providerName) }}
-                </button>
-                <span v-else-if="activeOf(c) && activeOf(c)!.kind !== 'original'" class="badge rounded-pill text-bg-info fw-normal ms-1" :title="`In use: ${versionLabel(activeOf(c)!, providerName)}`" data-test="active-version">{{ badgeText(activeOf(c)!, providerName) }}</span>
+                <VersionBadges v-if="alternatives(c).length && activeOf(c)" class="ms-1" :version="activeOf(c)!" />
                 <InfoTip v-if="pdfActive(c)" :text="pdfHelp" data-test="active-version-pdf" />
-                <VersionBadges v-if="alternatives(c).length" :versions="versionsOf(c)" @compare="openCompare" />
               </td>
               <td class="d-none d-sm-table-cell small">{{ c.download.volume ? num(c.download.volume) : '' }}</td>
-              <td class="d-none d-md-table-cell small"><ProviderName :id="c.download.provider" /></td>
+              <td class="d-none d-md-table-cell small"><ProviderName :id="providerOf(c)" data-test="chapter-provider" /></td>
               <td class="d-none d-md-table-cell small">{{ c.download.format }}<span v-if="c.download.page_format" class="text-secondary" data-test="page-format"> ({{ c.download.page_format }})</span></td>
               <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.download.size ? size(c.download.size) : '' }}</td>
               <td class="d-none d-lg-table-cell small"><TimeText :at="c.download.downloaded" /></td>
               <td><ReadMark :reads="c.reads" :last="c.last_read" /></td>
               <!-- grouped: info | read, marks | the file: repack, save, a version | delete -->
-              <td class="text-end text-nowrap row-tools">
-                <span v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')"><button class="btn btn-sm btn-link py-0" title="Info: format, pages, image sizes, where it's from, versions" data-test="chapter-info-button" @click="infoOf = c"><i class="bi bi-info-circle" /></button></span>
+              <RowTools>
+                <span v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')"><button class="btn btn-sm btn-link py-0" title="Info: format, pages, image sizes, where it's from, versions" data-test="chapter-info-button" @click="infoOf = { c }"><i class="bi bi-info-circle" /></button></span>
                 <span>
                   <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" @click="read(c)"><i class="bi bi-book" /></button>
                   <template v-if="canMark">
@@ -500,25 +496,21 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
                   <button v-if="canFetch" class="opens btn btn-sm btn-link py-0" title="Get a version of this chapter from another provider" data-test="fetch-version-chapter" @click="openFetch([c])"><i class="bi bi-layers" /></button>
                 </span>
                 <span v-if="st.allows('POST /v1/library/delete')"><button class="btn btn-sm btn-link text-danger py-0" title="Delete" @click="deleteChapter(c)"><i class="bi bi-trash" /></button></span>
-              </td>
+              </RowTools>
             </tr>
-            <tr v-for="v in alternatives(c)" :key="'v' + v.id" class="version-row small" data-test="version-row">
-              <td v-if="canMark"></td>
-              <td class="text-secondary text-end">└</td>
-              <td>
-                {{ versionLabel(v, providerName) }}
-                <span class="text-secondary">· {{ versionDiff(v, baseOf(versionsOf(c))).join(' · ') }}</span>
-              </td>
-              <td class="d-none d-sm-table-cell"></td>
-              <td class="d-none d-md-table-cell"><ProviderName v-if="v.provider" :id="v.provider" /></td>
-              <td class="d-none d-md-table-cell">{{ v.format }}</td>
-              <td class="d-none d-md-table-cell text-nowrap">{{ v.size ? size(v.size) : '' }}</td>
-              <td class="d-none d-lg-table-cell"><TimeText :at="v.created" /></td>
-              <td></td>
-              <td class="text-end text-nowrap">
-                <button v-if="st.allows('POST /v1/library/mangas/{id}/versions/use')" class="opens btn btn-sm btn-link py-0" title="Make it the chapter; the one in use goes to .versions/" data-test="use-version" @click="useVersion(v, c)">Use this ▸</button>
-              </td>
-            </tr>
+            <VersionRow
+              v-for="v in alternatives(c)"
+              :key="'v' + v.id"
+              :version="v"
+              :versions="versionsOf(c)"
+              :chapter="c"
+              :manga="manga.id"
+              :manga-title="manga.title"
+              :select="canMark"
+              @info="infoOf = { c, version: v.id }"
+              @repack="openRepack([c], v)"
+              @compare="(a) => openCompare(v, a)"
+            />
             </template>
           </tbody>
         </table>
@@ -526,7 +518,16 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     </section>
   </template>
 
-  <ChapterInfoDialog :open="!!infoOf" :manga="id" :path="infoOf?.download.path ?? ''" :title="infoOf ? num(infoOf.download.chapter) : ''" @close="infoOf = undefined" />
+  <ChapterInfoDialog
+    :open="!!infoOf"
+    :manga="id"
+    :path="infoOf?.c.download.path ?? ''"
+    :title="infoOf ? num(infoOf.c.download.chapter) : ''"
+    :version="infoOf?.version"
+    :manga-title="manga?.title"
+    @close="infoOf = undefined"
+    @compare="(v, base) => ((infoOf = undefined), openCompare(v, base))"
+  />
 
   <HoldDialog
     :open="holdOpen"
@@ -557,6 +558,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     :title="manga?.title ?? ''"
     :paths="repackPaths"
     :label="repackLabel"
+    :version="repackVersion"
     @close="repackPaths = []"
     @queued="(_job, paths) => repackQueued(paths)"
   />
@@ -590,14 +592,3 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
   </FormModal>
 </template>
 
-<style scoped>
-.row-tools > span + span {
-  margin-left: 0.5rem;
-  padding-left: 0.5rem;
-  border-left: 1px solid var(--bs-border-color);
-}
-.version-row td {
-  border-top: 0;
-  color: var(--bs-secondary-color);
-}
-</style>
