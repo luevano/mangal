@@ -9,7 +9,7 @@ import SourceBadge from '@/components/SourceBadge.vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, reactive, ref } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { chapterFileURL, coverURL, mangaZipURL } from '@/api/urls'
@@ -419,7 +419,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
         <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!sorted.length" empty-text="No chapters downloaded.">
           <template v-if="added && manga.sources[0]">
             Download them from
-            <RouterLink :to="{ name: 'provider-manga', params: { provider: manga.sources[0].provider, manga: manga.sources[0].manga_id } }" data-test="added-source">{{ providerName(manga.sources[0].provider) }}</RouterLink>
+            <SourceBadge :source="manga.sources[0]" :manga="manga.id" :watch="watchOf(manga.sources[0])?.id" data-test="added-source" @changed="detail.load()" />
             into <FileChip :path="manga.library_path ?? manga.path" />.
           </template>
         </LoadState>
