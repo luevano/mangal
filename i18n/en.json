@@ -157,7 +157,8 @@
       "upgrade": "Upgrade",
       "use": "Use",
       "write": "Write",
-      "download": "Download"
+      "download": "Download",
+      "replace": "Replace"
     },
     "compare": {
       "gone": "Not found on the site any more.",
@@ -871,6 +872,32 @@
       "title": "Every downloaded chapter in one zip",
       "busy_user": "A zip of yours is already downloading",
       "busy_server": "The server is busy with other zips, try again in a moment"
+    },
+    "columns": {
+      "title": "Columns: show, hide, reorder",
+      "label": "columns",
+      "header": "Columns",
+      "reset": "Reset"
+    },
+    "choices": {
+      "suggested": "suggested",
+      "chapters": "{n} chapter | {n} chapters"
+    },
+    "source": {
+      "title": "{name}: {title} ({id})",
+      "title_current": "the current provider",
+      "title_gone": "not on the site any more",
+      "current": "current provider",
+      "gone_toast": "\"{title}\" isn't on {name} any more (found {date}), it may have been removed; ↻ asks again",
+      "looking_up": "Looking up the address on {name}…",
+      "moved": "· moved {when}",
+      "off": "{name} is {reason}: nothing is asked of it",
+      "gone": "Not on {name} any more (found {when})",
+      "open_on": "Open on {name}",
+      "refresh_link": "Refresh the site link",
+      "refresh_link_title": "Ask {name} for the manga's address again: for a link that's stale or gone",
+      "provider_page": "Provider page",
+      "provider_page_title": "This manga on {name}, live, in mangal"
     }
   },
   "chapters": {
@@ -899,7 +926,11 @@
     "providers_searched": "The providers searched",
     "search": "Search",
     "placeholder": "search",
-    "clear": "Clear the search"
+    "clear": "Clear the search",
+    "searching": "Searching",
+    "show_all": "Show all",
+    "nothing_found": "Nothing found.",
+    "not_installed": "{provider} isn't installed"
   },
   "filter": {
     "filters": "Filters",
@@ -1536,5 +1567,246 @@
     "title_chapter": "Preview of {title}'s chapter {chapter}",
     "failed": "The preview failed: {error}",
     "making": "Making the preview: the pages are processed in memory, nothing is written. The Jobs page shows its progress."
+  },
+  "metadata": {
+    "bind": {
+      "title": "Give the manga a metadata id (the same for every user)",
+      "search_all": "Search all"
+    },
+    "badge": {
+      "title": "{site} {id}: the manga's metadata id, the same for every user",
+      "approved": "· approved",
+      "open_on": "Open on {site}"
+    },
+    "origin": {
+      "automatic": "automatic",
+      "provided": "provided",
+      "picked": "picked",
+      "automatic_approved": "automatic {match}, approved",
+      "automatic_approve": "automatic {match}: approve it if it's right",
+      "provided_why": "the id the provider gives for its manga",
+      "picked_why": "picked by a person"
+    },
+    "default_why_primary": "the primary (picked): the downloads' metadata and the folder name follow it",
+    "default_why_order": "the default (first of AniList, Kitsu, MyAnimeList): the downloads' metadata and the folder name follow it",
+    "rewrite_hint": "The files' metadata (ComicInfo.xml, series.json, cover) still says the old one:",
+    "title": {
+      "replace": "Replace {site} {old} with {id}: {title}",
+      "bind": "Bind to {site} {id}: {title}",
+      "unbind": "Unbind {site} {id}",
+      "approve": "Approve {site} {id}",
+      "make_primary": "Make {site} {id} the primary",
+      "bind_manga": "Bind {title}"
+    },
+    "menu": {
+      "the_primary": "The primary"
+    },
+    "unbound_title": "No {site} id yet: bind one",
+    "options": {
+      "primary": "make it the primary",
+      "primary_already": "It's the primary already: it stays it",
+      "primary_why": "The primary's metadata is the downloads' (ComicInfo.xml, series.json) and the folder name's; else the first of AniList, Kitsu, MyAnimeList",
+      "rename": "rename the folder",
+      "rename_why": "The folder's name follows the primary's metadata: renamed when it changes, the plan shows the new name",
+      "watches": "bind its other watches too",
+      "watches_why": "Its watches on providers it isn't linked to get the same id"
+    },
+    "chapters": "{n} chapters",
+    "picker": {
+      "not_there": "{site} {id} isn't there any more",
+      "placeholder": "title, or an id",
+      "not_searched": "{site} isn't searched:",
+      "needs_client": "it needs the server's API client.",
+      "set_up": "Set it up",
+      "ask_set_up": "Ask an admin to set it up.",
+      "turned_off": "it's turned off.",
+      "turn_on": "Turn it on",
+      "ask_turn_on": "Ask an admin to turn it on.",
+      "bound_now_on": "Bound now on {site}: a pick there replaces it",
+      "in_folder": "In the folder's name: {site} {id}, not bound",
+      "pick": "Pick",
+      "not_on_site": "{site} {id} isn't on the site",
+      "loading": "Loading",
+      "search_on": "This search on {site}",
+      "data_from": "Data from {site}",
+      "bound_now": "bound now",
+      "bad_tip": "too unlike the search to be bound automatically",
+      "score_tip": "how close it is to the search",
+      "bound": "Bound",
+      "replaces_tip": "Replaces {site} {old}, bound now",
+      "bind_tip": "Bind {site} {id}",
+      "open_on": "Open on {site}",
+      "open": "Open",
+      "details": "Details"
+    }
+  },
+  "reader": {
+    "next": {
+      "title": "The first chapter above the highest read",
+      "start": "Start: chapter {n}",
+      "continue": "Continue: chapter {n}"
+    }
+  },
+  "provider_manga": {
+    "refresh": {
+      "button": "Refresh data",
+      "title": "Ask the site again for the manga and its chapters, past the cache",
+      "done": "Data refreshed from the site"
+    },
+    "field": {
+      "manga_id": "Manga id",
+      "manga_id_placeholder": "the provider's manga id",
+      "or_search": "or a search"
+    }
+  },
+  "versions": {
+    "in_use": "in use",
+    "title_not_recorded": "title not recorded",
+    "pages": "{n} page | {n} pages",
+    "use_title": "Use another version of chapter {n}",
+    "delete_title": "Delete a version of chapter {n}",
+    "info": "Info: the file, where it came from, how it differs",
+    "read": "Read this version (the chapter stays as it is)",
+    "use": "Use this version: it becomes the chapter's file, the one in use is kept here",
+    "repack": "Repack from this version",
+    "save": "Save the file of this version",
+    "delete": "Delete this version (to the trash)",
+    "compare_tip": "Compare with the one in use, side by side",
+    "compare": {
+      "title": "Compare: {left} and {right}",
+      "both_back": "Both sides a page back (←)",
+      "page_of": "page {n} of {total}",
+      "both_on": "Both sides a page on (→)",
+      "ahead_right": "right +{n}",
+      "ahead_left": "left +{n}",
+      "offset_title": "One side is ahead: the page buttons and keys keep it",
+      "line_up": "Line up",
+      "line_up_title": "Back to the same page on both sides",
+      "zoom_out": "Zoom out (-)",
+      "fit": "Fit the width",
+      "zoom_in": "Zoom in (+)",
+      "lock_title": "Off: each side scrolls on its own",
+      "lock": "Scroll together",
+      "swap": "Swap the sides",
+      "keys": "←/→ both sides, {left_keys} the left, {right_keys} the right, +/− zoom",
+      "image_alt": "{label}, page {n}",
+      "no_page": "no page {n}",
+      "side_back": "This side a page back ({key})",
+      "side_on": "This side a page on ({key})"
+    }
+  },
+  "manga": {
+    "more": "more",
+    "less": "less",
+    "tags_more": "+{n} more"
+  },
+  "chapter": {
+    "read_tip": "read {n}×",
+    "read_tip_last": "read {n}×, last {date}",
+    "info": {
+      "title": "Chapter {n}",
+      "title_other": "Chapter {n}, another version",
+      "file": "File",
+      "pages": "Pages",
+      "page_size": "Page size",
+      "spreads": "Spreads",
+      "spreads_n": "{n} pages wider than tall",
+      "images": "Images",
+      "uncompressed": "{size} uncompressed",
+      "steps": "Steps",
+      "none": "none",
+      "made_from": "Made from",
+      "not_kept": "a version not kept",
+      "from": "From",
+      "chapter_page": "Chapter page",
+      "chapter_page_title": "The chapter on its site",
+      "manga_there": "Manga there",
+      "chapter_there": "Chapter there",
+      "not_recorded": "not recorded",
+      "compared": "Compared to the one in use",
+      "side_by_side": "Side by side",
+      "other_versions": "Other versions"
+    }
+  },
+  "tracking": {
+    "status": {
+      "reading": "reading",
+      "completed": "completed",
+      "on_hold": "on hold",
+      "dropped": "dropped",
+      "plan_to_read": "plan to read",
+      "rereading": "rereading"
+    },
+    "off": {
+      "not_set_up": "{name} isn't set up on the server (its client id, Config)",
+      "server": "Off on the server: metadata.{tracker}.enabled (Config)",
+      "user": "Off: your read.history.{tracker} (Config)"
+    },
+    "there": {
+      "not_listed": "There: not in the list",
+      "read": "There: {progress} read",
+      "read_of": "There: {progress} of {chapters} read",
+      "error": "There: {error}",
+      "since": " since {date}",
+      "finished": ", finished {date}",
+      "status": " ({status})"
+    },
+    "toast": {
+      "untracked": "{name}: not tracked",
+      "untracked_removed": "{name}: not tracked, removed there",
+      "not_sent": "{name}: saved, not sent ({error})",
+      "read": "{name}: {n} chapters read",
+      "read_sent": "{name}: {n} chapters read, sent",
+      "read_pending": "{name}: {n} chapters read, pending",
+      "own_id": "{name}: your id {id}",
+      "own_id_sent": "{name}: your id {id}, sent",
+      "manga_id": "{name}: the manga's id {id}",
+      "manga_id_sent": "{name}: the manga's id {id}, sent",
+      "sent": "Sent {sent}, {pending} pending",
+      "sent_error": "Sent {sent}, {pending} pending ({error})"
+    },
+    "prompt_id": "Your {name} id of it (the number in its {name} address)",
+    "title_tip": "Your own entry on each tracker, for you alone (the metadata ids under the title are the same for everyone)",
+    "title": "Your tracking",
+    "remote_tip": "What the trackers have (a request to each)",
+    "remote": "Ask the trackers",
+    "sync_tip": "Send it now, checked against the trackers (and anything pending)",
+    "sync": "Send now",
+    "logged_out_tip": "Not logged in to {name}: turned on, it's saved and sent when you log in",
+    "own_id_tip": "Your own id: only your tracking uses it",
+    "own_id": "your id {id}",
+    "no_id_tip": "No id yet: Bind gets one, or pick yours",
+    "no_id": "no id",
+    "pick_id_tip": "Your own id of it on {name}: search it (or type the id)",
+    "change": "change",
+    "pick": "pick",
+    "manga_id_tip": "Back to the manga's id {id} (its link or binding)",
+    "use_id": "use {id}",
+    "not_set_up": "not set up",
+    "off_link": "off",
+    "login_tip": "Not logged in to {name} (Accounts)",
+    "login": "log in",
+    "account_tip": "Logged in as {account}",
+    "pending_tip": "The tracker doesn't have it yet: sent on the next read, login or Send now",
+    "pending": "pending",
+    "save": "Save",
+    "mark_ahead_tip": "{name} has {n} read, the read history {history}: every chapter up to {n} read here",
+    "mark_ahead": "Mark 1–{n} read",
+    "remove_there": "Remove it from your {name} list too",
+    "status_label": "Status",
+    "status_tip": "a read sets reading, the last chapter completed",
+    "score": "Score",
+    "score_tip": "your score format there: {format}",
+    "started": "Started",
+    "finished": "Finished",
+    "started_tip": "empty: the next read sets it",
+    "finished_tip": "the last chapter read sets it",
+    "clear_tip": "Clear it (on {name} too)",
+    "chapters_read": "Chapters read",
+    "read_tip": "read history: {n}; set exactly there when changed",
+    "private": "Private",
+    "picker_title": "Your {name} id of {title}",
+    "the_manga": "the manga",
+    "id_label": "id {id}"
   }
 }
