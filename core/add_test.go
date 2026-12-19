@@ -150,7 +150,7 @@ func TestAddOtherProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := p.Detail.(AddDetail)
-	if len(p.Blocked) != 1 || !strings.Contains(p.Blocked[0], "another source") || d.Other == nil || d.Other.ID != first || d.Other.Provider != "p" {
+	if len(p.Blocked) != 1 || !strings.Contains(p.Blocked[0], "another provider") || d.Other == nil || d.Other.ID != first || d.Other.Provider != "p" {
 		t.Fatalf("same folder: %+v %+v", p, d)
 	}
 

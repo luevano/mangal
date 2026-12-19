@@ -5448,10 +5448,36 @@ components:
           type: array
           items:
             type: string
+        warning_codes:
+          description: the warnings as codes of the wording dictionary, in their order (an empty code where there's only the English)
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code:
+                type: string
+              args:
+                type: object
+                additionalProperties:
+                  type: string
         blocked:
           type: array
           items:
             type: string
+        blocked_codes:
+          description: the blocked reasons as codes, as warning_codes
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code:
+                type: string
+              args:
+                type: object
+                additionalProperties:
+                  type: string
         forceable:
           type: boolean
         nothing:

@@ -148,7 +148,8 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	var items []repackItem
-	var lines, blocked []string
+	var lines []string
+	var blocked planTexts
 	d := RepackDetail{Manga: m.ID, Title: m.Title, Processing: r.Processing, Inactive: r.Inactive, KeepOriginal: keep, Chapters: []RepackChapterPlan{}, Preview: r.Preview}
 	var most Memory
 	seen := map[string]bool{}
@@ -175,11 +176,11 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 		p, err := library.PlanRepack(c.env.FS, src, o)
 		if err != nil {
-			blocked = append(blocked, fmt.Sprintf("chapter %s: %s", number, err))
+			blocked.add("plan.blocked.chapter_error", map[string]string{"chapter": number, "error": err.Error()})
 			continue
 		}
 		if len(p.Bad) != 0 {
-			blocked = append(blocked, fmt.Sprintf("chapter %s has %d pages, no page %v", number, p.Pages, p.Bad))
+			blocked.add("plan.blocked.no_page", map[string]string{"chapter": number, "n": strconv.Itoa(p.Pages), "page": fmt.Sprint(p.Bad)})
 			continue
 		}
 		steps := o.Steps(p.Spreads, p.Format)
@@ -192,7 +193,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			o.Stream = mem.Stream
 			most = most.most(mem)
 			if mem.Blocked != "" {
-				blocked = append(blocked, fmt.Sprintf("chapter %s %s", number, mem.Blocked))
+				blocked.add("plan.blocked.chapter_memory", map[string]string{"chapter": number, "why": mem.Blocked})
 				continue
 			}
 		}
@@ -230,26 +231,26 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 		items = append(items, repackItem{dl: dl, opts: o, src: src, from: from, memory: mem.Bytes})
 	}
-	sum := text{"plan.summary.repack", map[string]string{"n": strconv.Itoa(len(items)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
+	sum := Text{"plan.summary.repack", map[string]string{"n": strconv.Itoa(len(items)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
 	if most.Bytes > 0 {
 		d.Memory = &most
 	}
 	if r.Preview {
 		switch {
 		case len(items) != 1 || len(r.Chapters) != 1:
-			blocked = append(blocked, "a preview is of one chapter: pick one, or repack without a preview")
+			blocked.add("plan.blocked.preview_one", nil)
 		case items[0].opts.Stream:
-			blocked = append(blocked, "too big for a preview: it's held in memory, and this chapter is written page by page (download.process.memory_limit)")
+			blocked.add("plan.blocked.preview_too_big", nil)
 		}
-		sum.code = "plan.summary.repack_preview"
+		sum.Code = "plan.summary.repack_preview"
 	}
 	summary := sum.String()
-	var warnings []string
+	var warnings planTexts
 	if r.skipBlocked {
-		warnings, blocked = blocked, nil
+		warnings, blocked = blocked, planTexts{}
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Warnings: warnings, Blocked: blocked, Nothing: len(items) == 0 && len(blocked) == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Warnings: warnings.en, WarningCodes: warnings.codes, Blocked: blocked.en, BlockedCodes: blocked.codes, Nothing: len(items) == 0 && len(blocked.en) == 0, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			if r.Preview {
@@ -402,7 +403,7 @@ func (c *Core) makePreview(ctx context.Context, r RepackReq, m storage.Manga, it
 		return fmt.Errorf("chapter %s: %w", number, err)
 	}
 	d.Preview = false
-	kp := &previewKeep{kind: KindRepack, summary: text{"plan.summary.repack_keep", map[string]string{"chapter": number, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}, lines: lines, detail: d, tables: libraryTables,
+	kp := &previewKeep{kind: KindRepack, summary: Text{"plan.summary.repack_keep", map[string]string{"chapter": number, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}, lines: lines, detail: d, tables: libraryTables,
 		check: func() error {
 			if ok, err := c.env.Storage.Library().HasDownload(it.dl.Path); err != nil || !ok {
 				return fmt.Errorf("chapter %s isn't in the library any more", number)

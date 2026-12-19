@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal/metadata"
@@ -142,9 +143,9 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 		lines = append(lines, rp.Line(rn))
 		renames = append(renames, rn)
 	}
-	var warnings []string
+	var warnings planTexts
 	if noMetadata := rp.NoMetadata(); len(noMetadata) != 0 {
-		warnings = append(warnings, fmt.Sprintf("%d folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids)", len(noMetadata)))
+		warnings.add("plan.warning.no_metadata", map[string]string{"n": strconv.Itoa(len(noMetadata))})
 	}
 	rp.Folders, rp.Gone = rp.folders("", ""), nil
 	rp.Folders = slices.DeleteFunc(rp.Folders, func(f RenameFolder) bool { return !f.Renamed && !f.Moved && len(f.Chapters) == 0 && f.Skip == "" })
@@ -157,7 +158,7 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 	sum := renameSummary(folders, chapterFiles)
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Warnings: warnings, Nothing: folders == 0 && chapterFiles == 0, Detail: rp},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Warnings: warnings.en, WarningCodes: warnings.codes, Nothing: folders == 0 && chapterFiles == 0, Detail: rp},
 		tables: libraryTables,
 		vary: func(ch Change) (*prepared, bool) {
 			v, ok := ch.(RenameReq)

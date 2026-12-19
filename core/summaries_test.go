@@ -13,8 +13,8 @@ import (
 	"github.com/luevano/mangal/v5/storage"
 )
 
-// TestSummaryCodes walks every plan summary code core sets: each has its wording in
-// i18n/en.json, and every plan.summary in it is used.
+// TestSummaryCodes walks every plan summary, warning and blocked code core sets: each has
+// its wording in i18n/en.json, and every one in it is used.
 func TestSummaryCodes(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	used := map[string]bool{}
@@ -29,7 +29,7 @@ func TestSummaryCodes(t *testing.T) {
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-				if s, _ := strconv.Unquote(lit.Value); strings.HasPrefix(s, "plan.summary.") {
+				if s, _ := strconv.Unquote(lit.Value); planCode(s) {
 					used[s] = true
 					if !i18n.Has(s) {
 						t.Errorf("%s: %s isn't in en.json", fset.Position(lit.Pos()), s)
@@ -43,10 +43,14 @@ func TestSummaryCodes(t *testing.T) {
 		t.Fatal("no summary codes found")
 	}
 	for _, id := range i18n.IDs() {
-		if strings.HasPrefix(id, "plan.summary.") && !used[id] {
+		if planCode(id) && !used[id] {
 			t.Errorf("%s in en.json isn't used", id)
 		}
 	}
+}
+
+func planCode(s string) bool {
+	return strings.HasPrefix(s, "plan.summary.") || strings.HasPrefix(s, "plan.warning.") || strings.HasPrefix(s, "plan.blocked.")
 }
 
 func TestSummaryText(t *testing.T) {

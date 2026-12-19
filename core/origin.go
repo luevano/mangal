@@ -127,7 +127,7 @@ func (r OriginReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		detail.Paths = append(detail.Paths, d.Path)
 	}
 	p.Detail = detail
-	p.say(text{"plan.summary.origin", map[string]string{"n": strconv.Itoa(len(todo)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title, "site": site}})
+	p.say(Text{"plan.summary.origin", map[string]string{"n": strconv.Itoa(len(todo)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title, "site": site}})
 	return &prepared{
 		plan:   p,
 		tables: libraryTables,

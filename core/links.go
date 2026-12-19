@@ -66,10 +66,10 @@ func (r MoveReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	sum := text{"plan.summary.move", map[string]string{"manga": strconv.FormatInt(mp.Manga.ID, 10), "title": mp.Manga.Title, "provider": mp.Provider.ID, "id": mp.To.ID}}
+	sum := Text{"plan.summary.move", map[string]string{"manga": strconv.FormatInt(mp.Manga.ID, 10), "title": mp.Manga.Title, "provider": mp.Provider.ID, "id": mp.To.ID}}
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: mp.Lines(), Detail: mp},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: mp.Lines(), Detail: mp},
 		tables: append(append([]string{}, libraryTables...), watchTables...),
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "move", summary, res, func(j library.Journal) error {
@@ -173,10 +173,10 @@ func (r LinkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		if d.BindsWatches {
 			lines = append(lines, fmt.Sprintf("bind %d watches", len(lp.Watches)))
 		}
-		sum := text{"plan.summary.link", map[string]string{"manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
+		sum := Text{"plan.summary.link", map[string]string{"manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
 		summary := sum.String()
 		return &prepared{
-			plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Nothing: len(lp.Changes) == 0 && lp.Primary == "" && !d.Renames && !d.BindsWatches, Detail: d},
+			plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Nothing: len(lp.Changes) == 0 && lp.Primary == "" && !d.Renames && !d.BindsWatches, Detail: d},
 			tables: tables,
 			apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 				return c.journaled(ctx, "link", summary, res, func(j library.Journal) error {
@@ -278,10 +278,10 @@ func (r BackupsReq) prepare(c *Core, backups []library.Backup, found string, lin
 			d.Replace = append(d.Replace, b.Manga.ID)
 		}
 	}
-	sum := text{"plan.summary.backups", map[string]string{"n": strconv.Itoa(d.ToSet)}}
+	sum := Text{"plan.summary.backups", map[string]string{"n": strconv.Itoa(d.ToSet)}}
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: append(lines, d.Summary), Nothing: d.ToSet == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: append(lines, d.Summary), Nothing: d.ToSet == 0, Detail: d},
 		tables: libraryTables,
 		vary: func(ch Change) (*prepared, bool) {
 			v, ok := ch.(BackupsReq)
@@ -358,11 +358,11 @@ func (r DismissPickReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		msg := fmt.Sprintf("library manga %d has no %s ids to pick from", m.ID, src.Name)
 		return &prepared{plan: Plan{Lines: []string{msg}, Nothing: true}, tables: libraryTables}, nil
 	}
-	sum := text{"plan.summary.dismiss_pick", map[string]string{"site": src.Name, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
+	sum := Text{"plan.summary.dismiss_pick", map[string]string{"site": src.Name, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
 	summary := sum.String()
 	line := fmt.Sprintf("%s (%s): nothing linked, not asked again until other ids are found", summary, strings.Join(pick.IDs(), " or "))
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: []string{line}, Detail: DismissPickDetail{LinkPick: LinkPickOf(pick), Title: m.Title}},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: []string{line}, Detail: DismissPickDetail{LinkPick: LinkPickOf(pick), Title: m.Title}},
 		tables: libraryTables,
 		apply: func(context.Context, ApplyOpts, *OpResult) error {
 			_, err := lib.DismissLinkPick(m.ID, r.Source)

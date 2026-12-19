@@ -3773,7 +3773,21 @@ export interface components {
             };
             lines: string[];
             warnings?: string[];
+            /** @description the warnings as codes of the wording dictionary, in their order (an empty code where there's only the English) */
+            warning_codes?: {
+                code: string;
+                args?: {
+                    [key: string]: string;
+                };
+            }[];
             blocked?: string[];
+            /** @description the blocked reasons as codes, as warning_codes */
+            blocked_codes?: {
+                code: string;
+                args?: {
+                    [key: string]: string;
+                };
+            }[];
             forceable?: boolean;
             nothing?: boolean;
             irreversible?: boolean;

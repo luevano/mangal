@@ -64,9 +64,14 @@ type Plan struct {
 	SummaryArgs map[string]string `json:"summary_args,omitempty"`
 	Lines       []string          `json:"lines"`
 	Warnings    []string          `json:"warnings,omitempty"`
+	// WarningCodes are Warnings as codes, in their order (an empty code where there's
+	// only the English).
+	WarningCodes []Text `json:"warning_codes,omitempty"`
 	// Blocked are why it's refused; Force applies it anyway when Forceable.
-	Blocked   []string `json:"blocked,omitempty"`
-	Forceable bool     `json:"forceable,omitempty"`
+	Blocked []string `json:"blocked,omitempty"`
+	// BlockedCodes are Blocked as codes, as WarningCodes.
+	BlockedCodes []Text `json:"blocked_codes,omitempty"`
+	Forceable    bool   `json:"forceable,omitempty"`
 	// Nothing is true when there's nothing to do.
 	Nothing bool `json:"nothing,omitempty"`
 	// Irreversible changes can't be undone (emptying the trash).
@@ -398,15 +403,32 @@ func (o ApplyOpts) line(res *OpResult, text string, warn bool) {
 // report reports p to the ctx (progress.Report).
 func report(ctx context.Context, p library.Progress) { progress.Report(ctx, p) }
 
-// text is a text of the wording dictionary: its code and args ("n" the plural count).
-type text struct {
-	code string
-	args map[string]string
+// Text is a text as a code of the wording dictionary (i18n/en.json): Code and Args ("n"
+// the plural count).
+type Text struct {
+	Code string            `json:"code"`
+	Args map[string]string `json:"args,omitempty"`
 }
 
-func (t text) String() string { return i18n.Text(t.code, t.args) }
+func (t Text) String() string { return i18n.Text(t.Code, t.Args) }
 
 // say sets the plan's summary.
-func (p *Plan) say(t text) {
-	p.Summary, p.SummaryCode, p.SummaryArgs = t.String(), t.code, t.args
+func (p *Plan) say(t Text) {
+	p.Summary, p.SummaryCode, p.SummaryArgs = t.String(), t.Code, t.Args
+}
+
+// planTexts are a plan's warnings or blocked reasons, in English and as codes.
+type planTexts struct {
+	en    []string
+	codes []Text
+}
+
+func (ts *planTexts) add(code string, args map[string]string) {
+	t := Text{code, args}
+	ts.en, ts.codes = append(ts.en, t.String()), append(ts.codes, t)
+}
+
+// plain is a text that has no code (an error's).
+func (ts *planTexts) plain(s string) {
+	ts.en, ts.codes = append(ts.en, s), append(ts.codes, Text{})
 }

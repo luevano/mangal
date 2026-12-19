@@ -122,10 +122,10 @@ func (r RetitleReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	todo := rp.ToDo()
-	sum := text{"plan.summary.retitle", map[string]string{"n": strconv.Itoa(len(todo)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title, "provider": r.Provider.ID, "from": r.From.Title}}
+	sum := Text{"plan.summary.retitle", map[string]string{"n": strconv.Itoa(len(todo)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title, "provider": r.Provider.ID, "from": r.From.Title}}
 	summary := sum.String()
 	return &prepared{
-		plan: Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: rp.Lines(), Nothing: len(todo) == 0,
+		plan: Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: rp.Lines(), Nothing: len(todo) == 0,
 			Detail: RetitleDetail{Provider: r.Provider, From: r.From, Plan: rp}},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {

@@ -82,15 +82,15 @@ func RenameCounts(renames []library.Rename) (folders, files int) {
 // RenameSummary is the journal's summary of a rename.
 func RenameSummary(folders, files int) string { return renameSummary(folders, files).String() }
 
-func renameSummary(folders, files int) text {
+func renameSummary(folders, files int) Text {
 	args := map[string]string{"folders": strconv.Itoa(folders), "files": strconv.Itoa(files)}
 	switch {
 	case files == 0:
-		return text{"plan.summary.rename_folders", args}
+		return Text{"plan.summary.rename_folders", args}
 	case folders == 0:
-		return text{"plan.summary.rename_files", args}
+		return Text{"plan.summary.rename_files", args}
 	}
-	return text{"plan.summary.rename", args}
+	return Text{"plan.summary.rename", args}
 }
 
 // RenameResult is what a library rename did.
