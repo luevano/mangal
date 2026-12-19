@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/luevano/mangal/v5/i18n"
 )
 
 // FixResult is what a finding's fix would do (the plan), or did.
@@ -17,6 +19,11 @@ type FixResult struct {
 	Nothing bool   `json:"nothing,omitempty"`
 	Applied bool   `json:"applied"`
 	Message string `json:"message,omitempty"`
+	// PlanCodes are Plan as codes (an empty code where there's only the English), MessageCode
+	// and MessageArgs the Message of a fix with nothing to do (an applied one's is English).
+	PlanCodes   []i18n.Msg        `json:"plan_codes,omitempty"`
+	MessageCode string            `json:"message_code,omitempty"`
+	MessageArgs map[string]string `json:"message_args,omitempty"`
 	// Snapshot is the database snapshot of an applied library change: undoing it reverts
 	// it.
 	Snapshot string `json:"snapshot,omitempty"`

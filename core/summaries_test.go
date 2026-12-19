@@ -50,7 +50,7 @@ func TestSummaryCodes(t *testing.T) {
 }
 
 func planCode(s string) bool {
-	return strings.HasPrefix(s, "plan.summary.") || strings.HasPrefix(s, "plan.line.") || strings.HasPrefix(s, "plan.warning.") || strings.HasPrefix(s, "plan.blocked.")
+	return strings.HasPrefix(s, "plan.summary.") || strings.HasPrefix(s, "plan.line.") || strings.HasPrefix(s, "health.nothing.") || strings.HasPrefix(s, "health.watch_fix.") || strings.HasPrefix(s, "journal.summary.") || strings.HasPrefix(s, "jobs.summary.") || strings.HasPrefix(s, "plan.warning.") || strings.HasPrefix(s, "plan.blocked.")
 }
 
 func TestSummaryText(t *testing.T) {

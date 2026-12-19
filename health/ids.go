@@ -185,13 +185,14 @@ func checkBackups(s *snapshot) []Finding {
 			continue
 		}
 		ids = append(ids, m.ID)
-		summary.Items = append(summary.Items, Finding{Severity: Info, Subject: mangaSubject(m), Network: true,
+		item := Finding{Severity: Info, Subject: mangaSubject(m), Network: true,
 			MessageCode: "health.message.can_get", MessageArgs: linksArgs(links),
-			Details: []string{"linked to AniList " + b.AniList},
 			Fix: Fix{
 				Steps:  []Action{{Kind: ActionBackups, Manga: m.ID, Links: links}},
 				Action: &Action{Kind: ActionBackups, Manga: m.ID, Links: links},
-			}})
+			}}
+		item.detail("health.detail.linked_to_anilist", map[string]string{"anilist": b.AniList})
+		summary.Items = append(summary.Items, item)
 	}
 	if len(ids) == 0 {
 		return nil
@@ -203,9 +204,9 @@ func checkBackups(s *snapshot) []Finding {
 		ids[i] = item.Subject.ID
 	}
 	summary.say("health.message.backups", backupsMessage(len(ids)))
-	summary.Details = []string{"from AniList's MyAnimeList ids, their MangaDex sources' links and Kitsu's mappings"}
+	summary.detail("health.detail.backups_from", nil)
 	if noKitsu != 0 {
-		summary.Details = append(summary.Details, fmt.Sprintf("no Kitsu id found for %s", stringutil.Quantify(noKitsu, "manga", "mangas")))
+		summary.detail("health.detail.no_kitsu", map[string]string{"n": strconv.Itoa(noKitsu)})
 	}
 	summary.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"M2"}, Network: true}}, NoteCode: "health.note.list_set_each",
 		Action: &Action{Kind: ActionBackups, Mangas: ids}}
@@ -281,33 +282,34 @@ func checkAdoptedIDs(s *snapshot) []Finding {
 		}
 		seen = append(seen, fmt.Sprint(m.ID, code))
 		name, raw := linkNames[code], ch.ID.Raw
-		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: string(code) + "/" + raw, Network: true,
-			Details: []string{"a scan took it from the folder, nothing checked it (no .libmangal.json)"}}
+		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: string(code) + "/" + raw, Network: true}
+		f.detail("health.detail.adopted_unchecked", nil)
 		if ch.Issue == library.IDNotFound {
 			f.say("health.message.id_not_found", map[string]string{"site": name, "id": raw})
 		} else {
 			f.say("health.message.id_not_like_title", map[string]string{"site": name, "id": raw, "title": ch.Metadata.Title(), "score": fmt.Sprintf("%.2f", ch.Score)})
 		}
-		var suggest, from string
+		var suggest string
+		var from i18n.Msg
 		switch code {
 		case metadata.IDCodeAnilist:
 			if match, ok := s.anilist[m.ID]; ok && !match.Bad() && match.Metadata.ID().Raw != raw {
 				suggest = match.Metadata.ID().Raw
-				from = fmt.Sprintf("an AniList search found %s %q (score %.2f)", suggest, match.Metadata.Title(), match.Score)
+				from = i18n.Msg{Code: "health.detail.anilist_found", Args: map[string]string{"anilist": suggest, "title": match.Metadata.Title(), "score": fmt.Sprintf("%.2f", match.Score)}}
 			}
 		default:
 			if b, ok := s.backups[m.ID]; ok {
 				for _, cf := range b.Conflicts {
 					if cf.Code == code && cf.New != raw {
 						suggest = cf.New
-						from = fmt.Sprintf("AniList %s gives %s %s", b.AniList, name, cf.New)
+						from = i18n.Msg{Code: "health.detail.anilist_gives", Args: map[string]string{"anilist": b.AniList, "site": name, "site_id": cf.New}}
 					}
 				}
 			}
 		}
 		remove := Action{Kind: ActionUnlink, Manga: m.ID, Source: code}
 		if suggest != "" {
-			f.Details = append(f.Details, from)
+			f.detailMsg(from)
 			f.Fix.Steps = []Action{{Kind: ActionLink, Manga: m.ID, Source: code, IDs: []string{suggest}}, remove}
 			f.Fix.NoteCode, f.Fix.NoteArgs = "health.note.link_or_remove", map[string]string{"suggested": suggest}
 			f.Fix.Action = &Action{Kind: ActionLink, Manga: m.ID, Source: code, IDs: []string{suggest}}

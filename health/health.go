@@ -115,7 +115,27 @@ func fillNotes(fs []Finding) {
 	for i := range fs {
 		fs[i].Message = fs[i].MessageText()
 		fs[i].Fix.Note = fs[i].Fix.NoteText()
+		if len(fs[i].DetailCodes) != len(fs[i].Details) {
+			// codes out of step with the lines (a line added without its code): English only
+			fs[i].DetailCodes = nil
+		}
 		fillNotes(fs[i].Items)
+	}
+}
+
+// detail adds a detail line from its code.
+func (f *Finding) detail(code string, args map[string]string) {
+	f.detailMsg(i18n.Msg{Code: code, Args: args})
+}
+
+func (f *Finding) detailMsg(m i18n.Msg) {
+	f.Details, f.DetailCodes = append(f.Details, m.String()), append(f.DetailCodes, m)
+}
+
+// detailPlain adds detail lines that have only the English (names, another layer's lines).
+func (f *Finding) detailPlain(lines ...string) {
+	for _, l := range lines {
+		f.Details, f.DetailCodes = append(f.Details, l), append(f.DetailCodes, i18n.Msg{})
 	}
 }
 
@@ -264,7 +284,10 @@ type Finding struct {
 	// DismissedItems are its items dismissed, said after the message ("(2 dismissed)").
 	DismissedItems int      `json:"dismissed_items,omitempty"`
 	Details        []string `json:"details,omitempty"`
-	Fix            Fix      `json:"fix"`
+	// DetailCodes are Details as codes, in their order (an empty code where there's only
+	// the English: a name, another layer's line).
+	DetailCodes []i18n.Msg `json:"detail_codes,omitempty"`
+	Fix         Fix        `json:"fix"`
 	// Items are the subjects of a summary finding (W10's mangas), each with its fix.
 	Items []Finding `json:"items,omitempty"`
 	// Part tells apart the findings of a check on one subject (M3's link sources), in Key.
@@ -673,6 +696,14 @@ func addRefs(findings []Finding, mangas []storage.Manga) {
 		for _, a := range actions {
 			ids = append(append(ids, a.Manga), a.Mangas...)
 		}
+		// the library mangas its message and details name by id
+		for _, args := range append([]map[string]string{f.MessageArgs}, detailArgs(f.DetailCodes)...) {
+			for _, k := range refArgs {
+				if id, err := strconv.ParseInt(args[k], 10, 64); err == nil {
+					ids = append(ids, id)
+				}
+			}
+		}
 		f.Refs = nil
 		for _, id := range ids {
 			if m, ok := byID[id]; ok && !slices.ContainsFunc(f.Refs, func(r storage.MangaRef) bool { return r.ID == id }) {
@@ -681,6 +712,17 @@ func addRefs(findings []Finding, mangas []storage.Manga) {
 		}
 		addRefs(f.Items, mangas)
 	}
+}
+
+// refArgs are the args of a text that name a library manga by its id (core's refArgs).
+var refArgs = []string{"manga", "keep", "other"}
+
+func detailArgs(ms []i18n.Msg) []map[string]string {
+	out := make([]map[string]string, len(ms))
+	for i, m := range ms {
+		out[i] = m.Args
+	}
+	return out
 }
 
 // recount works the counts out from the findings.

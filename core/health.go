@@ -12,6 +12,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -35,12 +36,28 @@ type HealthFixReq struct {
 func (HealthFixReq) Kind() Kind { return KindHealthFix }
 
 // gone is a fix with nothing to do any more.
-func gone(f health.Finding, msg string) *prepared {
-	res := health.FixResult{Key: f.Key, Kind: f.Fix.Action.Kind, Plan: []string{}, Nothing: true, Message: msg}
-	return &prepared{plan: Plan{Lines: []string{msg}, Nothing: true, Detail: res}, tables: libraryTables}
+func gone(f health.Finding, code string, args map[string]string) *prepared {
+	msg := Text{Code: code, Args: args}
+	res := health.FixResult{Key: f.Key, Kind: f.Fix.Action.Kind, Plan: []string{}, Nothing: true, Message: msg.String(), MessageCode: code, MessageArgs: args}
+	return &prepared{plan: Plan{Lines: []string{msg.String()}, LineCodes: []Text{msg}, Nothing: true, Detail: res}, tables: libraryTables}
 }
 
 func (r HealthFixReq) plan(ctx context.Context, c *Core) (*prepared, error) {
+	p, err := r.planFix(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	// the fix's plan lines as the plan's codes
+	if fix, ok := p.plan.Detail.(health.FixResult); ok && fix.PlanCodes == nil && len(fix.Plan) != 0 && len(p.plan.LineCodes) == len(fix.Plan) {
+		for _, l := range p.plan.LineCodes {
+			fix.PlanCodes = append(fix.PlanCodes, i18n.Msg(l))
+		}
+		p.plan.Detail = fix
+	}
+	return p, nil
+}
+
+func (r HealthFixReq) planFix(ctx context.Context, c *Core) (*prepared, error) {
 	f := r.Finding
 	a := f.Fix.Action
 	if a == nil {
@@ -60,7 +77,7 @@ func (r HealthFixReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	case health.ActionForget:
 		return r.planForget(ctx, c)
 	case health.ActionRename:
-		return r.wrap(ctx, c, RenameReq{Paths: a.Paths, Cached: true}, "nothing to rename any more", func(res OpResult) string {
+		return r.wrap(ctx, c, RenameReq{Paths: a.Paths, Cached: true}, "health.nothing.rename", func(res OpResult) string {
 			renamed, _ := res.Detail.(RenameResult)
 			msg := "renamed " + stringutil.Quantify(renamed.Folders, "folder", "folders")
 			if renamed.Failed != 0 {
@@ -71,7 +88,7 @@ func (r HealthFixReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	case health.ActionMerge:
 		return r.planMerge(ctx, c)
 	case health.ActionEmptyTrash:
-		return r.wrap(ctx, c, EmptyTrashReq{}, "the trash is empty", func(OpResult) string { return "trash emptied" })
+		return r.wrap(ctx, c, EmptyTrashReq{}, "health.nothing.trash_empty", func(OpResult) string { return "trash emptied" })
 	case health.ActionUseVersion:
 		return r.planUseVersion(ctx, c)
 	case health.ActionVersionFiles:
@@ -80,13 +97,13 @@ func (r HealthFixReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			if err != nil {
 				return nil, err
 			}
-			return gone(f, fmt.Sprintf("library manga %d is gone", a.Manga)), nil
+			return gone(f, "health.nothing.manga_gone", map[string]string{"manga": strconv.FormatInt(a.Manga, 10)}), nil
 		}
 		if r.Choice != "" && r.Choice != health.ChoiceDelete && r.Choice != health.ChoiceRestore {
 			return nil, fmt.Errorf("%w: %s or %s", health.ErrChoice, health.ChoiceRestore, health.ChoiceDelete)
 		}
 		del := r.Choice == health.ChoiceDelete
-		return r.wrap(ctx, c, VersionFilesReq{Manga: m.ID, Files: a.Paths, Delete: del}, nothingToDo, func(OpResult) string {
+		return r.wrap(ctx, c, VersionFilesReq{Manga: m.ID, Files: a.Paths, Delete: del}, "health.nothing.any", func(OpResult) string {
 			if del {
 				return "trashed the .versions/ files of " + m.Title
 			}
@@ -106,16 +123,16 @@ func (r HealthFixReq) planUseVersion(ctx context.Context, c *Core) (*prepared, e
 		return nil, err
 	}
 	if !ok || len(a.Paths) == 0 {
-		return gone(r.Finding, fmt.Sprintf("library manga %d is gone", a.Manga)), nil
+		return gone(r.Finding, "health.nothing.manga_gone", map[string]string{"manga": strconv.FormatInt(a.Manga, 10)}), nil
 	}
 	dl, err := c.mangaDownload(m, a.Paths[0])
 	if errors.Is(err, ErrNotFound) {
-		return gone(r.Finding, "the chapter is gone"), nil
+		return gone(r.Finding, "health.nothing.chapter_gone", nil), nil
 	} else if err != nil {
 		return nil, err
 	}
 	if dl.Gone.IsZero() {
-		return gone(r.Finding, "its file is back"), nil
+		return gone(r.Finding, "health.nothing.file_back", nil), nil
 	}
 	req := DeleteReq{Manga: m.ID, Chapter: dl.Path}
 	switch {
@@ -128,7 +145,7 @@ func (r HealthFixReq) planUseVersion(ctx context.Context, c *Core) (*prepared, e
 		req.Version, _ = strconv.ParseInt(r.Choice, 10, 64)
 	}
 	number := stringutil.FormatFloat32(dl.Chapter)
-	return r.wrap(ctx, c, req, nothingToDo, func(OpResult) string {
+	return r.wrap(ctx, c, req, "health.nothing.any", func(OpResult) string {
 		if req.AllVersions {
 			return fmt.Sprintf("deleted chapter %s's versions", number)
 		}
@@ -161,9 +178,9 @@ func (r HealthFixReq) planLink(ctx context.Context, c *Core) (*prepared, error) 
 		return nil, err
 	}
 	if !ok {
-		return gone(r.Finding, fmt.Sprintf("library manga %d is gone", a.Manga)), nil
+		return gone(r.Finding, "health.nothing.manga_gone", map[string]string{"manga": strconv.FormatInt(a.Manga, 10)}), nil
 	}
-	return r.wrap(ctx, c, LinkReq{Manga: m.ID, Links: library.Links{a.Source: id}}, "nothing to change", func(OpResult) string {
+	return r.wrap(ctx, c, LinkReq{Manga: m.ID, Links: library.Links{a.Source: id}}, "health.nothing.change", func(OpResult) string {
 		return fmt.Sprintf("linked %s to %s %s", m.Title, client.SourceName(a.Source), id)
 	})
 }
@@ -186,9 +203,9 @@ func (r HealthFixReq) planMark(ctx context.Context, c *Core) (*prepared, error) 
 		}
 	}
 	if len(have) == 0 {
-		return gone(r.Finding, "nothing to mark any more"), nil
+		return gone(r.Finding, "health.nothing.mark", nil), nil
 	}
-	return r.wrap(ctx, c, MarkReq{Mangas: have}, "nothing to mark any more", func(res OpResult) string {
+	return r.wrap(ctx, c, MarkReq{Mangas: have}, "health.nothing.mark", func(res OpResult) string {
 		marked, _ := res.Detail.(library.MarkResult)
 		if len(have) == 1 && len(marked.Marked) == 1 {
 			return "marked " + title
@@ -204,9 +221,9 @@ func (r HealthFixReq) planForget(ctx context.Context, c *Core) (*prepared, error
 		return nil, err
 	}
 	if !ok {
-		return gone(r.Finding, fmt.Sprintf("library manga %d is gone", a.Manga)), nil
+		return gone(r.Finding, "health.nothing.manga_gone", map[string]string{"manga": strconv.FormatInt(a.Manga, 10)}), nil
 	}
-	return r.wrap(ctx, c, ForgetReq{Mangas: []int64{m.ID}}, nothingToDo, func(OpResult) string { return "forgot " + m.Title })
+	return r.wrap(ctx, c, ForgetReq{Mangas: []int64{m.ID}}, "health.nothing.any", func(OpResult) string { return "forgot " + m.Title })
 }
 
 func (r HealthFixReq) planMerge(ctx context.Context, c *Core) (*prepared, error) {
@@ -221,7 +238,7 @@ func (r HealthFixReq) planMerge(ctx context.Context, c *Core) (*prepared, error)
 		}
 	}
 	if len(mangas) < 2 {
-		return gone(r.Finding, "nothing to merge any more"), nil
+		return gone(r.Finding, "health.nothing.merge", nil), nil
 	}
 	keep := mangas[0]
 	if r.Choice != "" {
@@ -235,15 +252,13 @@ func (r HealthFixReq) planMerge(ctx context.Context, c *Core) (*prepared, error)
 	if other.ID == keep.ID {
 		other = mangas[1]
 	}
-	return r.wrap(ctx, c, MergeReq{Keep: keep.ID, Other: other.ID}, nothingToDo, func(OpResult) string {
+	return r.wrap(ctx, c, MergeReq{Keep: keep.ID, Other: other.ID}, "health.nothing.any", func(OpResult) string {
 		return fmt.Sprintf("merged %s into %s", other.Title, keep.Title)
 	})
 }
 
-const nothingToDo = "nothing to do any more"
-
-// wrap plans inner as the finding's fix: nothing is the plan's message when there's
-// nothing to do, done the message of the fix applied.
+// wrap plans inner as the finding's fix: nothing is the code of the plan's message when
+// there's nothing to do, done the message of the fix applied.
 func (r HealthFixReq) wrap(ctx context.Context, c *Core, inner Change, nothing string, done func(res OpResult) string) (*prepared, error) {
 	f := r.Finding
 	p, err := inner.plan(ctx, c)
@@ -259,7 +274,7 @@ func (r HealthFixReq) wrap(ctx context.Context, c *Core, inner Change, nothing s
 		fix.Plan = []string{}
 	}
 	if fix.Nothing {
-		fix.Message = nothing
+		fix.Message, fix.MessageCode = i18n.T(nothing, nil), nothing
 	}
 	wrapped := *p
 	wrapped.plan.Detail = fix
@@ -268,7 +283,7 @@ func (r HealthFixReq) wrap(ctx context.Context, c *Core, inner Change, nothing s
 			if err := p.apply(ctx, opts, res); err != nil {
 				return err
 			}
-			fix.Applied, fix.Message, fix.Snapshot = true, done(*res), res.Snapshot
+			fix.Applied, fix.Message, fix.MessageCode, fix.Snapshot = true, done(*res), "", res.Snapshot
 			res.Detail = fix
 			return nil
 		}
@@ -307,9 +322,9 @@ func (r HealthFixReq) planSources(ctx context.Context, c *Core) (*prepared, erro
 		}
 	}
 	if len(req.Mangas) == 0 {
-		return gone(r.Finding, "they have a source already, or are gone"), nil
+		return gone(r.Finding, "health.nothing.have_provider", nil), nil
 	}
-	return r.wrap(ctx, c, req, "nothing to link any more", func(res OpResult) string {
+	return r.wrap(ctx, c, req, "health.nothing.link", func(res OpResult) string {
 		n, _ := res.Detail.(int)
 		return "linked " + stringutil.Quantify(n, "manga", "mangas") + " to MangaDex"
 	})
@@ -373,7 +388,7 @@ func (r HealthFixReq) planBackups(ctx context.Context, c *Core) (*prepared, erro
 	}
 	fix := health.FixResult{Key: f.Key, Kind: health.ActionBackups, Plan: lines, Change: string(KindLink), Detail: detail}
 	if len(plans) == 0 {
-		return gone(f, "nothing to set any more"), nil
+		return gone(f, "health.nothing.set", nil), nil
 	}
 	sum := Text{"plan.summary.backups", map[string]string{"n": strconv.Itoa(len(plans))}}
 	if len(plans) == 1 {
@@ -421,6 +436,7 @@ func (r HealthFixReq) planWatch(ctx context.Context, c *Core) (*prepared, error)
 		return nil, err
 	}
 	fix := health.FixResult{Key: f.Key, Kind: a.Kind}
+	var line Text
 	var apply func(ctx context.Context) (string, error)
 	switch a.Kind {
 	case health.ActionResume:
@@ -429,11 +445,12 @@ func (r HealthFixReq) planWatch(ctx context.Context, c *Core) (*prepared, error)
 			return nil, err
 		}
 		if w.Enabled {
-			fix.Plan, fix.Nothing, fix.Message = []string{}, true, fmt.Sprintf("watch %d is enabled", w.ID)
-			return &prepared{plan: Plan{Lines: []string{fix.Message}, Nothing: true, Detail: fix}, tables: watchTables, nolock: true}, nil
+			msg := Text{Code: "health.nothing.watch_enabled", Args: map[string]string{"watch": strconv.FormatInt(w.ID, 10)}}
+			fix.Plan, fix.Nothing, fix.Message, fix.MessageCode, fix.MessageArgs = []string{}, true, msg.String(), msg.Code, msg.Args
+			return &prepared{plan: Plan{Lines: []string{fix.Message}, LineCodes: []Text{msg}, Nothing: true, Detail: fix}, tables: watchTables, nolock: true}, nil
 		}
 		fix.Watch = &health.FixWatch{ID: w.ID, Title: w.Title, Provider: w.Provider, MangaID: w.MangaID, Hold: w.Hold}
-		fix.Plan = []string{fmt.Sprintf("resume watch %d %s (%s)", w.ID, w.Title, w.Provider)}
+		line = Text{"health.watch_fix.resume", wargs(w)}
 		apply = func(ctx context.Context) (string, error) {
 			if _, err := m.SetEnabled(ctx, w.ID, true); err != nil {
 				return "", err
@@ -446,15 +463,17 @@ func (r HealthFixReq) planWatch(ctx context.Context, c *Core) (*prepared, error)
 			return nil, err
 		}
 		fix.Watch = &health.FixWatch{ID: w.ID, Title: w.Title, Provider: w.Provider, MangaID: w.MangaID, Mark: a.Mark, Hold: w.Hold}
+		args := wargs(w)
+		args["hold"] = a.Mark
 		switch a.Mark {
 		case "":
-			fix.Plan = []string{fmt.Sprintf("clear the marks of watch %d %s (%s): it resumes", w.ID, w.Title, w.Provider)}
+			line = Text{"health.watch_fix.clear", args}
 		case watch.MarkProvider:
-			fix.Plan = []string{fmt.Sprintf("mark watch %d %s (%s) as needing a new provider: not checked until re-linked", w.ID, w.Title, w.Provider)}
+			line = Text{"health.watch_fix.needs_provider", args}
 		case w.Hold:
-			fix.Plan = []string{fmt.Sprintf("keep watch %d %s (%s) on hold (%s): its own hold is cleared", w.ID, w.Title, w.Provider, a.Mark)}
+			line = Text{"health.watch_fix.keep_hold", args}
 		default:
-			fix.Plan = []string{fmt.Sprintf("put watch %d %s (%s) on hold (%s): checked once more, then paused", w.ID, w.Title, w.Provider, a.Mark)}
+			line = Text{"health.watch_fix.hold", args}
 		}
 		apply = func(ctx context.Context) (string, error) {
 			// one on hold already got its last chapters
@@ -480,7 +499,7 @@ func (r HealthFixReq) planWatch(ctx context.Context, c *Core) (*prepared, error)
 		}
 	default:
 		fix.Watch = &health.FixWatch{Title: f.Subject.Name, Provider: a.Provider, MangaID: a.MangaID}
-		fix.Plan = []string{fmt.Sprintf("watch %s on %s (id %s): its first check downloads the chapters after the library's last", f.Subject.Name, a.Provider, a.MangaID)}
+		line = Text{"health.watch_fix.watch", map[string]string{"title": f.Subject.Name, "provider": a.Provider, "id": a.MangaID}}
 		apply = func(ctx context.Context) (string, error) {
 			w, err := m.Add(ctx, watch.AddOptions{Provider: a.Provider, MangaID: a.MangaID})
 			if err != nil {
@@ -489,8 +508,9 @@ func (r HealthFixReq) planWatch(ctx context.Context, c *Core) (*prepared, error)
 			return fmt.Sprintf("watching %s on %s (watch %d)", w.Title, w.Provider, w.ID), nil
 		}
 	}
+	fix.Plan = []string{line.String()}
 	return &prepared{
-		plan:   Plan{Summary: fix.Plan[0], Lines: fix.Plan, Detail: fix},
+		plan:   Plan{Summary: fix.Plan[0], SummaryCode: line.Code, SummaryArgs: line.Args, Lines: fix.Plan, LineCodes: []Text{line}, Detail: fix},
 		tables: watchTables,
 		nolock: true,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
@@ -503,4 +523,9 @@ func (r HealthFixReq) planWatch(ctx context.Context, c *Core) (*prepared, error)
 			return nil
 		},
 	}, nil
+}
+
+// wargs are a watch fix's line args.
+func wargs(w watch.Watch) map[string]string {
+	return map[string]string{"watch": strconv.FormatInt(w.ID, 10), "title": w.Title, "provider": w.Provider}
 }

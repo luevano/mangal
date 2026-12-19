@@ -2,6 +2,7 @@ package health
 
 import (
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"slices"
 	"strconv"
 	"strings"
@@ -248,9 +249,10 @@ func checkDisks(s *snapshot) []Finding {
 			continue
 		}
 		uses := strings.Join(d.Uses, ",")
+		holds := []i18n.Msg{{Code: "health.detail.disk_holds", Args: map[string]string{"uses": strings.Join(d.Uses, ", ")}}}
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "disk", Name: uses},
 			MessageCode: "health.message.disk_free", MessageArgs: map[string]string{"free": humanize.Bytes(uint64(d.Free)), "total": humanize.Bytes(uint64(d.Total)), "percent": percentOf(d.Free, d.Total)},
-			Details: []string{"holds the " + strings.Join(d.Uses, ", ")},
+			Details: i18n.Strings(holds), DetailCodes: holds,
 			Fix: Fix{NoteCode: "health.note.disk_low",
 				Steps: []Action{{Kind: ActionTrash}}}})
 	}
