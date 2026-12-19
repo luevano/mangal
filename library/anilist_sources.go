@@ -2,9 +2,10 @@ package library
 
 import (
 	"context"
-	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
@@ -217,18 +218,20 @@ func hint(m mangadata.Manga) string {
 }
 
 // CandidateLine is a pick's candidate for people: "Title (id): colored, 120 chapters (en)".
-func CandidateLine(c storage.LinkCandidate) string {
-	var parts []string
-	if c.Hint != "" {
-		parts = append(parts, c.Hint)
-	}
+func CandidateLine(c storage.LinkCandidate) string { return CandidateText(c).String() }
+
+// CandidateText is CandidateLine as a message of the dictionary.
+func CandidateText(c storage.LinkCandidate) i18n.Msg {
+	codes := [2]string{"plan.line.candidate.chapters", "plan.line.candidate.chapters_hint"}
 	switch {
 	case c.Chapters < 0:
-		parts = append(parts, "chapters not listed")
+		codes = [2]string{"plan.line.candidate.not_listed", "plan.line.candidate.not_listed_hint"}
 	case c.Language != "":
-		parts = append(parts, fmt.Sprintf("%d chapters (%s)", c.Chapters, c.Language))
-	default:
-		parts = append(parts, fmt.Sprintf("%d chapters", c.Chapters))
+		codes = [2]string{"plan.line.candidate.chapters_language", "plan.line.candidate.chapters_language_hint"}
 	}
-	return fmt.Sprintf("%q (%s): %s", c.Title, c.ID, strings.Join(parts, ", "))
+	code := codes[0]
+	if c.Hint != "" {
+		code = codes[1]
+	}
+	return msg(code, "title", c.Title, "site_id", c.ID, "hint", c.Hint, "chapters", strconv.Itoa(c.Chapters), "language", c.Language)
 }

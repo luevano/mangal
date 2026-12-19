@@ -3,7 +3,7 @@ package library
 import (
 	"context"
 	"errors"
-	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -145,12 +145,15 @@ func (p RetitlePlan) ToDo() []Retitle {
 }
 
 // Lines describe the plan.
-func (p RetitlePlan) Lines() []string {
-	var lines []string
+func (p RetitlePlan) Lines() []string { return i18n.Strings(p.Texts()) }
+
+// Texts are Lines as messages of the dictionary.
+func (p RetitlePlan) Texts() []i18n.Msg {
+	var out []i18n.Msg
 	for _, r := range p.Retitles {
-		lines = append(lines, r.Line())
+		out = append(out, r.Text())
 		if r.To != r.Download.Path {
-			lines = append(lines, fmt.Sprintf("  %s -> %s", filepath.Base(r.Download.Path), filepath.Base(r.To)))
+			out = append(out, msg("plan.line.retitle.file", "from", filepath.Base(r.Download.Path), "to", filepath.Base(r.To)))
 		}
 	}
 	if len(p.Unmatched) != 0 {
@@ -161,21 +164,24 @@ func (p RetitlePlan) Lines() []string {
 				numbers = append(numbers, n)
 			}
 		}
-		lines = append(lines, fmt.Sprintf("no title for chapters %s", strings.Join(numbers, ", ")))
+		out = append(out, msg("plan.line.retitle.no_title", "chapters", strings.Join(numbers, ", ")))
 	}
-	return lines
+	return out
 }
 
 // Line describes the retitle.
-func (r Retitle) Line() string {
-	line := fmt.Sprintf("%s (%s): %q -> %q", stringutil.FormatFloat32(r.Download.Chapter), r.Download.Format, r.Download.ChapterTitle, r.Title)
+func (r Retitle) Line() string { return r.Text().String() }
+
+// Text is Line as a message of the dictionary.
+func (r Retitle) Text() i18n.Msg {
+	code := "plan.line.retitle.chapter"
 	switch {
 	case r.Skip != "":
-		line += ", skipped: " + r.Skip
+		code = "plan.line.retitle.chapter_skipped"
 	case r.ComicInfo:
-		line += ", ComicInfo.xml too"
+		code = "plan.line.retitle.chapter_comicinfo"
 	}
-	return line
+	return msg(code, "chapter", stringutil.FormatFloat32(r.Download.Chapter), "format", string(r.Download.Format), "from", r.Download.ChapterTitle, "to", r.Title, "skip", r.Skip)
 }
 
 // ApplyRetitleContext retitles the planned chapters, each one whole or not at all: a zip

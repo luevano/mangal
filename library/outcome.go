@@ -2,7 +2,7 @@ package library
 
 import (
 	"errors"
-	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"path/filepath"
 	"strings"
 
@@ -108,35 +108,45 @@ func (m Mover) outcomeParent(provider libmangal.ProviderInfo, parent string) (Ou
 }
 
 // Lines say why, for the CLI: one per reason.
-func (o Outcome) Lines() []string {
-	var lines []string
+func (o Outcome) Lines() []string { return i18n.Strings(o.Texts()) }
+
+// Texts are Lines as messages of the dictionary.
+func (o Outcome) Texts() []i18n.Msg {
+	var out []i18n.Msg
 	for _, r := range o.Reasons {
-		var line string
-		switch r.Code {
-		case ReasonProviderDir:
-			line = "in the provider's directory " + o.ProviderDir
-		case ReasonProviderName:
-			line = "the provider directory's name from its template"
-		case ReasonNoProviderDir:
-			line = "no provider directories: the folder stays in its directory"
-		case ReasonNameMetadata:
-			line = "the name from the metadata"
-			if o.Metadata != nil {
-				line += fmt.Sprintf(" (%s %s)", o.Metadata.Code, o.Metadata.Raw)
-			}
-		case ReasonNameFallback:
-			line = "no metadata linked: the name from the fallback template (the provider's title)"
-		case ReasonSourceOnly:
-			line = "source only: the folder's name and the title stay"
-		case ReasonExtraSource:
-			line = "another source: nothing moves, its downloads go to this folder"
-		default:
-			line = r.Code
-		}
-		if r.Key != "" {
-			line += " (" + r.Key + ")"
-		}
-		lines = append(lines, line)
+		out = append(out, o.reasonText(r, "plan.line.outcome.reason", "plan.line.outcome.reason_key"))
 	}
-	return lines
+	return out
+}
+
+// reasonText is the reason as the message code, keyed with the reason's setting: the
+// reason itself is its arg reason.
+func (o Outcome) reasonText(r Reason, code, keyed string) i18n.Msg {
+	var reason i18n.Msg
+	switch r.Code {
+	case ReasonProviderDir:
+		reason = msg("plan.line.outcome.provider_dir", "dir", o.ProviderDir)
+	case ReasonProviderName:
+		reason = msg("plan.line.outcome.provider_name")
+	case ReasonNoProviderDir:
+		reason = msg("plan.line.outcome.no_provider_dir")
+	case ReasonNameMetadata:
+		reason = msg("plan.line.outcome.name_metadata")
+		if o.Metadata != nil {
+			reason = msg("plan.line.outcome.name_metadata_id", "site", string(o.Metadata.Code), "site_id", o.Metadata.Raw)
+		}
+	case ReasonNameFallback:
+		reason = msg("plan.line.outcome.name_fallback")
+	case ReasonSourceOnly:
+		reason = msg("plan.line.outcome.source_only")
+	case ReasonExtraSource:
+		reason = msg("plan.line.outcome.extra_source")
+	}
+	if r.Key != "" {
+		code = keyed
+	}
+	if reason.Code == "" {
+		return msg(code, "reason", r.Code, "key", r.Key)
+	}
+	return nest(code, "reason", reason, "key", r.Key)
 }

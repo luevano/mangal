@@ -3,9 +3,11 @@ package library
 import (
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"io/fs"
 	"path/filepath"
 	"regexp"
+	"strconv"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
@@ -126,26 +128,30 @@ func (m Migration) Empty() bool {
 }
 
 // Lines describe what the migration changes, one per line.
-func (m Migration) Lines() []string {
-	var lines []string
+func (m Migration) Lines() []string { return i18n.Strings(m.Texts()) }
+
+// Texts are Lines as messages of the dictionary.
+func (m Migration) Texts() []i18n.Msg {
+	var out []i18n.Msg
 	for _, id := range m.OldIDs {
-		line := fmt.Sprintf("%s -> %s (%s): %d library mangas, %d downloads, %d read chapters, %d cache entries (dropped)", id.Old, id.New, id.Name, id.Sources, id.Downloads, id.Reads, id.Cache)
+		code := "plan.line.migrate.old_id"
 		if id.Watches != 0 {
-			line += fmt.Sprintf(", %d watches (to check or re-link after)", id.Watches)
+			code = "plan.line.migrate.old_id_watches"
 		}
-		lines = append(lines, line)
+		out = append(out, msg(code, "old", id.Old, "new", id.New, "name", id.Name, "sources", strconv.Itoa(id.Sources), "downloads", strconv.Itoa(id.Downloads),
+			"reads", strconv.Itoa(id.Reads), "cache", strconv.Itoa(id.Cache), "watches", strconv.Itoa(id.Watches)))
 	}
 	for _, marker := range m.Markers {
-		lines = append(lines, fmt.Sprintf("%s: %s -> %s", marker.Dir, marker.Old, marker.New))
+		out = append(out, msg("plan.line.migrate.marker", "dir", marker.Dir, "old", marker.Old, "new", marker.New))
 	}
 	for _, r := range m.Tags {
-		line := fmt.Sprintf("%s -> %s", r.From, filepath.Base(r.To))
 		if r.Skip != "" {
-			line += " (skipped: " + r.Skip + ")"
+			out = append(out, msg("plan.line.migrate.tag_skipped", "from", r.From, "to", filepath.Base(r.To), "skip", r.Skip))
+		} else {
+			out = append(out, msg("plan.line.migrate.tag", "from", r.From, "to", filepath.Base(r.To)))
 		}
-		lines = append(lines, line)
 	}
-	return lines
+	return out
 }
 
 // ApplyTo moves the data to the current ids, recording the file changes in j (may be nil).
