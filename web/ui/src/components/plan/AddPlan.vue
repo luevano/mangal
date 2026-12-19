@@ -6,6 +6,7 @@ import { processingSteps } from '@/composables/versions'
 import { usePlan } from '@/stores/plan'
 import FileChip from '@/components/FileChip.vue'
 import PlanFact from './PlanFact.vue'
+import SourceOutcome from './SourceOutcome.vue'
 import type { AddDetail } from './types'
 
 // adding a provider's manga to the library (kind add): where it goes, its bindings, watch, processing
@@ -29,6 +30,7 @@ const p = usePlan()
       <span v-if="detail.Exists" class="badge text-bg-warning">there already</span>
       <span v-else class="text-secondary">made by its first download</span>
     </PlanFact>
+    <SourceOutcome v-if="detail.Outcome" :outcome="detail.Outcome" />
     <PlanFact v-if="detail.Other && !detail.SourceOf" label="Also in library">
       <MangaChip :id="detail.Other.ID" :title="detail.Other.Title" @navigate="p.close()" />
       <template v-if="detail.Other.Provider"><span class="text-secondary">from</span> <ProviderName :id="detail.Other.Provider" /></template>

@@ -19,8 +19,8 @@ import { useStatus } from '@/stores/status'
 
 // a library manga and another provider (MANGA-102): pick the provider's manga, then what to
 // do with it: versions of the chapters (the given ones, else every one; the chapters in use
-// stay), the chapters the source can't get (the provider page's fill), or make it the
-// manga's source (a move, source only). Given chapters: versions only. The plan dialog follows.
+// stay), the chapters the source can't get (the provider page's fill), or change the
+// manga's source to it (a move: the folder and title follow the settings). Given chapters: versions only. The plan dialog follows.
 const props = defineProps<{ open: boolean; manga: number; title: string; provider?: string; sourceMangaId?: string; paths: string[]; chapters?: number }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -64,7 +64,7 @@ const modes = computed(() => {
     out.push({ value: 'versions', label: 'Get versions of your chapters', help: `Every chapter matched by number, kept next to yours. Yours stay in use.` })
   if (props.provider && props.sourceMangaId && st.allows('POST /v1/providers/{provider}/fill'))
     out.push({ value: 'fill', label: "Get the chapters you don't have", help: `Those ${providers.name(props.provider)} can't download, into this manga's folder.` })
-  if (st.allows('POST /v1/library/move')) out.push({ value: 'source', label: "Make it this manga's source", help: 'New chapters and the watch come from it; the title and folder stay.' })
+  if (st.allows('POST /v1/library/move')) out.push({ value: 'source', label: 'Change source', help: 'New chapters and the watch come from it; the folder and title follow the settings (the plan shows how).' })
   return out
 })
 // opening starts at the first offered; a choice no longer offered falls back to it
@@ -104,10 +104,10 @@ function submit() {
     const b = () => ({ manga_id: props.sourceMangaId!, from: form.from, ...(form.from_manga_id ? { from_manga_id: form.from_manga_id } : {}) })
     plan.open(fillSpec(props.provider!, b, props.title))
   } else if (mode.value === 'source') {
-    const b: Record<string, unknown> = { manga: props.manga, provider: form.from, full: false }
+    const b: Record<string, unknown> = { manga: props.manga, provider: form.from }
     if (form.from_manga_id) b.manga_id = form.from_manga_id
     else b.query = props.title
-    plan.open({ title: `Make ${providers.name(form.from)} the source of ${props.title}`, verb: 'Move', run: change('POST', '/library/move', b) })
+    plan.open({ title: `Change the source of ${props.title} to ${providers.name(form.from)}`, verb: 'Change source', run: change('POST', '/library/move', b) })
   } else {
     plan.open({ title: props.paths.length === 1 ? `Get a version of ${props.title}'s chapter` : `Get versions of ${props.title}'s chapters`, verb: 'Get them', run })
   }

@@ -70,7 +70,7 @@ export function stepLink(a: HealthAction): { label: string; to: RouteLocationRaw
     case 'sources':
       return manga('Link to MangaDex')
     case 'move':
-      return manga(a.provider ? `Move to ${a.provider}` : 'Move to a provider')
+      return manga(a.provider ? `Change source to ${a.provider}` : 'Change source')
     case 'mark':
       return manga('Mark')
     case 'forget':
@@ -81,7 +81,7 @@ export function stepLink(a: HealthAction): { label: string; to: RouteLocationRaw
     case 'check-ids':
       return { label: 'Scan the library', to: { name: 'library' } }
     case 'migrate':
-      return { label: 'Migrate old ids', to: { name: 'library' } }
+      return { label: 'Provider renamed', to: { name: 'library' } }
     case 'origin':
       return manga('Set source manga')
     case 'look-up-ids':

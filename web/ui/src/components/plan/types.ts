@@ -8,6 +8,7 @@ export type VersionDetail = S['VersionDetail']
 export type RepackDetail = S['RepackDetail']
 export type BindDetail = S['BindDetail']
 export type FillPlan = S['FillPlan']
+export type Outcome = S['Outcome']
 
 export interface Manga {
   ID: number
@@ -49,9 +50,12 @@ export interface MovePlan {
   Provider: { id: string }
   To: MangaInfo
   HasSource: boolean
+  SourceOnly?: boolean
   Full: boolean
   Title: string
   NameFromMetadata: boolean
+  // where the folder lands and why, null without a folder
+  Outcome?: Outcome | null
   From: string
   Dir: string
   Root: string
@@ -117,6 +121,7 @@ export interface AddDetail {
   WatchID: number
   Processing: S['Processing'] | null
   Download: string
+  Outcome?: Outcome
 }
 export interface TrashBatch {
   Name: string
