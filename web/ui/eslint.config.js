@@ -28,7 +28,18 @@ export default defineConfigWithVueTs(
       '@intlify/vue-i18n/no-missing-keys': 'error',
       '@intlify/vue-i18n/no-raw-text': [
         'warn',
-        { ignorePattern: '^[-–—·•:;,.()/|×✕✓★›‹▸▾+#%…\\s\\d]+$' }
+        {
+          // symbols, digits and punctuation alone; proper names and file names
+          ignorePattern: '^[-–—·•:;,.()/|×✕✓★›‹▸▾+#%…●“”‘’→←−⇆\\[\\]\\s\\d]*$',
+          ignoreText: [
+            'AniList', 'Kitsu', 'MyAnimeList', 'MangaUpdates', 'MangaDex', 'MangaPlus', 'FlareSolverr', 'mangal',
+            'mangal.toml', '.libmangal.json', 'ComicInfo.xml', 'series.json', 'cover.jpg',
+            '.cbz', '.cbr', '.zip', '.epub', '.pdf', '.jpg', '.png', '.webp', '.avif', '.jxl'
+          ],
+          // commands, settings and code are never wording
+          ignoreNodes: ['code', 'kbd'],
+          attributes: { '/.+/': ['title', 'placeholder', 'aria-label', 'alt', 'label'] }
+        }
       ]
     }
   }
