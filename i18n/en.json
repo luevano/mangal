@@ -4648,6 +4648,75 @@
         "accounts": "accounts",
         "config": "home: config"
       }
+    },
+    "library": {
+      "busy": "Wait for the running library work, then try again",
+      "chapters": "{n} chapter | {n} chapters",
+      "planning": "Planning",
+      "origin": {
+        "without_id": "its chapters without a manga id",
+        "title": "The {provider} manga of {what} of {title}",
+        "key": {
+          "set": "set it"
+        },
+        "wrong_provider": "The chapters came from {provider}: pick one of its mangas",
+        "nothing": "Nothing to set: {lines}",
+        "confirm": "Set",
+        "setting": "Setting the provider manga",
+        "done": "set the provider manga of {chapters} of {title}"
+      },
+      "move": {
+        "title": "Move {title}",
+        "key": {
+          "move": "move to it"
+        },
+        "no_provider": "no provider yet",
+        "now": "now {providers}",
+        "planning": "Planning the move to \"{title}\"",
+        "other_title": "\"{title}\" is \"{new_title}\" on {provider}.",
+        "keep_lines": "{key} keeps the title:",
+        "keep": "keep the title",
+        "adopt_lines": "{key} adopts the new title:",
+        "title_change": "title: {change}",
+        "adopt": "adopt the new title",
+        "cant_adopt": "can't adopt it: {error}",
+        "library_title": "Library title",
+        "confirm": "Move",
+        "moving": "Moving {title}",
+        "done": "moved {title} to {provider} ({new_title})"
+      },
+      "retitle": {
+        "title": "Retitle the chapters of {title}",
+        "key": {
+          "take": "take its titles"
+        },
+        "listing": "Listing the chapters of \"{title}\"",
+        "nothing": "Nothing to retitle: {lines}",
+        "confirm": "Retitle",
+        "retitling": "Retitling {title}",
+        "done": "retitled {count} chapters of {title}"
+      },
+      "trash": {
+        "batch": "{n} file · {size} MB · {path} | {n} files · {size} MB · {path}",
+        "item": "trashed batch | trashed batches",
+        "title": "Trash",
+        "subtitle": "deleted chapters and mangas, and the copies merges replaced; emptying deletes them for good",
+        "empty": "the trash is empty",
+        "ask": "Delete everything in the trash? It can't be undone.",
+        "emptying": "Emptying the trash",
+        "checking_undos": "Checking the undos",
+        "blocked": "These operations can't be undone after it:",
+        "emptied": "trash emptied"
+      },
+      "undo": {
+        "notice": "({key} undoes it)",
+        "planning": "Planning the undo",
+        "blocked": "Can't undo it: {reasons} (\"mangal library undo --force\")",
+        "undoing": "Undoing {kind}",
+        "done": "undone: {summary}",
+        "kept": "({n} folder kept: not empty) | ({n} folders kept: not empty)",
+        "nothing": "nothing to undo"
+      }
     }
   }
 }

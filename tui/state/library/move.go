@@ -12,6 +12,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
@@ -69,10 +70,10 @@ type moveChosenMsg struct {
 func newMoveState(m storage.Manga, provider string) *moveState {
 	s := &moveState{manga: m, Host: confirm.NewHost(72, color.Warning)}
 	s.Manga = pick.NewManga(pick.MangaOptions{
-		Title:    "Move " + m.Title,
+		Title:    i18n.T("tui.library.move.title", map[string]string{"title": m.Title}),
 		Provider: provider,
 		Query:    m.Title,
-		Action:   "move to it",
+		Action:   i18n.T("tui.library.move.key.move", nil),
 		Current: func(provider, current string, manga mangadata.Manga) bool {
 			return slices.ContainsFunc(m.Sources, func(src storage.Source) bool {
 				return (src.Provider == provider || src.Provider == current) && src.MangaID == manga.Info().ID
@@ -84,9 +85,9 @@ func newMoveState(m storage.Manga, provider string) *moveState {
 				sources = append(sources, src.Provider)
 			}
 			if len(sources) == 0 {
-				return []string{"no source yet"}
+				return []string{i18n.T("tui.library.move.no_provider", nil)}
 			}
-			return []string{"now " + strings.Join(sources, ", ")}
+			return []string{i18n.T("tui.library.move.now", map[string]string{"providers": strings.Join(sources, ", ")})}
 		},
 		Pick: s.planCmd,
 	})
@@ -122,7 +123,7 @@ func (s *moveState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 
 func (s *moveState) planCmd(ctx context.Context, provider string, to mangadata.Manga) tea.Cmd {
 	m := s.manga
-	return base.LoadWithStatus(ctx, fmt.Sprintf("Planning the move to %q", to.Info().Title), func(ctx context.Context, status func(string)) (movePlannedMsg, error) {
+	return base.LoadWithStatus(ctx, i18n.T("tui.library.move.planning", map[string]string{"title": to.Info().Title}), func(ctx context.Context, status func(string)) (movePlannedMsg, error) {
 		return planMove(ctx, m, provider, to, func(p library.Progress) { status(p.String()) })
 	}, func(msg movePlannedMsg) tea.Msg { return msg })
 }
@@ -170,9 +171,9 @@ func (s *moveState) askTitle(msg movePlannedMsg) {
 	keep := msg.plan
 	plan := keep.Detail.(library.MovePlan)
 	lines := []string{
-		fmt.Sprintf("%q is %q on %s.", plan.Manga.Title, plan.To.Title, plan.Provider.ID),
+		i18n.T("tui.library.move.other_title", map[string]string{"title": plan.Manga.Title, "new_title": plan.To.Title, "provider": plan.Provider.ID}),
 		"",
-		"k keeps the title:",
+		i18n.T("tui.library.move.keep_lines", map[string]string{"key": "k"}),
 	}
 	indent := func(lines []string) []string {
 		for i := range lines {
@@ -181,28 +182,28 @@ func (s *moveState) askTitle(msg movePlannedMsg) {
 		return lines
 	}
 	lines = append(lines, indent(plan.FolderLines())...)
-	choices := []confirm.Choice{{Key: "k", Label: "keep the title", Cmd: func() tea.Msg { return moveChosenMsg{plan: keep} }}}
+	choices := []confirm.Choice{{Key: "k", Label: i18n.T("tui.library.move.keep", nil), Cmd: func() tea.Msg { return moveChosenMsg{plan: keep} }}}
 	if msg.full != nil {
 		fullPlan := *msg.full
 		full := fullPlan.Detail.(library.MovePlan)
-		lines = append(lines, "a adopts the new title:", "  title: "+full.TitleChange())
+		lines = append(lines, i18n.T("tui.library.move.adopt_lines", map[string]string{"key": "a"}), "  "+i18n.T("tui.library.move.title_change", map[string]string{"change": full.TitleChange()}))
 		lines = append(lines, indent(full.FolderLines())...)
-		choices = append(choices, confirm.Choice{Key: "a", Label: "adopt the new title", Cmd: func() tea.Msg { return moveChosenMsg{plan: fullPlan} }})
+		choices = append(choices, confirm.Choice{Key: "a", Label: i18n.T("tui.library.move.adopt", nil), Cmd: func() tea.Msg { return moveChosenMsg{plan: fullPlan} }})
 	} else {
-		lines = append(lines, "can't adopt it: "+msg.fullErr.Error())
+		lines = append(lines, i18n.T("tui.library.move.cant_adopt", map[string]string{"error": msg.fullErr.Error()}))
 	}
-	s.Confirm.Choose("Library title", strings.Join(lines, "\n"), s.View(), choices...)
+	s.Confirm.Choose(i18n.T("tui.library.move.library_title", nil), strings.Join(lines, "\n"), s.View(), choices...)
 }
 
 func (s *moveState) askMove(plan core.Plan) {
 	mp := plan.Detail.(library.MovePlan)
 	// with the screen's ctx: a copy across drives reports its progress, esc stops it
-	s.Confirm.Ask("Move", strings.Join(plan.Lines, "\n"), s.View(), func() tea.Msg {
-		return actionMsg{label: "Moving " + mp.Manga.Title, do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
+	s.Confirm.Ask(i18n.T("tui.library.move.confirm", nil), strings.Join(plan.Lines, "\n"), s.View(), func() tea.Msg {
+		return actionMsg{label: i18n.T("tui.library.move.moving", map[string]string{"title": mp.Manga.Title}), do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
 			if _, err := base.ApplyPlan(ctx, plan, status); err != nil {
 				return reloadMsg{}, err
 			}
-			return reloadMsg{notify: undoNotice(fmt.Sprintf("moved %s to %s (%s)", mp.Manga.Title, mp.Provider.ID, mp.To.Title))}, nil
+			return reloadMsg{notify: undoNotice(i18n.T("tui.library.move.done", map[string]string{"title": mp.Manga.Title, "provider": mp.Provider.ID, "new_title": mp.To.Title}))}, nil
 		}}
 	})
 }
