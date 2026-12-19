@@ -140,6 +140,19 @@ ON CONFLICT DO UPDATE SET title = excluded.title, updated = excluded.updated WHE
 	return nil
 }
 
+// Known are the metadata ids of the source whose title is known.
+func (t MetadataTitles) Known(source metadata.IDCode) (map[string]bool, error) {
+	ids, err := queryAll(t.DB, func(rows *sql.Rows) (string, error) {
+		var id string
+		return id, rows.Scan(&id)
+	}, `SELECT metadata_id FROM metadata_titles WHERE source = ?`, source)
+	known := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		known[id] = true
+	}
+	return known, err
+}
+
 // SlugOrigin is what a library manga's slug was made from.
 type SlugOrigin struct {
 	Manga int64
