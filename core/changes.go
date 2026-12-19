@@ -501,7 +501,9 @@ var refArgs = []string{"manga", "keep", "other"}
 func (c *Core) refsOf(args map[string]string) ([]storage.MangaRef, error) {
 	var out []storage.MangaRef
 	for _, k := range refArgs {
-		id, err := strconv.ParseInt(args[k], 10, 64)
+		// the id, or a reference as it prints ("#11 slug")
+		v, _, _ := strings.Cut(strings.TrimPrefix(args[k], "#"), " ")
+		id, err := strconv.ParseInt(v, 10, 64)
 		if err != nil {
 			continue
 		}

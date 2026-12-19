@@ -124,8 +124,10 @@ func (r RetitleReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	todo := rp.ToDo()
 	sum := Text{"plan.summary.retitle", map[string]string{"n": strconv.Itoa(len(todo)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title, "provider": r.Provider.ID, "from": r.From.Title}}
 	summary := sum.String()
+	var lines planTexts
+	lines.msgs(rp.Texts()...)
 	return &prepared{
-		plan: Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: rp.Lines(), Nothing: len(todo) == 0,
+		plan: Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Nothing: len(todo) == 0,
 			Detail: RetitleDetail{Provider: r.Provider, From: r.From, Plan: rp}},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
@@ -135,11 +137,11 @@ func (r RetitleReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 				rt.Journal = j
 				return rt.ApplyRetitleContext(ctx, rp, func(i int, err error) {
 					if err != nil {
-						opts.line(res, fmt.Sprintf("skipped %s: %s", todo[i].Line(), err), true)
+						opts.lineMsg(res, nestTx("plan.line.skipped", "what", todo[i].Text(), "error", err.Error()), true)
 						return
 					}
 					done++
-					opts.line(res, todo[i].Line(), false)
+					opts.lineMsg(res, todo[i].Text(), false)
 				})
 			})
 		},

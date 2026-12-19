@@ -287,7 +287,7 @@ func TestIDLookupSameURL(t *testing.T) {
 	if len(found) != 2 || site.calls["lookup"] != 1 {
 		t.Errorf("found %d with %v: %s", len(found), site.calls, line)
 	}
-	if !strings.HasSuffix(line, "p-same-url: 2 chapters of 2 got their manga id (0 requests)") {
+	if !strings.HasSuffix(line.String(), "p-same-url: 2 chapters of 2 got their manga id (0 requests)") {
 		t.Errorf("line %q", line)
 	}
 }

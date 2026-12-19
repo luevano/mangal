@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -148,7 +149,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	var items []repackItem
-	var lines []string
+	var lines planTexts
 	var blocked planTexts
 	d := RepackDetail{Manga: m.ID, Title: m.Title, Processing: r.Processing, Inactive: r.Inactive, KeepOriginal: keep, Chapters: []RepackChapterPlan{}, Preview: r.Preview}
 	var most Memory
@@ -170,10 +171,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 		o, directed, unknown := c.repackOptions(r.Processing, up, src, srcFormat)
 		o.Remove = rc.Remove
-		var dir string
-		if unknown {
-			dir = " (the chapter doesn't say its direction)"
-		}
+
 		p, err := library.PlanRepack(c.env.FS, src, o)
 		if err != nil {
 			blocked.add("plan.blocked.chapter_error", map[string]string{"chapter": number, "error": err.Error()})
@@ -205,33 +203,38 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			Removed: rc.Remove, Upscale: up != nil, WebP: o.WebP, Nothing: len(steps) == 0, Version: from,
 			NoComicInfo: noComicInfo(o.Format), NoPages: o.Format == libmangal.FormatPDF, Stream: mem.Stream}
 		if directed {
-			cp.Spreads, cp.RightToLeft, cp.DirectionUnknown = p.Spreads, o.RightToLeft, dir != ""
+			cp.Spreads, cp.RightToLeft, cp.DirectionUnknown = p.Spreads, o.RightToLeft, unknown
 		}
 		if !r.Inactive {
 			cp.Target = c.rel(library.VersionTarget(dl.Path, o.Format.Extension()))
 		}
 		d.Chapters = append(d.Chapters, cp)
 		if len(steps) == 0 {
-			lines = append(lines, fmt.Sprintf("chapter %s: nothing to do", number))
+			lines.msgs(tx("plan.line.repack.nothing", "chapter", number))
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("chapter %s: %s%s, %d pages → %d, a new %s version", number, strings.Join(steps, ", "), dir, p.Pages, pages, o.Format))
+		code := "plan.line.repack.chapter"
+		if unknown {
+			code = "plan.line.repack.chapter_no_direction"
+		}
+		lines.msgs(tx(code, "chapter", number, "steps", strings.Join(steps, ", "), "pages", strconv.Itoa(p.Pages), "after", strconv.Itoa(pages), "format", o.Format.String()))
+		target := c.rel(library.VersionTarget(dl.Path, o.Format.Extension()))
 		switch {
 		case r.Inactive:
-			lines = append(lines, fmt.Sprintf("  kept in %s/, the chapter keeps the one it has", library.VersionsDir))
+			lines.msgs(tx("plan.line.repack.kept_inactive", "dir", library.VersionsDir))
 		case keep:
-			lines = append(lines, fmt.Sprintf("  becomes %s, the one it has goes to %s/", c.rel(library.VersionTarget(dl.Path, o.Format.Extension())), library.VersionsDir))
+			lines.msgs(tx("plan.line.repack.becomes_keep", "target", target, "dir", library.VersionsDir))
 		default:
-			lines = append(lines, fmt.Sprintf("  becomes %s, the one it has goes to the trash (originals aren't kept: undo or the trash bring it back)", c.rel(library.VersionTarget(dl.Path, o.Format.Extension()))))
+			lines.msgs(tx("plan.line.repack.becomes_trash", "target", target))
 		}
 		if noComicInfo(o.Format) {
-			lines = append(lines, fmt.Sprintf("  a %s holds no ComicInfo.xml: the chapter's metadata isn't carried over", o.Format))
+			lines.msgs(tx("plan.line.repack.no_comicinfo", "format", o.Format.String()))
 		}
 		if cp.NoPages {
-			lines = append(lines, fmt.Sprintf("  a %s's pages can't be read back: it's only read, never repacked again or compared", o.Format))
+			lines.msgs(tx("plan.line.repack.no_pages", "format", o.Format.String()))
 		}
-		if l := mem.Line(); l != "" {
-			lines = append(lines, "  "+l)
+		if mem.Bytes != 0 {
+			lines.msgs(library.Indent(mem.Text()))
 		}
 		items = append(items, repackItem{dl: dl, opts: o, src: src, from: from, memory: mem.Bytes})
 	}
@@ -254,7 +257,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		warnings, blocked = blocked, planTexts{}
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Warnings: warnings.en, WarningCodes: warnings.codes, Blocked: blocked.en, BlockedCodes: blocked.codes, Nothing: len(items) == 0 && len(blocked.en) == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Warnings: warnings.en, WarningCodes: warnings.codes, Blocked: blocked.en, BlockedCodes: blocked.codes, Nothing: len(items) == 0 && len(blocked.en) == 0, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			if r.Preview {
@@ -281,7 +284,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 					if err != nil {
 						return fmt.Errorf("chapter %s: %w", number, err)
 					}
-					opts.line(res, fmt.Sprintf("chapter %s: %s", number, VersionLabel(v)), false)
+					opts.lineMsg(res, nestTx("plan.line.version.of_chapter", "label", versionLabel(v), "chapter", number), false)
 				}
 				return nil
 			})
@@ -388,7 +391,7 @@ func (c *Core) repackSource(m storage.Manga, dl storage.Download, version int64)
 
 // makePreview repacks the one chapter in memory as the preview r.PreviewID (reserved
 // for ctx's login when it isn't), to keep it later as the repack would have.
-func (c *Core) makePreview(ctx context.Context, r RepackReq, m storage.Manga, it repackItem, d RepackDetail, lines []string, keep bool, res *OpResult) error {
+func (c *Core) makePreview(ctx context.Context, r RepackReq, m storage.Manga, it repackItem, d RepackDetail, lines planTexts, keep bool, res *OpResult) error {
 	id := r.PreviewID
 	if id == "" {
 		id = NewPreviewID()
@@ -414,12 +417,12 @@ func (c *Core) makePreview(ctx context.Context, r RepackReq, m storage.Manga, it
 			}
 			return nil
 		},
-		apply: func(ctx context.Context, files library.Files, batch string, made library.Repacked) ([]string, error) {
+		apply: func(ctx context.Context, files library.Files, batch string, made library.Repacked) ([]i18n.Msg, error) {
 			v, err := c.repackChapter(ctx, files, batch, m, it, !r.Inactive, keep, nil, &made)
 			if err != nil {
 				return nil, fmt.Errorf("chapter %s: %w", number, err)
 			}
-			return []string{fmt.Sprintf("chapter %s: %s", number, VersionLabel(v))}, nil
+			return []i18n.Msg{nestTx("plan.line.version.of_chapter", "label", versionLabel(v), "chapter", number)}, nil
 		}}
 	p := Preview{Manga: m.ID, Title: m.Title, Chapter: it.dl.Chapter, Path: it.dl.Path, memory: it.memory}
 	if err := c.readyPreview(id, p, made, kp, nil); err != nil {

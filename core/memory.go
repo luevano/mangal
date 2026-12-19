@@ -3,7 +3,6 @@ package core
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"runtime/debug"
 
 	"github.com/dustin/go-humanize"
@@ -169,7 +168,12 @@ func (m Memory) Line() string {
 	if m.Bytes == 0 {
 		return ""
 	}
-	return fmt.Sprintf("memory: about %s held in memory, %s page by page", humanBytes(m.Bytes), humanBytes(m.Streamed))
+	return m.Text().String()
+}
+
+// Text is Line as a message of the dictionary.
+func (m Memory) Text() i18n.Msg {
+	return tx("plan.line.memory", "held", humanBytes(m.Bytes), "streamed", humanBytes(m.Streamed))
 }
 
 // Mode is how the run goes: "in memory", or "streamed: too big for memory".

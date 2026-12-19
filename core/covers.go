@@ -687,14 +687,17 @@ func (r UseCoverReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 	}
 	if cv.Active || d.Old != nil && d.Old.Hash == cv.Hash {
-		return &prepared{plan: Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: []string{fmt.Sprintf("%s is already the cover of %q", cv.File, m.Title)}, Nothing: true, Detail: d}, tables: libraryTables}, nil
+		var lines planTexts
+		lines.msgs(tx("plan.line.cover.already", "file", cv.File, "title", m.Title))
+		return &prepared{plan: Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Nothing: true, Detail: d}, tables: libraryTables}, nil
 	}
-	lines := []string{fmt.Sprintf("%s: %s/%s (%s, added %s) becomes its %s", m.Title, library.CoversDir, cv.File, cv.Source, cv.Added.Format(time.DateOnly), d.File)}
+	var lines planTexts
+	lines.msgs(tx("plan.line.cover.becomes", "title", m.Title, "file", library.CoversDir+"/"+cv.File, "source", cv.Source, "added", cv.Added.Format(time.DateOnly), "as", d.File))
 	if d.Old != nil {
-		lines = append(lines, fmt.Sprintf("  its %s moves into %s/ as %s", d.OldFile, library.CoversDir, d.Old.File))
+		lines.msgs(tx("plan.line.cover.old_moves", "file", d.OldFile, "dir", library.CoversDir, "as", d.Old.File))
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			// a cover file no cover is yet is recorded first
@@ -711,7 +714,7 @@ func (r UseCoverReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 				if err := c.useCover(ctx, files, m, list, cv); err != nil {
 					return err
 				}
-				opts.line(res, fmt.Sprintf("%s is the cover of %s", cv.File, c.rel(m.Path())), false)
+				opts.lineMsg(res, tx("plan.line.cover.done", "file", cv.File, "path", c.rel(m.Path())), false)
 				return nil
 			})
 		},

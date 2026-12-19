@@ -349,7 +349,7 @@ func (r HealthFixReq) planBackups(ctx context.Context, c *Core) (*prepared, erro
 	}
 	var plans []library.LinkPlan
 	var details []LinkDetail
-	var lines []string
+	var lines planTexts
 	for _, a := range todo {
 		m, err := c.manga(a.Manga)
 		if errors.Is(err, ErrNotFound) {
@@ -379,14 +379,14 @@ func (r HealthFixReq) planBackups(ctx context.Context, c *Core) (*prepared, erro
 		if len(lp.Changes) != 0 {
 			plans = append(plans, lp)
 			details = append(details, LinkDetail{Plan: lp})
-			lines = append(lines, lp.Lines()...)
+			lines.msgs(lp.Texts()...)
 		}
 	}
 	detail, err := json.Marshal(details)
 	if err != nil {
 		return nil, err
 	}
-	fix := health.FixResult{Key: f.Key, Kind: health.ActionBackups, Plan: lines, Change: string(KindLink), Detail: detail}
+	fix := health.FixResult{Key: f.Key, Kind: health.ActionBackups, Plan: lines.en, Change: string(KindLink), Detail: detail}
 	if len(plans) == 0 {
 		return gone(f, "health.nothing.set", nil), nil
 	}
@@ -396,7 +396,7 @@ func (r HealthFixReq) planBackups(ctx context.Context, c *Core) (*prepared, erro
 	}
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Detail: fix},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Detail: fix},
 		tables: libraryTables,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			err := c.journaled(ctx, "link", summary, res, func(j library.Journal) error {

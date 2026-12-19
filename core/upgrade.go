@@ -56,9 +56,11 @@ func (r UpgradeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	p := Plan{Detail: UpgradePlanOf(plan.Summary())}
+	var lines planTexts
 	for _, k := range plan.Kinds {
-		p.Lines = append(p.Lines, fmt.Sprintf("%s: %s in %s", k.What, stringutil.Quantify(k.Chapters, "chapter", "chapters"), stringutil.Quantify(k.Mangas, "manga", "mangas")))
+		lines.msgs(tx("plan.line.upgrade.kind", "what", k.What, "n", strconv.Itoa(k.Chapters), "mangas", i18n.N("plan.summary.part.mangas", k.Mangas, nil)))
 	}
+	p.Lines, p.LineCodes = lines.en, lines.codes
 	if plan.Unfillable != 0 {
 		p.Warnings = append(p.Warnings, fmt.Sprintf("%s without a provider manga to give (their manga has no source: library move, watch add)",
 			stringutil.Quantify(plan.Unfillable, "chapter", "chapters")))
@@ -66,7 +68,8 @@ func (r UpgradeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	chapters := plan.ChapterCount()
 	if chapters == 0 {
 		p.Nothing = true
-		p.Lines = append(p.Lines, "nothing to upgrade")
+		lines.msgs(tx("plan.line.upgrade.nothing"))
+		p.Lines, p.LineCodes = lines.en, lines.codes
 		return &prepared{plan: p, tables: libraryTables}, nil
 	}
 	// the mangas' count is its own message in an arg
@@ -84,7 +87,7 @@ func (r UpgradeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 				}
 				for _, m := range plan.Mangas {
 					if len(m.Chapters) != 0 {
-						opts.line(res, fmt.Sprintf("upgraded %s of %s", stringutil.Quantify(len(m.Chapters), "chapter", "chapters"), m.Title), false)
+						opts.lineMsg(res, tx("plan.line.upgrade.done", "n", strconv.Itoa(len(m.Chapters)), "title", m.Title), false)
 					}
 				}
 				res.Detail = chapters

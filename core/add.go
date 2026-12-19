@@ -3,8 +3,10 @@ package core
 import (
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
@@ -76,7 +78,7 @@ type AddDetail struct {
 	// Provider and MangaID are the manga's; SourceOf the library manga it's added to as
 	// another source (AddReq.AsSourceOf), nil for a folder of its own.
 	Provider, MangaID string
-	SourceOf *AddOther
+	SourceOf          *AddOther
 	// Watch is the request's (AddWatchPaused, AddWatchStarted, "" none), WatchID the watch
 	// it has when Watched.
 	Watch   string
@@ -227,25 +229,29 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 
 	sum := Text{"plan.summary.add", map[string]string{"title": manga.Title, "id": info.ID}}
-	var lines []string
+	var lines planTexts
 	if target != nil {
 		sum = Text{"plan.summary.add_to", map[string]string{"title": manga.Title, "id": info.ID, "target": target.Title}}
-		lines = append(lines, fmt.Sprintf("another source of %s: its downloads go to its folder %s", target.Title, d.Folder))
+		lines.msgs(tx("plan.line.add.source_of", "target", target.Title, "folder", d.Folder))
 	} else {
-		lines = append(lines, "folder (made by its first download): "+d.Folder)
+		lines.msgs(tx("plan.line.add.folder", "folder", d.Folder))
 	}
 	summary := sum.String()
 	for _, b := range want {
-		lines = append(lines, "binding: "+bindingLine(b))
+		lines.msgs(bindingLine(b))
 	}
 	if len(want) == 0 {
-		lines = append(lines, "no bindings: its name comes from the provider's title")
+		lines.msgs(tx("plan.line.add.no_bindings"))
 	}
 	switch {
 	case d.Watched:
-		lines = append(lines, fmt.Sprintf("watch: already watched (watch %d)", w.ID))
+		lines.msgs(tx("plan.line.add.watched", "watch", strconv.FormatInt(w.ID, 10)))
+	case r.Watch == AddWatchPaused:
+		lines.msgs(tx("plan.line.add.watch_paused"))
+	case r.Watch == AddWatchStarted:
+		lines.msgs(tx("plan.line.add.watch_started"))
 	case r.Watch != "":
-		lines = append(lines, "watch: "+r.Watch)
+		lines.msgs(tx("plan.line.add.watch", "watch", r.Watch))
 	}
 	if r.Processing != nil {
 		p, err := c.requestProcessing(ctx, *r.Processing)
@@ -253,17 +259,17 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			return nil, err
 		}
 		d.Processing = &p
-		steps := "none"
-		if list := p.Steps(); len(list) != 0 {
-			steps = strings.Join(list, ", ")
-		}
+		steps := strings.Join(p.Steps(), ", ")
+		code := map[[2]bool]string{{false, false}: "plan.line.add.processing_none", {false, true}: "plan.line.add.processing",
+			{true, false}: "plan.line.add.processing_profile_none", {true, true}: "plan.line.add.processing_profile"}[[2]bool{p.Profile != 0, steps != ""}]
+		profile := ""
 		if p.Profile != 0 {
-			steps = fmt.Sprintf("profile %q (%s)", c.profileName(p.Profile), steps)
+			profile = c.profileName(p.Profile)
 		}
-		lines = append(lines, "processing of new chapters: "+steps)
+		lines.msgs(tx(code, "steps", steps, "profile", profile))
 	}
 	if r.Download != "" {
-		lines = append(lines, "then download: "+r.Download)
+		lines.msgs(tx("plan.line.add.then_download", "download", r.Download))
 	}
 	var warnings, blocked planTexts
 	if added {
@@ -299,12 +305,16 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			blocked.add("plan.blocked.folder_taken", map[string]string{"folder": d.Folder, "title": taken.Title})
 		}
 		if other != nil && (!ok || taken.ID != other.ID) {
-			lines = append(lines, fmt.Sprintf("the library has %s%s in %s; this one gets its own folder %s", other.Title, fromProvider(sourceProvider(*other)), c.rel(other.Path()), d.Folder))
+			code := "plan.line.add.other_folder"
+			if sourceProvider(*other) != "" {
+				code = "plan.line.add.other_folder_from"
+			}
+			lines.msgs(tx(code, "title", other.Title, "provider", sourceProvider(*other), "path", c.rel(other.Path()), "folder", d.Folder))
 		}
 	}
 
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Warnings: warnings.en, WarningCodes: warnings.codes, Blocked: blocked.en, BlockedCodes: blocked.codes, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Warnings: warnings.en, WarningCodes: warnings.codes, Blocked: blocked.en, BlockedCodes: blocked.codes, Detail: d},
 		tables: append(slices.Clone(libraryTables), "watches"),
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			result := AddResult{}
@@ -377,18 +387,25 @@ func fromProvider(provider string) string {
 }
 
 // bindingLine is a binding as a plan line: "AniList 30002 (automatic, match 87%)".
-func bindingLine(b storage.Binding) string {
-	why := string(b.Origin)
-	if b.Origin == storage.OriginAutomatic {
-		why += fmt.Sprintf(", match %.0f%%", b.Score*100)
-		if b.Approved {
-			why += ", approved"
-		}
+func bindingLine(b storage.Binding) i18n.Msg {
+	var codes [2]string
+	switch {
+	case b.Origin == storage.OriginAutomatic && b.Approved:
+		codes = [2]string{"plan.line.add.binding_automatic_approved", "plan.line.add.binding_automatic_approved_primary"}
+	case b.Origin == storage.OriginAutomatic:
+		codes = [2]string{"plan.line.add.binding_automatic", "plan.line.add.binding_automatic_primary"}
+	case b.Origin == storage.OriginPicked:
+		codes = [2]string{"plan.line.add.binding_picked", "plan.line.add.binding_picked_primary"}
+	case b.Origin == storage.OriginProvided:
+		codes = [2]string{"plan.line.add.binding_provided", "plan.line.add.binding_provided_primary"}
+	default:
+		codes = [2]string{"plan.line.add.binding", "plan.line.add.binding_primary"}
 	}
+	code := codes[0]
 	if b.Primary {
-		why += ", primary"
+		code = codes[1]
 	}
-	return fmt.Sprintf("%s %s (%s)", client.SourceName(b.Source), b.ID, why)
+	return tx(code, "site", client.SourceName(b.Source), "site_id", b.ID, "origin", string(b.Origin), "score", fmt.Sprintf("%.0f", b.Score*100))
 }
 
 // plannedFolder is the folder a download of the manga would make (library.Outcome): the

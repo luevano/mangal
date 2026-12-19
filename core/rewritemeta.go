@@ -56,7 +56,7 @@ func (r RewriteMetadataReq) plan(ctx context.Context, c *Core) (*prepared, error
 	rw := library.MetadataRewriter{Files: files, Metadata: c.env.Metadata, Cover: c.mangaCover,
 		SeriesJSON: opts.WriteSeriesJSON, SkipOngoing: opts.SkipSeriesJSONIfOngoing, CoverJPG: opts.DownloadMangaCover, Keep: keep}
 	var d RewriteMetadataDetail
-	var lines []string
+	var lines planTexts
 	todo := 0
 	for i, id := range r.Mangas {
 		m, err := c.manga(id)
@@ -74,7 +74,7 @@ func (r RewriteMetadataReq) plan(ctx context.Context, c *Core) (*prepared, error
 				d.Removable = append(d.Removable, f)
 			}
 		}
-		lines = append(lines, p.Lines()...)
+		lines.msgs(p.Texts()...)
 		if !p.Nothing() {
 			todo++
 		}
@@ -85,7 +85,7 @@ func (r RewriteMetadataReq) plan(ctx context.Context, c *Core) (*prepared, error
 	}
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Nothing: todo == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Nothing: todo == 0, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			done := 0
@@ -94,11 +94,11 @@ func (r RewriteMetadataReq) plan(ctx context.Context, c *Core) (*prepared, error
 				rw.Journal = j
 				return rw.ApplyRewriteContext(ctx, d.Rewrites, func(path string, err error) {
 					if err != nil {
-						opts.line(res, fmt.Sprintf("skipped %s: %s", c.rel(path), err), true)
+						opts.lineMsg(res, tx("plan.line.skipped_path", "path", c.rel(path), "error", err.Error()), true)
 						return
 					}
 					done++
-					opts.line(res, "rewrote "+c.rel(path), false)
+					opts.lineMsg(res, tx("plan.line.rewrite.rewrote", "path", c.rel(path)), false)
 				})
 			})
 			// the sources' covers, outside the operation: keeping them changes nothing an

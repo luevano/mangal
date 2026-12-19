@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -49,6 +50,8 @@ type VersionFetchReq struct {
 type VersionFetchPlan struct {
 	FillPlan
 	Warnings []string
+	// WarningCodes are Warnings as messages of the dictionary, in their order.
+	WarningCodes []i18n.Msg
 	// Processing is the repack of each one, resolved (ProcessingProfile its profile's
 	// name); nil for none. NoPages is a PDF version (the format's or the processing's):
 	// only read, never repacked again or compared.
@@ -60,6 +63,8 @@ type VersionFetchPlan struct {
 	Memory *Memory
 	// Blocked are why it can't be done (the memory, a preview that can't be one).
 	Blocked []string
+	// BlockedCodes are Blocked as messages, in their order.
+	BlockedCodes []i18n.Msg
 	// Preview: the processed chapter is held to compare, kept only when asked.
 	Preview   bool
 	PreviewID string
@@ -73,32 +78,38 @@ type VersionFetchPlan struct {
 func (p VersionFetchPlan) Title() string { return p.FillPlan.Title() + ", as versions" }
 
 // Lines are the plan in lines.
-func (p VersionFetchPlan) Lines() []string {
-	lines := append([]string{}, p.Warnings...)
-	how := "as " + p.Format
-	if p.Processing != nil {
-		how += ", then repacked: " + strings.Join(p.Processing.Steps(), ", ")
-		if p.ProcessingProfile != "" {
-			how += fmt.Sprintf(" (profile %q)", p.ProcessingProfile)
-		}
+func (p VersionFetchPlan) Lines() []string { return i18n.Strings(p.Texts()) }
+
+// Texts are Lines as messages of the dictionary.
+func (p VersionFetchPlan) Texts() []i18n.Msg {
+	out := append([]i18n.Msg{}, p.WarningCodes...)
+	switch {
+	case p.Processing == nil:
+		out = append(out, tx("plan.line.version_fetch.as", "format", p.Format))
+	case p.ProcessingProfile != "":
+		out = append(out, tx("plan.line.version_fetch.as_repacked_profile", "format", p.Format, "steps", strings.Join(p.Processing.Steps(), ", "), "profile", p.ProcessingProfile))
+	default:
+		out = append(out, tx("plan.line.version_fetch.as_repacked", "format", p.Format, "steps", strings.Join(p.Processing.Steps(), ", ")))
 	}
-	lines = append(lines, how)
 	if p.NoPages {
-		lines = append(lines, "a PDF's pages can't be read back: the versions are only read, never repacked again or compared")
+		out = append(out, tx("plan.line.version_fetch.no_pages"))
 	}
 	if p.Memory != nil {
-		lines = append(lines, p.Memory.Line())
+		out = append(out, p.Memory.Text())
 	}
 	if p.Preview {
-		lines = append(lines, "a preview first: the processed chapter is held to compare, kept only when you keep it")
+		out = append(out, tx("plan.line.version_fetch.preview"))
 	}
-	for _, ch := range p.Found {
-		lines = append(lines, fmt.Sprintf("get %s from %s (%q) as a version", ch.line(), p.From.ID, ch.FromTitle))
-	}
-	for _, ch := range p.NotFound {
-		lines = append(lines, fmt.Sprintf("%s: not on %s", ch.line(), cmp.Or(p.From.ID, "the other provider")))
-	}
-	return lines
+	return append(out, p.fillLines("plan.line.version_fetch.get")...)
+}
+
+// warn adds a warning, block a blocked reason.
+func (p *VersionFetchPlan) warn(m i18n.Msg) {
+	p.Warnings, p.WarningCodes = append(p.Warnings, m.String()), append(p.WarningCodes, m)
+}
+
+func (p *VersionFetchPlan) block(m i18n.Msg) {
+	p.Blocked, p.BlockedCodes = append(p.Blocked, m.String()), append(p.BlockedCodes, m)
 }
 
 // Job is the download job of From's provider, its chapters kept as versions once
@@ -165,7 +176,7 @@ func (c *Core) PlanVersionFetch(ctx context.Context, req VersionFetchReq) (Versi
 	home, homeManga := fc.Info(), mangadata.Manga(fromManga)
 	if src, ok := currentSource(m); ok && src.Provider != from.Provider {
 		if hc, hm, err := c.sourceManga(ctx, src); err != nil {
-			plan.Warnings = append(plan.Warnings, fmt.Sprintf("the series metadata is %s's (%s: %s)", fc.Info().Name, src.Provider, err))
+			plan.warn(tx("plan.line.version_fetch.series_metadata", "site", fc.Info().Name, "provider", src.Provider, "error", err.Error()))
 		} else {
 			home, homeManga = hc, hm
 		}
@@ -217,7 +228,7 @@ func (c *Core) planFetchMemory(plan *VersionFetchPlan, req VersionFetchReq) {
 	plan.Preview, plan.PreviewID = req.Preview, req.PreviewID
 	if plan.Processing == nil {
 		if req.Preview {
-			plan.Blocked = append(plan.Blocked, "a preview is of a processing: pick one, or get them without a preview")
+			plan.block(tx("plan.line.version_fetch.preview_needs_processing"))
 		}
 		return
 	}
@@ -230,7 +241,7 @@ func (c *Core) planFetchMemory(plan *VersionFetchPlan, req VersionFetchReq) {
 		mem := estimateMemory(info, o, 0).decide(o.Format)
 		most = most.most(mem)
 		if mem.Blocked != "" {
-			plan.Blocked = append(plan.Blocked, fmt.Sprintf("chapter %s %s", stringutil.FormatFloat32(ch.Number), mem.Blocked))
+			plan.block(tx("plan.line.version_fetch.chapter_memory", "chapter", stringutil.FormatFloat32(ch.Number), "why", mem.Blocked))
 		}
 	}
 	if most.Bytes > 0 {
@@ -239,9 +250,9 @@ func (c *Core) planFetchMemory(plan *VersionFetchPlan, req VersionFetchReq) {
 	if req.Preview {
 		switch {
 		case len(plan.Found) != 1:
-			plan.Blocked = append(plan.Blocked, "a preview is of one chapter: pick one, or get them without a preview")
+			plan.block(tx("plan.line.version_fetch.preview_one"))
 		case most.Stream:
-			plan.Blocked = append(plan.Blocked, "too big for a preview: it's held in memory, and this chapter would be written page by page (download.process.memory_limit)")
+			plan.block(tx("plan.line.version_fetch.preview_too_big", "key", "download.process.memory_limit"))
 		}
 	}
 }
@@ -493,9 +504,10 @@ func (c *Core) previewFetched(ctx context.Context, p VersionFetchPlan, dl storag
 		return fail(err)
 	}
 	m := p.library
-	lines := []string{fmt.Sprintf("chapter %s from %s, processed: %s", number, p.From.ID, strings.Join(made.Result.Steps, ", "))}
+	var lines planTexts
+	lines.msgs(tx("plan.line.version_fetch.processed", "chapter", number, "provider", p.From.ID, "steps", strings.Join(made.Result.Steps, ", ")))
 	if keep {
-		lines = append(lines, "  the unprocessed one is kept as a version too (the manga keeps originals)")
+		lines.msgs(tx("plan.line.version_fetch.keeps_original"))
 	}
 	d := RepackDetail{Manga: m.ID, Title: m.Title, Processing: *p.Processing, Inactive: true, KeepOriginal: keep,
 		Chapters: []RepackChapterPlan{{Chapter: dl.Chapter, Path: c.rel(dl.Path), Format: p.Format, To: o.Format.String(), Pages: made.Result.Pages,
@@ -511,7 +523,7 @@ func (c *Core) previewFetched(ctx context.Context, p VersionFetchPlan, dl storag
 			}
 			return nil
 		},
-		apply: func(ctx context.Context, files library.Files, batch string, made library.Repacked) ([]string, error) {
+		apply: func(ctx context.Context, files library.Files, batch string, made library.Repacked) ([]i18n.Msg, error) {
 			if err := c.processFetched(ctx, files, batch, p, dl, path, v, nil, &made); err != nil {
 				return nil, fmt.Errorf("chapter %s: %w", number, err)
 			}
@@ -520,7 +532,7 @@ func (c *Core) previewFetched(ctx context.Context, p VersionFetchPlan, dl storag
 					return nil, err
 				}
 			}
-			return []string{fmt.Sprintf("chapter %s: kept from %s, processed", number, p.From.ID)}, nil
+			return []i18n.Msg{tx("plan.line.version_fetch.kept", "chapter", number, "provider", p.From.ID)}, nil
 		}}
 	return c.readyPreview(p.PreviewID, Preview{Manga: m.ID, Title: m.Title, Chapter: dl.Chapter, Path: dl.Path, memory: mem.Bytes}, made, kp, release)
 }

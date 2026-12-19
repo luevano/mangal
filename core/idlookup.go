@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"net/url"
 	"slices"
 	"strconv"
@@ -65,28 +66,34 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	// sites that can't be looked up are listed, never asked
-	var lines []string
+	var lines planTexts
 	can := plan.Providers[:0:0]
 	all := plan.Summary()
 	plan.Chapters = 0
 	for i, pr := range plan.Providers {
-		line := fmt.Sprintf("%s: %s in %s", pr.Provider, stringutil.Quantify(pr.Chapters, "chapter", "chapters"), stringutil.Quantify(pr.Mangas, "manga", "mangas"))
+		args := []string{"provider", pr.Provider, "n", strconv.Itoa(pr.Chapters), "mangas", i18n.N("plan.summary.part.mangas", pr.Mangas, nil)}
 		if why := c.cantLookUp(ctx, pr.Provider); why != "" {
 			all.Providers[i].CantLookUp = why
-			lines = append(lines, line+" (can't be looked up: "+cantLookUpText(why)+")")
+			if code := cantLookUpCode(why); code != "" {
+				lines.msgs(nestTx("plan.line.idlookup.provider_cant", "why", tx(code), args...))
+			} else {
+				lines.msgs(tx("plan.line.idlookup.provider_cant", append(args, "why", why)...))
+			}
 			continue
 		}
-		lines = append(lines, line)
+		lines.msgs(tx("plan.line.idlookup.provider", args...))
 		can = append(can, pr)
 		plan.Chapters += pr.Chapters
 	}
 	plan.Providers = can
 	all.Chapters = plan.Chapters
 	// the detail lists the sites that can't be looked up too, with why
-	p := Plan{Detail: IDLookupPlanOf(all), Lines: lines}
+	if plan.Chapters == 0 {
+		lines.msgs(tx("plan.line.idlookup.none"))
+	}
+	p := Plan{Detail: IDLookupPlanOf(all), Lines: lines.en, LineCodes: lines.codes}
 	if plan.Chapters == 0 {
 		p.Nothing = true
-		p.Lines = append(p.Lines, "no chapters a site can look up")
 		return &prepared{plan: p, tables: libraryTables}, nil
 	}
 	p.Summary = fmt.Sprintf("look up the manga id of %s", stringutil.Quantify(plan.Chapters, "chapter", "chapters"))
@@ -99,7 +106,7 @@ func (r IDLookupReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			for _, pr := range plan.Providers {
 				ids, line, warn := c.lookupIDs(ctx, pr)
 				found = append(found, ids...)
-				opts.line(res, line, warn)
+				opts.lineMsg(res, line, warn)
 				if ctx.Err() != nil {
 					break
 				}
@@ -150,15 +157,15 @@ func (c *Core) cantLookUp(ctx context.Context, provider string) string {
 	return ""
 }
 
-// cantLookUpText is a cantLookUp reason for the plan's lines.
-func cantLookUpText(why string) string {
+// cantLookUpCode is the message of a cantLookUp reason, "" for an error's.
+func cantLookUpCode(why string) string {
 	switch why {
 	case library.CantNotInstalled:
-		return "not installed"
+		return "plan.line.idlookup.not_installed"
 	case library.CantUnsupported:
-		return "the provider has no way to find a manga from one of its chapters' URLs"
+		return "plan.line.idlookup.unsupported"
 	}
-	return why
+	return ""
 }
 
 // lookupIDs gives the provider's chapters the id of the manga their site lists them
@@ -167,14 +174,14 @@ func cantLookUpText(why string) string {
 // manga of one chapter still without one at a time, each site manga's whole chapter list
 // giving its chapters at once (one request per chapter on sites that can't list them).
 // The first error (a rate limit, the site down) stops it: what it found by then is kept.
-func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound, string, bool) {
+func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound, i18n.Msg, bool) {
 	cl, release, err := c.Providers.Hold(ctx, pr.Provider)
 	if err != nil {
-		return nil, fmt.Sprintf("%s: skipped, %s", pr.Provider, err), true
+		return nil, tx("plan.line.idlookup.skipped", "provider", pr.Provider, "error", err.Error()), true
 	}
 	defer release()
 	ctx, requests := loader.CountRequests(ctx)
-	line := func(found []idFound, err error) string {
+	line := func(found []idFound, err error) i18n.Msg {
 		missing := countGone(found)
 		return idsLine(pr, len(found)-missing, missing, requests.Load(), err)
 	}
@@ -193,7 +200,7 @@ func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound
 			found = append(found, idFound{f.path, pr.Provider, f.id})
 		}
 		if errors.Is(err, libmangal.ErrMangaIDByChapterURLUnsupported) && len(found) == 0 {
-			return nil, fmt.Sprintf("%s: skipped, the provider has no way to find a manga from one of its chapters' URLs", pr.Provider), false
+			return nil, tx("plan.line.idlookup.skipped_unsupported", "provider", pr.Provider), false
 		}
 		if err != nil && !errors.Is(err, libmangal.ErrMangaIDByChapterURLUnsupported) {
 			return found, line(found, err), true
@@ -203,16 +210,16 @@ func (c *Core) lookupIDs(ctx context.Context, pr library.ProviderIDs) ([]idFound
 }
 
 // idsLine is the provider's line in the result, err the one that stopped it.
-func idsLine(pr library.ProviderIDs, found, missing int, requests int64, err error) string {
-	n := stringutil.Quantify(int(requests), "request", "requests")
+func idsLine(pr library.ProviderIDs, found, missing int, requests int64, err error) i18n.Msg {
+	n := i18n.N("plan.line.part.requests", int(requests), nil)
+	total := strconv.Itoa(len(pr.Items))
 	if err != nil {
-		return fmt.Sprintf("%s: stopped after %d of %d chapters (%d found, %s): %s", pr.Provider, found+missing, len(pr.Items), found, n, err)
+		return tx("plan.line.idlookup.stopped", "provider", pr.Provider, "done", strconv.Itoa(found+missing), "total", total, "found", strconv.Itoa(found), "requests", n, "error", err.Error())
 	}
-	line := fmt.Sprintf("%s: %s of %d got their manga id (%s", pr.Provider, stringutil.Quantify(found, "chapter", "chapters"), len(pr.Items), n)
 	if missing != 0 {
-		line += fmt.Sprintf(", %d not on the site any more", missing)
+		return tx("plan.line.idlookup.got_gone", "provider", pr.Provider, "n", strconv.Itoa(found), "total", total, "requests", n, "missing", strconv.Itoa(missing))
 	}
-	return line + ")"
+	return tx("plan.line.idlookup.got", "provider", pr.Provider, "n", strconv.Itoa(found), "total", total, "requests", n)
 }
 
 // batchIDs looks up every chapter at once on sites that can (libmangal.MangaIDsByChapterURLsProvider):

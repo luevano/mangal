@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/library/pages"
 	"github.com/luevano/mangal/v5/storage"
@@ -214,29 +215,30 @@ func activeVersion(dl storage.Download, list []storage.Version) storage.Version 
 
 // VersionLabel says what a version is in a few words: "original from mango-mangadex",
 // "repack (split spreads, webp 80)", "from mango-mangapill".
-func VersionLabel(v storage.Version) string {
-	var s string
-	switch v.Kind {
-	case storage.VersionRepack:
-		s = "repack"
-		if len(v.Steps) != 0 {
-			s += " (" + strings.Join(v.Steps, ", ") + ")"
-		}
-	case storage.VersionProvider:
-		s = "from " + v.Provider
-		if v.MangaTitle != "" {
-			s += fmt.Sprintf(" (%q)", v.MangaTitle)
-		}
+func VersionLabel(v storage.Version) string { return versionLabel(v).String() }
+
+// versionLabel is VersionLabel as a message of the dictionary (its args v_*, to nest it).
+func versionLabel(v storage.Version) i18n.Msg {
+	var codes [2]string
+	switch {
+	case v.Kind == storage.VersionRepack && len(v.Steps) != 0:
+		codes = [2]string{"plan.line.version.repack_steps", "plan.line.version.repack_steps_pages"}
+	case v.Kind == storage.VersionRepack:
+		codes = [2]string{"plan.line.version.repack", "plan.line.version.repack_pages"}
+	case v.Kind == storage.VersionProvider && v.MangaTitle != "":
+		codes = [2]string{"plan.line.version.provider_title", "plan.line.version.provider_title_pages"}
+	case v.Kind == storage.VersionProvider:
+		codes = [2]string{"plan.line.version.provider", "plan.line.version.provider_pages"}
+	case v.Provider != "":
+		codes = [2]string{"plan.line.version.original_from", "plan.line.version.original_from_pages"}
 	default:
-		s = "original"
-		if v.Provider != "" {
-			s += " from " + v.Provider
-		}
+		codes = [2]string{"plan.line.version.original", "plan.line.version.original_pages"}
 	}
+	code := codes[0]
 	if v.Pages != 0 {
-		s += fmt.Sprintf(", %d pages", v.Pages)
+		code = codes[1]
 	}
-	return s
+	return tx(code, "v_steps", strings.Join(v.Steps, ", "), "v_provider", v.Provider, "v_title", v.MangaTitle, "v_pages", strconv.Itoa(v.Pages))
 }
 
 // UseVersionReq makes one of a chapter's versions the active one: it takes the chapter's
@@ -293,7 +295,9 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	target := library.VersionTarget(dl.Path, v.File)
 	d := VersionDetail{Manga: m.ID, Title: m.Title, Chapter: dl.Chapter, Path: c.rel(dl.Path), Target: c.rel(target), Version: v, Active: active}
 	if v.Active {
-		return &prepared{plan: Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: []string{fmt.Sprintf("chapter %s: that version is the active one already", number)}, Nothing: true, Detail: d}, tables: libraryTables}, nil
+		var lines planTexts
+		lines.msgs(tx("plan.line.version.active_already", "chapter", number))
+		return &prepared{plan: Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Nothing: true, Detail: d}, tables: libraryTables}, nil
 	}
 	var blocked planTexts
 	if exists, err := afero.Exists(c.env.FS, from); err != nil {
@@ -308,12 +312,11 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			blocked.add("plan.blocked.file_exists", map[string]string{"path": c.rel(target)})
 		}
 	}
-	lines := []string{
-		fmt.Sprintf("chapter %s: %s/%s (%s) becomes %s", number, library.VersionsDir, v.File, VersionLabel(v), c.rel(target)),
-		fmt.Sprintf("  the one it has (%s) goes to %s/", VersionLabel(active), library.VersionsDir),
-	}
+	var lines planTexts
+	lines.msgs(nestTx("plan.line.version.becomes", "label", versionLabel(v), "chapter", number, "file", library.VersionsDir+"/"+v.File, "target", c.rel(target)),
+		nestTx("plan.line.version.old_goes", "label", versionLabel(active), "dir", library.VersionsDir))
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Blocked: blocked.en, BlockedCodes: blocked.codes, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Blocked: blocked.en, BlockedCodes: blocked.codes, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, string(KindVersion), summary, res, func(j library.Journal) error {
@@ -322,7 +325,7 @@ func (r UseVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 				if _, err := c.switchVersion(ctx, files, m, dl, active, v); err != nil {
 					return err
 				}
-				opts.line(res, fmt.Sprintf("chapter %s is its %s now", number, VersionLabel(v)), false)
+				opts.lineMsg(res, nestTx("plan.line.version.now", "label", versionLabel(v), "chapter", number), false)
 				return nil
 			})
 		},
@@ -380,9 +383,10 @@ func (r DeleteVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) 
 		blocked.add("plan.blocked.version_in_use", map[string]string{"chapter": number})
 		return &prepared{plan: Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Blocked: blocked.en, BlockedCodes: blocked.codes, Detail: d}, tables: libraryTables}, nil
 	}
-	lines := []string{fmt.Sprintf("chapter %s: %s/%s (%s) goes to the trash", number, library.VersionsDir, v.File, VersionLabel(v))}
+	var lines planTexts
+	lines.msgs(nestTx("plan.line.version.to_trash", "label", versionLabel(v), "chapter", number, "file", library.VersionsDir+"/"+v.File))
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, string(KindVersion), summary, res, func(j library.Journal) error {
@@ -394,7 +398,7 @@ func (r DeleteVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) 
 				if err := lib.RemoveVersion(v.ID); err != nil {
 					return err
 				}
-				opts.line(res, fmt.Sprintf("chapter %s: its %s is in the trash", number, VersionLabel(v)), false)
+				opts.lineMsg(res, nestTx("plan.line.version.in_trash", "label", versionLabel(v), "chapter", number), false)
 				return nil
 			})
 		},

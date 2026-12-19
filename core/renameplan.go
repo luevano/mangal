@@ -1,7 +1,7 @@
 package core
 
 import (
-	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"path/filepath"
 	"strconv"
 
@@ -53,16 +53,19 @@ func (p RenamePlan) NoMetadata() []library.Rename {
 
 // Line is the rename as the plan lists it: "from -> to", "skip from: why", "remove from
 // once empty"; a chapter file's new name only.
-func (p RenamePlan) Line(r library.Rename) string {
+func (p RenamePlan) Line(r library.Rename) string { return p.Text(r).String() }
+
+// Text is Line as a message of the dictionary.
+func (p RenamePlan) Text(r library.Rename) i18n.Msg {
 	switch {
 	case r.Skip != "":
-		return fmt.Sprintf("skip %s: %s", p.Rel(r.From), r.Skip)
+		return tx("plan.line.rename.skip", "from", p.Rel(r.From), "skip", r.Skip)
 	case r.RemoveEmpty:
-		return fmt.Sprintf("remove %s once empty", p.Rel(r.From))
+		return tx("plan.line.rename.remove_empty", "from", p.Rel(r.From))
 	case r.Chapter:
-		return fmt.Sprintf("%s -> %s", p.Rel(r.From), filepath.Base(r.To))
+		return tx("plan.line.rename.move", "from", p.Rel(r.From), "to", filepath.Base(r.To))
 	}
-	return fmt.Sprintf("%s -> %s", p.Rel(r.From), p.Rel(r.To))
+	return tx("plan.line.rename.move", "from", p.Rel(r.From), "to", p.Rel(r.To))
 }
 
 // RenameCounts counts the folder and chapter file renames that aren't skipped.

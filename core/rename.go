@@ -132,7 +132,7 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 	if r.Only != nil {
 		rp.Renames = slices.DeleteFunc(slices.Clone(all.Renames), func(rn library.Rename) bool { return !slices.Contains(r.Only, rn.From) })
 	}
-	var lines []string
+	var lines planTexts
 	var renames []library.Rename
 	for _, rn := range rp.Renames {
 		switch {
@@ -140,7 +140,7 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 			// a warning
 			continue
 		}
-		lines = append(lines, rp.Line(rn))
+		lines.msgs(rp.Text(rn))
 		renames = append(renames, rn)
 	}
 	var warnings planTexts
@@ -158,7 +158,7 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 	sum := renameSummary(folders, chapterFiles)
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Warnings: warnings.en, WarningCodes: warnings.codes, Nothing: folders == 0 && chapterFiles == 0, Detail: rp},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Warnings: warnings.en, WarningCodes: warnings.codes, Nothing: folders == 0 && chapterFiles == 0, Detail: rp},
 		tables: libraryTables,
 		vary: func(ch Change) (*prepared, bool) {
 			v, ok := ch.(RenameReq)
@@ -186,18 +186,18 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 					switch {
 					case errors.Is(err, library.ErrNotEmpty):
 						done.Kept++
-						opts.line(res, fmt.Sprintf("kept %s: not empty", rp.Rel(rn.From)), false)
+						opts.lineMsg(res, tx("plan.line.kept_not_empty", "path", rp.Rel(rn.From)), false)
 					case err != nil:
 						done.Failed++
-						opts.line(res, fmt.Sprintf("skipped %s: %s", rp.Rel(rn.From), err), true)
+						opts.lineMsg(res, tx("plan.line.skipped_path", "path", rp.Rel(rn.From), "error", err.Error()), true)
 					case rn.RemoveEmpty:
-						opts.line(res, fmt.Sprintf("removed %s", rp.Rel(rn.From)), false)
+						opts.lineMsg(res, tx("plan.line.rename.removed", "path", rp.Rel(rn.From)), false)
 					case rn.Chapter:
 						done.Files++
-						opts.line(res, rp.Line(rn), false)
+						opts.lineMsg(res, rp.Text(rn), false)
 					default:
 						done.Folders++
-						opts.line(res, rp.Line(rn), false)
+						opts.lineMsg(res, rp.Text(rn), false)
 					}
 				})
 			})
