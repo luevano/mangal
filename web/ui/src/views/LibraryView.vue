@@ -123,7 +123,7 @@ const bar = computed(() =>
       { key: 'backups', label: 'Backups', kind: 'change', opens: true, op: 'POST /v1/library/backups', run: () => planAll('Fill the backup links', 'Fill', '/library/backups') },
       // the name template, its preview, the rename (folders and chapters)
       { key: 'folder-names-open', label: 'Rename', kind: 'admin', opens: true, ok: canFolderNames.value, run: () => (folderNames.value = true) },
-      { key: 'migrate', label: 'Migrate old ids', kind: 'admin', opens: true, op: 'POST /v1/library/migrate', run: () => planAll('Migrate old provider ids and folder tags', 'Migrate', '/library/migrate') }
+      { key: 'migrate', label: 'Provider renamed', kind: 'admin', opens: true, op: 'POST /v1/library/migrate', run: () => planAll('Provider renamed: move the data of the old ids', 'Move the data', '/library/migrate') }
     ] as (BarItem & { op?: Operation; ok?: boolean })[]
   ).filter((it) => (it.op ? st.allows(it.op) : it.ok))
 )
