@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 )
 
@@ -37,7 +38,7 @@ func (r UndoReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := Plan{Summary: "undo " + up.Op.Summary, Lines: up.Lines(c.rel), Detail: up}
+	p := Plan{Summary: i18n.T("plan.summary.undo", map[string]string{"summary": up.Op.Summary}), SummaryCode: "plan.summary.undo", SummaryArgs: map[string]string{"summary": up.Op.Summary}, Lines: up.Lines(c.rel), Detail: up}
 	if err := up.Refusal(false); err != nil {
 		p.Blocked = []string{err.Error()}
 		// forced, the later changes are lost

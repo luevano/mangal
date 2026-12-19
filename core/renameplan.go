@@ -3,7 +3,7 @@ package core
 import (
 	"fmt"
 	"path/filepath"
-	"strings"
+	"strconv"
 
 	"github.com/luevano/mangal/v5/library"
 )
@@ -80,15 +80,17 @@ func RenameCounts(renames []library.Rename) (folders, files int) {
 }
 
 // RenameSummary is the journal's summary of a rename.
-func RenameSummary(folders, files int) string {
-	var what []string
-	if folders != 0 || files == 0 {
-		what = append(what, fmt.Sprintf("%d folders", folders))
+func RenameSummary(folders, files int) string { return renameSummary(folders, files).String() }
+
+func renameSummary(folders, files int) text {
+	args := map[string]string{"folders": strconv.Itoa(folders), "files": strconv.Itoa(files)}
+	switch {
+	case files == 0:
+		return text{"plan.summary.rename_folders", args}
+	case folders == 0:
+		return text{"plan.summary.rename_files", args}
 	}
-	if files != 0 {
-		what = append(what, fmt.Sprintf("%d chapter files", files))
-	}
-	return "rename " + strings.Join(what, ", ")
+	return text{"plan.summary.rename", args}
 }
 
 // RenameResult is what a library rename did.

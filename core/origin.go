@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
@@ -14,7 +15,6 @@ import (
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // KindOrigin is giving chosen chapters of a library manga the site manga they came from.
@@ -127,7 +127,7 @@ func (r OriginReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		detail.Paths = append(detail.Paths, d.Path)
 	}
 	p.Detail = detail
-	p.Summary = fmt.Sprintf("give %s of %d %q the site manga %s", stringutil.Quantify(len(todo), "chapter", "chapters"), m.ID, m.Title, site)
+	p.say(text{"plan.summary.origin", map[string]string{"n": strconv.Itoa(len(todo)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title, "site": site}})
 	return &prepared{
 		plan:   p,
 		tables: libraryTables,

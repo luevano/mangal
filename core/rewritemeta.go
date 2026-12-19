@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
@@ -78,12 +79,13 @@ func (r RewriteMetadataReq) plan(ctx context.Context, c *Core) (*prepared, error
 			todo++
 		}
 	}
-	summary := fmt.Sprintf("rewrite the metadata of %d mangas", todo)
+	sum := text{"plan.summary.rewrite", map[string]string{"n": strconv.Itoa(todo)}}
 	if len(r.Mangas) == 1 {
-		summary = fmt.Sprintf("rewrite the metadata of %d %q", d.Rewrites[0].Manga.ID, d.Rewrites[0].Manga.Title)
+		sum = text{"plan.summary.rewrite_one", map[string]string{"manga": strconv.FormatInt(d.Rewrites[0].Manga.ID, 10), "title": d.Rewrites[0].Manga.Title}}
 	}
+	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Nothing: todo == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Nothing: todo == 0, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			done := 0

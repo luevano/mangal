@@ -154,9 +154,10 @@ func (r RenameReq) prepare(c *Core, all RenamePlan) *prepared {
 		}
 	}
 	folders, chapterFiles := RenameCounts(renames)
-	summary := RenameSummary(folders, chapterFiles)
+	sum := renameSummary(folders, chapterFiles)
+	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Warnings: warnings, Nothing: folders == 0 && chapterFiles == 0, Detail: rp},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Warnings: warnings, Nothing: folders == 0 && chapterFiles == 0, Detail: rp},
 		tables: libraryTables,
 		vary: func(ch Change) (*prepared, bool) {
 			v, ok := ch.(RenameReq)

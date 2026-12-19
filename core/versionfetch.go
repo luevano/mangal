@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -492,7 +493,6 @@ func (c *Core) previewFetched(ctx context.Context, p VersionFetchPlan, dl storag
 		return fail(err)
 	}
 	m := p.library
-	summary := fmt.Sprintf("keep chapter %s from %s as a version in %d %q, processed (its preview)", number, p.From.ID, m.ID, m.Title)
 	lines := []string{fmt.Sprintf("chapter %s from %s, processed: %s", number, p.From.ID, strings.Join(made.Result.Steps, ", "))}
 	if keep {
 		lines = append(lines, "  the unprocessed one is kept as a version too (the manga keeps originals)")
@@ -504,7 +504,7 @@ func (c *Core) previewFetched(ctx context.Context, p VersionFetchPlan, dl storag
 		d.Memory = &mem
 	}
 	v := fetchedVersion(p, r.Chapter)
-	kp := &previewKeep{kind: KindVersion, summary: summary, lines: lines, detail: d, tables: libraryTables,
+	kp := &previewKeep{kind: KindVersion, summary: text{"plan.summary.version_keep", map[string]string{"chapter": number, "provider": p.From.ID, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}, lines: lines, detail: d, tables: libraryTables,
 		check: func() error {
 			if ok, err := c.env.Storage.Library().HasDownload(dl.Path); err != nil || !ok {
 				return fmt.Errorf("chapter %s isn't in the library any more", number)

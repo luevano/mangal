@@ -375,12 +375,13 @@ func (r HealthFixReq) planBackups(ctx context.Context, c *Core) (*prepared, erro
 	if len(plans) == 0 {
 		return gone(f, "nothing to set any more"), nil
 	}
-	summary := "backup links of " + stringutil.Quantify(len(plans), "manga", "mangas")
+	sum := text{"plan.summary.backups", map[string]string{"n": strconv.Itoa(len(plans))}}
 	if len(plans) == 1 {
-		summary = fmt.Sprintf("backup links of %d %q", plans[0].Manga().ID, plans[0].Manga().Title)
+		sum = text{"plan.summary.backups_one", map[string]string{"manga": strconv.FormatInt(plans[0].Manga().ID, 10), "title": plans[0].Manga().Title}}
 	}
+	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Detail: fix},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Detail: fix},
 		tables: libraryTables,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			err := c.journaled(ctx, "link", summary, res, func(j library.Journal) error {

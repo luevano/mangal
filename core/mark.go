@@ -4,11 +4,11 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // MarkReq writes the .libmangal.json of library mangas from what the library knows: of
@@ -87,12 +87,13 @@ func (r MarkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			lines = append(lines, MarkedLine("would mark", marked))
 		}
 	}
-	summary := "mark " + stringutil.Quantify(len(d.Marked), "folder", "folders")
+	sum := text{"plan.summary.mark", map[string]string{"n": strconv.Itoa(len(d.Marked))}}
 	if len(mangas) == 1 && len(d.Marked) == 1 {
-		summary = fmt.Sprintf("mark the folder of %d %q", mangas[0].ID, mangas[0].Title)
+		sum = text{"plan.summary.mark_one", map[string]string{"manga": strconv.FormatInt(mangas[0].ID, 10), "title": mangas[0].Title}}
 	}
+	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Nothing: len(d.Marked) == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Nothing: len(d.Marked) == 0, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			mark, err := c.markOptions(false)

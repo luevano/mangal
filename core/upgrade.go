@@ -3,8 +3,10 @@ package core
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -67,9 +69,10 @@ func (r UpgradeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		p.Lines = append(p.Lines, "nothing to upgrade")
 		return &prepared{plan: p, tables: libraryTables}, nil
 	}
-	p.Summary = fmt.Sprintf("upgrade %s of %s", stringutil.Quantify(chapters, "chapter", "chapters"), stringutil.Quantify(len(plan.Mangas), "manga", "mangas"))
+	// the mangas' count is its own message in an arg
+	p.say(text{"plan.summary.upgrade", map[string]string{"n": strconv.Itoa(chapters), "mangas": i18n.N("plan.summary.part.mangas", len(plan.Mangas), nil)}})
 	if r.Manga != 0 && len(plan.Mangas) == 1 {
-		p.Summary = fmt.Sprintf("upgrade %s of %q", stringutil.Quantify(chapters, "chapter", "chapters"), plan.Mangas[0].Title)
+		p.say(text{"plan.summary.upgrade_one", map[string]string{"n": strconv.Itoa(chapters), "title": plan.Mangas[0].Title}})
 	}
 	return &prepared{
 		plan:   p,

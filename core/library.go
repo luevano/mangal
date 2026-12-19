@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"time"
 
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -84,12 +86,13 @@ func (r MergeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	for _, p := range mp.Trashed {
 		lines = append(lines, fmt.Sprintf("  trash  %s (already in %q)", filepath.Base(p), mp.Keep.Title))
 	}
-	summary := fmt.Sprintf("merge %d %q into %d %q", mp.Other.ID, mp.Other.Title, mp.Keep.ID, mp.Keep.Title)
+	sum := text{"plan.summary.merge", map[string]string{"other": strconv.FormatInt(mp.Other.ID, 10), "other_title": mp.Other.Title, "keep": strconv.FormatInt(mp.Keep.ID, 10), "keep_title": mp.Keep.Title}}
+	summary := sum.String()
 	if c.marked(mp.Keep) != nil {
 		lines = append(lines, markerLine(mp.Keep))
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Detail: mp},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Detail: mp},
 		tables: libraryTables,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "merge", summary, res, func(j library.Journal) error {
@@ -131,7 +134,7 @@ func (r ForgetReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		lines = append(lines, fmt.Sprintf("forget library manga %s %s (%s), its files aren't touched", m.Ref(), m.Title, m.Path()))
 	}
 	return &prepared{
-		plan:   Plan{Summary: forgetSummary(mangas), Lines: lines, Detail: mangas},
+		plan:   Plan{Summary: forgetSummary(mangas).String(), SummaryCode: forgetSummary(mangas).code, SummaryArgs: forgetSummary(mangas).args, Lines: lines, Detail: mangas},
 		tables: libraryTables,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.forget(ctx, mangas, res)
@@ -139,11 +142,11 @@ func (r ForgetReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	}, nil
 }
 
-func forgetSummary(mangas []storage.Manga) string {
+func forgetSummary(mangas []storage.Manga) text {
 	if len(mangas) == 1 {
-		return fmt.Sprintf("forget %d %q", mangas[0].ID, mangas[0].Title)
+		return text{"plan.summary.forget_one", map[string]string{"manga": strconv.FormatInt(mangas[0].ID, 10), "title": mangas[0].Title}}
 	}
-	return fmt.Sprintf("forget %d mangas", len(mangas))
+	return text{"plan.summary.forget", map[string]string{"n": strconv.Itoa(len(mangas))}}
 }
 
 func (c *Core) forget(ctx context.Context, mangas []storage.Manga, res *OpResult) error {
@@ -151,7 +154,7 @@ func (c *Core) forget(ctx context.Context, mangas []storage.Manga, res *OpResult
 	for i, m := range mangas {
 		ids[i] = m.ID
 	}
-	return c.journaled(ctx, "remove", forgetSummary(mangas), res, func(library.Journal) error {
+	return c.journaled(ctx, "remove", forgetSummary(mangas).String(), res, func(library.Journal) error {
 		return c.env.Storage.Library().RemoveMangas(ids...)
 	})
 }
@@ -233,14 +236,15 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 			return nil, &NotFoundError{What: fmt.Sprintf("chapter %s has no other version %d", stringutil.FormatFloat32(dl.Chapter), r.Version)}
 		}
 		title := ChapterTitle(dl)
-		summary := fmt.Sprintf("delete chapter %s of %d %q", title, m.ID, m.Title)
+		sum := text{"plan.summary.delete_chapter", map[string]string{"chapter": title, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
+		summary := sum.String()
 		lines := []string{trashLine(c, dl)}
 		if n := len(dp.Versions); n != 0 {
 			lines = append(lines, fmt.Sprintf("trash its %s in %s/", stringutil.Quantify(n, "other version", "other versions"), library.VersionsDir))
 		}
 		lines = append(lines, fmt.Sprintf("forget chapter %s of %d %q", title, m.ID, m.Title))
 		return &prepared{
-			plan:   Plan{Summary: summary, Lines: lines, Detail: dp},
+			plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Detail: dp},
 			tables: libraryTables,
 			apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 				return c.journaled(ctx, "delete", summary, res, func(j library.Journal) error {
@@ -258,7 +262,7 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		dp.Missing = true
 		lines := []string{fmt.Sprintf("its folder %s is gone: forget library manga %s %s", m.Path(), m.Ref(), m.Title)}
 		return &prepared{
-			plan:   Plan{Summary: forgetSummary([]storage.Manga{m}), Lines: lines, Detail: dp},
+			plan:   Plan{Summary: forgetSummary([]storage.Manga{m}).String(), SummaryCode: forgetSummary([]storage.Manga{m}).code, SummaryArgs: forgetSummary([]storage.Manga{m}).args, Lines: lines, Detail: dp},
 			tables: libraryTables,
 			apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 				return c.forget(ctx, []storage.Manga{m}, res)
@@ -282,9 +286,10 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		lines = append(lines, fmt.Sprintf("trash the chapters' %s in %s/", stringutil.Quantify(n, "other version", "other versions"), library.VersionsDir))
 	}
 	lines = append(lines, fmt.Sprintf("forget library manga %s %q", m.Ref(), m.Title))
-	summary := fmt.Sprintf("delete %d %q", m.ID, m.Title)
+	sum := text{"plan.summary.delete", map[string]string{"manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
+	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Detail: dp},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Detail: dp},
 		tables: libraryTables,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "delete", summary, res, func(j library.Journal) error {
@@ -323,10 +328,11 @@ func (c *Core) planTakeover(r DeleteReq, m storage.Manga, dl storage.Download, a
 			blocked = append(blocked, fmt.Sprintf("%s is there already", c.rel(target)))
 		}
 	}
-	summary := fmt.Sprintf("delete chapter %s of %d %q, its version %d takes over", ChapterTitle(dl), m.ID, m.Title, v.ID)
+	sum := text{"plan.summary.delete_chapter_version", map[string]string{"chapter": ChapterTitle(dl), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title, "version": strconv.FormatInt(v.ID, 10)}}
 	if !dl.Gone.IsZero() {
-		summary = fmt.Sprintf("chapter %s of %d %q: its file is gone, its version %d takes over", ChapterTitle(dl), m.ID, m.Title, v.ID)
+		sum.code = "plan.summary.gone_version_takes_over"
 	}
+	summary := sum.String()
 	lines := []string{
 		trashLine(c, dl) + fmt.Sprintf(" (%s)", VersionLabel(active)),
 		fmt.Sprintf("chapter %s: %s/%s (%s) takes its place as %s: %s", number, library.VersionsDir, v.File, VersionLabel(v), c.rel(target), why),
@@ -335,7 +341,7 @@ func (c *Core) planTakeover(r DeleteReq, m storage.Manga, dl storage.Download, a
 		lines = append(lines, fmt.Sprintf("  its %s stay", stringutil.Quantify(n, "other version", "other versions")))
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Blocked: blocked, Detail: dp},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Blocked: blocked, Detail: dp},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "delete", summary, res, func(j library.Journal) error {
@@ -441,7 +447,7 @@ func (EmptyTrashReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	}
 	lines := append(tp.BlockedLines(), fmt.Sprintf("delete %s (%s) in the trash for good", stringutil.Quantify(tp.Files, "file", "files"), stringutil.HumanSize(tp.Size)))
 	return &prepared{
-		plan:   Plan{Summary: "empty the trash", Lines: lines, Irreversible: true, Detail: tp},
+		plan:   Plan{Summary: i18n.T("plan.summary.empty_trash", nil), SummaryCode: "plan.summary.empty_trash", Lines: lines, Irreversible: true, Detail: tp},
 		tables: journalTables,
 		apply: func(_ context.Context, _ ApplyOpts, res *OpResult) error {
 			snapshot, err := c.ops.Snapshot("empty-trash")
@@ -475,17 +481,17 @@ func (r HistoryClearReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	if len(reads) == 0 {
 		return &prepared{plan: Plan{Lines: []string{"no history"}, Nothing: true}, tables: readTables}, nil
 	}
-	what := "every read chapter"
+	sum := text{"plan.summary.history_clear", nil}
 	switch {
 	case r.MangaID != "":
-		what = fmt.Sprintf("the read chapters of %s %s", r.Provider, r.MangaID)
+		sum = text{"plan.summary.history_clear_manga", map[string]string{"provider": r.Provider, "id": r.MangaID}}
 	case r.Provider != "":
-		what = "the read chapters of " + r.Provider
+		sum = text{"plan.summary.history_clear_provider", map[string]string{"provider": r.Provider}}
 	}
-	summary := "forget " + what
+	summary := sum.String()
 	lines := []string{fmt.Sprintf("forget %s", stringutil.Quantify(len(reads), "read chapter", "read chapters"))}
 	return &prepared{
-		plan:   Plan{Summary: summary, Lines: lines, Detail: reads},
+		plan:   Plan{Summary: summary, SummaryCode: sum.code, SummaryArgs: sum.args, Lines: lines, Detail: reads},
 		tables: readTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			var n int64
