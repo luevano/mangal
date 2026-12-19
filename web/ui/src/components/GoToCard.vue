@@ -1,0 +1,116 @@
+<script setup lang="ts">
+import { Comment, Fragment, useSlots, type VNode } from 'vue'
+import { useRouter, type RouteLocationRaw } from 'vue-router'
+
+// a block that leads to another page (ui-decisions.md, top rules): the whole block is the
+// link, no "Page ›" link in it. On hover or focus it lights up and a › shows on the right;
+// a click or enter goes. One line: the icon and title, then what it says on the right (side);
+// a second line (the default slot) only for more. flat: a row inside a card (no frame).
+// Without to it's the same block, not a link. A GoToCard inside one goes to its own page.
+const props = defineProps<{ to?: RouteLocationRaw; title: string; icon?: string; flat?: boolean }>()
+const router = useRouter()
+const slots = useSlots()
+// a body only when the slot renders something (its v-ifs all false: none)
+const shown = (vs: VNode[]): boolean => vs.some((v) => (v.type === Fragment ? Array.isArray(v.children) && shown(v.children as VNode[]) : v.type !== Comment))
+const hasBody = () => !!slots.default && shown(slots.default())
+
+function go(e: Event) {
+  if (!props.to) return
+  e.stopPropagation()
+  void router.push(props.to)
+}
+</script>
+
+<template>
+  <section
+    :class="[flat ? 'goto-row' : 'card goto-card', { 'goto-on': !!to }]"
+    :role="to ? 'link' : undefined"
+    :tabindex="to ? 0 : undefined"
+    :aria-label="to ? `${title}: go to its page` : undefined"
+    @click="go"
+    @keydown.enter="go"
+  >
+    <div class="goto-head">
+      <i v-if="icon" class="bi" :class="icon" />
+      <span class="goto-title">{{ title }}</span>
+      <div class="goto-side"><slot name="side" /></div>
+      <i v-if="to" class="bi bi-chevron-right goto-chevron" aria-hidden="true" />
+    </div>
+    <div v-if="hasBody()" class="goto-body"><slot /></div>
+  </section>
+</template>
+
+<style scoped>
+.goto-card {
+  padding: 0.5rem 0.75rem;
+}
+.goto-row {
+  padding: 0.1rem 0.25rem;
+  border-radius: 0.25rem;
+}
+.goto-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.goto-card > .goto-head > .goto-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color);
+}
+.goto-card > .goto-head > .bi:first-child {
+  color: var(--bs-secondary-color);
+}
+.goto-side {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.875rem;
+}
+.goto-body {
+  font-size: 0.875rem;
+  margin-top: 0.35rem;
+}
+/* the › keeps its room so nothing moves when it shows */
+.goto-chevron {
+  opacity: 0;
+  color: var(--accent);
+  transition: opacity 0.15s;
+}
+.goto-on {
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
+}
+.goto-on:hover,
+.goto-on:focus-visible {
+  background-color: var(--bs-tertiary-bg);
+}
+.goto-card.goto-on:hover,
+.goto-card.goto-on:focus-visible {
+  border-color: var(--accent);
+}
+/* an inner one hovered: only it lights up */
+.goto-card.goto-on:has(.goto-on:hover) {
+  background-color: var(--bs-card-bg);
+  border-color: var(--bs-border-color);
+}
+.goto-card.goto-on:has(.goto-on:hover) > .goto-head > .goto-chevron {
+  opacity: 0;
+}
+.goto-on:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.goto-on:hover > .goto-head > .goto-chevron,
+.goto-on:focus-visible > .goto-head > .goto-chevron {
+  opacity: 1;
+}
+</style>

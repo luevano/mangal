@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
 import type { HealthReport, HealthStatus } from '@/api/schemas'
+import GoToCard from '@/components/GoToCard.vue'
 import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -11,8 +11,9 @@ import { useMetadataSources } from '@/composables/metadataSources'
 import { useStatus } from '@/stores/status'
 
 // HealthWidgets is the health page's second column: how the server is doing, a card per
-// domain linking to the page that owns its data (each link only with that page's
-// permission). What warns is a finding in the main column too (A4-A8, W17).
+// domain, compact (its numbers on the title's line), the card itself going to the page that
+// owns its data (GoToCard, only with that page's permission). What warns is a finding in the
+// main column too (A4-A8, W17).
 const props = defineProps<{
   status?: HealthStatus
   loading: boolean
@@ -87,382 +88,168 @@ function took(r?: { started: string; finished?: string }) {
 const errorRate = (c: { checks: number; errors: number }) =>
   c.checks ? Math.round((c.errors * 100) / c.checks) : 0
 const providers = computed(() => (s.value?.providers ?? []).filter((p) => p.week.checks))
+// the storage's folders, each to its page when there's one the user may open
+const folders = computed(() => {
+  const v = s.value
+  if (!v) return []
+  const ops = st.allows('GET /v1/ops') ? { name: 'ops' } : undefined
+  return [
+    { name: 'Logs', f: v.logs, to: st.allows('GET /v1/logs/files') ? { name: 'logs' } : undefined, test: 'logs', count: plural(v.logs.count, 'file'), none: 'none' },
+    { name: 'Covers', f: v.covers, test: 'covers', none: 'none' },
+    { name: 'Trash', f: v.trash, to: st.allows('GET /v1/library/trash') ? { name: 'trash' } : undefined, test: 'trash', none: 'empty', noCount: true },
+    { name: 'Undo snapshots', f: v.snapshots, to: ops, test: 'snapshots', none: 'none' },
+    { name: 'Backups', f: v.backups, to: ops, test: 'backups', none: 'none' }
+  ] as { name: string; f: { count: number; bytes: number; oldest?: string }; to?: { name: string }; test: string; count?: string; none: string; noCount?: boolean }[]
+})
 </script>
 
 <template>
   <div class="health-widgets" data-test="health-widgets">
     <LoadState :loading="loading && !status" :error="error" />
     <template v-if="s">
-      <section class="card widget mb-3" data-test="widget-storage">
-        <header class="widget-head"><i class="bi bi-hdd" /> Storage</header>
-        <div class="card-body">
-          <div v-for="d in s.disks" :key="uses(d.uses)" class="mb-2" data-test="disk">
-            <div class="d-flex small">
-              <span class="me-auto">{{ uses(d.uses) }}</span>
-              <span :class="d.low ? 'text-danger fw-semibold' : 'text-secondary'"
-                ><i v-if="d.low" class="bi bi-exclamation-triangle-fill me-1" />{{
-                  size(d.free)
-                }}
-                free of {{ size(d.total) }}</span
-              >
-            </div>
-            <div
-              class="meter"
-              role="meter"
-              :aria-valuenow="used(d)"
-              aria-valuemin="0"
-              aria-valuemax="100"
-              :title="`${used(d)}% used`"
-            >
-              <div
-                :class="['meter-fill', d.low ? 'bg-danger' : 'meter-ok']"
-                :style="{ width: used(d) + '%' }"
-              />
-            </div>
-          </div>
-          <div class="d-flex align-items-end gap-2 mt-3">
-            <div>
-              <div class="stat">{{ size(s.library.bytes) }}</div>
-              <div class="small text-secondary">library</div>
-            </div>
-            <svg
-              v-if="spark"
-              class="spark ms-auto"
-              :viewBox="`0 0 ${spark.w} ${spark.h}`"
-              preserveAspectRatio="none"
-              aria-label="the library's size, the last 30 days"
-            >
-              <polyline
-                :points="spark.line"
-                fill="none"
-                stroke="var(--accent)"
-                stroke-width="2"
-                vector-effect="non-scaling-stroke"
-                stroke-linejoin="round"
-              />
-              <rect
-                v-for="(p, i) in spark.pts"
-                :key="i"
-                :x="p.x - 50 / spark.pts.length"
-                y="0"
-                :width="100 / spark.pts.length"
-                :height="spark.h"
-                fill="transparent"
-              >
-                <title>{{ p.tip }}</title>
-              </rect>
-            </svg>
-          </div>
-          <div
-            v-if="s.growth_week != null || s.growth_month != null"
-            class="small text-secondary mb-2"
-            data-test="growth"
-          >
+      <GoToCard class="mb-2" icon="bi-hdd" title="Storage" data-test="widget-storage">
+        <template #side>
+          <span class="stat-inline" title="the library">{{ size(s.library.bytes) }}</span>
+          <span v-if="s.growth_week != null || s.growth_month != null" class="small text-secondary" data-test="growth">
             <span v-if="s.growth_week != null">{{ growth(s.growth_week) }} this week</span>
             <span v-if="s.growth_week != null && s.growth_month != null"> · </span>
             <span v-if="s.growth_month != null">{{ growth(s.growth_month) }} this month</span>
+          </span>
+        </template>
+        <svg v-if="spark" class="spark" :viewBox="`0 0 ${spark.w} ${spark.h}`" preserveAspectRatio="none" aria-label="the library's size, the last 30 days">
+          <polyline :points="spark.line" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+          <rect v-for="(p, i) in spark.pts" :key="i" :x="p.x - 50 / spark.pts.length" y="0" :width="100 / spark.pts.length" :height="spark.h" fill="transparent">
+            <title>{{ p.tip }}</title>
+          </rect>
+        </svg>
+        <div v-for="d in s.disks" :key="uses(d.uses)" class="mb-1" data-test="disk">
+          <div class="d-flex small">
+            <span class="me-auto">{{ uses(d.uses) }}</span>
+            <span :class="d.low ? 'text-danger fw-semibold' : 'text-secondary'"><i v-if="d.low" class="bi bi-exclamation-triangle-fill me-1" />{{ size(d.free) }} free of {{ size(d.total) }}</span>
           </div>
-          <table class="table table-sm small mb-0 mt-2">
-            <tbody>
-              <tr v-for="db in s.databases" :key="db.name">
-                <td>{{ cap(db.name) }} database</td>
-                <td class="text-end">{{ size(db.size) }}</td>
-                <td
-                  class="text-end"
-                  :class="db.stuck ? 'text-danger fw-semibold' : 'text-secondary'"
-                  :title="
-                    db.stuck ? `${size(db.backlog)} can't be written back` : 'write-ahead log'
-                  "
-                >
-                  <i v-if="db.stuck" class="bi bi-exclamation-triangle-fill me-1" />WAL
-                  {{ size(db.wal) }}
-                </td>
-              </tr>
-              <tr v-if="st.allows('GET /v1/logs/files')">
-                <td><RouterLink :to="{ name: 'logs' }">Logs</RouterLink></td>
-                <td class="text-end">{{ size(s.logs.bytes) }}</td>
-                <td class="text-end text-secondary">
-                  {{ plural(s.logs.count, 'file') }}
-                </td>
-              </tr>
-              <tr data-test="covers">
-                <td>Covers</td>
-                <td class="text-end">{{ size(s.covers.bytes) }}</td>
-                <td class="text-end text-secondary" :title="s.covers.oldest ? 'the oldest' : ''">
-                  <template v-if="s.covers.count"
-                    >{{ s.covers.count }} · <TimeText :at="s.covers.oldest" /></template
-                  ><template v-else>none</template>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  <RouterLink v-if="st.allows('GET /v1/library/trash')" :to="{ name: 'trash' }"
-                    >Trash</RouterLink
-                  ><span v-else>Trash</span>
-                </td>
-                <td class="text-end">{{ size(s.trash.bytes) }}</td>
-                <td class="text-end text-secondary">
-                  <TimeText :at="s.trash.oldest" none="empty" />
-                </td>
-              </tr>
-              <tr
-                v-for="f in [
-                  { name: 'Undo snapshots', f: s.snapshots },
-                  { name: 'Backups', f: s.backups }
-                ]"
-                :key="f.name"
-              >
-                <td>
-                  <RouterLink v-if="st.allows('GET /v1/ops')" :to="{ name: 'ops' }">{{
-                    f.name
-                  }}</RouterLink
-                  ><span v-else>{{ f.name }}</span>
-                </td>
-                <td class="text-end">{{ size(f.f.bytes) }}</td>
-                <td class="text-end text-secondary" :title="f.f.oldest ? 'the oldest' : ''">
-                  <template v-if="f.f.count"
-                    >{{ f.f.count }} · <TimeText :at="f.f.oldest" /></template
-                  ><template v-else>none</template>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="meter" role="meter" :aria-valuenow="used(d)" aria-valuemin="0" aria-valuemax="100" :title="`${used(d)}% used`">
+            <div :class="['meter-fill', d.low ? 'bg-danger' : 'meter-ok']" :style="{ width: used(d) + '%' }" />
+          </div>
         </div>
-      </section>
+        <div class="mt-2">
+          <GoToCard v-for="db in s.databases" :key="db.name" flat :title="`${cap(db.name)} database`">
+            <template #side>
+              <span class="num">{{ size(db.size) }}</span>
+              <span class="detail" :class="db.stuck ? 'text-danger fw-semibold' : 'text-secondary'" :title="db.stuck ? `${size(db.backlog)} can't be written back` : 'write-ahead log'"><i v-if="db.stuck" class="bi bi-exclamation-triangle-fill me-1" />WAL {{ size(db.wal) }}</span>
+            </template>
+          </GoToCard>
+          <GoToCard v-for="f in folders" :key="f.name" flat :title="f.name" :to="f.to" :data-test="f.test">
+            <template #side>
+              <span class="num">{{ size(f.f.bytes) }}</span>
+              <span class="detail text-secondary" :title="f.f.oldest ? 'the oldest' : ''">
+                <template v-if="f.count">{{ f.count }}</template>
+                <TimeText v-else-if="f.noCount" :at="f.f.oldest" :none="f.none" />
+                <template v-else-if="f.f.count">{{ f.f.count }} · <TimeText :at="f.f.oldest" /></template>
+                <template v-else>{{ f.none }}</template>
+              </span>
+            </template>
+          </GoToCard>
+        </div>
+      </GoToCard>
 
-      <section class="card widget mb-3" data-test="widget-library">
-        <header class="widget-head">
-          <i class="bi bi-collection" /> Library
-          <RouterLink :to="{ name: 'library' }" class="ms-auto">Library ›</RouterLink>
-        </header>
-        <div class="card-body">
-          <div class="d-flex gap-3 mb-2">
-            <div>
-              <div class="stat">{{ s.library.mangas }}</div>
-              <div class="small text-secondary">mangas</div>
-            </div>
-            <div>
-              <div class="stat">{{ s.library.chapters }}</div>
-              <div class="small text-secondary">chapters</div>
-            </div>
-            <div>
-              <div class="stat">{{ s.library.files }}</div>
-              <div class="small text-secondary">files</div>
-            </div>
-          </div>
-          <div class="small d-flex flex-column gap-1">
-            <span v-if="s.library.added" data-test="added"
-              ><RouterLink :to="{ name: 'library', query: { 'hide.added': 'with chapters' } }"
-                >{{ s.library.added }} added</RouterLink
-              >, no chapters yet</span
-            >
-            <span :class="{ 'text-secondary': !s.library.no_metadata }"
-              >{{ s.library.no_metadata }} without metadata</span
-            >
+      <GoToCard class="mb-2" icon="bi-collection" title="Library" :to="{ name: 'library' }" data-test="widget-library">
+        <template #side>
+          <span><b>{{ s.library.mangas }}</b> <span class="text-secondary">mangas</span></span>
+          <span><b>{{ s.library.chapters }}</b> <span class="text-secondary">chapters</span></span>
+          <span><b>{{ s.library.files }}</b> <span class="text-secondary">files</span></span>
+        </template>
+        <template v-if="s.library.added || s.library.no_metadata || bands.length || markers">
+          <GoToCard v-if="s.library.added" flat :title="`${s.library.added} added, no chapters yet`" :to="{ name: 'library', query: { 'hide.added': 'with chapters' } }" data-test="added" />
+          <div class="d-flex flex-wrap gap-2 px-1">
+            <span v-if="s.library.no_metadata">{{ s.library.no_metadata }} without metadata</span>
             <span v-if="bands.length" data-test="unapproved"
-              >Matches to approve:
-              <span
-                v-for="b in bands"
-                :key="b.band"
-                :class="['match-pill', 'match-' + b.band, 'ms-1']"
-                :title="`${b.n} ${bandNames[b.band]}`"
-                >{{ b.n }}</span
-              >
-            </span>
-            <span v-if="markers" data-test="markers"
-              >{{ plural(markers, 'marker') }} to write (L2, M4)</span
+              >Matches to approve:<span v-for="b in bands" :key="b.band" :class="['match-pill', 'match-' + b.band, 'ms-1']" :title="`${b.n} ${bandNames[b.band]}`">{{ b.n }}</span></span
             >
+            <span v-if="markers" data-test="markers">{{ plural(markers, 'marker') }} to write (L2, M4)</span>
           </div>
-        </div>
-      </section>
+        </template>
+      </GoToCard>
 
-      <section class="card widget mb-3" data-test="widget-watches">
-        <header class="widget-head">
-          <i class="bi bi-eye" /> Watches
-          <RouterLink :to="{ name: 'watches' }" class="ms-auto">Watches ›</RouterLink>
-        </header>
-        <div class="card-body small">
-          <div class="d-flex flex-wrap gap-1 mb-2">
-            <span class="badge text-bg-success">{{ s.watches.active }} active</span>
-            <span v-if="s.watches.paused" class="badge text-bg-secondary"
-              >{{ s.watches.paused }} paused</span
-            >
-            <span v-if="s.watches.held" class="badge text-bg-warning"
-              >{{ s.watches.held }} on hold</span
-            >
-            <span v-if="s.watches.failing" class="badge text-bg-danger"
-              >{{ s.watches.failing }} failing</span
-            >
-            <span v-if="s.watches.relink" class="badge text-bg-warning"
-              >{{ s.watches.relink }} to re-link</span
-            >
-          </div>
-          <div v-if="s.watches.last_run">
-            Last check
-            <RouterLink :to="{ name: 'run', params: { id: s.watches.last_run.id } }"
-              ><TimeText :at="s.watches.last_run.started"
-            /></RouterLink>
-            <span class="text-secondary">
-              · {{ plural(s.watches.last_run.watches, 'watch', 'watches')
-              }}<template v-if="took(s.watches.last_run)">
-                in {{ took(s.watches.last_run) }}</template
-              ></span
-            >
-            <span v-if="s.watches.last_run.errors" class="text-danger">
-              · {{ s.watches.last_run.errors }} failed</span
-            >
-          </div>
-          <div v-else class="text-secondary">No check yet</div>
-          <div v-if="s.watches.next_check">Next <TimeText :at="s.watches.next_check" /></div>
-          <div
-            v-if="s.watches.overdue?.length"
-            class="text-danger fw-semibold mt-1"
-            data-test="overdue"
-          >
-            <i class="bi bi-exclamation-triangle-fill me-1" />{{ s.watches.overdue.length }} not
-            checked for two ticks
-          </div>
-        </div>
-      </section>
+      <GoToCard class="mb-2" icon="bi-eye" title="Watches" :to="{ name: 'watches' }" data-test="widget-watches">
+        <template #side>
+          <span class="badge text-bg-success">{{ s.watches.active }} active</span>
+          <span v-if="s.watches.paused" class="badge text-bg-secondary">{{ s.watches.paused }} paused</span>
+          <span v-if="s.watches.held" class="badge text-bg-warning">{{ s.watches.held }} on hold</span>
+          <span v-if="s.watches.failing" class="badge text-bg-danger">{{ s.watches.failing }} failing</span>
+          <span v-if="s.watches.relink" class="badge text-bg-warning">{{ s.watches.relink }} to re-link</span>
+        </template>
+        <GoToCard v-if="s.watches.last_run" flat title="Last check" :to="{ name: 'run', params: { id: s.watches.last_run.id } }" data-test="last-run">
+          <template #side>
+            <TimeText :at="s.watches.last_run.started" />
+            <span class="text-secondary">{{ plural(s.watches.last_run.watches, 'watch', 'watches') }}<template v-if="took(s.watches.last_run)"> in {{ took(s.watches.last_run) }}</template></span>
+            <span v-if="s.watches.last_run.errors" class="text-danger">{{ s.watches.last_run.errors }} failed</span>
+            <span v-if="s.watches.next_check" class="text-secondary">next <TimeText :at="s.watches.next_check" /></span>
+          </template>
+        </GoToCard>
+        <div v-if="s.watches.overdue?.length" class="text-danger fw-semibold px-1" data-test="overdue"><i class="bi bi-exclamation-triangle-fill me-1" />{{ s.watches.overdue.length }} not checked for two ticks</div>
+      </GoToCard>
 
-      <section class="card widget mb-3" data-test="widget-providers">
-        <header class="widget-head">
-          <i class="bi bi-globe2" /> Providers
-          <RouterLink :to="{ name: 'providers' }" class="ms-auto">Providers ›</RouterLink>
-        </header>
-        <div class="card-body small">
-          <p v-if="!providers.length" class="text-secondary mb-0">No watch checks this week.</p>
-          <table v-else class="table table-sm mb-0">
-            <thead>
-              <tr class="text-secondary">
-                <th class="fw-normal">failed checks</th>
-                <th class="fw-normal text-end">24 h</th>
-                <th class="fw-normal text-end">7 days</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="p in providers" :key="p.provider" data-test="provider-row">
-                <td><ProviderName :id="p.provider" icon /></td>
-                <td
-                  class="text-end"
-                  :class="
-                    p.failing ? 'text-danger fw-semibold' : p.day.errors ? '' : 'text-secondary'
-                  "
-                  :title="`${p.day.errors} of ${p.day.checks}: ${p.day.rate_limited} rate-limited, ${p.day.challenged} challenged, ${p.day.down} site down`"
-                >
-                  {{ p.day.errors }}/{{ p.day.checks }}
-                </td>
-                <td
-                  class="text-end"
-                  :class="p.week.errors ? '' : 'text-secondary'"
-                  :title="`${errorRate(p.week)}% failed: ${p.week.rate_limited} rate-limited, ${p.week.challenged} challenged, ${p.week.down} site down`"
-                >
-                  {{ p.week.errors }}/{{ p.week.checks }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <GoToCard class="mb-2" icon="bi-globe2" title="Providers" :to="{ name: 'providers' }" data-test="widget-providers">
+        <template #side>
+          <span v-if="!providers.length" class="text-secondary">no watch checks this week</span>
+          <span v-else class="text-secondary small">failed checks: 24 h · 7 days</span>
+        </template>
+        <template v-if="providers.length">
+          <div v-for="p in providers" :key="p.provider" class="d-flex gap-3 px-1" data-test="provider-row">
+            <ProviderName class="me-auto" :id="p.provider" icon />
+            <span :class="p.failing ? 'text-danger fw-semibold' : p.day.errors ? '' : 'text-secondary'" :title="`${p.day.errors} of ${p.day.checks}: ${p.day.rate_limited} rate-limited, ${p.day.challenged} challenged, ${p.day.down} site down`">{{ p.day.errors }}/{{ p.day.checks }}</span>
+            <span :class="p.week.errors ? '' : 'text-secondary'" :title="`${errorRate(p.week)}% failed: ${p.week.rate_limited} rate-limited, ${p.week.challenged} challenged, ${p.week.down} site down`">{{ p.week.errors }}/{{ p.week.checks }}</span>
+          </div>
+        </template>
+      </GoToCard>
 
-      <section v-if="s.jobs" class="card widget mb-3" data-test="widget-jobs">
-        <header class="widget-head">
-          <i class="bi bi-list-task" /> Jobs
-          <RouterLink :to="{ name: 'jobs' }" class="ms-auto">Jobs ›</RouterLink>
-        </header>
-        <div class="card-body small">
-          <div class="d-flex flex-wrap gap-1">
-            <span class="badge text-bg-info">{{ s.jobs.running }} running</span>
-            <span class="badge text-bg-secondary">{{ s.jobs.queued }} queued</span>
-            <span v-if="s.jobs.failed" class="badge text-bg-danger"
-              >{{ s.jobs.failed }} failed</span
-            >
-          </div>
-          <div
-            v-if="s.jobs.oldest_queued"
-            class="mt-1"
-            :class="{ 'text-danger fw-semibold': s.jobs.stuck }"
-          >
-            <i v-if="s.jobs.stuck" class="bi bi-exclamation-triangle-fill me-1" />Oldest queued
-            <TimeText :at="s.jobs.oldest_queued" />
-          </div>
-        </div>
-      </section>
+      <GoToCard v-if="s.jobs" class="mb-2" icon="bi-list-task" title="Jobs" :to="{ name: 'jobs' }" data-test="widget-jobs">
+        <template #side>
+          <span class="badge text-bg-info">{{ s.jobs.running }} running</span>
+          <span class="badge text-bg-secondary">{{ s.jobs.queued }} queued</span>
+          <span v-if="s.jobs.failed" class="badge text-bg-danger">{{ s.jobs.failed }} failed</span>
+        </template>
+        <div v-if="s.jobs.oldest_queued" class="px-1" :class="{ 'text-danger fw-semibold': s.jobs.stuck }"><i v-if="s.jobs.stuck" class="bi bi-exclamation-triangle-fill me-1" />Oldest queued <TimeText :at="s.jobs.oldest_queued" /></div>
+      </GoToCard>
 
-      <section
-        v-if="s.accounts?.length || s.flaresolverr"
-        class="card widget mb-3"
-        data-test="widget-accounts"
-      >
-        <header class="widget-head">
-          <i class="bi bi-person-badge" /> Accounts
-          <RouterLink
-            v-if="st.allows('GET /v1/accounts')"
-            :to="{ name: 'accounts' }"
-            class="ms-auto"
-            >Accounts ›</RouterLink
-          >
-        </header>
-        <div class="card-body small">
-          <div v-for="a in s.accounts ?? []" :key="a.service" class="d-flex">
-            <span class="me-auto"
-              >{{ a.service }} <span class="text-secondary">{{ a.user }}</span></span
-            >
-            <span v-if="a.expired" class="text-danger">expired</span>
-            <span v-else-if="a.expires" class="text-secondary"
-              >expires <TimeText :at="a.expires"
-            /></span>
-          </div>
-          <div v-if="s.flaresolverr" class="d-flex" data-test="flaresolverr">
-            <span class="me-auto">FlareSolverr</span>
-            <span v-if="s.flaresolverr.reachable" class="text-success"
-              ><i class="bi bi-check-circle-fill me-1" />answers</span
-            >
-            <span v-else class="text-danger" :title="s.flaresolverr.error"
-              ><i class="bi bi-x-circle-fill me-1" />doesn't answer</span
-            >
-          </div>
+      <GoToCard v-if="s.accounts?.length || s.flaresolverr" class="mb-2" icon="bi-person-badge" title="Accounts" :to="st.allows('GET /v1/accounts') ? { name: 'accounts' } : undefined" data-test="widget-accounts">
+        <div v-for="a in s.accounts ?? []" :key="a.service" class="d-flex px-1">
+          <span class="me-auto">{{ a.service }} <span class="text-secondary">{{ a.user }}</span></span>
+          <span v-if="a.expired" class="text-danger">expired</span>
+          <span v-else-if="a.expires" class="text-secondary">expires <TimeText :at="a.expires" /></span>
         </div>
-      </section>
+        <div v-if="s.flaresolverr" class="d-flex px-1" data-test="flaresolverr">
+          <span class="me-auto">FlareSolverr</span>
+          <span v-if="s.flaresolverr.reachable" class="text-success"><i class="bi bi-check-circle-fill me-1" />answers</span>
+          <span v-else class="text-danger" :title="s.flaresolverr.error"><i class="bi bi-x-circle-fill me-1" />doesn't answer</span>
+        </div>
+      </GoToCard>
 
-      <section class="card widget mb-3" data-test="widget-server">
-        <header class="widget-head"><i class="bi bi-server" /> Server</header>
-        <div class="card-body small d-flex">
-          <span class="me-auto">mangal {{ s.version }}</span>
+      <GoToCard class="mb-2" icon="bi-server" title="Server" data-test="widget-server">
+        <template #side>
+          <span>mangal {{ s.version }}</span>
           <span v-if="s.started" class="text-secondary">up since <TimeText :at="s.started" /></span>
-        </div>
-      </section>
+        </template>
+      </GoToCard>
       <div v-for="e in s.errors ?? []" :key="e" class="alert alert-warning py-1 small">{{ e }}</div>
     </template>
   </div>
 </template>
 
 <style scoped>
-.widget-head {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 0.75rem 0;
-  font-size: 0.75rem;
+.stat-inline {
+  font-size: 1.1rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--bs-secondary-color);
-}
-.widget-head a {
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: normal;
-  font-size: 0.8rem;
-}
-.widget .card-body {
-  padding: 0.5rem 0.75rem 0.75rem;
-}
-.stat {
-  font-size: 1.35rem;
-  font-weight: 600;
-  line-height: 1.1;
   font-variant-numeric: tabular-nums;
+}
+.num {
+  min-width: 4.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.detail {
+  min-width: 6.5rem;
+  text-align: right;
 }
 .meter {
   height: 6px;
@@ -478,11 +265,9 @@ const providers = computed(() => (s.value?.providers ?? []).filter((p) => p.week
   background: var(--accent);
 }
 .spark {
-  width: 55%;
-  height: 32px;
-}
-.widget .table td,
-.widget .table th {
-  padding: 0.15rem 0.25rem;
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin-bottom: 0.35rem;
 }
 </style>

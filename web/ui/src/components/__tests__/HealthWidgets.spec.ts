@@ -80,7 +80,7 @@ describe('HealthWidgets', () => {
     as(['read', 'progress', 'browse', 'download', 'manage'])
   })
 
-  it('shows the storage, library, watches and providers, warnings marked', () => {
+  it('shows the storage, library, watches and providers, warnings marked', async () => {
     const w = mount(HealthWidgets, {
       props: { status: status(), loading: false, error: '' },
       global: { plugins: [router] }
@@ -91,8 +91,11 @@ describe('HealthWidgets', () => {
     expect(disks[1]!.text()).toContain('Data, cache')
     expect(w.find('[data-test=covers]').text()).toContain('2.0 MB')
     expect(w.find('[data-test=covers]').text()).toContain('4 ·')
-    // the added mangas link to the library's Added filter
-    expect(w.find('[data-test=added] a').attributes('href')).toBe('/library?hide.added=with+chapters')
+    // the added mangas go to the library's Added filter (the row, not the library card)
+    await w.find('[data-test=added]').trigger('click')
+    await router.isReady()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(router.currentRoute.value.fullPath).toBe('/library?hide.added=with+chapters')
     expect(w.find('[data-test=growth]').text()).toBe('+2.0 GB this week')
     expect(
       w
@@ -104,9 +107,12 @@ describe('HealthWidgets', () => {
     // no jobs queue (the CLI's status), no accounts for a manager
     expect(w.find('[data-test=widget-jobs]').exists()).toBe(false)
     expect(w.find('[data-test=widget-accounts]').exists()).toBe(false)
-    // links only to the pages the user may open: no logs for a manager
-    expect(w.find('a[href="/logs"]').exists()).toBe(false)
-    expect(w.find('a[href="/trash"]').exists()).toBe(true)
+    // only the pages the user may open lead somewhere: no logs for a manager
+    expect(w.find('[data-test=logs]').attributes('role')).toBeUndefined()
+    expect(w.find('[data-test=trash]').attributes('role')).toBe('link')
+    expect(w.find('[data-test=widget-library]').attributes('role')).toBe('link')
+    // no bare links: the cards and rows are the way to the pages
+    expect(w.find('a').exists()).toBe(false)
   })
 
   it('shows an admin the jobs, the accounts and FlareSolverr', () => {
@@ -129,6 +135,6 @@ describe('HealthWidgets', () => {
     expect(w.find('[data-test=widget-jobs] .text-danger').text()).toContain('Oldest queued')
     expect(w.find('[data-test=widget-accounts]').text()).toContain('AniList')
     expect(w.find('[data-test=flaresolverr]').text()).toContain("doesn't answer")
-    expect(w.find('a[href="/logs"]').exists()).toBe(true)
+    expect(w.find('[data-test=logs]').attributes('role')).toBe('link')
   })
 })
