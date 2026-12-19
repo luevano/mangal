@@ -70,7 +70,7 @@ const sides = computed(() => [
 </script>
 
 <template>
-  <ModalShell :title="`Compare: ${left.label} and ${right.label}`" :open="open" dialog-class="modal-fullscreen" data-test="compare-dialog" @close="emit('close')">
+  <ModalShell :title="`Compare: ${left.label} and ${right.label}`" :open="open" dialog-class="modal-fullscreen" dismissable data-test="compare-dialog" @close="emit('close')">
     <div class="d-flex flex-column h-100" tabindex="0" @keydown="onKey">
       <div class="d-flex align-items-center gap-2 mb-2 small flex-wrap">
         <div class="btn-group btn-group-sm">

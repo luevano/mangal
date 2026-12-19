@@ -267,7 +267,7 @@ const pasteHint: Record<string, string> = {
     </template>
   </FormModal>
 
-  <FormModal :title="`The ${editingClient?.name ?? ''} API client`" :open="!!editingClient" submit-text="Save" :disabled="busy || !clientID.trim()" data-test="client-form" @close="editing = undefined" @submit="editingClient && saveClient(editingClient)">
+  <FormModal :title="`The ${editingClient?.name ?? ''} API client`" :open="!!editingClient" submit-text="Save" :disabled="!clientID.trim()" :busy="busy" data-test="client-form" @close="editing = undefined" @submit="editingClient && saveClient(editingClient)">
     <label class="form-label small mb-0">Client ID</label>
     <input v-model="clientID" class="form-control form-control-sm mb-2" autocomplete="off" spellcheck="false" data-test="client-id" />
     <label class="form-label small mb-0">Client secret</label>

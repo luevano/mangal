@@ -267,7 +267,7 @@ async function copySecret() {
     </tbody>
   </table>
 
-  <FormModal :title="form ? titles[form] + (target ? `: ${target.name}` : '') : ''" :open="!!form" :disabled="!valid || busy" submit-text="Save" @close="close" @submit="submit">
+  <FormModal :title="form ? titles[form] + (target ? `: ${target.name}` : '') : ''" :open="!!form" :disabled="!valid" :busy="busy" submit-text="Save" @close="close" @submit="submit">
     <div v-if="form === 'add' || form === 'token' || form === 'rename'" class="mb-3">
       <label class="form-label" for="u-name">Name</label>
       <input id="u-name" v-model="name" class="form-control" autocomplete="off" autocapitalize="none" spellcheck="false" :placeholder="form === 'token' ? 'what it\'s for: a script, an app' : ''" data-test="u-name" />
