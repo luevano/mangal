@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
@@ -144,4 +146,23 @@ func VersionSwitchOf(fsys afero.Fs, active, v storage.Version, parked, target st
 // they're kept (a download of another provider's): one a failure leaves is a trash batch.
 func VersionStaging(root string) string {
 	return filepath.Join(root, TrashDir, newTrashBatch()+" versions")
+}
+
+// RestoreVersion moves a file of VersionsDir (from) out to to: a version brought back as
+// its chapter's file, journaled.
+func (f Files) RestoreVersion(ctx context.Context, from, to string) error {
+	return moveFile(ctx, f.FS, f.Journal, from, to, f.Modes)
+}
+
+var versionFileName = regexp.MustCompile(`^([0-9]+(?:\.[0-9]+)?)-[0-9a-f]+(\..+)?$`)
+
+// VersionFileNumber is the chapter number of a VersionsDir file name (VersionName),
+// false when it isn't one.
+func VersionFileNumber(name string) (float32, bool) {
+	m := versionFileName.FindStringSubmatch(name)
+	if m == nil {
+		return 0, false
+	}
+	n, err := strconv.ParseFloat(m[1], 32)
+	return float32(n), err == nil
 }

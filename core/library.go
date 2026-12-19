@@ -234,7 +234,7 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		}
 		title := ChapterTitle(dl)
 		summary := fmt.Sprintf("delete chapter %s of %d %q", title, m.ID, m.Title)
-		lines := []string{fmt.Sprintf("trash %s", c.rel(dl.Path))}
+		lines := []string{trashLine(c, dl)}
 		if n := len(dp.Versions); n != 0 {
 			lines = append(lines, fmt.Sprintf("trash its %s in %s/", stringutil.Quantify(n, "other version", "other versions"), library.VersionsDir))
 		}
@@ -324,8 +324,11 @@ func (c *Core) planTakeover(r DeleteReq, m storage.Manga, dl storage.Download, a
 		}
 	}
 	summary := fmt.Sprintf("delete chapter %s of %d %q, its version %d takes over", ChapterTitle(dl), m.ID, m.Title, v.ID)
+	if !dl.Gone.IsZero() {
+		summary = fmt.Sprintf("chapter %s of %d %q: its file is gone, its version %d takes over", ChapterTitle(dl), m.ID, m.Title, v.ID)
+	}
 	lines := []string{
-		fmt.Sprintf("trash %s (%s)", c.rel(dl.Path), VersionLabel(active)),
+		trashLine(c, dl) + fmt.Sprintf(" (%s)", VersionLabel(active)),
 		fmt.Sprintf("chapter %s: %s/%s (%s) takes its place as %s: %s", number, library.VersionsDir, v.File, VersionLabel(v), c.rel(target), why),
 	}
 	if n := len(dp.Versions) - 1; n != 0 {
@@ -349,6 +352,14 @@ func (c *Core) planTakeover(r DeleteReq, m storage.Manga, dl storage.Download, a
 			})
 		},
 	}, nil
+}
+
+// trashLine is the plan's line of the chapter's file: to the trash, or gone already.
+func trashLine(c *Core, dl storage.Download) string {
+	if !dl.Gone.IsZero() {
+		return fmt.Sprintf("its file %s is gone", c.rel(dl.Path))
+	}
+	return "trash " + c.rel(dl.Path)
 }
 
 // newestVersion is the most recently made of versions (not empty) whose file is there,
