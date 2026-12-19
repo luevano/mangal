@@ -95,7 +95,7 @@ func checkRelink(s *snapshot) []Finding {
 				NoteCode: "health.note.search_title_on", NoteArgs: map[string]string{"provider": w.Provider},
 			}}
 		if m, src, ok := s.libraryElsewhere(w); ok {
-			f.Details = []string{fmt.Sprintf("library manga %s %s is on %s: %s", m.Ref(), m.Title, src.Provider, s.rel(m.Path()))}
+			f.Details = []string{fmt.Sprintf("library manga %d %s is on %s: %s", m.ID, m.Title, src.Provider, s.rel(m.Path()))}
 			f.Fix.Steps = []Action{relinkStep(w, src), f.Fix.Steps[0]}
 			f.Fix.NoteCode = "health.note.relink_library_or_search"
 		}
@@ -134,7 +134,7 @@ func checkLibraryIssue(s *snapshot) []Finding {
 				Fix: Fix{Steps: []Action{{Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
 					NoteCode: "health.note.relink_then_move"}}
 			if m, src, ok := s.libraryElsewhere(w); ok {
-				f.Details = []string{fmt.Sprintf("library manga %s %s is on %s: %s", m.Ref(), m.Title, src.Provider, s.rel(m.Path()))}
+				f.Details = []string{fmt.Sprintf("library manga %d %s is on %s: %s", m.ID, m.Title, src.Provider, s.rel(m.Path()))}
 				f.Fix.Steps = []Action{relinkStep(w, src)}
 				f.Fix.NoteCode = "health.note.relinks_to_library_source"
 			}
@@ -143,7 +143,7 @@ func checkLibraryIssue(s *snapshot) []Finding {
 			f := Finding{Severity: Error, Subject: watchSubject(w), Message: "not in library, not checked: " + w.LibraryIssue}
 			match := storage.MatchLibrary(s.mangas, s.providerInfo(w.Provider), w.MangaID, storage.BindingIDs(w.Bindings), s.providerDirs)
 			if match.Elsewhere && !strings.HasPrefix(w.MangaID, storage.PlaceholderPrefix) {
-				f.Details = []string{fmt.Sprintf("library manga %s %s: %s", match.Manga.Ref(), match.Manga.Title, s.rel(match.Manga.Path()))}
+				f.Details = []string{fmt.Sprintf("library manga %d %s: %s", match.Manga.ID, match.Manga.Title, s.rel(match.Manga.Path()))}
 				f.Fix.Steps = []Action{{Kind: ActionMove, Manga: match.Manga.ID, Provider: w.Provider, MangaID: w.MangaID}}
 				f.Fix.NoteCode = "health.note.moves_library_manga_watch"
 			}
@@ -1004,7 +1004,7 @@ func checkDuplicates(s *snapshot) []Finding {
 			action.Mangas = append(action.Mangas, dm.Manga.ID)
 		}
 		f := Finding{Severity: Warning, Subject: mangaSubject(keep),
-			Message: fmt.Sprintf("%s %s is in %d folders, keep %s", d.Source(), d.Raw, len(d.Mangas), keep.Ref()),
+			Message: fmt.Sprintf("%s %s is in %d folders, keep %d", d.Source(), d.Raw, len(d.Mangas), keep.ID),
 			Fix: Fix{
 				NoteCode: "health.note.keep_is_watched_then",
 				Action:   action,
