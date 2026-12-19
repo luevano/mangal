@@ -18,10 +18,11 @@ import (
 // estimate, the memory available and download.process.memory_limit's choice.
 type Memory struct {
 	// Bytes is the peak of a run in memory: the processed pages held until written (or
-	// kept as a preview), and a page being worked on.
+	// kept as a preview) and a page being worked on, or the upscaler program's own memory
+	// when larger (it runs first). A GPU's memory isn't counted.
 	Bytes int64 `json:"bytes"`
 	// Streamed is the peak written page by page: a page being worked on (a PDF is still
-	// written whole).
+	// written whole), or the upscaler program's.
 	Streamed int64 `json:"streamed"`
 	// Available is the memory available now (MemAvailable on Linux), 0 when not known.
 	Available int64 `json:"available,omitempty"`
@@ -80,7 +81,26 @@ func estimateMemory(info storage.ChapterInfo, o library.RepackOptions, removed i
 		m.Bytes += held
 		m.Streamed = m.Bytes
 	}
+	if o.Upscale != nil {
+		// the program runs before the pages are made: the larger of the two
+		tool := upscalerMemory(o.Upscale.Tool, maxW*maxH*scale*scale)
+		m.Bytes, m.Streamed = max(m.Bytes, tool), max(m.Streamed, tool)
+	}
 	return m
+}
+
+// upscalerMemory is the upscaler program's peak RSS for pages of up to pixels once
+// upscaled: a base plus bytes per pixel, the upper envelope of peak RSS measured
+// (2026-12-19, 6-page folders of 800x1200, 1200x1800 and 1600x2400 at 2x and 4x, run as
+// mangal runs them, on a discrete GPU through WSL's Vulkan): waifu2x-ncnn-vulkan
+// 362 MiB to 1233 MiB, realesrgan-ncnn-vulkan 345 MiB to 1572 MiB. Its GPU memory
+// (2.1-2.6 GiB and 0.3-0.4 GiB there) isn't system RAM and isn't counted; neither runs
+// on the CPU (-g -1) there, untested.
+func upscalerMemory(tool string, pixels int64) int64 {
+	if tool == library.UpscalerWaifu2x {
+		return 384<<20 + pixels*16
+	}
+	return 384<<20 + pixels*22
 }
 
 // memAvailable is the memory available now, 0 when not known (a var for the tests).

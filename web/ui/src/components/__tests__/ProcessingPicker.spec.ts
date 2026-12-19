@@ -72,6 +72,7 @@ describe('ProcessingPicker', () => {
     expect(w.find('[data-test=profile-global]').exists()).toBe(true)
     // an upscale: the memory it takes, in general without the chapter's info
     expect(w.find('[data-test=processing-memory]').attributes('title')).toContain('held in memory')
+    expect(w.find('[data-test=processing-memory]').attributes('title')).toContain("the upscaler program's own memory")
     await sel.setValue('default')
     expect(steps()).toEqual(['WebP 80'])
   })

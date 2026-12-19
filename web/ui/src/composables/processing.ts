@@ -96,6 +96,10 @@ export function stepBadges(p?: Processing | null): string[] {
   return out
 }
 
+// what the server's estimate counts (core.estimateMemory)
+const memoryIncludes =
+  "It counts the pages held until written, a page being worked on and the upscaler program's own memory (it runs first, so the larger of the two counts), not a GPU's memory."
+
 // the memory note of the picker's InfoTip: the server's estimate for the chapters
 // (estimateProcessingMemory) and how the run goes, else, for an upscale, the warning in
 // general; "" when there's nothing to say
@@ -104,11 +108,11 @@ export function memoryNote(p: Processing, m?: Memory): string {
     const avail = m.available ? `; ${size(m.available)} available now` : ''
     if (m.blocked) return `Can't run: it ${m.blocked}.`
     if (m.stream)
-      return `Written page by page, too big to hold in memory: about ${size(m.bytes)} held, ${size(m.streamed)} page by page (an estimate${avail}). No preview then.`
-    return `About ${size(m.bytes)} in memory at most (an estimate${avail}): the pages are held until the chapter is written.`
+      return `Written page by page, too big to hold in memory: about ${size(m.bytes)} held, ${size(m.streamed)} page by page (an estimate${avail}). No preview then. ${memoryIncludes}`
+    return `About ${size(m.bytes)} in memory at most (an estimate${avail}): the pages are held until the chapter is written. ${memoryIncludes}`
   }
   if (!p.upscale) return ''
-  return "The whole chapter is held in memory while it's written: a 4× upscale of a long chapter can take several GB."
+  return "The whole chapter is held in memory while it's written: a 4× upscale of a long chapter can take several GB. Before, the upscaler program's own memory: from about 400 MB to over 1 GB for big pages at 4×."
 }
 
 // how a run goes, for a plan's memory line

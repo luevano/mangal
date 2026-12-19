@@ -3833,12 +3833,12 @@ export interface components {
         Memory: {
             /**
              * Format: int64
-             * @description the estimate in memory (the processed pages held until written, and a page worked on)
+             * @description the estimate in memory (the processed pages held until written and a page worked on, or the upscaler program's own memory when larger, as it runs first; a GPU's memory isn't counted)
              */
             bytes: number;
             /**
              * Format: int64
-             * @description the estimate written page by page (a PDF is written whole)
+             * @description the estimate written page by page (a PDF is written whole), or the upscaler program's own memory when larger
              */
             streamed: number;
             /**
