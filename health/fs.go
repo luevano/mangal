@@ -179,7 +179,7 @@ func checkUnmarked(s *snapshot) []Finding {
 			if info.Manga.ID != "" {
 				as += " " + info.Manga.ID
 			}
-			f.say("health.message.no_marker_would_write", map[string]string{"as": as, "evidence": string(evidence)})
+			f.say("health.message.no_marker_would_write", map[string]string{"as": as, "evidence": string(evidence), "evidence_code": evidence.Code()})
 			f.Fix = Fix{Steps: []Action{{Kind: ActionMark, Manga: m.ID}}, Action: &Action{Kind: ActionMark, Manga: m.ID}}
 		}
 		items = append(items, f)
@@ -481,14 +481,14 @@ func markerFindings(s *snapshot) []Finding {
 		if marker == nil {
 			continue
 		}
-		what, missingID := library.MarkerDisagreement(m, *marker, s.loaders)
-		if what == "" {
+		what, missingID := library.MarkerDisagreementMsg(m, *marker, s.loaders)
+		if what.Code == "" {
 			if f, ok := staleMarker(s, m, marker); ok {
 				out = append(out, f)
 			}
 			continue
 		}
-		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: "marker", MessageCode: "health.message.marker_disagrees", MessageArgs: map[string]string{"what": what},
+		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: "marker", MessageCode: "health.message.marker_disagrees", MessageArgs: nestedArg("what", what),
 			Fix: Fix{
 				Steps:    []Action{{Kind: ActionMark, Manga: m.ID}},
 				NoteCode: "health.note.writes_libmangal_json_from",

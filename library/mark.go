@@ -1,10 +1,10 @@
 package library
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -29,6 +29,21 @@ const (
 	// MarkedIDs: an existing marker gets the metadata ids the library knows.
 	MarkedIDs MarkEvidence = "metadata ids from the library"
 )
+
+// Code is the evidence's message id (its English is the evidence itself).
+func (e MarkEvidence) Code() string {
+	switch e {
+	case MarkedFromSource:
+		return "library.mark.evidence.from_source"
+	case MarkedFromDir:
+		return "library.mark.evidence.from_dir"
+	case MarkedFromIDs:
+		return "library.mark.evidence.from_ids"
+	case MarkedIDs:
+		return "library.mark.evidence.ids"
+	}
+	return ""
+}
 
 // Marked is a manga folder that got a libmangal.MangaDirInfo.
 type Marked struct {
@@ -207,8 +222,17 @@ func (f Files) PlanMark(m storage.Manga, opts MarkOptions) (libmangal.MangaDirIn
 // source of its provider (missingID). A source that isn't the current one is fine: the
 // next download rewrites the marker.
 func MarkerDisagreement(m storage.Manga, marker libmangal.MangaDirInfo, loaders []libmangal.ProviderLoader) (what string, missingID bool) {
+	msg, missingID := MarkerDisagreementMsg(m, marker, loaders)
+	if msg.Code == "" {
+		return "", missingID
+	}
+	return msg.String(), missingID
+}
+
+// MarkerDisagreementMsg is MarkerDisagreement as a message, no code when it agrees.
+func MarkerDisagreementMsg(m storage.Manga, marker libmangal.MangaDirInfo, loaders []libmangal.ProviderLoader) (what i18n.Msg, missingID bool) {
 	if len(m.Sources) == 0 {
-		return "", false
+		return i18n.Msg{}, false
 	}
 	current := func(provider string) string {
 		if l, _, ok := libmangal.FindLoader(loaders, provider); ok {
@@ -218,23 +242,29 @@ func MarkerDisagreement(m storage.Manga, marker libmangal.MangaDirInfo, loaders 
 	}
 	provider := current(marker.Provider)
 	cur := m.Sources[0]
+	args := map[string]string{"provider": cur.Provider, "manga_id": cur.MangaID}
 	for _, src := range m.Sources {
 		if current(src.Provider) != provider {
 			continue
 		}
 		if marker.Manga.ID == "" {
-			return fmt.Sprintf("has no manga id, the library source is %s %s", cur.Provider, cur.MangaID), true
+			return i18n.Msg{Code: "library.mark.disagree.no_manga_id", Args: args}, true
 		}
 		if src.MangaID == marker.Manga.ID {
-			return "", false
+			return i18n.Msg{}, false
 		}
 	}
 	if marker.Provider == "" {
 		if marker.Manga.ID == "" {
-			return fmt.Sprintf("has no provider, the library source is %s %s", cur.Provider, cur.MangaID), true
+			return i18n.Msg{Code: "library.mark.disagree.no_provider", Args: args}, true
 		}
 	}
-	return fmt.Sprintf("says %s %s, not a source of the library manga (it's on %s %s)", cmp.Or(marker.Provider, "no provider"), marker.Manga.ID, cur.Provider, cur.MangaID), false
+	args["marker_id"] = marker.Manga.ID
+	if marker.Provider == "" {
+		return i18n.Msg{Code: "library.mark.disagree.says_no_provider", Args: args}, false
+	}
+	args["marker_provider"] = marker.Provider
+	return i18n.Msg{Code: "library.mark.disagree.says", Args: args}, false
 }
 
 // MarkManga is Mark for one library manga: it writes the folder's marker from what's

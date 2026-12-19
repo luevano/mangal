@@ -630,7 +630,7 @@ func checkSourceGone(s *snapshot) []Finding {
 		switch {
 		case library.StatusDone(m.Status):
 			f.Severity = Info
-			f.MessageCode, f.MessageArgs["status"] = "health.message.provider_manga_gone_done", library.StatusLabel(m.Status)
+			f.MessageCode, f.MessageArgs = "health.message.provider_manga_gone_done", library.StatusArgs(f.MessageArgs, m.Status)
 			f.Fix.Steps = []Action{{Kind: ActionMove, Manga: m.ID}}
 			f.Fix.NoteCode = "health.note.nothing_to_do_move"
 		case w != nil:
