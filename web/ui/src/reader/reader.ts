@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 // The web reader's logic, apart from the view: modes, keys and tap zones, page steps,
 // preloading, settings remembered per manga.
 
@@ -99,31 +101,32 @@ export function keyAction(key: string, mode: Mode): Action | undefined {
 
 // keyHelp are the keys of the mode, for the help overlay.
 export function keyHelp(mode: Mode): [string, string][] {
+  const k = (key: string) => t(`reader.key.${key}`)
   const list: [string, string][] =
     mode === 'webtoon'
       ? [
-          ['↓ ↑ space', 'scroll'],
-          ['→ / ←', 'next / previous page']
+          ['↓ ↑ space', k('scroll')],
+          ['→ / ←', k('next_prev_page')]
         ]
       : [
-          [mode === 'rtl' ? '← ↓ space' : '→ ↓ space', 'next page'],
-          [mode === 'rtl' ? '→ ↑' : '← ↑', 'previous page'],
-          ['tap the sides', mode === 'rtl' ? 'left: next, right: previous' : 'left: previous, right: next'],
-          ['d', 'double page (the first and wide pages alone)'],
-          ['+ - 0, ctrl+wheel, pinch', 'zoom in, out, back; drag to move, double-click/tap zooms']
+          [mode === 'rtl' ? '← ↓ space' : '→ ↓ space', k('next_page')],
+          [mode === 'rtl' ? '→ ↑' : '← ↑', k('previous_page')],
+          [k('tap_sides'), mode === 'rtl' ? k('tap_rtl') : k('tap_ltr')],
+          ['d', k('double')],
+          [k('zoom_keys'), k('zoom')]
         ]
   return [
     ...list,
-    ['Home / End', 'first / last page'],
-    ['N / P', 'next / previous chapter'],
-    ['g', 'jump to a page'],
-    ['t', 'thumbnails'],
-    ['l r w', 'left to right, right to left, webtoon'],
-    ['c', 'fit: screen, width, height, original'],
-    ['f', 'fullscreen'],
-    ['m, tap the middle', 'menu'],
-    ['h ?', 'this help'],
-    ['esc', 'close a panel, else back']
+    ['Home / End', k('first_last')],
+    ['N / P', k('next_prev_chapter')],
+    ['g', k('jump')],
+    ['t', k('thumbnails')],
+    ['l r w', k('modes')],
+    ['c', k('fit')],
+    ['f', k('fullscreen')],
+    [k('menu_keys'), k('menu')],
+    ['h ?', k('help')],
+    ['esc', k('esc')]
   ]
 }
 
