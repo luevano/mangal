@@ -79,11 +79,11 @@ function lookUpIDs() {
         <template #side>
           <template v-if="f.fix.action && st.allows('POST /v1/health/fix')">
             <span v-if="keepRefs.length" class="d-inline-flex flex-wrap gap-2 align-items-center small" role="radiogroup" aria-label="the manga to keep" data-test="keep-refs">
-              keep
               <label v-for="(r, i) in keepRefs" :key="r.id" class="d-inline-flex gap-1 align-items-center">
                 <input v-model="choice" class="form-check-input mt-0" type="radio" :value="String(r.id)" />
-                <MangaChip v-bind="r" />
-                <span v-if="i === 0" class="badge text-bg-info">suggested</span>
+                <i18n-t :keypath="i === 0 ? 'health.fix.keep_suggested' : 'health.fix.keep'" tag="span" scope="global">
+                  <template #id><MangaChip v-bind="r" /></template>
+                </i18n-t>
               </label>
             </span>
             <select v-else-if="choices.length > 1" v-model="choice" class="form-select form-select-sm w-auto" data-test="fix-choice" :title="f.fix.action.kind === 'merge' ? 'the manga to keep' : 'the id to link'">
