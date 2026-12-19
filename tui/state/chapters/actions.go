@@ -3,11 +3,13 @@ package chapters
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"net/url"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -33,8 +36,7 @@ import (
 // metadata, libmangal would refuse it.
 var errNoMetadata = func() error {
 	open, change := base.ConfigKeys()
-	return base.ConfigError(fmt.Errorf("no valid metadata (no AniList match?): bind one with the AniList screen (%s), or press %s to turn off download.metadata.strict in the config (%s from any screen)",
-		base.KeyBindings.Help().Key, change, open), config.Download.Metadata.Strict.Key)
+	return base.ConfigError(errors.New(i18n.T("tui.chapters.no_metadata", map[string]string{"bindings": base.KeyBindings.Help().Key, "change": change, "open": open})), config.Download.Metadata.Strict.Key)
 }()
 
 // downloadMsg is a confirmed download: of one chapter (to read it after if read), or of
@@ -45,7 +47,8 @@ type downloadMsg struct {
 	chapters []mangadata.Chapter
 }
 
-const busyNotice = "Wait for the running download or read"
+// busyNotice is a func: the dictionary isn't read at init
+func busyNotice() string { return i18n.T("tui.chapters.busy", nil) }
 
 // target is the toggled chapter, else the hovered one.
 func (s *state) target(hovered *item) *item {
@@ -67,23 +70,23 @@ func (s *state) askDownload(hovered *item) tea.Cmd {
 		for i, it := range items {
 			chapters[i] = it.chapter
 		}
-		msg := "Download " + stringutil.Quantify(size, "chapter", "chapters") + "?"
-		s.Confirm.Ask("Download", msg, s.View(), func() tea.Msg { return downloadMsg{chapters: chapters} })
+		msg := i18n.N("tui.chapters.ask_download_n", size, nil)
+		s.Confirm.Ask(i18n.T("plan.verb.download", nil), msg, s.View(), func() tea.Msg { return downloadMsg{chapters: chapters} })
 		return nil
 	}
 
 	i := s.target(hovered)
 	if reason := i.unavailable(); reason != "" {
-		return base.Notify("Chapter unavailable: " + reason)
+		return base.Notify(i18n.T("tui.chapters.unavailable", map[string]string{"reason": reason}))
 	}
-	msg := "Download chapter " + stringutil.FormatFloat32(i.chapter.Info().Number) + ` ("` + i.chapter.Info().Title + `")?`
-	s.Confirm.Ask("Download", msg, s.View(), func() tea.Msg { return downloadMsg{item: i} })
+	msg := i18n.T("tui.chapters.ask_download", map[string]string{"number": stringutil.FormatFloat32(i.chapter.Info().Number), "title": i.chapter.Info().Title})
+	s.Confirm.Ask(i18n.T("plan.verb.download", nil), msg, s.View(), func() tea.Msg { return downloadMsg{item: i} })
 	return nil
 }
 
 func (s *state) askRead(ctx context.Context, hovered *item) tea.Cmd {
 	if len(s.selected) > 1 {
-		return base.Notify("Can't open for reading more than 1 chapter")
+		return base.Notify(i18n.T("tui.chapters.read_one", nil))
 	}
 	return s.readItem(ctx, s.target(hovered))
 }
@@ -91,10 +94,10 @@ func (s *state) askRead(ctx context.Context, hovered *item) tea.Cmd {
 // readItem opens the chapter, downloaded first for reading when it isn't.
 func (s *state) readItem(ctx context.Context, i *item) tea.Cmd {
 	if base.Busy(ctx) {
-		return base.Notify(busyNotice)
+		return base.Notify(busyNotice())
 	}
 	if reason := i.unavailable(); reason != "" {
-		return base.Notify("Chapter unavailable: " + reason)
+		return base.Notify(i18n.T("tui.chapters.unavailable", map[string]string{"reason": reason}))
 	}
 	if base.CurrentRemote != nil {
 		read := s.readRemoteCmd(ctx, i)
@@ -112,8 +115,8 @@ func (s *state) readItem(ctx context.Context, i *item) tea.Cmd {
 		}
 		return s.readCmd(ctx, i.readPath, i.chapter)
 	}
-	msg := "Download chapter " + stringutil.FormatFloat32(i.chapter.Info().Number) + ` ("` + i.chapter.Info().Title + `") for reading?`
-	s.Confirm.Ask("Download", msg, s.View(), func() tea.Msg { return downloadMsg{item: i, read: true} })
+	msg := i18n.T("tui.chapters.ask_download_read", map[string]string{"number": stringutil.FormatFloat32(i.chapter.Info().Number), "title": i.chapter.Info().Title})
+	s.Confirm.Ask(i18n.T("plan.verb.download", nil), msg, s.View(), func() tea.Msg { return downloadMsg{item: i, read: true} })
 	return nil
 }
 
@@ -124,7 +127,7 @@ func (s *state) afterLookup(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) {
 	if pending == nil {
 		return nil, false
 	}
-	return base.Load(ctx, fmt.Sprintf("Waiting for the metadata of %q", s.manga), func(ctx context.Context) (struct{}, error) {
+	return base.Load(ctx, i18n.T("tui.chapters.waiting_metadata", map[string]string{"manga": strconv.Quote(s.manga.String())}), func(ctx context.Context) (struct{}, error) {
 		select {
 		case <-pending:
 			return struct{}{}, nil
@@ -166,7 +169,7 @@ func (s *state) download(ctx context.Context, msg downloadMsg) tea.Cmd {
 	if msg.item != nil {
 		chapter := msg.item.chapter
 		if path := msg.item.downloaded[options.Format]; path != "" && !msg.read {
-			return base.Notify(fmt.Sprintf("Chapter %q already downloaded in %s format", chapter, options.Format))
+			return base.Notify(i18n.T("tui.chapters.already_downloaded", map[string]string{"chapter": strconv.Quote(chapter.String()), "format": options.Format.String()}))
 		}
 		chapters = []mangadata.Chapter{chapter}
 	}
@@ -185,9 +188,9 @@ func (s *state) download(ctx context.Context, msg downloadMsg) tea.Cmd {
 		}
 		switch {
 		case len(fresh) == 0 && len(chapters) == 1:
-			return base.NotificationMsg{Message: fmt.Sprintf("Chapter %q is already being downloaded (%s: downloads)", chapters[0], base.KeyDownloads.Help().Key)}, nil
+			return base.NotificationMsg{Message: i18n.T("tui.chapters.already_downloading", map[string]string{"chapter": strconv.Quote(chapters[0].String()), "key": base.KeyDownloads.Help().Key})}, nil
 		case len(fresh) == 0:
-			return base.NotificationMsg{Message: "Those chapters are already being downloaded"}, nil
+			return base.NotificationMsg{Message: i18n.T("tui.chapters.already_downloading_n", nil)}, nil
 		}
 		refs := make([]core.ChapterRef, len(fresh))
 		for i, c := range fresh {
@@ -203,7 +206,7 @@ func (s *state) download(ctx context.Context, msg downloadMsg) tea.Cmd {
 	if pending == nil {
 		return base.Load(ctx, "", func(ctx context.Context) (tea.Msg, error) { return queue(ctx, batch) }, same)
 	}
-	return base.Load(base.Background(ctx), fmt.Sprintf("Waiting for the metadata of %q", s.manga), func(ctx context.Context) (tea.Msg, error) {
+	return base.Load(base.Background(ctx), i18n.T("tui.chapters.waiting_metadata", map[string]string{"manga": strconv.Quote(s.manga.String())}), func(ctx context.Context) (tea.Msg, error) {
 		select {
 		case <-pending:
 			// the screen may be gone: the job's own notice says it's queued
@@ -240,11 +243,11 @@ const batchNoticeDuration = 4 * time.Second
 // batchNotice says the batch is queued and how to open its view: the Downloads screen
 // selects the job just added.
 func batchNotice(job core.Job) string {
-	what := "Queued " + stringutil.Quantify(job.Total, "chapter", "chapters")
+	args := map[string]string{"behind": job.Behind, "downloads": base.KeyDownloads.Help().Key, "open": downloads.KeyOpen.Help().Key}
 	if job.Status == jobs.Queued && job.Behind != "" {
-		what += " behind " + job.Behind
+		return i18n.N("tui.chapters.queued_behind", job.Total, args)
 	}
-	return fmt.Sprintf("%s (%s downloads, %s opens it)", what, base.KeyDownloads.Help().Key, downloads.KeyOpen.Help().Key)
+	return i18n.N("tui.chapters.queued", job.Total, args)
 }
 
 // onJobs refreshes the marks when a download of the manga is over, and opens the chapter
@@ -283,7 +286,7 @@ type readFileMsg struct {
 
 func (s *state) readCmd(ctx context.Context, path string, chapter mangadata.Chapter) tea.Cmd {
 	c := s.client
-	return base.Load(ctx, fmt.Sprintf("Opening %q for reading", chapter), func(ctx context.Context) (readMsg, error) {
+	return base.Load(ctx, i18n.T("tui.chapters.opening", map[string]string{"chapter": strconv.Quote(chapter.String())}), func(ctx context.Context) (readMsg, error) {
 		// a failed sync still opened (and recorded) it, the marks refresh either way
 		return readMsg{err: client.ReadChapter(ctx, c, path, chapter)}, nil
 	}, func(msg readMsg) tea.Msg { return msg })
@@ -302,7 +305,7 @@ func (s *state) readRemoteCmd(ctx context.Context, i *item) tea.Cmd {
 	}
 	chapter, manga, provider, libraryManga := i.chapter, s.manga.Info(), s.client.Info().ID, s.libraryManga
 	info, volume, format := chapter.Info(), chapter.Volume().Info().Number, config.Read.Format.Get()
-	return base.Load(ctx, fmt.Sprintf("Fetching %q for reading", chapter), func(ctx context.Context) (readMsg, error) {
+	return base.Load(ctx, i18n.T("tui.chapters.fetching", map[string]string{"chapter": strconv.Quote(chapter.String())}), func(ctx context.Context) (readMsg, error) {
 		var path string
 		var err error
 		if file != "" && libraryManga != 0 {
@@ -338,7 +341,7 @@ var openFile = open.Run
 func openURLCmd(chapter mangadata.Chapter) tea.Cmd {
 	url := chapter.Info().URL
 	if !webURL(url) {
-		return base.Notify("Not a web page: " + url)
+		return base.Notify(i18n.T("tui.chapters.not_web_page", map[string]string{"url": url}))
 	}
 	return func() tea.Msg {
 		if err := open.Start(url); err != nil {
@@ -365,10 +368,10 @@ type markedMsg struct {
 func (s *state) markCmd(ctx context.Context, hovered *item, unread, upTo bool) tea.Cmd {
 	sel := s.markSelector(hovered, upTo)
 	if sel == "" {
-		return base.Notify("Mark read up to one chapter: toggle one, or none")
+		return base.Notify(i18n.T("tui.chapters.mark_up_to_one", nil))
 	}
 	req := core.MarkReadReq{Provider: s.client.Info().ID, MangaID: s.manga.Info().ID, Chapters: sel, Unread: unread}
-	return base.Load(ctx, "Marking chapters "+sel, func(ctx context.Context) (markedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.chapters.marking", map[string]string{"chapters": sel}), func(ctx context.Context) (markedMsg, error) {
 		svc, err := base.Services()
 		if err != nil {
 			return markedMsg{}, err
@@ -404,14 +407,18 @@ func (s *state) markSelector(hovered *item, upTo bool) string {
 
 func (s *state) onMarked(ctx context.Context, msg markedMsg) tea.Cmd {
 	s.unselectAll()
-	verb := "read"
-	if msg.unread {
-		verb = "unread"
-	}
 	m := msg.marked
-	note := fmt.Sprintf("Marked %s %s", stringutil.Quantify(m.Changed, "chapter", "chapters"), verb)
-	if len(m.Synced) != 0 {
-		note += ", sent to " + strings.Join(m.Synced, ", ")
+	args := map[string]string{"sites": strings.Join(m.Synced, ", ")}
+	var note string
+	switch {
+	case msg.unread && len(m.Synced) != 0:
+		note = i18n.N("tui.chapters.marked_unread_sent", m.Changed, args)
+	case msg.unread:
+		note = i18n.N("tui.chapters.marked_unread", m.Changed, nil)
+	case len(m.Synced) != 0:
+		note = i18n.N("tui.chapters.marked_read_sent", m.Changed, args)
+	default:
+		note = i18n.N("tui.chapters.marked_read", m.Changed, nil)
 	}
 	notify := base.Notify(note)
 	if m.Error != "" {
