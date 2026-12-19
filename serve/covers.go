@@ -194,7 +194,7 @@ func (a *API) GetChapterInfo(ctx context.Context, request apiv1.GetChapterInfoRe
 // RepackChapters implements apiv1.StrictServerInterface: applied, a job does it.
 func (a *API) RepackChapters(ctx context.Context, request apiv1.RepackChaptersRequestObject) (apiv1.RepackChaptersResponseObject, error) {
 	b := deref(request.Body)
-	req := core.RepackReq{Manga: request.Id, Inactive: deref(b.Inactive),
+	req := core.RepackReq{Manga: request.Id, Inactive: deref(b.Inactive), Preview: deref(b.Preview),
 		Processing: core.Processing{Profile: deref(b.Profile), Split: deref(b.Split), SplitMode: deref(b.SplitMode), Format: deref(b.Format), Direction: deref(b.Direction), WebP: deref(b.Webp), Quality: deref(b.Quality), Upscale: apiconv.UpscaleOf(b.Upscale)}}
 	for _, ch := range b.Chapters {
 		req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch.Path, Remove: deref(ch.Remove), Version: deref(ch.Version)})
@@ -229,12 +229,19 @@ func (a *API) RepackChapters(ctx context.Context, request apiv1.RepackChaptersRe
 	if err != nil {
 		return nil, err
 	}
+	var preview *string
+	if req.Preview {
+		// the job's ctx has no login: the preview is reserved for this one now
+		req.PreviewID = core.NewPreviewID()
+		preview = &req.PreviewID
+		c.ReservePreview(ctx, req.PreviewID, req.Manga, req.Chapters[0].Path)
+	}
 	spec := c.RepackJob(req, expect, jobOrigin(ctx))
 	spec.User = core.RequestUser(ctx)
 	job := m.Add(spec)
 	log.Info("repack %d (asked through the API): %s", job.ID, job.Title)
 	j := apiconv.Job(core.JobOf(job))
-	return apiv1.RepackChapters200JSONResponse{ChangeJSONResponse: apiv1.ChangeJSONResponse{Applied: true, Job: &j,
+	return apiv1.RepackChapters200JSONResponse{ChangeJSONResponse: apiv1.ChangeJSONResponse{Applied: true, Job: &j, Preview: preview,
 		Result: &core.OpResult{Kind: core.KindRepack, Summary: "queued: " + job.Title}}}, nil
 }
 

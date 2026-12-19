@@ -1324,6 +1324,111 @@ paths:
           $ref: '#/components/responses/Change'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/processing/memory:
+    post:
+      summary: The memory a repack or processing of the chapters would take
+      description: |
+        An estimate of the biggest chapter's run (from its page sizes, read from the pages' headers when
+        they weren't), the memory available now (Linux; absent when not known) and what
+        download.process.memory_limit makes of it: in memory, streamed page by page, or blocked.
+      operationId: estimateProcessingMemory
+      tags: [v1, library]
+      x-mangal-scope: read
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                chapters:
+                  type: array
+                  description: the chapters (paths, file names or numbers), every one without
+                  items:
+                    type: string
+                processing:
+                  $ref: '#/components/schemas/Processing'
+      responses:
+        '200':
+          description: the estimate, absent bytes when there's nothing to estimate (no steps, a PDF)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Memory'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/previews/{preview}:
+    get:
+      summary: A repack's preview (being made, ready or failed)
+      description: A repack or a version fetch with preview holds the processed chapter in memory, not written, for the login that asked; it's dropped 10 minutes after it's ready, when a newer one of the login replaces it, when it's kept or discarded.
+      operationId: getPreview
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/PreviewParam'
+      responses:
+        '200':
+          description: the preview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preview'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      summary: Discard a preview (its memory freed)
+      operationId: discardPreview
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/PreviewParam'
+      responses:
+        '204':
+          description: discarded
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/previews/{preview}/pages/{page}:
+    get:
+      summary: A page of a preview (0-based)
+      operationId: getPreviewPage
+      tags: [v1, library, reader]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/PreviewParam'
+        - $ref: '#/components/parameters/PageParam'
+      responses:
+        '200':
+          description: the page's image
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/previews/{preview}/keep:
+    post:
+      summary: Keep a preview
+      description: Written as its run would have (a repack's new version, made active or not, the one it replaces kept or trashed; a fetch's processed version, the unprocessed one too when the manga keeps originals); undoable. The preview is dropped once kept.
+      operationId: keepPreview
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/PreviewParam'
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyFields'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/versions/fetch:
     post:
       summary: Get a library manga's chapters from another provider as versions (a job)
@@ -3790,6 +3895,13 @@ paths:
 
 components:
   parameters:
+    PreviewParam:
+      name: preview
+      in: path
+      required: true
+      description: a preview's id (a repack's or version fetch's with preview)
+      schema:
+        type: string
     KindParam:
       name: kind
       in: path
@@ -5314,6 +5426,9 @@ components:
         job:
           $ref: '#/components/schemas/Job'
           description: the job that applies it, for changes applied as a job (repackChapters)
+        preview:
+          type: string
+          description: the preview the job makes (a repack with preview; getPreview)
     ApplyFields:
       type: object
       properties:
@@ -5452,6 +5567,84 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RepackChapterPlan'
+        memory:
+          $ref: '#/components/schemas/Memory'
+        preview:
+          type: boolean
+          description: made in memory and held as a preview, written only when kept
+    Memory:
+      type: object
+      description: how a repack or processing run of a chapter uses memory (the biggest chapter's for several)
+      x-go-type: core.Memory
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [bytes, streamed, limit]
+      properties:
+        bytes:
+          type: integer
+          format: int64
+          description: the estimate in memory (the processed pages held until written, and a page worked on)
+        streamed:
+          type: integer
+          format: int64
+          description: the estimate written page by page (a PDF is written whole)
+        available:
+          type: integer
+          format: int64
+          description: the memory available now, absent when not known
+        limit:
+          type: string
+          description: download.process.memory_limit
+        threshold:
+          type: integer
+          format: int64
+          description: the bytes above which it streams (auto, a size), absent for none
+        stream:
+          type: boolean
+          description: written page by page
+        blocked:
+          type: string
+          description: why it can't run either way
+    Preview:
+      type: object
+      description: a chapter repacked in memory, held to compare before it's kept
+      x-go-type: core.Preview
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [id, manga, title, chapter, path, state]
+      properties:
+        id:
+          type: string
+        manga:
+          type: integer
+          format: int64
+        title:
+          type: string
+        chapter:
+          type: number
+          format: float
+        path:
+          type: string
+          description: the library chapter's (relative to the download directory)
+        state:
+          type: string
+          enum: [making, ready, failed]
+        error:
+          type: string
+        pages:
+          type: integer
+        bytes:
+          type: integer
+          format: int64
+        format:
+          type: string
+        steps:
+          type: array
+          items:
+            type: string
+        expires:
+          type: string
+          format: date-time
     RepackChapterPlan:
       type: object
       description: what a repack does to a chapter (paths relative to the download directory)
@@ -5507,6 +5700,9 @@ components:
         nothing:
           type: boolean
           description: the options don't change it
+        stream:
+          type: boolean
+          description: written page by page, too big for memory
     BindDetail:
       type: object
       description: a bind's or an unbind's plan (the plan's detail of kind bind or unbind)
@@ -6608,6 +6804,9 @@ components:
             inactive:
               type: boolean
               description: keep the new versions in .versions/, the chapters keep the ones they have
+            preview:
+              type: boolean
+              description: make the one chapter's repack in memory and hold it as a preview (the response's preview) to keep or discard; refused when it would be streamed
     RepackChapter:
       type: object
       required: [path]
@@ -6649,6 +6848,9 @@ components:
           description: what they're downloaded as (CBZ, ZIP, TAR, TARGZ, EPUB, PDF), download.format without it
         processing:
           $ref: '#/components/schemas/Processing'
+        preview:
+          type: boolean
+          description: one chapter with processing, held processed as a preview (the response's preview) instead of kept
     RetitleRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'
@@ -7899,6 +8101,16 @@ components:
         no_pages:
           type: boolean
           description: the versions are PDFs (the format or the processing's), only read, never repacked again or compared
+        memory:
+          $ref: '#/components/schemas/Memory'
+        blocked:
+          type: array
+          description: why it can't be done (the memory, a preview that can't be one)
+          items:
+            type: string
+        preview:
+          type: string
+          description: the preview the job makes (with preview; getPreview)
         job:
           $ref: '#/components/schemas/Job'
 

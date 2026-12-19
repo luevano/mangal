@@ -256,6 +256,9 @@ type Core struct {
 	jobs atomic.Pointer[jobs.Manager]
 	// background is what it runs on its own (the pending processing), for tests to wait
 	background sync.WaitGroup
+	// previews are the repacks held in memory to compare before keeping them
+	previews     *previewStore
+	previewsOnce sync.Once
 }
 
 // New is the services over env (its zero fields mangal's own).

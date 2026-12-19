@@ -320,6 +320,10 @@ func planApply(cmd *cobra.Command, ch core.Change, apply bool, hint string) erro
 		return err
 	}
 	printLines(cmd, plan.Lines)
+	// how the run goes: from the memory available now, not in the plan's lines
+	if d, ok := plan.Detail.(core.RepackDetail); ok && d.Memory != nil && len(plan.Blocked) == 0 {
+		cmd.Println("memory: " + d.Memory.Mode())
+	}
 	for _, b := range plan.Blocked {
 		cmd.PrintErrln("refused: " + b)
 	}
@@ -432,9 +436,17 @@ kept too when the manga keeps originals. Only lists what would happen unless --a
 		}
 		cmd.Printf("chapters of %q from %s %q\n", plan.Manga.Title, plan.From.ID, plan.FromManga.Title)
 		printLines(cmd, plan.Lines())
+		if plan.Memory != nil && plan.Memory.Blocked == "" {
+			cmd.Println("memory: " + plan.Memory.Mode())
+		}
+		for _, b := range plan.Blocked {
+			cmd.PrintErrln("refused: " + b)
+		}
 		switch {
 		case plan.Nothing():
 			cmd.Println("nothing to get")
+			return nil
+		case len(plan.Blocked) != 0:
 			return nil
 		case !a.Apply:
 			cmd.Println("run with --apply to get them")

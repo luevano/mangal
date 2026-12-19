@@ -192,7 +192,7 @@ func TestRepackChapters(t *testing.T) {
 
 	req := RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1", Remove: []int{3}}}, Processing: Processing{Split: true}, Inactive: true}
 	p, err := c.Changes.Plan(ctx, req)
-	if err != nil || len(p.Blocked) != 0 || len(p.Lines) != 2 {
+	if err != nil || len(p.Blocked) != 0 || len(p.Lines) != 3 {
 		t.Fatalf("plan %q %q %v", p.Lines, p.Blocked, err)
 	}
 	if want := "chapter 1: removed 1 page, split 1 spread (right to left) (the chapter doesn't say its direction), 3 pages → 3, a new CBZ version"; p.Lines[0] != want {

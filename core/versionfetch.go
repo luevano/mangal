@@ -34,6 +34,11 @@ type VersionFetchReq struct {
 	From       RetitleFrom
 	Format     string
 	Processing *Processing
+	// Preview, for one chapter with processing, holds the processed chapter in memory as a
+	// preview (PreviewID, reserved by whoever starts the job) instead of keeping it:
+	// KeepPreviewReq keeps it (and the unprocessed one when the manga keeps originals).
+	Preview   bool
+	PreviewID string
 }
 
 // VersionFetchPlan is what a VersionFetchReq gets: Found from From's manga, NotFound
@@ -49,6 +54,14 @@ type VersionFetchPlan struct {
 	Processing        *Processing
 	ProcessingProfile string
 	NoPages           bool
+	// Memory is how the biggest chapter's processing uses memory (estimated from the
+	// library's chapter: the other provider's is about the same), nil without processing.
+	Memory *Memory
+	// Blocked are why it can't be done (the memory, a preview that can't be one).
+	Blocked []string
+	// Preview: the processed chapter is held to compare, kept only when asked.
+	Preview   bool
+	PreviewID string
 
 	core      *Core
 	library   storage.Manga
@@ -71,6 +84,12 @@ func (p VersionFetchPlan) Lines() []string {
 	lines = append(lines, how)
 	if p.NoPages {
 		lines = append(lines, "a PDF's pages can't be read back: the versions are only read, never repacked again or compared")
+	}
+	if p.Memory != nil {
+		lines = append(lines, p.Memory.Line())
+	}
+	if p.Preview {
+		lines = append(lines, "a preview first: the processed chapter is held to compare, kept only when you keep it")
 	}
 	for _, ch := range p.Found {
 		lines = append(lines, fmt.Sprintf("get %s from %s (%q) as a version", ch.line(), p.From.ID, ch.FromTitle))
@@ -187,7 +206,52 @@ func (c *Core) PlanVersionFetch(ctx context.Context, req VersionFetchReq) (Versi
 		plan.Found = append(plan.Found, FillChapter{Number: dl.Chapter, Title: dl.ChapterTitle, FromTitle: info.Title, URL: info.URL})
 		plan.chapters = append(plan.chapters, plan.fill.Chapter(src, dl.ChapterTitle, mangadata.VolumeInfo{Number: dl.Volume}))
 	}
+	c.planFetchMemory(&plan, req)
 	return plan, nil
+}
+
+// planFetchMemory estimates the processing's memory from the library's chapters (the
+// biggest), blocking what can't fit and a preview that can't be one.
+func (c *Core) planFetchMemory(plan *VersionFetchPlan, req VersionFetchReq) {
+	plan.Preview, plan.PreviewID = req.Preview, req.PreviewID
+	if plan.Processing == nil {
+		if req.Preview {
+			plan.Blocked = append(plan.Blocked, "a preview is of a processing: pick one, or get them without a preview")
+		}
+		return
+	}
+	var most Memory
+	for _, ch := range plan.Found {
+		dl := plan.downloads[ch.Number]
+		info, _ := c.chapterInfo(dl.Path)
+		o, _, _ := c.repackOptions(*plan.Processing, nil, dl.Path, dl.Format)
+		o.Upscale = upscalerOf(plan.Processing.Upscale)
+		mem := estimateMemory(info, o, 0).decide(o.Format)
+		most = most.most(mem)
+		if mem.Blocked != "" {
+			plan.Blocked = append(plan.Blocked, fmt.Sprintf("chapter %s %s", stringutil.FormatFloat32(ch.Number), mem.Blocked))
+		}
+	}
+	if most.Bytes > 0 {
+		plan.Memory = &most
+	}
+	if req.Preview {
+		switch {
+		case len(plan.Found) != 1:
+			plan.Blocked = append(plan.Blocked, "a preview is of one chapter: pick one, or get them without a preview")
+		case most.Stream:
+			plan.Blocked = append(plan.Blocked, "too big for a preview: it's held in memory, and this chapter would be written page by page (download.process.memory_limit)")
+		}
+	}
+}
+
+// upscalerOf is u's upscaler for an estimate (its scale), nil for none.
+func upscalerOf(u *Upscale) *library.Upscaler {
+	if u == nil {
+		return nil
+	}
+	up := upscaler(*u)
+	return &up
 }
 
 // planFetchProcessing checks the fetch's processing (resolved into the plan; none when it
@@ -250,6 +314,14 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 			done = append(done, r)
 		}
 	}
+	if p.Preview && len(done) == 1 {
+		if dl, ok := p.downloads[done[0].Chapter.Info().Number]; ok {
+			return 0, c.previewFetched(ctx, p, dl, done[0])
+		}
+	}
+	if p.PreviewID != "" {
+		c.FailPreview(p.PreviewID, errors.New("nothing was downloaded"))
+	}
 	defer func() { _ = c.env.FS.Remove(p.fill.Staging) }()
 	if len(done) == 0 {
 		return 0, nil
@@ -285,7 +357,7 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 				onPage := func(step string, n, total int) {
 					report(ctx, progress.Status{Message: fmt.Sprintf("chapter %s (%d/%d): %s", number, i+1, len(done), step), Done: n, Total: total})
 				}
-				if err := c.processFetched(ctx, files, batch, p, dl, r.Down.Path(), v, onPage); err != nil {
+				if err := c.processFetched(ctx, files, batch, p, dl, r.Down.Path(), v, onPage, nil); err != nil {
 					return fmt.Errorf("chapter %s: %w", number, err)
 				}
 			}
@@ -307,7 +379,7 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 // processFetched repacks the fetched file at path with the plan's processing into a new
 // version of the download (v says where it's from), through files (its journal); the file
 // itself stays where it is.
-func (c *Core) processFetched(ctx context.Context, files library.Files, batch string, p VersionFetchPlan, dl storage.Download, path string, v storage.Version, onPage func(step string, done, total int)) error {
+func (c *Core) processFetched(ctx context.Context, files library.Files, batch string, p VersionFetchPlan, dl storage.Download, path string, v storage.Version, onPage func(step string, done, total int), made *library.Repacked) error {
 	var up *library.Upscaler
 	if p.Processing.Upscale != nil {
 		var err error
@@ -320,7 +392,20 @@ func (c *Core) processFetched(ctx context.Context, files library.Files, batch st
 	}
 	o, _, _ := c.repackOptions(*p.Processing, up, path, p.options.Format.String())
 	name := library.VersionName(dl.Chapter, "x"+o.Format.Extension())
-	res, err := files.RepackVersion(ctx, batch, path, p.library.Path(), name, o, onPage)
+	var res library.RepackResult
+	var err error
+	if made != nil {
+		res, err = made.Result, files.KeepRepacked(ctx, batch, p.library.Path(), name, *made)
+	} else {
+		// the downloaded file's own info: page sizes as they came
+		mem := Memory{}
+		if info, err := library.ReadChapterInfo(c.env.FS, path); err == nil {
+			mem = estimateMemory(info, o, 0).decide(o.Format)
+		}
+		o.Stream = mem.Stream
+		defer freeAfter(mem.Bytes)
+		res, err = files.RepackVersion(ctx, batch, path, p.library.Path(), name, o, onPage)
+	}
 	if errors.Is(err, library.ErrUpscalerMissing) {
 		c.upscalerGone(p.Processing.Upscale.Tool)
 	}
@@ -356,4 +441,79 @@ func (c *Core) keepAsVersion(ctx context.Context, files library.Files, m storage
 		v.Size, v.Pages, v.Info = info.Size, info.Pages, &info
 	}
 	return lib.AddVersion(v)
+}
+
+// previewFetched processes the one fetched chapter in memory as the plan's preview: kept
+// (KeepPreviewReq), it's the processed version, and the unprocessed one too when the
+// manga keeps originals; the downloaded file stays in the staging folder until then.
+func (c *Core) previewFetched(ctx context.Context, p VersionFetchPlan, dl storage.Download, r *client.Result) error {
+	// as keepFetched: what isn't kept stays in the staging folder, a trash batch
+	staging := p.fill.Staging
+	release := func() { _ = c.env.FS.Remove(staging) }
+	fail := func(err error) error {
+		release()
+		c.FailPreview(p.PreviewID, err)
+		return err
+	}
+	var up *library.Upscaler
+	if p.Processing.Upscale != nil {
+		var err error
+		if up, err = readyUpscaler(*p.Processing.Upscale); err != nil {
+			return fail(err)
+		}
+	}
+	path := r.Down.Path()
+	number := stringutil.FormatFloat32(dl.Chapter)
+	o, _, _ := c.repackOptions(*p.Processing, up, path, p.options.Format.String())
+	mem := Memory{}
+	if info, err := library.ReadChapterInfo(c.env.FS, path); err == nil {
+		mem = estimateMemory(info, o, 0)
+	}
+	made, err := library.RepackPages(ctx, c.env.FS, path, o, func(step string, done, total int) {
+		report(ctx, progress.Status{Message: fmt.Sprintf("chapter %s, preview: %s", number, step), Done: done, Total: total})
+	})
+	if errors.Is(err, library.ErrUpscalerMissing) {
+		c.upscalerGone(p.Processing.Upscale.Tool)
+	}
+	if err != nil {
+		freeAfter(mem.Bytes)
+		return fail(fmt.Errorf("chapter %s: %w", number, err))
+	}
+	keep, err := c.keepOriginal(p.library.ID)
+	if err != nil {
+		made.Release()
+		return fail(err)
+	}
+	m := p.library
+	summary := fmt.Sprintf("keep chapter %s from %s as a version in %d %q, processed (its preview)", number, p.From.ID, m.ID, m.Title)
+	lines := []string{fmt.Sprintf("chapter %s from %s, processed: %s", number, p.From.ID, strings.Join(made.Result.Steps, ", "))}
+	if keep {
+		lines = append(lines, "  the unprocessed one is kept as a version too (the manga keeps originals)")
+	}
+	d := RepackDetail{Manga: m.ID, Title: m.Title, Processing: *p.Processing, Inactive: true, KeepOriginal: keep,
+		Chapters: []RepackChapterPlan{{Chapter: dl.Chapter, Path: c.rel(dl.Path), Format: p.Format, To: o.Format.String(), Pages: made.Result.Pages,
+			PagesAfter: len(made.Pages), Upscale: up != nil, WebP: o.WebP, Spreads: made.Result.Spreads, NoComicInfo: noComicInfo(o.Format), NoPages: o.Format == libmangal.FormatPDF}}}
+	if mem.Bytes > 0 {
+		d.Memory = &mem
+	}
+	v := storage.Version{Kind: storage.VersionProvider, Provider: p.From.ID, ChapterURL: r.Chapter.Info().URL}
+	kp := &previewKeep{kind: KindVersion, summary: summary, lines: lines, detail: d, tables: libraryTables,
+		check: func() error {
+			if ok, err := c.env.Storage.Library().HasDownload(dl.Path); err != nil || !ok {
+				return fmt.Errorf("chapter %s isn't in the library any more", number)
+			}
+			return nil
+		},
+		apply: func(ctx context.Context, files library.Files, batch string, made library.Repacked) ([]string, error) {
+			if err := c.processFetched(ctx, files, batch, p, dl, path, v, nil, &made); err != nil {
+				return nil, fmt.Errorf("chapter %s: %w", number, err)
+			}
+			if keep {
+				if _, err := c.keepAsVersion(ctx, files, m, dl, path, v); err != nil {
+					return nil, err
+				}
+			}
+			return []string{fmt.Sprintf("chapter %s: kept from %s, processed", number, p.From.ID)}, nil
+		}}
+	return c.readyPreview(p.PreviewID, Preview{Manga: m.ID, Title: m.Title, Chapter: dl.Chapter, Path: dl.Path, memory: mem.Bytes}, made, kp, release)
 }

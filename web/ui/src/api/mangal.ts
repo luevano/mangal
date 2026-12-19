@@ -1005,6 +1005,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/processing/memory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The memory a repack or processing of the chapters would take
+         * @description An estimate of the biggest chapter's run (from its page sizes, read from the pages' headers when
+         *     they weren't), the memory available now (Linux; absent when not known) and what
+         *     download.process.memory_limit makes of it: in memory, streamed page by page, or blocked.
+         */
+        post: operations["estimateProcessingMemory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/previews/{preview}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A repack's preview (being made, ready or failed)
+         * @description A repack or a version fetch with preview holds the processed chapter in memory, not written, for the login that asked; it's dropped 10 minutes after it's ready, when a newer one of the login replaces it, when it's kept or discarded.
+         */
+        get: operations["getPreview"];
+        put?: never;
+        post?: never;
+        /** Discard a preview (its memory freed) */
+        delete: operations["discardPreview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/previews/{preview}/pages/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A page of a preview (0-based) */
+        get: operations["getPreviewPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/previews/{preview}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a preview
+         * @description Written as its run would have (a repack's new version, made active or not, the one it replaces kept or trashed; a fetch's processed version, the unprocessed one too when the manga keeps originals); undoable. The preview is dropped once kept.
+         */
+        post: operations["keepPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/versions/fetch": {
         parameters: {
             query?: never;
@@ -3668,6 +3748,8 @@ export interface components {
             undo?: string;
             /** @description the job that applies it, for changes applied as a job (repackChapters) */
             job?: components["schemas"]["Job"];
+            /** @description the preview the job makes (a repack with preview; getPreview) */
+            preview?: string;
         };
         ApplyFields: {
             /** @description the hash of the plan confirmed, needed with apply */
@@ -3743,7 +3825,60 @@ export interface components {
             /** @description the versions replaced are kept in .versions/, else they go to the trash */
             keep_original?: boolean;
             chapters: components["schemas"]["RepackChapterPlan"][];
+            memory?: components["schemas"]["Memory"];
+            /** @description made in memory and held as a preview, written only when kept */
+            preview?: boolean;
         } & components["schemas"]["Processing"];
+        /** @description how a repack or processing run of a chapter uses memory (the biggest chapter's for several) */
+        Memory: {
+            /**
+             * Format: int64
+             * @description the estimate in memory (the processed pages held until written, and a page worked on)
+             */
+            bytes: number;
+            /**
+             * Format: int64
+             * @description the estimate written page by page (a PDF is written whole)
+             */
+            streamed: number;
+            /**
+             * Format: int64
+             * @description the memory available now, absent when not known
+             */
+            available?: number;
+            /** @description download.process.memory_limit */
+            limit: string;
+            /**
+             * Format: int64
+             * @description the bytes above which it streams (auto, a size), absent for none
+             */
+            threshold?: number;
+            /** @description written page by page */
+            stream?: boolean;
+            /** @description why it can't run either way */
+            blocked?: string;
+        };
+        /** @description a chapter repacked in memory, held to compare before it's kept */
+        Preview: {
+            id: string;
+            /** Format: int64 */
+            manga: number;
+            title: string;
+            /** Format: float */
+            chapter: number;
+            /** @description the library chapter's (relative to the download directory) */
+            path: string;
+            /** @enum {string} */
+            state: "making" | "ready" | "failed";
+            error?: string;
+            pages?: number;
+            /** Format: int64 */
+            bytes?: number;
+            format?: string;
+            steps?: string[];
+            /** Format: date-time */
+            expires?: string;
+        };
         /** @description what a repack does to a chapter (paths relative to the download directory) */
         RepackChapterPlan: {
             /** Format: float */
@@ -3776,6 +3911,8 @@ export interface components {
             no_pages?: boolean;
             /** @description the options don't change it */
             nothing?: boolean;
+            /** @description written page by page, too big for memory */
+            stream?: boolean;
         };
         /** @description a bind's or an unbind's plan (the plan's detail of kind bind or unbind) */
         BindDetail: {
@@ -4365,6 +4502,8 @@ export interface components {
             profile?: number;
             /** @description keep the new versions in .versions/, the chapters keep the ones they have */
             inactive?: boolean;
+            /** @description make the one chapter's repack in memory and hold it as a preview (the response's preview) to keep or discard; refused when it would be streamed */
+            preview?: boolean;
         };
         RepackChapter: {
             /** @description the chapter (its path, file name or number) */
@@ -4390,6 +4529,8 @@ export interface components {
             /** @description what they're downloaded as (CBZ, ZIP, TAR, TARGZ, EPUB, PDF), download.format without it */
             format?: string;
             processing?: components["schemas"]["Processing"];
+            /** @description one chapter with processing, held processed as a preview (the response's preview) instead of kept */
+            preview?: boolean;
         };
         RetitleRequest: components["schemas"]["ApplyFields"] & {
             /** @description the provider to take the titles from, the library manga's current source's when empty */
@@ -5067,6 +5208,11 @@ export interface components {
             processing_profile?: string;
             /** @description the versions are PDFs (the format or the processing's), only read, never repacked again or compared */
             no_pages?: boolean;
+            memory?: components["schemas"]["Memory"];
+            /** @description why it can't be done (the memory, a preview that can't be one) */
+            blocked?: string[];
+            /** @description the preview the job makes (with preview; getPreview) */
+            preview?: string;
             job?: components["schemas"]["Job"];
         };
         LogEntry: {
@@ -5652,6 +5798,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description a preview's id (a repack's or version fetch's with preview) */
+        PreviewParam: string;
         /** @description check, sources, urls, scan or health */
         KindParam: string;
         IDParam: number;
@@ -7119,6 +7267,132 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RepackRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["Change"];
+            default: components["responses"]["Error"];
+        };
+    };
+    estimateProcessingMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description the chapters (paths, file names or numbers), every one without */
+                    chapters?: string[];
+                    processing?: components["schemas"]["Processing"];
+                };
+            };
+        };
+        responses: {
+            /** @description the estimate, absent bytes when there's nothing to estimate (no steps, a PDF) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Memory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description a preview's id (a repack's or version fetch's with preview) */
+                preview: components["parameters"]["PreviewParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    discardPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description a preview's id (a repack's or version fetch's with preview) */
+                preview: components["parameters"]["PreviewParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description discarded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPreviewPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description a preview's id (a repack's or version fetch's with preview) */
+                preview: components["parameters"]["PreviewParam"];
+                /** @description the page's index, 0-based */
+                page: components["parameters"]["PageParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the page's image */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/*": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    keepPreview: {
+        parameters: {
+            query?: {
+                /** @description apply the change (needs `expect`, the hash of the plan confirmed), else only plan it */
+                apply?: components["parameters"]["ApplyParam"];
+            };
+            header?: never;
+            path: {
+                /** @description a preview's id (a repack's or version fetch's with preview) */
+                preview: components["parameters"]["PreviewParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApplyFields"];
             };
         };
         responses: {

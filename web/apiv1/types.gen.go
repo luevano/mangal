@@ -843,9 +843,12 @@ type Binding = core.Binding
 
 // ChangeResponse defines model for ChangeResponse.
 type ChangeResponse struct {
-	Applied bool      `json:"applied"`
-	Job     *Job      `json:"job,omitempty"`
-	Plan    *Plan     `json:"plan,omitempty"`
+	Applied bool  `json:"applied"`
+	Job     *Job  `json:"job,omitempty"`
+	Plan    *Plan `json:"plan,omitempty"`
+
+	// Preview the preview the job makes (a repack with preview; getPreview)
+	Preview *string   `json:"preview,omitempty"`
 	Result  *OpResult `json:"result,omitempty"`
 
 	// Undo how to undo it (POST /api/v1/ops/{op}/undo, mangal library undo)
@@ -1304,6 +1307,9 @@ type FillChapter struct {
 
 // FillPlan defines model for FillPlan.
 type FillPlan struct {
+	// Blocked why it can't be done (the memory, a preview that can't be one)
+	Blocked *[]string `json:"blocked,omitempty"`
+
 	// Downloaded the ones the folder has
 	Downloaded []FillChapter `json:"downloaded"`
 
@@ -1325,11 +1331,17 @@ type FillPlan struct {
 	MangaId        string   `json:"manga_id"`
 	MangaTitle     string   `json:"manga_title"`
 
+	// Memory how a repack or processing run of a chapter uses memory (the biggest chapter's for several)
+	Memory *Memory `json:"memory,omitempty"`
+
 	// NoPages the versions are PDFs (the format or the processing's), only read, never repacked again or compared
 	NoPages *bool `json:"no_pages,omitempty"`
 
 	// NotFound the ones the other provider's manga doesn't have
 	NotFound []FillChapter `json:"not_found"`
+
+	// Preview the preview the job makes (with preview; getPreview)
+	Preview *string `json:"preview,omitempty"`
 
 	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
 	Processing *Processing `json:"processing,omitempty"`
@@ -2011,6 +2023,9 @@ type Me struct {
 // MeKind a user, an API token, the server's own CLI and TUI (local), or serve.auth none
 type MeKind string
 
+// Memory how a repack or processing run of a chapter uses memory (the biggest chapter's for several)
+type Memory = core.Memory
+
 // MergeRequest defines model for MergeRequest.
 type MergeRequest struct {
 	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
@@ -2296,6 +2311,9 @@ type Permissions struct {
 
 // Plan defines model for Plan.
 type Plan = core.Plan
+
+// Preview a chapter repacked in memory, held to compare before it's kept
+type Preview = core.Preview
 
 // Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
 type Processing struct {
@@ -2630,6 +2648,9 @@ type RepackRequest struct {
 
 	// Inactive keep the new versions in .versions/, the chapters keep the ones they have
 	Inactive *bool `json:"inactive,omitempty"`
+
+	// Preview make the one chapter's repack in memory and hold it as a preview (the response's preview) to keep or discard; refused when it would be streamed
+	Preview *bool `json:"preview,omitempty"`
 
 	// Profile a processing profile's steps instead of the ones above
 	Profile *int64 `json:"profile,omitempty"`
@@ -3153,6 +3174,9 @@ type VersionFetchRequest struct {
 	FromMangaId *string `json:"from_manga_id,omitempty"`
 	FromQuery   *string `json:"from_query,omitempty"`
 
+	// Preview one chapter with processing, held processed as a preview (the response's preview) instead of kept
+	Preview *bool `json:"preview,omitempty"`
+
 	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
 	Processing *Processing `json:"processing,omitempty"`
 
@@ -3251,6 +3275,9 @@ type OnTrackerParam = bool
 
 // PageParam defines model for PageParam.
 type PageParam = int
+
+// PreviewParam defines model for PreviewParam.
+type PreviewParam = string
 
 // ProviderParam defines model for ProviderParam.
 type ProviderParam = string
@@ -3547,6 +3574,15 @@ type GetChapterPageParams struct {
 	V *string `form:"v,omitempty" json:"v,omitempty"`
 }
 
+// EstimateProcessingMemoryJSONBody defines parameters for EstimateProcessingMemory.
+type EstimateProcessingMemoryJSONBody struct {
+	// Chapters the chapters (paths, file names or numbers), every one without
+	Chapters *[]string `json:"chapters,omitempty"`
+
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
+	Processing *Processing `json:"processing,omitempty"`
+}
+
 // RepackChaptersParams defines parameters for RepackChapters.
 type RepackChaptersParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -3642,6 +3678,12 @@ type MoveLibraryMangaParams struct {
 
 // DismissLinkPickParams defines parameters for DismissLinkPick.
 type DismissLinkPickParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
+// KeepPreviewParams defines parameters for KeepPreview.
+type KeepPreviewParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
 }
@@ -3955,6 +3997,9 @@ type HoldLibraryMangaJSONRequestBody = HoldRequest
 // SetLibraryChapterOriginJSONRequestBody defines body for SetLibraryChapterOrigin for application/json ContentType.
 type SetLibraryChapterOriginJSONRequestBody = OriginRequest
 
+// EstimateProcessingMemoryJSONRequestBody defines body for EstimateProcessingMemory for application/json ContentType.
+type EstimateProcessingMemoryJSONRequestBody EstimateProcessingMemoryJSONBody
+
 // RepackChaptersJSONRequestBody defines body for RepackChapters for application/json ContentType.
 type RepackChaptersJSONRequestBody = RepackRequest
 
@@ -3993,6 +4038,9 @@ type MoveLibraryMangaJSONRequestBody = MoveRequest
 
 // DismissLinkPickJSONRequestBody defines body for DismissLinkPick for application/json ContentType.
 type DismissLinkPickJSONRequestBody = DismissPickRequest
+
+// KeepPreviewJSONRequestBody defines body for KeepPreview for application/json ContentType.
+type KeepPreviewJSONRequestBody = ApplyFields
 
 // AddProcessingProfileJSONRequestBody defines body for AddProcessingProfile for application/json ContentType.
 type AddProcessingProfileJSONRequestBody = ProcessingProfileRequest

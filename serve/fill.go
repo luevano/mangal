@@ -65,7 +65,7 @@ func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapt
 	}
 	plan, err := c.PlanVersionFetch(ctx, core.VersionFetchReq{Manga: request.Id, Chapters: deref(b.Chapters),
 		From:   core.RetitleFrom{Provider: b.From, MangaID: deref(b.FromMangaId), Query: deref(b.FromQuery), Selector: deref(b.Selector)},
-		Format: deref(b.Format), Processing: apiconv.ProcessingOf(b.Processing)})
+		Format: deref(b.Format), Processing: apiconv.ProcessingOf(b.Processing), Preview: deref(b.Preview)})
 	if err != nil {
 		if !errors.Is(err, core.ErrNotFound) && !errors.Is(err, core.ErrInvalid) {
 			err = unprocessable(err)
@@ -87,10 +87,22 @@ func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapt
 	if plan.NoPages {
 		resp.NoPages = &plan.NoPages
 	}
+	resp.Memory = plan.Memory
+	if len(plan.Blocked) != 0 {
+		resp.Blocked = &plan.Blocked
+	}
 	if deref(request.Params.Apply) && !plan.Nothing() {
+		if len(plan.Blocked) != 0 {
+			return nil, &core.RefusedError{Reasons: plan.Blocked}
+		}
 		m, err := a.jobs()
 		if err != nil {
 			return nil, err
+		}
+		if plan.Preview {
+			plan.PreviewID = core.NewPreviewID()
+			resp.Preview = &plan.PreviewID
+			c.ReservePreview(ctx, plan.PreviewID, request.Id, "")
 		}
 		job := m.Add(plan.Job(jobOrigin(ctx)))
 		log.Info("download %d (asked through the API): %s", job.ID, job.Title)

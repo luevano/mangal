@@ -69,7 +69,8 @@ func (c *Client) PlanVersionFetch(ctx context.Context, req core.VersionFetchReq)
 		Manga:     mangadata.MangaInfo{ID: p.MangaId, Title: p.MangaTitle},
 		FromManga: mangadata.MangaInfo{ID: deref(p.FromMangaId), Title: deref(p.FromMangaTitle)},
 		Folder:    p.Folder, Found: apiconv.FillChaptersOf(p.Found), NotFound: apiconv.FillChaptersOf(p.NotFound), Format: p.Format},
-		Warnings: deref(p.Warnings), Processing: apiconv.ProcessingOf(p.Processing), ProcessingProfile: deref(p.ProcessingProfile), NoPages: deref(p.NoPages)}, nil
+		Warnings: deref(p.Warnings), Processing: apiconv.ProcessingOf(p.Processing), ProcessingProfile: deref(p.ProcessingProfile), NoPages: deref(p.NoPages),
+		Memory: p.Memory, Blocked: deref(p.Blocked)}, nil
 }
 
 // ApplyVersionFetch plans the fetch again and starts its download job on the server.

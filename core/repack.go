@@ -48,6 +48,12 @@ type RepackReq struct {
 	Chapters []RepackChapter `json:"chapters"`
 	Processing
 	Inactive bool `json:"inactive,omitempty"`
+	// Preview makes the repack of the one chapter in memory and holds it as a preview
+	// (Previews) instead of writing it: kept later (KeepPreviewReq) or discarded. Refused
+	// when the chapter would be streamed.
+	Preview bool `json:"preview,omitempty"`
+	// PreviewID is the preview's id, given by whoever queues the run (NewPreviewID).
+	PreviewID string `json:"-"`
 	// skipBlocked makes the chapters that can't be repacked warnings (a download's
 	// processing: the others go ahead)
 	skipBlocked bool
@@ -62,6 +68,8 @@ type repackItem struct {
 	// version's id (0: the active one)
 	src  string
 	from int64
+	// memory is the run's estimate
+	memory int64
 }
 
 // RepackDetail is a RepackReq's plan: the options and each chapter's repack.
@@ -74,6 +82,10 @@ type RepackDetail struct {
 	Inactive     bool                `json:"inactive,omitempty"`
 	KeepOriginal bool                `json:"keep_original,omitempty"`
 	Chapters     []RepackChapterPlan `json:"chapters"`
+	// Memory is how the biggest chapter's run uses memory (one runs at a time).
+	Memory *Memory `json:"memory,omitempty"`
+	// Preview: made in memory and held to compare, written only when kept.
+	Preview bool `json:"preview,omitempty"`
 }
 
 // RepackChapterPlan is what a repack does to a chapter (paths relative to the download
@@ -103,6 +115,8 @@ type RepackChapterPlan struct {
 	// read, never repacked again or compared.
 	NoPages bool `json:"no_pages,omitempty"`
 	Nothing bool `json:"nothing,omitempty"`
+	// Stream: written page by page, too big to hold in memory.
+	Stream bool `json:"stream,omitempty"`
 }
 
 func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
@@ -134,7 +148,8 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	var items []repackItem
 	var lines, blocked []string
-	d := RepackDetail{Manga: m.ID, Title: m.Title, Processing: r.Processing, Inactive: r.Inactive, KeepOriginal: keep, Chapters: []RepackChapterPlan{}}
+	d := RepackDetail{Manga: m.ID, Title: m.Title, Processing: r.Processing, Inactive: r.Inactive, KeepOriginal: keep, Chapters: []RepackChapterPlan{}, Preview: r.Preview}
+	var most Memory
 	seen := map[string]bool{}
 	for i, rc := range r.Chapters {
 		dl, err := findDownload(downloads, rc.Path, m.Path(), c.env.Root())
@@ -168,9 +183,21 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		}
 		steps := o.Steps(p.Spreads, p.Format)
 		pages := p.Pages - p.Removed + p.Spreads
+		var mem Memory
+		if len(steps) != 0 {
+			// the info is the pages' headers, read once and kept (a version's isn't: the chapter's stands in)
+			info, _ := c.chapterInfo(dl.Path)
+			mem = estimateMemory(info, o, p.Removed).decide(o.Format)
+			o.Stream = mem.Stream
+			most = most.most(mem)
+			if mem.Blocked != "" {
+				blocked = append(blocked, fmt.Sprintf("chapter %s %s", number, mem.Blocked))
+				continue
+			}
+		}
 		cp := RepackChapterPlan{Chapter: dl.Chapter, Path: c.rel(dl.Path), Format: p.Format.String(), To: o.Format.String(), Pages: p.Pages, PagesAfter: pages,
 			Removed: rc.Remove, Upscale: up != nil, WebP: o.WebP, Nothing: len(steps) == 0, Version: from,
-			NoComicInfo: noComicInfo(o.Format), NoPages: o.Format == libmangal.FormatPDF}
+			NoComicInfo: noComicInfo(o.Format), NoPages: o.Format == libmangal.FormatPDF, Stream: mem.Stream}
 		if directed {
 			cp.Spreads, cp.RightToLeft, cp.DirectionUnknown = p.Spreads, o.RightToLeft, dir != ""
 		}
@@ -197,9 +224,24 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		if cp.NoPages {
 			lines = append(lines, fmt.Sprintf("  a %s's pages can't be read back: it's only read, never repacked again or compared", o.Format))
 		}
-		items = append(items, repackItem{dl: dl, opts: o, src: src, from: from})
+		if l := mem.Line(); l != "" {
+			lines = append(lines, "  "+l)
+		}
+		items = append(items, repackItem{dl: dl, opts: o, src: src, from: from, memory: mem.Bytes})
 	}
 	summary := fmt.Sprintf("repack %s of %d %q", stringutil.Quantify(len(items), "chapter", "chapters"), m.ID, m.Title)
+	if most.Bytes > 0 {
+		d.Memory = &most
+	}
+	if r.Preview {
+		switch {
+		case len(items) != 1 || len(r.Chapters) != 1:
+			blocked = append(blocked, "a preview is of one chapter: pick one, or repack without a preview")
+		case items[0].opts.Stream:
+			blocked = append(blocked, "too big for a preview: it's held in memory, and this chapter is written page by page (download.process.memory_limit)")
+		}
+		summary = "preview: " + summary
+	}
 	var warnings []string
 	if r.skipBlocked {
 		warnings, blocked = blocked, nil
@@ -208,6 +250,14 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		plan:   Plan{Summary: summary, Lines: lines, Warnings: warnings, Blocked: blocked, Nothing: len(items) == 0 && len(blocked) == 0, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
+			if r.Preview {
+				return c.makePreview(ctx, r, m, items[0], d, lines, keep, res)
+			}
+			var biggest int64
+			for _, it := range items {
+				biggest = max(biggest, it.memory)
+			}
+			defer freeAfter(biggest)
 			return c.journaled(ctx, string(KindRepack), summary, res, func(j library.Journal) error {
 				files := c.files()
 				files.Journal = j
@@ -217,7 +267,7 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 					onPage := func(step string, done, total int) {
 						report(ctx, progress.Status{Message: fmt.Sprintf("chapter %s (%d/%d): %s", number, i+1, len(items), step), Done: done, Total: total})
 					}
-					v, err := c.repackChapter(ctx, files, batch, m, it, !r.Inactive, keep, onPage)
+					v, err := c.repackChapter(ctx, files, batch, m, it, !r.Inactive, keep, onPage, nil)
 					if errors.Is(err, library.ErrUpscalerMissing) {
 						c.upscalerGone(r.Upscale.Tool)
 					}
@@ -253,8 +303,8 @@ func noComicInfo(f libmangal.Format) bool {
 }
 
 // repackChapter repacks the download into a new version, made active when active (the
-// one it replaces kept, or trashed when not keep).
-func (c *Core) repackChapter(ctx context.Context, files library.Files, batch string, m storage.Manga, it repackItem, active, keep bool, onPage func(step string, done, total int)) (storage.Version, error) {
+// one it replaces kept, or trashed when not keep); made already when made (a preview).
+func (c *Core) repackChapter(ctx context.Context, files library.Files, batch string, m storage.Manga, it repackItem, active, keep bool, onPage func(step string, done, total int), made *library.Repacked) (storage.Version, error) {
 	lib := c.env.Storage.Library()
 	dl := it.dl
 	if err := c.ensureActiveVersion(dl); err != nil {
@@ -269,7 +319,13 @@ func (c *Core) repackChapter(ctx context.Context, files library.Files, batch str
 		source = activeVersion(dl, list).ID
 	}
 	name := library.VersionName(dl.Chapter, "x"+it.opts.Format.Extension())
-	res, err := files.RepackVersion(ctx, batch, cmp.Or(it.src, dl.Path), m.Path(), name, it.opts, onPage)
+	var res library.RepackResult
+	var err error
+	if made != nil {
+		res, err = made.Result, files.KeepRepacked(ctx, batch, m.Path(), name, *made)
+	} else {
+		res, err = files.RepackVersion(ctx, batch, cmp.Or(it.src, dl.Path), m.Path(), name, it.opts, onPage)
+	}
 	if err != nil {
 		return storage.Version{}, err
 	}
@@ -323,6 +379,50 @@ func (c *Core) repackSource(m storage.Manga, dl storage.Download, version int64)
 	return library.VersionPath(m.Path(), list[i]), list[i].Format, version, nil
 }
 
+// makePreview repacks the one chapter in memory as the preview r.PreviewID (reserved
+// for ctx's login when it isn't), to keep it later as the repack would have.
+func (c *Core) makePreview(ctx context.Context, r RepackReq, m storage.Manga, it repackItem, d RepackDetail, lines []string, keep bool, res *OpResult) error {
+	id := r.PreviewID
+	if id == "" {
+		id = NewPreviewID()
+		c.ReservePreview(ctx, id, m.ID, it.dl.Path)
+	}
+	number := stringutil.FormatFloat32(it.dl.Chapter)
+	made, err := library.RepackPages(ctx, c.env.FS, cmp.Or(it.src, it.dl.Path), it.opts, func(step string, done, total int) {
+		report(ctx, progress.Status{Message: fmt.Sprintf("chapter %s, preview: %s", number, step), Done: done, Total: total})
+	})
+	if errors.Is(err, library.ErrUpscalerMissing) {
+		c.upscalerGone(r.Upscale.Tool)
+	}
+	if err != nil {
+		c.FailPreview(id, err)
+		freeAfter(it.memory)
+		return fmt.Errorf("chapter %s: %w", number, err)
+	}
+	d.Preview = false
+	summary := fmt.Sprintf("repack chapter %s of %d %q (its preview)", number, m.ID, m.Title)
+	kp := &previewKeep{kind: KindRepack, summary: summary, lines: lines, detail: d, tables: libraryTables,
+		check: func() error {
+			if ok, err := c.env.Storage.Library().HasDownload(it.dl.Path); err != nil || !ok {
+				return fmt.Errorf("chapter %s isn't in the library any more", number)
+			}
+			return nil
+		},
+		apply: func(ctx context.Context, files library.Files, batch string, made library.Repacked) ([]string, error) {
+			v, err := c.repackChapter(ctx, files, batch, m, it, !r.Inactive, keep, nil, &made)
+			if err != nil {
+				return nil, fmt.Errorf("chapter %s: %w", number, err)
+			}
+			return []string{fmt.Sprintf("chapter %s: %s", number, VersionLabel(v))}, nil
+		}}
+	p := Preview{Manga: m.ID, Title: m.Title, Chapter: it.dl.Chapter, Path: it.dl.Path, memory: it.memory}
+	if err := c.readyPreview(id, p, made, kp, nil); err != nil {
+		return err
+	}
+	res.Summary = fmt.Sprintf("preview of chapter %s of %q ready to compare (kept %s)", number, m.Title, PreviewTTL)
+	return nil
+}
+
 // ensureActiveVersion records the download's active version (as its original) when it
 // has none, for a new version to be compared with and switched back to.
 func (c *Core) ensureActiveVersion(dl storage.Download) error {
@@ -343,6 +443,9 @@ func (c *Core) ensureActiveVersion(dl storage.Download) error {
 // its pages reported as it goes.
 func (c *Core) RepackJob(req RepackReq, expect, origin string) jobs.Spec {
 	title := fmt.Sprintf("repack %s", stringutil.Quantify(len(req.Chapters), "chapter", "chapters"))
+	if req.Preview {
+		title = "preview: " + title
+	}
 	if m, err := c.manga(req.Manga); err == nil {
 		title = m.Title + ": " + title
 	}
@@ -361,6 +464,9 @@ func (c *Core) RepackJob(req RepackReq, expect, origin string) jobs.Spec {
 		}
 		p.Lines(lines)
 		if err != nil {
+			if req.PreviewID != "" {
+				c.FailPreview(req.PreviewID, err)
+			}
 			return err
 		}
 		p.Message(res.Summary)
