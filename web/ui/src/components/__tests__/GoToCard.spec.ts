@@ -30,3 +30,20 @@ describe('GoToCard', () => {
     expect(w.find('.goto-chevron').exists()).toBe(false)
   })
 })
+
+describe('GoToCard with buttons inside', () => {
+  it('leaves their clicks and enters to them', async () => {
+    await router.push('/')
+    let clicked = 0
+    const w = mount({ components: { GoToCard }, setup: () => ({ hit: () => clicked++ }), template: `<GoToCard title="Kind" to="/jobs"><template #title><b>Kind</b></template><button data-test="b" @click="hit">Run</button></GoToCard>` }, { global: { plugins: [router] } })
+    await w.find('[data-test=b]').trigger('click')
+    await w.find('[data-test=b]').trigger('keydown', { key: 'Enter' })
+    await tick()
+    expect(clicked).toBe(1)
+    expect(router.currentRoute.value.path).toBe('/')
+    expect(w.find('.goto-title b').text()).toBe('Kind')
+    await w.find('.goto-body').trigger('click')
+    await tick()
+    expect(router.currentRoute.value.path).toBe('/jobs')
+  })
+})
