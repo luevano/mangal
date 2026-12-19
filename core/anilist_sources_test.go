@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"testing"
@@ -130,5 +131,61 @@ func TestSources(t *testing.T) {
 	}
 	if d := p.Detail.(SourcesDetail); !d.Results[0].Dismissed || !p.Nothing {
 		t.Errorf("dismissed %+v", d)
+	}
+}
+
+// TestSourcesElsewhere: a folder under another provider's directory isn't linked by
+// itself; asked for by its id (the health fix) it's linked, the folder moving to
+// MangaDex's (the outcome says why), undone by an undo.
+func TestSourcesElsewhere(t *testing.T) {
+	c, root := testLinkCore(t)
+	ctx := context.Background()
+	env := c.env
+	dex := libmangal.ProviderInfo{ID: "mango-mangadex", Name: "MangaDex"}
+	env.SourceFinder = func() (library.SourceFinder, error) {
+		return library.SourceFinder{
+			Search: func(context.Context, string) (libmangal.ProviderInfo, []mangadata.Manga, error) {
+				return dex, []mangadata.Manga{newDex("k", "Kagurabachi", "1")}, nil
+			},
+			InPlace: func(m storage.Manga, _ libmangal.ProviderInfo) bool { return filepath.Base(m.Parent) == "MangaDex" },
+		}, nil
+	}
+	var err error
+	if c, err = New(ctx, env); err != nil {
+		t.Fatal(err)
+	}
+	kagura := adoptManga(t, c, filepath.Join("MangaPlus", "Kagurabachi"), "Kagurabachi", "1")
+
+	p, err := c.Changes.Plan(ctx, SourcesReq{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := p.Detail.(SourcesDetail); d.Linked != 0 || d.Elsewhere != 1 || d.Results[0].Elsewhere != "MangaPlus" || !p.Nothing {
+		t.Fatalf("all: %+v", d)
+	}
+
+	f := health.Finding{Key: "L14/manga/1", Fix: health.Fix{Action: &health.Action{Kind: health.ActionSources, Manga: kagura.ID}}}
+	p, err = c.Changes.Plan(ctx, HealthFixReq{Finding: f})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fr := p.Detail.(health.FixResult)
+	var d SourcesDetail
+	if err := json.Unmarshal(fr.Detail, &d); err != nil || fr.Change != string(KindSources) || len(d.Results) != 1 {
+		t.Fatalf("one: %+v", d)
+	}
+	if r := d.Results[0]; d.Linked != 1 || r.Elsewhere != "" || r.To.ID != "k" || r.Folder != filepath.Join("MangaDex", "Kagurabachi") ||
+		r.Outcome == nil || r.Outcome.Dir != r.Folder || len(r.Outcome.Reasons) == 0 {
+		t.Fatalf("one: %+v", r)
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if !exists(filepath.Join(root, "MangaDex", "Kagurabachi", "[0001.0] Chapter 1.cbz")) || exists(filepath.Join(root, "MangaPlus", "Kagurabachi")) {
+		t.Fatal("not moved to MangaDex's directory")
+	}
+	undoLast(t, c)
+	if got, _ := c.Library.Manga(ctx, kagura.ID); len(got.Sources) != 0 || !exists(filepath.Join(root, "MangaPlus", "Kagurabachi", "[0001.0] Chapter 1.cbz")) {
+		t.Errorf("not undone %+v", got)
 	}
 }

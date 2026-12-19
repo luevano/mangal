@@ -4090,7 +4090,7 @@ export interface components {
                 candidates?: components["schemas"]["LinkCandidate"][];
                 dismissed?: boolean;
                 error?: string;
-                /** @description the provider folder it's under, not the found manga's (not linked) */
+                /** @description the provider folder it's under, not the found manga's (not linked, unless asked for by its id with one found) */
                 elsewhere?: string;
                 /** @description where a linked one's folder moves */
                 folder?: string;

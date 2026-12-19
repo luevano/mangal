@@ -14,8 +14,10 @@ import (
 
 // SourcesReq links the library mangas without a source (Mangas, none: every one) to the
 // MangaDex manga whose own AniList link is theirs, as library move does: one found is
-// linked, several are a pick (saved, never chosen), none is listed. Choice links the pick's
-// candidate with that MangaDex id (one manga in Mangas).
+// linked, several are a pick (saved, never chosen), none is listed. One whose folder is
+// under another provider's directory is linked (its folder moving) only when Mangas names
+// it, else listed. Choice links the pick's candidate with that MangaDex id (one manga in
+// Mangas).
 type SourcesReq struct {
 	Mangas []int64 `json:"mangas,omitempty"`
 	Choice string  `json:"choice,omitempty"`
@@ -37,7 +39,7 @@ type SourceResult struct {
 	// Err is why it can't be linked (the search failed, the manga is another's already).
 	Err string `json:"error,omitempty"`
 	// Elsewhere is the provider directory its folder is under when that isn't the found
-	// manga's (not linked). Folder is where a linked one's folder moves (relative to the
+	// manga's (not linked: not asked for by id, or several found). Folder is where a linked one's folder moves (relative to the
 	// download directory), Watch the watch re-linked.
 	Elsewhere string `json:"elsewhere,omitempty"`
 	Folder    string `json:"folder,omitempty"`
@@ -122,10 +124,11 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		head := fmt.Sprintf("%d %s", f.Manga.ID, f.Manga.Title)
 		switch {
 		case res.Err != "":
-		case f.Elsewhere != "":
+		// a folder under another provider's directory moves only for a manga asked for by id
+		case f.Elsewhere != "" && (len(r.Mangas) == 0 || to == nil):
 			d.Elsewhere++
 			res.Elsewhere = f.Elsewhere
-			groups[3] = append(groups[3], fmt.Sprintf("%s: its folder is under %s, not MangaDex's: link it there by hand (move it to %s)", head, f.Elsewhere, f.Elsewhere))
+			groups[3] = append(groups[3], fmt.Sprintf("%s: its folder is under %s, not MangaDex's: link it on its own (library source --anilist %d) to move it, or move it to %s", head, f.Elsewhere, f.Manga.ID, f.Elsewhere))
 		case to != nil:
 			mp, err := mover.PlanMove(ctx, f.Manga, f.Provider, to, library.MoveOptions{})
 			if err != nil {

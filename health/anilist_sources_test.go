@@ -36,6 +36,13 @@ func TestSourcesByAniList(t *testing.T) {
 	if err := c.Library.RecordDownload("/dl/mango-mangaplus", "Kagurabachi", storage.Download{Path: "/dl/mango-mangaplus/Kagurabachi/1.cbz", MangaTitle: "Kagurabachi", Chapter: 1, Format: "CBZ"}); err != nil {
 		t.Fatal(err)
 	}
+	// a fourth, its folder under another provider's directory than MangaDex's
+	if err := c.Library.RememberMangaDir("/dl/mango-mangaplus", "Sakamoto Days", libmangal.MangaDirInfo{MetadataIDs: []metadata.ID{al("131442")}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Library.RecordDownload("/dl/mango-mangaplus", "Sakamoto Days", storage.Download{Path: "/dl/mango-mangaplus/Sakamoto Days/1.cbz", MangaTitle: "Sakamoto Days", Chapter: 1, Format: "CBZ"}); err != nil {
+		t.Fatal(err)
+	}
 	mangas, err := c.Library.Mangas()
 	if err != nil {
 		t.Fatal(err)
@@ -46,8 +53,9 @@ func TestSourcesByAniList(t *testing.T) {
 			sourceless = append(sourceless, m)
 		}
 	}
-	if len(sourceless) < 3 {
+	if len(sourceless) < 4 {
 		t.Fatalf("%d sourceless mangas", len(sourceless))
+
 	}
 	provider := libmangal.ProviderInfo{ID: "mango-mangadex"}
 	c.FindSources = func(_ context.Context, ms []storage.Manga) ([]library.SourceFind, error) {
@@ -68,6 +76,8 @@ func TestSourcesByAniList(t *testing.T) {
 					return nil, err
 				}
 				f.Pick = &p
+			case sourceless[3].ID:
+				f.Found, f.Elsewhere = []mangadata.Manga{dexManga("s", "Sakamoto Days")}, "mango-mangaplus"
 			}
 			finds = append(finds, f)
 		}
@@ -96,6 +106,12 @@ func TestSourcesByAniList(t *testing.T) {
 	}
 	if len(none.Items) != len(sourceless)-2 || !strings.Contains(none.Items[0].Message, "no MangaDex manga with AniList") {
 		t.Errorf("none %+v", none)
+	}
+	// its folder under another provider's: linked on its own, the folder moving
+	if i := slices.IndexFunc(none.Items, func(f Finding) bool { return f.Subject.ID == sourceless[3].ID }); i < 0 ||
+		none.Items[i].Fix.Action == nil || none.Items[i].Fix.Action.Kind != ActionSources || none.Items[i].Fix.Action.Manga != sourceless[3].ID ||
+		!strings.HasSuffix(steps(none.Items[i])[0], "provider=mango-mangadex manga_id=s") {
+		t.Errorf("elsewhere %+v", none.Items)
 	}
 	if pick.Subject.ID != sourceless[1].ID || !slices.Equal(pick.Fix.Action.IDs, []string{"a", "b"}) || len(pick.Fix.Steps) != 3 ||
 		!strings.Contains(pick.Details[1], "official colored, 5 chapters (en)") || !hasStep(pick, fmt.Sprintf("dismiss-pick manga=%d source=%s", pick.Subject.ID, storage.PickSource)) {

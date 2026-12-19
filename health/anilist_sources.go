@@ -41,14 +41,22 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 	for _, f := range s.sourceFinds {
 		m := f.Match()
 		switch {
-		case f.Err != "" || len(f.Found) > 1:
+		case f.Err != "":
 		case f.Elsewhere != "":
-			none.Items = append(none.Items, Finding{Severity: Info, Subject: mangaSubject(f.Manga), Network: true,
+			item := Finding{Severity: Info, Subject: mangaSubject(f.Manga), Network: true,
 				Message: fmt.Sprintf("its folder is under %s: MangaDex isn't linked by itself", f.Elsewhere),
 				Fix: Fix{
 					Steps: []Action{{Kind: ActionMove, Manga: f.Manga.ID, Provider: f.Elsewhere}},
 					Note:  "search it on its folder's provider",
-				}})
+				}}
+			if m != nil {
+				item.Message = fmt.Sprintf("MangaDex %q (%s) has its AniList id %s, its folder is under %s", m.Info().Title, m.Info().ID, f.AniList, f.Elsewhere)
+				item.Fix.Steps = append([]Action{{Kind: ActionMove, Manga: f.Manga.ID, Provider: f.Provider.ID, MangaID: m.Info().ID}}, item.Fix.Steps...)
+				item.Fix.Note = "link it, its folder moving to MangaDex's directory, or search it on its folder's provider"
+				item.Fix.Action = &Action{Kind: ActionSources, Manga: f.Manga.ID}
+			}
+			none.Items = append(none.Items, item)
+		case len(f.Found) > 1:
 		case m != nil:
 			ids = append(ids, f.Manga.ID)
 			link.Items = append(link.Items, Finding{Severity: Info, Subject: mangaSubject(f.Manga), Network: true,
@@ -75,7 +83,7 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 		out = append(out, link)
 	}
 	if len(none.Items) != 0 {
-		none.Message = fmt.Sprintf("%s without a source to link by hand: no MangaDex manga with their AniList id, or their folder is another provider's", stringutil.Quantify(len(none.Items), "manga", "mangas"))
+		none.Message = fmt.Sprintf("%s without a source not linked by themselves: no MangaDex manga with their AniList id, or their folder is another provider's", stringutil.Quantify(len(none.Items), "manga", "mangas"))
 		none.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"L14"}}}, Note: "they work through their own ids; to link one, move it to a provider"}
 		out = append(out, none)
 	}
