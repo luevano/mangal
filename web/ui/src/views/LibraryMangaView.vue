@@ -31,6 +31,7 @@ import DropMenu from '@/components/DropMenu.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import MetaIDs, { defaultWhy } from '@/components/MetaIDs.vue'
 import ReadNextButton from '@/components/ReadNextButton.vue'
+import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import { useLoad } from '@/composables/useLoad'
@@ -67,7 +68,6 @@ import { baseOf, byDownload, comparable, originOf, pdfHelp, versionLabel } from 
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
 import { downloadChapters, downloadMissingSpec, useProviderChapters } from '@/composables/providerChapters'
-import { mangaProfileName } from '@/composables/processing'
 
 const route = useRoute()
 const router = useRouter()
@@ -226,9 +226,8 @@ async function downloadSelected() {
 function downloadMissing() {
   const s = live.value
   if (!s || !manga.value) return
-  const v = versions.data.value
   finding.value = true
-  plan.open(downloadMissingSpec({ list: () => found.get().then(listed), provider: s.provider, mangaId: s.manga_id, title: manga.value.title, folder: manga.value.library_path ?? manga.value.path, processing: v?.effective, profile: mangaProfileName(v) }))
+  plan.open(downloadMissingSpec({ list: () => found.get().then(listed), provider: s.provider, mangaId: s.manga_id, title: manga.value.title, folder: manga.value.library_path ?? manga.value.path }))
 }
 
 const info = computed(() => detail.data.value?.info)
@@ -329,6 +328,14 @@ watch([() => route.query.bind, metaIDs], ([bind, m]) => {
   m.bind()
   const query = { ...route.query }
   delete query.bind
+  void router.replace({ query })
+}, { immediate: true })
+// ?processing=1 opens the processing dialog (a download's processing badge's Change)
+watch(() => route.query.processing, (p) => {
+  if (!p) return
+  processingOpen.value = true
+  const query = { ...route.query }
+  delete query.processing
   void router.replace({ query })
 }, { immediate: true })
 async function markChapters(which: string, unread = false) {
@@ -518,6 +525,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
       <li v-if="tab !== 'covers'" class="nav-item ms-auto pb-1 d-flex flex-wrap gap-2 justify-content-end" data-test="tab-actions">
         <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" @mark="markSelected" @unselect="sel.clear()">
           <button v-if="selectedMissing && canDownload" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="downloadSelected"><i class="bi bi-download me-1" />Download selected</button>
+          <DownloadProcessingBadge v-if="selectedMissing && canDownload" :library="manga.id" />
           <template v-if="selectedChapters.length">
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/origin')"
@@ -553,6 +561,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           <template v-if="canFind">
             <button v-if="!finding" type="button" class="btn btn-sm btn-outline-primary" :title="`List the chapters on ${providerName(live!.provider)}, the ones not downloaded to pick`" data-test="find-chapters" @click="finding = true"><i class="bi bi-search me-1" />Find chapters</button>
             <template v-else-if="found.data.value">
+              <DownloadProcessingBadge v-if="canDownload" :library="manga.id" />
               <span class="small text-secondary align-self-center" data-test="found-age" title="Download all missing reuses this list for 5 minutes">listed {{ found.age.value }} · <a href="#" data-test="refresh-found" @click.prevent="found.get(true).catch(() => {})">refresh</a></span>
               <button type="button" class="btn btn-sm btn-outline-primary" title="Hide the chapters not downloaded" data-test="clear-found" @click="clearFound"><i class="bi bi-x-lg me-1" />Clear</button>
             </template>
