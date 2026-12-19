@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -16,12 +17,12 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/search"
 	"github.com/luevano/mangal/v5/tui/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // maxEntries is about how many entries a viewer keeps, the latest.
@@ -111,21 +112,21 @@ func newViewer(k kind) *viewer {
 	v := &viewer{
 		kind:    k,
 		current: -1,
-		find:    search.New("Find (fuzzy, re: for a regexp)...", "", 64, 0),
+		find:    search.New(i18n.T("tui.logs.find_placeholder", nil), "", 64, 0),
 		keys: viewerKeys{
-			up:         util.BindNamedKey("↑/k", "up", "up", "k"),
-			down:       util.BindNamedKey("↓/j", "down", "down", "j"),
-			pageUp:     util.BindNamedKey("pgup/b", "page up", "pgup", "b"),
-			pageDown:   util.BindNamedKey("pgdn/f/space", "page down", "pgdown", "f", "space"),
-			top:        util.BindNamedKey("g/home", "top", "g", "home"),
-			bottom:     util.BindNamedKey("G/end", "end", "G", "end"),
-			find:       util.Bind("find", "/"),
+			up:         util.BindNamedKey("↑/k", i18n.T("tui.logs.key_up", nil), "up", "k"),
+			down:       util.BindNamedKey("↓/j", i18n.T("tui.logs.key_down", nil), "down", "j"),
+			pageUp:     util.BindNamedKey("pgup/b", i18n.T("tui.logs.key_page_up", nil), "pgup", "b"),
+			pageDown:   util.BindNamedKey("pgdn/f/space", i18n.T("tui.logs.key_page_down", nil), "pgdown", "f", "space"),
+			top:        util.BindNamedKey("g/home", i18n.T("tui.logs.key_top", nil), "g", "home"),
+			bottom:     util.BindNamedKey("G/end", i18n.T("tui.logs.key_end", nil), "G", "end"),
+			find:       util.Bind(i18n.T("tui.logs.key_find", nil), "/"),
 			next:       base.KeyNextMatch,
 			prev:       base.KeyPrevMatch,
 			narrow:     base.KeyNarrow,
 			level:      base.KeyLevel,
 			copy:       base.KeyCopy,
-			clear:      util.Bind("clear find", "esc"),
+			clear:      util.Bind(i18n.T("tui.logs.key_clear_find", nil), "esc"),
 			files:      base.KeyLogFiles,
 			prevPeriod: base.KeyPrevPeriod,
 			nextPeriod: base.KeyNextPeriod,
@@ -226,17 +227,17 @@ func (v *viewer) Key() string {
 func (v *viewer) Title() base.Title {
 	switch {
 	case v.main && v.host != "":
-		return base.Title{Text: "Logs · " + v.host}
+		return base.Title{Text: i18n.T("tui.logs.title_on", map[string]string{"what": v.host})}
 	case v.main && v.period != "":
-		return base.Title{Text: "Logs · " + v.period}
+		return base.Title{Text: i18n.T("tui.logs.title_on", map[string]string{"what": v.period})}
 	case v.main:
-		return base.Title{Text: "Logs"}
+		return base.Title{Text: i18n.T("tui.logs.title", nil)}
 	case v.kind == kindSession:
-		return base.Title{Text: "Logs · this session"}
+		return base.Title{Text: i18n.T("tui.logs.title_on", map[string]string{"what": i18n.T("tui.logs.this_session", nil)})}
 	case v.kind == kindSearch:
-		return base.Title{Text: "Logs · search: " + v.query}
+		return base.Title{Text: i18n.T("tui.logs.title_search", map[string]string{"query": v.query})}
 	}
-	return base.Title{Text: "Logs · " + v.file.Name}
+	return base.Title{Text: i18n.T("tui.logs.title_on", map[string]string{"what": v.file.Name})}
 }
 
 // stampOf is the period of a log file's name (2026-10-13 of 2026-10-13.1.log).
@@ -259,38 +260,38 @@ func (v *viewer) Subtitle() string {
 	case v.note != "":
 		parts = append(parts, v.note)
 	case v.kind == kindSearch:
-		parts = append(parts, stringutil.Quantify(len(v.entries), "entry", "entries")+" in every file")
+		parts = append(parts, i18n.N("tui.logs.entries_every_file", len(v.entries), nil))
 	case v.periods() && v.period == "" && v.following() != "":
 		parts = append(parts, v.following())
 	case v.kind == kindFile && v.followed != "" && v.followed != v.file.Name:
-		parts = append(parts, "now in "+v.followed)
+		parts = append(parts, i18n.T("tui.logs.now_in", map[string]string{"file": v.followed}))
 	}
 	if v.level != log.LevelDebug {
-		parts = append(parts, strings.ToLower(v.level.String())+" and up")
+		parts = append(parts, i18n.T("tui.logs.level_up", map[string]string{"level": strings.ToLower(v.level.String())}))
 	}
 	if v.matcher != nil {
 		switch {
 		case len(v.matches) == 0:
-			parts = append(parts, "no match")
+			parts = append(parts, i18n.T("tui.logs.no_match", nil))
 		case v.current < 0:
-			parts = append(parts, stringutil.Quantify(len(v.matches), "match", "matches"))
+			parts = append(parts, i18n.N("tui.logs.matches", len(v.matches), nil))
 		default:
-			parts = append(parts, fmt.Sprintf("match %d/%d", v.current+1, len(v.matches)))
+			parts = append(parts, i18n.T("tui.logs.match_n", map[string]string{"current": strconv.Itoa(v.current + 1), "total": strconv.Itoa(len(v.matches))}))
 		}
 		if v.narrow {
-			parts = append(parts, "narrowed")
+			parts = append(parts, i18n.T("tui.logs.narrowed", nil))
 		} else {
-			parts = append(parts, "all lines")
+			parts = append(parts, i18n.T("tui.logs.all_lines", nil))
 		}
 	}
 	switch {
 	case v.follow:
-		parts = append(parts, "following")
+		parts = append(parts, i18n.T("tui.logs.following", nil))
 	case v.rows > v.height():
 		parts = append(parts, fmt.Sprintf("%d%%", 100*min(v.rows, v.top+v.height())/v.rows))
 	}
 	if v.dropped > 0 {
-		parts = append(parts, fmt.Sprintf("the first %d entries not shown", v.dropped))
+		parts = append(parts, i18n.N("tui.logs.dropped", v.dropped, nil))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -304,7 +305,7 @@ func (v *viewer) Backable() bool { return !v.find.Searching() && v.matcher == ni
 
 func (v *viewer) KeyMap() help.KeyMap {
 	if v.find.Searching() {
-		return inputKeys("find")
+		return inputKeys(i18n.T("tui.logs.key_find", nil))
 	}
 	k := v.keys
 	k.clear.SetEnabled(v.matcher != nil)
@@ -314,7 +315,7 @@ func (v *viewer) KeyMap() help.KeyMap {
 	k.copy.SetEnabled(len(v.shown) > 0)
 	end := k.bottom
 	if v.followable {
-		end.SetHelp(end.Help().Key, "follow")
+		end.SetHelp(end.Help().Key, i18n.T("tui.logs.key_follow", nil))
 	}
 	if !v.periods() {
 		return util.KeyMap{
@@ -392,7 +393,7 @@ func (v *viewer) Resize(size base.Size) tea.Cmd {
 
 // inputKeys are the help while typing a find or search.
 func inputKeys(action string) help.KeyMap {
-	return util.KeyMap{Short: []key.Binding{util.Bind(action, "enter"), util.Bind("cancel", "esc")}}
+	return util.KeyMap{Short: []key.Binding{util.Bind(action, "enter"), util.Bind(i18n.T("tui.logs.key_cancel", nil), "esc")}}
 }
 
 // height is the rows for the entries.
@@ -464,9 +465,9 @@ func (v *viewer) start(ctx context.Context) tea.Cmd {
 	if v.kind == kindPeriod {
 		return v.loadPeriod(ctx, gen)
 	}
-	label := "Reading " + v.file.Name
+	label := i18n.T("tui.logs.reading", map[string]string{"file": v.file.Name})
 	if v.kind == kindSearch {
-		label = "Searching the logs"
+		label = i18n.T("tui.logs.searching", nil)
 	}
 	logs, file, m, search, st := v.logs, v.file, v.matcher, v.kind == kindSearch, v.stream
 	return base.Load(ctx, label, func(ctx context.Context) ([]log.Entry, error) {
@@ -539,9 +540,9 @@ func keepLast(entries *[]log.Entry) func(log.Entry) error {
 // loadPeriod reads the files of the period, the current one followed.
 func (v *viewer) loadPeriod(ctx context.Context, gen int) tea.Cmd {
 	logs, period, st, local := v.logs, v.period, v.stream, v.host == ""
-	label := "Reading the current log"
+	label := i18n.T("tui.logs.reading_current", nil)
 	if period != "" {
-		label = "Reading the log of " + period
+		label = i18n.T("tui.logs.reading_period", map[string]string{"period": period})
 	}
 	return base.Load(ctx, label, func(ctx context.Context) (periodMsg, error) {
 		msg := periodMsg{gen: gen, period: period}
@@ -618,7 +619,7 @@ func (v *viewer) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		if msg.unreadable != nil {
-			v.kind, v.note = kindSession, "no log file: "+msg.unreadable.Error()
+			v.kind, v.note = kindSession, i18n.T("tui.logs.no_file", map[string]string{"error": msg.unreadable.Error()})
 			return v.start(ctx)
 		}
 		v.stamps, v.currentPeriod = msg.stamps, msg.currentPeriod
@@ -630,11 +631,10 @@ func (v *viewer) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		entries, file, err := msg.stream.take()
 		m := entriesMsg{gen: msg.gen, entries: entries, stream: msg.stream, followed: file}
 		if err != nil {
-			what := "the log"
+			m.note = i18n.T("tui.logs.following_failed", map[string]string{"error": err.Error()})
 			if v.host != "" {
-				what = "the server's log"
+				m.note = i18n.T("tui.logs.following_server_failed", map[string]string{"error": err.Error()})
 			}
-			m.note = "following " + what + ": " + err.Error()
 		}
 		return v.Update(ctx, m)
 	case entriesMsg:
@@ -723,7 +723,7 @@ func (v *viewer) key(ctx context.Context, msg tea.KeyPressMsg) tea.Cmd {
 			sb.WriteString(v.entries[i].String())
 			sb.WriteByte('\n')
 		}
-		return base.Notify(util.CopyNotice(sb.String(), "Copied "+stringutil.Quantify(len(v.shown), "entry", "entries")))
+		return base.Notify(util.CopyNotice(sb.String(), i18n.N("tui.logs.copied", len(v.shown), nil)))
 	case key.Matches(msg, k.up):
 		v.scroll(-1)
 	case key.Matches(msg, k.down):
@@ -1023,12 +1023,12 @@ func (v *viewer) View() string {
 	case !v.loaded && v.kind != kindSession:
 		return strings.Join(out, "\n")
 	case len(v.shown) == 0:
-		what := "No entries"
+		what := i18n.T("tui.logs.no_entries", nil)
 		switch {
 		case len(v.entries) > 0:
-			what = "No entries at " + strings.ToLower(v.level.String()) + " and up"
+			what = i18n.T("tui.logs.no_entries_level", map[string]string{"level": strings.ToLower(v.level.String())})
 		case v.kind == kindSearch:
-			what = "Nothing matches in the logs"
+			what = i18n.T("tui.logs.nothing_matches", nil)
 		}
 		return strings.Join(append(out, style.Italic.Secondary.Render(what)), "\n")
 	}

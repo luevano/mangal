@@ -5,7 +5,6 @@ package logs
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -39,32 +39,32 @@ func (i *item) ItemKey() string {
 
 func (i *item) FilterValue() string {
 	if i.file == nil {
-		return "this session"
+		return i18n.T("tui.logs.this_session", nil)
 	}
 	return i.file.Name
 }
 
 func (i *item) Title() string {
 	if i.file == nil {
-		return "This session"
+		return i18n.T("tui.logs.this_session_title", nil)
 	}
 	return i.file.Name
 }
 
 func (i *item) Description() string {
 	if i.file == nil {
-		return "the recent entries of this mangal, also the ones not written to a file"
+		return i18n.T("tui.logs.session_about", nil)
 	}
 	f := i.file
-	state := "open"
+	args := map[string]string{"size": humanize.Bytes(uint64(f.Size)), "date": display.Time(f.ModTime).Format("2006-01-02 15:04")}
 	if f.Closed {
-		state = "closed"
+		return i18n.T("tui.logs.file_closed", args)
 	}
-	return fmt.Sprintf("%s · last written %s · %s", humanize.Bytes(uint64(f.Size)), display.Time(f.ModTime).Format("2006-01-02 15:04"), state)
+	return i18n.T("tui.logs.file_open", args)
 }
 
 // KeyView opens the selected file.
-var KeyView = util.Bind("view", "enter")
+var KeyView = util.Bind(i18n.T("tui.logs.key_view", nil), "enter")
 
 type filesKeys struct {
 	view, search, refresh key.Binding
@@ -97,7 +97,7 @@ func New() base.State {
 		v := newPeriod("", "")
 		v.logs, v.host = svc.Logs, r.Host()
 		if !r.Has(core.ScopeAdmin) && !r.ShowAll {
-			v.refusal = "the server's log needs the admin permission on " + r.Host()
+			v.refusal = i18n.T("tui.logs.needs_admin", map[string]string{"host": r.Host()})
 		}
 		return v
 	}
@@ -111,7 +111,7 @@ func New() base.State {
 func newMain(dir string, fileErr error) *viewer {
 	if fileErr != nil {
 		v := newSession()
-		v.main, v.dir, v.note = true, dir, "no log file: "+fileErr.Error()
+		v.main, v.dir, v.note = true, dir, i18n.T("tui.logs.no_file", map[string]string{"error": fileErr.Error()})
 		return v
 	}
 	return newPeriod(dir, "")
@@ -121,9 +121,9 @@ func newFiles(dir string) *files {
 	s := &files{
 		dir:    dir,
 		keys:   filesKeys{view: KeyView, search: base.KeySearch, refresh: base.KeyRefresh},
-		search: search.New("Search every log file (regexp)...", "", 64, 0),
+		search: search.New(i18n.T("tui.logs.search_placeholder", nil), "", 64, 0),
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "file", "files", []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.logs.files", 1, nil), i18n.N("tui.logs.files", 2, nil), []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
 	return s
 }
 
@@ -132,11 +132,11 @@ func (s *files) keyMap() help.KeyMap {
 }
 
 func (s *files) Key() string       { return "logs/files" }
-func (s *files) Title() base.Title { return base.Title{Text: "Logs · files"} }
+func (s *files) Title() base.Title { return base.Title{Text: i18n.T("tui.logs.files_title", nil)} }
 
 func (s *files) Subtitle() string {
 	if s.dir == "" {
-		return "no log dir"
+		return i18n.T("tui.logs.no_dir", nil)
 	}
 	return s.dir
 }
@@ -146,7 +146,7 @@ func (s *files) Backable() bool  { return !s.search.Searching() && s.Screen.Back
 
 func (s *files) KeyMap() help.KeyMap {
 	if s.search.Searching() {
-		return inputKeys("search")
+		return inputKeys(i18n.T("tui.logs.key_search", nil))
 	}
 	return s.Screen.KeyMap()
 }
