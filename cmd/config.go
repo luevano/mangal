@@ -12,8 +12,8 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/style"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
 )
 
@@ -153,7 +153,7 @@ are the default.`,
 		if err := config.Write(); err != nil {
 			return err
 		}
-		successf(cmd, "wrote the config to %s", config.Path)
+		successf(cmd, "%s", i18n.T("cli.config.wrote", map[string]string{"path": config.Path}))
 		return nil
 	},
 }
@@ -184,44 +184,53 @@ Only lists the changes unless --apply is set.`,
 			return err
 		}
 		if stale.Empty() && len(stale.Moved) == 0 {
-			successf(cmd, "nothing to clean in %s", config.Path)
+			successf(cmd, "%s", i18n.T("cli.config.clean_nothing", map[string]string{"path": config.Path}))
 			return nil
 		}
-		verb := map[bool]string{false: "would ", true: ""}[configCleanArgs.Apply]
-		for _, k := range stale.Unknown {
-			hint := "not a mangal key"
-			if k.Suggestion != "" {
-				hint += fmt.Sprintf(", did you mean %q? (set it with mangal config set %s <value>)", k.Suggestion, k.Suggestion)
+		apply := configCleanArgs.Apply
+		// says the line, its "would" variant without --apply
+		say := func(id, wouldID string, args map[string]string) {
+			if !apply {
+				id = wouldID
 			}
-			cmd.Printf("%sdrop %s (%s)\n", verb, k.Key, hint)
+			cmd.Println(i18n.Text(id, args))
+		}
+		for _, k := range stale.Unknown {
+			args := map[string]string{"key": k.Key, "suggestion": strconv.Quote(k.Suggestion), "set": k.Suggestion}
+			if k.Suggestion != "" {
+				say("cli.config.drop_unknown_suggest", "cli.config.would_drop_unknown_suggest", args)
+			} else {
+				say("cli.config.drop_unknown", "cli.config.would_drop_unknown", args)
+			}
 		}
 		for _, k := range stale.Retired {
-			cmd.Printf("%sdrop %s (no longer used: %s)\n", verb, k.Key, k.Reason)
+			say("cli.config.drop_retired", "cli.config.would_drop_retired", map[string]string{"key": k.Key, "reason": k.Reason})
 		}
 		for _, k := range stale.Moved {
-			where := "stored in the database now"
-			if k.NewKey != k.Key {
-				where += " as " + k.NewKey
-			}
-			if stale.MovedKept {
-				cmd.Printf("keep %s (%s, but not copied there yet: the next mangal run that opens the database does it)\n", k.Key, where)
-			} else {
-				cmd.Printf("%sdrop %s (%s, the entry isn't used)\n", verb, k.Key, where)
+			args := map[string]string{"key": k.Key, "new": k.NewKey}
+			switch {
+			case stale.MovedKept && k.NewKey != k.Key:
+				cmd.Println(i18n.T("cli.config.keep_moved_as", args))
+			case stale.MovedKept:
+				cmd.Println(i18n.T("cli.config.keep_moved", args))
+			case k.NewKey != k.Key:
+				say("cli.config.drop_moved_as", "cli.config.would_drop_moved_as", args)
+			default:
+				say("cli.config.drop_moved", "cli.config.would_drop_moved", args)
 			}
 		}
 		if n := len(stale.Defaults); n > 0 {
-			cmd.Printf("%scomment out %d %s set to the default, they follow mangal's default: %s\n", verb, n,
-				map[bool]string{true: "key", false: "keys"}[n == 1], strings.Join(stale.Defaults, ", "))
+			say("cli.config.comment_defaults", "cli.config.would_comment_defaults", map[string]string{"n": strconv.Itoa(n), "keys": strings.Join(stale.Defaults, ", ")})
 		}
 		if !configCleanArgs.Apply {
-			cmd.Println("run with --apply to change the config file")
+			cmd.Println(i18n.T("cli.config.apply_file", nil))
 			return nil
 		}
 		backup, err := config.Clean(stale)
 		if err != nil {
 			return err
 		}
-		successf(cmd, "cleaned %s (the old file is %s)", config.Path, backup)
+		successf(cmd, "%s", i18n.T("cli.config.cleaned", map[string]string{"path": config.Path, "backup": backup}))
 		return nil
 	},
 }
@@ -292,19 +301,19 @@ changes only your user's (auth.user, or your login on a server).`,
 		case err != nil:
 			return err
 		}
-		successf(cmd, "set %q to %v", key, config.Masked(key, value))
+		successf(cmd, "%s", i18n.T("cli.config.set", map[string]string{"key": strconv.Quote(key), "value": fmt.Sprint(config.Masked(key, value))}))
 		if onServer {
 			if e.Restart {
-				cmd.PrintErrf("notice: %s applies when the server restarts\n", key)
+				cmd.PrintErrln(i18n.T("cli.notice", map[string]string{"text": i18n.T("cli.config.server_restart", map[string]string{"key": key})}))
 			}
 			return nil
 		}
 		if e.Source.Kind == "env" {
-			cmd.PrintErrf("notice: %s overrides it in this process\n", e.Source.Name)
+			cmd.PrintErrln(i18n.T("cli.notice", map[string]string{"text": i18n.T("cli.config.env_overrides", map[string]string{"env": e.Source.Name})}))
 		}
 		restartNotice(cmd, key)
 		if mode, readable := config.ReadableByOthers(); readable && e.Secret && e.Stored == string(config.StoredFile) {
-			cmd.PrintErrf("warning: %s holds secrets but others can read it (mode %o): chmod 600 it\n", config.Path, mode)
+			cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": i18n.T("cli.config.readable", map[string]string{"path": config.Path, "mode": fmt.Sprintf("%o", mode)})}))
 		}
 		return nil
 	},
@@ -314,7 +323,7 @@ changes only your user's (auth.user, or your login on a server).`,
 // the old value).
 func restartNotice(cmd *cobra.Command, key string) {
 	if config.Applies(key) == "restart" {
-		cmd.PrintErrf("notice: %s is read when mangal starts: a running mangal serve or TUI keeps the old value until it restarts\n", key)
+		cmd.PrintErrln(i18n.T("cli.notice", map[string]string{"text": i18n.T("cli.config.restart", map[string]string{"key": key})}))
 	}
 }
 
@@ -399,7 +408,7 @@ history.`,
 			return nil
 		}
 		if len(changes) == 0 {
-			cmd.Println("no changes")
+			cmd.Println(i18n.T("cli.config.no_changes", nil))
 			return nil
 		}
 		for _, c := range changes {
@@ -440,7 +449,7 @@ it (undo the later change first) and for secrets (their history doesn't keep the
 		if err != nil {
 			return err
 		}
-		successf(cmd, "set %q back to %v", e.Key, e.Value)
+		successf(cmd, "%s", i18n.T("cli.config.set_back", map[string]string{"key": strconv.Quote(e.Key), "value": fmt.Sprint(e.Value)}))
 		restartNotice(cmd, e.Key)
 		return nil
 	},
@@ -474,7 +483,7 @@ aren't in it, the file itself is their copy.`,
 		if err := os.WriteFile(configExportArgs.File, data, 0o600); err != nil {
 			return err
 		}
-		successf(cmd, "wrote the settings to %s", configExportArgs.File)
+		successf(cmd, "%s", i18n.T("cli.config.exported", map[string]string{"path": configExportArgs.File}))
 		return nil
 	},
 }
@@ -507,22 +516,26 @@ values are errors, nothing changes then.`,
 			return err
 		}
 		if len(changes) == 0 {
-			successf(cmd, "nothing to change, the settings already are as in %s", args[0])
+			successf(cmd, "%s", i18n.T("cli.config.import_nothing", map[string]string{"path": args[0]}))
 			return nil
 		}
-		verb := map[bool]string{false: "would set", true: "set"}[configImportArgs.Apply]
 		for _, c := range changes {
-			cmd.Printf("%s %s: %v -> %v\n", verb, c.Key, config.Masked(c.Key, c.Old), config.Masked(c.Key, c.New))
+			args := map[string]string{"key": c.Key, "old": fmt.Sprint(config.Masked(c.Key, c.Old)), "new": fmt.Sprint(config.Masked(c.Key, c.New))}
+			if configImportArgs.Apply {
+				cmd.Println(i18n.T("cli.config.import_set", args))
+			} else {
+				cmd.Println(i18n.T("cli.config.import_would_set", args))
+			}
 		}
 		if !configImportArgs.Apply {
-			cmd.Println("run with --apply to change the settings")
+			cmd.Println(i18n.T("cli.config.apply_settings", nil))
 			return nil
 		}
 		id, err := cfg.Import(ctxOf(cmd), changes)
 		if err != nil {
 			return err
 		}
-		successf(cmd, "imported %s (operation %d, mangal library undo reverts it)", stringutil.Quantify(len(changes), "setting", "settings"), id)
+		successf(cmd, "%s", i18n.N("cli.config.imported", len(changes), map[string]string{"op": strconv.FormatInt(int64(id), 10)}))
 		for _, c := range changes {
 			restartNotice(cmd, c.Key)
 		}
