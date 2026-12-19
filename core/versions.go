@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -31,6 +32,17 @@ type Versions interface {
 	SetProcessing(ctx context.Context, manga int64, p *Processing) (VersionList, error)
 	// ProcessingInfo is the server's default processing and the upscalers set up on it.
 	ProcessingInfo(ctx context.Context) (ProcessingInfo, error)
+	// Profiles are the processing profiles ctx's user may use: the global ones, then
+	// their own.
+	Profiles(ctx context.Context) ([]ProcessingProfile, error)
+	// AddProfile adds a profile (Global, Name, Processing): a global one, else ctx's
+	// user's own.
+	AddProfile(ctx context.Context, p ProcessingProfile) (ProcessingProfile, error)
+	// SetProfile renames the profile and sets its steps: whoever uses it gets them.
+	SetProfile(ctx context.Context, id int64, name string, p Processing) (ProcessingProfile, error)
+	// RemoveProfile removes the profile; refused while a manga or the server's default
+	// uses it.
+	RemoveProfile(ctx context.Context, id int64) error
 	// Info is what the manga's chapter (its path, file name or number) is: its download, what its
 	// file is made of (read when it wasn't, or the file changed since) and its versions.
 	Info(ctx context.Context, manga int64, path string) (ChapterDetails, error)
@@ -49,6 +61,10 @@ type VersionList struct {
 	Upscalers []UpscalerInfo `json:"upscalers,omitempty"`
 	// Processing is the manga's own processing of new chapters, nil for the default.
 	Processing *Processing `json:"processing,omitempty"`
+	// Effective is what new chapters get: its own or the default, resolved (Profile its
+	// profile's name when it's one).
+	Effective Processing `json:"effective"`
+	Profile   string     `json:"profile,omitempty"`
 }
 
 type localVersions struct{ core *Core }
@@ -82,21 +98,39 @@ func (l localVersions) List(_ context.Context, manga int64) (VersionList, error)
 	if err != nil {
 		return VersionList{}, err
 	}
-	return VersionList{Manga: manga, Versions: list, KeepOriginal: keep, KeepOriginalDefault: config.Download.KeepOriginal.Get(), Upscalers: Upscalers(), Processing: own}, nil
+	out := VersionList{Manga: manga, Versions: list, KeepOriginal: keep, KeepOriginalDefault: config.Download.KeepOriginal.Get(), Upscalers: Upscalers(), Processing: own}
+	if out.Effective, err = mangaProcessing(lib, manga); err != nil && !errors.Is(err, ErrNotFound) {
+		return out, err
+	}
+	out.Profile = l.core.profileName(out.Effective.Profile)
+	return out, nil
+}
+
+// profileName is the profile's name, "" for none (or one that's gone).
+func (c *Core) profileName(id int64) string {
+	if id == 0 {
+		return ""
+	}
+	p, _ := c.env.Storage.Profiles().Get(id)
+	return p.Name
 }
 
 func (l localVersions) SetProcessing(ctx context.Context, manga int64, p *Processing) (VersionList, error) {
 	if _, err := l.core.manga(manga); err != nil {
 		return VersionList{}, err
 	}
-	if err := l.core.setProcessing(manga, p); err != nil {
+	if err := l.core.setProcessing(ctx, manga, p); err != nil {
 		return VersionList{}, err
 	}
 	return l.List(ctx, manga)
 }
 
 func (l localVersions) ProcessingInfo(context.Context) (ProcessingInfo, error) {
-	return ProcessingInfo{Default: DefaultProcessing(), Upscalers: Upscalers()}, nil
+	def, err := defaultProcessingOf(l.core.env.Storage.Data)
+	if err != nil {
+		return ProcessingInfo{}, err
+	}
+	return ProcessingInfo{Default: def, DefaultProfile: l.core.profileName(def.Profile), Upscalers: Upscalers()}, nil
 }
 
 func (l localVersions) SetKeepOriginal(ctx context.Context, manga int64, keep string) (VersionList, error) {

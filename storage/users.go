@@ -405,7 +405,7 @@ func (u Users) Rename(old, name string) error {
 		if err := updateUser(tx, exact, `name = ?, `+endSessions, name); err != nil {
 			return err
 		}
-		for _, table := range []string{"reads", "reader_positions", "tracking", "tracking_sources", "notifications", "user_settings"} {
+		for _, table := range []string{"reads", "reader_positions", "tracking", "tracking_sources", "notifications", "user_settings", "processing_profiles"} {
 			if _, err := tx.Exec(`UPDATE `+table+` SET user = ? WHERE user = ?`, name, exact); err != nil {
 				return fmt.Errorf("rename user %q: %w", old, err)
 			}

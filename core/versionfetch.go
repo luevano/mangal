@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/library"
@@ -23,10 +25,15 @@ import (
 // Provider needed; the search defaults to the manga's title) as versions of the ones it
 // has (MANGA-102), matched by number. Chapters are paths, file names or numbers, none
 // for every one.
+// Format is what they're downloaded as (download.format without it); Processing, when
+// given, repacks each one once downloaded (the unprocessed one kept as a version too
+// when the manga keeps originals).
 type VersionFetchReq struct {
-	Manga    int64
-	Chapters []string
-	From     RetitleFrom
+	Manga      int64
+	Chapters   []string
+	From       RetitleFrom
+	Format     string
+	Processing *Processing
 }
 
 // VersionFetchPlan is what a VersionFetchReq gets: Found from From's manga, NotFound
@@ -36,6 +43,12 @@ type VersionFetchReq struct {
 type VersionFetchPlan struct {
 	FillPlan
 	Warnings []string
+	// Processing is the repack of each one, resolved (ProcessingProfile its profile's
+	// name); nil for none. NoPages is a PDF version (the format's or the processing's):
+	// only read, never repacked again or compared.
+	Processing        *Processing
+	ProcessingProfile string
+	NoPages           bool
 
 	core      *Core
 	library   storage.Manga
@@ -48,6 +61,17 @@ func (p VersionFetchPlan) Title() string { return p.FillPlan.Title() + ", as ver
 // Lines are the plan in lines.
 func (p VersionFetchPlan) Lines() []string {
 	lines := append([]string{}, p.Warnings...)
+	how := "as " + p.Format
+	if p.Processing != nil {
+		how += ", then repacked: " + strings.Join(p.Processing.Steps(), ", ")
+		if p.ProcessingProfile != "" {
+			how += fmt.Sprintf(" (profile %q)", p.ProcessingProfile)
+		}
+	}
+	lines = append(lines, how)
+	if p.NoPages {
+		lines = append(lines, "a PDF's pages can't be read back: the versions are only read, never repacked again or compared")
+	}
 	for _, ch := range p.Found {
 		lines = append(lines, fmt.Sprintf("get %s from %s (%q) as a version", ch.line(), p.From.ID, ch.FromTitle))
 	}
@@ -128,7 +152,17 @@ func (c *Core) PlanVersionFetch(ctx context.Context, req VersionFetchReq) (Versi
 	}
 	plan.Provider, plan.Manga = home, homeManga.Info()
 	plan.options = DownloadOptions(false)
+	if req.Format != "" {
+		f, err := libmangal.FormatString(req.Format)
+		if err != nil || !slices.Contains(library.RepackFormats, f) {
+			return VersionFetchPlan{}, invalid("format %q: %s", req.Format, strings.Join(RepackFormats(), ", "))
+		}
+		plan.options.Format = f
+	}
 	plan.Format = plan.options.Format.String()
+	if err := c.planFetchProcessing(ctx, &plan, req.Processing); err != nil {
+		return VersionFetchPlan{}, err
+	}
 	plan.fill = client.Fill{Provider: home, Manga: homeManga, From: fc.Info(), Folder: m.Path(), MangaDir: true, Staging: library.VersionStaging(c.env.Root())}
 
 	available := map[float32]mangadata.Chapter{}
@@ -154,6 +188,29 @@ func (c *Core) PlanVersionFetch(ctx context.Context, req VersionFetchReq) (Versi
 		plan.chapters = append(plan.chapters, plan.fill.Chapter(src, dl.ChapterTitle, mangadata.VolumeInfo{Number: dl.Volume}))
 	}
 	return plan, nil
+}
+
+// planFetchProcessing checks the fetch's processing (resolved into the plan; none when it
+// does nothing): its upscaler ready, the download format one it can repack.
+func (c *Core) planFetchProcessing(ctx context.Context, plan *VersionFetchPlan, req *Processing) error {
+	plan.NoPages = plan.options.Format == libmangal.FormatPDF
+	if req == nil {
+		return nil
+	}
+	p, err := c.requestProcessing(ctx, *req)
+	if err != nil || !p.Any() {
+		return err
+	}
+	if p.Upscale != nil {
+		if _, err := readyUpscaler(*p.Upscale); err != nil {
+			return err
+		}
+	}
+	if plan.NoPages {
+		return invalid("a PDF's pages can't be read back to be processed: get them as another format, or without processing")
+	}
+	plan.Processing, plan.ProcessingProfile, plan.NoPages = &p, c.profileName(p.Profile), p.format() == libmangal.FormatPDF
+	return nil
 }
 
 // currentSource is the manga's current source, false without one.
@@ -198,19 +255,40 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 		return 0, nil
 	}
 	summary := fmt.Sprintf("keep %s from %s as versions in %d %q", stringutil.Quantify(len(done), "chapter", "chapters"), p.From.ID, p.library.ID, p.library.Title)
+	// the unprocessed ones are kept as the manga keeps originals
+	keep := true
+	if p.Processing != nil {
+		var err error
+		if keep, err = c.keepOriginal(p.library.ID); err != nil {
+			return 0, err
+		}
+		summary += ", processed"
+	}
 	var res OpResult
 	kept := 0
 	err := c.journaled(ctx, string(KindVersion), summary, &res, func(j library.Journal) error {
 		files := c.files()
 		files.Journal = j
-		for _, r := range done {
+		batch := library.NewTrashBatch()
+		for i, r := range done {
 			dl, ok := p.downloads[r.Chapter.Info().Number]
 			if !ok {
 				continue
 			}
 			v := storage.Version{Kind: storage.VersionProvider, Provider: p.From.ID, ChapterURL: r.Chapter.Info().URL}
-			if _, err := c.keepAsVersion(ctx, files, p.library, dl, r.Down.Path(), v); err != nil {
-				return err
+			if p.Processing != nil {
+				number := stringutil.FormatFloat32(dl.Chapter)
+				onPage := func(step string, n, total int) {
+					report(ctx, progress.Status{Message: fmt.Sprintf("chapter %s (%d/%d): %s", number, i+1, len(done), step), Done: n, Total: total})
+				}
+				if err := c.processFetched(ctx, files, batch, p, dl, r.Down.Path(), v, onPage); err != nil {
+					return fmt.Errorf("chapter %s: %w", number, err)
+				}
+			}
+			if keep {
+				if _, err := c.keepAsVersion(ctx, files, p.library, dl, r.Down.Path(), v); err != nil {
+					return err
+				}
 			}
 			kept++
 		}
@@ -220,6 +298,37 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 		err = fmt.Errorf("%d of %d downloaded chapters matched no library chapter", len(done)-kept, len(done))
 	}
 	return kept, err
+}
+
+// processFetched repacks the fetched file at path with the plan's processing into a new
+// version of the download (v says where it's from), through files (its journal); the file
+// itself stays where it is.
+func (c *Core) processFetched(ctx context.Context, files library.Files, batch string, p VersionFetchPlan, dl storage.Download, path string, v storage.Version, onPage func(step string, done, total int)) error {
+	var up *library.Upscaler
+	if p.Processing.Upscale != nil {
+		var err error
+		if up, err = readyUpscaler(*p.Processing.Upscale); err != nil {
+			return err
+		}
+	}
+	if err := c.ensureActiveVersion(dl); err != nil {
+		return err
+	}
+	o, _, _ := c.repackOptions(*p.Processing, up, path, p.options.Format.String())
+	name := library.VersionName(dl.Chapter, "x"+o.Format.Extension())
+	res, err := files.RepackVersion(ctx, batch, path, p.library.Path(), name, o, onPage)
+	if errors.Is(err, library.ErrUpscalerMissing) {
+		c.upscalerGone(p.Processing.Upscale.Tool)
+	}
+	if err != nil {
+		return err
+	}
+	v.Download, v.File, v.Steps, v.Format, v.Pages, v.Created = dl.Path, name, res.Steps, o.Format.String(), res.Pages, time.Now()
+	if info, err := library.ReadChapterInfo(c.env.FS, filepath.Join(p.library.Path(), library.VersionsDir, name)); err == nil {
+		v.Size, v.Info = info.Size, &info
+	}
+	_, err = c.env.Storage.Library().AddVersion(v)
+	return err
 }
 
 // keepAsVersion moves the file at path into the manga's .versions/ as a version of the

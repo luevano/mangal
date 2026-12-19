@@ -909,6 +909,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/processing/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The processing profiles you may use (the global ones, then your own), with who uses each */
+        get: operations["listProcessingProfiles"];
+        put?: never;
+        /** Add a processing profile, your own or (admin) a global one */
+        post: operations["addProcessingProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/processing/profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename a processing profile and set its steps (yours; a global one needs admin); whoever uses it gets them */
+        put: operations["setProcessingProfile"];
+        post?: never;
+        /** Remove a processing profile (yours; a global one needs admin), refused while a manga or the server's default uses it */
+        delete: operations["removeProcessingProfile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/versions/use": {
         parameters: {
             query?: never;
@@ -960,7 +996,7 @@ export interface paths {
         put?: never;
         /**
          * Get a library manga's chapters from another provider as versions (a job)
-         * @description The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+         * @description The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
          */
         post: operations["fetchChapterVersions"];
         delete?: never;
@@ -4137,9 +4173,17 @@ export interface components {
             /** @description the upscalers and whether each is set up on the server (tools.*) */
             upscalers?: components["schemas"]["UpscalerInfo"][];
             processing?: components["schemas"]["Processing"];
+            effective: components["schemas"]["Processing"];
+            /** @description the name of the effective processing's profile, absent for none */
+            profile?: string;
         };
-        /** @description what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format */
+        /** @description what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile) */
         Processing: {
+            /**
+             * Format: int64
+             * @description a processing profile's id, its steps instead of the others (in an answer, the steps given are that profile's)
+             */
+            profile?: number;
             split?: boolean;
             /** @description where a spread is cut, middle or fold (the gutter found near the middle); middle without it */
             split_mode?: string;
@@ -4157,7 +4201,37 @@ export interface components {
         };
         ProcessingInfo: {
             default: components["schemas"]["Processing"];
+            /** @description the name of the default's profile (download.process.profile), absent for none */
+            default_profile?: string;
             upscalers: components["schemas"]["UpscalerInfo"][];
+        };
+        ProcessingProfile: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description everyone's (an admin changes it), else its owner's own */
+            global: boolean;
+            owner?: string;
+            processing: components["schemas"]["Processing"];
+            /** Format: date-time */
+            created: string;
+            /** Format: date-time */
+            updated: string;
+            /** @description the library mangas whose processing is this profile */
+            used_by?: components["schemas"]["ProfileUse"][];
+            /** @description it's the server's default processing (download.process.profile) */
+            default?: boolean;
+        };
+        ProfileUse: {
+            /** Format: int64 */
+            manga: number;
+            title: string;
+        };
+        ProcessingProfileRequest: {
+            name: string;
+            /** @description a global profile (admin), else your own; only when adding */
+            global?: boolean;
+            processing: components["schemas"]["Processing"];
         };
         /** @description an upscaler run over the pages (an external program set up in the server's tools.*) */
         Upscale: {
@@ -4206,6 +4280,11 @@ export interface components {
             /** @description the WebP quality (download.image_quality's default without it) */
             quality?: number;
             upscale?: components["schemas"]["Upscale"];
+            /**
+             * Format: int64
+             * @description a processing profile's steps instead of the ones above
+             */
+            profile?: number;
             /** @description keep the new versions in .versions/, the chapters keep the ones they have */
             inactive?: boolean;
         };
@@ -4225,6 +4304,9 @@ export interface components {
             selector?: string;
             /** @description the chapters (paths, file names or numbers), every one without */
             chapters?: string[];
+            /** @description what they're downloaded as (CBZ, ZIP, TAR, TARGZ, EPUB, PDF), download.format without it */
+            format?: string;
+            processing?: components["schemas"]["Processing"];
         };
         RetitleRequest: components["schemas"]["ApplyFields"] & {
             /** @description the provider to take the titles from, the library manga's current source's when empty */
@@ -4897,6 +4979,11 @@ export interface components {
             lines: string[];
             /** @description what went wrong finding the chapters (a version fetch's) */
             warnings?: string[];
+            processing?: components["schemas"]["Processing"];
+            /** @description the name of the processing's profile, absent for none */
+            processing_profile?: string;
+            /** @description the versions are PDFs (the format or the processing's), only read, never repacked again or compared */
+            no_pages?: boolean;
             job?: components["schemas"]["Job"];
         };
         LogEntry: {
@@ -6778,6 +6865,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProcessingInfo"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listProcessingProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the profiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingProfile"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addProcessingProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessingProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description the profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingProfile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setProcessingProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessingProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description the profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingProfile"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeProcessingProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

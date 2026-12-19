@@ -14,12 +14,15 @@ import (
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
+	"github.com/luevano/mangal/v5/storage"
 )
 
 // Processing is what a repack does to a chapter's pages besides removing some (MANGA-102):
 // upscaled, spreads split (in the reading direction, SplitMode), encoded as WebP, written
-// as Format.
+// as Format. Profile refers to a ProcessingProfile instead: its steps (the other fields
+// unused until resolved; resolved, the profile's steps with Profile kept).
 type Processing struct {
+	Profile   int64    `json:"profile,omitempty"`
 	Split     bool     `json:"split,omitempty"`
 	SplitMode string   `json:"split_mode,omitempty"`
 	Direction string   `json:"direction,omitempty"`
@@ -130,6 +133,9 @@ func upscaleTemp() string { return filepath.Join(path.Cache(), "upscale") }
 
 // Validate checks the steps' options (not whether the upscaler is set up).
 func (p Processing) Validate() error {
+	if p.Profile < 0 {
+		return invalid("processing profile %d: not a profile id", p.Profile)
+	}
 	if p.Direction != DirectionAuto && p.Direction != DirectionRTL && p.Direction != DirectionLTR {
 		return invalid("direction %q: rtl, ltr, or empty for the manga's", p.Direction)
 	}
@@ -207,11 +213,13 @@ func DefaultProcessing() Processing {
 	return p
 }
 
-// ProcessingInfo is the server's default processing of new chapters and the upscalers
-// set up on it, for a manga's own processing to be picked.
+// ProcessingInfo is the server's default processing of new chapters (resolved: its
+// profile's steps when it's one, DefaultProfile its name) and the upscalers set up on it,
+// for a manga's own processing to be picked.
 type ProcessingInfo struct {
-	Default   Processing     `json:"default"`
-	Upscalers []UpscalerInfo `json:"upscalers"`
+	Default        Processing     `json:"default"`
+	DefaultProfile string         `json:"default_profile,omitempty"`
+	Upscalers      []UpscalerInfo `json:"upscalers"`
 }
 
 // processingOf is a manga's processing column: nil for the default.
@@ -226,24 +234,42 @@ func processingOf(v string) (*Processing, error) {
 	return &p, nil
 }
 
-// processing is the manga's processing of new chapters: its own, else the default.
+// processing is the manga's processing of new chapters: its own, else the default,
+// resolved (a profile that's gone is an error).
 func (c *Core) processing(manga int64) (Processing, error) {
-	v, err := c.env.Storage.Library().Processing(manga)
-	if err != nil {
-		return Processing{}, err
-	}
-	own, err := processingOf(v)
-	if err != nil || own == nil {
-		return DefaultProcessing(), err
-	}
-	return *own, nil
+	return mangaProcessing(c.env.Storage.Library(), manga)
 }
 
-// setProcessing sets the manga's own processing (nil for the default), checked.
-func (c *Core) setProcessing(manga int64, p *Processing) error {
+// mangaProcessing is the manga's processing of new chapters, resolved: its own, else the
+// default (the default for 0, a manga not in the library yet).
+func mangaProcessing(lib storage.Library, manga int64) (Processing, error) {
+	if manga != 0 {
+		v, err := lib.Processing(manga)
+		if err != nil {
+			return Processing{}, err
+		}
+		own, err := processingOf(v)
+		if err != nil {
+			return Processing{}, err
+		}
+		if own != nil {
+			return resolveProcessing(lib.DB, *own)
+		}
+	}
+	return defaultProcessingOf(lib.DB)
+}
+
+// setProcessing sets the manga's own processing (nil for the default), checked: a
+// profile one ctx's user may use, kept as the reference.
+func (c *Core) setProcessing(ctx context.Context, manga int64, p *Processing) error {
 	v := ""
 	if p != nil {
-		if err := p.Validate(); err != nil {
+		if p.Profile != 0 {
+			if _, err := c.visibleProfile(ctx, p.Profile); err != nil {
+				return err
+			}
+			p = &Processing{Profile: p.Profile}
+		} else if err := p.Validate(); err != nil {
 			return err
 		}
 		data, err := json.Marshal(p)
@@ -294,6 +320,13 @@ func (c *Core) processDownloads(ctx context.Context, paths []string) {
 			return
 		}
 		p, err := c.processing(id)
+		if errors.Is(err, ErrNotFound) {
+			// its profile is gone: nothing to wait for, said once per download
+			text := fmt.Sprintf("Processing of %s failed, kept as downloaded: %s", c.processingNames(id, chapterPaths(byManga[id])), err)
+			log.Warn("%s", text)
+			c.notifyUser("", storage.CategoryDownload, storage.LevelError, text)
+			continue
+		}
 		if err != nil {
 			log.Warn("processing of library manga %d: %s", id, err)
 			continue
@@ -319,9 +352,19 @@ func (c *Core) processDownloads(ctx context.Context, paths []string) {
 	}
 }
 
+func chapterPaths(chapters []RepackChapter) []string {
+	out := make([]string, len(chapters))
+	for i, ch := range chapters {
+		out[i] = ch.Path
+	}
+	return out
+}
+
 // repackProcessing repacks the manga's chapters with p, one journaled repack (the
 // chapters that can't be are logged): its summary, "" when there was nothing to do.
 func (c *Core) repackProcessing(ctx context.Context, manga int64, chapters []RepackChapter, p Processing) (string, error) {
+	// resolved already: its profile may be another user's
+	p.Profile = 0
 	plan, err := c.Changes.Plan(ctx, RepackReq{Manga: manga, Chapters: chapters, Processing: p, skipBlocked: true})
 	if err != nil {
 		return "", err

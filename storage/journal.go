@@ -56,6 +56,9 @@ const journalOrigin = `ALTER TABLE journal ADD COLUMN origin TEXT NOT NULL DEFAU
 var keptTables = []string{
 	TableTitleBindings, TableAuthTokens, TableAuthHistory, TableSearchHistory,
 	"locks", "journal", "journal_steps", "health_ignores", "serve_users", "serve_sessions", "notifications", "health_notified",
+	// settings-like, edited directly (as a manga's processing): an undo neither brings back
+	// nor is refused by a profile's change
+	"processing_profiles",
 	// counters that only go up: a restore moves them on (the triggers), never back
 	"revisions",
 }

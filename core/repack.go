@@ -97,7 +97,8 @@ type RepackChapterPlan struct {
 }
 
 func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
-	if err := r.Processing.Validate(); err != nil {
+	var err error
+	if r.Processing, err = c.requestProcessing(ctx, r.Processing); err != nil {
 		return nil, err
 	}
 	if len(r.Chapters) == 0 {
@@ -137,17 +138,11 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		seen[dl.Path] = true
 		report(ctx, library.Progress{Message: "reading the pages", Done: i, Total: len(r.Chapters)})
 		number := stringutil.FormatFloat32(dl.Chapter)
-		o := library.RepackOptions{Remove: rc.Remove, Upscale: up, TempDir: upscaleTemp(), Split: r.Split, Fold: r.SplitMode == SplitFold,
-			WebP: r.WebP, Quality: r.Quality, RightToLeft: r.Direction != DirectionLTR, Format: r.format()}
+		o, directed, unknown := c.repackOptions(r.Processing, up, dl.Path, dl.Format)
+		o.Remove = rc.Remove
 		var dir string
-		// the direction cuts spreads and is an EPUB's page progression
-		directed := r.Split || o.Format == libmangal.FormatEPUB
-		if directed && r.Direction == DirectionAuto {
-			rtl, known := library.RightToLeft(c.env.FS, dl.Path, dl.Format)
-			o.RightToLeft = rtl || !known
-			if !known {
-				dir = " (the chapter doesn't say its direction)"
-			}
+		if unknown {
+			dir = " (the chapter doesn't say its direction)"
 		}
 		p, err := library.PlanRepack(c.env.FS, dl.Path, o)
 		if err != nil {
@@ -222,6 +217,20 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			})
 		},
 	}, nil
+}
+
+// repackOptions are p's options for repacking the chapter file at path (in format): its
+// direction the chapter's when p doesn't say. directed is when the direction matters (a
+// split, an EPUB's page progression), unknown when neither says it (right to left then).
+func (c *Core) repackOptions(p Processing, up *library.Upscaler, path, format string) (o library.RepackOptions, directed, unknown bool) {
+	o = library.RepackOptions{Upscale: up, TempDir: upscaleTemp(), Split: p.Split, Fold: p.SplitMode == SplitFold,
+		WebP: p.WebP, Quality: p.Quality, RightToLeft: p.Direction != DirectionLTR, Format: p.format()}
+	directed = p.Split || o.Format == libmangal.FormatEPUB
+	if directed && p.Direction == DirectionAuto {
+		rtl, known := library.RightToLeft(c.env.FS, path, format)
+		o.RightToLeft, unknown = rtl || !known, !known
+	}
+	return o, directed, unknown
 }
 
 // noComicInfo is a format a repack writes without the chapter's ComicInfo.xml (an EPUB

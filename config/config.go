@@ -435,6 +435,8 @@ var Download = configDownload{
 		Format: oneOfEntry("download.process.format", "CBZ",
 			"Format of the processed chapters (download.process.*): CBZ, ZIP, TAR, TARGZ, EPUB or PDF. Other than CBZ, it alone converts every new chapter download. Only CBZ and ZIP keep the ComicInfo.xml (EPUB has its metadata); a PDF can only be read, never repacked again or compared. Each manga can have its own processing.",
 			"CBZ", "ZIP", "TAR", "TARGZ", "EPUB", "PDF"),
+		Profile: intEntry("download.process.profile", 0, 0, math.MaxInt32,
+			"A global processing profile (its id: mangal library processing profile ls) as the server's default processing of new chapter downloads, 0 for none: then the other download.process.* keys are the default. Each manga can have its own processing."),
 	},
 	Provider: configDownloadProvider{
 		CreateDir: boolEntry("download.provider.create_dir", false, "Create provider directory."),

@@ -721,7 +721,7 @@ type AddLibraryRequest struct {
 	Force   *bool  `json:"force,omitempty"`
 	MangaId string `json:"manga_id"`
 
-	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
 	Processing *Processing `json:"processing,omitempty"`
 	Provider   string      `json:"provider"`
 
@@ -1275,9 +1275,18 @@ type FillPlan struct {
 	MangaId        string   `json:"manga_id"`
 	MangaTitle     string   `json:"manga_title"`
 
+	// NoPages the versions are PDFs (the format or the processing's), only read, never repacked again or compared
+	NoPages *bool `json:"no_pages,omitempty"`
+
 	// NotFound the ones the other provider's manga doesn't have
 	NotFound []FillChapter `json:"not_found"`
-	Provider string        `json:"provider"`
+
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
+	Processing *Processing `json:"processing,omitempty"`
+
+	// ProcessingProfile the name of the processing's profile, absent for none
+	ProcessingProfile *string `json:"processing_profile,omitempty"`
+	Provider          string  `json:"provider"`
 
 	// Warnings what went wrong finding the chapters (a version fetch's)
 	Warnings *[]string `json:"warnings,omitempty"`
@@ -2216,13 +2225,16 @@ type Permissions struct {
 // Plan defines model for Plan.
 type Plan = core.Plan
 
-// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
+// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
 type Processing struct {
 	// Direction rtl, ltr, or empty for the chapter's, the split halves' order and an EPUB's page progression
 	Direction *string `json:"direction,omitempty"`
 
 	// Format CBZ, ZIP, TAR, TARGZ, EPUB or PDF; CBZ without it (only CBZ and ZIP keep the ComicInfo.xml, EPUB has its metadata; a PDF can only be read, never repacked again or compared)
 	Format *string `json:"format,omitempty"`
+
+	// Profile a processing profile's id, its steps instead of the others (in an answer, the steps given are that profile's)
+	Profile *int64 `json:"profile,omitempty"`
 
 	// Quality the WebP quality, 90 without it
 	Quality *int  `json:"quality,omitempty"`
@@ -2238,15 +2250,55 @@ type Processing struct {
 
 // ProcessingInfo defines model for ProcessingInfo.
 type ProcessingInfo struct {
-	// Default what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
-	Default   Processing     `json:"default"`
-	Upscalers []UpscalerInfo `json:"upscalers"`
+	// Default what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
+	Default Processing `json:"default"`
+
+	// DefaultProfile the name of the default's profile (download.process.profile), absent for none
+	DefaultProfile *string        `json:"default_profile,omitempty"`
+	Upscalers      []UpscalerInfo `json:"upscalers"`
+}
+
+// ProcessingProfile defines model for ProcessingProfile.
+type ProcessingProfile struct {
+	Created time.Time `json:"created"`
+
+	// Default it's the server's default processing (download.process.profile)
+	Default *bool `json:"default,omitempty"`
+
+	// Global everyone's (an admin changes it), else its owner's own
+	Global bool    `json:"global"`
+	Id     int64   `json:"id"`
+	Name   string  `json:"name"`
+	Owner  *string `json:"owner,omitempty"`
+
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
+	Processing Processing `json:"processing"`
+	Updated    time.Time  `json:"updated"`
+
+	// UsedBy the library mangas whose processing is this profile
+	UsedBy *[]ProfileUse `json:"used_by,omitempty"`
+}
+
+// ProcessingProfileRequest defines model for ProcessingProfileRequest.
+type ProcessingProfileRequest struct {
+	// Global a global profile (admin), else your own; only when adding
+	Global *bool  `json:"global,omitempty"`
+	Name   string `json:"name"`
+
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
+	Processing Processing `json:"processing"`
 }
 
 // ProcessingRequest defines model for ProcessingRequest.
 type ProcessingRequest struct {
-	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
 	Processing *Processing `json:"processing,omitempty"`
+}
+
+// ProfileUse defines model for ProfileUse.
+type ProfileUse struct {
+	Manga int64  `json:"manga"`
+	Title string `json:"title"`
 }
 
 // Provider defines model for Provider.
@@ -2494,6 +2546,9 @@ type RepackRequest struct {
 
 	// Inactive keep the new versions in .versions/, the chapters keep the ones they have
 	Inactive *bool `json:"inactive,omitempty"`
+
+	// Profile a processing profile's steps instead of the ones above
+	Profile *int64 `json:"profile,omitempty"`
 
 	// Quality the WebP quality (download.image_quality's default without it)
 	Quality *int `json:"quality,omitempty"`
@@ -3004,6 +3059,9 @@ type VersionFetchRequest struct {
 	// Chapters the chapters (paths, file names or numbers), every one without
 	Chapters *[]string `json:"chapters,omitempty"`
 
+	// Format what they're downloaded as (CBZ, ZIP, TAR, TARGZ, EPUB, PDF), download.format without it
+	Format *string `json:"format,omitempty"`
+
 	// From the provider to get the chapters from
 	From string `json:"from"`
 
@@ -3011,12 +3069,18 @@ type VersionFetchRequest struct {
 	FromMangaId *string `json:"from_manga_id,omitempty"`
 	FromQuery   *string `json:"from_query,omitempty"`
 
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
+	Processing *Processing `json:"processing,omitempty"`
+
 	// Selector the manga selector of that search (exact by default)
 	Selector *string `json:"selector,omitempty"`
 }
 
 // VersionList defines model for VersionList.
 type VersionList struct {
+	// Effective what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
+	Effective Processing `json:"effective"`
+
 	// KeepOriginal the manga's own (on or off), absent when it follows the default
 	KeepOriginal *string `json:"keep_original,omitempty"`
 
@@ -3024,8 +3088,11 @@ type VersionList struct {
 	KeepOriginalDefault bool  `json:"keep_original_default"`
 	Manga               int64 `json:"manga"`
 
-	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
 	Processing *Processing `json:"processing,omitempty"`
+
+	// Profile the name of the effective processing's profile, absent for none
+	Profile *string `json:"profile,omitempty"`
 
 	// Upscalers the upscalers and whether each is set up on the server (tools.*)
 	Upscalers *[]UpscalerInfo `json:"upscalers,omitempty"`
@@ -3821,6 +3888,12 @@ type MoveLibraryMangaJSONRequestBody = MoveRequest
 
 // DismissLinkPickJSONRequestBody defines body for DismissLinkPick for application/json ContentType.
 type DismissLinkPickJSONRequestBody = DismissPickRequest
+
+// AddProcessingProfileJSONRequestBody defines body for AddProcessingProfile for application/json ContentType.
+type AddProcessingProfileJSONRequestBody = ProcessingProfileRequest
+
+// SetProcessingProfileJSONRequestBody defines body for SetProcessingProfile for application/json ContentType.
+type SetProcessingProfileJSONRequestBody = ProcessingProfileRequest
 
 // RenameLibraryJSONRequestBody defines body for RenameLibrary for application/json ContentType.
 type RenameLibraryJSONRequestBody = RenameRequest

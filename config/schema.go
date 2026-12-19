@@ -171,6 +171,7 @@ type configDownloadProcess struct {
 	UpscaleModel *entry[string, string]
 	WebP         *entry[bool, bool]
 	Format       *entry[string, string]
+	Profile      *entry[int64, int]
 }
 
 type configTools struct {

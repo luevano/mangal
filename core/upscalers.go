@@ -91,17 +91,8 @@ func (c *Core) upscalerGone(tool string) {
 // own, else the default; the default for 0, a manga not in the library yet) when it's
 // unavailable, "" otherwise: its watch is paused until it's back.
 func waitingFor(lib storage.Library, manga int64) string {
-	p := DefaultProcessing()
-	if manga != 0 {
-		v, err := lib.Processing(manga)
-		if err != nil {
-			return ""
-		}
-		if own, err := processingOf(v); err == nil && own != nil {
-			p = *own
-		}
-	}
-	if p.Upscale == nil || upscalerStatus(p.Upscale.Tool).err == nil {
+	p, err := mangaProcessing(lib, manga)
+	if err != nil || p.Upscale == nil || upscalerStatus(p.Upscale.Tool).err == nil {
 		return ""
 	}
 	return p.Upscale.Tool
@@ -111,10 +102,7 @@ func waitingFor(lib storage.Library, manga int64) string {
 // upscaler: the chapters stay as downloaded, marked pending to be processed once it's back
 // (processPending), the watch waits for it.
 func (c *Core) processingFailed(manga int64, chapters []RepackChapter, cause string) {
-	paths := make([]string, len(chapters))
-	for i, ch := range chapters {
-		paths[i] = ch.Path
-	}
+	paths := chapterPaths(chapters)
 	if err := c.env.Storage.Library().SetProcessPending(paths, time.Now()); err != nil {
 		log.Warn("%s", err)
 	}
@@ -257,12 +245,16 @@ func (c *Core) upscalersUsed() ([]string, error) {
 		return nil, err
 	}
 	var out []string
-	if p := DefaultProcessing(); p.Upscale != nil {
-		out = append(out, p.Upscale.Tool)
-	}
-	for _, v := range values {
-		if p, err := processingOf(v); err == nil && p != nil && p.Upscale != nil && !slices.Contains(out, p.Upscale.Tool) {
+	add := func(p Processing, err error) {
+		if err == nil && p.Upscale != nil && !slices.Contains(out, p.Upscale.Tool) {
 			out = append(out, p.Upscale.Tool)
+		}
+	}
+	db := c.env.Storage.Data
+	add(defaultProcessingOf(db))
+	for _, v := range values {
+		if p, err := processingOf(v); err == nil && p != nil {
+			add(resolveProcessing(db, *p))
 		}
 	}
 	slices.Sort(out)

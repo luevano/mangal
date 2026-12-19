@@ -89,6 +89,7 @@ func VersionList(l core.VersionList) apiv1.VersionList {
 		out.Upscalers = &list
 	}
 	out.Processing = Processing(l.Processing)
+	out.Effective, out.Profile = *Processing(&l.Effective), optString(l.Profile)
 	for i, v := range l.Versions {
 		out.Versions[i] = Version(v)
 	}
@@ -98,7 +99,7 @@ func VersionList(l core.VersionList) apiv1.VersionList {
 // VersionListOf is the API's chapter versions of a library manga.
 func VersionListOf(l apiv1.VersionList) core.VersionList {
 	out := core.VersionList{Manga: l.Manga, Versions: make([]storage.Version, len(l.Versions)), KeepOriginal: deref(l.KeepOriginal), KeepOriginalDefault: l.KeepOriginalDefault,
-		Upscalers: mapList(deref(l.Upscalers), UpscalerInfoOf), Processing: ProcessingOf(l.Processing)}
+		Upscalers: mapList(deref(l.Upscalers), UpscalerInfoOf), Processing: ProcessingOf(l.Processing), Effective: *ProcessingOf(&l.Effective), Profile: deref(l.Profile)}
 	for i, v := range l.Versions {
 		out.Versions[i] = VersionOf(v)
 	}
@@ -136,7 +137,7 @@ func Processing(p *core.Processing) *apiv1.Processing {
 	if p == nil {
 		return nil
 	}
-	return &apiv1.Processing{Split: nonZero(p.Split), SplitMode: optString(p.SplitMode), Format: optString(p.Format), Direction: optString(p.Direction), Upscale: Upscale(p.Upscale), Webp: nonZero(p.WebP), Quality: nonZero(p.Quality)}
+	return &apiv1.Processing{Profile: nonZero(p.Profile), Split: nonZero(p.Split), SplitMode: optString(p.SplitMode), Format: optString(p.Format), Direction: optString(p.Direction), Upscale: Upscale(p.Upscale), Webp: nonZero(p.WebP), Quality: nonZero(p.Quality)}
 }
 
 // ProcessingOf is the API's processing of new chapters.
@@ -144,15 +145,32 @@ func ProcessingOf(p *apiv1.Processing) *core.Processing {
 	if p == nil {
 		return nil
 	}
-	return &core.Processing{Split: deref(p.Split), SplitMode: deref(p.SplitMode), Format: deref(p.Format), Direction: deref(p.Direction), Upscale: UpscaleOf(p.Upscale), WebP: deref(p.Webp), Quality: deref(p.Quality)}
+	return &core.Processing{Profile: deref(p.Profile), Split: deref(p.Split), SplitMode: deref(p.SplitMode), Format: deref(p.Format), Direction: deref(p.Direction), Upscale: UpscaleOf(p.Upscale), WebP: deref(p.Webp), Quality: deref(p.Quality)}
 }
 
 // ProcessingInfo is the server's default processing and upscalers as the API answers them.
 func ProcessingInfo(i core.ProcessingInfo) apiv1.ProcessingInfo {
-	return apiv1.ProcessingInfo{Default: *Processing(&i.Default), Upscalers: mapList(i.Upscalers, UpscalerInfo)}
+	return apiv1.ProcessingInfo{Default: *Processing(&i.Default), DefaultProfile: optString(i.DefaultProfile), Upscalers: mapList(i.Upscalers, UpscalerInfo)}
 }
 
 // ProcessingInfoOf is the API's processing info.
 func ProcessingInfoOf(i apiv1.ProcessingInfo) core.ProcessingInfo {
-	return core.ProcessingInfo{Default: *ProcessingOf(&i.Default), Upscalers: mapList(i.Upscalers, UpscalerInfoOf)}
+	return core.ProcessingInfo{Default: *ProcessingOf(&i.Default), DefaultProfile: deref(i.DefaultProfile), Upscalers: mapList(i.Upscalers, UpscalerInfoOf)}
+}
+
+// ProcessingProfile is a processing profile as the API answers it.
+func ProcessingProfile(p core.ProcessingProfile) apiv1.ProcessingProfile {
+	out := apiv1.ProcessingProfile{Id: p.ID, Name: p.Name, Global: p.Global, Owner: optString(p.Owner), Processing: *Processing(&p.Processing),
+		Created: p.Created, Updated: p.Updated, Default: optTrue(p.Default)}
+	if len(p.UsedBy) != 0 {
+		out.UsedBy = new(mapList(p.UsedBy, func(u core.ProfileUse) apiv1.ProfileUse { return apiv1.ProfileUse{Manga: u.Manga, Title: u.Title} }))
+	}
+	return out
+}
+
+// ProcessingProfileOf is the API's processing profile.
+func ProcessingProfileOf(p apiv1.ProcessingProfile) core.ProcessingProfile {
+	return core.ProcessingProfile{ID: p.Id, Name: p.Name, Global: p.Global, Owner: deref(p.Owner), Processing: *ProcessingOf(&p.Processing),
+		Created: p.Created, Updated: p.Updated, Default: deref(p.Default),
+		UsedBy: mapList(deref(p.UsedBy), func(u apiv1.ProfileUse) core.ProfileUse { return core.ProfileUse{Manga: u.Manga, Title: u.Title} })}
 }
