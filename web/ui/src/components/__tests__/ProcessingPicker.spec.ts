@@ -6,7 +6,9 @@ import type { ProcessingChoice } from '@/composables/processing'
 
 const profiles = [
   { id: 1, name: 'Upscaled', global: true, processing: { upscale: { tool: 'waifu2x', scale: 2 }, webp: true }, created: '', updated: '' },
-  { id: 2, name: 'Split', global: false, owner: 'ana', processing: { split: true }, created: '', updated: '' }
+  { id: 2, name: 'Split', global: false, owner: 'ana', mine: true, processing: { split: true }, created: '', updated: '' },
+  // a removed user's, in a manager's list
+  { id: 3, name: 'WebP', global: false, ownerless: true, processing: { webp: true }, created: '', updated: '' }
 ]
 
 async function setup(admin = false) {
@@ -17,7 +19,7 @@ async function setup(admin = false) {
     const body = input.method === 'GET' || input.method === 'DELETE' ? undefined : await input.json()
     calls.push({ method: input.method, url: new URL(input.url).pathname, body })
     if (input.method === 'POST') {
-      const p = { id: 9, name: body.name, global: !!body.global, processing: body.processing, created: '', updated: '' }
+      const p = { id: 9, name: body.name, global: !!body.global, mine: !body.global, owner: 'ana', processing: body.processing, created: '', updated: '' }
       list.push(p)
       return Response.json(p)
     }
@@ -60,8 +62,8 @@ describe('ProcessingPicker', () => {
   it('offers none, the manga, the default, the profiles grouped and custom, with what each does as badges', async () => {
     const { w, choice } = await setup()
     const sel = w.find('[data-test=processing-pick]')
-    expect(sel.findAll('option').map((o) => o.text())).toEqual(['None', "This manga's (split at the fold)", 'Server default (WebP 80)', 'Upscaled', 'Split', 'Custom steps'])
-    expect(sel.findAll('optgroup').map((g) => g.attributes('label'))).toEqual(['Global profiles', 'My profiles'])
+    expect(sel.findAll('option').map((o) => o.text())).toEqual(['None', "This manga's (split at the fold)", 'Server default (WebP 80)', 'Upscaled', 'Split', 'WebP · no owner', 'Custom steps'])
+    expect(sel.findAll('optgroup').map((g) => g.attributes('label'))).toEqual(['Global profiles', 'My profiles', "Other users' profiles"])
     const steps = () => w.findAll('[data-test=processing-step]').map((b) => b.text())
     expect(steps()).toEqual(['split at the fold'])
     await sel.setValue('profile:1')
@@ -97,7 +99,7 @@ describe('ProcessingPicker', () => {
     expect(dialog).not.toBeNull()
     // outside the dialog it was opened from (its form)
     expect(w.element.contains(dialog)).toBe(false)
-    expect(dialog.querySelectorAll('[data-test=profile-row]')).toHaveLength(2)
+    expect(dialog.querySelectorAll('[data-test=profile-row]')).toHaveLength(3)
     // a global one isn't a non-admin's to change
     expect(dialog.querySelector('[data-test=profile-edit-1]')).toBeNull()
     ;(dialog.querySelector('[data-test=profile-new]') as HTMLButtonElement).click()
@@ -111,5 +113,16 @@ describe('ProcessingPicker', () => {
     await flushPromises()
     expect(choice.value).toEqual({ pick: 'profile', profile: 9 })
     expect(document.body.querySelector('[data-test=profiles-dialog]')).toBeNull()
+  })
+  it('shows a profile without an owner as such, and a deleted one', async () => {
+    const { w, choice } = await setup()
+    const sel = w.find('[data-test=processing-pick]')
+    await sel.setValue('profile:3')
+    expect(w.find('[data-test=profile-ownerless]').text()).toBe('no owner')
+    choice.value = { pick: 'profile', profile: 99 }
+    await flushPromises()
+    expect((sel.element as HTMLSelectElement).selectedOptions[0]!.text).toBe('Deleted profile')
+    expect(w.find('[data-test=profile-deleted]').text()).toContain('its downloads fail')
+    expect(w.find('[data-test=profile-ownerless]').exists()).toBe(false)
   })
 })

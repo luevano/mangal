@@ -3,10 +3,15 @@ import { computed, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import type { Processing, ProcessingProfile } from '@/api/schemas'
 
-// the processing profiles the login may use (the global ones, then their own), shared by
-// every picker and the profiles page; changed through here so all of them follow
+// a profile's new owner: a user, or global
+export type ProfileOwner = { owner: string } | { global: true }
+
+// the processing profiles the login may use (the global ones, their own; a manager's
+// everyone's and those without an owner), shared by every picker and the profiles page;
+// changed through here so all of them follow
 export const useProfiles = defineStore('profiles', () => {
   const list = ref<ProcessingProfile[]>([])
+  const loaded = ref(false)
   const error = ref('')
   let loading: Promise<void> | undefined
 
@@ -14,6 +19,7 @@ export const useProfiles = defineStore('profiles', () => {
     loading = ok(client.GET('/v1/library/processing/profiles'))
       .then((l) => {
         list.value = l
+        loaded.value = true
         error.value = ''
       })
       .catch((e: unknown) => {
@@ -25,7 +31,9 @@ export const useProfiles = defineStore('profiles', () => {
   const load = () => loading ?? reload()
   const get = (id: number) => list.value.find((p) => p.id === id)
   const global = computed(() => list.value.filter((p) => p.global))
-  const mine = computed(() => list.value.filter((p) => !p.global))
+  const mine = computed(() => list.value.filter((p) => p.mine))
+  // other users' and those without an owner (a manager's list)
+  const others = computed(() => list.value.filter((p) => !p.global && !p.mine))
 
   async function add(
     name: string,
@@ -43,12 +51,13 @@ export const useProfiles = defineStore('profiles', () => {
   async function save(
     id: number,
     name: string,
-    processing: Processing
+    processing: Processing,
+    owner?: ProfileOwner
   ): Promise<ProcessingProfile> {
     const p = await ok(
       client.PUT('/v1/library/processing/profiles/{id}', {
         params: { path: { id } },
-        body: { name, processing }
+        body: { name, processing, ...owner }
       })
     )
     await reload()
@@ -58,5 +67,5 @@ export const useProfiles = defineStore('profiles', () => {
     await ok(client.DELETE('/v1/library/processing/profiles/{id}', { params: { path: { id } } }))
     await reload()
   }
-  return { list, global, mine, error, load, reload, get, add, save, remove }
+  return { list, loaded, global, mine, others, error, load, reload, get, add, save, remove }
 })

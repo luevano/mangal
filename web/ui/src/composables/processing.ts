@@ -1,6 +1,12 @@
 // what a processing picker (ProcessingPicker) picks: nothing, the manga's, the server's
 // default, a profile, or its own steps (custom)
-import type { ChapterFileInfo, Processing, ProcessingProfile, UpscalerInfo } from '@/api/schemas'
+import type {
+  ChapterFileInfo,
+  Processing,
+  ProcessingProfile,
+  UpscalerInfo,
+  VersionList
+} from '@/api/schemas'
 import { size } from './format'
 import { upscalerNames } from './versions'
 
@@ -16,6 +22,13 @@ export function choiceOf(p: Processing | null | undefined): ProcessingChoice {
   if (p == null) return { pick: 'default' }
   if (p.profile) return { pick: 'profile', profile: p.profile }
   return hasSteps(p) ? { pick: 'custom', custom: { ...p } } : { pick: 'none' }
+}
+
+// the name of a manga's profile as its versions give it: "no owner" after one whose user
+// was removed, "deleted profile" for one that isn't there
+export function mangaProfileName(v?: VersionList): string | undefined {
+  if (v?.profile_deleted) return 'deleted profile'
+  return v?.profile && v.profile_ownerless ? `${v.profile} (no owner)` : v?.profile
 }
 
 // a manga's own processing from a choice: null the default, {} none

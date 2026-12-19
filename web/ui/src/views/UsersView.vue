@@ -12,6 +12,7 @@ import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import type { User, Token } from '@/api/schemas'
 import { useConfirm } from '@/stores/confirm'
+import { useProfiles } from '@/stores/profiles'
 
 crumbs(() => [{ title: 'Users' }])
 const st = useStatus()
@@ -187,9 +188,15 @@ async function endLogins(u: User) {
   if (u.name === st.me?.name) st.loadMe()
 }
 
+// their processing profiles stay, without an owner (the profiles: an admin sees everyone's)
+const profiles = useProfiles()
 async function removeUser(u: User) {
-  if (!(await useConfirm().ask({ title: `Remove the user ${u.name}?`, verb: 'Remove', danger: true }))) return
+  await profiles.reload()
+  const kept = profiles.list.filter((p) => !p.global && !p.ownerless && p.owner?.toLowerCase() === u.name.toLowerCase()).length
+  const body = kept ? `${kept} processing ${kept === 1 ? 'profile' : 'profiles'} of theirs become ownerless: they keep working, and a manager can give them to someone (Config › Processing profiles).` : undefined
+  if (!(await useConfirm().ask({ title: `Remove the user ${u.name}?`, body, verb: 'Remove', danger: true }))) return
   await run(() => ok(client.DELETE('/v1/users/{name}', { params: { path: { name: u.name } } })), `Removed ${u.name}`)
+  if (kept) void profiles.reload()
   users.load()
 }
 
