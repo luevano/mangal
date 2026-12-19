@@ -1387,6 +1387,11 @@ paths:
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/ChapterPathParam'
         - $ref: '#/components/parameters/VersionParam'
+        - name: v
+          in: query
+          description: ignored, the file's key (listChapterPages' key) so a page of another file isn't the browser's cached one
+          schema:
+            type: string
       responses:
         '200':
           description: the page's image
@@ -1410,6 +1415,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/IDParam'
         - $ref: '#/components/parameters/ChapterPathParam'
+        - $ref: '#/components/parameters/VersionParam'
         - name: inline
           in: query
           description: shown in the browser (a PDF), not saved
@@ -8084,6 +8090,9 @@ components:
         pdf:
           type: boolean
           description: no pages, the file is read whole (getChapterFile with inline)
+        key:
+          type: string
+          description: what the file is now (its size and modification time), for getChapterPage's v
         pages:
           type: array
           items:

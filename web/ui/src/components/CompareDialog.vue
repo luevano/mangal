@@ -64,8 +64,8 @@ function onScroll(i: number) {
   requestAnimationFrame(() => (syncing = false))
 }
 const sides = computed(() => [
-  { side: props.left, count: counts.value[0] ?? 0 },
-  { side: props.right, count: counts.value[1] ?? 0 }
+  { side: props.left, count: counts.value[0] ?? 0, key: leftPages.data.value?.key },
+  { side: props.right, count: counts.value[1] ?? 0, key: rightPages.data.value?.key }
 ])
 </script>
 
@@ -91,7 +91,7 @@ const sides = computed(() => [
           <div ref="panes" class="pane flex-grow-1" data-test="compare-pane" @scroll="onScroll(i)">
             <img
               v-if="page < s.count"
-              :src="libraryPageURL(manga, path, page, s.side.version)"
+              :src="libraryPageURL(manga, path, page, s.side.version, s.key)"
               :style="{ width: `${zoom}%` }"
               :alt="`${s.side.label}, page ${page + 1}`"
               data-test="compare-image"

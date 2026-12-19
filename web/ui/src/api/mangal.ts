@@ -5181,6 +5181,8 @@ export interface components {
             format: string;
             /** @description no pages, the file is read whole (getChapterFile with inline) */
             pdf?: boolean;
+            /** @description what the file is now (its size and modification time), for getChapterPage's v */
+            key?: string;
             pages: components["schemas"]["ChapterPage"][];
         };
         ChapterPage: {
@@ -7189,6 +7191,8 @@ export interface operations {
                 path: components["parameters"]["ChapterPathParam"];
                 /** @description one of the chapter's versions (listChapterVersions' id) instead of the active one, e.g. to compare them */
                 version?: components["parameters"]["VersionParam"];
+                /** @description ignored, the file's key (listChapterPages' key) so a page of another file isn't the browser's cached one */
+                v?: string;
             };
             header?: never;
             path: {
@@ -7218,6 +7222,8 @@ export interface operations {
             query: {
                 /** @description the chapter's file, as the manga's chapters list it (download.path) */
                 path: components["parameters"]["ChapterPathParam"];
+                /** @description one of the chapter's versions (listChapterVersions' id) instead of the active one, e.g. to compare them */
+                version?: components["parameters"]["VersionParam"];
                 /** @description shown in the browser (a PDF), not saved */
                 inline?: boolean;
             };
