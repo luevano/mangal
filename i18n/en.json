@@ -1733,18 +1733,6 @@
       "error": " ({error})"
     },
     "match": "match {percent}",
-    "watch_state": {
-      "on_hold": "on hold: {hold}",
-      "paused": "paused",
-      "waiting_for": "waiting for {tool}",
-      "waiting_tip": "paused: its manga’s processing upscales with it, it resumes once the upscaler is available",
-      "needs_provider": "needs a new provider",
-      "needs_relink": "needs a re-link",
-      "no_provider": "no provider",
-      "no_provider_tip": "its provider isn’t installed",
-      "error": "error",
-      "errors": "error ×{n}"
-    },
     "no_answer": "The server doesn't answer: {error}",
     "restart_needed": "Restart needed: {keys} changed since mangal serve started; it keeps using the old value until it restarts. | Restart needed: {keys} changed since mangal serve started; it keeps using the old values until it restarts.",
     "breadcrumb": "breadcrumb",
@@ -2238,6 +2226,118 @@
       "placeholder": "placeholder manga id",
       "by_hand": "marked by hand",
       "not_found": "manga \"{manga_id}\" not found on {provider}"
+    },
+    "title": "Watches",
+    "count": "{n} watches",
+    "check_runs": "Check runs",
+    "check_all": "Check all",
+    "check_now": "Check now",
+    "none": "No watches.",
+    "live": "Live",
+    "go_to": "{title}: go to the watch",
+    "library_manga": "Library manga",
+    "col": {
+      "title": "Title",
+      "last": "Last",
+      "checked": "Checked",
+      "next": "Next",
+      "state": "State"
+    },
+    "filter_state": {
+      "watching": "watching",
+      "paused": "paused",
+      "needs_relink": "needs a re-link",
+      "error": "error"
+    },
+    "toast": {
+      "resumed": "{title} resumed",
+      "paused": "{title} paused",
+      "check_started": "Check run {run} started",
+      "check_started_busy": "Check run {run} started (busy: {busy})",
+      "unwatched": "{title} isn't watched anymore",
+      "watching": "Watching {title}",
+      "stopped": "Stopped watching",
+      "saved": "Saved",
+      "relinked": "Re-linked to {title} ({provider})",
+      "removed": "Removed"
+    },
+    "remove": {
+      "title": "Remove the watch of {title}?",
+      "body": "Its check history stays; the library isn't touched.",
+      "tip": "Remove"
+    },
+    "add": {
+      "title": "Add a watch",
+      "query_placeholder": "title (exact match)",
+      "from": "From chapter (the last one you have)"
+    },
+    "stop": {
+      "title": "Stop watching {title}?",
+      "body": "Its check history stays; the library isn’t touched."
+    },
+    "item": {
+      "watch": "Watch",
+      "stop": "Stop watching"
+    },
+    "badge": {
+      "watched": "watched",
+      "state": "watch {state}"
+    },
+    "state": {
+      "on_hold": "on hold: {hold}",
+      "paused": "paused",
+      "waiting_for": "waiting for {name}",
+      "waiting_tip": "paused: its manga’s processing upscales with it, it resumes once the upscaler is available",
+      "needs_new_provider": "needs a new provider",
+      "needs_relink": "needs a re-link",
+      "no_provider": "no provider",
+      "no_provider_tip": "its provider isn’t installed",
+      "error": "error",
+      "errors": "error ×{n}"
+    },
+    "page": {
+      "fill_gaps": "Fill gaps",
+      "fill_gaps_tip": "Also the missing chapters below the last one",
+      "hold": "Hold",
+      "edit": "Edit",
+      "relink": "Re-link",
+      "provider": "Provider",
+      "state": "State",
+      "watched": "watched",
+      "coverage": "another provider? {coverage}",
+      "last_downloaded": "Last downloaded",
+      "schedule": "Schedule",
+      "default": "default",
+      "gaps": "{schedule} · gaps",
+      "checked": "Checked",
+      "never": "never",
+      "next_check": "Next check",
+      "last_error": "Last error",
+      "error_count": "{error} ({n}×)",
+      "library": "Library",
+      "checks": "Checks",
+      "never_checked": "Never checked.",
+      "run_row": "Check run {id}: go to it",
+      "col": {
+        "run": "Run",
+        "kind": "Kind",
+        "started": "Started",
+        "new": "New",
+        "errors": "Errors"
+      },
+      "live": "Live"
+    },
+    "edit": {
+      "title": "Edit the watch",
+      "schedule": "Schedule (cron, empty for the default)",
+      "gaps": "fill gaps (missing older chapters)",
+      "anilist_id": "AniList id",
+      "from": "Last downloaded chapter",
+      "skip": "Skip chapters (replaces the list)"
+    },
+    "relink_form": {
+      "title": "Re-link the watch",
+      "submit": "Re-link"
     }
   },
   "accounts": {
@@ -2256,6 +2356,97 @@
       "logs_in_again": "l logs in again",
       "key_off": "{key} is off",
       "sets_client_id": "i sets the client id"
+    },
+    "title": "Accounts",
+    "logged_in": "Logged in as {account}",
+    "logged_out": "Logged out of {name}",
+    "logout": {
+      "title": "Log out of {name}?",
+      "body": "Your reads stop syncing there.",
+      "button": "Log out"
+    },
+    "client": {
+      "saved": "Saved the {name} API client",
+      "no_secret_title": "Drop the {name} client secret?",
+      "no_secret_body": "It can’t be shown again: setting it back means pasting it from the tracker.",
+      "no_secret_done": "Dropped the {name} client secret",
+      "remove_title": "Remove the {name} API client?",
+      "remove_body": "New logins need one again (the logins made stay).",
+      "removed": "Removed the {name} API client",
+      "redirect_set": "{name} logins: {value}"
+    },
+    "paste_hint": {
+      "code": "the code AniList shows (or the address the page ends on)",
+      "address": "the address MyAnimeList sends you to (the page may not load: copy it from the address bar)"
+    },
+    "trackers": {
+      "title": "Your trackers",
+      "intro": "Your reads sync to your own accounts (your read.history.anilist, .kitsu, .myanimelist settings say which, on Config).",
+      "col": {
+        "tracker": "Tracker",
+        "account": "Account",
+        "expires": "Expires"
+      },
+      "expired": " · expired, log in again",
+      "not_logged_in": "not logged in",
+      "needs_client": "needs the server's API client: an admin sets it",
+      "needs_client_below": "needs the server's API client: an admin sets it below",
+      "log_in": "Log in",
+      "log_in_again": "Log in again",
+      "log_out": "Log out"
+    },
+    "clients": {
+      "title": "API clients",
+      "intro": "Every user's AniList and MyAnimeList login goes through the server's API client: register your own at the tracker (none ships with mangal) and set it here. The client ID isn't secret, the secret is never shown again.",
+      "col": {
+        "tracker": "Tracker",
+        "client": "Client"
+      },
+      "with_secret": "with a secret",
+      "no_secret": "no secret",
+      "not_set": "not set",
+      "register": "Register it at {url} with the redirect URL {redirect}",
+      "logins": "Logins:",
+      "redirect": {
+        "server": "server: back to this server at serve.url, logins finish by themselves",
+        "pin": "pin: AniList shows a code to paste",
+        "local": "local: back to mangal on the server's machine"
+      },
+      "redirect_note": "({key}, server needs serve.url; one redirect URL per client)",
+      "change": "Change",
+      "set": "Set",
+      "no_secret_button": "No secret",
+      "remove": "Remove"
+    },
+    "server": {
+      "title": "The server's accounts",
+      "intro": "As last checked (no request here). Logins happen in the TUI or the CLI ({command}).",
+      "users": "Who logs into mangal: {users}.",
+      "users_link": "Users",
+      "none": "No accounts.",
+      "col": {
+        "service": "Service",
+        "user": "User",
+        "status": "Status",
+        "expires": "Expires",
+        "checked": "Checked"
+      }
+    },
+    "login": {
+      "title": "Log in to {name}",
+      "submit": "Log in",
+      "kitsu_name": "Kitsu email or name",
+      "password": "password (not kept)",
+      "get_link": "Get the login link",
+      "steps": "1. {open} and allow mangal: when it comes back to this server, this ends by itself. 2. Else paste {what}:",
+      "open_page": "Open the login page"
+    },
+    "client_form": {
+      "title": "The {name} API client",
+      "client_id": "Client ID",
+      "secret": "Client secret",
+      "keeps_saved": "empty keeps the saved one",
+      "optional": "optional"
     }
   },
   "memory": {
@@ -2263,6 +2454,20 @@
       "pdf_whole": "needs about {size} in memory, more than the {available} available: a PDF is written whole (pick another format)",
       "never": "needs about {size} in memory, more than the {available} available, and {key} is never (streaming would take about {streamed})",
       "page_by_page": "needs about {size} in memory even page by page, more than the {available} available"
+    }
+  },
+  "login": {
+    "name": "Name",
+    "password": "Password",
+    "remember": "Remember me",
+    "submit": "Log in",
+    "wrong": "Wrong name or password.",
+    "no_answer": "The server doesn't answer: {error}",
+    "users_made": "Users are made on the server: {command}.",
+    "dialog": {
+      "title": "Log in",
+      "needs": "This needs a login.",
+      "as": "{reason} You're logged in as {name} ({scopes})."
     }
   }
 }

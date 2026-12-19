@@ -14,10 +14,14 @@ import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import type { APIClient, TrackerAccount } from '@/api/schemas'
 import { useConfirm } from '@/stores/confirm'
+import { tCode } from '@/i18n'
 
 const i18n = useI18n()
+const { t } = i18n
+// a command, not words
+const accountsCommand = 'mangal accounts'
 
-crumbs(() => [{ title: 'Accounts' }])
+crumbs(() => [{ title: t('accounts.title') }])
 const st = useStatus()
 const { busy, run } = useAction()
 
@@ -33,9 +37,9 @@ const paste = ref('')
 const name = ref('')
 const password = ref('')
 
-function open(t: TrackerAccount) {
+function open(tr: TrackerAccount) {
   stopWaiting()
-  loggingIn.value = t.source as Source
+  loggingIn.value = tr.source as Source
   url.value = paste.value = name.value = password.value = ''
 }
 
@@ -71,7 +75,7 @@ async function wait(source: Source) {
       const r = await ok(client.POST('/v1/me/accounts/{source}/login', { params: { path: { source } }, body: { wait: true }, signal: ctl.signal }))
       if (r.waiting) continue
       if (!still()) return
-      useToasts().push('success', `Logged in as ${r.account}`)
+      useToasts().push('success', t('accounts.logged_in', { account: r.account ?? '' }))
       loggingIn.value = undefined
       mine.load()
     }
@@ -91,7 +95,7 @@ async function finish() {
   const body = source === 'kitsu' ? { name: name.value.trim(), password: password.value } : { paste: paste.value.trim() }
   const r = await run(
     () => ok(client.POST('/v1/me/accounts/{source}/login', { params: { path: { source } }, body })),
-    (r: { account?: string }) => `Logged in as ${r.account}`
+    (r: { account?: string }) => t('accounts.logged_in', { account: r.account ?? '' })
   )
   password.value = ''
   if (r === undefined) return
@@ -99,9 +103,9 @@ async function finish() {
   mine.load()
 }
 
-async function logout(t: TrackerAccount) {
-  if (!(await useConfirm().ask({ title: `Log out of ${t.name}?`, body: 'Your reads stop syncing there.', verb: i18n.t('plan.verb.log_out'), danger: true }))) return
-  await run(() => ok(client.POST('/v1/me/accounts/{source}/logout', { params: { path: { source: t.source as Source } } })), `Logged out of ${t.name}`)
+async function logout(tr: TrackerAccount) {
+  if (!(await useConfirm().ask({ title: t('accounts.logout.title', { name: tr.name }), body: t('accounts.logout.body'), verb: t('plan.verb.log_out'), danger: true }))) return
+  await run(() => ok(client.POST('/v1/me/accounts/{source}/logout', { params: { path: { source: tr.source as Source } } })), t('accounts.logged_out', { name: tr.name }))
   mine.load()
 }
 
@@ -121,7 +125,7 @@ function editClient(c: APIClient) {
 async function saveClient(c: APIClient) {
   // an empty secret keeps the saved one (same id): it's never sent back to fill the field
   const body = { id: clientID.value.trim(), ...(clientSecret.value ? { secret: clientSecret.value.trim() } : {}) }
-  const r = await run(() => ok(client.PUT('/v1/accounts/clients/{source}', { params: { path: { source: c.source } }, body })), `Saved the ${c.name} API client`)
+  const r = await run(() => ok(client.PUT('/v1/accounts/clients/{source}', { params: { path: { source: c.source } }, body })), t('accounts.client.saved', { name: c.name }))
   clientSecret.value = ''
   if (r === undefined) return
   editing.value = undefined
@@ -130,20 +134,20 @@ async function saveClient(c: APIClient) {
 }
 
 async function noSecret(c: APIClient) {
-  if (!(await useConfirm().ask({ title: `Drop the ${c.name} client secret?`, body: 'It can\u2019t be shown again: setting it back means pasting it from the tracker.', verb: i18n.t('plan.verb.drop_it'), danger: true }))) return
-  await run(() => ok(client.PUT('/v1/accounts/clients/{source}', { params: { path: { source: c.source } }, body: { id: c.id!, secret: '' } })), `Dropped the ${c.name} client secret`)
+  if (!(await useConfirm().ask({ title: t('accounts.client.no_secret_title', { name: c.name }), body: t('accounts.client.no_secret_body'), verb: t('plan.verb.drop_it'), danger: true }))) return
+  await run(() => ok(client.PUT('/v1/accounts/clients/{source}', { params: { path: { source: c.source } }, body: { id: c.id!, secret: '' } })), t('accounts.client.no_secret_done', { name: c.name }))
   clients.load()
 }
 
 async function removeClient(c: APIClient) {
-  if (!(await useConfirm().ask({ title: `Remove the ${c.name} API client?`, body: 'New logins need one again (the logins made stay).', verb: i18n.t('plan.verb.remove'), danger: true }))) return
-  await run(() => ok(client.DELETE('/v1/accounts/clients/{source}', { params: { path: { source: c.source } } })), `Removed the ${c.name} API client`)
+  if (!(await useConfirm().ask({ title: t('accounts.client.remove_title', { name: c.name }), body: t('accounts.client.remove_body'), verb: t('plan.verb.remove'), danger: true }))) return
+  await run(() => ok(client.DELETE('/v1/accounts/clients/{source}', { params: { path: { source: c.source } } })), t('accounts.client.removed', { name: c.name }))
   clients.load()
   mine.load()
 }
 
 async function setRedirect(c: APIClient, value: string) {
-  await run(() => ok(client.PUT('/v1/config/{key}', { params: { path: { key: `metadata.${c.source}.redirect` } }, body: { value } })), `${c.name} logins: ${value}`)
+  await run(() => ok(client.PUT('/v1/config/{key}', { params: { path: { key: `metadata.${c.source}.redirect` } }, body: { value } })), t('accounts.client.redirect_set', { name: c.name, value }))
   clients.load()
 }
 
@@ -151,31 +155,28 @@ async function setRedirect(c: APIClient, value: string) {
 const tracker = computed(() => mine.data.value?.find((t) => t.source === loggingIn.value))
 const editingClient = computed(() => clients.data.value?.find((c) => c.source === editing.value))
 
-const pasteHint: Record<string, string> = {
-  code: 'the code AniList shows (or the address the page ends on)',
-  address: 'the address MyAnimeList sends you to (the page may not load: copy it from the address bar)'
-}
+const pasteHint = computed(() => t(tracker.value?.login === 'code' ? 'accounts.paste_hint.code' : 'accounts.paste_hint.address'))
 </script>
 
 <template>
   <section v-if="st.allows('GET /v1/me/accounts')" class="card mb-4" data-test="section-trackers">
-    <h6 class="card-header mb-0">Your trackers</h6>
-    <p class="small text-secondary px-3 pt-2 mb-2">Your reads sync to your own accounts (your read.history.anilist, .kitsu, .myanimelist settings say which, on Config).</p>
+    <h6 class="card-header mb-0">{{ t('accounts.trackers.title') }}</h6>
+    <p class="small text-secondary px-3 pt-2 mb-2">{{ t('accounts.trackers.intro') }}</p>
     <LoadState class="mx-3" :loading="mine.loading.value && !mine.data.value" :error="mine.error.value" />
     <table v-if="mine.data.value?.length" class="table table-sm table-striped mb-0" data-test="my-accounts">
-      <thead><tr><th>Tracker</th><th>Account</th><th class="d-none d-md-table-cell">Expires</th><th /></tr></thead>
+      <thead><tr><th>{{ t('accounts.trackers.col.tracker') }}</th><th>{{ t('accounts.trackers.col.account') }}</th><th class="d-none d-md-table-cell">{{ t('accounts.trackers.col.expires') }}</th><th /></tr></thead>
       <tbody>
-          <tr v-for="t in mine.data.value" :key="t.source">
-            <td>{{ t.name }}</td>
+          <tr v-for="tr in mine.data.value" :key="tr.source">
+            <td>{{ tr.name }}</td>
             <td>
-              <template v-if="t.account">{{ t.account }}<span v-if="t.expired" class="text-danger small"> · expired, log in again</span></template>
-              <span v-else class="text-secondary">not logged in</span>
-              <div v-if="!t.ready" class="small text-secondary">needs the server's API client: an admin sets it<template v-if="st.allows('GET /v1/accounts/clients')"> below</template></div>
+              <template v-if="tr.account">{{ tr.account }}<span v-if="tr.expired" class="text-danger small">{{ t('accounts.trackers.expired') }}</span></template>
+              <span v-else class="text-secondary">{{ t('accounts.trackers.not_logged_in') }}</span>
+              <div v-if="!tr.ready" class="small text-secondary">{{ t(st.allows('GET /v1/accounts/clients') ? 'accounts.trackers.needs_client_below' : 'accounts.trackers.needs_client') }}</div>
             </td>
-            <td class="d-none d-md-table-cell small"><TimeText :at="t.expires" /></td>
+            <td class="d-none d-md-table-cell small"><TimeText :at="tr.expires" /></td>
             <td class="text-end text-nowrap">
-              <button v-if="!t.account || t.expired" class="opens btn btn-sm btn-outline-primary py-0" :disabled="busy || !t.ready" :data-test="`login-${t.source}`" @click="open(t)">{{ t.expired ? 'Log in again' : 'Log in' }}</button>
-              <button v-if="t.account" class="opens btn btn-sm btn-outline-secondary py-0 ms-1" :disabled="busy" @click="logout(t)">Log out</button>
+              <button v-if="!tr.account || tr.expired" class="opens btn btn-sm btn-outline-primary py-0" :disabled="busy || !tr.ready" :data-test="`login-${tr.source}`" @click="open(tr)">{{ tr.expired ? t('accounts.trackers.log_in_again') : t('accounts.trackers.log_in') }}</button>
+              <button v-if="tr.account" class="opens btn btn-sm btn-outline-secondary py-0 ms-1" :disabled="busy" @click="logout(tr)">{{ t('accounts.trackers.log_out') }}</button>
             </td>
           </tr>
       </tbody>
@@ -183,25 +184,23 @@ const pasteHint: Record<string, string> = {
   </section>
 
   <section v-if="st.allows('GET /v1/accounts/clients')" class="card mb-4" data-test="section-clients">
-    <h6 class="card-header mb-0">API clients</h6>
-    <p class="small text-secondary px-3 pt-2 mb-2">
-      Every user's AniList and MyAnimeList login goes through the server's API client: register your own at the tracker (none ships with mangal) and set it here. The client ID isn't secret, the
-      secret is never shown again.
-    </p>
+    <h6 class="card-header mb-0">{{ t('accounts.clients.title') }}</h6>
+    <p class="small text-secondary px-3 pt-2 mb-2">{{ t('accounts.clients.intro') }}</p>
     <LoadState class="mx-3" :loading="clients.loading.value && !clients.data.value" :error="clients.error.value" />
     <table v-if="clients.data.value?.length" class="table table-sm mb-0" data-test="api-clients">
-      <thead><tr><th>Tracker</th><th>Client</th><th /></tr></thead>
+      <thead><tr><th>{{ t('accounts.clients.col.tracker') }}</th><th>{{ t('accounts.clients.col.client') }}</th><th /></tr></thead>
       <tbody>
           <tr v-for="c in clients.data.value" :key="c.source">
             <td>{{ c.name }}</td>
             <td>
-              <template v-if="c.configured">{{ c.id }}<span class="small text-secondary"> · {{ c.secret ? 'with a secret' : 'no secret' }}</span></template>
-              <span v-else class="text-secondary">not set</span>
-              <div class="small text-secondary">
-                Register it at <ExternalLink class="py-0" :href="c.registerUrl">{{ c.registerUrl }}</ExternalLink> with the redirect URL <code>{{ c.redirectUrl }}</code>
-              </div>
+              <template v-if="c.configured">{{ c.id }}<span class="small text-secondary"> · {{ c.secret ? t('accounts.clients.with_secret') : t('accounts.clients.no_secret') }}</span></template>
+              <span v-else class="text-secondary">{{ t('accounts.clients.not_set') }}</span>
+              <i18n-t keypath="accounts.clients.register" tag="div" class="small text-secondary" scope="global">
+                <template #url><ExternalLink class="py-0" :href="c.registerUrl">{{ c.registerUrl }}</ExternalLink></template>
+                <template #redirect><code>{{ c.redirectUrl }}</code></template>
+              </i18n-t>
               <div v-if="c.redirect" class="small mt-1">
-                Logins:
+                {{ t('accounts.clients.logins') }}
                 <select
                   class="form-select form-select-sm d-inline-block w-auto"
                   :value="c.redirect"
@@ -209,17 +208,17 @@ const pasteHint: Record<string, string> = {
                   :data-test="`redirect-${c.source}`"
                   @change="setRedirect(c, ($event.target as HTMLSelectElement).value)"
                 >
-                  <option value="server">server: back to this server at serve.url, logins finish by themselves</option>
-                  <option v-if="c.source === 'anilist'" value="pin">pin: AniList shows a code to paste</option>
-                  <option value="local">local: back to mangal on the server's machine</option>
+                  <option value="server">{{ t('accounts.clients.redirect.server') }}</option>
+                  <option v-if="c.source === 'anilist'" value="pin">{{ t('accounts.clients.redirect.pin') }}</option>
+                  <option value="local">{{ t('accounts.clients.redirect.local') }}</option>
                 </select>
-                <span class="text-secondary"> (metadata.{{ c.source }}.redirect, server needs serve.url; one redirect URL per client)</span>
+                <span class="text-secondary">{{ ' ' + t('accounts.clients.redirect_note', { key: `metadata.${c.source}.redirect` }) }}</span>
               </div>
             </td>
             <td class="text-end text-nowrap">
-              <button v-if="st.allows('PUT /v1/accounts/clients/{source}')" class="opens btn btn-sm btn-outline-primary py-0" :disabled="busy" :data-test="`client-${c.source}`" @click="editClient(c)">{{ c.configured ? 'Change' : 'Set' }}</button>
-              <button v-if="c.configured && c.secret && st.allows('PUT /v1/accounts/clients/{source}')" class="opens btn btn-sm btn-outline-secondary py-0 ms-1" :disabled="busy" @click="noSecret(c)">No secret</button>
-              <button v-if="c.configured && st.allows('DELETE /v1/accounts/clients/{source}')" class="opens btn btn-sm btn-outline-danger py-0 ms-1" :disabled="busy" @click="removeClient(c)">Remove</button>
+              <button v-if="st.allows('PUT /v1/accounts/clients/{source}')" class="opens btn btn-sm btn-outline-primary py-0" :disabled="busy" :data-test="`client-${c.source}`" @click="editClient(c)">{{ c.configured ? t('accounts.clients.change') : t('accounts.clients.set') }}</button>
+              <button v-if="c.configured && c.secret && st.allows('PUT /v1/accounts/clients/{source}')" class="opens btn btn-sm btn-outline-secondary py-0 ms-1" :disabled="busy" @click="noSecret(c)">{{ t('accounts.clients.no_secret_button') }}</button>
+              <button v-if="c.configured && st.allows('DELETE /v1/accounts/clients/{source}')" class="opens btn btn-sm btn-outline-danger py-0 ms-1" :disabled="busy" @click="removeClient(c)">{{ t('accounts.clients.remove') }}</button>
             </td>
           </tr>
       </tbody>
@@ -227,19 +226,22 @@ const pasteHint: Record<string, string> = {
   </section>
 
   <section v-if="st.allows('GET /v1/accounts')" class="card mb-4" data-test="section-server">
-    <h6 class="card-header mb-0">The server's accounts</h6>
-    <p class="small text-secondary px-3 pt-2 mb-2">As last checked (no request here). Logins happen in the TUI or the CLI (<code>mangal accounts</code>).<template v-if="st.allows('GET /v1/users')"> Who logs into mangal: <RouterLink :to="{ name: 'users' }">Users</RouterLink>.</template></p>
-    <LoadState class="mx-3" :loading="server.loading.value && !server.data.value" :error="server.error.value" :empty="server.data.value && !server.data.value.length" empty-text="No accounts." />
+    <h6 class="card-header mb-0">{{ t('accounts.server.title') }}</h6>
+    <p class="small text-secondary px-3 pt-2 mb-2">
+      <i18n-t keypath="accounts.server.intro" scope="global"><template #command><code>{{ accountsCommand }}</code></template></i18n-t>
+      <i18n-t v-if="st.allows('GET /v1/users')" keypath="accounts.server.users" scope="global"><template #users><RouterLink :to="{ name: 'users' }">{{ t('accounts.server.users_link') }}</RouterLink></template></i18n-t>
+    </p>
+    <LoadState class="mx-3" :loading="server.loading.value && !server.data.value" :error="server.error.value" :empty="server.data.value && !server.data.value.length" :empty-text="t('accounts.server.none')" />
     <table v-if="server.data.value?.length" class="table table-sm table-striped mb-0">
-      <thead><tr><th>Service</th><th class="d-none d-sm-table-cell">Provider</th><th>User</th><th>Status</th><th class="d-none d-md-table-cell">Expires</th><th class="d-none d-md-table-cell">Checked</th></tr></thead>
+      <thead><tr><th>{{ t('accounts.server.col.service') }}</th><th class="d-none d-sm-table-cell">{{ t('common.provider') }}</th><th>{{ t('accounts.server.col.user') }}</th><th>{{ t('accounts.server.col.status') }}</th><th class="d-none d-md-table-cell">{{ t('accounts.server.col.expires') }}</th><th class="d-none d-md-table-cell">{{ t('accounts.server.col.checked') }}</th></tr></thead>
       <tbody>
         <tr v-for="a in server.data.value" :key="a.service + (a.provider ?? '')">
           <td>{{ a.service }}</td>
           <td class="d-none d-sm-table-cell small">{{ a.provider }}</td>
           <td>{{ a.user }}</td>
           <td>
-            {{ a.status }}<span v-if="a.error" class="text-danger small"> · {{ a.error }}</span>
-            <div v-for="d in a.details ?? []" :key="d" class="small text-secondary">{{ d }}</div>
+            {{ tCode(a.status_code, undefined, a.status) }}<span v-if="a.error" class="text-danger small"> · {{ a.error }}</span>
+            <div v-for="(d, i) in a.details ?? []" :key="d" class="small text-secondary">{{ tCode(a.detail_codes?.[i]?.code, a.detail_codes?.[i]?.args, d) }}</div>
           </td>
           <td class="d-none d-md-table-cell small"><TimeText :at="a.expires" /></td>
           <td class="d-none d-md-table-cell small"><TimeText :at="a.checked" /></td>
@@ -249,37 +251,37 @@ const pasteHint: Record<string, string> = {
   </section>
 
   <FormModal
-    :title="`Log in to ${tracker?.name ?? ''}`"
+    :title="t('accounts.login.title', { name: tracker?.name ?? '' })"
     :open="!!loggingIn"
-    submit-text="Log in"
+    :submit-text="t('accounts.login.submit')"
     :disabled="busy || (loggingIn === 'kitsu' ? !name.trim() || !password : !paste.trim())"
     data-test="tracker-login"
     @close="cancel"
     @submit="finish"
   >
     <template v-if="loggingIn === 'kitsu'">
-      <input v-model="name" class="form-control form-control-sm mb-2" placeholder="Kitsu email or name" autocomplete="username" />
-      <input v-model="password" type="password" class="form-control form-control-sm" placeholder="password (not kept)" autocomplete="current-password" />
+      <input v-model="name" class="form-control form-control-sm mb-2" :placeholder="t('accounts.login.kitsu_name')" autocomplete="username" />
+      <input v-model="password" type="password" class="form-control form-control-sm" :placeholder="t('accounts.login.password')" autocomplete="current-password" />
     </template>
-    <button v-else-if="!url" type="button" class="btn btn-sm btn-primary" :disabled="busy" data-test="login-start" @click="start">Get the login link</button>
+    <button v-else-if="!url" type="button" class="btn btn-sm btn-primary" :disabled="busy" data-test="login-start" @click="start">{{ t('accounts.login.get_link') }}</button>
     <template v-else>
-      <p class="small mb-2">
-        1. <ExternalLink class="py-0" :href="url" data-test="login-page">Open the login page</ExternalLink> and allow mangal: when it comes back to this server, this ends by itself. 2. Else paste
-        {{ tracker?.login === 'code' ? pasteHint.code : pasteHint.address }}:
-      </p>
+      <i18n-t keypath="accounts.login.steps" tag="p" class="small mb-2" scope="global">
+        <template #open><ExternalLink class="py-0" :href="url" data-test="login-page">{{ t('accounts.login.open_page') }}</ExternalLink></template>
+        <template #what>{{ pasteHint }}</template>
+      </i18n-t>
       <input v-model="paste" class="form-control form-control-sm" autocomplete="off" spellcheck="false" data-test="login-paste" />
     </template>
   </FormModal>
 
-  <FormModal :title="`The ${editingClient?.name ?? ''} API client`" :open="!!editingClient" submit-text="Save" :disabled="!clientID.trim()" :busy="busy" data-test="client-form" @close="editing = undefined" @submit="editingClient && saveClient(editingClient)">
-    <label class="form-label small mb-0">Client ID</label>
+  <FormModal :title="t('accounts.client_form.title', { name: editingClient?.name ?? '' })" :open="!!editingClient" :submit-text="t('plan.verb.save')" :disabled="!clientID.trim()" :busy="busy" data-test="client-form" @close="editing = undefined" @submit="editingClient && saveClient(editingClient)">
+    <label class="form-label small mb-0">{{ t('accounts.client_form.client_id') }}</label>
     <input v-model="clientID" class="form-control form-control-sm mb-2" autocomplete="off" spellcheck="false" data-test="client-id" />
-    <label class="form-label small mb-0">Client secret</label>
+    <label class="form-label small mb-0">{{ t('accounts.client_form.secret') }}</label>
     <input
       v-model="clientSecret"
       type="password"
       class="form-control form-control-sm"
-      :placeholder="editingClient?.secret && clientID.trim() === editingClient.id ? 'empty keeps the saved one' : 'optional'"
+      :placeholder="editingClient?.secret && clientID.trim() === editingClient.id ? t('accounts.client_form.keeps_saved') : t('accounts.client_form.optional')"
       autocomplete="new-password"
       data-test="client-secret"
     />
