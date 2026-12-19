@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import StatusBadge from './StatusBadge.vue'
@@ -6,6 +7,7 @@ import NotificationBell from './NotificationBell.vue'
 import CornerTab from './CornerTab.vue'
 import { useStatus, type Operation } from '@/stores/status'
 import { usePinned } from '@/composables/usePinned'
+const { t } = useI18n()
 
 const open = ref(false)
 const nav = ref<HTMLElement>()
@@ -14,21 +16,21 @@ const st = useStatus()
 
 // the TUI's windows, each with the operation it shows
 const links: { name: string; title: string; icon: string; op?: Operation }[] = [
-  { name: 'library', title: 'Library', icon: 'bi-collection' },
-  { name: 'providers', title: 'Providers', icon: 'bi-search' },
-  { name: 'watches', title: 'Watches', icon: 'bi-eye' },
-  { name: 'health', title: 'Health', icon: 'bi-heart-pulse', op: 'GET /v1/health' },
-  { name: 'downloads', title: 'Downloads', icon: 'bi-download' },
-  { name: 'jobs', title: 'Jobs', icon: 'bi-list-task' },
-  { name: 'history', title: 'History', icon: 'bi-clock-history' },
+  { name: 'library', title: t('nav.library'), icon: 'bi-collection' },
+  { name: 'providers', title: t('nav.providers'), icon: 'bi-search' },
+  { name: 'watches', title: t('nav.watches'), icon: 'bi-eye' },
+  { name: 'health', title: t('nav.health'), icon: 'bi-heart-pulse', op: 'GET /v1/health' },
+  { name: 'downloads', title: t('nav.downloads'), icon: 'bi-download' },
+  { name: 'jobs', title: t('nav.jobs'), icon: 'bi-list-task' },
+  { name: 'history', title: t('nav.history'), icon: 'bi-clock-history' },
   // the bell, by the status: no tab of its own
-  { name: 'notifications', title: 'Notifications', icon: 'bi-bell', op: 'GET /v1/notifications' },
-  { name: 'logs', title: 'Logs', icon: 'bi-journal-text', op: 'GET /v1/logs' },
-  { name: 'accounts', title: 'Accounts', icon: 'bi-person-badge', op: 'GET /v1/me/accounts' },
+  { name: 'notifications', title: t('nav.notifications'), icon: 'bi-bell', op: 'GET /v1/notifications' },
+  { name: 'logs', title: t('nav.logs'), icon: 'bi-journal-text', op: 'GET /v1/logs' },
+  { name: 'accounts', title: t('nav.accounts'), icon: 'bi-person-badge', op: 'GET /v1/me/accounts' },
   // the bell's neighbour, by the status
-  { name: 'config', title: 'Config', icon: 'bi-gear' },
+  { name: 'config', title: t('nav.config'), icon: 'bi-gear' },
   // an admin's users and tokens, or your own tokens (the tokens permission)
-  { name: 'users', title: 'Users', icon: 'bi-people', op: 'GET /v1/tokens' }
+  { name: 'users', title: t('nav.users'), icon: 'bi-people', op: 'GET /v1/tokens' }
 ]
 // a page under a tab (a manga in the library, the check runs) keeps that tab selected
 const route = useRoute()
@@ -44,7 +46,7 @@ const here = computed(() => allowed.value.find((l) => inTab(l.name)))
     <div class="container-fluid">
       <RouterLink class="navbar-brand" :to="{ name: 'library' }">mangal</RouterLink>
       <span v-if="here" class="navbar-text d-lg-none me-auto" data-test="nav-here"><i class="bi me-1" :class="here.icon" />{{ here.title }}</span>
-      <button class="navbar-toggler" type="button" aria-label="Menu" @click="open = !open">
+      <button class="navbar-toggler" type="button" :aria-label="t('nav.menu')" @click="open = !open">
         <span class="navbar-toggler-icon" />
       </button>
       <div class="collapse navbar-collapse" :class="{ show: open }">
@@ -57,7 +59,7 @@ const here = computed(() => allowed.value.find((l) => inTab(l.name)))
           </li>
         </ul>
         <NotificationBell />
-        <CornerTab name="config" title="Config" icon="bi-gear" />
+        <CornerTab name="config" :title="t('nav.config')" icon="bi-gear" />
         <StatusBadge />
       </div>
     </div>

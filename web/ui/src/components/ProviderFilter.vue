@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import TickList from '@/components/TickList.vue'
 import { useProviderPicks } from '@/stores/searchPicks'
+const { t } = useI18n()
 
 // the providers a search asks (useSearchPicks under storageKey), a section of the search
 // box's funnel like the filters' (SearchBar's picks); ids: the ones to choose from (every
@@ -11,7 +13,7 @@ const p = useProviderPicks(() => props.storageKey, () => props.ids)
 
 <template>
   <div data-test="provider-filter">
-    <h6 class="dropdown-header px-0">Providers</h6>
+    <h6 class="dropdown-header px-0">{{ t('app.providers') }}</h6>
     <TickList
       :options="p.among.value.map((id) => ({ value: id, label: p.name(id), provider: id }))"
       :off="p.among.value.filter((id) => !p.on.value.includes(id))"

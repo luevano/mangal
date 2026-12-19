@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { backPath, useCrumbs } from '@/stores/crumbs'
+const { t } = useI18n()
 const c = useCrumbs()
 const router = useRouter()
 // the last crumb is the page itself: shown as where you are, when there's a trail to it
@@ -19,7 +21,7 @@ function go(e: MouseEvent, to: RouteLocationRaw) {
 
 <template>
   <h1 v-if="c.list.length" class="visually-hidden">{{ c.list[c.list.length - 1]!.title }}</h1>
-  <nav v-if="parents.length" aria-label="breadcrumb">
+  <nav v-if="parents.length" :aria-label="t('app.breadcrumb')">
     <ol class="breadcrumb crumbs small mb-3" data-test="crumbs">
       <li v-for="(cr, i) in parents" :key="i" class="breadcrumb-item">
         <a v-if="cr.to" class="crumb" :href="href(cr.to)" @click="go($event, cr.to)">{{ cr.title }}</a>

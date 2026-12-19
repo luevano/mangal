@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import type { Ref } from 'vue'
+const { t } = useI18n()
 
 // a table's select-all box (useSelection): ticked when every row is, half when some are
 const props = defineProps<{ sel: { allSelected: Ref<boolean>; some: Ref<boolean>; toggleAll: () => void } }>()
@@ -16,7 +18,7 @@ function change(e: Event) {
   <input
     class="form-check-input"
     type="checkbox"
-    title="Select all"
+    :title="t('app.select_all')"
     data-test="select-all"
     :checked="sel.allSelected.value"
     :indeterminate="sel.some.value"
