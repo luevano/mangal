@@ -7,12 +7,15 @@ import TimeText from '@/components/TimeText.vue'
 import { nextLabel } from '@/composables/jobKinds'
 import { useJobs } from '@/stores/jobs'
 import { useStatus } from '@/stores/status'
+import { useI18n } from 'vue-i18n'
+import CodeText from '@/components/CodeText.vue'
 
 // a job kind in short (the Jobs card's and its own page's): what runs now, the last run,
 // the next, its schedule and what's missing
 const props = defineProps<{ kind: JobKind }>()
 const jobs = useJobs()
 const st = useStatus()
+const { t } = useI18n()
 // the running job as the events say it now
 const live = computed(() => (props.kind.running ? (jobs.list.find((j) => j.id === props.kind.running!.id) ?? props.kind.running) : undefined))
 </script>
@@ -24,29 +27,29 @@ const live = computed(() => (props.kind.running ? (jobs.list.find((j) => j.id ==
   </div>
   <div v-else-if="kind.busy" class="mb-2">{{ kind.busy }}</div>
   <dl class="row mb-0">
-    <dt class="col-4">Last run</dt>
+    <dt class="col-4">{{ t('jobs.summary_card.last_run') }}</dt>
     <dd class="col-8" data-test="kind-last">
       <template v-if="kind.last">
-        <TimeText :at="kind.last.finished || kind.last.started" /> <span class="text-secondary">({{ kind.last.all ? 'all' : 'missing' }})</span>
+        <TimeText :at="kind.last.finished || kind.last.started" /> <span class="text-secondary">({{ t(kind.last.all ? 'jobs.summary_card.all' : 'jobs.summary_card.missing_only') }})</span>
         <span v-if="kind.last.error" class="text-danger"> · {{ kind.last.error }}</span>
-        <span v-else-if="kind.last.summary"> · {{ kind.last.summary }}</span>
-        <RouterLink v-if="kind.kind === 'check' && kind.last.run" class="btn btn-sm btn-outline-secondary py-0 ms-1" :to="{ name: 'run', params: { id: kind.last.run } }" data-test="kind-run">Run {{ kind.last.run }}</RouterLink>
-        <RouterLink v-else-if="(kind.kind === 'sources' || kind.kind === 'health') && kind.last.run && st.allows('GET /v1/health')" class="btn btn-sm btn-outline-secondary py-0 ms-1" :to="{ name: 'health' }" data-test="kind-findings">Findings</RouterLink>
+        <span v-else-if="kind.last.summary"> · <CodeText :code="kind.last.summary_code" :args="kind.last.summary_args" :english="kind.last.summary" /></span>
+        <RouterLink v-if="kind.kind === 'check' && kind.last.run" class="btn btn-sm btn-outline-secondary py-0 ms-1" :to="{ name: 'run', params: { id: kind.last.run } }" data-test="kind-run">{{ t('jobs.summary_card.run', { id: kind.last.run }) }}</RouterLink>
+        <RouterLink v-else-if="(kind.kind === 'sources' || kind.kind === 'health') && kind.last.run && st.allows('GET /v1/health')" class="btn btn-sm btn-outline-secondary py-0 ms-1" :to="{ name: 'health' }" data-test="kind-findings">{{ t('jobs.summary_card.findings') }}</RouterLink>
       </template>
-      <span v-else class="text-secondary">never</span>
+      <span v-else class="text-secondary">{{ t('jobs.summary_card.never') }}</span>
     </dd>
-    <dt class="col-4">Next run</dt>
+    <dt class="col-4">{{ t('jobs.summary_card.next_run') }}</dt>
     <dd class="col-8" data-test="kind-next">{{ nextLabel(kind) }}</dd>
     <template v-if="kind.schedule">
-      <dt class="col-4">Schedule</dt>
+      <dt class="col-4">{{ t('jobs.summary_card.schedule') }}</dt>
       <dd class="col-8"><code>{{ kind.schedule }}</code> <span class="text-secondary">{{ kind.schedule_key }}</span></dd>
     </template>
     <template v-if="kind.delay">
-      <dt class="col-4">Pause between requests</dt>
+      <dt class="col-4">{{ t('jobs.summary_card.delay') }}</dt>
       <dd class="col-8">{{ kind.delay }}</dd>
     </template>
     <template v-if="kind.missing !== undefined">
-      <dt class="col-4">Missing</dt>
+      <dt class="col-4">{{ t('jobs.kind.missing') }}</dt>
       <dd class="col-8">{{ kind.missing }} <span class="text-secondary">{{ kind.missing_what }}</span></dd>
     </template>
   </dl>

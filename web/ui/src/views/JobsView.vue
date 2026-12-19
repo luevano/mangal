@@ -10,8 +10,10 @@ import { useLoad } from '@/composables/useLoad'
 import { kindState } from '@/composables/jobKinds'
 import { crumbs } from '@/stores/crumbs'
 import { useJobs, activeStatuses } from '@/stores/jobs'
+import { useI18n } from 'vue-i18n'
 
-crumbs(() => [{ title: 'Jobs' }])
+const { t } = useI18n()
+crumbs(() => [{ title: t('jobs.kind.jobs') }])
 const jobs = useJobs()
 
 const kinds = useLoad(() => ok(client.GET('/v1/jobs/kinds')), [() => jobs.finished, () => jobs.running, () => jobs.queued])
@@ -22,9 +24,9 @@ const downloads = computed(() => {
 </script>
 
 <template>
-  <p class="small text-secondary mb-2">The maintenance jobs; mangal serve runs their schedules.</p>
-  <GoToCard class="mb-3" icon="bi-download" title="Downloads" :to="{ name: 'downloads' }" data-test="downloads-card">
-    <template #side>{{ downloads.running }} running, {{ downloads.queued }} queued</template>
+  <p class="small text-secondary mb-2">{{ t('jobs.page.about') }}</p>
+  <GoToCard class="mb-3" icon="bi-download" :title="t('jobs.page.downloads')" :to="{ name: 'downloads' }" data-test="downloads-card">
+    <template #side>{{ t('jobs.page.downloads_counts', { running: downloads.running, queued: downloads.queued }) }}</template>
   </GoToCard>
   <LoadState :loading="kinds.loading.value && !kinds.data.value" :error="kinds.error.value" />
   <div class="row row-cols-1 row-cols-lg-2 g-3">
