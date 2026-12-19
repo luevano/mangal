@@ -30,11 +30,15 @@ type Mover struct {
 	Metadata func(ctx context.Context, ids []metadata.ID) (metadata.Metadata, error)
 }
 
-// MoveOptions say how a library manga moves.
+// MoveOptions say how a library manga moves. By default the new manga becomes its source
+// with everything that follows from the settings (Outcome): the folder's provider
+// directory and name, the library title.
 type MoveOptions struct {
-	// Full adopts the new manga's title as the library title, and the folder name the name
-	// template gives it. Otherwise both stay.
+	// Full is the default now, kept for older callers.
 	Full bool
+	// SourceOnly keeps the library title and the folder's name (it still goes to the
+	// provider's directory with provider directories on).
+	SourceOnly bool
 }
 
 // MovePlan is what moving a library manga to another provider's manga does: the manga
@@ -47,12 +51,15 @@ type MovePlan struct {
 	To       mangadata.MangaInfo
 	// HasSource is a manga that has the source already.
 	HasSource bool
-	// Full is MoveOptions.Full, Title the library title after the move.
-	Full  bool
-	Title string
-	// NameFromMetadata is a full move's folder named from the metadata (the template's
-	// AniList title), not from the new manga's title.
+	// SourceOnly is MoveOptions.SourceOnly, Full its opposite (for older readers); Title
+	// the library title after the move.
+	SourceOnly, Full bool
+	Title            string
+	// NameFromMetadata is the folder named from the metadata, not from the new manga's
+	// title (Outcome.Metadata).
 	NameFromMetadata bool
+	// Outcome is where the folder lands and why, nil for a manga without a folder.
+	Outcome *Outcome
 	// From and Dir are the folder before and after, the same when it stays.
 	From, Dir string
 	// Root is the download directory, Lines shows the folders relative to it.
@@ -74,8 +81,8 @@ type MovePlan struct {
 // library manga is an error that says to merge them.
 func (m Mover) PlanMove(ctx context.Context, manga storage.Manga, provider libmangal.ProviderInfo, to mangadata.Manga, opts MoveOptions) (MovePlan, error) {
 	plan := MovePlan{Manga: manga, Provider: provider, To: to.Info(), From: manga.Path(), Dir: manga.Path(), Root: m.Root,
-		Full: opts.Full, Title: manga.Title}
-	if opts.Full && plan.To.Title != "" {
+		SourceOnly: opts.SourceOnly, Full: !opts.SourceOnly, Title: manga.Title}
+	if !opts.SourceOnly && plan.To.Title != "" {
 		plan.Title = plan.To.Title
 	}
 	fail := func(err error) (MovePlan, error) {
@@ -111,8 +118,7 @@ func (m Mover) PlanMove(ctx context.Context, manga storage.Manga, provider libma
 	return plan, nil
 }
 
-// planFolder works out where the folder goes (its name changes only in a full move) and
-// its new .libmangal.json.
+// planFolder works out where the folder goes (Outcome) and its new .libmangal.json.
 func (m Mover) planFolder(ctx context.Context, plan *MovePlan) error {
 	marker := libmangal.MangaDirInfo{MetadataIDs: plan.Manga.MetadataIDs}
 	old, err := libmangal.ReadMangaDirInfo(m.FS, plan.From)
@@ -126,17 +132,14 @@ func (m Mover) planFolder(ctx context.Context, plan *MovePlan) error {
 	marker.Provider, marker.Manga = plan.Provider.ID, plan.To
 	plan.Marker = &marker
 
-	parent := plan.Manga.Parent
-	if m.ProviderDirs {
-		if parent, err = m.providerDir(plan.Provider); err != nil {
+	var out Outcome
+	if plan.SourceOnly {
+		if out, err = m.outcomeParent(plan.Provider, plan.Manga.Parent); err != nil {
 			return err
 		}
-		if name := m.ProviderName(plan.Provider); filepath.Base(parent) != name {
-			plan.ProviderDirName = name
-		}
-	}
-	name := filepath.Base(plan.From)
-	if plan.Full {
+		out.Dir, out.Title = filepath.Join(out.Dir, filepath.Base(plan.From)), plan.Title
+		out.Reasons = append(out.Reasons, Reason{Code: ReasonSourceOnly})
+	} else {
 		ids := slices.Clone(marker.MetadataIDs)
 		for _, id := range plan.Manga.MetadataIDs {
 			if !slices.Contains(ids, id) {
@@ -150,10 +153,16 @@ func (m Mover) planFolder(ctx context.Context, plan *MovePlan) error {
 				return fmt.Errorf("metadata: %w", err)
 			}
 		}
-		plan.NameFromMetadata = metadata.Validate(meta) == nil
-		name = m.MangaName(libmangal.NameInput{Provider: plan.Provider, Manga: plan.To, Metadata: meta})
+		if out, err = m.Outcome(plan.Provider, plan.To, meta, plan.Manga.Parent); err != nil {
+			return err
+		}
+		out.Title = plan.Title
+		plan.NameFromMetadata = out.Metadata != nil
 	}
-	plan.Dir = filepath.Join(parent, name)
+	if name := m.ProviderName(plan.Provider); out.ProviderDir != "" && out.ProviderDir != name {
+		plan.ProviderDirName = name
+	}
+	plan.Outcome, plan.Dir = &out, out.Dir
 	if plan.Dir == plan.From {
 		return nil
 	}
@@ -278,11 +287,16 @@ func (p MovePlan) Lines() []string {
 		source += " (keeps " + strings.Join(kept, ", ") + ")"
 	}
 	lines = append(lines, source)
-	if p.Full {
+	if !p.SourceOnly {
 		lines = append(lines, "  title: "+p.TitleChange())
 	}
 	for _, line := range p.FolderLines() {
 		lines = append(lines, "  "+line)
+	}
+	if p.Outcome != nil {
+		for _, line := range p.Outcome.Lines() {
+			lines = append(lines, "  why: "+line)
+		}
 	}
 	if p.Marker != nil {
 		was := "none"
@@ -316,8 +330,8 @@ func (p MovePlan) TitleChange() string {
 }
 
 // FolderLines say what happens to the folder (paths relative to the root): "folder:"
-// with "from" and "to" lines when it moves, else that it stays; in a full move why its
-// name doesn't change, and when it goes to the provider's old directory.
+// with "from" and "to" lines when it moves, else that it stays; why its name doesn't
+// change, and when it goes to the provider's old directory.
 func (p MovePlan) FolderLines() []string {
 	rel := func(path string) string {
 		if r, err := filepath.Rel(p.Root, path); err == nil && p.Root != "" && isInside(p.Root, path) {
@@ -330,9 +344,9 @@ func (p MovePlan) FolderLines() []string {
 	}
 	var note string
 	switch {
-	case !p.Full || filepath.Base(p.Dir) != filepath.Base(p.From):
+	case p.SourceOnly || filepath.Base(p.Dir) != filepath.Base(p.From):
 	case p.NameFromMetadata:
-		note = "name unchanged: it uses the AniList title"
+		note = "name unchanged: it comes from the metadata"
 	default:
 		note = "name unchanged"
 	}

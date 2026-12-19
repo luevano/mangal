@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -86,6 +85,9 @@ type AddDetail struct {
 	// Download the chapters downloaded once it's added ("" none).
 	Processing *Processing
 	Download   string
+	// Outcome is where it lands and why (the same as a move's): its own folder, or
+	// library.ReasonExtraSource as another source.
+	Outcome library.Outcome
 }
 
 // AddOther is the library manga an add can add the manga to as another source.
@@ -175,10 +177,11 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	storage.SortBindings(want)
 
 	lib := c.env.Storage.Library()
-	planned, err := c.plannedFolder(ctx, info, manga, want)
+	outcome, err := c.plannedFolder(ctx, info, manga, want)
 	if err != nil {
 		return nil, err
 	}
+	planned := outcome.Dir
 	m, err := lib.Match(info, manga.ID, storage.BindingIDs(want), c.env.ProviderDirs())
 	if err != nil {
 		return nil, err
@@ -200,8 +203,10 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			return nil, &NotFoundError{What: fmt.Sprintf("no library manga %d", r.AsSourceOf)}
 		}
 		target, path = &t, t.Path()
+		outcome = library.ExtraSource(path, t.Title)
 	}
-	d := AddDetail{Title: manga.Title, Path: path, Folder: c.rel(path), Bindings: BindingsOf(want), Provider: info.ID, Watch: r.Watch, Processing: r.Processing, Download: r.Download}
+	d := AddDetail{Title: manga.Title, Path: path, Folder: c.rel(path), Bindings: BindingsOf(want), Provider: info.ID, Watch: r.Watch, Processing: r.Processing, Download: r.Download, Outcome: outcome}
+	d.Outcome.Dir = c.rel(d.Outcome.Dir)
 	if target != nil {
 		d.SourceOf = &AddOther{ID: target.ID, Title: target.Title, Provider: sourceProvider(*target), Folder: c.rel(target.Path())}
 	}
@@ -381,14 +386,11 @@ func bindingLine(b storage.Binding) string {
 	return fmt.Sprintf("%s %s (%s)", client.SourceName(b.Source), b.ID, why)
 }
 
-// plannedFolder is the folder a download of the manga would make: the name template's
-// name from the metadata of the first of the bindings (by priority) that can be had,
-// like a download's (client.ApplyBinding), in its provider's directory if they're made.
-func (c *Core) plannedFolder(ctx context.Context, provider libmangal.ProviderInfo, manga mangadata.MangaInfo, bindings []storage.Binding) (string, error) {
-	parent := c.env.Root()
-	if c.env.ProviderDirs() {
-		parent = filepath.Join(parent, c.env.ProviderName(provider))
-	}
+// plannedFolder is the folder a download of the manga would make (library.Outcome): the
+// name template's name from the metadata of the first of the bindings (by priority) that
+// can be had, like a download's (client.ApplyBinding), in its provider's directory if
+// they're made.
+func (c *Core) plannedFolder(ctx context.Context, provider libmangal.ProviderInfo, manga mangadata.MangaInfo, bindings []storage.Binding) (library.Outcome, error) {
 	var meta lmmeta.Metadata
 	for _, b := range bindings {
 		m, err := c.env.BindMetadata(ctx, b.Source, b.ID)
@@ -397,15 +399,11 @@ func (c *Core) plannedFolder(ctx context.Context, provider libmangal.ProviderInf
 			break
 		}
 		if ctx.Err() != nil {
-			return "", ctx.Err()
+			return library.Outcome{}, ctx.Err()
 		}
 		log.Warn("planned folder of %q: %s %s: %s", manga.Title, client.SourceName(b.Source), b.ID, err)
 	}
-	name := c.env.MangaName(libmangal.NameInput{Provider: provider, Manga: manga, Metadata: meta})
-	if strings.TrimSpace(name) == "" {
-		return "", errors.New("the manga name template gives an empty name")
-	}
-	return filepath.Join(parent, name), nil
+	return c.namer().Outcome(provider, manga, meta, c.env.Root())
 }
 
 // replanAdded names the planned folder of the added library manga (storage.StateAdded)
@@ -438,10 +436,10 @@ func (c *Core) replanAdded(ctx context.Context, provider, mangaID string) error 
 	}
 	// shortcut: the name template gets the source's id, title and url, not the provider's
 	// whole manga info; enough for the default templates, ask the provider if one needs more
-	path, err := c.plannedFolder(ctx, info, manga, list)
+	o, err := c.plannedFolder(ctx, info, manga, list)
 	if err != nil {
 		return err
 	}
-	_, err = lib.SetPlanned(m.ID, filepath.Dir(path), filepath.Base(path))
+	_, err = lib.SetPlanned(m.ID, filepath.Dir(o.Dir), filepath.Base(o.Dir))
 	return err
 }

@@ -147,15 +147,15 @@ func planMove(ctx context.Context, m storage.Manga, provider string, to mangadat
 		return movePlannedMsg{}, err
 	}
 	msg := movePlannedMsg{plan: plan}
-	// the manga may have changed since the list was loaded: its title now
+	// the manga may have changed since the list was loaded: its title now. A new title is
+	// a choice: keep it and the folder's name (source only), or the change's default
 	if t := to.Info().Title; t != "" && t != plan.Detail.(library.MovePlan).Manga.Title {
-		req.Full = true
-		full, err := changes.Plan(ctx, req)
+		req.SourceOnly = true
+		keep, err := changes.Plan(ctx, req)
 		if err != nil {
-			msg.fullErr = err
-		} else {
-			msg.full = &full
+			return movePlannedMsg{}, err
 		}
+		msg = movePlannedMsg{plan: keep, full: &plan}
 	}
 	return msg, nil
 }

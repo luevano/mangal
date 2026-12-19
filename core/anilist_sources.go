@@ -42,6 +42,9 @@ type SourceResult struct {
 	Elsewhere string `json:"elsewhere,omitempty"`
 	Folder    string `json:"folder,omitempty"`
 	Watch     int64  `json:"watch,omitempty"`
+	// Outcome is where a linked one lands and why (the same as a move's), its Dir
+	// relative to the download directory.
+	Outcome *library.Outcome `json:"outcome,omitempty"`
 }
 
 // SourcesDetail is a SourcesReq's plan: each manga's result and how many of each.
@@ -136,6 +139,11 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			if mp.Dir != mp.From {
 				res.Folder = c.rel(mp.Dir)
 				groups[0] = append(groups[0], "  folder to "+res.Folder)
+			}
+			if mp.Outcome != nil {
+				o := *mp.Outcome
+				o.Dir = c.rel(o.Dir)
+				res.Outcome = &o
 			}
 			if mp.Watch != nil {
 				res.Watch = mp.Watch.ID

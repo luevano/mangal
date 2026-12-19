@@ -83,7 +83,7 @@ func TestSources(t *testing.T) {
 		t.Fatalf("plan %q", p.Lines)
 	}
 	// by title
-	if r := d.Results[1]; r.Manga != kagura.ID || r.To.ID != "k" || d.Results[0].Manga != dandadan.ID || len(d.Results[0].Candidates) != 2 || d.Results[2].Manga != obscure.ID {
+	if r := d.Results[1]; r.Manga != kagura.ID || r.To.ID != "k" || r.Outcome == nil || r.Outcome.Dir != filepath.Join("MangaDex", "Kagurabachi") || len(r.Outcome.Reasons) == 0 || d.Results[0].Manga != dandadan.ID || len(d.Results[0].Candidates) != 2 || d.Results[2].Manga != obscure.ID {
 		t.Errorf("results %+v", d.Results)
 	}
 	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
