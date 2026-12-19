@@ -349,12 +349,14 @@ function rename() {
 const moveOpen = ref(false)
 const moveWord = computed(() => (manga.value?.sources.length ? 'Change provider' : 'Link provider'))
 const move = reactive({ provider: '', manga_id: '', query: '' })
+// a scanned folder may have no title: its folder's name then
+const moveName = computed(() => manga.value?.title || manga.value?.dir)
 function planMove() {
   moveOpen.value = false
   const body: Record<string, unknown> = { manga: id.value, provider: move.provider }
   if (move.manga_id) body.manga_id = move.manga_id
   if (move.query) body.query = move.query
-  const title = manga.value?.sources.length ? `Change the provider of ${manga.value?.title} to ${providerName(move.provider)}` : `Link ${manga.value?.title} to ${providerName(move.provider)}`
+  const title = manga.value?.sources.length ? `Change the provider of ${moveName.value} to ${providerName(move.provider)}` : `Link ${moveName.value} to ${providerName(move.provider)}`
   plan.open({ title, verb: moveWord.value, run: change('POST', '/library/move', body) })
 }
 
@@ -676,7 +678,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
 
 
   <FormModal :title="moveWord" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
-    <ProviderMangaField v-model="move" :title="manga?.title" />
+    <ProviderMangaField v-model="move" :title="moveName" />
     <HelpText>The folder and title follow the settings, as a download from it would: the plan shows how and why.</HelpText>
   </FormModal>
 
