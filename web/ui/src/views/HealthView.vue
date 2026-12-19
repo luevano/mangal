@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ViewSwitch from '@/components/ViewSwitch.vue'
 import FilterBox from '@/components/FilterBox.vue'
 import { useTable } from '@/composables/useTable'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -35,7 +34,6 @@ const changes = useChanges()
 const plan = usePlan()
 const action = useAction()
 const all = ref(false)
-const category = useQueryRef('category')
 const network = ref<HealthReport>()
 const job = ref<HealthJob>()
 
@@ -53,19 +51,18 @@ const status = useLoad(
 )
 
 const report = computed(() => network.value ?? offline.data.value)
-const categories = computed(() => Object.entries(report.value?.counts.by_category ?? {}).sort())
 // the text filter (subject, message, check) and the funnel's (severity, check) in the query
 const q = useQueryRef('q')
 const shown = computed(() => {
   const t = q.value.toLowerCase()
   return (report.value?.findings ?? []).filter(
     (f) =>
-      (!category.value || f.category === category.value) &&
       (!t || [f.subject.name ?? '', f.message, f.check].some((x) => x.toLowerCase().includes(t)))
   )
 })
 const table = useTable(shown, {
   severity: { filter: (f) => f.severity, all: () => ['error', 'warning', 'info'] },
+  category: { filter: (f) => f.category },
   check: { filter: (f) => f.check }
 })
 const findings = table.rows
@@ -200,15 +197,7 @@ function runNetwork() {
     <div class="health-main">
       <!-- one row: the filters, the counts, then the page's buttons on the right; wraps when narrow -->
       <div class="d-flex flex-wrap gap-2 align-items-center mb-3" data-test="health-toolbar">
-        <FilterBox v-model="q" class="health-filter" fields="subject, message, check" :table="table" :cols="[{ col: 'severity', title: 'Severity' }, { col: 'check', title: 'Check' }]" />
-        <ViewSwitch
-          v-if="report"
-          v-model="category"
-          :options="[
-            { value: '', label: 'All' },
-            ...categories.map(([c, n]) => ({ value: c, label: `${c} ${n}` }))
-          ]"
-        />
+        <FilterBox v-model="q" class="health-filter" fields="subject, message, check" :table="table" :cols="[{ col: 'category', title: 'Category' }, { col: 'severity', title: 'Severity' }, { col: 'check', title: 'Check' }]" />
         <div v-if="report" class="d-flex flex-wrap gap-1" data-test="health-counts">
           <span class="badge text-bg-danger" :title="`${report.counts.error ?? 0} errors`"><i class="bi bi-x-octagon me-1" />{{ report.counts.error ?? 0 }}</span>
           <span class="badge text-bg-warning" :title="`${report.counts.warning ?? 0} warnings`"><i class="bi bi-exclamation-triangle me-1" />{{ report.counts.warning ?? 0 }}</span>
