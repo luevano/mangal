@@ -136,7 +136,7 @@ export const usePlan = defineStore('plan', () => {
       if (e instanceof ApiError && e.code === 'plan_changed' && e.plan) {
         plan.value = e.plan
         force.value = false
-        notice.value = 'The library changed since the plan: review the new one.'
+        notice.value = t('plan.changed')
         step.value = 'review'
         return
       }

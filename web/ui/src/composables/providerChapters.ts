@@ -107,7 +107,7 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
     return {
       applied: apply,
       plan,
-      result: apply ? { kind: 'download-missing', summary: job ? `Queued: ${job.title}` : 'Nothing to get.' } : undefined
+      result: apply ? { kind: 'download-missing', summary: job ? t('plan.download_missing.queued', { title: job.title }) : t('plan.download_missing.nothing') } : undefined
     }
   }
   async function makePlan() {

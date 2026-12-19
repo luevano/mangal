@@ -869,8 +869,11 @@
     "download_missing": {
       "title": "Download the missing chapters of {title}",
       "line": "download chapter {n} {title}",
-      "unavailable": "{n} unavailable on {provider}, skipped: From another provider gets them."
-    }
+      "unavailable": "{n} unavailable on {provider}, skipped: From another provider gets them.",
+      "queued": "Queued: {title}",
+      "nothing": "Nothing to get."
+    },
+    "changed": "The library changed since the plan: review the new one."
   },
   "health": {
     "note": {
