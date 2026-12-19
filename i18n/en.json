@@ -4716,6 +4716,65 @@
         "done": "undone: {summary}",
         "kept": "({n} folder kept: not empty) | ({n} folders kept: not empty)",
         "nothing": "nothing to undo"
+      },
+      "on": "on",
+      "off": "off",
+      "and": "and",
+      "folders": "{n} folder | {n} folders",
+      "chapter_files": "{n} chapter file | {n} chapter files",
+      "rename": {
+        "skip_fallback": "skip: {reason} (would be {name}, {key} renames it)",
+        "skip": "skip: {reason}",
+        "remove_empty": "removed once empty",
+        "key": {
+          "rename": "rename"
+        },
+        "item": "rename | renames",
+        "only_finding": "only {n} folder of the finding | only {n} folders of the finding",
+        "chapter_files": "chapter files {state} ({key})",
+        "fallback": "fallback names {state} ({key})",
+        "status": "{selected} selected, {skipped} skipped",
+        "notes": "{n} note ({key}) | {n} notes ({key})",
+        "planning": "Planning the renames",
+        "planning_fresh": "Planning the renames (fresh metadata)",
+        "cant": "Can't rename it: {reason}",
+        "disagree": "ids that disagree with the links (the links are used, the links screen shows and fixes them):",
+        "unmarked": "{n} folder without a {file} isn't renamed (the library's {key} writes its marker) | {n} folders without a {file} aren't renamed (the library's {key} writes their markers)",
+        "untitled": "{n} chapter file kept: no chapter title recorded | {n} chapter files kept: no chapter title recorded",
+        "no_metadata": "{n} folder not renamed, no metadata found for its ids (the fallback name would drop the year and ids; {key} renames it anyway) | {n} folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids; {key} renames them anyway)",
+        "nothing": "nothing to rename",
+        "unselected": "(unselected)",
+        "nothing_selected": "Nothing selected to rename",
+        "ask": "Rename {what}? {key} in the library undoes it.",
+        "renaming": "Renaming",
+        "done": "renamed {folders}",
+        "kept": "{count} kept (not empty)",
+        "failed": "{count} failed ({error})",
+        "nothing_shown": "Nothing to rename."
+      },
+      "upgrade": {
+        "key": {
+          "open": "its chapters"
+        },
+        "item_manga": "manga | mangas",
+        "item_entry": "entry | entries",
+        "title": "Upgrade the chapters",
+        "title_manga": "Upgrade {title}",
+        "no_provider": "no provider {count}",
+        "up_to_date": "{count} up to date",
+        "nothing_lower": "nothing to upgrade",
+        "loading": "Looking at the chapters",
+        "chapter": "chapter {chapter}: {gains}",
+        "unfillable": "no provider to give them a provider manga (library move, watch add)",
+        "planning": "Planning the upgrade",
+        "planning_lookup": "Planning the id lookup",
+        "nothing": "Nothing to upgrade",
+        "upgrading": "Upgrading the chapters",
+        "done": "upgraded",
+        "look_up_title": "Look up",
+        "looking_up": "Looking up the manga ids",
+        "ask_sites": "Ask the sites, {summary}?",
+        "recorded": "recorded the manga id of {chapters}"
       }
     }
   }
