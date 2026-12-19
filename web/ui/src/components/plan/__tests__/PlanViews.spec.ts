@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import PlanDialog from '@/components/PlanDialog.vue'
 import { usePlan } from '@/stores/plan'
 import type { ChangeResponse } from '@/api/schemas'
 
-const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/library/:id', name: 'library-manga', component: { template: '<div/>' } }] })
+const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/library/:id', name: 'library-manga', component: { template: '<div/>' } }, { path: '/config', name: 'config', component: { template: '<div/>' } }] })
 
 const manga = (ID: number, Title: string) => ({ ID, Title, Parent: '/lib/mango-mangadex', Dir: Title, Chapters: 3, Sources: [{ Provider: 'mango-mangadex', MangaID: 'b', Title }] })
 const version = (id: number, kind: string, extra = {}) => ({ id, download: '/lib/Berserk/1.cbz', kind, format: 'CBZ', size: 1, created: '2026-12-13T00:00:00Z', ...extra })
@@ -71,9 +71,10 @@ describe('plan views', () => {
   })
 
   it('move, delete, merge, forget: rows with the manga', async () => {
+    const marker = { provider: 'mango-weebcentral', manga: { title: 'Berserk', id: 'x' }, metadata_ids: null }
     let w = await show('move', { Manga: manga(1, 'Berserk'), Provider: { id: 'mango-weebcentral' }, To: { title: 'Berserk', id: 'x' }, HasSource: false, Full: true, Title: 'Berserk (2)',
-      NameFromMetadata: false, From: '/lib/a/Berserk', Dir: '/lib/b/Berserk', Root: '/lib', ProviderDirName: '', Marker: null, Old: null, Watch: { id: 1, provider: 'p', title: 'B' }, Watched: null, Bindings: null })
-    expect(w.text()).toContain('full move')
+      NameFromMetadata: false, From: '/lib/a/Berserk', Dir: '/lib/b/Berserk', Root: '/lib', ProviderDirName: '', Marker: marker, Old: null, Watch: { id: 1, provider: 'p', title: 'B' }, Watched: null, Bindings: null })
+    expect(w.text()).not.toContain('source only')
     expect(w.findAll('[data-test=file-chip]').map((c) => c.text())).toEqual(['a/Berserk', 'b/Berserk'])
     expect(w.text()).toContain('re-linked')
     w = await show('delete', { Manga: manga(1, 'Berserk'), Download: null, Missing: false, Chapters: 3 })
@@ -150,5 +151,58 @@ describe('plan views', () => {
     expect(w.text()).toContain('forgotten')
     w = await show('health-fix', { key: 'W1', kind: 'hold', plan: ['put on hold'], applied: false, watch: { id: 3, title: 'Berserk', provider: 'p', mark: 'finished' } })
     expect(w.find('[data-test=health-fix-watch]').text()).toContain('on hold: finished')
+  })
+})
+
+describe('change source: the outcome and its reasons', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  const marker = { provider: 'mango-mangaplus', manga: { title: 'Claymore', id: '100' }, metadata_ids: null }
+  const move = (extra: object) => ({ Manga: manga(1, 'Claymore'), Provider: { id: 'mango-mangaplus' }, To: { title: 'Claymore', id: '100' }, HasSource: false, Full: true, Title: 'Claymore',
+    NameFromMetadata: true, Root: '/lib', ProviderDirName: '', Marker: marker, Old: null, Watch: null, Watched: null, Bindings: null, ...extra })
+  const allow = async (scopes: string[]) => {
+    const { useStatus } = await import('@/stores/status')
+    useStatus().me = { name: 'ana', kind: 'user', scopes, admin: scopes.includes('admin'), hide_unavailable: true }
+  }
+
+  it('named from the metadata: provider folder and name reasons, each with a Change button', async () => {
+    await allow(['read', 'manage', 'admin'])
+    const w = await show('move', move({ From: '/lib/mango-mangadex/Claymore (2001) [alid-30583]', Dir: '/lib/mango-mangaplus/Claymore (2001) [alid-30583]',
+      Outcome: { dir: '/lib/mango-mangaplus/Claymore (2001) [alid-30583]', title: 'Claymore', provider_dir: 'mango-mangaplus', metadata: { raw: '30583', source: 1, code: 'al' },
+        reasons: [{ code: 'provider_dir', key: 'download.provider.create_dir' }, { code: 'provider_name', key: 'download.provider.name_template' }, { code: 'name_metadata', key: 'download.manga.name_template' }] } }))
+    expect(w.find('[data-test=reason-provider_dir]').text()).toContain('mango-mangaplus')
+    expect(w.find('[data-test=reason-name_metadata]').text()).toContain('30583')
+    expect(w.findAll('[data-test=outcome-change]').map((a) => a.attributes('href'))).toEqual([
+      '/config?q=download.provider.create_dir', '/config?q=download.provider.name_template', '/config?q=download.manga.name_template'
+    ])
+    expect(w.find('[data-test=bind-first]').exists()).toBe(false)
+  })
+
+  it('named from the provider title: the fallback reason and Bind metadata first', async () => {
+    await allow(['read', 'manage', 'admin'])
+    const w = await show('move', move({ Title: 'Chainsaw Man (Official Colored)', From: '/lib/mango-mangaplus/Chainsaw Man', Dir: '/lib/mango-mangadex/Chainsaw Man (Official Colored)', NameFromMetadata: false,
+      Outcome: { dir: '/lib/mango-mangadex/Chainsaw Man (Official Colored)', title: 'Chainsaw Man (Official Colored)', provider_dir: 'mango-mangadex',
+        reasons: [{ code: 'provider_dir', key: 'download.provider.create_dir' }, { code: 'provider_name', key: 'download.provider.name_template' }, { code: 'name_fallback', key: 'download.manga.name_template_fallback' }] } }))
+    expect(w.find('[data-test=reason-name_fallback]').text()).toContain("No metadata bound: named from the provider's title")
+    expect(w.text()).toContain('Chainsaw Man (Official Colored)')
+    await w.find('[data-test=bind-first]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.bind).toBe('1')
+    expect(usePlan().step).toBe('idle')
+  })
+
+  it('provider folders off: the folder stays, no Change buttons without the permission', async () => {
+    await allow(['read', 'manage'])
+    const w = await show('move', move({ From: '/lib/Claymore (2001) [alid-30583]', Dir: '/lib/Claymore (2001) [alid-30583]',
+      Outcome: { dir: '/lib/Claymore (2001) [alid-30583]', title: 'Claymore', metadata: { raw: '30583', source: 1, code: 'al' },
+        reasons: [{ code: 'no_provider_dir', key: 'download.provider.create_dir' }, { code: 'name_metadata', key: 'download.manga.name_template' }] } }))
+    expect(w.find('[data-test=reason-no_provider_dir]').text()).toContain('Provider folders are off')
+    expect(w.text()).toContain('(stays)')
+    expect(w.find('[data-test=outcome-change]').exists()).toBe(false)
+  })
+
+  it('add as another source: nothing moves', async () => {
+    const w = await show('add', { Title: 'Berserk', Path: '/lib/p/Berserk', Folder: 'p/Berserk', Bindings: null, Provider: 'q', SourceOf: { ID: 3, Title: 'Berserk', Provider: 'p', Folder: 'p/Berserk' },
+      Watch: '', WatchID: 0, Processing: null, Download: '', Outcome: { dir: 'p/Berserk', title: 'Berserk', reasons: [{ code: 'extra_source' }] } })
+    expect(w.find('[data-test=reason-extra_source]').text()).toContain('nothing moves')
   })
 })

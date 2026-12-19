@@ -42,7 +42,7 @@ describe('VersionFetchDialog', () => {
     expect(p.result?.result?.summary).toBe('Queued: Berserk: chapter 3 from Mangapill, as versions')
   })
 
-  it('without chapters offers the fill and making it the source, which plans a source-only move', async () => {
+  it('without chapters offers the fill and Change source, which plans the move with the settings deciding', async () => {
     setActivePinia(createPinia())
     const posted: { url: string; body: unknown }[] = []
     // the move goes through change(): fetch(url, init), not a Request
@@ -75,7 +75,7 @@ describe('VersionFetchDialog', () => {
     await w.find('form').trigger('submit')
     await flushPromises()
     expect(posted[0]!.url).toContain('/v1/library/move')
-    expect(posted[0]!.body).toMatchObject({ manga: 7, provider: 'mango-mangapill', full: false, query: 'Berserk' })
+    expect(posted[0]!.body).toEqual({ manga: 7, provider: 'mango-mangapill', query: 'Berserk' })
   })
 
   it('fetches as another format with the manga\'s processing, a profile needing a missing upscaler blocks with its setup', async () => {

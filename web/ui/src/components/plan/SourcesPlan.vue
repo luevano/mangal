@@ -6,6 +6,8 @@ import PlanCounts from './PlanCounts.vue'
 import PlanFact from './PlanFact.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
+import SourceOutcome from './SourceOutcome.vue'
+import BeforeAfter from './BeforeAfter.vue'
 import type { SourcesDetail } from './types'
 
 // linking library mangas to MangaDex by AniList id (kind sources): per manga what was
@@ -28,7 +30,9 @@ defineProps<{ detail: SourcesDetail }>()
         <span v-else class="badge text-bg-light border">not on MangaDex</span>
       </template>
       <PlanFact v-if="r.provider && r.to" label="Linked to"><ProviderName :id="r.provider" icon /> {{ r.to.title }} <span class="text-secondary">{{ r.to.id }}</span></PlanFact>
+      <PlanFact v-if="r.outcome" label="Title"><BeforeAfter :from="r.title" :to="r.outcome.title" /></PlanFact>
       <PlanFact v-if="r.folder" label="Folder"><FileChip :path="r.folder" /></PlanFact>
+      <SourceOutcome v-if="r.outcome" :outcome="r.outcome" :manga="r.manga" />
       <PlanFact v-if="r.watch" label="Watch"><span class="badge text-bg-info">re-linked</span></PlanFact>
       <PlanFact v-if="r.elsewhere" label="Folder under"><ProviderName :id="r.elsewhere" /> <span class="text-secondary">link it there by hand</span></PlanFact>
       <PlanFact v-for="c in r.candidates ?? []" :key="c.id" label="Candidate">
