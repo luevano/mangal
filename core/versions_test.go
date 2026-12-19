@@ -146,9 +146,11 @@ func TestKeepFetched(t *testing.T) {
 	plan := VersionFetchPlan{library: m, downloads: map[float32]storage.Download{dl.Chapter: dl}}
 	plan.From.ID = "other"
 	plan.FromManga.ID, plan.FromManga.Title = "cm-colored", "Berserk (Official Colored)"
-	plan.Found = []FillChapter{{Number: dl.Chapter, Title: dl.ChapterTitle, FromTitle: "The Black Swordsman (colored)"}}
-	plan.fill.Staging = staging
-	results := client.Results{{Chapter: fillCh{info: mangadata.ChapterInfo{Number: dl.Chapter, URL: "https://x/1"}}, Down: &metadata.DownloadedChapter{Directory: staging, Filename: "1.cbz", Pages: 1}}}
+	plan.Found = []FillChapter{{Number: dl.Chapter, Title: dl.ChapterTitle, FromTitle: "matched at plan time"}}
+	plan.fill = client.Fill{Manga: &fillManga{mangadata.MangaInfo{ID: "b", Title: "Berserk"}}, From: plan.From, Staging: staging}
+	// the download is the provider's chapter under the library's title: its own is recorded
+	src := fillCh{mangadata.ChapterInfo{Number: dl.Chapter, Title: "The Black Swordsman (colored)", URL: "https://x/1"}, fillVol{&fillManga{mangadata.MangaInfo{ID: "cm-colored"}}}}
+	results := client.Results{{Chapter: plan.fill.Chapter(src, dl.ChapterTitle, mangadata.VolumeInfo{}), Down: &metadata.DownloadedChapter{Directory: staging, Filename: "1.cbz", Pages: 1}}}
 	if n, err := c.keepFetched(ctx, plan, results); err != nil || n != 1 {
 		t.Fatalf("kept %d %v", n, err)
 	}

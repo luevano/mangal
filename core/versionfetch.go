@@ -347,11 +347,7 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 			if !ok {
 				continue
 			}
-			v := storage.Version{Kind: storage.VersionProvider, Provider: p.From.ID, ChapterURL: r.Chapter.Info().URL,
-				MangaID: p.FromManga.ID, MangaTitle: p.FromManga.Title, Chapter: new(dl.Chapter)}
-			if j := slices.IndexFunc(p.Found, func(f FillChapter) bool { return f.Number == dl.Chapter }); j >= 0 {
-				v.ChapterTitle = p.Found[j].FromTitle
-			}
+			v := fetchedVersion(p, r.Chapter)
 			if p.Processing != nil {
 				number := stringutil.FormatFloat32(dl.Chapter)
 				onPage := func(step string, n, total int) {
@@ -374,6 +370,17 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 		err = fmt.Errorf("%d of %d downloaded chapters matched no library chapter", len(done)-kept, len(done))
 	}
 	return kept, err
+}
+
+// fetchedVersion is the version of the fetched chapter ch: its origin is the provider's
+// chapter actually downloaded (not the library's it was matched to), so a mismatch shows.
+func fetchedVersion(p VersionFetchPlan, ch mangadata.Chapter) storage.Version {
+	if u, ok := ch.(interface{ Unwrap() mangadata.Chapter }); ok {
+		ch = u.Unwrap()
+	}
+	info := ch.Info()
+	return storage.Version{Kind: storage.VersionProvider, Provider: p.From.ID, ChapterURL: info.URL,
+		MangaID: p.FromManga.ID, MangaTitle: p.FromManga.Title, ChapterTitle: info.Title, Chapter: new(info.Number)}
 }
 
 // processFetched repacks the fetched file at path with the plan's processing into a new
@@ -496,7 +503,7 @@ func (c *Core) previewFetched(ctx context.Context, p VersionFetchPlan, dl storag
 	if mem.Bytes > 0 {
 		d.Memory = &mem
 	}
-	v := storage.Version{Kind: storage.VersionProvider, Provider: p.From.ID, ChapterURL: r.Chapter.Info().URL}
+	v := fetchedVersion(p, r.Chapter)
 	kp := &previewKeep{kind: KindVersion, summary: summary, lines: lines, detail: d, tables: libraryTables,
 		check: func() error {
 			if ok, err := c.env.Storage.Library().HasDownload(dl.Path); err != nil || !ok {
