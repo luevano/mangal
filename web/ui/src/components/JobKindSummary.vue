@@ -6,11 +6,13 @@ import JobProgress from '@/components/JobProgress.vue'
 import TimeText from '@/components/TimeText.vue'
 import { nextLabel } from '@/composables/jobKinds'
 import { useJobs } from '@/stores/jobs'
+import { useStatus } from '@/stores/status'
 
 // a job kind in short (the Jobs card's and its own page's): what runs now, the last run,
 // the next, its schedule and what's missing
 const props = defineProps<{ kind: JobKind }>()
 const jobs = useJobs()
+const st = useStatus()
 // the running job as the events say it now
 const live = computed(() => (props.kind.running ? (jobs.list.find((j) => j.id === props.kind.running!.id) ?? props.kind.running) : undefined))
 </script>
@@ -28,8 +30,8 @@ const live = computed(() => (props.kind.running ? (jobs.list.find((j) => j.id ==
         <TimeText :at="kind.last.finished || kind.last.started" /> <span class="text-secondary">({{ kind.last.all ? 'all' : 'missing' }})</span>
         <span v-if="kind.last.error" class="text-danger"> · {{ kind.last.error }}</span>
         <span v-else-if="kind.last.summary"> · {{ kind.last.summary }}</span>
-        <RouterLink v-if="kind.kind === 'check' && kind.last.run" class="ms-1" :to="{ name: 'run', params: { id: kind.last.run } }">run {{ kind.last.run }}</RouterLink>
-        <RouterLink v-else-if="(kind.kind === 'sources' || kind.kind === 'health') && kind.last.run" class="ms-1" :to="{ name: 'health' }">findings</RouterLink>
+        <RouterLink v-if="kind.kind === 'check' && kind.last.run" class="btn btn-sm btn-outline-secondary py-0 ms-1" :to="{ name: 'run', params: { id: kind.last.run } }" data-test="kind-run">Run {{ kind.last.run }}</RouterLink>
+        <RouterLink v-else-if="(kind.kind === 'sources' || kind.kind === 'health') && kind.last.run && st.allows('GET /v1/health')" class="btn btn-sm btn-outline-secondary py-0 ms-1" :to="{ name: 'health' }" data-test="kind-findings">Findings</RouterLink>
       </template>
       <span v-else class="text-secondary">never</span>
     </dd>
