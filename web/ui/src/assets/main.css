@@ -153,6 +153,16 @@ button.badge:hover {
   vertical-align: 0;
 }
 
+/* nothing is underlined (David, 2026-12-19): links keep their colour, buttons (link-looking
+   ones and their ▸ included) their look */
+a,
+a:hover,
+.btn,
+.btn:hover,
+.btn:focus-visible {
+  text-decoration: none;
+}
+
 /* a link to where a setting or login is fixed (Config, Accounts): grey, a small button */
 .btn-setting {
   --bs-btn-padding-y: 0;
