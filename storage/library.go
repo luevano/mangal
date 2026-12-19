@@ -31,8 +31,11 @@ type Library struct {
 
 // Manga is a manga of the library.
 type Manga struct {
-	ID          int64
-	Title       string
+	ID    int64
+	Title string
+	// Slug is its readable name (shingeki-no-kyojin), from its main metadata's title, else
+	// its current source's, else its own (library_slugs); not unique, "" when none.
+	Slug        string
 	Parent, Dir string
 	MetadataIDs []metadata.ID
 	Sources     []Source
@@ -597,7 +600,7 @@ func (l Library) mangas(where string, args ...any) ([]Manga, error) {
 		var m Manga
 		var ids string
 		var updated, downloaded int64
-		if err := rows.Scan(&m.ID, &m.Title, &m.Parent, &m.Dir, &ids, &m.Status, &updated, &m.Hold, &m.NewProvider,
+		if err := rows.Scan(&m.ID, &m.Title, &m.Slug, &m.Parent, &m.Dir, &ids, &m.Status, &updated, &m.Hold, &m.NewProvider,
 			&m.StartDate, &m.EndDate, &m.State, &m.Chapters, &m.Size, &m.SizeWithVersions, &m.Latest, &downloaded); err != nil {
 			return m, err
 		}
@@ -605,7 +608,7 @@ func (l Library) mangas(where string, args ...any) ([]Manga, error) {
 		m.StatusUpdated = fromUnix(updated)
 		m.LastDownload = fromUnix(downloaded)
 		return m, json.Unmarshal([]byte(ids), &m.MetadataIDs)
-	}, `SELECT m.id, m.title, m.parent, m.dir, m.metadata_ids, m.status, m.status_updated, m.hold, m.new_provider,
+	}, `SELECT m.id, m.title, coalesce((SELECT slug FROM library_slugs WHERE manga = m.id), ''), m.parent, m.dir, m.metadata_ids, m.status, m.status_updated, m.hold, m.new_provider,
 	m.start_date, m.end_date, m.state,
 	(SELECT count(*) FROM library_chapters c WHERE c.manga = m.id AND EXISTS (SELECT 1 FROM downloads d WHERE d.chapter_id = c.id)),
 	(SELECT coalesce(sum(d.size), 0) FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id WHERE c.manga = m.id),

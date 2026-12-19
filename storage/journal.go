@@ -61,6 +61,8 @@ var keptTables = []string{
 	"processing_profiles",
 	// counters that only go up: a restore moves them on (the triggers), never back
 	"revisions",
+	// facts learnt of the metadata, and the slugs to work out (done by the restore itself)
+	"metadata_titles", "library_slugs_dirty",
 }
 
 // unfingerprinted are the tables (all columns: nil) and columns that are restored but
@@ -79,6 +81,8 @@ var unfingerprinted = map[string][]string{
 	"chapter_info":     nil,
 	"chapter_versions": {"info"},
 	"revisions":        nil,
+	// worked out from the rest (refreshSlugs)
+	"library_slugs": nil,
 }
 
 // StepKind is what a journal step did.
@@ -436,6 +440,10 @@ func (j Journal) Restore(op Op, force bool) error {
 		}
 	}
 	if _, err := tx.Exec(`UPDATE journal SET undone = ? WHERE id = ?`, time.Now().UnixMilli(), op.ID); err != nil {
+		return err
+	}
+	// the restored rows' triggers marked their mangas, the titles learnt since count
+	if err := refreshSlugs(tx); err != nil {
 		return err
 	}
 	return tx.Commit()
