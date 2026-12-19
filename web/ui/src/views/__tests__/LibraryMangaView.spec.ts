@@ -16,8 +16,8 @@ const providerList = [
 ]
 const libraryChapter = { download: { path: '/lib/Berserk/1.cbz', provider: 'mango-mangadex', manga_id: 'md1', manga_title: 'Berserk', volume: 0, chapter: 1, chapter_title: 'One', format: 'CBZ', pages: 3, downloaded: '2026-12-01T00:00:00Z' }, reads: 0 }
 
-async function render(sources: unknown[], scopes = ['read', 'manage'], downloaded: unknown[] = [], versions: unknown[] = []) {
-  const manga = { id: 7, title: 'Berserk', path: '/lib/Berserk', dir: 'Berserk', chapters: 0, sources, metadata_ids: [] }
+async function render(sources: unknown[], scopes = ['read', 'manage'], downloaded: unknown[] = [], versions: unknown[] = [], title = 'Berserk') {
+  const manga = { id: 7, title, path: '/lib/Berserk', dir: 'Berserk', chapters: 0, sources, metadata_ids: [] }
   const posts: { path: string; body: unknown }[] = []
   vi.stubGlobal('fetch', async (req: Request | string, init?: RequestInit) => {
     const input = typeof req === 'string' ? new Request(req, init) : req
@@ -81,6 +81,14 @@ describe('LibraryMangaView badges', () => {
     Object.assign(vm.move, { provider: 'mango-mangadex', manga_id: 'md1' })
     vm.planMove()
     expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Link Berserk to MangaDex', verb: 'Link provider' }))
+  })
+
+  it('a scanned folder without a title: Link names its folder', async () => {
+    const { w, open } = await render([], undefined, [], [], '')
+    const vm = w.vm as unknown as { move: { provider: string; manga_id: string }; planMove: () => void }
+    Object.assign(vm.move, { provider: 'mango-mangadex', manga_id: 'md1' })
+    vm.planMove()
+    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Link Berserk to MangaDex' }))
   })
 
   it('a linked provider: the red button on its badge and More say Change provider', async () => {
