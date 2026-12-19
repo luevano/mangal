@@ -26,6 +26,7 @@ function submit() {
       <FunnelMenu v-if="picks && p" :count="p.count.value" :on="!!p.count.value" title="The providers searched" toggle-test="search-filters">
         <ProviderFilter :storage-key="picks" :ids="pickIds" />
       </FunnelMenu>
+      <span v-else-if="live" class="input-group-text" title="Search"><i class="bi bi-search" /></span>
       <input v-model="q" type="search" class="form-control" :placeholder="placeholder ?? 'search'" :aria-label="placeholder ?? 'search'" data-test="search-input" @keydown.enter.prevent="submit" />
       <button v-if="q" type="button" class="btn btn-outline-danger" title="Clear the search" data-test="search-clear" @click="q = ''"><i class="bi bi-x-lg" /></button>
       <button v-if="!live" class="btn btn-primary" type="button" :disabled="disabled || !q.trim()" data-test="search-submit" @click="submit"><i class="bi bi-search" /><template v-if="!small"> Search</template></button>
