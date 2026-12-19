@@ -414,7 +414,7 @@ func TestWebUI(t *testing.T) {
 		t.Fatalf("no repack button on %s: %s", page.MustInfo().URL, page.MustEval(`() => document.body.innerText`).String())
 	}
 	step().MustElement("[data-test=repack-chapter]").MustClick()
-	step().MustElement("[data-test=repack-dialog]")
+	step().MustElement("[data-test=repack-dialog] [data-test=repack-page]")
 	if n := len(step().MustElements("[data-test=repack-page]")); n != 3 {
 		t.Errorf("%d pages in the grid", n)
 	}
@@ -426,6 +426,15 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	// the apply queued a job: its repack is the chapter once the job is done
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) == 1 && dls[0].Pages == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the repack's job didn't finish")
+		}
+	}
 	step().MustElement("[data-test=chapter-info-button]").MustClick()
 	step().MustElementR("[data-test=info-pages]", "^2 ")
 	// an informational dialog closes on a click outside it
@@ -451,8 +460,9 @@ func TestWebUI(t *testing.T) {
 	before := step().MustElement("img[src*='/pages/']").MustProperty("src").String()
 	page.MustNavigateBack()
 
-	// a second repack kept aside (WebP, page 1 left out, its steps saved as a profile and picked): once its job
-	// is done the banner compares it with the chapter side by side, as its row's compare does
+	// a second repack kept aside (page 1 left out, WebP: its steps saved as a profile and
+	// picked): once its job is done the banner compares it with the chapter side by side, as
+	// its row's compare does
 	step().MustElement("[data-test=repack-chapter]").MustClick()
 	step().MustElement("[data-test=repack-page]").MustClick()
 	step().MustElement("[data-test=processing-webp]").MustClick()
