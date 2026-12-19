@@ -1,13 +1,11 @@
 import { computed, onScopeDispose, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
-import type { ChangeResponse, ChapterRef, Processing, ProviderChapter } from '@/api/schemas'
+import type { ChangeResponse, ChapterRef, ProviderChapter } from '@/api/schemas'
 import type { FillPlan } from '@/components/plan/types'
 import type { PlanSpec } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
-import { defaultFormat } from './versions'
 import { ago } from './format'
-import { hasSteps } from './processing'
 
 // a library manga's chapters on its provider, as the provider page lists them: downloaded
 // is the library's match by number (the same as the watches'), one request per manga
@@ -92,13 +90,11 @@ export interface MissingOptions {
   mangaId: string
   title: string
   folder: string
-  // the manga's processing (its own, else the server's default) and its profile's name
-  processing?: Processing
-  profile?: string
 }
 
 // "Download all missing" as the plan dialog's spec (no hash), its plan the fetch's view: the
-// chapters, the folder, format and processing; applied, one download job of the planned
+// chapters, the folder, format and processing (the
+// server's, DownloadProcessingBadge); applied, one download job of the planned
 // chapters, no new list (the job skips what the library got meanwhile: download.skip_if_exists)
 export function downloadMissingSpec(o: MissingOptions): PlanSpec {
   const providers = useProviders()
@@ -117,7 +113,7 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
     const list = await o.list()
     const todo = missingChapters(list)
     const unavailable = new Set(list.filter((c) => !c.downloaded && c.unavailable).map((c) => c.number)).size
-    const config = await ok(client.GET('/v1/config')).catch(() => undefined)
+    const what = await ok(client.GET('/v1/downloads/processing', { params: { query: { provider: o.provider, manga_id: o.mangaId } } }))
     const detail: FillPlan = {
       provider: o.provider,
       manga_id: o.mangaId,
@@ -128,9 +124,8 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
       not_found: [],
       downloaded: [],
       lines: todo.map((c) => `download chapter ${c.number} ${JSON.stringify(c.title)}`),
-      format: defaultFormat(config)
+      format: what.format
     }
-    if (hasSteps(o.processing)) Object.assign(detail, { processing: o.processing, processing_profile: o.profile })
     return {
       todo,
       plan: {

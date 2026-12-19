@@ -122,6 +122,7 @@ export interface AddDetail {
   Exists?: boolean
   Other?: AddOther | null
   Provider: string
+  MangaID: string
   SourceOf: AddOther | null
   Watch: string
   WatchID: number

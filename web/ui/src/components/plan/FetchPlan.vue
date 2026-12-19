@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ProviderName from '@/components/ProviderName.vue'
+import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import FileChip from '@/components/FileChip.vue'
 import HelpText from '@/components/HelpText.vue'
 import MemoryLine from './MemoryLine.vue'
@@ -31,9 +32,11 @@ const from = () => props.detail.from ?? ''
     <span class="text-secondary">From</span> <ProviderName v-if="from()" :id="from()" icon />
     <span v-if="detail.from_manga_title">“{{ detail.from_manga_title }}”</span>
     <template v-if="!versions && detail.folder"><span class="text-secondary">into</span> <FileChip :path="detail.folder" /></template>
-    <span class="text-secondary ms-2">as</span>
-    <span class="badge" :class="detail.format === 'PDF' && versions ? 'text-bg-warning' : 'text-bg-secondary'" data-test="fetch-format">{{ detail.format }}</span>
-    <template v-if="detail.processing">
+    <!-- a download's: what the server will do (the manga's processing, else the default) -->
+    <DownloadProcessingBadge v-if="!versions" class="ms-2" :provider="detail.provider" :manga-id="detail.manga_id" />
+    <span v-if="versions" class="text-secondary ms-2">as</span>
+    <span v-if="versions" class="badge" :class="detail.format === 'PDF' ? 'text-bg-warning' : 'text-bg-secondary'" data-test="fetch-format">{{ detail.format }}</span>
+    <template v-if="versions && detail.processing">
       <span class="text-secondary ms-2">then</span>
       <span v-if="detail.processing_profile" class="fw-semibold">{{ detail.processing_profile }}</span>
       <span v-for="b in stepBadges(detail.processing)" :key="b" class="badge text-bg-info" data-test="fetch-step">{{ b }}</span>

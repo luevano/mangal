@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import MangaLink from '@/components/MangaLink.vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -103,6 +104,7 @@ function remove() {
       <h4 class="me-auto mb-0">{{ w.data.value.title }}</h4>
       <template v-if="st.allows('POST /v1/check')">
         <button class="btn btn-sm btn-primary" @click="check()">Check now</button>
+        <DownloadProcessingBadge :provider="w.data.value.provider" :manga-id="w.data.value.manga_id" />
         <button class="btn btn-sm btn-outline-primary" title="Also the missing chapters below the last one" @click="check(true)">Fill gaps</button>
       </template>
       <template v-if="!w.data.value.hold && st.allows('PATCH /v1/watches/{id}')">

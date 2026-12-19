@@ -9,6 +9,7 @@ import { errorMessage, mangaGone } from '@/api/errors'
 import { imageURL } from '@/api/urls'
 import type { ProviderChapter } from '@/api/schemas'
 import FillDialog from '@/components/FillDialog.vue'
+import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import AddToLibraryDialog from '@/components/AddToLibraryDialog.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import DropMenu from '@/components/DropMenu.vue'
@@ -244,9 +245,11 @@ function read(c: ProviderChapter) {
       <!-- the selection's actions replace the row's buttons: ticking a row never moves the list -->
       <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" :marks="canMark" @mark="markSelected" @unselect="sel.clear()">
         <button v-if="st.allows('POST /v1/downloads')" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="download(selectorRanges())"><i class="bi bi-download me-1" />Download</button>
+        <DownloadProcessingBadge :provider="provider" :manga-id="mangaID" />
       </SelectionBar>
       <template v-else>
         <button v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')" class="btn btn-sm btn-outline-primary" data-test="fill" @click="fillOpen = true">Get unavailable chapters from another provider</button>
+        <DownloadProcessingBadge v-if="st.allows('POST /v1/downloads')" :provider="provider" :manga-id="mangaID" />
         <button v-if="st.allows('POST /v1/downloads')" class="btn btn-sm btn-outline-secondary" @click="selectMissing">Select the missing</button>
       </template>
     </div>

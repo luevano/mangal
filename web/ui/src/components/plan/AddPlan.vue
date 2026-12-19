@@ -2,6 +2,7 @@
 import MangaChip from '@/components/MangaChip.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import ProviderName from '@/components/ProviderName.vue'
+import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import { processingSteps } from '@/composables/versions'
 import { usePlan } from '@/stores/plan'
 import FileChip from '@/components/FileChip.vue'
@@ -49,6 +50,9 @@ const p = usePlan()
       <span v-if="detail.Processing">{{ processingSteps(detail.Processing) }}</span>
       <span v-else class="text-secondary">the server's default</span>
     </PlanFact>
-    <PlanFact v-if="detail.Download" label="Then download"><span class="badge text-bg-info">{{ detail.Download }}</span></PlanFact>
+    <PlanFact v-if="detail.Download" label="Then download">
+      <span class="badge text-bg-info">{{ detail.Download }}</span>
+      <DownloadProcessingBadge :library="detail.SourceOf?.ID" :provider="detail.Provider" :manga-id="detail.MangaID" :processing="detail.Processing ?? undefined" />
+    </PlanFact>
   </div>
 </template>

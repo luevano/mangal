@@ -10,7 +10,7 @@ const source = { provider: 'mango-mangadex', manga_id: 'md1', title: 'Berserk', 
 // the provider's chapters: 1 downloaded, 2 and 3 not, 4 unavailable
 const providerList = [
   { volume: 0, number: 1, title: 'One', downloaded: true, path: '/lib/Berserk/1.cbz', reads: 0 },
-  { volume: 0, number: 2, title: 'Two', url: 'https://md/c/2', downloaded: false, reads: 0 },
+  { volume: 0, number: 2, title: 'Two', url: 'https://md/c/2', downloaded: false, reads: 0, next: true },
   { volume: 0, number: 3, title: 'Three', url: 'https://md/c/3', downloaded: false, reads: 0 },
   { volume: 0, number: 4, title: 'Four', downloaded: false, unavailable: 'external', reads: 0 }
 ]
@@ -32,7 +32,7 @@ async function render(sources: unknown[], scopes = ['read', 'manage'], downloade
     if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/chapters')) out = downloaded
     if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/versions')) out = { versions, effective: { webp: true, quality: 90 }, profile: 'Small' }
     if (input.method === 'GET' && path.endsWith('/v1/providers/mango-mangadex/chapters')) out = providerList
-    if (input.method === 'GET' && path.endsWith('/v1/config')) out = [{ key: 'download.format', value: 'cbz' }]
+    if (input.method === 'GET' && path.endsWith('/v1/downloads/processing')) out = { format: 'CBZ', processing: { webp: true, quality: 90 }, profile: 'Small', library: 7 }
     if (input.method === 'GET' && path.endsWith('/v1/me/ui/columns.chapters')) out = { value: layout }
     if (input.method === 'PUT') puts.push({ path, body: await input.clone().json() })
     if (input.method === 'POST') {
@@ -184,11 +184,23 @@ describe('LibraryMangaView provider chapters', () => {
     expect(w.find('[data-test=find-chapters]').exists()).toBe(true)
   })
 
+  it('every downloaded chapter read: find the next, then continue online with it', async () => {
+    const { w } = await render([source], all, [{ ...libraryChapter, reads: 1 }])
+    expect(w.find('[data-test=read-next]').exists()).toBe(false)
+    await w.find('[data-test=find-next]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test=find-next]').exists()).toBe(false)
+    expect(w.find('[data-test=read-next]').text()).toContain('Continue: chapter 2')
+  })
+
   it('Download selected queues one job of the ticked chapters', async () => {
     const { w, posts } = await render([source], all)
     await w.find('[data-test=find-chapters]').trigger('click')
     await flushPromises()
     for (const r of w.findAll('[data-test=missing-row]').slice(0, 2)) await r.find('[data-test=select-chapter]').trigger('change')
+    await flushPromises()
+    // what the download does, before it's queued
+    expect(w.find('[data-test=selection-bar] [data-test=download-processing-badge]').text()).toBe('Small: WebP 90 · CBZ')
     // library actions only for library chapters
     expect(w.find('[data-test=repack-selected]').exists()).toBe(false)
     await w.find('[data-test=download-selected]').trigger('click')
@@ -222,8 +234,6 @@ describe('LibraryMangaView provider chapters', () => {
       from: 'mango-mangadex',
       folder: '/lib/Berserk',
       format: 'CBZ',
-      processing: { webp: true, quality: 90 },
-      processing_profile: 'Small',
       found: [
         { number: 2, title: 'Two', url: 'https://md/c/2' },
         { number: 3, title: 'Three', url: 'https://md/c/3' }

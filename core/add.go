@@ -73,9 +73,9 @@ type AddDetail struct {
 	// Other is the library manga that has it from another provider (a shared metadata id)
 	// and can take it as another source (AddReq.AsSourceOf), nil for none.
 	Other *AddOther
-	// Provider is the manga's provider; SourceOf the library manga it's added to as another
-	// source (AddReq.AsSourceOf), nil for a folder of its own.
-	Provider string
+	// Provider and MangaID are the manga's; SourceOf the library manga it's added to as
+	// another source (AddReq.AsSourceOf), nil for a folder of its own.
+	Provider, MangaID string
 	SourceOf *AddOther
 	// Watch is the request's (AddWatchPaused, AddWatchStarted, "" none), WatchID the watch
 	// it has when Watched.
@@ -205,7 +205,7 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		target, path = &t, t.Path()
 		outcome = library.ExtraSource(path, t.Title)
 	}
-	d := AddDetail{Title: manga.Title, Path: path, Folder: c.rel(path), Bindings: BindingsOf(want), Provider: info.ID, Watch: r.Watch, Processing: r.Processing, Download: r.Download, Outcome: outcome}
+	d := AddDetail{Title: manga.Title, Path: path, Folder: c.rel(path), Bindings: BindingsOf(want), Provider: info.ID, MangaID: manga.ID, Watch: r.Watch, Processing: r.Processing, Download: r.Download, Outcome: outcome}
 	d.Outcome.Dir = c.rel(d.Outcome.Dir)
 	if target != nil {
 		d.SourceOf = &AddOther{ID: target.ID, Title: target.Title, Provider: sourceProvider(*target), Folder: c.rel(target.Path())}
