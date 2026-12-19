@@ -15,6 +15,7 @@ import OriginDialog from '@/components/OriginDialog.vue'
 import MangaChip from '@/components/MangaChip.vue'
 import { useStatus } from '@/stores/status'
 import { useI18n } from 'vue-i18n'
+import { tCode } from '@/i18n'
 
 // HealthFindingCard is a finding with its fix (the TUI's x and its choices) and, for a
 // summary, its items, paged (the TUI's enter on a summary). Each button shows only with the
@@ -24,9 +25,14 @@ const st = useStatus()
 const emit = defineEmits<{ fix: [f: HealthFinding, choice?: string]; dismiss: [f: HealthFinding, undo: boolean] }>()
 
 const f = computed(() => props.finding)
-const { t, te } = useI18n()
-// the note from its code; the server's English text for a code this UI doesn't know
-const note = computed(() => (f.value.fix.note_code && te(f.value.fix.note_code) ? t(f.value.fix.note_code, f.value.fix.note_args ?? {}) : f.value.fix.note))
+const { t } = useI18n()
+// the message and note from their codes; the server's English for a code this UI doesn't know
+const message = computed(() => {
+  const m = tCode(f.value.message_code, f.value.message_args, f.value.message)
+  // the server's English says the dismissed items already
+  return f.value.message_code && f.value.dismissed_items ? `${m} ${t('health.dismissed_items', { n: f.value.dismissed_items })}` : m
+})
+const note = computed(() => tCode(f.value.fix.note_code, f.value.fix.note_args, f.value.fix.note))
 const choices = computed(() => choiceList(f.value))
 const choice = ref(choices.value[0])
 const label = computed(() => applyLabel(f.value))
@@ -73,7 +79,7 @@ function lookUpIDs() {
             <LevelBadge :level="f.severity" />
             <span v-if="!nested" class="badge text-bg-dark">{{ f.check }}</span>
             <span class="fw-semibold">{{ f.subject.name }}</span>
-            <span class="fw-normal">{{ f.message }}</span>
+            <span class="fw-normal">{{ message }}</span>
           </span>
         </template>
         <template #side>

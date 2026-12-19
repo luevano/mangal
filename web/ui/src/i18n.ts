@@ -17,3 +17,12 @@ export const i18n = createI18n({
 })
 
 export const t = i18n.global.t
+
+// tCode renders a server text sent as a code (a health finding's message or note, a plan's
+// summary): its args' n is the count of a plural message (Go's i18n.Text does the same);
+// the server's English text when this UI doesn't know the code.
+export function tCode(code: string | undefined, args: Record<string, string> | undefined, english: string | undefined): string {
+  if (!code || !i18n.global.te(code)) return english ?? ''
+  const named = args ?? {}
+  return named.n !== undefined ? t(code, named, Number(named.n)) : t(code, named)
+}
