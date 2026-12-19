@@ -17,13 +17,13 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/jobs"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
 	tuijobs "github.com/luevano/mangal/v5/tui/jobs"
 	"github.com/luevano/mangal/v5/tui/model/viewport"
 	"github.com/luevano/mangal/v5/tui/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/skratchdot/open-golang/open"
 )
 
@@ -72,9 +72,9 @@ func New(id int64) base.State {
 	// global back
 	for _, km := range []*bviewport.KeyMap{&s.viewport.Model.KeyMap, s.viewport.KeyMap.Viewport} {
 		km.HalfPageDown.SetKeys("ctrl+d")
-		km.HalfPageDown.SetHelp("ctrl+d", "½ page down")
+		km.HalfPageDown.SetHelp("ctrl+d", i18n.T("tui.download.key_half_page_down", nil))
 		km.HalfPageUp.SetKeys("ctrl+u")
-		km.HalfPageUp.SetHelp("ctrl+u", "½ page up")
+		km.HalfPageUp.SetHelp("ctrl+u", i18n.T("tui.download.key_half_page_up", nil))
 	}
 	s.viewport.KeyMap.Back.SetEnabled(false)
 	s.load(context.Background())
@@ -87,7 +87,7 @@ func (s *state) Key() string { return fmt.Sprintf("download/%d", s.id) }
 func (s *state) Backable() bool  { return true }
 func (s *state) Inputting() bool { return false }
 func (s *state) Title() base.Title {
-	return base.Title{Text: "Download"}
+	return base.Title{Text: i18n.T("tui.download.title", nil)}
 }
 func (s *state) Status() string { return s.job.Status.String() }
 
@@ -99,13 +99,13 @@ func (s *state) Subtitle() string {
 	down, succ, fail := getEach(s.job.Results)
 	parts := []string{s.styles.accent.Render(s.job.Title)}
 	if len(down) != 0 {
-		parts = append(parts, s.styles.toDownload.Render(stringutil.Quantify(len(down), "chapter", "chapters")+" to download"))
+		parts = append(parts, s.styles.toDownload.Render(i18n.N("tui.download.n_to_download", len(down), nil)))
 	}
 	if len(succ) != 0 {
-		parts = append(parts, s.styles.succeed.Render(stringutil.Quantify(len(succ), "chapter", "chapters")+" downloaded"))
+		parts = append(parts, s.styles.succeed.Render(i18n.N("tui.download.n_downloaded", len(succ), nil)))
 	}
 	if len(fail) != 0 {
-		parts = append(parts, s.styles.failed.Render(stringutil.Quantify(len(fail), "chapter", "chapters")+" failed"))
+		parts = append(parts, s.styles.failed.Render(i18n.N("tui.download.n_failed", len(fail), nil)))
 	}
 	return strings.Join(parts, s.sep)
 }
@@ -164,7 +164,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 				return tuijobs.Service().Cancel(ctx, id)
 			}, func(ok bool) tea.Msg {
 				if ok {
-					return base.NotificationMsg{Message: "Cancelling " + title}
+					return base.NotificationMsg{Message: i18n.T("tui.downloads.cancelling", map[string]string{"title": title})}
 				}
 				return nil
 			})

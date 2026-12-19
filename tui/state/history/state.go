@@ -13,6 +13,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -20,7 +21,6 @@ import (
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/util"
 	"github.com/luevano/mangal/v5/util/sanitize"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 const when = "2006-01-02 15:04"
@@ -35,8 +35,9 @@ func (i *item) FilterValue() string { return i.title }
 func (i *item) Title() string       { return sanitize.Text(i.title) }
 func (i *item) Description() string {
 	last := i.reads[0]
-	return fmt.Sprintf("%s %s · %s, last ch %g on %s", i.provider, sanitize.Text(i.mangaID),
-		stringutil.Quantify(len(i.reads), "chapter", "chapters"), last.Chapter, display.Time(last.Last).Format(when))
+	return i18n.N("tui.history.item", len(i.reads), map[string]string{
+		"provider": i.provider, "manga": sanitize.Text(i.mangaID), "chapter": fmt.Sprintf("%g", last.Chapter), "date": display.Time(last.Last).Format(when),
+	})
 }
 
 type state struct {
@@ -59,11 +60,11 @@ type clearedMsg struct{ notify string }
 // New is the read history.
 func New() base.State {
 	s := &state{keys: keyMap{
-		open:     util.Bind("chapters", "enter"),
+		open:     util.Bind(i18n.T("tui.history.key_chapters", nil), "enter"),
 		clear:    base.KeyDelete,
 		clearAll: base.KeyClearAll,
 	}}
-	s.Screen = list.NewScreen(list.New(2, 1, "manga", "mangas", []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.history.items", 1, nil), i18n.N("tui.history.items", 2, nil), []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = confirm.NewDialog(40, color.Warning)
 	return s
 }
@@ -73,9 +74,9 @@ func (s *state) keyMap() help.KeyMap {
 }
 
 func (s *state) Key() string       { return "history" }
-func (s *state) Title() base.Title { return base.Title{Text: "Read history"} }
+func (s *state) Title() base.Title { return base.Title{Text: i18n.T("tui.history.title", nil)} }
 func (s *state) Subtitle() string {
-	return "the chapters read (read.history.local); forgetting them can be undone (U in the library)"
+	return i18n.T("tui.history.subtitle", map[string]string{"key": base.KeyUndo.Help().Key})
 }
 
 func (s *state) Init(ctx context.Context) tea.Cmd { return s.reload(ctx) }
@@ -129,7 +130,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		return s.ask(msg.plan)
 	case clearMsg:
 		plan := msg.plan
-		return base.LoadWithStatus(ctx, "Forgetting", func(ctx context.Context, status func(string)) (clearedMsg, error) {
+		return base.LoadWithStatus(ctx, i18n.T("tui.history.forgetting", nil), func(ctx context.Context, status func(string)) (clearedMsg, error) {
 			res, err := base.ApplyPlan(ctx, plan, status)
 			if err != nil {
 				return clearedMsg{}, err
@@ -138,7 +139,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			if len(res.Lines) != 0 {
 				notify = res.Lines[0].Text
 			}
-			return clearedMsg{notify: notify + " (" + base.KeyUndo.Help().Key + " in the library undoes it)"}, nil
+			return clearedMsg{notify: i18n.T("tui.history.forgot", map[string]string{"summary": notify, "key": base.KeyUndo.Help().Key})}, nil
 		}, func(msg clearedMsg) tea.Msg { return msg })
 	case clearedMsg:
 		return tea.Batch(s.reload(ctx), base.Notify(msg.notify))
@@ -149,7 +150,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		switch {
 		case key.Matches(msg, s.keys.clearAll):
 			if len(s.List.Items()) == 0 {
-				return base.Notify("No history")
+				return base.Notify(i18n.T("tui.history.empty", nil))
 			}
 			return s.plan(ctx, core.HistoryClearReq{})
 		}
@@ -171,11 +172,9 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 func chapters(reads []storage.Read) string {
 	lines := make([]string, len(reads))
 	for i, r := range reads {
-		times := "once"
-		if r.Count != 1 {
-			times = fmt.Sprintf("%d times", r.Count)
-		}
-		lines[i] = fmt.Sprintf("vol %g ch %g  %s  read %s, last %s", r.Volume, r.Chapter, sanitize.Text(r.ChapterTitle), times, display.Time(r.Last).Format(when))
+		lines[i] = i18n.N("tui.history.read", r.Count, map[string]string{
+			"volume": fmt.Sprintf("%g", r.Volume), "chapter": fmt.Sprintf("%g", r.Chapter), "title": sanitize.Text(r.ChapterTitle), "last": display.Time(r.Last).Format(when),
+		})
 	}
 	return strings.Join(lines, "\n")
 }
@@ -184,16 +183,16 @@ func (s *state) plan(ctx context.Context, req core.HistoryClearReq) tea.Cmd {
 	if base.Busy(ctx) {
 		return nil
 	}
-	return base.PlanChange(ctx, "Planning", req, func(p core.Plan) tea.Msg { return plannedMsg{plan: p} })
+	return base.PlanChange(ctx, i18n.T("tui.history.planning", nil), req, func(p core.Plan) tea.Msg { return plannedMsg{plan: p} })
 }
 
 // ask confirms the clear, d or y does it.
 func (s *state) ask(plan core.Plan) tea.Cmd {
 	if plan.Nothing {
-		return base.Notify("No history")
+		return base.Notify(i18n.T("tui.history.empty", nil))
 	}
-	message := fmt.Sprintf("%s? %s in the library undoes it.", util.Capitalize(plan.Summary), base.KeyUndo.Help().Key)
-	s.Confirm.AskDelete("Forget", strings.Join(append(plan.Lines, "", message), "\n"), s.View(), func() tea.Msg {
+	message := i18n.T("tui.history.ask", map[string]string{"summary": util.Capitalize(plan.Summary), "key": base.KeyUndo.Help().Key})
+	s.Confirm.AskDelete(i18n.T("plan.verb.forget", nil), strings.Join(append(plan.Lines, "", message), "\n"), s.View(), func() tea.Msg {
 		return clearMsg{plan: plan}
 	})
 	return nil

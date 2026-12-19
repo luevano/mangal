@@ -2,7 +2,6 @@ package volumes
 
 import (
 	"context"
-	"fmt"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
@@ -10,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/model/metadata"
@@ -37,12 +37,12 @@ func New(client *libmangal.Client, manga mangadata.Manga, volumes []mangadata.Vo
 	s := &state{
 		manga:    manga,
 		client:   client,
-		confirm:  util.Bind("confirm", "enter"),
+		confirm:  util.Bind(i18n.T("tui.volumes.key_confirm", nil), "enter"),
 		anilist:  base.KeyBindings,
 		metadata: base.KeyMetadata,
 		info:     base.KeyInfo,
 	}
-	s.Screen = list.NewScreen(list.New(1, 1, "volume", "volumes", volumes, func(volume mangadata.Volume) _list.DefaultItem {
+	s.Screen = list.NewScreen(list.New(1, 1, i18n.N("tui.volumes.items", 1, nil), i18n.N("tui.volumes.items", 2, nil), volumes, func(volume mangadata.Volume) _list.DefaultItem {
 		return &item{volume}
 	}), s.keyMap)
 	return s
@@ -89,7 +89,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 }
 
 func (s *state) chaptersCmd(ctx context.Context, volume mangadata.Volume) tea.Cmd {
-	return base.LoadWithStatus(ctx, fmt.Sprintf("Searching chapters for volume %s", volume), func(ctx context.Context, _ func(string)) ([]mangadata.Chapter, error) {
+	return base.LoadWithStatus(ctx, i18n.T("tui.volumes.searching", map[string]string{"volume": volume.String()}), func(ctx context.Context, _ func(string)) ([]mangadata.Chapter, error) {
 		list, err := s.client.VolumeChaptersContext(ctx, volume)
 		return list, base.MangaError(err, s.client.Info().Name, s.manga)
 	}, func(list []mangadata.Chapter) tea.Msg {

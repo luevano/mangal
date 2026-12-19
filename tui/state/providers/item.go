@@ -11,6 +11,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/luevano/mangal/v5/theme/style"
 )
@@ -36,7 +37,7 @@ func (i *item) Title() string {
 	var title strings.Builder
 	title.WriteString(i.FilterValue())
 	if info := i.loader.Info(); len(info.History) != 0 {
-		title.WriteString(style.Normal.Secondary.Render(" (formerly " + formerly(info) + ")"))
+		title.WriteString(style.Normal.Secondary.Render(" " + i18n.T("tui.providers.formerly", map[string]string{"ids": formerly(info)})))
 	}
 
 	if i.checked {
@@ -48,7 +49,7 @@ func (i *item) Title() string {
 		title.WriteString(" ")
 		title.WriteString(icon.Check.Colored())
 		if *i.extraInfo && !i.loadTime.IsZero() {
-			timeAgo := fmt.Sprintf(" loaded %s ago", time.Since(i.loadTime).Truncate(time.Second).String())
+			timeAgo := " " + i18n.T("tui.providers.loaded_ago", map[string]string{"ago": time.Since(i.loadTime).Truncate(time.Second).String()})
 			title.WriteString(style.Normal.Secondary.Render(timeAgo))
 		}
 	}
@@ -68,11 +69,7 @@ func (i *item) Description() string {
 		website = preferred
 	}
 	if len(info.Mirrors) != 0 {
-		mirrors := "mirrors"
-		if len(info.Mirrors) == 1 {
-			mirrors = "mirror"
-		}
-		website += style.Normal.Secondary.Render(fmt.Sprintf(" (+%d %s)", len(info.Mirrors), mirrors))
+		website += style.Normal.Secondary.Render(" " + i18n.N("tui.providers.more_mirrors", len(info.Mirrors), nil))
 	}
 	if *i.extraInfo {
 		moreInfo := fmt.Sprintf("%s v%s", info.ID, info.Version)

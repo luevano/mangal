@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -13,6 +14,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/meta"
 	"github.com/luevano/mangal/v5/storage"
@@ -28,7 +30,6 @@ import (
 	"github.com/luevano/mangal/v5/tui/state/providers"
 	"github.com/luevano/mangal/v5/tui/state/watches"
 	"github.com/luevano/mangal/v5/tui/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 var _ base.State = (*state)(nil)
@@ -41,6 +42,8 @@ type state struct {
 
 	// health is the offline health check's summary line, empty until it ran
 	health string
+	// healthy: the summary found no problems
+	healthy bool
 
 	confirm,
 	library,
@@ -53,7 +56,10 @@ type state struct {
 }
 
 // healthMsg is the summary of an offline health check.
-type healthMsg struct{ line string }
+type healthMsg struct {
+	line    string
+	healthy bool
+}
 
 // loadedMsg are the providers, with what to tell about them.
 type loadedMsg struct {
@@ -63,7 +69,7 @@ type loadedMsg struct {
 
 func New() base.State {
 	return &state{
-		confirm:   util.Bind("providers", "enter"),
+		confirm:   util.Bind(i18n.T("tui.home.key_providers", nil), "enter"),
 		library:   base.KeyLibrary,
 		watches:   base.KeyWatches,
 		accounts:  base.KeyAccounts,
@@ -77,7 +83,7 @@ func New() base.State {
 func (s *state) Key() string                   { return "home" }
 func (s *state) Backable() bool                { return false }
 func (s *state) Inputting() bool               { return false }
-func (s *state) Title() base.Title             { return base.Title{Text: "Home"} }
+func (s *state) Title() base.Title             { return base.Title{Text: i18n.T("tui.home.title", nil)} }
 func (s *state) Subtitle() string              { return "" }
 func (s *state) Status() string                { return "" }
 func (s *state) Resize(size base.Size) tea.Cmd { return nil }
@@ -104,7 +110,8 @@ func (s *state) checkHealth(ctx context.Context) tea.Cmd {
 			if st.Health == nil {
 				return healthMsg{}, nil
 			}
-			return healthMsg{line: problems(st.Health.Errors + st.Health.Warnings)}, nil
+			n := st.Health.Errors + st.Health.Warnings
+			return healthMsg{line: problems(n), healthy: n == 0}, nil
 		}
 		c, err := base.Services()
 		if err != nil {
@@ -116,7 +123,7 @@ func (s *state) checkHealth(ctx context.Context) tea.Cmd {
 			warnHealth(err)
 			return healthMsg{}, nil
 		}
-		return healthMsg{line: healthLine(report, key)}, nil
+		return healthMsg{line: healthLine(report, key), healthy: report.Counts.Error+report.Counts.Warning == 0}, nil
 	}, func(msg healthMsg) tea.Msg { return msg })
 }
 
@@ -126,17 +133,14 @@ func healthLine(report health.Report, key string) string {
 }
 
 func problems(n int) string {
-	switch n {
-	case 0:
-		return "health: no problems"
-	case 1:
-		return "health: 1 problem"
+	if n == 0 {
+		return i18n.T("tui.home.health_none", nil)
 	}
-	return fmt.Sprintf("health: %d problems", n)
+	return i18n.N("tui.home.health_problems", n, nil)
 }
 
 func (s *state) load(ctx context.Context) tea.Cmd {
-	return base.Load(ctx, "Loading providers", func(ctx context.Context) (loadedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.home.loading_providers", nil), func(ctx context.Context) (loadedMsg, error) {
 		loaders, problems, err := base.ProviderLoaders(ctx)
 		if err != nil {
 			return loadedMsg{}, err
@@ -148,7 +152,7 @@ func (s *state) load(ctx context.Context) tea.Cmd {
 				log.Warn("skipped %s", p)
 				lines[i] = "  " + p.Error()
 			}
-			notices = append(notices, fmt.Sprintf("Skipped %s that can't be loaded:\n%s", stringutil.Quantify(len(problems), "provider", "providers"), strings.Join(lines, "\n")))
+			notices = append(notices, i18n.N("tui.home.skipped_providers", len(problems), map[string]string{"lines": strings.Join(lines, "\n")}))
 		}
 		// a server's old ids are its data's
 		if base.CurrentRemote == nil {
@@ -167,14 +171,14 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	case loadedMsg:
 		s.providers = msg.providers
 		if len(msg.notices) != 0 {
-			return base.Viewport("Notice", strings.Join(msg.notices, "\n\n"), color.Warning)
+			return base.Viewport(i18n.T("tui.home.notice", nil), strings.Join(msg.notices, "\n\n"), color.Warning)
 		}
 		if config.TUI.SkipHome.Get() && !s.restored {
 			return func() tea.Msg { return s.providers }
 		}
-		return base.Notify("Providers loaded")
+		return base.Notify(i18n.T("tui.home.providers_loaded", nil))
 	case healthMsg:
-		s.health = msg.line
+		s.health, s.healthy = msg.line, msg.healthy
 	case base.RestoredMsg:
 		s.restored = true
 		// left before they loaded
@@ -186,7 +190,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		switch {
 		case key.Matches(msg, s.confirm):
 			if s.providers == nil {
-				return base.Notify("Providers not yet loaded")
+				return base.Notify(i18n.T("tui.home.providers_not_loaded", nil))
 			}
 			return func() tea.Msg { return s.providers }
 		case key.Matches(msg, s.library):
@@ -212,7 +216,7 @@ func (s *state) View() string {
 	view := lipgloss.JoinVertical(lipgloss.Center, style.Bold.Accent.Render(meta.Logo), "\n"+meta.Versions())
 	if s.health != "" {
 		st := style.Normal.Secondary
-		if !strings.HasPrefix(s.health, "health: no ") {
+		if !s.healthy {
 			st = style.Normal.Warning
 		}
 		view = lipgloss.JoinVertical(lipgloss.Center, view, "\n"+st.Render(s.health))
@@ -231,12 +235,10 @@ func warnHealth(err error) {
 func oldIDsNotice(oldIDs []storage.OldID) string {
 	details := make([]string, len(oldIDs))
 	for i, id := range oldIDs {
-		details[i] = fmt.Sprintf("- %s is now %s (%s): %d library mangas, %d downloads, %d read chapters, %d watches, %d metadata bindings, %d cache entries", id.Old, id.New, id.Name, id.Sources, id.Downloads, id.Reads, id.Watches, id.Bindings, id.Cache)
+		details[i] = i18n.T("tui.home.old_id", map[string]string{
+			"old": id.Old, "new": id.New, "name": id.Name, "sources": strconv.Itoa(id.Sources), "downloads": strconv.Itoa(id.Downloads),
+			"reads": strconv.Itoa(id.Reads), "watches": strconv.Itoa(id.Watches), "bindings": strconv.Itoa(id.Bindings), "cache": strconv.Itoa(id.Cache),
+		})
 	}
-	return "Some data still uses old provider ids:\n\n" + strings.Join(details, "\n") + `
-
-Press X on the home screen (or run "mangal migrate") to see what would change and do it:
-the library entries, downloads, read history, watches and .libmangal.json files move to the new
-ids and the old cache is dropped (it rebuilds). Folders aren't renamed or moved, "mangal
-library rename" does that. Until then everything keeps working through the old ids.`
+	return i18n.T("tui.home.old_ids", map[string]string{"details": strings.Join(details, "\n"), "key": base.KeyMigrate.Help().Key})
 }
