@@ -250,7 +250,8 @@ function read(c: LibraryChapter) {
 }
 
 function deleteChapter(c: LibraryChapter) {
-  plan.open({ title: `Delete chapter ${num(c.download.chapter)}`, verb: 'Delete', run: change('POST', '/library/delete', { manga: id.value, chapter: c.download.path }) })
+  const body = { manga: id.value, chapter: c.download.path }
+  plan.open({ title: `Delete chapter ${num(c.download.chapter)}`, verb: 'Delete', run: change('POST', '/library/delete', body), choice: body })
 }
 
 function deleteManga() {

@@ -21,6 +21,9 @@ export interface PlanSpec {
   // what the plan may keep instead of dropping (a rewrite's fields the new metadata lacks): a
   // checkbox each, unticked by default; ticking one puts it in kept (run sends it) and plans again
   keep?: { label: string; options: (plan: Plan) => string[]; kept: string[] }
+  // the request body's choices the plan's view may change (which version takes over a
+  // deleted chapter): the same object run sends, choose sets them and plans again
+  choice?: Record<string, unknown>
 }
 
 export type PlanStep = 'idle' | 'planning' | 'review' | 'applying' | 'confirm' | 'done' | 'error'
@@ -106,6 +109,13 @@ export const usePlan = defineStore('plan', () => {
     return replan()
   }
 
+  function choose(values: Record<string, unknown>) {
+    const c = spec.value?.choice
+    if (!c || step.value !== 'review') return
+    Object.assign(c, values)
+    return replan()
+  }
+
   async function apply() {
     const s = spec.value
     const p = plan.value
@@ -153,5 +163,5 @@ export const usePlan = defineStore('plan', () => {
     reset()
   }
 
-  return { spec, step, plan, result, error, notice, force, confirmWord, confirmed, open, apply, close, toggleKeep }
+  return { spec, step, plan, result, error, notice, force, confirmWord, confirmed, open, apply, close, toggleKeep, choose }
 })
