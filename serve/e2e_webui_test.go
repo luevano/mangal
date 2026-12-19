@@ -239,6 +239,24 @@ func TestWebUI(t *testing.T) {
 	// the merge and its undo are david's notifications (the server keeps them): the bell
 	// lists them, mark all read empties its count, View all opens the page
 	step().MustElementR("[data-test=bell] [data-test=unread]", "^[1-9]")
+	// an item goes to its operation, not to the notifications page
+	step().MustNavigate(s.URL + "/#/library")
+	step().MustElement("[data-test=bell]").MustClick()
+	item := step().MustElementR("[data-test=bell-item]", "[Mm]erge")
+	// selecting its text isn't a click: it stays
+	box := item.MustElement(".text-break").MustShape().Box()
+	page.Mouse.MustMoveTo(box.X+2, box.Y+5)
+	page.Mouse.MustDown("left")
+	page.Mouse.MustMoveTo(box.X+box.Width-2, box.Y+5)
+	page.Mouse.MustUp("left")
+	if sel := page.MustEval(`() => String(getSelection())`).Str(); sel == "" {
+		t.Error("the bell item's text can't be selected")
+	}
+	if h := page.MustEval(`() => location.hash`).Str(); h != "#/library" {
+		t.Errorf("selecting the bell item's text went to %s", h)
+	}
+	item.MustClick()
+	step().MustWait(`() => location.hash.startsWith('#/library/ops?op=')`)
 	step().MustElement("[data-test=bell]").MustClick()
 	step().MustElementR("[data-test=bell-item]", "[Mm]erge")
 	step().MustElement("[data-test=bell-mark-all]").MustClick()

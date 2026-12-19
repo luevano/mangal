@@ -5,6 +5,7 @@ import DropMenu from '@/components/DropMenu.vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Notification } from '@/api/schemas'
+import { vClickNotSelect } from '@/composables/clickNotSelect'
 import { notificationTarget, notificationTo, useNotifications } from '@/stores/notifications'
 
 // the bell by the status: it opens the latest; on the notifications page it widens (to the left)
@@ -58,6 +59,7 @@ function open(x: Notification) {
       <ul v-else class="list-group list-group-flush small">
         <li
           v-for="x in n.latest"
+          v-click-not-select
           :key="x.id"
           class="list-group-item list-group-item-action d-flex gap-2 bell-item"
           :class="{ 'fw-semibold': !x.read, 'text-secondary': x.subject?.gone }"
