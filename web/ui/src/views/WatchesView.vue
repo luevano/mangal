@@ -5,6 +5,7 @@ import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import GoToRow from '@/components/GoToRow.vue'
 import client, { ok } from '@/api/client'
 import type { CheckResponse, Watch } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
@@ -106,12 +107,13 @@ function submitAdd() {
         <SortTh :t="table" col="checked" class="d-none d-lg-table-cell">Checked</SortTh>
         <SortTh :t="table" col="next" class="d-none d-lg-table-cell">Next</SortTh>
         <th></th>
+        <th></th>
       </tr>
     </thead>
     <tbody>
-      <tr v-for="w in pager.items.value" :key="w.id" :class="{ 'text-secondary': !w.enabled }">
+      <GoToRow v-for="w in pager.items.value" :key="w.id" :to="{ name: 'watch', params: { id: w.id } }" :label="`${w.title}: go to the watch`" :class="{ 'text-secondary': !w.enabled }" data-test="watch-row">
         <td>
-          <RouterLink :to="{ name: 'watch', params: { id: w.id } }">{{ w.title }}</RouterLink>
+          {{ w.title }}
           <WatchStates :watch="w" />
         </td>
         <td class="d-none d-md-table-cell small"><ProviderName :id="w.provider" /></td>
@@ -124,7 +126,7 @@ function submitAdd() {
           <button v-if="w.library_manga" class="btn btn-sm btn-link py-0" title="Library manga" @click="router.push({ name: 'library-manga', params: { id: w.library_manga } })"><i class="bi bi-collection" /></button>
           <button v-if="st.allows('DELETE /v1/watches/{id}')" class="btn btn-sm btn-link text-danger py-0" title="Remove" @click="removing = w"><i class="bi bi-trash" /></button>
         </td>
-      </tr>
+      </GoToRow>
     </tbody>
   </table>
   <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />

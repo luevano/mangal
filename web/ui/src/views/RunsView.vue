@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import TimeText from '@/components/TimeText.vue'
-import { RouterLink } from 'vue-router'
+import GoToRow from '@/components/GoToRow.vue'
 import client, { ok } from '@/api/client'
 import LoadState from '@/components/LoadState.vue'
 import SortTh from '@/components/SortTh.vue'
@@ -29,17 +29,17 @@ const pager = usePager(table.rows, 100)
 <template>
   <LoadState :loading="loading && !data" :error="error" :empty="data && !data.length" empty-text="No checks yet." />
   <table v-if="data?.length" class="table table-sm">
-    <thead><tr><SortTh :t="table" col="run">Run</SortTh><SortTh :t="table" col="kind">Kind</SortTh><SortTh :t="table" col="started">Started</SortTh><SortTh :t="table" col="finished">Finished</SortTh><SortTh :t="table" col="watches" class="text-end">Watches</SortTh><SortTh :t="table" col="new" class="text-end">New</SortTh><SortTh :t="table" col="errors" class="text-end">Errors</SortTh></tr></thead>
+    <thead><tr><SortTh :t="table" col="run">Run</SortTh><SortTh :t="table" col="kind">Kind</SortTh><SortTh :t="table" col="started">Started</SortTh><SortTh :t="table" col="finished">Finished</SortTh><SortTh :t="table" col="watches" class="text-end">Watches</SortTh><SortTh :t="table" col="new" class="text-end">New</SortTh><SortTh :t="table" col="errors" class="text-end">Errors</SortTh><th></th></tr></thead>
     <tbody>
-      <tr v-for="r in pager.items.value" :key="r.id">
-        <td><RouterLink :to="{ name: 'run', params: { id: r.id } }">#{{ r.id }}</RouterLink></td>
+      <GoToRow v-for="r in pager.items.value" :key="r.id" :to="{ name: 'run', params: { id: r.id } }" :label="`Check run ${r.id}: go to it`" data-test="run-row">
+        <td>#{{ r.id }}</td>
         <td class="small">{{ r.kind }}</td>
         <td class="small"><TimeText :at="r.started" mode="date" /></td>
         <td class="small"><TimeText :at="r.finished" mode="date" none="running" /></td>
         <td class="text-end">{{ r.watches }}</td>
         <td class="text-end">{{ r.new_chapters }}</td>
         <td class="text-end" :class="{ 'text-danger': r.errors }">{{ r.errors }}</td>
-      </tr>
+      </GoToRow>
     </tbody>
   </table>
   <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
