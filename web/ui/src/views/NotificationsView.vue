@@ -25,7 +25,7 @@ import { useConfirm } from '@/stores/confirm'
 
 const { t } = useI18n()
 
-crumbs(() => [{ title: 'Notifications' }])
+crumbs(() => [{ title: t('notifications.title') }])
 const st = useStatus()
 const n = useNotifications()
 const action = useAction()
@@ -38,7 +38,7 @@ const shown = computed(() => {
   return q ? list?.filter((x) => x.text.toLowerCase().includes(q)) : list
 })
 // the audience as the column says it: yours, or the server's for a group
-const fromLabel = (a: string) => (a === 'yours' ? 'yours' : `server: ${a}`)
+const fromLabel = (a: string) => (a === 'yours' ? t('notifications.yours') : t('notifications.from_server', { audience: a }))
 const table: Table<Notification> = useTable(
   shown,
   {
@@ -47,7 +47,7 @@ const table: Table<Notification> = useTable(
     category: { sort: (x) => x.category, filter: (x) => x.category },
     text: { sort: (x) => x.text },
     from: { sort: (x) => x.audience, filter: (x) => x.audience, label: fromLabel },
-    read: { sort: (x) => x.read, filter: (x) => (x.read ? 'read' : 'unread') }
+    read: { sort: (x) => x.read, filter: (x) => (x.read ? 'read' : 'unread'), label: (v) => t(`notifications.${v}`) }
   },
   '',
   false,
@@ -67,45 +67,45 @@ async function clear(pick: NotificationsPick) {
   if ((await action.run(() => n.clear(pick))) !== undefined) sel.clear()
 }
 async function clearAll() {
-  if (await useConfirm().ask({ title: 'Remove every notification?', verb: t('plan.verb.remove_all'), danger: true })) clear({ all: true })
+  if (await useConfirm().ask({ title: t('notifications.remove_all_title'), verb: t('plan.verb.remove_all'), danger: true })) clear({ all: true })
 }
 </script>
 
 <template>
   <div v-if="canChange" class="d-flex flex-wrap align-items-center gap-2 mb-2">
     <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" @mark="(unread) => mark(picked(), !unread)" @unselect="sel.clear()">
-      <button class="btn btn-sm btn-outline-danger py-0" :disabled="action.busy.value" data-test="clear-selected" @click="clear(picked())"><i class="bi bi-trash me-1" />Remove</button>
+      <button class="btn btn-sm btn-outline-danger py-0" :disabled="action.busy.value" data-test="clear-selected" @click="clear(picked())"><i class="bi bi-trash me-1" />{{ t('notifications.remove') }}</button>
     </SelectionBar>
     <span class="me-auto" />
-    <FilterBox v-model="text" fields="text" :table="table" :cols="[{ col: 'read', title: 'Read' }, { col: 'level', title: 'Level' }, { col: 'category', title: 'About' }, { col: 'from', title: 'From' }]" data-test="text-filter" />
-    <button class="btn btn-sm btn-outline-primary" :disabled="action.busy.value || !n.unread" data-test="mark-all-read" @click="mark({ all: true }, true)">Mark all read</button>
-    <button class="opens btn btn-sm btn-outline-danger" :disabled="action.busy.value || !data?.notifications.length" data-test="clear-all" @click="clearAll">Remove all</button>
+    <FilterBox v-model="text" fields="text" :table="table" :cols="[{ col: 'read', title: t('notifications.column.read') }, { col: 'level', title: t('notifications.column.level') }, { col: 'category', title: t('notifications.column.about') }, { col: 'from', title: t('notifications.column.from') }]" data-test="text-filter" />
+    <button class="btn btn-sm btn-outline-primary" :disabled="action.busy.value || !n.unread" data-test="mark-all-read" @click="mark({ all: true }, true)">{{ t('notifications.mark_all_read') }}</button>
+    <button class="opens btn btn-sm btn-outline-danger" :disabled="action.busy.value || !data?.notifications.length" data-test="clear-all" @click="clearAll">{{ t('notifications.remove_all') }}</button>
   </div>
-  <LoadState :loading="loading && !data" :error="error" :empty="data && !data.notifications.length" empty-text="No notifications." />
+  <LoadState :loading="loading && !data" :error="error" :empty="data && !data.notifications.length" :empty-text="t('notifications.none')" />
   <table v-if="data?.notifications.length" class="table table-sm" data-test="notifications">
     <thead>
       <tr>
         <th v-if="canChange" class="col-select">
           <SelectAllCheckbox :sel="sel" />
         </th>
-        <SortTh :t="table" col="at">When</SortTh>
-        <SortTh :t="table" col="level">Level</SortTh>
-        <SortTh :t="table" col="category" class="d-none d-sm-table-cell">About</SortTh>
-        <SortTh :t="table" col="text">Text</SortTh>
-        <SortTh :t="table" col="from" class="d-none d-md-table-cell">From</SortTh>
-        <SortTh :t="table" col="read" class="d-none d-md-table-cell">Read</SortTh>
+        <SortTh :t="table" col="at">{{ t('notifications.column.when') }}</SortTh>
+        <SortTh :t="table" col="level">{{ t('notifications.column.level') }}</SortTh>
+        <SortTh :t="table" col="category" class="d-none d-sm-table-cell">{{ t('notifications.column.about') }}</SortTh>
+        <SortTh :t="table" col="text">{{ t('notifications.column.text') }}</SortTh>
+        <SortTh :t="table" col="from" class="d-none d-md-table-cell">{{ t('notifications.column.from') }}</SortTh>
+        <SortTh :t="table" col="read" class="d-none d-md-table-cell">{{ t('notifications.column.read') }}</SortTh>
         <th></th>
       </tr>
     </thead>
     <tbody>
-      <GoToRow v-for="x in pager.items.value" :key="x.id" :to="notificationTo(x)" :label="`${x.text}: go to ${notificationTarget(x)}`" :class="{ 'table-active': selected.has(x.id), 'fw-semibold': !x.read, 'text-secondary': x.subject?.gone }" data-test="notification">
+      <GoToRow v-for="x in pager.items.value" :key="x.id" :to="notificationTo(x)" :label="t('notifications.go_to', { text: x.text, target: notificationTarget(x) })" :class="{ 'table-active': selected.has(x.id), 'fw-semibold': !x.read, 'text-secondary': x.subject?.gone }" data-test="notification">
         <td v-if="canChange"><input class="form-check-input" type="checkbox" data-test="select-notification" :checked="sel.has(x)" @change="sel.toggle(x)" /></td>
         <td class="small text-nowrap"><TimeText :at="x.at" /></td>
         <td><LevelBadge :level="x.level" /></td>
         <td class="d-none d-sm-table-cell small">{{ x.category }}</td>
-        <td class="text-break">{{ x.text }}<span v-if="x.subject?.gone" data-test="gone"> (gone)</span></td>
+        <td class="text-break">{{ x.text }}<span v-if="x.subject?.gone" data-test="gone">{{ ' ' + t('notifications.gone') }}</span></td>
         <td class="d-none d-md-table-cell small">{{ fromLabel(x.audience) }}</td>
-        <td class="d-none d-md-table-cell small">{{ x.read ? 'read' : 'unread' }}</td>
+        <td class="d-none d-md-table-cell small">{{ x.read ? t('notifications.read') : t('notifications.unread') }}</td>
       </GoToRow>
     </tbody>
   </table>

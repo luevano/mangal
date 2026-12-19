@@ -22,7 +22,7 @@ import { useProfiles } from '@/stores/profiles'
 
 const { t } = useI18n()
 
-crumbs(() => [{ title: 'Config' }])
+crumbs(() => [{ title: t('config.title') }])
 const profiles = useProfiles()
 void profiles.load()
 const st = useStatus()
@@ -83,10 +83,10 @@ function shortKey(e: ConfigEntry, section: string): string {
 async function copyKey(key: string) {
   try {
     await navigator.clipboard.writeText(key)
-    toasts.push('success', `copied ${key}`)
+    toasts.push('success', t('config.copied', { key }))
   } catch {
     // not over plain HTTP off localhost: the full key is the cell's title
-    toasts.push('warning', `couldn't copy: ${key}`)
+    toasts.push('warning', t('config.copy_failed', { key }))
   }
 }
 
@@ -127,24 +127,24 @@ function enumValue(e: ConfigEntry): string {
 }
 
 function storedLabel(e: ConfigEntry): string {
-  return e.stored === 'user' ? 'user' : e.stored === 'db' ? 'database' : 'mangal.toml'
+  return t(e.stored === 'user' ? 'config.stored.user' : e.stored === 'db' ? 'config.stored.db' : 'config.stored.file')
 }
 
-const userTitle = 'a user setting: it applies to you only, each user has their own'
+const userTitle = t('config.stored.user_tip')
 
 function sourceLabel(e: ConfigEntry): string {
   switch (e.source.kind) {
     case 'env':
     case 'flag':
-      return `from ${e.source.name}`
+      return t('config.source.from', { name: e.source.name })
     case 'run':
-      return 'set for this run'
+      return t('config.source.run')
     case 'default':
-      return 'default'
+      return t('config.source.default')
     case 'user':
-      return 'yours'
+      return t('config.source.user')
   }
-  return 'stored'
+  return t('config.source.stored')
 }
 
 // the keys whose change may cut the browser off the server once it restarts
@@ -160,7 +160,7 @@ const lockout = [
 async function save(e: ConfigEntry, value: unknown) {
   if (
     lockout.includes(e.key) &&
-    !(await useConfirm().ask({ title: `Save ${e.key}?`, body: 'It changes how mangal serve is reached once it restarts: this page may not reach it afterwards.', verb: t('plan.verb.save'), danger: true }))
+    !(await useConfirm().ask({ title: t('config.lockout.title', { key: e.key }), body: t('config.lockout.body'), verb: t('plan.verb.save'), danger: true }))
   )
     return
   const params = { path: { key: e.key } }
@@ -172,13 +172,10 @@ async function save(e: ConfigEntry, value: unknown) {
   if (!r) return
   delete drafts[e.key]
   if (r.applies === 'restart')
-    toasts.push('warning', `${e.key} saved: the server uses it once it restarts`)
+    toasts.push('warning', t('config.saved_restart', { key: e.key }))
   else if (r.applies === 'reload')
-    toasts.push(
-      'success',
-      `${e.key} saved: it applies when the providers load again (a restart of the server)`
-    )
-  else toasts.push('success', `${e.key} saved`)
+    toasts.push('success', t('config.saved_reload', { key: e.key }))
+  else toasts.push('success', t('config.saved', { key: e.key }))
   await Promise.all([load(), history.load(), st.refresh(), zoneKeys.includes(e.key) && st.loadMe()])
   // the folders follow a new name template: what it renames (the Library's Rename too)
   if (e.key.startsWith('download.manga.name_template') && st.allows('POST /v1/library/rename')) renameAll()
@@ -196,38 +193,37 @@ async function saveDraft(e: ConfigEntry) {
   try {
     value = parse(e, drafts[e.key] ?? '')
   } catch {
-    toasts.push('danger', `${e.key}: not a JSON object`)
+    toasts.push('danger', t('config.not_json', { key: e.key }))
     return
   }
   await save(e, value)
 }
 
 function changed(c?: string | null): string {
-  return c == null ? 'default' : c
+  return c == null ? t('config.default') : c
 }
 
 const canUndo = computed(() => st.allows('POST /v1/config/history/{id}/undo'))
 async function undo(c: ConfigChange) {
-  if (!(await useConfirm().ask({ title: `Undo change ${c.id} of ${c.key}?`, body: 'The setting goes back to the value it had before; the undo is a change of its own, in this history.', verb: t('plan.verb.undo') }))) return
+  if (!(await useConfirm().ask({ title: t('config.undo.title', { n: c.id, key: c.key }), body: t('config.undo.body'), verb: t('plan.verb.undo') }))) return
   const r = await run(
     () => ok(client.POST('/v1/config/history/{id}/undo', { params: { path: { id: c.id } } })),
-    (r) => `${r.key} set back (undo of change ${c.id})`
+    (r) => t('config.undo.done', { key: r.key, n: c.id })
   )
   if (r) await Promise.all([load(), history.load(), st.refresh()])
 }
 </script>
 
 <template>
-  <p class="small text-secondary">
-    Every setting of the server: <b>mangal.toml</b> ones are this server's machine,
-    <b>database</b> ones are shared by every mangal using its data. Secrets are masked and set from
-    the accounts or <code>mangal config set</code>. Only an admin changes them and sees the paths,
-    network, security and log settings. <b>user</b> ones are yours: they apply to you only, and you
-    change them.
-  </p>
-  <GoToCard :to="{ name: 'processing-profiles' }" title="Processing profiles" icon="bi-sliders" class="mb-3" data-test="profiles-card">
+  <i18n-t keypath="config.intro" tag="p" class="small text-secondary" scope="global">
+    <template #file><b>mangal.toml</b></template>
+    <template #database><b>{{ t('config.stored.db') }}</b></template>
+    <template #command><code>mangal config set</code></template>
+    <template #user><b>{{ t('config.stored.user') }}</b></template>
+  </i18n-t>
+  <GoToCard :to="{ name: 'processing-profiles' }" :title="t('config.profiles')" icon="bi-sliders" class="mb-3" data-test="profiles-card">
     <template #side>
-      <span class="small text-secondary">{{ profiles.list.length }} · picked for a manga, a repack, a version, the server's default</span>
+      <span class="small text-secondary">{{ profiles.list.length }} {{ t('config.profiles_note') }}</span>
     </template>
   </GoToCard>
   <FilterBox v-model="filter" class="mb-3" fields="key, description" />
@@ -264,8 +260,8 @@ async function undo(c: ConfigChange) {
             <button
               class="btn btn-link btn-sm p-0 ms-1 text-secondary"
               type="button"
-              :title="`copy ${e.key}`"
-              :aria-label="`copy ${e.key}`"
+              :title="t('config.copy', { key: e.key })"
+              :aria-label="t('config.copy', { key: e.key })"
               :data-test="`copy-${e.key}`"
               @click="copyKey(e.key)"
             >
@@ -279,7 +275,7 @@ async function undo(c: ConfigChange) {
               :model-value="Number(e.value) ? { pick: 'profile', profile: Number(e.value) } : { pick: 'none' }"
               :choices="['none', 'profile']"
               global-only
-              none-label="None: the keys below"
+              :none-label="t('config.profile_none')"
               id-prefix="cfg-profile"
               @update:model-value="(c) => c.pick !== 'custom' && save(e, c.profile ?? 0)"
             />
@@ -307,13 +303,13 @@ async function undo(c: ConfigChange) {
                   class="form-control form-control-sm mono"
                   :value="text(e)"
                   :list="zoneKeys.includes(e.key) ? `zones-${e.key}` : undefined"
-                  :placeholder="zoneKeys.includes(e.key) ? (e.stored === 'user' ? 'search; empty: the server\'s' : 'search; empty: each device\'s own') : undefined"
+                  :placeholder="zoneKeys.includes(e.key) ? (e.stored === 'user' ? t('config.zone_search_user') : t('config.zone_search')) : undefined"
                   :data-test="`edit-${e.key}`"
                   @input="drafts[e.key] = ($event.target as HTMLInputElement).value"
                   @keyup.enter="saveDraft(e)"
                 />
                 <datalist v-if="zoneKeys.includes(e.key)" :id="`zones-${e.key}`">
-                  <option v-if="e.stored === 'user'" value="device">your device's own zone</option>
+                  <option v-if="e.stored === 'user'" value="device">{{ t('config.zone_device') }}</option>
                   <option v-for="z in zones" :key="z" :value="z" />
                 </datalist>
                 <button
@@ -322,7 +318,7 @@ async function undo(c: ConfigChange) {
                   :disabled="busy"
                   @click="saveDraft(e)"
                 >
-                  Save
+                  {{ t('plan.verb.save') }}
                 </button>
               </div>
             </template>
@@ -336,7 +332,7 @@ async function undo(c: ConfigChange) {
               <span
                 class="badge me-1"
                 :class="e.stored === 'user' ? 'text-bg-primary' : 'text-bg-light border'"
-                :title="e.stored === 'user' ? userTitle : `where it's stored`"
+                :title="e.stored === 'user' ? userTitle : t('config.stored.tip')"
                 :data-test="`stored-${e.key}`"
                 >{{ storedLabel(e) }}</span
               >
@@ -347,18 +343,18 @@ async function undo(c: ConfigChange) {
                     ? 'text-bg-info'
                     : 'text-bg-light border'
                 "
-                title="where the server's value comes from"
+                :title="t('config.source.tip')"
                 >{{ sourceLabel(e) }}</span
               >
-              <span class="badge text-bg-dark me-1" title="when a change applies">{{
+              <span class="badge text-bg-dark me-1" :title="t('config.applies_tip')">{{
                 e.applies
               }}</span>
-              <span v-if="e.restart" class="badge text-bg-warning me-1">restart needed</span>
+              <span v-if="e.restart" class="badge text-bg-warning me-1">{{ t('config.restart') }}</span>
               <span
                 v-if="e.risky"
                 class="badge text-bg-danger me-1"
-                title="weakens access: only an admin sees it"
-                >admin</span
+                :title="t('config.risky_tip')"
+                >{{ t('config.risky') }}</span
               >
               <button
                 v-if="
@@ -373,7 +369,7 @@ async function undo(c: ConfigChange) {
                 :disabled="busy"
                 @click="save(e, e.default)"
               >
-                reset to default
+                {{ t('config.reset') }}
               </button>
             </div>
           </td>
@@ -382,11 +378,8 @@ async function undo(c: ConfigChange) {
     </table>
   </section>
 
-  <h5 class="mt-4">History</h5>
-  <p class="small text-secondary">
-    The changes of the database settings, newest first (the mangal.toml ones have none). Undo sets a
-    key back to its value before the change.
-  </p>
+  <h5 class="mt-4">{{ t('config.history') }}</h5>
+  <p class="small text-secondary">{{ t('config.history_intro') }}</p>
   <LoadState :loading="history.loading.value && !history.data.value" :error="history.error.value" />
   <table v-if="history.data.value?.length" class="table table-sm small" data-test="history">
     <tbody>
@@ -402,11 +395,11 @@ async function undo(c: ConfigChange) {
             :disabled="busy"
             @click="undo(c)"
           >
-            Undo
+            {{ t('plan.verb.undo') }}
           </button>
         </td>
       </tr>
     </tbody>
   </table>
-  <LoadState v-else :empty="!!history.data.value" empty-text="No changes yet." />
+  <LoadState v-else :empty="!!history.data.value" :empty-text="t('config.no_changes')" />
 </template>
