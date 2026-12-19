@@ -67,7 +67,10 @@ type Plan struct {
 	// to show as references.
 	SummaryRefs []storage.MangaRef `json:"summary_refs,omitempty"`
 	Lines       []string           `json:"lines"`
-	Warnings    []string           `json:"warnings,omitempty"`
+	// LineCodes are Lines as codes, in their order (an empty code where there's only the
+	// English).
+	LineCodes []Text   `json:"line_codes,omitempty"`
+	Warnings  []string `json:"warnings,omitempty"`
 	// WarningCodes are Warnings as codes, in their order (an empty code where there's
 	// only the English).
 	WarningCodes []Text `json:"warning_codes,omitempty"`
@@ -75,7 +78,10 @@ type Plan struct {
 	Blocked []string `json:"blocked,omitempty"`
 	// BlockedCodes are Blocked as codes, as WarningCodes.
 	BlockedCodes []Text `json:"blocked_codes,omitempty"`
-	Forceable    bool   `json:"forceable,omitempty"`
+	// Refs are the library mangas the lines', warnings' and blocked reasons' args name
+	// (manga, keep, other), as SummaryRefs.
+	Refs      []storage.MangaRef `json:"refs,omitempty"`
+	Forceable bool               `json:"forceable,omitempty"`
 	// Nothing is true when there's nothing to do.
 	Nothing bool `json:"nothing,omitempty"`
 	// Irreversible changes can't be undone (emptying the trash).
@@ -95,7 +101,10 @@ type Plan struct {
 // Line is a line of what an apply did, Warn for a skip or a failure.
 type Line struct {
 	Text string `json:"text"`
-	Warn bool   `json:"warn,omitempty"`
+	// Code and Args are Text as a code of the dictionary, "" when it has none.
+	Code string            `json:"code,omitempty"`
+	Args map[string]string `json:"args,omitempty"`
+	Warn bool              `json:"warn,omitempty"`
 }
 
 // ApplyOpts are how a change is applied.
@@ -127,6 +136,8 @@ type OpResult struct {
 	SummaryArgs map[string]string  `json:"summary_args,omitempty"`
 	SummaryRefs []storage.MangaRef `json:"summary_refs,omitempty"`
 	Lines       []Line             `json:"lines,omitempty"`
+	// Refs are the library mangas the lines' args name.
+	Refs []storage.MangaRef `json:"refs,omitempty"`
 	// Detail is the kind's own result (library.MarkResult, RenameResult, ...).
 	Detail any `json:"detail,omitempty"`
 }
@@ -261,6 +272,13 @@ func (c *changes) prepare(ctx context.Context, ch Change) (*prepared, error) {
 	if p.plan.SummaryRefs, err = c.core.refsOf(p.plan.SummaryArgs); err != nil {
 		return nil, err
 	}
+	var texts []Text
+	for _, ts := range [][]Text{p.plan.LineCodes, p.plan.WarningCodes, p.plan.BlockedCodes} {
+		texts = append(texts, ts...)
+	}
+	if p.plan.Refs, err = c.core.refsOfTexts(texts); err != nil {
+		return nil, err
+	}
 	return p, finish(ch, p, fp)
 }
 
@@ -381,6 +399,13 @@ func (c *changes) apply(ctx context.Context, ch Change, prep *prepared, opts App
 	}
 	res := OpResult{Kind: p.Kind, Summary: p.Summary, SummaryCode: p.SummaryCode, SummaryArgs: p.SummaryArgs, SummaryRefs: p.SummaryRefs}
 	err := prep.apply(ctx, opts, &res)
+	texts := make([]Text, 0, len(res.Lines))
+	for _, l := range res.Lines {
+		texts = append(texts, Text{l.Code, l.Args})
+	}
+	if refs, rerr := c.core.refsOfTexts(texts); rerr == nil {
+		res.Refs = refs
+	}
 	return res, err
 }
 
@@ -401,7 +426,15 @@ func (c *Core) journaled(ctx context.Context, kind, summary string, res *OpResul
 
 // line tells opts and res a line done.
 func (o ApplyOpts) line(res *OpResult, text string, warn bool) {
-	l := Line{Text: text, Warn: warn}
+	o.lineOf(res, Line{Text: text, Warn: warn})
+}
+
+// lineMsg tells opts and res a line done, as a code.
+func (o ApplyOpts) lineMsg(res *OpResult, m i18n.Msg, warn bool) {
+	o.lineOf(res, Line{Text: m.String(), Code: m.Code, Args: m.Args, Warn: warn})
+}
+
+func (o ApplyOpts) lineOf(res *OpResult, l Line) {
 	res.Lines = append(res.Lines, l)
 	if o.OnLine != nil {
 		o.OnLine(l)
@@ -436,6 +469,13 @@ func (ts *planTexts) add(code string, args map[string]string) {
 	ts.en, ts.codes = append(ts.en, t.String()), append(ts.codes, t)
 }
 
+// msgs adds texts that are codes already (a library plan's Texts).
+func (ts *planTexts) msgs(ms ...i18n.Msg) {
+	for _, m := range ms {
+		ts.add(m.Code, m.Args)
+	}
+}
+
 // plain is a text that has no code (an error's).
 func (ts *planTexts) plain(s string) {
 	ts.en, ts.codes = append(ts.en, s), append(ts.codes, Text{})
@@ -458,6 +498,25 @@ func (c *Core) refsOf(args map[string]string) ([]storage.MangaRef, error) {
 		}
 		if ok {
 			out = append(out, m.Ref())
+		}
+	}
+	return out, nil
+}
+
+// refsOfTexts are the references of the library mangas the texts' args name, each once.
+func (c *Core) refsOfTexts(ts []Text) ([]storage.MangaRef, error) {
+	var out []storage.MangaRef
+	seen := map[int64]bool{}
+	for _, t := range ts {
+		refs, err := c.refsOf(t.Args)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range refs {
+			if !seen[r.ID] {
+				seen[r.ID] = true
+				out = append(out, r)
+			}
 		}
 	}
 	return out, nil

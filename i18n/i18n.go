@@ -221,3 +221,22 @@ func isIdent(s string) bool {
 	}
 	return true
 }
+
+// Msg is a text as a message of the dictionary: Code and Args ("n" the plural count), for
+// the frontends to render (the web with tCode, Go with String).
+type Msg struct {
+	Code string            `json:"code"`
+	Args map[string]string `json:"args,omitempty"`
+}
+
+// String is the message in English (Text).
+func (m Msg) String() string { return Text(m.Code, m.Args) }
+
+// Strings are the messages in English.
+func Strings(ms []Msg) []string {
+	out := make([]string, len(ms))
+	for i, m := range ms {
+		out[i] = m.String()
+	}
+	return out
+}

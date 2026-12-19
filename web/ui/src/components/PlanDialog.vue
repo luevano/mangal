@@ -2,7 +2,6 @@
 import MetadataCard from '@/components/MetadataCard.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { tCode } from '@/i18n'
 import CodeText from '@/components/CodeText.vue'
 import { RouterLink } from 'vue-router'
 import { usePlan } from '@/stores/plan'
@@ -56,7 +55,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
         <div class="fw-semibold"><i class="bi bi-check-circle-fill me-1" /><CodeText v-if="p.result?.result?.summary" :code="p.result.result.summary_code" :args="p.result.result.summary_args" :english="p.result.result.summary" :refs="p.result.result.summary_refs" /><template v-else>{{ t('common.done') }}</template></div>
         <PlanRows v-if="p.result?.result?.lines?.length" class="mt-2 mb-0">
           <PlanRow v-for="(l, i) in p.result.result.lines" :key="i" data-test="plan-done-line">
-            <template #title><i class="bi me-1" :class="l.warn ? 'bi-exclamation-triangle text-warning' : 'bi-check2 text-success'" />{{ l.text }}</template>
+            <template #title><i class="bi me-1" :class="l.warn ? 'bi-exclamation-triangle text-warning' : 'bi-check2 text-success'" /><CodeText :code="l.code" :args="l.args" :english="l.text" :refs="p.result.result.refs" /></template>
           </PlanRow>
         </PlanRows>
         <div v-if="p.spec?.next" class="mt-1" data-test="plan-next-hint">{{ p.spec.next.hint }}</div>
@@ -90,7 +89,9 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
       <component :is="view.component" v-else-if="view" :detail="p.plan.detail" v-bind="view.props" />
       <!-- a plan without a detail (why there is nothing to do, an older server) shows its lines as rows -->
       <PlanRows v-else-if="p.plan.lines.length" data-test="plan-lines">
-        <PlanRow v-for="(l, i) in p.plan.lines" :key="i" :title="l.trim()" :class="{ 'ps-4': l.startsWith('  ') }" />
+        <PlanRow v-for="(l, i) in p.plan.lines" :key="i" :class="{ 'ps-4': l.startsWith('  ') }">
+          <template #title><CodeText :code="p.plan.line_codes?.[i]?.code" :args="p.plan.line_codes?.[i]?.args" :english="l.trim()" :refs="p.plan.refs" /></template>
+        </PlanRow>
       </PlanRows>
       <div v-if="keepOptions.length && !rewrites" class="small my-2" data-test="plan-keep">
         <div>{{ p.spec!.keep!.label }}</div>
@@ -101,10 +102,10 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
       </div>
       <template v-if="!done">
         <div v-for="(w, i) in p.plan.warnings ?? []" :key="'w' + i" class="alert alert-warning py-1 my-1 small">
-          {{ tCode(p.plan.warning_codes?.[i]?.code, p.plan.warning_codes?.[i]?.args, w) }}
+          <CodeText :code="p.plan.warning_codes?.[i]?.code" :args="p.plan.warning_codes?.[i]?.args" :english="w" :refs="p.plan.refs" />
         </div>
         <div v-for="(b, i) in p.plan.blocked ?? []" :key="'b' + i" class="alert alert-danger py-1 my-1 small">
-          {{ tCode(p.plan.blocked_codes?.[i]?.code, p.plan.blocked_codes?.[i]?.args, b) }}
+          <CodeText :code="p.plan.blocked_codes?.[i]?.code" :args="p.plan.blocked_codes?.[i]?.args" :english="b" :refs="p.plan.refs" />
         </div>
         <div v-if="p.plan.forceable && blocked" class="form-check mt-2">
           <input id="plan-force" v-model="p.force" class="form-check-input" type="checkbox" />

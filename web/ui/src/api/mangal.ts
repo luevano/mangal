@@ -3549,6 +3549,13 @@ export interface components {
             /** @description every source, not only those without a url */
             all?: boolean;
         };
+        /** @description a text as a message of the wording dictionary (mangal's i18n/en.json); args' n is the count of a plural message */
+        Text: {
+            code: string;
+            args?: {
+                [key: string]: string;
+            };
+        };
         /** @description a library manga as people see it (id/slug, the title on hover), never a bare id */
         MangaRef: {
             /** Format: int64 */
@@ -3774,6 +3781,10 @@ export interface components {
             /** @description the library mangas the summary's args name (manga, keep, other), to show as references */
             summary_refs?: components["schemas"]["MangaRef"][];
             lines: string[];
+            /** @description the lines as codes of the wording dictionary, in their order (an empty code where there's only the English) */
+            line_codes?: components["schemas"]["Text"][];
+            /** @description the library mangas the args of the lines, warnings and blocked reasons name (manga, keep, other), to show as references */
+            refs?: components["schemas"]["MangaRef"][];
             warnings?: string[];
             /** @description the warnings as codes of the wording dictionary, in their order (an empty code where there's only the English) */
             warning_codes?: {
@@ -3813,9 +3824,16 @@ export interface components {
             /** @description the library mangas the summary's args name (manga, keep, other), to show as references */
             summary_refs?: components["schemas"]["MangaRef"][];
             lines?: {
-                text?: string;
+                text: string;
+                /** @description the line's message id in the wording dictionary, empty when it has none */
+                code?: string;
+                args?: {
+                    [key: string]: string;
+                };
                 warn?: boolean;
             }[];
+            /** @description the library mangas the lines' args name, to show as references */
+            refs?: components["schemas"]["MangaRef"][];
             /** @description the kind's own result as mangal's Go type (core.detailTypes), for mangal's clients, not a stable API */
             detail?: unknown;
         };
