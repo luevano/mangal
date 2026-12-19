@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
@@ -50,7 +51,7 @@ func newDetailsState(m watch.Manager, w watch.Watch, backoff int) *detailsState 
 		w:       w,
 		backoff: backoff,
 		now:     time.Now,
-		open:    util.Bind("details", "enter"),
+		open:    util.Bind(i18n.T("tui.watches.key_details", nil), "enter"),
 		edit:    base.KeyEdit,
 		pause:   base.KeyPause,
 		refresh: base.KeyRefresh,
@@ -60,7 +61,7 @@ func newDetailsState(m watch.Manager, w watch.Watch, backoff int) *detailsState 
 		relink:  base.KeyRelink,
 		hold:    base.KeyHold,
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "check", "checks", []*runItem{}, func(i *runItem) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.watches.checks", 1, nil), i18n.N("tui.watches.checks", 2, nil), []*runItem{}, func(i *runItem) _list.DefaultItem { return i }), s.keyMap)
 	s.remove = newRunRemover(&s.Screen)
 	return s
 }
@@ -76,13 +77,13 @@ func (s *detailsState) Title() base.Title { return base.Title{Text: s.w.Title} }
 func (s *detailsState) header() string {
 	header := settings(s.w, s.backoff, s.now())
 	if ps, ok := s.status.Provider(s.w.Provider); ok {
-		line := s.w.Provider + " is being checked (since " + ago(ps.Since, s.now()) + ")"
+		line := i18n.T("tui.watches.provider_checked_since", map[string]string{"provider": s.w.Provider, "since": ago(ps.Since, s.now())})
 		if ps.Watch == s.w.ID {
-			line = "checking now"
+			args := map[string]string{"state": ps.State, "key": s.live.Help().Key}
+			line = i18n.T("tui.watches.checking_now", args)
 			if ps.State != "" && ps.State != "checking" {
-				line += ": " + ps.State
+				line = i18n.T("tui.watches.checking_now_state", args)
 			}
-			line += " (" + s.live.Help().Key + ": live log)"
 		}
 		header += "\n" + style.Normal.Accent.Render(line)
 	}
@@ -98,7 +99,9 @@ func (s *detailsState) Resize(size base.Size) tea.Cmd {
 	return cmd
 }
 
-func (s *detailsState) Init(ctx context.Context) tea.Cmd { return s.reload(ctx, "Loading the checks") }
+func (s *detailsState) Init(ctx context.Context) tea.Cmd {
+	return s.reload(ctx, i18n.T("tui.watches.loading_checks", nil))
+}
 
 func (s *detailsState) reload(ctx context.Context, label string) tea.Cmd {
 	m, connect, id := s.manager, s.connect, s.w.ID
@@ -156,7 +159,7 @@ func (s *detailsState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		m, w := s.manager, s.w
 		switch {
 		case key.Matches(msg, s.refresh):
-			return s.reload(ctx, "Refreshing")
+			return s.reload(ctx, i18n.T("tui.watches.refreshing", nil))
 		case key.Matches(msg, s.library):
 			return libraryCmd(ctx, w)
 		case m == nil:
@@ -171,7 +174,7 @@ func (s *detailsState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			return func() tea.Msg { return newRelinkState(m, w) }
 		case key.Matches(msg, s.pause):
 			if w.Hold != "" {
-				return base.Notify(fmt.Sprintf("%s is %s: %s clears it", w.Title, markLabel(w.Hold), s.hold.Help().Key))
+				return base.Notify(i18n.T("tui.watches.held_clears", map[string]string{"title": w.Title, "hold": markLabel(w.Hold), "key": s.hold.Help().Key}))
 			}
 			return pauseCmd(m, w)
 		case key.Matches(msg, s.hold):

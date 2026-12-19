@@ -9,6 +9,7 @@ import (
 	_list "charm.land/bubbles/v2/list"
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/util"
@@ -42,13 +43,13 @@ func newHistoryState(m watch.Manager, provider string) *historyState {
 	s := &historyState{
 		manager:  m,
 		provider: provider,
-		open:     util.Bind("details", "enter"),
+		open:     util.Bind(i18n.T("tui.watches.key_details", nil), "enter"),
 		next:     base.KeyNextProvider,
 		refresh:  base.KeyRefresh,
 		library:  base.KeyLibraryManga,
 		check:    base.KeyCheckProvider,
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "check", "checks", []*runItem{}, func(i *runItem) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.watches.checks", 1, nil), i18n.N("tui.watches.checks", 2, nil), []*runItem{}, func(i *runItem) _list.DefaultItem { return i }), s.keyMap)
 	s.remove = newRunRemover(&s.Screen)
 	return s
 }
@@ -58,8 +59,10 @@ func (s *historyState) keyMap() help.KeyMap {
 	return util.KeyMap{Short: []key.Binding{s.open, s.next, s.check, s.library, s.refresh, s.remove.key}}
 }
 
-func (s *historyState) Key() string       { return "watch-history" }
-func (s *historyState) Title() base.Title { return base.Title{Text: "History"} }
+func (s *historyState) Key() string { return "watch-history" }
+func (s *historyState) Title() base.Title {
+	return base.Title{Text: i18n.T("tui.watches.history_title", nil)}
+}
 
 func (s *historyState) Subtitle() string {
 	return providerName(s.provider) + " · " + s.List.Subtitle()
@@ -67,12 +70,14 @@ func (s *historyState) Subtitle() string {
 
 func providerName(p string) string {
 	if p == "" {
-		return "every provider"
+		return i18n.T("tui.watches.every_provider", nil)
 	}
 	return p
 }
 
-func (s *historyState) Init(ctx context.Context) tea.Cmd { return s.reload(ctx, "Loading the history") }
+func (s *historyState) Init(ctx context.Context) tea.Cmd {
+	return s.reload(ctx, i18n.T("tui.watches.loading_history", nil))
+}
 
 func (s *historyState) reload(ctx context.Context, label string) tea.Cmd {
 	m, provider := s.manager, s.provider
@@ -154,7 +159,7 @@ func (s *historyState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		// another provider's history asked for: this one shows it
 		if r, ok := msg.Request.(*historyState); ok && r.provider != s.provider {
 			s.provider = r.provider
-			return s.reload(ctx, "Loading the history of "+providerName(s.provider))
+			return s.reload(ctx, i18n.T("tui.watches.loading_history_of", map[string]string{"provider": providerName(s.provider)}))
 		}
 		return s.reload(ctx, "")
 	case tea.KeyPressMsg:
@@ -163,10 +168,10 @@ func (s *historyState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 		switch {
 		case key.Matches(msg, s.refresh):
-			return s.reload(ctx, "Refreshing")
+			return s.reload(ctx, i18n.T("tui.watches.refreshing", nil))
 		case key.Matches(msg, s.next):
 			s.provider = nextProvider(s.providers, s.provider)
-			return s.reload(ctx, "Loading the history of "+providerName(s.provider))
+			return s.reload(ctx, i18n.T("tui.watches.loading_history_of", map[string]string{"provider": providerName(s.provider)}))
 		case key.Matches(msg, s.check) && s.provider != "":
 			// a busy provider waits in its queue
 			return checkProviderCmd(ctx, s.manager, s.provider, s.Key())

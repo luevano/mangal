@@ -13,6 +13,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/notify"
 	"github.com/luevano/mangal/v5/storage"
@@ -37,12 +38,12 @@ var Connect connector = connect
 // managerName is where the watches are managed, for the subtitles.
 func managerName(st watch.Status) string {
 	if !st.Server {
-		return "local"
+		return i18n.T("tui.watches.manager_local", nil)
 	}
 	if st.Address == "" {
-		return "server"
+		return i18n.T("tui.watches.manager_server", nil)
 	}
-	return "server at " + st.Address
+	return i18n.T("tui.watches.manager_server_at", map[string]string{"address": st.Address})
 }
 
 // Set is the watched mangas, for the marks of the manga lists and the jumps to their
@@ -118,7 +119,7 @@ func watched(ctx context.Context) ([]watch.Watch, error) {
 
 // Mark is the mark of a watched manga in the manga lists.
 func Mark() string {
-	return style.Italic.Accent.Render("(watched)")
+	return style.Italic.Accent.Render(i18n.T("tui.watches.watched_mark", nil))
 }
 
 // Describe is the watch's state in a line: its provider and when it's checked next.
@@ -126,7 +127,7 @@ func Describe(w watch.Watch) string {
 	next := nextCheck(w, config.Watch.Backoff.Get(), time.Now())
 	// a time, not a state (on hold, paused, ...)
 	if next == "due" || strings.HasPrefix(next, "in ") {
-		next = "next check " + next
+		next = i18n.T("tui.watches.next_check", map[string]string{"next": next})
 	}
-	return "watched on " + w.Provider + ": " + next
+	return i18n.T("tui.watches.watched_on", map[string]string{"provider": w.Provider, "next": next})
 }

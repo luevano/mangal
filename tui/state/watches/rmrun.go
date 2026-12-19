@@ -2,12 +2,13 @@ package watches
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -54,17 +55,17 @@ func (rr *runRemover) update(ctx context.Context, msg tea.Msg, l *list.Model, m 
 			return nil, true
 		}
 		r := i.r
-		message := fmt.Sprintf("Delete the check of %q from %s (%s, %s) from the history? Its downloads stay. A database snapshot is taken first: %s in the library undoes it.",
-			r.Title, r.Provider, display.FormatTime(r.Started), result(r), base.KeyUndo.Help().Key)
-		rr.confirm.AskDelete("Delete check", message, behind(), func() tea.Msg { return removeRunMsg{r: r} })
+		message := i18n.T("tui.watches.ask_delete_check", map[string]string{"title": strconv.Quote(r.Title), "provider": r.Provider, "started": display.FormatTime(r.Started), "result": result(r), "key": base.KeyUndo.Help().Key})
+		rr.confirm.AskDelete(i18n.T("tui.watches.delete_check", nil), message, behind(), func() tea.Msg { return removeRunMsg{r: r} })
 		return nil, true
 	case removeRunMsg:
 		r := msg.r
-		return base.Load(ctx, "Deleting the check of "+r.Title, func(ctx context.Context) (runRemovedMsg, error) {
+		return base.Load(ctx, i18n.T("tui.watches.deleting_check", map[string]string{"title": r.Title}), func(ctx context.Context) (runRemovedMsg, error) {
 			removed, err := m.RemoveRun(ctx, r.ID)
-			notify := fmt.Sprintf("deleted the check of %s from the history (%s in the library undoes it)", r.Title, base.KeyUndo.Help().Key)
+			args := map[string]string{"title": r.Title, "run": strconv.FormatInt(r.CheckRun, 10), "key": base.KeyUndo.Help().Key}
+			notify := i18n.T("tui.watches.deleted_check", args)
 			if removed.CheckRunRemoved {
-				notify = fmt.Sprintf("deleted the check of %s and its check run %d from the history (%s in the library undoes it)", r.Title, r.CheckRun, base.KeyUndo.Help().Key)
+				notify = i18n.T("tui.watches.deleted_check_run", args)
 			}
 			return runRemovedMsg{notify: notify, checkRunGone: removed.CheckRunRemoved}, err
 		}, func(msg runRemovedMsg) tea.Msg { return msg }), true

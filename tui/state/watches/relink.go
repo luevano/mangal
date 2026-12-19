@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/state/pick"
@@ -34,15 +36,15 @@ func newRelinkState(m watch.Manager, w watch.Watch) *relinkState {
 	}
 	s := &relinkState{manager: m, w: w}
 	s.Manga = pick.NewManga(pick.MangaOptions{
-		Title:    "Re-link " + w.Title,
+		Title:    i18n.T("tui.watches.relink_title", map[string]string{"title": w.Title}),
 		Provider: w.Provider,
 		Query:    query,
-		Action:   "re-link to it",
+		Action:   i18n.T("tui.watches.relink_action", nil),
 		Current: func(provider, current string, manga mangadata.Manga) bool {
 			return (current == w.Provider || provider == w.Provider) && manga.Info().ID == w.MangaID
 		},
 		Subtitle: func(string) []string {
-			parts := []string{"now " + w.Provider + " " + w.MangaID}
+			parts := []string{i18n.T("tui.watches.relink_now", map[string]string{"provider": w.Provider, "id": w.MangaID})}
 			if w.NeedsRelink {
 				parts = append(parts, w.RelinkLabel()+": "+w.RelinkReason)
 			}
@@ -59,14 +61,14 @@ func (s *relinkState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 	if msg, ok := msg.(relinkedMsg); ok {
 		w := msg.w
 		return tea.Sequence(base.Back, func() tea.Msg { return msg },
-			base.Notify(fmt.Sprintf("Re-linked to %q from %s (%s)", w.Title, w.Provider, w.MangaID)))
+			base.Notify(i18n.T("tui.watches.relinked", map[string]string{"title": strconv.Quote(w.Title), "provider": w.Provider, "id": w.MangaID})))
 	}
 	return s.Manga.Update(ctx, msg)
 }
 
 func (s *relinkState) relinkCmd(ctx context.Context, provider string, manga mangadata.Manga) tea.Cmd {
 	m, id := s.manager, s.w.ID
-	return base.Load(ctx, fmt.Sprintf("Re-linking to %q", manga.Info().Title), func(ctx context.Context) (relinkedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.watches.relinking", map[string]string{"title": strconv.Quote(manga.Info().Title)}), func(ctx context.Context) (relinkedMsg, error) {
 		return relink(ctx, m, id, provider, manga)
 	}, func(msg relinkedMsg) tea.Msg { return msg })
 }

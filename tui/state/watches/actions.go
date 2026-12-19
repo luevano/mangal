@@ -3,22 +3,23 @@ package watches
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/tui/base"
 	tuijobs "github.com/luevano/mangal/v5/tui/jobs"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 func (s *listState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd, bool) {
 	m := s.manager
 	switch {
 	case key.Matches(msg, s.keys.refresh):
-		return s.reload(ctx, "Refreshing"), true
+		return s.reload(ctx, i18n.T("tui.watches.refreshing", nil)), true
 	case key.Matches(msg, s.keys.runs):
 		return func() tea.Msg { return newRunsState(m) }, true
 	case key.Matches(msg, s.keys.nextProvider):
@@ -31,14 +32,14 @@ func (s *listState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd
 		s.missing = !s.missing
 		cmd := s.setItems()
 		if s.missing && len(s.List.Items()) == 0 {
-			cmd = tea.Batch(cmd, base.Notify("No watch needs a re-link"))
+			cmd = tea.Batch(cmd, base.Notify(i18n.T("tui.watches.none_needs_relink", nil)))
 		}
 		return cmd, true
 	case key.Matches(msg, s.keys.unlinked):
 		s.unlinked = !s.unlinked
 		cmd := s.setItems()
 		if s.unlinked && len(s.List.Items()) == 0 {
-			cmd = tea.Batch(cmd, base.Notify("Every watch is in the library (or has downloaded nothing yet)"))
+			cmd = tea.Batch(cmd, base.Notify(i18n.T("tui.watches.all_in_library", nil)))
 		}
 		return cmd, true
 	case key.Matches(msg, s.keys.running):
@@ -56,9 +57,9 @@ func (s *listState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd
 			providers = append(providers, w.Provider)
 		}
 		if len(due) == 0 {
-			return base.Notify("No watch is due"), true
+			return base.Notify(i18n.T("tui.watches.none_due", nil)), true
 		}
-		return s.check(due, providers, watch.CheckOptions{}, stringutil.Quantify(len(due), "due watch", "due watches")), true
+		return s.check(due, providers, watch.CheckOptions{}, i18n.N("tui.watches.n_due", len(due), nil)), true
 	}
 	i, ok := s.List.SelectedItem().(*item)
 	if !ok {
@@ -82,7 +83,7 @@ func (s *listState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd
 	case key.Matches(msg, s.keys.check):
 		return s.check([]int64{w.ID}, []string{w.Provider}, watch.CheckOptions{}, w.Title), true
 	case key.Matches(msg, s.keys.gaps):
-		return s.check([]int64{w.ID}, []string{w.Provider}, watch.CheckOptions{Gaps: true, Kind: watch.KindGaps}, w.Title+" (gaps)"), true
+		return s.check([]int64{w.ID}, []string{w.Provider}, watch.CheckOptions{Gaps: true, Kind: watch.KindGaps}, i18n.T("tui.watches.check_gaps", map[string]string{"title": w.Title})), true
 	case key.Matches(msg, s.keys.checkProvider):
 		s.started = s.now()
 		// a new poll loop: the spinner's goes with the old one
@@ -91,7 +92,7 @@ func (s *listState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd
 		return tea.Batch(checkProviderCmd(ctx, m, w.Provider, s.Key()), s.tick(pollChecking), s.spin()), true
 	case key.Matches(msg, s.keys.pause):
 		if w.Hold != "" {
-			return base.Notify(fmt.Sprintf("%s is %s: %s clears it", w.Title, markLabel(w.Hold), s.keys.hold.Help().Key)), true
+			return base.Notify(i18n.T("tui.watches.held_clears", map[string]string{"title": w.Title, "hold": markLabel(w.Hold), "key": s.keys.hold.Help().Key})), true
 		}
 		return pauseCmd(m, w), true
 	case key.Matches(msg, s.keys.hold):
@@ -102,10 +103,10 @@ func (s *listState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd
 	case key.Matches(msg, s.keys.pauseProvider):
 		return pauseProviderCmd(m, w), true
 	case key.Matches(msg, s.keys.delete):
-		message := fmt.Sprintf("Stop watching %q? The history of its checks stays, the downloads too.", w.Title)
-		s.Confirm.AskDelete("Stop watching", message, s.View(), func() tea.Msg {
-			return actionMsg{label: "Removing " + w.Title, do: func(ctx context.Context) (string, error) {
-				undo := fmt.Sprintf("stopped watching %s (%s in the library undoes it)", w.Title, base.KeyUndo.Help().Key)
+		message := i18n.T("tui.watches.ask_stop", map[string]string{"title": strconv.Quote(w.Title)})
+		s.Confirm.AskDelete(i18n.T("plan.verb.stop_watching", nil), message, s.View(), func() tea.Msg {
+			return actionMsg{label: i18n.T("tui.watches.removing", map[string]string{"title": w.Title}), do: func(ctx context.Context) (string, error) {
+				undo := i18n.T("tui.watches.stopped", map[string]string{"title": w.Title, "key": base.KeyUndo.Help().Key})
 				return undo, m.Remove(ctx, w.ID)
 			}}
 		})
@@ -116,9 +117,10 @@ func (s *listState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd
 
 // pauseCmd pauses or resumes the watch.
 func pauseCmd(m watch.Manager, w watch.Watch) tea.Cmd {
-	label, done := "Pausing "+w.Title, "paused "+w.Title
+	args := map[string]string{"title": w.Title}
+	label, done := i18n.T("tui.watches.pausing", args), i18n.T("tui.watches.paused", args)
 	if !w.Enabled {
-		label, done = "Resuming "+w.Title, "resumed "+w.Title
+		label, done = i18n.T("tui.watches.resuming", args), i18n.T("tui.watches.resumed", args)
 	}
 	return func() tea.Msg {
 		return actionMsg{label: label, do: func(ctx context.Context) (string, error) {
@@ -141,9 +143,10 @@ func holdCmd(m watch.Manager, opts watch.HoldOptions, title string) tea.Cmd {
 // (e.g. while the site is broken).
 func pauseProviderCmd(m watch.Manager, w watch.Watch) tea.Cmd {
 	resume := !w.Enabled
-	label, done := "Pausing the watches of "+w.Provider, "paused the watches of "+w.Provider
+	args := map[string]string{"provider": w.Provider}
+	label := i18n.T("tui.watches.pausing_provider", args)
 	if resume {
-		label, done = "Resuming the watches of "+w.Provider, "resumed the watches of "+w.Provider
+		label = i18n.T("tui.watches.resuming_provider", args)
 	}
 	return func() tea.Msg {
 		return actionMsg{label: label, do: func(ctx context.Context) (string, error) {
@@ -161,7 +164,11 @@ func pauseProviderCmd(m watch.Manager, w watch.Watch) tea.Cmd {
 				}
 				n++
 			}
-			return fmt.Sprintf("%s (%d)", done, n), nil
+			args["n"] = strconv.Itoa(n)
+			if resume {
+				return i18n.T("tui.watches.resumed_provider", args), nil
+			}
+			return i18n.T("tui.watches.paused_provider", args), nil
 		}}
 	}
 }
@@ -186,7 +193,7 @@ func queueCheck(m watch.Manager, ids []int64, providers []string, opts watch.Che
 
 // checkProviderCmd queues a check of every enabled watch of the provider.
 func checkProviderCmd(ctx context.Context, m watch.Manager, provider, origin string) tea.Cmd {
-	return base.Load(ctx, "Listing the watches of "+provider, func(ctx context.Context) (tea.Msg, error) {
+	return base.Load(ctx, i18n.T("tui.watches.listing_provider", map[string]string{"provider": provider}), func(ctx context.Context) (tea.Msg, error) {
 		all, err := m.List(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("check %s: %w", provider, err)
@@ -198,21 +205,23 @@ func checkProviderCmd(ctx context.Context, m watch.Manager, provider, origin str
 			}
 		}
 		if len(ids) == 0 {
-			return base.NotificationMsg{Message: provider + " has no enabled watches"}, nil
+			return base.NotificationMsg{Message: i18n.T("tui.watches.provider_none_enabled", map[string]string{"provider": provider})}, nil
 		}
-		queueCheck(m, ids, []string{provider}, watch.CheckOptions{}, "every watch of "+provider, origin)
+		queueCheck(m, ids, []string{provider}, watch.CheckOptions{}, i18n.T("tui.watches.every_watch_of", map[string]string{"provider": provider}), origin)
 		return nil, nil
 	}, func(msg tea.Msg) tea.Msg { return msg })
 }
 
 // summary is a check's report in one line.
 func summary(r watch.Report) string {
-	s := fmt.Sprintf("Checked %s: %s", stringutil.Quantify(r.Watches, "watch", "watches"), stringutil.Quantify(r.NewChapters, "new chapter", "new chapters"))
+	args := map[string]string{"watches": i18n.N("tui.watches.n_watches", r.Watches, nil), "chapters": i18n.N("tui.watches.n_new_chapters", r.NewChapters, nil),
+		"errors": i18n.N("tui.watches.n_errors", r.Errors, nil)}
+	s := i18n.T("tui.watches.checked", args)
 	if r.Errors > 0 {
-		s += ", " + stringutil.Quantify(r.Errors, "error", "errors")
+		s = i18n.T("tui.watches.checked_errors", args)
 	}
 	if len(r.Busy) > 0 {
-		s += " (busy, skipped: " + strings.Join(r.Busy, ", ") + ")"
+		s = i18n.T("tui.watches.busy_skipped", map[string]string{"summary": s, "providers": strings.Join(r.Busy, ", ")})
 	}
 	return s
 }

@@ -3,8 +3,8 @@ package watches
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,13 +15,13 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/confirm"
 	"github.com/luevano/mangal/v5/tui/model/list"
 	"github.com/luevano/mangal/v5/tui/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 const (
@@ -107,7 +107,7 @@ func newListState(connect connector) *listState {
 		backoff: config.Watch.Backoff.Get(),
 		now:     time.Now,
 		keys: listKeyMap{
-			details:       util.Bind("details", "enter"),
+			details:       util.Bind(i18n.T("tui.watches.key_details", nil), "enter"),
 			check:         base.KeyCheck,
 			checkDue:      base.KeyCheckDue,
 			checkProvider: base.KeyCheckProvider,
@@ -132,7 +132,7 @@ func newListState(connect connector) *listState {
 		live:          map[int64]liveWatch{},
 		liveProviders: map[string]bool{},
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "watch", "watches", []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.watches.items", 1, nil), i18n.N("tui.watches.items", 2, nil), []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = confirm.NewDialog(40, color.Warning)
 	s.updateKeys()
 	return s
@@ -152,7 +152,7 @@ func (s *listState) keyMap() help.KeyMap {
 func (s *listState) Key() string { return "watches" }
 
 func (s *listState) Title() base.Title {
-	return base.Title{Text: "Watches"}
+	return base.Title{Text: i18n.T("tui.watches.title", nil)}
 }
 
 func (s *listState) Subtitle() string {
@@ -161,17 +161,17 @@ func (s *listState) Subtitle() string {
 		parts = append(parts, s.provider)
 	}
 	if s.byProvider {
-		parts = append(parts, "by provider")
+		parts = append(parts, i18n.T("tui.watches.by_provider", nil))
 	}
 	if s.missing {
-		parts = append(parts, "needing re-link")
+		parts = append(parts, i18n.T("tui.watches.needing_relink", nil))
 	} else if n := s.countMissing(); n > 0 {
-		parts = append(parts, fmt.Sprintf("%d need a re-link (%s)", n, s.keys.missing.Help().Key))
+		parts = append(parts, i18n.N("tui.watches.n_need_relink", n, map[string]string{"key": s.keys.missing.Help().Key}))
 	}
 	if s.unlinked {
-		parts = append(parts, "not in library")
+		parts = append(parts, i18n.T("tui.watches.not_in_library_filter", nil))
 	} else if n := s.countUnlinked(); n > 0 {
-		parts = append(parts, fmt.Sprintf("%d not in library (%s)", n, s.keys.unlinked.Help().Key))
+		parts = append(parts, i18n.T("tui.watches.n_not_in_library", map[string]string{"n": strconv.Itoa(n), "key": s.keys.unlinked.Help().Key}))
 	}
 	if s.manager != nil {
 		parts = append(parts, managerName(s.status))
@@ -179,13 +179,13 @@ func (s *listState) Subtitle() string {
 	now := s.now()
 	switch n := len(s.runningProviders()); {
 	case n > 0:
-		parts = append(parts, stringutil.Quantify(n, "provider", "providers")+" checking")
+		parts = append(parts, i18n.N("tui.watches.n_providers_checking", n, nil))
 	case s.checking():
-		parts = append(parts, "checking")
+		parts = append(parts, i18n.T("tui.watches.checking", nil))
 	case !s.status.NextCheck.IsZero() && !s.status.NextCheck.After(now):
-		parts = append(parts, "next check: due")
+		parts = append(parts, i18n.T("tui.watches.next_check_due", nil))
 	case !s.status.NextCheck.IsZero():
-		parts = append(parts, "next check "+display.FormatNext(s.status.NextCheck, now))
+		parts = append(parts, i18n.T("tui.watches.next_check", map[string]string{"next": display.FormatNext(s.status.NextCheck, now)}))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -194,7 +194,7 @@ func (s *listState) Subtitle() string {
 func (s *listState) Destroy() { s.closed = true }
 
 func (s *listState) Init(ctx context.Context) tea.Cmd {
-	return tea.Batch(s.reload(ctx, "Loading the watches"), s.tick(pollChecking))
+	return tea.Batch(s.reload(ctx, i18n.T("tui.watches.loading", nil)), s.tick(pollChecking))
 }
 
 // checking is true while a check runs, or one was just started here.
