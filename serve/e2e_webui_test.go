@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -107,6 +108,23 @@ func TestWebUI(t *testing.T) {
 	if box, top := joined(); box != restBox || top != restTop || top != "badge" {
 		t.Errorf("change provider at rest %s (%s on top), hovered %s (%s on top)", restBox, restTop, box, top)
 	}
+	// the manga's url gets its slug; a stale one is replaced, the id decides
+	berserkURL := regexp.MustCompile(`#/library/(\d+)/berserk$`)
+	waitURL := func(re *regexp.Regexp) []string {
+		t.Helper()
+		for range 100 {
+			if m := re.FindStringSubmatch(page.MustInfo().URL); m != nil {
+				return m
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		t.Fatalf("url %s, want %s", page.MustInfo().URL, re)
+		return nil
+	}
+	berserkID := waitURL(berserkURL)[1]
+	step().MustNavigate(s.URL + "/#/library/" + berserkID + "/old-name")
+	step().MustElementR("[data-test=manga-title]", "^Berserk$")
+	waitURL(berserkURL)
 
 	// the reader: paged, a page turned with the arrow, then webtoon
 	step().MustElement("[data-test=read-next]").MustClick()
@@ -233,6 +251,8 @@ func TestWebUI(t *testing.T) {
 	step().MustNavigate(s.URL + "/#/library/duplicates")
 	step().MustElement("[data-test=merge-into-first]").MustClick()
 	step().MustElementR("[data-test=plan-rows]", "kept")
+	// the plan names the mangas by their references
+	step().MustElementR("[data-test=plan-rows] [data-test=manga-ref]", "^"+berserkID+"/berserk$")
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	if mangas, _ := s.api.services(context.Background()); mangas != nil {
@@ -927,6 +947,8 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=widget-server]")
 	step().MustElement("[data-test=health-toolbar] [data-test=filter-box]")
 	step().MustElement("[data-test=health-toolbar] [data-test=health-counts]")
+	// the duplicates' merge: which one stays, by reference
+	step().MustElementR("[data-test=keep-refs] [data-test=manga-ref]", `^\d+/berserk$`)
 
 	// a phone: no page scrolls sideways; the bell's menu (the nav collapsed) stays on screen
 	page.MustSetViewport(390, 844, 1, true)
