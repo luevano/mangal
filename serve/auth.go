@@ -25,6 +25,7 @@ import (
 const (
 	ScopeRead     = core.ScopeRead
 	ScopeProgress = core.ScopeProgress
+	ScopeZip      = core.ScopeZip
 	ScopeBrowse   = core.ScopeBrowse
 	ScopeDownload = core.ScopeDownload
 	ScopeManage   = core.ScopeManage

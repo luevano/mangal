@@ -508,6 +508,10 @@ func (a *API) GetLibraryMangaZip(ctx context.Context, request apiv1.GetLibraryMa
 	if err != nil {
 		return nil, err
 	}
+	if deref(request.Params.Check) {
+		release()
+		return apiv1.GetLibraryMangaZip204Response{}, nil
+	}
 	root := m.Path()
 	pr, pw := io.Pipe()
 	w := newZipWriter(ctx, pw, config.Serve.ZipRate.Current())

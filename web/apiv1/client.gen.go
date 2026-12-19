@@ -1019,10 +1019,15 @@ type ClientInterface interface {
 
 	// GetLibraryMangaZip Every downloaded chapter of a library manga in one zip
 	//
-	// Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
+	// Streamed (stored, not compressed again), the chapter files under their names in the
+	// manga's folder; a folder of images is zipped inside. At most serve.zip.per_user zips
+	// stream at once per user (an API token without an owner counts as its own) and
+	// serve.zip.total in all: past either a 429 with Retry-After, code zip_busy_user or
+	// zip_busy_server. serve.zip.rate caps each one's speed. Needs the zip permission (a single
+	// chapter's file is read).
 	//
 	// Corresponds with GET /v1/library/mangas/{id}/zip (the `GetLibraryMangaZip` operationId).
-	GetLibraryMangaZip(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetLibraryMangaZip(ctx context.Context, id IDParam, params *GetLibraryMangaZipParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MarkLibraryMangasWithBody Write the .libmangal.json of folders without one
 	//
@@ -1803,7 +1808,7 @@ type ClientInterface interface {
 
 	// AddUserWithBody Add a user
 	//
-	// No perms makes the first user an admin, the others readers (read, progress). Every
+	// No perms makes the first user an admin, the others readers (read, progress, zip). Every
 	// user has progress, whatever the perms (an API token can go without).
 	//
 	// Takes any type of body and a specified content type.
@@ -1813,7 +1818,7 @@ type ClientInterface interface {
 
 	// AddUser Add a user
 	//
-	// No perms makes the first user an admin, the others readers (read, progress). Every
+	// No perms makes the first user an admin, the others readers (read, progress, zip). Every
 	// user has progress, whatever the perms (an API token can go without).
 	//
 	// Takes a body of the `application/json` content type.
@@ -4068,11 +4073,16 @@ func (c *Client) UseChapterVersion(ctx context.Context, id IDParam, params *UseC
 
 // GetLibraryMangaZip Every downloaded chapter of a library manga in one zip
 //
-// Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
+// Streamed (stored, not compressed again), the chapter files under their names in the
+// manga's folder; a folder of images is zipped inside. At most serve.zip.per_user zips
+// stream at once per user (an API token without an owner counts as its own) and
+// serve.zip.total in all: past either a 429 with Retry-After, code zip_busy_user or
+// zip_busy_server. serve.zip.rate caps each one's speed. Needs the zip permission (a single
+// chapter's file is read).
 //
 // Corresponds with GET /v1/library/mangas/{id}/zip (the `GetLibraryMangaZip` operationId).
-func (c *Client) GetLibraryMangaZip(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetLibraryMangaZipRequest(c.Server, id)
+func (c *Client) GetLibraryMangaZip(ctx context.Context, id IDParam, params *GetLibraryMangaZipParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLibraryMangaZipRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5922,7 +5932,7 @@ func (c *Client) ListUsers(ctx context.Context, reqEditors ...RequestEditorFn) (
 
 // AddUserWithBody Add a user
 //
-// No perms makes the first user an admin, the others readers (read, progress). Every
+// No perms makes the first user an admin, the others readers (read, progress, zip). Every
 // user has progress, whatever the perms (an API token can go without).
 //
 // Takes any type of body and a specified content type.
@@ -5942,7 +5952,7 @@ func (c *Client) AddUserWithBody(ctx context.Context, contentType string, body i
 
 // AddUser Add a user
 //
-// No perms makes the first user an admin, the others readers (read, progress). Every
+// No perms makes the first user an admin, the others readers (read, progress, zip). Every
 // user has progress, whatever the perms (an API token can go without).
 //
 // Takes a body of the `application/json` content type.
@@ -10739,7 +10749,7 @@ func NewUseChapterVersionRequestWithBody(server string, id IDParam, params *UseC
 }
 
 // NewGetLibraryMangaZipRequest constructs an http.Request for the GetLibraryMangaZip method
-func NewGetLibraryMangaZipRequest(server string, id IDParam) (*http.Request, error) {
+func NewGetLibraryMangaZipRequest(server string, id IDParam, params *GetLibraryMangaZipParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -10762,6 +10772,33 @@ func NewGetLibraryMangaZipRequest(server string, id IDParam) (*http.Request, err
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Check != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "check", *params.Check, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -16130,12 +16167,17 @@ type ClientWithResponsesInterface interface {
 
 	// GetLibraryMangaZipWithResponse Every downloaded chapter of a library manga in one zip
 	//
-	// Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
+	// Streamed (stored, not compressed again), the chapter files under their names in the
+	// manga's folder; a folder of images is zipped inside. At most serve.zip.per_user zips
+	// stream at once per user (an API token without an owner counts as its own) and
+	// serve.zip.total in all: past either a 429 with Retry-After, code zip_busy_user or
+	// zip_busy_server. serve.zip.rate caps each one's speed. Needs the zip permission (a single
+	// chapter's file is read).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/library/mangas/{id}/zip (the `GetLibraryMangaZip` operationId).
-	GetLibraryMangaZipWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*GetLibraryMangaZipResponse, error)
+	GetLibraryMangaZipWithResponse(ctx context.Context, id IDParam, params *GetLibraryMangaZipParams, reqEditors ...RequestEditorFn) (*GetLibraryMangaZipResponse, error)
 
 	// MarkLibraryMangasWithBodyWithResponse Write the .libmangal.json of folders without one
 	//
@@ -17008,7 +17050,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddUserWithBodyWithResponse Add a user
 	//
-	// No perms makes the first user an admin, the others readers (read, progress). Every
+	// No perms makes the first user an admin, the others readers (read, progress, zip). Every
 	// user has progress, whatever the perms (an API token can go without).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -17018,7 +17060,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddUserWithResponse Add a user
 	//
-	// No perms makes the first user an admin, the others readers (read, progress). Every
+	// No perms makes the first user an admin, the others readers (read, progress, zip). Every
 	// user has progress, whatever the perms (an API token can go without).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -27224,13 +27266,18 @@ func (c *ClientWithResponses) UseChapterVersionWithResponse(ctx context.Context,
 
 // GetLibraryMangaZipWithResponse Every downloaded chapter of a library manga in one zip
 //
-// Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
+// Streamed (stored, not compressed again), the chapter files under their names in the
+// manga's folder; a folder of images is zipped inside. At most serve.zip.per_user zips
+// stream at once per user (an API token without an owner counts as its own) and
+// serve.zip.total in all: past either a 429 with Retry-After, code zip_busy_user or
+// zip_busy_server. serve.zip.rate caps each one's speed. Needs the zip permission (a single
+// chapter's file is read).
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/library/mangas/{id}/zip (the `GetLibraryMangaZip` operationId).
-func (c *ClientWithResponses) GetLibraryMangaZipWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*GetLibraryMangaZipResponse, error) {
-	rsp, err := c.GetLibraryMangaZip(ctx, id, reqEditors...)
+func (c *ClientWithResponses) GetLibraryMangaZipWithResponse(ctx context.Context, id IDParam, params *GetLibraryMangaZipParams, reqEditors ...RequestEditorFn) (*GetLibraryMangaZipResponse, error) {
+	rsp, err := c.GetLibraryMangaZip(ctx, id, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -28744,7 +28791,7 @@ func (c *ClientWithResponses) ListUsersWithResponse(ctx context.Context, reqEdit
 
 // AddUserWithBodyWithResponse Add a user
 //
-// No perms makes the first user an admin, the others readers (read, progress). Every
+// No perms makes the first user an admin, the others readers (read, progress, zip). Every
 // user has progress, whatever the perms (an API token can go without).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -28760,7 +28807,7 @@ func (c *ClientWithResponses) AddUserWithBodyWithResponse(ctx context.Context, c
 
 // AddUserWithResponse Add a user
 //
-// No perms makes the first user an admin, the others readers (read, progress). Every
+// No perms makes the first user an admin, the others readers (read, progress, zip). Every
 // user has progress, whatever the perms (an API token can go without).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -31869,6 +31916,9 @@ func ParseGetLibraryMangaZipResponse(rsp *http.Response) (*GetLibraryMangaZipRes
 	}
 
 	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {

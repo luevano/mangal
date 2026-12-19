@@ -3655,6 +3655,12 @@ type UseChapterVersionParams struct {
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
 }
 
+// GetLibraryMangaZipParams defines parameters for GetLibraryMangaZip.
+type GetLibraryMangaZipParams struct {
+	// Check true only checks that the zip would start now (204), or answers the error it would get (404, 429); nothing is streamed.
+	Check *bool `form:"check,omitempty" json:"check,omitempty"`
+}
+
 // MarkLibraryMangasParams defines parameters for MarkLibraryMangas.
 type MarkLibraryMangasParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it

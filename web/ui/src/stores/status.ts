@@ -6,7 +6,7 @@ import type { Me, Status } from '@/api/schemas'
 import opScopes from '@/api/scopes.json'
 import { timeZone } from '@/composables/format'
 
-export type Scope = 'read' | 'progress' | 'browse' | 'download' | 'manage' | 'tokens' | 'admin'
+export type Scope = 'read' | 'progress' | 'zip' | 'browse' | 'download' | 'manage' | 'tokens' | 'admin'
 // an API v1 operation, "METHOD /v1/path" as the spec has it (api/scopes.json)
 export type Operation = keyof typeof opScopes
 

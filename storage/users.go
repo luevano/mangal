@@ -345,7 +345,7 @@ func migratePerms(tx *sql.Tx) error {
 // (the watches are) and write download and manage.
 func MigratePerms(old []string) []string {
 	has := func(s string) bool { return slices.Contains(old, s) }
-	all := []string{"read", "progress", "browse", "download", "manage", "tokens", "admin"}
+	all := []string{"read", "progress", "zip", "browse", "download", "manage", "tokens", "admin"}
 	if has("read") && has("watch") && has("progress") && has("write") {
 		return all
 	}
@@ -353,7 +353,7 @@ func MigratePerms(old []string) []string {
 	for _, s := range old {
 		switch s {
 		case "read":
-			perms = append(perms, "read", "browse")
+			perms = append(perms, "read", "zip", "browse")
 		case "progress":
 			perms = append(perms, "progress")
 		case "watch", "write":
@@ -364,6 +364,32 @@ func MigratePerms(old []string) []string {
 		perms = append(perms, "read")
 	}
 	return slices.DeleteFunc(all, func(s string) bool { return !slices.Contains(perms, s) })
+}
+
+// MigrateZip are the permissions of before the zip permission with zip, when they have
+// read: everyone who could download a manga's zip still can.
+func MigrateZip(perms []string) []string {
+	if !slices.Contains(perms, "read") || slices.Contains(perms, "zip") {
+		return perms
+	}
+	return append(slices.Clone(perms), "zip")
+}
+
+// migrateZipPerm gives the users with read the zip permission (MigrateZip); the API
+// tokens get it when read (core.TokenScopes).
+func migrateZipPerm(tx *sql.Tx) error {
+	users, err := listUsers(tx)
+	if err != nil {
+		return err
+	}
+	for _, u := range users {
+		if perms := MigrateZip(u.Perms); len(perms) != len(u.Perms) {
+			if _, err := tx.Exec(`UPDATE serve_users SET perms = ? WHERE name = ?`, strings.Join(perms, ","), u.Name); err != nil {
+				return fmt.Errorf("give %q the zip permission: %w", u.Name, err)
+			}
+		}
+	}
+	return nil
 }
 
 // DefaultUser is the user made when there's none: every user's data is someone's.

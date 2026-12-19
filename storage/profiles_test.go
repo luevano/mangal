@@ -9,7 +9,7 @@ import (
 // migration; users' and global ones stay
 func TestProfilesTokenOwners(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FilenameData)
-	old, err := Open(path, dataMigrations[:len(dataMigrations)-1])
+	old, err := Open(path, dataMigrations[:len(dataMigrations)-2])
 	if err != nil {
 		t.Fatal(err)
 	}

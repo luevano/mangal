@@ -4,8 +4,8 @@ info:
   title: mangal API
   description: |
     The HTTP API v1 of `mangal serve` and `mangal web` under /api/v1 (tag v1). Paths are
-    relative to /api. Every v1 operation has an x-mangal-scope (read, progress, browse,
-    download, manage, tokens or admin, GET /v1/permissions says what each allows): the
+    relative to /api. Every v1 operation has an x-mangal-scope (read, progress, zip,
+    browse, download, manage, tokens or admin, GET /v1/permissions says what each allows): the
     permission it needs (a user's, or an API token's), a plan of the plan/apply ones
     (x-mangal-plan) too; public ones (the login) need none. A request is a user's (the session cookie of POST /v1/auth/login, or basic
     auth with the user's name and password) or an API token's (Authorization: Bearer).
@@ -342,7 +342,7 @@ paths:
     post:
       summary: Add a user
       description: |
-        No perms makes the first user an admin, the others readers (read, progress). Every
+        No perms makes the first user an admin, the others readers (read, progress, zip). Every
         user has progress, whatever the perms (an API token can go without).
       operationId: addUser
       tags: [v1, auth]
@@ -1543,13 +1543,26 @@ paths:
   /v1/library/mangas/{id}/zip:
     get:
       summary: Every downloaded chapter of a library manga in one zip
-      description: Streamed (stored, not compressed again), the chapter files under their names in the manga's folder; a folder of images is zipped inside.
+      description: |
+        Streamed (stored, not compressed again), the chapter files under their names in the
+        manga's folder; a folder of images is zipped inside. At most serve.zip.per_user zips
+        stream at once per user (an API token without an owner counts as its own) and
+        serve.zip.total in all: past either a 429 with Retry-After, code zip_busy_user or
+        zip_busy_server. serve.zip.rate caps each one's speed. Needs the zip permission (a single
+        chapter's file is read).
       operationId: getLibraryMangaZip
       tags: [v1, library, reader]
-      x-mangal-scope: read
+      x-mangal-scope: zip
       parameters:
         - $ref: '#/components/parameters/IDParam'
+        - name: check
+          in: query
+          description: true only checks that the zip would start now (204), or answers the error it would get (404, 429); nothing is streamed.
+          schema:
+            type: boolean
       responses:
+        '204':
+          description: the zip would start now (check)
         '200':
           description: the zip
           headers:

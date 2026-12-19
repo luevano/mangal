@@ -31,7 +31,7 @@ func TestUsers(t *testing.T) {
 		t.Fatalf("first user %+v %v", admin, err)
 	}
 	guest, err := u.Add(ctx, "guest", "battery staple", nil)
-	if err != nil || guest.Admin || !slices.Equal(guest.Perms, []string{ScopeRead, ScopeProgress}) {
+	if err != nil || guest.Admin || !slices.Equal(guest.Perms, []string{ScopeRead, ScopeProgress, ScopeZip}) {
 		t.Fatalf("second user %+v %v", guest, err)
 	}
 	if _, err := u.Add(ctx, "David", "correct horse", nil); !errors.Is(err, ErrRefused) {
@@ -189,7 +189,7 @@ func TestPermissions(t *testing.T) {
 			t.Errorf("%v: %s (%v)", tc.old, got, MigrateScopes(tc.old))
 		}
 	}
-	if got := MigrateScopes([]string{"read"}); !slices.Equal(got, []string{ScopeRead, ScopeBrowse}) {
+	if got := MigrateScopes([]string{"read"}); !slices.Equal(got, []string{ScopeRead, ScopeZip, ScopeBrowse}) {
 		t.Errorf("read: %v", got)
 	}
 	perms, err := WithRole("downloader", []string{"tokens"})
@@ -274,11 +274,11 @@ func TestUserScopes(t *testing.T) {
 		_ = u.Remove(ctx, "newbie")
 		_ = u.Remove(ctx, "boss")
 	})
-	if err := u.SetPerms(ctx, "newbie", []string{ScopeRead}); err != nil {
+	if err := u.SetPerms(ctx, "newbie", []string{ScopeRead, ScopeZip}); err != nil {
 		t.Fatal(err)
 	}
 	list, _ := u.List(ctx)
-	if i := slices.IndexFunc(list, func(x User) bool { return x.Name == "newbie" }); i < 0 || !slices.Equal(list[i].Perms, []string{ScopeRead, ScopeProgress}) || list[i].Role != "reader" {
+	if i := slices.IndexFunc(list, func(x User) bool { return x.Name == "newbie" }); i < 0 || !slices.Equal(list[i].Perms, []string{ScopeRead, ScopeProgress, ScopeZip}) || list[i].Role != "reader" {
 		t.Errorf("newbie %+v", list)
 	}
 	tok, _, err := u.AddToken(ctx, "opds", "newbie", []string{ScopeRead})

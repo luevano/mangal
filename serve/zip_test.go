@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/url"
 	"testing"
 	"time"
 
@@ -124,7 +125,7 @@ func TestZipLimits(t *testing.T) {
 	s.api.Auth.Tokens = func() ([]cache.ServeTokenEntry, error) {
 		var out []cache.ServeTokenEntry
 		for _, tok := range tokens {
-			out = append(out, cache.ServeTokenEntry{Name: tok, Hash: HashToken(tok), Perms: []string{ScopeRead}})
+			out = append(out, cache.ServeTokenEntry{Name: tok, Hash: HashToken(tok), Perms: []string{ScopeRead, ScopeZip}, PermsVersion: cache.TokenPermsZip})
 		}
 		return out, nil
 	}
@@ -168,5 +169,46 @@ func TestZipRate(t *testing.T) {
 	time.AfterFunc(50*time.Millisecond, cancel)
 	if _, err := w.Write(make([]byte, 100_000)); err == nil {
 		t.Error("a cancelled write went on")
+	}
+}
+
+// TestZipPermission: a zip needs the zip permission, a token saved before it with read has
+// it; check answers 204 without streaming (the slot is free again).
+func TestZipPermission(t *testing.T) {
+	setZipConfig(t, 1, 3, 0)
+	s, _ := newReaderServer(t)
+	s.api.Auth.Tokens = func() ([]cache.ServeTokenEntry, error) {
+		return []cache.ServeTokenEntry{
+			{Name: "opds", Hash: HashToken("opds"), Perms: []string{ScopeRead, ScopeProgress}, PermsVersion: cache.TokenPermsZip},
+			{Name: "old", Hash: HashToken("old"), Perms: []string{ScopeRead}},
+			{Name: "zipper", Hash: HashToken("zipper"), Perms: []string{ScopeRead, ScopeZip}, PermsVersion: cache.TokenPermsZip},
+		}, nil
+	}
+	s.api.Auth.Forget()
+	check := func(token string) int {
+		req, _ := http.NewRequest(http.MethodGet, s.URL+"/api/v1/library/mangas/1/zip?check=true", nil)
+		req.Header.Set("Authorization", "Bearer "+token)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	for token, want := range map[string]int{"opds": http.StatusForbidden, "old": http.StatusNoContent, "zipper": http.StatusNoContent} {
+		if code := check(token); code != want {
+			t.Errorf("%s: %d, want %d", token, code, want)
+		}
+	}
+	if s.zipsOpen() != 0 {
+		t.Error("a check kept its slot")
+	}
+	// a single chapter's file stays read
+	req, _ := http.NewRequest(http.MethodGet, s.URL+"/api/v1/library/mangas/1/file?path="+url.QueryEscape("/lib/One-Punch Man/3.pdf"), nil)
+	req.Header.Set("Authorization", "Bearer opds")
+	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusOK {
+		t.Errorf("chapter file without zip: %v %v", resp, err)
+	} else {
+		resp.Body.Close()
 	}
 }
