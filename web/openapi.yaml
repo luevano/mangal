@@ -5763,6 +5763,13 @@ components:
         blocked:
           type: string
           description: why it can't run either way
+        blocked_code:
+          type: string
+          description: blocked as a message id of the wording dictionary (mangal's i18n/en.json)
+        blocked_args:
+          type: object
+          additionalProperties:
+            type: string
     Preview:
       type: object
       description: a chapter repacked in memory, held to compare before it's kept
@@ -8852,6 +8859,14 @@ components:
           type: array
           items:
             type: string
+        status_code:
+          type: string
+          description: mangal's status as a message id of the wording dictionary, none for a provider's own
+        detail_codes:
+          type: array
+          description: the details as codes, in their order (an empty code where there's only the English)
+          items:
+            $ref: '#/components/schemas/Text'
         checked:
           type: string
           format: date-time
@@ -8914,6 +8929,13 @@ components:
           type: boolean
         relink_reason:
           type: string
+        relink_reason_code:
+          type: string
+          description: the re-link reason as a message id of the wording dictionary (mangal's i18n/en.json), none when it has none
+        relink_reason_args:
+          type: object
+          additionalProperties:
+            type: string
         relink_kind:
           type: string
           description: provider when it needs another provider, empty for a manga id that may be wrong
@@ -8955,10 +8977,24 @@ components:
             $ref: '#/components/schemas/Binding'
         library_issue:
           type: string
+        library_issue_code:
+          type: string
+          description: the library issue as a message id of the wording dictionary (mangal's i18n/en.json), none when it has none
+        library_issue_args:
+          type: object
+          additionalProperties:
+            type: string
         library_elsewhere:
           type: boolean
         library_note:
           type: string
+        library_note_code:
+          type: string
+          description: the library note as a message id of the wording dictionary (mangal's i18n/en.json), none when it has none
+        library_note_args:
+          type: object
+          additionalProperties:
+            type: string
         status:
           $ref: '#/components/schemas/PublicationStatus'
     AddWatchRequest:

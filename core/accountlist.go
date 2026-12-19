@@ -11,6 +11,7 @@ import (
 	"github.com/luevano/mangal/v5/client/kitsu"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/provider/loader"
 	"github.com/luevano/mangal/v5/storage"
@@ -33,6 +34,21 @@ type AccountEntry struct {
 	// Secret is true when mangal saves a secret for the account (`mangal accounts`, the
 	// TUI): mangoprovider's accounts take it from mangal's loader options.
 	Secret bool
+	// StatusCode and DetailCodes are mangal's Status and Details as codes of the wording
+	// dictionary (a provider's own status has none).
+	StatusCode  string
+	DetailCodes []i18n.Msg
+}
+
+// status sets the status as a code.
+func (e *AccountEntry) status(code string) {
+	e.Status, e.StatusCode = i18n.T(code, nil), code
+}
+
+// detail adds a detail as a code.
+func (e *AccountEntry) detail(code string, args map[string]string) {
+	m := i18n.Msg{Code: code, Args: args}
+	e.Details, e.DetailCodes = append(e.Details, m.String()), append(e.DetailCodes, m)
 }
 
 // accountsOf lists every account mangal can use, logged in or not: the Anilist, Kitsu and
@@ -85,7 +101,8 @@ func accountsCached(ctx context.Context) ([]AccountEntry, error) {
 		account, checked, found, err := client.CachedAccount(info.ID)
 		entry := AccountEntry{Account: account, Provider: info.ID, Checked: checked, Err: err, Secret: i < len(mango)}
 		if !found {
-			entry.Account = libmangal.Account{Service: info.Name, Status: "not checked"}
+			entry.Account = libmangal.Account{Service: info.Name}
+			entry.status("accounts.status.not_checked")
 		}
 		entries = append(entries, entry)
 	}
@@ -95,18 +112,19 @@ func accountsCached(ctx context.Context) ([]AccountEntry, error) {
 // DiscordAccount is the Discord webhook of the notifications: saved (mangal notify webhook),
 // from the config or not set.
 func DiscordAccount() AccountEntry {
-	entry := AccountEntry{Service: "Discord", Status: "not set", Discord: true, Checked: time.Now()}
+	entry := AccountEntry{Service: "Discord", Discord: true, Checked: time.Now()}
+	entry.status("accounts.status.not_set")
 	saved, err := cache.AuthFrom(client.Stores()).DiscordWebhook()
 	switch {
 	case err != nil:
 		entry.Err = err
 	case saved != "":
-		entry.Status = "webhook set"
+		entry.status("accounts.status.webhook_set")
 	case config.Notification.Discord.WebhookURL.Get() != "":
-		entry.Status = "webhook set"
-		entry.Details = append(entry.Details, "from "+config.Notification.Discord.WebhookURL.Key)
+		entry.status("accounts.status.webhook_set")
+		entry.detail("accounts.detail.from_key", map[string]string{"key": config.Notification.Discord.WebhookURL.Key})
 	default:
-		entry.Details = append(entry.Details, "i sets the webhook")
+		entry.detail("accounts.detail.sets_webhook", nil)
 	}
 	return entry
 }
@@ -129,7 +147,8 @@ func providerAccount(ctx context.Context, accounts storage.KV, pl libmangal.Prov
 		var found bool
 		entry.Account, found, err = cl.AccountContext(ctx)
 		if err == nil && !found {
-			entry.Account = libmangal.Account{Service: name, Status: "no account"}
+			entry.Account = libmangal.Account{Service: name}
+			entry.status("accounts.status.no_account")
 		}
 	}
 	if err != nil {
@@ -161,10 +180,12 @@ func anilistAccount(ctx context.Context, refresh bool) AccountEntry {
 	case ani.Authenticated():
 		entry.Expires = login.Expires
 	case login.Expired():
-		entry.User, entry.Status, entry.Expires = login.User, "expired", login.Expires
-		entry.Details = append(entry.Details, "l logs in again")
+		entry.User, entry.Expires = login.User, login.Expires
+		entry.status("accounts.status.expired")
+		entry.detail("accounts.detail.logs_in_again", nil)
 	case login.Err != nil:
-		entry.User, entry.Status, entry.Expires, entry.Err = login.User, "not checked", login.Expires, login.Err
+		entry.User, entry.Expires, entry.Err = login.User, login.Expires, login.Err
+		entry.status("accounts.status.not_checked")
 	}
 	return entry
 }
@@ -211,16 +232,18 @@ func (r refreshedLogin) account(ctx context.Context, refresh bool) AccountEntry 
 		entry.Err = err
 	case !found, p.Authenticated():
 	case login.expired:
-		entry.User, entry.Status = login.user, "expired"
-		entry.Details = append(entry.Details, "l logs in again")
+		entry.User = login.user
+		entry.status("accounts.status.expired")
+		entry.detail("accounts.detail.logs_in_again", nil)
 	case !r.enabled:
 		entry.User = login.user
 	case login.err != nil:
-		entry.User, entry.Status, entry.Err = login.user, "not checked", login.err
+		entry.User, entry.Err = login.user, login.err
+		entry.status("accounts.status.not_checked")
 	}
 	if !r.enabled {
-		entry.Status = "disabled"
-		entry.Details = append(entry.Details, r.enabledKey+" is off")
+		entry.status("accounts.status.disabled")
+		entry.detail("accounts.detail.key_off", map[string]string{"key": r.enabledKey})
 	}
 	return entry
 }
@@ -246,18 +269,18 @@ func kitsuAccount(ctx context.Context, refresh bool) AccountEntry {
 func myAnimeListAccount(ctx context.Context, refresh bool) AccountEntry {
 	id, _, err := cache.AuthFrom(client.Stores()).MyAnimeListClient()
 	if err != nil || id == "" {
-		details := []string{"i sets the client id"}
-		if err != nil {
-			details = []string{err.Error()}
-		}
-		return AccountEntry{
-			Service:  "MyAnimeList",
-			URL:      "https://myanimelist.net/",
-			Status:   "not configured",
-			Details:  details,
+		entry := AccountEntry{
+			Account:  libmangal.Account{Service: "MyAnimeList", URL: "https://myanimelist.net/"},
 			Metadata: metadata.IDSourceMyAnimeList,
 			Checked:  time.Now(),
 		}
+		entry.status("accounts.status.not_configured")
+		if err != nil {
+			entry.Details, entry.DetailCodes = []string{err.Error()}, []i18n.Msg{{}}
+		} else {
+			entry.detail("accounts.detail.sets_client_id", nil)
+		}
+		return entry
 	}
 	return refreshedLogin{
 		service:    "MyAnimeList",

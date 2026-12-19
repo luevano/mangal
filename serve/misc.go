@@ -630,6 +630,19 @@ func (a *API) ListAccounts(ctx context.Context, _ apiv1.ListAccountsRequestObjec
 		if len(e.Details) != 0 {
 			acc.Details = &e.Details
 		}
+		if e.StatusCode != "" {
+			acc.StatusCode = &e.StatusCode
+		}
+		if len(e.DetailCodes) != 0 {
+			codes := make([]apiv1.Text, len(e.DetailCodes))
+			for i, m := range e.DetailCodes {
+				codes[i] = apiv1.Text{Code: m.Code}
+				if m.Args != nil {
+					codes[i].Args = &m.Args
+				}
+			}
+			acc.DetailCodes = &codes
+		}
 		list = append(list, acc)
 	}
 	return list, nil

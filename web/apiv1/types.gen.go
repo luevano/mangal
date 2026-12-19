@@ -708,15 +708,21 @@ type APIClientSet struct {
 
 // Account defines model for Account.
 type Account struct {
-	Checked  *time.Time `json:"checked,omitempty"`
-	Details  *[]string  `json:"details,omitempty"`
-	Error    *string    `json:"error,omitempty"`
-	Expires  *time.Time `json:"expires,omitempty"`
-	Provider *string    `json:"provider,omitempty"`
-	Service  string     `json:"service"`
-	Status   string     `json:"status"`
-	Url      *string    `json:"url,omitempty"`
-	User     *string    `json:"user,omitempty"`
+	Checked *time.Time `json:"checked,omitempty"`
+
+	// DetailCodes the details as codes, in their order (an empty code where there's only the English)
+	DetailCodes *[]Text    `json:"detail_codes,omitempty"`
+	Details     *[]string  `json:"details,omitempty"`
+	Error       *string    `json:"error,omitempty"`
+	Expires     *time.Time `json:"expires,omitempty"`
+	Provider    *string    `json:"provider,omitempty"`
+	Service     string     `json:"service"`
+	Status      string     `json:"status"`
+
+	// StatusCode mangal's status as a message id of the wording dictionary, none for a provider's own
+	StatusCode *string `json:"status_code,omitempty"`
+	Url        *string `json:"url,omitempty"`
+	User       *string `json:"user,omitempty"`
 }
 
 // AddBinding defines model for AddBinding.
