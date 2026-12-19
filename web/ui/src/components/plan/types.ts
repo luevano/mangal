@@ -71,6 +71,12 @@ export interface DeletePlan {
   Download: Download | null
   Missing: boolean
   Chapters: number
+  // the chapter's other versions (a whole manga's: all, deleted with it), the one that
+  // takes the chapter's place (null: none, or all_versions), picked by the request
+  Versions?: S['ChapterVersion'][] | null
+  TakesOver?: S['ChapterVersion'] | null
+  Picked?: boolean
+  AllVersions?: boolean
 }
 export interface MergePlan {
   Keep: Manga

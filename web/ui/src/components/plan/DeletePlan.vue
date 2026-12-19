@@ -1,11 +1,29 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import FileChip from '@/components/FileChip.vue'
+import HelpText from '@/components/HelpText.vue'
+import PlanFact from './PlanFact.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
+import { usePlan } from '@/stores/plan'
+import { useProviders } from '@/stores/providers'
+import { versionLabel } from '@/composables/versions'
 import { base, chapterNumber, folderOf, type DeletePlan } from './types'
 
-// deleting a library manga or one chapter (kind delete): what goes to the trash
-defineProps<{ detail: DeletePlan }>()
+// deleting a library manga or one chapter (kind delete): what goes to the trash; a
+// chapter with other versions: the one that takes its place, another pick or all of them
+const props = defineProps<{ detail: DeletePlan }>()
+const p = usePlan()
+const name = useProviders().name
+const versions = computed(() => props.detail.Versions ?? [])
+const takes = computed(() => props.detail.TakesOver ?? undefined)
+// the dialog's own delete can be planned again with another pick (a fix's view can't)
+const canChoose = computed(() => !!p.spec?.choice)
+const pick = computed(() => (props.detail.AllVersions ? 'all' : String(takes.value?.id ?? '')))
+function choose(e: Event) {
+  const v = (e.target as HTMLSelectElement).value
+  p.choose(v === 'all' ? { version: 0, all_versions: true } : { version: Number(v), all_versions: false })
+}
 </script>
 
 <template>
@@ -13,11 +31,31 @@ defineProps<{ detail: DeletePlan }>()
     <PlanRow :manga="detail.Manga.ID" :title="detail.Manga.Title">
       <template #badges>
         <span v-if="detail.Missing" class="badge text-bg-warning">folder gone: only forgotten</span>
+        <span v-else-if="detail.Download && takes" class="badge text-bg-info" data-test="delete-stays">chapter {{ chapterNumber(detail.Download.Chapter) }} stays</span>
         <span v-else-if="detail.Download" class="badge text-bg-danger">chapter {{ chapterNumber(detail.Download.Chapter) }} to the trash</span>
         <span v-else class="badge text-bg-danger">{{ detail.Chapters }} chapters to the trash</span>
       </template>
-      <div v-if="detail.Download"><FileChip :path="base(detail.Download.Path)" gone /> <span class="text-secondary">{{ detail.Download.Format }}</span></div>
-      <div v-else-if="!detail.Missing && detail.Manga.Dir"><FileChip :path="folderOf(detail.Manga)" gone /> <span class="text-secondary">the folder and everything in it, the library forgets the manga</span></div>
+      <template v-if="detail.Download">
+        <PlanFact label="Deletes"><FileChip :path="base(detail.Download.Path)" gone /> <span class="text-secondary">{{ detail.Download.Format }}</span></PlanFact>
+        <PlanFact v-if="versions.length" label="Takes over" data-test="delete-takeover">
+          <select v-if="canChoose" class="form-select form-select-sm w-auto" :value="pick" :disabled="p.step !== 'review'" data-test="delete-takeover-select" @change="choose">
+            <option v-for="v in versions" :key="v.id" :value="String(v.id)">{{ versionLabel(v, name) }} ({{ v.format }})</option>
+            <option value="all">None: delete all versions too</option>
+          </select>
+          <span v-else-if="takes" class="badge text-bg-info">{{ versionLabel(takes, name) }}</span>
+          <span v-else class="badge text-bg-danger">none</span>
+          <FileChip v-if="takes" :path="`.versions/${takes.file}`" />
+        </PlanFact>
+        <HelpText v-if="takes && !detail.Picked" class="mb-1" data-test="delete-takeover-why">The most recently made version, as “Use this version” would.</HelpText>
+        <PlanFact v-if="detail.AllVersions && versions.length" label="Also deletes">
+          <span v-for="v in versions" :key="v.id" class="badge text-bg-danger">{{ versionLabel(v, name) }}</span>
+        </PlanFact>
+        <PlanFact v-else-if="takes && versions.length > 1" label="Stay"><span class="text-secondary">{{ versions.length - 1 }} other {{ versions.length === 2 ? 'version' : 'versions' }}</span></PlanFact>
+      </template>
+      <template v-else-if="!detail.Missing">
+        <div v-if="detail.Manga.Dir"><FileChip :path="folderOf(detail.Manga)" gone /> <span class="text-secondary">the folder and everything in it, the library forgets the manga</span></div>
+        <div v-if="versions.length" class="text-secondary" data-test="delete-manga-versions">with its chapters' {{ versions.length }} other {{ versions.length === 1 ? 'version' : 'versions' }}</div>
+      </template>
     </PlanRow>
   </PlanRows>
   <div v-if="!detail.Missing" class="small text-secondary">The trash and undo bring it back.</div>

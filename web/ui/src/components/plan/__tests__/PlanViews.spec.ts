@@ -79,10 +79,43 @@ describe('plan views', () => {
     expect(w.text()).toContain('re-linked')
     w = await show('delete', { Manga: manga(1, 'Berserk'), Download: null, Missing: false, Chapters: 3 })
     expect(w.text()).toContain('3 chapters to the trash')
+    w = await show('delete', { Manga: manga(1, 'Berserk'), Download: null, Missing: false, Chapters: 3, Versions: [version(5, 'repack')] })
+    expect(w.find('[data-test=delete-manga-versions]').text()).toContain('1 other version')
     w = await show('merge', { Keep: manga(1, 'Berserk'), Other: manga(2, 'Berserk (2)'), Moves: [{ From: '/x/2.cbz', To: '/y/2.cbz' }], Trashed: ['/x/1.cbz'] })
     expect(w.find('[data-test=plan-counts]').text()).toBe('1 chapter files moved in · 1 to the trash (it has them)')
     w = await show('forget', [manga(1, 'Berserk')])
     expect(w.text()).toContain('forgotten')
+  })
+
+  it('delete of a chapter with versions: the takeover line, another pick plans again', async () => {
+    const dl = { Path: '/lib/Berserk/1.cbz', Provider: 'p', Chapter: 1, ChapterTitle: '', Format: 'CBZ' }
+    const a = version(5, 'provider', { file: '1-aa.zip', format: 'ZIP', provider: 'q' })
+    const b = version(6, 'repack', { file: '1-bb.cbz', steps: ['split spreads'] })
+    const bodies: unknown[] = []
+    const body = { manga: 1, chapter: dl.Path }
+    const p = usePlan()
+    await p.open({ title: 'delete', verb: 'Delete', choice: body, run: async (): Promise<ChangeResponse> => {
+      const b2 = body as { version?: number; all_versions?: boolean }
+      bodies.push({ ...b2 })
+      const detail = { Manga: manga(1, 'Berserk'), Download: dl, Missing: false, Chapters: 3, Versions: [a, b], TakesOver: b2.all_versions ? null : b2.version === 5 ? a : b, Picked: !!b2.version, AllVersions: !!b2.all_versions }
+      return { applied: false, plan: { kind: 'delete', lines: [], hash: 'h', detail } }
+    } })
+    const w = mount(PlanDialog, { global: { plugins: [router] } })
+    expect(w.find('[data-test=delete-takeover]').text()).toContain('.versions/1-bb.cbz')
+    expect(w.find('[data-test=delete-stays]').exists()).toBe(true)
+    expect(w.find('[data-test=delete-takeover-why]').text()).toContain('most recently made')
+    const sel = w.find<HTMLSelectElement>('[data-test=delete-takeover-select]')
+    expect(sel.element.value).toBe('6')
+    await sel.setValue('5')
+    await flushPromises()
+    expect(bodies[bodies.length - 1]).toEqual({ manga: 1, chapter: dl.Path, version: 5, all_versions: false })
+    expect(w.find('[data-test=delete-takeover]').text()).toContain('.versions/1-aa.zip')
+    expect(w.find('[data-test=delete-takeover-why]').exists()).toBe(false)
+    await w.find('[data-test=delete-takeover-select]').setValue('all')
+    await flushPromises()
+    expect(bodies[bodies.length - 1]).toEqual({ manga: 1, chapter: dl.Path, version: 0, all_versions: true })
+    expect(w.text()).toContain('chapter 1 to the trash')
+    expect(w.text()).toContain('Also deletes')
   })
 
   it('bind: old → new id, primary, marker', async () => {
