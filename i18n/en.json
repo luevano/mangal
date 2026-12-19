@@ -1,0 +1,324 @@
+{
+  "glossary": {
+    "provider": {
+      "name": "provider",
+      "about": "A site mangal searches and downloads from (MangaDex, a Lua scraper). A library manga's provider is where its chapters come from. Never \"source\" in the UI."
+    },
+    "library_manga": {
+      "name": "library manga",
+      "about": "A manga in the library: a folder of downloaded chapters with its providers, metadata and history."
+    },
+    "provider_manga": {
+      "name": "provider manga",
+      "about": "A manga as one provider has it (its id there); \"Set provider manga\" picks it."
+    },
+    "version": {
+      "name": "version",
+      "about": "One file of a chapter: the original, one from another provider, or a repack; one is in use."
+    },
+    "profile": {
+      "name": "profile",
+      "about": "A named set of processing steps (global or a user's), picked instead of the steps themselves."
+    },
+    "processing": {
+      "name": "processing",
+      "about": "The steps run on new chapter downloads (upscale, split, WebP, format)."
+    },
+    "repack": {
+      "name": "repack",
+      "about": "Processing an existing chapter again into a new version."
+    },
+    "marker": {
+      "name": "marker",
+      "about": "The folder's .libmangal.json: which library manga and provider it belongs to. \"Write marker\" writes it."
+    },
+    "metadata": {
+      "name": "metadata",
+      "about": "What a metadata site (AniList, Kitsu, MyAnimeList, MangaUpdates) says about a manga: title, status, dates, ids."
+    },
+    "binding": {
+      "name": "binding",
+      "about": "A metadata id bound to a manga. Bind and Unbind, never Link, for metadata ids; the ★ one is the primary."
+    },
+    "watch": {
+      "name": "watch",
+      "about": "A provider manga mangal checks on a schedule and downloads new chapters of."
+    },
+    "hold": {
+      "name": "hold",
+      "about": "A watch or library manga marked on hiatus, ended or needing a new provider: checked once more, then paused."
+    },
+    "job": {
+      "name": "job",
+      "about": "Work queued on the server (a download, a check, a repack) shown on Jobs."
+    },
+    "operation": {
+      "name": "operation",
+      "about": "A change made through a plan, journaled with a db snapshot so Undo can revert it (Operations page)."
+    },
+    "plan": {
+      "name": "plan",
+      "about": "What a change would do, shown before it is applied; its button says the action."
+    },
+    "health_finding": {
+      "name": "health finding",
+      "about": "A problem a health check found, with its steps and maybe a fix button; can be dismissed."
+    },
+    "provider_renamed": {
+      "name": "Provider renamed",
+      "about": "Moving the data of provider ids mangal renamed itself (CLI: mangal migrate); not a user switching providers."
+    },
+    "trash": {
+      "name": "trash",
+      "about": "Where deleted files go until it is emptied (emptying cannot be undone)."
+    },
+    "undo": {
+      "name": "undo",
+      "about": "Reverting an operation from its journal (Operations, or a plan's Undo)."
+    },
+    "delete": {
+      "name": "Delete",
+      "about": "Removes files (to the trash)."
+    },
+    "remove": {
+      "name": "Remove",
+      "about": "Removes records: a watch, job, notification, token."
+    },
+    "forget": {
+      "name": "Forget",
+      "about": "The library's or the read history's own forgetting: the record goes, the files stay."
+    }
+  },
+  "common": {
+    "cancel": "Cancel",
+    "apply": "Apply",
+    "ok": "OK",
+    "close": "Close",
+    "undo": "Undo",
+    "operations": "Operations",
+    "loading": "Loading…",
+    "planning": "Planning…",
+    "nothing_here": "Nothing here.",
+    "nothing_to_do": "Nothing to do.",
+    "done": "Done.",
+    "now": "Now",
+    "after": "After"
+  },
+  "pager": {
+    "prev": "‹ Prev",
+    "next": "Next ›",
+    "range": "{from}–{to} of {total}"
+  },
+  "plan": {
+    "verb": {
+      "add": "Add",
+      "apply": "Apply",
+      "approve": "Approve",
+      "bind": "Bind",
+      "change_provider": "Change provider",
+      "clear": "Clear",
+      "clear_the_queue": "Clear the queue",
+      "delete": "Delete",
+      "disable": "Disable",
+      "drop_it": "Drop it",
+      "empty_the_trash": "Empty the trash",
+      "fix": "Fix",
+      "forget": "Forget",
+      "get_them": "Get them",
+      "get_it_and_preview": "Get it and preview",
+      "go": "Go",
+      "keep": "Keep",
+      "log_out": "Log out",
+      "look_up": "Look up",
+      "make_primary": "Make primary",
+      "make_the_preview": "Make the preview",
+      "merge": "Merge",
+      "move_the_data": "Move the data",
+      "remove": "Remove",
+      "remove_all": "Remove all",
+      "rename": "Rename",
+      "repack": "Repack",
+      "retitle": "Retitle",
+      "rewrite": "Rewrite",
+      "save": "Save",
+      "set": "Set",
+      "stop_watching": "Stop watching",
+      "unbind": "Unbind",
+      "undo": "Undo",
+      "upgrade": "Upgrade",
+      "use": "Use",
+      "write": "Write"
+    },
+    "compare": {
+      "gone": "Not found on the site any more.",
+      "no_id": "No id there yet."
+    },
+    "force": "Force it (loses what's blocked)",
+    "irreversible": "This can't be undone.",
+    "confirm": "I understand, go ahead ({word})"
+  },
+  "health": {
+    "note": {
+      "adds_finds_moved_folders": "adds them (and finds moved folders)",
+      "anilist_finds_library_manga": "with an AniList id it finds its library manga by it",
+      "anilist_search_found_nothing": "an AniList search found nothing: search it by another title",
+      "answers_again_later_watch": "it answers again later; its watch checks wait it out",
+      "check_anilist_first_search": "check it on AniList first, or search it",
+      "check_now_see_checks": "check it now, or see its checks; re-link it if the manga moved",
+      "check_suggests_anilist_ids": "the check suggests AniList ids for folders without one (network)",
+      "checks_once_more_for": "checks it once more for the last chapters, then pauses it; dismiss it if it's still publishing",
+      "clearing_hold_resumes_check": "clearing the hold resumes it; a check gets what's missing meanwhile",
+      "disk_low": "free up space (the trash, old backups), or move the library elsewhere; the warning's limits are health.disk_free_percent and health.disk_free_min",
+      "downloads": "downloads the ones its provider has",
+      "downloads_g2": "downloads the ones its provider has; G2 says which ones the provider has",
+      "downloads_skip": "downloads the ones its provider has; skip the chapters that don't exist",
+      "downloads_skip_g2": "downloads the ones its provider has; skip the chapters that don't exist; G2 says which ones the provider has",
+      "drop_set_key_was": "drop it, or set the key it was meant to be",
+      "drops_stale_keys_copy": "drops the stale keys; a copy of the file is kept",
+      "each_was_asked_for": "each was asked for one of its mangas; --only A2 lists them",
+      "empty_schedule_default": "an empty one goes back to watch.schedule, or give a valid cron schedule",
+      "failing_newer_mangal": "see why they failed, check them again; a site down comes back, a changed site needs a newer mangal",
+      "failing_provider_update": "see why they failed, check them again; a site down comes back, a changed site needs a provider update",
+      "fills_all_list_set": "fills them all, or list them to set each",
+      "first_check_downloads": "its first check downloads them",
+      "first_check_downloads_into": "its first check downloads into a new folder; a folder of it elsewhere needs a move of that library manga",
+      "flaresolverr_down": "start it, or fix its address; the Cloudflare sites fail meanwhile",
+      "flaresolverr_solves_providers_headless": "FlareSolverr solves them (providers.headless.flaresolverr_url)",
+      "g2_has_fix_which": "G2 has the fix: which ones the provider has",
+      "hiatus_ended_put_hold": "on hiatus or ended: put it on hold (it's checked once more, then paused); still published elsewhere: re-link it",
+      "hold_conflict": "keep the library manga's ({library}) or take the watch's ({watch}): either clears the watch's own",
+      "install_again_move_another": "install one again, or move it to another provider",
+      "install_provider_again_re": "install the provider again, or re-link the watch to another one",
+      "job_stuck": "a job of its provider may hang: cancel it, or clear the queue; the limit is health.job_stuck",
+      "keep_is_watched_then": "the keep is watched, then linked, then has more chapters; pick the other to keep it",
+      "link_or_download_list": "link them or download from a provider; list them to link each",
+      "link_or_download_then_mark": "link it (or download a chapter of it from a provider), then mark it",
+      "link_or_remove": "link {suggested}, or remove the wrong id",
+      "linking_either_settles_dismiss": "linking either settles it; dismiss the pick if it's neither",
+      "links_all_list_link": "links them all, or list them to link each",
+      "links_keep": "linking replaces the other ids: keep {current}",
+      "links_keep_folder": "linking replaces the other ids: keep {current}, or the folder's {suggested}",
+      "links_keep_rename": "linking replaces the other ids: keep {current} (then rename the folder)",
+      "links_keep_rename_folder": "linking replaces the other ids: keep {current} (then rename the folder), or the folder's {suggested}",
+      "list_set_each": "list them to set each",
+      "list_watch_each_network": "list them to watch each; the network checks (W12) look for new chapters of the ongoing ones",
+      "list_watch_each_w12": "list them to watch each; W12 has those with new chapters",
+      "marker_next_download": "writes the .libmangal.json from the library source (its other ids kept); the next download from it writes it too",
+      "move_another_provider_this": "move it to another provider (or this one, if the manga got a new id there: the move searches its title), or mark it to do later",
+      "move_manga_provider_that": "move the manga to a provider that has it (its missing chapters download from there)",
+      "move_provider_with_all": "move it to a provider with all the chapters, or mark it to do later",
+      "moved_another_manga_provider": "moved to another manga id or provider: move it there (searches its title)",
+      "moves_library_manga_watch": "moves the library manga to the watch's manga (its folder into the provider's directory), the watch is linked then",
+      "moves_new_moved_watches": "moves it to the new id (moved watches need a re-link)",
+      "moves_new_watch_needs": "moves it to the new id; the watch needs a re-link after",
+      "moves_old_provider_ids": "moves the old provider ids' data (the history joins the library manga)",
+      "no_provider_source_an": "no provider source (an adopted folder): search it on a provider",
+      "not_library_delete_scan": "not in the library: delete it, the scan adds the folder, then mark it",
+      "not_watched": "not watched: download them, or watch it with gap filling",
+      "not_watched_g2": "not watched: download them, or watch it with gap filling; G2 says which ones the provider has",
+      "not_watched_watch_with": "not watched: a watch with gap filling downloads them",
+      "nothing_to_do_move": "nothing to do; move it if you want a source to re-download from",
+      "old_site_relink": "searches its title on {provider} and re-links it",
+      "old_site_search": "its source's manga id is {site}'s (L10): search it on {provider}",
+      "old_site_source": "searches its title on {provider} and gives it that manga as its source (the old one stays for the old downloads)",
+      "ones_without_an_anilist": "the ones without an AniList link",
+      "own_ids_move_to_link": "they work through their own ids; to link one, move it to a provider",
+      "pick_dismiss_pick_s": "pick one, or dismiss the pick if it's neither (asked again when others are found)",
+      "plans_kind_per_manga": "plans it by kind, per manga or per chapter, then fills it in",
+      "provider_errors_limit": "the checks' errors say why; the limit is health.provider_error_rate",
+      "provider_hasnt_them": "the provider doesn't have them: another one may, or dismiss it",
+      "providers_not_installed": "its providers aren't installed: search it on another one",
+      "relink_all_chapters": "re-link it to a provider with all the chapters, or mark it to do later (not checked until then); new chapters that continue the library's are still downloaded meanwhile",
+      "relink_library_or_search": "re-link it to its library manga's source, or search its title on {provider}",
+      "relink_most_chapters": "re-link it to the provider with the most chapters (moving its library manga moves its folder there too), or clear the hold if it stays",
+      "relink_then_move": "re-link it, then move the library manga to it if it's still elsewhere",
+      "relink_watch_another": "re-link its watch to another provider (or this one, if the manga got a new id there), or mark it to do later",
+      "relinks_to_library_source": "re-links it to its library manga's source",
+      "rename_all_undone": "renames them (undone from the journal), or list them",
+      "rename_one_undone": "renames it (undone from the journal), or pick the renames",
+      "renames_pick_renames": "renames it, or pick the renames",
+      "scan_adds_chapter_files": "the scan adds the chapter files in its folder; if there are none, forget it",
+      "scan_finds_folders_that": "the scan finds folders that moved (by their .libmangal.json), then offers to forget the ones it didn't find",
+      "scan_finds_moved_folders": "the scan finds moved folders and files; if the downloads were deleted on purpose, check it anyway",
+      "search_another_provider": "search it on another provider",
+      "search_folder_provider": "search it on its folder's provider",
+      "search_right_remove_wrong": "search the right one, or remove the wrong id",
+      "search_title_on": "searches its title on {provider}, or pick another provider or manga",
+      "see_batches_emptying_deletes": "see the batches; emptying deletes them for good (no undo)",
+      "serve_running": "is mangal serve running? It checks the watches on schedule; check them now meanwhile",
+      "set_their_manga_site": "set their manga on the site: one picked from a search of the title, or, where the site can tell, looked up from each chapter",
+      "set_webhook_turn_notifications": "set the webhook, or turn the notifications off",
+      "skip_list_stops_gap": "the skip list stops gap checks looking for the ones it doesn't have",
+      "tag_anilist": "the folder name says {tag}: rename the folder if {current} is right, else link {tag}",
+      "tag_link": "the folder name says {tag}: link it, or rename the folder if {current} is right",
+      "update_providers_remove_broken": "update the providers, or remove the broken one",
+      "wal_stuck": "a mangal process (or a backup tool) keeps a read open on it: restart the long-running ones (mangal serve, a TUI); the limit is health.wal_max",
+      "watch_checks_fail_until": "its watch checks fail until it's back",
+      "watched_twice": "keep watch {watch}, pause or stop the others",
+      "writes_libmangal_json_from": "writes the .libmangal.json from the library source (its other ids kept)",
+      "writes_libmangal_json_place": "writes a .libmangal.json in its place from the library",
+      "writes_library_metadata": "writes the library's metadata ids into it",
+      "writes_undone_from_journal": "writes them (undone from the journal), or list the folders"
+    },
+    "fix": {
+      "resume": "Resume",
+      "watch": "Watch it",
+      "link": "Link {source}",
+      "link_id": "Link {source} {id}",
+      "pick": "Pick {source}",
+      "merge": "Merge",
+      "mark": "Mark",
+      "forget": "Scan or forget",
+      "scan": "Scan",
+      "rename": "Rename",
+      "empty_trash": "Empty the trash",
+      "sources": "Link to MangaDex",
+      "sources_pick": "Link the one picked",
+      "default": "Fix",
+      "keep": "keep {id}",
+      "keep_suggested": "keep {id} (suggested)"
+    },
+    "step": {
+      "link": "Link {source}",
+      "link_id": "Link {source} {id}",
+      "links": "Links",
+      "unlink": "Remove {source}",
+      "dismiss_pick": "Dismiss the pick",
+      "backups": "Set the backup ids",
+      "sources": "Link to MangaDex",
+      "move": "Change provider",
+      "move_to": "Change provider to {provider}",
+      "mark": "Mark",
+      "forget": "Delete (forget it)",
+      "rename": "Rename",
+      "scan": "Scan the library",
+      "migrate": "Provider renamed",
+      "origin": "Set provider manga",
+      "look_up_ids": "Look up ids",
+      "upgrade": "Upgrade",
+      "merge": "Duplicates",
+      "trash": "Trash",
+      "hold": "Hold: {mark}",
+      "clear_hold": "Clear the hold",
+      "resume": "Resume",
+      "pause": "Pause",
+      "relink": "Re-link",
+      "relink_on": "Re-link on {provider}",
+      "edit": "Edit ({key})",
+      "check": "Check",
+      "check_gaps": "Check (fill gaps)",
+      "check_provider": "Check {provider}'s watches",
+      "log": "Checks",
+      "watch": "Watch it",
+      "search_on": "Search on {provider}",
+      "search": "Search it",
+      "findings": "Check: {checks}",
+      "findings_network": "Network check: {checks}",
+      "config_clean": "Config",
+      "config_set": "Set {key}",
+      "login": "Log in to {source}",
+      "webhook": "Set the webhook",
+      "update_providers": "Providers"
+    }
+  }
+}
