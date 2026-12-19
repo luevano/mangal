@@ -492,7 +492,9 @@
       "steps": "{n} file steps",
       "newer": "newer",
       "title": "Undo {kind} #{id}",
-      "it": "it"
+      "it": "it",
+      "done_restored": "undone {op} {kind}: {n} step, the database restored from {snapshot} | undone {op} {kind}: {n} steps, the database restored from {snapshot}",
+      "done_not_restored": "undone {op} {kind}: {n} step, the database not restored (no snapshot), a library scan fixes the library | undone {op} {kind}: {n} steps, the database not restored (no snapshot), a library scan fixes the library"
     },
     "upgrade": {
       "without_provider": "{n} without a provider",

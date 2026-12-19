@@ -2,7 +2,7 @@ package core
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 
 	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
@@ -25,11 +25,11 @@ type UndoDone struct {
 
 // Line is "undone 4 merge: 3 steps, the database restored from <snapshot>".
 func (d UndoDone) Line() string {
-	restored := "the database restored from " + d.Plan.Op.Snapshot
+	code := "plan.undo.done_restored"
 	if !d.Result.Restored {
-		restored = "the database not restored (no snapshot), a library scan fixes the library"
+		code = "plan.undo.done_not_restored"
 	}
-	return fmt.Sprintf("undone %d %s: %d steps, %s", d.Plan.Op.ID, d.Plan.Op.Kind, d.Result.Undone, restored)
+	return i18n.N(code, d.Result.Undone, map[string]string{"op": strconv.FormatInt(d.Plan.Op.ID, 10), "kind": string(d.Plan.Op.Kind), "snapshot": d.Plan.Op.Snapshot})
 }
 
 func (r UndoReq) plan(_ context.Context, c *Core) (*prepared, error) {
