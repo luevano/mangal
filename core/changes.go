@@ -412,11 +412,24 @@ func (c *changes) apply(ctx context.Context, ch Change, prep *prepared, opts App
 // journaled runs do as one library operation of the journal kind ("mangal library undo"
 // undoes it), filling res's operation and snapshot.
 func (c *Core) journaled(ctx context.Context, kind, summary string, res *OpResult, do func(library.Journal) error) error {
-	info, err := c.ops.Run(ctx, kind, summary, func(j library.Journal) error {
+	// the plan's summary keeps its code in the journal
+	var code Text
+	if summary == res.Summary {
+		code = Text{res.SummaryCode, res.SummaryArgs}
+	}
+	return c.journaledText(ctx, kind, summary, code, res, do)
+}
+
+// journaledText is journaled with the summary's code ("" none).
+func (c *Core) journaledText(ctx context.Context, kind, summary string, code Text, res *OpResult, do func(library.Journal) error) error {
+	info, err := c.ops.RunText(ctx, kind, summary, code, func(j library.Journal) error {
 		err := do(j)
 		// the journal says what was done (SetSummary), so does the result
 		if op, ok := j.(*storage.Op); ok && op.Summary != res.Summary {
-			res.Summary, res.SummaryCode, res.SummaryArgs, res.SummaryRefs = op.Summary, "", nil, nil
+			res.Summary, res.SummaryCode, res.SummaryArgs, res.SummaryRefs = op.Summary, op.SummaryCode, op.SummaryArgs, nil
+			if refs, err := c.refsOf(op.SummaryArgs); err == nil {
+				res.SummaryRefs = refs
+			}
 		}
 		return err
 	})
@@ -501,6 +514,13 @@ func (c *Core) refsOf(args map[string]string) ([]storage.MangaRef, error) {
 		}
 	}
 	return out, nil
+}
+
+// SummaryRefs are the references of the library mangas a summary's args name (refArgs),
+// none when they can't be read.
+func (c *Core) SummaryRefs(args map[string]string) []storage.MangaRef {
+	refs, _ := c.refsOf(args)
+	return refs
 }
 
 // refsOfTexts are the references of the library mangas the texts' args name, each once.

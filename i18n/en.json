@@ -2539,5 +2539,16 @@
       "needs": "This needs a login.",
       "as": "{reason} You're logged in as {name} ({scopes})."
     }
+  },
+  "journal": {
+    "summary": {
+      "id_lookup": "gave {n} chapter their manga id | gave {n} chapters their manga id",
+      "id_lookup_gone": "gave {n} chapter their manga id, {gone} not on their site any more | gave {n} chapters their manga id, {gone} not on their site any more",
+      "version_fetch": "keep {n} chapter from {provider} as versions in {manga} \"{title}\" | keep {n} chapters from {provider} as versions in {manga} \"{title}\"",
+      "version_fetch_processed": "keep {n} chapter from {provider} as versions in {manga} \"{title}\", processed | keep {n} chapters from {provider} as versions in {manga} \"{title}\", processed",
+      "settings_import": "import {n} setting: {keys} | import {n} settings: {keys}",
+      "settings_move": "move {keys} into each provider's settings",
+      "settings_copy": "copy {n} setting from mangal.toml to the database | copy {n} settings from mangal.toml to the database"
+    }
   }
 }

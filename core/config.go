@@ -19,7 +19,6 @@ import (
 	"github.com/luevano/mangal/v5/provider/manager"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // Config is mangal's config, the providers' settings included: the secrets are masked,
@@ -513,8 +512,8 @@ func (l localConfig) Import(ctx context.Context, changes []config.ImportChange) 
 		values[c.Key] = text
 	}
 	keys := slices.Sorted(maps.Keys(values))
-	summary := fmt.Sprintf("import %s: %s", stringutil.Quantify(len(keys), "setting", "settings"), strings.Join(keys, ", "))
-	info, err := ops.Run(ctx, "settings", summary, func(library.Journal) error {
+	sum := Text{"journal.summary.settings_import", map[string]string{"n": strconv.Itoa(len(keys)), "keys": strings.Join(keys, ", ")}}
+	info, err := ops.RunText(ctx, "settings", sum.String(), sum, func(library.Journal) error {
 		return s.Apply(values, config.IsSecret, whoOf(ctx)+" (import)")
 	})
 	if err != nil {

@@ -327,7 +327,7 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 	if len(done) == 0 {
 		return 0, nil
 	}
-	summary := fmt.Sprintf("keep %s from %s as versions in %d %q", stringutil.Quantify(len(done), "chapter", "chapters"), p.From.ID, p.library.ID, p.library.Title)
+	sum := Text{"journal.summary.version_fetch", map[string]string{"n": strconv.Itoa(len(done)), "provider": p.From.ID, "manga": strconv.FormatInt(p.library.ID, 10), "title": p.library.Title}}
 	// the unprocessed ones are kept as the manga keeps originals
 	keep := true
 	if p.Processing != nil {
@@ -335,11 +335,11 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 		if keep, err = c.keepOriginal(p.library.ID); err != nil {
 			return 0, err
 		}
-		summary += ", processed"
+		sum.Code = "journal.summary.version_fetch_processed"
 	}
 	var res OpResult
 	kept := 0
-	err := c.journaled(ctx, string(KindVersion), summary, &res, func(j library.Journal) error {
+	err := c.journaledText(ctx, string(KindVersion), sum.String(), sum, &res, func(j library.Journal) error {
 		files := c.files()
 		files.Journal = j
 		batch := library.NewTrashBatch()

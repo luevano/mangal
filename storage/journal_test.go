@@ -204,6 +204,26 @@ func TestSetSummary(t *testing.T) {
 	}
 }
 
+func TestSummaryCode(t *testing.T) {
+	db, err := OpenData(filepath.Join(t.TempDir(), FilenameData))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	j := Journal{DB: db}
+	op, err := j.Begin("rename", "rename 12 folders", "/x.sqlite")
+	if err != nil {
+		t.Fatal(err)
+	}
+	op.SetSummaryCode("rename 12 folders", "plan.summary.rename_folders", map[string]string{"folders": "12"})
+	if err := op.Finish(nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := j.Last(); got.SummaryCode != "plan.summary.rename_folders" || got.SummaryArgs["folders"] != "12" {
+		t.Errorf("code %q args %v", got.SummaryCode, got.SummaryArgs)
+	}
+}
+
 // journaledOp is an operation of a fresh data database, finished after during.
 func journaledOp(t *testing.T, during func(db *DB)) (*DB, Journal, Op) {
 	t.Helper()

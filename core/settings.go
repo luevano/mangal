@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/mangal/v5/config"
@@ -53,8 +54,8 @@ func splitSettings(ctx context.Context, ops Ops, s storage.Settings) (string, er
 	for _, key := range drop {
 		changes[key] = nil
 	}
-	summary := fmt.Sprintf("move %s into each provider's settings", strings.Join(drop, ", "))
-	if _, err := ops.Run(ctx, "settings", summary, func(library.Journal) error {
+	sum := Text{"journal.summary.settings_move", map[string]string{"keys": strings.Join(drop, ", ")}}
+	if _, err := ops.RunText(ctx, "settings", sum.String(), sum, func(library.Journal) error {
 		return s.Apply(changes, func(string) bool { return false }, "mangal: each provider's settings")
 	}); err != nil {
 		return "", fmt.Errorf("move the provider tables: %w", err)
@@ -86,8 +87,8 @@ func importSettings(ctx context.Context, ops Ops, s storage.Settings) (string, e
 		// nothing to undo: only marked
 		imported, err = s.Import(nil, config.MovedSecret, "mangal.toml")
 	} else {
-		summary := fmt.Sprintf("copy %s from mangal.toml to the database", stringutil.Quantify(len(values), "setting", "settings"))
-		_, err = ops.Run(ctx, "settings", summary, func(library.Journal) error {
+		sum := Text{"journal.summary.settings_copy", map[string]string{"n": strconv.Itoa(len(values))}}
+		_, err = ops.RunText(ctx, "settings", sum.String(), sum, func(library.Journal) error {
 			var err error
 			imported, err = s.Import(values, config.MovedSecret, "mangal.toml")
 			return err

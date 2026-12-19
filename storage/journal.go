@@ -47,6 +47,11 @@ CREATE TABLE journal_steps (
 // it ran (a restore of its snapshot would lose them).
 const journalInterfered = `ALTER TABLE journal ADD COLUMN interfered TEXT NOT NULL DEFAULT ''`
 
+// journalSummaryCode: an operation's summary as a code of the wording dictionary and its
+// args (JSON), for frontends to say it in their words; older operations have none.
+const journalSummaryCode = `ALTER TABLE journal ADD COLUMN summary_code TEXT NOT NULL DEFAULT '';
+ALTER TABLE journal ADD COLUMN summary_args TEXT NOT NULL DEFAULT ''`
+
 // journalOrigin: who did an operation (config.Who: the command, "tui", the API's user).
 const journalOrigin = `ALTER TABLE journal ADD COLUMN origin TEXT NOT NULL DEFAULT ''`
 
@@ -112,7 +117,11 @@ type Op struct {
 	ID      int64
 	Kind    string
 	Summary string
-	Started time.Time
+	// SummaryCode and SummaryArgs are Summary as a code of the wording dictionary, "" when
+	// it has none (older operations, those begun with only the English).
+	SummaryCode string
+	SummaryArgs map[string]string
+	Started     time.Time
 	// Finished is zero when it never finished (mangal was killed).
 	Finished time.Time
 	// Error is why it stopped midway, if it did.
@@ -201,7 +210,14 @@ func (o *Op) Unrecord() error {
 
 // SetSummary replaces the summary with what was done after all (e.g. without the changes
 // that were skipped), Finish stores it.
-func (o *Op) SetSummary(summary string) { o.Summary = summary }
+func (o *Op) SetSummary(summary string) {
+	o.Summary, o.SummaryCode, o.SummaryArgs = summary, "", nil
+}
+
+// SetSummaryCode sets the summary and its code (SummaryCode), Finish stores them.
+func (o *Op) SetSummaryCode(summary, code string, args map[string]string) {
+	o.Summary, o.SummaryCode, o.SummaryArgs = summary, code, args
+}
 
 // Finish ends the operation, opErr is why it stopped (nil when it's done). It records
 // what the database looks like now (an undo checks nothing changed since) and the summary.
@@ -218,9 +234,17 @@ func (o *Op) Finish(opErr error) error {
 	if opErr != nil {
 		msg = opErr.Error()
 	}
+	args := ""
+	if len(o.SummaryArgs) != 0 {
+		data, err := json.Marshal(o.SummaryArgs)
+		if err != nil {
+			return fmt.Errorf("journal %s: %w", o.Kind, err)
+		}
+		args = string(data)
+	}
 	o.Finished, o.Error, o.fingerprint, o.Interfered = time.Now(), msg, sum, interfered
-	_, err = o.db.Exec(`UPDATE journal SET finished = ?, error = ?, fingerprint = ?, summary = ?, interfered = ? WHERE id = ?`,
-		o.Finished.UnixMilli(), msg, sum, o.Summary, interfered, o.ID)
+	_, err = o.db.Exec(`UPDATE journal SET finished = ?, error = ?, fingerprint = ?, summary = ?, summary_code = ?, summary_args = ?, interfered = ? WHERE id = ?`,
+		o.Finished.UnixMilli(), msg, sum, o.Summary, o.SummaryCode, args, interfered, o.ID)
 	if err != nil {
 		return fmt.Errorf("journal %s: %w", o.Kind, err)
 	}
@@ -228,12 +252,19 @@ func (o *Op) Finish(opErr error) error {
 }
 
 const opColumns = `id, kind, summary, started, finished, error, snapshot, fingerprint, undone,
-	(SELECT count(*) FROM journal_steps WHERE op = journal.id), interfered, origin`
+	(SELECT count(*) FROM journal_steps WHERE op = journal.id), interfered, origin, summary_code, summary_args`
 
 func scanOp(rows *sql.Rows) (Op, error) {
 	var op Op
 	var started, finished, undone int64
-	err := rows.Scan(&op.ID, &op.Kind, &op.Summary, &started, &finished, &op.Error, &op.Snapshot, &op.fingerprint, &undone, &op.Steps, &op.Interfered, &op.Origin)
+	var args string
+	err := rows.Scan(&op.ID, &op.Kind, &op.Summary, &started, &finished, &op.Error, &op.Snapshot, &op.fingerprint, &undone, &op.Steps, &op.Interfered, &op.Origin, &op.SummaryCode, &args)
+	if err == nil && args != "" {
+		// a summary whose args don't read is said in English
+		if json.Unmarshal([]byte(args), &op.SummaryArgs) != nil {
+			op.SummaryCode, op.SummaryArgs = "", nil
+		}
+	}
 	op.Started = time.UnixMilli(started)
 	if finished != 0 {
 		op.Finished = time.UnixMilli(finished)
