@@ -19,7 +19,7 @@ const p = usePlan()
 
 <template>
   <PlanRows>
-    <PlanRow :manga="lp.Info.Manga.ID" :title="lp.Info.Manga.Title">
+    <PlanRow :manga="lp.Info.Manga.ID" :slug="lp.Info.Manga.Slug ?? ''" :title="lp.Info.Manga.Title">
       <table v-if="lp.Changes?.length" class="table table-sm small align-middle mb-1" data-test="link-changes">
         <tbody>
           <tr v-for="c in lp.Changes" :key="c.Code">

@@ -28,7 +28,7 @@ function choose(e: Event) {
 
 <template>
   <PlanRows>
-    <PlanRow :manga="detail.Manga.ID" :title="detail.Manga.Title">
+    <PlanRow :manga="detail.Manga.ID" :slug="detail.Manga.Slug ?? ''" :title="detail.Manga.Title">
       <template #badges>
         <span v-if="detail.Missing" class="badge text-bg-warning">folder gone: only forgotten</span>
         <span v-else-if="detail.Download && takes" class="badge text-bg-info" data-test="delete-stays">chapter {{ chapterNumber(detail.Download.Chapter) }} stays</span>

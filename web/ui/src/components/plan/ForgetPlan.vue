@@ -11,7 +11,7 @@ defineProps<{ detail: Manga[] }>()
 <template>
   <PlanCounts :parts="[`${detail.length} ${detail.length === 1 ? 'manga' : 'mangas'} forgotten`, 'the files stay']" />
   <PlanRows>
-    <PlanRow v-for="m in detail" :key="m.ID" :manga="m.ID" :title="m.Title">
+    <PlanRow v-for="m in detail" :key="m.ID" :manga="m.ID" :slug="m.Slug ?? ''" :title="m.Title">
       <template #badges><span class="badge text-bg-light border">{{ m.Chapters }} chapters</span><span class="badge text-bg-warning">forgotten</span></template>
     </PlanRow>
   </PlanRows>
