@@ -143,7 +143,7 @@ func checkMissing(s *snapshot) []Finding {
 				Action:   &Action{Kind: ActionForget, Manga: m.ID},
 			}}
 		if s.fs.otherRoot != "" {
-			f.Details = []string{fmt.Sprintf("%s has the missing mangas' folders: is download.path (%s) right? the scan offers to switch", s.fs.otherRoot, s.root)}
+			f.detail("health.detail.other_root", map[string]string{"other": s.fs.otherRoot, "root": s.root})
 		}
 		out = append(out, f)
 	}
@@ -189,16 +189,13 @@ func checkUnmarked(s *snapshot) []Finding {
 	}
 	f := Finding{Severity: Warning, Subject: Subject{Kind: "library", Name: "library"},
 		MessageCode: "health.message.no_marker", MessageArgs: map[string]string{"n": strconv.Itoa(len(items)), "mark": strconv.Itoa(len(mark)), "none": strconv.Itoa(none)},
-		Details: []string{
-			"library rename skips them, downloads and scans may not recognize them",
-			fmt.Sprintf("would mark %d from the library source, %d provider from its directory, %d metadata ids only",
-				counts[library.MarkedFromSource], counts[library.MarkedFromDir], counts[library.MarkedFromIDs]),
-		},
 		Items: items,
 		Fix: Fix{
 			Steps:    []Action{{Kind: ActionMark}, {Kind: ActionFindings, Checks: []string{"L2"}}},
 			NoteCode: "health.note.writes_undone_from_journal",
 		}}
+	f.detail("health.detail.no_marker_skipped", nil)
+	f.detail("health.detail.no_marker_would_write", map[string]string{"source": strconv.Itoa(counts[library.MarkedFromSource]), "dir": strconv.Itoa(counts[library.MarkedFromDir]), "ids": strconv.Itoa(counts[library.MarkedFromIDs])})
 	if len(mark) == 0 {
 		f.Severity = Info
 		f.Fix.Steps = f.Fix.Steps[1:]
@@ -233,10 +230,10 @@ func checkUntracked(s *snapshot) []Finding {
 	}
 	for i, item := range items {
 		if i == 10 {
-			f.Details = append(f.Details, fmt.Sprintf("... %d more", len(items)-10))
+			f.detail("health.detail.more", map[string]string{"n": strconv.Itoa(len(items) - 10)})
 			break
 		}
-		f.Details = append(f.Details, item.Subject.Name)
+		f.detailPlain(item.Subject.Name)
 	}
 	return []Finding{f}
 }
@@ -308,10 +305,10 @@ func checkProviderDirs(s *snapshot) []Finding {
 		}
 		for i, r := range renames {
 			if i == 8 {
-				f.Details = append(f.Details, fmt.Sprintf("... %d more", len(renames)-8))
+				f.detail("health.detail.more", map[string]string{"n": strconv.Itoa(len(renames) - 8)})
 				break
 			}
-			f.Details = append(f.Details, renameLine(s, r))
+			f.detailMsg(renameLine(s, r))
 		}
 		out = append(out, f)
 	}
@@ -334,14 +331,14 @@ func (s *snapshot) oldDirOf(name string) (string, bool) {
 	return "", false
 }
 
-func renameLine(s *snapshot, r library.Rename) string {
+func renameLine(s *snapshot, r library.Rename) i18n.Msg {
 	switch {
 	case r.Skip != "":
-		return fmt.Sprintf("skip %s: %s", s.rel(r.From), r.Skip)
+		return i18n.Msg{Code: "health.detail.rename_skip", Args: map[string]string{"from": s.rel(r.From), "reason": r.Skip}}
 	case r.RemoveEmpty:
-		return fmt.Sprintf("remove %s once empty", s.rel(r.From))
+		return i18n.Msg{Code: "health.detail.rename_remove_empty", Args: map[string]string{"from": s.rel(r.From)}}
 	}
-	return fmt.Sprintf("%s -> %s", s.rel(r.From), s.rel(r.To))
+	return i18n.Msg{Code: "health.detail.rename", Args: map[string]string{"from": s.rel(r.From), "to": s.rel(r.To)}}
 }
 
 // L5: manga folders whose name isn't the one the template gives (from the cached
@@ -397,7 +394,7 @@ func checkFolderNames(s *snapshot) []Finding {
 		f.say("health.message.folder_not_named", map[string]string{"rename": items[0].MessageText()})
 	}
 	if notChecked != "" {
-		f.Details = []string{i18n.N(notChecked, s.renames.noMetadata, nil)}
+		f.detail(notChecked, map[string]string{"n": strconv.Itoa(s.renames.noMetadata)})
 	}
 	if len(paths) != 0 {
 		f.Fix.Action = &Action{Kind: ActionRename, Paths: paths}

@@ -77,7 +77,7 @@ func checkSourcesByAniList(s *snapshot) []Finding {
 	var out []Finding
 	if len(ids) != 0 {
 		link.say("health.message.without_provider_mangadex_has", map[string]string{"n": strconv.Itoa(len(ids))})
-		link.Details = []string{"each MangaDex manga links that AniList id itself; linking moves the folder to its provider directory, as library move"}
+		link.detail("health.detail.mangadex_links_anilist", nil)
 		link.Fix = Fix{Steps: []Action{{Kind: ActionSources}, {Kind: ActionFindings, Checks: []string{"L14"}}}, NoteCode: "health.note.links_all_list_link",
 			Action: &Action{Kind: ActionSources, Mangas: ids}}
 		out = append(out, link)
@@ -97,7 +97,7 @@ func sourcePick(m storage.Manga, p storage.LinkPick) Finding {
 		Fix: Fix{NoteCode: "health.note.pick_dismiss_pick_s",
 			Action: &Action{Kind: ActionSources, Manga: m.ID, IDs: p.IDs()}}}
 	for _, c := range p.Candidates {
-		f.Details = append(f.Details, library.CandidateLine(c))
+		f.detailPlain(library.CandidateLine(c))
 		f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionMove, Manga: m.ID, Provider: c.From, MangaID: c.ID})
 	}
 	f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionDismissPick, Manga: m.ID, Source: p.Source})

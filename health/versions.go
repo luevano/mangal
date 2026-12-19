@@ -2,6 +2,7 @@ package health
 
 import (
 	"errors"
+	"github.com/luevano/mangal/v5/i18n"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -100,7 +101,7 @@ func checkOrphanVersions(s *snapshot) []Finding {
 		a := Action{Kind: ActionVersionFiles, Manga: m.ID, Paths: files}
 		out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m),
 			MessageCode: "health.message.orphan_versions", MessageArgs: map[string]string{"n": strconv.Itoa(len(files)), "dir": library.VersionsDir},
-			Details: files,
+			Details: files, DetailCodes: make([]i18n.Msg, len(files)),
 			Fix: Fix{
 				Steps:    []Action{a},
 				NoteCode: "health.note.orphan_versions",

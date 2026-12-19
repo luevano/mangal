@@ -376,10 +376,10 @@ func checkGapsConfirmed(s *snapshot) []Finding {
 			f.say("health.message.gaps_none", map[string]string{"n": strconv.Itoa(len(g.missing)), "provider": r.provider})
 		}
 		if len(unavailable) != 0 {
-			f.Details = append(f.Details, "listed as unavailable: "+formatRanges(unavailable))
+			f.detail("health.detail.listed_unavailable", map[string]string{"chapters": formatRanges(unavailable)})
 		}
 		if len(absent) != 0 && len(there) != 0 {
-			f.Details = append(f.Details, "not listed: "+formatRanges(absent))
+			f.detail("health.detail.not_listed", map[string]string{"chapters": formatRanges(absent)})
 		}
 		notThere := slices.Concat(unavailable, absent)
 		slices.Sort(notThere)
@@ -474,8 +474,8 @@ func checkProviders(s *snapshot) []Finding {
 
 // providerProblem is the finding of a provider that didn't answer.
 func providerProblem(subject Subject, manga ProviderManga, p Probe) Finding {
-	f := Finding{Severity: Warning, Subject: subject, Network: true,
-		Details: []string{fmt.Sprintf("asked for %s (%s): %s", manga.Title, manga.MangaID, p.Err)}}
+	f := Finding{Severity: Warning, Subject: subject, Network: true}
+	f.detail("health.detail.asked_for", map[string]string{"title": manga.Title, "id": manga.MangaID, "error": p.Err.Error()})
 	msg := p.Err.Error()
 	switch {
 	case errors.Is(p.Err, libmangal.ErrChallenged):
@@ -494,9 +494,9 @@ func providerProblem(subject Subject, manga ProviderManga, p Probe) Finding {
 		f.MessageCode, f.MessageArgs = "health.message.probe_failed", map[string]string{"error": msg}
 	}
 	if p.Account != "" {
-		f.Details = append(f.Details, "account: "+p.Account)
+		f.detail("health.detail.account", map[string]string{"account": p.Account})
 	}
-	f.Details = append(f.Details, p.Statuses...)
+	f.detailPlain(p.Statuses...)
 	return f
 }
 
@@ -618,8 +618,8 @@ func checkSourceGone(s *snapshot) []Finding {
 			continue
 		}
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Network: true, Part: r.provider + "/" + r.mangaID,
-			MessageCode: "health.message.provider_manga_gone", MessageArgs: map[string]string{"provider": r.provider},
-			Details: []string{"its manga id there: " + r.mangaID}}
+			MessageCode: "health.message.provider_manga_gone", MessageArgs: map[string]string{"provider": r.provider}}
+		f.detail("health.detail.manga_id_there", map[string]string{"id": r.mangaID})
 		var w *watch.Watch
 		for _, x := range s.watchesOf(m) {
 			if x.Enabled && s.providerInfo(x.Provider).ID == r.provider && x.MangaID == r.mangaID {
