@@ -90,6 +90,23 @@ type Subject struct {
 	Of string
 }
 
+// About is what n is about for a list: "manga 7", "job 3 (scan)", "(gone)" at the end
+// when it is; "" for nothing.
+func (n Notification) About() string {
+	s := n.Subject
+	if s.Kind == "" {
+		return ""
+	}
+	out := s.Kind + " " + s.ID
+	if s.Of != "" {
+		out += " (" + s.Of + ")"
+	}
+	if n.Gone {
+		out += " (gone)"
+	}
+	return out
+}
+
 // notificationSubject (MANGA-127): what a notification is about, empty on older ones.
 const notificationSubject = `ALTER TABLE notifications ADD COLUMN subject_kind TEXT NOT NULL DEFAULT '';
 ALTER TABLE notifications ADD COLUMN subject_id TEXT NOT NULL DEFAULT '';
