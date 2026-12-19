@@ -728,6 +728,7 @@
       "folders_not_named": "{n} folder isn't named by the manga template | {n} folders aren't named by the manga template",
       "gaps_none": "{n} missing chapter not on {provider} | none of the {n} missing chapters on {provider}",
       "gaps_there": "{there} of {n} missing chapter on {provider}, downloadable: {chapters} | {there} of {n} missing chapters on {provider}, downloadable: {chapters}",
+      "gone_chapter": "chapter {chapter}: its file is gone, {n} version left: {path} | chapter {chapter}: its file is gone, {n} versions left: {path}",
       "history_old_id": "{n} row of history under {provider} \"{id}\", the library's {title} under its new provider id | {n} rows of history under {provider} \"{id}\", the library's {title} under its new provider id",
       "hold": "{hold}",
       "hold_conflict": "watch {watch}: {own}, its library manga: {library}",
@@ -777,6 +778,7 @@
       "old_provider_id": "under the old provider id {old}, now {new}",
       "old_site_id": "its manga id {id} is {site}'s, {provider} may not have it",
       "old_site_provider_manga": "its provider manga {source} {id} is {site}'s manga id, {provider} may not have it",
+      "orphan_versions": "{n} file in {dir}/ that no chapter version points to | {n} files in {dir}/ that no chapter version points to",
       "overdue": "{n} watch not checked for two ticks of its schedule | {n} watches not checked for two ticks of their schedule",
       "overdue_watch": "due since {since}, not checked",
       "part": {
