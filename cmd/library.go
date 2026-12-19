@@ -156,6 +156,9 @@ var libraryDownloadsCmd = &cobra.Command{
 				if dl.Size > 0 {
 					size = stringutil.HumanSize(dl.Size) + "  "
 				}
+				if !dl.Gone.IsZero() {
+					size += "(file gone: mangal health)  "
+				}
 				cmd.Printf("vol %g ch %g  %s  %s  %d pages  %s%s\n", dl.Volume, dl.Chapter, dl.ChapterTitle, dl.Format, dl.Pages, size, dl.Path)
 			}
 			return nil

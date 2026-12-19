@@ -69,6 +69,9 @@ fetched into the read cache (remote.read_cache) first, the read recorded there.`
 			}
 			d = picked[0]
 		}
+		if !d.Gone.IsZero() {
+			return fmt.Errorf("chapter %g: its file is gone, one of its versions takes its place: mangal library rm %d %g", d.Chapter, id, d.Chapter)
+		}
 		pos := selector.Position{Volume: d.Volume, Number: d.Chapter}
 		file := d.Path
 		if b.rc != nil {
