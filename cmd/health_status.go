@@ -5,13 +5,14 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/mangal/v5/display"
 	"github.com/luevano/mangal/v5/health"
-	stringutil "github.com/luevano/mangal/v5/util/string"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -53,7 +54,7 @@ are the health.* settings.`,
 			return err
 		}
 		for _, e := range s.Errors {
-			cmd.PrintErrf("warning: %s\n", e)
+			cmd.PrintErrln(i18n.T("cli.plan.warning", map[string]string{"text": e}))
 		}
 		if healthStatusArgs.JSON {
 			return printJSON(cmd.OutOrStdout(), s)
@@ -67,7 +68,7 @@ func sizeText(n int64) string { return humanize.Bytes(uint64(max(n, 0))) }
 
 func warnMark(b bool) string {
 	if b {
-		return " (warning)"
+		return " (" + i18n.T("cli.status.warning", nil) + ")"
 	}
 	return ""
 }
@@ -77,43 +78,45 @@ func printStatus(w io.Writer, s health.Status) {
 	line := func(format string, args ...any) { fmt.Fprintf(w, "  "+format+"\n", args...) }
 	server := "mangal " + s.Version
 	if !s.Started.IsZero() {
-		server += ", serving since " + display.FormatTime(s.Started)
+		server = i18n.T("cli.status.serving_since", map[string]string{"server": server, "time": display.FormatTime(s.Started)})
 	}
 	fmt.Fprintln(w, server)
 
-	fmt.Fprintln(w, "storage:")
+	fmt.Fprintln(w, i18n.T("cli.status.storage", nil))
 	for _, d := range s.Disks {
-		line("disk of the %s: %s free of %s%s", strings.Join(d.Uses, ", "), sizeText(d.Free), sizeText(d.Total), warnMark(d.Low))
+		line("%s%s", i18n.T("cli.status.disk", map[string]string{"uses": strings.Join(d.Uses, ", "), "free": sizeText(d.Free), "total": sizeText(d.Total)}), warnMark(d.Low))
 	}
-	library := "library: " + sizeText(s.Library.Bytes)
+	library := i18n.T("cli.status.library_size", map[string]string{"size": sizeText(s.Library.Bytes)})
 	if s.GrowthWeek != nil {
-		library += ", " + growth(*s.GrowthWeek) + " this week"
+		library += ", " + i18n.T("cli.status.this_week", map[string]string{"growth": growth(*s.GrowthWeek)})
 	}
 	if s.GrowthMonth != nil {
-		library += ", " + growth(*s.GrowthMonth) + " this month"
+		library += ", " + i18n.T("cli.status.this_month", map[string]string{"growth": growth(*s.GrowthMonth)})
 	}
 	line("%s", library)
 	for _, db := range s.Databases {
-		line("%s database: %s, write-ahead log %s%s", db.Name, sizeText(db.Size), sizeText(db.WAL), warnMark(db.Stuck))
+		line("%s%s", i18n.T("cli.status.database", map[string]string{"name": db.Name, "size": sizeText(db.Size), "wal": sizeText(db.WAL)}), warnMark(db.Stuck))
 	}
 	for _, f := range []struct {
 		name string
 		f    health.Folder
-	}{{"covers", s.Covers}, {"logs", s.Logs}, {"trash", s.Trash}, {"backups", s.Backups}, {"undo snapshots", s.Snapshots}} {
-		text := fmt.Sprintf("%s: %s in %s", f.name, sizeText(f.f.Bytes), stringutil.Quantify(f.f.Count, "file", "files"))
+	}{{i18n.T("cli.status.covers", nil), s.Covers}, {i18n.T("cli.status.logs", nil), s.Logs}, {i18n.T("cli.status.trash", nil), s.Trash},
+		{i18n.T("cli.status.backups", nil), s.Backups}, {i18n.T("cli.status.snapshots", nil), s.Snapshots}} {
+		args := map[string]string{"name": f.name, "size": sizeText(f.f.Bytes), "files": i18n.N("cli.common.files", f.f.Count, nil), "time": display.FormatTime(f.f.Oldest)}
+		text := i18n.T("cli.status.folder", args)
 		if !f.f.Oldest.IsZero() {
-			text += ", oldest " + display.FormatTime(f.f.Oldest)
+			text = i18n.T("cli.status.folder_oldest", args)
 		}
 		line("%s", text)
 	}
 
 	l := s.Library
-	fmt.Fprintln(w, "library:")
-	line("%s, %s, %s", stringutil.Quantify(l.Mangas, "manga", "mangas"), stringutil.Quantify(l.Chapters, "chapter", "chapters"), stringutil.Quantify(l.Files, "file", "files"))
+	fmt.Fprintln(w, i18n.T("cli.status.library", nil))
+	line("%s, %s, %s", i18n.N("cli.common.mangas", l.Mangas, nil), i18n.N("cli.common.chapters", l.Chapters, nil), i18n.N("cli.common.files", l.Files, nil))
 	if l.Added != 0 {
-		line("added, no chapters yet: %d", l.Added)
+		line("%s", i18n.T("cli.status.added", map[string]string{"count": strconv.Itoa(l.Added)}))
 	}
-	line("without metadata: %d", l.NoMetadata)
+	line("%s", i18n.T("cli.status.no_metadata", map[string]string{"count": strconv.Itoa(l.NoMetadata)}))
 	if len(l.Unapproved) != 0 {
 		var parts []string
 		total := 0
@@ -121,60 +124,61 @@ func printStatus(w io.Writer, s health.Status) {
 			parts = append(parts, fmt.Sprintf("%d%% ×%d", score, l.Unapproved[score]))
 			total += l.Unapproved[score]
 		}
-		line("automatic matches to approve: %d (%s)", total, strings.Join(parts, ", "))
+		line("%s", i18n.T("cli.status.unapproved", map[string]string{"count": strconv.Itoa(total), "scores": strings.Join(parts, ", ")}))
 	}
 
 	ws := s.Watches
-	fmt.Fprintln(w, "watches:")
-	line("%d: %d active, %d paused, %d on hold, %d failing, %d to re-link", ws.Total, ws.Active, ws.Paused, ws.Held, ws.Failing, ws.Relink)
+	fmt.Fprintln(w, i18n.T("cli.status.watches", nil))
+	line("%s", i18n.T("cli.status.watch_counts", map[string]string{"total": strconv.Itoa(ws.Total), "active": strconv.Itoa(ws.Active), "paused": strconv.Itoa(ws.Paused),
+		"held": strconv.Itoa(ws.Held), "failing": strconv.Itoa(ws.Failing), "relink": strconv.Itoa(ws.Relink)}))
 	if r := ws.LastRun; r != nil {
-		run := fmt.Sprintf("last check run %d (%s): %s, %s", r.ID, r.Kind, display.FormatTime(r.Started), stringutil.Quantify(r.Watches, "watch", "watches"))
+		run := i18n.T("cli.status.last_run", map[string]string{"run": strconv.FormatInt(r.ID, 10), "kind": r.Kind, "time": display.FormatTime(r.Started), "watches": i18n.N("cli.common.watches", r.Watches, nil)})
 		if !r.Finished.IsZero() {
-			run += ", took " + r.Finished.Sub(r.Started).Round(time.Second).String()
+			run += ", " + i18n.T("cli.status.took", map[string]string{"duration": r.Finished.Sub(r.Started).Round(time.Second).String()})
 		}
 		if r.Errors != 0 {
-			run += fmt.Sprintf(", %d failed", r.Errors)
+			run += ", " + i18n.T("cli.status.failed", map[string]string{"count": strconv.Itoa(r.Errors)})
 		}
 		line("%s", run)
 	}
 	if !ws.NextCheck.IsZero() {
-		line("next check %s", display.FormatTime(ws.NextCheck))
+		line("%s", i18n.T("cli.status.next_check", map[string]string{"time": display.FormatTime(ws.NextCheck)}))
 	}
 	if len(ws.Overdue) != 0 {
-		line("%s not checked for two ticks (warning)", stringutil.Quantify(len(ws.Overdue), "watch", "watches"))
+		line("%s", i18n.N("cli.status.overdue", len(ws.Overdue), nil))
 	}
 
 	if len(s.Providers) != 0 {
-		fmt.Fprintln(w, "providers (watch checks failed, last 24 hours / 7 days):")
+		fmt.Fprintln(w, i18n.T("cli.status.providers", nil))
 		for _, p := range s.Providers {
 			line("%s: %s / %s%s", p.Provider, providerCounts(p.Day), providerCounts(p.Week), warnMark(p.Failing))
 		}
 	}
 	if j := s.Jobs; j != nil {
-		fmt.Fprintln(w, "jobs:")
-		text := fmt.Sprintf("%d queued, %d running, %d failed", j.Queued, j.Running, j.Failed)
+		fmt.Fprintln(w, i18n.T("cli.status.jobs", nil))
+		text := i18n.T("cli.status.job_counts", map[string]string{"queued": strconv.Itoa(j.Queued), "running": strconv.Itoa(j.Running), "failed": strconv.Itoa(j.Failed)})
 		if !j.OldestQueued.IsZero() {
-			text += ", oldest queued " + display.FormatTime(j.OldestQueued)
+			text += ", " + i18n.T("cli.status.oldest_queued", map[string]string{"time": display.FormatTime(j.OldestQueued)})
 		}
 		line("%s%s", text, warnMark(j.Stuck))
 	}
 	if len(s.Accounts) != 0 || s.FlareSolverr != nil {
-		fmt.Fprintln(w, "accounts:")
+		fmt.Fprintln(w, i18n.T("cli.status.accounts", nil))
 		for _, a := range s.Accounts {
 			text := a.Service + ": " + a.User
 			switch {
 			case a.Expired:
-				text += ", expired"
+				text += ", " + i18n.T("cli.status.expired", nil)
 			case !a.Expires.IsZero():
-				text += ", expires " + display.FormatTime(a.Expires)
+				text += ", " + i18n.T("cli.status.expires", map[string]string{"time": display.FormatTime(a.Expires)})
 			}
 			line("%s", text)
 		}
 		if f := s.FlareSolverr; f != nil {
 			if f.Reachable {
-				line("FlareSolverr: answers")
+				line("%s", i18n.T("cli.status.flaresolverr_ok", nil))
 			} else {
-				line("FlareSolverr: doesn't answer: %s (warning)", f.Error)
+				line("%s", i18n.T("cli.status.flaresolverr_down", map[string]string{"error": f.Error}))
 			}
 		}
 	}
@@ -188,12 +192,12 @@ func growth(n int64) string {
 }
 
 func providerCounts(c health.ProviderCounts) string {
-	text := fmt.Sprintf("%d of %d", c.Errors, c.Checks)
+	text := i18n.T("cli.status.of", map[string]string{"errors": strconv.Itoa(c.Errors), "checks": strconv.Itoa(c.Checks)})
 	var kinds []string
 	for _, k := range []struct {
 		n    int
 		what string
-	}{{c.RateLimited, "rate-limited"}, {c.Challenged, "challenged"}, {c.Down, "site down"}} {
+	}{{c.RateLimited, i18n.T("cli.status.rate_limited", nil)}, {c.Challenged, i18n.T("cli.status.challenged", nil)}, {c.Down, i18n.T("cli.status.down", nil)}} {
 		if k.n != 0 {
 			kinds = append(kinds, fmt.Sprintf("%d %s", k.n, k.what))
 		}

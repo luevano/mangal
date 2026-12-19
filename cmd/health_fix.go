@@ -7,6 +7,7 @@ import (
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -53,7 +54,7 @@ what would happen unless --apply is set.`,
 		// a server looks the finding up itself (an offline check, else its last network one)
 		f := health.Finding{Key: args[0]}
 		if svc.Remote == "" {
-			st.Set("checking")
+			st.Set(i18n.T("cli.health.checking", nil))
 			if f, err = svc.Health.Finding(ctx, args[0], healthFixArgs.Network); err != nil {
 				return err
 			}
@@ -73,7 +74,7 @@ what would happen unless --apply is set.`,
 		}
 		fix := plan.Detail.(health.FixResult)
 		if f.Message != "" {
-			cmd.Printf("%s: %s\n", findingTitle(f), f.Message)
+			cmd.Printf("%s: %s\n", findingTitle(f), f.MessageText())
 		}
 		if plan.Nothing {
 			cmd.Println(fix.Message)
@@ -81,13 +82,13 @@ what would happen unless --apply is set.`,
 		}
 		printLines(cmd, plan.Lines)
 		for _, w := range plan.Warnings {
-			cmd.Println("warning: " + w)
+			cmd.Println(i18n.T("cli.plan.warning", map[string]string{"text": w}))
 		}
 		if plan.Irreversible {
-			cmd.Println("it can't be undone")
+			cmd.Println(i18n.T("cli.health.irreversible", nil))
 		}
 		if !healthFixArgs.Apply {
-			cmd.Println("run with --apply to fix it")
+			cmd.Println(i18n.T("cli.health.apply_hint", nil))
 			return nil
 		}
 		res, err := svc.Changes.ApplyPlan(ctx, plan, applyOpts(st))

@@ -4,10 +4,12 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/i18n"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
 )
@@ -132,7 +134,7 @@ error (a watch that isn't checked any more).`,
 			return err
 		}
 		for _, e := range report.Errors {
-			cmd.PrintErrf("warning: %s\n", e)
+			cmd.PrintErrln(i18n.T("cli.plan.warning", map[string]string{"text": e}))
 		}
 		if healthArgs.JSON {
 			if err := printJSON(cmd.OutOrStdout(), report); err != nil {
@@ -156,7 +158,7 @@ func dismissFindings(cmd *cobra.Command, c core.Services, st *status) error {
 		if err := c.Health.Undismiss(ctx, key); err != nil {
 			return err
 		}
-		cmd.Printf("undismissed %s\n", key)
+		cmd.Println(i18n.T("cli.health.undismissed", map[string]string{"key": key}))
 	}
 	if len(healthArgs.Dismiss) == 0 {
 		return nil
@@ -164,7 +166,7 @@ func dismissFindings(cmd *cobra.Command, c core.Services, st *status) error {
 	dismissed, err := c.Health.Dismiss(ctx, core.DismissReq{Keys: healthArgs.Dismiss, Network: healthArgs.Network})
 	st.Done()
 	for _, f := range dismissed {
-		cmd.Printf("dismissed %s: %s\n", f.Key, f.Message)
+		cmd.Println(i18n.T("cli.health.dismissed", map[string]string{"key": f.Key, "message": f.MessageText()}))
 	}
 	return err
 }
@@ -197,14 +199,14 @@ func printHealth(w io.Writer, report health.Report, only []string) {
 		for _, f := range of {
 			sev := string(f.Severity)
 			if f.Dismissed {
-				sev += ", dismissed"
+				sev = i18n.T("cli.health.severity_dismissed", map[string]string{"severity": sev})
 			}
-			fmt.Fprintf(w, "  [%s] %s: %s\n", sev, findingTitle(f), f.Message)
+			fmt.Fprintf(w, "  [%s] %s: %s\n", sev, findingTitle(f), f.MessageText())
 			for _, d := range f.Details {
 				fmt.Fprintf(w, "      %s\n", d)
 			}
 			for _, c := range stepCommands(f.Fix.Steps) {
-				fmt.Fprintf(w, "      fix: %s\n", c)
+				fmt.Fprintf(w, "      %s\n", i18n.T("cli.health.fix", map[string]string{"command": c}))
 			}
 			if note := f.Fix.NoteText(); note != "" {
 				fmt.Fprintf(w, "      (%s)\n", note)
@@ -215,11 +217,11 @@ func printHealth(w io.Writer, report health.Report, only []string) {
 			for _, item := range f.Items {
 				dismissed := ""
 				if item.Dismissed {
-					dismissed = " (dismissed)"
+					dismissed = " (" + i18n.T("cli.health.item_dismissed", nil) + ")"
 				}
-				fmt.Fprintf(w, "      %s: %s%s\n", findingTitle(item), item.Message, dismissed)
+				fmt.Fprintf(w, "      %s: %s%s\n", findingTitle(item), item.MessageText(), dismissed)
 				for _, c := range stepCommands(item.Fix.Steps) {
-					fmt.Fprintf(w, "          fix: %s\n", c)
+					fmt.Fprintf(w, "          %s\n", i18n.T("cli.health.fix", map[string]string{"command": c}))
 				}
 			}
 		}
@@ -227,21 +229,22 @@ func printHealth(w io.Writer, report health.Report, only []string) {
 	}
 	dismissed := ""
 	if report.Dismissed != 0 {
-		dismissed = fmt.Sprintf(" (%d dismissed", report.Dismissed)
+		args := map[string]string{"count": strconv.Itoa(report.Dismissed)}
 		if !slices.ContainsFunc(report.Findings, func(f health.Finding) bool { return f.Dismissed }) {
-			dismissed += ", --all shows them"
+			dismissed = " (" + i18n.T("cli.health.dismissed_count_hidden", args) + ")"
+		} else {
+			dismissed = " (" + i18n.T("cli.health.dismissed_count", args) + ")"
 		}
-		dismissed += ")"
 	}
 	if report.Counts.Total() == 0 {
-		fmt.Fprintln(w, "no problems found"+dismissed)
+		fmt.Fprintln(w, i18n.T("cli.health.no_problems", nil)+dismissed)
 		return
 	}
-	fmt.Fprintf(w, "%s: %s%s\n", stringutil.Quantify(report.Counts.Total(), "finding", "findings"), severityCounts(report.Counts), dismissed)
+	fmt.Fprintf(w, "%s: %s%s\n", i18n.N("cli.health.findings", report.Counts.Total(), nil), severityCounts(report.Counts), dismissed)
 	if slices.ContainsFunc(report.Findings, func(f health.Finding) bool {
 		return slices.ContainsFunc(f.Fix.Steps, func(a health.Action) bool { return slices.Contains(dryRunKinds, a.Kind) })
 	}) {
-		fmt.Fprintln(w, `"mangal library bind/merge/move/mark/rename/rm/source/upgrade/origin/ids", "library scan --mark", "mangal config clean" and "mangal migrate" only list what they'd do, --apply does it`)
+		fmt.Fprintln(w, i18n.T("cli.health.dry_run_hint", nil))
 	}
 }
 
@@ -264,13 +267,13 @@ func findingTitle(f health.Finding) string {
 func severityCounts(c health.Counts) string {
 	var parts []string
 	if c.Error > 0 {
-		parts = append(parts, stringutil.Quantify(c.Error, "error", "errors"))
+		parts = append(parts, i18n.N("cli.health.errors", c.Error, nil))
 	}
 	if c.Warning > 0 {
-		parts = append(parts, stringutil.Quantify(c.Warning, "warning", "warnings"))
+		parts = append(parts, i18n.N("cli.health.warnings", c.Warning, nil))
 	}
 	if c.Info > 0 {
-		parts = append(parts, fmt.Sprintf("%d info", c.Info))
+		parts = append(parts, i18n.N("cli.health.infos", c.Info, nil))
 	}
 	return strings.Join(parts, ", ")
 }
