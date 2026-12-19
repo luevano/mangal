@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import GoToCard from '@/components/GoToCard.vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { Duplicate } from '@/api/schemas'
@@ -34,14 +34,18 @@ function merge(d: Duplicate, keep: number, other: number) {
   <div v-for="d in pager.items.value" :key="d.source + d.id" class="card mb-2" data-test="duplicate">
     <div class="card-header small d-flex align-items-center gap-2">Sharing <MetaIDBadge :source="d.source" :id="d.id" /></div>
     <ul class="list-group list-group-flush">
-      <li v-for="(m, i) in d.mangas" :key="m.id" class="list-group-item d-flex align-items-center gap-2">
-        <span class="badge" :class="i === 0 ? 'text-bg-success' : 'text-bg-secondary'">{{ i === 0 ? 'keep' : 'other' }}</span>
-        <div class="me-auto">
-          <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }">{{ m.title }}</RouterLink>
-          <div class="small text-secondary d-flex flex-wrap align-items-center gap-1">#{{ m.id }} · {{ m.chapters }} chapters <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" :source="s" :star="s.current && m.sources.length > 1" :manga="m.id" /></div>
-        </div>
-        <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="opens btn btn-sm btn-outline-primary" data-test="merge-into-first" @click="merge(d, d.mangas[0]!.id, m.id)">Merge into the first</button>
-        <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="opens btn btn-sm btn-outline-secondary" @click="merge(d, m.id, d.mangas[0]!.id)">Keep this one</button>
+      <li v-for="(m, i) in d.mangas" :key="m.id" class="list-group-item px-2 py-1">
+        <GoToCard flat :title="m.title" :to="{ name: 'library-manga', params: { id: m.id } }" data-test="duplicate-manga">
+          <template #title>
+            <span class="badge me-2" :class="i === 0 ? 'text-bg-success' : 'text-bg-secondary'">{{ i === 0 ? 'keep' : 'other' }}</span>{{ m.title }}
+          </template>
+          <template #side>
+            <span class="small text-secondary">#{{ m.id }} · {{ m.chapters }} chapters</span>
+            <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" :source="s" :star="s.current && m.sources.length > 1" :manga="m.id" />
+            <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="opens btn btn-sm btn-outline-primary py-0" data-test="merge-into-first" @click="merge(d, d.mangas[0]!.id, m.id)">Merge into the first</button>
+            <button v-if="i > 0 && st.allows('POST /v1/library/merge')" class="opens btn btn-sm btn-outline-secondary py-0" @click="merge(d, m.id, d.mangas[0]!.id)">Keep this one</button>
+          </template>
+        </GoToCard>
       </li>
     </ul>
   </div>

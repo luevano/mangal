@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
-import { RouterLink } from 'vue-router'
+import GoToCard from '@/components/GoToCard.vue'
 import PlanRow from '@/components/plan/PlanRow.vue'
 import PlanRows from '@/components/plan/PlanRows.vue'
 import client, { ok } from '@/api/client'
@@ -124,13 +124,14 @@ async function exportJSON() {
     </div>
     <div v-for="m in pager.items.value" :key="m.id" class="card mb-2" data-test="upgrade-manga">
       <div class="card-body py-2">
-        <div class="d-flex flex-wrap gap-2 align-items-center">
-          <a href="#" class="fw-semibold me-auto" data-test="upgrade-open" @click.prevent="toggle(m.id)">{{ m.title }}</a>
-          <span v-for="k in m.kinds" :key="k.kind" class="badge text-bg-secondary">{{ k.kind }} {{ k.chapters }}</span>
-          <span v-if="m.unfillable?.length" class="badge text-bg-warning">no source {{ m.unfillable.length }}</span>
-          <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }" class="small">#{{ m.id }}</RouterLink>
-          <button v-if="st.allows('POST /v1/library/upgrade') && m.kinds.length" class="btn btn-sm btn-outline-primary py-0" data-test="upgrade-one" @click="upgrade(m)">Upgrade</button>
-        </div>
+        <GoToCard flat :title="m.title" :to="{ name: 'library-manga', params: { id: m.id } }" data-test="upgrade-goto">
+          <template #title><a href="#" class="fw-semibold" data-test="upgrade-open" @click.prevent="toggle(m.id)">{{ m.title }}</a></template>
+          <template #side>
+            <span v-for="k in m.kinds" :key="k.kind" class="badge text-bg-secondary">{{ k.kind }} {{ k.chapters }}</span>
+            <span v-if="m.unfillable?.length" class="badge text-bg-warning">no source {{ m.unfillable.length }}</span>
+            <button v-if="st.allows('POST /v1/library/upgrade') && m.kinds.length" class="btn btn-sm btn-outline-primary py-0" data-test="upgrade-one" @click="upgrade(m)">Upgrade</button>
+          </template>
+        </GoToCard>
         <div v-for="(o, i) in open.has(m.id) ? [open.get(m.id)!] : []" :key="i" class="mt-2 small" data-test="upgrade-detail">
           <LoadState v-if="o.error || !o.manga" :error="o.error" :loading="!o.manga" />
           <template v-else>
