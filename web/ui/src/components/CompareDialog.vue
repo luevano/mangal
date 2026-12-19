@@ -2,20 +2,27 @@
 import { computed, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { libraryPageURL, previewPageURL } from '@/api/urls'
+import type { ChapterVersion } from '@/api/schemas'
 import ModalShell from '@/components/ModalShell.vue'
+import VersionBadges from '@/components/VersionBadges.vue'
+import VersionLabel from '@/components/VersionLabel.vue'
 import { useLoad } from '@/composables/useLoad'
 
-// two versions of a chapter side by side (MANGA-102), page by page: both panes zoom and
-// scroll together. A side's version is undefined for the chapter as it is; a preview's
+// two versions of a chapter side by side (MANGA-102), page by page: both panes zoom together
+// and, while locked, scroll together. Each side pages on its own too (a version with extra
+// covers or ads), the shared page buttons and keys then move both and keep the offset. A side's version is undefined for the chapter as it is; a preview's
 // side (a repack held in memory) has its id and page count. The footer slot (a preview's
-// Keep / Discard) makes it a dialog with an action: no closing on a click outside.
+// Keep / Discard) makes it a dialog with an action: no closing on a click outside. A side
+// with its version (about, and the chapter's versions) is shown as a version row says it,
+// else by its label.
 export interface CompareSide {
   version?: number
   preview?: string
   pages?: number
   label: string
+  about?: ChapterVersion
 }
-const props = defineProps<{ open: boolean; manga: number; path: string; left: CompareSide; right: CompareSide }>()
+const props = defineProps<{ open: boolean; manga: number; path: string; left: CompareSide; right: CompareSide; versions?: ChapterVersion[]; mangaTitle?: string }>()
 const emit = defineEmits<{ close: [] }>()
 
 const pagesOf = (side: () => CompareSide) =>
@@ -36,22 +43,43 @@ const pageURL = (s: CompareSide, n: number, key?: string) =>
   s.preview ? previewPageURL(s.preview, n) : libraryPageURL(props.manga, props.path, n, s.version, key)
 const last = computed(() => Math.max(...counts.value) - 1)
 
-const page = ref(0)
+// each version's page (left's, right's as given, whatever the swap): the top bar and the
+// keys move both (keeping their offset), a side's own buttons only that side
+const pages = ref([0, 0])
+const atStart = computed(() => Math.min(...pages.value) <= 0)
+const atEnd = computed(() => pages.value.every((p, i) => p >= (counts.value[i] ?? 0) - 1))
 // 100 fits the pane's width
 const zoom = ref(100)
+const locked = ref(true)
+const swapped = ref(false)
 watch(
   () => props.open,
   () => {
-    page.value = 0
+    pages.value = [0, 0]
     zoom.value = 100
+    locked.value = true
+    swapped.value = false
   }
 )
-function go(n: number) {
-  page.value = Math.min(Math.max(n, 0), Math.max(last.value, 0))
+function go(d: number) {
+  if ((d < 0 && atStart.value) || (d > 0 && atEnd.value)) return
+  pages.value = pages.value.map((p) => p + d)
+}
+function shift(i: number, d: number) {
+  pages.value = pages.value.map((p, j) => (j === i ? Math.min(Math.max(p + d, 0), Math.max((counts.value[i] ?? 0) - 1, 0)) : p))
+}
+function lineUp() {
+  const p = Math.min(...pages.value)
+  pages.value = [p, p]
 }
 function onKey(e: KeyboardEvent) {
-  if (e.key === 'ArrowRight' || e.key === 'PageDown') go(page.value + 1)
-  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(page.value - 1)
+  const [l, r] = sides.value.map((s) => s.idx)
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') go(1)
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') go(-1)
+  else if (e.key === '[') shift(l!, -1)
+  else if (e.key === ']') shift(l!, 1)
+  else if (e.key === '{') shift(r!, -1)
+  else if (e.key === '}') shift(r!, 1)
   else if (e.key === '+' || e.key === '=') zoom.value = Math.min(zoom.value + 25, 400)
   else if (e.key === '-') zoom.value = Math.max(zoom.value - 25, 25)
   else return
@@ -62,7 +90,7 @@ function onKey(e: KeyboardEvent) {
 const panes = ref<HTMLElement[]>([])
 let syncing = false
 function onScroll(i: number) {
-  if (syncing) return
+  if (syncing || !locked.value) return
   const from = panes.value[i]
   const to = panes.value[1 - i]
   if (!from || !to) return
@@ -72,10 +100,19 @@ function onScroll(i: number) {
   to.scrollLeft = frac(from.scrollLeft, from.scrollWidth - from.clientWidth) * (to.scrollWidth - to.clientWidth)
   requestAnimationFrame(() => (syncing = false))
 }
-const sides = computed(() => [
-  { side: props.left, count: counts.value[0] ?? 0, key: leftPages.data.value?.key },
-  { side: props.right, count: counts.value[1] ?? 0, key: rightPages.data.value?.key }
-])
+// as shown, left to right
+const sides = computed(() => {
+  const out = [
+    { idx: 0, side: props.left, count: counts.value[0] ?? 0, key: leftPages.data.value?.key, page: pages.value[0] ?? 0 },
+    { idx: 1, side: props.right, count: counts.value[1] ?? 0, key: rightPages.data.value?.key, page: pages.value[1] ?? 0 }
+  ]
+  return swapped.value ? out.reverse() : out
+})
+// "right +2": the side that is ahead, by how many pages
+const offset = computed(() => {
+  const d = sides.value[1]!.page - sides.value[0]!.page
+  return d === 0 ? '' : `${d > 0 ? 'right' : 'left'} +${Math.abs(d)}`
+})
 </script>
 
 <template>
@@ -83,29 +120,46 @@ const sides = computed(() => [
     <div class="d-flex flex-column h-100" tabindex="0" @keydown="onKey">
       <div class="d-flex align-items-center gap-2 mb-2 small flex-wrap">
         <div class="btn-group btn-group-sm">
-          <button type="button" class="btn btn-outline-secondary" :disabled="page <= 0" title="Previous page (←)" data-test="compare-prev" @click="go(page - 1)">‹</button>
-          <span class="btn btn-outline-secondary disabled" data-test="compare-page">page {{ page + 1 }} of {{ last + 1 }}</span>
-          <button type="button" class="btn btn-outline-secondary" :disabled="page >= last" title="Next page (→)" data-test="compare-next" @click="go(page + 1)">›</button>
+          <button type="button" class="btn btn-outline-secondary" :disabled="atStart" title="Both sides a page back (←)" data-test="compare-prev" @click="go(-1)">‹</button>
+          <span class="btn btn-outline-secondary disabled" data-test="compare-page">page {{ sides[0]!.page + 1 }} of {{ last + 1 }}</span>
+          <button type="button" class="btn btn-outline-secondary" :disabled="atEnd" title="Both sides a page on (→)" data-test="compare-next" @click="go(1)">›</button>
         </div>
+        <span v-if="offset" class="badge rounded-pill text-bg-info fw-normal" title="One side is ahead: the page buttons and keys keep it" data-test="compare-offset">{{ offset }}</span>
+        <button v-if="offset" type="button" class="btn btn-sm btn-outline-secondary" title="Back to the same page on both sides" data-test="compare-line-up" @click="lineUp">Line up</button>
         <div class="btn-group btn-group-sm">
           <button type="button" class="btn btn-outline-secondary" title="Zoom out (-)" @click="zoom = Math.max(zoom - 25, 25)">−</button>
           <button type="button" class="btn btn-outline-secondary" title="Fit the width" data-test="compare-zoom" @click="zoom = 100">{{ zoom }}%</button>
           <button type="button" class="btn btn-outline-secondary" title="Zoom in (+)" data-test="compare-zoom-in" @click="zoom = Math.min(zoom + 25, 400)">+</button>
         </div>
-        <span class="text-secondary">Both sides scroll and zoom together. Page counts differ when pages were removed or split.</span>
+        <div class="form-check form-switch mb-0" title="Off: each side scrolls on its own">
+          <input id="compare-lock" v-model="locked" class="form-check-input" type="checkbox" data-test="compare-lock" /><label class="form-check-label" for="compare-lock">Scroll together</label>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary" title="Swap the sides" data-test="compare-swap" @click="swapped = !swapped"><i class="bi bi-arrow-left-right" /></button>
+        <span class="text-secondary ms-auto">←/→ both sides, [ ] the left, { } the right, +/− zoom</span>
       </div>
       <div class="row g-2 flex-grow-1 compare-row">
-        <div v-for="(s, i) in sides" :key="i" class="col-6 d-flex flex-column">
-          <div class="small fw-semibold mb-1">{{ s.side.label }} <span class="text-secondary fw-normal">({{ s.count }} pages)</span></div>
+        <div v-for="(s, i) in sides" :key="s.idx" class="col-6 d-flex flex-column" data-test="compare-side">
+          <div class="d-flex align-items-center gap-2 small mb-1">
+            <span class="text-truncate" data-test="compare-side-label">
+              <VersionLabel v-if="s.side.about" class="fw-semibold" :version="s.side.about" :versions="versions ?? [s.side.about]" :manga-title="mangaTitle" />
+              <span v-else class="fw-semibold">{{ s.side.label }}</span>
+            </span>
+            <VersionBadges v-if="s.side.about" :version="s.side.about" />
+            <div class="btn-group btn-group-sm ms-auto">
+              <button type="button" class="btn btn-outline-secondary py-0" :disabled="s.page <= 0" :title="`This side a page back (${i ? '{' : '['})`" data-test="compare-side-prev" @click="shift(s.idx, -1)">‹</button>
+              <span class="btn btn-outline-secondary disabled py-0 text-nowrap" data-test="compare-side-page">page {{ s.page + 1 }} of {{ s.count }}</span>
+              <button type="button" class="btn btn-outline-secondary py-0" :disabled="s.page >= s.count - 1" :title="`This side a page on (${i ? '}' : ']'})`" data-test="compare-side-next" @click="shift(s.idx, 1)">›</button>
+            </div>
+          </div>
           <div ref="panes" class="pane flex-grow-1" data-test="compare-pane" @scroll="onScroll(i)">
             <img
-              v-if="page < s.count"
-              :src="pageURL(s.side, page, s.key)"
+              v-if="s.page < s.count"
+              :src="pageURL(s.side, s.page, s.key)"
               :style="{ width: `${zoom}%` }"
-              :alt="`${s.side.label}, page ${page + 1}`"
+              :alt="`${s.side.label}, page ${s.page + 1}`"
               data-test="compare-image"
             />
-            <div v-else class="text-secondary small p-3">no page {{ page + 1 }}</div>
+            <div v-else class="text-secondary small p-3">no page {{ s.page + 1 }}</div>
           </div>
         </div>
       </div>

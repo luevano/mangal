@@ -118,7 +118,11 @@ const processingOpen = ref(false)
 // two versions side by side: a repack's badge, or the banner once a repack job is done
 const compare = ref<{ path: string; left: CompareSide; right: CompareSide }>()
 function openCompare(v: ChapterVersion, base: ChapterVersion) {
-  compare.value = { path: v.download, left: { version: base.id, label: versionLabel(base, providerName) }, right: { version: v.id, label: versionLabel(v, providerName) } }
+  compare.value = {
+    path: v.download,
+    left: { version: base.id, label: versionLabel(base, providerName), about: base },
+    right: { version: v.id, label: versionLabel(v, providerName), about: v }
+  }
 }
 // a queued repack: its chapters and the newest version id then (its versions come after)
 const repackJob = ref<{ paths: string[]; after: number }>()
@@ -576,7 +580,17 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     @queued="(_job, paths) => repackQueued(paths)"
   />
   <ProcessingDialog :open="processingOpen" :manga="id" :title="manga?.title ?? ''" :paths="sorted.map((c) => c.download.path)" @close="processingOpen = false" />
-  <CompareDialog v-if="compare" :open="!!compare" :manga="id" :path="compare.path" :left="compare.left" :right="compare.right" @close="compare = undefined" />
+  <CompareDialog
+    v-if="compare"
+    :open="!!compare"
+    :manga="id"
+    :path="compare.path"
+    :left="compare.left"
+    :right="compare.right"
+    :versions="versionMap.get(compare.path)"
+    :manga-title="manga?.title"
+    @close="compare = undefined"
+  />
 
   <VersionFetchDialog
     :open="fetchOpen"

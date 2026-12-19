@@ -455,6 +455,11 @@ func TestWebUI(t *testing.T) {
 	if n := len(step().MustElements("[data-test=compare-image]")); n != 2 {
 		t.Errorf("%d images in the preview's compare", n)
 	}
+	// one side a page on: the offset shows, the shared buttons keep it, Line up drops it
+	step().MustElements("[data-test=compare-side-next]")[1].MustClick()
+	step().MustElementR("[data-test=compare-offset]", "right \\+1")
+	step().MustElement("[data-test=compare-line-up]").MustClick()
+	step().MustWait(`() => !document.querySelector('[data-test=compare-offset]')`)
 	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 1 || dls[0].Pages != 3 {
 		t.Errorf("a preview changed the chapter %+v", dls)
 	}

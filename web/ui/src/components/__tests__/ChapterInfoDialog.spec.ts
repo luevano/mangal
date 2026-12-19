@@ -56,9 +56,12 @@ describe('ChapterInfoDialog', () => {
     expect(w.text()).toContain('mostly 800×1200 (width 800–1600, height 1200)')
     // the one in use: a repack, its source the original
     expect(w.find('[data-test=info-steps]').text()).toBe('split spreads')
-    expect(w.find('[data-test=info-source]').text()).toBe('Original from p: B')
+    // as a version row says it: the provider as a badge, the title, no "From p:" text
+    expect(w.find('[data-test=info-source] [data-test=version-label-provider]').text()).toBe('p')
+    expect(w.find('[data-test=info-source] [data-test=version-title]').text()).toBe('B')
     expect(w.find('[data-test=version-in-use]').exists()).toBe(true)
-    expect(w.find('[data-test=info-others]').text()).toContain('Original from p')
+    expect(w.find('[data-test=info-others] [data-test=version-label-provider]').text()).toBe('p')
+    expect(w.find('[data-test=info-others]').text()).not.toContain('from p')
   })
 
   it('shows another version: its file, its origin and how it differs', async () => {

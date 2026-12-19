@@ -12,10 +12,10 @@ import PlanRow from '@/components/plan/PlanRow.vue'
 import PlanRows from '@/components/plan/PlanRows.vue'
 import TimeText from '@/components/TimeText.vue'
 import VersionBadges from '@/components/VersionBadges.vue'
+import VersionLabel from '@/components/VersionLabel.vue'
 import { useLoad } from '@/composables/useLoad'
 import { num, size } from '@/composables/format'
-import { comparable, formats, originOf, pageSizes, pdfHelp, sourceOf, titleRest, versionDiff, versionLabel } from '@/composables/versions'
-import { useProviders } from '@/stores/providers'
+import { comparable, formats, originOf, pageSizes, pdfHelp, sourceOf, titleRest, versionDiff } from '@/composables/versions'
 
 // what a library chapter's version is (MANGA-102), the one in use unless version says
 // another: its file (format, size, pages, image formats, page sizes; read from the pages'
@@ -24,7 +24,6 @@ import { useProviders } from '@/stores/providers'
 // from the one in use, and the chapter's other versions
 const props = defineProps<{ open: boolean; manga: number; path: string; title: string; version?: number; mangaTitle?: string }>()
 const emit = defineEmits<{ close: []; compare: [v: ChapterVersion, base: ChapterVersion] }>()
-const providerName = useProviders().name
 const details = useLoad(
   () => (props.open && props.path ? ok(client.GET('/v1/library/mangas/{id}/chapter-info', { params: { path: { id: props.manga }, query: { path: props.path } } })) : Promise.resolve(undefined)),
   [() => props.open, () => props.path]
@@ -87,13 +86,13 @@ const diff = computed(() => (shown.value && active.value && !shown.value.active 
           <dd class="col-sm-9" data-test="info-steps">{{ shown.steps?.join(', ') || 'none' }}</dd>
           <dt class="col-sm-3">Made from</dt>
           <dd class="col-sm-9" data-test="info-source">
-            <template v-if="source">{{ versionLabel(source, providerName) }}</template>
+            <VersionLabel v-if="source" :version="source" :versions="versions" :manga-title="mangaTitle" :chapter-title="details.data.value.download.chapter_title" />
             <span v-else class="text-secondary">a version not kept</span>
           </dd>
         </template>
         <dt class="col-sm-3">From</dt>
         <dd class="col-sm-9" data-test="info-from">
-          <ProviderName v-if="origin.provider" :id="origin.provider" icon data-test="info-provider" />
+          <span v-if="origin.provider" class="badge text-bg-light border fw-normal"><ProviderName :id="origin.provider" icon data-test="info-provider" /></span>
           <ExternalLink v-if="origin.url" class="ms-1 py-0" :href="origin.url" title="The chapter on its site">Chapter page</ExternalLink>
           · <TimeText :at="origin.at" />
         </dd>
@@ -120,9 +119,7 @@ const diff = computed(() => (shown.value && active.value && !shown.value.active 
         <h6 class="mt-3">Other versions</h6>
         <PlanRows class="mb-0" data-test="info-others">
           <PlanRow v-for="v in others" :key="v.id">
-            <template #title
-              >{{ versionLabel(v, providerName) }}<span class="text-secondary"> · {{ v.format }} · {{ size(v.size) }}<template v-if="v.pages"> · {{ num(v.pages) }} pages</template></span></template
-            >
+            <template #title><VersionLabel :version="v" :versions="versions" :manga-title="mangaTitle" :chapter-title="details.data.value.download.chapter_title" /></template>
             <template #badges><VersionBadges :version="v" /></template>
           </PlanRow>
         </PlanRows>
