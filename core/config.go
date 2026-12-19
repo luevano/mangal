@@ -256,8 +256,13 @@ func (l localConfig) Set(ctx context.Context, key string, value any) (ConfigEntr
 		return l.setUserKey(ctx, s, value)
 	}
 	LoadProviderSettings()
+	if key == config.Download.Process.Profile.Key {
+		if err := l.checkDefaultProfile(value); err != nil {
+			return ConfigEntry{}, err
+		}
+	}
 	entry, err := setKey(ctx, key, value)
-	if err == nil && (strings.HasPrefix(key, "tools.") || key == config.Download.Process.Upscale.Key) {
+	if err == nil && (strings.HasPrefix(key, "tools.") || key == config.Download.Process.Upscale.Key || key == config.Download.Process.Profile.Key) {
 		if strings.HasPrefix(key, "tools.") {
 			CheckUpscalers()
 		}
@@ -266,6 +271,29 @@ func (l localConfig) Set(ctx context.Context, key string, value any) (ConfigEntr
 		}
 	}
 	return entry, err
+}
+
+// checkDefaultProfile refuses a default processing profile (download.process.profile)
+// that isn't a global one: the default is everyone's.
+func (l localConfig) checkDefaultProfile(value any) error {
+	raw, err := config.Parse(config.Download.Process.Profile.Key, value)
+	if err != nil {
+		// setKey says why
+		return nil
+	}
+	id, _ := raw.(int64)
+	if id == 0 {
+		return nil
+	}
+	c, err := l.of()
+	if err != nil {
+		return err
+	}
+	p, err := c.env.Storage.Profiles().Get(id)
+	if err != nil || p.User != "" {
+		return invalid("%s %d: not a global processing profile (mangal library processing profile ls)", config.Download.Process.Profile.Key, id)
+	}
+	return nil
 }
 
 // userEntry is the ctx's user's value of the user setting.

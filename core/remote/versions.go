@@ -58,3 +58,49 @@ func (r remoteVersions) Info(ctx context.Context, manga int64, path string) (cor
 	d, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
 	return apiconv.ChapterDetailsOf(d), err
 }
+
+func (r remoteVersions) Profiles(ctx context.Context) ([]core.ProcessingProfile, error) {
+	resp, err := r.c.API.ListProcessingProfilesWithResponse(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("mangal serve: %w", err)
+	}
+	list, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+	out := make([]core.ProcessingProfile, len(list))
+	for i, p := range list {
+		out[i] = apiconv.ProcessingProfileOf(p)
+	}
+	return out, err
+}
+
+func (r remoteVersions) AddProfile(ctx context.Context, p core.ProcessingProfile) (core.ProcessingProfile, error) {
+	body := apiv1.ProcessingProfileRequest{Name: p.Name, Processing: *apiconv.Processing(&p.Processing)}
+	if p.Global {
+		body.Global = new(true)
+	}
+	resp, err := r.c.API.AddProcessingProfileWithResponse(ctx, body)
+	if err != nil {
+		return core.ProcessingProfile{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	out, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+	return apiconv.ProcessingProfileOf(out), err
+}
+
+func (r remoteVersions) SetProfile(ctx context.Context, id int64, name string, p core.Processing) (core.ProcessingProfile, error) {
+	resp, err := r.c.API.SetProcessingProfileWithResponse(ctx, id, apiv1.ProcessingProfileRequest{Name: name, Processing: *apiconv.Processing(&p)})
+	if err != nil {
+		return core.ProcessingProfile{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	out, err := answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+	return apiconv.ProcessingProfileOf(out), err
+}
+
+func (r remoteVersions) RemoveProfile(ctx context.Context, id int64) error {
+	resp, err := r.c.API.RemoveProcessingProfileWithResponse(ctx, id)
+	if err != nil {
+		return fmt.Errorf("mangal serve: %w", err)
+	}
+	if resp.StatusCode() >= 300 {
+		return errorOf(resp.StatusCode(), resp.Body, resp.JSONDefault)
+	}
+	return nil
+}

@@ -1186,6 +1186,78 @@ paths:
                 $ref: '#/components/schemas/ProcessingInfo'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/processing/profiles:
+    get:
+      summary: The processing profiles you may use (the global ones, then your own), with who uses each
+      operationId: listProcessingProfiles
+      tags: [v1, library]
+      x-mangal-scope: read
+      responses:
+        '200':
+          description: the profiles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProcessingProfile'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      summary: Add a processing profile, your own or (admin) a global one
+      operationId: addProcessingProfile
+      tags: [v1, library]
+      x-mangal-scope: manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessingProfileRequest'
+      responses:
+        '200':
+          description: the profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingProfile'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/processing/profiles/{id}:
+    put:
+      summary: Rename a processing profile and set its steps (yours; a global one needs admin); whoever uses it gets them
+      operationId: setProcessingProfile
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProcessingProfileRequest'
+      responses:
+        '200':
+          description: the profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingProfile'
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      summary: Remove a processing profile (yours; a global one needs admin), refused while a manga or the server's default uses it
+      operationId: removeProcessingProfile
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      responses:
+        '204':
+          description: removed
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/versions/use:
     post:
       summary: Make one of a chapter's versions the active one
@@ -1233,7 +1305,7 @@ paths:
   /v1/library/mangas/{id}/versions/fetch:
     post:
       summary: Get a library manga's chapters from another provider as versions (a job)
-      description: The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+      description: The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
       operationId: fetchChapterVersions
       tags: [v1, library, jobs]
       x-mangal-scope: manage
@@ -6210,7 +6282,7 @@ components:
             $ref: '#/components/schemas/ChapterVersion'
     VersionList:
       type: object
-      required: [manga, versions, keep_original_default]
+      required: [manga, versions, keep_original_default, effective]
       properties:
         manga:
           type: integer
@@ -6233,10 +6305,19 @@ components:
             $ref: '#/components/schemas/UpscalerInfo'
         processing:
           $ref: '#/components/schemas/Processing'
+        effective:
+          $ref: '#/components/schemas/Processing'
+        profile:
+          type: string
+          description: the name of the effective processing's profile, absent for none
     Processing:
       type: object
-      description: what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format
+      description: what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
       properties:
+        profile:
+          type: integer
+          format: int64
+          description: a processing profile's id, its steps instead of the others (in an answer, the steps given are that profile's)
         split:
           type: boolean
         split_mode:
@@ -6266,10 +6347,63 @@ components:
       properties:
         default:
           $ref: '#/components/schemas/Processing'
+        default_profile:
+          type: string
+          description: the name of the default's profile (download.process.profile), absent for none
         upscalers:
           type: array
           items:
             $ref: '#/components/schemas/UpscalerInfo'
+    ProcessingProfile:
+      type: object
+      required: [id, name, global, processing, created, updated]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        global:
+          type: boolean
+          description: everyone's (an admin changes it), else its owner's own
+        owner:
+          type: string
+        processing:
+          $ref: '#/components/schemas/Processing'
+        created:
+          type: string
+          format: date-time
+        updated:
+          type: string
+          format: date-time
+        used_by:
+          type: array
+          description: the library mangas whose processing is this profile
+          items:
+            $ref: '#/components/schemas/ProfileUse'
+        default:
+          type: boolean
+          description: it's the server's default processing (download.process.profile)
+    ProfileUse:
+      type: object
+      required: [manga, title]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        title:
+          type: string
+    ProcessingProfileRequest:
+      type: object
+      required: [name, processing]
+      properties:
+        name:
+          type: string
+        global:
+          type: boolean
+          description: a global profile (admin), else your own; only when adding
+        processing:
+          $ref: '#/components/schemas/Processing'
     Upscale:
       type: object
       description: an upscaler run over the pages (an external program set up in the server's tools.*)
@@ -6354,6 +6488,10 @@ components:
               description: the WebP quality (download.image_quality's default without it)
             upscale:
               $ref: '#/components/schemas/Upscale'
+            profile:
+              type: integer
+              format: int64
+              description: a processing profile's steps instead of the ones above
             inactive:
               type: boolean
               description: keep the new versions in .versions/, the chapters keep the ones they have
@@ -6389,6 +6527,11 @@ components:
           description: the chapters (paths, file names or numbers), every one without
           items:
             type: string
+        format:
+          type: string
+          description: what they're downloaded as (CBZ, ZIP, TAR, TARGZ, EPUB, PDF), download.format without it
+        processing:
+          $ref: '#/components/schemas/Processing'
     RetitleRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'
@@ -7631,6 +7774,14 @@ components:
           description: what went wrong finding the chapters (a version fetch's)
           items:
             type: string
+        processing:
+          $ref: '#/components/schemas/Processing'
+        processing_profile:
+          type: string
+          description: the name of the processing's profile, absent for none
+        no_pages:
+          type: boolean
+          description: the versions are PDFs (the format or the processing's), only read, never repacked again or compared
         job:
           $ref: '#/components/schemas/Job'
 

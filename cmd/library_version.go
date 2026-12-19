@@ -163,6 +163,7 @@ var libraryVersionProcessingArgs = struct {
 	Default, None, Split, WebP                   bool
 	Direction, SplitMode, Format, Upscale, Model string
 	Scale, Noise, Quality                        int
+	Profile                                      int64
 }{}
 
 var libraryVersionProcessingCmd = &cobra.Command{
@@ -172,11 +173,13 @@ var libraryVersionProcessingCmd = &cobra.Command{
 into a new version made the chapter's (as "mangal library version repack" does): --upscale
 (waifu2x or realesrgan, set up in tools.*), --split, --webp, --format. Without flags it
 shows them.
---default follows the server's (download.process.*, nothing unless set), --none does
-nothing for this manga. The unprocessed original is kept per keep-original. The chapters
+--profile uses a processing profile's steps ("mangal library processing profile ls"; changing
+the profile changes them). --default follows the server's (download.process.*, nothing unless
+set), --none does nothing for this manga. The unprocessed original is kept per keep-original. The chapters
 already there stay as they are: repack them with the same flags.`,
 	Example: `  mangal library version processing 12
   mangal library version processing 12 --upscale waifu2x --noise 1 --webp
+  mangal library version processing 12 --profile 3
   mangal library version processing 12 --default`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -197,6 +200,8 @@ already there stay as they are: repack them with the same flags.`,
 			list, err = svc.Versions.List(cmd.Context(), id)
 		case a.Default:
 			list, err = svc.Versions.SetProcessing(cmd.Context(), id, nil)
+		case a.Profile != 0:
+			list, err = svc.Versions.SetProcessing(cmd.Context(), id, &core.Processing{Profile: a.Profile})
 		default:
 			if a.SplitMode != "" && !a.Split {
 				return fmt.Errorf("--split-mode goes with --split")
@@ -215,9 +220,9 @@ already there stay as they are: repack them with the same flags.`,
 			if err != nil {
 				return err
 			}
-			cmd.Printf("processing of new chapters: %s (the server's default, download.process.*)\n", processingText(info.Default))
+			cmd.Printf("processing of new chapters: %s (the server's default, download.process.*)\n", profileText(info.Default, info.DefaultProfile))
 		} else {
-			cmd.Printf("processing of new chapters: %s (its own)\n", processingText(*list.Processing))
+			cmd.Printf("processing of new chapters: %s (its own)\n", profileText(list.Effective, list.Profile))
 		}
 		printKeepOriginal(cmd, list)
 		if set {
@@ -225,6 +230,48 @@ already there stay as they are: repack them with the same flags.`,
 		}
 		return nil
 	},
+}
+
+// profileText is processingText with the profile's name when it's one.
+func profileText(p core.Processing, profile string) string {
+	if p.Profile != 0 {
+		return fmt.Sprintf("profile %d %q: %s", p.Profile, profile, processingText(p))
+	}
+	return processingText(p)
+}
+
+// fetchProcessing is a version fetch's processing from its flags: the manga's or the
+// default's steps (resolved here: the manga's profile may be another user's), a profile,
+// the steps given, or none.
+func fetchProcessing(cmd *cobra.Command, svc core.Services, manga int64, which string, profile int64, steps *processingFlags) (*core.Processing, error) {
+	var p core.Processing
+	switch {
+	case which == "manga":
+		list, err := svc.Versions.List(cmd.Context(), manga)
+		if err != nil {
+			return nil, err
+		}
+		p = list.Effective
+	case which == "default":
+		info, err := svc.Versions.ProcessingInfo(cmd.Context())
+		if err != nil {
+			return nil, err
+		}
+		p = info.Default
+	case which != "":
+		return nil, fmt.Errorf("--processing %q: manga or default", which)
+	case profile != 0:
+		return &core.Processing{Profile: profile}, nil
+	case steps.set(cmd.Flags()):
+		var err error
+		if p, err = steps.processing(); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, nil
+	}
+	p.Profile = 0
+	return &p, nil
 }
 
 func processingText(p core.Processing) string {
@@ -305,11 +352,15 @@ changed since, and kept.`,
 }
 
 var libraryVersionFetchArgs = struct {
-	From     string
-	ID       string
-	Query    string
-	Selector string
-	Apply    bool
+	From       string
+	ID         string
+	Query      string
+	Selector   string
+	Format     string
+	Processing string
+	Profile    int64
+	Steps      processingFlags
+	Apply      bool
 }{}
 
 var libraryVersionFetchCmd = &cobra.Command{
@@ -319,9 +370,15 @@ var libraryVersionFetchCmd = &cobra.Command{
 manga: the --id, else the one the manga selector picks from a search of --query (the
 manga's title without one). Chapters match by number. They go into the manga's .versions/
 with the manga's titles and series metadata, next to the ones it has, which stay in use
-("mangal library version use" switches). Only lists what would happen unless --apply is set.`,
+("mangal library version use" switches). --format downloads them as another format than
+download.format. Processing repacks each one once downloaded: --processing manga (the
+manga's own, else the default) or default (the server's), --profile (a processing profile),
+or the steps (--upscale, --split, --webp, --processed-format, ...); the unprocessed one is
+kept too when the manga keeps originals. Only lists what would happen unless --apply is set.`,
 	Example: `  mangal library version fetch 12 --from mango-mangapill
-  mangal library version fetch 12 3 4 --from mango-mangapill --apply`,
+  mangal library version fetch 12 3 4 --from mango-mangapill --apply
+  mangal library version fetch 12 --from mango-mangapill --format zip --processing manga
+  mangal library version fetch 12 --from mango-mangapill --profile 3 --apply`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		id, err := parseMangaID(args[0])
@@ -335,8 +392,11 @@ with the manga's titles and series metadata, next to the ones it has, which stay
 		if err != nil {
 			return err
 		}
-		a := libraryVersionFetchArgs
-		req := core.VersionFetchReq{Manga: id, Chapters: args[1:], From: core.RetitleFrom{Provider: a.From, MangaID: a.ID, Query: a.Query, Selector: a.Selector}}
+		a := &libraryVersionFetchArgs
+		req := core.VersionFetchReq{Manga: id, Chapters: args[1:], From: core.RetitleFrom{Provider: a.From, MangaID: a.ID, Query: a.Query, Selector: a.Selector}, Format: a.Format}
+		if req.Processing, err = fetchProcessing(cmd, c.Services, id, a.Processing, a.Profile, &a.Steps); err != nil {
+			return err
+		}
 		var plan core.VersionFetchPlan
 		if c.rc != nil {
 			plan, err = c.rc.PlanVersionFetch(ctx, req)
@@ -382,6 +442,15 @@ func init() {
 	f.StringVar(&libraryVersionFetchArgs.ID, "id", "", "Its manga's id, instead of a search")
 	f.StringVarP(&libraryVersionFetchArgs.Query, "query", "q", "", "Search this instead of the manga's title")
 	f.StringVarP(&libraryVersionFetchArgs.Selector, "manga-selector", "m", "exact", "Manga selector of the search (first|last|exact|closest|<index>)")
+	f.StringVar(&libraryVersionFetchArgs.Format, "format", "", "Download them as "+strings.Join(core.RepackFormats(), ", ")+" (download.format by default)")
+	f.StringVar(&libraryVersionFetchArgs.Processing, "processing", "", "Repack each one with the manga's processing (manga) or the server's default (default)")
+	f.Int64Var(&libraryVersionFetchArgs.Profile, "profile", 0, "Repack each one with the processing profile (its id: mangal library processing profile ls)")
+	libraryVersionFetchArgs.Steps.register(libraryVersionFetchCmd, "processed-format")
+	for _, step := range []string{"upscale", "split", "webp", "processed-format"} {
+		libraryVersionFetchCmd.MarkFlagsMutuallyExclusive("processing", "profile", step)
+	}
+	_ = libraryVersionFetchCmd.RegisterFlagCompletionFunc("format", cobra.FixedCompletions(core.RepackFormats(), cobra.ShellCompDirectiveNoFileComp))
+	_ = libraryVersionFetchCmd.RegisterFlagCompletionFunc("processing", cobra.FixedCompletions([]string{"manga", "default"}, cobra.ShellCompDirectiveNoFileComp))
 	f.BoolVar(&libraryVersionFetchArgs.Apply, "apply", false, "Download them, instead of only listing what would happen")
 	_ = libraryVersionFetchCmd.MarkFlagRequired("from")
 	_ = libraryVersionFetchCmd.RegisterFlagCompletionFunc("from", completionProviderIDs)
@@ -399,6 +468,7 @@ var libraryVersionRepackArgs = struct {
 	Scale     int
 	Noise     int
 	Model     string
+	Profile   int64
 	Inactive  bool
 	Apply     bool
 }{}
@@ -415,7 +485,8 @@ in the middle or at the fold (--split-mode fold: the gutter found near the middl
 reading direction (--direction, else the chapter's ComicInfo.xml, right to left when it
 doesn't say), --webp encodes the pages as WebP (a page keeps its bytes when it's WebP
 already or the WebP isn't smaller), --format writes another format than CBZ (ZIP, TAR,
-TARGZ; only CBZ and ZIP keep the ComicInfo.xml).
+TARGZ; only CBZ and ZIP keep the ComicInfo.xml). --profile takes a processing profile's steps
+instead ("mangal library processing profile ls").
 
 Each result is a new version, made the chapter's (--inactive keeps it in .versions/
 instead); the one it replaces goes to .versions/, or to the trash when the manga doesn't
@@ -439,7 +510,7 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
 		if a.SplitMode != "" && !a.Split {
 			return fmt.Errorf("--split-mode goes with --split")
 		}
-		req := core.RepackReq{Manga: id, Inactive: a.Inactive, Processing: core.Processing{Split: a.Split, SplitMode: a.SplitMode, Direction: a.Direction, WebP: a.WebP, Quality: a.Quality, Format: a.Format}}
+		req := core.RepackReq{Manga: id, Inactive: a.Inactive, Processing: core.Processing{Profile: a.Profile, Split: a.Split, SplitMode: a.SplitMode, Direction: a.Direction, WebP: a.WebP, Quality: a.Quality, Format: a.Format}}
 		if a.Upscale != "" {
 			req.Upscale = &core.Upscale{Tool: a.Upscale, Scale: a.Scale, Noise: a.Noise, Model: a.Model}
 		} else if a.Scale != 0 || a.Noise != 0 || a.Model != "" {
@@ -468,12 +539,13 @@ func init() {
 	f.BoolVar(&a.WebP, "webp", false, "Re-encode the pages as WebP")
 	f.IntVar(&a.Quality, "quality", 0, "WebP quality (1-100, 90 by default)")
 	f.StringVar(&a.Format, "format", "", "Format of the processed chapters: "+strings.Join(core.RepackFormats(), ", ")+" (CBZ by default; a PDF can only be read, never repacked again)")
-	for _, step := range []string{"none", "default"} {
+	f.Int64Var(&a.Profile, "profile", 0, "Use the processing profile (its id: mangal library processing profile ls)")
+	for _, step := range []string{"none", "default", "profile"} {
 		for _, other := range []string{"upscale", "split", "split-mode", "webp", "format"} {
 			libraryVersionProcessingCmd.MarkFlagsMutuallyExclusive(step, other)
 		}
 	}
-	libraryVersionProcessingCmd.MarkFlagsMutuallyExclusive("default", "none")
+	libraryVersionProcessingCmd.MarkFlagsMutuallyExclusive("default", "none", "profile")
 	_ = libraryVersionProcessingCmd.RegisterFlagCompletionFunc("upscale", cobra.FixedCompletions(library.Upscalers, cobra.ShellCompDirectiveNoFileComp))
 	_ = libraryVersionProcessingCmd.RegisterFlagCompletionFunc("model", cobra.FixedCompletions(library.RealESRGANModels, cobra.ShellCompDirectiveNoFileComp))
 	_ = libraryVersionProcessingCmd.RegisterFlagCompletionFunc("split-mode", cobra.FixedCompletions([]string{core.SplitMiddle, core.SplitFold}, cobra.ShellCompDirectiveNoFileComp))
@@ -494,6 +566,10 @@ func init() {
 	f.IntVar(&libraryVersionRepackArgs.Scale, "scale", 0, "Upscale factor (2 by default; waifu2x 1, 2, 4, 8, 16, 32; realesrgan 2, 3, 4)")
 	f.IntVar(&libraryVersionRepackArgs.Noise, "noise", 0, "waifu2x denoise level, -1 (none) to 3")
 	f.StringVar(&libraryVersionRepackArgs.Model, "model", "", "realesrgan model ("+strings.Join(library.RealESRGANModels, ", ")+")")
+	f.Int64Var(&libraryVersionRepackArgs.Profile, "profile", 0, "Use the processing profile's steps (its id: mangal library processing profile ls)")
+	for _, other := range []string{"upscale", "split", "split-mode", "webp", "format", "direction", "quality"} {
+		libraryVersionRepackCmd.MarkFlagsMutuallyExclusive("profile", other)
+	}
 	f.BoolVar(&libraryVersionRepackArgs.Inactive, "inactive", false, "Keep the new versions in .versions/: the chapters keep the ones they have")
 	f.BoolVar(&libraryVersionRepackArgs.Apply, "apply", false, "Repack, instead of only listing what would happen")
 	_ = libraryVersionRepackCmd.RegisterFlagCompletionFunc("upscale", cobra.FixedCompletions(library.Upscalers, cobra.ShellCompDirectiveNoFileComp))

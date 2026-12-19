@@ -242,12 +242,17 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		lines = append(lines, "watch: "+r.Watch)
 	}
 	if r.Processing != nil {
-		if err := r.Processing.Validate(); err != nil {
+		p, err := c.requestProcessing(ctx, *r.Processing)
+		if err != nil {
 			return nil, err
 		}
+		d.Processing = &p
 		steps := "none"
-		if list := r.Processing.Steps(); len(list) != 0 {
+		if list := p.Steps(); len(list) != 0 {
 			steps = strings.Join(list, ", ")
+		}
+		if p.Profile != 0 {
+			steps = fmt.Sprintf("profile %q (%s)", c.profileName(p.Profile), steps)
 		}
 		lines = append(lines, "processing of new chapters: "+steps)
 	}
@@ -330,7 +335,7 @@ func (r AddReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 				}
 				result.Manga = id
 				if r.Processing != nil {
-					if err := c.setProcessing(id, r.Processing); err != nil {
+					if err := c.setProcessing(ctx, id, r.Processing); err != nil {
 						return err
 					}
 				}

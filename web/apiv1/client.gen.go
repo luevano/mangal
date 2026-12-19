@@ -911,7 +911,7 @@ type ClientInterface interface {
 
 	// FetchChapterVersionsWithBody Get a library manga's chapters from another provider as versions (a job)
 	//
-	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -920,7 +920,7 @@ type ClientInterface interface {
 
 	// FetchChapterVersions Get a library manga's chapters from another provider as versions (a job)
 	//
-	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1069,6 +1069,44 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/library/processing (the `GetProcessingInfo` operationId).
 	GetProcessingInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListProcessingProfiles The processing profiles you may use (the global ones, then your own), with who uses each
+	//
+	// Corresponds with GET /v1/library/processing/profiles (the `ListProcessingProfiles` operationId).
+	ListProcessingProfiles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddProcessingProfileWithBody Add a processing profile, your own or (admin) a global one
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/library/processing/profiles (the `AddProcessingProfile` operationId).
+	AddProcessingProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddProcessingProfile Add a processing profile, your own or (admin) a global one
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/library/processing/profiles (the `AddProcessingProfile` operationId).
+	AddProcessingProfile(ctx context.Context, body AddProcessingProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveProcessingProfile Remove a processing profile (yours; a global one needs admin), refused while a manga or the server's default uses it
+	//
+	// Corresponds with DELETE /v1/library/processing/profiles/{id} (the `RemoveProcessingProfile` operationId).
+	RemoveProcessingProfile(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProcessingProfileWithBody Rename a processing profile and set its steps (yours; a global one needs admin); whoever uses it gets them
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/library/processing/profiles/{id} (the `SetProcessingProfile` operationId).
+	SetProcessingProfileWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetProcessingProfile Rename a processing profile and set its steps (yours; a global one needs admin); whoever uses it gets them
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/library/processing/profiles/{id} (the `SetProcessingProfile` operationId).
+	SetProcessingProfile(ctx context.Context, id IDParam, body SetProcessingProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RenameLibraryWithBody Rename the library's folders (and chapters) to the name templates
 	//
@@ -3727,7 +3765,7 @@ func (c *Client) ListChapterVersions(ctx context.Context, id IDParam, reqEditors
 
 // FetchChapterVersionsWithBody Get a library manga's chapters from another provider as versions (a job)
 //
-// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3746,7 +3784,7 @@ func (c *Client) FetchChapterVersionsWithBody(ctx context.Context, id IDParam, p
 
 // FetchChapterVersions Get a library manga's chapters from another provider as versions (a job)
 //
-// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4086,6 +4124,104 @@ func (c *Client) DismissLinkPick(ctx context.Context, params *DismissLinkPickPar
 // Corresponds with GET /v1/library/processing (the `GetProcessingInfo` operationId).
 func (c *Client) GetProcessingInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProcessingInfoRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListProcessingProfiles The processing profiles you may use (the global ones, then your own), with who uses each
+//
+// Corresponds with GET /v1/library/processing/profiles (the `ListProcessingProfiles` operationId).
+func (c *Client) ListProcessingProfiles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProcessingProfilesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddProcessingProfileWithBody Add a processing profile, your own or (admin) a global one
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/library/processing/profiles (the `AddProcessingProfile` operationId).
+func (c *Client) AddProcessingProfileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddProcessingProfileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddProcessingProfile Add a processing profile, your own or (admin) a global one
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/library/processing/profiles (the `AddProcessingProfile` operationId).
+func (c *Client) AddProcessingProfile(ctx context.Context, body AddProcessingProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddProcessingProfileRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveProcessingProfile Remove a processing profile (yours; a global one needs admin), refused while a manga or the server's default uses it
+//
+// Corresponds with DELETE /v1/library/processing/profiles/{id} (the `RemoveProcessingProfile` operationId).
+func (c *Client) RemoveProcessingProfile(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveProcessingProfileRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetProcessingProfileWithBody Rename a processing profile and set its steps (yours; a global one needs admin); whoever uses it gets them
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/library/processing/profiles/{id} (the `SetProcessingProfile` operationId).
+func (c *Client) SetProcessingProfileWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProcessingProfileRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetProcessingProfile Rename a processing profile and set its steps (yours; a global one needs admin); whoever uses it gets them
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/library/processing/profiles/{id} (the `SetProcessingProfile` operationId).
+func (c *Client) SetProcessingProfile(ctx context.Context, id IDParam, body SetProcessingProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetProcessingProfileRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10683,6 +10819,154 @@ func NewGetProcessingInfoRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListProcessingProfilesRequest constructs an http.Request for the ListProcessingProfiles method
+func NewListProcessingProfilesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/processing/profiles")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddProcessingProfileRequest calls the generic AddProcessingProfile builder with application/json body
+func NewAddProcessingProfileRequest(server string, body AddProcessingProfileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddProcessingProfileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAddProcessingProfileRequestWithBody constructs an http.Request for the AddProcessingProfile method, with any body, and a specified content type
+func NewAddProcessingProfileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/processing/profiles")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveProcessingProfileRequest constructs an http.Request for the RemoveProcessingProfile method
+func NewRemoveProcessingProfileRequest(server string, id IDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/processing/profiles/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetProcessingProfileRequest calls the generic SetProcessingProfile builder with application/json body
+func NewSetProcessingProfileRequest(server string, id IDParam, body SetProcessingProfileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetProcessingProfileRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetProcessingProfileRequestWithBody constructs an http.Request for the SetProcessingProfile method, with any body, and a specified content type
+func NewSetProcessingProfileRequestWithBody(server string, id IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/processing/profiles/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRenameLibraryRequest calls the generic RenameLibrary builder with application/json body
 func NewRenameLibraryRequest(server string, params *RenameLibraryParams, body RenameLibraryJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -15170,7 +15454,7 @@ type ClientWithResponsesInterface interface {
 
 	// FetchChapterVersionsWithBodyWithResponse Get a library manga's chapters from another provider as versions (a job)
 	//
-	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15179,7 +15463,7 @@ type ClientWithResponsesInterface interface {
 
 	// FetchChapterVersionsWithResponse Get a library manga's chapters from another provider as versions (a job)
 	//
-	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+	// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15334,6 +15618,48 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/library/processing (the `GetProcessingInfo` operationId).
 	GetProcessingInfoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetProcessingInfoResponse, error)
+
+	// ListProcessingProfilesWithResponse The processing profiles you may use (the global ones, then your own), with who uses each
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/library/processing/profiles (the `ListProcessingProfiles` operationId).
+	ListProcessingProfilesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListProcessingProfilesResponse, error)
+
+	// AddProcessingProfileWithBodyWithResponse Add a processing profile, your own or (admin) a global one
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/processing/profiles (the `AddProcessingProfile` operationId).
+	AddProcessingProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddProcessingProfileResponse, error)
+
+	// AddProcessingProfileWithResponse Add a processing profile, your own or (admin) a global one
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/library/processing/profiles (the `AddProcessingProfile` operationId).
+	AddProcessingProfileWithResponse(ctx context.Context, body AddProcessingProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*AddProcessingProfileResponse, error)
+
+	// RemoveProcessingProfileWithResponse Remove a processing profile (yours; a global one needs admin), refused while a manga or the server's default uses it
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/library/processing/profiles/{id} (the `RemoveProcessingProfile` operationId).
+	RemoveProcessingProfileWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*RemoveProcessingProfileResponse, error)
+
+	// SetProcessingProfileWithBodyWithResponse Rename a processing profile and set its steps (yours; a global one needs admin); whoever uses it gets them
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/processing/profiles/{id} (the `SetProcessingProfile` operationId).
+	SetProcessingProfileWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProcessingProfileResponse, error)
+
+	// SetProcessingProfileWithResponse Rename a processing profile and set its steps (yours; a global one needs admin); whoever uses it gets them
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/library/processing/profiles/{id} (the `SetProcessingProfile` operationId).
+	SetProcessingProfileWithResponse(ctx context.Context, id IDParam, body SetProcessingProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProcessingProfileResponse, error)
 
 	// RenameLibraryWithBodyWithResponse Rename the library's folders (and chapters) to the name templates
 	//
@@ -20573,6 +20899,191 @@ func (r GetProcessingInfoResponse) ContentType() string {
 	return ""
 }
 
+type ListProcessingProfilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ProcessingProfile
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProcessingProfilesResponse) GetJSON200() *[]ProcessingProfile {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListProcessingProfilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProcessingProfilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProcessingProfilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProcessingProfilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProcessingProfilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddProcessingProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProcessingProfile
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddProcessingProfileResponse) GetJSON200() *ProcessingProfile {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddProcessingProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddProcessingProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddProcessingProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddProcessingProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddProcessingProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveProcessingProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveProcessingProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveProcessingProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveProcessingProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveProcessingProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveProcessingProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetProcessingProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProcessingProfile
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetProcessingProfileResponse) GetJSON200() *ProcessingProfile {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetProcessingProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetProcessingProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetProcessingProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetProcessingProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetProcessingProfileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RenameLibraryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25610,7 +26121,7 @@ func (c *ClientWithResponses) ListChapterVersionsWithResponse(ctx context.Contex
 
 // FetchChapterVersionsWithBodyWithResponse Get a library manga's chapters from another provider as versions (a job)
 //
-// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -25625,7 +26136,7 @@ func (c *ClientWithResponses) FetchChapterVersionsWithBodyWithResponse(ctx conte
 
 // FetchChapterVersionsWithResponse Get a library manga's chapters from another provider as versions (a job)
 //
-// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use. Undoable once kept.
+// The chapters (every one without chapters) matched by number on the other provider's manga. Applied, a download job of the other provider gets them, with the manga's titles and series metadata, into .versions/ as versions next to the ones the library has, which stay in use; as format, and repacked with processing when given (the unprocessed download kept as a version too when the manga keeps originals). Undoable once kept.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -25899,6 +26410,84 @@ func (c *ClientWithResponses) GetProcessingInfoWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseGetProcessingInfoResponse(rsp)
+}
+
+// ListProcessingProfilesWithResponse The processing profiles you may use (the global ones, then your own), with who uses each
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/library/processing/profiles (the `ListProcessingProfiles` operationId).
+func (c *ClientWithResponses) ListProcessingProfilesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListProcessingProfilesResponse, error) {
+	rsp, err := c.ListProcessingProfiles(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProcessingProfilesResponse(rsp)
+}
+
+// AddProcessingProfileWithBodyWithResponse Add a processing profile, your own or (admin) a global one
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/processing/profiles (the `AddProcessingProfile` operationId).
+func (c *ClientWithResponses) AddProcessingProfileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddProcessingProfileResponse, error) {
+	rsp, err := c.AddProcessingProfileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddProcessingProfileResponse(rsp)
+}
+
+// AddProcessingProfileWithResponse Add a processing profile, your own or (admin) a global one
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/library/processing/profiles (the `AddProcessingProfile` operationId).
+func (c *ClientWithResponses) AddProcessingProfileWithResponse(ctx context.Context, body AddProcessingProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*AddProcessingProfileResponse, error) {
+	rsp, err := c.AddProcessingProfile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddProcessingProfileResponse(rsp)
+}
+
+// RemoveProcessingProfileWithResponse Remove a processing profile (yours; a global one needs admin), refused while a manga or the server's default uses it
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/library/processing/profiles/{id} (the `RemoveProcessingProfile` operationId).
+func (c *ClientWithResponses) RemoveProcessingProfileWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*RemoveProcessingProfileResponse, error) {
+	rsp, err := c.RemoveProcessingProfile(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveProcessingProfileResponse(rsp)
+}
+
+// SetProcessingProfileWithBodyWithResponse Rename a processing profile and set its steps (yours; a global one needs admin); whoever uses it gets them
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/processing/profiles/{id} (the `SetProcessingProfile` operationId).
+func (c *ClientWithResponses) SetProcessingProfileWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetProcessingProfileResponse, error) {
+	rsp, err := c.SetProcessingProfileWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProcessingProfileResponse(rsp)
+}
+
+// SetProcessingProfileWithResponse Rename a processing profile and set its steps (yours; a global one needs admin); whoever uses it gets them
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/library/processing/profiles/{id} (the `SetProcessingProfile` operationId).
+func (c *ClientWithResponses) SetProcessingProfileWithResponse(ctx context.Context, id IDParam, body SetProcessingProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProcessingProfileResponse, error) {
+	rsp, err := c.SetProcessingProfile(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetProcessingProfileResponse(rsp)
 }
 
 // RenameLibraryWithBodyWithResponse Rename the library's folders (and chapters) to the name templates
@@ -30395,6 +30984,134 @@ func ParseGetProcessingInfoResponse(rsp *http.Response) (*GetProcessingInfoRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ProcessingInfo
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProcessingProfilesResponse parses an HTTP response from a ListProcessingProfilesWithResponse call
+func ParseListProcessingProfilesResponse(rsp *http.Response) (*ListProcessingProfilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProcessingProfilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ProcessingProfile
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddProcessingProfileResponse parses an HTTP response from a AddProcessingProfileWithResponse call
+func ParseAddProcessingProfileResponse(rsp *http.Response) (*AddProcessingProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddProcessingProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProcessingProfile
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveProcessingProfileResponse parses an HTTP response from a RemoveProcessingProfileWithResponse call
+func ParseRemoveProcessingProfileResponse(rsp *http.Response) (*RemoveProcessingProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveProcessingProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetProcessingProfileResponse parses an HTTP response from a SetProcessingProfileWithResponse call
+func ParseSetProcessingProfileResponse(rsp *http.Response) (*SetProcessingProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetProcessingProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProcessingProfile
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

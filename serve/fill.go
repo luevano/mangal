@@ -64,7 +64,8 @@ func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapt
 		return nil, err
 	}
 	plan, err := c.PlanVersionFetch(ctx, core.VersionFetchReq{Manga: request.Id, Chapters: deref(b.Chapters),
-		From: core.RetitleFrom{Provider: b.From, MangaID: deref(b.FromMangaId), Query: deref(b.FromQuery), Selector: deref(b.Selector)}})
+		From:   core.RetitleFrom{Provider: b.From, MangaID: deref(b.FromMangaId), Query: deref(b.FromQuery), Selector: deref(b.Selector)},
+		Format: deref(b.Format), Processing: apiconv.ProcessingOf(b.Processing)})
 	if err != nil {
 		if !errors.Is(err, core.ErrNotFound) && !errors.Is(err, core.ErrInvalid) {
 			err = unprocessable(err)
@@ -78,6 +79,13 @@ func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapt
 	}
 	if len(plan.Warnings) != 0 {
 		resp.Warnings = &plan.Warnings
+	}
+	resp.Processing = apiconv.Processing(plan.Processing)
+	if plan.ProcessingProfile != "" {
+		resp.ProcessingProfile = &plan.ProcessingProfile
+	}
+	if plan.NoPages {
+		resp.NoPages = &plan.NoPages
 	}
 	if deref(request.Params.Apply) && !plan.Nothing() {
 		m, err := a.jobs()

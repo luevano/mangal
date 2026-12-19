@@ -6,6 +6,7 @@ import (
 	"github.com/luevano/mangal/v5/log"
 	"io"
 	"net/http"
+	"slices"
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/web/apiconv"
@@ -184,7 +185,7 @@ func (a *API) GetChapterInfo(ctx context.Context, request apiv1.GetChapterInfoRe
 func (a *API) RepackChapters(ctx context.Context, request apiv1.RepackChaptersRequestObject) (apiv1.RepackChaptersResponseObject, error) {
 	b := deref(request.Body)
 	req := core.RepackReq{Manga: request.Id, Inactive: deref(b.Inactive),
-		Processing: core.Processing{Split: deref(b.Split), SplitMode: deref(b.SplitMode), Format: deref(b.Format), Direction: deref(b.Direction), WebP: deref(b.Webp), Quality: deref(b.Quality), Upscale: apiconv.UpscaleOf(b.Upscale)}}
+		Processing: core.Processing{Profile: deref(b.Profile), Split: deref(b.Split), SplitMode: deref(b.SplitMode), Format: deref(b.Format), Direction: deref(b.Direction), WebP: deref(b.Webp), Quality: deref(b.Quality), Upscale: apiconv.UpscaleOf(b.Upscale)}}
 	for _, ch := range b.Chapters {
 		req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch.Path, Remove: deref(ch.Remove)})
 	}
@@ -238,4 +239,94 @@ func upscalersFor(ctx context.Context, list []core.UpscalerInfo) []core.Upscaler
 		out[i] = u.Public()
 	}
 	return out
+}
+
+// ListProcessingProfiles implements apiv1.StrictServerInterface.
+func (a *API) ListProcessingProfiles(ctx context.Context, _ apiv1.ListProcessingProfilesRequestObject) (apiv1.ListProcessingProfilesResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := c.Versions.Profiles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make(apiv1.ListProcessingProfiles200JSONResponse, len(list))
+	for i, p := range list {
+		out[i] = apiconv.ProcessingProfile(p)
+	}
+	return out, nil
+}
+
+// globalProfiles refuses a change of a global processing profile to whoever may not
+// change the server's settings (the default processing is one).
+func globalProfiles(ctx context.Context) error {
+	if who, _ := identityOf(ctx); !who.admin() {
+		return newAPIError(http.StatusForbidden, CodeForbidden, "a global processing profile is changed by an admin (as the server's settings), %s isn't one: make it your own", who)
+	}
+	return nil
+}
+
+// AddProcessingProfile implements apiv1.StrictServerInterface.
+func (a *API) AddProcessingProfile(ctx context.Context, request apiv1.AddProcessingProfileRequestObject) (apiv1.AddProcessingProfileResponseObject, error) {
+	b := deref(request.Body)
+	if deref(b.Global) {
+		if err := globalProfiles(ctx); err != nil {
+			return nil, err
+		}
+	}
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p, err := c.Versions.AddProfile(ctx, core.ProcessingProfile{Name: b.Name, Global: deref(b.Global), Processing: *apiconv.ProcessingOf(&b.Processing)})
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.AddProcessingProfile200JSONResponse(apiconv.ProcessingProfile(p)), nil
+}
+
+// profileChange is the services for changing the processing profile: refused for a global
+// one to a non-admin, not found for one they can't see.
+func (a *API) profileChange(ctx context.Context, id int64) (*core.Core, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := c.Versions.Profiles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if i := slices.IndexFunc(list, func(p core.ProcessingProfile) bool { return p.ID == id }); i >= 0 && list[i].Global {
+		if err := globalProfiles(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return c, nil
+}
+
+// SetProcessingProfile implements apiv1.StrictServerInterface.
+func (a *API) SetProcessingProfile(ctx context.Context, request apiv1.SetProcessingProfileRequestObject) (apiv1.SetProcessingProfileResponseObject, error) {
+	c, err := a.profileChange(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	b := deref(request.Body)
+	p, err := c.Versions.SetProfile(ctx, request.Id, b.Name, *apiconv.ProcessingOf(&b.Processing))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.SetProcessingProfile200JSONResponse(apiconv.ProcessingProfile(p)), nil
+}
+
+// RemoveProcessingProfile implements apiv1.StrictServerInterface.
+func (a *API) RemoveProcessingProfile(ctx context.Context, request apiv1.RemoveProcessingProfileRequestObject) (apiv1.RemoveProcessingProfileResponseObject, error) {
+	c, err := a.profileChange(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.Versions.RemoveProfile(ctx, request.Id); err != nil {
+		return nil, err
+	}
+	return apiv1.RemoveProcessingProfile204Response{}, nil
 }
