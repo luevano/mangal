@@ -407,22 +407,33 @@ func TestWebUI(t *testing.T) {
 		t.Error("the adopted folder's chapters read, still a Continue button")
 	}
 
-	// the chapters' columns, the library list's module: Vol hidden in the columns menu, Title
-	// dragged wider on its edge; both kept for the user over a reload, Reset undoes them
-	step().MustElement("[data-test=chapters-table] [data-test=columns]").MustClick()
-	step().MustElement("[data-test=column-volume] input").MustClick()
-	page.Keyboard.MustType(input.Escape)
-	edge := step().MustElement("[data-test=chapters-table] th:has([data-test=sort-title]) .col-resize").MustShape().Box()
+	// the chapters' columns, the library list's module: Format dragged wider on its edge, Vol
+	// hidden in the columns menu; both kept for the user over a reload, Reset undoes them.
+	// Screenshots (dark, 1280 and 390) with the menu open when MANGAL_E2E_SHOTS names a folder
+	edge := step().MustElement("[data-test=chapters-table] th:has([data-test=sort-format]) .col-resize").MustShape().Box()
 	page.Mouse.MustMoveTo(edge.X+edge.Width/2, edge.Y+edge.Height/2)
 	page.Mouse.MustDown("left")
-	page.Mouse.MustMoveTo(edge.X+edge.Width/2-120, edge.Y+edge.Height/2)
+	page.Mouse.MustMoveTo(edge.X+edge.Width/2+100, edge.Y+edge.Height/2)
 	page.Mouse.MustUp("left")
-	titleWidth := func() string {
-		return step().MustElement("[data-test=chapters-table] th:has([data-test=sort-title])").MustEval(`function () { return this.style.width }`).Str()
+	formatWidth := func() string {
+		return step().MustElement("[data-test=chapters-table] th:has([data-test=sort-format])").MustEval(`function () { return this.style.width }`).Str()
 	}
-	if titleWidth() == "" {
-		t.Error("dragging Title's edge didn't size it")
+	if formatWidth() == "" {
+		t.Error("dragging Format's edge didn't size it")
 	}
+	step().MustElement("[data-test=chapters-table] [data-test=columns]").MustClick()
+	step().MustElement("[data-test=column-volume] input").MustClick()
+	if dir := os.Getenv("MANGAL_E2E_SHOTS"); dir != "" {
+		page.MustEval(`() => document.documentElement.setAttribute('data-bs-theme', 'dark')`)
+		for _, w := range []int{1280, 390} {
+			page.MustSetViewport(w, 900, 1, w < 500)
+			if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("chapter-columns-%d-dark.png", w)), page.MustScreenshot(), 0o644); err != nil {
+				t.Error(err)
+			}
+		}
+		page.MustSetViewport(1280, 900, 1, false)
+	}
+	page.Keyboard.MustType(input.Escape)
 	// the layout is saved after a pause
 	time.Sleep(time.Second)
 	page.MustReload()
@@ -430,8 +441,8 @@ func TestWebUI(t *testing.T) {
 	if has, _, _ := page.Has("[data-test=chapters-table] [data-col=volume]"); has {
 		t.Error("Vol shown again after the reload")
 	}
-	if titleWidth() == "" {
-		t.Error("Title's width lost over the reload")
+	if formatWidth() == "" {
+		t.Error("Format's width lost over the reload")
 	}
 	step().MustElement("[data-test=chapters-table] [data-test=columns]").MustClick()
 	step().MustElementR("[data-test=chapters-table] .columns-menu button", "Reset").MustClick()
