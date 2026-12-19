@@ -11,6 +11,7 @@ import (
 
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/huhtheme"
 	"github.com/spf13/cobra"
 	"golang.org/x/term"
@@ -71,9 +72,9 @@ func confirm(cmd *cobra.Command, question string) bool {
 		// ctrl+c is a no
 		return false
 	}
-	answer := "No"
+	answer := i18n.T("cli.no", nil)
 	if yes {
-		answer = "Yes"
+		answer = i18n.T("cli.yes", nil)
 	}
 	fmt.Fprintf(cmd.ErrOrStderr(), "%s %s\n", question, answer)
 	return yes

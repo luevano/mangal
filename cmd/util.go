@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/icon"
 	"github.com/samber/lo"
@@ -90,7 +91,7 @@ func completionConfigKeys(_ *cobra.Command, args []string, toComplete string) ([
 func mangaQuery(cmd *cobra.Command, flag, id, query string) (string, string, error) {
 	id, query = strings.TrimSpace(id), strings.TrimSpace(query)
 	if qid, ok := selector.IDQuery(query); ok {
-		cmd.PrintErrf("warning: \"mid:\" is deprecated, use --%s %s\n", flag, qid)
+		cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": i18n.T("cli.mid_deprecated", map[string]string{"flag": flag, "id": qid})}))
 		id, query = cmp.Or(id, qid), ""
 	}
 	if id != "" && query != "" {

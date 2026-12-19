@@ -11,6 +11,7 @@ import (
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/spf13/cobra"
@@ -130,11 +131,11 @@ func runLogs(cmd *cobra.Command, dir string, now time.Time) error {
 		return logs.Follow(ctx, q, show)
 	}
 	if n == 0 && !logsArgs.JSON {
-		hint := ""
 		if !logsArgs.All && len(logsArgs.Files) == 0 && logsArgs.Since == "" && logsArgs.Until == "" {
-			hint = " in the current period (--all reads every file)"
+			cmd.PrintErrln(i18n.T("cli.logs.none_period", nil))
+		} else {
+			cmd.PrintErrln(i18n.T("cli.logs.none", nil))
 		}
-		cmd.PrintErrf("no log entries%s\n", hint)
 	}
 	return nil
 }
@@ -163,7 +164,7 @@ func listLogFiles(cmd *cobra.Command, files []log.File) error {
 		return printJSON(cmd.OutOrStdout(), out)
 	}
 	if len(files) == 0 {
-		cmd.Println("no log files")
+		cmd.Println(i18n.T("cli.logs.no_files", nil))
 		return nil
 	}
 	width := 0
@@ -171,9 +172,9 @@ func listLogFiles(cmd *cobra.Command, files []log.File) error {
 		width = max(width, len(f.Name))
 	}
 	for _, f := range files {
-		state := "open"
+		state := i18n.T("cli.logs.open", nil)
 		if f.Closed {
-			state = "closed"
+			state = i18n.T("cli.logs.closed", nil)
 		}
 		cmd.Printf("%-*s  %8s  %s  %s\n", width, f.Name, humanize.Bytes(uint64(f.Size)), display.FormatTime(f.ModTime), state)
 	}

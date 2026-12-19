@@ -3,10 +3,12 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -62,24 +64,24 @@ func installedProviderIDs(ctx context.Context, c core.Services) ([]string, error
 // come: an error when every provider failed.
 func printSearch(ctx context.Context, cmd *cobra.Command, st *status, b backend, providers []string, query string) error {
 	pending := len(providers)
-	st.Set(fmt.Sprintf("searching %q on %d providers", query, pending))
+	st.Set(i18n.N("cli.search.searching", pending, map[string]string{"query": strconv.Quote(query)}))
 	failed := 0
 	for r := range b.search(ctx, cmd, core.SearchReq{Providers: providers, Query: query}) {
 		pending--
 		st.Print(func() {
 			if r.Err != nil {
 				failed++
-				cmd.PrintErrf("%s: error: %s\n", r.Provider, r.Err)
+				cmd.PrintErrln(i18n.T("cli.search.error", map[string]string{"provider": r.Provider, "error": r.Err.Error()}))
 				return
 			}
-			cmd.Printf("%s: %d results\n", providerLabel(r.Provider, r.Info), len(r.Mangas))
+			cmd.Println(i18n.N("cli.search.results", len(r.Mangas), map[string]string{"provider": providerLabel(r.Provider, r.Info)}))
 			for _, m := range r.Mangas {
 				info := m.Info()
 				cmd.Printf("  %s\t%s\t%s\n", info.ID, info.Title, info.URL)
 			}
 		})
 		if pending > 0 {
-			st.Set(fmt.Sprintf("searching %q: %d providers left", query, pending))
+			st.Set(i18n.N("cli.search.left", pending, map[string]string{"query": strconv.Quote(query)}))
 		}
 	}
 	if err := ctx.Err(); err != nil {

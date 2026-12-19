@@ -11,7 +11,6 @@ import (
 	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/sanitize"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/cobra"
 )
 
@@ -122,11 +121,11 @@ func markNotifications(read bool) func(cmd *cobra.Command, args []string) error 
 		if err != nil {
 			return err
 		}
-		what := "read"
-		if !read {
-			what = "unread"
+		if read {
+			successf(cmd, "%s", i18n.N("cli.notifications.marked_read", n, nil))
+		} else {
+			successf(cmd, "%s", i18n.N("cli.notifications.marked_unread", n, nil))
 		}
-		successf(cmd, "marked %s %s", stringutil.Quantify(n, "notification", "notifications"), what)
 		return nil
 	}
 }
@@ -164,7 +163,7 @@ var notificationsClearCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		successf(cmd, "removed %s", stringutil.Quantify(n, "notification", "notifications"))
+		successf(cmd, "%s", i18n.N("cli.notifications.removed", n, nil))
 		return nil
 	},
 }

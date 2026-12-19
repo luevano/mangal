@@ -43,7 +43,7 @@ func TestSearchCmd(t *testing.T) {
 	if err := searchCmd.RunE(searchCmd, []string{"dark", "gathering"}); err != nil {
 		t.Fatal(err)
 	}
-	if want := "Pill (pill): 1 results\n  2085\tdark gathering\thttps://x/2085\n"; out.String() != want {
+	if want := "Pill (pill): 1 result\n  2085\tdark gathering\thttps://x/2085\n"; out.String() != want {
 		t.Errorf("out %q, want %q", out.String(), want)
 	}
 	if !strings.Contains(errOut.String(), "down: error: unreachable") {

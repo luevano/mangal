@@ -288,12 +288,12 @@ func askLogin(cmd *cobra.Command, url string) (remote.Credentials, error) {
 	cr := remote.Credentials{User: connectionArgs.User, Device: connectionArgs.Device}
 	var err error
 	if _, tty := terminal(cmd.InOrStdin()); tty && cr.User == "" {
-		if cr.User, err = readLine(cmd, in, "User on "+url+" (empty for an API token): ", false); err != nil {
+		if cr.User, err = readLine(cmd, in, i18n.T("cli.connection.ask_user", map[string]string{"url": url})+": ", false); err != nil {
 			return cr, err
 		}
 	}
 	if cr.User == "" {
-		cr.Secret, err = readSecret(cmd, in, "API token for "+url+": ")
+		cr.Secret, err = readSecret(cmd, in, i18n.T("cli.connection.ask_token", map[string]string{"url": url})+": ")
 		return cr, err
 	}
 	if err := remote.CheckPasswordAddress(url); err != nil {
@@ -304,7 +304,7 @@ func askLogin(cmd *cobra.Command, url string) (remote.Credentials, error) {
 			return cr, err
 		}
 	}
-	cr.Secret, err = readSecret(cmd, in, "Password of "+cr.User+": ")
+	cr.Secret, err = readSecret(cmd, in, i18n.T("cli.connection.ask_password", map[string]string{"user": cr.User})+": ")
 	return cr, err
 }
 
