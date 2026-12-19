@@ -36,7 +36,9 @@ func TestProcessingProfilePermissions(t *testing.T) {
 	if own.Global || !global.Global {
 		t.Errorf("own %+v global %+v", own, global)
 	}
-	path := func(p apiv1.ProcessingProfile) string { return "/api/v1/library/processing/profiles/" + strconv.FormatInt(p.Id, 10) }
+	path := func(p apiv1.ProcessingProfile) string {
+		return "/api/v1/library/processing/profiles/" + strconv.FormatInt(p.Id, 10)
+	}
 	if rec := do(h, "PUT", path(global), `{"name":"G2","processing":{}}`, remote, mia, nil); rec.Code != http.StatusForbidden {
 		t.Errorf("mia changes a global one: %d %s", rec.Code, rec.Body)
 	}
