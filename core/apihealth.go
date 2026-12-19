@@ -4,6 +4,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/storage"
 )
 
 // The API's health report (MANGA-122 F9): core owns its JSON (health.Report).
@@ -39,6 +40,8 @@ type HealthFinding struct {
 	Key       string          `json:"key"`
 	Dismissed bool            `json:"dismissed,omitempty"`
 	Network   bool            `json:"network,omitempty"`
+	// Refs are the library mangas it names (health.Finding.Refs).
+	Refs []storage.MangaRef `json:"refs,omitempty"`
 }
 
 // HealthSubject is what a finding is about.
@@ -99,7 +102,7 @@ func HealthFindingsOf(fs []health.Finding) []HealthFinding { return convertSlice
 func HealthFindingOf(f health.Finding) HealthFinding {
 	out := HealthFinding{Check: f.Check, Category: string(f.Category), Severity: string(f.Severity), Subject: HealthSubject(f.Subject),
 		Message: f.Message, Details: f.Details, Items: HealthFindingsOf(f.Items), Part: f.Part, Key: f.Key, Dismissed: f.Dismissed, Network: f.Network,
-		Fix: HealthFix{Note: f.Fix.Note, NoteCode: f.Fix.NoteCode, NoteArgs: f.Fix.NoteArgs, Steps: convertSlice(f.Fix.Steps, healthActionOf)}}
+		Refs: f.Refs, Fix: HealthFix{Note: f.Fix.Note, NoteCode: f.Fix.NoteCode, NoteArgs: f.Fix.NoteArgs, Steps: convertSlice(f.Fix.Steps, healthActionOf)}}
 	if f.Fix.Action != nil {
 		a := healthActionOf(*f.Fix.Action)
 		out.Fix.Action = &a
@@ -135,7 +138,7 @@ func HealthFindings(fs []HealthFinding) []health.Finding {
 func (f HealthFinding) Health() health.Finding {
 	out := health.Finding{Check: f.Check, Category: health.Category(f.Category), Severity: health.Severity(f.Severity), Subject: health.Subject(f.Subject),
 		Message: f.Message, Details: f.Details, Items: HealthFindings(f.Items), Part: f.Part, Key: f.Key, Dismissed: f.Dismissed, Network: f.Network,
-		Fix: health.Fix{Note: f.Fix.Note, NoteCode: f.Fix.NoteCode, NoteArgs: f.Fix.NoteArgs, Steps: convertSlice(f.Fix.Steps, HealthAction.health)}}
+		Refs: f.Refs, Fix: health.Fix{Note: f.Fix.Note, NoteCode: f.Fix.NoteCode, NoteArgs: f.Fix.NoteArgs, Steps: convertSlice(f.Fix.Steps, HealthAction.health)}}
 	if f.Fix.Action != nil {
 		a := f.Fix.Action.health()
 		out.Fix.Action = &a

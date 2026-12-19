@@ -126,6 +126,9 @@ type Notification struct {
 	// Gone is true when the subject no longer exists (a removed manga, watch, operation or
 	// job), set when listed.
 	Gone bool
+	// Manga is the library manga a manga subject is, set when listed; nil for other
+	// subjects and a gone manga.
+	Manga *MangaRef
 }
 
 // NotificationsFilter picks notifications: only the unread ones, only these categories
@@ -216,7 +219,11 @@ func addNotification(tx *sql.Tx, user string, n Notification) (int64, error) {
 
 // List is the notifications the filter picks, newest first.
 func (n Notifications) List(f NotificationsFilter) ([]Notification, error) {
-	query, args := `SELECT id, at, level, category, audience, text, read, subject_kind, subject_id, subject_of, `+subjectGone+` FROM notifications WHERE user = ?`, []any{n.User}
+	query, args := `SELECT n.id, at, level, category, audience, text, read, subject_kind, subject_id, subject_of, `+subjectGone+`,
+	m.id, m.title, coalesce(s.slug, '')
+FROM notifications n LEFT JOIN library_mangas m ON subject_kind = 'manga' AND m.id = CAST(subject_id AS INTEGER)
+	LEFT JOIN library_slugs s ON s.manga = m.id
+WHERE user = ?`, []any{n.User}
 	if f.Unread {
 		query += ` AND NOT read`
 	}
@@ -231,10 +238,18 @@ func (n Notifications) List(f NotificationsFilter) ([]Notification, error) {
 	list, err := queryAll(n.DB, func(rows *sql.Rows) (Notification, error) {
 		var x Notification
 		var at int64
-		err := rows.Scan(&x.ID, &at, &x.Level, &x.Category, &x.Audience, &x.Text, &x.Read, &x.Subject.Kind, &x.Subject.ID, &x.Subject.Of, &x.Gone)
+		var mid sql.NullInt64
+		var title sql.NullString
+		var ref MangaRef
+		err := rows.Scan(&x.ID, &at, &x.Level, &x.Category, &x.Audience, &x.Text, &x.Read, &x.Subject.Kind, &x.Subject.ID, &x.Subject.Of, &x.Gone,
+			&mid, &title, &ref.Slug)
+		if mid.Valid {
+			ref.ID, ref.Title = mid.Int64, title.String
+			x.Manga = &ref
+		}
 		x.At = time.UnixMilli(at)
 		return x, err
-	}, query+` ORDER BY id DESC`, args...)
+	}, query+` ORDER BY n.id DESC`, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the notifications: %w", err)
 	}
