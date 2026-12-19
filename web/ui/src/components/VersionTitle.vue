@@ -5,8 +5,9 @@ import { originOf, titleRest } from '@/composables/versions'
 
 // what a version is, as a chapter row says its title: the origin manga's title as its
 // provider names it ("Chainsaw Man (Official Colored)"), the chapter's title there when it
-// isn't the library's; a repack its steps. The full title always: what goes past the
-// library manga's title is bold, only when it literally starts with it.
+// isn't the library's; a repack its source's, its steps after it (muted). The full title
+// always: what goes past the library manga's title is bold, only when it literally starts
+// with it.
 const props = defineProps<{ version: ChapterVersion; versions: ChapterVersion[]; mangaTitle?: string; chapterTitle?: string }>()
 const origin = computed(() => originOf(props.version, props.versions))
 const title = computed(() => titleRest(origin.value.manga_title ?? '', props.mangaTitle))
@@ -15,9 +16,9 @@ const chapter = computed(() => (origin.value.chapter_title && origin.value.chapt
 
 <template>
   <span data-test="version-title">
-    <template v-if="version.kind === 'repack'">Repack<template v-if="version.steps?.length">: {{ version.steps.join(', ') }}</template></template>
-    <template v-else-if="origin.manga_title">{{ title[0] }}<strong v-if="title[1]">{{ title[1] }}</strong></template>
+    <template v-if="origin.manga_title">{{ title[0] }}<strong v-if="title[1]">{{ title[1] }}</strong></template>
     <span v-else class="text-secondary">title not recorded</span>
-    <template v-if="version.kind !== 'repack' && chapter"> · {{ chapter }}</template>
+    <template v-if="chapter"> · {{ chapter }}</template>
+    <span v-if="version.kind === 'repack' && version.steps?.length" class="text-secondary" data-test="version-steps"> · {{ version.steps.join(', ') }}</span>
   </span>
 </template>

@@ -62,9 +62,11 @@ describe('VersionRow', () => {
     for (const t of ['use-version', 'repack-version', 'delete-version']) expect(w.find(`[data-test=${t}]`).exists()).toBe(false)
   })
 
-  it('a repack: its steps, its source provider, no compare or repack of a PDF', async () => {
+  it('a repack: the title of its source, its steps after it, its source provider, no compare or repack of a PDF', async () => {
     const { w } = await setup(['read', 'manage'], repack)
-    expect(w.find('[data-test=version-title]').text()).toBe('Repack: split spreads')
+    expect(w.find('[data-test=version-title]').text()).toBe('Chainsaw Man (Official Colored) · split spreads')
+    expect(w.find('[data-test=version-title] strong').text()).toBe('(Official Colored)')
+    expect(w.find('[data-test=version-steps]').classes()).toContain('text-secondary')
     expect(w.find('[data-test=version-provider]').text()).toContain('mango-mangadex')
     expect(w.find('[data-test=version-kind]').text()).toBe('repack')
     expect(w.find('[data-test=compare-version]').attributes('disabled')).toBeDefined()
