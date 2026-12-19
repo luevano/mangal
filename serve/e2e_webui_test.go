@@ -59,6 +59,11 @@ func TestWebUI(t *testing.T) {
 	page.MustSetViewport(1280, 900, 1, false)
 	// each step gets its time
 	step := func() *rod.Page { return page.Timeout(20 * time.Second) }
+	// pickProvider picks a provider in a provider manga field's ProviderPicker
+	pickProvider := func(id string) {
+		step().MustElement("[data-test=pm-provider]").MustClick()
+		step().MustElement("[data-test=pm-provider-" + id + "]").MustClick()
+	}
 	// barItem clicks a library toolbar item, in the bar or folded into its menu
 	barItem := func(key string) {
 		sel := "[data-test=library-bar] [data-test=" + key + "]"
@@ -278,6 +283,88 @@ func TestWebUI(t *testing.T) {
 	step().MustWait(`() => location.hash.startsWith('#/library/ops?op=')`)
 	step().MustElement("tr.table-active")
 
+	// a notification about a manga that's gone: greyed, "(gone)", not a link (no chevron), in
+	// the bell and on the page; screenshots dark and light when MANGAL_E2E_SHOTS names a folder
+	if _, err := (storage.Notifications{DB: s.src.library.DB, User: "david"}).AddAbout(storage.Subject{Kind: storage.SubjectManga, ID: "999999"},
+		storage.CategoryDownload, storage.LevelSuccess, "Downloaded Vagabond: chapter 1", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	goneShot := func(name string) {
+		dir := os.Getenv("MANGAL_E2E_SHOTS")
+		if dir == "" {
+			return
+		}
+		for _, theme := range []string{"dark", "light"} {
+			page.MustEval(`(t) => document.documentElement.setAttribute('data-bs-theme', t)`, theme)
+			if err := os.WriteFile(filepath.Join(dir, name+"-"+theme+".png"), page.MustScreenshot(), 0o644); err != nil {
+				t.Error(err)
+			}
+		}
+		page.MustEval(`() => document.documentElement.setAttribute('data-bs-theme', 'dark')`)
+	}
+	// added behind the app's back: no live event, the bell loads it on a reload
+	step().MustNavigate(s.URL + "/#/library")
+	page.MustReload()
+	step().MustElement("[data-test=bell]").MustClick()
+	goneItem := step().MustElementR("[data-test=bell-item]", "Vagabond")
+	goneItem.MustElement("[data-test=gone]")
+	if cls := goneItem.MustProperty("className").String(); !strings.Contains(cls, "text-secondary") {
+		t.Errorf("gone bell item's classes %q", cls)
+	}
+	if role := goneItem.MustAttribute("role"); role != nil && *role == "link" {
+		t.Error("a gone bell item is a link")
+	}
+	if has, _, _ := goneItem.Has(".goto-chevron"); has {
+		t.Error("a chevron on a gone bell item")
+	}
+	goneItem.MustHover()
+	goneShot("bell-gone")
+	step().MustElement("[data-test=bell-all]").MustClick()
+	gone := step().MustElementR("[data-test=notification]", "Vagabond")
+	gone.MustElement("[data-test=gone]")
+	if cls := gone.MustProperty("className").String(); !strings.Contains(cls, "text-secondary") || strings.Contains(cls, "goto-on") {
+		t.Errorf("gone row's classes %q", cls)
+	}
+	// greyed: the cells, not only the row
+	if c, n := gone.MustElement("td.text-break").MustEval(`() => getComputedStyle(this).color`).String(),
+		step().MustElementR("[data-test=notification]", "Undo merge").MustElement("td.text-break").MustEval(`() => getComputedStyle(this).color`).String(); c == n {
+		t.Errorf("the gone row's text is %s, as the others'", c)
+	}
+	if has, _, _ := gone.Has(".goto-chevron"); has {
+		t.Error("a chevron on a gone row")
+	}
+	goneShot("notifications-gone")
+
+	// change provider: Berserk's (a site that isn't installed) to the reader's manga, the plan
+	// says why it lands where it does; applied, then undone from the operations
+	step().MustNavigate(s.URL + "/#/library")
+	step().MustElementR("[data-test=library-table] a", "^Berserk$").MustClick()
+	step().MustElement("[data-test=change-provider]").MustClick()
+	pickProvider("reader")
+	step().MustElement("[data-test=pm-id]").MustInput("m")
+	// the search that starts on the pick leaves the typed id
+	step().MustElement("[data-test=multi-result]")
+	if id := step().MustElement("[data-test=pm-id]").MustProperty("value").String(); id != "m" {
+		t.Errorf("manga id %q after the search", id)
+	}
+	step().MustElement("[data-test=form-submit]").MustClick()
+	step().MustElementR("[data-test=plan-dialog] .modal-title", "Change the provider of Berserk to reader")
+	step().MustElement("[data-test=outcome-reasons]")
+	step().MustElementR("[data-test=plan-apply]", "^Change provider$").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	if m, ok, err := s.src.library.MangaBySource("reader", "m"); err != nil || !ok || m.Title != "M" {
+		t.Errorf("changed to %+v %t %v", m, ok, err)
+	}
+	step().MustNavigate(s.URL + "/#/library/ops")
+	step().MustElementR("tr", "change the source of").MustElement("[data-test=undo]").MustClick()
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	if _, ok, err := s.src.library.MangaBySource("reader", "m"); err != nil || ok {
+		t.Errorf("the reader's still a provider after the undo: %t %v", ok, err)
+	}
+
 	// an adopted folder without a source (only its AniList id, Overgeared's shape): its
 	// chapters marked read on the library manga page are read after a reload
 	adopted := t.TempDir()
@@ -351,6 +438,31 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustElement("[data-test=tab-chapters]").MustClick()
 	step().MustElement("[data-test=chapters-table]")
+
+	// link provider from the "no provider" badge: the plan, applied (the badge is the
+	// provider's), undone
+	step().MustElement("[data-test=no-provider]").MustClick()
+	step().MustElementR(".modal-title", "^Link provider$")
+	pickProvider("reader")
+	step().MustElement("[data-test=pm-id]").MustInput("m")
+	step().MustElement("[data-test=form-submit]").MustClick()
+	// the fixture's folder has no title: its folder's name
+	step().MustElementR("[data-test=plan-dialog] .modal-title", "^Link Overgeared to reader$")
+	step().MustElement("[data-test=outcome-reasons]")
+	step().MustElementR("[data-test=plan-apply]", "^Link provider$").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustElement("[data-test=change-provider]")
+	if has, _, _ := page.Has("[data-test=no-provider]"); has {
+		t.Error("still no provider after the link")
+	}
+	step().MustNavigate(s.URL + "/#/library/ops")
+	step().MustElementR("tr", "change the source of").MustElement("[data-test=undo]").MustClick()
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, og.ID))
+	step().MustElement("[data-test=no-provider]")
 
 	// folder names: a template's preview, nothing saved on Cancel
 	step().MustNavigate(s.URL + "/#/library")
@@ -639,6 +751,26 @@ func TestWebUI(t *testing.T) {
 	if checked := step().MustElement("[data-test=add-own-folder]").MustProperty("checked").Bool(); !checked {
 		t.Error("its own folder isn't the default")
 	}
+	// as another provider of Berserk: its folder, nothing moves
+	step().MustElement("[data-test=add-as-source]").MustClick()
+	step().MustElementR("[data-test=add-folder]", "^Berserk$")
+	step().MustElement("[data-test=add-submit]").MustClick()
+	step().MustElementR("[data-test=add-plan]", "Added as\\s*another provider\\s*of\\s*Berserk")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	if m, ok, err := s.src.library.MangaBySource("reader", "m"); err != nil || !ok || m.ID != berserk.ID {
+		t.Errorf("added %+v %t %v, want Berserk %d", m, ok, err, berserk.ID)
+	}
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	// undone, then added in its own folder (the default) for what follows
+	step().MustNavigate(s.URL + "/#/library/ops")
+	step().MustElementR("tr", "as a source of Berserk").MustElement("[data-test=undo]").MustClick()
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	step().MustNavigate(s.URL + "/#/providers/reader/manga/m")
+	step().MustElement("[data-test=add-to-library]").MustClick()
+	step().MustElementR("[data-test=add-folder]", "^M$")
 	step().MustElement("[data-test=add-submit]").MustClick()
 	step().MustElementR("[data-test=add-plan]", "Also in library\\s*Berserk")
 	step().MustElement("[data-test=plan-apply]").MustClick()
