@@ -19,7 +19,7 @@ const kept = computed(() => (d.value.Manga.Sources ?? []).filter((s) => s.Provid
 
 <template>
   <PlanRows>
-    <PlanRow :manga="d.Manga.ID" :title="d.Manga.Title">
+    <PlanRow :manga="d.Manga.ID" :slug="d.Manga.Slug ?? ''" :title="d.Manga.Title">
       <template #badges>
         <span v-if="d.SourceOnly" class="badge text-bg-light border">provider only</span>
       </template>

@@ -13,11 +13,11 @@ defineProps<{ detail: MergePlan }>()
 <template>
   <PlanCounts :parts="[`${detail.Moves?.length ?? 0} chapter files moved in`, detail.Trashed?.length && `${detail.Trashed.length} to the trash (it has them)`]" />
   <PlanRows>
-    <PlanRow :manga="detail.Keep.ID" :title="detail.Keep.Title">
+    <PlanRow :manga="detail.Keep.ID" :slug="detail.Keep.Slug ?? ''" :title="detail.Keep.Title">
       <template #badges><span class="badge text-bg-success">kept</span></template>
       <FileChip v-if="detail.Keep.Dir" :path="folderOf(detail.Keep)" />
     </PlanRow>
-    <PlanRow :manga="detail.Other.ID" :title="detail.Other.Title">
+    <PlanRow :manga="detail.Other.ID" :slug="detail.Other.Slug ?? ''" :title="detail.Other.Title">
       <template #badges><span class="badge text-bg-warning">merged in, forgotten</span></template>
       <FileChip v-if="detail.Other.Dir" :path="folderOf(detail.Other)" gone /> <span v-if="detail.Other.Dir" class="text-secondary">what's left goes to the trash</span>
     </PlanRow>

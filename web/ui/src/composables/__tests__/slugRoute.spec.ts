@@ -33,6 +33,10 @@ describe('useSlugRoute', () => {
     expect(router.currentRoute.value.fullPath).toBe('/library/11/shingeki-no-kyojin?tab=covers')
     expect(replace).toHaveBeenCalledTimes(1)
     expect(push).not.toHaveBeenCalled()
+    // the page kept, another stale slug in the url
+    await router.push('/library/11/again-stale')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/library/11/shingeki-no-kyojin')
   })
 
   it('an old /library/:id link gets the slug; an empty slug drops it', async () => {

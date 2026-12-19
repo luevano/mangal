@@ -14,7 +14,7 @@ defineProps<{ detail: MarkDetail }>()
 <template>
   <PlanCounts :parts="[`${detail.Marked?.length ?? 0} markers written`, detail.Unchanged?.length && `${detail.Unchanged.length} up to date`]" />
   <PlanRows>
-    <PlanRow v-for="m in detail.Marked ?? []" :key="m.Manga.ID" :manga="m.Manga.ID" :title="m.Manga.Title">
+    <PlanRow v-for="m in detail.Marked ?? []" :key="m.Manga.ID" :manga="m.Manga.ID" :slug="m.Manga.Slug ?? ''" :title="m.Manga.Title">
       <template #badges>
         <ProviderName :id="m.Info.provider" />
         <MetaIDBadge v-for="id in m.Info.metadata_ids ?? []" :key="id.code" :source="id.code" :id="id.raw" />
