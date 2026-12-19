@@ -5,6 +5,7 @@ import type { ChapterFileInfo, Processing, ProcessingInfo } from '@/api/schemas'
 import HelpText from '@/components/HelpText.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import ProcessingFields from '@/components/ProcessingFields.vue'
+import ProfileOwnerBadge from '@/components/ProfileOwnerBadge.vue'
 import ProfilesDialog from '@/components/ProfilesDialog.vue'
 import SettingLink from '@/components/SettingLink.vue'
 import {
@@ -20,7 +21,8 @@ import { useProfiles } from '@/stores/profiles'
 import { useStatus } from '@/stores/status'
 
 // the one way to pick a processing (ui-decisions.md "Processing picker"): none, the manga's,
-// the server's default, a profile (global ones and the login's own, grouped) or its own steps
+// the server's default, a profile (global ones, the login's own, a manager's other users' and
+// those without an owner, grouped; a deleted one said so) or its own steps
 // (Custom: the fields, "Save as profile"); under it what it does as badges. "Manage profiles"
 // opens the profiles on top of the dialog it's in, and comes back with the one saved picked.
 const model = defineModel<ProcessingChoice>({ required: true })
@@ -55,6 +57,7 @@ void profiles.load()
 const offered = (p: ProcessingPick) => props.choices.includes(p)
 const globals = computed(() => profiles.global)
 const mine = computed(() => (props.globalOnly ? [] : profiles.mine))
+const others = computed(() => (props.globalOnly ? [] : profiles.others))
 const canAdd = computed(() => st.allows('POST /v1/library/processing/profiles'))
 const canGlobal = computed(() => st.canAdmin())
 
@@ -85,6 +88,10 @@ const resolved = computed(() =>
 const badges = computed(() => stepBadges(resolved.value))
 const profile = computed(() =>
   model.value.pick === 'profile' ? profiles.get(model.value.profile!) : undefined
+)
+// a profile id that isn't there (removed behind its back): its downloads fail
+const deleted = computed(
+  () => model.value.pick === 'profile' && profiles.loaded && !profile.value
 )
 const memory = computed(() => memoryNote(resolved.value, props.chapter))
 const missing = computed(() => missingUpscaler(resolved.value, props.info?.upscalers))
@@ -148,6 +155,12 @@ function managed(id?: number) {
           <optgroup v-if="mine.length" label="My profiles">
             <option v-for="p in mine" :key="p.id" :value="`profile:${p.id}`">{{ p.name }}</option>
           </optgroup>
+          <optgroup v-if="others.length" label="Other users' profiles">
+            <option v-for="p in others" :key="p.id" :value="`profile:${p.id}`">
+              {{ p.name }} · {{ p.ownerless ? 'no owner' : p.owner }}
+            </option>
+          </optgroup>
+          <option v-if="deleted" :value="value" disabled>Deleted profile</option>
         </template>
         <option v-if="offered('custom')" value="custom">Custom steps</option>
       </select>
@@ -164,10 +177,12 @@ function managed(id?: number) {
     <div class="d-flex flex-wrap align-items-center gap-1 small mt-1" data-test="processing-steps">
       <template v-if="profile">
         <span class="fw-semibold">{{ profile.name }}</span>
-        <span v-if="profile.global" class="badge text-bg-info" data-test="profile-global"
-          >global</span
-        >
+        <ProfileOwnerBadge :profile="profile" />
       </template>
+      <span v-else-if="deleted" class="text-danger" data-test="profile-deleted"
+        ><i class="bi bi-exclamation-triangle" /> Deleted profile: its downloads fail, pick another
+        processing</span
+      >
       <span
         v-for="b in badges"
         :key="b"
@@ -176,7 +191,7 @@ function managed(id?: number) {
         >{{ b }}</span
       >
       <InfoTip v-if="memory" :text="memory" data-test="processing-memory" />
-      <span v-if="!badges.length" class="text-secondary">nothing to do</span>
+      <span v-if="!badges.length && !deleted" class="text-secondary">nothing to do</span>
     </div>
     <div
       v-if="missing && model.pick !== 'custom'"

@@ -8,7 +8,7 @@ import FormModal from '@/components/FormModal.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import SettingLink from '@/components/SettingLink.vue'
-import { missingUpscaler, requestOf, resolve, type ProcessingChoice } from '@/composables/processing'
+import { mangaProfileName, missingUpscaler, requestOf, resolve, type ProcessingChoice } from '@/composables/processing'
 import { useLoad } from '@/composables/useLoad'
 import { pdfHelp, repackFormatLabel, repackFormats } from '@/composables/versions'
 import { useProfiles } from '@/stores/profiles'
@@ -147,7 +147,7 @@ function submit() {
       </div>
       <HelpText v-if="format === 'PDF'" class="mt-0 mb-2" data-test="fetch-pdf-help">{{ pdfHelp }}{{ steps ? ' Pick another format to process them.' : '' }}</HelpText>
       <label class="form-label small mb-1" for="vf-pick">Processing</label>
-      <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="versions.data.value?.profile" :chapter="chapterInfo.data.value?.info" id-prefix="vf" />
+      <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="mangaProfileName(versions.data.value)" :chapter="chapterInfo.data.value?.info" id-prefix="vf" />
       <HelpText>Each version is repacked once downloaded; the unprocessed one is kept too when the manga keeps originals.</HelpText>
     </section>
   </FormModal>

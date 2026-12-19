@@ -5,6 +5,7 @@ import type { ProcessingInfo, ProcessingProfile } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
 import MangaChip from '@/components/MangaChip.vue'
 import ProfileFormDialog from '@/components/ProfileFormDialog.vue'
+import ProfileOwnerBadge from '@/components/ProfileOwnerBadge.vue'
 import PlanRow from '@/components/plan/PlanRow.vue'
 import PlanRows from '@/components/plan/PlanRows.vue'
 import { stepBadges } from '@/composables/processing'
@@ -14,8 +15,8 @@ import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
 
 // the processing profiles (the profiles page, the picker's Manage dialog): a row each
-// (name, global, the default, its steps; the mangas using it under it), New, Edit and
-// Remove as the login may; saved: the profile added or changed
+// (name, whose, the default, its steps; the mangas using it under it), New, Edit (and give
+// it to someone) and Remove as the login may; saved: the profile added or changed
 const props = defineProps<{ info?: ProcessingInfo; globalOnly?: boolean }>()
 const emit = defineEmits<{ saved: [id: number]; navigate: [] }>()
 const profiles = useProfiles()
@@ -78,7 +79,7 @@ async function remove(p: ProcessingProfile) {
     <PlanRows v-if="shown.length">
       <PlanRow v-for="p in shown" :key="p.id" :title="p.name" data-test="profile-row">
         <template #badges>
-          <span v-if="p.global" class="badge text-bg-info">global</span>
+          <ProfileOwnerBadge :profile="p" />
           <span v-if="p.default" class="badge text-bg-success" title="download.process.profile"
             >server default</span
           >

@@ -10,7 +10,7 @@ import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
-import { missingUpscaler, requestOf, resolve, type ProcessingChoice } from '@/composables/processing'
+import { mangaProfileName, missingUpscaler, requestOf, resolve, type ProcessingChoice } from '@/composables/processing'
 import { useProfiles } from '@/stores/profiles'
 
 // repacks chapters into new versions (MANGA-102): pages removed (one chapter: picked in
@@ -129,7 +129,7 @@ function submit() {
       </div>
     </template>
     <label class="form-label small mb-1" for="rp-pick">Processing</label>
-    <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="versions.data.value?.profile" :chapter="chapterInfo.data.value?.info" id-prefix="rp" />
+    <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="mangaProfileName(versions.data.value)" :chapter="chapterInfo.data.value?.info" id-prefix="rp" />
     <hr />
     <div class="form-check mb-1">
       <input id="rp-active" :checked="form.active" class="form-check-input" type="checkbox" data-test="repack-active" @change="setActive(($event.target as HTMLInputElement).checked)" />
