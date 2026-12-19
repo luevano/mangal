@@ -833,12 +833,17 @@ func TestWebUI(t *testing.T) {
 	added, _, _ := s.src.library.MangaBySource("reader", "m")
 	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, added.ID))
 	step().MustElementR("[data-test=find-hint]", "Find chapters lists the ones on")
+	if has, _, _ := page.Has("[data-test=read-next]"); has {
+		t.Error("a read button without chapters")
+	}
 	page.MustEval(`() => performance.clearResourceTimings()`)
 	lists := func() int {
 		return page.MustEval(`() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/providers/reader/chapters')).length`).Int()
 	}
 	step().MustElement("[data-test=find-chapters]").MustClick()
 	step().MustElement("[data-test=clear-found]")
+	// nothing read: start with the provider's first, online
+	step().MustElementR("[data-test=read-next]", "Start: chapter 1")
 	missing := step().MustElements("[data-test=missing-row]")
 	if len(missing) != 2 {
 		t.Fatalf("%d chapters found", len(missing))
@@ -851,6 +856,11 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("ul.nav-tabs [data-test=selection-bar]")
 	if after := tableY(); after != y {
 		t.Errorf("ticking a row moved the table from %v to %v", y, after)
+	}
+	// what the download does before it's queued: the server's default here
+	step().MustElementR("[data-test=selection-bar] [data-test=download-processing-badge]", `no processing · \w+`)
+	if after := tableY(); after != y {
+		t.Errorf("the processing badge moved the table from %v to %v", y, after)
 	}
 	step().MustElement("[data-test=download-selected]").MustClick()
 	step().MustElementR(".toast-body", "Queued")
