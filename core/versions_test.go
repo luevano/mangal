@@ -566,3 +566,48 @@ func TestDeleteTakesOver(t *testing.T) {
 		t.Fatalf("downloads %+v", dls)
 	}
 }
+
+// every version says what its pages are: from its info, else from its file's names
+func TestVersionsPageFormat(t *testing.T) {
+	c, root := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dl := downloadsOf(t, c, m.ID)[0]
+	dir := filepath.Join(root, "Berserk", library.VersionsDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, name := range []string{"1.webp", "2.webp", "ComicInfo.xml"} {
+		if _, err := zw.Create(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "1-aa.cbz"), buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib := c.env.Storage.Library()
+	byNames, err := lib.AddVersion(storage.Version{Download: dl.Path, File: "1-aa.cbz", Kind: storage.VersionProvider, Provider: "q", Format: "CBZ", Created: time.Now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byInfo, err := lib.AddVersion(storage.Version{Download: dl.Path, File: "1-bb.cbz", Kind: storage.VersionRepack, Format: "CBZ", Created: time.Now(),
+		Info: &storage.ChapterInfo{Pages: 2, ImageFormats: map[string]int{"png": 1, "jpeg": 1}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := c.Versions.List(ctx, m.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range list.Versions {
+		want := map[int64]string{byNames.ID: "webp", byInfo.ID: "mixed"}[v.ID]
+		if v.PageFormat != want {
+			t.Errorf("version %d (%s): page format %q, want %q", v.ID, v.Kind, v.PageFormat, want)
+		}
+	}
+}

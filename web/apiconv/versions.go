@@ -10,7 +10,7 @@ import (
 func Version(v storage.Version) apiv1.ChapterVersion {
 	out := apiv1.ChapterVersion{Id: v.ID, Download: v.Download, Kind: v.Kind, Format: v.Format, Size: v.Size, Created: v.Created,
 		File: optString(v.File), Provider: optString(v.Provider), ChapterUrl: optString(v.ChapterURL),
-		MangaId: optString(v.MangaID), MangaTitle: optString(v.MangaTitle), ChapterTitle: optString(v.ChapterTitle), Chapter: v.Chapter, Source: nonZero(v.Source)}
+		MangaId: optString(v.MangaID), MangaTitle: optString(v.MangaTitle), ChapterTitle: optString(v.ChapterTitle), Chapter: v.Chapter, Source: nonZero(v.Source), PageFormat: optString(v.PageFormat)}
 	if len(v.Steps) != 0 {
 		out.Steps = &v.Steps
 	}
@@ -31,7 +31,7 @@ func Version(v storage.Version) apiv1.ChapterVersion {
 func VersionOf(v apiv1.ChapterVersion) storage.Version {
 	return storage.Version{ID: v.Id, Download: v.Download, File: deref(v.File), Kind: v.Kind, Steps: deref(v.Steps), Provider: deref(v.Provider),
 		ChapterURL: deref(v.ChapterUrl), MangaID: deref(v.MangaId), MangaTitle: deref(v.MangaTitle), ChapterTitle: deref(v.ChapterTitle), Chapter: v.Chapter, Source: deref(v.Source),
-		Format: v.Format, Size: v.Size, Pages: deref(v.Pages), Created: v.Created, Active: deref(v.Active), Info: chapterInfoOf(v.Info)}
+		Format: v.Format, Size: v.Size, Pages: deref(v.Pages), Created: v.Created, Active: deref(v.Active), Info: chapterInfoOf(v.Info), PageFormat: deref(v.PageFormat)}
 }
 
 func nonZero[T comparable](v T) *T {

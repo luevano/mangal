@@ -10,6 +10,7 @@ import (
 
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/library/pages"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
 	"github.com/spf13/afero"
@@ -75,13 +76,22 @@ type VersionList struct {
 type localVersions struct{ core *Core }
 
 func (l localVersions) List(_ context.Context, manga int64) (VersionList, error) {
-	if _, err := l.core.manga(manga); err != nil {
+	m, err := l.core.manga(manga)
+	if err != nil {
 		return VersionList{}, err
 	}
 	lib := l.core.env.Storage.Library()
 	list, err := lib.Versions(manga)
 	if err != nil {
 		return VersionList{}, err
+	}
+	downloads, err := lib.Downloads(manga)
+	if err != nil {
+		return VersionList{}, err
+	}
+	pageFormats := make(map[string]string, len(downloads))
+	for _, d := range downloads {
+		pageFormats[d.Path] = d.PageFormat
 	}
 	keep, err := lib.KeepOriginal(manga)
 	if err != nil {
@@ -94,6 +104,7 @@ func (l localVersions) List(_ context.Context, manga int64) (VersionList, error)
 				list[i].Info = &info
 			}
 		}
+		list[i].PageFormat = l.core.versionPageFormat(m, list[i], pageFormats)
 	}
 	v, err := lib.Processing(manga)
 	if err != nil {
@@ -378,4 +389,25 @@ func (r DeleteVersionReq) plan(ctx context.Context, c *Core) (*prepared, error) 
 			})
 		},
 	}, nil
+}
+
+// versionPageFormat is what the version's pages are: the active one's its download's,
+// another's from its info, else the names in its file (no image read).
+func (c *Core) versionPageFormat(m storage.Manga, v storage.Version, downloads map[string]string) string {
+	if v.Active && downloads[v.Download] != "" {
+		return downloads[v.Download]
+	}
+	if v.Info != nil && len(v.Info.ImageFormats) > 0 {
+		if len(v.Info.ImageFormats) > 1 {
+			return pages.MixedFormat
+		}
+		for f := range v.Info.ImageFormats {
+			return f
+		}
+	}
+	if v.Active {
+		return ""
+	}
+	f, _ := pages.PageFormat(c.env.FS, library.VersionPath(m.Path(), v))
+	return f
 }

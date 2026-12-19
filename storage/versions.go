@@ -84,6 +84,9 @@ type Version struct {
 	// Info is what its file is made of, nil when unknown; the active one's is its
 	// download's (Library.ChapterInfo).
 	Info *ChapterInfo `json:"info,omitempty"`
+	// PageFormat is what its pages are (pages.PageFormat: webp, jpeg, ..., mixed), "" when
+	// unknown; not stored, the versions list fills it.
+	PageFormat string `json:"page_format,omitempty"`
 }
 
 const versionColumns = `v.id, v.download, v.file, v.kind, v.steps, v.provider, v.chapter_url, v.format, v.size, v.pages, v.created, v.active, v.info,
