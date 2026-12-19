@@ -32,11 +32,11 @@ const modes = computed(() => {
   if (st.allows('POST /v1/library/move')) out.push({ value: 'source', label: "Make it this manga's source", help: 'New chapters and the watch come from it; the title and folder stay.' })
   return out
 })
-// the first offered when the one picked isn't
+// opening starts at the first offered; a choice no longer offered falls back to it
 watch(
   [() => props.open, modes],
-  () => {
-    if (modes.value.length && !modes.value.some((m) => m.value === form.mode)) form.mode = modes.value[0]!.value
+  ([open], [wasOpen]) => {
+    if (modes.value.length && ((open && !wasOpen) || !modes.value.some((m) => m.value === form.mode))) form.mode = modes.value[0]!.value
   },
   { immediate: true }
 )
@@ -80,6 +80,13 @@ function submit() {
 <template>
   <FormModal :title="paths.length ? 'Get versions from another provider' : 'From another provider'" :open="open" submit-text="Plan" :disabled="!form.from" size="lg" @close="emit('close')" @submit="submit">
     <HelpText v-if="paths.length" class="mt-0 mb-2">{{ paths.length === 1 ? 'This chapter' : `The ${paths.length} selected chapters` }}, matched by number, kept as versions. Yours stay in use.</HelpText>
+    <fieldset v-if="modes.length" class="mb-3" data-test="fetch-modes">
+      <div v-for="m in modes" :key="m.value" class="form-check">
+        <input :id="`fetch-mode-${m.value}`" v-model="form.mode" class="form-check-input" type="radio" :value="m.value" :data-test="`fetch-mode-${m.value}`" />
+        <label class="form-check-label" :for="`fetch-mode-${m.value}`">{{ m.label }}</label>
+        <HelpText class="mt-0">{{ m.help }}</HelpText>
+      </div>
+    </fieldset>
     <MultiSearch storage-key="mangal.fill.providers" :query="title" :exclude="provider" :picked="`${form.from}/${form.from_manga_id}`" @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })" />
     <div class="row g-2 mb-2">
       <div class="col-sm-6">
@@ -93,12 +100,5 @@ function submit() {
         <input v-model.trim="form.from_manga_id" class="form-control form-control-sm" placeholder="optional: the title is searched" />
       </div>
     </div>
-    <fieldset v-if="modes.length" class="mt-2" data-test="fetch-modes">
-      <div v-for="m in modes" :key="m.value" class="form-check">
-        <input :id="`fetch-mode-${m.value}`" v-model="form.mode" class="form-check-input" type="radio" :value="m.value" :data-test="`fetch-mode-${m.value}`" />
-        <label class="form-check-label" :for="`fetch-mode-${m.value}`">{{ m.label }}</label>
-        <HelpText class="mt-0">{{ m.help }}</HelpText>
-      </div>
-    </fieldset>
   </FormModal>
 </template>
