@@ -3398,6 +3398,36 @@
       "both": "both",
       "prev_page": "prev page",
       "next_page": "next page"
+    },
+    "base": {
+      "quit_title": "Quit?",
+      "quit_yes": "quit",
+      "switch_title": "Switch to {to}?",
+      "switch_yes": "switch",
+      "quit_cancelled": "These are cancelled (the chapters downloaded stay):",
+      "quit_more": "… and {n} more",
+      "stay": "stay",
+      "error": "Error",
+      "closed_ahead": "Closed {n} window ahead | Closed {n} windows ahead",
+      "notice": "Notice",
+      "remote_header": "remote: {host} as {who} ({role})",
+      "server_lacks": "The server (mangal {version}) doesn't have {feature}: update it",
+      "needs_perm": "That needs the {perm} permission on {host}",
+      "needs_any_perm": "That needs one of the {perms} permissions on {host}",
+      "folder_not_here": "A server's folder isn't on this machine",
+      "ahead": "({n} ahead: {key})",
+      "local": "local",
+      "restart_needed": "restart needed: {keys} changed",
+      "screen_gone": "That screen isn't open anymore",
+      "nothing_over": "Nothing over it",
+      "closed": "Closed {n} window | Closed {n} windows",
+      "windows": "Windows",
+      "shown": "{title} (shown)",
+      "ahead_window": "{title} (ahead)",
+      "close_ahead_title": "Close {n} window ahead? | Close {n} windows ahead?",
+      "opens_over": "{title} opens over {over}",
+      "close_them_open": "close them and open it",
+      "as_user": "{value} as {user}"
     }
   }
 }

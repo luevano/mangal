@@ -7,6 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 )
 
 // shutdownTimeout is how long quitting waits for the background work to stop.
@@ -34,7 +35,7 @@ func (m SwitchMsg) label() string {
 	if m.User == "" {
 		return m.Value
 	}
-	return m.Value + " as " + m.User
+	return i18n.T("tui.base.as_user", map[string]string{"value": m.Value, "user": m.User})
 }
 
 // SwitchTo asks to switch the TUI to the connection: the screens belong to the backend, so it

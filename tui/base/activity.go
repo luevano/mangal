@@ -117,9 +117,9 @@ const maxQuitLines = 10
 
 func (m *model) viewQuitAsk(behind string) string {
 	var b strings.Builder
-	title, yes := "Quit?", " quit · "
+	title, yes := i18n.T("tui.base.quit_title", nil), " "+i18n.T("tui.base.quit_yes", nil)+" · "
 	if m.switchTo != nil {
-		title, yes = "Switch to "+m.switchTo.label()+"?", " switch · "
+		title, yes = i18n.T("tui.base.switch_title", map[string]string{"to": m.switchTo.label()}), " "+i18n.T("tui.base.switch_yes", nil)+" · "
 	}
 	b.WriteString(lipgloss.NewStyle().Bold(true).Render(title))
 	b.WriteString("\n")
@@ -128,13 +128,11 @@ func (m *model) viewQuitAsk(behind string) string {
 		b.WriteString("\n")
 	}
 	if len(m.quitAsk) != 0 {
-		b.WriteString("These are cancelled (the chapters downloaded stay):\n")
+		b.WriteString(i18n.T("tui.base.quit_cancelled", nil) + "\n")
 	}
 	for i, line := range m.quitAsk {
 		if i == maxQuitLines {
-			b.WriteString("  … and ")
-			b.WriteString(strconv.Itoa(len(m.quitAsk) - maxQuitLines))
-			b.WriteString(" more\n")
+			b.WriteString("  " + i18n.T("tui.base.quit_more", map[string]string{"n": strconv.Itoa(len(m.quitAsk) - maxQuitLines)}) + "\n")
 			break
 		}
 		b.WriteString("  • ")
@@ -145,7 +143,7 @@ func (m *model) viewQuitAsk(behind string) string {
 	b.WriteString(quitYes.Help().Key)
 	b.WriteString(yes)
 	b.WriteString(quitNo.Help().Key)
-	b.WriteString(" stay")
+	b.WriteString(" " + i18n.T("tui.base.stay", nil))
 	return m.dialog(b.String(), color.Warning, behind)
 }
 

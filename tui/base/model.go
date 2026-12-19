@@ -10,6 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/color"
 	mhelp "github.com/luevano/mangal/v5/tui/model/help"
 	"github.com/luevano/mangal/v5/tui/model/viewport"
@@ -140,7 +141,7 @@ func (m *model) shutdown(timeout time.Duration) {
 func (m *model) Init() tea.Cmd {
 	cmds := []tea.Cmd{tea.RequestBackgroundColor, m.state.Init(m.ctx), m.listenActivity()}
 	if len(m.notices) > 0 {
-		cmds = append(cmds, Viewport("Notice", strings.Join(m.notices, "\n\n"), color.Warning))
+		cmds = append(cmds, Viewport(i18n.T("tui.base.notice", nil), strings.Join(m.notices, "\n\n"), color.Warning))
 	}
 	return tea.Batch(cmds...)
 }

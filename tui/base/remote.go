@@ -2,7 +2,6 @@ package base
 
 import (
 	"context"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 )
@@ -123,7 +123,7 @@ func (r *Remote) Header() string {
 	if role == "custom" {
 		role = strings.Join(r.Perms, ", ")
 	}
-	return fmt.Sprintf("remote: %s as %s (%s)", r.Host(), r.Who, role)
+	return i18n.T("tui.base.remote_header", map[string]string{"host": r.Host(), "who": r.Who, "role": role})
 }
 
 // gate is what a screen's action needs on a remote server: a permission (or any of
@@ -212,7 +212,7 @@ var remoteGates = map[string]gate{
 	"downloads:clear every queue": {perm: core.ScopeAdmin, feature: "download"},
 	"download/:cancel":            {perm: core.ScopeDownload, feature: "download"},
 	"download/:retry":             {perm: core.ScopeDownload, feature: "download"},
-	"download/:open directory":    {impossible: "A server's folder isn't on this machine"},
+	"download/:open directory":    {impossible: i18n.T("tui.base.folder_not_here", nil)},
 
 	"*:jobs":                 {feature: "maintenance jobs"},
 	"jobs:run all":           {perm: core.ScopeManage, feature: "maintenance jobs"},
@@ -247,11 +247,11 @@ func (r *Remote) refusal(g gate) string {
 	case g.impossible != "":
 		return g.impossible
 	case g.feature != "" && !slices.Contains(r.Features, g.feature):
-		return fmt.Sprintf("The server (mangal %s) doesn't have %s: update it", r.Version, g.feature)
+		return i18n.T("tui.base.server_lacks", map[string]string{"version": r.Version, "feature": g.feature})
 	case g.perm != "" && !r.Has(g.perm) && !r.ShowAll:
-		return fmt.Sprintf("That needs the %s permission on %s", g.perm, r.Host())
+		return i18n.T("tui.base.needs_perm", map[string]string{"perm": g.perm, "host": r.Host()})
 	case len(g.anyPerm) != 0 && !slices.ContainsFunc(g.anyPerm, r.Has) && !r.ShowAll:
-		return fmt.Sprintf("That needs one of the %s permissions on %s", strings.Join(g.anyPerm, ", "), r.Host())
+		return i18n.T("tui.base.needs_any_perm", map[string]string{"perms": strings.Join(g.anyPerm, ", "), "host": r.Host()})
 	}
 	return ""
 }
