@@ -235,14 +235,15 @@ function read(c: ProviderChapter) {
 
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
       <h5 class="me-auto mb-0">Chapters <small v-if="chapters.data.value" class="text-secondary">{{ chapters.data.value.length }}</small></h5>
-      <button v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')" class="btn btn-sm btn-outline-primary" data-test="fill" @click="fillOpen = true">Get unavailable chapters from another provider</button>
-      <template v-if="st.allows('POST /v1/downloads')">
-        <button class="btn btn-sm btn-outline-secondary" @click="selectMissing">Select the missing</button>
+      <!-- the selection's actions replace the row's buttons: ticking a row never moves the list -->
+      <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" :marks="canMark" @mark="markSelected" @unselect="sel.clear()">
+        <button v-if="st.allows('POST /v1/downloads')" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="download(selectorRanges())"><i class="bi bi-download me-1" />Download</button>
+      </SelectionBar>
+      <template v-else>
+        <button v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')" class="btn btn-sm btn-outline-primary" data-test="fill" @click="fillOpen = true">Get unavailable chapters from another provider</button>
+        <button v-if="st.allows('POST /v1/downloads')" class="btn btn-sm btn-outline-secondary" @click="selectMissing">Select the missing</button>
       </template>
     </div>
-    <SelectionBar v-if="selected.size" class="mb-2" :count="selected.size" :busy="action.busy.value" :marks="canMark" @mark="markSelected" @unselect="sel.clear()">
-      <button v-if="st.allows('POST /v1/downloads')" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="download(selectorRanges())"><i class="bi bi-download me-1" />Download</button>
-    </SelectionBar>
     <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="chapters.data.value && !chapters.data.value.length" empty-text="No chapters. Unavailable ones (external, licensed, 0 pages) are hidden.">
       <SettingLink class="ms-1" setting="providers.filter.show_unavailable_chapters">Show unavailable chapters</SettingLink>
       <SettingLink v-if="provider.includes('mangadex')" class="ms-1" setting="providers.filter.show_retired_chapters">Show retired chapters</SettingLink>

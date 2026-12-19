@@ -596,6 +596,13 @@ table:has(> .pinned-head) {
   text-align: start;
 }
 
+/* below 1200px the selection bar is fixed at the bottom: room under the last rows */
+@media (max-width: 1199.98px) {
+  main:has(.selection-bar) {
+    padding-bottom: 4rem !important;
+  }
+}
+
 /* below 992px a data row's tool groups (a cell each) wrap their buttons when narrow */
 @media (max-width: 991.98px) {
   .row-tools {
