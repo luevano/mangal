@@ -14,7 +14,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
-import { chapterFileURL, coverURL, mangaZipURL } from '@/api/urls'
+import { chapterFileURL, coverURL } from '@/api/urls'
 import type { LibraryChapter, LibrarySource, ProviderChapter } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
@@ -62,6 +62,7 @@ import CompareDialog, { type CompareSide } from '@/components/CompareDialog.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import ProcessingDialog from '@/components/ProcessingDialog.vue'
 import SizeWithVersions from '@/components/SizeWithVersions.vue'
+import ZipButton from '@/components/ZipButton.vue'
 import { baseOf, byDownload, comparable, originOf, pdfHelp, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -433,7 +434,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     <MangaHeader :title="manga.title" :cover="coverURL(manga.id, coverV)" :description="info?.description" :genres="info?.genres" :tags="info?.tags">
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
-        <a v-if="sorted.length" class="btn btn-sm btn-outline-secondary" :href="mangaZipURL(manga.id)" title="Every downloaded chapter in one zip"><i class="bi bi-file-earmark-zip" /> Zip</a>
+        <ZipButton v-if="sorted.length" :manga="manga.id" />
         <BindMenu v-if="st.allows('POST /v1/library/links')" @pick="(s) => metaIDs?.bind(s)" />
         <DropMenu v-if="moreActions" align="end" data-test="more-actions">
           <template #toggle><i class="bi bi-gear me-1" />More</template>
