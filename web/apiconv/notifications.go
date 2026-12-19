@@ -10,7 +10,7 @@ func Notification(n storage.Notification) apiv1.Notification {
 	out := apiv1.Notification{Id: n.ID, At: n.At, Level: apiv1.NotificationLevel(n.Level), Category: apiv1.NotificationCategory(n.Category),
 		Audience: apiv1.NotificationAudience(n.Audience), Text: n.Text, Read: n.Read}
 	if n.Subject.Kind != "" {
-		out.Subject = &apiv1.NotificationSubject{Kind: apiv1.NotificationSubjectKind(n.Subject.Kind), Id: n.Subject.ID, Of: optString(n.Subject.Of), Gone: optTrue(n.Gone)}
+		out.Subject = &apiv1.NotificationSubject{Kind: apiv1.NotificationSubjectKind(n.Subject.Kind), Id: n.Subject.ID, Of: optString(n.Subject.Of), Gone: optTrue(n.Gone), Manga: n.Manga}
 	}
 	return out
 }
@@ -21,6 +21,7 @@ func NotificationOf(n apiv1.Notification) storage.Notification {
 	if s := n.Subject; s != nil {
 		out.Subject = storage.Subject{Kind: string(s.Kind), ID: s.Id, Of: deref(s.Of)}
 		out.Gone = deref(s.Gone)
+		out.Manga = s.Manga
 	}
 	return out
 }

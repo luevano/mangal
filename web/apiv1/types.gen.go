@@ -9,6 +9,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/storage"
 )
 
 // Defines values for APIClientRedirect.
@@ -1780,8 +1781,11 @@ type LibraryManga struct {
 	Size *int64 `json:"size,omitempty"`
 
 	// SizeWithVersions size plus its chapters' other versions (in .versions/, as recorded, else their files' size); absent when it has none
-	SizeWithVersions *int64          `json:"size_with_versions,omitempty"`
-	Sources          []LibrarySource `json:"sources"`
+	SizeWithVersions *int64 `json:"size_with_versions,omitempty"`
+
+	// Slug its readable name (shingeki-no-kyojin) from its main metadata's title, else its current source's, else its own; not unique (the id decides), empty when none
+	Slug    string          `json:"slug"`
+	Sources []LibrarySource `json:"sources"`
 
 	// StartDate when it started publishing (YYYY, YYYY-MM or YYYY-MM-DD), from the metadata its status comes from; absent when unknown
 	StartDate *string `json:"start_date,omitempty"`
@@ -1944,6 +1948,9 @@ type MangaInfo struct {
 	Tags   []string           `json:"tags"`
 	Year   *int               `json:"year,omitempty"`
 }
+
+// MangaRef a library manga as people see it (id/slug, the title on hover), never a bare id
+type MangaRef = storage.MangaRef
 
 // MangaScan mangal's (core.MangaScan), not a stable API
 type MangaScan = core.MangaScan
@@ -2242,6 +2249,9 @@ type NotificationSubject struct {
 	// Id the library manga's, watch's, job's or operation's id, the health finding's key or the provider's manga id
 	Id   string                  `json:"id"`
 	Kind NotificationSubjectKind `json:"kind"`
+
+	// Manga a library manga as people see it (id/slug, the title on hover), never a bare id
+	Manga *MangaRef `json:"manga,omitempty"`
 
 	// Of what the id is in, a job's kind or a provider manga's provider
 	Of *string `json:"of,omitempty"`

@@ -3549,10 +3549,20 @@ export interface components {
             /** @description every source, not only those without a url */
             all?: boolean;
         };
+        /** @description a library manga as people see it (id/slug, the title on hover), never a bare id */
+        MangaRef: {
+            /** Format: int64 */
+            id: number;
+            /** @description its readable name (shingeki-no-kyojin), not unique; empty when its title has none */
+            slug: string;
+            title: string;
+        };
         LibraryManga: {
             /** Format: int64 */
             id: number;
             title: string;
+            /** @description its readable name (shingeki-no-kyojin) from its main metadata's title, else its current source's, else its own; not unique (the id decides), empty when none */
+            slug: string;
             /** @description the folder */
             path: string;
             /** @description the folder relative to download.path (slashes); absent when it's elsewhere */
@@ -4991,6 +5001,8 @@ export interface components {
             key: string;
             dismissed?: boolean;
             network?: boolean;
+            /** @description the library mangas it names (its subject, its fix's), to show instead of their ids */
+            refs?: components["schemas"]["MangaRef"][];
         };
         /** @description a fix (health.Action), a step of it or the change health/fix applies */
         HealthAction: {
@@ -5425,6 +5437,8 @@ export interface components {
             of?: string;
             /** @description it no longer exists (a removed manga, watch, operation or job) */
             gone?: boolean;
+            /** @description the library manga of a manga subject, absent when gone */
+            manga?: components["schemas"]["MangaRef"];
         };
         /**
          * @description what it's about

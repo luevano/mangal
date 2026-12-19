@@ -7,8 +7,8 @@ import { useStatus } from '@/stores/status'
 import type { LibraryManga } from '@/api/schemas'
 
 const mangas: LibraryManga[] = [
-  { id: 1, title: 'Berserk', path: '/lib/Berserk', chapters: 3, sources: [], metadata_ids: [{ source: 'al', id: '30', origin: 'automatic', score: 0.72 }, { source: 'kt', id: '7' }] },
-  { id: 2, title: 'Monster', path: '/lib/Monster', chapters: 1, sources: [], metadata_ids: [{ source: 'al', id: '31' }] }
+  { id: 1, title: 'Berserk', slug: 'berserk', path: '/lib/Berserk', chapters: 3, sources: [], metadata_ids: [{ source: 'al', id: '30', origin: 'automatic', score: 0.72 }, { source: 'kt', id: '7' }] },
+  { id: 2, title: 'Monster', slug: 'monster', path: '/lib/Monster', chapters: 1, sources: [], metadata_ids: [{ source: 'al', id: '31' }] }
 ]
 
 async function render(scopes: string[] = ['read']) {

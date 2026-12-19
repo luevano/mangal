@@ -13,7 +13,7 @@ import (
 // LibraryManga is the library manga as the API answers it: its folder relative to root
 // (the download directory), watched when a watch has it.
 func LibraryManga(m storage.Manga, root string, watched bool) apiv1.LibraryManga {
-	out := apiv1.LibraryManga{Id: m.ID, Title: m.Title, Path: m.Path(), Chapters: m.Chapters,
+	out := apiv1.LibraryManga{Id: m.ID, Title: m.Title, Slug: m.Slug, Path: m.Path(), Chapters: m.Chapters,
 		MetadataIds: []apiv1.MetadataID{}, Sources: []apiv1.LibrarySource{}}
 	if m.Dir != "" {
 		out.Dir = &m.Dir
@@ -67,7 +67,7 @@ func LibraryManga(m storage.Manga, root string, watched bool) apiv1.LibraryManga
 
 // LibraryMangaOf is the API's library manga as the library's row.
 func LibraryMangaOf(m apiv1.LibraryManga) storage.Manga {
-	out := storage.Manga{ID: m.Id, Title: m.Title, Parent: m.Path, Chapters: m.Chapters, Status: string(deref(m.Status)),
+	out := storage.Manga{ID: m.Id, Title: m.Title, Slug: m.Slug, Parent: m.Path, Chapters: m.Chapters, Status: string(deref(m.Status)),
 		StatusUpdated: deref(m.StatusUpdated), Hold: deref(m.Hold), NewProvider: deref(m.NewProvider), Size: deref(m.Size),
 		SizeWithVersions: cmp.Or(deref(m.SizeWithVersions), deref(m.Size)), Latest: deref(m.Latest), LastDownload: deref(m.LastDownload), StartDate: deref(m.StartDate), EndDate: deref(m.EndDate), State: string(deref(m.State))}
 	if dir := deref(m.Dir); dir != "" && strings.HasSuffix(m.Path, dir) {
