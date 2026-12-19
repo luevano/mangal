@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	lmanilist "github.com/luevano/libmangal/metadata/anilist"
 	"github.com/luevano/mangal/v5/auth/oauth"
 	"github.com/luevano/mangal/v5/client/anilist"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	anilistViewer "github.com/luevano/mangal/v5/tui/model/anilist"
 	"github.com/luevano/mangal/v5/web/apiv1"
@@ -84,9 +86,9 @@ server (redirect mode server), or paste what the page shows; ctrl+c cancels.`,
 			if err != nil {
 				return err
 			}
-			label := "Anilist API client ID: "
+			label := i18n.T("cli.login.client_id", map[string]string{"name": "Anilist API"}) + ": "
 			if savedID != "" {
-				label = fmt.Sprintf("Anilist API client ID (enter for %s): ", savedID)
+				label = i18n.T("cli.login.client_id_saved", map[string]string{"name": "Anilist API", "id": savedID}) + ": "
 			}
 			if id, err = prompt(cmd, in, label); err != nil {
 				return err
@@ -95,9 +97,9 @@ server (redirect mode server), or paste what the page shows; ctrl+c cancels.`,
 				id = savedID
 			}
 			if secret == "" {
-				label := "Client secret (empty for an implicit grant): "
+				label := i18n.T("cli.login.client_secret", nil) + ": "
 				if id == savedID && savedSecret != "" {
-					label = `Client secret (enter for the saved one, "-" for an implicit grant): `
+					label = i18n.T("cli.login.client_secret_saved", nil) + ": "
 				}
 				if secret, err = readSecret(cmd, in, label); err != nil {
 					return err
@@ -121,20 +123,20 @@ server (redirect mode server), or paste what the page shows; ctrl+c cancels.`,
 		case pin:
 			manual.Show = func(authURL string) {
 				showAuthURL(out, authURL, anilistLoginArgs.Browser)
-				fmt.Fprintln(out, "AniList then shows a code: paste it here and press enter:")
+				fmt.Fprintln(out, i18n.T("cli.login.anilist_pin", nil))
 			}
 		case server != "":
 			manual.Show = serverShow(out, anilistLoginArgs.Browser)
 		default:
 			manual.NoServer = func(err error) {
-				fmt.Fprintf(out, "The callback server can't start (%s): paste the address the browser ends up on,\nor log in with --pin (a client with the redirect URL %s).\n", err, lmanilist.OAuthPinURL)
+				fmt.Fprintln(out, i18n.T("cli.login.no_callback_server", map[string]string{"error": err.Error(), "url": lmanilist.OAuthPinURL}))
 			}
 		}
 		user, err := anilist.LoginManual(cmd.Context(), id, secret, pin, manual)
 		if err != nil {
 			return fmt.Errorf("anilist login: %w", err)
 		}
-		cmd.Printf("logged in to Anilist as %q\n", user.Name())
+		cmd.Println(i18n.T("cli.login.logged_in", map[string]string{"site": "Anilist", "name": strconv.Quote(user.Name())}))
 		return nil
 	},
 }
@@ -151,7 +153,7 @@ with metadata.anilist.redirect = "pin", or serve.url's /oauth/al/callback with "
 server behind a proxy: the browser isn't on its machine); the one to register is printed.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return setAPIClient(cmd, "anilist", "Anilist", anilistClientArgs.Clear, "Client secret (empty for an implicit grant): ")
+		return setAPIClient(cmd, "anilist", "Anilist", anilistClientArgs.Clear, i18n.T("cli.login.client_secret", nil)+": ")
 	},
 }
 
@@ -174,8 +176,7 @@ func remoteTrackerLogin(cmd *cobra.Command, source, name string, browser, client
 	}
 	out := cmd.ErrOrStderr()
 	showAuthURL(out, lo.FromPtr(started.Url), browser)
-	fmt.Fprintln(out, "Waiting for the login to finish in the browser. Or paste the code (or the address")
-	fmt.Fprintln(out, "the page ends on) and press enter:")
+	fmt.Fprintln(out, i18n.T("cli.login.waiting_server", nil))
 	type result struct {
 		account string
 		err     error
@@ -198,7 +199,7 @@ func remoteTrackerLogin(cmd *cobra.Command, source, name string, browser, client
 	if r.err != nil {
 		return true, fmt.Errorf("%s login: %w", source, r.err)
 	}
-	cmd.Printf("logged in to %s as %q\n", name, r.account)
+	cmd.Println(i18n.T("cli.login.logged_in", map[string]string{"site": name, "name": strconv.Quote(r.account)}))
 	return true, nil
 }
 
@@ -207,7 +208,7 @@ func remoteTrackerLogin(cmd *cobra.Command, source, name string, browser, client
 func serverShow(out io.Writer, browser bool) func(string) {
 	return func(authURL string) {
 		showAuthURL(out, authURL, browser)
-		fmt.Fprintln(out, "The server's page then shows a code: paste it here and press enter:")
+		fmt.Fprintln(out, i18n.T("cli.login.server_code", nil))
 	}
 }
 
@@ -232,21 +233,20 @@ func manualLogin(cmd *cobra.Command, in *bufio.Reader, browser bool) oauth.Manua
 		Pasted: pasted,
 		Show: func(authURL string) {
 			showAuthURL(out, authURL, browser)
-			fmt.Fprintln(out, "Waiting for the browser. If it runs on another machine, paste the address of the page")
-			fmt.Fprintln(out, "it ends up on (it won't load) and press enter:")
+			fmt.Fprintln(out, i18n.T("cli.login.waiting_browser", nil))
 		},
 		BadPaste: func(err error) {
-			fmt.Fprintf(out, "Can't use that (%s), paste the address again:\n", err)
+			fmt.Fprintln(out, i18n.T("cli.login.bad_paste", map[string]string{"error": err.Error()}))
 		},
 	}
 }
 
 // showAuthURL prints the authorize address, also opened with browser.
 func showAuthURL(out io.Writer, authURL string, browser bool) {
-	fmt.Fprintf(out, "Open this address in a browser and allow mangal:\n\n  %s\n\n", authURL)
+	fmt.Fprintf(out, "%s\n\n  %s\n\n", i18n.T("cli.login.open_address", nil), authURL)
 	if browser {
 		if err := open.Start(authURL); err != nil {
-			fmt.Fprintf(out, "warning: couldn't open the browser: %s\n", err)
+			fmt.Fprintln(out, i18n.T("cli.warning", map[string]string{"text": i18n.T("cli.login.no_browser", map[string]string{"error": err.Error()})}))
 		}
 	}
 }

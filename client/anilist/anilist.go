@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"sync"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/luevano/libmangal/metadata/anilist"
 	"github.com/luevano/mangal/v5/client/internal/logins"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	mlog "github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/provider/loader"
 	"github.com/luevano/mangal/v5/util/cache"
@@ -158,12 +160,12 @@ func LoginNotice() string {
 	if err != nil || !found || login.Expires.IsZero() {
 		return ""
 	}
-	how := "log in again from the accounts; forgetting the user there stops this notice"
+	args := map[string]string{"user": strconv.Quote(login.User), "date": login.Expires.Format(time.DateOnly)}
 	switch {
 	case login.Expired():
-		return fmt.Sprintf("The Anilist login of %q expired on %s, %s.", login.User, login.Expires.Format(time.DateOnly), how)
+		return i18n.T("cli.anilist.login_expired", args)
 	case time.Until(login.Expires) < expiringSoon:
-		return fmt.Sprintf("The Anilist login of %q expires on %s, %s.", login.User, login.Expires.Format(time.DateOnly), how)
+		return i18n.T("cli.anilist.login_expires", args)
 	}
 	return ""
 }

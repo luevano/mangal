@@ -4,10 +4,12 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/luevano/mangal/v5/auth/oauth"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/base"
 	myAnimeListViewer "github.com/luevano/mangal/v5/tui/model/myanimelist"
 	"github.com/spf13/cobra"
@@ -78,7 +80,7 @@ address the page ends on; ctrl+c cancels.
 		if err != nil {
 			return fmt.Errorf("myanimelist login: %w", err)
 		}
-		cmd.Printf("logged in to MyAnimeList as %q\n", user.Name())
+		cmd.Println(i18n.T("cli.login.logged_in", map[string]string{"site": "MyAnimeList", "name": strconv.Quote(user.Name())}))
 		return nil
 	},
 }
@@ -94,7 +96,7 @@ the server's client, every user's login goes through (admin).
 ` + myAnimeListSetup,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return setAPIClient(cmd, "myanimelist", "MyAnimeList", myAnimeListClientArgs.Clear, "Client secret (empty for none): ")
+		return setAPIClient(cmd, "myanimelist", "MyAnimeList", myAnimeListClientArgs.Clear, i18n.T("cli.login.client_secret_optional", nil)+": ")
 	},
 }
 
@@ -115,7 +117,7 @@ func setAPIClient(cmd *cobra.Command, source, name string, clear bool, secretLab
 		if err := accounts.SetAPIClient(ctx, source, "", nil); err != nil {
 			return err
 		}
-		successf(cmd, "removed the %s API client", name)
+		successf(cmd, "%s", i18n.T("cli.login.client_removed", map[string]string{"name": name}))
 		return nil
 	}
 	if rc != nil {
@@ -125,7 +127,7 @@ func setAPIClient(cmd *cobra.Command, source, name string, clear bool, secretLab
 		}
 	}
 	in := bufio.NewReader(cmd.InOrStdin())
-	id, err := prompt(cmd, in, name+" client ID: ")
+	id, err := prompt(cmd, in, i18n.T("cli.login.client_id", map[string]string{"name": name})+": ")
 	if err != nil {
 		return err
 	}
@@ -139,11 +141,11 @@ func setAPIClient(cmd *cobra.Command, source, name string, clear bool, secretLab
 	if err := accounts.SetAPIClient(ctx, source, id, &secret); err != nil {
 		return err
 	}
-	successf(cmd, "saved the %s API client", name)
+	successf(cmd, "%s", i18n.T("cli.login.client_saved", map[string]string{"name": name}))
 	if clients, err := accounts.APIClients(ctx); err == nil {
 		for _, c := range clients {
 			if c.Source == source {
-				cmd.PrintErrf("its redirect URL must be %s (%s)\n", c.RedirectURL, c.RegisterURL)
+				cmd.PrintErrln(i18n.T("cli.login.redirect_url", map[string]string{"url": c.RedirectURL, "register": c.RegisterURL}))
 			}
 		}
 	}

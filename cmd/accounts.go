@@ -7,6 +7,7 @@ import (
 
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui"
 	"github.com/luevano/mangal/v5/tui/base"
 	accountsViewer "github.com/luevano/mangal/v5/tui/model/accounts"
@@ -51,14 +52,14 @@ MangaPlus secret set.`,
 			for _, e := range entries {
 				fields := []string{e.Service, e.Status}
 				if e.User != "" {
-					fields = append(fields, "user "+e.User)
+					fields = append(fields, i18n.T("cli.accounts.user", map[string]string{"name": e.User}))
 				}
 				if !e.Expires.IsZero() {
-					fields = append(fields, "renews/expires "+display.Time(e.Expires).Format(time.DateOnly))
+					fields = append(fields, i18n.T("cli.accounts.expires", map[string]string{"date": display.Time(e.Expires).Format(time.DateOnly)}))
 				}
 				fields = append(fields, e.Details...)
 				if e.Error != "" {
-					fields = append(fields, "error: "+e.Error)
+					fields = append(fields, i18n.T("cli.accounts.error", map[string]string{"error": e.Error}))
 				}
 				cmd.Println(strings.Join(fields, "  "))
 			}
