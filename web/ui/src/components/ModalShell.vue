@@ -12,7 +12,15 @@ import { useI18n } from 'vue-i18n'
 // and escape close every dialog; a click outside only a dismissable one (nothing to lose:
 // information, a result); busy (applying) ignores all three
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ title: string; open: boolean; size?: 'sm' | 'lg' | 'xl'; dialogClass?: string; form?: boolean; dismissable?: boolean; busy?: boolean }>()
+const props = defineProps<{
+  title: string
+  open: boolean
+  size?: 'sm' | 'lg' | 'xl'
+  dialogClass?: string
+  form?: boolean
+  dismissable?: boolean
+  busy?: boolean
+}>()
 const emit = defineEmits<{ close: []; submit: [] }>()
 const { t } = useI18n()
 
@@ -76,18 +84,35 @@ onBeforeUnmount(() => {
       @mousedown="down"
       @click="outside"
     >
-      <div class="modal-dialog modal-dialog-scrollable" :class="[size ? `modal-${size}` : '', dialogClass]">
-        <component :is="form ? 'form' : 'div'" class="modal-content" @submit.prevent="emit('submit')">
+      <div
+        class="modal-dialog modal-dialog-scrollable"
+        :class="[size ? `modal-${size}` : '', dialogClass]"
+      >
+        <component
+          :is="form ? 'form' : 'div'"
+          class="modal-content"
+          @submit.prevent="emit('submit')"
+        >
           <div class="modal-header">
             <h5 class="modal-title">{{ title }}</h5>
-            <button type="button" class="btn-close" :aria-label="t('common.close')" :disabled="busy" @click="close" />
+            <button
+              type="button"
+              class="btn-close"
+              :aria-label="t('common.close')"
+              :disabled="busy"
+              @click="close"
+            />
           </div>
           <div class="modal-body"><slot /></div>
           <div v-if="$slots.footer" class="modal-footer"><slot name="footer" /></div>
         </component>
       </div>
     </div>
-    <div class="modal-backdrop show" :style="depth ? { zIndex: 1050 + depth * 10 } : undefined" data-test="modal-backdrop" />
+    <div
+      class="modal-backdrop show"
+      :style="depth ? { zIndex: 1050 + depth * 10 } : undefined"
+      data-test="modal-backdrop"
+    />
   </template>
 </template>
 

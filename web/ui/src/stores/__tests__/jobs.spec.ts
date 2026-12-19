@@ -3,7 +3,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useJobs } from '../jobs'
 import type { Event, Job } from '@/api/schemas'
 
-const job = (id: number, status: string): Job => ({ id, kind: 'download', title: `job ${id}`, providers: ['p'], status, added: '' })
+const job = (id: number, status: string): Job => ({
+  id,
+  kind: 'download',
+  title: `job ${id}`,
+  providers: ['p'],
+  status,
+  added: ''
+})
 const ev = (kind: string, data: Job): Event => ({ seq: 1, time: '', topic: 'job', kind, data })
 
 describe('jobs store', () => {

@@ -32,7 +32,7 @@ describe('health sources fix', () => {
 })
 
 describe('health steps', () => {
-  it('link to the page that does them, without the fix button\'s', () => {
+  it("link to the page that does them, without the fix button's", () => {
     const f = finding({ kind: 'hold', watch: 4, mark: 'hiatus' })
     f.fix.steps = [
       { kind: 'hold', watch: 4, mark: 'hiatus' },
@@ -51,12 +51,19 @@ describe('health version fixes', () => {
   it('a gone chapter file: its versions, the newest first, or none', () => {
     const f = finding({ kind: 'use-version', manga: 5, paths: ['/lib/D/1.cbz'], ids: ['9', '4'] })
     expect(choiceList(f)).toEqual(['9', '4', 'all'])
-    expect(choiceList(f).map((c) => choiceLabel(f, c))).toEqual(['version 9 (the newest)', 'version 4', 'none: delete all its versions'])
+    expect(choiceList(f).map((c) => choiceLabel(f, c))).toEqual([
+      'version 9 (the newest)',
+      'version 4',
+      'none: delete all its versions'
+    ])
     expect(applyLabel(f)).toBe('Use a version')
   })
   it('orphaned .versions/ files: bring them back or delete them', () => {
     const f = finding({ kind: 'version-files', manga: 5, paths: ['1-aa.cbz'] })
-    expect(choiceList(f).map((c) => choiceLabel(f, c))).toEqual(['bring them back as versions', 'delete them'])
+    expect(choiceList(f).map((c) => choiceLabel(f, c))).toEqual([
+      'bring them back as versions',
+      'delete them'
+    ])
     expect(applyLabel(f)).toBe('Bring them back')
   })
 })

@@ -19,45 +19,99 @@ import CodeText from '@/components/CodeText.vue'
 
 const { t } = useI18n()
 
-crumbs(() => [{ title: t('ops.library'), to: { name: 'library' } }, { title: t('common.operations') }])
+crumbs(() => [
+  { title: t('ops.library'), to: { name: 'library' } },
+  { title: t('common.operations') }
+])
 const route = useRoute()
 const changes = useChanges()
 const plan = usePlan()
 const st = useStatus()
-const { data, loading, error } = useLoad(() => ok(client.GET('/v1/ops', { params: { query: { limit: 0 } } })), [() => changes.version])
-const table = useTable(data, {
-  id: { sort: (o) => o.id },
-  kind: { sort: (o) => o.kind, filter: (o) => o.kind },
-  summary: { sort: (o) => o.summary },
-  when: { sort: (o) => o.started }
-}, '', false, '-id')
+const { data, loading, error } = useLoad(
+  () => ok(client.GET('/v1/ops', { params: { query: { limit: 0 } } })),
+  [() => changes.version]
+)
+const table = useTable(
+  data,
+  {
+    id: { sort: (o) => o.id },
+    kind: { sort: (o) => o.kind, filter: (o) => o.kind },
+    summary: { sort: (o) => o.summary },
+    when: { sort: (o) => o.started }
+  },
+  '',
+  false,
+  '-id'
+)
 const pager = usePager(table.rows, 100)
 
 function undo(o: Op) {
-  plan.open({ title: t('ops.undo_title', { kind: o.kind, id: o.id }), verb: t('plan.verb.undo'), run: change('POST', `/ops/${o.id}/undo`) })
+  plan.open({
+    title: t('ops.undo_title', { kind: o.kind, id: o.id }),
+    verb: t('plan.verb.undo'),
+    run: change('POST', `/ops/${o.id}/undo`)
+  })
 }
 </script>
 
 <template>
   <p class="small text-secondary">{{ t('ops.about') }}</p>
-  <LoadState :loading="loading && !data" :error="error" :empty="data && !data.length" :empty-text="t('ops.none')" />
+  <LoadState
+    :loading="loading && !data"
+    :error="error"
+    :empty="data && !data.length"
+    :empty-text="t('ops.none')"
+  />
   <table v-if="data?.length" class="table table-sm" data-test="ops-table">
-    <thead><tr><SortTh :t="table" col="id">#</SortTh><SortTh :t="table" col="kind">{{ t('ops.kind') }}</SortTh><SortTh :t="table" col="summary">{{ t('ops.summary') }}</SortTh><SortTh :t="table" col="when" class="d-none d-md-table-cell">{{ t('ops.when') }}</SortTh><th></th></tr></thead>
+    <thead>
+      <tr>
+        <SortTh :t="table" col="id">#</SortTh
+        ><SortTh :t="table" col="kind">{{ t('ops.kind') }}</SortTh
+        ><SortTh :t="table" col="summary">{{ t('ops.summary') }}</SortTh
+        ><SortTh :t="table" col="when" class="d-none d-md-table-cell">{{ t('ops.when') }}</SortTh>
+        <th></th>
+      </tr>
+    </thead>
     <tbody>
-      <tr v-for="o in pager.items.value" :key="o.id" :class="{ 'table-active': String(o.id) === String(route.query.op) }">
+      <tr
+        v-for="o in pager.items.value"
+        :key="o.id"
+        :class="{ 'table-active': String(o.id) === String(route.query.op) }"
+      >
         <td>{{ o.id }}</td>
         <td>{{ o.kind }}</td>
         <td class="small">
-          <CodeText :code="o.summary_code" :args="o.summary_args" :english="o.summary" :refs="o.summary_refs" />
+          <CodeText
+            :code="o.summary_code"
+            :args="o.summary_args"
+            :english="o.summary"
+            :refs="o.summary_refs"
+          />
           <span v-if="o.error" class="text-danger"> · {{ o.error }}</span>
           <span v-if="o.interfered" class="text-warning"> · {{ o.interfered }}</span>
         </td>
         <td class="d-none d-md-table-cell small">
-          <TimeText :at="o.started" mode="date" /><span v-if="o.origin" class="text-secondary"> · {{ o.origin }}</span>
+          <TimeText :at="o.started" mode="date" /><span v-if="o.origin" class="text-secondary">
+            · {{ o.origin }}</span
+          >
         </td>
         <td class="text-end">
-          <i18n-t v-if="o.undone" keypath="ops.undone" tag="span" class="small text-secondary" scope="global"><template #at><TimeText :at="o.undone" mode="date" /></template></i18n-t>
-          <button v-else-if="st.allows('POST /v1/ops/{id}/undo')" class="opens btn btn-sm btn-outline-secondary py-0" data-test="undo" @click="undo(o)">{{ t('common.undo') }}</button>
+          <i18n-t
+            v-if="o.undone"
+            keypath="ops.undone"
+            tag="span"
+            class="small text-secondary"
+            scope="global"
+            ><template #at><TimeText :at="o.undone" mode="date" /></template
+          ></i18n-t>
+          <button
+            v-else-if="st.allows('POST /v1/ops/{id}/undo')"
+            class="opens btn btn-sm btn-outline-secondary py-0"
+            data-test="undo"
+            @click="undo(o)"
+          >
+            {{ t('common.undo') }}
+          </button>
         </td>
       </tr>
     </tbody>

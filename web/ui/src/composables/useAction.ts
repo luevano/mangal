@@ -8,7 +8,10 @@ import { useToasts } from '@/stores/toasts'
 export function useAction() {
   const busy = ref(false)
 
-  async function run<T>(fn: () => Promise<T>, success?: string | ((r: T) => string)): Promise<T | undefined> {
+  async function run<T>(
+    fn: () => Promise<T>,
+    success?: string | ((r: T) => string)
+  ): Promise<T | undefined> {
     const toasts = useToasts()
     busy.value = true
     try {

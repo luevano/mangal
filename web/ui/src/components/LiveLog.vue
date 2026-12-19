@@ -31,9 +31,18 @@ function time(s: string) {
       <input id="live-follow" v-model="follow" class="form-check-input" type="checkbox" />
       <label class="form-check-label" for="live-follow">{{ t('app.follow') }}</label>
     </div>
-    <div ref="box" class="livelog font-monospace small border rounded p-2" :style="{ height: height ?? '16rem' }" data-test="live-log">
+    <div
+      ref="box"
+      class="livelog font-monospace small border rounded p-2"
+      :style="{ height: height ?? '16rem' }"
+      data-test="live-log"
+    >
       <div v-if="!lines.length" class="text-secondary">{{ t('app.no_live_events') }}</div>
-      <div v-for="e in lines" :key="e.seq + e.kind + e.time" :class="{ 'text-danger': e.status === 'error', 'text-success': e.status === 'new' }">
+      <div
+        v-for="e in lines"
+        :key="e.seq + e.kind + e.time"
+        :class="{ 'text-danger': e.status === 'error', 'text-success': e.status === 'new' }"
+      >
         <span class="text-secondary">{{ time(e.time) }}</span>
         <span v-if="e.provider" class="text-info"> {{ e.provider }}</span>
         <span v-if="e.title"> {{ e.title }}:</span>

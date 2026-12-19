@@ -16,7 +16,14 @@ const urls: JobKind = {
   delay: '1s-3s',
   providers: [
     { provider: 'mango-mangadex', name: 'MangaDex', on: true, items: 3, missing: 1 },
-    { provider: 'mango-mangaplus', name: 'MangaPlus', on: false, default: 'off', items: 0, missing: 0 }
+    {
+      provider: 'mango-mangaplus',
+      name: 'MangaPlus',
+      on: false,
+      default: 'off',
+      items: 0,
+      missing: 0
+    }
   ]
 }
 
@@ -35,14 +42,19 @@ describe('JobSettingsDialog', () => {
       'Request',
       class extends NativeRequest {
         constructor(input: RequestInfo | URL, init?: RequestInit) {
-          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
         }
       }
     )
     vi.resetModules()
     const { default: JobSettingsDialog } = await import('../JobSettingsDialog.vue')
     const w = mount(JobSettingsDialog, { props: { open: true, kind: urls } })
-    expect((w.find('[data-test=job-p-mango-mangaplus]').element as HTMLInputElement).value).toBe('off')
+    expect((w.find('[data-test=job-p-mango-mangaplus]').element as HTMLInputElement).value).toBe(
+      'off'
+    )
     await w.find('[data-test=job-p-mango-mangaplus]').setValue('on')
     await w.find('[data-test=job-delay]').setValue('2s-4s')
     await w.find('form').trigger('submit')
@@ -50,7 +62,11 @@ describe('JobSettingsDialog', () => {
     expect(sent).toHaveLength(1)
     expect(sent[0]!.method).toBe('PUT')
     expect(sent[0]!.url).toContain('/v1/jobs/kinds/urls/settings')
-    expect(sent[0]!.body).toEqual({ delay_min: '2s', delay_max: '4s', providers: { 'mango-mangaplus': 'on' } })
+    expect(sent[0]!.body).toEqual({
+      delay_min: '2s',
+      delay_max: '4s',
+      providers: { 'mango-mangaplus': 'on' }
+    })
     expect(w.emitted('done')).toBeTruthy()
   })
 })

@@ -2,7 +2,8 @@ import type { Directive } from 'vue'
 
 // what inside a clickable block keeps its own click (and enter): buttons, links, form fields,
 // menus and dialogs (they aren't teleported out)
-export const own = 'a, button, input, select, textarea, label, [role=button], [role=link], [role=menuitem], .dropdown-menu, .modal'
+export const own =
+  'a, button, input, select, textarea, label, [role=button], [role=link], [role=menuitem], .dropdown-menu, .modal'
 
 // selecting is whether text in el is selected: a click there ends a drag to copy it
 export function selecting(el: Element): boolean {

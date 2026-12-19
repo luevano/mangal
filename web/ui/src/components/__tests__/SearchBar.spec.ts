@@ -10,7 +10,9 @@ describe('SearchBar', () => {
   })
 
   it('searches on enter or the button, clears with the red ✕', async () => {
-    const w = mount(SearchBar, { props: { modelValue: '', 'onUpdate:modelValue': (v: string) => w.setProps({ modelValue: v }) } })
+    const w = mount(SearchBar, {
+      props: { modelValue: '', 'onUpdate:modelValue': (v: string) => w.setProps({ modelValue: v }) }
+    })
     expect(w.find('[data-test=search-clear]').exists()).toBe(false)
     expect(w.find('[data-test=search-filters]').exists()).toBe(false)
     await w.find('input').setValue('  berserk ')
@@ -28,10 +30,13 @@ describe('SearchBar', () => {
     expect(w.emitted('submit')).toBeUndefined()
   })
 
-  it("picks: the funnel holds the providers, its count once some are off", async () => {
+  it('picks: the funnel holds the providers, its count once some are off', async () => {
     const w = mount(SearchBar, { props: { picks: 'k', pickIds: ['a', 'b'] } })
     await w.find('[data-test=search-filters]').trigger('click')
-    expect(w.findAll('[data-test=provider-filter] label').map((l) => l.text().trim())).toEqual(['a', 'b'])
+    expect(w.findAll('[data-test=provider-filter] label').map((l) => l.text().trim())).toEqual([
+      'a',
+      'b'
+    ])
     expect(w.find('[data-test=search-filters]').text()).toBe('')
     await w.find('[data-test=filter-value-b]').setValue(false)
     expect(w.find('[data-test=search-filters]').text()).toBe('1/2')

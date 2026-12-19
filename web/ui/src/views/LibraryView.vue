@@ -54,9 +54,15 @@ const pageSize = 100
 // the filters and page, in the query
 const q = useQueryRef('q')
 const dupQuery = useQueryRef('duplicates')
-const duplicates = computed({ get: () => dupQuery.value === 'true', set: (v: boolean) => (dupQuery.value = v ? 'true' : '') })
+const duplicates = computed({
+  get: () => dupQuery.value === 'true',
+  set: (v: boolean) => (dupQuery.value = v ? 'true' : '')
+})
 const offsetQuery = useQueryRef('offset')
-const offset = computed({ get: () => Number(offsetQuery.value || 0), set: (v: number) => (offsetQuery.value = v ? String(v) : '') })
+const offset = computed({
+  get: () => Number(offsetQuery.value || 0),
+  set: (v: number) => (offsetQuery.value = v ? String(v) : '')
+})
 
 const filters = computed(() => ({
   q: q.value || undefined,
@@ -80,12 +86,32 @@ const table: Table<LibraryManga> = useTable(
     size: { sort: (m) => m.size },
     start_date: { sort: (m) => m.start_date },
     end_date: { sort: (m) => m.end_date },
-    status: { sort: (m) => m.status, filter: (m) => m.status ?? 'unknown', label: (s) => publicationLabels[s] ?? s, all: () => statuses },
-    sources: { filter: (m) => m.sources?.map((s) => s.provider), label: providerName, all: () => data.value?.providers, provider: true },
+    status: {
+      sort: (m) => m.status,
+      filter: (m) => m.status ?? 'unknown',
+      label: (s) => publicationLabels[s] ?? s,
+      all: () => statuses
+    },
+    sources: {
+      filter: (m) => m.sources?.map((s) => s.provider),
+      label: providerName,
+      all: () => data.value?.providers,
+      provider: true
+    },
     // the server's watched=true/false: one of the two hidden
-    watched: { filter: (m) => (m.watched ? 'watched' : 'not watched'), all: () => ['watched', 'not watched'], label: (v) => t(v === 'watched' ? 'library.list.filter_watched' : 'library.list.filter_not_watched') },
+    watched: {
+      filter: (m) => (m.watched ? 'watched' : 'not watched'),
+      all: () => ['watched', 'not watched'],
+      label: (v) =>
+        t(v === 'watched' ? 'library.list.filter_watched' : 'library.list.filter_not_watched')
+    },
     // the server's added=true/false, the same way
-    added: { filter: (m) => (m.state === 'added' ? 'added' : 'with chapters'), all: () => ['added', 'with chapters'], label: (v) => t(v === 'added' ? 'library.list.filter_added' : 'library.list.filter_with_chapters') }
+    added: {
+      filter: (m) => (m.state === 'added' ? 'added' : 'with chapters'),
+      all: () => ['added', 'with chapters'],
+      label: (v) =>
+        t(v === 'added' ? 'library.list.filter_added' : 'library.list.filter_with_chapters')
+    }
   },
   '',
   true,
@@ -96,9 +122,19 @@ const params = computed(() => {
   const { sort, hide } = table.server.value
   const watched = hide.watched?.length === 1 ? hide.watched[0] === 'not watched' : undefined
   const added = hide.added?.length === 1 ? hide.added[0] === 'with chapters' : undefined
-  return { ...filters.value, watched, added, sort: sort as LibrarySort, hide_status: hide.status, hide_provider: hide.sources }
+  return {
+    ...filters.value,
+    watched,
+    added,
+    sort: sort as LibrarySort,
+    hide_status: hide.status,
+    hide_provider: hide.sources
+  }
 })
-watch(() => JSON.stringify(table.server.value), () => (offset.value = 0))
+watch(
+  () => JSON.stringify(table.server.value),
+  () => (offset.value = 0)
+)
 
 const { data, loading, error } = useLoad(
   () => ok(client.GET('/v1/library/mangas', { params: { query: params.value } })),
@@ -113,21 +149,83 @@ function scan() {
 }
 
 // the toolbar: a group per permission (its colour), folding into one menu when narrow
-const canFolderNames = computed(() => st.allows('POST /v1/library/rename') && st.allows('PUT /v1/config/{key}'))
+const canFolderNames = computed(
+  () => st.allows('POST /v1/library/rename') && st.allows('PUT /v1/config/{key}')
+)
 const folderNames = ref(false)
 const bar = computed(() =>
   (
     [
-      { key: 'duplicates', label: t('library.list.bar.duplicates'), kind: 'page', to: { name: 'duplicates' }, op: 'GET /v1/library/duplicates' },
-      { key: 'trash', label: t('library.list.bar.trash'), kind: 'page', to: { name: 'trash' }, op: 'GET /v1/library/trash' },
-      { key: 'upgrade', label: t('library.list.bar.upgrade'), kind: 'page', to: { name: 'upgrade' }, op: 'GET /v1/library/upgrade' },
-      { key: 'ops', label: t('library.list.bar.ops'), kind: 'page', to: { name: 'ops' }, op: 'GET /v1/ops' },
-      { key: 'scan', label: t('library.list.bar.scan'), kind: 'change', run: scan, disabled: action.busy.value, op: 'POST /v1/library/scan' },
-      { key: 'mark', label: t('library.list.bar.write_markers'), kind: 'change', opens: true, op: 'POST /v1/library/mark', run: () => planAll(t('library.list.plan.mark'), t('plan.verb.write'), '/library/mark') },
-      { key: 'backups', label: t('library.list.bar.backups'), kind: 'change', opens: true, op: 'POST /v1/library/backups', run: () => planAll(t('library.list.plan.backups'), t('plan.verb.fill'), '/library/backups') },
+      {
+        key: 'duplicates',
+        label: t('library.list.bar.duplicates'),
+        kind: 'page',
+        to: { name: 'duplicates' },
+        op: 'GET /v1/library/duplicates'
+      },
+      {
+        key: 'trash',
+        label: t('library.list.bar.trash'),
+        kind: 'page',
+        to: { name: 'trash' },
+        op: 'GET /v1/library/trash'
+      },
+      {
+        key: 'upgrade',
+        label: t('library.list.bar.upgrade'),
+        kind: 'page',
+        to: { name: 'upgrade' },
+        op: 'GET /v1/library/upgrade'
+      },
+      {
+        key: 'ops',
+        label: t('library.list.bar.ops'),
+        kind: 'page',
+        to: { name: 'ops' },
+        op: 'GET /v1/ops'
+      },
+      {
+        key: 'scan',
+        label: t('library.list.bar.scan'),
+        kind: 'change',
+        run: scan,
+        disabled: action.busy.value,
+        op: 'POST /v1/library/scan'
+      },
+      {
+        key: 'mark',
+        label: t('library.list.bar.write_markers'),
+        kind: 'change',
+        opens: true,
+        op: 'POST /v1/library/mark',
+        run: () => planAll(t('library.list.plan.mark'), t('plan.verb.write'), '/library/mark')
+      },
+      {
+        key: 'backups',
+        label: t('library.list.bar.backups'),
+        kind: 'change',
+        opens: true,
+        op: 'POST /v1/library/backups',
+        run: () => planAll(t('library.list.plan.backups'), t('plan.verb.fill'), '/library/backups')
+      },
       // the name template, its preview, the rename (folders and chapters)
-      { key: 'folder-names-open', label: t('library.list.bar.rename'), kind: 'admin', opens: true, ok: canFolderNames.value, run: () => (folderNames.value = true) },
-      { key: 'migrate', label: t('library.list.bar.migrate'), kind: 'admin', opens: true, op: 'POST /v1/library/migrate', run: () => planAll(t('library.list.plan.migrate'), t('plan.verb.move_the_data'), '/library/migrate') }
+      {
+        key: 'folder-names-open',
+        label: t('library.list.bar.rename'),
+        kind: 'admin',
+        opens: true,
+        ok: canFolderNames.value,
+        run: () => (folderNames.value = true)
+      },
+      {
+        key: 'migrate',
+        label: t('library.list.bar.migrate'),
+        kind: 'admin',
+        opens: true,
+        op: 'POST /v1/library/migrate',
+        run: () =>
+          planAll(t('library.list.plan.migrate'), t('plan.verb.move_the_data'), '/library/migrate')
+      }
     ] as (BarItem & { op?: Operation; ok?: boolean })[]
   ).filter((it) => (it.op ? st.allows(it.op) : it.ok))
 )
@@ -138,7 +236,12 @@ const columns = useColumns('library', [
   { id: 'title', label: t('library.list.col.title'), fixed: true },
   { id: 'chapters', label: t('library.list.col.chapters'), class: 'text-end col-fit' },
   { id: 'latest', label: t('library.list.col.latest'), class: 'text-end col-fit', optional: true },
-  { id: 'last_download', label: t('library.list.col.last_download'), class: 'col-fit', optional: true },
+  {
+    id: 'last_download',
+    label: t('library.list.col.last_download'),
+    class: 'col-fit',
+    optional: true
+  },
   { id: 'size', label: t('library.list.col.size'), class: 'text-end col-fit', optional: true },
   { id: 'status', label: t('library.list.col.status'), class: 'd-none d-md-table-cell col-fit' },
   { id: 'start_date', label: t('library.list.col.start_date'), class: 'col-fit', optional: true },
@@ -146,7 +249,13 @@ const columns = useColumns('library', [
   { id: 'sources', label: t('library.list.col.sources'), class: 'd-none d-lg-table-cell col-fit' },
   { id: 'ids', label: t('library.list.col.ids'), class: 'd-none d-lg-table-cell' },
   // the server's own paths: only for who has them (manage)
-  { id: 'path', label: t('library.list.col.path'), class: 'small text-secondary text-break', optional: true, perm: 'GET /v1/library/duplicates' }
+  {
+    id: 'path',
+    label: t('library.list.col.path'),
+    class: 'small text-secondary text-break',
+    optional: true,
+    perm: 'GET /v1/library/duplicates'
+  }
 ])
 const head = ref<HTMLElement>()
 usePinned(head, '--bar-h')
@@ -167,21 +276,39 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
       v-model="q"
       :fields="t('library.list.filter_fields')"
       :table="table"
-      :cols="[{ col: 'status', title: t('library.list.col.status') }, { col: 'sources', title: t('library.list.col.sources') }, { col: 'watched', title: t('library.list.watched') }, { col: 'added', title: t('library.list.added') }]"
+      :cols="[
+        { col: 'status', title: t('library.list.col.status') },
+        { col: 'sources', title: t('library.list.col.sources') },
+        { col: 'watched', title: t('library.list.watched') },
+        { col: 'added', title: t('library.list.added') }
+      ]"
       :active="duplicates ? 1 : 0"
       class="narrowing"
       data-test="library-filter"
       @clear="duplicates = false"
     >
       <h6 class="dropdown-header px-0">{{ t('library.list.duplicates') }}</h6>
-      <TickList :options="[{ value: 'only', label: t('library.list.only_duplicates') }]" :off="duplicates ? [] : ['only']" :all-none="false" @set="(off) => (duplicates = !off.includes('only'))" />
+      <TickList
+        :options="[{ value: 'only', label: t('library.list.only_duplicates') }]"
+        :off="duplicates ? [] : ['only']"
+        :all-none="false"
+        @set="(off) => (duplicates = !off.includes('only'))"
+      />
     </FilterBox>
     <!-- the count stays, the ticked mangas' actions after it (the header checkbox clears them); nowrap: the list doesn't move -->
-    <span class="d-flex flex-nowrap align-items-center gap-2 small text-secondary text-nowrap" data-test="library-count">
+    <span
+      class="d-flex flex-nowrap align-items-center gap-2 small text-secondary text-nowrap"
+      data-test="library-count"
+    >
       <template v-if="data">{{ t('library.list.count', { n: data.total }) }}</template>
       <template v-if="selected.size">
         · {{ t('library.list.selected', { n: selected.size }) }}
-        <button class="opens btn btn-sm btn-outline-primary py-0" data-test="rewrite-selected" :title="t('library.list.rewrite_tip')" @click="plan.open(rewriteMetadata([...selected] as number[]))">
+        <button
+          class="opens btn btn-sm btn-outline-primary py-0"
+          data-test="rewrite-selected"
+          :title="t('library.list.rewrite_tip')"
+          @click="plan.open(rewriteMetadata([...selected] as number[]))"
+        >
           {{ t('library.list.rewrite') }}
         </button>
       </template>
@@ -192,15 +319,31 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
   <!-- outside the pinned bar: a sticky area keeps what's in it under the pinned tabs -->
   <FolderNamesDialog :open="folderNames" @close="folderNames = false" />
 
-  <LoadState :loading="loading && !data" :error="error" :empty="data && !data.mangas.length" :empty-text="t('library.list.none')" />
+  <LoadState
+    :loading="loading && !data"
+    :error="error"
+    :empty="data && !data.mangas.length"
+    :empty-text="t('library.list.none')"
+  />
 
-  <table v-if="data?.mangas.length || table.filtering.value" class="table table-sm table-hover" data-test="library-table">
+  <table
+    v-if="data?.mangas.length || table.filtering.value"
+    class="table table-sm table-hover"
+    data-test="library-table"
+  >
     <thead class="pinned-head">
       <tr>
         <th v-if="canSelect" class="col-select">
           <SelectAllCheckbox :sel="sel" />
         </th>
-        <SortTh v-for="c in columns.shown.value" :key="c.id" :t="table" :col="c.id" :columns="columns" :class="c.class">
+        <SortTh
+          v-for="c in columns.shown.value"
+          :key="c.id"
+          :t="table"
+          :col="c.id"
+          :columns="columns"
+          :class="c.class"
+        >
           {{ c.id === 'cover' ? '' : c.label }}
         </SortTh>
         <!-- its own column: there whichever columns the screen's width hides -->
@@ -208,28 +351,80 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
       </tr>
     </thead>
     <tbody>
-      <tr v-for="m in table.rows.value" :key="m.id" v-click-not-select class="clickable" :class="{ 'table-active': selected.has(m.id) }" @click="router.push({ name: 'library-manga', params: { id: m.id } })">
-        <td v-if="canSelect" @click.stop><input class="form-check-input" type="checkbox" data-test="select-manga" :checked="sel.has(m)" @change="sel.toggle(m)" /></td>
+      <tr
+        v-for="m in table.rows.value"
+        :key="m.id"
+        v-click-not-select
+        class="clickable"
+        :class="{ 'table-active': selected.has(m.id) }"
+        @click="router.push({ name: 'library-manga', params: { id: m.id } })"
+      >
+        <td v-if="canSelect" @click.stop>
+          <input
+            class="form-check-input"
+            type="checkbox"
+            data-test="select-manga"
+            :checked="sel.has(m)"
+            @change="sel.toggle(m)"
+          />
+        </td>
         <template v-for="c in columns.shown.value" :key="c.id">
           <td v-if="c.id === 'cover'"><CoverImg size="thumb" :src="coverURL(m.id)" /></td>
           <td v-else-if="c.id === 'title'" class="text-break">
-            <RouterLink :to="{ name: 'library-manga', params: { id: m.id } }" class="text-decoration-none" @click.stop>{{ m.title }}</RouterLink>
+            <RouterLink
+              :to="{ name: 'library-manga', params: { id: m.id } }"
+              class="text-decoration-none"
+              @click.stop
+              >{{ m.title }}</RouterLink
+            >
             <WatchBadge v-if="m.watched" class="ms-1" />
-            <span v-if="m.state === 'added'" class="badge text-bg-info ms-1" :title="t('library.list.added_tip')" data-test="added-badge">{{ t('library.list.filter_added') }}</span>
+            <span
+              v-if="m.state === 'added'"
+              class="badge text-bg-info ms-1"
+              :title="t('library.list.added_tip')"
+              data-test="added-badge"
+              >{{ t('library.list.filter_added') }}</span
+            >
             <div v-if="m.dir && m.dir !== m.title" class="small text-secondary">{{ m.dir }}</div>
           </td>
           <td v-else-if="c.id === 'chapters'" class="text-end">{{ m.chapters }}</td>
           <td v-else-if="c.id === 'latest'" class="text-end">{{ m.latest }}</td>
-          <td v-else-if="c.id === 'last_download'" class="text-nowrap small">{{ date(m.last_download) }}</td>
-          <td v-else-if="c.id === 'size'" class="text-end text-nowrap small"><SizeWithVersions :size="m.size" :all="m.size_with_versions" /></td>
-          <td v-else-if="c.id === 'start_date' || c.id === 'end_date'" class="text-nowrap small">{{ m[c.id] }}</td>
-          <td v-else-if="c.id === 'path'" :class="c.class" :title="m.path">{{ m.library_path ?? m.path }}</td>
-          <td v-else-if="c.id === 'status'" :class="c.class"><PublicationBadge :status="m.status" /></td>
+          <td v-else-if="c.id === 'last_download'" class="text-nowrap small">
+            {{ date(m.last_download) }}
+          </td>
+          <td v-else-if="c.id === 'size'" class="text-end text-nowrap small">
+            <SizeWithVersions :size="m.size" :all="m.size_with_versions" />
+          </td>
+          <td v-else-if="c.id === 'start_date' || c.id === 'end_date'" class="text-nowrap small">
+            {{ m[c.id] }}
+          </td>
+          <td v-else-if="c.id === 'path'" :class="c.class" :title="m.path">
+            {{ m.library_path ?? m.path }}
+          </td>
+          <td v-else-if="c.id === 'status'" :class="c.class">
+            <PublicationBadge :status="m.status" />
+          </td>
           <!-- menus: their clicks don't open the manga -->
           <td v-else-if="c.id === 'sources'" :class="c.class" @click.stop>
-            <SourceBadge v-for="s in m.sources" :key="s.provider + s.manga_id" class="me-1" :source="s" :star="s.current && m.sources.length > 1" :manga="m.id" />
+            <SourceBadge
+              v-for="s in m.sources"
+              :key="s.provider + s.manga_id"
+              class="me-1"
+              :source="s"
+              :star="s.current && m.sources.length > 1"
+              :manga="m.id"
+            />
           </td>
-          <td v-else-if="c.id === 'ids'" :class="c.class" @click.stop><MetaIDs :ids="m.metadata_ids" :library="m.id" :title="m.title" :folder="m.dir" unbound compact /></td>
+          <td v-else-if="c.id === 'ids'" :class="c.class" @click.stop>
+            <MetaIDs
+              :ids="m.metadata_ids"
+              :library="m.id"
+              :title="m.title"
+              :folder="m.dir"
+              unbound
+              compact
+            />
+          </td>
         </template>
         <td />
       </tr>

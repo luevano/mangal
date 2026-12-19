@@ -16,12 +16,19 @@ const p = usePlan()
 </script>
 
 <template>
-  <RenameFolders v-if="detail.folders?.length" :folders="detail.folders" filter="all" @navigate="p.close()" />
+  <RenameFolders
+    v-if="detail.folders?.length"
+    :folders="detail.folders"
+    filter="all"
+    @navigate="p.close()"
+  />
   <PlanCounts
     :parts="[
       detail.untitled && t('plan.rename.untitled', detail.untitled),
       detail.unmarked && t('plan.rename.unmarked', detail.unmarked)
     ]"
   />
-  <PlanFact v-if="detail.gone?.length" :label="t('plan.rename.removed_once_empty')" class="small"><FileChip v-for="g in detail.gone" :key="g" :path="g" gone /></PlanFact>
+  <PlanFact v-if="detail.gone?.length" :label="t('plan.rename.removed_once_empty')" class="small"
+    ><FileChip v-for="g in detail.gone" :key="g" :path="g" gone
+  /></PlanFact>
 </template>

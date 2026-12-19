@@ -16,7 +16,10 @@ async function render(answer: unknown, props: Record<string, unknown>) {
     'Request',
     class extends NativeRequest {
       constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        super(
+          typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+          init
+        )
       }
     }
   )
@@ -24,7 +27,13 @@ async function render(answer: unknown, props: Record<string, unknown>) {
   const { default: DownloadProcessingBadge } = await import('../DownloadProcessingBadge.vue')
   const pinia = createPinia()
   setActivePinia(pinia)
-  useStatus().me = { name: 'r', kind: 'user', scopes: ['read', 'manage', 'admin'], admin: true, hide_unavailable: true }
+  useStatus().me = {
+    name: 'r',
+    kind: 'user',
+    scopes: ['read', 'manage', 'admin'],
+    admin: true,
+    hide_unavailable: true
+  }
   const router = createRouter({ history: createMemoryHistory(), routes })
   const w = mount(DownloadProcessingBadge, { props, global: { plugins: [pinia, router] } })
   await flushPromises()
@@ -35,22 +44,39 @@ describe('DownloadProcessingBadge', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it("a library manga's profile: its steps and format, the tip, a link to its processing", async () => {
-    const { w, asked } = await render({ format: 'CBZ', processing: { upscale: { tool: 'waifu2x', scale: 2 }, webp: true, quality: 90 }, profile: 'Big', library: 7 }, { provider: 'p', mangaId: 'm' })
+    const { w, asked } = await render(
+      {
+        format: 'CBZ',
+        processing: { upscale: { tool: 'waifu2x', scale: 2 }, webp: true, quality: 90 },
+        profile: 'Big',
+        library: 7
+      },
+      { provider: 'p', mangaId: 'm' }
+    )
     expect(asked[0]).toContain('provider=p')
-    expect(w.find('[data-test=download-processing-badge]').text()).toBe('Big: upscale 2× (waifu2x) · WebP 90 · CBZ')
-    expect(w.find('[data-test=info-tip]').attributes('title')).toContain("then repacked into a new version (the manga's, profile Big)")
+    expect(w.find('[data-test=download-processing-badge]').text()).toBe(
+      'Big: upscale 2× (waifu2x) · WebP 90 · CBZ'
+    )
+    expect(w.find('[data-test=info-tip]').attributes('title')).toContain(
+      "then repacked into a new version (the manga's, profile Big)"
+    )
     expect(w.find('a').attributes('href')).toContain('/library/7?processing=1')
   })
 
   it("nothing to do: no processing, the server's default to change", async () => {
     const { w } = await render({ format: 'PDF' }, { provider: 'p', mangaId: 'm' })
     expect(w.find('[data-test=download-processing-badge]').text()).toBe('no processing · PDF')
-    expect(w.find('[data-test=info-tip]').attributes('title')).toBe("Downloaded as PDF, not processed (the server's default).")
+    expect(w.find('[data-test=info-tip]').attributes('title')).toBe(
+      "Downloaded as PDF, not processed (the server's default)."
+    )
     expect(w.find('a').attributes('href')).toContain('download.process.profile')
   })
 
   it("given steps (an add's own) win, no link", async () => {
-    const { w } = await render({ format: 'CBZ' }, { provider: 'p', mangaId: 'm', processing: { split: true } })
+    const { w } = await render(
+      { format: 'CBZ' },
+      { provider: 'p', mangaId: 'm', processing: { split: true } }
+    )
     expect(w.find('[data-test=download-processing-badge]').text()).toBe('split · CBZ')
     expect(w.find('a').exists()).toBe(false)
   })

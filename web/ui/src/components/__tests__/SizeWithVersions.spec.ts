@@ -8,7 +8,9 @@ describe('SizeWithVersions', () => {
     expect(w.text()).toBe('48 MB (131 MB)')
     expect(w.find('[data-test=size-all]').classes()).toContain('text-secondary')
     expect(w.attributes('title')).toBe('48 MB in use; 131 MB with its 2 other versions')
-    expect(mount(SizeWithVersions, { props: { size: 48e6, all: 60e6, others: 1 } }).attributes('title')).toBe('48 MB in use; 60 MB with its 1 other version')
+    expect(
+      mount(SizeWithVersions, { props: { size: 48e6, all: 60e6, others: 1 } }).attributes('title')
+    ).toBe('48 MB in use; 60 MB with its 1 other version')
   })
 
   it('a total: the chapters in use, everything with versions', () => {

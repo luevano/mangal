@@ -13,7 +13,10 @@ const Page = defineComponent({
 })
 
 function setup() {
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/library/:id(\\d+)/:slug?', name: 'library-manga', component: Page }] })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/library/:id(\\d+)/:slug?', name: 'library-manga', component: Page }]
+  })
   return router
 }
 

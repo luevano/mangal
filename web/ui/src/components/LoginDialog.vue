@@ -11,12 +11,19 @@ const st = useStatus()
 const { t } = useI18n()
 const reason = computed(() => {
   const why = st.loginReason || t('login.dialog.needs')
-  return st.me?.kind === 'user' ? t('login.dialog.as', { reason: why, name: st.me.name, scopes: st.scopes.join(', ') }) : why
+  return st.me?.kind === 'user'
+    ? t('login.dialog.as', { reason: why, name: st.me.name, scopes: st.scopes.join(', ') })
+    : why
 })
 </script>
 
 <template>
-  <ModalShell :title="t('login.dialog.title')" :open="st.loginAsked && !route.meta.public" data-test="login-dialog" @close="st.cancelLogin()">
+  <ModalShell
+    :title="t('login.dialog.title')"
+    :open="st.loginAsked && !route.meta.public"
+    data-test="login-dialog"
+    @close="st.cancelLogin()"
+  >
     <LoginForm :reason="reason" />
   </ModalShell>
 </template>

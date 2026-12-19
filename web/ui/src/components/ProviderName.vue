@@ -12,6 +12,7 @@ const off = computed(() => providers.offReason(props.id))
 
 <template>
   <span :title="off ? `${id}: ${off}` : id" :class="{ 'text-secondary opacity-75': off }"
-    ><SiteIcon v-if="icon" :provider="id" /> {{ providers.name(id) }}<small v-if="off" class="ms-1 fst-italic">({{ off }})</small></span
+    ><SiteIcon v-if="icon" :provider="id" /> {{ providers.name(id)
+    }}<small v-if="off" class="ms-1 fst-italic">({{ off }})</small></span
   >
 </template>

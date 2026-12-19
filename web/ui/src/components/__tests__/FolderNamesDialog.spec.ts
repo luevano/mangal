@@ -14,8 +14,23 @@ describe('FolderNamesDialog', () => {
     setActivePinia(createPinia())
     const previews: unknown[] = []
     const folders = [
-      { from: 'Berserk', to: 'Berserk (1989) [alid-30002]', renamed: true, metadata_code: 'al', metadata_id: '30002', manga: 1, chapters: [{ from: '1.cbz', to: 'Chapter 1.cbz' }] },
-      { from: 'Other', to: 'Other', fallback: true, gaps: [{ kind: 'no_metadata', message: 'no metadata linked: the fallback template names it' }] }
+      {
+        from: 'Berserk',
+        to: 'Berserk (1989) [alid-30002]',
+        renamed: true,
+        metadata_code: 'al',
+        metadata_id: '30002',
+        manga: 1,
+        chapters: [{ from: '1.cbz', to: 'Chapter 1.cbz' }]
+      },
+      {
+        from: 'Other',
+        to: 'Other',
+        fallback: true,
+        gaps: [
+          { kind: 'no_metadata', message: 'no metadata linked: the fallback template names it' }
+        ]
+      }
     ]
     vi.stubGlobal('fetch', async (input: Request) => {
       if (input.url.endsWith('/v1/config'))
@@ -23,12 +38,25 @@ describe('FolderNamesDialog', () => {
           { key: 'download.manga.name_template', value: '{{ .Name | sanitize }}' },
           { key: 'download.manga.name_template_fallback', value: '{{ .Manga.Title | sanitize }}' }
         ])
-      if (input.url.endsWith('/reference')) return Response.json([{ expr: '.Manga.ID', description: "the provider's id", example: 'a1c7' }])
+      if (input.url.endsWith('/reference'))
+        return Response.json([
+          { expr: '.Manga.ID', description: "the provider's id", example: 'a1c7' }
+        ])
       const body = (await input.json()) as { manga_template?: string }
       previews.push(body)
-      if (body.manga_template?.includes('{{ .Name |')) return Response.json({ folders: [], manga_error: { message: 'unclosed action', line: 1 } })
+      if (body.manga_template?.includes('{{ .Name |'))
+        return Response.json({ folders: [], manga_error: { message: 'unclosed action', line: 1 } })
       if (body.manga_template?.includes('Translators'))
-        return Response.json({ folders: [{ from: 'Berserk', to: 'Berserk', manga: 1, gaps: [{ kind: 'template', message: 'index out of range: 0' }] }] })
+        return Response.json({
+          folders: [
+            {
+              from: 'Berserk',
+              to: 'Berserk',
+              manga: 1,
+              gaps: [{ kind: 'template', message: 'index out of range: 0' }]
+            }
+          ]
+        })
       return Response.json({ folders })
     })
     const NativeRequest = globalThis.Request
@@ -36,20 +64,31 @@ describe('FolderNamesDialog', () => {
       'Request',
       class extends NativeRequest {
         constructor(input: RequestInfo | URL, init?: RequestInit) {
-          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
         }
       }
     )
     vi.resetModules()
     const { default: FolderNamesDialog } = await import('../FolderNamesDialog.vue')
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/library/:id', name: 'library-manga', component: { template: '<div />' } }] })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div />' } },
+        { path: '/library/:id', name: 'library-manga', component: { template: '<div />' } }
+      ]
+    })
     const w = mount(FolderNamesDialog, { props: { open: false }, global: { plugins: [router] } })
     await w.setProps({ open: true })
     await flushPromises()
     // the saved templates: no template sent, the changes listed, summed up
     expect(previews[0]).toEqual({})
     expect(w.find('[data-test=folder-summary]').text()).toContain('1 renamed')
-    expect(w.findAll('[data-test=folder-row]').map((r) => r.text())).toEqual([expect.stringContaining('Berserk → Berserk (1989) [alid-30002]')])
+    expect(w.findAll('[data-test=folder-row]').map((r) => r.text())).toEqual([
+      expect.stringContaining('Berserk → Berserk (1989) [alid-30002]')
+    ])
     expect(w.find('[data-test=folder-apply]').text()).toBe('Rename')
     // a row opens: its paths, metadata, chapter files
     await w.find('[data-test=folder-row] button').trigger('click')
@@ -84,7 +123,9 @@ describe('FolderNamesDialog', () => {
     await w.find('[data-test=folder-template]').setValue('{{ index .Metadata.Translators 0 }}')
     await vi.advanceTimersByTimeAsync(500)
     await flushPromises()
-    expect(w.find('[data-test=template-fails]').text()).toBe('It fails on 1 manga (Gaps lists them), e.g. Berserk: index out of range: 0')
+    expect(w.find('[data-test=template-fails]').text()).toBe(
+      'It fails on 1 manga (Gaps lists them), e.g. Berserk: index out of range: 0'
+    )
     expect(w.find('[data-test=folder-apply]').attributes('disabled')).toBeDefined()
   })
 })

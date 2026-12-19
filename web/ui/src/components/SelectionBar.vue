@@ -14,11 +14,27 @@ defineEmits<{ mark: [unread: boolean]; unselect: [] }>()
   <div class="selection-bar d-flex flex-wrap align-items-center gap-2" data-test="selection-bar">
     <span class="small">{{ t('selection.count', { count }) }}</span>
     <template v-if="marks">
-      <button class="btn btn-sm btn-outline-primary py-0" :disabled="busy" data-test="mark-selected-read" @click="$emit('mark', false)"><i class="bi bi-check2-circle me-1" />{{ t('selection.mark_read') }}</button>
-      <button class="btn btn-sm btn-outline-secondary py-0" :disabled="busy" data-test="mark-selected-unread" @click="$emit('mark', true)"><i class="bi bi-eye-slash me-1" />{{ t('selection.mark_unread') }}</button>
+      <button
+        class="btn btn-sm btn-outline-primary py-0"
+        :disabled="busy"
+        data-test="mark-selected-read"
+        @click="$emit('mark', false)"
+      >
+        <i class="bi bi-check2-circle me-1" />{{ t('selection.mark_read') }}
+      </button>
+      <button
+        class="btn btn-sm btn-outline-secondary py-0"
+        :disabled="busy"
+        data-test="mark-selected-unread"
+        @click="$emit('mark', true)"
+      >
+        <i class="bi bi-eye-slash me-1" />{{ t('selection.mark_unread') }}
+      </button>
     </template>
     <slot />
-    <button class="btn btn-sm btn-link py-0" data-test="unselect" @click="$emit('unselect')">{{ t('selection.unselect') }}</button>
+    <button class="btn btn-sm btn-link py-0" data-test="unselect" @click="$emit('unselect')">
+      {{ t('selection.unselect') }}
+    </button>
   </div>
 </template>
 

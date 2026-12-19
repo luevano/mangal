@@ -22,19 +22,30 @@ import ProviderName from '@/components/ProviderName.vue'
 const { t } = useI18n()
 
 // the TUI's and `mangal library upgrade`'s levels: the summary, a manga's ranges, its chapters
-crumbs(() => [{ title: t('upgrade.library'), to: { name: 'library' } }, { title: t('upgrade.title') }])
+crumbs(() => [
+  { title: t('upgrade.library'), to: { name: 'library' } },
+  { title: t('upgrade.title') }
+])
 const changes = useChanges()
 const plan = usePlan()
 const st = useStatus()
 const toasts = useToasts()
-const { data, loading, error } = useLoad(() => ok(client.GET('/v1/library/upgrade')), [() => changes.version])
-const pager = usePager(computed(() => data.value?.mangas), 50)
+const { data, loading, error } = useLoad(
+  () => ok(client.GET('/v1/library/upgrade')),
+  [() => changes.version]
+)
+const pager = usePager(
+  computed(() => data.value?.mangas),
+  50
+)
 // the chapters without a source id by site: their site tells each one's manga (library ids)
 const { data: ids } = useLoad(() => ok(client.GET('/v1/library/ids')), [() => changes.version])
 
 // open are the mangas expanded: their plan with the chapters once loaded, and whether
 // the chapters are shown
-const open = reactive(new Map<number, { manga?: MangaUpgrade; chapters: boolean; error?: string }>())
+const open = reactive(
+  new Map<number, { manga?: MangaUpgrade; chapters: boolean; error?: string }>()
+)
 
 async function toggle(id: number) {
   if (open.has(id)) {
@@ -51,7 +62,11 @@ async function toggle(id: number) {
 }
 
 function upgrade(m?: MangaUpgrade) {
-  plan.open({ title: m ? t('upgrade.plan_one', { title: m.title }) : t('upgrade.plan_all'), verb: t('plan.verb.upgrade'), run: change('POST', '/library/upgrade', m ? { manga: m.id } : {}) })
+  plan.open({
+    title: m ? t('upgrade.plan_one', { title: m.title }) : t('upgrade.plan_all'),
+    verb: t('plan.verb.upgrade'),
+    run: change('POST', '/library/upgrade', m ? { manga: m.id } : {})
+  })
 }
 
 function lookUp(provider?: string) {
@@ -71,9 +86,13 @@ function cantLookUp(why: string): string {
 
 async function exportJSON() {
   try {
-    const all = await ok(client.GET('/v1/library/upgrade', { params: { query: { chapters: true } } }))
+    const all = await ok(
+      client.GET('/v1/library/upgrade', { params: { query: { chapters: true } } })
+    )
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }))
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' })
+    )
     a.download = 'mangal-upgrade.json'
     a.click()
     URL.revokeObjectURL(a.href)
@@ -86,31 +105,64 @@ async function exportJSON() {
 <template>
   <div class="d-flex flex-wrap gap-2 align-items-center">
     <span class="me-auto" />
-    <button class="btn btn-sm btn-outline-secondary" data-test="export" @click="exportJSON">{{ t('upgrade.export') }}</button>
-    <button v-if="st.allows('POST /v1/library/upgrade') && data?.kinds.length" class="btn btn-sm btn-outline-primary" data-test="upgrade-all" @click="upgrade()">{{ t('upgrade.upgrade_all') }}</button>
+    <button class="btn btn-sm btn-outline-secondary" data-test="export" @click="exportJSON">
+      {{ t('upgrade.export') }}
+    </button>
+    <button
+      v-if="st.allows('POST /v1/library/upgrade') && data?.kinds.length"
+      class="btn btn-sm btn-outline-primary"
+      data-test="upgrade-all"
+      @click="upgrade()"
+    >
+      {{ t('upgrade.upgrade_all') }}
+    </button>
   </div>
   <p class="small text-secondary">{{ t('upgrade.intro', { schema: data?.schema ?? '' }) }}</p>
   <LoadState :loading="loading && !data" :error="error" />
   <template v-if="data">
     <PlanRows data-test="upgrade-kinds">
       <PlanRow v-for="k in data.kinds" :key="k.kind" :title="k.what">
-        <template #badges><span class="badge text-bg-info">{{ t('upgrade.kind_count', { chapters: k.chapters, mangas: k.mangas }) }}</span></template>
+        <template #badges
+          ><span class="badge text-bg-info">{{
+            t('upgrade.kind_count', { chapters: k.chapters, mangas: k.mangas })
+          }}</span></template
+        >
       </PlanRow>
       <PlanRow v-if="data.unfillable" :title="t('upgrade.unfillable')">
-        <template #badges><span class="badge text-bg-warning">{{ t('upgrade.unfillable_count', { n: data.unfillable }) }}</span></template>
+        <template #badges
+          ><span class="badge text-bg-warning">{{
+            t('upgrade.unfillable_count', { n: data.unfillable })
+          }}</span></template
+        >
       </PlanRow>
       <PlanRow :title="t('upgrade.nothing')">
-        <template #badges><span class="badge text-bg-light border">{{ t('upgrade.up_to_date', { n: data.up_to_date }) }}</span></template>
+        <template #badges
+          ><span class="badge text-bg-light border">{{
+            t('upgrade.up_to_date', { n: data.up_to_date })
+          }}</span></template
+        >
       </PlanRow>
     </PlanRows>
     <div v-if="ids?.providers.length" class="mb-3" data-test="ids">
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <span class="small me-auto">{{ t('upgrade.ids_intro') }}</span>
-        <button v-if="ids.providers.some((p) => !p.cant_look_up) && st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="ids-all" @click="lookUp()">{{ t('upgrade.look_up_all_ids') }}</button>
+        <button
+          v-if="ids.providers.some((p) => !p.cant_look_up) && st.allows('POST /v1/library/ids')"
+          class="opens btn btn-sm btn-outline-primary py-0"
+          data-test="ids-all"
+          @click="lookUp()"
+        >
+          {{ t('upgrade.look_up_all_ids') }}
+        </button>
       </div>
       <table class="table table-sm small mb-0">
         <thead>
-          <tr><th>{{ t('upgrade.column.site') }}</th><th>{{ t('upgrade.column.chapters') }}</th><th>{{ t('upgrade.column.mangas') }}</th><th></th></tr>
+          <tr>
+            <th>{{ t('upgrade.column.site') }}</th>
+            <th>{{ t('upgrade.column.chapters') }}</th>
+            <th>{{ t('upgrade.column.mangas') }}</th>
+            <th></th>
+          </tr>
         </thead>
         <tbody>
           <tr v-for="p in ids.providers" :key="p.provider" data-test="ids-provider">
@@ -118,8 +170,17 @@ async function exportJSON() {
             <td>{{ p.chapters }}</td>
             <td>{{ p.mangas }}</td>
             <td class="text-end">
-              <span v-if="p.cant_look_up" class="text-body-secondary" data-test="ids-cant">{{ cantLookUp(p.cant_look_up) }}</span>
-              <button v-else-if="st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="ids-one" @click="lookUp(p.provider)">{{ t('upgrade.look_up_ids') }}</button>
+              <span v-if="p.cant_look_up" class="text-body-secondary" data-test="ids-cant">{{
+                cantLookUp(p.cant_look_up)
+              }}</span>
+              <button
+                v-else-if="st.allows('POST /v1/library/ids')"
+                class="opens btn btn-sm btn-outline-primary py-0"
+                data-test="ids-one"
+                @click="lookUp(p.provider)"
+              >
+                {{ t('upgrade.look_up_ids') }}
+              </button>
             </td>
           </tr>
         </tbody>
@@ -127,21 +188,67 @@ async function exportJSON() {
     </div>
     <div v-for="m in pager.items.value" :key="m.id" class="card mb-2" data-test="upgrade-manga">
       <div class="card-body py-2">
-        <GoToCard flat :title="m.title" :to="{ name: 'library-manga', params: { id: m.id } }" data-test="upgrade-goto">
-          <template #title><a href="#" class="fw-semibold" data-test="upgrade-open" @click.prevent="toggle(m.id)">{{ m.title }}</a></template>
+        <GoToCard
+          flat
+          :title="m.title"
+          :to="{ name: 'library-manga', params: { id: m.id } }"
+          data-test="upgrade-goto"
+        >
+          <template #title
+            ><a
+              href="#"
+              class="fw-semibold"
+              data-test="upgrade-open"
+              @click.prevent="toggle(m.id)"
+              >{{ m.title }}</a
+            ></template
+          >
           <template #side>
-            <span v-for="k in m.kinds" :key="k.kind" class="badge text-bg-secondary">{{ k.kind }} {{ k.chapters }}</span>
-            <span v-if="m.unfillable?.length" class="badge text-bg-warning">{{ t('upgrade.no_provider', { n: m.unfillable.length }) }}</span>
-            <button v-if="st.allows('POST /v1/library/upgrade') && m.kinds.length" class="btn btn-sm btn-outline-primary py-0" data-test="upgrade-one" @click="upgrade(m)">{{ t('upgrade.upgrade') }}</button>
+            <span v-for="k in m.kinds" :key="k.kind" class="badge text-bg-secondary"
+              >{{ k.kind }} {{ k.chapters }}</span
+            >
+            <span v-if="m.unfillable?.length" class="badge text-bg-warning">{{
+              t('upgrade.no_provider', { n: m.unfillable.length })
+            }}</span>
+            <button
+              v-if="st.allows('POST /v1/library/upgrade') && m.kinds.length"
+              class="btn btn-sm btn-outline-primary py-0"
+              data-test="upgrade-one"
+              @click="upgrade(m)"
+            >
+              {{ t('upgrade.upgrade') }}
+            </button>
           </template>
         </GoToCard>
-        <div v-for="(o, i) in open.has(m.id) ? [open.get(m.id)!] : []" :key="i" class="mt-2 small" data-test="upgrade-detail">
+        <div
+          v-for="(o, i) in open.has(m.id) ? [open.get(m.id)!] : []"
+          :key="i"
+          class="mt-2 small"
+          data-test="upgrade-detail"
+        >
           <LoadState v-if="o.error || !o.manga" :error="o.error" :loading="!o.manga" />
           <template v-else>
-            <div v-for="k in o.manga.kinds" :key="k.kind" data-test="upgrade-range">{{ t('upgrade.range', { chapters: chaptersLabel(k.ranges), what: k.what }) }}</div>
-            <div v-if="o.manga.unfillable_ranges" class="text-warning">{{ t('upgrade.unfillable_range', { chapters: chaptersLabel(o.manga.unfillable_ranges) }) }}</div>
-            <button v-if="o.manga.chapters?.length" class="btn btn-sm btn-link px-0" data-test="upgrade-chapters" @click="o.chapters = !o.chapters">
-              {{ t(o.chapters ? 'upgrade.hide_chapters' : 'upgrade.show_chapters', { n: o.manga.chapters.length }) }}
+            <div v-for="k in o.manga.kinds" :key="k.kind" data-test="upgrade-range">
+              {{ t('upgrade.range', { chapters: chaptersLabel(k.ranges), what: k.what }) }}
+            </div>
+            <div v-if="o.manga.unfillable_ranges" class="text-warning">
+              {{
+                t('upgrade.unfillable_range', {
+                  chapters: chaptersLabel(o.manga.unfillable_ranges)
+                })
+              }}
+            </div>
+            <button
+              v-if="o.manga.chapters?.length"
+              class="btn btn-sm btn-link px-0"
+              data-test="upgrade-chapters"
+              @click="o.chapters = !o.chapters"
+            >
+              {{
+                t(o.chapters ? 'upgrade.hide_chapters' : 'upgrade.show_chapters', {
+                  n: o.manga.chapters.length
+                })
+              }}
             </button>
             <table v-if="o.chapters" class="table table-sm mb-0">
               <tbody>
@@ -149,9 +256,17 @@ async function exportJSON() {
                   <td>{{ ch.chapter }}</td>
                   <td>
                     <div v-for="c in ch.changes" :key="c.kind">
-                      {{ c.field }}<template v-if="c.after">: {{ c.before || t('upgrade.none') }} → {{ c.after }}</template> <span class="text-secondary">{{ c.file ? t('upgrade.in_file') : t('upgrade.in_db') }}</span>
+                      {{ c.field
+                      }}<template v-if="c.after"
+                        >: {{ c.before || t('upgrade.none') }} → {{ c.after }}</template
+                      >
+                      <span class="text-secondary">{{
+                        c.file ? t('upgrade.in_file') : t('upgrade.in_db')
+                      }}</span>
                     </div>
-                    <div class="text-secondary">{{ ch.path }}<template v-if="ch.writer"> · {{ ch.writer }}</template></div>
+                    <div class="text-secondary">
+                      {{ ch.path }}<template v-if="ch.writer"> · {{ ch.writer }}</template>
+                    </div>
                   </td>
                 </tr>
               </tbody>

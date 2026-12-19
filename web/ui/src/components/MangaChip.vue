@@ -13,10 +13,15 @@ const props = defineProps<{ id: number; title?: string; slug?: string }>()
 const emit = defineEmits<{ navigate: [] }>()
 const router = useRouter()
 const isRef = computed(() => props.slug !== undefined || props.title === undefined)
-const label = computed(() => (isRef.value ? (props.slug ? `${props.id}/${props.slug}` : `#${props.id}`) : props.title))
+const label = computed(() =>
+  isRef.value ? (props.slug ? `${props.id}/${props.slug}` : `#${props.id}`) : props.title
+)
 function go() {
   emit('navigate')
-  void router.push({ name: 'library-manga', params: { id: props.id, slug: props.slug || undefined } })
+  void router.push({
+    name: 'library-manga',
+    params: { id: props.id, slug: props.slug || undefined }
+  })
 }
 </script>
 

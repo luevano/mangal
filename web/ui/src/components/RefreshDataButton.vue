@@ -14,7 +14,10 @@ const { t } = useI18n()
 
 async function refresh() {
   const params = { path: { provider: props.provider }, query: { manga_id: props.mangaId } }
-  const r = await action.run(() => ok(client.POST('/v1/providers/{provider}/manga/refresh', { params })), t('provider_manga.refresh.done'))
+  const r = await action.run(
+    () => ok(client.POST('/v1/providers/{provider}/manga/refresh', { params })),
+    t('provider_manga.refresh.done')
+  )
   if (r !== undefined) emit('refreshed')
 }
 </script>
@@ -29,6 +32,8 @@ async function refresh() {
     :disabled="action.busy.value"
     @click="refresh"
   >
-    <i class="bi bi-arrow-repeat" :class="item ? 'me-2' : 'me-1'" />{{ t('provider_manga.refresh.button') }}
+    <i class="bi bi-arrow-repeat" :class="item ? 'me-2' : 'me-1'" />{{
+      t('provider_manga.refresh.button')
+    }}
   </button>
 </template>

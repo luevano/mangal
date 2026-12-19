@@ -61,7 +61,10 @@ const shown = computed(() => {
   const t = q.value.toLowerCase()
   return (report.value?.findings ?? []).filter(
     (f) =>
-      (!t || [f.subject.name ?? '', tCode(f.message_code, f.message_args, f.message), f.check, f.key].some((x) => x.toLowerCase().includes(t)))
+      !t ||
+      [f.subject.name ?? '', tCode(f.message_code, f.message_args, f.message), f.check, f.key].some(
+        (x) => x.toLowerCase().includes(t)
+      )
   )
 })
 const table = useTable(shown, {
@@ -74,7 +77,8 @@ const pager = usePager(findings, 100)
 
 function planFix(f: HealthFinding, choice?: string, title?: string) {
   plan.open({
-    title: title ?? i18n.t('health.page.fix_title', { check: f.check, title: f.subject.name ?? '' }),
+    title:
+      title ?? i18n.t('health.page.fix_title', { check: f.check, title: f.subject.name ?? '' }),
     verb: i18n.t('plan.verb.fix'),
     run: change('POST', '/health/fix', choice ? { key: f.key, choice } : { key: f.key })
   })
@@ -134,7 +138,14 @@ function merge() {
   merging.value = undefined
   const keep = m.mangas.find((x) => x.id === m.keep)
   const other = m.mangas.find((x) => x.id !== m.keep)
-  planFix(m.f, String(m.keep), i18n.t('health.page.merge_title', { other: other?.title ?? i18n.t('health.page.the_other'), keep: keep?.title ?? m.keep }))
+  planFix(
+    m.f,
+    String(m.keep),
+    i18n.t('health.page.merge_title', {
+      other: other?.title ?? i18n.t('health.page.the_other'),
+      keep: keep?.title ?? m.keep
+    })
+  )
 }
 
 function forget() {
@@ -155,7 +166,11 @@ function picked(r: MetadataResult) {
   const manga = f?.fix.action?.manga ?? f?.subject.id
   if (!manga) return
   plan.open({
-    title: i18n.t('health.page.bind_title', { title: f?.subject.name ?? '', site: sourceNames[r.source] ?? r.source, id: r.id }),
+    title: i18n.t('health.page.bind_title', {
+      title: f?.subject.name ?? '',
+      site: sourceNames[r.source] ?? r.source,
+      id: r.id
+    }),
     verb: i18n.t('plan.verb.bind'),
     run: change('POST', '/library/links', { manga, links: { [r.source]: r.id } })
   })
@@ -166,7 +181,10 @@ function dismiss(f: HealthFinding, undo = false) {
     ? { undismiss: [f.key], network: !!network.value }
     : { dismiss: [f.key], network: !!network.value }
   action
-    .run(() => ok(client.POST('/v1/health/dismiss', { body })), i18n.t(undo ? 'health.page.brought_back' : 'health.page.dismissed'))
+    .run(
+      () => ok(client.POST('/v1/health/dismiss', { body })),
+      i18n.t(undo ? 'health.page.brought_back' : 'health.page.dismissed')
+    )
     .then(() => {
       offline.load()
       if (network.value) runNetwork()
@@ -201,23 +219,69 @@ function runNetwork() {
     <div class="health-main">
       <!-- one row: the filters, the counts, then the page's buttons on the right; wraps when narrow -->
       <div class="d-flex flex-wrap gap-2 align-items-center mb-3" data-test="health-toolbar">
-        <FilterBox v-model="q" class="health-filter" :fields="i18n.t('health.page.filter_fields')" :table="table" :cols="[{ col: 'category', title: i18n.t('health.page.category') }, { col: 'severity', title: i18n.t('health.page.severity') }, { col: 'check', title: i18n.t('health.page.check') }]" />
+        <FilterBox
+          v-model="q"
+          class="health-filter"
+          :fields="i18n.t('health.page.filter_fields')"
+          :table="table"
+          :cols="[
+            { col: 'category', title: i18n.t('health.page.category') },
+            { col: 'severity', title: i18n.t('health.page.severity') },
+            { col: 'check', title: i18n.t('health.page.check') }
+          ]"
+        />
         <div v-if="report" class="d-flex flex-wrap gap-1" data-test="health-counts">
-          <span class="badge text-bg-danger" :title="i18n.t('health.page.errors', { n: report.counts.error ?? 0 })"><i class="bi bi-x-octagon me-1" />{{ report.counts.error ?? 0 }}</span>
-          <span class="badge text-bg-warning" :title="i18n.t('health.page.warnings', { n: report.counts.warning ?? 0 })"><i class="bi bi-exclamation-triangle me-1" />{{ report.counts.warning ?? 0 }}</span>
-          <span class="badge text-bg-info" :title="i18n.t('health.page.info', { n: report.counts.info ?? 0 })"><i class="bi bi-info-circle me-1" />{{ report.counts.info ?? 0 }}</span>
-          <span v-if="report.dismissed" class="badge text-bg-secondary" :title="i18n.t('health.page.dismissed_n', { n: report.dismissed })"><i class="bi bi-eye-slash me-1" />{{ report.dismissed }}</span>
-          <span v-if="report.network" class="badge text-bg-primary" :title="i18n.t('health.page.with_network')"><i class="bi bi-globe" /></span>
+          <span
+            class="badge text-bg-danger"
+            :title="i18n.t('health.page.errors', { n: report.counts.error ?? 0 })"
+            ><i class="bi bi-x-octagon me-1" />{{ report.counts.error ?? 0 }}</span
+          >
+          <span
+            class="badge text-bg-warning"
+            :title="i18n.t('health.page.warnings', { n: report.counts.warning ?? 0 })"
+            ><i class="bi bi-exclamation-triangle me-1" />{{ report.counts.warning ?? 0 }}</span
+          >
+          <span
+            class="badge text-bg-info"
+            :title="i18n.t('health.page.info', { n: report.counts.info ?? 0 })"
+            ><i class="bi bi-info-circle me-1" />{{ report.counts.info ?? 0 }}</span
+          >
+          <span
+            v-if="report.dismissed"
+            class="badge text-bg-secondary"
+            :title="i18n.t('health.page.dismissed_n', { n: report.dismissed })"
+            ><i class="bi bi-eye-slash me-1" />{{ report.dismissed }}</span
+          >
+          <span
+            v-if="report.network"
+            class="badge text-bg-primary"
+            :title="i18n.t('health.page.with_network')"
+            ><i class="bi bi-globe"
+          /></span>
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center ms-auto">
           <div class="form-check form-switch mb-0">
             <input id="hall" v-model="all" class="form-check-input" type="checkbox" />
-            <label class="form-check-label small" for="hall">{{ i18n.t('health.page.dismissed_too') }}</label>
+            <label class="form-check-label small" for="hall">{{
+              i18n.t('health.page.dismissed_too')
+            }}</label>
           </div>
-          <button class="btn btn-sm btn-outline-primary" :disabled="action.busy.value" @click="runNetwork">
-            <span v-if="job?.running" class="spinner-border spinner-border-sm me-1" />{{ i18n.t('health.page.network_checks') }}
+          <button
+            class="btn btn-sm btn-outline-primary"
+            :disabled="action.busy.value"
+            @click="runNetwork"
+          >
+            <span v-if="job?.running" class="spinner-border spinner-border-sm me-1" />{{
+              i18n.t('health.page.network_checks')
+            }}
           </button>
-          <button v-if="network" class="btn btn-sm btn-outline-secondary" @click="network = undefined">{{ i18n.t('health.page.offline_only') }}</button>
+          <button
+            v-if="network"
+            class="btn btn-sm btn-outline-secondary"
+            @click="network = undefined"
+          >
+            {{ i18n.t('health.page.offline_only') }}
+          </button>
         </div>
       </div>
       <p v-if="job?.running" class="small text-secondary">{{ job.status }}</p>
@@ -275,7 +339,12 @@ function runNetwork() {
     @close="forgetting = undefined"
     @submit="forget"
   >
-    <p>{{ forgetting?.subject.name }}: {{ forgetting && tCode(forgetting.message_code, forgetting.message_args, forgetting.message) }}</p>
+    <p>
+      {{ forgetting?.subject.name }}:
+      {{
+        forgetting && tCode(forgetting.message_code, forgetting.message_args, forgetting.message)
+      }}
+    </p>
     <p class="small text-secondary mb-2">
       {{ i18n.t('health.page.scan_or_forget') }}
     </p>

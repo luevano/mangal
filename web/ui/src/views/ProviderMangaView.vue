@@ -64,17 +64,34 @@ const gone = ref(false)
 const pm = useLoad(async () => {
   gone.value = false
   try {
-    return await ok(client.GET('/v1/providers/{provider}/manga', { params: { path: { provider: provider.value }, query: { manga_id: mangaID.value } } }))
+    return await ok(
+      client.GET('/v1/providers/{provider}/manga', {
+        params: { path: { provider: provider.value }, query: { manga_id: mangaID.value } }
+      })
+    )
   } catch (e) {
     gone.value = mangaGone(e)
-    throw new Error(gone.value ? errorMessage(e) : t('provider_manga.get_failed', { provider: provider.value, error: errorMessage(e) }))
+    throw new Error(
+      gone.value
+        ? errorMessage(e)
+        : t('provider_manga.get_failed', { provider: provider.value, error: errorMessage(e) })
+    )
   }
 }, [provider, mangaID, () => changes.version])
 const chapters = useLoad(
-  () => ok(client.GET('/v1/providers/{provider}/chapters', { params: { path: { provider: provider.value }, query: { manga_id: mangaID.value } } })),
+  () =>
+    ok(
+      client.GET('/v1/providers/{provider}/chapters', {
+        params: { path: { provider: provider.value }, query: { manga_id: mangaID.value } }
+      })
+    ),
   [provider, mangaID, () => jobs.finished]
 )
-const info = useLoad(() => ok(client.GET('/v1/providers/{provider}', { params: { path: { provider: provider.value } } })), [provider])
+const info = useLoad(
+  () =>
+    ok(client.GET('/v1/providers/{provider}', { params: { path: { provider: provider.value } } })),
+  [provider]
+)
 const providerName = computed(() => info.data.value?.name ?? provider.value)
 // opened from a search or a library manga: their trail, and back to them
 crumbs(
@@ -95,7 +112,10 @@ const table: Table<ProviderChapter> = useTable(
     number: { sort: (c) => c.number },
     title: { sort: (c) => c.title },
     volume: { sort: (c) => c.volume, filter: (c) => (c.volume ? num(c.volume) : '') },
-    downloaded: { sort: (c) => !!c.downloaded, filter: (c) => (c.downloaded ? 'downloaded' : 'not downloaded') },
+    downloaded: {
+      sort: (c) => !!c.downloaded,
+      filter: (c) => (c.downloaded ? 'downloaded' : 'not downloaded')
+    },
     size: { sort: (c) => c.size },
     read: { sort: (c) => c.reads, filter: (c) => (c.reads ? 'read' : 'unread') }
   },
@@ -111,20 +131,35 @@ const selected = sel.selected
 // continue: the first chapter above the highest read (the server's), none when all are read
 const next = computed(() => chapters.data.value?.find((c) => c.next))
 // next is the first chapter: nothing to continue
-const starting = computed(() => !!next.value && !chapters.data.value?.some((c) => c.number < next.value!.number))
+const starting = computed(
+  () => !!next.value && !chapters.data.value?.some((c) => c.number < next.value!.number)
+)
 
 // read marks: of the selected chapters, a row's, or up to a row's ("-12")
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
 const canSelect = computed(() => canMark.value || st.allows('POST /v1/downloads'))
 const trackingKey = ref(0)
 async function markChapters(which: string, unread = false) {
-  if (await action.run(() => markReads({ provider: provider.value, manga_id: mangaID.value }, which, unread), (r) => marked(r, unread))) {
+  if (
+    await action.run(
+      () => markReads({ provider: provider.value, manga_id: mangaID.value }, which, unread),
+      (r) => marked(r, unread)
+    )
+  ) {
     sel.clear()
     chapters.load()
     trackingKey.value++
   }
 }
-const markSelected = (unread: boolean) => markChapters(numbers((chapters.data.value ?? []).filter((c) => selected.value.has(key(c))).map((c) => chapter(c.volume, c.number))), unread)
+const markSelected = (unread: boolean) =>
+  markChapters(
+    numbers(
+      (chapters.data.value ?? [])
+        .filter((c) => selected.value.has(key(c)))
+        .map((c) => chapter(c.volume, c.number))
+    ),
+    unread
+  )
 
 // selectMissing skips the unavailable chapters, saying how many when there are any.
 function selectMissing() {
@@ -132,7 +167,8 @@ function selectMissing() {
   const available = missing.filter((c) => !c.unavailable)
   sel.set(available)
   const skipped = missing.length - available.length
-  if (skipped) useToasts().push('info', t('provider_manga.selected_skipped', { n: available.length, skipped }))
+  if (skipped)
+    useToasts().push('info', t('provider_manga.selected_skipped', { n: available.length, skipped }))
 }
 
 // selectorRanges are the chapter selectors (from-to) of the runs of selected chapters, in
@@ -151,13 +187,22 @@ function selectorRanges(): string[] {
       start = last = undefined
     }
   }
-  if (start && last) ranges.push(start === last ? num(start.number) : `${num(start.number)}-${num(last.number)}`)
+  if (start && last)
+    ranges.push(start === last ? num(start.number) : `${num(start.number)}-${num(last.number)}`)
   return ranges
 }
 
 async function download(selectors: string[]) {
   for (const chapters of selectors) {
-    await action.run(() => ok(client.POST('/v1/downloads', { body: { provider: provider.value, manga_id: mangaID.value, chapters } })), (j) => t('library.queued', { title: j.title }))
+    await action.run(
+      () =>
+        ok(
+          client.POST('/v1/downloads', {
+            body: { provider: provider.value, manga_id: mangaID.value, chapters }
+          })
+        ),
+      (j) => t('library.queued', { title: j.title })
+    )
   }
   sel.clear()
 }
@@ -174,9 +219,12 @@ function read(c: ProviderChapter) {
     router.push({ name: 'read-library', params: { id: lib }, query: { path: c.path } })
     return
   }
-  router.push({ name: 'read-online', params: { provider: provider.value, manga: mangaID.value }, query: { chapter: String(c.number), volume: String(c.volume) } })
+  router.push({
+    name: 'read-online',
+    params: { provider: provider.value, manga: mangaID.value },
+    query: { chapter: String(c.number), volume: String(c.volume) }
+  })
 }
-
 </script>
 
 <template>
@@ -184,7 +232,11 @@ function read(c: ProviderChapter) {
     {{ t('provider_manga.gone', { provider: providerName }) }}
     <div class="small text-secondary mt-1">{{ pm.error.value }}</div>
   </div>
-  <ProviderDisabled v-else-if="providers.isDisabled(provider)" :provider="provider" @enabled="(pm.load(), chapters.load())" />
+  <ProviderDisabled
+    v-else-if="providers.isDisabled(provider)"
+    :provider="provider"
+    @enabled="(pm.load(), chapters.load())"
+  />
   <LoadState v-else :loading="pm.loading.value && !pm.data.value" :error="pm.error.value" />
   <template v-if="pm.data.value">
     <MangaHeader
@@ -192,24 +244,80 @@ function read(c: ProviderChapter) {
       :description="pm.data.value.info?.description"
       :genres="pm.data.value.info?.genres"
       :tags="pm.data.value.info?.tags"
-      :cover="pm.data.value.manga.cover ? imageURL(pm.data.value.manga.cover, pm.data.value.manga.url) : undefined">
+      :cover="
+        pm.data.value.manga.cover
+          ? imageURL(pm.data.value.manga.cover, pm.data.value.manga.url)
+          : undefined
+      "
+    >
       <template #actions>
-        <ReadNextButton v-if="next" :chapter="next.number" :title="next.title" :start="starting" @click="read(next)" />
-        <button v-if="!pm.data.value.library && st.allows('POST /v1/library')" class="btn btn-sm btn-primary" :title="t('provider_manga.add_tip')" data-test="add-to-library" @click="addOpen = true">
+        <ReadNextButton
+          v-if="next"
+          :chapter="next.number"
+          :title="next.title"
+          :start="starting"
+          @click="read(next)"
+        />
+        <button
+          v-if="!pm.data.value.library && st.allows('POST /v1/library')"
+          class="btn btn-sm btn-primary"
+          :title="t('provider_manga.add_tip')"
+          data-test="add-to-library"
+          @click="addOpen = true"
+        >
           <i class="bi bi-plus-lg" /> {{ t('provider_manga.add') }}
         </button>
         <BindMenu v-if="st.allows('PUT /v1/bindings')" @pick="(s) => metaIDs?.bind(s)" />
       </template>
       <template #badges>
-        <PublicationBadge v-if="pm.data.value.info?.status || pm.data.value.info?.year" :status="pm.data.value.info.status" :dates="pm.data.value.info.publication_run || pm.data.value.info.year" :from="pm.data.value.info.dates_from" />
-        <DropMenu toggle-class="badge text-bg-info border-0" :title="t('provider_manga.live_tip')" data-test="live-source">
-          <template #toggle><SiteIcon :provider="provider" /> {{ t('provider_manga.live', { provider: providerName }) }}<span class="live-dot" aria-hidden="true" /></template>
+        <PublicationBadge
+          v-if="pm.data.value.info?.status || pm.data.value.info?.year"
+          :status="pm.data.value.info.status"
+          :dates="pm.data.value.info.publication_run || pm.data.value.info.year"
+          :from="pm.data.value.info.dates_from"
+        />
+        <DropMenu
+          toggle-class="badge text-bg-info border-0"
+          :title="t('provider_manga.live_tip')"
+          data-test="live-source"
+        >
+          <template #toggle
+            ><SiteIcon :provider="provider" />
+            {{ t('provider_manga.live', { provider: providerName })
+            }}<span class="live-dot" aria-hidden="true"
+          /></template>
           <h6 class="dropdown-header user-select-all">{{ mangaID }}</h6>
-          <a v-if="pm.data.value.manga.url || info.data.value?.preferred" class="dropdown-item" :href="pm.data.value.manga.url || info.data.value?.preferred" target="_blank" rel="noopener noreferrer" data-test="open-site"><i class="bi bi-box-arrow-up-right me-2" />{{ t('provider_manga.open_on', { provider: providerName }) }}</a>
-          <WatchItem :provider="provider" :manga-id="mangaID" :watch="pm.data.value.watch" :title="pm.data.value.manga.title" @changed="pm.load()" />
-          <RefreshDataButton :provider="provider" :manga-id="mangaID" item @refreshed="(pm.load(), chapters.load())" />
+          <a
+            v-if="pm.data.value.manga.url || info.data.value?.preferred"
+            class="dropdown-item"
+            :href="pm.data.value.manga.url || info.data.value?.preferred"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-test="open-site"
+            ><i class="bi bi-box-arrow-up-right me-2" />{{
+              t('provider_manga.open_on', { provider: providerName })
+            }}</a
+          >
+          <WatchItem
+            :provider="provider"
+            :manga-id="mangaID"
+            :watch="pm.data.value.watch"
+            :title="pm.data.value.manga.title"
+            @changed="pm.load()"
+          />
+          <RefreshDataButton
+            :provider="provider"
+            :manga-id="mangaID"
+            item
+            @refreshed="(pm.load(), chapters.load())"
+          />
         </DropMenu>
-        <RouterLink v-if="pm.data.value.library" class="badge text-bg-secondary" :to="{ name: 'library-manga', params: { id: pm.data.value.library } }"><i class="bi bi-collection" /> {{ t('provider_manga.in_library') }}</RouterLink>
+        <RouterLink
+          v-if="pm.data.value.library"
+          class="badge text-bg-secondary"
+          :to="{ name: 'library-manga', params: { id: pm.data.value.library } }"
+          ><i class="bi bi-collection" /> {{ t('provider_manga.in_library') }}</RouterLink
+        >
         <WatchBadge v-if="pm.data.value.watch" :id="pm.data.value.watch" />
         <MetaIDs
           ref="metaIDs"
@@ -243,55 +351,181 @@ function read(c: ProviderChapter) {
     </MangaHeader>
 
     <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-      <h5 class="me-auto mb-0">{{ t('provider_manga.chapters') }} <small v-if="chapters.data.value" class="text-secondary">{{ chapters.data.value.length }}</small></h5>
+      <h5 class="me-auto mb-0">
+        {{ t('provider_manga.chapters') }}
+        <small v-if="chapters.data.value" class="text-secondary">{{
+          chapters.data.value.length
+        }}</small>
+      </h5>
       <!-- the selection's actions replace the row's buttons: ticking a row never moves the list -->
-      <SelectionBar v-if="selected.size" :count="selected.size" :busy="action.busy.value" :marks="canMark" @mark="markSelected" @unselect="sel.clear()">
-        <button v-if="st.allows('POST /v1/downloads')" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="download(selectorRanges())"><i class="bi bi-download me-1" />{{ t('provider_manga.download') }}</button>
+      <SelectionBar
+        v-if="selected.size"
+        :count="selected.size"
+        :busy="action.busy.value"
+        :marks="canMark"
+        @mark="markSelected"
+        @unselect="sel.clear()"
+      >
+        <button
+          v-if="st.allows('POST /v1/downloads')"
+          class="btn btn-sm btn-primary py-0"
+          :disabled="action.busy.value"
+          data-test="download-selected"
+          @click="download(selectorRanges())"
+        >
+          <i class="bi bi-download me-1" />{{ t('provider_manga.download') }}
+        </button>
         <DownloadProcessingBadge :provider="provider" :manga-id="mangaID" />
       </SelectionBar>
       <template v-else>
-        <button v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')" class="btn btn-sm btn-outline-primary" data-test="fill" @click="fillOpen = true">{{ t('provider_manga.fill') }}</button>
-        <DownloadProcessingBadge v-if="st.allows('POST /v1/downloads')" :provider="provider" :manga-id="mangaID" />
-        <button v-if="st.allows('POST /v1/downloads')" class="btn btn-sm btn-outline-secondary" @click="selectMissing">{{ t('provider_manga.select_missing') }}</button>
+        <button
+          v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')"
+          class="btn btn-sm btn-outline-primary"
+          data-test="fill"
+          @click="fillOpen = true"
+        >
+          {{ t('provider_manga.fill') }}
+        </button>
+        <DownloadProcessingBadge
+          v-if="st.allows('POST /v1/downloads')"
+          :provider="provider"
+          :manga-id="mangaID"
+        />
+        <button
+          v-if="st.allows('POST /v1/downloads')"
+          class="btn btn-sm btn-outline-secondary"
+          @click="selectMissing"
+        >
+          {{ t('provider_manga.select_missing') }}
+        </button>
       </template>
     </div>
-    <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="chapters.data.value && !chapters.data.value.length" :empty-text="t('provider_manga.none')">
-      <SettingLink class="ms-1" setting="providers.filter.show_unavailable_chapters">{{ t('provider_manga.show_unavailable') }}</SettingLink>
-      <SettingLink v-if="provider.includes('mangadex')" class="ms-1" setting="providers.filter.show_retired_chapters">{{ t('provider_manga.show_retired') }}</SettingLink>
+    <LoadState
+      :loading="chapters.loading.value && !chapters.data.value"
+      :error="chapters.error.value"
+      :empty="chapters.data.value && !chapters.data.value.length"
+      :empty-text="t('provider_manga.none')"
+    >
+      <SettingLink class="ms-1" setting="providers.filter.show_unavailable_chapters">{{
+        t('provider_manga.show_unavailable')
+      }}</SettingLink>
+      <SettingLink
+        v-if="provider.includes('mangadex')"
+        class="ms-1"
+        setting="providers.filter.show_retired_chapters"
+        >{{ t('provider_manga.show_retired') }}</SettingLink
+      >
     </LoadState>
-    <table v-if="chapters.data.value?.length" class="table table-sm table-hover" data-test="provider-chapters">
+    <table
+      v-if="chapters.data.value?.length"
+      class="table table-sm table-hover"
+      data-test="provider-chapters"
+    >
       <thead>
         <tr>
           <th class="col-select">
             <SelectAllCheckbox v-if="canSelect" :sel="sel" />
           </th>
-          <SortTh v-for="col in columns.shown.value" :key="col.id" :t="table" :col="col.id" :columns="columns" :class="col.class" />
+          <SortTh
+            v-for="col in columns.shown.value"
+            :key="col.id"
+            :t="table"
+            :col="col.id"
+            :columns="columns"
+            :class="col.class"
+          />
           <!-- the row tools: always there, last, with the columns button -->
           <th class="text-end" data-test="tools-head"><ColumnsMenu :cols="columns" /></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="c in pager.items.value" :key="key(c)" :class="{ 'table-active': selected.has(key(c)), 'text-secondary': c.unavailable }">
-          <td><input v-if="canSelect" class="form-check-input" type="checkbox" data-test="select-chapter" :checked="sel.has(c)" :disabled="!!c.unavailable" @change="sel.toggle(c)" /></td>
-          <ColumnCells :cols="columns.shown.value" :cell-class="{ volume: 'small', size: 'small text-nowrap' }">
+        <tr
+          v-for="c in pager.items.value"
+          :key="key(c)"
+          :class="{ 'table-active': selected.has(key(c)), 'text-secondary': c.unavailable }"
+        >
+          <td>
+            <input
+              v-if="canSelect"
+              class="form-check-input"
+              type="checkbox"
+              data-test="select-chapter"
+              :checked="sel.has(c)"
+              :disabled="!!c.unavailable"
+              @change="sel.toggle(c)"
+            />
+          </td>
+          <ColumnCells
+            :cols="columns.shown.value"
+            :cell-class="{ volume: 'small', size: 'small text-nowrap' }"
+          >
             <template #number>{{ num(c.number) }}</template>
             <template #title>
-              <span v-if="c.unavailable" data-test="unavailable" :title="t('library.chapters.unavailable_tip', { reason: c.unavailable })">{{ c.title }} [{{ c.unavailable }}]</span>
-              <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.title }}</a>
+              <span
+                v-if="c.unavailable"
+                data-test="unavailable"
+                :title="t('library.chapters.unavailable_tip', { reason: c.unavailable })"
+                >{{ c.title }} [{{ c.unavailable }}]</span
+              >
+              <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
+                c.title
+              }}</a>
             </template>
             <template #volume>{{ c.volume ? num(c.volume) : '' }}</template>
-            <template #downloaded><i v-if="c.downloaded" class="bi bi-download text-success" :title="t('provider_manga.downloaded')" /></template>
-            <template #size><span data-test="chapter-size">{{ c.size ? size(c.size) : '' }}</span></template>
+            <template #downloaded
+              ><i
+                v-if="c.downloaded"
+                class="bi bi-download text-success"
+                :title="t('provider_manga.downloaded')"
+            /></template>
+            <template #size
+              ><span data-test="chapter-size">{{ c.size ? size(c.size) : '' }}</span></template
+            >
             <template #read><ReadMark :reads="c.reads" /></template>
           </ColumnCells>
           <td class="text-end text-nowrap">
-            <button v-if="!c.unavailable" class="btn btn-sm btn-link py-0" :title="c.downloaded ? t('provider_manga.read_downloaded') : t('library.chapters.read_online')" data-test="read-online" @click="read(c)"><i class="bi bi-book" /></button>
-            <button v-if="!c.downloaded && !c.unavailable && st.allows('POST /v1/downloads')" class="btn btn-sm btn-link py-0" :title="t('library.chapters.download')" @click="download([num(c.number)])"><i class="bi bi-download" /></button>
+            <button
+              v-if="!c.unavailable"
+              class="btn btn-sm btn-link py-0"
+              :title="
+                c.downloaded
+                  ? t('provider_manga.read_downloaded')
+                  : t('library.chapters.read_online')
+              "
+              data-test="read-online"
+              @click="read(c)"
+            >
+              <i class="bi bi-book" />
+            </button>
+            <button
+              v-if="!c.downloaded && !c.unavailable && st.allows('POST /v1/downloads')"
+              class="btn btn-sm btn-link py-0"
+              :title="t('library.chapters.download')"
+              @click="download([num(c.number)])"
+            >
+              <i class="bi bi-download" />
+            </button>
             <template v-if="canMark">
-              <button class="btn btn-sm btn-link py-0" :title="c.reads ? t('library.chapters.mark_unread') : t('library.chapters.mark_read')" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.volume, c.number), !!c.reads)">
+              <button
+                class="btn btn-sm btn-link py-0"
+                :title="
+                  c.reads ? t('library.chapters.mark_unread') : t('library.chapters.mark_read')
+                "
+                data-test="mark-chapter"
+                :disabled="action.busy.value"
+                @click="markChapters(chapter(c.volume, c.number), !!c.reads)"
+              >
                 <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
               </button>
-              <button class="btn btn-sm btn-link py-0" :title="t('library.chapters.mark_up_to', { n: num(c.number) })" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.volume, c.number)}`)"><i class="bi bi-check2-all" /></button>
+              <button
+                class="btn btn-sm btn-link py-0"
+                :title="t('library.chapters.mark_up_to', { n: num(c.number) })"
+                data-test="mark-up-to"
+                :disabled="action.busy.value"
+                @click="markChapters(`-${chapter(c.volume, c.number)}`)"
+              >
+                <i class="bi bi-check2-all" />
+              </button>
             </template>
           </td>
         </tr>
@@ -300,6 +534,18 @@ function read(c: ProviderChapter) {
     <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
   </template>
 
-  <AddToLibraryDialog :open="addOpen" :provider="provider" :manga-id="mangaID" :title="pm.data.value?.manga.title ?? mangaID" @close="addOpen = false" />
-  <FillDialog :open="fillOpen" :provider="provider" :manga-id="mangaID" :title="pm.data.value?.manga.title ?? mangaID" @close="fillOpen = false" />
+  <AddToLibraryDialog
+    :open="addOpen"
+    :provider="provider"
+    :manga-id="mangaID"
+    :title="pm.data.value?.manga.title ?? mangaID"
+    @close="addOpen = false"
+  />
+  <FillDialog
+    :open="fillOpen"
+    :provider="provider"
+    :manga-id="mangaID"
+    :title="pm.data.value?.manga.title ?? mangaID"
+    @close="fillOpen = false"
+  />
 </template>

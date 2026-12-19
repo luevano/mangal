@@ -7,5 +7,7 @@ defineProps<{ score: number; cutoff: number; words?: boolean }>()
 </script>
 
 <template>
-  <span :class="['match-pill', `match-${matchLevel(score, cutoff)}`]">{{ words ? matchText(score) : percent(score) }}</span>
+  <span :class="['match-pill', `match-${matchLevel(score, cutoff)}`]">{{
+    words ? matchText(score) : percent(score)
+  }}</span>
 </template>

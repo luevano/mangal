@@ -19,7 +19,9 @@ const current = computed(() => jobs.list.find((j) => activeStatuses.includes(j.s
   >
     <span class="spinner-grow spinner-grow-sm text-info" />
     <span>{{ t('jobs.bar.counts', { running: jobs.running, queued: jobs.queued }) }}</span>
-    <span v-if="current" class="text-secondary text-truncate">— {{ current.title }}{{ current.message ? ': ' + current.message : '' }}</span>
+    <span v-if="current" class="text-secondary text-truncate"
+      >— {{ current.title }}{{ current.message ? ': ' + current.message : '' }}</span
+    >
     <JobProgress v-if="current?.part" class="flex-grow-1 jobbar-progress" :part="current.part" />
   </RouterLink>
 </template>

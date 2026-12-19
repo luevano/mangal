@@ -109,7 +109,10 @@ const canSet = computed(() => st.allows('PUT /v1/config/{key}'))
 // a user setting needs its permission (config.UserSettings' Perm): read.history.* progress,
 // which a read-only token hasn't, the others read
 function canSetMine(e: ConfigEntry): boolean {
-  return st.allows('PUT /v1/me/settings/{key}') && st.scopes.includes(e.key.startsWith('read.history.') ? 'progress' : 'read')
+  return (
+    st.allows('PUT /v1/me/settings/{key}') &&
+    st.scopes.includes(e.key.startsWith('read.history.') ? 'progress' : 'read')
+  )
 }
 function editable(e: ConfigEntry): boolean {
   return !e.secret && !e.machine && (e.stored === 'user' ? canSetMine(e) : canSet.value)
@@ -118,7 +121,8 @@ function editable(e: ConfigEntry): boolean {
 // the time zone settings pick from the browser's zones; the user's own may be "device"
 const zoneKeys = ['display.timezone', 'display.user_timezone']
 // (the vitest config's lib lacks supportedValuesOf)
-const zones: string[] = (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
+const zones: string[] =
+  (Intl as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? []
 
 // an enum's value as listed (the file may have it in another case)
 function enumValue(e: ConfigEntry): string {
@@ -127,7 +131,13 @@ function enumValue(e: ConfigEntry): string {
 }
 
 function storedLabel(e: ConfigEntry): string {
-  return t(e.stored === 'user' ? 'config.stored.user' : e.stored === 'db' ? 'config.stored.db' : 'config.stored.file')
+  return t(
+    e.stored === 'user'
+      ? 'config.stored.user'
+      : e.stored === 'db'
+        ? 'config.stored.db'
+        : 'config.stored.file'
+  )
 }
 
 const userTitle = t('config.stored.user_tip')
@@ -160,7 +170,12 @@ const lockout = [
 async function save(e: ConfigEntry, value: unknown) {
   if (
     lockout.includes(e.key) &&
-    !(await useConfirm().ask({ title: t('config.lockout.title', { key: e.key }), body: t('config.lockout.body'), verb: t('plan.verb.save'), danger: true }))
+    !(await useConfirm().ask({
+      title: t('config.lockout.title', { key: e.key }),
+      body: t('config.lockout.body'),
+      verb: t('plan.verb.save'),
+      danger: true
+    }))
   )
     return
   const params = { path: { key: e.key } }
@@ -171,14 +186,13 @@ async function save(e: ConfigEntry, value: unknown) {
   )
   if (!r) return
   delete drafts[e.key]
-  if (r.applies === 'restart')
-    toasts.push('warning', t('config.saved_restart', { key: e.key }))
-  else if (r.applies === 'reload')
-    toasts.push('success', t('config.saved_reload', { key: e.key }))
+  if (r.applies === 'restart') toasts.push('warning', t('config.saved_restart', { key: e.key }))
+  else if (r.applies === 'reload') toasts.push('success', t('config.saved_reload', { key: e.key }))
   else toasts.push('success', t('config.saved', { key: e.key }))
   await Promise.all([load(), history.load(), st.refresh(), zoneKeys.includes(e.key) && st.loadMe()])
   // the folders follow a new name template: what it renames (the Library's Rename too)
-  if (e.key.startsWith('download.manga.name_template') && st.allows('POST /v1/library/rename')) renameAll()
+  if (e.key.startsWith('download.manga.name_template') && st.allows('POST /v1/library/rename'))
+    renameAll()
 }
 
 function parse(e: ConfigEntry, s: string): unknown {
@@ -205,7 +219,14 @@ function changed(c?: string | null): string {
 
 const canUndo = computed(() => st.allows('POST /v1/config/history/{id}/undo'))
 async function undo(c: ConfigChange) {
-  if (!(await useConfirm().ask({ title: t('config.undo.title', { n: c.id, key: c.key }), body: t('config.undo.body'), verb: t('plan.verb.undo') }))) return
+  if (
+    !(await useConfirm().ask({
+      title: t('config.undo.title', { n: c.id, key: c.key }),
+      body: t('config.undo.body'),
+      verb: t('plan.verb.undo')
+    }))
+  )
+    return
   const r = await run(
     () => ok(client.POST('/v1/config/history/{id}/undo', { params: { path: { id: c.id } } })),
     (r) => t('config.undo.done', { key: r.key, n: c.id })
@@ -217,13 +238,25 @@ async function undo(c: ConfigChange) {
 <template>
   <i18n-t keypath="config.intro" tag="p" class="small text-secondary" scope="global">
     <template #file><b>mangal.toml</b></template>
-    <template #database><b>{{ t('config.stored.db') }}</b></template>
+    <template #database
+      ><b>{{ t('config.stored.db') }}</b></template
+    >
     <template #command><code>mangal config set</code></template>
-    <template #user><b>{{ t('config.stored.user') }}</b></template>
+    <template #user
+      ><b>{{ t('config.stored.user') }}</b></template
+    >
   </i18n-t>
-  <GoToCard :to="{ name: 'processing-profiles' }" :title="t('config.profiles')" icon="bi-sliders" class="mb-3" data-test="profiles-card">
+  <GoToCard
+    :to="{ name: 'processing-profiles' }"
+    :title="t('config.profiles')"
+    icon="bi-sliders"
+    class="mb-3"
+    data-test="profiles-card"
+  >
     <template #side>
-      <span class="small text-secondary">{{ profiles.list.length }} {{ t('config.profiles_note') }}</span>
+      <span class="small text-secondary"
+        >{{ profiles.list.length }} {{ t('config.profiles_note') }}</span
+      >
     </template>
   </GoToCard>
   <FilterBox v-model="filter" class="mb-3" fields="key, description" />
@@ -269,10 +302,17 @@ async function undo(c: ConfigChange) {
             </button>
           </td>
           <td style="width: 30%">
-            <ProviderToggleList v-if="e.provider_ids" :entry="e" :editable="editable(e)" @change="(ids) => save(e, ids).then(() => useProviders().reload())" />
+            <ProviderToggleList
+              v-if="e.provider_ids"
+              :entry="e"
+              :editable="editable(e)"
+              @change="(ids) => save(e, ids).then(() => useProviders().reload())"
+            />
             <ProcessingPicker
               v-else-if="e.key === 'download.process.profile' && editable(e)"
-              :model-value="Number(e.value) ? { pick: 'profile', profile: Number(e.value) } : { pick: 'none' }"
+              :model-value="
+                Number(e.value) ? { pick: 'profile', profile: Number(e.value) } : { pick: 'none' }
+              "
               :choices="['none', 'profile']"
               global-only
               :none-label="t('config.profile_none')"
@@ -303,13 +343,21 @@ async function undo(c: ConfigChange) {
                   class="form-control form-control-sm mono"
                   :value="text(e)"
                   :list="zoneKeys.includes(e.key) ? `zones-${e.key}` : undefined"
-                  :placeholder="zoneKeys.includes(e.key) ? (e.stored === 'user' ? t('config.zone_search_user') : t('config.zone_search')) : undefined"
+                  :placeholder="
+                    zoneKeys.includes(e.key)
+                      ? e.stored === 'user'
+                        ? t('config.zone_search_user')
+                        : t('config.zone_search')
+                      : undefined
+                  "
                   :data-test="`edit-${e.key}`"
                   @input="drafts[e.key] = ($event.target as HTMLInputElement).value"
                   @keyup.enter="saveDraft(e)"
                 />
                 <datalist v-if="zoneKeys.includes(e.key)" :id="`zones-${e.key}`">
-                  <option v-if="e.stored === 'user'" value="device">{{ t('config.zone_device') }}</option>
+                  <option v-if="e.stored === 'user'" value="device">
+                    {{ t('config.zone_device') }}
+                  </option>
                   <option v-for="z in zones" :key="z" :value="z" />
                 </datalist>
                 <button
@@ -349,7 +397,9 @@ async function undo(c: ConfigChange) {
               <span class="badge text-bg-dark me-1" :title="t('config.applies_tip')">{{
                 e.applies
               }}</span>
-              <span v-if="e.restart" class="badge text-bg-warning me-1">{{ t('config.restart') }}</span>
+              <span v-if="e.restart" class="badge text-bg-warning me-1">{{
+                t('config.restart')
+              }}</span>
               <span
                 v-if="e.risky"
                 class="badge text-bg-danger me-1"

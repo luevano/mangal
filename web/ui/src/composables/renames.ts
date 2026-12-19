@@ -8,7 +8,11 @@ export type TemplateProblem = components['schemas']['TemplateProblem']
 
 // the rename to the name templates of every folder and chapter file (library rename)
 export function renameAll() {
-  usePlan().open({ title: t('rename.plan_title'), verb: t('plan.verb.rename'), run: change('POST', '/library/rename', { chapters: true }) })
+  usePlan().open({
+    title: t('rename.plan_title'),
+    verb: t('plan.verb.rename'),
+    run: change('POST', '/library/rename', { chapters: true })
+  })
 }
 
 // to split around the part that differs from from: [same start, changed, same end]
@@ -16,7 +20,12 @@ export function changed(from: string, to: string): [string, string, string] {
   let p = 0
   while (p < from.length && p < to.length && from[p] === to[p]) p++
   let s = 0
-  while (s < from.length - p && s < to.length - p && from[from.length - 1 - s] === to[to.length - 1 - s]) s++
+  while (
+    s < from.length - p &&
+    s < to.length - p &&
+    from[from.length - 1 - s] === to[to.length - 1 - s]
+  )
+    s++
   return [to.slice(0, p), to.slice(p, to.length - s), to.slice(to.length - s)]
 }
 
@@ -58,11 +67,21 @@ export function folderSummary(folders: RenameFolder[]) {
 
 // where a problem is, "line 2, col 5: ", empty when unknown
 export function problemText(p: TemplateProblem): string {
-  const at = [p.line && t('rename.at_line', { n: p.line }), p.col && t('rename.at_col', { n: p.col })].filter(Boolean).join(', ')
+  const at = [
+    p.line && t('rename.at_line', { n: p.line }),
+    p.col && t('rename.at_col', { n: p.col })
+  ]
+    .filter(Boolean)
+    .join(', ')
   return at ? t('rename.problem', { at, message: p.message }) : p.message
 }
 
 // text with snippet in place of its selection start..end, and the caret after it
-export function insertAt(text: string, start: number, end: number, snippet: string): [string, number] {
+export function insertAt(
+  text: string,
+  start: number,
+  end: number,
+  snippet: string
+): [string, number] {
   return [text.slice(0, start) + snippet + text.slice(end), start + snippet.length]
 }

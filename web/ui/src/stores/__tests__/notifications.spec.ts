@@ -20,9 +20,20 @@ describe('notification bell', () => {
   it('lists the server’s latest 10, a click marks one read, mark all read, view all', async () => {
     const sent: { url: string; body: unknown }[] = []
     vi.stubGlobal('fetch', async (input: Request) => {
-      if (input.method === 'POST') sent.push({ url: input.url.replace('http://localhost/api', ''), body: JSON.parse(await input.text()) })
+      if (input.method === 'POST')
+        sent.push({
+          url: input.url.replace('http://localhost/api', ''),
+          body: JSON.parse(await input.text())
+        })
       const url = new URL(input.url)
-      const out = url.pathname.endsWith('/unread') ? { count: 3 } : url.pathname.endsWith('/v1/notifications') ? { total: list.length, notifications: list.slice(0, Number(url.searchParams.get('limit'))) } : { count: 1 }
+      const out = url.pathname.endsWith('/unread')
+        ? { count: 3 }
+        : url.pathname.endsWith('/v1/notifications')
+          ? {
+              total: list.length,
+              notifications: list.slice(0, Number(url.searchParams.get('limit')))
+            }
+          : { count: 1 }
       return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } })
     })
     const NativeRequest = globalThis.Request
@@ -30,7 +41,10 @@ describe('notification bell', () => {
       'Request',
       class extends NativeRequest {
         constructor(input: RequestInfo | URL, init?: RequestInit) {
-          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
         }
       }
     )
@@ -40,8 +54,22 @@ describe('notification bell', () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     // a read-only login has its own
-    useStatus().me = { name: 'r', kind: 'token', scopes: ['read'], admin: false, hide_unavailable: true }
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/n', name: 'notifications', component: { template: '<div/>' } }, { path: '/d', name: 'downloads', component: { template: '<div/>' } }, { path: '/w', name: 'watches', component: { template: '<div/>' } }] })
+    useStatus().me = {
+      name: 'r',
+      kind: 'token',
+      scopes: ['read'],
+      admin: false,
+      hide_unavailable: true
+    }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', component: { template: '<div/>' } },
+        { path: '/n', name: 'notifications', component: { template: '<div/>' } },
+        { path: '/d', name: 'downloads', component: { template: '<div/>' } },
+        { path: '/w', name: 'watches', component: { template: '<div/>' } }
+      ]
+    })
     const w = mount(NotificationBell, { global: { plugins: [pinia, router] } })
     await w.find('[data-test=bell]').trigger('click')
     await flushPromises()
@@ -82,7 +110,13 @@ describe('notification links', () => {
     const { useStatus } = await import('../status')
     const { notificationTo } = await import('../notifications')
     setActivePinia(createPinia())
-    useStatus().me = { name: 'a', kind: 'user', scopes: ['read', 'manage', 'admin'], admin: true, hide_unavailable: true }
+    useStatus().me = {
+      name: 'a',
+      kind: 'user',
+      scopes: ['read', 'manage', 'admin'],
+      admin: true,
+      hide_unavailable: true
+    }
     const stub = { template: '<div/>' }
     const router = createRouter({
       history: createMemoryHistory(),
@@ -98,8 +132,19 @@ describe('notification links', () => {
         ['/providers/:provider/manga/:manga', 'provider-manga']
       ].map(([path, name]) => ({ path: path!, name: name!, component: stub }))
     })
-    const base: Notification = { id: 1, at: '2026-12-18T10:00:00Z', level: 'info', text: 'x', category: 'watch', audience: 'yours', read: false }
-    const to = (subject?: Notification['subject'], category: Notification['category'] = 'watch') => {
+    const base: Notification = {
+      id: 1,
+      at: '2026-12-18T10:00:00Z',
+      level: 'info',
+      text: 'x',
+      category: 'watch',
+      audience: 'yours',
+      read: false
+    }
+    const to = (
+      subject?: Notification['subject'],
+      category: Notification['category'] = 'watch'
+    ) => {
       const t = notificationTo({ ...base, category, subject })
       return t && router.resolve(t).fullPath
     }
@@ -109,12 +154,20 @@ describe('notification links', () => {
     expect(to({ kind: 'job', id: '5', of: 'repack' }, 'job')).toBe('/jobs')
     expect(to({ kind: 'op', id: '9' }, 'change')).toBe('/ops?op=9')
     expect(to({ kind: 'health', id: 'W1/watch/1' }, 'health')).toBe('/health?q=W1/watch/1')
-    expect(to({ kind: 'provider-manga', id: 'berserk', of: 'p' }, 'download')).toBe('/providers/p/manga/berserk')
+    expect(to({ kind: 'provider-manga', id: 'berserk', of: 'p' }, 'download')).toBe(
+      '/providers/p/manga/berserk'
+    )
     // older ones: the category's page
     expect(to(undefined, 'download')).toBe('/downloads')
     expect(to({ kind: 'manga', id: '7', gone: true })).toBeUndefined()
     // without the page's permission: no link
-    useStatus().me = { name: 'r', kind: 'token', scopes: ['read'], admin: false, hide_unavailable: true }
+    useStatus().me = {
+      name: 'r',
+      kind: 'token',
+      scopes: ['read'],
+      admin: false,
+      hide_unavailable: true
+    }
     expect(to({ kind: 'op', id: '9' }, 'change')).toBeUndefined()
   })
 })

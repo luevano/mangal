@@ -12,6 +12,20 @@ const cls = { thumb: 'cover-thumb', card: 'cover-card', large: 'cover-large', pi
 </script>
 
 <template>
-  <img v-if="src && !failed" :src="src" :class="cls[size]" loading="lazy" alt="" @error="failed = true" />
-  <div v-else :class="cls[size]" class="d-flex align-items-center justify-content-center text-secondary" aria-hidden="true"><i class="bi bi-image" :class="{ 'fs-2': size === 'card' || size === 'large' }" /></div>
+  <img
+    v-if="src && !failed"
+    :src="src"
+    :class="cls[size]"
+    loading="lazy"
+    alt=""
+    @error="failed = true"
+  />
+  <div
+    v-else
+    :class="cls[size]"
+    class="d-flex align-items-center justify-content-center text-secondary"
+    aria-hidden="true"
+  >
+    <i class="bi bi-image" :class="{ 'fs-2': size === 'card' || size === 'large' }" />
+  </div>
 </template>

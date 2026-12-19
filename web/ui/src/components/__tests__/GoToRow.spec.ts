@@ -3,11 +3,18 @@ import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import GoToRow from '../GoToRow.vue'
 
-const router = createRouter({ history: createMemoryHistory(), routes: ['/', '/run'].map((path) => ({ path, component: { template: '<div/>' } })) })
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: ['/', '/run'].map((path) => ({ path, component: { template: '<div/>' } }))
+})
 const tick = () => new Promise((r) => setTimeout(r, 0))
 const table = (to?: string) =>
   mount(
-    { components: { GoToRow }, props: ['to'], template: `<table><tbody><GoToRow :to="to" label="Run 3"><td>#3</td><td><button data-test="b">x</button></td></GoToRow></tbody></table>` },
+    {
+      components: { GoToRow },
+      props: ['to'],
+      template: `<table><tbody><GoToRow :to="to" label="Run 3"><td>#3</td><td><button data-test="b">x</button></td></GoToRow></tbody></table>`
+    },
     { props: { to }, global: { plugins: [router] }, attachTo: document.body }
   )
 

@@ -10,7 +10,13 @@ describe('MultiSearch', () => {
     const searched: string[] = []
     vi.stubGlobal('fetch', async (input: Request) => {
       const url = new URL(input.url)
-      if (url.pathname === '/api/v1/providers') return Response.json([{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }, { id: 'c', name: 'Gamma' }, { id: 'own', name: 'Own' }])
+      if (url.pathname === '/api/v1/providers')
+        return Response.json([
+          { id: 'a', name: 'Alpha' },
+          { id: 'b', name: 'Beta' },
+          { id: 'c', name: 'Gamma' },
+          { id: 'own', name: 'Own' }
+        ])
       const provider = url.pathname.split('/')[4]!
       searched.push(`${provider}: ${url.searchParams.get('q')}`)
       if (provider === 'a') return new Promise<Response>((resolve) => (slow = resolve))
@@ -22,7 +28,10 @@ describe('MultiSearch', () => {
       'Request',
       class extends NativeRequest {
         constructor(input: RequestInfo | URL, init?: RequestInit) {
-          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
         }
       }
     )
@@ -34,7 +43,11 @@ describe('MultiSearch', () => {
     await flushPromises()
     // every one but the excluded, searched at once
     await w.find('[data-test=search-filters]').trigger('click')
-    expect(w.findAll('[data-test=provider-filter] label').map((l) => l.text().trim())).toEqual(['Alpha', 'Beta', 'Gamma'])
+    expect(w.findAll('[data-test=provider-filter] label').map((l) => l.text().trim())).toEqual([
+      'Alpha',
+      'Beta',
+      'Gamma'
+    ])
     expect(searched.sort()).toEqual(['a: frieren', 'b: frieren', 'c: frieren'])
     const sections = () => w.findAll('[data-test=multi-section]')
     expect(sections()[0]!.find('[aria-label=Searching]').exists()).toBe(true)
@@ -62,6 +75,8 @@ describe('MultiSearch', () => {
     const again = mount(MultiSearch, { props: { storageKey: 'k', exclude: 'own' } })
     await flushPromises()
     await again.find('[data-test=search-filters]').trigger('click')
-    expect(again.findAll('input[type=checkbox]').map((i) => (i.element as HTMLInputElement).checked)).toEqual([true, false, true])
+    expect(
+      again.findAll('input[type=checkbox]').map((i) => (i.element as HTMLInputElement).checked)
+    ).toEqual([true, false, true])
   })
 })

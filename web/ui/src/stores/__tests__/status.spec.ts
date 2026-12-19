@@ -7,7 +7,13 @@ import type { Me } from '@/api/schemas'
 import opScopes from '@/api/scopes.json'
 
 const all: Scope[] = ['read', 'progress', 'browse', 'download', 'manage', 'tokens', 'admin']
-const me = (kind: Me['kind'], scopes: string[], hide = true): Me => ({ name: kind, kind, scopes, admin: scopes.includes('admin'), hide_unavailable: hide })
+const me = (kind: Me['kind'], scopes: string[], hide = true): Me => ({
+  name: kind,
+  kind,
+  scopes,
+  admin: scopes.includes('admin'),
+  hide_unavailable: hide
+})
 
 describe('status store permissions', () => {
   beforeEach(() => setActivePinia(createPinia()))
@@ -18,7 +24,12 @@ describe('status store permissions', () => {
     ['admin user', me('user', [...all]), all, true],
     ['read-only user', me('user', ['read']), ['read'], false],
     ['progress token', me('token', ['read', 'progress']), ['read', 'progress'], false],
-    ['manager', me('user', ['read', 'progress', 'browse', 'download', 'manage']), ['read', 'progress', 'browse', 'download', 'manage'], false]
+    [
+      'manager',
+      me('user', ['read', 'progress', 'browse', 'download', 'manage']),
+      ['read', 'progress', 'browse', 'download', 'manage'],
+      false
+    ]
   ] as [string, Me, Scope[], boolean][])('%s', (_, m, allowed, admin) => {
     const st = useStatus()
     st.me = m
@@ -65,8 +76,12 @@ describe('operation scopes', () => {
     for (const f of files(src)) {
       const text = readFileSync(f, 'utf8')
       const found = [
-        ...[...text.matchAll(/client\.(GET|POST|PUT|PATCH|DELETE)\('([^']+)'/g)].map((m) => `${m[1]} ${m[2]}`),
-        ...[...text.matchAll(/change\('(POST|PUT|DELETE)', [`']([^`']+)[`']/g)].map((m) => `${m[1]} /v1${m[2]}`),
+        ...[...text.matchAll(/client\.(GET|POST|PUT|PATCH|DELETE)\('([^']+)'/g)].map(
+          (m) => `${m[1]} ${m[2]}`
+        ),
+        ...[...text.matchAll(/change\('(POST|PUT|DELETE)', [`']([^`']+)[`']/g)].map(
+          (m) => `${m[1]} /v1${m[2]}`
+        ),
         ...[...text.matchAll(/allows\('([^']+)'\)/g)].map((m) => m[1]!)
       ]
       for (const op of found) expect(known.has(norm(op)), `${f}: ${op}`).toBe(true)

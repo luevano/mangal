@@ -18,12 +18,20 @@ defineProps<{ detail: OriginDetail }>()
   <PlanRows>
     <PlanRow :title="detail.title || detail.manga_id" data-test="origin-row">
       <template #title>
-        <ProviderName :id="detail.provider" icon /> {{ detail.title || t('plan.origin.manga') }} <span class="text-secondary">{{ detail.manga_id }}</span>
+        <ProviderName :id="detail.provider" icon /> {{ detail.title || t('plan.origin.manga') }}
+        <span class="text-secondary">{{ detail.manga_id }}</span>
       </template>
-      <PlanFact v-if="detail.ranges" :label="t('plan.origin.gets_it')"><span class="badge text-bg-info">{{ chaptersLabel(detail.ranges) }}</span></PlanFact>
-      <PlanFact v-if="detail.already" :label="t('plan.origin.has_it')"><span class="badge text-bg-light border">{{ chaptersLabel(detail.already) }}</span></PlanFact>
+      <PlanFact v-if="detail.ranges" :label="t('plan.origin.gets_it')"
+        ><span class="badge text-bg-info">{{ chaptersLabel(detail.ranges) }}</span></PlanFact
+      >
+      <PlanFact v-if="detail.already" :label="t('plan.origin.has_it')"
+        ><span class="badge text-bg-light border">{{
+          chaptersLabel(detail.already)
+        }}</span></PlanFact
+      >
       <PlanFact v-for="(r, id) in detail.was ?? {}" :key="id" :label="t('plan.origin.had')">
-        <span class="badge text-bg-light border">{{ chaptersLabel(r) }}</span> <span class="text-secondary">{{ t('plan.origin.manga') }}</span> {{ id }}
+        <span class="badge text-bg-light border">{{ chaptersLabel(r) }}</span>
+        <span class="text-secondary">{{ t('plan.origin.manga') }}</span> {{ id }}
       </PlanFact>
     </PlanRow>
   </PlanRows>

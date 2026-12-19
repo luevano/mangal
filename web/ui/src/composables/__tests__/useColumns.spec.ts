@@ -13,22 +13,38 @@ describe('useColumns', () => {
     vi.stubGlobal('fetch', async (input: Request) => {
       if (input.method === 'PUT') puts.push(JSON.parse(await input.text()))
       // saved: status first, sources hidden, a column the page has no more
-      const value = { order: ['status', 'title', 'gone'], hidden: ['sources'], widths: { title: 300 } }
-      return new Response(input.method === 'GET' ? JSON.stringify({ value }) : null, { status: input.method === 'GET' ? 200 : 204, headers: { 'Content-Type': 'application/json' } })
+      const value = {
+        order: ['status', 'title', 'gone'],
+        hidden: ['sources'],
+        widths: { title: 300 }
+      }
+      return new Response(input.method === 'GET' ? JSON.stringify({ value }) : null, {
+        status: input.method === 'GET' ? 200 : 204,
+        headers: { 'Content-Type': 'application/json' }
+      })
     })
     const NativeRequest = globalThis.Request
     vi.stubGlobal(
       'Request',
       class extends NativeRequest {
         constructor(input: RequestInfo | URL, init?: RequestInit) {
-          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
         }
       }
     )
     vi.resetModules()
     setActivePinia(createPinia())
     const { useStatus } = await import('@/stores/status')
-    useStatus().me = { name: 'r', kind: 'user', scopes: ['read'], admin: false, hide_unavailable: true }
+    useStatus().me = {
+      name: 'r',
+      kind: 'user',
+      scopes: ['read'],
+      admin: false,
+      hide_unavailable: true
+    }
     const { useColumns } = await import('../useColumns')
     vi.useFakeTimers()
     const cols = useColumns('library', [
@@ -54,6 +70,15 @@ describe('useColumns', () => {
     expect(cols.width('title')).toBeUndefined()
     await vi.advanceTimersByTimeAsync(600)
     await flushPromises()
-    expect(puts).toEqual([{ value: { order: ['title', 'sources', 'status', 'size'], hidden: [], shown: ['size'], widths: {} } }])
+    expect(puts).toEqual([
+      {
+        value: {
+          order: ['title', 'sources', 'status', 'size'],
+          hidden: [],
+          shown: ['size'],
+          widths: {}
+        }
+      }
+    ])
   })
 })

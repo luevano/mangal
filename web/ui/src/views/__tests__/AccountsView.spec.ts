@@ -27,8 +27,20 @@ const clients: APIClient[] = [
   }
 ]
 
-const admin: Me = { name: 'a', kind: 'user', scopes: ['read', 'progress', 'admin'], admin: true, hide_unavailable: true }
-const reader: Me = { name: 'r', kind: 'user', scopes: ['read', 'progress'], admin: false, hide_unavailable: true }
+const admin: Me = {
+  name: 'a',
+  kind: 'user',
+  scopes: ['read', 'progress', 'admin'],
+  admin: true,
+  hide_unavailable: true
+}
+const reader: Me = {
+  name: 'r',
+  kind: 'user',
+  scopes: ['read', 'progress'],
+  admin: false,
+  hide_unavailable: true
+}
 
 async function render(me: Me, login?: (body: { wait?: boolean; paste?: string }) => unknown) {
   const sent: { url: string; method: string; body: unknown }[] = []
@@ -36,9 +48,12 @@ async function render(me: Me, login?: (body: { wait?: boolean; paste?: string })
     const body = input.method === 'GET' ? undefined : await input.text()
     sent.push({ url: input.url, method: input.method, body: body ? JSON.parse(body) : undefined })
     let out: unknown = []
-    if (input.url.includes('/v1/me/accounts/anilist/login') && login) out = await login(body ? JSON.parse(body) : {})
-    else if (input.url.endsWith('/v1/me/accounts')) out = [{ source: 'anilist', name: 'AniList', login: 'code', ready: true }]
-    else if (input.url.includes('/v1/accounts/clients')) out = input.method === 'GET' ? clients : clients[0]
+    if (input.url.includes('/v1/me/accounts/anilist/login') && login)
+      out = await login(body ? JSON.parse(body) : {})
+    else if (input.url.endsWith('/v1/me/accounts'))
+      out = [{ source: 'anilist', name: 'AniList', login: 'code', ready: true }]
+    else if (input.url.includes('/v1/accounts/clients'))
+      out = input.method === 'GET' ? clients : clients[0]
     else if (input.url.includes('/v1/config/')) out = {}
     return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } })
   })
@@ -47,7 +62,10 @@ async function render(me: Me, login?: (body: { wait?: boolean; paste?: string })
     'Request',
     class extends NativeRequest {
       constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        super(
+          typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+          init
+        )
       }
     }
   )
@@ -68,7 +86,9 @@ describe('AccountsView', () => {
 
   it('sets the server’s API clients for an admin, the secret kept unless typed', async () => {
     const { w, sent } = await render(admin)
-    expect(w.find('[data-test=api-clients]').text()).toContain('https://anilist.co/api/v2/oauth/pin')
+    expect(w.find('[data-test=api-clients]').text()).toContain(
+      'https://anilist.co/api/v2/oauth/pin'
+    )
     await w.find('[data-test=client-anilist]').trigger('click')
     expect((w.find('[data-test=client-id]').element as HTMLInputElement).value).toBe('123')
     await w.find('[data-test=client-form] form').trigger('submit')
@@ -96,11 +116,17 @@ describe('AccountsView', () => {
     await flushPromises()
     expect(waits).toBe(2)
     expect(w.find('[data-test=tracker-login]').exists()).toBe(false)
-    expect(sent.filter((s) => s.url.includes('/login')).map((s) => s.body)).toEqual([{}, { wait: true }, { wait: true }])
+    expect(sent.filter((s) => s.url.includes('/login')).map((s) => s.body)).toEqual([
+      {},
+      { wait: true },
+      { wait: true }
+    ])
   })
 
   it('keeps the paste field while the login runs', async () => {
-    const { w } = await render(reader, (b) => (b.wait ? new Promise(() => {}) : { url: 'https://anilist.co/api/v2/oauth/authorize?state=s' }))
+    const { w } = await render(reader, (b) =>
+      b.wait ? new Promise(() => {}) : { url: 'https://anilist.co/api/v2/oauth/authorize?state=s' }
+    )
     await w.find('[data-test=login-anilist]').trigger('click')
     await w.find('[data-test=login-start]').trigger('click')
     await flushPromises()

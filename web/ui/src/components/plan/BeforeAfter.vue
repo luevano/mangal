@@ -7,7 +7,12 @@ const { t } = useI18n()
 
 // a value before → after, the part that changes marked; files shows them as file chips.
 // Without a from it's only the new value, the same both sides only once ("stays").
-const props = defineProps<{ from?: string | null; to?: string | null; files?: boolean; none?: string }>()
+const props = defineProps<{
+  from?: string | null
+  to?: string | null
+  files?: boolean
+  none?: string
+}>()
 const same = () => props.from === props.to
 </script>
 
@@ -19,8 +24,16 @@ const same = () => props.from === props.to
       <i class="bi bi-arrow-right mx-1 text-secondary" />
     </template>
     <template v-if="to">
-      <FileChip v-if="files" :path="to"><MarkedChange v-if="from && !same()" :from="from" :to="to" /><template v-else>{{ to }}</template></FileChip>
-      <span v-else><MarkedChange v-if="from && !same()" :from="from" :to="to" /><template v-else>{{ to }}</template></span>
+      <FileChip v-if="files" :path="to"
+        ><MarkedChange v-if="from && !same()" :from="from" :to="to" /><template v-else>{{
+          to
+        }}</template></FileChip
+      >
+      <span v-else
+        ><MarkedChange v-if="from && !same()" :from="from" :to="to" /><template v-else>{{
+          to
+        }}</template></span
+      >
     </template>
     <span v-else class="text-secondary fst-italic">{{ none ?? t('plan.none') }}</span>
     <span v-if="from && same()" class="text-secondary ms-1">{{ t('plan.stays') }}</span>

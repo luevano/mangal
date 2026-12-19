@@ -3,7 +3,9 @@ import { EventStream, parseSSE } from '../events'
 
 describe('parseSSE', () => {
   it('splits events, skips comments, keeps the rest', () => {
-    const { events, rest } = parseSSE(': ping\n\nid: 3\ndata: {"a":1}\n\nid: 4\r\ndata: x\r\ndata: y\r\n\r\nid: 5\ndata: part')
+    const { events, rest } = parseSSE(
+      ': ping\n\nid: 3\ndata: {"a":1}\n\nid: 4\r\ndata: x\r\ndata: y\r\n\r\nid: 5\ndata: part'
+    )
     expect(events).toEqual([
       { id: '3', data: '{"a":1}' },
       { id: '4', data: 'x\ny' }
@@ -47,12 +49,17 @@ function fakeFetch() {
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0))
-const event = (seq: number, topic: string, kind = 'added') => `id: ${seq}\ndata: ${JSON.stringify({ seq, time: '', topic, kind, data: { id: seq } })}\n\n`
+const event = (seq: number, topic: string, kind = 'added') =>
+  `id: ${seq}\ndata: ${JSON.stringify({ seq, time: '', topic, kind, data: { id: seq } })}\n\n`
 
 describe('EventStream', () => {
   it('asks for the listened topics, dispatches by topic and keeps the last seq', async () => {
     const f = fakeFetch()
-    const s = new EventStream({ fetch: f.fn as unknown as typeof fetch, headers: () => ({ Authorization: 'Bearer t' }), retry: 5 })
+    const s = new EventStream({
+      fetch: f.fn as unknown as typeof fetch,
+      headers: () => ({ Authorization: 'Bearer t' }),
+      retry: 5
+    })
     const jobs: number[] = []
     const ops: number[] = []
     s.on('job', (e) => jobs.push(e.seq))
@@ -112,7 +119,11 @@ describe('EventStream', () => {
     const f = fakeFetch()
     f.setStatus(401)
     const states: string[] = []
-    const s = new EventStream({ fetch: f.fn as unknown as typeof fetch, retry: 5, onState: (st) => states.push(st) })
+    const s = new EventStream({
+      fetch: f.fn as unknown as typeof fetch,
+      retry: 5,
+      onState: (st) => states.push(st)
+    })
     s.on('op', () => {})
     s.start()
     await new Promise((r) => setTimeout(r, 20))

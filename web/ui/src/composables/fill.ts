@@ -11,13 +11,22 @@ export function fillSpec(provider: string, body: () => FillRequest, title: strin
   const providers = useProviders()
   async function run(apply: boolean): Promise<ChangeResponse> {
     const b = body()
-    const r = await ok(client.POST('/v1/providers/{provider}/fill', { params: { path: { provider }, query: apply ? { apply: true } : {} }, body: b }))
+    const r = await ok(
+      client.POST('/v1/providers/{provider}/fill', {
+        params: { path: { provider }, query: apply ? { apply: true } : {} },
+        body: b
+      })
+    )
     return {
       applied: apply,
       plan: {
         kind: 'fill',
         hash: '',
-        summary: t('plan.fill.summary', { from: fromText(providers.name(r.from ?? b.from), r.from_manga_title) }, r.found.length),
+        summary: t(
+          'plan.fill.summary',
+          { from: fromText(providers.name(r.from ?? b.from), r.from_manga_title) },
+          r.found.length
+        ),
         lines: r.lines,
         line_codes: r.line_codes,
         warnings: r.warnings,

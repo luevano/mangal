@@ -4,5 +4,10 @@ defineProps<{ format: string; pageFormat?: string }>()
 </script>
 
 <template>
-  <span>{{ format }}<span v-if="pageFormat" class="text-secondary" data-test="page-format"> ({{ pageFormat }})</span></span>
+  <span
+    >{{ format
+    }}<span v-if="pageFormat" class="text-secondary" data-test="page-format">
+      ({{ pageFormat }})</span
+    ></span
+  >
 </template>

@@ -17,7 +17,12 @@ const { t } = useI18n()
 const props = defineProps<{ to?: RouteLocationRaw; title: string; icon?: string; flat?: boolean }>()
 const slots = useSlots()
 // a body only when the slot renders something (its v-ifs all false: none)
-const shown = (vs: VNode[]): boolean => vs.some((v) => (v.type === Fragment ? Array.isArray(v.children) && shown(v.children as VNode[]) : v.type !== Comment))
+const shown = (vs: VNode[]): boolean =>
+  vs.some((v) =>
+    v.type === Fragment
+      ? Array.isArray(v.children) && shown(v.children as VNode[])
+      : v.type !== Comment
+  )
 const hasBody = () => !!slots.default && shown(slots.default())
 
 const go = useGoTo(() => props.to)
@@ -35,7 +40,9 @@ const go = useGoTo(() => props.to)
   >
     <div class="goto-head">
       <i v-if="icon" class="bi" :class="icon" />
-      <span class="goto-title"><slot name="title">{{ title }}</slot></span>
+      <span class="goto-title"
+        ><slot name="title">{{ title }}</slot></span
+      >
       <div class="goto-side"><slot name="side" /></div>
       <i v-if="to" class="bi bi-chevron-right goto-chevron" aria-hidden="true" />
     </div>

@@ -6,8 +6,25 @@ const list = {
   manga: 7,
   default: 'pinned',
   covers: [
-    { id: 2, source: 'al', file: 'al-bbb.jpg', hash: 'bbb', size: 2048, width: 460, height: 650, added: '2026-12-12T10:00:00Z' },
-    { id: 1, source: 'mango-mangadex', file: 'mango-mangadex-aaa.jpg', hash: 'aaa', size: 1024, added: '2026-12-01T10:00:00Z', active: true }
+    {
+      id: 2,
+      source: 'al',
+      file: 'al-bbb.jpg',
+      hash: 'bbb',
+      size: 2048,
+      width: 460,
+      height: 650,
+      added: '2026-12-12T10:00:00Z'
+    },
+    {
+      id: 1,
+      source: 'mango-mangadex',
+      file: 'mango-mangadex-aaa.jpg',
+      hash: 'aaa',
+      size: 1024,
+      added: '2026-12-01T10:00:00Z',
+      active: true
+    }
   ]
 }
 
@@ -24,7 +41,10 @@ async function setup(scopes: string[]) {
     'Request',
     class extends NativeRequest {
       constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        super(
+          typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+          init
+        )
       }
     }
   )
@@ -58,7 +78,9 @@ describe('CoversPanel', () => {
     const { w, calls, plan } = await setup(['read', 'manage'])
     const open = vi.spyOn(plan, 'open').mockResolvedValue()
     await w.find('[data-test=use-cover]').trigger('click')
-    expect(open).toHaveBeenCalledWith(expect.objectContaining({ title: 'Use this cover for Berserk', verb: 'Use' }))
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Use this cover for Berserk', verb: 'Use' })
+    )
     await w.find('[data-test=fetch-covers]').trigger('click')
     await flushPromises()
     expect(calls).toContain('POST /api/v1/library/mangas/7/covers/fetch')

@@ -15,7 +15,12 @@ defineProps<{ detail: Manga[] }>()
   <PlanCounts :parts="[t('plan.forget.forgotten_n', detail.length), t('plan.forget.files_stay')]" />
   <PlanRows>
     <PlanRow v-for="m in detail" :key="m.ID" :manga="m.ID" :slug="m.Slug ?? ''" :title="m.Title">
-      <template #badges><span class="badge text-bg-light border">{{ t('plan.chapters_n', { n: m.Chapters }) }}</span><span class="badge text-bg-warning">{{ t('plan.forget.forgotten') }}</span></template>
+      <template #badges
+        ><span class="badge text-bg-light border">{{
+          t('plan.chapters_n', { n: m.Chapters })
+        }}</span
+        ><span class="badge text-bg-warning">{{ t('plan.forget.forgotten') }}</span></template
+      >
     </PlanRow>
   </PlanRows>
 </template>

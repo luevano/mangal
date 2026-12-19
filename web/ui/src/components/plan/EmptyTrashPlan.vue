@@ -15,13 +15,28 @@ defineProps<{ detail: EmptyTrashPlan }>()
 </script>
 
 <template>
-  <PlanCounts :parts="[t('plan.empty_trash.files', { n: detail.Files }), bytes(detail.Size), detail.Blocked?.length && t('plan.empty_trash.lose_undo', { n: detail.Blocked.length })]" />
+  <PlanCounts
+    :parts="[
+      t('plan.empty_trash.files', { n: detail.Files }),
+      bytes(detail.Size),
+      detail.Blocked?.length && t('plan.empty_trash.lose_undo', { n: detail.Blocked.length })
+    ]"
+  />
   <PlanRows>
     <PlanRow v-for="b in detail.Batches ?? []" :key="b.Name" :title="b.Name">
-      <template #badges><span class="badge text-bg-light border">{{ t('plan.empty_trash.files', { n: b.Files }) }}</span><span class="badge text-bg-danger">{{ bytes(b.Size) }}</span></template>
+      <template #badges
+        ><span class="badge text-bg-light border">{{
+          t('plan.empty_trash.files', { n: b.Files })
+        }}</span
+        ><span class="badge text-bg-danger">{{ bytes(b.Size) }}</span></template
+      >
     </PlanRow>
     <PlanRow v-for="o in detail.Blocked ?? []" :key="'o' + o.ID" :title="o.Summary">
-      <template #badges><TimeText :at="o.Started" /><span class="badge text-bg-warning">{{ t('plan.empty_trash.no_undo_after') }}</span></template>
+      <template #badges
+        ><TimeText :at="o.Started" /><span class="badge text-bg-warning">{{
+          t('plan.empty_trash.no_undo_after')
+        }}</span></template
+      >
     </PlanRow>
   </PlanRows>
 </template>

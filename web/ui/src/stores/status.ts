@@ -6,7 +6,8 @@ import type { Me, Status } from '@/api/schemas'
 import opScopes from '@/api/scopes.json'
 import { timeZone } from '@/composables/format'
 
-export type Scope = 'read' | 'progress' | 'zip' | 'browse' | 'download' | 'manage' | 'tokens' | 'admin'
+export type Scope =
+  'read' | 'progress' | 'zip' | 'browse' | 'download' | 'manage' | 'tokens' | 'admin'
 // an API v1 operation, "METHOD /v1/path" as the spec has it (api/scopes.json)
 export type Operation = keyof typeof opScopes
 
@@ -93,7 +94,9 @@ export const useStatus = defineStore('status', () => {
 
   // login logs in; the ApiError says why not (401 wrong name or password, 429 too many).
   async function login(name: string, password: string, remember: boolean) {
-    me.value = await ok(client.POST('/v1/auth/login', { body: { name: name.trim(), password, remember } }))
+    me.value = await ok(
+      client.POST('/v1/auth/login', { body: { name: name.trim(), password, remember } })
+    )
     checked.value = true
     await refresh()
     changed()

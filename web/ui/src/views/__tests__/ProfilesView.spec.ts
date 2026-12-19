@@ -13,8 +13,26 @@ describe('ProfilesView', () => {
     setActivePinia(createPinia())
     const calls: { method: string; url: string; body?: unknown }[] = []
     let list = [
-      { id: 1, name: 'Upscaled', global: true, default: true, processing: { webp: true }, used_by: [{ manga: 4, title: 'Berserk' }], created: '', updated: '' },
-      { id: 2, name: 'Split', global: false, owner: 'ana', mine: true, processing: { split: true }, created: '', updated: '' }
+      {
+        id: 1,
+        name: 'Upscaled',
+        global: true,
+        default: true,
+        processing: { webp: true },
+        used_by: [{ manga: 4, title: 'Berserk' }],
+        created: '',
+        updated: ''
+      },
+      {
+        id: 2,
+        name: 'Split',
+        global: false,
+        owner: 'ana',
+        mine: true,
+        processing: { split: true },
+        created: '',
+        updated: ''
+      }
     ]
     vi.stubGlobal('fetch', async (input: Request) => {
       const url = new URL(input.url).pathname
@@ -33,13 +51,22 @@ describe('ProfilesView', () => {
       'Request',
       class extends NativeRequest {
         constructor(input: RequestInfo | URL, init?: RequestInit) {
-          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
         }
       }
     )
     vi.resetModules()
     const { useStatus } = await import('@/stores/status')
-    useStatus().me = { name: 'ana', kind: 'user', scopes: ['read', 'manage', 'admin'], admin: true, hide_unavailable: true }
+    useStatus().me = {
+      name: 'ana',
+      kind: 'user',
+      scopes: ['read', 'manage', 'admin'],
+      admin: true,
+      hide_unavailable: true
+    }
     const { useConfirm } = await import('@/stores/confirm')
     const { default: ProfilesView } = await import('../ProfilesView.vue')
     const { routes } = await import('@/router')
@@ -58,7 +85,11 @@ describe('ProfilesView', () => {
     await w.find('[data-test=processing-split]').setValue(true)
     await w.find('[data-test=profile-form] form').trigger('submit')
     await flushPromises()
-    expect(calls.find((c) => c.method === 'PUT')).toEqual({ method: 'PUT', url: '/api/v1/library/processing/profiles/1', body: { name: 'Upscaled 2', processing: { webp: true, split: true } } })
+    expect(calls.find((c) => c.method === 'PUT')).toEqual({
+      method: 'PUT',
+      url: '/api/v1/library/processing/profiles/1',
+      body: { name: 'Upscaled 2', processing: { webp: true, split: true } }
+    })
 
     const ask = vi.spyOn(useConfirm(), 'ask').mockResolvedValue(true)
     await w.find('[data-test=profile-remove-2]').trigger('click')
@@ -72,8 +103,25 @@ describe('ProfilesView', () => {
     const calls: { method: string; url: string; body?: unknown }[] = []
     const lastPut = () => calls.filter((c) => c.method === 'PUT').reverse()[0]!.body
     const list = [
-      { id: 3, name: 'WebP', global: false, ownerless: true, processing: { webp: true }, used_by: [{ manga: 4, title: 'Berserk' }], created: '', updated: '' },
-      { id: 4, name: 'Split', global: false, owner: 'bob', processing: { split: true }, created: '', updated: '' }
+      {
+        id: 3,
+        name: 'WebP',
+        global: false,
+        ownerless: true,
+        processing: { webp: true },
+        used_by: [{ manga: 4, title: 'Berserk' }],
+        created: '',
+        updated: ''
+      },
+      {
+        id: 4,
+        name: 'Split',
+        global: false,
+        owner: 'bob',
+        processing: { split: true },
+        created: '',
+        updated: ''
+      }
     ]
     vi.stubGlobal('fetch', async (input: Request) => {
       const url = new URL(input.url).pathname
@@ -89,14 +137,23 @@ describe('ProfilesView', () => {
       'Request',
       class extends NativeRequest {
         constructor(input: RequestInfo | URL, init?: RequestInit) {
-          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
         }
       }
     )
     vi.resetModules()
     const { useStatus } = await import('@/stores/status')
     const st = useStatus()
-    st.me = { name: 'ana', kind: 'user', scopes: ['read', 'manage'], admin: false, hide_unavailable: true }
+    st.me = {
+      name: 'ana',
+      kind: 'user',
+      scopes: ['read', 'manage'],
+      admin: false,
+      hide_unavailable: true
+    }
     const { default: ProfilesView } = await import('../ProfilesView.vue')
     const { routes } = await import('@/router')
     const router = createRouter({ history: createMemoryHistory(), routes })

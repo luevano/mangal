@@ -4,7 +4,9 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue'
 // pinned ones below it to stick under it (top: var(--nav-h) ...); 0 once it's gone
 export function usePinned(el: Ref<HTMLElement | null | undefined>, name: string) {
   const root = document.documentElement.style
-  const observer = new ResizeObserver(() => root.setProperty(name, `${el.value?.offsetHeight ?? 0}px`))
+  const observer = new ResizeObserver(() =>
+    root.setProperty(name, `${el.value?.offsetHeight ?? 0}px`)
+  )
   onMounted(() => el.value && observer.observe(el.value))
   onBeforeUnmount(() => {
     observer.disconnect()

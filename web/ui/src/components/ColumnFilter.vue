@@ -8,9 +8,20 @@ import TickList from '@/components/TickList.vue'
 const props = defineProps<{ t: Table<T>; col: string }>()
 const c = computed(() => props.t.cols[props.col])
 const label = (v: string) => (v === '' ? '(none)' : (c.value?.label?.(v) ?? v))
-const options = computed(() => props.t.values(props.col).map((v) => ({ ...v, label: label(v.value), provider: c.value?.provider && v.value ? v.value : undefined })))
+const options = computed(() =>
+  props.t.values(props.col).map((v) => ({
+    ...v,
+    label: label(v.value),
+    provider: c.value?.provider && v.value ? v.value : undefined
+  }))
+)
 </script>
 
 <template>
-  <TickList :options="options" :off="t.hidden(col)" :data-test="`filter-menu-${col}`" @set="(off) => t.setHidden(col, off)" />
+  <TickList
+    :options="options"
+    :off="t.hidden(col)"
+    :data-test="`filter-menu-${col}`"
+    @set="(off) => t.setHidden(col, off)"
+  />
 </template>

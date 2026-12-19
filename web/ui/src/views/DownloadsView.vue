@@ -35,38 +35,92 @@ onMounted(() => jobs.load())
 
 const sorted = computed(() => [...jobs.list].sort((a, b) => b.id - a.id))
 const pager = usePager(sorted, 50)
-const recent = useLoad(() => ok(client.GET('/v1/library/downloads', { params: { query: { limit: 50 } } })), [() => jobs.finished])
-const table = useTable(computed(() => recent.data.value?.downloads), {
-  manga: { sort: (d) => d.manga_title },
-  chapter: { sort: (d) => d.chapter },
-  provider: { sort: (d) => d.provider, filter: (d) => d.provider, label: useProviders().name, provider: true },
-  format: { sort: (d) => d.format, filter: (d) => d.format },
-  size: { sort: (d) => d.size },
-  when: { sort: (d) => d.downloaded }
-}, '', false, '-when')
+const recent = useLoad(
+  () => ok(client.GET('/v1/library/downloads', { params: { query: { limit: 50 } } })),
+  [() => jobs.finished]
+)
+const table = useTable(
+  computed(() => recent.data.value?.downloads),
+  {
+    manga: { sort: (d) => d.manga_title },
+    chapter: { sort: (d) => d.chapter },
+    provider: {
+      sort: (d) => d.provider,
+      filter: (d) => d.provider,
+      label: useProviders().name,
+      provider: true
+    },
+    format: { sort: (d) => d.format, filter: (d) => d.format },
+    size: { sort: (d) => d.size },
+    when: { sort: (d) => d.downloaded }
+  },
+  '',
+  false,
+  '-when'
+)
 
 function cancel(j: Job) {
-  action.run(() => ok(client.POST('/v1/jobs/{id}/cancel', { params: { path: { id: j.id } } })), t('downloads.cancelling'))
+  action.run(
+    () => ok(client.POST('/v1/jobs/{id}/cancel', { params: { path: { id: j.id } } })),
+    t('downloads.cancelling')
+  )
 }
 function retry(j: Job) {
-  action.run(() => ok(client.POST('/v1/jobs/{id}/retry', { params: { path: { id: j.id } } })), (n) => t('downloads.queued_again', { job: n.id }))
+  action.run(
+    () => ok(client.POST('/v1/jobs/{id}/retry', { params: { path: { id: j.id } } })),
+    (n) => t('downloads.queued_again', { job: n.id })
+  )
 }
 function remove(j: Job) {
-  action.run(() => ok(client.DELETE('/v1/jobs/{id}', { params: { path: { id: j.id } } }))).then(() => jobs.load())
+  action
+    .run(() => ok(client.DELETE('/v1/jobs/{id}', { params: { path: { id: j.id } } })))
+    .then(() => jobs.load())
 }
 async function clearQueue() {
-  if (!(await useConfirm().ask({ title: t('downloads.clear.title'), body: t('downloads.clear.body'), verb: t('plan.verb.clear_the_queue'), danger: true }))) return
-  action.run(() => ok(client.POST('/v1/jobs/clear', { body: {} })), (r) => t('downloads.clear.done', { n: r.count })).then(() => jobs.load())
+  if (
+    !(await useConfirm().ask({
+      title: t('downloads.clear.title'),
+      body: t('downloads.clear.body'),
+      verb: t('plan.verb.clear_the_queue'),
+      danger: true
+    }))
+  )
+    return
+  action
+    .run(
+      () => ok(client.POST('/v1/jobs/clear', { body: {} })),
+      (r) => t('downloads.clear.done', { n: r.count })
+    )
+    .then(() => jobs.load())
 }
 </script>
 
 <template>
   <div class="d-flex align-items-center mb-2">
-    <span class="me-auto small text-secondary">{{ t('downloads.counts', { running: jobs.running, queued: jobs.queued }) }}</span>
-    <RouterLink class="btn btn-sm btn-outline-secondary me-2" :to="{ name: 'jobs' }" data-test="to-jobs"><i class="bi bi-list-task me-1" />{{ t('downloads.jobs') }}</RouterLink>
-    <button v-if="st.allows('POST /v1/jobs/clear')" class="opens btn btn-sm btn-outline-danger" :disabled="!jobs.queued" @click="clearQueue">{{ t('downloads.clear_queue') }}</button>
+    <span class="me-auto small text-secondary">{{
+      t('downloads.counts', { running: jobs.running, queued: jobs.queued })
+    }}</span>
+    <RouterLink
+      class="btn btn-sm btn-outline-secondary me-2"
+      :to="{ name: 'jobs' }"
+      data-test="to-jobs"
+      ><i class="bi bi-list-task me-1" />{{ t('downloads.jobs') }}</RouterLink
+    >
+    <button
+      v-if="st.allows('POST /v1/jobs/clear')"
+      class="opens btn btn-sm btn-outline-danger"
+      :disabled="!jobs.queued"
+      @click="clearQueue"
+    >
+      {{ t('downloads.clear_queue') }}
+    </button>
   </div>
-  <LoadState :loading="!jobs.loaded" :error="jobs.error" :empty="jobs.loaded && !jobs.list.length" :empty-text="t('downloads.none')" />
+  <LoadState
+    :loading="!jobs.loaded"
+    :error="jobs.error"
+    :empty="jobs.loaded && !jobs.list.length"
+    :empty-text="t('downloads.none')"
+  />
   <div v-for="j in pager.items.value" :key="j.id" class="card mb-2" data-test="job">
     <div class="card-body py-2">
       <div class="d-flex flex-wrap gap-2 align-items-center">
@@ -74,9 +128,31 @@ async function clearQueue() {
         <span class="small text-secondary">{{ j.kind }} #{{ j.id }}</span>
         <span class="fw-semibold me-auto">{{ j.title }}</span>
         <span v-if="j.total" class="small">{{ j.done ?? 0 }}/{{ j.total }}</span>
-        <button v-if="!finishedStatuses.includes(j.status) && st.allows('POST /v1/jobs/{id}/cancel')" class="btn btn-sm btn-outline-danger py-0" @click="cancel(j)">{{ t('downloads.cancel') }}</button>
-        <button v-if="(j.status === 'failed' || j.status === 'cancelled') && st.allows('POST /v1/jobs/{id}/retry')" class="btn btn-sm btn-outline-primary py-0" @click="retry(j)">{{ t('downloads.retry') }}</button>
-        <button v-if="finishedStatuses.includes(j.status) && st.allows('DELETE /v1/jobs/{id}')" class="btn btn-sm btn-outline-secondary py-0" :title="t('downloads.remove_tip')" @click="remove(j)"><i class="bi bi-trash" /></button>
+        <button
+          v-if="!finishedStatuses.includes(j.status) && st.allows('POST /v1/jobs/{id}/cancel')"
+          class="btn btn-sm btn-outline-danger py-0"
+          @click="cancel(j)"
+        >
+          {{ t('downloads.cancel') }}
+        </button>
+        <button
+          v-if="
+            (j.status === 'failed' || j.status === 'cancelled') &&
+            st.allows('POST /v1/jobs/{id}/retry')
+          "
+          class="btn btn-sm btn-outline-primary py-0"
+          @click="retry(j)"
+        >
+          {{ t('downloads.retry') }}
+        </button>
+        <button
+          v-if="finishedStatuses.includes(j.status) && st.allows('DELETE /v1/jobs/{id}')"
+          class="btn btn-sm btn-outline-secondary py-0"
+          :title="t('downloads.remove_tip')"
+          @click="remove(j)"
+        >
+          <i class="bi bi-trash" />
+        </button>
       </div>
       <JobProgress v-if="activeStatuses.includes(j.status) && j.part" class="mt-2" :part="j.part" />
       <div class="small text-secondary mt-1">
@@ -87,11 +163,23 @@ async function clearQueue() {
         <span> · {{ t('downloads.added') }} <TimeText :at="j.added" /></span>
       </div>
       <PlanRows v-if="j.results?.length" class="mt-1 mb-0" data-test="job-results">
-        <PlanRow v-for="r in j.results" :key="r.chapter + r.title" :title="r.title ? t('downloads.chapter_titled', { chapter: num(r.chapter), title: r.title }) : t('downloads.chapter', { chapter: num(r.chapter) })">
+        <PlanRow
+          v-for="r in j.results"
+          :key="r.chapter + r.title"
+          :title="
+            r.title
+              ? t('downloads.chapter_titled', { chapter: num(r.chapter), title: r.title })
+              : t('downloads.chapter', { chapter: num(r.chapter) })
+          "
+        >
           <template #badges>
             <span v-if="r.error" class="badge text-bg-danger">{{ t('downloads.failed') }}</span>
-            <span v-else-if="r.skipped" class="badge text-bg-light border">{{ t('downloads.skipped') }}</span>
-            <span v-else-if="r.unavailable" class="badge text-bg-warning">{{ t('downloads.unavailable') }}</span>
+            <span v-else-if="r.skipped" class="badge text-bg-light border">{{
+              t('downloads.skipped')
+            }}</span>
+            <span v-else-if="r.unavailable" class="badge text-bg-warning">{{
+              t('downloads.unavailable')
+            }}</span>
             <span v-else class="badge text-bg-success">{{ t('downloads.downloaded') }}</span>
           </template>
           <div v-if="r.error" class="text-danger">{{ r.error }}</div>
@@ -103,15 +191,37 @@ async function clearQueue() {
   </div>
   <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
   <h6 class="mt-4">{{ t('downloads.lately') }}</h6>
-  <LoadState :loading="recent.loading.value && !recent.data.value" :error="recent.error.value" :empty="recent.data.value && !recent.data.value.downloads.length" :empty-text="t('downloads.none_lately')" />
+  <LoadState
+    :loading="recent.loading.value && !recent.data.value"
+    :error="recent.error.value"
+    :empty="recent.data.value && !recent.data.value.downloads.length"
+    :empty-text="t('downloads.none_lately')"
+  />
   <table v-if="recent.data.value?.downloads.length" class="table table-sm">
-    <thead><tr><SortTh :t="table" col="manga">{{ t('downloads.column.manga') }}</SortTh><SortTh :t="table" col="chapter">{{ t('downloads.column.chapter') }}</SortTh><SortTh :t="table" col="provider" class="d-none d-md-table-cell">{{ t('common.provider') }}</SortTh><SortTh :t="table" col="format" class="d-none d-md-table-cell">{{ t('downloads.column.format') }}</SortTh><SortTh :t="table" col="size" class="d-none d-md-table-cell">{{ t('downloads.column.size') }}</SortTh><SortTh :t="table" col="when">{{ t('downloads.column.when') }}</SortTh></tr></thead>
+    <thead>
+      <tr>
+        <SortTh :t="table" col="manga">{{ t('downloads.column.manga') }}</SortTh
+        ><SortTh :t="table" col="chapter">{{ t('downloads.column.chapter') }}</SortTh
+        ><SortTh :t="table" col="provider" class="d-none d-md-table-cell">{{
+          t('common.provider')
+        }}</SortTh
+        ><SortTh :t="table" col="format" class="d-none d-md-table-cell">{{
+          t('downloads.column.format')
+        }}</SortTh
+        ><SortTh :t="table" col="size" class="d-none d-md-table-cell">{{
+          t('downloads.column.size')
+        }}</SortTh
+        ><SortTh :t="table" col="when">{{ t('downloads.column.when') }}</SortTh>
+      </tr>
+    </thead>
     <tbody>
       <tr v-for="d in table.rows.value" :key="d.path">
         <td>
           <MangaLink :title="d.manga_title" :provider="d.provider" :manga-id="d.manga_id" />
         </td>
-        <td>{{ num(d.chapter) }} <span class="small text-secondary">{{ d.chapter_title }}</span></td>
+        <td>
+          {{ num(d.chapter) }} <span class="small text-secondary">{{ d.chapter_title }}</span>
+        </td>
         <td class="d-none d-md-table-cell small"><ProviderName :id="d.provider" /></td>
         <td class="d-none d-md-table-cell small">{{ d.format }}</td>
         <td class="d-none d-md-table-cell small text-nowrap">{{ d.size ? size(d.size) : '' }}</td>

@@ -6,7 +6,15 @@ defineProps<{ href: string }>()
 </script>
 
 <template>
-  <a class="btn btn-sm btn-outline-secondary text-nowrap" :href="href" target="_blank" rel="noopener noreferrer" data-test="external-link"
-    ><slot /><i class="bi bi-box-arrow-up-right" :class="{ 'ms-1': !!$slots.default }" aria-hidden="true"
+  <a
+    class="btn btn-sm btn-outline-secondary text-nowrap"
+    :href="href"
+    target="_blank"
+    rel="noopener noreferrer"
+    data-test="external-link"
+    ><slot /><i
+      class="bi bi-box-arrow-up-right"
+      :class="{ 'ms-1': !!$slots.default }"
+      aria-hidden="true"
   /></a>
 </template>

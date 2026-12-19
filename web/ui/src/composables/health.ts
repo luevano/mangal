@@ -9,7 +9,8 @@ import { t } from '@/i18n'
 export function choiceList(f: HealthFinding): string[] {
   const a = f.fix.action
   if (!a) return []
-  if ((a.kind === 'link' || a.kind === 'pick' || a.kind === 'sources') && a.ids && a.ids.length > 1) return a.ids
+  if ((a.kind === 'link' || a.kind === 'pick' || a.kind === 'sources') && a.ids && a.ids.length > 1)
+    return a.ids
   if (a.kind === 'merge' && a.mangas && a.mangas.length > 1) return a.mangas.map(String)
   if (a.kind === 'use-version') return [...(a.ids ?? []), 'all']
   if (a.kind === 'version-files') return ['restore', 'delete']
@@ -20,10 +21,17 @@ export function choiceLabel(f: HealthFinding, choice: string): string {
   const a = f.fix.action
   if (a?.kind === 'use-version') {
     if (choice === 'all') return t('health.fix.delete_all_versions')
-    return t(choice === a.ids?.[0] ? 'health.fix.use_version_newest' : 'health.fix.use_version_id', { id: choice })
+    return t(
+      choice === a.ids?.[0] ? 'health.fix.use_version_newest' : 'health.fix.use_version_id',
+      { id: choice }
+    )
   }
-  if (a?.kind === 'version-files') return t(choice === 'delete' ? 'health.fix.delete' : 'health.fix.restore')
-  if (a?.kind === 'merge') return t(choice === String(a.mangas?.[0]) ? 'health.fix.keep_suggested' : 'health.fix.keep', { id: choice })
+  if (a?.kind === 'version-files')
+    return t(choice === 'delete' ? 'health.fix.delete' : 'health.fix.restore')
+  if (a?.kind === 'merge')
+    return t(choice === String(a.mangas?.[0]) ? 'health.fix.keep_suggested' : 'health.fix.keep', {
+      id: choice
+    })
   // a pick of MangaDex mangas: its details are the candidates, in the ids' order
   if (a?.kind === 'sources') return f.details?.[a.ids?.indexOf(choice) ?? -1] ?? choice
   return `${sourceNames[a?.source ?? ''] ?? a?.source ?? ''} ${choice}`
@@ -35,7 +43,9 @@ export function applyLabel(f: HealthFinding): string {
   const source = sourceNames[a.source ?? ''] ?? a.source ?? ''
   switch (a.kind) {
     case 'link':
-      return a.ids?.length === 1 ? t('health.fix.link_id', { source, id: a.ids[0] }) : t('health.fix.link', { source })
+      return a.ids?.length === 1
+        ? t('health.fix.link_id', { source, id: a.ids[0] })
+        : t('health.fix.link', { source })
     case 'pick':
       return t('health.fix.pick', { source })
     case 'sources':
@@ -61,13 +71,22 @@ const step = (kind: string) => t(`health.step.${kind.replace(/-/g, '_')}`)
 // stepLink is the page that does a finding's step (health.Action), labelled with the step;
 // undefined for one the web UI has no page for (a file to delete by hand).
 export function stepLink(a: HealthAction): { label: string; to: RouteLocationRaw } | undefined {
-  const manga = (label: string) => (a.manga ? { label, to: { name: 'library-manga', params: { id: a.manga } } } : { label, to: { name: 'library' } })
+  const manga = (label: string) =>
+    a.manga
+      ? { label, to: { name: 'library-manga', params: { id: a.manga } } }
+      : { label, to: { name: 'library' } }
   const watch = (label: string) => ({ label, to: { name: 'watch', params: { id: a.watch ?? 0 } } })
   const source = sourceNames[a.source ?? ''] ?? a.source ?? ''
   switch (a.kind) {
     case 'link':
     case 'pick':
-      return manga(a.ids?.length ? t('health.step.link_id', { source, id: a.ids[0] }) : source ? t('health.step.link', { source }) : t('health.step.links'))
+      return manga(
+        a.ids?.length
+          ? t('health.step.link_id', { source, id: a.ids[0] })
+          : source
+            ? t('health.step.link', { source })
+            : t('health.step.links')
+      )
     case 'unlink':
       return manga(t('health.step.unlink', { source }))
     case 'dismiss-pick':
@@ -81,7 +100,9 @@ export function stepLink(a: HealthAction): { label: string; to: RouteLocationRaw
     case 'version-files':
       return manga(step(a.kind))
     case 'move':
-      return manga(a.provider ? t('health.step.move_to', { provider: a.provider }) : t('health.step.move'))
+      return manga(
+        a.provider ? t('health.step.move_to', { provider: a.provider }) : t('health.step.move')
+      )
     case 'scan':
     case 'check-ids':
       return { label: step('scan'), to: { name: 'library' } }
@@ -103,24 +124,46 @@ export function stepLink(a: HealthAction): { label: string; to: RouteLocationRaw
     case 'pause':
       return watch(step(a.kind))
     case 'relink':
-      return watch(a.provider ? t('health.step.relink_on', { provider: a.provider }) : step('relink'))
+      return watch(
+        a.provider ? t('health.step.relink_on', { provider: a.provider }) : step('relink')
+      )
     case 'edit':
       return watch(t('health.step.edit', { key: (a.key ?? '').replace('-', ' ') }))
     case 'check':
-      if (!a.watch) return { label: t('health.step.check_provider', { provider: a.provider ?? '' }), to: { name: 'watches' } }
+      if (!a.watch)
+        return {
+          label: t('health.step.check_provider', { provider: a.provider ?? '' }),
+          to: { name: 'watches' }
+        }
       return watch(step(a.gaps ? 'check_gaps' : 'check'))
     case 'log':
       return a.watch ? watch(step('log')) : { label: step('log'), to: { name: 'runs' } }
     case 'watch':
-      if (a.manga_id && a.provider) return { label: step('watch'), to: { name: 'provider-manga', params: { provider: a.provider, manga: a.manga_id } } }
-      if (a.provider) return { label: t('health.step.search_on', { provider: a.provider }), to: { name: 'search', params: { provider: a.provider }, query: { q: a.title } } }
+      if (a.manga_id && a.provider)
+        return {
+          label: step('watch'),
+          to: { name: 'provider-manga', params: { provider: a.provider, manga: a.manga_id } }
+        }
+      if (a.provider)
+        return {
+          label: t('health.step.search_on', { provider: a.provider }),
+          to: { name: 'search', params: { provider: a.provider }, query: { q: a.title } }
+        }
       return { label: step('search'), to: { name: 'multi-search', query: { q: a.title } } }
     case 'findings':
-      return { label: t(a.network ? 'health.step.findings_network' : 'health.step.findings', { checks: (a.checks ?? []).join(', ') }), to: { name: 'health' } }
+      return {
+        label: t(a.network ? 'health.step.findings_network' : 'health.step.findings', {
+          checks: (a.checks ?? []).join(', ')
+        }),
+        to: { name: 'health' }
+      }
     case 'config-clean':
       return { label: step('config_clean'), to: { name: 'config' } }
     case 'config-set':
-      return { label: t('health.step.config_set', { key: a.key ?? '' }), to: { name: 'config', query: { q: a.key } } }
+      return {
+        label: t('health.step.config_set', { key: a.key ?? '' }),
+        to: { name: 'config', query: { q: a.key } }
+      }
     case 'login':
       return { label: t('health.step.login', { source }), to: { name: 'accounts' } }
     case 'webhook':

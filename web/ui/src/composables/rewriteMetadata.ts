@@ -7,9 +7,17 @@ import type { PlanSpec } from '@/stores/plan'
 export function rewriteMetadata(mangas: number[], title?: string): PlanSpec {
   const kept: string[] = []
   return {
-    title: mangas.length === 1 && title ? t('rewrite.plan_title_one', { title }) : t('rewrite.plan_title', { n: mangas.length }),
+    title:
+      mangas.length === 1 && title
+        ? t('rewrite.plan_title_one', { title })
+        : t('rewrite.plan_title', { n: mangas.length }),
     verb: t('plan.verb.rewrite'),
-    run: (apply, fields) => change('POST', '/library/rewrite-metadata', kept.length ? { mangas, keep: kept } : { mangas })(apply, fields),
+    run: (apply, fields) =>
+      change(
+        'POST',
+        '/library/rewrite-metadata',
+        kept.length ? { mangas, keep: kept } : { mangas }
+      )(apply, fields),
     keep: {
       label: t('rewrite.keep_label'),
       options: (plan) => (plan.detail as { Removable?: string[] } | undefined)?.Removable ?? [],
@@ -41,7 +49,8 @@ export interface MetadataRewrite {
 }
 
 // the files a rewrite writes: its chapters' and series.json, cover.jpg, .libmangal.json
-export const rewriteFiles = (r: MetadataRewrite) => (r.Chapters?.length ?? 0) + Number(r.SeriesJSON) + Number(r.Cover) + Number(r.Marker)
+export const rewriteFiles = (r: MetadataRewrite) =>
+  (r.Chapters?.length ?? 0) + Number(r.SeriesJSON) + Number(r.Cover) + Number(r.Marker)
 
 export function rewriteSummary(rs: MetadataRewrite[]) {
   const n = { mangas: rs.length, files: 0, unchanged: 0, skipped: 0, none: 0 }

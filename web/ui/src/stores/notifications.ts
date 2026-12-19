@@ -19,7 +19,12 @@ const pages: Record<Notification['category'], { name: string; op?: Operation }> 
   health: { name: 'health', op: 'GET /v1/health' },
   change: { name: 'ops', op: 'GET /v1/ops' }
 }
-export const notificationPage = Object.fromEntries((['watch', 'download', 'job', 'health', 'change'] as const).map((c) => [c, t(`app.notification_page.${c}`)])) as Record<Notification['category'], string>
+export const notificationPage = Object.fromEntries(
+  (['watch', 'download', 'job', 'health', 'change'] as const).map((c) => [
+    c,
+    t(`app.notification_page.${c}`)
+  ])
+) as Record<Notification['category'], string>
 
 type Subject = NonNullable<Notification['subject']>
 // the job kinds with a page of their own (the rest go to Jobs)
@@ -29,12 +34,18 @@ const kindPages = ['check', 'sources', 'urls', 'scan', 'health']
 function subjectTo(s: Subject): { to: RouteLocationRaw; op?: Operation } {
   switch (s.kind) {
     case 'manga':
-      return { to: { name: 'library-manga', params: { id: s.id, slug: s.manga?.slug || undefined } } }
+      return {
+        to: { name: 'library-manga', params: { id: s.id, slug: s.manga?.slug || undefined } }
+      }
     case 'watch':
       return { to: { name: 'watch', params: { id: s.id } } }
     case 'job':
       if (s.of === 'download') return { to: { name: 'downloads' } }
-      return { to: kindPages.includes(s.of ?? '') ? { name: 'job-kind', params: { kind: s.of }, query: { job: s.id } } : { name: 'jobs' } }
+      return {
+        to: kindPages.includes(s.of ?? '')
+          ? { name: 'job-kind', params: { kind: s.of }, query: { job: s.id } }
+          : { name: 'jobs' }
+      }
     case 'op':
       return { to: { name: 'ops', query: { op: s.id } }, op: 'GET /v1/ops' }
     case 'health':
@@ -43,13 +54,20 @@ function subjectTo(s: Subject): { to: RouteLocationRaw; op?: Operation } {
       return { to: { name: 'provider-manga', params: { provider: s.of ?? '', manga: s.id } } }
   }
 }
-export const subjectName = Object.fromEntries((['manga', 'watch', 'job', 'op', 'health', 'provider-manga'] as const).map((k) => [k, t(`app.notification_subject.${k.replace('-', '_')}`)])) as Record<Subject['kind'], string>
+export const subjectName = Object.fromEntries(
+  (['manga', 'watch', 'job', 'op', 'health', 'provider-manga'] as const).map((k) => [
+    k,
+    t(`app.notification_subject.${k.replace('-', '_')}`)
+  ])
+) as Record<Subject['kind'], string>
 
 // where a click on a notification goes: what it's about, else its category's page; none when
 // it's gone or without its permission
 export function notificationTo(x: Notification): RouteLocationRaw | undefined {
   if (x.subject?.gone) return undefined
-  const p = x.subject ? subjectTo(x.subject) : { to: { name: pages[x.category].name }, op: pages[x.category].op }
+  const p = x.subject
+    ? subjectTo(x.subject)
+    : { to: { name: pages[x.category].name }, op: pages[x.category].op }
   return !p.op || useStatus().allows(p.op) ? p.to : undefined
 }
 // what notificationTo goes to, for its label

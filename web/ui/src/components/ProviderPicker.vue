@@ -17,13 +17,36 @@ const listed = computed(() => providers.enabled.filter((p) => p.id !== props.exc
 </script>
 
 <template>
-  <DropMenu class="w-100 flex-column provider-picker" toggle-class="form-select form-select-sm text-start" :caret="false" :toggle-label="t('common.provider')" :toggle-test="test" menu-class="w-100">
+  <DropMenu
+    class="w-100 flex-column provider-picker"
+    toggle-class="form-select form-select-sm text-start"
+    :caret="false"
+    :toggle-label="t('common.provider')"
+    :toggle-test="test"
+    menu-class="w-100"
+  >
     <template #toggle>
       <ProviderName v-if="model" :id="model" icon />
       <template v-else>{{ current ?? '' }}&nbsp;</template>
     </template>
-    <button v-if="current" type="button" class="dropdown-item" :class="{ active: !model }" @click="model = ''">{{ current }}</button>
-    <button v-for="p in listed" :key="p.id" type="button" class="dropdown-item" :class="{ active: model === p.id }" :data-test="test && `${test}-${p.id}`" @click="model = p.id">
+    <button
+      v-if="current"
+      type="button"
+      class="dropdown-item"
+      :class="{ active: !model }"
+      @click="model = ''"
+    >
+      {{ current }}
+    </button>
+    <button
+      v-for="p in listed"
+      :key="p.id"
+      type="button"
+      class="dropdown-item"
+      :class="{ active: model === p.id }"
+      :data-test="test && `${test}-${p.id}`"
+      @click="model = p.id"
+    >
       <ProviderName :id="p.id" icon />
     </button>
   </DropMenu>

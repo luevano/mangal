@@ -7,4 +7,7 @@ const props = defineProps<{ from: string; to: string }>()
 const parts = computed(() => changed(props.from, props.to))
 </script>
 
-<template>{{ parts[0] }}<mark class="px-0">{{ parts[1] }}</mark>{{ parts[2] }}</template>
+<template>
+  {{ parts[0] }}<mark class="px-0">{{ parts[1] }}</mark
+  >{{ parts[2] }}
+</template>

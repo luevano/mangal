@@ -104,7 +104,14 @@ export interface LinkDetail {
     WasPrimary: string
     Rename: Rename | null
     RenameNote: string
-    Watches: { Watch: { id: number; provider: string; title: string }; Code: string; Has: string; Want: string }[] | null
+    Watches:
+      | {
+          Watch: { id: number; provider: string; title: string }
+          Code: string
+          Has: string
+          Want: string
+        }[]
+      | null
     Others: { Manga: Manga; Code: string; ID: string }[] | null
   }
   Renames: boolean
@@ -168,7 +175,8 @@ export interface Read {
 }
 export interface UndoPlan {
   Op: Op
-  Steps: { Step: { Kind: string; Path: string; Dest: string }; Action: string; Reason: string }[] | null
+  Steps:
+    { Step: { Kind: string; Path: string; Dest: string }; Action: string; Reason: string }[] | null
   Newer: Op[] | null
   Changed: string[] | null
   ChangedErr: string | null

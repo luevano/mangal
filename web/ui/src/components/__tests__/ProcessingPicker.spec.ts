@@ -5,10 +5,34 @@ import { defineComponent, h, ref } from 'vue'
 import type { ProcessingChoice } from '@/composables/processing'
 
 const profiles = [
-  { id: 1, name: 'Upscaled', global: true, processing: { upscale: { tool: 'waifu2x', scale: 2 }, webp: true }, created: '', updated: '' },
-  { id: 2, name: 'Split', global: false, owner: 'ana', mine: true, processing: { split: true }, created: '', updated: '' },
+  {
+    id: 1,
+    name: 'Upscaled',
+    global: true,
+    processing: { upscale: { tool: 'waifu2x', scale: 2 }, webp: true },
+    created: '',
+    updated: ''
+  },
+  {
+    id: 2,
+    name: 'Split',
+    global: false,
+    owner: 'ana',
+    mine: true,
+    processing: { split: true },
+    created: '',
+    updated: ''
+  },
   // a removed user's, in a manager's list
-  { id: 3, name: 'WebP', global: false, ownerless: true, processing: { webp: true }, created: '', updated: '' }
+  {
+    id: 3,
+    name: 'WebP',
+    global: false,
+    ownerless: true,
+    processing: { webp: true },
+    created: '',
+    updated: ''
+  }
 ]
 
 async function setup(admin = false) {
@@ -16,10 +40,20 @@ async function setup(admin = false) {
   const calls: { method: string; url: string; body?: unknown }[] = []
   const list = [...profiles]
   vi.stubGlobal('fetch', async (input: Request) => {
-    const body = input.method === 'GET' || input.method === 'DELETE' ? undefined : await input.json()
+    const body =
+      input.method === 'GET' || input.method === 'DELETE' ? undefined : await input.json()
     calls.push({ method: input.method, url: new URL(input.url).pathname, body })
     if (input.method === 'POST') {
-      const p = { id: 9, name: body.name, global: !!body.global, mine: !body.global, owner: 'ana', processing: body.processing, created: '', updated: '' }
+      const p = {
+        id: 9,
+        name: body.name,
+        global: !!body.global,
+        mine: !body.global,
+        owner: 'ana',
+        processing: body.processing,
+        created: '',
+        updated: ''
+      }
       list.push(p)
       return Response.json(p)
     }
@@ -30,25 +64,41 @@ async function setup(admin = false) {
     'Request',
     class extends NativeRequest {
       constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        super(
+          typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+          init
+        )
       }
     }
   )
   vi.resetModules()
   const { useStatus } = await import('@/stores/status')
-  useStatus().me = { name: 'ana', kind: 'user', scopes: admin ? ['read', 'manage', 'admin'] : ['read', 'manage'], admin, hide_unavailable: true }
+  useStatus().me = {
+    name: 'ana',
+    kind: 'user',
+    scopes: admin ? ['read', 'manage', 'admin'] : ['read', 'manage'],
+    admin,
+    hide_unavailable: true
+  }
   const { default: ProcessingPicker } = await import('../ProcessingPicker.vue')
   const choice = ref<ProcessingChoice>({ pick: 'manga' })
-  const Host = defineComponent(() => () =>
-    h(ProcessingPicker, {
-      modelValue: choice.value,
-      'onUpdate:modelValue': (c: ProcessingChoice) => (choice.value = c),
-      idPrefix: 't',
-      manga: { split: true, split_mode: 'fold' },
-      info: { default: { webp: true, quality: 80 }, upscalers: [{ tool: 'waifu2x', key: 'tools.waifu2x.path', ready: true }] }
-    })
+  const Host = defineComponent(
+    () => () =>
+      h(ProcessingPicker, {
+        modelValue: choice.value,
+        'onUpdate:modelValue': (c: ProcessingChoice) => (choice.value = c),
+        idPrefix: 't',
+        manga: { split: true, split_mode: 'fold' },
+        info: {
+          default: { webp: true, quality: 80 },
+          upscalers: [{ tool: 'waifu2x', key: 'tools.waifu2x.path', ready: true }]
+        }
+      })
   )
-  const w = mount(Host, { attachTo: document.body, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
+  const w = mount(Host, {
+    attachTo: document.body,
+    global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } }
+  })
   await flushPromises()
   return { w, calls, choice }
 }
@@ -62,8 +112,20 @@ describe('ProcessingPicker', () => {
   it('offers none, the manga, the default, the profiles grouped and custom, with what each does as badges', async () => {
     const { w, choice } = await setup()
     const sel = w.find('[data-test=processing-pick]')
-    expect(sel.findAll('option').map((o) => o.text())).toEqual(['None', "This manga's (split at the fold)", 'Server default (WebP 80)', 'Upscaled', 'Split', 'WebP · no owner', 'Custom steps'])
-    expect(sel.findAll('optgroup').map((g) => g.attributes('label'))).toEqual(['Global profiles', 'My profiles', "Other users' profiles"])
+    expect(sel.findAll('option').map((o) => o.text())).toEqual([
+      'None',
+      "This manga's (split at the fold)",
+      'Server default (WebP 80)',
+      'Upscaled',
+      'Split',
+      'WebP · no owner',
+      'Custom steps'
+    ])
+    expect(sel.findAll('optgroup').map((g) => g.attributes('label'))).toEqual([
+      'Global profiles',
+      'My profiles',
+      "Other users' profiles"
+    ])
     const steps = () => w.findAll('[data-test=processing-step]').map((b) => b.text())
     expect(steps()).toEqual(['split at the fold'])
     await sel.setValue('profile:1')
@@ -72,7 +134,9 @@ describe('ProcessingPicker', () => {
     expect(w.find('[data-test=profile-global]').exists()).toBe(true)
     // an upscale: the memory it takes, in general without the chapter's info
     expect(w.find('[data-test=processing-memory]').attributes('title')).toContain('held in memory')
-    expect(w.find('[data-test=processing-memory]').attributes('title')).toContain("the upscaler program's own memory")
+    expect(w.find('[data-test=processing-memory]').attributes('title')).toContain(
+      "the upscaler program's own memory"
+    )
     await sel.setValue('default')
     expect(steps()).toEqual(['WebP 80'])
   })
@@ -87,9 +151,14 @@ describe('ProcessingPicker', () => {
     await w.find('[data-test=processing-save-name]').setValue('Mine')
     await w.find('[data-test=processing-save]').trigger('click')
     await flushPromises()
-    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ name: 'Mine', processing: { split: true, split_mode: 'fold', webp: true } })
+    expect(calls.find((c) => c.method === 'POST')!.body).toEqual({
+      name: 'Mine',
+      processing: { split: true, split_mode: 'fold', webp: true }
+    })
     expect(choice.value).toEqual({ pick: 'profile', profile: 9 })
-    expect(w.find('[data-test=processing-pick] optgroup[label="My profiles"]').text()).toContain('Mine')
+    expect(w.find('[data-test=processing-pick] optgroup[label="My profiles"]').text()).toContain(
+      'Mine'
+    )
   })
 
   it('opens the profiles on top, and picks the one saved there once closed', async () => {

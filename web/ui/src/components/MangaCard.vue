@@ -7,7 +7,11 @@ import { vClickNotSelect } from '@/composables/clickNotSelect'
 // a search result: its cover and title (the id in the tooltip); click it (or enter) to open
 // or pick it. It lights up on hover as a GoToCard; goes: it opens the manga's page, so the ›
 // shows too
-const props = defineProps<{ manga: Pick<Manga, 'id' | 'title' | 'cover' | 'url'>; picked?: boolean; goes?: boolean }>()
+const props = defineProps<{
+  manga: Pick<Manga, 'id' | 'title' | 'cover' | 'url'>
+  picked?: boolean
+  goes?: boolean
+}>()
 </script>
 
 <template>
@@ -20,9 +24,15 @@ const props = defineProps<{ manga: Pick<Manga, 'id' | 'title' | 'cover' | 'url'>
     :aria-label="goes ? `${manga.title}: go to its page` : `Pick ${manga.title}`"
     @keydown.enter="($event.currentTarget as HTMLElement).click()"
   >
-    <CoverImg class="card-img-top" size="card" :src="manga.cover ? imageURL(manga.cover, manga.url) : undefined" />
+    <CoverImg
+      class="card-img-top"
+      size="card"
+      :src="manga.cover ? imageURL(manga.cover, manga.url) : undefined"
+    />
     <div class="card-body p-2 d-flex gap-1">
-      <div class="small fw-semibold clamp-2 me-auto" :title="`${manga.title} (${manga.id})`">{{ manga.title }}</div>
+      <div class="small fw-semibold clamp-2 me-auto" :title="`${manga.title} (${manga.id})`">
+        {{ manga.title }}
+      </div>
       <i v-if="props.goes" class="bi bi-chevron-right goto-chevron small" aria-hidden="true" />
     </div>
   </div>

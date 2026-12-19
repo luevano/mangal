@@ -7,17 +7,30 @@ import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 // so a click on its text doesn't close it and the text can be selected)
 // caret: the ▾ after the toggle (off for icon toggles: the bell, a column's funnel);
 // menuClass: the menu's own size; inert: no menu (the toggle stays); toggleLabel/toggleTest: the toggle's aria-label and data-test; `opened` when it opens (to load what it shows), `closed` however it closes, `toggled` on the toggle's own clicks
-const props = withDefaults(defineProps<{ toggleClass?: string; label?: string; align?: 'start' | 'end'; title?: string; caret?: boolean; menuClass?: string; toggleLabel?: string; toggleTest?: string; inert?: boolean }>(), {
-  toggleClass: 'btn btn-sm btn-outline-secondary',
-  label: undefined,
-  align: 'start',
-  title: undefined,
-  caret: true,
-  menuClass: undefined,
-  toggleLabel: undefined,
-  toggleTest: undefined,
-  inert: false
-})
+const props = withDefaults(
+  defineProps<{
+    toggleClass?: string
+    label?: string
+    align?: 'start' | 'end'
+    title?: string
+    caret?: boolean
+    menuClass?: string
+    toggleLabel?: string
+    toggleTest?: string
+    inert?: boolean
+  }>(),
+  {
+    toggleClass: 'btn btn-sm btn-outline-secondary',
+    label: undefined,
+    align: 'start',
+    title: undefined,
+    caret: true,
+    menuClass: undefined,
+    toggleLabel: undefined,
+    toggleTest: undefined,
+    inert: false
+  }
+)
 const emit = defineEmits<{ opened: []; closed: []; toggled: [open: boolean] }>()
 const open = ref(false)
 // inert: the toggle opens nothing (the bell while its page is open)
@@ -77,10 +90,28 @@ function picked(e: MouseEvent) {
 
 <template>
   <div class="dropdown d-inline-flex" @focusout="blur" @keydown.esc="escape">
-    <button type="button" :class="[toggleClass, { 'dropdown-toggle': props.caret }]" :title="title" :aria-label="toggleLabel" :aria-expanded="open" aria-haspopup="menu" :data-test="toggleTest" @click="toggle">
+    <button
+      type="button"
+      :class="[toggleClass, { 'dropdown-toggle': props.caret }]"
+      :title="title"
+      :aria-label="toggleLabel"
+      :aria-expanded="open"
+      aria-haspopup="menu"
+      :data-test="toggleTest"
+      @click="toggle"
+    >
       <slot name="toggle">{{ label }}</slot>
     </button>
-    <div v-if="open" ref="menu" class="dropdown-menu show" :style="shift ? { translate: `${shift}px 0` } : undefined" :class="[align === 'end' ? 'dropdown-menu-end end-0' : 'start-0', menuClass]" role="menu" tabindex="-1" @click="picked">
+    <div
+      v-if="open"
+      ref="menu"
+      class="dropdown-menu show"
+      :style="shift ? { translate: `${shift}px 0` } : undefined"
+      :class="[align === 'end' ? 'dropdown-menu-end end-0' : 'start-0', menuClass]"
+      role="menu"
+      tabindex="-1"
+      @click="picked"
+    >
       <slot />
     </div>
   </div>

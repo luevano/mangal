@@ -9,7 +9,14 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <button class="btn btn-sm btn-primary" data-test="read-next" :title="t('reader.next.title')" @click="$emit('click')">
-    <i class="bi bi-book" /> {{ t(start ? 'reader.next.start' : 'reader.next.continue', { n: num(chapter) }) }}<span v-if="title" class="d-none d-lg-inline"> ({{ title }})</span>
+  <button
+    class="btn btn-sm btn-primary"
+    data-test="read-next"
+    :title="t('reader.next.title')"
+    @click="$emit('click')"
+  >
+    <i class="bi bi-book" />
+    {{ t(start ? 'reader.next.start' : 'reader.next.continue', { n: num(chapter) })
+    }}<span v-if="title" class="d-none d-lg-inline"> ({{ title }})</span>
   </button>
 </template>

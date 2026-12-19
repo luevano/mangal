@@ -26,7 +26,9 @@ async function download() {
   if (busy.value) return
   busy.value = true
   try {
-    const { error, response } = await client.GET('/v1/library/mangas/{id}/zip', { params: { path: { id: props.manga }, query: { check: true } } })
+    const { error, response } = await client.GET('/v1/library/mangas/{id}/zip', {
+      params: { path: { id: props.manga }, query: { check: true } }
+    })
     if (response.ok) {
       // download: a refusal after all (another zip started meanwhile) stays a failed
       // download, the page doesn't go to the error
@@ -37,7 +39,11 @@ async function download() {
       pause(5)
       return
     }
-    const e = new ApiError(response.status, error as ConstructorParameters<typeof ApiError>[1], response.statusText)
+    const e = new ApiError(
+      response.status,
+      error as ConstructorParameters<typeof ApiError>[1],
+      response.statusText
+    )
     if (e.code === 'zip_busy_user') toasts.push('warning', t('library.zip.busy_user'))
     else if (e.code === 'zip_busy_server') toasts.push('warning', t('library.zip.busy_server'))
     else toasts.push('danger', errorMessage(e))

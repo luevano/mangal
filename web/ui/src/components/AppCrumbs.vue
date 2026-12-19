@@ -24,10 +24,14 @@ function go(e: MouseEvent, to: RouteLocationRaw) {
   <nav v-if="parents.length" :aria-label="t('app.breadcrumb')">
     <ol class="breadcrumb crumbs small mb-3" data-test="crumbs">
       <li v-for="(cr, i) in parents" :key="i" class="breadcrumb-item">
-        <a v-if="cr.to" class="crumb" :href="href(cr.to)" @click="go($event, cr.to)">{{ cr.title }}</a>
+        <a v-if="cr.to" class="crumb" :href="href(cr.to)" @click="go($event, cr.to)">{{
+          cr.title
+        }}</a>
         <span v-else class="crumb">{{ cr.title }}</span>
       </li>
-      <li class="breadcrumb-item active" aria-current="page"><span class="crumb crumb-current text-truncate">{{ current!.title }}</span></li>
+      <li class="breadcrumb-item active" aria-current="page">
+        <span class="crumb crumb-current text-truncate">{{ current!.title }}</span>
+      </li>
     </ol>
   </nav>
 </template>

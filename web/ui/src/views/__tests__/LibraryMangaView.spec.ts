@@ -10,15 +10,52 @@ const source = { provider: 'mango-mangadex', manga_id: 'md1', title: 'Berserk', 
 // the provider's chapters: 1 downloaded, 2 and 3 not, 4 unavailable
 const providerList = [
   { volume: 0, number: 1, title: 'One', downloaded: true, path: '/lib/Berserk/1.cbz', reads: 0 },
-  { volume: 0, number: 2, title: 'Two', url: 'https://md/c/2', downloaded: false, reads: 0, next: true },
+  {
+    volume: 0,
+    number: 2,
+    title: 'Two',
+    url: 'https://md/c/2',
+    downloaded: false,
+    reads: 0,
+    next: true
+  },
   { volume: 0, number: 3, title: 'Three', url: 'https://md/c/3', downloaded: false, reads: 0 },
   { volume: 0, number: 4, title: 'Four', downloaded: false, unavailable: 'external', reads: 0 }
 ]
-const libraryChapter = { download: { path: '/lib/Berserk/1.cbz', provider: 'mango-mangadex', manga_id: 'md1', manga_title: 'Berserk', volume: 0, chapter: 1, chapter_title: 'One', format: 'CBZ', pages: 3, downloaded: '2026-12-01T00:00:00Z' }, reads: 0 }
+const libraryChapter = {
+  download: {
+    path: '/lib/Berserk/1.cbz',
+    provider: 'mango-mangadex',
+    manga_id: 'md1',
+    manga_title: 'Berserk',
+    volume: 0,
+    chapter: 1,
+    chapter_title: 'One',
+    format: 'CBZ',
+    pages: 3,
+    downloaded: '2026-12-01T00:00:00Z'
+  },
+  reads: 0
+}
 
 // layout: the user's saved chapter columns (GET /v1/me/ui/columns.chapters); puts: what's saved
-async function render(sources: unknown[], scopes = ['read', 'manage'], downloaded: unknown[] = [], versions: unknown[] = [], title = 'Berserk', layout: unknown = null) {
-  const manga = { id: 7, title, path: '/lib/Berserk', dir: 'Berserk', chapters: 0, sources, metadata_ids: [] }
+async function render(
+  sources: unknown[],
+  scopes = ['read', 'manage'],
+  downloaded: unknown[] = [],
+  versions: unknown[] = [],
+  title = 'Berserk',
+  layout: unknown = null
+) {
+  const manga = {
+    id: 7,
+    title,
+    path: '/lib/Berserk',
+    dir: 'Berserk',
+    chapters: 0,
+    sources,
+    metadata_ids: []
+  }
   const posts: { path: string; body: unknown }[] = []
   const gets: string[] = []
   const puts: { path: string; body: unknown }[] = []
@@ -27,13 +64,22 @@ async function render(sources: unknown[], scopes = ['read', 'manage'], downloade
     const path = new URL(input.url).pathname
     let out: unknown = []
     if (input.method === 'GET') gets.push(path)
-    if (input.method === 'GET' && /\/v1\/library\/mangas\/7$/.test(path)) out = { manga, bindings: [], watches: [], marker: false, missing: false }
-    if (input.method === 'GET' && path.endsWith('/v1/providers')) out = [{ id: 'mango-mangadex', name: 'MangaDex' }, { id: 'mango-mangapill', name: 'Mangapill' }]
+    if (input.method === 'GET' && /\/v1\/library\/mangas\/7$/.test(path))
+      out = { manga, bindings: [], watches: [], marker: false, missing: false }
+    if (input.method === 'GET' && path.endsWith('/v1/providers'))
+      out = [
+        { id: 'mango-mangadex', name: 'MangaDex' },
+        { id: 'mango-mangapill', name: 'Mangapill' }
+      ]
     if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/chapters')) out = downloaded
-    if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/versions')) out = { versions, effective: { webp: true, quality: 90 }, profile: 'Small' }
-    if (input.method === 'GET' && path.endsWith('/v1/providers/mango-mangadex/chapters')) out = providerList
-    if (input.method === 'GET' && path.endsWith('/v1/downloads/processing')) out = { format: 'CBZ', processing: { webp: true, quality: 90 }, profile: 'Small', library: 7 }
-    if (input.method === 'GET' && path.endsWith('/v1/me/ui/columns.chapters')) out = { value: layout }
+    if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/versions'))
+      out = { versions, effective: { webp: true, quality: 90 }, profile: 'Small' }
+    if (input.method === 'GET' && path.endsWith('/v1/providers/mango-mangadex/chapters'))
+      out = providerList
+    if (input.method === 'GET' && path.endsWith('/v1/downloads/processing'))
+      out = { format: 'CBZ', processing: { webp: true, quality: 90 }, profile: 'Small', library: 7 }
+    if (input.method === 'GET' && path.endsWith('/v1/me/ui/columns.chapters'))
+      out = { value: layout }
     if (input.method === 'PUT') puts.push({ path, body: await input.clone().json() })
     if (input.method === 'POST') {
       posts.push({ path, body: await input.clone().json() })
@@ -46,7 +92,10 @@ async function render(sources: unknown[], scopes = ['read', 'manage'], downloade
     'Request',
     class extends NativeRequest {
       constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        super(
+          typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+          init
+        )
       }
     }
   )
@@ -58,7 +107,10 @@ async function render(sources: unknown[], scopes = ['read', 'manage'], downloade
   useStatus().me = { name: 'r', kind: 'user', scopes, admin: false, hide_unavailable: true }
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push('/library/7')
-  const w = mount(LibraryMangaView, { global: { plugins: [pinia, router], stubs: { teleport: true } }, attachTo: document.body })
+  const w = mount(LibraryMangaView, {
+    global: { plugins: [pinia, router], stubs: { teleport: true } },
+    attachTo: document.body
+  })
   await flushPromises()
   const open = vi.spyOn(usePlan(), 'open').mockResolvedValue()
   return { w, open, posts, gets, puts, router }
@@ -73,7 +125,9 @@ describe('LibraryMangaView badges', () => {
   it('"no marker" writes the marker through its plan', async () => {
     const { w, open } = await render([source])
     await w.find('button[data-test=no-marker]').trigger('click')
-    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Write the marker of Berserk', verb: 'Write' }))
+    expect(open).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Write the marker of Berserk', verb: 'Write' })
+    )
   })
 
   it('"no provider" opens Link provider, whose plan links it', async () => {
@@ -83,18 +137,28 @@ describe('LibraryMangaView badges', () => {
     await flushPromises()
     const dialog = document.querySelector('.modal')!
     expect(dialog.querySelector('.modal-title')!.textContent).toBe('Link provider')
-    const vm = w.vm as unknown as { move: { provider: string; manga_id: string }; planMove: () => void }
+    const vm = w.vm as unknown as {
+      move: { provider: string; manga_id: string }
+      planMove: () => void
+    }
     Object.assign(vm.move, { provider: 'mango-mangadex', manga_id: 'md1' })
     vm.planMove()
-    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Link Berserk to MangaDex', verb: 'Link provider' }))
+    expect(open).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Link Berserk to MangaDex', verb: 'Link provider' })
+    )
   })
 
   it('a scanned folder without a title: Link names its folder', async () => {
     const { w, open } = await render([], undefined, [], [], '')
-    const vm = w.vm as unknown as { move: { provider: string; manga_id: string }; planMove: () => void }
+    const vm = w.vm as unknown as {
+      move: { provider: string; manga_id: string }
+      planMove: () => void
+    }
     Object.assign(vm.move, { provider: 'mango-mangadex', manga_id: 'md1' })
     vm.planMove()
-    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Link Berserk to MangaDex' }))
+    expect(open).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Link Berserk to MangaDex' })
+    )
   })
 
   it('a linked provider: the red button on its badge and More say Change provider', async () => {
@@ -111,10 +175,18 @@ describe('LibraryMangaView badges', () => {
     await change.trigger('click')
     await flushPromises()
     expect(document.querySelector('.modal .modal-title')!.textContent).toBe('Change provider')
-    const vm = w.vm as unknown as { move: { provider: string; manga_id: string }; planMove: () => void }
+    const vm = w.vm as unknown as {
+      move: { provider: string; manga_id: string }
+      planMove: () => void
+    }
     Object.assign(vm.move, { provider: 'mango-mangadex', manga_id: 'md2' })
     vm.planMove()
-    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Change the provider of Berserk to MangaDex', verb: 'Change provider' }))
+    expect(open).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        title: 'Change the provider of Berserk to MangaDex',
+        verb: 'Change provider'
+      })
+    )
   })
 
   it('Change provider: the providers with their icons, the search filled with the title', async () => {
@@ -130,10 +202,15 @@ describe('LibraryMangaView badges', () => {
     ;(modal.querySelector('[data-test=pm-provider-mango-mangapill]') as HTMLElement).click()
     await flushPromises()
     expect(modal.querySelector('[data-test=pm-provider]')!.textContent!.trim()).toBe('Mangapill')
-    expect((modal.querySelector('[data-test=pm-query] input, input[type=search]') as HTMLInputElement).value).toBe('Berserk')
+    expect(
+      (modal.querySelector('[data-test=pm-query] input, input[type=search]') as HTMLInputElement)
+        .value
+    ).toBe('Berserk')
     ;(modal.querySelector('[data-test=form-submit]') as HTMLButtonElement).click()
     await flushPromises()
-    expect(open).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Change the provider of Berserk to Mangapill' }))
+    expect(open).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Change the provider of Berserk to Mangapill' })
+    )
   })
 
   it('without the permissions the badges are plain', async () => {
@@ -197,10 +274,13 @@ describe('LibraryMangaView provider chapters', () => {
     const { w, posts } = await render([source], all)
     await w.find('[data-test=find-chapters]').trigger('click')
     await flushPromises()
-    for (const r of w.findAll('[data-test=missing-row]').slice(0, 2)) await r.find('[data-test=select-chapter]').trigger('change')
+    for (const r of w.findAll('[data-test=missing-row]').slice(0, 2))
+      await r.find('[data-test=select-chapter]').trigger('change')
     await flushPromises()
     // what the download does, before it's queued
-    expect(w.find('[data-test=selection-bar] [data-test=download-processing-badge]').text()).toBe('Small: WebP 90 · CBZ')
+    expect(w.find('[data-test=selection-bar] [data-test=download-processing-badge]').text()).toBe(
+      'Small: WebP 90 · CBZ'
+    )
     // library actions only for library chapters
     expect(w.find('[data-test=repack-selected]').exists()).toBe(false)
     await w.find('[data-test=download-selected]').trigger('click')
@@ -225,7 +305,10 @@ describe('LibraryMangaView provider chapters', () => {
     const { w, open, posts } = await render([source], all, [libraryChapter])
     await w.find('[data-test=download-missing]').trigger('click')
     const spec = open.mock.lastCall![0]
-    expect(spec).toMatchObject({ title: 'Download the missing chapters of Berserk', verb: 'Download' })
+    expect(spec).toMatchObject({
+      title: 'Download the missing chapters of Berserk',
+      verb: 'Download'
+    })
     const planned = await spec.run(false, {})
     expect(posts).toEqual([])
     expect(planned.plan).toMatchObject({ kind: 'download-missing', nothing: false })
@@ -245,7 +328,8 @@ describe('LibraryMangaView provider chapters', () => {
     expect(applied.result).toMatchObject({ summary: 'Queued: Berserk: chapters 2-3 (2)' })
   })
 
-  const listed = (gets: string[]) => gets.filter((p) => p.endsWith('/v1/providers/mango-mangadex/chapters')).length
+  const listed = (gets: string[]) =>
+    gets.filter((p) => p.endsWith('/v1/providers/mango-mangadex/chapters')).length
 
   it('Download all missing after Find reuses its list: one list, apply asks nothing', async () => {
     const { w, open, gets, posts } = await render([source], all, [libraryChapter])
@@ -299,11 +383,34 @@ describe('LibraryMangaView provider chapters', () => {
 })
 
 const ch = (n: number) => ({
-  download: { path: `/lib/Berserk/${n}.cbz`, provider: 'mango-mangadex', manga_id: 'md1', manga_title: 'Berserk', volume: 0, chapter: n, chapter_title: `Ch ${n}`, format: 'CBZ', page_format: 'mixed', pages: 2, downloaded: '2026-12-01T10:00:00Z' },
+  download: {
+    path: `/lib/Berserk/${n}.cbz`,
+    provider: 'mango-mangadex',
+    manga_id: 'md1',
+    manga_title: 'Berserk',
+    volume: 0,
+    chapter: n,
+    chapter_title: `Ch ${n}`,
+    format: 'CBZ',
+    page_format: 'mixed',
+    pages: 2,
+    downloaded: '2026-12-01T10:00:00Z'
+  },
   reads: 0
 })
 let ids = 0
-const ver = (n: number, active = false) => ({ id: ++ids, download: `/lib/Berserk/${n}.cbz`, file: active ? undefined : `${n}-${ids}.cbz`, kind: active ? 'original' : 'provider', provider: 'mango-mangadex', format: 'CBZ', page_format: 'webp', size: 10, created: '2026-12-01T10:00:00Z', active: active || undefined })
+const ver = (n: number, active = false) => ({
+  id: ++ids,
+  download: `/lib/Berserk/${n}.cbz`,
+  file: active ? undefined : `${n}-${ids}.cbz`,
+  kind: active ? 'original' : 'provider',
+  provider: 'mango-mangadex',
+  format: 'CBZ',
+  page_format: 'webp',
+  size: 10,
+  created: '2026-12-01T10:00:00Z',
+  active: active || undefined
+})
 
 describe('LibraryMangaView versions tree', () => {
   afterEach(() => {
@@ -312,21 +419,31 @@ describe('LibraryMangaView versions tree', () => {
   })
 
   // chapter 1 has one other version, chapter 2 three, chapter 3 none
-  const data = () => ({ chapters: [ch(1), ch(2), ch(3)], versions: [ver(1, true), ver(1), ver(2, true), ver(2), ver(2), ver(2)] })
-  const shown = (w: Awaited<ReturnType<typeof render>>['w']) => w.findAll('[data-test=version-row]').filter((r) => (r.element as HTMLElement).style.display !== 'none').length
+  const data = () => ({
+    chapters: [ch(1), ch(2), ch(3)],
+    versions: [ver(1, true), ver(1), ver(2, true), ver(2), ver(2), ver(2)]
+  })
+  const shown = (w: Awaited<ReturnType<typeof render>>['w']) =>
+    w
+      .findAll('[data-test=version-row]')
+      .filter((r) => (r.element as HTMLElement).style.display !== 'none').length
 
   it('collapsed by default, the count on the chapter row says they are there', async () => {
     const { w } = await render([source], ['read'], data().chapters, data().versions)
     const toggles = w.findAll('[data-test=version-toggle]')
-    expect(toggles.map((t) => t.find('[data-test=version-count]').text())).toEqual(['+1 version', '+3 versions'])
+    expect(toggles.map((t) => t.find('[data-test=version-count]').text())).toEqual([
+      '+1 version',
+      '+3 versions'
+    ])
     expect(toggles.map((t) => t.attributes('aria-expanded'))).toEqual(['false', 'false'])
     expect(w.findAll('[data-test=version-row]')).toHaveLength(4)
     expect(shown(w)).toBe(0)
     // every version controlled by its chapter's toggle exists
-    for (const id of toggles[1]!.attributes('aria-controls')!.split(' ')) expect(document.getElementById(id)).not.toBeNull()
+    for (const id of toggles[1]!.attributes('aria-controls')!.split(' '))
+      expect(document.getElementById(id)).not.toBeNull()
   })
 
-  it('a toggle opens its chapter\'s branches (├ … └), kept in the URL, and closes them', async () => {
+  it("a toggle opens its chapter's branches (├ … └), kept in the URL, and closes them", async () => {
     const { w, router } = await render([source], ['read'], data().chapters, data().versions)
     await w.findAll('[data-test=version-toggle]')[1]!.trigger('click')
     await flushPromises()
@@ -335,7 +452,11 @@ describe('LibraryMangaView versions tree', () => {
     const group = w.findAll('tbody')[1]!
     expect(group.classes()).toContain('versions-open')
     expect(group.find('.tree-root').exists()).toBe(true)
-    expect(group.findAll('td.tree-branch').map((b) => b.classes().includes('tree-last'))).toEqual([false, false, true])
+    expect(group.findAll('td.tree-branch').map((b) => b.classes().includes('tree-last'))).toEqual([
+      false,
+      false,
+      true
+    ])
     expect(group.find('[data-test=version-toggle]').attributes('aria-expanded')).toBe('true')
     expect(w.findAll('tbody')[0]!.classes()).not.toContain('versions-open')
     await group.find('[data-test=version-toggle]').trigger('click')
@@ -366,15 +487,24 @@ describe('LibraryMangaView versions tree', () => {
     expect(shown(w)).toBe(0)
   })
 
-  it('a chapter\'s size with its other versions in parentheses', async () => {
+  it("a chapter's size with its other versions in parentheses", async () => {
     const chapters = data().chapters.map((c) => ({ ...c, download: { ...c.download, size: 10 } }))
     const { w } = await render([source], ['read'], chapters, data().versions)
-    expect(w.findAll('[data-test=chapter-size]').map((c) => c.text())).toEqual(['10 B (20 B)', '10 B (40 B)', '10 B'])
-    expect(w.find('[data-test=chapter-size] span').attributes('title')).toBe('10 B in use; 20 B with its 1 other version')
+    expect(w.findAll('[data-test=chapter-size]').map((c) => c.text())).toEqual([
+      '10 B (20 B)',
+      '10 B (40 B)',
+      '10 B'
+    ])
+    expect(w.find('[data-test=chapter-size] span').attributes('title')).toBe(
+      '10 B in use; 20 B with its 1 other version'
+    )
   })
 
   it('a chapter whose file is gone: greyed, its badge, Use version ▸ opens the takeover plan; no read or save', async () => {
-    const chapters = [{ ...ch(1), download: { ...ch(1).download, gone: '2026-12-19T10:00:00Z' } }, ch(2)]
+    const chapters = [
+      { ...ch(1), download: { ...ch(1).download, gone: '2026-12-19T10:00:00Z' } },
+      ch(2)
+    ]
     const { w, open } = await render([source], ['read', 'manage'], chapters, data().versions)
     const rows = w.findAll('tbody > tr:first-child')
     expect(rows[0]!.attributes('data-test')).toBe('gone-row')
@@ -389,7 +519,12 @@ describe('LibraryMangaView versions tree', () => {
     expect(use.text()).toBe('Use version')
     expect(use.classes()).toContain('opens')
     await use.trigger('click')
-    expect(open).toHaveBeenCalledWith(expect.objectContaining({ title: 'Use a version of chapter 1', choice: { manga: 7, chapter: '/lib/Berserk/1.cbz' } }))
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Use a version of chapter 1',
+        choice: { manga: 7, chapter: '/lib/Berserk/1.cbz' }
+      })
+    )
     expect(rows[1]!.find('[data-test=use-version]').exists()).toBe(false)
   })
 
@@ -400,23 +535,66 @@ describe('LibraryMangaView versions tree', () => {
   })
 })
 
-describe('LibraryMangaView chapter columns (the library list\'s module)', () => {
+describe("LibraryMangaView chapter columns (the library list's module)", () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     document.body.innerHTML = ''
   })
   const read = (n: number) => ({ ...ch(n), reads: 1 })
   type W = Awaited<ReturnType<typeof render>>['w']
-  const heads = (w: W) => w.findAll('[data-test=chapters-table] thead th').map((th) => th.text() || (th.find('i[title]').exists() ? th.find('i[title]').attributes('title') : ''))
-  const cells = (r: ReturnType<W['find']>) => r.findAll('td[data-col]').map((td) => td.attributes('data-col'))
-  const numbers = (w: W) => w.findAll('[data-test=chapters-table] tbody > tr:first-child td[data-col=number]').map((td) => td.text())
-  const allIDs = ['number', 'title', 'volume', 'provider', 'format', 'size', 'downloaded', 'read', 'pages', 'versions', 'last_read', 'file']
+  const heads = (w: W) =>
+    w
+      .findAll('[data-test=chapters-table] thead th')
+      .map(
+        (th) =>
+          th.text() || (th.find('i[title]').exists() ? th.find('i[title]').attributes('title') : '')
+      )
+  const cells = (r: ReturnType<W['find']>) =>
+    r.findAll('td[data-col]').map((td) => td.attributes('data-col'))
+  const numbers = (w: W) =>
+    w
+      .findAll('[data-test=chapters-table] tbody > tr:first-child td[data-col=number]')
+      .map((td) => td.text())
+  const allIDs = [
+    'number',
+    'title',
+    'volume',
+    'provider',
+    'format',
+    'size',
+    'downloaded',
+    'read',
+    'pages',
+    'versions',
+    'last_read',
+    'file'
+  ]
 
   it("today's columns by default, the row tools last and not in the columns menu", async () => {
     const { w } = await render([source], ['read', 'progress'], [ch(1)])
-    expect(heads(w)).toEqual(['', '#', 'Title', 'Vol', 'Provider', 'Format', 'Size', 'Downloaded', 'Read', ''])
+    expect(heads(w)).toEqual([
+      '',
+      '#',
+      'Title',
+      'Vol',
+      'Provider',
+      'Format',
+      'Size',
+      'Downloaded',
+      'Read',
+      ''
+    ])
     const row = w.find('[data-test=chapters-table] tbody tr')
-    expect(cells(row)).toEqual(['number', 'title', 'volume', 'provider', 'format', 'size', 'downloaded', 'read'])
+    expect(cells(row)).toEqual([
+      'number',
+      'title',
+      'volume',
+      'provider',
+      'format',
+      'size',
+      'downloaded',
+      'read'
+    ])
     expect(row.findAll('td.row-tools')).toHaveLength(4)
     expect(w.find('[data-test=tools-head]').attributes('colspan')).toBe('4')
     // responsive defaults: phones keep #, Title and read
@@ -424,14 +602,46 @@ describe('LibraryMangaView chapter columns (the library list\'s module)', () => 
     await w.find('[data-test=columns]').trigger('click')
     const menu = w.findAll('[data-test^=column-]')
     expect(menu.map((m) => m.attributes('data-test'))).toEqual(allIDs.map((id) => `column-${id}`))
-    expect(menu.filter((m) => m.find('input').attributes('disabled') !== undefined).map((m) => m.text())).toEqual(['#', 'Title'])
-    expect(menu.filter((m) => (m.find('input').element as HTMLInputElement).checked)).toHaveLength(8)
+    expect(
+      menu.filter((m) => m.find('input').attributes('disabled') !== undefined).map((m) => m.text())
+    ).toEqual(['#', 'Title'])
+    expect(menu.filter((m) => (m.find('input').element as HTMLInputElement).checked)).toHaveLength(
+      8
+    )
   })
 
   it("the user's saved layout: order, hidden, shown and widths, version rows in the same columns", async () => {
-    const order = ['number', 'title', 'size', 'volume', 'provider', 'format', 'downloaded', 'read', 'pages', 'versions', 'last_read', 'file']
-    const { w } = await render([source], ['read'], [ch(1)], [ver(1, true), ver(1)], 'Berserk', { order, hidden: ['provider'], shown: ['pages', 'versions'], widths: { title: 300 } })
-    const shown = ['number', 'title', 'size', 'volume', 'format', 'downloaded', 'read', 'pages', 'versions']
+    const order = [
+      'number',
+      'title',
+      'size',
+      'volume',
+      'provider',
+      'format',
+      'downloaded',
+      'read',
+      'pages',
+      'versions',
+      'last_read',
+      'file'
+    ]
+    const { w } = await render([source], ['read'], [ch(1)], [ver(1, true), ver(1)], 'Berserk', {
+      order,
+      hidden: ['provider'],
+      shown: ['pages', 'versions'],
+      widths: { title: 300 }
+    })
+    const shown = [
+      'number',
+      'title',
+      'size',
+      'volume',
+      'format',
+      'downloaded',
+      'read',
+      'pages',
+      'versions'
+    ]
     expect(cells(w.find('[data-test=chapters-table] tbody tr'))).toEqual(shown)
     expect(w.find('[data-test=chapters-table] tbody tr td[data-col=pages]').text()).toBe('2')
     expect(w.find('[data-test=chapters-table] tbody tr td[data-col=versions]').text()).toBe('1')
@@ -449,7 +659,10 @@ describe('LibraryMangaView chapter columns (the library list\'s module)', () => 
     ;(vol.element as HTMLInputElement).checked = false
     await vol.trigger('change')
     expect(cells(w.find('[data-test=chapters-table] tbody tr'))).not.toContain('volume')
-    const edge = w.find('[data-test=sort-title]').element.closest('th')!.querySelector('.col-resize')!
+    const edge = w
+      .find('[data-test=sort-title]')
+      .element.closest('th')!
+      .querySelector('.col-resize')!
     edge.dispatchEvent(new MouseEvent('pointerdown', { clientX: 100, bubbles: true }))
     edge.dispatchEvent(new MouseEvent('pointermove', { clientX: 280 }))
     edge.dispatchEvent(new MouseEvent('pointerup', {}))
@@ -457,7 +670,12 @@ describe('LibraryMangaView chapter columns (the library list\'s module)', () => 
     expect(w.find('[data-test=sort-title]').element.closest('th')!.style.width).toBe('180px')
     await new Promise((r) => setTimeout(r, 600))
     await flushPromises()
-    expect(puts).toEqual([{ path: '/api/v1/me/ui/columns.chapters', body: { value: { order: [], hidden: ['volume'], shown: [], widths: { title: 180 } } } }])
+    expect(puts).toEqual([
+      {
+        path: '/api/v1/me/ui/columns.chapters',
+        body: { value: { order: [], hidden: ['volume'], shown: [], widths: { title: 180 } } }
+      }
+    ])
   })
 
   it("sorts and filters with the headers' controls", async () => {

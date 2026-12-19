@@ -13,7 +13,10 @@ const router = useRouter()
 const st = useStatus()
 
 function next() {
-  const to = typeof route.query.next === 'string' && route.query.next.startsWith('/') ? route.query.next : '/'
+  const to =
+    typeof route.query.next === 'string' && route.query.next.startsWith('/')
+      ? route.query.next
+      : '/'
   router.replace(to)
 }
 
@@ -29,10 +32,19 @@ onMounted(async () => {
     <div class="card shadow-sm w-100" style="max-width: 24rem" data-test="login-page">
       <div class="card-body p-4">
         <h1 class="h4 mb-4 text-center">mangal</h1>
-        <div v-if="st.error" class="alert alert-danger py-2">{{ t('login.no_answer', { error: st.error }) }}</div>
+        <div v-if="st.error" class="alert alert-danger py-2">
+          {{ t('login.no_answer', { error: st.error }) }}
+        </div>
         <LoginForm @done="next" />
-        <i18n-t keypath="login.users_made" tag="p" class="small text-secondary mt-3 mb-0" scope="global">
-          <template #command><code>{{ addCommand }}</code></template>
+        <i18n-t
+          keypath="login.users_made"
+          tag="p"
+          class="small text-secondary mt-3 mb-0"
+          scope="global"
+        >
+          <template #command
+            ><code>{{ addCommand }}</code></template
+          >
         </i18n-t>
       </div>
     </div>

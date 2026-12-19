@@ -7,8 +7,27 @@ import { useStatus } from '@/stores/status'
 import type { LibraryManga } from '@/api/schemas'
 
 const mangas: LibraryManga[] = [
-  { id: 1, title: 'Berserk', slug: 'berserk', path: '/lib/Berserk', chapters: 3, sources: [], metadata_ids: [{ source: 'al', id: '30', origin: 'automatic', score: 0.72 }, { source: 'kt', id: '7' }] },
-  { id: 2, title: 'Monster', slug: 'monster', path: '/lib/Monster', chapters: 1, sources: [], metadata_ids: [{ source: 'al', id: '31' }] }
+  {
+    id: 1,
+    title: 'Berserk',
+    slug: 'berserk',
+    path: '/lib/Berserk',
+    chapters: 3,
+    sources: [],
+    metadata_ids: [
+      { source: 'al', id: '30', origin: 'automatic', score: 0.72 },
+      { source: 'kt', id: '7' }
+    ]
+  },
+  {
+    id: 2,
+    title: 'Monster',
+    slug: 'monster',
+    path: '/lib/Monster',
+    chapters: 1,
+    sources: [],
+    metadata_ids: [{ source: 'al', id: '31' }]
+  }
 ]
 
 async function render(scopes: string[] = ['read']) {
@@ -19,8 +38,17 @@ async function render(scopes: string[] = ['read']) {
     if (input.method === 'POST') sent.push({ url: input.url, body: JSON.parse(await input.text()) })
     let out: unknown = {}
     if (input.url.includes('/v1/metadata')) out = []
-    if (input.method === 'GET' && input.url.includes('/v1/library/mangas')) out = { total: mangas.length, mangas, providers: [] }
-    if (input.method === 'POST') out = { applied: false, plan: { kind: 'rewrite-metadata', lines: ['1 Berserk: Series "Berserk" -> "Berserk Deluxe"'], hash: 'h' } }
+    if (input.method === 'GET' && input.url.includes('/v1/library/mangas'))
+      out = { total: mangas.length, mangas, providers: [] }
+    if (input.method === 'POST')
+      out = {
+        applied: false,
+        plan: {
+          kind: 'rewrite-metadata',
+          lines: ['1 Berserk: Series "Berserk" -> "Berserk Deluxe"'],
+          hash: 'h'
+        }
+      }
     return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } })
   })
   const NativeRequest = globalThis.Request
@@ -28,7 +56,10 @@ async function render(scopes: string[] = ['read']) {
     'Request',
     class extends NativeRequest {
       constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        super(
+          typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+          init
+        )
       }
     }
   )
@@ -60,9 +91,13 @@ describe('LibraryView', () => {
     await boxes[0]!.setValue(true)
     await boxes[1]!.setValue(true)
     // the count stays, the selection after it
-    expect(w.find('[data-test=library-count]').text()).toMatch(/^\d+ manga\s+· 2 selected\s+Rewrite metadata$/)
+    expect(w.find('[data-test=library-count]').text()).toMatch(
+      /^\d+ manga\s+· 2 selected\s+Rewrite metadata$/
+    )
     await w.find('[data-test=rewrite-selected]').trigger('click')
     await flushPromises()
-    expect(sent).toEqual([{ url: 'http://localhost/api/v1/library/rewrite-metadata', body: { mangas: [1, 2] } }])
+    expect(sent).toEqual([
+      { url: 'http://localhost/api/v1/library/rewrite-metadata', body: { mangas: [1, 2] } }
+    ])
   })
 })

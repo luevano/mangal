@@ -15,12 +15,28 @@ defineProps<{ detail: MarkDetail }>()
 </script>
 
 <template>
-  <PlanCounts :parts="[t('plan.mark.written', { n: detail.Marked?.length ?? 0 }), detail.Unchanged?.length && t('plan.mark.up_to_date', { n: detail.Unchanged.length })]" />
+  <PlanCounts
+    :parts="[
+      t('plan.mark.written', { n: detail.Marked?.length ?? 0 }),
+      detail.Unchanged?.length && t('plan.mark.up_to_date', { n: detail.Unchanged.length })
+    ]"
+  />
   <PlanRows>
-    <PlanRow v-for="m in detail.Marked ?? []" :key="m.Manga.ID" :manga="m.Manga.ID" :slug="m.Manga.Slug ?? ''" :title="m.Manga.Title">
+    <PlanRow
+      v-for="m in detail.Marked ?? []"
+      :key="m.Manga.ID"
+      :manga="m.Manga.ID"
+      :slug="m.Manga.Slug ?? ''"
+      :title="m.Manga.Title"
+    >
       <template #badges>
         <ProviderName :id="m.Info.provider" />
-        <MetaIDBadge v-for="id in m.Info.metadata_ids ?? []" :key="id.code" :source="id.code" :id="id.raw" />
+        <MetaIDBadge
+          v-for="id in m.Info.metadata_ids ?? []"
+          :key="id.code"
+          :source="id.code"
+          :id="id.raw"
+        />
         <span class="badge text-bg-secondary">.libmangal.json</span>
       </template>
     </PlanRow>

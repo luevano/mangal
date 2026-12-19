@@ -100,7 +100,9 @@ onBeforeUnmount(() => resize.disconnect())
           <slot name="actions" />
         </div>
       </div>
-      <div v-if="$slots.subtitle" class="manga-sub small text-secondary mt-1"><slot name="subtitle" /></div>
+      <div v-if="$slots.subtitle" class="manga-sub small text-secondary mt-1">
+        <slot name="subtitle" />
+      </div>
       <div
         v-if="$slots.badges"
         class="manga-badges d-flex flex-wrap align-items-center gap-1 mt-2"
@@ -109,7 +111,11 @@ onBeforeUnmount(() => resize.disconnect())
         <slot name="badges" />
       </div>
       <div class="manga-body mt-2" :class="{ 'with-side': $slots.default, open }">
-        <div v-if="description || all.length || $slots.default" ref="main" class="manga-main min-w-0">
+        <div
+          v-if="description || all.length || $slots.default"
+          ref="main"
+          class="manga-main min-w-0"
+        >
           <template v-if="description">
             <div
               ref="clip"
@@ -159,7 +165,9 @@ onBeforeUnmount(() => resize.disconnect())
               data-test="tags-more"
               @click="toggleTags"
             >
-              {{ openTags ? t('manga.less') : t('manga.tags_more', { n: all.length - shown.length }) }}
+              {{
+                openTags ? t('manga.less') : t('manga.tags_more', { n: all.length - shown.length })
+              }}
             </button>
           </div>
           <!-- off screen: every pill's width, for the row's fit -->
@@ -171,7 +179,9 @@ onBeforeUnmount(() => resize.disconnect())
               :class="p.genre ? 'tag-genre' : 'tag'"
               >{{ p.t }}</span
             >
-            <span class="badge rounded-pill tag-more">{{ t('manga.tags_more', { n: all.length }) }}</span>
+            <span class="badge rounded-pill tag-more">{{
+              t('manga.tags_more', { n: all.length })
+            }}</span>
           </div>
         </div>
         <div v-if="$slots.default" class="min-w-0"><slot /></div>

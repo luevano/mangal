@@ -23,7 +23,8 @@ export function markReads(
 export const numbers = (list: (number | string)[]) => [...new Set(list.map(String))].join(',')
 
 // chapter is the selector of a chapter of a volume ("v2:5"), the number alone without one.
-export const chapter = (volume: number, number: number) => (volume ? `v${volume}:${number}` : String(number))
+export const chapter = (volume: number, number: number) =>
+  volume ? `v${volume}:${number}` : String(number)
 
 // marked says what a mark did, for a toast.
 export function marked(r: Result, unread = false): string {

@@ -5,7 +5,10 @@ import type { LocationQuery } from 'vue-router'
 const route = reactive<{ query: LocationQuery }>({ query: {} })
 vi.mock('vue-router', () => ({
   useRoute: () => route,
-  useRouter: () => ({ currentRoute: { value: route }, replace: (to: { query: LocationQuery }) => (route.query = to.query) })
+  useRouter: () => ({
+    currentRoute: { value: route },
+    replace: (to: { query: LocationQuery }) => (route.query = to.query)
+  })
 }))
 
 const { compare, useTable } = await import('../useTable')
@@ -29,7 +32,11 @@ function table(prefix = '') {
     {
       title: { sort: (w) => w.title },
       last: { sort: (w) => w.last },
-      provider: { sort: (w) => w.provider, filter: (w) => w.provider, label: (v) => v.toUpperCase() },
+      provider: {
+        sort: (w) => w.provider,
+        filter: (w) => w.provider,
+        label: (v) => v.toUpperCase()
+      },
       sources: { filter: (w) => w.sources }
     },
     prefix
@@ -92,7 +99,15 @@ describe('useTable', () => {
 
   it('leaves the sorting and filtering to the server: its params, every value it can have', () => {
     route.query = {}
-    const t = useTable(list, { title: { sort: (w) => w.title }, sources: { filter: (w) => w.sources, all: () => ['mangadex', 'weebcentral'] } }, '', true)
+    const t = useTable(
+      list,
+      {
+        title: { sort: (w) => w.title },
+        sources: { filter: (w) => w.sources, all: () => ['mangadex', 'weebcentral'] }
+      },
+      '',
+      true
+    )
     expect(t.server.value).toEqual({ sort: undefined, hide: { sources: undefined } })
     t.toggleSort('title')
     t.toggleSort('title')
@@ -101,6 +116,12 @@ describe('useTable', () => {
     expect(t.filtering.value).toBe(true)
     // the rows as the server sent them, the values without the page's counts
     expect(t.rows.value.map((w) => w.title)).toEqual(['b 10', 'b 9', 'A'])
-    expect(t.values('sources')).toEqual([{ value: 'gone' }, { value: 'mangadex' }, { value: 'mangapill' }, { value: 'weebcentral' }, { value: '' }])
+    expect(t.values('sources')).toEqual([
+      { value: 'gone' },
+      { value: 'mangadex' },
+      { value: 'mangapill' },
+      { value: 'weebcentral' },
+      { value: '' }
+    ])
   })
 })

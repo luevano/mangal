@@ -42,16 +42,29 @@ export function originOf(v: ChapterVersion, list: ChapterVersion[]): ChapterVers
 
 // what a version is, in a few words
 export function versionLabel(v: ChapterVersion, providerName: (id: string) => string): string {
-  if (v.kind === 'repack') return v.steps?.length ? t('library.versions.label.repack_steps', { steps: v.steps.join(', ') }) : t('library.versions.label.repack')
+  if (v.kind === 'repack')
+    return v.steps?.length
+      ? t('library.versions.label.repack_steps', { steps: v.steps.join(', ') })
+      : t('library.versions.label.repack')
   const title = v.manga_title ? t('library.versions.label.title', { title: v.manga_title }) : ''
-  if (v.kind === 'provider') return t('library.versions.label.from', { provider: v.provider ? providerName(v.provider) : t('library.versions.label.another_provider'), title })
-  return v.provider ? t('library.versions.label.original_from', { provider: providerName(v.provider), title }) : t('library.versions.label.original', { title })
+  if (v.kind === 'provider')
+    return t('library.versions.label.from', {
+      provider: v.provider
+        ? providerName(v.provider)
+        : t('library.versions.label.another_provider'),
+      title
+    })
+  return v.provider
+    ? t('library.versions.label.original_from', { provider: providerName(v.provider), title })
+    : t('library.versions.label.original', { title })
 }
 
 // a title split where it goes past base, only when it literally starts with it: the full
 // title is always shown, the rest (" (Official Colored)") only stands out
 export function titleRest(title: string, base?: string): [string, string] {
-  return base && title.length > base.length && title.startsWith(base) ? [base, title.slice(base.length)] : [title, '']
+  return base && title.length > base.length && title.startsWith(base)
+    ? [base, title.slice(base.length)]
+    : [title, '']
 }
 
 // the one the others are compared to: the original (from the provider), else the active one
@@ -64,18 +77,41 @@ export function versionDiff(v: ChapterVersion, base?: ChapterVersion): string[] 
   const out: string[] = []
   if (v.steps?.length) out.push(t('library.versions.diff.steps', { steps: v.steps.join(', ') }))
   if (!base || base.id === v.id) {
-    out.push(v.pages ? t('library.versions.diff.file_pages', { format: v.format, size: size(v.size), pages: v.pages }) : t('library.versions.diff.file', { format: v.format, size: size(v.size) }))
+    out.push(
+      v.pages
+        ? t('library.versions.diff.file_pages', {
+            format: v.format,
+            size: size(v.size),
+            pages: v.pages
+          })
+        : t('library.versions.diff.file', { format: v.format, size: size(v.size) })
+    )
     return out
   }
-  if (v.format !== base.format) out.push(t('library.versions.diff.format', { from: base.format, to: v.format }))
-  if (v.pages && base.pages && v.pages !== base.pages) out.push(t('library.versions.diff.pages', { from: base.pages, to: v.pages, diff: `${v.pages > base.pages ? '+' : ''}${v.pages - base.pages}` }))
+  if (v.format !== base.format)
+    out.push(t('library.versions.diff.format', { from: base.format, to: v.format }))
+  if (v.pages && base.pages && v.pages !== base.pages)
+    out.push(
+      t('library.versions.diff.pages', {
+        from: base.pages,
+        to: v.pages,
+        diff: `${v.pages > base.pages ? '+' : ''}${v.pages - base.pages}`
+      })
+    )
   else if (v.pages) out.push(t('library.versions.diff.pages_n', { n: v.pages }))
   if (v.size && base.size) {
     const pct = Math.round(((v.size - base.size) / base.size) * 100)
-    out.push(t('library.versions.diff.size', { from: size(base.size), to: size(v.size), pct: `${pct > 0 ? '+' : ''}${num(pct)}` }))
+    out.push(
+      t('library.versions.diff.size', {
+        from: size(base.size),
+        to: size(v.size),
+        pct: `${pct > 0 ? '+' : ''}${num(pct)}`
+      })
+    )
   }
   const res = (i?: ChapterFileInfo) => (i?.width ? `${i.width}×${i.height}` : '')
-  if (res(v.info) && res(base.info) && res(v.info) !== res(base.info)) out.push(t('library.versions.diff.page_size', { from: res(base.info), to: res(v.info) }))
+  if (res(v.info) && res(base.info) && res(v.info) !== res(base.info))
+    out.push(t('library.versions.diff.page_size', { from: res(base.info), to: res(v.info) }))
   return out
 }
 
@@ -91,13 +127,24 @@ export function formats(i?: ChapterFileInfo): string {
 export function pageSizes(i?: ChapterFileInfo): string {
   if (!i?.width) return ''
   const range = (lo?: number, hi?: number) => (lo === hi ? `${lo}` : `${lo}–${hi}`)
-  return t('library.versions.page_sizes', { size: `${i.width}×${i.height}`, width: range(i.min_width, i.max_width), height: range(i.min_height, i.max_height) })
+  return t('library.versions.page_sizes', {
+    size: `${i.width}×${i.height}`,
+    width: range(i.min_width, i.max_width),
+    height: range(i.min_height, i.max_height)
+  })
 }
 
 // the upscalers (tools.* on the server): their programs' names, realesrgan's models (its
 // default first) and the scales each takes
-export const upscalerNames: Record<string, string> = { waifu2x: 'waifu2x-ncnn-vulkan', realesrgan: 'realesrgan-ncnn-vulkan' }
-export const realesrganModels = ['realesr-animevideov3', 'realesrgan-x4plus-anime', 'realesrgan-x4plus']
+export const upscalerNames: Record<string, string> = {
+  waifu2x: 'waifu2x-ncnn-vulkan',
+  realesrgan: 'realesrgan-ncnn-vulkan'
+}
+export const realesrganModels = [
+  'realesr-animevideov3',
+  'realesrgan-x4plus-anime',
+  'realesrgan-x4plus'
+]
 export function upscalerScales(tool: string, model: string): number[] {
   if (tool === 'waifu2x') return [1, 2, 4, 8, 16, 32]
   if (tool === 'realesrgan') return model === realesrganModels[0] ? [2, 3, 4] : [4]
@@ -116,7 +163,12 @@ export const pdfHelp = t('processing.format.pdf_help')
 
 // a PDF has no pages to compare: false when either version is one
 export function comparable(v: ChapterVersion, base?: ChapterVersion): boolean {
-  return !!base && base.id !== v.id && v.format.toUpperCase() !== 'PDF' && base.format.toUpperCase() !== 'PDF'
+  return (
+    !!base &&
+    base.id !== v.id &&
+    v.format.toUpperCase() !== 'PDF' &&
+    base.format.toUpperCase() !== 'PDF'
+  )
 }
 
 export function processingSteps(p?: Processing | null): string {
@@ -125,14 +177,25 @@ export function processingSteps(p?: Processing | null): string {
   if (u)
     out.push(
       u.tool === 'realesrgan'
-        ? t('processing.steps.upscale_model', { scale: u.scale ?? 2, tool: u.tool, model: u.model ?? realesrganModels[0]! })
-        : t('processing.steps.upscale_waifu2x', { scale: u.scale ?? 2, tool: u.tool, noise: u.noise ?? 0 })
+        ? t('processing.steps.upscale_model', {
+            scale: u.scale ?? 2,
+            tool: u.tool,
+            model: u.model ?? realesrganModels[0]!
+          })
+        : t('processing.steps.upscale_waifu2x', {
+            scale: u.scale ?? 2,
+            tool: u.tool,
+            noise: u.noise ?? 0
+          })
     )
-  if (p?.split) out.push(t(p.split_mode === 'fold' ? 'processing.steps.split_fold' : 'processing.steps.split'))
+  if (p?.split)
+    out.push(t(p.split_mode === 'fold' ? 'processing.steps.split_fold' : 'processing.steps.split'))
   if (p?.webp) out.push(t('processing.steps.webp', { quality: p.quality || 90 }))
-  if (p?.format && p.format.toUpperCase() !== 'CBZ') out.push(t('processing.steps.as', { format: p.format.toUpperCase() }))
+  if (p?.format && p.format.toUpperCase() !== 'CBZ')
+    out.push(t('processing.steps.as', { format: p.format.toUpperCase() }))
   return out.join(', ') || t('processing.steps.nothing')
 }
 
 // what downloads are written as: the server's download.format (its config, CBZ unknown)
-export const defaultFormat = (config?: ConfigEntry[]) => String(config?.find((e) => e.key === 'download.format')?.value ?? 'CBZ').toUpperCase()
+export const defaultFormat = (config?: ConfigEntry[]) =>
+  String(config?.find((e) => e.key === 'download.format')?.value ?? 'CBZ').toUpperCase()

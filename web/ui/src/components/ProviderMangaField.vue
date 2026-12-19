@@ -16,7 +16,12 @@ export interface ProviderManga {
 }
 const { t } = useI18n()
 const model = defineModel<ProviderManga>({ required: true })
-const props = defineProps<{ current?: string; currentId?: string; queryPlaceholder?: string; title?: string }>()
+const props = defineProps<{
+  current?: string
+  currentId?: string
+  queryPlaceholder?: string
+  title?: string
+}>()
 if (props.title) model.value.query = props.title
 const searched = computed(() => model.value.provider || props.currentId || '')
 </script>
@@ -25,7 +30,12 @@ const searched = computed(() => model.value.provider || props.currentId || '')
   <label class="form-label small mb-0">{{ t('common.provider') }}</label>
   <ProviderPicker v-model="model.provider" class="mb-2" :current="current" test="pm-provider" />
   <label class="form-label small mb-0">{{ t('provider_manga.field.manga_id') }}</label>
-  <input v-model.trim="model.manga_id" class="form-control form-control-sm mb-2" :placeholder="t('provider_manga.field.manga_id_placeholder')" data-test="pm-id" />
+  <input
+    v-model.trim="model.manga_id"
+    class="form-control form-control-sm mb-2"
+    :placeholder="t('provider_manga.field.manga_id_placeholder')"
+    data-test="pm-id"
+  />
   <template v-if="searched">
     <label class="form-label small mb-0">{{ t('provider_manga.field.or_search') }}</label>
     <MultiSearch

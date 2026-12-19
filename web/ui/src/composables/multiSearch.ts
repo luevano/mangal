@@ -20,10 +20,20 @@ export function useMultiSearch() {
   function search(providers: Provider[], q: string) {
     abort?.abort()
     const ctl = (abort = new AbortController())
-    results.value = providers.map((provider) => ({ provider, loading: true, error: '', mangas: [] }))
+    results.value = providers.map((provider) => ({
+      provider,
+      loading: true,
+      error: '',
+      mangas: []
+    }))
     results.value.forEach(async (r) => {
       try {
-        r.mangas = await ok(client.GET('/v1/providers/{provider}/search', { params: { path: { provider: r.provider.id }, query: { q } }, signal: ctl.signal }))
+        r.mangas = await ok(
+          client.GET('/v1/providers/{provider}/search', {
+            params: { path: { provider: r.provider.id }, query: { q } },
+            signal: ctl.signal
+          })
+        )
       } catch (e) {
         if (ctl.signal.aborted) return
         r.error = errorMessage(e)

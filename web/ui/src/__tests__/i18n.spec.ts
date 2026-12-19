@@ -16,7 +16,9 @@ describe('wording dictionary', () => {
   it('renders an x_code arg as the message x, in tCode and CodeText', () => {
     const args = { from: '1', to: '2', total_code: 'common.cancel' }
     expect(tCode('pager.range', args, 'en')).toBe('1–2 of Cancel')
-    expect(mount(CodeText, { props: { code: 'pager.range', args, english: 'en' } }).text()).toBe('1–2 of Cancel')
+    expect(mount(CodeText, { props: { code: 'pager.range', args, english: 'en' } }).text()).toBe(
+      '1–2 of Cancel'
+    )
   })
 
   it('throws on a missing key in tests', () => {

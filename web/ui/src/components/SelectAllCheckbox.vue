@@ -4,7 +4,9 @@ import type { Ref } from 'vue'
 const { t } = useI18n()
 
 // a table's select-all box (useSelection): ticked when every row is, half when some are
-const props = defineProps<{ sel: { allSelected: Ref<boolean>; some: Ref<boolean>; toggleAll: () => void } }>()
+const props = defineProps<{
+  sel: { allSelected: Ref<boolean>; some: Ref<boolean>; toggleAll: () => void }
+}>()
 
 function change(e: Event) {
   props.sel.toggleAll()

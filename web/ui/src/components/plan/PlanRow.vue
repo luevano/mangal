@@ -8,7 +8,14 @@ import { usePlan } from '@/stores/plan'
 // a row of a plan or a result: the library manga's cover (or another image), its title and
 // badges on the right; the default slot is its detail, under it (opened by a click when
 // expandable, else always shown); with a slug, the library manga's reference among the badges
-const props = defineProps<{ manga?: number; slug?: string; cover?: string; title?: string; expandable?: boolean; opened?: boolean }>()
+const props = defineProps<{
+  manga?: number
+  slug?: string
+  cover?: string
+  title?: string
+  expandable?: boolean
+  opened?: boolean
+}>()
 const slots = useSlots()
 const open = ref(!!props.opened)
 </script>
@@ -23,13 +30,33 @@ const open = ref(!!props.opened)
       :aria-expanded="expandable ? open : undefined"
       @click="expandable && (open = !open)"
     >
-      <i v-if="expandable" class="bi small" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" />
+      <i
+        v-if="expandable"
+        class="bi small"
+        :class="open ? 'bi-chevron-down' : 'bi-chevron-right'"
+      />
       <CoverImg v-if="manga !== undefined || cover" size="thumb" :src="cover ?? coverURL(manga!)" />
-      <span class="text-break"><slot name="title">{{ title }}</slot></span>
-      <span v-if="slots.badges || (manga !== undefined && slug !== undefined)" class="ms-auto d-flex flex-wrap gap-1 justify-content-end align-items-center"
-        ><MangaChip v-if="manga !== undefined && slug !== undefined" :id="manga" :slug="slug" :title="title" @navigate="usePlan().close()" /><slot name="badges"
+      <span class="text-break"
+        ><slot name="title">{{ title }}</slot></span
+      >
+      <span
+        v-if="slots.badges || (manga !== undefined && slug !== undefined)"
+        class="ms-auto d-flex flex-wrap gap-1 justify-content-end align-items-center"
+        ><MangaChip
+          v-if="manga !== undefined && slug !== undefined"
+          :id="manga"
+          :slug="slug"
+          :title="title"
+          @navigate="usePlan().close()" /><slot name="badges"
       /></span>
     </component>
-    <div v-if="slots.default && (!expandable || open)" class="plan-row-detail my-1" :class="{ 'ms-4': expandable }" data-test="plan-row-detail"><slot /></div>
+    <div
+      v-if="slots.default && (!expandable || open)"
+      class="plan-row-detail my-1"
+      :class="{ 'ms-4': expandable }"
+      data-test="plan-row-detail"
+    >
+      <slot />
+    </div>
   </li>
 </template>

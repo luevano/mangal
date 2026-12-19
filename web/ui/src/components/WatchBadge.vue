@@ -12,5 +12,16 @@ const first = computed(() => (props.watch ? watchStates(props.watch)[0] : undefi
 </script>
 
 <template>
-  <component :is="id ? RouterLink : 'span'" :to="id ? { name: 'watch', params: { id } } : undefined" class="badge" :class="first?.cls ?? 'text-bg-primary'" :title="title" data-test="watch-badge"><i class="bi bi-eye" /> {{ first ? t('watches.badge.state', { state: first.text }) : t('watches.badge.watched') }}</component>
+  <component
+    :is="id ? RouterLink : 'span'"
+    :to="id ? { name: 'watch', params: { id } } : undefined"
+    class="badge"
+    :class="first?.cls ?? 'text-bg-primary'"
+    :title="title"
+    data-test="watch-badge"
+    ><i class="bi bi-eye" />
+    {{
+      first ? t('watches.badge.state', { state: first.text }) : t('watches.badge.watched')
+    }}</component
+  >
 </template>

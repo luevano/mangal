@@ -19,7 +19,13 @@ export function coverFileURL(manga: number, cover: number): string {
 
 // version: one of the chapter's versions instead of the active one; key: the pages list's
 // (the file now), so another version at the same path isn't the browser's cached pages
-export function libraryPageURL(manga: number, path: string, page: number, version?: number, key?: string): string {
+export function libraryPageURL(
+  manga: number,
+  path: string,
+  page: number,
+  version?: number,
+  key?: string
+): string {
   const q = new URLSearchParams({ path })
   if (version !== undefined) q.set('version', String(version))
   if (key) q.set('v', key)
@@ -32,7 +38,12 @@ export function previewPageURL(preview: string, page: number): string {
   return `/api/v1/library/previews/${encodeURIComponent(preview)}/pages/${page}`
 }
 
-export function chapterFileURL(manga: number, path: string, inline = false, version?: number): string {
+export function chapterFileURL(
+  manga: number,
+  path: string,
+  inline = false,
+  version?: number
+): string {
   const q = new URLSearchParams({ path })
   if (inline) q.set('inline', 'true')
   if (version !== undefined) q.set('version', String(version))

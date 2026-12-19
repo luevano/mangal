@@ -11,10 +11,15 @@ const extra = computed(() => !!props.size && !!props.all && props.all > props.si
 const tip = computed(() => {
   if (!extra.value) return undefined
   const args = { used: fmt(props.size), all: fmt(props.all), n: props.others ?? 0 }
-  return props.others ? t('library.versions.size_tip', args, props.others) : t('library.versions.total_size_tip', args)
+  return props.others
+    ? t('library.versions.size_tip', args, props.others)
+    : t('library.versions.total_size_tip', args)
 })
 </script>
 
 <template>
-  <span v-if="size" :title="tip" data-test="size-with-versions">{{ fmt(size) }}<span v-if="extra" class="text-secondary" data-test="size-all"> ({{ fmt(all) }})</span></span>
+  <span v-if="size" :title="tip" data-test="size-with-versions"
+    >{{ fmt(size)
+    }}<span v-if="extra" class="text-secondary" data-test="size-all"> ({{ fmt(all) }})</span></span
+  >
 </template>

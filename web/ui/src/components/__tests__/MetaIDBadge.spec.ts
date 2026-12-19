@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import MetaIDBadge from '../MetaIDBadge.vue'
 
 describe('MetaIDBadge', () => {
-  it('shows an automatic binding\'s score inside the badge, coloured by its band, until approved', async () => {
+  it("shows an automatic binding's score inside the badge, coloured by its band, until approved", async () => {
     const cases: [number, string][] = [
       [0.97, 'match-good'],
       [0.9, 'match-fair'],
@@ -17,10 +17,14 @@ describe('MetaIDBadge', () => {
       expect(pill.text()).toBe(`${Math.round(score * 100)}%`)
       expect(pill.classes()).toContain(cls)
     }
-    const low = mount(MetaIDBadge, { props: { source: 'al', id: '7', origin: 'automatic', score: 0.5 } })
+    const low = mount(MetaIDBadge, {
+      props: { source: 'al', id: '7', origin: 'automatic', score: 0.5 }
+    })
     expect(low.find('[title]').attributes('title')).toContain('automatic match ')
 
-    const approved = mount(MetaIDBadge, { props: { source: 'al', id: '7', origin: 'automatic', score: 0.5, approved: true } })
+    const approved = mount(MetaIDBadge, {
+      props: { source: 'al', id: '7', origin: 'automatic', score: 0.5, approved: true }
+    })
     expect(approved.find('[data-test="match-pill"]').exists()).toBe(false)
     await approved.find('button').trigger('click')
     await nextTick()
