@@ -31,11 +31,15 @@ describe('FillDialog', () => {
     await w.setProps({ open: true })
     await flushPromises()
     // not the manga's own provider
-    expect(w.findAll('[data-test=fill-from] option').map((o) => o.text())).toEqual(['Mangapill'])
+    await w.find('[data-test=fill-from]').trigger('click')
+    expect(w.findAll('.dropdown-item').map((o) => o.text())).toEqual(['Mangapill'])
+    // each with its icon
+    expect(w.find('.dropdown-item .site-icon').exists()).toBe(true)
+    await w.find('[data-test=fill-from]').trigger('click')
     // the title searched on the other providers right away, a result picks the manga
     expect(w.findAll('[data-test=multi-section]').map((x) => x.text())).toEqual([expect.stringContaining('Mangapill')])
     await w.find('[data-test=multi-result]').trigger('click')
-    expect((w.find('[data-test=fill-from]').element as HTMLSelectElement).value).toBe('mango-mangapill')
+    expect(w.find('[data-test=fill-from]').text()).toBe('Mangapill')
     await w.find('input[placeholder="every unavailable one, or 1-2, 10-"]').setValue('1-2')
     await w.find('form').trigger('submit')
     await flushPromises()

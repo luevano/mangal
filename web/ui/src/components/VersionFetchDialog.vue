@@ -9,6 +9,7 @@ import InfoTip from '@/components/InfoTip.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
 import PreviewDialog from '@/components/PreviewDialog.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
+import ProviderPicker from '@/components/ProviderPicker.vue'
 import SettingLink from '@/components/SettingLink.vue'
 import { mangaProfileName, missingUpscaler, requestOf, resolve, useMemoryEstimate, type ProcessingChoice } from '@/composables/processing'
 import { useLoad } from '@/composables/useLoad'
@@ -151,9 +152,7 @@ function submit() {
     <div class="row g-2 mb-2">
       <div class="col-sm-6">
         <label class="form-label small mb-0">Provider</label>
-        <select v-model="form.from" class="form-select form-select-sm" data-test="version-fetch-from">
-          <option v-for="p in providers.enabled" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
+        <ProviderPicker v-model="form.from" test="version-fetch-from" />
       </div>
       <div class="col-sm-6">
         <label class="form-label small mb-0">Manga id</label>

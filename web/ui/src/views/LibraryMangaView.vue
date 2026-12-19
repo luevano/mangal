@@ -556,7 +556,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
 
 
   <FormModal :title="moveWord" :open="moveOpen" submit-text="Plan" :disabled="!move.provider || (!move.manga_id && !move.query)" @close="moveOpen = false" @submit="planMove">
-    <ProviderMangaField v-model="move" :query-placeholder="manga?.title" />
+    <ProviderMangaField v-model="move" :title="manga?.title" />
     <HelpText>The folder and title follow the settings, as a download from it would: the plan shows how and why.</HelpText>
   </FormModal>
 
