@@ -1,8 +1,10 @@
 import type { HealthAction, HealthFinding } from '@/api/schemas'
 import type { RouteLocationRaw } from 'vue-router'
 import { sourceNames } from '@/composables/format'
+import { t } from '@/i18n'
 
-// the health fixes as the TUI labels them (tui/state/health applyLabel)
+// the health fixes as the TUI labels them (tui/state/health applyLabel); the words are
+// health.fix.* and health.step.* in the wording dictionary
 
 export function choiceList(f: HealthFinding): string[] {
   const a = f.fix.action
@@ -14,7 +16,7 @@ export function choiceList(f: HealthFinding): string[] {
 
 export function choiceLabel(f: HealthFinding, choice: string): string {
   const a = f.fix.action
-  if (a?.kind === 'merge') return `keep ${choice}${choice === String(a.mangas?.[0]) ? ' (suggested)' : ''}`
+  if (a?.kind === 'merge') return t(choice === String(a.mangas?.[0]) ? 'health.fix.keep_suggested' : 'health.fix.keep', { id: choice })
   // a pick of MangaDex mangas: its details are the candidates, in the ids' order
   if (a?.kind === 'sources') return f.details?.[a.ids?.indexOf(choice) ?? -1] ?? choice
   return `${sourceNames[a?.source ?? ''] ?? a?.source ?? ''} ${choice}`
@@ -25,31 +27,27 @@ export function applyLabel(f: HealthFinding): string {
   if (!a) return ''
   const source = sourceNames[a.source ?? ''] ?? a.source ?? ''
   switch (a.kind) {
-    case 'resume':
-      return 'Resume'
-    case 'watch':
-      return 'Watch it'
     case 'link':
-      return a.ids?.length === 1 ? `Link ${source} ${a.ids[0]}` : `Link ${source}`
+      return a.ids?.length === 1 ? t('health.fix.link_id', { source, id: a.ids[0] }) : t('health.fix.link', { source })
     case 'pick':
-      return `Pick ${source}`
-    case 'merge':
-      return 'Merge'
-    case 'mark':
-      return 'Mark'
-    case 'forget':
-      return 'Scan or forget'
-    case 'scan':
-      return 'Scan'
-    case 'rename':
-      return 'Rename'
-    case 'empty-trash':
-      return 'Empty the trash'
+      return t('health.fix.pick', { source })
     case 'sources':
-      return a.ids && a.ids.length > 1 ? 'Link the one picked' : 'Link to MangaDex'
+      return t(a.ids && a.ids.length > 1 ? 'health.fix.sources_pick' : 'health.fix.sources')
+    case 'resume':
+    case 'watch':
+    case 'merge':
+    case 'mark':
+    case 'forget':
+    case 'scan':
+    case 'rename':
+    case 'empty-trash':
+      return t(`health.fix.${a.kind.replace(/-/g, '_')}`)
   }
-  return 'Fix'
+  return t('health.fix.default')
 }
+
+// step is a step's label without placeholders (health.step.<kind>)
+const step = (kind: string) => t(`health.step.${kind.replace(/-/g, '_')}`)
 
 // stepLink is the page that does a finding's step (health.Action), labelled with the step;
 // undefined for one the web UI has no page for (a file to delete by hand).
@@ -60,72 +58,64 @@ export function stepLink(a: HealthAction): { label: string; to: RouteLocationRaw
   switch (a.kind) {
     case 'link':
     case 'pick':
-      return manga(a.ids?.length ? `Link ${source} ${a.ids[0]}` : source ? `Link ${source}` : 'Links')
+      return manga(a.ids?.length ? t('health.step.link_id', { source, id: a.ids[0] }) : source ? t('health.step.link', { source }) : t('health.step.links'))
     case 'unlink':
-      return manga(`Remove ${source}`)
+      return manga(t('health.step.unlink', { source }))
     case 'dismiss-pick':
-      return manga('Dismiss the pick')
     case 'backups':
-      return manga('Set the backup ids')
     case 'sources':
-      return manga('Link to MangaDex')
-    case 'move':
-      return manga(a.provider ? `Change provider to ${a.provider}` : 'Change provider')
     case 'mark':
-      return manga('Mark')
     case 'forget':
-      return manga('Delete (forget it)')
     case 'rename':
-      return manga('Rename')
+    case 'origin':
+      return manga(step(a.kind))
+    case 'move':
+      return manga(a.provider ? t('health.step.move_to', { provider: a.provider }) : t('health.step.move'))
     case 'scan':
     case 'check-ids':
-      return { label: 'Scan the library', to: { name: 'library' } }
+      return { label: step('scan'), to: { name: 'library' } }
     case 'migrate':
-      return { label: 'Provider renamed', to: { name: 'library' } }
-    case 'origin':
-      return manga('Set provider manga')
+      return { label: step('migrate'), to: { name: 'library' } }
     case 'look-up-ids':
-      return { label: 'Look up ids', to: { name: 'upgrade' } }
     case 'upgrade':
-      return { label: 'Upgrade', to: { name: 'upgrade' } }
+      return { label: step(a.kind), to: { name: 'upgrade' } }
     case 'merge':
-      return { label: 'Duplicates', to: { name: 'duplicates' } }
+      return { label: step('merge'), to: { name: 'duplicates' } }
     case 'trash':
     case 'empty-trash':
-      return { label: 'Trash', to: { name: 'trash' } }
-    case 'hold':
-      if (!a.watch) return manga(a.mark ? `Hold: ${a.mark}` : 'Clear the hold')
-      return watch(a.mark ? `Hold: ${a.mark}` : 'Clear the hold')
+      return { label: step('trash'), to: { name: 'trash' } }
+    case 'hold': {
+      const label = a.mark ? t('health.step.hold', { mark: a.mark }) : step('clear_hold')
+      return a.watch ? watch(label) : manga(label)
+    }
     case 'resume':
-      return watch('Resume')
     case 'pause':
-      return watch('Pause')
+      return watch(step(a.kind))
     case 'relink':
-      return watch(a.provider ? `Re-link on ${a.provider}` : 'Re-link')
+      return watch(a.provider ? t('health.step.relink_on', { provider: a.provider }) : step('relink'))
     case 'edit':
-      return watch(`Edit (${(a.key ?? '').replace('-', ' ')})`)
+      return watch(t('health.step.edit', { key: (a.key ?? '').replace('-', ' ') }))
     case 'check':
-      if (!a.watch) return { label: `Check ${a.provider}'s watches`, to: { name: 'watches' } }
-      return watch(a.gaps ? 'Check (fill gaps)' : 'Check')
+      if (!a.watch) return { label: t('health.step.check_provider', { provider: a.provider ?? '' }), to: { name: 'watches' } }
+      return watch(step(a.gaps ? 'check_gaps' : 'check'))
     case 'log':
-      if (!a.watch) return { label: 'Checks', to: { name: 'runs' } }
-      return watch('Checks')
+      return a.watch ? watch(step('log')) : { label: step('log'), to: { name: 'runs' } }
     case 'watch':
-      if (a.manga_id && a.provider) return { label: 'Watch it', to: { name: 'provider-manga', params: { provider: a.provider, manga: a.manga_id } } }
-      if (a.provider) return { label: `Search on ${a.provider}`, to: { name: 'search', params: { provider: a.provider }, query: { q: a.title } } }
-      return { label: 'Search it', to: { name: 'multi-search', query: { q: a.title } } }
+      if (a.manga_id && a.provider) return { label: step('watch'), to: { name: 'provider-manga', params: { provider: a.provider, manga: a.manga_id } } }
+      if (a.provider) return { label: t('health.step.search_on', { provider: a.provider }), to: { name: 'search', params: { provider: a.provider }, query: { q: a.title } } }
+      return { label: step('search'), to: { name: 'multi-search', query: { q: a.title } } }
     case 'findings':
-      return { label: `${a.network ? 'Network check' : 'Check'}: ${(a.checks ?? []).join(', ')}`, to: { name: 'health' } }
+      return { label: t(a.network ? 'health.step.findings_network' : 'health.step.findings', { checks: (a.checks ?? []).join(', ') }), to: { name: 'health' } }
     case 'config-clean':
-      return { label: 'Config', to: { name: 'config' } }
+      return { label: step('config_clean'), to: { name: 'config' } }
     case 'config-set':
-      return { label: `Set ${a.key}`, to: { name: 'config', query: { q: a.key } } }
+      return { label: t('health.step.config_set', { key: a.key ?? '' }), to: { name: 'config', query: { q: a.key } } }
     case 'login':
-      return { label: `Log in to ${source}`, to: { name: 'accounts' } }
+      return { label: t('health.step.login', { source }), to: { name: 'accounts' } }
     case 'webhook':
-      return { label: 'Set the webhook', to: { name: 'accounts' } }
+      return { label: step('webhook'), to: { name: 'accounts' } }
     case 'update-providers':
-      return { label: 'Providers', to: { name: 'providers' } }
+      return { label: step('update_providers'), to: { name: 'providers' } }
   }
   return undefined
 }

@@ -13,6 +13,7 @@ import { change } from '@/api/changes'
 import { usePlan } from '@/stores/plan'
 import OriginDialog from '@/components/OriginDialog.vue'
 import { useStatus } from '@/stores/status'
+import { useI18n } from 'vue-i18n'
 
 // HealthFindingCard is a finding with its fix (the TUI's x and its choices) and, for a
 // summary, its items, paged (the TUI's enter on a summary). Each button shows only with the
@@ -22,6 +23,9 @@ const st = useStatus()
 const emit = defineEmits<{ fix: [f: HealthFinding, choice?: string]; dismiss: [f: HealthFinding, undo: boolean] }>()
 
 const f = computed(() => props.finding)
+const { t, te } = useI18n()
+// the note from its code; the server's English text for a code this UI doesn't know
+const note = computed(() => (f.value.fix.note_code && te(f.value.fix.note_code) ? t(f.value.fix.note_code, f.value.fix.note_args ?? {}) : f.value.fix.note))
 const choices = computed(() => choiceList(f.value))
 const choice = ref(choices.value[0])
 const label = computed(() => applyLabel(f.value))
@@ -84,7 +88,7 @@ function lookUpIDs() {
       <PlanRows v-if="f.details?.length" class="mt-1 mb-1" data-test="finding-details">
         <PlanRow v-for="(d, i) in f.details" :key="i" :title="d" />
       </PlanRows>
-      <div v-if="f.fix.note" class="small text-secondary">{{ f.fix.note }}</div>
+      <div v-if="note" class="small text-secondary" data-test="fix-note">{{ note }}</div>
       <div v-if="steps.length" class="d-flex flex-wrap gap-2 mt-1" data-test="steps">
         <RouterLink v-for="s in steps" :key="s.label" :to="s.to" class="btn btn-outline-secondary btn-sm py-0">{{ s.label }}</RouterLink>
       </div>

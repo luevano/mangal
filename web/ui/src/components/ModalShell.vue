@@ -5,6 +5,7 @@ const stack: symbol[] = []
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 // every dialog's frame: title and ×, the body (default slot), the buttons (footer slot);
 // form makes the content a form (enter submits). Closing, one rule (ui-decisions.md): the ×
@@ -13,6 +14,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 defineOptions({ inheritAttrs: false })
 const props = defineProps<{ title: string; open: boolean; size?: 'sm' | 'lg' | 'xl'; dialogClass?: string; form?: boolean; dismissable?: boolean; busy?: boolean }>()
 const emit = defineEmits<{ close: []; submit: [] }>()
+const { t } = useI18n()
 
 const me = Symbol()
 const root = ref<HTMLElement>()
@@ -78,7 +80,7 @@ onBeforeUnmount(() => {
         <component :is="form ? 'form' : 'div'" class="modal-content" @submit.prevent="emit('submit')">
           <div class="modal-header">
             <h5 class="modal-title">{{ title }}</h5>
-            <button type="button" class="btn-close" aria-label="Close" :disabled="busy" @click="close" />
+            <button type="button" class="btn-close" :aria-label="t('common.close')" :disabled="busy" @click="close" />
           </div>
           <div class="modal-body"><slot /></div>
           <div v-if="$slots.footer" class="modal-footer"><slot name="footer" /></div>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import MetadataCard from '@/components/MetadataCard.vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
@@ -11,6 +12,8 @@ import type { MetadataRewrite } from '@/composables/rewriteMetadata'
 import PlanRow from '@/components/plan/PlanRow.vue'
 import PlanRows from '@/components/plan/PlanRows.vue'
 import { planViews } from '@/components/plan/views'
+
+const { t } = useI18n()
 
 const p = usePlan()
 
@@ -42,13 +45,13 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
 <template>
   <ModalShell :title="p.spec?.title ?? ''" :open="open" :size="size" :busy="p.step === 'applying'" :dismissable="done || p.step === 'error'" data-test="plan-dialog" @close="p.close()">
     <div v-if="p.step === 'planning'" class="text-secondary">
-      <span class="spinner-border spinner-border-sm me-2" />Planning…
+      <span class="spinner-border spinner-border-sm me-2" />{{ t('common.planning') }}
     </div>
 
     <!-- the result in place: the plan stays under it, nothing swaps -->
     <Transition name="plan-done">
       <div v-if="done" class="alert alert-success py-2 small" data-test="plan-done">
-        <div class="fw-semibold"><i class="bi bi-check-circle-fill me-1" />{{ p.result?.result?.summary || 'Done.' }}</div>
+        <div class="fw-semibold"><i class="bi bi-check-circle-fill me-1" />{{ p.result?.result?.summary || t('common.done') }}</div>
         <PlanRows v-if="p.result?.result?.lines?.length" class="mt-2 mb-0">
           <PlanRow v-for="(l, i) in p.result.result.lines" :key="i" data-test="plan-done-line">
             <template #title><i class="bi me-1" :class="l.warn ? 'bi-exclamation-triangle text-warning' : 'bi-check2 text-success'" />{{ l.text }}</template>
@@ -63,24 +66,24 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
     <div v-if="p.spec?.compare" class="row g-2 mb-3" data-test="plan-compare">
       <div class="col-md-6">
         <div class="card h-100">
-          <div class="card-header py-1 small">Now</div>
+          <div class="card-header py-1 small">{{ t('common.now') }}</div>
           <div class="card-body p-2">
             <MetadataCard v-if="p.spec.compare.before" :r="p.spec.compare.before" :source="p.spec.compare.source" />
-            <span v-else-if="p.spec.compare.had" class="small text-secondary">Not found on the site any more.</span>
-            <span v-else class="small text-secondary">No id there yet.</span>
+            <span v-else-if="p.spec.compare.had" class="small text-secondary">{{ t('plan.compare.gone') }}</span>
+            <span v-else class="small text-secondary">{{ t('plan.compare.no_id') }}</span>
           </div>
         </div>
       </div>
       <div class="col-md-6">
         <div class="card h-100 border-info">
-          <div class="card-header py-1 small">After</div>
+          <div class="card-header py-1 small">{{ t('common.after') }}</div>
           <div class="card-body p-2"><MetadataCard :r="p.spec.compare.after" :source="p.spec.compare.source" /></div>
         </div>
       </div>
     </div>
     <template v-if="p.plan && ['review', 'applying', 'confirm', 'done'].includes(p.step)">
       <p v-if="p.plan.summary && !done" class="fw-semibold" data-test="plan-summary">{{ p.plan.summary }}</p>
-      <p v-if="p.plan.nothing" class="text-secondary">Nothing to do.</p>
+      <p v-if="p.plan.nothing" class="text-secondary">{{ t('common.nothing_to_do') }}</p>
       <RewritePlan v-if="rewrites" :rewrites="rewrites" />
       <component :is="view.component" v-else-if="view" :detail="p.plan.detail" v-bind="view.props" />
       <!-- a plan without a detail (why there is nothing to do, an older server) shows its lines as rows -->
@@ -103,10 +106,10 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
         </div>
         <div v-if="p.plan.forceable && blocked" class="form-check mt-2">
           <input id="plan-force" v-model="p.force" class="form-check-input" type="checkbox" />
-          <label class="form-check-label" for="plan-force">Force it (loses what's blocked)</label>
+          <label class="form-check-label" for="plan-force">{{ t('plan.force') }}</label>
         </div>
         <div v-if="p.plan.irreversible" class="alert alert-danger py-1 my-2 small">
-          This can't be undone.
+          {{ t('plan.irreversible') }}
         </div>
       </template>
     </template>
@@ -115,7 +118,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
       <div class="form-check">
         <input id="plan-confirmed" v-model="p.confirmed" class="form-check-input" type="checkbox" />
         <label class="form-check-label" for="plan-confirmed">
-          I understand, go ahead ({{ p.confirmWord }})
+          {{ t('plan.confirm', { word: p.confirmWord }) }}
         </label>
       </div>
     </div>
@@ -124,12 +127,12 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
     <template v-if="hasFooter" #footer>
       <!-- done: what may follow, grey like every other secondary action; closing is the × -->
       <template v-if="done">
-        <button v-if="canUndo" type="button" class="opens btn btn-sm btn-outline-secondary" :title="p.result?.undo" data-test="plan-undo" @click="undo">Undo</button>
-        <RouterLink v-if="op && st.allows('GET /v1/ops')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'ops', query: { op } }" data-test="plan-ops" @click="p.close()">Operations</RouterLink>
+        <button v-if="canUndo" type="button" class="opens btn btn-sm btn-outline-secondary" :title="p.result?.undo" data-test="plan-undo" @click="undo">{{ t('common.undo') }}</button>
+        <RouterLink v-if="op && st.allows('GET /v1/ops')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'ops', query: { op } }" data-test="plan-ops" @click="p.close()">{{ t('common.operations') }}</RouterLink>
         <button v-if="p.spec?.next" type="button" class="opens btn btn-sm btn-outline-secondary" data-test="plan-next" @click="p.open(p.spec.next.spec)">{{ p.spec.next.spec.title }}</button>
       </template>
       <template v-else-if="p.step !== 'error'">
-        <button type="button" class="btn btn-secondary" :disabled="p.step === 'applying'" @click="p.close()">Cancel</button>
+        <button type="button" class="btn btn-secondary" :disabled="p.step === 'applying'" @click="p.close()">{{ t('common.cancel') }}</button>
         <button
           v-if="p.step === 'review' || p.step === 'applying'"
           type="button"
@@ -140,7 +143,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
           @click="p.apply()"
         >
           <span v-if="p.step === 'applying'" class="spinner-border spinner-border-sm me-1" />
-          {{ p.spec?.verb || 'Apply' }}
+          {{ p.spec?.verb || t('common.apply') }}
         </button>
         <button
           v-if="p.step === 'confirm'"
@@ -150,7 +153,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
           data-test="plan-apply-confirmed"
           @click="p.apply()"
         >
-          {{ p.spec?.verb || 'Apply' }}
+          {{ p.spec?.verb || t('common.apply') }}
         </button>
       </template>
     </template>

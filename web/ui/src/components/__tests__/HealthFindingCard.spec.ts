@@ -132,3 +132,14 @@ describe('HealthFindingCard', () => {
     expect(none.find('[data-test=subject]').attributes('role')).toBeUndefined()
   })
 })
+
+describe('HealthFindingCard note', () => {
+  beforeEach(() => as(['read']))
+
+  it('renders the note from its code, else the text the server sent', () => {
+    const coded = finding({ fix: { note: 'old text', note_code: 'health.note.watched_twice', note_args: { watch: '4' } } })
+    expect(mount(HealthFindingCard, { props: { finding: coded }, global: { plugins: [router] } }).find('[data-test=fix-note]').text()).toBe('keep watch 4, pause or stop the others')
+    const unknown = finding({ fix: { note: 'from a newer server', note_code: 'health.note.not_here_yet' } })
+    expect(mount(HealthFindingCard, { props: { finding: unknown }, global: { plugins: [router] } }).find('[data-test=fix-note]').text()).toBe('from a newer server')
+  })
+})
