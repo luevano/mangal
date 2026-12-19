@@ -13,8 +13,8 @@ import { useSearchPicks } from '@/stores/searchPicks'
 // searches the picked providers at once (useSearchPicks under storageKey), each in its own
 // box filling in as it answers: two rows of mangas that scroll sideways, a card click picks
 // the manga, "show all" (expand) opens the provider's whole answer. only: that provider
-// alone, without the filter
-const props = defineProps<{ storageKey: string; query?: string; exclude?: string; only?: string; picked?: string; expand?: boolean }>()
+// alone, without the filter; goes: a pick opens the manga (the cards show the ›)
+const props = defineProps<{ storageKey: string; query?: string; exclude?: string; only?: string; picked?: string; expand?: boolean; goes?: boolean }>()
 const emit = defineEmits<{ search: [q: string]; pick: [provider: string, manga: Manga]; expand: [provider: string, q: string] }>()
 
 const providers = useProviders()
@@ -72,7 +72,7 @@ function submit(q: string) {
           <div class="card-body p-2"><span class="placeholder col-10" /><span class="placeholder col-6" /></div>
         </div>
       </template>
-      <MangaCard v-for="m in r.mangas" :key="m.id" :manga="m" :picked="picked === `${r.provider.id}/${m.id}`" data-test="multi-result" @click="emit('pick', r.provider.id, m)" />
+      <MangaCard v-for="m in r.mangas" :key="m.id" :manga="m" :picked="picked === `${r.provider.id}/${m.id}`" :goes="goes" data-test="multi-result" @click="emit('pick', r.provider.id, m)" />
     </div>
   </section>
 </template>

@@ -45,6 +45,7 @@ function open(id: string, p = provider.value) {
     storage-key="mangal.search.providers"
     :query="q"
     expand
+    goes
     @search="(s) => router.replace({ query: { q: s } })"
     @pick="(p, m) => open(m.id, p)"
     @expand="(p, s) => router.push({ name: 'search', params: { provider: p }, query: { q: s } })"
@@ -57,7 +58,7 @@ function open(id: string, p = provider.value) {
     <LoadState v-else :loading="loading" :error="error" :empty="!loading && q !== '' && data && !data.length" empty-text="Nothing found." />
     <div v-if="data?.length" class="row">
       <div v-for="m in pager.items.value" :key="m.id" class="col-6 col-md-4 col-lg-3 col-xl-2 mb-3">
-        <MangaCard class="h-100" :manga="m" data-test="search-result" @click="open(m.id)" />
+        <MangaCard class="h-100" :manga="m" goes data-test="search-result" @click="open(m.id)" />
       </div>
     </div>
     <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
