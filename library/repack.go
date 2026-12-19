@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/gen2brain/vpx/webp"
 	"github.com/luevano/libmangal"
@@ -47,6 +48,10 @@ type RepackOptions struct {
 	// page keeps its bytes when it's WebP already or the WebP isn't smaller, as downloads do.
 	WebP    bool
 	Quality int
+	// Stream writes each page as it's made (libmangal's PageWriter) instead of holding them
+	// all until the file is written: for chapters too big for memory. A PDF is still
+	// written whole.
+	Stream bool
 }
 
 // Steps says what the options do to a chapter in format from (0 for any), as a version's
@@ -172,23 +177,18 @@ type RepackResult struct {
 // options' format, its pages changed as the options say. Its ComicInfo.xml (when it has
 // one, a CBZ's or ZIP's) is copied with the new PageCount into a CBZ or ZIP, and is an
 // EPUB's metadata; PDF, TAR and TARGZ carry none. onPage, if set, is told each page done
-// of each step ("upscaling", "packing").
+// of each step ("upscaling", "packing"). The pages are held in memory until written,
+// unless o.Stream.
 func Repack(ctx context.Context, fsys afero.Fs, src, dst string, mode os.FileMode, o RepackOptions, onPage func(step string, done, total int)) (RepackResult, error) {
-	ch, err := pages.Open(fsys, src)
+	ch, err := openRepack(fsys, src, o)
 	if err != nil {
 		return RepackResult{}, err
-	}
-	if len(ch.Pages) == 0 {
-		return RepackResult{}, fmt.Errorf("%s has no pages to repack (a %s)", filepath.Base(src), ch.Format)
-	}
-	if o.Split {
-		ch.ReadDimensions()
 	}
 	out, err := fsys.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return RepackResult{}, err
 	}
-	res, err := repack(ctx, fsys, ch, out, o, onPage)
+	res, err := repackTo(ctx, fsys, ch, out, o, onPage)
 	if closeErr := out.Close(); err == nil {
 		err = closeErr
 	}
@@ -199,7 +199,126 @@ func Repack(ctx context.Context, fsys afero.Fs, src, dst string, mode os.FileMod
 	return res, nil
 }
 
-func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, w io.Writer, o RepackOptions, onPage func(step string, done, total int)) (RepackResult, error) {
+func openRepack(fsys afero.Fs, src string, o RepackOptions) (*pages.Chapter, error) {
+	ch, err := pages.Open(fsys, src)
+	if err != nil {
+		return nil, err
+	}
+	if len(ch.Pages) == 0 {
+		return nil, fmt.Errorf("%s has no pages to repack (a %s)", filepath.Base(src), ch.Format)
+	}
+	if o.Split {
+		ch.ReadDimensions()
+	}
+	return ch, nil
+}
+
+// repackTo writes the repacked chapter to w: page by page with o.Stream, else at once.
+func repackTo(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, w io.Writer, o RepackOptions, onPage func(step string, done, total int)) (RepackResult, error) {
+	if !o.Stream {
+		r, err := repackPages(ctx, fsys, ch, o, onPage)
+		if err != nil {
+			return r.Result, err
+		}
+		err = r.Write(ctx, w)
+		r.Release()
+		return r.Result, err
+	}
+	wo, err := writeOptions(fsys, ch, repackCount(ch, o), o)
+	if err != nil {
+		return RepackResult{}, err
+	}
+	pw, err := libmangal.NewPageWriterContext(ctx, w, o.format(), wo)
+	if err != nil {
+		return RepackResult{}, err
+	}
+	res, err := repack(ctx, ch, o, onPage, pw.WritePage)
+	if err != nil {
+		_ = pw.Close()
+		return res, err
+	}
+	return res, pw.Close()
+}
+
+// Repacked is a chapter repacked in memory, not written yet (a preview, or a repack
+// that isn't streamed).
+type Repacked struct {
+	Pages  []libmangal.PageImage
+	Format libmangal.Format
+	Result RepackResult
+	write  libmangal.WriteOptions
+}
+
+// RepackPages repacks the chapter at src in memory: its pages as o makes them, ready to
+// be written (Repacked.Write) or shown.
+func RepackPages(ctx context.Context, fsys afero.Fs, src string, o RepackOptions, onPage func(step string, done, total int)) (Repacked, error) {
+	ch, err := openRepack(fsys, src, o)
+	if err != nil {
+		return Repacked{}, err
+	}
+	r, err := repackPages(ctx, fsys, ch, o, onPage)
+	if err != nil {
+		return Repacked{}, fmt.Errorf("repack %s: %w", filepath.Base(src), err)
+	}
+	return r, nil
+}
+
+func repackPages(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, o RepackOptions, onPage func(step string, done, total int)) (Repacked, error) {
+	r := Repacked{Format: o.format()}
+	var err error
+	r.Result, err = repack(ctx, ch, o, onPage, func(p libmangal.PageImage) error {
+		r.Pages = append(r.Pages, p)
+		return nil
+	})
+	if err != nil {
+		r.Release()
+		return r, err
+	}
+	r.write, err = writeOptions(fsys, ch, len(r.Pages), o)
+	return r, err
+}
+
+// Write writes the pages as a chapter file to w.
+func (r Repacked) Write(ctx context.Context, w io.Writer) error {
+	return libmangal.WritePagesContext(ctx, w, r.Format, r.Pages, r.write)
+}
+
+// Size is the pages' bytes.
+func (r Repacked) Size() int64 {
+	var n int64
+	for _, p := range r.Pages {
+		n += int64(len(p.Image))
+	}
+	return n
+}
+
+// Release drops the pages so their memory can be collected, even while r is still
+// referenced (a preview's entry).
+func (r *Repacked) Release() {
+	for i := range r.Pages {
+		r.Pages[i].Image = nil
+	}
+	r.Pages = nil
+}
+
+// repackCount is how many pages a repack of ch makes: the kept ones, a spread two when
+// split (its dimensions read: openRepack).
+func repackCount(ch *pages.Chapter, o RepackOptions) int {
+	n := 0
+	for i, pg := range ch.Pages {
+		switch {
+		case slices.Contains(o.Remove, i+1):
+		case o.Split && isSpread(pg):
+			n += 2
+		default:
+			n++
+		}
+	}
+	return n
+}
+
+// repack makes the chapter's pages as o says, giving each to emit as it's made (in order).
+func repack(ctx context.Context, ch *pages.Chapter, o RepackOptions, onPage func(step string, done, total int), emit func(libmangal.PageImage) error) (RepackResult, error) {
 	if onPage == nil {
 		onPage = func(string, int, int) {}
 	}
@@ -215,9 +334,6 @@ func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, w io.Writer, 
 			return res, err
 		}
 	}
-	// shortcut: the pages are held in memory until written, as a download's are; stream
-	// them if upscaled chapters get too big for that
-	var out []libmangal.PageImage
 	for i, pg := range ch.Pages {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -235,23 +351,25 @@ func repack(ctx context.Context, fsys afero.Fs, ch *pages.Chapter, w io.Writer, 
 				return res, fmt.Errorf("page %d: %w", i+1, err)
 			}
 			for _, h := range halves {
-				out = append(out, libmangal.PageImage{Image: h, Extension: ext})
+				if err := emit(libmangal.PageImage{Image: h, Extension: ext}); err != nil {
+					return res, err
+				}
+				res.Pages++
 			}
 			res.Spreads++
 		} else {
 			if o.WebP {
 				data = toWebP(data, o.quality())
 			}
-			out = append(out, libmangal.PageImage{Image: data, Extension: pageExt(data, pg.Name)})
+			if err := emit(libmangal.PageImage{Image: data, Extension: pageExt(data, pg.Name)}); err != nil {
+				return res, err
+			}
+			res.Pages++
 		}
 		onPage("packing", i+1, len(ch.Pages))
 	}
-	wo, err := writeOptions(fsys, ch, len(out), o)
-	if err != nil {
-		return res, err
-	}
-	res.Pages, res.Steps = len(out), o.Steps(res.Spreads, ch.Format)
-	return res, libmangal.WritePagesContext(ctx, w, o.format(), out, wo)
+	res.Steps = o.Steps(res.Spreads, ch.Format)
+	return res, nil
 }
 
 // writeOptions are the chapter's ComicInfo.xml (a CBZ's or ZIP's) with PageCount set to
@@ -352,20 +470,22 @@ func splitPage(data []byte, o RepackOptions) ([][]byte, string, error) {
 	}
 	var out [][]byte
 	ext := ".png"
+	buf := getBuffer()
+	defer putBuffer(buf)
 	for _, h := range halves {
-		var buf bytes.Buffer
+		buf.Reset()
 		switch {
 		case o.WebP || format == "webp":
-			err, ext = webp.Encode(&buf, h, webp.EncodeOptions{Quality: o.quality(), Method: 4, Threads: 1}), ".webp"
+			err, ext = webp.Encode(buf, h, webp.EncodeOptions{Quality: o.quality(), Method: 4, Threads: 1}), ".webp"
 		case format == "jpeg":
-			err, ext = jpeg.Encode(&buf, h, &jpeg.Options{Quality: o.quality()}), ".jpg"
+			err, ext = jpeg.Encode(buf, h, &jpeg.Options{Quality: o.quality()}), ".jpg"
 		default:
-			err = png.Encode(&buf, h)
+			err = png.Encode(buf, h)
 		}
 		if err != nil {
 			return nil, "", err
 		}
-		out = append(out, buf.Bytes())
+		out = append(out, bytes.Clone(buf.Bytes()))
 	}
 	return out, ext, nil
 }
@@ -442,11 +562,26 @@ func toWebP(data []byte, quality int) []byte {
 	if err != nil || format == "webp" {
 		return data
 	}
-	var buf bytes.Buffer
-	if err := webp.Encode(&buf, img, webp.EncodeOptions{Quality: quality, Method: 4, Threads: 1}); err != nil || buf.Len() >= len(data) {
+	buf := getBuffer()
+	defer putBuffer(buf)
+	if err := webp.Encode(buf, img, webp.EncodeOptions{Quality: quality, Method: 4, Threads: 1}); err != nil || buf.Len() >= len(data) {
 		return data
 	}
-	return buf.Bytes()
+	return bytes.Clone(buf.Bytes())
+}
+
+// encodeBuffers are the pages' encode buffers, reused: an upscaled page's grow to MBs.
+var encodeBuffers = sync.Pool{New: func() any { return new(bytes.Buffer) }}
+
+func getBuffer() *bytes.Buffer { return encodeBuffers.Get().(*bytes.Buffer) }
+
+// putBuffer gives buf back for reuse, unless it grew past 64 MB (not kept around).
+func putBuffer(buf *bytes.Buffer) {
+	if buf.Cap() > 64<<20 {
+		return
+	}
+	buf.Reset()
+	encodeBuffers.Put(buf)
 }
 
 // pageExt is the extension of the page's data: its format's, else the name's.
@@ -463,11 +598,8 @@ func pageExt(data []byte, name string) string {
 // RepackVersion repacks the chapter at src into the manga's VersionsDir as name, written
 // in the trash batch first so the journaled move is what undo takes back.
 func (f Files) RepackVersion(ctx context.Context, batch, src, mangaDir, name string, o RepackOptions, onPage func(step string, done, total int)) (RepackResult, error) {
-	staged, err := freeName(f.FS, inTrash(f.Root, filepath.Join(batch, "repack"), filepath.Join(mangaDir, name)), false, nil)
+	staged, err := f.stageVersion(batch, mangaDir, name)
 	if err != nil {
-		return RepackResult{}, err
-	}
-	if err := mkdirAll(f.FS, f.Journal, filepath.Dir(staged), f.Modes.Dir); err != nil {
 		return RepackResult{}, err
 	}
 	res, err := Repack(ctx, f.FS, src, staged, f.Modes.File, o, onPage)
@@ -475,6 +607,37 @@ func (f Files) RepackVersion(ctx context.Context, batch, src, mangaDir, name str
 		return res, err
 	}
 	return res, f.KeepVersion(ctx, staged, mangaDir, name)
+}
+
+// KeepRepacked writes a chapter repacked in memory into the manga's VersionsDir as
+// name, written in the trash batch first so the journaled move is what undo takes back.
+func (f Files) KeepRepacked(ctx context.Context, batch, mangaDir, name string, r Repacked) error {
+	staged, err := f.stageVersion(batch, mangaDir, name)
+	if err != nil {
+		return err
+	}
+	out, err := f.FS.OpenFile(staged, os.O_WRONLY|os.O_CREATE|os.O_EXCL, f.Modes.File)
+	if err != nil {
+		return err
+	}
+	err = r.Write(ctx, out)
+	if closeErr := out.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		_ = f.FS.Remove(staged)
+		return err
+	}
+	return f.KeepVersion(ctx, staged, mangaDir, name)
+}
+
+// stageVersion is a free path for the version name in the trash batch, its folder made.
+func (f Files) stageVersion(batch, mangaDir, name string) (string, error) {
+	staged, err := freeName(f.FS, inTrash(f.Root, filepath.Join(batch, "repack"), filepath.Join(mangaDir, name)), false, nil)
+	if err != nil {
+		return "", err
+	}
+	return staged, mkdirAll(f.FS, f.Journal, filepath.Dir(staged), f.Modes.Dir)
 }
 
 // TrashVersion moves a version's file to the trash batch.
