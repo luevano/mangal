@@ -244,7 +244,10 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=bell-mark-all]").MustClick()
 	step().MustWait(`() => !document.querySelector('[data-test=bell] [data-test=unread]')`)
 	step().MustElement("[data-test=bell-all]").MustClick()
-	step().MustElementR("[data-test=notification]", "[Mm]erge")
+	// a click goes to its operation, picked on the operations page
+	step().MustElementR("[data-test=notification]", "[Mm]erge").MustClick()
+	step().MustWait(`() => location.hash.startsWith('#/library/ops?op=')`)
+	step().MustElement("tr.table-active")
 
 	// an adopted folder without a source (only its AniList id, Overgeared's shape): its
 	// chapters marked read on the library manga page are read after a reload
