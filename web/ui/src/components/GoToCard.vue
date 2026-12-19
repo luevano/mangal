@@ -53,6 +53,7 @@ const go = useGoTo(() => props.to)
   min-width: 0;
 }
 .goto-title {
+  flex: 1 1 auto;
   min-width: 0;
 }
 .goto-card > .goto-head > .goto-title {
@@ -65,8 +66,11 @@ const go = useGoTo(() => props.to)
 .goto-card > .goto-head > .bi:first-child {
   color: var(--bs-secondary-color);
 }
+/* the side keeps its buttons on one line while it can: the title wraps first */
 .goto-side {
   margin-left: auto;
+  flex-shrink: 0;
+  max-width: 75%;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
