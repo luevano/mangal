@@ -22,7 +22,7 @@ import ProviderName from '@/components/ProviderName.vue'
 
 const { t } = useI18n()
 
-crumbs(() => [{ title: 'History' }])
+crumbs(() => [{ title: t('history.crumb') }])
 const changes = useChanges()
 const plan = usePlan()
 const st = useStatus()
@@ -50,21 +50,21 @@ watch(() => JSON.stringify(table.server.value), () => (offset.value = 0))
 const { data, loading, error } = useLoad(() => ok(client.GET('/v1/history', { params: { query: params.value } })), [params, () => changes.version])
 
 function forget(r: Read) {
-  plan.open({ title: `Forget the reads of ${r.manga_title}`, verb: t('plan.verb.forget'), run: change('POST', '/history/clear', { provider: r.provider, manga_id: r.manga_id }) })
+  plan.open({ title: t('history.forget_title', { title: r.manga_title }), verb: t('plan.verb.forget'), run: change('POST', '/history/clear', { provider: r.provider, manga_id: r.manga_id }) })
 }
 function clearAll() {
-  plan.open({ title: 'Clear the read history', verb: t('plan.verb.clear'), run: change('POST', '/history/clear') })
+  plan.open({ title: t('history.clear_title'), verb: t('plan.verb.clear'), run: change('POST', '/history/clear') })
 }
 </script>
 
 <template>
   <div class="d-flex align-items-center mb-2">
     <span class="me-auto" />
-    <button v-if="st.allows('POST /v1/history/clear')" class="btn btn-sm btn-outline-danger" :disabled="!data?.total" @click="clearAll">Clear all</button>
+    <button v-if="st.allows('POST /v1/history/clear')" class="opens btn btn-sm btn-outline-danger" :disabled="!data?.total" @click="clearAll">{{ t('history.clear_all') }}</button>
   </div>
-  <LoadState :loading="loading && !data" :error="error" :empty="data && !data.reads.length" empty-text="Nothing read yet." />
+  <LoadState :loading="loading && !data" :error="error" :empty="data && !data.reads.length" :empty-text="t('history.none')" />
   <table v-if="data?.reads.length || table.filtering.value" class="table table-sm">
-    <thead><tr><SortTh :t="table" col="manga">Manga</SortTh><SortTh :t="table" col="chapter">Chapter</SortTh><SortTh :t="table" col="provider" class="d-none d-md-table-cell">Provider</SortTh><SortTh :t="table" col="times">Times</SortTh><SortTh :t="table" col="last" class="d-none d-md-table-cell">Last</SortTh><th></th></tr></thead>
+    <thead><tr><SortTh :t="table" col="manga">{{ t('history.col.manga') }}</SortTh><SortTh :t="table" col="chapter">{{ t('history.col.chapter') }}</SortTh><SortTh :t="table" col="provider" class="d-none d-md-table-cell">{{ t('history.col.provider') }}</SortTh><SortTh :t="table" col="times">{{ t('history.col.times') }}</SortTh><SortTh :t="table" col="last" class="d-none d-md-table-cell">{{ t('history.col.last') }}</SortTh><th></th></tr></thead>
     <tbody>
       <tr v-for="r in table.rows.value" :key="`${r.provider}${r.manga_id}${r.chapter}`">
         <td>
@@ -74,7 +74,7 @@ function clearAll() {
         <td class="d-none d-md-table-cell small"><ProviderName :id="r.provider" /></td>
         <td>{{ r.count }}</td>
         <td class="d-none d-md-table-cell small"><TimeText :at="r.last" /></td>
-        <td class="text-end"><button v-if="st.allows('POST /v1/history/clear')" class="btn btn-sm btn-link text-danger py-0" title="Forget this manga's reads" @click="forget(r)"><i class="bi bi-trash" /></button></td>
+        <td class="text-end"><button v-if="st.allows('POST /v1/history/clear')" class="btn btn-sm btn-link text-danger py-0" :title="t('history.forget_tip')" @click="forget(r)"><i class="bi bi-trash" /></button></td>
       </tr>
     </tbody>
   </table>
