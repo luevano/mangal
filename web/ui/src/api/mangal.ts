@@ -1978,6 +1978,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/downloads/processing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a download of a manga gets, before it's queued (its format and processing)
+         * @description A library manga's, or a provider's manga's: its library manga's when the library has
+         *     it, else the server's default (download.process.*). The processing resolved (a
+         *     profile's steps), absent when it does nothing.
+         */
+        get: operations["getDownloadProcessing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/logs": {
         parameters: {
             query?: never;
@@ -4425,6 +4447,20 @@ export interface components {
             /** @description the name of the default's profile (download.process.profile), absent for none */
             default_profile?: string;
             upscalers: components["schemas"]["UpscalerInfo"][];
+        };
+        DownloadProcessing: {
+            /** @description what the chapters are downloaded as (download.format) */
+            format: string;
+            processing?: components["schemas"]["Processing"];
+            /** @description the processing's profile name, absent for none */
+            profile?: string;
+            /** @description the manga's processing is a profile that isn't there (its downloads' processing fails) */
+            profile_deleted?: boolean;
+            /**
+             * Format: int64
+             * @description the library manga whose processing it is, absent for the server's default
+             */
+            library?: number;
         };
         ProcessingProfile: {
             /** Format: int64 */
@@ -8626,6 +8662,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDownloadProcessing: {
+        parameters: {
+            query?: {
+                library_manga?: number;
+                provider?: string;
+                /** @description a provider's manga id (with provider) */
+                manga_id?: components["parameters"]["MangaIDParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the format and processing */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadProcessing"];
                 };
             };
             default: components["responses"]["Error"];

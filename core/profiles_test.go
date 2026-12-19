@@ -297,3 +297,28 @@ func TestFetchProcessing(t *testing.T) {
 		t.Fatalf("with the original kept %+v", got)
 	}
 }
+
+// a download's processing before it's queued: the library manga's, else the default
+func TestDownloadProcessing(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	setConfig(t, config.Download.Process.WebP.Key, true)
+	prof, err := c.Versions.AddProfile(ctx, ProcessingProfile{Name: "Split", Global: true, Processing: Processing{Split: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Versions.SetProcessing(ctx, m.ID, &Processing{Profile: prof.ID}); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []storage.TrackKey{{Manga: m.ID}, {Provider: "p", MangaID: "b"}} {
+		d, err := c.env.DownloadProcessing(key)
+		if err != nil || d.Library != m.ID || !d.Processing.Split || d.Processing.WebP || d.Profile != "Split" || d.Format == "" {
+			t.Errorf("%+v: %+v %v", key, d, err)
+		}
+	}
+	d, err := c.env.DownloadProcessing(storage.TrackKey{Provider: "p", MangaID: "other"})
+	if err != nil || d.Library != 0 || !d.Processing.WebP || d.Processing.Split || d.Profile != "" {
+		t.Errorf("not in the library: %+v %v", d, err)
+	}
+}

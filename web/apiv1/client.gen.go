@@ -314,6 +314,15 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/downloads (the `StartDownload` operationId).
 	StartDownload(ctx context.Context, body StartDownloadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDownloadProcessing What a download of a manga gets, before it's queued (its format and processing)
+	//
+	// A library manga's, or a provider's manga's: its library manga's when the library has
+	// it, else the server's default (download.process.*). The processing resolved (a
+	// profile's steps), absent when it does nothing.
+	//
+	// Corresponds with GET /v1/downloads/processing (the `GetDownloadProcessing` operationId).
+	GetDownloadProcessing(ctx context.Context, params *GetDownloadProcessingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetEvents Server-sent events of the topics
 	//
 	// `id:` is the event's seq, `data:` the Event JSON, `: ping` every 30 s. The recent
@@ -2428,6 +2437,25 @@ func (c *Client) StartDownloadWithBody(ctx context.Context, contentType string, 
 // Corresponds with POST /v1/downloads (the `StartDownload` operationId).
 func (c *Client) StartDownload(ctx context.Context, body StartDownloadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartDownloadRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDownloadProcessing What a download of a manga gets, before it's queued (its format and processing)
+//
+// A library manga's, or a provider's manga's: its library manga's when the library has
+// it, else the server's default (download.process.*). The processing resolved (a
+// profile's steps), absent when it does nothing.
+//
+// Corresponds with GET /v1/downloads/processing (the `GetDownloadProcessing` operationId).
+func (c *Client) GetDownloadProcessing(ctx context.Context, params *GetDownloadProcessingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDownloadProcessingRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7095,6 +7123,84 @@ func NewStartDownloadRequestWithBody(server string, contentType string, body io.
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetDownloadProcessingRequest constructs an http.Request for the GetDownloadProcessing method
+func NewGetDownloadProcessingRequest(server string, params *GetDownloadProcessingParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/downloads/processing")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.LibraryManga != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "library_manga", *params.LibraryManga, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Provider != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "provider", *params.Provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MangaId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "manga_id", *params.MangaId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -15382,6 +15488,17 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/downloads (the `StartDownload` operationId).
 	StartDownloadWithResponse(ctx context.Context, body StartDownloadJSONRequestBody, reqEditors ...RequestEditorFn) (*StartDownloadResponse, error)
 
+	// GetDownloadProcessingWithResponse What a download of a manga gets, before it's queued (its format and processing)
+	//
+	// A library manga's, or a provider's manga's: its library manga's when the library has
+	// it, else the server's default (download.process.*). The processing resolved (a
+	// profile's steps), absent when it does nothing.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/downloads/processing (the `GetDownloadProcessing` operationId).
+	GetDownloadProcessingWithResponse(ctx context.Context, params *GetDownloadProcessingParams, reqEditors ...RequestEditorFn) (*GetDownloadProcessingResponse, error)
+
 	// GetEventsWithResponse Server-sent events of the topics
 	//
 	// `id:` is the event's seq, `data:` the Event JSON, `: ping` every 30 s. The recent
@@ -18101,6 +18218,54 @@ func (r StartDownloadResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StartDownloadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDownloadProcessingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DownloadProcessing
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDownloadProcessingResponse) GetJSON200() *DownloadProcessing {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDownloadProcessingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDownloadProcessingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDownloadProcessingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDownloadProcessingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDownloadProcessingResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25923,6 +26088,23 @@ func (c *ClientWithResponses) StartDownloadWithResponse(ctx context.Context, bod
 	return ParseStartDownloadResponse(rsp)
 }
 
+// GetDownloadProcessingWithResponse What a download of a manga gets, before it's queued (its format and processing)
+//
+// A library manga's, or a provider's manga's: its library manga's when the library has
+// it, else the server's default (download.process.*). The processing resolved (a
+// profile's steps), absent when it does nothing.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/downloads/processing (the `GetDownloadProcessing` operationId).
+func (c *ClientWithResponses) GetDownloadProcessingWithResponse(ctx context.Context, params *GetDownloadProcessingParams, reqEditors ...RequestEditorFn) (*GetDownloadProcessingResponse, error) {
+	rsp, err := c.GetDownloadProcessing(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDownloadProcessingResponse(rsp)
+}
+
 // GetEventsWithResponse Server-sent events of the topics
 //
 // `id:` is the event's seq, `data:` the Event JSON, `: ping` every 30 s. The recent
@@ -29669,6 +29851,39 @@ func ParseStartDownloadResponse(rsp *http.Response) (*StartDownloadResponse, err
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDownloadProcessingResponse parses an HTTP response from a GetDownloadProcessingWithResponse call
+func ParseGetDownloadProcessingResponse(rsp *http.Response) (*GetDownloadProcessingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDownloadProcessingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DownloadProcessing
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

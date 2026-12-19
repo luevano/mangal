@@ -2505,6 +2505,36 @@ paths:
                 $ref: '#/components/schemas/Job'
         default:
           $ref: '#/components/responses/Error'
+  /v1/downloads/processing:
+    get:
+      summary: What a download of a manga gets, before it's queued (its format and processing)
+      description: |
+        A library manga's, or a provider's manga's: its library manga's when the library has
+        it, else the server's default (download.process.*). The processing resolved (a
+        profile's steps), absent when it does nothing.
+      operationId: getDownloadProcessing
+      tags: [v1, jobs]
+      x-mangal-scope: read
+      parameters:
+        - name: library_manga
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: provider
+          in: query
+          schema:
+            type: string
+        - $ref: '#/components/parameters/MangaIDParam'
+      responses:
+        '200':
+          description: the format and processing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DownloadProcessing'
+        default:
+          $ref: '#/components/responses/Error'
 
   /v1/logs:
     get:
@@ -6674,6 +6704,25 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UpscalerInfo'
+    DownloadProcessing:
+      type: object
+      required: [format]
+      properties:
+        format:
+          type: string
+          description: what the chapters are downloaded as (download.format)
+        processing:
+          $ref: '#/components/schemas/Processing'
+        profile:
+          type: string
+          description: the processing's profile name, absent for none
+        profile_deleted:
+          type: boolean
+          description: the manga's processing is a profile that isn't there (its downloads' processing fails)
+        library:
+          type: integer
+          format: int64
+          description: the library manga whose processing it is, absent for the server's default
     ProcessingProfile:
       type: object
       required: [id, name, global, processing, created, updated]

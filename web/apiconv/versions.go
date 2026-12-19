@@ -157,6 +157,15 @@ func ProcessingInfo(i core.ProcessingInfo) apiv1.ProcessingInfo {
 	return apiv1.ProcessingInfo{Default: *Processing(&i.Default), DefaultProfile: optString(i.DefaultProfile), Upscalers: mapList(i.Upscalers, UpscalerInfo)}
 }
 
+// DownloadProcessing is what a download gets, its processing absent when it does nothing.
+func DownloadProcessing(d core.DownloadProcessing) apiv1.DownloadProcessing {
+	out := apiv1.DownloadProcessing{Format: d.Format, Profile: optString(d.Profile), ProfileDeleted: optTrue(d.ProfileDeleted), Library: nonZero(d.Library)}
+	if d.Processing.Any() {
+		out.Processing = Processing(&d.Processing)
+	}
+	return out
+}
+
 // ProcessingInfoOf is the API's processing info.
 func ProcessingInfoOf(i apiv1.ProcessingInfo) core.ProcessingInfo {
 	return core.ProcessingInfo{Default: *ProcessingOf(&i.Default), DefaultProfile: deref(i.DefaultProfile), Upscalers: mapList(i.Upscalers, UpscalerInfoOf)}

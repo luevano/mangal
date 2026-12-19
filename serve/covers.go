@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiconv"
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
@@ -367,4 +368,18 @@ func (a *API) RemoveProcessingProfile(ctx context.Context, request apiv1.RemoveP
 		return nil, err
 	}
 	return apiv1.RemoveProcessingProfile204Response{}, nil
+}
+
+// GetDownloadProcessing implements apiv1.StrictServerInterface.
+func (a *API) GetDownloadProcessing(ctx context.Context, request apiv1.GetDownloadProcessingRequestObject) (apiv1.GetDownloadProcessingResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	p := request.Params
+	d, err := c.Env().DownloadProcessing(storage.TrackKey{Manga: deref(p.LibraryManga), Provider: deref(p.Provider), MangaID: deref(p.MangaId)})
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.GetDownloadProcessing200JSONResponse(apiconv.DownloadProcessing(d)), nil
 }
