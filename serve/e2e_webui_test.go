@@ -141,7 +141,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR("[data-test=rewrite-summary]", "1 manga · 0 files changed .* 1 without metadata")
 	step().MustElement("[data-test=rewrite-filter-all]").MustClick()
 	step().MustElementR("[data-test=rewrite-row]", "Berserk[\\s\\S]*no AniList metadata for 30002")
-	step().MustElementR("[data-test=plan-dialog] .modal-footer button", "Cancel|Close").MustClick()
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 	step().MustElement("[data-test=select-all]").MustClick()
 	step().MustElementR("[data-test=library-table] a", "^Berserk$").MustClick()
 	// bind: the bound id is marked (no pick); another one plans the replace, the bound one
@@ -153,7 +153,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR("[data-test=plan-dialog] .modal-title", "Replace AniList 30002 with 1")
 	step().MustElementR("[data-test=plan-compare]", "Prototype")
 	// (the fake AniList doesn't know 1: the plan stops there)
-	step().MustElementR("[data-test=plan-dialog] .modal-footer button", "Cancel|Close").MustClick()
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 
 	// read marks: every chapter ticked and marked unread, continue at the first; marked read
 	// up to it, nothing to continue
@@ -426,7 +426,19 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=active-version]")
 	step().MustElement("[data-test=chapter-info-button]").MustClick()
 	step().MustElementR("[data-test=info-pages]", "^2 ")
-	step().MustElement("[data-test=chapter-info] .btn-close").MustClick()
+	// an informational dialog closes on a click outside it
+	page.Mouse.MustMoveTo(5, 300).MustClick("left")
+	step().MustElement("[data-test=chapters-table]")
+	if has, _, _ := page.Has("[data-test=chapter-info]"); has {
+		t.Error("the chapter info stays open after a click outside")
+	}
+	// another provider, next to the tabs: what it gets, escape closes it
+	step().MustElement("[data-test=from-other-provider]").MustClick()
+	step().MustElement("[data-test=fetch-mode-source]")
+	page.Keyboard.MustType(input.Escape)
+	if has, _, _ := page.Has("[data-test=fetch-modes]"); has {
+		t.Error("escape didn't close the other provider's dialog")
+	}
 	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 1 || dls[0].Pages != 2 {
 		t.Errorf("downloads after the repack %+v", dls)
 	}
@@ -530,6 +542,8 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=widget-storage] [data-test=disk]")
 	step().MustElementR("[data-test=widget-library]", "mangas")
 	step().MustElement("[data-test=widget-server]")
+	step().MustElement("[data-test=health-toolbar] [data-test=filter-box]")
+	step().MustElement("[data-test=health-toolbar] [data-test=health-counts]")
 
 	// logging out goes back to the login page, the API answers no more
 	step().MustElement("[data-test=logout]").MustClick()
