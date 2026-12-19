@@ -44,6 +44,11 @@ DROP TABLE processing_profiles_seq;
 UPDATE processing_profiles SET user = NULL WHERE user != '' AND user NOT LIKE 'token:%'
 	AND NOT EXISTS (SELECT 1 FROM serve_users WHERE serve_users.name = processing_profiles.user COLLATE NOCASE)`
 
+// profilesTokenOwners: a profile made through a token is its owner's user's; only tokens
+// without an owner ever made `token:<name>` ones (an owned token's login is its owner), so
+// those have no owner now.
+const profilesTokenOwners = `UPDATE processing_profiles SET user = NULL WHERE user LIKE 'token:%'`
+
 var (
 	// ErrProfileNotFound is a processing profile that isn't there, ErrProfileExists a
 	// name its user (or the global ones) has already.

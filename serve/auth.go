@@ -84,6 +84,10 @@ func (id identity) has(scope string) bool { return slices.Contains(id.Scopes, sc
 // admin is what the users, every token, the settings and the server need.
 func (id identity) admin() bool { return id.has(ScopeAdmin) }
 
+// nobodys is a token without an owner: made from the CLI, by an admin for the server, or
+// the old serve.token's (config, default; admin).
+func (id identity) nobodys() bool { return id.Kind == KindToken && id.Owner == "" }
+
 // user is whose read history, reading positions and accounts the request has: the
 // user's (a token's owner's), the local user for mangal on this machine and serve.auth
 // none, a token of nobody's its own.
