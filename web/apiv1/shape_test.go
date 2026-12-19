@@ -18,6 +18,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/storage"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/shapes.golden")
@@ -78,6 +79,7 @@ var xGoTypes = map[string]reflect.Type{
 	"libmangal.ProviderSetting": reflect.TypeFor[libmangal.ProviderSetting](),
 	"libmangal.ProviderTraits":  reflect.TypeFor[libmangal.ProviderTraits](),
 	"metadata.ScoreChoice":      reflect.TypeFor[metadata.ScoreChoice](),
+	"storage.MangaRef":          reflect.TypeFor[storage.MangaRef](),
 }
 
 // the JSON shape of every x-go-type is the one in testdata/shapes.golden: a renamed field

@@ -5047,15 +5047,34 @@ components:
         all:
           type: boolean
           description: every source, not only those without a url
+    MangaRef:
+      type: object
+      x-go-type: storage.MangaRef
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/storage
+      description: a library manga as people see it (id/slug, the title on hover), never a bare id
+      required: [id, slug, title]
+      properties:
+        id:
+          type: integer
+          format: int64
+        slug:
+          type: string
+          description: its readable name (shingeki-no-kyojin), not unique; empty when its title has none
+        title:
+          type: string
     LibraryManga:
       type: object
-      required: [id, title, path, chapters, metadata_ids, sources]
+      required: [id, title, slug, path, chapters, metadata_ids, sources]
       properties:
         id:
           type: integer
           format: int64
         title:
           type: string
+        slug:
+          type: string
+          description: its readable name (shingeki-no-kyojin) from its main metadata's title, else its current source's, else its own; not unique (the id decides), empty when none
         path:
           type: string
           description: the folder
@@ -7692,6 +7711,11 @@ components:
           type: boolean
         network:
           type: boolean
+        refs:
+          type: array
+          description: the library mangas it names (its subject, its fix's), to show instead of their ids
+          items:
+            $ref: '#/components/schemas/MangaRef'
     HealthAction:
       type: object
       description: a fix (health.Action), a step of it or the change health/fix applies
@@ -8451,6 +8475,9 @@ components:
         gone:
           type: boolean
           description: it no longer exists (a removed manga, watch, operation or job)
+        manga:
+          $ref: '#/components/schemas/MangaRef'
+          description: the library manga of a manga subject, absent when gone
     NotificationCategory:
       type: string
       description: what it's about
