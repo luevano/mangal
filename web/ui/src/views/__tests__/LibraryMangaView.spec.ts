@@ -373,6 +373,26 @@ describe('LibraryMangaView versions tree', () => {
     expect(w.find('[data-test=chapter-size] span').attributes('title')).toBe('10 B in use; 20 B with its 1 other version')
   })
 
+  it('a chapter whose file is gone: greyed, its badge, Use version ▸ opens the takeover plan; no read or save', async () => {
+    const chapters = [{ ...ch(1), download: { ...ch(1).download, gone: '2026-12-19T10:00:00Z' } }, ch(2)]
+    const { w, open } = await render([source], ['read', 'manage'], chapters, data().versions)
+    const rows = w.findAll('tbody > tr:first-child')
+    expect(rows[0]!.attributes('data-test')).toBe('gone-row')
+    expect(rows[0]!.classes()).toContain('text-secondary')
+    expect(rows[1]!.classes()).not.toContain('text-secondary')
+    expect(rows[0]!.find('[data-test=file-gone]').text()).toBe('file gone')
+    expect(rows[1]!.find('[data-test=file-gone]').exists()).toBe(false)
+    expect(rows[0]!.find('[data-test=read-chapter]').attributes('disabled')).toBeDefined()
+    expect(rows[0]!.find('[data-test=save-chapter]').exists()).toBe(false)
+    expect(rows[0]!.find('td a').exists()).toBe(false)
+    const use = rows[0]!.find('[data-test=use-version]')
+    expect(use.text()).toBe('Use version')
+    expect(use.classes()).toContain('opens')
+    await use.trigger('click')
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ title: 'Use a version of chapter 1', choice: { manga: 7, chapter: '/lib/Berserk/1.cbz' } }))
+    expect(rows[1]!.find('[data-test=use-version]').exists()).toBe(false)
+  })
+
   it('no versions: no toggle, no expand all', async () => {
     const { w } = await render([source], ['read'], [ch(3)])
     expect(w.find('[data-test=version-toggle]').exists()).toBe(false)

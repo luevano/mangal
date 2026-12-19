@@ -359,6 +359,15 @@ function read(c: Row) {
   router.push({ name: 'read-library', params: { id: id.value }, query: { path: c.download.path } })
 }
 
+// a chapter whose file is gone (a scan kept it for its other versions)
+const isGone = (c: LibraryChapter) => !!c.download.gone
+
+// one of its versions takes the gone file's place: the delete's takeover plan, its pick
+function useVersion(c: LibraryChapter) {
+  const body = { manga: id.value, chapter: c.download.path }
+  plan.open({ title: t('library.versions.use_version_title', { n: num(c.download.chapter) }), verb: t('library.versions.use_version'), run: change('POST', '/library/delete', body), choice: body })
+}
+
 function deleteChapter(c: LibraryChapter) {
   const body = { manga: id.value, chapter: c.download.path }
   plan.open({ title: `Delete chapter ${num(c.download.chapter)}`, verb: 'Delete', run: change('POST', '/library/delete', body), choice: body })
@@ -639,12 +648,14 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
                 </template>
               </RowTools>
             </tr>
-            <tr v-else :class="{ 'table-active': selected.has(c.download.path) }">
+            <tr v-else :class="{ 'table-active': selected.has(c.download.path), 'text-secondary': isGone(c) }" :data-test="isGone(c) ? 'gone-row' : undefined">
               <td v-if="canSelect"><input class="form-check-input" type="checkbox" data-test="select-chapter" :checked="sel.has(c)" @change="sel.toggle(c)" /></td>
               <ColumnCells :cols="columns.shown.value" :cell-class="{ ...chapterCells, number: { 'tree-root': isOpen(c) && alternatives(c).length } }">
                 <template #number>{{ num(c.download.chapter) }}</template>
                 <template #title>
-                  <a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a>
+                  <span v-if="isGone(c)">{{ c.download.chapter_title }}</span>
+                  <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a>
+                  <span v-if="isGone(c)" class="badge text-bg-warning ms-1" :title="t('library.versions.file_gone_tip')" data-test="file-gone">{{ t('library.versions.file_gone') }}</span>
                   <VersionToggle v-if="alternatives(c).length" :count="alternatives(c).length" :open="isOpen(c)" :controls="alternatives(c).map((v) => `version-${v.id}`).join(' ')" @toggle="toggleVersions(c)" />
                   <VersionBadges v-if="alternatives(c).length && activeOf(c)" class="ms-1" :version="activeOf(c)!" />
                   <InfoTip v-if="pdfActive(c)" :text="pdfHelp" data-test="active-version-pdf" />
@@ -663,7 +674,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <RowTools>
                 <template #info><button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" title="Info: format, pages, image sizes, where it's from, versions" data-test="chapter-info-button" @click="infoOf = { c }"><i class="bi bi-info-circle" /></button></template>
                 <template #read>
-                  <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" @click="read(c)"><i class="bi bi-book" /></button>
+                  <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" :disabled="isGone(c)" @click="read(c)"><i class="bi bi-book" /></button>
                   <template v-if="canMark">
                     <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
                       <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
@@ -671,7 +682,10 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
                     <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
                   </template>
                 </template>
-                <template #file>
+                <template v-if="isGone(c)" #file>
+                  <button v-if="st.allows('POST /v1/library/delete')" class="opens btn btn-sm btn-outline-secondary py-0" data-test="use-version" @click="useVersion(c)">{{ t('library.versions.use_version') }}</button>
+                </template>
+                <template v-else #file>
                   <button v-if="st.allows('POST /v1/library/mangas/{id}/repack')" class="opens btn btn-sm btn-link py-0" title="Repack: remove pages, split double pages, WebP" data-test="repack-chapter" @click="openRepack([c])"><i class="bi bi-scissors" /></button>
                   <a class="btn btn-sm btn-link py-0" title="Save the file" data-test="save-chapter" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
                   <button v-if="canFetch" class="opens btn btn-sm btn-link py-0" title="Get a version of this chapter from another provider" data-test="fetch-version-chapter" @click="openFetch([c])"><i class="bi bi-layers" /></button>

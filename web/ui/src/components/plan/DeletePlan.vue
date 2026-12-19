@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import FileChip from '@/components/FileChip.vue'
 import HelpText from '@/components/HelpText.vue'
 import PlanFact from './PlanFact.vue'
@@ -14,11 +15,14 @@ import { base, chapterNumber, folderOf, type DeletePlan } from './types'
 // chapter with other versions: the one that takes its place, another pick or all of them
 const props = defineProps<{ detail: DeletePlan }>()
 const p = usePlan()
+const { t } = useI18n()
 const name = useProviders().name
 const versions = computed(() => props.detail.Versions ?? [])
 const takes = computed(() => props.detail.TakesOver ?? undefined)
 // the dialog's own delete can be planned again with another pick (a fix's view can't)
 const canChoose = computed(() => !!p.spec?.choice)
+// a chapter whose file is gone (a scan kept it for its versions): nothing to trash
+const fileGone = computed(() => !!props.detail.Download?.Gone && !props.detail.Download.Gone.startsWith('0001-'))
 const pick = computed(() => (props.detail.AllVersions ? 'all' : String(takes.value?.id ?? '')))
 function choose(e: Event) {
   const v = (e.target as HTMLSelectElement).value
@@ -36,7 +40,8 @@ function choose(e: Event) {
         <span v-else class="badge text-bg-danger">{{ detail.Chapters }} chapters to the trash</span>
       </template>
       <template v-if="detail.Download">
-        <PlanFact label="Deletes"><FileChip :path="base(detail.Download.Path)" gone /> <span class="text-secondary">{{ detail.Download.Format }}</span></PlanFact>
+        <PlanFact v-if="fileGone" :label="t('library.versions.file_gone')"><FileChip :path="base(detail.Download.Path)" gone /> <span class="badge text-bg-warning" data-test="delete-file-gone">{{ t('library.versions.file_gone') }}</span></PlanFact>
+        <PlanFact v-else label="Deletes"><FileChip :path="base(detail.Download.Path)" gone /> <span class="text-secondary">{{ detail.Download.Format }}</span></PlanFact>
         <PlanFact v-if="versions.length" label="Takes over" data-test="delete-takeover">
           <select v-if="canChoose" class="form-select form-select-sm w-auto" :value="pick" :disabled="p.step !== 'review'" data-test="delete-takeover-select" @change="choose">
             <option v-for="v in versions" :key="v.id" :value="String(v.id)">{{ versionLabel(v, name) }} ({{ v.format }})</option>

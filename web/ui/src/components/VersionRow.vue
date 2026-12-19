@@ -37,6 +37,12 @@ function read() {
   router.push({ name: 'read-library', params: { id: props.manga }, query: { path: props.chapter.download.path, version: String(props.version.id) } })
 }
 function use() {
+  // the chapter's file is gone: this version takes its place (the delete's takeover)
+  if (props.chapter.download.gone) {
+    const body = { manga: props.manga, chapter: props.chapter.download.path, version: props.version.id }
+    plan.open({ title: `Use another version of chapter ${number.value}`, verb: 'Use', run: change('POST', '/library/delete', body), choice: body })
+    return
+  }
   plan.open({ title: `Use another version of chapter ${number.value}`, verb: 'Use', run: change('POST', `/library/mangas/${props.manga}/versions/use`, { version: props.version.id }) })
 }
 function remove() {

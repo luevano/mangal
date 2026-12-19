@@ -344,7 +344,8 @@
       "total_size_tip": "{used} in use; {all} with the chapters' other versions",
       "file_gone": "file gone",
       "file_gone_tip": "A scan found its file gone; its other versions are kept: use one of them",
-      "use_version": "Use version"
+      "use_version": "Use version",
+      "use_version_title": "Use a version of chapter {n}"
     },
     "zip": {
       "button": "Zip",
