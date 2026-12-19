@@ -7,6 +7,7 @@ import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
 import type { PlanView } from './views'
 import type { HealthFixResult } from './types'
+import { tCode } from '@/i18n'
 
 const { t } = useI18n()
 
@@ -44,5 +45,5 @@ const action = computed(() => {
       <PlanFact v-else-if="w.mark === 'provider'" :label="t('plan.health_fix.then')">{{ t('plan.health_fix.not_checked_until_relinked') }}</PlanFact>
     </PlanRow>
   </PlanRows>
-  <p v-else-if="detail.message" class="text-secondary small">{{ detail.message }}</p>
+  <p v-else-if="detail.message" class="text-secondary small">{{ tCode(detail.message_code, detail.message_args, detail.message) }}</p>
 </template>
