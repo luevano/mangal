@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -17,6 +18,7 @@ import (
 	mconfig "github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/icon"
@@ -122,7 +124,7 @@ type mapEditor struct {
 
 // New is the config window, filtered to filter if not empty.
 func New(filter string) base.State {
-	l := list.New(2, 0, "key", "keys", []item{}, func(i item) _list.DefaultItem { return i })
+	l := list.New(2, 0, i18n.N("tui.config.keys", 1, nil), i18n.N("tui.config.keys", 2, nil), []item{}, func(i item) _list.DefaultItem { return i })
 	input := huhform.Text("", "", "", nil)
 	s := &state{
 		list:     l,
@@ -167,7 +169,7 @@ func (s *state) rows() []_list.Item {
 }
 
 // thisMangal is the group of this machine's keys on a server.
-const thisMangal = "this mangal"
+var thisMangal = i18n.T("tui.config.this_mangal", nil)
 
 // items are the keys by section: on a remote this mangal's (client and both) first, then the
 // server's (both and server).
@@ -219,9 +221,9 @@ func (s *state) load(ctx context.Context) tea.Cmd {
 		return nil
 	}
 	mine := s.mine
-	label := "Reading the settings"
+	label := i18n.T("tui.config.reading", nil)
 	if s.remote != nil {
-		label = "Reading the server's settings"
+		label = i18n.T("tui.config.reading_server", nil)
 	}
 	return base.Load(ctx, label, func(ctx context.Context) (listMsg, error) {
 		var m listMsg
@@ -238,13 +240,13 @@ func (s *state) load(ctx context.Context) tea.Cmd {
 func (s *state) serverRefusal(i item) string {
 	switch {
 	case i.secret():
-		return "a secret isn't set over HTTP: mangal config set on the server"
+		return i18n.T("tui.config.refuse_secret", nil)
 	case i.e.Stored == mconfig.StoredUser:
 		if us, _ := mconfig.UserSettingOf(i.e.Key); !s.remote.Has(us.Perm) {
-			return "your setting: changing it needs the " + us.Perm + " permission on " + s.remote.Name()
+			return i18n.T("tui.config.refuse_user", map[string]string{"permission": us.Perm, "server": s.remote.Name()})
 		}
 	case !s.remote.CanConfig():
-		return "this is " + s.remote.Name() + "'s setting: changing it needs the admin permission there"
+		return i18n.T("tui.config.refuse_admin", map[string]string{"server": s.remote.Name()})
 	}
 	return ""
 }
@@ -257,7 +259,7 @@ func (s *state) setServer(ctx context.Context, key string, value any) tea.Cmd {
 		return nil
 	}
 	remote := s.remote
-	return base.Load(ctx, "Saving "+key+" on the server", func(ctx context.Context) (serverMsg, error) {
+	return base.Load(ctx, i18n.T("tui.config.saving_server", map[string]string{"key": key}), func(ctx context.Context) (serverMsg, error) {
 		e, err := cfg.Set(ctx, key, value)
 		if err == nil {
 			remote.RefreshConfig(ctx)
@@ -279,9 +281,9 @@ func (s *state) serverAnswer(msg serverMsg) tea.Cmd {
 	}
 	cmd := s.refresh()
 	if msg.e.Applies == "restart" {
-		return tea.Batch(cmd, base.NotifyWarning(msg.key+" saved on the server: mangal serve uses it once restarted"))
+		return tea.Batch(cmd, base.NotifyWarning(i18n.T("tui.config.saved_server_restart", map[string]string{"key": msg.key})))
 	}
-	return tea.Batch(cmd, base.Notify(msg.key+" saved on the server"))
+	return tea.Batch(cmd, base.Notify(i18n.T("tui.config.saved_server", map[string]string{"key": msg.key})))
 }
 
 // rowID is what a row is (a key, or a section header), to keep it selected.
@@ -367,16 +369,16 @@ func (s *state) Filter(filter string) tea.Cmd {
 }
 
 func (s *state) Key() string       { return "config" }
-func (s *state) Title() base.Title { return base.Title{Text: "Config"} }
+func (s *state) Title() base.Title { return base.Title{Text: i18n.T("config.title", nil)} }
 
 func (s *state) Subtitle() string {
 	if s.searching {
-		return s.list.Subtitle() + ", every section"
+		return i18n.T("tui.config.every_section", map[string]string{"subtitle": s.list.Subtitle()})
 	}
 	if s.remote != nil {
-		return fmt.Sprintf("%d keys: this mangal's, then %s's", len(s.items()), s.remote.Name())
+		return i18n.N("tui.config.subtitle_server", len(s.items()), map[string]string{"server": s.remote.Name()})
 	}
-	return fmt.Sprintf("%d keys: %s and the database", len(s.listed), mconfig.Path)
+	return i18n.N("tui.config.subtitle", len(s.listed), map[string]string{"file": mconfig.Path})
 }
 
 func (s *state) Status() string { return s.list.Status() }
@@ -439,11 +441,11 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 		switch {
 		case msg.ownErr != nil:
-			s.err = "this mangal's settings: " + msg.ownErr.Error()
+			s.err = i18n.T("tui.config.own_error", map[string]string{"error": msg.ownErr.Error()})
 		case msg.err != nil && s.remote != nil:
-			s.err = "the server's settings: " + msg.err.Error()
+			s.err = i18n.T("tui.config.server_error", map[string]string{"error": msg.err.Error()})
 		case msg.err != nil:
-			s.err = "the settings: " + msg.err.Error()
+			s.err = i18n.T("tui.config.error", map[string]string{"error": msg.err.Error()})
 		}
 		for _, e := range msg.entries {
 			s.listed[e.Key] = e
@@ -501,7 +503,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			i := s.itemOf(k)
 			if (i.kind() == mconfig.KindMap || i.kind() == mconfig.KindList) && !confirmed {
 				s.confirmReset = k
-				return base.Notify("Press " + s.keys.reset.Help().Key + " again to remove every entry")
+				return base.Notify(i18n.T("tui.config.reset_again", map[string]string{"key": s.keys.reset.Help().Key}))
 			}
 			cmd, _ := s.set(ctx, k, i.def())
 			return cmd
@@ -532,7 +534,7 @@ func (s *state) change(ctx context.Context, key string) tea.Cmd {
 		cmd, _ := s.set(ctx, key, !b)
 		return cmd
 	case mconfig.KindList:
-		s.err = key + " is a list of tables: its own screen or command changes it (connections: ctrl+o)"
+		s.err = i18n.T("tui.config.list_of_tables", map[string]string{"key": key})
 		return nil
 	case mconfig.KindMap:
 		m, _ := raw.(map[string]any)
@@ -605,9 +607,9 @@ func (s *state) set(ctx context.Context, key string, value any) (cmd tea.Cmd, ok
 	}
 	s.err = ""
 	s.keepOwn(e)
-	notice, warn := key+" saved", false
+	notice, warn := i18n.T("config.saved", map[string]string{"key": key}), false
 	if mode, readable := mconfig.ReadableByOthers(); readable && e.Secret && e.Stored == string(mconfig.StoredFile) {
-		notice = fmt.Sprintf("%s saved, but others can read the config file (mode %o): chmod 600 it", key, mode)
+		notice = i18n.T("tui.config.saved_readable", map[string]string{"key": key, "mode": fmt.Sprintf("%o", mode)})
 		warn = true
 	}
 	var detect tea.Cmd
@@ -622,7 +624,7 @@ func (s *state) set(ctx context.Context, key string, value any) (cmd tea.Cmd, ok
 		detect = tea.RequestBackgroundColor
 	}
 	if e.Applies == "restart" {
-		notice, warn = key+" saved: mangal reads it when it starts, restart mangal (and a running mangal serve) to use it", true
+		notice, warn = i18n.T("tui.config.saved_restart", map[string]string{"key": key}), true
 	}
 	rows := s.refresh()
 	if warn {
@@ -718,7 +720,7 @@ func (s *state) undone(ctx context.Context, msg undoneMsg) tea.Cmd {
 		s.reload()
 	}
 	s.history.cursor = 0
-	return tea.Batch(s.openHistory(ctx, s.history.key), s.refresh(), base.Notify(fmt.Sprintf("%s set back to %v (undo of change %d)", e.Key, e.Value, msg.id)))
+	return tea.Batch(s.openHistory(ctx, s.history.key), s.refresh(), base.Notify(i18n.T("tui.config.undone", map[string]string{"key": e.Key, "value": fmt.Sprint(e.Value), "change": strconv.FormatInt(msg.id, 10)})))
 }
 
 func (s *state) updateHistory(ctx context.Context, msg tea.Msg) tea.Cmd {
@@ -750,17 +752,17 @@ func (s *state) updateHistory(ctx context.Context, msg tea.Msg) tea.Cmd {
 
 func (s *state) viewHistory() string {
 	h := s.history
-	title := "Settings history"
+	title := i18n.T("tui.config.history", nil)
 	if h.key != "" {
-		title += ": " + h.key
+		title = i18n.T("tui.config.history_of", map[string]string{"key": h.key})
 	}
 	lines := []string{style.Bold.Accent.Render(title), ""}
 	if len(h.changes) == 0 {
-		lines = append(lines, style.Normal.Secondary.Render("no changes (the keys in mangal.toml have no history)"))
+		lines = append(lines, style.Normal.Secondary.Render(i18n.T("tui.config.no_changes", nil)))
 	}
 	value := func(v *string) string {
 		if v == nil {
-			return "default"
+			return i18n.T("config.default", nil)
 		}
 		return ansi.Truncate(*v, maxValueWidth, "…")
 	}
@@ -847,20 +849,20 @@ func (s *state) updateMapping(ctx context.Context, msg tea.Msg) tea.Cmd {
 	case key.Matches(keyMsg, s.keys.add):
 		m.inputting, m.adding, m.id = true, true, ""
 		s.err = ""
-		return s.openInput("", "provider id", false)
+		return s.openInput("", i18n.T("tui.config.provider_id", nil), false)
 	case key.Matches(keyMsg, s.keys.editEntry):
 		if len(m.ids) == 0 {
 			return nil
 		}
 		m.inputting, m.adding, m.id = true, false, m.ids[m.cursor]
 		s.err = ""
-		return s.openInput(s.entries()[m.id].(string), "url", false)
+		return s.openInput(s.entries()[m.id].(string), i18n.T("tui.config.url", nil), false)
 	case key.Matches(keyMsg, s.keys.remove):
 		if len(m.ids) == 0 {
 			return nil
 		}
 		k, id := s.key, m.ids[m.cursor]
-		s.Confirm.AskDelete("Remove", fmt.Sprintf("Remove %s from %s?", id, k), s.View(), func() tea.Msg { return removeEntryMsg{key: k, id: id} })
+		s.Confirm.AskDelete(i18n.T("plan.verb.remove", nil), i18n.T("tui.config.ask_remove", map[string]string{"entry": id, "key": k}), s.View(), func() tea.Msg { return removeEntryMsg{key: k, id: id} })
 	}
 	return nil
 }
@@ -884,7 +886,7 @@ func (s *state) saveEntry(ctx context.Context) tea.Cmd {
 	value := s.input.Value()
 	if m.adding && m.id == "" {
 		if value == "" {
-			s.err = "the id is empty"
+			s.err = i18n.T("tui.config.empty_id", nil)
 			return nil
 		}
 		m.id = value
@@ -892,7 +894,7 @@ func (s *state) saveEntry(ctx context.Context) tea.Cmd {
 		if v, ok := s.entries()[value].(string); ok {
 			url = v
 		}
-		return s.openInput(url, "url", false)
+		return s.openInput(url, i18n.T("tui.config.url", nil), false)
 	}
 	entries := s.entries()
 	entries[m.id] = value
@@ -950,7 +952,7 @@ func (s *state) viewDetails() string {
 	var extra []string
 	if !i.secret() && i.kind() != mconfig.KindMap && i.kind() != mconfig.KindList {
 		if def := i.def(); def != nil {
-			extra = append(extra, fmt.Sprintf("default %v", def))
+			extra = append(extra, i18n.T("tui.config.default_value", map[string]string{"value": fmt.Sprint(def)}))
 		}
 	}
 	if i.server {
@@ -962,10 +964,10 @@ func (s *state) viewDetails() string {
 		extra = append(extra, storedLabel(i.e))
 		switch src := i.e.Source; src.Kind {
 		case "env", "flag":
-			extra = append(extra, style.Normal.Warning.Render(src.Name+" overrides the stored value"))
+			extra = append(extra, style.Normal.Warning.Render(i18n.T("tui.config.overrides", map[string]string{"name": src.Name})))
 		}
 		if i.e.Restart {
-			extra = append(extra, style.Normal.Warning.Render("changed since mangal started: restart it to use the new value"))
+			extra = append(extra, style.Normal.Warning.Render(i18n.T("tui.config.changed_since_start", nil)))
 		}
 	}
 	if len(extra) > 0 {
@@ -985,7 +987,7 @@ func (s *state) viewMap() string {
 	lines := []string{style.Bold.Accent.Render(s.key), ""}
 	entries := s.entries()
 	if len(m.ids) == 0 {
-		lines = append(lines, style.Normal.Secondary.Render("no entries, "+s.keys.add.Help().Key+" adds one"))
+		lines = append(lines, style.Normal.Secondary.Render(i18n.T("tui.config.no_entries", map[string]string{"key": s.keys.add.Help().Key})))
 	}
 	for n, id := range m.ids {
 		cursor := "  "
@@ -997,9 +999,9 @@ func (s *state) viewMap() string {
 		lines = append(lines, cursor+line)
 	}
 	if m.inputting {
-		label := "url of " + m.id
+		label := i18n.T("tui.config.url_of", map[string]string{"entry": m.id})
 		if m.adding && m.id == "" {
-			label = "new entry: provider id"
+			label = i18n.T("tui.config.new_entry", nil)
 		}
 		lines = append(lines, "", style.Normal.Secondary.Render(label), s.form.View())
 	}
@@ -1015,37 +1017,34 @@ func serverDetails(e core.ConfigEntry) []string {
 	var out []string
 	switch e.Applies {
 	case "restart":
-		out = append(out, "applies once mangal serve restarts")
+		out = append(out, i18n.T("tui.config.server_applies_restart", nil))
 	case "reload":
-		out = append(out, "applies once the server loads its providers again")
+		out = append(out, i18n.T("tui.config.server_applies_reload", nil))
 	}
 	switch e.Stored {
 	case string(mconfig.StoredDB):
-		out = append(out, "stored in the server's database")
+		out = append(out, i18n.T("tui.config.server_stored_db", nil))
 	case mconfig.StoredUser:
-		out = append(out, userLabel)
+		out = append(out, i18n.T("config.stored.user_tip", nil))
 	default:
-		out = append(out, "stored in the server's mangal.toml")
+		out = append(out, i18n.T("tui.config.server_stored_file", nil))
 	}
 	if e.Source.Kind == "env" || e.Source.Kind == "flag" {
-		out = append(out, style.Normal.Warning.Render(e.Source.Name+" overrides it on the server"))
+		out = append(out, style.Normal.Warning.Render(i18n.T("tui.config.server_overrides", map[string]string{"name": e.Source.Name})))
 	}
 	if e.Restart {
-		out = append(out, style.Normal.Warning.Render("changed since the server started: restart mangal serve to use it"))
+		out = append(out, style.Normal.Warning.Render(i18n.T("tui.config.server_changed_since_start", nil)))
 	}
 	return out
 }
-
-// userLabel explains a user setting.
-const userLabel = "a user setting: it applies to you only, each user has their own"
 
 // storedLabel says where this machine's key is stored.
 func storedLabel(e core.ConfigEntry) string {
 	switch e.Stored {
 	case string(mconfig.StoredDB):
-		return "stored in the database (shared)"
+		return i18n.T("tui.config.stored_db", nil)
 	case mconfig.StoredUser:
-		return userLabel
+		return i18n.T("config.stored.user_tip", nil)
 	}
-	return "stored in mangal.toml (this machine)"
+	return i18n.T("tui.config.stored_file", nil)
 }
