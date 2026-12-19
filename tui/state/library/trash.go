@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
@@ -27,7 +28,7 @@ type batchItem struct {
 func (i *batchItem) FilterValue() string { return i.batch.Name }
 func (i *batchItem) Title() string       { return i.batch.Name }
 func (i *batchItem) Description() string {
-	return fmt.Sprintf("%d files · %.1f MB · %s", i.batch.Files, float64(i.batch.Size)/1e6, i.batch.Path)
+	return i18n.N("tui.library.trash.batch", i.batch.Files, map[string]string{"size": fmt.Sprintf("%.1f", float64(i.batch.Size)/1e6), "path": i.batch.Path})
 }
 
 type trashState struct {
@@ -41,7 +42,7 @@ func newTrashState() *trashState {
 	s := &trashState{
 		empty: base.KeyEmptyTrash,
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "trashed batch", "trashed batches", []*batchItem{}, func(i *batchItem) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.library.trash.item", 1, nil), i18n.N("tui.library.trash.item", 2, nil), []*batchItem{}, func(i *batchItem) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = newDialog()
 	return s
 }
@@ -66,10 +67,12 @@ func (s *trashState) reload(ctx context.Context) tea.Cmd {
 	}, func(items trashLoadedMsg) tea.Msg { return items })
 }
 
-func (s *trashState) Key() string       { return "trash" }
-func (s *trashState) Title() base.Title { return base.Title{Text: "Trash"} }
+func (s *trashState) Key() string { return "trash" }
+func (s *trashState) Title() base.Title {
+	return base.Title{Text: i18n.T("tui.library.trash.title", nil)}
+}
 func (s *trashState) Subtitle() string {
-	return "deleted chapters and mangas, and the copies merges replaced; emptying deletes them for good"
+	return i18n.T("tui.library.trash.subtitle", nil)
 }
 func (s *trashState) Init(ctx context.Context) tea.Cmd {
 	return s.reload(ctx)
@@ -91,7 +94,7 @@ func (s *trashState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			break
 		}
 		if len(s.List.Items()) == 0 {
-			return base.Notify("the trash is empty")
+			return base.Notify(i18n.T("tui.library.trash.empty", nil))
 		}
 		if base.Busy(ctx) {
 			return base.Notify(busyNotice)
@@ -99,11 +102,11 @@ func (s *trashState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		return PlanEmptyTrash(ctx)
 	case TrashCheckedMsg:
 		if msg.Plan.Nothing {
-			return tea.Batch(s.reload(ctx), base.Notify("the trash is empty"))
+			return tea.Batch(s.reload(ctx), base.Notify(i18n.T("tui.library.trash.empty", nil)))
 		}
 		plan := msg.Plan
-		s.Confirm.AskDelete("Empty the trash", EmptyTrashQuestion("Delete everything in the trash? It can't be undone.", msg), s.View(), func() tea.Msg {
-			return actionMsg{label: "Emptying the trash", do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
+		s.Confirm.AskDelete(i18n.T("health.fix.empty_trash", nil), EmptyTrashQuestion(i18n.T("tui.library.trash.ask", nil), msg), s.View(), func() tea.Msg {
+			return actionMsg{label: i18n.T("tui.library.trash.emptying", nil), do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
 				notify, err := EmptyTrash(ctx, plan, status)
 				return reloadMsg{notify: notify}, err
 			}}
@@ -121,7 +124,7 @@ type TrashCheckedMsg struct {
 // PlanEmptyTrash plans emptying the trash (the operations whose undo needs it), to
 // confirm it.
 func PlanEmptyTrash(ctx context.Context) tea.Cmd {
-	return base.PlanChange(ctx, "Checking the undos", core.EmptyTrashReq{}, func(p core.Plan) tea.Msg { return TrashCheckedMsg{Plan: p} })
+	return base.PlanChange(ctx, i18n.T("tui.library.trash.checking_undos", nil), core.EmptyTrashReq{}, func(p core.Plan) tea.Msg { return TrashCheckedMsg{Plan: p} })
 }
 
 // EmptyTrashQuestion is question with the undos emptying the trash blocks listed before it.
@@ -131,7 +134,7 @@ func EmptyTrashQuestion(question string, msg TrashCheckedMsg) string {
 		return question
 	}
 	var b strings.Builder
-	b.WriteString("These operations can't be undone after it:\n")
+	b.WriteString(i18n.T("tui.library.trash.blocked", nil) + "\n")
 	for _, op := range trash.Blocked {
 		fmt.Fprintf(&b, "  %d  %s  %s  %s\n", op.ID, display.Time(op.Started).Format(time.DateTime), op.Kind, op.Summary)
 	}
@@ -144,5 +147,5 @@ func EmptyTrash(ctx context.Context, plan core.Plan, status func(string)) (strin
 	if _, err := base.ApplyPlan(ctx, plan, status); err != nil {
 		return "", err
 	}
-	return "trash emptied", nil
+	return i18n.T("tui.library.trash.emptied", nil), nil
 }

@@ -7,6 +7,7 @@ import (
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
@@ -73,7 +74,7 @@ type reloadMsg struct {
 
 // busyNotice refuses a change while the screen's work (a scan, another change) runs: it
 // would change the library under it.
-const busyNotice = "Wait for the running library work, then try again"
+var busyNotice = i18n.T("tui.library.busy", nil)
 
 func (msg actionMsg) run(ctx context.Context) tea.Cmd {
 	if base.Busy(ctx) {

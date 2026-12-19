@@ -11,6 +11,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -58,10 +59,10 @@ type retitlePlannedMsg struct{ plan core.Plan }
 func newRetitleState(m storage.Manga, provider string) *retitleState {
 	s := &retitleState{manga: m, Host: confirm.NewHost(72, color.Warning)}
 	s.Manga = pick.NewManga(pick.MangaOptions{
-		Title:    "Retitle the chapters of " + m.Title,
+		Title:    i18n.T("tui.library.retitle.title", map[string]string{"title": m.Title}),
 		Provider: provider,
 		Query:    m.Title,
-		Action:   "take its titles",
+		Action:   i18n.T("tui.library.retitle.key.take", nil),
 		Current: func(provider, current string, manga mangadata.Manga) bool {
 			return slices.ContainsFunc(m.Sources, func(src storage.Source) bool {
 				return (src.Provider == provider || src.Provider == current) && src.MangaID == manga.Info().ID
@@ -97,7 +98,7 @@ func (s *retitleState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 
 func (s *retitleState) planCmd(ctx context.Context, provider string, from mangadata.Manga) tea.Cmd {
 	m := s.manga
-	return base.LoadWithStatus(ctx, fmt.Sprintf("Listing the chapters of %q", from.Info().Title), func(ctx context.Context, status func(string)) (retitlePlannedMsg, error) {
+	return base.LoadWithStatus(ctx, i18n.T("tui.library.retitle.listing", map[string]string{"title": from.Info().Title}), func(ctx context.Context, status func(string)) (retitlePlannedMsg, error) {
 		plan, err := planRetitle(base.WithStatus(ctx, status), m, provider, from)
 		return retitlePlannedMsg{plan: plan}, err
 	}, func(msg retitlePlannedMsg) tea.Msg { return msg })
@@ -106,15 +107,15 @@ func (s *retitleState) planCmd(ctx context.Context, provider string, from mangad
 // ask confirms the retitle, or says there's nothing to retitle.
 func (s *retitleState) ask(plan core.Plan) tea.Cmd {
 	if plan.Nothing {
-		return base.Notify("Nothing to retitle: " + strings.Join(plan.Lines, "; "))
+		return base.Notify(i18n.T("tui.library.retitle.nothing", map[string]string{"lines": strings.Join(plan.Lines, "; ")}))
 	}
-	s.Confirm.Ask("Retitle", strings.Join(plan.Lines, "\n"), s.View(), func() tea.Msg {
-		return actionMsg{label: "Retitling " + s.manga.Title, do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
+	s.Confirm.Ask(i18n.T("tui.library.retitle.confirm", nil), strings.Join(plan.Lines, "\n"), s.View(), func() tea.Msg {
+		return actionMsg{label: i18n.T("tui.library.retitle.retitling", map[string]string{"title": s.manga.Title}), do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
 			res, err := base.ApplyPlan(ctx, plan, status)
 			if err != nil {
 				return reloadMsg{}, err
 			}
-			return reloadMsg{notify: undoNotice(fmt.Sprintf("retitled %d chapters of %s", res.Detail, s.manga.Title))}, nil
+			return reloadMsg{notify: undoNotice(i18n.T("tui.library.retitle.done", map[string]string{"count": fmt.Sprint(res.Detail), "title": s.manga.Title}))}, nil
 		}}
 	})
 	return nil
