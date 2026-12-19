@@ -107,9 +107,14 @@ func (c *Core) notifyApplied(ctx context.Context, kind Kind, res OpResult, err e
 	if text == "" {
 		text = string(kind)
 	}
+	op := res.OpID
+	if undo, ok := res.Detail.(UndoDone); ok {
+		// an undo isn't an operation of its own: it's about the one undone
+		op = undo.Plan.Op.ID
+	}
 	var about storage.Subject
-	if res.OpID != 0 {
-		about = storage.Subject{Kind: storage.SubjectOp, ID: strconv.FormatInt(res.OpID, 10)}
+	if op != 0 {
+		about = storage.Subject{Kind: storage.SubjectOp, ID: strconv.FormatInt(op, 10)}
 	}
 	switch {
 	case err == nil:
