@@ -31,9 +31,16 @@ func TestEstimateMemory(t *testing.T) {
 	if want := int64(18*1000*1500*16*pngBytesPerPixel) + 2000*1500*16*workBytesPerPixel; up.Bytes != want {
 		t.Errorf("4x upscale, 2 removed: %d, want %d", up.Bytes, want)
 	}
-	webp := estimateMemory(info, library.RepackOptions{Upscale: &library.Upscaler{}, WebP: true}, 0)
-	if want := int64(float64(20*1000*1500*4)*webpBytesPerPixel) + 2000*1500*4*workBytesPerPixel; webp.Bytes != want {
-		t.Errorf("2x (the default) then WebP: %d, want %d", webp.Bytes, want)
+	if up.Streamed != upscalerMemory("", 2000*1500*16) {
+		t.Errorf("4x upscale streamed: %d, want the program's own memory", up.Streamed)
+	}
+	// the program's own memory is more than mangal's pages: it counts (a base and per pixel)
+	webp := estimateMemory(info, library.RepackOptions{Upscale: &library.Upscaler{Tool: library.UpscalerWaifu2x}, WebP: true}, 0)
+	if pages := int64(float64(20*1000*1500*4)*webpBytesPerPixel) + 2000*1500*4*workBytesPerPixel; webp.Bytes != 384<<20+2000*1500*4*16 || webp.Bytes <= pages {
+		t.Errorf("2x (the default) waifu2x then WebP: %d, want the program's %d over the pages' %d", webp.Bytes, int64(384<<20+2000*1500*4*16), pages)
+	}
+	if w, r := upscalerMemory(library.UpscalerWaifu2x, 10e6), upscalerMemory(library.UpscalerRealESRGAN, 10e6); w <= 384<<20 || r <= w {
+		t.Errorf("upscalers at 10 MP: waifu2x %d, realesrgan %d", w, r)
 	}
 	if pdf := estimateMemory(info, library.RepackOptions{Format: libmangal.FormatPDF}, 0); pdf.Streamed != pdf.Bytes || pdf.Bytes <= plain.Bytes {
 		t.Errorf("PDF %+v: written whole, more than the pages", pdf)
