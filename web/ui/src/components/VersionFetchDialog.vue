@@ -5,10 +5,12 @@ import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { ChangeResponse, VersionFetchRequest } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
+import InfoTip from '@/components/InfoTip.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
+import PreviewDialog from '@/components/PreviewDialog.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import SettingLink from '@/components/SettingLink.vue'
-import { mangaProfileName, missingUpscaler, requestOf, resolve, type ProcessingChoice } from '@/composables/processing'
+import { mangaProfileName, missingUpscaler, requestOf, resolve, useMemoryEstimate, type ProcessingChoice } from '@/composables/processing'
 import { useLoad } from '@/composables/useLoad'
 import { pdfHelp, repackFormatLabel, repackFormats } from '@/composables/versions'
 import { useProfiles } from '@/stores/profiles'
@@ -26,7 +28,9 @@ const emit = defineEmits<{ close: [] }>()
 
 const providers = useProviders()
 const st = useStatus()
-const form = reactive({ from: '', from_manga_id: '', mode: 'versions' as 'versions' | 'fill' | 'source', format: '' })
+const form = reactive({ from: '', from_manga_id: '', mode: 'versions' as 'versions' | 'fill' | 'source', format: '', preview: true })
+// the preview being made or shown (its id)
+const previewing = ref<string>()
 
 // the versions' format (download.format by default) and processing (the manga's by default)
 const choice = ref<ProcessingChoice>({ pick: 'manga' })
@@ -38,21 +42,28 @@ const versions = useLoad(
   () => (props.open ? ok(client.GET('/v1/library/mangas/{id}/versions', { params: { path: { id: props.manga } } })) : Promise.resolve(undefined)),
   [() => props.open]
 )
-// one chapter's: the memory an upscale of it takes (the other provider's is about the same)
-const chapterInfo = useLoad(
-  () => (props.open && props.paths.length === 1 ? ok(client.GET('/v1/library/mangas/{id}/chapter-info', { params: { path: { id: props.manga }, query: { path: props.paths[0]! } } })) : Promise.resolve(undefined)),
-  [() => props.open]
-)
 const profiles = useProfiles()
 const sources = computed(() => ({ manga: versions.data.value?.effective, default: info.data.value?.default, profiles: profiles.list }))
 const steps = computed(() => requestOf(choice.value, sources.value))
-// a PDF download has no pages to process; an upscaler not set up: the picker links to it
+// the server's estimate from the library's chapters (the other provider's are about the same)
+const memory = useMemoryEstimate(
+  () => (props.open ? props.manga : undefined),
+  () => props.paths,
+  () => steps.value
+)
+// a processed chapter can be previewed before it's kept: one, held in memory
+const noPreview = computed(() => {
+  if (props.paths.length !== 1) return 'One chapter at a time: get a version of one chapter to preview it.'
+  if (memory.value?.stream) return 'Too big to hold in memory: it is written page by page, so there is no preview (download.process.memory_limit).'
+  return ''
+})// a PDF download has no pages to process; an upscaler not set up: the picker links to it
 const blocked = computed(() => mode.value === 'versions' && ((!!steps.value && format.value === 'PDF') || !!missingUpscaler(resolve(choice.value, sources.value), info.data.value?.upscalers)))
 watch(
   () => props.open,
   (open) => {
     if (!open) return
     form.format = ''
+    form.preview = true
     choice.value = { pick: 'manga' }
   }
 )
@@ -83,6 +94,7 @@ function body(): VersionFetchRequest {
   if (props.paths.length) b.chapters = props.paths
   if (form.format && form.format !== defaultFormat.value) b.format = form.format
   if (steps.value) b.processing = steps.value
+  if (steps.value && form.preview && !noPreview.value) b.preview = true
   return b
 }
 
@@ -92,7 +104,8 @@ async function run(apply: boolean): Promise<ChangeResponse> {
   const from = `${providers.name(r.from ?? form.from)}${r.from_manga_title ? ` "${r.from_manga_title}"` : ''}`
   return {
     applied: apply,
-    plan: { kind: 'version-fetch', hash: '', summary: `${r.found.length} chapters from ${from}, as versions`, lines: r.lines, warnings: r.warnings, nothing: !r.found.length, detail: r },
+    plan: { kind: 'version-fetch', hash: '', summary: `${r.found.length} chapters from ${from}, as versions`, lines: r.lines, warnings: r.warnings, blocked: r.blocked, nothing: !r.found.length, detail: r },
+    preview: r.preview,
     result: apply ? { kind: 'version-fetch', summary: r.job ? `Queued: ${r.job.title}` : 'Nothing to get.' } : undefined
   }
 }
@@ -109,7 +122,17 @@ function submit() {
     else b.query = props.title
     plan.open({ title: `Change the source of ${props.title} to ${providers.name(form.from)}`, verb: 'Change source', run: change('POST', '/library/move', b) })
   } else {
-    plan.open({ title: props.paths.length === 1 ? `Get a version of ${props.title}'s chapter` : `Get versions of ${props.title}'s chapters`, verb: 'Get them', run })
+    const preview = !!body().preview
+    plan.open({
+      title: props.paths.length === 1 ? `Get a version of ${props.title}'s chapter` : `Get versions of ${props.title}'s chapters`,
+      verb: preview ? 'Get it and preview' : 'Get them',
+      run,
+      onApplied: (res) => {
+        if (!res.preview) return
+        plan.close()
+        previewing.value = res.preview
+      }
+    })
   }
 }
 </script>
@@ -147,8 +170,14 @@ function submit() {
       </div>
       <HelpText v-if="format === 'PDF'" class="mt-0 mb-2" data-test="fetch-pdf-help">{{ pdfHelp }}{{ steps ? ' Pick another format to process them.' : '' }}</HelpText>
       <label class="form-label small mb-1" for="vf-pick">Processing</label>
-      <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="mangaProfileName(versions.data.value)" :chapter="chapterInfo.data.value?.info" id-prefix="vf" />
+      <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="mangaProfileName(versions.data.value)" :memory="memory" id-prefix="vf" />
       <HelpText>Each version is repacked once downloaded; the unprocessed one is kept too when the manga keeps originals.</HelpText>
+      <div v-if="steps" class="form-check mt-2 mb-0">
+        <input id="vf-preview" v-model="form.preview" class="form-check-input" type="checkbox" :disabled="!!noPreview" data-test="fetch-preview" />
+        <label class="form-check-label" for="vf-preview">Preview first</label>
+        <InfoTip v-if="noPreview" :text="noPreview" data-test="fetch-no-preview" />
+      </div>
     </section>
   </FormModal>
+  <PreviewDialog v-if="previewing" :id="previewing" :manga="manga" :title="title" @close="previewing = undefined" />
 </template>

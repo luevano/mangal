@@ -88,7 +88,10 @@ describe('VersionFetchDialog', () => {
       if (u.includes('/processing/profiles')) return Response.json([{ id: 3, name: 'Big', global: true, processing: { upscale: { tool: 'waifu2x', scale: 4 } }, created: '', updated: '' }])
       if (u.endsWith('/library/processing')) return Response.json({ default: { webp: true }, upscalers: [{ tool: 'waifu2x', key: 'tools.waifu2x.path', ready: false }] })
       if (u.endsWith('/versions')) return Response.json({ manga: 7, versions: [], keep_original_default: false, effective: { split: true } })
-      if (u.includes('/chapter-info')) return Response.json({ download: {}, info: { pages: 20, width: 1000, height: 1500 } })
+      if (u.endsWith('/processing/memory')) {
+        const b = await input.json()
+        return Response.json(b.processing?.profile ? { bytes: 1.4e9, streamed: 30e6, limit: 'auto', available: 2e9, stream: true } : { bytes: 50e6, streamed: 5e6, limit: 'auto' })
+      }
       if (input.method === 'GET') return Response.json([{ id: 'mango-mangadex', name: 'MangaDex' }, { id: 'mango-mangapill', name: 'Mangapill' }])
       posted.push(await input.json())
       return Response.json({ provider: 'p', manga_id: 'm', manga_title: 'B', folder: '/f', found: [], not_found: [], downloaded: [], lines: [], format: 'ZIP' })
@@ -114,7 +117,7 @@ describe('VersionFetchDialog', () => {
     await w.find('[data-test=fetch-format]').setValue('ZIP')
     await w.find('form').trigger('submit')
     await flushPromises()
-    expect(posted[0]).toEqual({ from: 'mango-mangapill', chapters: ['/lib/Berserk/3.cbz'], format: 'ZIP', processing: { split: true } })
+    expect(posted[0]).toEqual({ from: 'mango-mangapill', chapters: ['/lib/Berserk/3.cbz'], format: 'ZIP', processing: { split: true }, preview: true })
 
     await w.setProps({ open: false })
     await w.setProps({ open: true })
@@ -123,8 +126,10 @@ describe('VersionFetchDialog', () => {
     expect(w.find('[data-test=profile-global]').exists()).toBe(true)
     expect(w.find('[data-test=processing-missing]').text()).toContain('waifu2x-ncnn-vulkan')
     expect(w.find('[data-test=processing-missing]').text()).toContain('Set up')
-    // 20 pages of 1000×1500 at 4×, as PNG
-    expect(w.find('[data-test=processing-memory]').attributes('title')).toContain('About 1.4 GB')
+    // the server's estimate: too big to hold, so no preview
+    await flushPromises()
+    expect(w.find('[data-test=processing-memory]').attributes('title')).toContain('about 1.4 GB held')
+    expect((w.find('[data-test=fetch-preview]').element as HTMLInputElement).disabled).toBe(true)
     expect((w.find('[type=submit]').element as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -135,5 +140,24 @@ describe('VersionFetchDialog', () => {
     expect(w.findAll('[data-test=fetch-step]').map((b) => b.text())).toEqual(['WebP 90', 'PDF'])
     expect(w.text()).toContain('Small')
     expect(w.find('[data-test=fetch-pdf-note]').exists()).toBe(true)
+  })
+
+  it("shows the plan's memory: in memory, streamed, or blocked with the setting to change", async () => {
+    setActivePinia(createPinia())
+    const { useStatus } = await import('@/stores/status')
+    useStatus().me = { name: 'ana', kind: 'user', scopes: ['read', 'manage', 'admin'], admin: true, hide_unavailable: true }
+    const { default: FetchPlan } = await import('../plan/FetchPlan.vue')
+    const base = { provider: 'p', manga_id: 'm', manga_title: 'B', folder: '/f', found: [], not_found: [], downloaded: [], lines: [], format: 'CBZ', processing: { webp: true } }
+    const stubs = { global: { stubs: { ProviderName: true, RouterLink: { template: '<a class="setting"><slot /></a>' } } } }
+    let w = mount(FetchPlan, { props: { detail: { ...base, memory: { bytes: 300e6, streamed: 2e6, limit: 'auto', available: 8e9 } }, versions: true }, ...stubs })
+    expect(w.find('[data-test=memory-mode]').text()).toBe('in memory')
+    expect(w.find('[data-test=memory-line]').text()).toContain('about 300 MB')
+    expect(w.find('[data-test=memory-change]').text()).toBe('Change')
+    w = mount(FetchPlan, { props: { detail: { ...base, memory: { bytes: 6e9, streamed: 30e6, limit: 'auto', available: 8e9, stream: true } }, versions: true }, ...stubs })
+    expect(w.find('[data-test=memory-mode]').text()).toBe('streamed: too big for memory')
+    expect(w.find('[data-test=memory-line]').text()).toContain('about 30 MB')
+    w = mount(FetchPlan, { props: { detail: { ...base, memory: { bytes: 9e9, streamed: 9e9, limit: 'never', available: 8e9, blocked: 'needs about 9 GB' } }, versions: true }, ...stubs })
+    expect(w.find('[data-test=memory-blocked]').text()).toContain('needs about 9 GB')
+    expect(w.find('[data-test=memory-change]').exists()).toBe(true)
   })
 })

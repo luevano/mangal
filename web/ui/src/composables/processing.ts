@@ -1,12 +1,9 @@
 // what a processing picker (ProcessingPicker) picks: nothing, the manga's, the server's
 // default, a profile, or its own steps (custom)
-import type {
-  ChapterFileInfo,
-  Processing,
-  ProcessingProfile,
-  UpscalerInfo,
-  VersionList
-} from '@/api/schemas'
+import { computed, type Ref } from 'vue'
+import client, { ok } from '@/api/client'
+import type { Memory, Processing, ProcessingProfile, UpscalerInfo, VersionList } from '@/api/schemas'
+import { useLoad } from './useLoad'
 import { size } from './format'
 import { upscalerNames } from './versions'
 
@@ -99,15 +96,47 @@ export function stepBadges(p?: Processing | null): string[] {
   return out
 }
 
-// an upscale holds the chapter's pages in memory, upscaled, until they're written: an
-// estimate from its page size × scale² (PNG ≈ 3 bytes a pixel, WebP far less) when its info
-// is known, else the warning in general; "" without an upscale
-export function memoryNote(p: Processing, info?: ChapterFileInfo): string {
-  if (!p.upscale) return ''
-  const scale = p.upscale.scale ?? 2
-  if (info?.width && info.height && info.pages) {
-    const bytes = info.pages * info.width * info.height * scale * scale * (p.webp ? 0.5 : 3)
-    return `About ${size(bytes)} in memory for this chapter (an estimate): its pages are held, upscaled, while it's written.`
+// the memory note of the picker's InfoTip: the server's estimate for the chapters
+// (estimateProcessingMemory) and how the run goes, else, for an upscale, the warning in
+// general; "" when there's nothing to say
+export function memoryNote(p: Processing, m?: Memory): string {
+  if (m?.bytes) {
+    const avail = m.available ? `; ${size(m.available)} available now` : ''
+    if (m.blocked) return `Can't run: it ${m.blocked}.`
+    if (m.stream)
+      return `Written page by page, too big to hold in memory: about ${size(m.bytes)} held, ${size(m.streamed)} page by page (an estimate${avail}). No preview then.`
+    return `About ${size(m.bytes)} in memory at most (an estimate${avail}): the pages are held until the chapter is written.`
   }
+  if (!p.upscale) return ''
   return "The whole chapter is held in memory while it's written: a 4× upscale of a long chapter can take several GB."
+}
+
+// how a run goes, for a plan's memory line
+export function memoryMode(m: Memory): string {
+  if (m.stream) return m.limit === 'always' ? 'streamed page by page' : 'streamed: too big for memory'
+  return 'in memory'
+}
+
+// the server's memory estimate of the steps for the manga's chapters (every one without),
+// again when they change; undefined while closed or with nothing to do
+export function useMemoryEstimate(
+  manga: () => number | undefined,
+  chapters: () => string[],
+  steps: () => Processing | undefined
+): Ref<Memory | undefined> {
+  const load = useLoad(
+    () => {
+      const id = manga()
+      const processing = steps()
+      if (!id || !processing) return Promise.resolve(undefined)
+      return ok(
+        client.POST('/v1/library/mangas/{id}/processing/memory', {
+          params: { path: { id } },
+          body: { chapters: chapters(), processing }
+        })
+      )
+    },
+    [manga, () => chapters().join('\n'), () => JSON.stringify(steps() ?? null)]
+  )
+  return computed(() => load.data.value)
 }

@@ -2,6 +2,7 @@
 import ProviderName from '@/components/ProviderName.vue'
 import FileChip from '@/components/FileChip.vue'
 import HelpText from '@/components/HelpText.vue'
+import MemoryLine from './MemoryLine.vue'
 import PlanCounts from './PlanCounts.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
@@ -38,6 +39,7 @@ const from = () => props.detail.from ?? ''
       <span v-for="b in stepBadges(detail.processing)" :key="b" class="badge text-bg-info" data-test="fetch-step">{{ b }}</span>
     </template>
   </div>
+  <MemoryLine v-if="detail.memory" :memory="detail.memory" />
   <HelpText v-if="versions && (detail.no_pages || detail.format === 'PDF')" data-test="fetch-pdf-note">{{ pdfHelp }}</HelpText>
   <PlanRows>
     <PlanRow v-for="c in detail.found" :key="'f' + c.number" :title="title(c)" data-test="fetch-row">

@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
-import { libraryPageURL } from '@/api/urls'
+import { libraryPageURL, previewPageURL } from '@/api/urls'
 import ModalShell from '@/components/ModalShell.vue'
 import { useLoad } from '@/composables/useLoad'
 
 // two versions of a chapter side by side (MANGA-102), page by page: both panes zoom and
-// scroll together. A side's version is undefined for the chapter as it is.
+// scroll together. A side's version is undefined for the chapter as it is; a preview's
+// side (a repack held in memory) has its id and page count. The footer slot (a preview's
+// Keep / Discard) makes it a dialog with an action: no closing on a click outside.
 export interface CompareSide {
   version?: number
+  preview?: string
+  pages?: number
   label: string
 }
 const props = defineProps<{ open: boolean; manga: number; path: string; left: CompareSide; right: CompareSide }>()
@@ -17,14 +21,19 @@ const emit = defineEmits<{ close: [] }>()
 const pagesOf = (side: () => CompareSide) =>
   useLoad(
     () =>
-      props.open
+      props.open && !side().preview
         ? ok(client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id: props.manga }, query: { path: props.path, version: side().version } } }))
         : Promise.resolve(undefined),
     [() => props.open, () => props.path, () => side().version]
   )
 const leftPages = pagesOf(() => props.left)
 const rightPages = pagesOf(() => props.right)
-const counts = computed(() => [leftPages.data.value?.pages.length ?? 0, rightPages.data.value?.pages.length ?? 0])
+const counts = computed(() => [
+  props.left.preview ? (props.left.pages ?? 0) : (leftPages.data.value?.pages.length ?? 0),
+  props.right.preview ? (props.right.pages ?? 0) : (rightPages.data.value?.pages.length ?? 0)
+])
+const pageURL = (s: CompareSide, n: number, key?: string) =>
+  s.preview ? previewPageURL(s.preview, n) : libraryPageURL(props.manga, props.path, n, s.version, key)
 const last = computed(() => Math.max(...counts.value) - 1)
 
 const page = ref(0)
@@ -70,7 +79,7 @@ const sides = computed(() => [
 </script>
 
 <template>
-  <ModalShell :title="`Compare: ${left.label} and ${right.label}`" :open="open" dialog-class="modal-fullscreen" dismissable data-test="compare-dialog" @close="emit('close')">
+  <ModalShell :title="`Compare: ${left.label} and ${right.label}`" :open="open" dialog-class="modal-fullscreen" :dismissable="!$slots.footer" data-test="compare-dialog" @close="emit('close')">
     <div class="d-flex flex-column h-100" tabindex="0" @keydown="onKey">
       <div class="d-flex align-items-center gap-2 mb-2 small flex-wrap">
         <div class="btn-group btn-group-sm">
@@ -91,7 +100,7 @@ const sides = computed(() => [
           <div ref="panes" class="pane flex-grow-1" data-test="compare-pane" @scroll="onScroll(i)">
             <img
               v-if="page < s.count"
-              :src="libraryPageURL(manga, path, page, s.side.version, s.key)"
+              :src="pageURL(s.side, page, s.key)"
               :style="{ width: `${zoom}%` }"
               :alt="`${s.side.label}, page ${page + 1}`"
               data-test="compare-image"
@@ -101,6 +110,7 @@ const sides = computed(() => [
         </div>
       </div>
     </div>
+    <template v-if="$slots.footer" #footer><slot name="footer" /></template>
   </ModalShell>
 </template>
 

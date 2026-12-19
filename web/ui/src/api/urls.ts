@@ -26,6 +26,12 @@ export function libraryPageURL(manga: number, path: string, page: number, versio
   return `/api/v1/library/mangas/${manga}/pages/${page}?${q}`
 }
 
+// a page (from 0) of a repack's preview, held on the server until kept or discarded; its
+// id is new for each preview, so it keys the browser's cache as the pages list's key does
+export function previewPageURL(preview: string, page: number): string {
+  return `/api/v1/library/previews/${encodeURIComponent(preview)}/pages/${page}`
+}
+
 export function chapterFileURL(manga: number, path: string, inline = false, version?: number): string {
   const q = new URLSearchParams({ path })
   if (inline) q.set('inline', 'true')
