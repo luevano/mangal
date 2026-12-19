@@ -10,6 +10,7 @@ import (
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/client/myanimelist"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 )
 
 // Accounts are the accounts mangal can use, logged in or not: the metadata logins and the
@@ -62,6 +63,11 @@ type Account struct {
 	Discord bool `json:"discord,omitempty"`
 	// Secret is true when a secret can be saved for the provider's account.
 	Secret bool `json:"secret,omitempty"`
+	// StatusCode and DetailCodes are Status and Details as codes of the wording dictionary,
+	// none for a provider's own status (DetailCodes in Details' order, an empty code where
+	// there's only the English).
+	StatusCode  string     `json:"status_code,omitempty"`
+	DetailCodes []i18n.Msg `json:"detail_codes,omitempty"`
 }
 
 // NewAccounts are mangal's accounts, without the rest of the services.
@@ -148,7 +154,7 @@ func (localAccounts) SetAPIClient(_ context.Context, source, id string, secret *
 
 // AccountOf is the entry's account.
 func AccountOf(e AccountEntry) Account {
-	a := Account{Account: e.Account, Provider: e.Provider, Metadata: e.Metadata, Checked: e.Checked, Discord: e.Discord, Secret: e.Secret}
+	a := Account{Account: e.Account, Provider: e.Provider, Metadata: e.Metadata, Checked: e.Checked, Discord: e.Discord, Secret: e.Secret, StatusCode: e.StatusCode, DetailCodes: e.DetailCodes}
 	if e.Err != nil {
 		a.Error = e.Err.Error()
 	}

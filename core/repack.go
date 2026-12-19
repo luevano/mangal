@@ -193,7 +193,11 @@ func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			o.Stream = mem.Stream
 			most = most.most(mem)
 			if mem.Blocked != "" {
-				blocked.add("plan.blocked.chapter_memory", map[string]string{"chapter": number, "why": mem.Blocked})
+				args := map[string]string{"chapter": number, "why": mem.Blocked, "why_code": mem.BlockedCode}
+				for k, v := range mem.BlockedArgs {
+					args[k] = v
+				}
+				blocked.add("plan.blocked.chapter_memory", args)
 				continue
 			}
 		}

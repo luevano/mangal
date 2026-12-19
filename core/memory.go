@@ -9,6 +9,7 @@ import (
 	"github.com/dustin/go-humanize"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/shirou/gopsutil/v4/mem"
@@ -34,6 +35,15 @@ type Memory struct {
 	Stream bool `json:"stream,omitempty"`
 	// Blocked is why it can't run either way (more than the memory available), "" when it can.
 	Blocked string `json:"blocked,omitempty"`
+	// BlockedCode and BlockedArgs are Blocked as a code of the wording dictionary.
+	BlockedCode string            `json:"blocked_code,omitempty"`
+	BlockedArgs map[string]string `json:"blocked_args,omitempty"`
+}
+
+// block sets why it can't run, as a code.
+func (m *Memory) block(code string, args map[string]string) {
+	m.BlockedCode, m.BlockedArgs = code, args
+	m.Blocked = i18n.T(code, args)
 }
 
 // bigRun is the estimate past which a run's end gives the memory back to the system
@@ -142,11 +152,11 @@ func (m Memory) decideWith(limit string, available int64, format libmangal.Forma
 	if available > 0 && peak > available {
 		switch {
 		case !canStream:
-			m.Blocked = fmt.Sprintf("needs about %s in memory, more than the %s available: a PDF is written whole (pick another format)", humanBytes(peak), humanBytes(available))
+			m.block("memory.blocked.pdf_whole", map[string]string{"size": humanBytes(peak), "available": humanBytes(available)})
 		case mode == config.MemoryLimitNever:
-			m.Blocked = fmt.Sprintf("needs about %s in memory, more than the %s available, and %s is never (streaming would take about %s)", humanBytes(peak), humanBytes(available), config.Download.Process.MemoryLimit.Key, humanBytes(m.Streamed))
+			m.block("memory.blocked.never", map[string]string{"size": humanBytes(peak), "available": humanBytes(available), "key": config.Download.Process.MemoryLimit.Key, "streamed": humanBytes(m.Streamed)})
 		default:
-			m.Blocked = fmt.Sprintf("needs about %s in memory even page by page, more than the %s available", humanBytes(peak), humanBytes(available))
+			m.block("memory.blocked.page_by_page", map[string]string{"size": humanBytes(peak), "available": humanBytes(available)})
 		}
 	}
 	return m

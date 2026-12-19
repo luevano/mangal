@@ -30,29 +30,39 @@ type Watch struct {
 	Failures     int       `json:"failures,omitempty"`
 	NeedsRelink  bool      `json:"needs_relink,omitempty"`
 	RelinkReason string    `json:"relink_reason,omitempty"`
-	RelinkKind   string    `json:"relink_kind,omitempty"`
+	// RelinkReasonCode and RelinkReasonArgs are RelinkReason as a code of the wording
+	// dictionary, none for a reason without one.
+	RelinkReasonCode string            `json:"relink_reason_code,omitempty"`
+	RelinkReasonArgs map[string]string `json:"relink_reason_args,omitempty"`
+	RelinkKind       string            `json:"relink_kind,omitempty"`
 	// OwnHold is the watch's own hold, Hold the one in effect (its library manga's too).
-	OwnHold          string    `json:"own_hold,omitempty"`
-	Coverage         string    `json:"coverage,omitempty"`
-	Retry            []float32 `json:"retry,omitempty"`
-	Skip             []float32 `json:"skip,omitempty"`
-	LastDownloaded   *float32  `json:"last_downloaded,omitempty"`
-	NextCheck        time.Time `json:"next_check"`
-	NextScheduled    time.Time `json:"next_scheduled"`
-	NextGapCheck     time.Time `json:"next_gap_check,omitzero"`
-	ProviderMissing  bool      `json:"provider_missing,omitempty"`
-	Bindings         []Binding `json:"bindings,omitempty"`
-	LibraryIssue     string    `json:"library_issue,omitempty"`
-	LibraryElsewhere bool      `json:"library_elsewhere,omitempty"`
-	LibraryNote      string    `json:"library_note,omitempty"`
-	Status           string    `json:"status,omitempty"`
-	Hold             string    `json:"hold,omitempty"`
-	WaitingFor       string    `json:"waiting_for,omitempty"`
+	OwnHold          string            `json:"own_hold,omitempty"`
+	Coverage         string            `json:"coverage,omitempty"`
+	Retry            []float32         `json:"retry,omitempty"`
+	Skip             []float32         `json:"skip,omitempty"`
+	LastDownloaded   *float32          `json:"last_downloaded,omitempty"`
+	NextCheck        time.Time         `json:"next_check"`
+	NextScheduled    time.Time         `json:"next_scheduled"`
+	NextGapCheck     time.Time         `json:"next_gap_check,omitzero"`
+	ProviderMissing  bool              `json:"provider_missing,omitempty"`
+	Bindings         []Binding         `json:"bindings,omitempty"`
+	LibraryIssue     string            `json:"library_issue,omitempty"`
+	LibraryIssueCode string            `json:"library_issue_code,omitempty"`
+	LibraryIssueArgs map[string]string `json:"library_issue_args,omitempty"`
+	LibraryElsewhere bool              `json:"library_elsewhere,omitempty"`
+	LibraryNote      string            `json:"library_note,omitempty"`
+	LibraryNoteCode  string            `json:"library_note_code,omitempty"`
+	LibraryNoteArgs  map[string]string `json:"library_note_args,omitempty"`
+	Status           string            `json:"status,omitempty"`
+	Hold             string            `json:"hold,omitempty"`
+	WaitingFor       string            `json:"waiting_for,omitempty"`
 }
 
 // WatchOf is the watch on the API.
 func WatchOf(w watch.Watch) Watch {
-	return Watch{ID: w.ID, Provider: w.Provider, MangaID: w.MangaID, Title: w.Title, LibraryManga: w.LibraryManga, Enabled: w.Enabled,
+	relink := watch.RelinkReasonMsg(w.RelinkReason)
+	return Watch{RelinkReasonCode: relink.Code, RelinkReasonArgs: relink.Args,
+		LibraryIssueCode: w.LibraryIssueCode, LibraryIssueArgs: w.LibraryIssueArgs, LibraryNoteCode: w.LibraryNoteCode, LibraryNoteArgs: w.LibraryNoteArgs, ID: w.ID, Provider: w.Provider, MangaID: w.MangaID, Title: w.Title, LibraryManga: w.LibraryManga, Enabled: w.Enabled,
 		Schedule: w.Schedule, Gaps: w.Gaps, From: w.From, Added: w.Added, LastChecked: w.LastChecked, LastGapCheck: w.LastGapCheck,
 		LastNew: w.LastNew, LastNewAt: w.LastNewAt, LastError: w.LastError, Resumed: w.Resumed, Failures: w.Failures,
 		NeedsRelink: w.NeedsRelink, RelinkReason: w.RelinkReason, RelinkKind: w.RelinkKind, OwnHold: w.Watch.Hold, Coverage: w.Coverage,
@@ -74,8 +84,9 @@ func (w Watch) Watch() watch.Watch {
 			NeedsRelink: w.NeedsRelink, RelinkReason: w.RelinkReason, RelinkKind: w.RelinkKind, Hold: w.OwnHold, Coverage: w.Coverage,
 			Retry: w.Retry, Skip: w.Skip},
 		LastDownloaded: w.LastDownloaded, NextCheck: w.NextCheck, NextScheduled: w.NextScheduled, NextGapCheck: w.NextGapCheck,
-		ProviderMissing: w.ProviderMissing,
-		LibraryIssue:    w.LibraryIssue, LibraryElsewhere: w.LibraryElsewhere, LibraryNote: w.LibraryNote, Status: w.Status, Hold: w.Hold, WaitingFor: w.WaitingFor}
+		ProviderMissing:  w.ProviderMissing,
+		LibraryIssueCode: w.LibraryIssueCode, LibraryIssueArgs: w.LibraryIssueArgs, LibraryNoteCode: w.LibraryNoteCode, LibraryNoteArgs: w.LibraryNoteArgs,
+		LibraryIssue: w.LibraryIssue, LibraryElsewhere: w.LibraryElsewhere, LibraryNote: w.LibraryNote, Status: w.Status, Hold: w.Hold, WaitingFor: w.WaitingFor}
 	// the AniList id isn't on the API, its binding is
 	out.SetBindings(StorageBindings(w.Bindings))
 	return out

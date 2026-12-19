@@ -3954,6 +3954,11 @@ export interface components {
             stream?: boolean;
             /** @description why it can't run either way */
             blocked?: string;
+            /** @description blocked as a message id of the wording dictionary (mangal's i18n/en.json) */
+            blocked_code?: string;
+            blocked_args?: {
+                [key: string]: string;
+            };
         };
         /** @description a chapter repacked in memory, held to compare before it's kept */
         Preview: {
@@ -5678,6 +5683,10 @@ export interface components {
             /** Format: date-time */
             expires?: string;
             details?: string[];
+            /** @description mangal's status as a message id of the wording dictionary, none for a provider's own */
+            status_code?: string;
+            /** @description the details as codes, in their order (an empty code where there's only the English) */
+            detail_codes?: components["schemas"]["Text"][];
             /** Format: date-time */
             checked?: string;
             error?: string;
@@ -5715,6 +5724,11 @@ export interface components {
             failures?: number;
             needs_relink?: boolean;
             relink_reason?: string;
+            /** @description the re-link reason as a message id of the wording dictionary (mangal's i18n/en.json), none when it has none */
+            relink_reason_code?: string;
+            relink_reason_args?: {
+                [key: string]: string;
+            };
             /** @description provider when it needs another provider, empty for a manga id that may be wrong */
             relink_kind?: string;
             /** @description the watch's own hold mark (a watch without a library manga) */
@@ -5738,8 +5752,18 @@ export interface components {
             waiting_for?: string;
             bindings?: components["schemas"]["Binding"][];
             library_issue?: string;
+            /** @description the library issue as a message id of the wording dictionary (mangal's i18n/en.json), none when it has none */
+            library_issue_code?: string;
+            library_issue_args?: {
+                [key: string]: string;
+            };
             library_elsewhere?: boolean;
             library_note?: string;
+            /** @description the library note as a message id of the wording dictionary (mangal's i18n/en.json), none when it has none */
+            library_note_code?: string;
+            library_note_args?: {
+                [key: string]: string;
+            };
             status?: components["schemas"]["PublicationStatus"];
         };
         AddWatchRequest: {

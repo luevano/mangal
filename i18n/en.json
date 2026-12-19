@@ -2239,5 +2239,30 @@
       "by_hand": "marked by hand",
       "not_found": "manga \"{manga_id}\" not found on {provider}"
     }
+  },
+  "accounts": {
+    "status": {
+      "not_checked": "not checked",
+      "not_set": "not set",
+      "webhook_set": "webhook set",
+      "no_account": "no account",
+      "expired": "expired",
+      "disabled": "disabled",
+      "not_configured": "not configured"
+    },
+    "detail": {
+      "from_key": "from {key}",
+      "sets_webhook": "i sets the webhook",
+      "logs_in_again": "l logs in again",
+      "key_off": "{key} is off",
+      "sets_client_id": "i sets the client id"
+    }
+  },
+  "memory": {
+    "blocked": {
+      "pdf_whole": "needs about {size} in memory, more than the {available} available: a PDF is written whole (pick another format)",
+      "never": "needs about {size} in memory, more than the {available} available, and {key} is never (streaming would take about {streamed})",
+      "page_by_page": "needs about {size} in memory even page by page, more than the {available} available"
+    }
   }
 }
