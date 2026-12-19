@@ -259,7 +259,9 @@
       "writes_libmangal_json_from": "writes the .libmangal.json from the library source (its other ids kept)",
       "writes_libmangal_json_place": "writes a .libmangal.json in its place from the library",
       "writes_library_metadata": "writes the library's metadata ids into it",
-      "writes_undone_from_journal": "writes them (undone from the journal), or list the folders"
+      "writes_undone_from_journal": "writes them (undone from the journal), or list the folders",
+      "gone_chapter_version": "the most recently made version takes its place; pick another, or delete them all to forget the chapter",
+      "orphan_versions": "a scan forgot their chapter before it kept chapters with versions: bring them back as its versions, or delete them"
     },
     "fix": {
       "resume": "Resume",
@@ -277,7 +279,14 @@
       "sources_pick": "Link the one picked",
       "default": "Fix",
       "keep": "keep {id}",
-      "keep_suggested": "keep {id} (suggested)"
+      "keep_suggested": "keep {id} (suggested)",
+      "use_version": "Use a version",
+      "version_files": "Bring them back",
+      "use_version_newest": "version {id} (the newest)",
+      "use_version_id": "version {id}",
+      "delete_all_versions": "none: delete all its versions",
+      "restore": "bring them back as versions",
+      "delete": "delete them"
     },
     "step": {
       "link": "Link {source}",
@@ -319,7 +328,9 @@
       "config_set": "Set {key}",
       "login": "Log in to {source}",
       "webhook": "Set the webhook",
-      "update_providers": "Providers"
+      "update_providers": "Providers",
+      "use_version": "Use a version",
+      "version_files": "Versions"
     }
   },
   "library": {
@@ -330,7 +341,10 @@
       "expand_all": "Expand all",
       "collapse_all": "Collapse all",
       "size_tip": "{used} in use; {all} with its {n} other version | {used} in use; {all} with its {n} other versions",
-      "total_size_tip": "{used} in use; {all} with the chapters' other versions"
+      "total_size_tip": "{used} in use; {all} with the chapters' other versions",
+      "file_gone": "file gone",
+      "file_gone_tip": "A scan found its file gone; its other versions are kept: use one of them",
+      "use_version": "Use version"
     },
     "zip": {
       "button": "Zip",

@@ -42,9 +42,13 @@ type snapshot struct {
 	hosts map[[2]string][]string
 	// upgrade is what the chapters lack (library upgrade), unattached the provider mangas
 	// outside the library with history, resolve the library's resolver
-	upgrade    library.UpgradePlan
-	unattached []storage.Unattached
-	resolve    func(libmangal.ProviderInfo, string) (storage.TrackKey, error)
+	// goneChapters are the chapters whose file is gone (kept for their versions) by library manga,
+	// goneVersions their other versions by download, newest first
+	goneChapters map[int64][]storage.Download
+	goneVersions map[string][]storage.Version
+	upgrade      library.UpgradePlan
+	unattached   []storage.Unattached
+	resolve      func(libmangal.ProviderInfo, string) (storage.TrackKey, error)
 
 	watches       []watch.Watch
 	watchesLoaded bool
@@ -97,6 +101,9 @@ func (s *snapshot) loadLibrary(lib storage.Library) error {
 		return err
 	}
 	if s.numbers, err = lib.ChapterNumbers(); err != nil {
+		return err
+	}
+	if err := s.loadGone(lib); err != nil {
 		return err
 	}
 	if s.allBindings, err = storage.Bindings(lib).List("", ""); err != nil {

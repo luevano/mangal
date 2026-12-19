@@ -153,6 +153,29 @@ func (s *state) applyLibrary(ctx context.Context, f health.Finding) (tea.Cmd, bo
 			choices = append(choices, confirm.Choice{Key: strconv.Itoa(i + 1), Label: label, Cmd: plan(id)})
 		}
 		s.Confirm.Choose("Pick", f.Message+"\n\nWhich one? (the plan comes next; none: dismiss it)", s.View(), choices...)
+	case health.ActionUseVersion, health.ActionVersionFiles:
+		plan := func(choice string) tea.Cmd {
+			return base.Load(ctx, "Planning", func(ctx context.Context) (fixPlannedMsg, error) {
+				res, err := fixFinding(ctx, f, choice, false, nil)
+				return fixPlannedMsg{f: f, res: res, choice: choice}, err
+			}, func(msg fixPlannedMsg) tea.Msg { return msg })
+		}
+		if a.Kind == health.ActionVersionFiles {
+			s.Confirm.Choose("Versions", f.Message+"\n\nBring them back as versions of their chapter, or delete them? (the plan comes next)", s.View(),
+				confirm.Choice{Key: "u", Label: "bring them back", Cmd: plan(health.ChoiceRestore)},
+				confirm.Choice{Key: "d", Label: "delete them", Cmd: plan(health.ChoiceDelete)})
+			return nil, true
+		}
+		var choices []confirm.Choice
+		for i, id := range a.IDs[:min(len(a.IDs), maxChoices-1)] {
+			label := "version " + id
+			if i == 0 {
+				label += " (the newest)"
+			}
+			choices = append(choices, confirm.Choice{Key: strconv.Itoa(i + 1), Label: label, Cmd: plan(id)})
+		}
+		choices = append(choices, confirm.Choice{Key: "d", Label: "none: delete all its versions", Cmd: plan(health.ChoiceAllVersions)})
+		s.Confirm.Choose("Use a version", f.Message+"\n\nWhich version takes its place? (the plan comes next)", s.View(), choices...)
 	case health.ActionEmptyTrash:
 		message := f.Message
 		return base.PlanChange(ctx, "Checking the undos", core.EmptyTrashReq{}, func(p core.Plan) tea.Msg {

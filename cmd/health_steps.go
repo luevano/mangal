@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -186,6 +187,11 @@ func stepCommand(a health.Action) string {
 		c = []string{"mangal library origin", id(a.Manga), quote(a.Provider)}
 	case health.ActionLookUpIDs:
 		c = []string{"mangal library ids", id(a.Manga), "--provider", quote(a.Provider)}
+	case health.ActionUseVersion:
+		c = []string{"mangal library rm", id(a.Manga)}
+		if len(a.Paths) != 0 {
+			c = append(c, quote(filepath.Base(a.Paths[0])))
+		}
 	case health.ActionDelete:
 		c = []string{"rm"}
 		for _, p := range a.Paths {
@@ -221,7 +227,7 @@ func stepCommands(steps []health.Action) []string {
 // dryRunKinds are the steps whose commands only list what they'd do without --apply.
 var dryRunKinds = []string{health.ActionLink, health.ActionPick, health.ActionUnlink, health.ActionDismissPick, health.ActionBackups,
 	health.ActionSources, health.ActionMerge, health.ActionMark, health.ActionRename, health.ActionMove, health.ActionMigrate,
-	health.ActionUpgrade, health.ActionOrigin, health.ActionLookUpIDs, health.ActionConfigClean, health.ActionForget}
+	health.ActionUpgrade, health.ActionOrigin, health.ActionLookUpIDs, health.ActionConfigClean, health.ActionForget, health.ActionUseVersion}
 
 // quote quotes a command argument for a shell when it needs it.
 func quote(arg string) string {

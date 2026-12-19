@@ -137,6 +137,12 @@ const (
 	ActionRename = "rename"
 	// ActionEmptyTrash empties the trash.
 	ActionEmptyTrash = "empty-trash"
+	// ActionUseVersion makes one of the IDs (versions, the default first) the chapter at
+	// Paths[0] whose file is gone; the choice "all" deletes them, forgetting the chapter.
+	ActionUseVersion = "use-version"
+	// ActionVersionFiles brings the files Paths of the library Manga's .versions/ back as
+	// versions of their chapters; the choice "delete" trashes them.
+	ActionVersionFiles = "version-files"
 	// ActionBackups gives the library Manga the backup Links (those it still has no id
 	// of); a summary's (Mangas) gives each of its items theirs, a step with neither all.
 	ActionBackups = "backups"

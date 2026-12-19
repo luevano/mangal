@@ -28,6 +28,7 @@ func TestStepCommand(t *testing.T) {
 		{health.Action{Kind: health.ActionFindings, Checks: []string{"W7", "A2"}, Network: true}, "mangal health --network --only W7,A2"},
 		{health.Action{Kind: health.ActionLogin, Source: metadata.IDCodeKitsu}, "mangal kitsu"},
 		{health.Action{Kind: health.ActionMark}, "mangal library scan --mark"},
+		{health.Action{Kind: health.ActionUseVersion, Manga: 2, Paths: []string{"/lib/M/[0001.0] One.cbz"}}, "mangal library rm 2 '[0001.0] One.cbz'"},
 	} {
 		if got := stepCommand(c.step); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.step, got, c.want)

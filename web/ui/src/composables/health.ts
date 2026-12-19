@@ -11,11 +11,18 @@ export function choiceList(f: HealthFinding): string[] {
   if (!a) return []
   if ((a.kind === 'link' || a.kind === 'pick' || a.kind === 'sources') && a.ids && a.ids.length > 1) return a.ids
   if (a.kind === 'merge' && a.mangas && a.mangas.length > 1) return a.mangas.map(String)
+  if (a.kind === 'use-version') return [...(a.ids ?? []), 'all']
+  if (a.kind === 'version-files') return ['restore', 'delete']
   return []
 }
 
 export function choiceLabel(f: HealthFinding, choice: string): string {
   const a = f.fix.action
+  if (a?.kind === 'use-version') {
+    if (choice === 'all') return t('health.fix.delete_all_versions')
+    return t(choice === a.ids?.[0] ? 'health.fix.use_version_newest' : 'health.fix.use_version_id', { id: choice })
+  }
+  if (a?.kind === 'version-files') return t(choice === 'delete' ? 'health.fix.delete' : 'health.fix.restore')
   if (a?.kind === 'merge') return t(choice === String(a.mangas?.[0]) ? 'health.fix.keep_suggested' : 'health.fix.keep', { id: choice })
   // a pick of MangaDex mangas: its details are the candidates, in the ids' order
   if (a?.kind === 'sources') return f.details?.[a.ids?.indexOf(choice) ?? -1] ?? choice
@@ -41,6 +48,8 @@ export function applyLabel(f: HealthFinding): string {
     case 'scan':
     case 'rename':
     case 'empty-trash':
+    case 'use-version':
+    case 'version-files':
       return t(`health.fix.${a.kind.replace(/-/g, '_')}`)
   }
   return t('health.fix.default')
@@ -68,6 +77,8 @@ export function stepLink(a: HealthAction): { label: string; to: RouteLocationRaw
     case 'forget':
     case 'rename':
     case 'origin':
+    case 'use-version':
+    case 'version-files':
       return manga(step(a.kind))
     case 'move':
       return manga(a.provider ? t('health.step.move_to', { provider: a.provider }) : t('health.step.move'))

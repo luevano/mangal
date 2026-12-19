@@ -29,6 +29,8 @@ type fsData struct {
 	// otherRoot is another existing directory with the missing mangas' folders
 	otherRoot string
 	trash     []library.TrashBatch
+	// orphans are the files of the library mangas' .versions/ no version points to
+	orphans map[int64][]string
 }
 
 // renameData is what library rename would do, with the cached metadata (fetched with the
@@ -65,6 +67,9 @@ func (c Checker) loadFS(ctx context.Context, s *snapshot) error {
 			d.missing[m.ID] = true
 			missing = append(missing, m)
 			continue
+		}
+		if err := c.loadOrphans(m, d); err != nil {
+			return err
 		}
 		info, err := libmangal.ReadMangaDirInfo(c.FS, m.Path())
 		switch {
