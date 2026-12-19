@@ -17,7 +17,7 @@ export default defineConfigWithVueTs(
   skipFormatting,
 
   // the wording dictionary (docs: ui-decisions.md "Wording dictionary"): a key that isn't in
-  // en.json is an error; hardcoded text warns until the pages are converted, then errors
+  // en.json and hardcoded text are errors
   {
     name: 'app/i18n',
     files: ['src/**/*.{vue,ts}'],
@@ -27,7 +27,7 @@ export default defineConfigWithVueTs(
     rules: {
       '@intlify/vue-i18n/no-missing-keys': 'error',
       '@intlify/vue-i18n/no-raw-text': [
-        'warn',
+        'error',
         {
           // symbols, digits and punctuation alone; proper names and file names
           ignorePattern: '^[-–—·•:;,.()/|×✕✓★›‹▸▾+#%…●“”‘’→←−⇆\\[\\]\\s\\d]*$',
