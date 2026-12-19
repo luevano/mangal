@@ -579,8 +579,8 @@ func (s *state) info(f health.Finding) string {
 	for _, w := range stepsWhere(f.Fix.Steps) {
 		lines = append(lines, "fix: "+w)
 	}
-	if f.Fix.Note != "" {
-		lines = append(lines, "("+f.Fix.Note+")")
+	if note := f.Fix.NoteText(); note != "" {
+		lines = append(lines, "("+note+")")
 	}
 	if len(s.report.Errors) != 0 {
 		lines = append(lines, "", "Couldn't run:")

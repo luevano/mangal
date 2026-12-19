@@ -83,21 +83,21 @@ func checkRelink(s *snapshot) []Finding {
 			out = append(out, Finding{Severity: Error, Subject: watchSubject(w),
 				Message: "needs a new provider, not checked: " + reason,
 				Fix: Fix{
-					Steps: []Action{{Kind: ActionRelink, Watch: w.ID}, {Kind: ActionHold, Watch: w.ID}},
-					Note:  "re-link it to the provider with the most chapters (moving its library manga moves its folder there too), or clear the hold if it stays",
+					Steps:    []Action{{Kind: ActionRelink, Watch: w.ID}, {Kind: ActionHold, Watch: w.ID}},
+					NoteCode: "health.note.relink_most_chapters",
 				}})
 			continue
 		}
 		f := Finding{Severity: Error, Subject: watchSubject(w),
 			Message: "needs re-link, not checked: " + reason,
 			Fix: Fix{
-				Steps: []Action{{Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
-				Note:  fmt.Sprintf("searches its title on %s, or pick another provider or manga", w.Provider),
+				Steps:    []Action{{Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
+				NoteCode: "health.note.search_title_on", NoteArgs: map[string]string{"provider": w.Provider},
 			}}
 		if m, src, ok := s.libraryElsewhere(w); ok {
 			f.Details = []string{fmt.Sprintf("library manga %d %s is on %s: %s", m.ID, m.Title, src.Provider, s.rel(m.Path()))}
 			f.Fix.Steps = []Action{relinkStep(w, src), f.Fix.Steps[0]}
-			f.Fix.Note = fmt.Sprintf("re-link it to its library manga's source, or search its title on %s", w.Provider)
+			f.Fix.NoteCode = "health.note.relink_library_or_search"
 		}
 		out = append(out, f)
 	}
@@ -132,11 +132,11 @@ func checkLibraryIssue(s *snapshot) []Finding {
 			// W1 has it: its manga id may be wrong, a library move would take it over
 			f := Finding{Severity: Info, Subject: watchSubject(w), Message: "needs a re-link first (W1), " + w.LibraryIssue,
 				Fix: Fix{Steps: []Action{{Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
-					Note: "re-link it, then move the library manga to it if it's still elsewhere"}}
+					NoteCode: "health.note.relink_then_move"}}
 			if m, src, ok := s.libraryElsewhere(w); ok {
 				f.Details = []string{fmt.Sprintf("library manga %d %s is on %s: %s", m.ID, m.Title, src.Provider, s.rel(m.Path()))}
 				f.Fix.Steps = []Action{relinkStep(w, src)}
-				f.Fix.Note = "re-links it to its library manga's source"
+				f.Fix.NoteCode = "health.note.relinks_to_library_source"
 			}
 			out = append(out, f)
 		case w.LibraryElsewhere:
@@ -145,23 +145,23 @@ func checkLibraryIssue(s *snapshot) []Finding {
 			if match.Elsewhere && !strings.HasPrefix(w.MangaID, storage.PlaceholderPrefix) {
 				f.Details = []string{fmt.Sprintf("library manga %d %s: %s", match.Manga.ID, match.Manga.Title, s.rel(match.Manga.Path()))}
 				f.Fix.Steps = []Action{{Kind: ActionMove, Manga: match.Manga.ID, Provider: w.Provider, MangaID: w.MangaID}}
-				f.Fix.Note = "moves the library manga to the watch's manga (its folder into the provider's directory), the watch is linked then"
+				f.Fix.NoteCode = "health.note.moves_library_manga_watch"
 			}
 			out = append(out, f)
 		case w.LibraryIssue != "":
 			out = append(out, Finding{Severity: Error, Subject: watchSubject(w),
 				Message: "not in library, not scheduled: " + w.LibraryIssue,
 				Fix: Fix{
-					Steps: []Action{{Kind: ActionScan}, {Kind: ActionCheck, Watch: w.ID}},
-					Note:  "the scan finds moved folders and files; if the downloads were deleted on purpose, check it anyway",
+					Steps:    []Action{{Kind: ActionScan}, {Kind: ActionCheck, Watch: w.ID}},
+					NoteCode: "health.note.scan_finds_moved_folders",
 				}})
 		case w.LibraryNote != "" && w.LibraryManga == 0 && !w.NeedsRelink && !w.ProviderMissing:
 			f := Finding{Severity: Info, Subject: watchSubject(w), Message: w.LibraryNote}
 			if len(w.Bindings) == 0 {
 				f.Fix = Fix{Steps: []Action{{Kind: ActionEdit, Watch: w.ID, Key: EditAnilistID}},
-					Note: "with an AniList id it finds its library manga by it"}
+					NoteCode: "health.note.anilist_finds_library_manga"}
 			} else {
-				f.Fix.Note = "its first check downloads into a new folder; a folder of it elsewhere needs a move of that library manga"
+				f.Fix.NoteCode = "health.note.first_check_downloads_into"
 			}
 			out = append(out, f)
 		}
@@ -183,8 +183,8 @@ func checkPaused(s *snapshot) []Finding {
 			}
 			out = append(out, Finding{Severity: Info, Subject: watchSubject(w), Message: msg,
 				Fix: Fix{Steps: []Action{{Kind: ActionHold, Watch: w.ID}, {Kind: ActionCheck, Watch: w.ID, Gaps: true}},
-					Note:   "clearing the hold resumes it; a check gets what's missing meanwhile",
-					Action: &Action{Kind: ActionHold, Watch: w.ID}}})
+					NoteCode: "health.note.clearing_hold_resumes_check",
+					Action:   &Action{Kind: ActionHold, Watch: w.ID}}})
 			continue
 		}
 		out = append(out, Finding{Severity: Info, Subject: watchSubject(w), Message: "paused",
@@ -203,8 +203,8 @@ func checkFailing(s *snapshot) []Finding {
 		}
 		f := Finding{Severity: Warning, Subject: watchSubject(w), Message: fmt.Sprintf("the last %d checks failed", w.Failures),
 			Fix: Fix{
-				Steps: []Action{{Kind: ActionCheck, Watch: w.ID}, {Kind: ActionLog, Watch: w.ID}, {Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
-				Note:  "check it now, or see its checks; re-link it if the manga moved",
+				Steps:    []Action{{Kind: ActionCheck, Watch: w.ID}, {Kind: ActionLog, Watch: w.ID}, {Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
+				NoteCode: "health.note.check_now_see_checks",
 			}}
 		if w.Failures == 1 {
 			f.Message = "the last check failed"
@@ -242,9 +242,9 @@ func checkStale(s *snapshot) []Finding {
 		f := Finding{Severity: Info, Subject: watchSubject(w),
 			Message: fmt.Sprintf("%s %s (%d days)", what, last.Format(time.DateOnly), days),
 			Fix: Fix{
-				Steps:  []Action{{Kind: ActionHold, Watch: w.ID, Mark: mark}, {Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
-				Note:   "on hiatus or ended: put it on hold (it's checked once more, then paused); still published elsewhere: re-link it",
-				Action: &Action{Kind: ActionHold, Watch: w.ID, Mark: mark},
+				Steps:    []Action{{Kind: ActionHold, Watch: w.ID, Mark: mark}, {Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
+				NoteCode: "health.note.hiatus_ended_put_hold",
+				Action:   &Action{Kind: ActionHold, Watch: w.ID, Mark: mark},
 			}}
 		if status := library.StatusLabel(w.Status); status != "" {
 			f.Message += ", " + status + " on AniList"
@@ -266,9 +266,9 @@ func checkHoldSuggested(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Info, Subject: watchSubject(w),
 			Message: fmt.Sprintf("%s on AniList: put it on hold (%s)?", library.StatusLabel(w.Status), mark),
 			Fix: Fix{
-				Steps:  []Action{{Kind: ActionHold, Watch: w.ID, Mark: mark}},
-				Note:   "checks it once more for the last chapters, then pauses it; dismiss it if it's still publishing",
-				Action: &Action{Kind: ActionHold, Watch: w.ID, Mark: mark},
+				Steps:    []Action{{Kind: ActionHold, Watch: w.ID, Mark: mark}},
+				NoteCode: "health.note.checks_once_more_for",
+				Action:   &Action{Kind: ActionHold, Watch: w.ID, Mark: mark},
 			}})
 	}
 	return out
@@ -287,8 +287,8 @@ func checkHoldConflict(s *snapshot) []Finding {
 			Message: fmt.Sprintf("watch %d: %s, its library manga: %s", w.ID, own, w.Hold),
 			Details: []string{fmt.Sprintf("library manga %d's hold (%s) applies meanwhile", w.LibraryManga, w.Hold)},
 			Fix: Fix{
-				Steps:  []Action{{Kind: ActionHold, Manga: w.LibraryManga, Mark: w.Hold}, {Kind: ActionHold, Manga: w.LibraryManga, Mark: own}},
-				Note:   fmt.Sprintf("keep the library manga's (%s) or take the watch's (%s): either clears the watch's own", w.Hold, own),
+				Steps:    []Action{{Kind: ActionHold, Manga: w.LibraryManga, Mark: w.Hold}, {Kind: ActionHold, Manga: w.LibraryManga, Mark: own}},
+				NoteCode: "health.note.hold_conflict", NoteArgs: map[string]string{"library": w.Hold, "watch": own},
 				Action: &Action{Kind: ActionHold, Watch: w.ID, Mark: w.Hold},
 			}})
 	}
@@ -306,9 +306,9 @@ func checkCoverage(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Warning, Subject: watchSubject(w),
 			Message: "another provider? " + w.Coverage,
 			Fix: Fix{
-				Steps:  []Action{{Kind: ActionRelink, Watch: w.ID}, {Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider}},
-				Note:   "re-link it to a provider with all the chapters, or mark it to do later (not checked until then); new chapters that continue the library's are still downloaded meanwhile",
-				Action: &Action{Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider, Reason: w.Coverage},
+				Steps:    []Action{{Kind: ActionRelink, Watch: w.ID}, {Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider}},
+				NoteCode: "health.note.relink_all_chapters",
+				Action:   &Action{Kind: ActionHold, Watch: w.ID, Mark: watch.MarkProvider, Reason: w.Coverage},
 			}})
 	}
 	for _, m := range s.mangas {
@@ -327,8 +327,8 @@ func checkCoverage(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m), Network: true,
 			Message: fmt.Sprintf("another provider? %s is %s", r.provider, strings.TrimPrefix(coverage, "the provider ")),
 			Fix: Fix{
-				Steps: []Action{{Kind: ActionMove, Manga: m.ID}, {Kind: ActionHold, Manga: m.ID, Mark: watch.MarkProvider}},
-				Note:  "move it to a provider with all the chapters, or mark it to do later",
+				Steps:    []Action{{Kind: ActionMove, Manga: m.ID}, {Kind: ActionHold, Manga: m.ID, Mark: watch.MarkProvider}},
+				NoteCode: "health.note.move_provider_with_all",
 			}})
 	}
 	return out
@@ -348,8 +348,8 @@ func checkProviderMissing(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: sev, Subject: watchSubject(w),
 			Message: fmt.Sprintf("provider %s isn't installed, not checked", w.Provider),
 			Fix: Fix{
-				Steps: []Action{{Kind: ActionRelink, Watch: w.ID}},
-				Note:  "install the provider again, or re-link the watch to another one",
+				Steps:    []Action{{Kind: ActionRelink, Watch: w.ID}},
+				NoteCode: "health.note.install_provider_again_re",
 			}})
 	}
 	return out
@@ -402,9 +402,9 @@ func checkProviderFailing(s *snapshot) []Finding {
 		} else if !s.network {
 			f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionFindings, Checks: []string{"W7", "A2"}, Network: true})
 		}
-		f.Fix.Note = "see why they failed, check them again; a site down comes back, a changed site needs a newer mangal"
+		f.Fix.NoteCode = "health.note.failing_newer_mangal"
 		if s.isLua(p) {
-			f.Fix.Note = "see why they failed, check them again; a site down comes back, a changed site needs a provider update"
+			f.Fix.NoteCode = "health.note.failing_provider_update"
 			f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionUpdateProviders})
 		}
 		out = append(out, f)
@@ -430,8 +430,8 @@ func checkOldSiteWatches(s *snapshot) []Finding {
 			Message: fmt.Sprintf("its manga id %s is %s's, %s may not have it", w.MangaID, old, name),
 			Details: []string{fmt.Sprintf("its downloads' chapter URLs are all on %s's site", old)},
 			Fix: Fix{
-				Steps: []Action{{Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
-				Note:  fmt.Sprintf("searches its title on %s and re-links it", name),
+				Steps:    []Action{{Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
+				NoteCode: "health.note.old_site_relink", NoteArgs: map[string]string{"provider": name},
 			}}
 		if !w.Enabled {
 			f.Severity = Info
@@ -463,8 +463,8 @@ func checkOldSiteSources(s *snapshot) []Finding {
 				Message: fmt.Sprintf("its source %s %s is %s's manga id, %s may not have it", src.Provider, src.MangaID, old, name),
 				Details: []string{fmt.Sprintf("its downloads' chapter URLs are all on %s's site", old)},
 				Fix: Fix{
-					Steps: []Action{{Kind: ActionMove, Manga: m.ID, Provider: src.Provider}},
-					Note:  fmt.Sprintf("searches its title on %s and gives it that manga as its source (the old one stays for the old downloads)", name),
+					Steps:    []Action{{Kind: ActionMove, Manga: m.ID, Provider: src.Provider}},
+					NoteCode: "health.note.old_site_source", NoteArgs: map[string]string{"provider": name},
 				}})
 		}
 	}
@@ -482,8 +482,8 @@ func checkWatchOldID(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Warning, Subject: watchSubject(w),
 			Message: fmt.Sprintf("under the old provider id %s, now %s", w.Provider, l.Info().ID),
 			Fix: Fix{
-				Steps: []Action{{Kind: ActionMigrate}, {Kind: ActionRelink, Watch: w.ID, Provider: l.Info().ID}},
-				Note:  "provider renamed: move the data to the new id, then re-link the watch",
+				Steps:    []Action{{Kind: ActionMigrate}, {Kind: ActionRelink, Watch: w.ID, Provider: l.Info().ID}},
+				NoteCode: "health.note.moves_new_watch_needs",
 			}})
 	}
 	return out
@@ -500,8 +500,8 @@ func checkSchedule(s *snapshot) []Finding {
 			out = append(out, Finding{Severity: Warning, Subject: watchSubject(w),
 				Message: fmt.Sprintf("invalid schedule %q (%s), watch.schedule is used", w.Schedule, err),
 				Fix: Fix{
-					Steps: []Action{{Kind: ActionEdit, Watch: w.ID, Key: EditSchedule}},
-					Note:  "an empty one goes back to watch.schedule, or give a valid cron schedule",
+					Steps:    []Action{{Kind: ActionEdit, Watch: w.ID, Key: EditSchedule}},
+					NoteCode: "health.note.empty_schedule_default",
 				}})
 		}
 	}
@@ -537,14 +537,14 @@ func checkNotWatched(s *snapshot) []Finding {
 			f.Fix.Action = &Action{Kind: ActionWatch, Manga: m.ID, Provider: src.Provider, MangaID: src.MangaID}
 		} else {
 			f.Fix.Steps = []Action{{Kind: ActionWatch, Manga: m.ID, Title: m.Title}}
-			f.Fix.Note = "no provider source (an adopted folder): search it on a provider"
+			f.Fix.NoteCode = "health.note.no_provider_source_an"
 			if len(m.Sources) != 0 {
-				f.Fix.Note = "its providers aren't installed: search it on another one"
+				f.Fix.NoteCode = "health.note.providers_not_installed"
 			}
 			for _, src := range m.Sources {
 				if old, ok := s.oldSite(src.Provider, src.MangaID); ok {
 					f.Fix.Steps = []Action{{Kind: ActionWatch, Manga: m.ID, Provider: src.Provider, Title: m.Title}}
-					f.Fix.Note = fmt.Sprintf("its source's manga id is %s's (L10): search it on %s", old, src.Provider)
+					f.Fix.NoteCode, f.Fix.NoteArgs = "health.note.old_site_search", map[string]string{"site": old, "provider": src.Provider}
 					break
 				}
 			}
@@ -582,12 +582,12 @@ func checkNotWatched(s *snapshot) []Finding {
 		Message: fmt.Sprintf("%d %s: %s", len(items), what, strings.Join(parts, ", ")),
 		Items:   items,
 		Fix: Fix{
-			Steps: []Action{{Kind: ActionFindings, Checks: []string{"W10"}}, {Kind: ActionFindings, Checks: []string{"W12"}, Network: true}},
-			Note:  "list them to watch each; the network checks (W12) look for new chapters of the ongoing ones",
+			Steps:    []Action{{Kind: ActionFindings, Checks: []string{"W10"}}, {Kind: ActionFindings, Checks: []string{"W12"}, Network: true}},
+			NoteCode: "health.note.list_watch_each_network",
 		}}
 	if s.network {
 		f.Fix.Steps = f.Fix.Steps[:1]
-		f.Fix.Note = "list them to watch each; W12 has those with new chapters"
+		f.Fix.NoteCode = "health.note.list_watch_each_w12"
 	}
 	return []Finding{f}
 }
@@ -650,7 +650,7 @@ func checkWatchedTwice(s *snapshot) []Finding {
 			}
 		}
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Message: fmt.Sprintf("watched on %d providers", len(ws)),
-			Fix: Fix{Note: fmt.Sprintf("keep watch %d, pause or stop the others", ws[keep].ID)}}
+			Fix: Fix{NoteCode: "health.note.watched_twice", NoteArgs: map[string]string{"watch": strconv.FormatInt(ws[keep].ID, 10)}}}
 		for i, w := range ws {
 			mark := "     "
 			if i == keep {
@@ -708,7 +708,7 @@ func checkGaps(s *snapshot) []Finding {
 		f := Finding{Severity: Warning, Subject: mangaSubject(m),
 			Message: fmt.Sprintf("%s missing: %s", stringutil.Quantify(len(missing), "chapter", "chapters"), formatRanges(missing))}
 		if len(ws) == 0 {
-			f.Fix.Note = "not watched: download them, or watch it with gap filling"
+			f.Fix.NoteCode = "health.note.not_watched"
 			if src, ok := installedSource(s, m); ok {
 				f.Fix.Steps = []Action{{Kind: ActionWatch, Manga: m.ID, Provider: src.Provider, MangaID: src.MangaID, Gaps: true}}
 			}
@@ -725,19 +725,23 @@ func checkGaps(s *snapshot) []Finding {
 				f.Message += " (gap filling is on)"
 			}
 			f.Fix.Steps = []Action{{Kind: ActionCheck, Watch: w.ID, Gaps: true}}
-			f.Fix.Note = "downloads the ones its provider has"
+			f.Fix.NoteCode = "health.note.downloads"
 			if len(missing) <= 20 {
 				f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionEdit, Watch: w.ID, Key: EditSkip, Value: joinInts(missing, ",")})
-				f.Fix.Note += "; skip the chapters that don't exist"
+				f.Fix.NoteCode = "health.note.downloads_skip"
 			}
 		}
 		if s.network && s.running["G2"] {
 			if r, ok := s.chapters[m.ID]; ok && r.err == nil && len(ws) != 0 {
 				// G2 knows which ones the provider has: its fix, not a check that may find none
 				f.Fix.Steps = nil
-				f.Fix.Note = "G2 has the fix: which ones the provider has"
+				f.Fix.NoteCode = "health.note.g2_has_fix_which"
 			} else {
-				f.Fix.Note += "; G2 says which ones the provider has"
+				f.Fix.NoteCode = map[string]string{
+					"health.note.not_watched":    "health.note.not_watched_g2",
+					"health.note.downloads":      "health.note.downloads_g2",
+					"health.note.downloads_skip": "health.note.downloads_skip_g2",
+				}[f.Fix.NoteCode]
 			}
 		}
 		out = append(out, f)
@@ -874,7 +878,7 @@ func checkNoAnilist(s *snapshot) []Finding {
 			f.Network = true
 			f.Details = []string{fmt.Sprintf("AniList's closest is %s %q (score %.2f), not a good match", match.Metadata.ID().Raw, match.Metadata.Title(), match.Score)}
 			f.Fix.Steps = []Action{{Kind: ActionLink, Manga: m.ID, Source: metadata.IDCodeAnilist, IDs: []string{match.Metadata.ID().Raw}}, search}
-			f.Fix.Note = "check it on AniList first, or search it"
+			f.Fix.NoteCode = "health.note.check_anilist_first_search"
 			out = append(out, f)
 			continue
 		}
@@ -883,10 +887,10 @@ func checkNoAnilist(s *snapshot) []Finding {
 			f.Fix.Steps = []Action{*f.Fix.Action, search}
 		} else {
 			f.Fix.Steps = []Action{{Kind: ActionCheckIDs}, search}
-			f.Fix.Note = "the check suggests AniList ids for folders without one (network)"
+			f.Fix.NoteCode = "health.note.check_suggests_anilist_ids"
 			if s.network {
 				f.Fix.Steps = f.Fix.Steps[1:]
-				f.Fix.Note = "an AniList search found nothing: search it by another title"
+				f.Fix.NoteCode = "health.note.anilist_search_found_nothing"
 			}
 		}
 		out = append(out, f)
@@ -925,7 +929,7 @@ func checkDisagreements(s *snapshot) []Finding {
 		f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionDismissPick, Manga: m.ID, Source: p.Source})
 		f.Message = fmt.Sprintf("%s: pick between %s", name, strings.Join(froms, " and "))
 		f.Details = []string{fmt.Sprintf("found on %s for AniList %s, nothing linked meanwhile", p.Found.Format(time.DateOnly), p.AniList)}
-		f.Fix.Note = "linking either settles it; dismiss the pick if it's neither"
+		f.Fix.NoteCode = "health.note.linking_either_settles_dismiss"
 		f.Fix.Action = &Action{Kind: ActionPick, Manga: m.ID, Source: p.Source, IDs: p.IDs()}
 		out = append(out, f)
 	}
@@ -948,27 +952,39 @@ func checkDisagreements(s *snapshot) []Finding {
 			}
 			tagOnly := len(dis) == 1 && src.Tag != "" && src.Tag != cur
 			f.Fix.Action = &Action{Kind: ActionLink, Manga: m.ID, Source: src.Code, IDs: []string{cur}}
+			f.Fix.NoteArgs = map[string]string{"tag": src.Tag, "current": cur}
 			switch {
 			case tagOnly && src.Code == metadata.IDCodeAnilist:
 				f.Fix.Action.IDs = append(f.Fix.Action.IDs, src.Tag)
 				f.Fix.Steps = []Action{{Kind: ActionRename, Manga: m.ID}, link(src.Tag)}
-				f.Fix.Note = fmt.Sprintf("the folder name says %s: rename the folder if %s is right, else link %s", src.Tag, cur, src.Tag)
+				f.Fix.NoteCode = "health.note.tag_anilist"
 			case tagOnly:
 				f.Fix.Action.IDs = []string{src.Tag, cur}
 				f.Fix.Steps = []Action{link(src.Tag)}
-				f.Fix.Note = fmt.Sprintf("the folder name says %s: link it, or rename the folder if %s is right", src.Tag, cur)
+				f.Fix.NoteCode = "health.note.tag_link"
 			default:
 				f.Fix.Steps = []Action{link(cur)}
-				f.Fix.Note = fmt.Sprintf("linking replaces the other ids: keep %s", cur)
-				if src.Code == metadata.IDCodeAnilist && src.Tag != "" && src.Tag != cur {
+				rename := src.Code == metadata.IDCodeAnilist && src.Tag != "" && src.Tag != cur
+				if rename {
 					// the folder tag only changes with the folder's name
 					f.Fix.Steps = append(f.Fix.Steps, Action{Kind: ActionRename, Manga: m.ID})
-					f.Fix.Note += " (then rename the folder)"
 				}
-				if sug := src.Suggested(); sug != "" && sug != cur {
+				sug := src.Suggested()
+				folder := sug != "" && sug != cur
+				if folder {
 					f.Fix.Action.IDs = append(f.Fix.Action.IDs, sug)
 					f.Fix.Steps = append(f.Fix.Steps, link(sug))
-					f.Fix.Note += fmt.Sprintf(", or the folder's %s", sug)
+					f.Fix.NoteArgs["suggested"] = sug
+				}
+				switch {
+				case rename && folder:
+					f.Fix.NoteCode = "health.note.links_keep_rename_folder"
+				case rename:
+					f.Fix.NoteCode = "health.note.links_keep_rename"
+				case folder:
+					f.Fix.NoteCode = "health.note.links_keep_folder"
+				default:
+					f.Fix.NoteCode = "health.note.links_keep"
 				}
 			}
 			out = append(out, f)
@@ -990,8 +1006,8 @@ func checkDuplicates(s *snapshot) []Finding {
 		f := Finding{Severity: Warning, Subject: mangaSubject(keep),
 			Message: fmt.Sprintf("%s %s is in %d folders, keep %d", d.Source(), d.Raw, len(d.Mangas), keep.ID),
 			Fix: Fix{
-				Note:   "the keep is watched, then linked, then has more chapters; pick the other to keep it",
-				Action: action,
+				NoteCode: "health.note.keep_is_watched_then",
+				Action:   action,
 			}}
 		for i, dm := range d.Mangas {
 			mark := "     "
@@ -1017,8 +1033,8 @@ func checkOldIDs(s *snapshot) []Finding {
 			Details: []string{fmt.Sprintf("%d library mangas, %d downloads, %d read chapters, %d watches, %d metadata bindings, %d tracked outside the library, %d cache entries",
 				id.Sources, id.Downloads, id.Reads, id.Watches, id.Bindings, id.Tracking, id.Cache)},
 			Fix: Fix{
-				Steps: []Action{{Kind: ActionMigrate}},
-				Note:  "provider renamed: move the data to the new id (moved watches need a re-link)",
+				Steps:    []Action{{Kind: ActionMigrate}},
+				NoteCode: "health.note.moves_new_moved_watches",
 			}})
 	}
 	return out
@@ -1032,7 +1048,7 @@ func checkOldIDs(s *snapshot) []Finding {
 func checkChapterRecords(s *snapshot) []Finding {
 	plan := s.upgrade
 	f := Finding{Severity: Info, Subject: Subject{Kind: "library", Name: "library"},
-		Fix: Fix{Steps: []Action{{Kind: ActionUpgrade}}, Note: "plans it by kind, per manga or per chapter, then fills it in"}}
+		Fix: Fix{Steps: []Action{{Kind: ActionUpgrade}}, NoteCode: "health.note.plans_kind_per_manga"}}
 	var parts []string
 	for _, k := range plan.Kinds {
 		if k.Kind == library.UpgradeOrigin {
@@ -1053,8 +1069,8 @@ func checkChapterRecords(s *snapshot) []Finding {
 				f.Items = append(f.Items, Finding{Severity: Warning, Subject: Subject{Kind: "manga", ID: m.ID, Name: m.Title}, Part: p.Provider,
 					Message: fmt.Sprintf("%s from %s: the site no longer has them", library.ChaptersLabel(p.Ranges), p.Provider),
 					Fix: Fix{
-						Steps: []Action{{Kind: ActionMove, Manga: m.ID}},
-						Note:  "move the manga to a provider that has it (its missing chapters download from there)",
+						Steps:    []Action{{Kind: ActionMove, Manga: m.ID}},
+						NoteCode: "health.note.move_manga_provider_that",
 					}})
 				continue
 			}
@@ -1062,8 +1078,8 @@ func checkChapterRecords(s *snapshot) []Finding {
 			f.Items = append(f.Items, Finding{Severity: Info, Subject: Subject{Kind: "manga", ID: m.ID, Name: m.Title}, Part: p.Provider,
 				Message: fmt.Sprintf("%s from %s: no source id", library.ChaptersLabel(p.Ranges), p.Provider),
 				Fix: Fix{
-					Steps: []Action{{Kind: ActionOrigin, Manga: m.ID, Provider: p.Provider}, {Kind: ActionLookUpIDs, Manga: m.ID, Provider: p.Provider}},
-					Note:  "set their manga on the site: one picked from a search of the title, or, where the site can tell, looked up from each chapter",
+					Steps:    []Action{{Kind: ActionOrigin, Manga: m.ID, Provider: p.Provider}, {Kind: ActionLookUpIDs, Manga: m.ID, Provider: p.Provider}},
+					NoteCode: "health.note.set_their_manga_site",
 				}})
 		}
 	}
@@ -1100,7 +1116,7 @@ func checkUnattached(s *snapshot) []Finding {
 		}
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "provider manga", Name: u.Provider + " " + u.MangaID},
 			Message: fmt.Sprintf("%s of history under %s %q, the library's %s under its new provider id", stringutil.Quantify(u.Rows, "row", "rows"), u.Provider, u.MangaID, title),
-			Fix:     Fix{Steps: []Action{{Kind: ActionMigrate}}, Note: "provider renamed: move the data of the old ids (the history joins the library manga)"}})
+			Fix:     Fix{Steps: []Action{{Kind: ActionMigrate}}, NoteCode: "health.note.moves_old_provider_ids"}})
 	}
 	return out
 }
@@ -1126,8 +1142,8 @@ func checkUninstalled(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Warning, Subject: mangaSubject(m),
 			Message: fmt.Sprintf("none of its providers is installed (%s)", strings.Join(providers, ", ")),
 			Fix: Fix{
-				Steps: []Action{{Kind: ActionMove, Manga: m.ID}},
-				Note:  "install one again, or move it to another provider",
+				Steps:    []Action{{Kind: ActionMove, Manga: m.ID}},
+				NoteCode: "health.note.install_again_move_another",
 			}})
 	}
 	return out
@@ -1137,8 +1153,8 @@ func checkUninstalled(s *snapshot) []Finding {
 func checkConfig(s *snapshot) []Finding {
 	var out []Finding
 	fix := Fix{
-		Steps: []Action{{Kind: ActionConfigClean}},
-		Note:  "drops the stale keys; a copy of the file is kept",
+		Steps:    []Action{{Kind: ActionConfigClean}},
+		NoteCode: "health.note.drops_stale_keys_copy",
 	}
 	for _, k := range s.config {
 		f := Finding{Severity: Warning, Subject: Subject{Kind: "config", Name: "config"}, Part: k.Key, Fix: fix}
@@ -1149,7 +1165,7 @@ func checkConfig(s *snapshot) []Finding {
 		case k.Suggestion != "":
 			f.Message = fmt.Sprintf("config key %q isn't mangal's, did you mean %q?", k.Key, k.Suggestion)
 			f.Fix.Steps = append(slices.Clip(f.Fix.Steps), Action{Kind: ActionConfigSet, Key: k.Suggestion})
-			f.Fix.Note = "drop it, or set the key it was meant to be"
+			f.Fix.NoteCode = "health.note.drop_set_key_was"
 		default:
 			f.Message = fmt.Sprintf("config key %q isn't mangal's (removed, or a typo): it does nothing", k.Key)
 		}
@@ -1174,14 +1190,14 @@ func checkAccounts(s *snapshot) []Finding {
 	for _, err := range a.Skipped {
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "account", Name: "Lua providers"}, Part: err.Error(),
 			Message: "skipped " + err.Error(),
-			Fix:     Fix{Steps: []Action{{Kind: ActionUpdateProviders}}, Note: "update the providers, or remove the broken one"}})
+			Fix:     Fix{Steps: []Action{{Kind: ActionUpdateProviders}}, NoteCode: "health.note.update_providers_remove_broken"}})
 	}
 	if a.Notify != "" && a.Notify != watch.NotifyNone && !a.Webhook && (!s.watchesLoaded || len(s.watches) != 0) {
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "account", Name: "Discord"},
 			Message: fmt.Sprintf("watch.notify is %q but no Discord webhook is set: nothing is sent", a.Notify),
 			Fix: Fix{
-				Steps: []Action{{Kind: ActionWebhook}, {Kind: ActionConfigSet, Key: "watch.notify", Value: watch.NotifyNone}},
-				Note:  "set the webhook, or turn the notifications off",
+				Steps:    []Action{{Kind: ActionWebhook}, {Kind: ActionConfigSet, Key: "watch.notify", Value: watch.NotifyNone}},
+				NoteCode: "health.note.set_webhook_turn_notifications",
 			}})
 	}
 	for _, n := range a.Notices {

@@ -206,8 +206,8 @@ func printHealth(w io.Writer, report health.Report, only []string) {
 			for _, c := range stepCommands(f.Fix.Steps) {
 				fmt.Fprintf(w, "      fix: %s\n", c)
 			}
-			if f.Fix.Note != "" {
-				fmt.Fprintf(w, "      (%s)\n", f.Fix.Note)
+			if note := f.Fix.NoteText(); note != "" {
+				fmt.Fprintf(w, "      (%s)\n", note)
 			}
 			if !slices.ContainsFunc(only, func(o string) bool { return strings.EqualFold(strings.TrimSpace(o), f.Check) }) {
 				continue

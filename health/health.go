@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client/watch"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/afero"
@@ -82,9 +83,30 @@ type Fix struct {
 	// Steps fix it: alternatives or steps, Note says which. Each frontend shows a step its
 	// own way (the CLI as a command, the TUI as its screen, the web UI as a link).
 	Steps []Action `json:"steps,omitempty"`
-	Note  string   `json:"note,omitempty"`
+	// Note is NoteCode's text in English, for clients that don't render the code.
+	Note string `json:"note,omitempty"`
+	// NoteCode is the note's message id in the wording dictionary (i18n/en.json), NoteArgs
+	// its placeholders.
+	NoteCode string            `json:"note_code,omitempty"`
+	NoteArgs map[string]string `json:"note_args,omitempty"`
 	// Action is the fix applied as a change (core.HealthFixReq), nil when there's none.
 	Action *Action `json:"action,omitempty"`
+}
+
+// NoteText is the note, rendered from its code when it has one.
+func (f Fix) NoteText() string {
+	if f.NoteCode == "" {
+		return f.Note
+	}
+	return i18n.T(f.NoteCode, f.NoteArgs)
+}
+
+// fillNotes sets the findings' (and their items') Note from NoteCode.
+func fillNotes(fs []Finding) {
+	for i := range fs {
+		fs[i].Fix.Note = fs[i].Fix.NoteText()
+		fillNotes(fs[i].Items)
+	}
 }
 
 // Kinds of Action. The ones core.HealthFixReq applies come first, the others are steps only.
@@ -748,7 +770,9 @@ func runCheck(ch check, s *snapshot) (findings []Finding, err error) {
 			findings, err = nil, fmt.Errorf("panic: %v", r)
 		}
 	}()
-	return ch.run(s), nil
+	findings = ch.run(s)
+	fillNotes(findings)
+	return findings, nil
 }
 
 func sortFindings(findings []Finding) {

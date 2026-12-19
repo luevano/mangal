@@ -199,11 +199,11 @@ func checkBackups(s *snapshot) []Finding {
 	if noKitsu != 0 {
 		summary.Details = append(summary.Details, fmt.Sprintf("no Kitsu id found for %s", stringutil.Quantify(noKitsu, "manga", "mangas")))
 	}
-	summary.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"M2"}, Network: true}}, Note: "list them to set each",
+	summary.Fix = Fix{Steps: []Action{{Kind: ActionFindings, Checks: []string{"M2"}, Network: true}}, NoteCode: "health.note.list_set_each",
 		Action: &Action{Kind: ActionBackups, Mangas: ids}}
 	if s.mal {
 		summary.Fix.Steps = append([]Action{{Kind: ActionBackups}}, summary.Fix.Steps...)
-		summary.Fix.Note = "fills them all, or list them to set each"
+		summary.Fix.NoteCode = "health.note.fills_all_list_set"
 	}
 	return []Finding{summary}
 }
@@ -301,11 +301,11 @@ func checkAdoptedIDs(s *snapshot) []Finding {
 		if suggest != "" {
 			f.Details = append(f.Details, from)
 			f.Fix.Steps = []Action{{Kind: ActionLink, Manga: m.ID, Source: code, IDs: []string{suggest}}, remove}
-			f.Fix.Note = fmt.Sprintf("link %s, or remove the wrong id", suggest)
+			f.Fix.NoteCode, f.Fix.NoteArgs = "health.note.link_or_remove", map[string]string{"suggested": suggest}
 			f.Fix.Action = &Action{Kind: ActionLink, Manga: m.ID, Source: code, IDs: []string{suggest}}
 		} else {
 			f.Fix.Steps = []Action{{Kind: ActionLink, Manga: m.ID, Source: code}, remove}
-			f.Fix.Note = "search the right one, or remove the wrong id"
+			f.Fix.NoteCode = "health.note.search_right_remove_wrong"
 		}
 		out = append(out, f)
 	}
