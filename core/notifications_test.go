@@ -305,4 +305,9 @@ func TestNotificationSubjects(t *testing.T) {
 	if len(list) != 1 || list[0].Subject.Kind != storage.SubjectJob || !list[0].Gone {
 		t.Errorf("forgotten job %+v", list)
 	}
+	// no manager (the CLI's and the local TUI's core): it can't tell, so it isn't gone
+	c.SetJobs(nil)
+	if list, _ := c.Notifications.List(ana, storage.NotificationsFilter{Categories: []string{storage.CategoryJob}}); len(list) != 1 || list[0].Gone {
+		t.Errorf("job without a manager %+v", list)
+	}
 }
