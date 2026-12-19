@@ -1,8 +1,5 @@
 import { useRouter, type RouteLocationRaw } from 'vue-router'
-
-// what inside a go-to block keeps its own click (and enter): buttons, links, form fields,
-// menus and dialogs (they aren't teleported out)
-const own = 'a, button, input, select, textarea, label, [role=button], [role=link], [role=menuitem], .dropdown-menu, .modal'
+import { own } from './clickNotSelect'
 
 // useGoTo is the click and enter of a block that leads to another page (GoToCard, GoToRow):
 // it goes to to, unless the event came from something of its own inside the block

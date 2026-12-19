@@ -2,6 +2,7 @@
 import { Comment, Fragment, useSlots, type VNode } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { useGoTo } from '@/composables/goTo'
+import { vClickNotSelect } from '@/composables/clickNotSelect'
 
 // a block that leads to another page (ui-decisions.md, top rules): the whole block is the
 // link, no "Page ›" link in it. On hover or focus it lights up and a › shows on the right;
@@ -21,6 +22,7 @@ const go = useGoTo(() => props.to)
 
 <template>
   <section
+    v-click-not-select
     :class="[flat ? 'goto-row' : 'card goto-card', { 'goto-on': !!to }]"
     :role="to ? 'link' : undefined"
     :tabindex="to ? 0 : undefined"

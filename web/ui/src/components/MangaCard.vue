@@ -2,6 +2,7 @@
 import type { Manga } from '@/api/schemas'
 import { imageURL } from '@/api/urls'
 import CoverImg from '@/components/CoverImg.vue'
+import { vClickNotSelect } from '@/composables/clickNotSelect'
 
 // a search result: its cover and title (the id in the tooltip); click it (or enter) to open
 // or pick it. It lights up on hover as a GoToCard; goes: it opens the manga's page, so the ›
@@ -11,6 +12,7 @@ const props = defineProps<{ manga: Pick<Manga, 'id' | 'title' | 'cover' | 'url'>
 
 <template>
   <div
+    v-click-not-select
     class="card manga-card"
     :class="{ 'border-primary': picked }"
     :role="goes ? 'link' : 'button'"
