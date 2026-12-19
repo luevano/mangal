@@ -22,6 +22,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/color"
@@ -33,7 +34,6 @@ import (
 	"github.com/luevano/mangal/v5/tui/state/migrate"
 	"github.com/luevano/mangal/v5/tui/state/watches"
 	"github.com/luevano/mangal/v5/tui/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 var _ base.State = (*state)(nil)
@@ -65,7 +65,7 @@ func (i *item) Title() string {
 
 func (i *item) Description() string {
 	if i.f.Dismissed {
-		return i.f.Message + "\n(dismissed: " + i.s.keys.dismiss.Help().Key + " brings it back)"
+		return i.f.Message + "\n" + i18n.T("tui.health.dismissed_hint", map[string]string{"key": i.s.keys.dismiss.Help().Key})
 	}
 	return i.f.Message + "\n" + i.s.hint(i.f)
 }
@@ -74,22 +74,22 @@ func (i *item) Description() string {
 func (s *state) hint(f health.Finding) string {
 	var parts []string
 	if what := jumpLabel(f); what != "" {
-		parts = append(parts, "enter "+what)
+		parts = append(parts, "enter "+i18n.T(what, map[string]string{"count": strconv.Itoa(len(f.Items))}))
 	}
 	if what := applyLabel(f); what != "" {
 		parts = append(parts, s.keys.apply.Help().Key+" "+what)
 	}
 	if a := f.Fix.Action; a != nil && a.Kind == health.ActionMerge {
-		parts = append(parts, s.keys.merge.Help().Key+" merge")
+		parts = append(parts, s.keys.merge.Help().Key+" "+i18n.T("tui.health.hint.merge", nil))
 	}
 	if f.Check == "L12" && len(f.Items) != 0 {
-		parts = append(parts, s.keys.upgrade.Help().Key+" upgrade")
+		parts = append(parts, s.keys.upgrade.Help().Key+" "+i18n.T("tui.health.hint.upgrade", nil))
 	}
 	if f.Check == "L12" && (f.Subject.Kind != "manga" || noSourceID(f)) {
-		parts = append(parts, s.keys.ids.Help().Key+" look up ids")
+		parts = append(parts, s.keys.ids.Help().Key+" "+i18n.T("tui.health.hint.look_up_ids", nil))
 	}
 	if noSourceID(f) {
-		parts = append(parts, s.keys.origin.Help().Key+" set source manga")
+		parts = append(parts, s.keys.origin.Help().Key+" "+i18n.T("tui.health.hint.set_origin", nil))
 	}
 	if where := stepsWhere(f.Fix.Steps); len(parts) == 0 && len(where) != 0 {
 		parts = append(parts, where[0])
@@ -104,27 +104,27 @@ func noSourceID(f health.Finding) bool {
 		slices.ContainsFunc(f.Fix.Steps, func(a health.Action) bool { return a.Kind == health.ActionOrigin })
 }
 
-// jumpLabel is where enter goes from the finding, "" when nowhere.
+// jumpLabel is where enter goes from the finding (its message id, args count), "" when nowhere.
 func jumpLabel(f health.Finding) string {
 	switch {
 	case len(f.Items) != 0:
-		return fmt.Sprintf("list them (%d)", len(f.Items))
+		return "tui.health.jump.list"
 	case f.Fix.Action != nil && f.Fix.Action.Kind == health.ActionRename:
-		return "rename screen"
+		return "tui.health.jump.rename"
 	case f.Check == "M1" || f.Check == "M2" || f.Check == "M3" || f.Check == "M5":
-		return "links"
+		return "tui.health.jump.links"
 	case f.Check == "L3" || f.Check == "W8":
-		return "migrate"
+		return "tui.health.jump.migrate"
 	case f.Check == "L6":
-		return "trash"
+		return "tui.health.jump.trash"
 	case f.Check == "L12" && f.Subject.Kind != "manga":
-		return "upgrade"
+		return "tui.health.jump.upgrade"
 	case f.Check == "A1" && f.Subject.Name != "Lua providers" && f.Subject.Name != "storage":
-		return "accounts"
+		return "tui.health.jump.accounts"
 	case f.Subject.Kind == "watch":
-		return "watch details"
+		return "tui.health.jump.watch"
 	case f.Subject.Kind == "manga":
-		return "library manga"
+		return "tui.health.jump.manga"
 	}
 	return ""
 }
@@ -137,60 +137,60 @@ func applyLabel(f health.Finding) string {
 	}
 	switch a.Kind {
 	case health.ActionResume:
-		return "resume"
+		return i18n.T("tui.health.apply.resume", nil)
 	case health.ActionHold:
 		switch a.Mark {
 		case "":
-			return "clear the hold"
+			return i18n.T("tui.health.apply.clear_hold", nil)
 		case watch.MarkProvider:
-			return "mark: needs a new provider"
+			return i18n.T("tui.health.apply.hold", map[string]string{"mark": i18n.T("plan.health_fix.needs_provider", nil)})
 		}
-		return "hold: " + a.Mark
+		return i18n.T("tui.health.apply.hold", map[string]string{"mark": a.Mark})
 	case health.ActionWatch:
-		return "watch it"
+		return i18n.T("tui.health.apply.watch", nil)
 	case health.ActionLink:
 		name := client.SourceName(a.Source)
 		if len(a.IDs) == 1 {
-			return fmt.Sprintf("link %s %s", name, a.IDs[0])
+			return i18n.T("tui.health.apply.bind", map[string]string{"site": name, "site_id": a.IDs[0]})
 		}
-		return fmt.Sprintf("link %s %s", name, strings.Join(a.IDs, " or "))
+		return i18n.T("tui.health.apply.bind", map[string]string{"site": name, "site_id": strings.Join(a.IDs, " "+i18n.T("tui.health.or", nil)+" ")})
 	case health.ActionPick:
-		return "pick " + strings.Join(a.IDs, " or ")
+		return i18n.T("tui.health.apply.pick", map[string]string{"ids": strings.Join(a.IDs, " "+i18n.T("tui.health.or", nil)+" ")})
 	case health.ActionMerge:
-		return "merge"
+		return i18n.T("tui.health.hint.merge", nil)
 	case health.ActionMark:
 		if len(a.Mangas) > 1 {
-			return fmt.Sprintf("mark %d folders", len(a.Mangas))
+			return i18n.N("tui.health.apply.mark_folders", len(a.Mangas), nil)
 		}
-		return "mark"
+		return i18n.T("tui.health.apply.mark", nil)
 	case health.ActionForget:
-		return "scan or forget"
+		return i18n.T("tui.health.apply.forget", nil)
 	case health.ActionScan:
-		return "scan"
+		return i18n.T("tui.health.apply.scan", nil)
 	case health.ActionRename:
 		if len(a.Paths) > 1 {
-			return fmt.Sprintf("rename %d", len(a.Paths))
+			return i18n.T("tui.health.apply.rename_n", map[string]string{"count": strconv.Itoa(len(a.Paths))})
 		}
-		return "rename"
+		return i18n.T("tui.health.apply.rename", nil)
 	case health.ActionEmptyTrash:
-		return "empty"
+		return i18n.T("tui.health.apply.empty", nil)
 	case health.ActionUseVersion:
-		return "use a version"
+		return i18n.T("tui.health.apply.use_version", nil)
 	case health.ActionVersionFiles:
-		return "bring back or delete"
+		return i18n.T("tui.health.apply.version_files", nil)
 	case health.ActionSources:
 		switch {
 		case len(a.IDs) > 1:
-			return "pick " + strings.Join(a.IDs, " or ")
+			return i18n.T("tui.health.apply.pick", map[string]string{"ids": strings.Join(a.IDs, " "+i18n.T("tui.health.or", nil)+" ")})
 		case len(a.Mangas) > 1:
-			return fmt.Sprintf("link %d to MangaDex", len(a.Mangas))
+			return i18n.T("tui.health.apply.sources_n", map[string]string{"count": strconv.Itoa(len(a.Mangas))})
 		}
-		return "link to MangaDex"
+		return i18n.T("tui.health.apply.sources", nil)
 	case health.ActionBackups:
 		if len(a.Mangas) > 1 {
-			return fmt.Sprintf("set the backup ids of %d", len(a.Mangas))
+			return i18n.T("tui.health.apply.backups_n", map[string]string{"count": strconv.Itoa(len(a.Mangas))})
 		}
-		return "set the backup ids"
+		return i18n.T("tui.health.apply.backups", nil)
 	}
 	return ""
 }
@@ -262,7 +262,7 @@ func newState(summary *health.Finding) *state {
 		summary: summary,
 		applied: map[int64]bool{},
 		keys: keyMap{
-			jump:    util.Bind("open", "enter"),
+			jump:    util.Bind(i18n.T("tui.health.key.open", nil), "enter"),
 			apply:   base.KeyApplyFix,
 			merge:   base.KeyMerge,
 			ids:     base.KeyLookUpIDs,
@@ -276,7 +276,7 @@ func newState(summary *health.Finding) *state {
 			showAll: base.KeyShowDismissed,
 		},
 	}
-	s.Screen = list.NewScreen(list.New(3, 1, "finding", "findings", []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(3, 1, i18n.N("tui.health.item", 1, nil), i18n.N("tui.health.item", 2, nil), []*item{}, func(i *item) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = confirm.NewDialog(50, color.Warning)
 	if summary != nil {
 		s.report = health.Report{Findings: summary.Items}
@@ -307,9 +307,9 @@ func (s *state) Key() string {
 
 func (s *state) Title() base.Title {
 	if s.summary != nil {
-		return base.Title{Text: "Health: " + s.summary.Check}
+		return base.Title{Text: i18n.T("tui.health.title_check", map[string]string{"check": s.summary.Check})}
 	}
-	return base.Title{Text: "Health"}
+	return base.Title{Text: i18n.T("tui.health.title", nil)}
 }
 
 func (s *state) Subtitle() string {
@@ -320,12 +320,12 @@ func (s *state) Subtitle() string {
 	if s.category != "" {
 		parts = append(parts, string(s.category))
 	} else if s.loaded {
-		parts = append(parts, fmt.Sprintf("all (%s: category)", s.keys.next.Help().Key))
+		parts = append(parts, i18n.T("tui.health.all", map[string]string{"key": s.keys.next.Help().Key}))
 	}
 	if s.network {
-		parts = append(parts, "with the network checks")
+		parts = append(parts, i18n.T("tui.health.network", nil))
 	} else if s.loaded {
-		parts = append(parts, fmt.Sprintf("offline (%s: network checks)", s.keys.network.Help().Key))
+		parts = append(parts, i18n.T("tui.health.offline", map[string]string{"key": s.keys.network.Help().Key}))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -335,16 +335,16 @@ func (s *state) Status() string {
 		return s.List.Status()
 	}
 	c := s.report.Counts
-	status := fmt.Sprintf("%s, %s, %d info", stringutil.Quantify(c.Error, "error", "errors"), stringutil.Quantify(c.Warning, "warning", "warnings"), c.Info)
+	status := i18n.T("tui.health.counts", map[string]string{"errors": i18n.N("tui.health.errors", c.Error, nil), "warnings": i18n.N("tui.health.warnings", c.Warning, nil), "info": strconv.Itoa(c.Info)})
 	if n := s.report.Dismissed; n > 0 {
-		verb := "shows"
+		hidden := i18n.T("tui.health.dismissed_shows", map[string]string{"count": strconv.Itoa(n), "key": s.keys.showAll.Help().Key})
 		if s.all {
-			verb = "hides"
+			hidden = i18n.T("tui.health.dismissed_hides", map[string]string{"count": strconv.Itoa(n), "key": s.keys.showAll.Help().Key})
 		}
-		status += fmt.Sprintf(" · %d dismissed (%s %s them)", n, s.keys.showAll.Help().Key, verb)
+		status += " · " + hidden
 	}
 	if n := len(s.report.Errors); n > 0 {
-		status += fmt.Sprintf(" · %d checks couldn't run (%s)", n, s.keys.info.Help().Key)
+		status += " · " + i18n.N("tui.health.couldnt_run_n", n, map[string]string{"key": s.keys.info.Help().Key})
 	}
 	return status
 }
@@ -358,9 +358,9 @@ func (s *state) Init(ctx context.Context) tea.Cmd {
 
 // load runs the checks, the network ones too with network.
 func (s *state) load(ctx context.Context, network bool) tea.Cmd {
-	label := "Checking"
+	label := i18n.T("tui.health.checking", nil)
 	if network {
-		label = "Checking (network)"
+		label = i18n.T("tui.health.checking_network", nil)
 	}
 	all := s.all
 	return base.LoadWithStatus(ctx, label, func(ctx context.Context, status func(string)) (loadedMsg, error) {
@@ -522,7 +522,7 @@ func (s *state) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd, bo
 	it, ok := s.List.SelectedItem().(*item)
 	if !ok {
 		if key.Matches(msg, s.keys.info) && len(s.report.Errors) != 0 {
-			return base.Viewport("Health", "Couldn't run:\n  "+strings.Join(s.report.Errors, "\n  "), color.Warning), true
+			return base.Viewport(i18n.T("tui.health.title", nil), i18n.T("tui.health.couldnt_run", nil)+"\n  "+strings.Join(s.report.Errors, "\n  "), color.Warning), true
 		}
 		return nil, false
 	}
@@ -540,21 +540,21 @@ func (s *state) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.Cmd, bo
 		if a := f.Fix.Action; a != nil && a.Kind == health.ActionMerge {
 			return s.merge(ctx, a), true
 		}
-		return base.Notify("Not a duplicate"), true
+		return base.Notify(i18n.T("tui.health.not_duplicate", nil)), true
 	case key.Matches(msg, s.keys.ids):
 		if f.Check != "L12" || f.Subject.Kind == "manga" && !noSourceID(f) {
-			return base.Notify("Not the chapter records (L12) to look up"), true
+			return base.Notify(i18n.T("tui.health.not_l12", nil)), true
 		}
 		req := core.IDLookupReq{}
 		if noSourceID(f) {
 			req = core.IDLookupReq{Manga: f.Subject.ID, Providers: []string{f.Part}}
 		}
-		return base.PlanChange(ctx, "Planning the id lookup", req, func(p core.Plan) tea.Msg { return idsPlannedMsg{plan: p} }), true
+		return base.PlanChange(ctx, i18n.T("tui.health.planning_lookup", nil), req, func(p core.Plan) tea.Msg { return idsPlannedMsg{plan: p} }), true
 	case key.Matches(msg, s.keys.upgrade) && f.Check == "L12":
 		return func() tea.Msg { return tuilibrary.NewUpgrade(0, "") }, true
 	case key.Matches(msg, s.keys.origin):
 		if !noSourceID(f) {
-			return base.Notify("Not a manga's chapters without a source id (L12's)"), true
+			return base.Notify(i18n.T("tui.health.not_l12_origin", nil)), true
 		}
 		provider := f.Part
 		return loadManga(ctx, f.Subject.ID, func(m storage.Manga) (tea.Msg, error) {
@@ -581,13 +581,13 @@ func (s *state) info(f health.Finding) string {
 		lines = append(lines, "  "+d)
 	}
 	for _, w := range stepsWhere(f.Fix.Steps) {
-		lines = append(lines, "fix: "+w)
+		lines = append(lines, i18n.T("tui.health.fix", map[string]string{"where": w}))
 	}
 	if note := f.Fix.NoteText(); note != "" {
 		lines = append(lines, "("+note+")")
 	}
 	if len(s.report.Errors) != 0 {
-		lines = append(lines, "", "Couldn't run:")
+		lines = append(lines, "", i18n.T("tui.health.couldnt_run", nil))
 		for _, e := range s.report.Errors {
 			lines = append(lines, "  "+e)
 		}
@@ -599,15 +599,15 @@ func (s *state) info(f health.Finding) string {
 func (s *state) jump(ctx context.Context, f health.Finding) tea.Cmd {
 	switch what := jumpLabel(f); {
 	case what == "":
-		return base.Notify("Nothing to open")
+		return base.Notify(i18n.T("tui.health.nothing_to_open", nil))
 	case len(f.Items) != 0:
 		summary := f
 		return func() tea.Msg { return newState(&summary) }
-	case what == "migrate":
+	case what == "tui.health.jump.migrate":
 		return func() tea.Msg { return migrate.New() }
-	case what == "upgrade":
+	case what == "tui.health.jump.upgrade":
 		return func() tea.Msg { return tuilibrary.NewUpgrade(0, "") }
-	case what == "rename screen":
+	case what == "tui.health.jump.rename":
 		paths := f.Fix.Action.Paths
 		return func() tea.Msg {
 			state, err := tuilibrary.NewRename(paths)
@@ -616,9 +616,9 @@ func (s *state) jump(ctx context.Context, f health.Finding) tea.Cmd {
 			}
 			return state
 		}
-	case what == "accounts":
+	case what == "tui.health.jump.accounts":
 		return func() tea.Msg { return accounts.New(false) }
-	case what == "trash":
+	case what == "tui.health.jump.trash":
 		return func() tea.Msg {
 			state, err := tuilibrary.NewTrash()
 			if err != nil {
@@ -626,13 +626,13 @@ func (s *state) jump(ctx context.Context, f health.Finding) tea.Cmd {
 			}
 			return state
 		}
-	case what == "links":
+	case what == "tui.health.jump.links":
 		return loadManga(ctx, f.Subject.ID, func(m storage.Manga) (tea.Msg, error) {
 			return pushMsg{state: tuilibrary.NewLinks(m, nil)}, nil
 		})
-	case what == "watch details":
+	case what == "tui.health.jump.watch":
 		id := f.Subject.ID
-		return base.Load(ctx, "Loading the watch", func(ctx context.Context) (pushMsg, error) {
+		return base.Load(ctx, i18n.T("tui.health.loading_watch", nil), func(ctx context.Context) (pushMsg, error) {
 			m, err := watches.Connect(ctx)
 			if err != nil {
 				return pushMsg{}, err
@@ -653,14 +653,14 @@ func (s *state) jump(ctx context.Context, f health.Finding) tea.Cmd {
 
 // loadManga loads the library manga, then makes the msg of it.
 func loadManga(ctx context.Context, id int64, then func(storage.Manga) (tea.Msg, error)) tea.Cmd {
-	return base.Load(ctx, "Loading the manga", func(ctx context.Context) (tea.Msg, error) {
+	return base.Load(ctx, i18n.T("tui.health.loading_manga", nil), func(ctx context.Context) (tea.Msg, error) {
 		lib, err := base.Library()
 		if err != nil {
 			return nil, err
 		}
 		m, err := lib.Manga(ctx, id)
 		if errors.Is(err, core.ErrNotFound) {
-			return base.NotificationMsg{Message: fmt.Sprintf("Library manga %d is gone", id)}, nil
+			return base.NotificationMsg{Message: i18n.T("tui.health.manga_gone", map[string]string{"manga": strconv.FormatInt(id, 10)})}, nil
 		}
 		if err != nil {
 			return nil, err
@@ -675,35 +675,35 @@ func (s *state) apply(ctx context.Context, f health.Finding) tea.Cmd {
 	a := f.Fix.Action
 	if a == nil {
 		if where := stepsWhere(f.Fix.Steps); len(where) != 0 {
-			return base.Notify("No fix to apply here, see " + where[0])
+			return base.Notify(i18n.T("tui.health.no_fix_see", map[string]string{"where": where[0]}))
 		}
-		return base.Notify("No fix to apply here")
+		return base.Notify(i18n.T("tui.health.no_fix", nil))
 	}
 	if base.Busy(ctx) {
 		return nil
 	}
 	switch a.Kind {
 	case health.ActionResume:
-		s.Confirm.Ask("Resume", fmt.Sprintf("Resume watch %d (%s)?", a.Watch, f.Subject.Name), s.View(), fix("Resuming", f, true, 0))
+		s.Confirm.Ask(i18n.T("health.fix.resume", nil), i18n.T("tui.health.resume_ask", map[string]string{"watch": strconv.FormatInt(a.Watch, 10), "title": f.Subject.Name}), s.View(), fix(i18n.T("tui.health.resuming", nil), f, true, 0))
 	case health.ActionHold:
 		var message, label string
 		switch a.Mark {
 		case "":
-			message, label = fmt.Sprintf("Clear the hold of %s? Its watches resume.", f.Subject.Name), "Clearing the hold"
+			message, label = i18n.T("tui.health.clear_hold_ask", map[string]string{"title": f.Subject.Name}), i18n.T("tui.health.clearing_hold", nil)
 		case watch.MarkProvider:
-			message, label = fmt.Sprintf("Mark %s as needing a new provider? It's not checked until it's re-linked.", f.Subject.Name), "Marking"
+			message, label = i18n.T("tui.health.hold_provider_ask", map[string]string{"title": f.Subject.Name}), i18n.T("tui.health.holding", nil)
 		default:
 			if f.Check == "W16" {
-				message, label = fmt.Sprintf("Keep %s on its library manga's hold (%s)? Its own hold is cleared.", f.Subject.Name, a.Mark), "Holding"
+				message, label = i18n.T("tui.health.keep_hold_ask", map[string]string{"title": f.Subject.Name, "mark": a.Mark}), i18n.T("tui.health.holding", nil)
 				break
 			}
-			message = fmt.Sprintf("Put %s on hold (%s)? It's checked once more for the last chapters, then paused.", f.Subject.Name, a.Mark)
-			label = "Checking once more, then holding"
+			message = i18n.T("tui.health.hold_ask", map[string]string{"title": f.Subject.Name, "mark": a.Mark})
+			label = i18n.T("tui.health.checking_holding", nil)
 		}
-		s.Confirm.Ask("Hold", message, s.View(), fix(label, f, true, 0))
+		s.Confirm.Ask(i18n.T("tui.health.hold_title", nil), message, s.View(), fix(label, f, true, 0))
 	case health.ActionWatch:
-		message := fmt.Sprintf("Watch %q on %s? Its first check downloads the chapters after the library's last.", f.Subject.Name, a.Provider)
-		s.Confirm.Ask("Watch", message, s.View(), fix("Adding the watch", f, true, f.Subject.ID))
+		message := i18n.T("tui.health.watch_ask", map[string]string{"title": f.Subject.Name, "provider": a.Provider})
+		s.Confirm.Ask(i18n.T("tui.health.watch_title", nil), message, s.View(), fix(i18n.T("tui.health.adding_watch", nil), f, true, f.Subject.ID))
 	case health.ActionLink:
 		manga, code := a.Manga, a.Source
 		if len(a.IDs) == 1 {
@@ -713,14 +713,14 @@ func (s *state) apply(ctx context.Context, f health.Finding) tea.Cmd {
 		var choices []confirm.Choice
 		ids := a.IDs[:min(len(a.IDs), maxChoices)]
 		for i, id := range ids {
-			choices = append(choices, confirm.Choice{Key: strconv.Itoa(i + 1), Label: fmt.Sprintf("link %s %s", client.SourceName(code), id),
+			choices = append(choices, confirm.Choice{Key: strconv.Itoa(i + 1), Label: i18n.T("tui.health.apply.bind", map[string]string{"site": client.SourceName(code), "site_id": id}),
 				Cmd: func() tea.Msg { return linkMsg{manga: manga, code: code, id: id} }})
 		}
-		message := f.Message + "\n\nWhich one? (the link's plan comes next)"
+		message := f.Message + "\n\n" + i18n.T("tui.health.bind_ask", nil)
 		if n := len(a.IDs) - len(ids); n > 0 {
-			message += fmt.Sprintf("\n(%d more not shown, link one from the links screen: enter)", n)
+			message += "\n" + i18n.T("tui.health.bind_more", map[string]string{"count": strconv.Itoa(n)})
 		}
-		s.Confirm.Choose("Link", message, s.View(), choices...)
+		s.Confirm.Choose(i18n.T("tui.health.bind_title", nil), message, s.View(), choices...)
 	case health.ActionPick:
 		source := a.Source
 		return loadManga(ctx, a.Manga, func(m storage.Manga) (tea.Msg, error) {
@@ -740,7 +740,7 @@ func (s *state) apply(ctx context.Context, f health.Finding) tea.Cmd {
 // library's merge of the other into it (its plan and confirm).
 func (s *state) merge(ctx context.Context, a *health.Action) tea.Cmd {
 	ids := a.Mangas
-	return base.Load(ctx, "Loading the duplicates", func(ctx context.Context) (tea.Msg, error) {
+	return base.Load(ctx, i18n.T("tui.health.loading_duplicates", nil), func(ctx context.Context) (tea.Msg, error) {
 		lib, err := base.Library()
 		if err != nil {
 			return nil, err
@@ -754,9 +754,9 @@ func (s *state) merge(ctx context.Context, a *health.Action) tea.Cmd {
 			}
 		}
 		if len(mangas) < 2 {
-			return base.NotificationMsg{Message: "Nothing to merge any more"}, nil
+			return base.NotificationMsg{Message: i18n.T("tui.health.nothing_to_merge", nil)}, nil
 		}
-		lines := []string{"Merge them into one, which one stays? (the merge's plan comes next)"}
+		lines := []string{i18n.T("tui.health.merge_ask", nil)}
 		var choices []confirm.Choice
 		// a key each: the first ones, the next merges are asked again
 		for i, keep := range mangas[:min(len(mangas), maxChoices)] {
@@ -764,19 +764,19 @@ func (s *state) merge(ctx context.Context, a *health.Action) tea.Cmd {
 			if i == 0 {
 				other = mangas[1]
 			}
-			line := fmt.Sprintf("%d. %s  %d chapters  %s", i+1, keep.Title, keep.Chapters, keep.Path())
+			line := fmt.Sprintf("%d. %s  %s  %s", i+1, keep.Title, i18n.N("tui.health.chapters", keep.Chapters, nil), keep.Path())
 			if i == 0 {
-				line += " (suggested)"
+				line += " " + i18n.T("tui.health.suggested", nil)
 			}
 			lines = append(lines, line)
 			keepID, otherID := keep.ID, other.ID
-			choices = append(choices, confirm.Choice{Key: strconv.Itoa(i + 1), Label: fmt.Sprintf("keep %d", keep.ID),
+			choices = append(choices, confirm.Choice{Key: strconv.Itoa(i + 1), Label: i18n.T("health.fix.keep", map[string]string{"id": strconv.FormatInt(keep.ID, 10)}),
 				Cmd: func() tea.Msg { return tuilibrary.NewMerge(keepID, otherID) }})
 		}
 		if len(mangas) > 2 {
-			lines = append(lines, fmt.Sprintf("(%d folders: this merges two, the finding stays for the rest)", len(mangas)))
+			lines = append(lines, i18n.T("tui.health.merge_more", map[string]string{"count": strconv.Itoa(len(mangas))}))
 		}
-		return choiceMsg{title: "Merge", message: strings.Join(lines, "\n"), choices: choices}, nil
+		return choiceMsg{title: i18n.T("health.fix.merge", nil), message: strings.Join(lines, "\n"), choices: choices}, nil
 	}, func(msg tea.Msg) tea.Msg { return msg })
 }
 
@@ -785,7 +785,7 @@ func (s *state) View() string {
 		return s.Confirm.View()
 	}
 	if s.loaded && len(s.List.Items()) == 0 && s.List.Unfiltered() {
-		return "No problems found."
+		return i18n.T("tui.health.no_problems", nil)
 	}
 	return s.List.View()
 }

@@ -140,7 +140,7 @@ var (
 	KeyLookUpIDs = util.Bind(i18n.T("tui.key.look_up_manga_ids", nil), "alt+e")
 	// library origin (library manga, health's L12): the site manga of chosen chapters;
 	// alt+x was free everywhere
-	KeySetOrigin = util.Bind(i18n.T("tui.key.set_source_manga", nil), "alt+x")
+	KeySetOrigin = util.Bind(i18n.T("tui.key.set_provider_manga", nil), "alt+x")
 
 	// a provider manga's unavailable chapters from another provider (chapters)
 	KeyFill = util.Bind(i18n.T("tui.key.get_unavailable_elsewhere", nil), "alt+g")
