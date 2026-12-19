@@ -5410,6 +5410,19 @@ components:
           type: string
         summary:
           type: string
+        summary_code:
+          type: string
+          description: the summary's message id in the wording dictionary (mangal's i18n/en.json), absent when it has none
+        summary_args:
+          type: object
+          description: the summary's placeholders; n is the count of a plural message
+          additionalProperties:
+            type: string
+        summary_refs:
+          type: array
+          description: the library mangas the summary's args name (manga, keep, other), to show as references
+          items:
+            $ref: '#/components/schemas/MangaRef'
         started:
           type: string
           format: date-time
@@ -6353,6 +6366,18 @@ components:
           type: boolean
         message:
           type: string
+        plan_codes:
+          description: the plan's lines as codes of the wording dictionary, in their order (an empty code where there's only the English)
+          type: array
+          items:
+            $ref: '#/components/schemas/Text'
+        message_code:
+          type: string
+          description: the message's id in the wording dictionary, for a fix with nothing to do (an applied fix's message is English only)
+        message_args:
+          type: object
+          additionalProperties:
+            type: string
         snapshot:
           type: string
         change:
@@ -7788,6 +7813,11 @@ components:
           type: array
           items:
             type: string
+        detail_codes:
+          description: the details as codes of the wording dictionary, in their order (an empty code where there's only the English)
+          type: array
+          items:
+            $ref: '#/components/schemas/Text'
         fix:
           type: object
           properties:
@@ -8080,6 +8110,14 @@ components:
           format: date-time
         summary:
           type: string
+        summary_code:
+          type: string
+          description: the summary's message id in the wording dictionary (mangal's i18n/en.json), absent when it has none
+        summary_args:
+          type: object
+          description: the summary's placeholders; n is the count of a plural message
+          additionalProperties:
+            type: string
         error:
           type: string
     JobProvider:
