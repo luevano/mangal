@@ -853,6 +853,21 @@
         "binding_automatic_approved": "binding: {site} {site_id} (automatic, match {score}%, approved)",
         "binding_automatic_approved_primary": "binding: {site} {site_id} (automatic, match {score}%, approved, primary)"
       }
+    },
+    "fill": {
+      "summary": "{n} chapter from {from} | {n} chapters from {from}",
+      "from_titled": "{provider} \"{title}\"",
+      "title": "Get the unavailable chapters of {title}",
+      "queued": "Queued: {title}",
+      "nothing": "Nothing to get."
+    },
+    "version_fetch": {
+      "summary": "{n} chapter from {from}, as a version | {n} chapters from {from}, as versions"
+    },
+    "download_missing": {
+      "title": "Download the missing chapters of {title}",
+      "line": "download chapter {n} {title}",
+      "unavailable": "{n} unavailable on {provider}, skipped: From another provider gets them."
     }
   },
   "health": {
@@ -3130,5 +3145,38 @@
     "summary": "Summary",
     "when": "When",
     "undone": "undone {at}"
+  },
+  "fill": {
+    "title": "Get unavailable chapters from another provider",
+    "plan": "Plan",
+    "help": "The chapters of {title} that can't be downloaded here, from another provider's manga (matched by number): they go into this manga's folder with its titles, recorded as the other provider's.",
+    "manga_id": "Manga id",
+    "manga_id_placeholder": "the provider's manga id",
+    "chapters": "Chapters",
+    "chapters_placeholder": "every unavailable one, or 1-2, 10-"
+  },
+  "version_fetch": {
+    "title_versions": "Get versions from another provider",
+    "title_from": "From another provider",
+    "title": "Get a version of {title}'s chapter | Get versions of {title}'s chapters",
+    "change_provider_title": "Change the provider of {title} to {provider}",
+    "selected_help": "This chapter, matched by number, kept as versions. Yours stay in use. | The {n} selected chapters, matched by number, kept as versions. Yours stay in use.",
+    "no_preview_one": "One chapter at a time: get a version of one chapter to preview it.",
+    "no_preview_too_big": "Too big to hold in memory: it is written page by page, so there is no preview ({key}).",
+    "manga_id_placeholder": "optional: the title is searched",
+    "format": "Format",
+    "format_default": "{format} · default",
+    "change_default": "Change the default",
+    "pdf_help_steps": "{help} Pick another format to process them.",
+    "processing": "Processing",
+    "processing_help": "Each version is repacked once downloaded; the unprocessed one is kept too when the manga keeps originals.",
+    "preview_first": "Preview first",
+    "mode": {
+      "versions": "Get versions of your chapters",
+      "versions_help": "Every chapter matched by number, kept next to yours. Yours stay in use.",
+      "fill": "Get the chapters you don't have",
+      "fill_help": "Those {provider} can't download, into this manga's folder.",
+      "source_help": "New chapters and the watch come from it; the folder and title follow the settings (the plan shows how)."
+    }
   }
 }

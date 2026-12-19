@@ -12,12 +12,31 @@ export function fillSpec(provider: string, body: () => FillRequest, title: strin
   async function run(apply: boolean): Promise<ChangeResponse> {
     const b = body()
     const r = await ok(client.POST('/v1/providers/{provider}/fill', { params: { path: { provider }, query: apply ? { apply: true } : {} }, body: b }))
-    const from = `${providers.name(r.from ?? b.from)}${r.from_manga_title ? ` "${r.from_manga_title}"` : ''}`
     return {
       applied: apply,
-      plan: { kind: 'fill', hash: '', summary: `${r.found.length} chapters from ${from}`, lines: r.lines, warnings: r.warnings, nothing: !r.found.length, detail: r },
-      result: apply ? { kind: 'fill', summary: r.job ? `Queued: ${r.job.title}` : 'Nothing to get.' } : undefined
+      plan: {
+        kind: 'fill',
+        hash: '',
+        summary: t('plan.fill.summary', { from: fromText(providers.name(r.from ?? b.from), r.from_manga_title) }, r.found.length),
+        lines: r.lines,
+        line_codes: r.line_codes,
+        warnings: r.warnings,
+        warning_codes: r.warning_codes,
+        nothing: !r.found.length,
+        detail: r
+      },
+      result: apply ? { kind: 'fill', summary: queuedText(r.job?.title) } : undefined
     }
   }
-  return { title: `Get the unavailable chapters of ${title}`, verb: t('plan.verb.get_them'), run }
+  return { title: t('plan.fill.title', { title }), verb: t('plan.verb.get_them'), run }
+}
+
+// fromText is the other provider of a fill or version fetch, with its manga's title
+export function fromText(provider: string, title?: string): string {
+  return title ? t('plan.fill.from_titled', { provider, title }) : provider
+}
+
+// queuedText is a fill's or version fetch's result: its job queued, else nothing to get
+export function queuedText(job?: string): string {
+  return job ? t('plan.fill.queued', { title: job }) : t('plan.fill.nothing')
 }
