@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 // FoldBar is a page's actions in a row, a group per kind (its colour: pages to look at, changes,
 // admin changes); the ones that don't fit fold, from the end, into the Tools menu
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import DropMenu from '@/components/DropMenu.vue'
+const { t } = useI18n()
 
 export interface BarItem {
   key: string
@@ -71,7 +73,7 @@ watch(
         <button v-else type="button" class="btn" :class="[`btn-outline-${colour[it.kind]}`, { opens: it.opens }]" :disabled="it.disabled" :data-test="it.key" @click="it.run?.()">{{ it.label }}</button>
       </template>
     </div>
-    <DropMenu v-if="folded.length" toggle-class="btn btn-sm btn-outline-accent" label="Tools" align="end" toggle-test="bar-more">
+    <DropMenu v-if="folded.length" toggle-class="btn btn-sm btn-outline-accent" :label="t('app.tools')" align="end" toggle-test="bar-more">
       <template v-for="(it, i) in folded" :key="it.key">
         <div v-if="i > 0 && folded[i - 1]!.kind !== it.kind" class="dropdown-divider" />
         <RouterLink v-if="it.to" class="dropdown-item" :class="menuText[it.kind]" :to="it.to" :data-test="it.key">{{ it.label }}</RouterLink>
@@ -81,7 +83,7 @@ watch(
     <!-- every item and the menu, unseen: their widths -->
     <div ref="measure" class="fold-measure btn-group-sm" aria-hidden="true">
       <span v-for="it in items" :key="it.key" class="btn" :class="[`btn-outline-${colour[it.kind]}`, { opens: it.opens }]">{{ it.label }}</span>
-      <span class="btn btn-outline-accent dropdown-toggle">Tools</span>
+      <span class="btn btn-outline-accent dropdown-toggle">{{ t('app.tools') }}</span>
     </div>
   </div>
 </template>

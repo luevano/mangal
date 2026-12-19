@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, useId } from 'vue'
 import type { ConfigEntry } from '@/api/schemas'
 import { useProviders } from '@/stores/providers'
 import SiteIcon from './SiteIcon.vue'
+const { t } = useI18n()
 
 // a setting that lists provider ids (provider_ids, e.g. providers.disabled) as a switch per
 // installed provider: on means unlisted (providers.disabled) or listed; listed ids that
@@ -40,8 +42,8 @@ const drop = (id: string) => emit('change', ids.value.filter((i) => i !== id))
       </li>
       <li v-for="id in missing" :key="id" class="list-group-item d-flex align-items-center gap-2 small text-secondary" :data-test="`missing-${id}`">
         <span>{{ id }}</span>
-        <span class="fst-italic">not installed</span>
-        <button v-if="editable" type="button" class="btn btn-link btn-sm p-0 ms-auto text-secondary" :title="`Drop ${id} from ${entry.key}`" :aria-label="`Drop ${id}`" :data-test="`drop-${id}`" @click="drop(id)">
+        <span class="fst-italic">{{ t('app.not_installed') }}</span>
+        <button v-if="editable" type="button" class="btn btn-link btn-sm p-0 ms-auto text-secondary" :title="t('app.drop_from', { id, key: entry.key })" :aria-label="t('app.drop', { id })" :data-test="`drop-${id}`" @click="drop(id)">
           <i class="bi bi-x-lg" />
         </button>
       </li>

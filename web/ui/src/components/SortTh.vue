@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="T">
+import { useI18n } from 'vue-i18n'
 // SortTh is a useTable column's header: its name sorts by it (again to invert), the funnel
 // filters it by its values. With columns (useColumns) its width is the user's: its right edge
 // drags it, a double click fits it, and without a slot the header is its column's label (or icon).
@@ -7,6 +8,7 @@ import type { Columns } from '@/composables/useColumns'
 import type { Table } from '@/composables/useTable'
 import DropMenu from '@/components/DropMenu.vue'
 import ColumnFilter from '@/components/ColumnFilter.vue'
+const i18n = useI18n()
 
 const props = defineProps<{ t: Table<T>; col: string; columns?: Columns }>()
 const c = computed(() => props.t.cols[props.col])
@@ -65,6 +67,6 @@ function lineTo(e: PointerEvent) {
       <template #toggle><i class="bi" :class="hidden.size ? 'bi-funnel-fill' : 'bi-funnel'" /></template>
       <ColumnFilter :t="t" :col="col" />
     </DropMenu>
-    <span v-if="columns" class="col-resize" title="Drag to resize, double-click to fit" @pointerenter="lineTo" @pointerdown.prevent="resize" @dblclick="columns.setWidth(col)" />
+    <span v-if="columns" class="col-resize" :title="i18n.t('app.resize')" @pointerenter="lineTo" @pointerdown.prevent="resize" @dblclick="columns.setWidth(col)" />
   </th>
 </template>

@@ -62,7 +62,7 @@ function keep() {
   const id = props.id
   emit('close')
   usePlan().open({
-    title: `Keep the preview of chapter ${chapter.value} of ${props.title}`,
+    title: t('preview.keep_title', { chapter: chapter.value, title: props.title }),
     verb: t('plan.verb.keep'),
     run: change('POST', `/library/previews/${encodeURIComponent(id)}/keep`)
   })
@@ -75,24 +75,24 @@ function keep() {
     open
     :manga="manga"
     :path="preview.path"
-    :left="version ? { label: 'The version', version } : { label: 'The chapter now' }"
-    :right="{ label: `Preview (${preview.steps?.join(', ') || 'repacked'}, ${size(preview.bytes)})`, preview: preview.id, pages: preview.pages }"
+    :left="version ? { label: t('preview.the_version'), version } : { label: t('preview.chapter_now') }"
+    :right="{ label: t('preview.label', { steps: preview.steps?.join(', ') || t('preview.repacked'), size: size(preview.bytes) }), preview: preview.id, pages: preview.pages }"
     @close="discard"
   >
     <template #footer>
-      <span class="small text-secondary me-auto">Held in memory until you keep or discard it, at most 10 minutes.</span>
-      <button type="button" class="btn btn-outline-secondary" data-test="preview-discard" @click="discard">Discard</button>
-      <button type="button" class="btn btn-primary opens" data-test="preview-keep" @click="keep">Keep</button>
+      <span class="small text-secondary me-auto">{{ t('preview.held') }}</span>
+      <button type="button" class="btn btn-outline-secondary" data-test="preview-discard" @click="discard">{{ t('preview.discard') }}</button>
+      <button type="button" class="btn btn-primary opens" data-test="preview-keep" @click="keep">{{ t('preview.keep') }}</button>
     </template>
   </CompareDialog>
-  <ModalShell v-else :title="`Preview of ${title}${chapter ? `'s chapter ${chapter}` : ''}`" open data-test="preview-dialog" @close="discard">
+  <ModalShell v-else :title="chapter ? t('preview.title_chapter', { title, chapter }) : t('preview.title', { title })" open data-test="preview-dialog" @close="discard">
     <div v-if="error" class="alert alert-danger mb-0" data-test="preview-error">{{ error }}</div>
-    <div v-else-if="preview?.state === 'failed'" class="alert alert-danger mb-0" data-test="preview-failed">The preview failed: {{ preview.error }}</div>
+    <div v-else-if="preview?.state === 'failed'" class="alert alert-danger mb-0" data-test="preview-failed">{{ t('preview.failed', { error: preview.error }) }}</div>
     <div v-else class="text-secondary" data-test="preview-making">
-      <span class="spinner-border spinner-border-sm me-2" />Making the preview: the pages are processed in memory, nothing is written. The Jobs page shows its progress.
+      <span class="spinner-border spinner-border-sm me-2" />{{ t('preview.making') }}
     </div>
     <template #footer>
-      <button type="button" class="btn btn-outline-secondary" data-test="preview-discard" @click="discard">Discard</button>
+      <button type="button" class="btn btn-outline-secondary" data-test="preview-discard" @click="discard">{{ t('preview.discard') }}</button>
     </template>
   </ModalShell>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { onMounted, onUnmounted, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import AppNav from '@/components/AppNav.vue'
@@ -17,6 +18,7 @@ import { useNotifications } from '@/stores/notifications'
 import { usePlan } from '@/stores/plan'
 
 const route = useRoute()
+const { t } = useI18n()
 const router = useRouter()
 const st = useStatus()
 const events = useEvents()
@@ -79,10 +81,9 @@ onUnmounted(() => clearInterval(timer))
   <template v-else>
     <AppNav />
     <main class="container-fluid pt-2 pb-3">
-      <div v-if="st.error" class="alert alert-danger py-2">The server doesn't answer: {{ st.error }}</div>
+      <div v-if="st.error" class="alert alert-danger py-2">{{ t('app.no_answer', { error: st.error }) }}</div>
       <div v-if="st.status?.restart_needed?.length" class="alert alert-warning py-2" data-test="restart-needed">
-        Restart needed: {{ st.status.restart_needed.join(', ') }} changed since mangal serve started; it keeps using the old
-        {{ st.status.restart_needed.length === 1 ? 'value' : 'values' }} until it restarts.
+        {{ t('app.restart_needed', { keys: st.status.restart_needed.join(', ') }, st.status.restart_needed.length) }}
       </div>
       <AppCrumbs />
       <RouterView />
