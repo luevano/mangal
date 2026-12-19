@@ -2550,5 +2550,29 @@
       "settings_move": "move {keys} into each provider's settings",
       "settings_copy": "copy {n} setting from mangal.toml to the database | copy {n} settings from mangal.toml to the database"
     }
+  },
+  "jobs": {
+    "summary": {
+      "check": "{kind}: {watches}, {chapters}, {errors}",
+      "source_check": "{looked} of {picked} looked up: {n} provider manga gone | {looked} of {picked} looked up: {n} provider mangas gone",
+      "source_check_errors": "{looked} of {picked} looked up: {n} provider manga gone, {errors} | {looked} of {picked} looked up: {n} provider mangas gone, {errors}",
+      "source_urls": "{found} found, {gone} gone, {failed} failed",
+      "source_urls_skipped": "{found} found, {gone} gone, {failed} failed; skipped {skipped}",
+      "health": "{errors} errors, {warnings} warnings, {info} info",
+      "scan": "{added} chapters added, {moved} moved, {removed} removed, {new} new folders",
+      "scan_more": "{added} chapters added, {moved} moved, {removed} removed, {new} new folders, {more}",
+      "part": {
+        "watches": "{n} watch | {n} watches",
+        "new_chapters": "{n} new chapter | {n} new chapters",
+        "errors": "{n} error | {n} errors",
+        "scan_gone": "{n} with their file gone (other versions kept)",
+        "scan_hashed": "{n} hashed ({changed} changed)",
+        "scan_missing": "{n} missing",
+        "scan_duplicates": "{n} duplicates",
+        "scan_infos": "{n} chapters' info read",
+        "scan_checks": "{n} folders' ids to check",
+        "scan_check_failed": "the check failed: {error}"
+      }
+    }
   }
 }
