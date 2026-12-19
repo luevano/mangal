@@ -551,6 +551,26 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("a version's page URL %q", src)
 	}
 	page.MustNavigateBack()
+	// deleting the chapter in use: its other version takes over (all of them offered too),
+	// undo brings the deleted one back in use
+	step().MustElement("[data-test=chapters-table] [data-test=delete-chapter]").MustClick()
+	step().MustElementR("[data-test=delete-takeover-why]", "most recently made")
+	step().MustElement("[data-test=delete-takeover-select]").MustSelect("None: delete all versions too")
+	step().MustElementR("[data-test=plan-dialog]", "Also deletes")
+	step().MustElement("[data-test=delete-takeover-select]").MustSelect("Repack")
+	step().MustElement("[data-test=delete-stays]")
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 1 || dls[0].Pages != 2 {
+		t.Errorf("downloads after the delete %+v", dls)
+	}
+	step().MustElement("[data-test=plan-undo]").MustClick()
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 1 || dls[0].Pages != 1 {
+		t.Errorf("downloads after its undo %+v", dls)
+	}
 	step().MustElement("[data-test=version-row] [data-test=delete-version]").MustClick()
 	step().MustElement("[data-test=version-plan-delete]")
 	step().MustElement("[data-test=plan-apply]").MustClick()
