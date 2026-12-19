@@ -426,6 +426,15 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	// the apply queued a job: its repack is the chapter once the job is done
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) == 1 && dls[0].Pages == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the repack's job didn't finish")
+		}
+	}
 	step().MustElement("[data-test=chapter-info-button]").MustClick()
 	step().MustElementR("[data-test=info-pages]", "^2 ")
 	// an informational dialog closes on a click outside it
