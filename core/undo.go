@@ -38,7 +38,10 @@ func (r UndoReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := Plan{Summary: i18n.T("plan.summary.undo", map[string]string{"summary": up.Op.Summary}), SummaryCode: "plan.summary.undo", SummaryArgs: map[string]string{"summary": up.Op.Summary}, Lines: up.Lines(c.rel), Detail: up}
+	p := Plan{Summary: i18n.T("plan.summary.undo", map[string]string{"summary": up.Op.Summary}), SummaryCode: "plan.summary.undo", SummaryArgs: map[string]string{"summary": up.Op.Summary}, Detail: up}
+	var lines planTexts
+	lines.msgs(up.Texts(c.rel)...)
+	p.Lines, p.LineCodes = lines.en, lines.codes
 	if err := up.Refusal(false); err != nil {
 		p.Blocked = []string{err.Error()}
 		// forced, the later changes are lost
@@ -52,10 +55,10 @@ func (r UndoReq) plan(_ context.Context, c *Core) (*prepared, error) {
 			ur, snapshot, err := c.ops.Undo(ctx, undoer, up, opts.Force)
 			res.Snapshot, res.Detail = snapshot, UndoDone{Plan: up, Result: ur}
 			for _, s := range ur.Skipped {
-				opts.line(res, "skipped "+s.Line(c.rel), true)
+				opts.lineMsg(res, nestTx("plan.line.undo.skipped", "step", s.Text(c.rel)), true)
 			}
 			for _, dir := range ur.Kept {
-				opts.line(res, fmt.Sprintf("kept %s: not empty", c.rel(dir)), false)
+				opts.lineMsg(res, tx("plan.line.kept_not_empty", "path", c.rel(dir)), false)
 			}
 			return err
 		},

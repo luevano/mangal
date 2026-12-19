@@ -2,7 +2,7 @@ package core
 
 import (
 	"context"
-	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"slices"
 	"strconv"
 	"strings"
@@ -62,12 +62,13 @@ type SourcesDetail struct {
 
 // Summary is "2 linked, 1 to pick, 3 not on MangaDex".
 func (d SourcesDetail) Summary() string {
-	parts := []string{fmt.Sprintf("%d linked", d.Linked), fmt.Sprintf("%d to pick", d.Picks), fmt.Sprintf("%d not on MangaDex", d.None)}
+	part := func(code string, n int) string { return i18n.T(code, map[string]string{"n": strconv.Itoa(n)}) }
+	parts := []string{part("plan.line.part.linked", d.Linked), part("plan.line.part.to_pick", d.Picks), part("plan.line.part.not_on_mangadex", d.None)}
 	if d.Elsewhere != 0 {
-		parts = append(parts, fmt.Sprintf("%d in another provider's folder", d.Elsewhere))
+		parts = append(parts, part("plan.line.part.elsewhere", d.Elsewhere))
 	}
 	if d.Failed != 0 {
-		parts = append(parts, fmt.Sprintf("%d failed", d.Failed))
+		parts = append(parts, part("plan.line.part.failed", d.Failed))
 	}
 	return strings.Join(parts, ", ")
 }
@@ -110,7 +111,7 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	var d SourcesDetail
 	var plans []library.MovePlan
 	// grouped: linked, picks, none, elsewhere, failed
-	groups := make([][]string, 5)
+	groups := make([][]i18n.Msg, 5)
 	for _, f := range finds {
 		res := SourceResult{Manga: f.Manga.ID, Title: f.Manga.Title, AniList: f.AniList, Err: f.Err}
 		to := f.Match()
@@ -121,14 +122,14 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			}
 			to = f.Found[i]
 		}
-		head := fmt.Sprintf("%d %s", f.Manga.ID, f.Manga.Title)
+		id, title := strconv.FormatInt(f.Manga.ID, 10), f.Manga.Title
 		switch {
 		case res.Err != "":
 		// a folder under another provider's directory moves only for a manga asked for by id
 		case f.Elsewhere != "" && (len(r.Mangas) == 0 || to == nil):
 			d.Elsewhere++
 			res.Elsewhere = f.Elsewhere
-			groups[3] = append(groups[3], fmt.Sprintf("%s: its folder is under %s, not MangaDex's: link it on its own (library source --anilist %d) to move it, or move it to %s", head, f.Elsewhere, f.Manga.ID, f.Elsewhere))
+			groups[3] = append(groups[3], tx("plan.line.sources.elsewhere", "manga", id, "title", title, "dir", f.Elsewhere))
 		case to != nil:
 			mp, err := mover.PlanMove(ctx, f.Manga, f.Provider, to, library.MoveOptions{})
 			if err != nil {
@@ -138,10 +139,10 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			res.Provider, res.To = f.Provider.ID, mp.To
 			plans = append(plans, mp)
 			d.Linked++
-			groups[0] = append(groups[0], fmt.Sprintf("%s: link MangaDex %q (%s)", head, mp.To.Title, mp.To.ID))
+			groups[0] = append(groups[0], tx("plan.line.sources.link", "manga", id, "title", title, "to_title", mp.To.Title, "to_id", mp.To.ID))
 			if mp.Dir != mp.From {
 				res.Folder = c.rel(mp.Dir)
-				groups[0] = append(groups[0], "  folder to "+res.Folder)
+				groups[0] = append(groups[0], tx("plan.line.sources.folder", "folder", res.Folder))
 			}
 			if mp.Outcome != nil {
 				o := *mp.Outcome
@@ -150,34 +151,36 @@ func (r SourcesReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			}
 			if mp.Watch != nil {
 				res.Watch = mp.Watch.ID
-				groups[0] = append(groups[0], fmt.Sprintf("  watch %d re-linked", mp.Watch.ID))
+				groups[0] = append(groups[0], tx("plan.line.sources.watch", "watch", strconv.FormatInt(mp.Watch.ID, 10)))
 			}
 		case f.Pick != nil:
 			res.Candidates, res.Dismissed = f.Pick.Candidates, f.Pick.Dismissed
 			d.Picks++
-			what := "pick one"
+			code := "plan.line.sources.pick"
 			if f.Pick.Dismissed {
-				what = "dismissed pick"
+				code = "plan.line.sources.pick_dismissed"
 			}
-			groups[1] = append(groups[1], fmt.Sprintf("%s: %s, %d MangaDex mangas have AniList %s:", head, what, len(f.Found), f.AniList))
+			groups[1] = append(groups[1], tx(code, "manga", id, "title", title, "found", strconv.Itoa(len(f.Found)), "anilist", f.AniList))
 			for _, c := range f.Pick.Candidates {
-				groups[1] = append(groups[1], "  "+library.CandidateLine(c))
+				groups[1] = append(groups[1], library.Indent(library.CandidateText(c)))
 			}
 		default:
 			d.None++
-			groups[2] = append(groups[2], fmt.Sprintf("%s: no MangaDex manga with AniList %s, link one: move it to a provider", head, f.AniList))
+			groups[2] = append(groups[2], tx("plan.line.sources.none", "manga", id, "title", title, "anilist", f.AniList))
 		}
 		if res.Err != "" {
 			d.Failed++
-			groups[4] = append(groups[4], fmt.Sprintf("%s: %s", head, res.Err))
+			groups[4] = append(groups[4], tx("plan.line.sources.failed", "manga", id, "title", title, "error", res.Err))
 		}
 		d.Results = append(d.Results, res)
 	}
-	lines := append([]string{d.Summary()}, slices.Concat(groups...)...)
+	var lines planTexts
+	lines.msgs(tx("plan.line.sources.counts", "counts", d.Summary()))
+	lines.msgs(slices.Concat(groups...)...)
 	sum := Text{"plan.summary.sources", map[string]string{"n": strconv.Itoa(len(plans))}}
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Nothing: len(plans) == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Nothing: len(plans) == 0, Detail: d},
 		tables: append(append([]string{}, libraryTables...), watchTables...),
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			n := 0

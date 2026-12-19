@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -31,6 +32,15 @@ type MarkDetail struct {
 }
 
 // MarkedLine is "<verb> <folder> as <provider> <manga id> (<evidence>)".
+// markedText is MarkedLine as the message code ("would mark", "marked").
+func markedText(code string, m library.Marked) i18n.Msg {
+	as := cmp.Or(m.Info.Provider, i18n.T("plan.line.part.no_provider", nil))
+	if m.Info.Manga.ID != "" {
+		as += " " + m.Info.Manga.ID
+	}
+	return tx(code, "path", m.Manga.Path(), "as", as, "evidence", string(m.Evidence))
+}
+
 func MarkedLine(verb string, m library.Marked) string {
 	as := cmp.Or(m.Info.Provider, "no provider")
 	if m.Info.Manga.ID != "" {
@@ -58,14 +68,14 @@ func (r MarkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	var d MarkDetail
 	var mangas []storage.Manga
-	var lines []string
+	var lines planTexts
 	if len(r.Mangas) == 0 {
 		if d.Result, err = files.MarkContext(ctx, opts); err != nil {
 			return nil, err
 		}
 		d.Marked = d.Result.Marked
 		for _, m := range d.Marked {
-			lines = append(lines, MarkedLine("would mark", m))
+			lines.msgs(markedText("plan.line.mark.would", m))
 		}
 	} else {
 		for _, id := range r.Mangas {
@@ -79,12 +89,12 @@ func (r MarkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 			}
 			if !do {
 				d.Unchanged = append(d.Unchanged, m)
-				lines = append(lines, fmt.Sprintf("%d %s: nothing to do (its %s agrees, or no folder, or nothing to go by)", m.ID, m.Title, libmangal.FilenameMangaDirInfo))
+				lines.msgs(tx("plan.line.mark.nothing", "manga", strconv.FormatInt(m.ID, 10), "title", m.Title, "file", libmangal.FilenameMangaDirInfo))
 				continue
 			}
 			mangas = append(mangas, m)
 			d.Marked = append(d.Marked, marked)
-			lines = append(lines, MarkedLine("would mark", marked))
+			lines.msgs(markedText("plan.line.mark.would", marked))
 		}
 	}
 	sum := Text{"plan.summary.mark", map[string]string{"n": strconv.Itoa(len(d.Marked))}}
@@ -93,14 +103,14 @@ func (r MarkReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	summary := sum.String()
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Nothing: len(d.Marked) == 0, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Nothing: len(d.Marked) == 0, Detail: d},
 		tables: libraryTables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			mark, err := c.markOptions(false)
 			if err != nil {
 				return err
 			}
-			mark.OnMarked = func(m library.Marked) { opts.line(res, MarkedLine("marked", m), false) }
+			mark.OnMarked = func(m library.Marked) { opts.lineMsg(res, markedText("plan.line.mark.done", m), false) }
 			return c.journaled(ctx, "mark", summary, res, func(j library.Journal) error {
 				files.Journal = j
 				if len(r.Mangas) == 0 {

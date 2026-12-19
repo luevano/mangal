@@ -13,10 +13,12 @@ import (
 	"github.com/luevano/mangal/v5/storage"
 )
 
-// TestSummaryCodes walks every plan summary, warning and blocked code core sets: each has
-// its wording in i18n/en.json, and every one in it is used.
+// TestSummaryCodes walks every plan summary, line, warning and blocked code core and
+// library set: each has its wording in i18n/en.json, and every one in it is used.
 func TestSummaryCodes(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
+	lib, _ := filepath.Glob("../library/*.go")
+	files = append(files, lib...)
 	used := map[string]bool{}
 	fset := token.NewFileSet()
 	for _, name := range files {

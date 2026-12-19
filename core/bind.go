@@ -10,6 +10,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -98,25 +99,26 @@ func (r BindReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	lines := []string{fmt.Sprintf("%s: %s", summary, meta)}
+	var lines planTexts
+	lines.msgs(nestTx("plan.line.bind.head", "summary", i18n.Msg(sum), "meta", fmt.Sprintf("%s", meta)))
 	d := BindDetail{Provider: r.Provider, MangaID: r.MangaID, Source: r.Code, ID: r.ID, Previous: previous, Primary: makePrimary, Marker: c.markerOf(marked)}
 	if meta != nil {
 		d.Title = meta.Title()
 	}
 	if makePrimary {
-		was := "none"
 		if len(list) != 0 {
-			was = client.SourceName(list[0].Source)
 			d.WasPrimary = list[0].Source
+			lines.msgs(tx("plan.line.bind.primary", "was", client.SourceName(list[0].Source), "site", name))
+		} else {
+			lines.msgs(tx("plan.line.bind.primary_none", "site", name))
 		}
-		lines = append(lines, fmt.Sprintf("primary: %s -> %s: the next downloads' metadata (ComicInfo.xml, series.json) follow it", was, name))
 	}
 	if marked != nil {
-		lines = append(lines, markerLine(*marked))
+		lines.msgs(markerLine(*marked))
 	}
 	return &prepared{
 		// the same binding again still sets the metadata on the manga
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Detail: d},
 		tables: []string{"metadata_bindings"},
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			res.Detail = meta
@@ -164,8 +166,8 @@ func (c *Core) marked(m storage.Manga) *storage.Manga {
 	return &m
 }
 
-func markerLine(m storage.Manga) string {
-	return fmt.Sprintf("  %s gets the metadata ids the library knows", filepath.Join(m.Path(), libmangal.FilenameMangaDirInfo))
+func markerLine(m storage.Manga) i18n.Msg {
+	return tx("plan.line.marker_ids", "path", filepath.Join(m.Path(), libmangal.FilenameMangaDirInfo))
 }
 
 // syncMarker gives the manga's .libmangal.json (if any) the ids the library knows now.
@@ -196,7 +198,9 @@ func (r UnbindReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	}
 	name := client.SourceName(r.Code)
 	if previous == "" {
-		return &prepared{plan: Plan{Lines: []string{fmt.Sprintf("%s %s isn't bound to %s", r.Provider, r.MangaID, name)}, Nothing: true}, tables: []string{"metadata_bindings"}}, nil
+		var lines planTexts
+		lines.msgs(tx("plan.line.bind.not_bound", "provider", r.Provider, "id", r.MangaID, "site", name))
+		return &prepared{plan: Plan{Lines: lines.en, LineCodes: lines.codes, Nothing: true}, tables: []string{"metadata_bindings"}}, nil
 	}
 	sum := Text{"plan.summary.unbind", map[string]string{"provider": r.Provider, "id": r.MangaID, "site": name, "site_id": previous}}
 	summary := sum.String()
@@ -204,13 +208,14 @@ func (r UnbindReq) plan(_ context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	lines := []string{summary}
+	var lines planTexts
+	lines.msgs(i18n.Msg(sum))
 	if marked != nil {
-		lines = append(lines, markerLine(*marked))
+		lines.msgs(markerLine(*marked))
 	}
 	d := BindDetail{Provider: r.Provider, MangaID: r.MangaID, Source: r.Code, Previous: previous, Marker: c.markerOf(marked)}
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Detail: d},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Detail: d},
 		tables: []string{"metadata_bindings"},
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "bind", summary, res, func(j library.Journal) error {
@@ -261,16 +266,18 @@ func (r ApproveReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		}
 	}
 	if len(unsure) == 0 {
-		return &prepared{plan: Plan{Lines: []string{fmt.Sprintf("no %s binding to approve", name)}, Nothing: true}, tables: []string{"metadata_bindings"}}, nil
+		var lines planTexts
+		lines.msgs(tx("plan.line.bind.none_to_approve", "site", name))
+		return &prepared{plan: Plan{Lines: lines.en, LineCodes: lines.codes, Nothing: true}, tables: []string{"metadata_bindings"}}, nil
 	}
 	sum := Text{"plan.summary.approve", map[string]string{"site": name, "site_id": unsure[0].ID}}
 	summary := sum.String()
-	var lines []string
+	var lines planTexts
 	for _, b := range unsure {
-		lines = append(lines, fmt.Sprintf("approve %s %s's %s %s (score %.0f%%)", b.Provider, b.MangaID, name, b.ID, b.Score*100))
+		lines.msgs(tx("plan.line.bind.approve", "provider", b.Provider, "id", b.MangaID, "site", name, "site_id", b.ID, "score", fmt.Sprintf("%.0f", b.Score*100)))
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines, Detail: unsure},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Detail: unsure},
 		tables: []string{"metadata_bindings"},
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "approve", summary, res, func(library.Journal) error {

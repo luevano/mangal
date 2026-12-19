@@ -76,7 +76,9 @@ func (r OriginReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		return nil, err
 	}
 	if len(chosen) == 0 {
-		return &prepared{plan: Plan{Nothing: true, Lines: []string{fmt.Sprintf("no chapters of %s without a manga id", r.Provider)}}, tables: libraryTables}, nil
+		var lines planTexts
+		lines.msgs(tx("plan.line.origin.none", "provider", r.Provider))
+		return &prepared{plan: Plan{Nothing: true, Lines: lines.en, LineCodes: lines.codes}, tables: libraryTables}, nil
 	}
 	id, title, note, err := c.originManga(ctx, r, m.Title)
 	if err != nil {
@@ -102,31 +104,34 @@ func (r OriginReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	}
 	detail := OriginDetail{Manga: m.ID, Provider: r.Provider, MangaID: id, Title: title, Paths: []string{}}
 	p := Plan{Detail: detail}
+	var lines planTexts
 	if note != "" {
-		p.Lines = append(p.Lines, note)
+		lines.plain(note)
 		p.Warnings = append(p.Warnings, note)
 	}
 	if len(already) != 0 {
 		detail.Already = library.Ranges(already)
-		p.Lines = append(p.Lines, fmt.Sprintf("%s: already %s", library.ChaptersLabel(detail.Already), site))
+		lines.msgs(tx("plan.line.origin.already", "chapters", library.ChaptersLabel(detail.Already), "site", site))
 	}
 	if len(todo) == 0 {
 		p.Nothing, p.Detail = true, detail
+		p.Lines, p.LineCodes = lines.en, lines.codes
 		return &prepared{plan: p, tables: libraryTables}, nil
 	}
 	detail.Ranges = library.Ranges(numbers)
-	p.Lines = append(p.Lines, fmt.Sprintf("%s → %s", library.ChaptersLabel(detail.Ranges), site))
+	lines.msgs(tx("plan.line.origin.set", "chapters", library.ChaptersLabel(detail.Ranges), "site", site))
 	for _, old := range slices.Sorted(maps.Keys(was)) {
 		if detail.Was == nil {
 			detail.Was = map[string]string{}
 		}
 		detail.Was[old] = library.Ranges(was[old])
-		p.Lines = append(p.Lines, fmt.Sprintf("  %s were %s manga %s", library.ChaptersLabel(detail.Was[old]), r.Provider, old))
+		lines.msgs(tx("plan.line.origin.were", "chapters", library.ChaptersLabel(detail.Was[old]), "provider", r.Provider, "id", old))
 	}
 	for _, d := range todo {
 		detail.Paths = append(detail.Paths, d.Path)
 	}
 	p.Detail = detail
+	p.Lines, p.LineCodes = lines.en, lines.codes
 	p.say(Text{"plan.summary.origin", map[string]string{"n": strconv.Itoa(len(todo)), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title, "site": site}})
 	return &prepared{
 		plan:   p,

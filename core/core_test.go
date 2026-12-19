@@ -132,6 +132,13 @@ func TestMerge(t *testing.T) {
 	if p.SummaryCode != "plan.summary.merge" || len(p.SummaryRefs) != 2 || p.SummaryRefs[0].ID != keep.ID || p.SummaryRefs[1].ID != other.ID {
 		t.Errorf("summary %s %v", p.SummaryCode, p.SummaryRefs)
 	}
+	// so are its lines', by id or as a reference prints ("#1 berserk")
+	if len(p.LineCodes) != len(p.Lines) || len(p.Refs) != 2 || p.Refs[0].ID != keep.ID || p.Refs[1].ID != other.ID {
+		t.Errorf("line codes %v, refs %v", p.LineCodes, p.Refs)
+	}
+	if f, err := c.Changes.Plan(ctx, ForgetReq{Mangas: []int64{other.ID}}); err != nil || len(f.Refs) != 1 || f.Refs[0].ID != other.ID {
+		t.Errorf("forget refs %v, %v", f.Refs, err)
+	}
 	again, _ := c.Changes.Plan(ctx, MergeReq{Keep: keep.ID, Other: other.ID})
 	if again.Hash != p.Hash {
 		t.Error("same plan, another hash")

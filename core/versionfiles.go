@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/luevano/libmangal"
@@ -143,21 +144,21 @@ func (r VersionFilesReq) plan(_ context.Context, c *Core) (*prepared, error) {
 			}
 		}
 	}
-	var lines []string
+	var lines planTexts
 	n := 0
 	for _, f := range todo {
 		d.Files = append(d.Files, f.VersionFile)
 		rel := library.VersionsDir + "/" + f.File
 		switch {
 		case f.Skip != "":
-			lines = append(lines, fmt.Sprintf("%s: %s, left as it is", rel, f.Skip))
+			lines.msgs(tx("plan.line.version_files.skip", "file", rel, "skip", f.Skip))
 			continue
 		case r.Delete:
-			lines = append(lines, fmt.Sprintf("trash %s", rel))
+			lines.msgs(tx("plan.line.version_files.trash", "file", rel))
 		case f.Becomes != "":
-			lines = append(lines, fmt.Sprintf("%s becomes chapter %s: %s (a scan records it)", rel, stringutil.FormatFloat32(*f.Chapter), f.Becomes))
+			lines.msgs(tx("plan.line.version_files.becomes", "file", rel, "chapter", stringutil.FormatFloat32(*f.Chapter), "target", f.Becomes))
 		default:
-			lines = append(lines, fmt.Sprintf("%s: a version of chapter %s (%s)", rel, stringutil.FormatFloat32(*f.Chapter), f.Download))
+			lines.msgs(tx("plan.line.version_files.version", "file", rel, "chapter", stringutil.FormatFloat32(*f.Chapter), "target", f.Download))
 		}
 		n++
 	}
@@ -166,7 +167,7 @@ func (r VersionFilesReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		verb = "trash"
 	}
 	summary := fmt.Sprintf("%s %s of %d %q", verb, stringutil.Quantify(n, ".versions/ file", ".versions/ files"), m.ID, m.Title)
-	p := &prepared{plan: Plan{Summary: summary, Lines: lines, Nothing: n == 0, Detail: d}, tables: libraryTables}
+	p := &prepared{plan: Plan{Summary: summary, Lines: lines.en, LineCodes: lines.codes, Nothing: n == 0, Detail: d}, tables: libraryTables}
 	if n == 0 {
 		return p, nil
 	}
@@ -183,7 +184,7 @@ func (r VersionFilesReq) plan(_ context.Context, c *Core) (*prepared, error) {
 						}
 					}
 				}
-				opts.line(res, fmt.Sprintf("%s in the trash", stringutil.Quantify(n, "file", "files")), false)
+				opts.lineMsg(res, tx("plan.line.version_files.trashed", "n", strconv.Itoa(n)), false)
 				return nil
 			}
 			return c.restoreVersionFiles(ctx, files, m, todo, opts, res)
@@ -227,7 +228,7 @@ func (c *Core) restoreVersionFiles(ctx context.Context, files library.Files, m s
 		}
 		i := slices.IndexFunc(downloads, func(dl storage.Download) bool { return dl.Path == path })
 		if i < 0 {
-			opts.line(res, fmt.Sprintf("%s/%s: no chapter %s recorded, left as it is", library.VersionsDir, f.File, stringutil.FormatFloat32(*f.Chapter)), true)
+			opts.lineMsg(res, tx("plan.line.version_files.no_chapter", "file", library.VersionsDir+"/"+f.File, "chapter", stringutil.FormatFloat32(*f.Chapter)), true)
 			continue
 		}
 		dl := downloads[i]
@@ -242,6 +243,6 @@ func (c *Core) restoreVersionFiles(ctx context.Context, files library.Files, m s
 			return err
 		}
 	}
-	opts.line(res, fmt.Sprintf("brought back %s", stringutil.Quantify(n, ".versions/ file", ".versions/ files")), false)
+	opts.lineMsg(res, tx("plan.line.version_files.brought_back", "n", strconv.Itoa(n)), false)
 	return nil
 }

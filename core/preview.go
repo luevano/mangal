@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"sync"
 	"time"
 
@@ -58,12 +59,12 @@ type Preview struct {
 type previewKeep struct {
 	kind    Kind
 	summary Text
-	lines   []string
+	lines   planTexts
 	detail  any
 	tables  []string
 	// check refuses a keep when the library changed (the chapter gone)
 	check func() error
-	apply func(ctx context.Context, files library.Files, batch string, r library.Repacked) ([]string, error)
+	apply func(ctx context.Context, files library.Files, batch string, r library.Repacked) ([]i18n.Msg, error)
 }
 
 // previewStore holds the previews of the process.
@@ -279,7 +280,7 @@ func (r KeepPreviewReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		blocked = append(blocked, err.Error())
 	}
 	return &prepared{
-		plan:   Plan{Summary: keep.summary.String(), SummaryCode: keep.summary.Code, SummaryArgs: keep.summary.Args, Lines: keep.lines, Blocked: blocked, Detail: keep.detail},
+		plan:   Plan{Summary: keep.summary.String(), SummaryCode: keep.summary.Code, SummaryArgs: keep.summary.Args, Lines: keep.lines.en, LineCodes: keep.lines.codes, Blocked: blocked, Detail: keep.detail},
 		tables: keep.tables,
 		apply: func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
 			held, ok := c.previews.take(r.ID)
@@ -291,7 +292,7 @@ func (r KeepPreviewReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 				files.Journal = j
 				lines, err := keep.apply(ctx, files, library.NewTrashBatch(), held.repacked)
 				for _, l := range lines {
-					opts.line(res, l, false)
+					opts.lineMsg(res, l, false)
 				}
 				return err
 			})

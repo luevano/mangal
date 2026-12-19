@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"path/filepath"
 	"slices"
 
@@ -36,11 +37,28 @@ type FillChapter struct {
 	URL       string  `json:"url,omitempty"`
 }
 
-func (c FillChapter) line() string {
+func (c FillChapter) line() i18n.Msg {
 	if c.Title == "" {
-		return "chapter " + stringutil.FormatFloat32(c.Number)
+		return tx("plan.line.fill.chapter", "c_number", stringutil.FormatFloat32(c.Number))
 	}
-	return fmt.Sprintf("chapter %s %q", stringutil.FormatFloat32(c.Number), c.Title)
+	return tx("plan.line.fill.chapter_titled", "c_number", stringutil.FormatFloat32(c.Number), "c_title", c.Title)
+}
+
+// fillLines are the lines of the chapters found, not found and downloaded, with the
+// message of a found one (as it's got).
+func (p FillPlan) fillLines(found string) []i18n.Msg {
+	var out []i18n.Msg
+	for _, ch := range p.Found {
+		out = append(out, nestTx(found, "chapter", ch.line(), "provider", p.From.ID, "title", ch.FromTitle))
+	}
+	for _, ch := range p.NotFound {
+		if p.From.ID == "" {
+			out = append(out, nestTx("plan.line.fill.not_on_other", "chapter", ch.line()))
+		} else {
+			out = append(out, nestTx("plan.line.fill.not_on", "chapter", ch.line(), "provider", p.From.ID))
+		}
+	}
+	return out
 }
 
 // FillPlan is what a fill gets: Found from From's manga, NotFound (From's manga doesn't
@@ -63,24 +81,22 @@ type FillPlan struct {
 func (p FillPlan) Nothing() bool { return len(p.Found) == 0 }
 
 // Lines are the plan in lines.
-func (p FillPlan) Lines() []string {
-	var lines []string
+func (p FillPlan) Lines() []string { return i18n.Strings(p.Texts()) }
+
+// Texts are Lines as messages of the dictionary.
+func (p FillPlan) Texts() []i18n.Msg {
+	var out []i18n.Msg
 	if p.Folder != "" {
-		lines = append(lines, "into "+p.Folder)
+		out = append(out, tx("plan.line.fill.into", "folder", p.Folder))
 	}
-	for _, ch := range p.Found {
-		lines = append(lines, fmt.Sprintf("get %s from %s (%q)", ch.line(), p.From.ID, ch.FromTitle))
-	}
-	for _, ch := range p.NotFound {
-		lines = append(lines, fmt.Sprintf("%s: not on %s", ch.line(), cmp.Or(p.From.ID, "the other provider")))
-	}
+	out = append(out, p.fillLines("plan.line.fill.get")...)
 	for _, ch := range p.Downloaded {
-		lines = append(lines, ch.line()+": already downloaded")
+		out = append(out, nestTx("plan.line.fill.downloaded", "chapter", ch.line()))
 	}
 	if len(p.Found)+len(p.NotFound)+len(p.Downloaded) == 0 {
-		lines = append(lines, "no unavailable chapters")
+		out = append(out, tx("plan.line.fill.none"))
 	}
-	return lines
+	return out
 }
 
 // Title names the fill's job: "Dark Gathering: chapters 1-2 (2) from Mangapill".

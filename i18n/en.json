@@ -569,14 +569,17 @@
         "primary_default": "  primary: the priority's -> {site}: the next downloads' metadata (ComicInfo.xml, series.json) and the folder name follow it",
         "remove": "  {site}: remove {old}",
         "remove_none": "  {site}: remove none",
-        "set": "  {site}: none -> {new}"
+        "set": "  {site}: none -> {new}",
+        "rename": "rename to {name}",
+        "bind_watches": "bind {watches} watches"
       },
       "migrate": {
         "marker": "{dir}: {old} -> {new}",
         "old_id": "{old} -> {new} ({name}): {sources} library mangas, {downloads} downloads, {reads} read chapters, {cache} cache entries (dropped)",
         "old_id_watches": "{old} -> {new} ({name}): {sources} library mangas, {downloads} downloads, {reads} read chapters, {cache} cache entries (dropped), {watches} watches (to check or re-link after)",
         "tag": "{from} -> {to}",
-        "tag_skipped": "{from} -> {to} (skipped: {skip})"
+        "tag_skipped": "{from} -> {to} (skipped: {skip})",
+        "nothing": "nothing to move"
       },
       "move": {
         "bindings": "  metadata bindings copied: {bindings}",
@@ -611,7 +614,14 @@
         "bindings_of": "bindings of {bindings}",
         "binding_watch": "{provider} {id} (watch {watch})",
         "library": "library",
-        "no_marker": "no {file} to update"
+        "no_marker": "no {file} to update",
+        "no_provider": "no provider",
+        "requests": "{n} request | {n} requests",
+        "linked": "{n} linked",
+        "to_pick": "{n} to pick",
+        "not_on_mangadex": "{n} not on MangaDex",
+        "elsewhere": "{n} in another provider's folder",
+        "failed": "{n} failed"
       },
       "retitle": {
         "chapter": "{chapter} ({format}): \"{from}\" -> \"{to}\"",
@@ -629,7 +639,8 @@
         "kept": "  kept as the files have them: {fields}",
         "note": "{manga} {title}: {note}",
         "skipped": "  skipped {file} ({format}): {why}",
-        "write": "  write {files}"
+        "write": "  write {files}",
+        "rewrote": "rewrote {path}"
       },
       "undo": {
         "head": "undo {op} {kind}: {summary} ({when}, {steps} steps)",
@@ -645,7 +656,202 @@
           "restore": "restore {path}",
           "unknown": "{action} {path}"
         },
-        "stopped": "  it stopped midway: {error}"
+        "stopped": "  it stopped midway: {error}",
+        "skipped": "skipped {step}"
+      },
+      "marker_ids": "  {path} gets the metadata ids the library knows",
+      "skipped": "skipped {what}: {error}",
+      "skipped_path": "skipped {path}: {error}",
+      "kept_not_empty": "kept {path}: not empty",
+      "memory": "memory: about {held} held in memory, {streamed} page by page",
+      "merge": {
+        "head": "keep \"{keep_title}\" ({keep_path}), merge \"{other_title}\" ({other_path}) into it:",
+        "move": "  move   {file}",
+        "trash": "  trash  {file} (already in \"{keep_title}\")"
+      },
+      "forget": {
+        "manga": "forget library manga {manga} {title} ({path}), its files aren't touched"
+      },
+      "delete": {
+        "trash": "trash {path}",
+        "trash_version": "trash {path} ({label})",
+        "file_gone": "its file {path} is gone",
+        "file_gone_version": "its file {path} is gone ({label})",
+        "trash_versions": "trash its {n} other version in {dir}/ | trash its {n} other versions in {dir}/",
+        "forget_chapter": "forget chapter {chapter} of {manga} \"{title}\"",
+        "folder_gone": "its folder {path} is gone: forget library manga {manga} {title}",
+        "trash_folder": "trash {path} ({n} chapter) | trash {path} ({n} chapters)",
+        "trash_chapters_versions": "trash the chapters' {n} other version in {dir}/ | trash the chapters' {n} other versions in {dir}/",
+        "forget_manga": "forget library manga {manga} \"{title}\"",
+        "takeover_newest": "chapter {chapter}: {file} ({label}) takes its place as {target}: the most recently made of its versions",
+        "takeover_picked": "chapter {chapter}: {file} ({label}) takes its place as {target}: picked",
+        "versions_stay": "its {n} other version stay | its {n} other versions stay"
+      },
+      "trash": {
+        "blocked": "these operations can't be undone after it:",
+        "blocked_op": "  {op}  {when}  {kind}  {summary}",
+        "empty": "the trash is empty",
+        "delete": "delete {n} file ({size}) in the trash for good | delete {n} files ({size}) in the trash for good"
+      },
+      "history": {
+        "none": "no history",
+        "forget": "forget {n} read chapter | forget {n} read chapters",
+        "forgot": "forgot {n} read chapter | forgot {n} read chapters"
+      },
+      "version": {
+        "repack": "repack",
+        "repack_pages": "repack, {v_pages} pages",
+        "repack_steps": "repack ({v_steps})",
+        "repack_steps_pages": "repack ({v_steps}), {v_pages} pages",
+        "provider": "from {v_provider}",
+        "provider_pages": "from {v_provider}, {v_pages} pages",
+        "provider_title": "from {v_provider} (\"{v_title}\")",
+        "provider_title_pages": "from {v_provider} (\"{v_title}\"), {v_pages} pages",
+        "original": "original",
+        "original_pages": "original, {v_pages} pages",
+        "original_from": "original from {v_provider}",
+        "original_from_pages": "original from {v_provider}, {v_pages} pages",
+        "active_already": "chapter {chapter}: that version is the active one already",
+        "becomes": "chapter {chapter}: {file} ({label}) becomes {target}",
+        "old_goes": "  the one it has ({label}) goes to {dir}/",
+        "now": "chapter {chapter} is its {label} now",
+        "to_trash": "chapter {chapter}: {file} ({label}) goes to the trash",
+        "in_trash": "chapter {chapter}: its {label} is in the trash",
+        "of_chapter": "chapter {chapter}: {label}"
+      },
+      "bind": {
+        "head": "{summary}: {meta}",
+        "primary": "primary: {was} -> {site}: the next downloads' metadata (ComicInfo.xml, series.json) follow it",
+        "primary_none": "primary: none -> {site}: the next downloads' metadata (ComicInfo.xml, series.json) follow it",
+        "not_bound": "{provider} {id} isn't bound to {site}",
+        "none_to_approve": "no {site} binding to approve",
+        "approve": "approve {provider} {id}'s {site} {site_id} (score {score}%)"
+      },
+      "pick": {
+        "none": "library manga {manga} has no {site} ids to pick from",
+        "dismiss": "{summary} ({ids}): nothing linked, not asked again until other ids are found"
+      },
+      "mark": {
+        "would": "would mark {path} as {as} ({evidence})",
+        "done": "marked {path} as {as} ({evidence})",
+        "nothing": "{manga} {title}: nothing to do (its {file} agrees, or no folder, or nothing to go by)"
+      },
+      "origin": {
+        "none": "no chapters of {provider} without a manga id",
+        "already": "{chapters}: already {site}",
+        "set": "{chapters} → {site}",
+        "were": "  {chapters} were {provider} manga {id}"
+      },
+      "upgrade": {
+        "kind": "{what}: {n} chapter in {mangas} | {what}: {n} chapters in {mangas}",
+        "nothing": "nothing to upgrade",
+        "done": "upgraded {n} chapter of {title} | upgraded {n} chapters of {title}"
+      },
+      "version_files": {
+        "skip": "{file}: {skip}, left as it is",
+        "trash": "trash {file}",
+        "becomes": "{file} becomes chapter {chapter}: {target} (a scan records it)",
+        "version": "{file}: a version of chapter {chapter} ({target})",
+        "trashed": "{n} file in the trash | {n} files in the trash",
+        "no_chapter": "{file}: no chapter {chapter} recorded, left as it is",
+        "brought_back": "brought back {n} .versions/ file | brought back {n} .versions/ files"
+      },
+      "fill": {
+        "chapter": "chapter {c_number}",
+        "chapter_titled": "chapter {c_number} \"{c_title}\"",
+        "into": "into {folder}",
+        "get": "get {chapter} from {provider} (\"{title}\")",
+        "not_on": "{chapter}: not on {provider}",
+        "not_on_other": "{chapter}: not on the other provider",
+        "downloaded": "{chapter}: already downloaded",
+        "none": "no unavailable chapters"
+      },
+      "version_fetch": {
+        "as": "as {format}",
+        "as_repacked": "as {format}, then repacked: {steps}",
+        "as_repacked_profile": "as {format}, then repacked: {steps} (profile \"{profile}\")",
+        "no_pages": "a PDF's pages can't be read back: the versions are only read, never repacked again or compared",
+        "preview": "a preview first: the processed chapter is held to compare, kept only when you keep it",
+        "get": "get {chapter} from {provider} (\"{title}\") as a version",
+        "series_metadata": "the series metadata is {site}'s ({provider}: {error})",
+        "preview_needs_processing": "a preview is of a processing: pick one, or get them without a preview",
+        "chapter_memory": "chapter {chapter} {why}",
+        "preview_one": "a preview is of one chapter: pick one, or get them without a preview",
+        "preview_too_big": "too big for a preview: it's held in memory, and this chapter would be written page by page ({key})",
+        "processed": "chapter {chapter} from {provider}, processed: {steps}",
+        "keeps_original": "  the unprocessed one is kept as a version too (the manga keeps originals)",
+        "kept": "chapter {chapter}: kept from {provider}, processed"
+      },
+      "repack": {
+        "nothing": "chapter {chapter}: nothing to do",
+        "chapter": "chapter {chapter}: {steps}, {pages} pages → {after}, a new {format} version",
+        "chapter_no_direction": "chapter {chapter}: {steps} (the chapter doesn't say its direction), {pages} pages → {after}, a new {format} version",
+        "kept_inactive": "  kept in {dir}/, the chapter keeps the one it has",
+        "becomes_keep": "  becomes {target}, the one it has goes to {dir}/",
+        "becomes_trash": "  becomes {target}, the one it has goes to the trash (originals aren't kept: undo or the trash bring it back)",
+        "no_comicinfo": "  a {format} holds no ComicInfo.xml: the chapter's metadata isn't carried over",
+        "no_pages": "  a {format}'s pages can't be read back: it's only read, never repacked again or compared"
+      },
+      "sources": {
+        "counts": "{counts}",
+        "elsewhere": "{manga} {title}: its folder is under {dir}, not MangaDex's: link it on its own (library source --anilist {manga}) to move it, or move it to {dir}",
+        "link": "{manga} {title}: link MangaDex \"{to_title}\" ({to_id})",
+        "folder": "  folder to {folder}",
+        "watch": "  watch {watch} re-linked",
+        "pick": "{manga} {title}: pick one, {found} MangaDex mangas have AniList {anilist}:",
+        "pick_dismissed": "{manga} {title}: dismissed pick, {found} MangaDex mangas have AniList {anilist}:",
+        "none": "{manga} {title}: no MangaDex manga with AniList {anilist}, link one: move it to a provider",
+        "failed": "{manga} {title}: {error}"
+      },
+      "cover": {
+        "already": "{file} is already the cover of \"{title}\"",
+        "becomes": "{title}: {file} ({source}, added {added}) becomes its {as}",
+        "old_moves": "  its {file} moves into {dir}/ as {as}",
+        "done": "{file} is the cover of {path}"
+      },
+      "idlookup": {
+        "provider": "{provider}: {n} chapter in {mangas} | {provider}: {n} chapters in {mangas}",
+        "provider_cant": "{provider}: {n} chapter in {mangas} (can't be looked up: {why}) | {provider}: {n} chapters in {mangas} (can't be looked up: {why})",
+        "not_installed": "not installed",
+        "unsupported": "the provider has no way to find a manga from one of its chapters' URLs",
+        "none": "no chapters a site can look up",
+        "skipped": "{provider}: skipped, {error}",
+        "skipped_unsupported": "{provider}: skipped, the provider has no way to find a manga from one of its chapters' URLs",
+        "stopped": "{provider}: stopped after {done} of {total} chapters ({found} found, {requests}): {error}",
+        "got": "{provider}: {n} chapter of {total} got their manga id ({requests}) | {provider}: {n} chapters of {total} got their manga id ({requests})",
+        "got_gone": "{provider}: {n} chapter of {total} got their manga id ({requests}, {missing} not on the site any more) | {provider}: {n} chapters of {total} got their manga id ({requests}, {missing} not on the site any more)"
+      },
+      "rename": {
+        "skip": "skip {from}: {skip}",
+        "remove_empty": "remove {from} once empty",
+        "move": "{from} -> {to}",
+        "removed": "removed {path}"
+      },
+      "add": {
+        "source_of": "another source of {target}: its downloads go to its folder {folder}",
+        "folder": "folder (made by its first download): {folder}",
+        "no_bindings": "no bindings: its name comes from the provider's title",
+        "watched": "watch: already watched (watch {watch})",
+        "watch_paused": "watch: paused",
+        "watch_started": "watch: started",
+        "watch": "watch: {watch}",
+        "processing": "processing of new chapters: {steps}",
+        "processing_none": "processing of new chapters: none",
+        "processing_profile": "processing of new chapters: profile \"{profile}\" ({steps})",
+        "processing_profile_none": "processing of new chapters: profile \"{profile}\" (none)",
+        "then_download": "then download: {download}",
+        "other_folder": "the library has {title} in {path}; this one gets its own folder {folder}",
+        "other_folder_from": "the library has {title} from {provider} in {path}; this one gets its own folder {folder}",
+        "binding": "binding: {site} {site_id} ({origin})",
+        "binding_primary": "binding: {site} {site_id} ({origin}, primary)",
+        "binding_picked": "binding: {site} {site_id} (picked)",
+        "binding_picked_primary": "binding: {site} {site_id} (picked, primary)",
+        "binding_provided": "binding: {site} {site_id} (provided)",
+        "binding_provided_primary": "binding: {site} {site_id} (provided, primary)",
+        "binding_automatic": "binding: {site} {site_id} (automatic, match {score}%)",
+        "binding_automatic_primary": "binding: {site} {site_id} (automatic, match {score}%, primary)",
+        "binding_automatic_approved": "binding: {site} {site_id} (automatic, match {score}%, approved)",
+        "binding_automatic_approved_primary": "binding: {site} {site_id} (automatic, match {score}%, approved, primary)"
       }
     }
   },

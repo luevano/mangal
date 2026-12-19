@@ -134,7 +134,7 @@ func TestMergeMarker(t *testing.T) {
 	}
 	ctx := context.Background()
 	p, err := c.Changes.Plan(ctx, MergeReq{Keep: keep.ID, Other: other.ID})
-	if err != nil || !slices.Contains(p.Lines, markerLine(keep)) {
+	if err != nil || !slices.Contains(p.Lines, markerLine(keep).String()) {
 		t.Fatalf("plan %q, %v", p.Lines, err)
 	}
 	if _, err := c.Changes.Apply(ctx, MergeReq{Keep: keep.ID, Other: other.ID}, ApplyOpts{}); err != nil {
