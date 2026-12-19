@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
 import client, { fetchJSON, ok } from '@/api/client'
 import { change } from '@/api/changes'
@@ -13,6 +14,8 @@ import { useLoad } from '@/composables/useLoad'
 import { size, sourceNames } from '@/composables/format'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
+
+const { t } = useI18n()
 
 // a library manga's covers (MANGA-124): every one it had, kept in its folder's .covers/;
 // "Use this" makes one its cover file (a plan, undoable), Fetch asks every source again,
@@ -96,7 +99,7 @@ async function savePrecedence() {
 function use(c: LibraryCover) {
   plan.open({
     title: `Use this cover for ${props.title}`,
-    verb: 'Use',
+    verb: t('plan.verb.use'),
     run: change('POST', `/library/mangas/${props.manga}/covers/use`, { cover: c.id }),
     onApplied: () => {
       covers.load()

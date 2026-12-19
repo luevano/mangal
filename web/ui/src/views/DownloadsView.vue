@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useProviders } from '@/stores/providers'
 import MangaLink from '@/components/MangaLink.vue'
 import { computed, onMounted } from 'vue'
@@ -23,6 +24,8 @@ import { useStatus } from '@/stores/status'
 import { useJobs, activeStatuses, finishedStatuses } from '@/stores/jobs'
 import ProviderName from '@/components/ProviderName.vue'
 import { useConfirm } from '@/stores/confirm'
+
+const { t } = useI18n()
 
 crumbs(() => [{ title: 'Downloads' }])
 const jobs = useJobs()
@@ -52,7 +55,7 @@ function remove(j: Job) {
   action.run(() => ok(client.DELETE('/v1/jobs/{id}', { params: { path: { id: j.id } } }))).then(() => jobs.load())
 }
 async function clearQueue() {
-  if (!(await useConfirm().ask({ title: 'Clear the queue?', body: 'The queued jobs are removed before they run; the running ones go on.', verb: 'Clear the queue', danger: true }))) return
+  if (!(await useConfirm().ask({ title: 'Clear the queue?', body: 'The queued jobs are removed before they run; the running ones go on.', verb: t('plan.verb.clear_the_queue'), danger: true }))) return
   action.run(() => ok(client.POST('/v1/jobs/clear', { body: {} })), (r) => `${r.count} removed from the queue`).then(() => jobs.load())
 }
 </script>

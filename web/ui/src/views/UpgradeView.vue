@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, reactive } from 'vue'
 import GoToCard from '@/components/GoToCard.vue'
 import PlanRow from '@/components/plan/PlanRow.vue'
@@ -17,6 +18,8 @@ import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
 import { useToasts } from '@/stores/toasts'
 import ProviderName from '@/components/ProviderName.vue'
+
+const { t } = useI18n()
 
 // the TUI's and `mangal library upgrade`'s levels: the summary, a manga's ranges, its chapters
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: 'Upgrade' }])
@@ -48,13 +51,13 @@ async function toggle(id: number) {
 }
 
 function upgrade(m?: MangaUpgrade) {
-  plan.open({ title: m ? `Upgrade the chapters of ${m.title}` : 'Upgrade the chapters of every manga', verb: 'Upgrade', run: change('POST', '/library/upgrade', m ? { manga: m.id } : {}) })
+  plan.open({ title: m ? `Upgrade the chapters of ${m.title}` : 'Upgrade the chapters of every manga', verb: t('plan.verb.upgrade'), run: change('POST', '/library/upgrade', m ? { manga: m.id } : {}) })
 }
 
 function lookUp(provider?: string) {
   plan.open({
     title: provider ? `Look up the manga ids of ${provider}'s chapters` : 'Look up the manga ids of every site\'s chapters',
-    verb: 'Look up',
+    verb: t('plan.verb.look_up'),
     run: change('POST', '/library/ids', provider ? { providers: [provider] } : {})
   })
 }

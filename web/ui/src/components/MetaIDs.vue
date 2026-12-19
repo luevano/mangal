@@ -8,6 +8,7 @@ export function defaultWhy(primary: boolean) {
 </script>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, ref } from 'vue'
 import { fetchJSON } from '@/api/client'
 import { change } from '@/api/changes'
@@ -46,6 +47,7 @@ export interface MetaID {
 // search from outside (the Bind menu)
 // folder: the folder's name, its tags ([alid-N]) are offered in the search when not bound
 const props = defineProps<{ ids: MetaID[]; library?: number; provider?: string; mangaId?: string; title?: string; folder?: string; unbound?: boolean; compact?: boolean }>()
+const { t } = useI18n()
 const st = useStatus()
 const plan = usePlan()
 const sources = useMetadataSources()
@@ -119,7 +121,7 @@ function unbind(m: MetaID) {
 }
 function approve(m: MetaID) {
   const target = props.library ? { manga: props.library } : { provider: props.provider!, manga_id: props.mangaId! }
-  plan.open({ title: `Approve ${name(m.source)} ${m.id}`, verb: 'Approve', run: change('POST', '/bindings/approve', { ...target, source: m.source }) })
+  plan.open({ title: `Approve ${name(m.source)} ${m.id}`, verb: t('plan.verb.approve'), run: change('POST', '/bindings/approve', { ...target, source: m.source }) })
 }
 function makePrimary(m: MetaID) {
   planLink(m.source, m.id, `Make ${name(m.source)} ${m.id} the primary`, 'Make primary', undefined, true)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import HelpText from '@/components/HelpText.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
@@ -19,6 +20,8 @@ import { fillSpec } from '@/composables/fill'
 import { usePlan } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 import { useStatus } from '@/stores/status'
+
+const { t } = useI18n()
 
 // a library manga and another provider (MANGA-102): pick the provider's manga, then what to
 // do with it: versions of the chapters (the given ones, else every one; the chapters in use
@@ -121,7 +124,7 @@ function submit() {
     const b: Record<string, unknown> = { manga: props.manga, provider: form.from }
     if (form.from_manga_id) b.manga_id = form.from_manga_id
     else b.query = props.title
-    plan.open({ title: `Change the provider of ${props.title} to ${providers.name(form.from)}`, verb: 'Change provider', run: change('POST', '/library/move', b) })
+    plan.open({ title: `Change the provider of ${props.title} to ${providers.name(form.from)}`, verb: t('plan.verb.change_provider'), run: change('POST', '/library/move', b) })
   } else {
     const preview = !!body().preview
     plan.open({

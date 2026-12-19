@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import ExternalLink from '@/components/ExternalLink.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { change } from '@/api/changes'
@@ -19,6 +20,8 @@ import SiteIcon from '@/components/SiteIcon.vue'
 import { sourceNames, sourceURL } from '@/composables/format'
 import { useMetadataSources } from '@/composables/metadataSources'
 import { usePlan } from '@/stores/plan'
+
+const { t } = useI18n()
 
 // Add to library (MANGA-123): a provider's manga into the library before any download, its
 // folder planned from the bindings. The bindings start as what a download would bind (the
@@ -166,7 +169,7 @@ function add() {
   emit('close')
   plan.open({
     title: `Add ${props.title} to the library`,
-    verb: 'Add',
+    verb: t('plan.verb.add'),
     run: change('POST', '/library', req)
   })
 }

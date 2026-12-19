@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import TimeText from '@/components/TimeText.vue'
 import { useRoute } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -15,6 +16,8 @@ import { useStatus } from '@/stores/status'
 import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
 
+const { t } = useI18n()
+
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: 'Operations' }])
 const route = useRoute()
 const changes = useChanges()
@@ -30,7 +33,7 @@ const table = useTable(data, {
 const pager = usePager(table.rows, 100)
 
 function undo(o: Op) {
-  plan.open({ title: `Undo ${o.kind} #${o.id}`, verb: 'Undo', run: change('POST', `/ops/${o.id}/undo`) })
+  plan.open({ title: `Undo ${o.kind} #${o.id}`, verb: t('plan.verb.undo'), run: change('POST', `/ops/${o.id}/undo`) })
 }
 </script>
 

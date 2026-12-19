@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { change } from '@/api/changes'
 import type { components } from '@/api/mangal'
 import { usePlan } from '@/stores/plan'
@@ -7,7 +8,7 @@ export type TemplateProblem = components['schemas']['TemplateProblem']
 
 // the rename to the name templates of every folder and chapter file (library rename)
 export function renameAll() {
-  usePlan().open({ title: 'Rename folders and chapters', verb: 'Rename', run: change('POST', '/library/rename', { chapters: true }) })
+  usePlan().open({ title: 'Rename folders and chapters', verb: t('plan.verb.rename'), run: change('POST', '/library/rename', { chapters: true }) })
 }
 
 // to split around the part that differs from from: [same start, changed, same end]

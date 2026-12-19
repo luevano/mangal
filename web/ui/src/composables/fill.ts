@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import client, { ok } from '@/api/client'
 import type { ChangeResponse, FillRequest } from '@/api/schemas'
 import type { PlanSpec } from '@/stores/plan'
@@ -18,5 +19,5 @@ export function fillSpec(provider: string, body: () => FillRequest, title: strin
       result: apply ? { kind: 'fill', summary: r.job ? `Queued: ${r.job.title}` : 'Nothing to get.' } : undefined
     }
   }
-  return { title: `Get the unavailable chapters of ${title}`, verb: 'Get them', run }
+  return { title: `Get the unavailable chapters of ${title}`, verb: t('plan.verb.get_them'), run }
 }

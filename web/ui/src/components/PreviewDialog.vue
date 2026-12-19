@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
@@ -9,6 +10,8 @@ import ModalShell from '@/components/ModalShell.vue'
 import { chapterNumber } from '@/components/plan/types'
 import { size } from '@/composables/format'
 import { usePlan } from '@/stores/plan'
+
+const { t } = useI18n()
 
 // a repack's preview (ui-decisions.md "Preview before keeping"): waits while the server makes
 // it, then the compare of the chapter and the preview with Keep (the keep's plan, journaled
@@ -60,7 +63,7 @@ function keep() {
   emit('close')
   usePlan().open({
     title: `Keep the preview of chapter ${chapter.value} of ${props.title}`,
-    verb: 'Keep',
+    verb: t('plan.verb.keep'),
     run: change('POST', `/library/previews/${encodeURIComponent(id)}/keep`)
   })
 }

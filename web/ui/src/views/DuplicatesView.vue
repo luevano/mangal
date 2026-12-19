@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import GoToCard from '@/components/GoToCard.vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
@@ -15,6 +16,8 @@ import SourceBadge from '@/components/SourceBadge.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import MangaChip from '@/components/MangaChip.vue'
 
+const { t } = useI18n()
+
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: 'Duplicates' }])
 const changes = useChanges()
 const plan = usePlan()
@@ -25,7 +28,7 @@ const pager = usePager(data, 50)
 function merge(d: Duplicate, keep: number, other: number) {
   const k = d.mangas.find((m) => m.id === keep)
   const o = d.mangas.find((m) => m.id === other)
-  plan.open({ title: `Merge ${o?.title} into ${k?.title}`, verb: 'Merge', run: change('POST', '/library/merge', { keep, other }) })
+  plan.open({ title: `Merge ${o?.title} into ${k?.title}`, verb: t('plan.verb.merge'), run: change('POST', '/library/merge', { keep, other }) })
 }
 </script>
 

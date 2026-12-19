@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -13,6 +14,8 @@ import { useStatus } from '@/stores/status'
 import { useProviders } from '@/stores/providers'
 import { useSearchPicks } from '@/stores/searchPicks'
 import { useConfirm } from '@/stores/confirm'
+
+const { t } = useI18n()
 
 crumbs(() => [{ title: 'Providers' }])
 const router = useRouter()
@@ -55,7 +58,7 @@ async function setDisabled(p: Provider, disabled: boolean) {
     !(await useConfirm().ask({
       title: `Disable ${p.name}?`,
       body: "It's left out of every search, watch check and job until it's enabled again; its library mangas, watches and settings stay.",
-      verb: 'Disable',
+      verb: t('plan.verb.disable'),
       danger: true
     }))
   )
