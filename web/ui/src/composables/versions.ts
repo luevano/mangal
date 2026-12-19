@@ -1,6 +1,6 @@
 // chapter versions (MANGA-102): the active one is the chapter, the others are kept in the
 // manga folder's .versions/, a row each under the chapter's
-import type { ChapterFileInfo, ChapterVersion, Processing } from '@/api/schemas'
+import type { ChapterVersion, ChapterFileInfo, ConfigEntry, Processing } from '@/api/schemas'
 import { num, size } from './format'
 
 // the versions of each chapter (by its download's path), the active one first
@@ -116,3 +116,6 @@ export function processingSteps(p?: Processing | null): string {
   if (p?.format && p.format.toUpperCase() !== 'CBZ') out.push(`as ${p.format.toUpperCase()}`)
   return out.join(', ') || 'nothing'
 }
+
+// what downloads are written as: the server's download.format (its config, CBZ unknown)
+export const defaultFormat = (config?: ConfigEntry[]) => String(config?.find((e) => e.key === 'download.format')?.value ?? 'CBZ').toUpperCase()

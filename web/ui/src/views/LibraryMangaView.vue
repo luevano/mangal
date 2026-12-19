@@ -14,7 +14,7 @@ import { useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { chapterFileURL, coverURL, mangaZipURL } from '@/api/urls'
-import type { LibraryChapter, LibrarySource } from '@/api/schemas'
+import type { LibraryChapter, LibrarySource, ProviderChapter } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
 import BindMenu from '@/components/BindMenu.vue'
@@ -57,6 +57,8 @@ import ProcessingDialog from '@/components/ProcessingDialog.vue'
 import { baseOf, byDownload, comparable, originOf, pdfHelp, versionLabel } from '@/composables/versions'
 import type { ChapterVersion } from '@/api/schemas'
 import { useQueryRef } from '@/composables/useQueryRef'
+import { downloadChapters, downloadMissingSpec, providerChapters } from '@/composables/providerChapters'
+import { mangaProfileName } from '@/composables/processing'
 
 const route = useRoute()
 const router = useRouter()
@@ -150,6 +152,52 @@ function pdfActive(c: LibraryChapter): boolean {
 const providers = useProviders()
 const providerName = providers.name
 
+// Find chapters: the current provider's chapters merged into the table, the ones the library
+// lacks as rows of their own; view state only (Clear drops them, nothing is deleted)
+type Row = LibraryChapter & { missing?: ProviderChapter }
+const finding = ref(false)
+watch(id, () => (finding.value = false))
+const live = computed(() => {
+  const s = currentSource.value
+  return s && !detail.data.value?.missing && !providers.offReason(s.provider) ? s : undefined
+})
+const canFind = computed(() => !!live.value && st.allows('GET /v1/providers/{provider}/chapters'))
+const canDownload = computed(() => canFind.value && st.allows('POST /v1/downloads'))
+const found = useLoad(
+  () => (finding.value && live.value ? providerChapters(live.value.provider, live.value.manga_id) : Promise.resolve(undefined)),
+  [finding, id, () => jobs.finished]
+)
+const missingRows = computed<Row[]>(() => {
+  const s = live.value
+  if (!finding.value || !s) return []
+  return (found.data.value ?? [])
+    .filter((c) => !c.downloaded)
+    .map((c) => ({
+      download: { path: `missing:${c.volume}/${c.number}/${c.url ?? c.title}`, provider: s.provider, manga_id: s.manga_id, manga_title: s.title ?? '', volume: c.volume, chapter: c.number, chapter_title: c.title, format: '', pages: 0, downloaded: '' },
+      reads: c.reads,
+      missing: c
+    }))
+})
+function readOnline(c: ProviderChapter) {
+  const s = live.value
+  if (s) router.push({ name: 'read-online', params: { provider: s.provider, manga: s.manga_id }, query: { chapter: String(c.number), volume: String(c.volume) } })
+}
+async function downloadOne(c: ProviderChapter) {
+  const s = live.value
+  if (s) await action.run(() => downloadChapters(s.provider, s.manga_id, [c]), (j) => `Queued: ${j.title}`)
+}
+async function downloadSelected() {
+  const s = live.value
+  const list = missingRows.value.filter((r) => selected.value.has(r.download.path)).map((r) => r.missing!)
+  if (s && (await action.run(() => downloadChapters(s.provider, s.manga_id, list), (j) => `Queued: ${j.title}`))) sel.clear()
+}
+function downloadMissing() {
+  const s = live.value
+  if (!s || !manga.value) return
+  const v = versions.data.value
+  plan.open(downloadMissingSpec({ provider: s.provider, mangaId: s.manga_id, title: manga.value.title, folder: manga.value.library_path ?? manga.value.path, processing: v?.effective, profile: mangaProfileName(v) }))
+}
+
 const info = computed(() => detail.data.value?.info)
 const canRemove = computed(() => (detail.data.value?.missing ? st.allows('POST /v1/library/forget') : st.allows('POST /v1/library/delete')))
 const moreActions = computed(
@@ -194,12 +242,13 @@ const coverV = ref('')
 const added = computed(() => manga.value?.state === 'added')
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: manga.value?.title ?? `#${id.value}` }])
 
-const sorted = computed(() =>
-  [...(chapters.data.value ?? [])].sort((a, b) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter)
-)
+const byNumber = (a: LibraryChapter, b: LibraryChapter) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter
+const sorted = computed(() => [...(chapters.data.value ?? [])].sort(byNumber))
+// the table's: the downloaded chapters and the found ones not downloaded
+const rows = computed<Row[]>(() => (missingRows.value.length ? [...sorted.value, ...missingRows.value].sort(byNumber) : sorted.value))
 // the shown order and filters, in the query with a prefix; marks go by chapter (and volume) whatever the order
-const table: Table<LibraryChapter> = useTable(
-  sorted,
+const table: Table<Row> = useTable(
+  rows,
   {
     // volumes are small: volume then chapter, the default (sorted's) order
     number: { sort: (c) => c.download.volume * 1e6 + c.download.chapter },
@@ -223,7 +272,8 @@ const starting = computed(() => !!next.value && !sorted.value.some((c) => c.down
 
 // read marks: of the selected chapters, a row's, or up to a row's ("-12")
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
-const sel = useSelection(table.rows, (c) => c.download.path)
+const canSelect = computed(() => canMark.value || canDownload.value)
+const sel = useSelection(table.rows, (c) => c.download.path, (c) => !c.missing?.unavailable)
 const selected = sel.selected
 // trackingKey reloads the tracking panel: a mark read counts there
 const trackingKey = ref(0)
@@ -246,8 +296,9 @@ async function markChapters(which: string, unread = false) {
 // the site manga of the selected chapters, all from one provider (library origin)
 const originOpen = ref(false)
 const selectedChapters = computed(() => sorted.value.filter((c) => selected.value.has(c.download.path)))
+const selectedMissing = computed(() => missingRows.value.some((r) => selected.value.has(r.download.path)))
 const selectedProviders = computed(() => [...new Set(selectedChapters.value.map((c) => c.download.provider))])
-const markSelected = (unread: boolean) => markChapters(numbers(sorted.value.filter((c) => selected.value.has(c.download.path)).map((c) => chapter(c.download.volume, c.download.chapter))), unread)
+const markSelected = (unread: boolean) => markChapters(numbers(rows.value.filter((c) => selected.value.has(c.download.path)).map((c) => chapter(c.download.volume, c.download.chapter))), unread)
 
 function read(c: LibraryChapter) {
   router.push({ name: 'read-library', params: { id: id.value }, query: { path: c.download.path } })
@@ -414,13 +465,21 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
       <li v-if="!detail.data.value.missing && st.allows('GET /v1/library/mangas/{id}/covers')" class="nav-item">
         <a href="#" class="nav-link" :class="{ active: tab === 'covers' }" data-test="tab-covers" @click.prevent="tab = 'covers'">Covers</a>
       </li>
-      <li v-if="tab !== 'covers' && fromOther" class="nav-item ms-auto pb-1">
-        <button type="button" class="opens btn btn-sm btn-outline-secondary" title="Versions of these chapters, the ones you don't have, or a new provider" data-test="from-other-provider" @click="openFetch([])"><i class="bi bi-layers me-1" />From another provider</button>
+      <li v-if="tab !== 'covers'" class="nav-item ms-auto pb-1 d-flex flex-wrap gap-2 justify-content-end">
+        <template v-if="canFind">
+          <button v-if="!finding" type="button" class="btn btn-sm btn-outline-primary" :title="`List the chapters on ${providerName(live!.provider)}, the ones not downloaded to pick`" data-test="find-chapters" @click="finding = true"><i class="bi bi-search me-1" />Find chapters</button>
+          <button v-else-if="found.data.value" type="button" class="btn btn-sm btn-outline-primary" title="Hide the chapters not downloaded" data-test="clear-found" @click="finding = false"><i class="bi bi-x-lg me-1" />Clear</button>
+          <button v-if="canDownload" type="button" class="opens btn btn-sm btn-primary" :title="`Every chapter on ${providerName(live!.provider)} the library lacks: the plan lists them`" data-test="download-missing" @click="downloadMissing"><i class="bi bi-download me-1" />Download all missing</button>
+        </template>
+        <button v-else-if="!manga.sources.length && st.allows('POST /v1/library/move')" type="button" class="opens btn btn-sm btn-outline-primary" title="A scanned folder: link it to a provider to download its chapters" data-test="link-provider-tab" @click="moveOpen = true"><i class="bi bi-link-45deg me-1" />Link provider</button>
+        <button v-if="fromOther" type="button" class="opens btn btn-sm btn-outline-secondary" title="Versions of these chapters, the ones you don't have, or a new provider" data-test="from-other-provider" @click="openFetch([])"><i class="bi bi-layers me-1" />From another provider</button>
       </li>
     </ul>
     <CoversPanel v-if="tab === 'covers'" :manga="manga.id" :title="manga.title" @active="(h) => (coverV = h)" />
     <section v-else>
         <SelectionBar v-if="selected.size" class="mb-2" :count="selected.size" :busy="action.busy.value" @mark="markSelected" @unselect="sel.clear()">
+          <button v-if="selectedMissing && canDownload" class="btn btn-sm btn-primary py-0" :disabled="action.busy.value" data-test="download-selected" @click="downloadSelected"><i class="bi bi-download me-1" />Download selected</button>
+          <template v-if="selectedChapters.length">
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/origin')"
             class="opens btn btn-sm btn-outline-primary py-0"
@@ -449,9 +508,15 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           >
             Repack
           </button>
+          </template>
         </SelectionBar>
-        <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!sorted.length" empty-text="No chapters downloaded.">
-          <template v-if="added && manga.sources[0]">
+        <LoadState v-if="finding" :loading="found.loading.value && !found.data.value" :error="found.error.value" />
+        <LoadState :loading="chapters.loading.value && !chapters.data.value" :error="chapters.error.value" :empty="!rows.length && !(finding && found.loading.value)" empty-text="No chapters downloaded.">
+          <span v-if="canFind && live" data-test="find-hint">
+            <template v-if="finding">None on <ProviderName :id="live.provider" icon /> either.</template>
+            <template v-else>Find chapters lists the ones on <ProviderName :id="live.provider" icon /> to download<template v-if="added"> into <FileChip :path="manga.library_path ?? manga.path" /></template>.</template>
+          </span>
+          <template v-else-if="added && manga.sources[0]">
             Download them from
             <SourceBadge :source="manga.sources[0]" :manga="manga.id" :watch="watchOf(manga.sources[0])?.id" data-test="added-source" @changed="detail.load()" />
             into <FileChip :path="manga.library_path ?? manga.path" />.
@@ -463,10 +528,10 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           <span v-if="repacked.length > 8" class="text-secondary">(the others from their badges)</span>
           <button type="button" class="btn-close ms-auto" aria-label="Dismiss" @click="repackJob = undefined" />
         </div>
-        <table v-if="sorted.length" class="table table-sm table-hover" data-test="chapters-table">
+        <table v-if="rows.length" class="table table-sm table-hover" data-test="chapters-table">
           <thead>
             <tr>
-              <th v-if="canMark" class="col-select">
+              <th v-if="canSelect" class="col-select">
                 <SelectAllCheckbox :sel="sel" />
               </th>
               <SortTh :t="table" col="number">#</SortTh>
@@ -482,8 +547,37 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           </thead>
           <tbody>
             <template v-for="c in pager.items.value" :key="c.download.path">
-            <tr :class="{ 'table-active': selected.has(c.download.path) }">
-              <td v-if="canMark"><input class="form-check-input" type="checkbox" data-test="select-chapter" :checked="sel.has(c)" @change="sel.toggle(c)" /></td>
+            <tr v-if="c.missing" class="text-body-secondary" :class="{ 'table-active': selected.has(c.download.path) }" data-test="missing-row">
+              <td v-if="canSelect"><input class="form-check-input" type="checkbox" data-test="select-chapter" :checked="sel.has(c)" :disabled="!!c.missing.unavailable" @change="sel.toggle(c)" /></td>
+              <td>{{ num(c.download.chapter) }}</td>
+              <td>
+                <span v-if="c.missing.unavailable" :title="`Chapter unavailable: ${c.missing.unavailable}`">{{ c.download.chapter_title }} [{{ c.missing.unavailable }}]</span>
+                <a v-else href="#" class="text-body-secondary" title="Read online" @click.prevent="readOnline(c.missing)">{{ c.download.chapter_title }}</a>
+                <span class="badge text-bg-light border ms-1" :title="`On ${providerName(c.download.provider)}, not in the library`" data-test="not-downloaded"><i class="bi bi-cloud me-1" />not downloaded</span>
+              </td>
+              <td class="d-none d-sm-table-cell small">{{ c.download.volume ? num(c.download.volume) : '' }}</td>
+              <td class="d-none d-md-table-cell small"><ProviderName :id="c.download.provider" icon /></td>
+              <td class="d-none d-md-table-cell"></td>
+              <td class="d-none d-md-table-cell"></td>
+              <td class="d-none d-lg-table-cell"></td>
+              <td><ReadMark :reads="c.reads" /></td>
+              <RowTools>
+                <template #read>
+                  <button v-if="!c.missing.unavailable" class="btn btn-sm btn-link py-0" title="Read online" data-test="read-online" @click="readOnline(c.missing)"><i class="bi bi-book" /></button>
+                  <template v-if="canMark">
+                    <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
+                      <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
+                    </button>
+                    <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
+                  </template>
+                </template>
+                <template #file>
+                  <button v-if="canDownload && !c.missing.unavailable" class="btn btn-sm btn-link py-0" title="Download" data-test="download-chapter" :disabled="action.busy.value" @click="downloadOne(c.missing)"><i class="bi bi-download" /></button>
+                </template>
+              </RowTools>
+            </tr>
+            <tr v-else :class="{ 'table-active': selected.has(c.download.path) }">
+              <td v-if="canSelect"><input class="form-check-input" type="checkbox" data-test="select-chapter" :checked="sel.has(c)" @change="sel.toggle(c)" /></td>
               <td>{{ num(c.download.chapter) }}</td>
               <td>
                 <a href="#" class="text-decoration-none" @click.prevent="read(c)">{{ c.download.chapter_title }}</a>
@@ -516,14 +610,14 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               </RowTools>
             </tr>
             <VersionRow
-              v-for="v in alternatives(c)"
+              v-for="v in c.missing ? [] : alternatives(c)"
               :key="'v' + v.id"
               :version="v"
               :versions="versionsOf(c)"
               :chapter="c"
               :manga="manga.id"
               :manga-title="manga.title"
-              :select="canMark"
+              :select="canSelect"
               @info="infoOf = { c, version: v.id }"
               @repack="openRepack([c], v)"
               @compare="(a) => openCompare(v, a)"

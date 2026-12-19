@@ -13,7 +13,7 @@ import ProviderPicker from '@/components/ProviderPicker.vue'
 import SettingLink from '@/components/SettingLink.vue'
 import { mangaProfileName, missingUpscaler, requestOf, resolve, useMemoryEstimate, type ProcessingChoice } from '@/composables/processing'
 import { useLoad } from '@/composables/useLoad'
-import { pdfHelp, repackFormatLabel, repackFormats } from '@/composables/versions'
+import { defaultFormat, pdfHelp, repackFormatLabel, repackFormats } from '@/composables/versions'
 import { useProfiles } from '@/stores/profiles'
 import { fillSpec } from '@/composables/fill'
 import { usePlan } from '@/stores/plan'
@@ -36,8 +36,8 @@ const previewing = ref<string>()
 // the versions' format (download.format by default) and processing (the manga's by default)
 const choice = ref<ProcessingChoice>({ pick: 'manga' })
 const config = useLoad(() => (props.open ? ok(client.GET('/v1/config')) : Promise.resolve(undefined)), [() => props.open])
-const defaultFormat = computed(() => String(config.data.value?.find((e) => e.key === 'download.format')?.value ?? 'CBZ').toUpperCase())
-const format = computed(() => form.format || defaultFormat.value)
+const defaultFmt = computed(() => defaultFormat(config.data.value))
+const format = computed(() => form.format || defaultFmt.value)
 const info = useLoad(() => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)), [() => props.open])
 const versions = useLoad(
   () => (props.open ? ok(client.GET('/v1/library/mangas/{id}/versions', { params: { path: { id: props.manga } } })) : Promise.resolve(undefined)),
@@ -93,7 +93,7 @@ function body(): VersionFetchRequest {
   const b: VersionFetchRequest = { from: form.from }
   if (form.from_manga_id) b.from_manga_id = form.from_manga_id
   if (props.paths.length) b.chapters = props.paths
-  if (form.format && form.format !== defaultFormat.value) b.format = form.format
+  if (form.format && form.format !== defaultFmt.value) b.format = form.format
   if (steps.value) b.processing = steps.value
   if (steps.value && form.preview && !noPreview.value) b.preview = true
   return b
@@ -163,7 +163,7 @@ function submit() {
       <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">
         <label for="vf-format">Format</label>
         <select id="vf-format" :value="format" class="form-select form-select-sm w-auto" data-test="fetch-format" @change="form.format = ($event.target as HTMLSelectElement).value">
-          <option v-for="f in repackFormats" :key="f" :value="f">{{ repackFormatLabel(f) }}{{ f === defaultFormat ? ' · default' : '' }}</option>
+          <option v-for="f in repackFormats" :key="f" :value="f">{{ repackFormatLabel(f) }}{{ f === defaultFmt ? ' · default' : '' }}</option>
         </select>
         <SettingLink setting="download.format">Change the default</SettingLink>
       </div>
