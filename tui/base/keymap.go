@@ -3,6 +3,7 @@ package base
 import (
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/util"
 )
 
@@ -13,19 +14,19 @@ var (
 
 func newKeyMap() *keyMap {
 	return &keyMap{
-		quit:        util.Bind("quit", "ctrl+c"),
-		quitQ:       util.Bind("quit", "q"),
-		back:        util.Bind("back", "esc"),
-		home:        util.Bind("home", "H"),
-		help:        util.Bind("help", "?"),
-		log:         util.Bind("logs", "ctrl+l"),
-		config:      util.Bind("config", ","),
-		configFix:   util.Bind("change it", "e"),
+		quit:        util.Bind(i18n.T("tui.key.quit", nil), "ctrl+c"),
+		quitQ:       util.Bind(i18n.T("tui.key.quit", nil), "q"),
+		back:        util.Bind(i18n.T("tui.key.back", nil), "esc"),
+		home:        util.Bind(i18n.T("tui.key.home", nil), "H"),
+		help:        util.Bind(i18n.T("tui.key.help", nil), "?"),
+		log:         util.Bind(i18n.T("tui.key.logs", nil), "ctrl+l"),
+		config:      util.Bind(i18n.T("tui.key.config", nil), ","),
+		configFix:   util.Bind(i18n.T("tui.key.change_it", nil), "e"),
 		downloads:   KeyDownloads,
 		windows:     KeyWindows,
 		connections: KeyConnections,
 		// notification history: next to ctrl+l (logs); n, N, ctrl+n, alt+n are taken
-		notifications: util.Bind("notifications", "alt+l"),
+		notifications: util.Bind(i18n.T("tui.key.notifications", nil), "alt+l"),
 	}
 }
 

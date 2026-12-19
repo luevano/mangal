@@ -7,6 +7,7 @@ import (
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/style"
@@ -95,11 +96,11 @@ type switcher struct {
 var switcherKeys = struct {
 	up, down, jump, closeAbove, close key.Binding
 }{
-	up:         util.BindNamedKey("↑/k", "up", "up", "k", "left", "h"),
-	down:       util.BindNamedKey("↓/j", "down", "down", "j", "right", "l"),
-	jump:       util.Bind("go", "enter"),
-	closeAbove: util.Bind("close the ones over it", "d"),
-	close:      util.BindNamedKey("esc", "close", "esc", "ctrl+w"),
+	up:         util.BindNamedKey("↑/k", i18n.T("tui.key.up", nil), "up", "k", "left", "h"),
+	down:       util.BindNamedKey("↓/j", i18n.T("tui.key.down", nil), "down", "j", "right", "l"),
+	jump:       util.Bind(i18n.T("tui.key.go", nil), "enter"),
+	closeAbove: util.Bind(i18n.T("tui.key.close_the_ones_over_it", nil), "d"),
+	close:      util.BindNamedKey("esc", i18n.T("tui.key.close", nil), "esc", "ctrl+w"),
 }
 
 func (m *model) openSwitcher() {
@@ -168,8 +169,8 @@ func (m *model) viewSwitcher(behind string) string {
 }
 
 var (
-	aheadYes = key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "close them"))
-	aheadNo  = key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", "cancel"))
+	aheadYes = key.NewBinding(key.WithKeys("y"), key.WithHelp("y", i18n.T("tui.key.close_them", nil)))
+	aheadNo  = key.NewBinding(key.WithKeys("n", "esc"), key.WithHelp("n/esc", i18n.T("tui.key.cancel", nil)))
 )
 
 func (m *model) answerAhead(msg tea.KeyPressMsg) tea.Cmd {

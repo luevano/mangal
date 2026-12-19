@@ -4,6 +4,7 @@ import (
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/viewport"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/util"
 )
 
@@ -12,10 +13,10 @@ var _ help.KeyMap = (*KeyMap)(nil)
 func newKeyMap(vieportKeyMap *viewport.KeyMap) KeyMap {
 	return KeyMap{
 		Viewport: vieportKeyMap,
-		Copy:     util.Bind("copy content", "c"),
-		GoTop:    util.BindNamedKey("g/home", "go to start", "g", "home"),
-		GoBottom: util.BindNamedKey("G/end", "go to end", "G", "end"),
-		Back:     util.Bind("close", "esc"),
+		Copy:     util.Bind(i18n.T("tui.key.copy_content", nil), "c"),
+		GoTop:    util.BindNamedKey("g/home", i18n.T("tui.key.go_to_start", nil), "g", "home"),
+		GoBottom: util.BindNamedKey("G/end", i18n.T("tui.key.go_to_end", nil), "G", "end"),
+		Back:     util.Bind(i18n.T("tui.key.close", nil), "esc"),
 	}
 }
 

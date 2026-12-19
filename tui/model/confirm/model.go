@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/util"
 )
 
@@ -74,7 +75,7 @@ func (m *Model) setChoices(choices []key.Binding) {
 	m.keyMap.choices = choices
 	m.keyMap.no = newKeyMap().no
 	if len(choices) != 0 {
-		m.keyMap.no = util.Bind("cancel", "esc")
+		m.keyMap.no = util.Bind(i18n.T("tui.key.cancel", nil), "esc")
 	}
 	m.preRender()
 }

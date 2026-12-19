@@ -11,6 +11,7 @@ import (
 	"charm.land/bubbles/v2/table"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/util"
@@ -53,7 +54,7 @@ func New() base.State {
 	util.FitTable(&t, _styles.cell)
 	return &state{
 		table: t,
-		copy:  util.Bind("copy", "c", "enter"),
+		copy:  util.Bind(i18n.T("tui.key.copy", nil), "c", "enter"),
 	}
 }
 

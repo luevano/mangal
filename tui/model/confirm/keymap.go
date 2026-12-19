@@ -5,6 +5,7 @@ import (
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/util"
 )
 
@@ -12,8 +13,8 @@ var _ help.KeyMap = (*keyMap)(nil)
 
 func newKeyMap() keyMap {
 	return keyMap{
-		yes: util.Bind("yes", "y", "enter"),
-		no:  util.Bind("no", "n", "esc"),
+		yes: util.Bind(i18n.T("tui.key.yes", nil), "y", "enter"),
+		no:  util.Bind(i18n.T("tui.key.no", nil), "n", "esc"),
 	}
 }
 

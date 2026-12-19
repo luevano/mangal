@@ -8,6 +8,7 @@ import (
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/list"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/tui/util"
 )
 
@@ -16,7 +17,7 @@ var _ help.KeyMap = (*KeyMap)(nil)
 func newKeyMap(listKeyMap *list.KeyMap) KeyMap {
 	return KeyMap{
 		List:    listKeyMap,
-		Reverse: util.Bind("reverse", "R"),
+		Reverse: util.Bind(i18n.T("tui.key.reverse", nil), "R"),
 	}
 }
 
