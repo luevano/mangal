@@ -102,6 +102,9 @@ func Download(d storage.Download) apiv1.Download {
 	if d.Size > 0 {
 		out.Size = &d.Size
 	}
+	if !d.Gone.IsZero() {
+		out.Gone = &d.Gone
+	}
 	return out
 }
 
@@ -110,5 +113,5 @@ func DownloadOf(d apiv1.Download) storage.Download {
 	return storage.Download{Path: d.Path, Provider: d.Provider, MangaID: d.MangaId, MangaTitle: d.MangaTitle,
 		Volume: d.Volume, Chapter: d.Chapter, ChapterTitle: d.ChapterTitle, ChapterURL: deref(d.ChapterUrl),
 		Format: d.Format, Pages: d.Pages, Downloaded: d.Downloaded, TitleProvider: deref(d.TitleProvider),
-		TitleMangaID: deref(d.TitleMangaId), TitleChanged: deref(d.TitleChanged), PageFormat: deref(d.PageFormat), Size: deref(d.Size)}
+		TitleMangaID: deref(d.TitleMangaId), TitleChanged: deref(d.TitleChanged), PageFormat: deref(d.PageFormat), Size: deref(d.Size), Gone: deref(d.Gone)}
 }

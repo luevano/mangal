@@ -57,6 +57,9 @@ type Download struct {
 	// OriginNote is how its provider manga is known when not from the download: OriginSet
 	// (set after it), OriginGone (its site no longer has it), "" from the download.
 	OriginNote string
+	// Gone is when a scan found its file gone while the chapter still has other versions
+	// (kept, MANGA-102): zero while its file is there.
+	Gone time.Time
 }
 
 // ChapterSchema is the chapter metadata schema mangal writes and records now: it goes up
@@ -104,6 +107,46 @@ const downloadOriginNote = `ALTER TABLE downloads ADD COLUMN origin_note TEXT NO
 const downloadPageFormat = `ALTER TABLE downloads ADD COLUMN page_format TEXT NOT NULL DEFAULT '';
 ALTER TABLE downloads ADD COLUMN page_format_mtime INTEGER NOT NULL DEFAULT 0`
 
+// downloadGone: a chapter whose file is gone but has other versions is kept (Download.Gone).
+const downloadGone = `ALTER TABLE downloads ADD COLUMN gone INTEGER NOT NULL DEFAULT 0`
+
+// SetGone records the chapter file at path gone since t, or back (zero).
+func (l Library) SetGone(path string, t time.Time) error {
+	if _, err := l.DB.Exec(`UPDATE downloads SET gone = ? WHERE path = ?`, unix(t), path); err != nil {
+		return fmt.Errorf("gone of %s: %w", path, err)
+	}
+	return nil
+}
+
+// GoneDownloads are the downloads whose file is gone (Download.Gone), by library manga.
+func (l Library) GoneDownloads() (map[int64][]Download, error) {
+	list, err := queryDownloads(l.DB, `WHERE d.gone != 0 ORDER BY c.manga, c.number, d.path`)
+	if err != nil {
+		return nil, err
+	}
+	mangas := map[int64]int64{}
+	rows, err := l.DB.Query(`SELECT d.chapter_id, c.manga FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id WHERE d.gone != 0`)
+	if err != nil {
+		return nil, fmt.Errorf("gone downloads: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var chapter, manga int64
+		if err := rows.Scan(&chapter, &manga); err != nil {
+			return nil, err
+		}
+		mangas[chapter] = manga
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := map[int64][]Download{}
+	for _, dl := range list {
+		out[mangas[dl.ChapterID]] = append(out[mangas[dl.ChapterID]], dl)
+	}
+	return out, nil
+}
+
 func recordDownload(tx *sql.Tx, dl Download) error {
 	_, err := tx.Exec(`INSERT INTO downloads (path, chapter_id, provider, manga_id, manga_title, volume, chapter, chapter_title, chapter_url, format, pages, downloaded,
 	title_provider, title_manga_id, title_changed, page_format, page_format_mtime, writer, recorded, meta_schema, hash, size, mtime, changed)
@@ -115,7 +158,7 @@ ON CONFLICT (path) DO UPDATE SET chapter_id = excluded.chapter_id, provider = ex
 	title_provider = excluded.title_provider, title_manga_id = excluded.title_manga_id, title_changed = excluded.title_changed,
 	page_format = excluded.page_format, page_format_mtime = excluded.page_format_mtime, writer = excluded.writer, recorded = excluded.recorded,
 	meta_schema = excluded.meta_schema, hash = excluded.hash, size = excluded.size, mtime = excluded.mtime, changed = excluded.changed,
-	origin_note = CASE WHEN excluded.provider = provider AND excluded.manga_id = manga_id THEN origin_note ELSE '' END, process_pending = 0`,
+	origin_note = CASE WHEN excluded.provider = provider AND excluded.manga_id = manga_id THEN origin_note ELSE '' END, process_pending = 0, gone = 0`,
 		dl.Path, dl.ChapterID, dl.Provider, dl.MangaID, dl.MangaTitle, dl.Volume, dl.Chapter, dl.ChapterTitle, dl.ChapterURL,
 		dl.Format, dl.Pages, dl.Downloaded.Unix(), dl.TitleProvider, dl.TitleMangaID, unix(dl.TitleChanged), dl.PageFormat, dl.PageFormatMTime,
 		dl.Writer, dl.Recorded, dl.MetaSchema, dl.Hash, dl.Size, dl.MTime, unix(dl.Changed))
@@ -150,15 +193,16 @@ ORDER BY d.manga_title, d.provider, d.manga_id, d.volume, d.chapter, d.format`, 
 func queryDownloads(db *DB, where string, args ...any) ([]Download, error) {
 	downloads, err := queryAll(db, func(rows *sql.Rows) (Download, error) {
 		var dl Download
-		var downloaded, titleChanged, changed int64
+		var downloaded, titleChanged, changed, gone int64
 		err := rows.Scan(&dl.Path, &dl.ChapterID, &dl.Provider, &dl.MangaID, &dl.MangaTitle, &dl.Volume, &dl.Chapter,
 			&dl.ChapterTitle, &dl.ChapterURL, &dl.Format, &dl.Pages, &downloaded, &dl.TitleProvider, &dl.TitleMangaID, &titleChanged, &dl.PageFormat, &dl.PageFormatMTime,
-			&dl.Writer, &dl.Recorded, &dl.MetaSchema, &dl.Hash, &dl.Size, &dl.MTime, &changed, &dl.OriginNote)
+			&dl.Writer, &dl.Recorded, &dl.MetaSchema, &dl.Hash, &dl.Size, &dl.MTime, &changed, &dl.OriginNote, &gone)
 		dl.Downloaded, dl.TitleChanged, dl.Changed = time.Unix(downloaded, 0), fromUnix(titleChanged), fromUnix(changed)
+		dl.Gone = fromUnix(gone)
 		return dl, err
 	}, `SELECT d.path, coalesce(d.chapter_id, 0), d.provider, d.manga_id, d.manga_title, d.volume, d.chapter,
 	d.chapter_title, d.chapter_url, d.format, d.pages, d.downloaded, d.title_provider, d.title_manga_id, d.title_changed, d.page_format, d.page_format_mtime,
-	d.writer, d.recorded, d.meta_schema, d.hash, d.size, d.mtime, d.changed, d.origin_note
+	d.writer, d.recorded, d.meta_schema, d.hash, d.size, d.mtime, d.changed, d.origin_note, d.gone
 FROM downloads d LEFT JOIN library_chapters c ON c.id = d.chapter_id `+where, args...)
 	if err != nil {
 		return nil, fmt.Errorf("list downloads: %w", err)

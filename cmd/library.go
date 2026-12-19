@@ -369,6 +369,9 @@ Kitsu, MyAnimeList, MangaUpdates) the library knows and it lacks or has others o
 		if rep.Infos != 0 {
 			cmd.Printf("read the chapter info of %d chapters\n", rep.Infos)
 		}
+		if res.Gone != 0 {
+			cmd.Printf("%d chapters' file gone, kept for their other versions (mangal health fixes them)\n", res.Gone)
+		}
 		cmd.Printf("hashed %d chapter files, %d with changed content\n", res.Hashed, len(res.Changed))
 		if n := res.Sources.FromWatches + res.Sources.FromDownloads; n > 0 {
 			cmd.Printf("%d sources found from watches/downloads (%d, %d)\n", n, res.Sources.FromWatches, res.Sources.FromDownloads)

@@ -9,8 +9,7 @@ import (
 // migration; users' and global ones stay
 func TestProfilesTokenOwners(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FilenameData)
-	// before profilesTokenOwners (migrateZipPerm and librarySlugs come after it)
-	old, err := Open(path, dataMigrations[:len(dataMigrations)-3])
+	old, err := Open(path, dataMigrations[:64]) // before profilesTokenOwners
 	if err != nil {
 		t.Fatal(err)
 	}

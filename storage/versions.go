@@ -258,7 +258,7 @@ func (l Library) SwitchVersion(s VersionSwitch) error {
 			}
 		}
 		res, err := tx.Exec(`UPDATE downloads SET path = ?, format = ?, pages = CASE ? WHEN 0 THEN pages ELSE ? END, hash = ?, size = ?, mtime = ?,
-	page_format = ?, page_format_mtime = ?, changed = 0 WHERE path = ?`,
+	page_format = ?, page_format_mtime = ?, changed = 0, gone = 0 WHERE path = ?`,
 			s.Path, s.To.Format, s.To.Pages, s.To.Pages, s.Hash, s.Size, s.MTime, s.PageFormat, s.PageFormatModTime, s.From.Download)
 		if err != nil {
 			return err

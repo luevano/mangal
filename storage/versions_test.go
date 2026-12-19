@@ -65,8 +65,9 @@ func TestMigrateVersionOrigin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := (Library{DB: old}).RecordDownload("/lib", "M", Download{Path: "/lib/M/1.cbz", Provider: "p", MangaID: "m", MangaTitle: "Chainsaw Man", Chapter: 1,
-		ChapterTitle: "Dog & Chainsaw", ChapterURL: "https://p/1", Format: "CBZ", Pages: 10}); err != nil {
+	// the row as that schema has it (RecordDownload writes the columns added since)
+	if _, err := old.Exec(`INSERT INTO downloads (path, provider, manga_id, manga_title, volume, chapter, chapter_title, chapter_url, format, pages, downloaded)
+VALUES ('/lib/M/1.cbz', 'p', 'm', 'Chainsaw Man', 0, 1, 'Dog & Chainsaw', 'https://p/1', 'CBZ', 10, 1)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := old.Exec(`INSERT INTO chapter_versions (download, file, kind, provider, chapter_url, format, created, active) VALUES
