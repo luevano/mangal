@@ -2,8 +2,14 @@
   "features": [
     {
       "name": "providers",
-      "web": ["providers"],
-      "api": ["listProviders", "getProviderInfo", "getProviderIcon"]
+      "web": [
+        "providers"
+      ],
+      "api": [
+        "listProviders",
+        "getProviderInfo",
+        "getProviderIcon"
+      ]
     },
     {
       "name": "provider install",
@@ -11,22 +17,38 @@
     },
     {
       "name": "provider update",
-      "web": ["providers"],
-      "api": ["updateProviders"]
+      "web": [
+        "providers"
+      ],
+      "api": [
+        "updateProviders"
+      ]
     },
     {
       "name": "mirrors",
-      "web": ["providers"],
-      "api": ["setProviderMirror"]
+      "web": [
+        "providers"
+      ],
+      "api": [
+        "setProviderMirror"
+      ]
     },
     {
       "name": "disable providers",
-      "web": ["providers", "config"],
-      "api": ["setProviderDisabled"]
+      "web": [
+        "providers",
+        "config"
+      ],
+      "api": [
+        "setProviderDisabled"
+      ]
     },
     {
       "name": "search and browse",
-      "web": ["search", "provider-manga"],
+      "web": [
+        "search",
+        "provider-manga"
+      ],
       "api": [
         "searchProvider",
         "getProviderManga",
@@ -37,12 +59,20 @@
     },
     {
       "name": "multi-provider search",
-      "web": ["multi-search", "provider-manga"],
-      "api": ["searchProvider"]
+      "web": [
+        "multi-search",
+        "provider-manga"
+      ],
+      "api": [
+        "searchProvider"
+      ]
     },
     {
       "name": "download",
-      "web": ["provider-manga", "downloads"],
+      "web": [
+        "provider-manga",
+        "downloads"
+      ],
       "api": [
         "startDownload",
         "listJobs",
@@ -56,7 +86,10 @@
     },
     {
       "name": "maintenance jobs",
-      "web": ["jobs", "job-kind"],
+      "web": [
+        "jobs",
+        "job-kind"
+      ],
       "api": [
         "listJobKinds",
         "getJobKind",
@@ -68,7 +101,10 @@
     },
     {
       "name": "read",
-      "web": ["read-library", "read-online"],
+      "web": [
+        "read-library",
+        "read-online"
+      ],
       "api": [
         "listChapterPages",
         "getChapterPage",
@@ -82,27 +118,50 @@
     },
     {
       "name": "read history",
-      "web": ["history"],
-      "api": ["listHistory", "listReadChapters"]
+      "web": [
+        "history"
+      ],
+      "api": [
+        "listHistory",
+        "listReadChapters"
+      ]
     },
     {
       "name": "mark read",
-      "web": ["library-manga", "provider-manga"],
-      "api": ["markReads"]
+      "web": [
+        "library-manga",
+        "provider-manga"
+      ],
+      "api": [
+        "markReads"
+      ]
     },
     {
       "name": "continue reading",
-      "web": ["library-manga", "provider-manga"],
-      "api": ["listLibraryChapters", "listProviderChapters"]
+      "web": [
+        "library-manga",
+        "provider-manga"
+      ],
+      "api": [
+        "listLibraryChapters",
+        "listProviderChapters"
+      ]
     },
     {
       "name": "history clear",
-      "web": ["history"],
-      "api": ["clearHistory"]
+      "web": [
+        "history"
+      ],
+      "api": [
+        "clearHistory"
+      ]
     },
     {
       "name": "library list",
-      "web": ["library", "library-manga"],
+      "web": [
+        "library",
+        "library-manga"
+      ],
       "api": [
         "listLibraryMangas",
         "getLibraryManga",
@@ -115,32 +174,57 @@
     },
     {
       "name": "library scan",
-      "web": ["library"],
-      "api": ["scanLibrary", "scanLibraryManga"]
+      "web": [
+        "library"
+      ],
+      "api": [
+        "scanLibrary",
+        "scanLibraryManga"
+      ]
     },
     {
       "name": "merge",
-      "web": ["duplicates", "library-manga"],
-      "api": ["mergeLibraryMangas", "listDuplicates"]
+      "web": [
+        "duplicates",
+        "library-manga"
+      ],
+      "api": [
+        "mergeLibraryMangas",
+        "listDuplicates"
+      ]
     },
     {
       "name": "move",
-      "web": ["library-manga"],
-      "api": ["moveLibraryManga"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "moveLibraryManga"
+      ]
     },
     {
       "name": "link sources by AniList id",
-      "web": ["health"],
-      "api": ["linkLibrarySources"]
+      "web": [
+        "health"
+      ],
+      "api": [
+        "linkLibrarySources"
+      ]
     },
     {
       "name": "retitle",
-      "web": ["library-manga"],
-      "api": ["retitleLibraryManga"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "retitleLibraryManga"
+      ]
     },
     {
       "name": "covers",
-      "web": ["library-manga"],
+      "web": [
+        "library-manga"
+      ],
       "api": [
         "listLibraryCovers",
         "getLibraryCoverFile",
@@ -152,27 +236,53 @@
     },
     {
       "name": "chapter versions",
-      "web": ["library-manga"],
-      "api": ["listChapterVersions", "useChapterVersion", "deleteChapterVersion", "setKeepOriginal"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "listChapterVersions",
+        "useChapterVersion",
+        "deleteChapterVersion",
+        "setKeepOriginal"
+      ]
     },
     {
       "name": "chapter versions from another provider",
-      "web": ["library-manga"],
-      "api": ["fetchChapterVersions"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "fetchChapterVersions"
+      ]
     },
     {
       "name": "repack chapters",
-      "web": ["library-manga"],
-      "api": ["repackChapters"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "repackChapters"
+      ]
     },
     {
       "name": "processing per manga",
-      "web": ["library-manga", "provider-manga"],
-      "api": ["setMangaProcessing", "getProcessingInfo", "getDownloadProcessing"]
+      "web": [
+        "library-manga",
+        "provider-manga"
+      ],
+      "api": [
+        "setMangaProcessing",
+        "getProcessingInfo",
+        "getDownloadProcessing"
+      ]
     },
     {
       "name": "processing profiles",
-      "web": ["processing-profiles", "library-manga", "config"],
+      "web": [
+        "processing-profiles",
+        "library-manga",
+        "config"
+      ],
       "api": [
         "listProcessingProfiles",
         "addProcessingProfile",
@@ -182,62 +292,121 @@
     },
     {
       "name": "compare chapter versions",
-      "web": ["library-manga"],
-      "api": ["listChapterPages", "getChapterPage"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "listChapterPages",
+        "getChapterPage"
+      ]
     },
     {
       "name": "processing memory estimate",
-      "web": ["library-manga"],
-      "api": ["estimateProcessingMemory"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "estimateProcessingMemory"
+      ]
     },
     {
       "name": "preview a repack",
-      "web": ["library-manga"],
-      "api": ["getPreview", "getPreviewPage", "keepPreview", "discardPreview"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "getPreview",
+        "getPreviewPage",
+        "keepPreview",
+        "discardPreview"
+      ]
     },
     {
       "name": "chapter info",
-      "web": ["library-manga"],
-      "api": ["getChapterInfo"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "getChapterInfo"
+      ]
     },
     {
       "name": "rewrite metadata",
-      "web": ["library", "library-manga"],
-      "api": ["rewriteLibraryMetadata"]
+      "web": [
+        "library",
+        "library-manga"
+      ],
+      "api": [
+        "rewriteLibraryMetadata"
+      ]
     },
     {
       "name": "chapter metadata upgrade",
-      "web": ["upgrade"],
-      "api": ["getLibraryUpgrade", "getLibraryMangaUpgrade", "upgradeLibrary"]
+      "web": [
+        "upgrade"
+      ],
+      "api": [
+        "getLibraryUpgrade",
+        "getLibraryMangaUpgrade",
+        "upgradeLibrary"
+      ]
     },
     {
       "name": "chapter manga id lookup",
-      "web": ["upgrade", "health"],
-      "api": ["getLibraryIDs", "lookupLibraryIDs"]
+      "web": [
+        "upgrade",
+        "health"
+      ],
+      "api": [
+        "getLibraryIDs",
+        "lookupLibraryIDs"
+      ]
     },
     {
       "name": "chapter source manga",
-      "web": ["library-manga", "health"],
-      "api": ["setLibraryChapterOrigin"]
+      "web": [
+        "library-manga",
+        "health"
+      ],
+      "api": [
+        "setLibraryChapterOrigin"
+      ]
     },
     {
       "name": "source urls",
-      "web": ["library-manga"],
-      "api": ["getLibrarySourceURL", "lookupSourceURLs"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "getLibrarySourceURL",
+        "lookupSourceURLs"
+      ]
     },
     {
       "name": "get unavailable chapters elsewhere",
-      "web": ["provider-manga"],
-      "api": ["fillProviderManga"]
+      "web": [
+        "provider-manga"
+      ],
+      "api": [
+        "fillProviderManga"
+      ]
     },
     {
       "name": "links",
-      "web": ["library-manga"],
-      "api": ["linkLibraryManga", "getLibraryLinks"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "linkLibraryManga",
+        "getLibraryLinks"
+      ]
     },
     {
       "name": "tracking",
-      "web": ["library-manga", "provider-manga"],
+      "web": [
+        "library-manga",
+        "provider-manga"
+      ],
       "api": [
         "listLibraryTracking",
         "setLibraryTracking",
@@ -252,97 +421,183 @@
     },
     {
       "name": "dismiss a link pick",
-      "api": ["dismissLinkPick"],
+      "api": [
+        "dismissLinkPick"
+      ],
       "not_applicable": "the health page's dismiss hides a pick's finding"
     },
     {
       "name": "backup links",
-      "web": ["library"],
-      "api": ["fillBackupLinks"]
+      "web": [
+        "library"
+      ],
+      "api": [
+        "fillBackupLinks"
+      ]
     },
     {
       "name": "mark",
-      "web": ["library", "library-manga"],
-      "api": ["markLibraryMangas"]
+      "web": [
+        "library",
+        "library-manga"
+      ],
+      "api": [
+        "markLibraryMangas"
+      ]
     },
     {
       "name": "rename",
-      "web": ["library", "library-manga"],
-      "api": ["renameLibrary", "previewLibraryRename", "getRenameReference"]
+      "web": [
+        "library",
+        "library-manga"
+      ],
+      "api": [
+        "renameLibrary",
+        "previewLibraryRename",
+        "getRenameReference"
+      ]
     },
     {
       "name": "forget",
-      "web": ["library-manga"],
-      "api": ["forgetLibraryMangas"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "forgetLibraryMangas"
+      ]
     },
     {
       "name": "delete",
-      "web": ["library-manga"],
-      "api": ["deleteLibraryManga"]
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "deleteLibraryManga"
+      ]
     },
     {
       "name": "trash",
-      "web": ["trash"],
-      "api": ["getTrash"]
+      "web": [
+        "trash"
+      ],
+      "api": [
+        "getTrash"
+      ]
     },
     {
       "name": "empty the trash",
-      "web": ["trash"],
-      "api": ["emptyTrash"]
+      "web": [
+        "trash"
+      ],
+      "api": [
+        "emptyTrash"
+      ]
     },
     {
       "name": "undo",
-      "web": ["ops"],
-      "api": ["listOps", "undoOp"]
+      "web": [
+        "ops"
+      ],
+      "api": [
+        "listOps",
+        "undoOp"
+      ]
     },
     {
       "name": "migrate",
-      "web": ["library"],
-      "api": ["migrateLibrary"]
+      "web": [
+        "library"
+      ],
+      "api": [
+        "migrateLibrary"
+      ]
     },
     {
       "name": "bindings",
-      "web": ["provider-manga", "library-manga"],
-      "api": ["listBindings", "setBinding"]
+      "web": [
+        "provider-manga",
+        "library-manga"
+      ],
+      "api": [
+        "listBindings",
+        "setBinding"
+      ]
     },
     {
       "name": "add to library",
-      "web": ["provider-manga"],
-      "api": ["addLibraryManga"]
+      "web": [
+        "provider-manga"
+      ],
+      "api": [
+        "addLibraryManga"
+      ]
     },
     {
       "name": "approve binding",
-      "web": ["provider-manga", "library-manga"],
-      "api": ["approveBinding"]
+      "web": [
+        "provider-manga",
+        "library-manga"
+      ],
+      "api": [
+        "approveBinding"
+      ]
     },
     {
       "name": "unbind",
-      "web": ["provider-manga"],
-      "api": ["removeBinding"]
+      "web": [
+        "provider-manga"
+      ],
+      "api": [
+        "removeBinding"
+      ]
     },
     {
       "name": "metadata search",
-      "web": ["provider-manga", "library-manga"],
-      "api": ["listMetadataSources", "searchMetadata", "getMetadataIcon"]
+      "web": [
+        "provider-manga",
+        "library-manga"
+      ],
+      "api": [
+        "listMetadataSources",
+        "searchMetadata",
+        "getMetadataIcon"
+      ]
     },
     {
       "name": "health",
-      "web": ["health"],
-      "api": ["getHealth", "getHealthJob", "dismissHealthFindings"]
+      "web": [
+        "health"
+      ],
+      "api": [
+        "getHealth",
+        "getHealthJob",
+        "dismissHealthFindings"
+      ]
     },
     {
       "name": "health status",
-      "web": ["health"],
-      "api": ["getHealthStatus"]
+      "web": [
+        "health"
+      ],
+      "api": [
+        "getHealthStatus"
+      ]
     },
     {
       "name": "health fix",
-      "web": ["health"],
-      "api": ["fixHealthFinding"]
+      "web": [
+        "health"
+      ],
+      "api": [
+        "fixHealthFinding"
+      ]
     },
     {
       "name": "watches",
-      "web": ["watches", "watch"],
+      "web": [
+        "watches",
+        "watch"
+      ],
       "api": [
         "listWatches",
         "addWatch",
@@ -355,42 +610,89 @@
     },
     {
       "name": "hold marks",
-      "web": ["watch", "library-manga"],
-      "api": ["holdWatch", "holdLibraryManga"]
+      "web": [
+        "watch",
+        "library-manga"
+      ],
+      "api": [
+        "holdWatch",
+        "holdLibraryManga"
+      ]
     },
     {
       "name": "watch check",
-      "web": ["watches", "watch", "run"],
-      "api": ["checkWatches", "cancelRun"]
+      "web": [
+        "watches",
+        "watch",
+        "run"
+      ],
+      "api": [
+        "checkWatches",
+        "cancelRun"
+      ]
     },
     {
       "name": "watch history",
-      "web": ["runs", "run", "watch"],
-      "api": ["listRuns", "getRun", "removeWatchRun"]
+      "web": [
+        "runs",
+        "run",
+        "watch"
+      ],
+      "api": [
+        "listRuns",
+        "getRun",
+        "removeWatchRun"
+      ]
     },
     {
       "name": "accounts",
-      "web": ["accounts"],
-      "api": ["listAccounts", "listMyAccounts", "loginMyAccount", "logoutMyAccount"]
+      "web": [
+        "accounts"
+      ],
+      "api": [
+        "listAccounts",
+        "listMyAccounts",
+        "loginMyAccount",
+        "logoutMyAccount"
+      ]
     },
     {
       "name": "tracker API clients",
-      "web": ["accounts"],
-      "api": ["listAPIClients", "setAPIClient", "removeAPIClient"]
+      "web": [
+        "accounts"
+      ],
+      "api": [
+        "listAPIClients",
+        "setAPIClient",
+        "removeAPIClient"
+      ]
     },
     {
       "name": "config",
-      "web": ["config"],
-      "api": ["listConfig", "setConfig", "setMySetting"]
+      "web": [
+        "config"
+      ],
+      "api": [
+        "listConfig",
+        "setConfig",
+        "setMySetting"
+      ]
     },
     {
       "name": "config history",
-      "web": ["config"],
-      "api": ["listConfigHistory", "undoConfigChange"]
+      "web": [
+        "config"
+      ],
+      "api": [
+        "listConfigHistory",
+        "undoConfigChange"
+      ]
     },
     {
       "name": "notifications",
-      "web": ["notifications"],
+      "web": [
+        "notifications"
+      ],
       "api": [
         "listNotifications",
         "countUnreadNotifications",
@@ -400,8 +702,13 @@
     },
     {
       "name": "logs",
-      "web": ["logs"],
-      "api": ["listLogs", "listLogFiles"]
+      "web": [
+        "logs"
+      ],
+      "api": [
+        "listLogs",
+        "listLogFiles"
+      ]
     },
     {
       "name": "cache",
@@ -413,8 +720,13 @@
     },
     {
       "name": "web ui preferences",
-      "web": ["library"],
-      "api": ["getMyUIPref", "setMyUIPref"]
+      "web": [
+        "library"
+      ],
+      "api": [
+        "getMyUIPref",
+        "setMyUIPref"
+      ]
     },
     {
       "name": "paths",
@@ -422,12 +734,17 @@
     },
     {
       "name": "formats",
-      "api": ["listFormats"],
+      "api": [
+        "listFormats"
+      ],
       "not_applicable": "downloads use download.format (the config)"
     },
     {
       "name": "logins",
-      "web": ["login", "users"],
+      "web": [
+        "login",
+        "users"
+      ],
       "api": [
         "login",
         "loginDevice",
