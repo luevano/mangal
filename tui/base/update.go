@@ -7,11 +7,11 @@ import (
 	"charm.land/bubbles/v2/key"
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/model/viewport"
 	"github.com/luevano/mangal/v5/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // Update implements tea.Model.
@@ -110,7 +110,7 @@ func (m *model) update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		log.Error("%s", msg)
-		show := ShowViewportMsg{Title: "Error", Content: util.ErrorTree(msg), Color: color.Error, ConfigKey: configKeyOf(msg)}
+		show := ShowViewportMsg{Title: i18n.T("tui.base.error", nil), Content: util.ErrorTree(msg), Color: color.Error, ConfigKey: configKeyOf(msg)}
 		return func() tea.Msg { return show }
 	}
 
@@ -267,7 +267,7 @@ func (m *model) pushNew(state State) tea.Cmd {
 	log.Debug("tui: show %q", state.Title().Text)
 	var notice tea.Cmd
 	if n := m.dropForward(); n > 0 {
-		notice = Notify("Closed " + stringutil.Quantify(n, "window", "windows") + " ahead")
+		notice = Notify(i18n.N("tui.base.closed_ahead", n, nil))
 	}
 	m.history.Push(m.state)
 	m.state = state

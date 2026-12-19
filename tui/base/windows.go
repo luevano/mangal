@@ -12,7 +12,6 @@ import (
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/util"
-	stringutil "github.com/luevano/mangal/v5/util/string"
 )
 
 // windows are the open windows: the history, the shown one, the ones ahead.
@@ -85,7 +84,7 @@ func (m *model) jumpToKey(key string) tea.Cmd {
 			return m.jump(i, nil)
 		}
 	}
-	return Notify("That screen isn't open anymore")
+	return Notify(i18n.T("tui.base.screen_gone", nil))
 }
 
 // switcher lists the windows to jump to one or close the ones over it.
@@ -123,11 +122,11 @@ func (m *model) updateSwitcher(msg tea.KeyPressMsg) tea.Cmd {
 		return m.jump(sw.selected, nil)
 	case key.Matches(msg, k.closeAbove):
 		if sw.selected == last {
-			return Notify("Nothing over it")
+			return Notify(i18n.T("tui.base.nothing_over", nil))
 		}
 		n := last - sw.selected
 		cmd := m.closeAbove(sw.selected)
-		return tea.Batch(cmd, Notify("Closed "+stringutil.Quantify(n, "window", "windows")))
+		return tea.Batch(cmd, Notify(i18n.N("tui.base.closed", n, nil)))
 	case key.Matches(msg, k.close):
 		m.switcher = nil
 	}
@@ -148,14 +147,14 @@ func (m *model) viewSwitcher(behind string) string {
 	to := min(len(all), from+height)
 
 	var b strings.Builder
-	b.WriteString(style.Bold.Accent.Render("Windows"))
+	b.WriteString(style.Bold.Accent.Render(i18n.T("tui.base.windows", nil)))
 	for i := from; i < to; i++ {
 		line := strings.Repeat("  ", i) + all[i].Title().Text
 		switch {
 		case i == cur:
-			line += " (shown)"
+			line = i18n.T("tui.base.shown", map[string]string{"title": line})
 		case i > cur:
-			line = style.Normal.Secondary.Render(line + " (ahead)")
+			line = style.Normal.Secondary.Render(i18n.T("tui.base.ahead_window", map[string]string{"title": line}))
 		}
 		prefix := "  "
 		if i == sel {
@@ -190,8 +189,8 @@ func (m *model) answerAhead(msg tea.KeyPressMsg) tea.Cmd {
 
 func (m *model) viewAheadAsk(behind string) string {
 	n := len(m.forward)
-	text := style.Bold.Accent.Render("Close "+stringutil.Quantify(n, "window", "windows")+" ahead?") +
-		"\n" + m.aheadAsk.Title().Text + " opens over " + m.state.Title().Text +
-		"\n\n" + aheadYes.Help().Key + " close them and open it · " + aheadNo.Help().Key + " cancel"
+	text := style.Bold.Accent.Render(i18n.N("tui.base.close_ahead_title", n, nil)) +
+		"\n" + i18n.T("tui.base.opens_over", map[string]string{"title": m.aheadAsk.Title().Text, "over": m.state.Title().Text}) +
+		"\n\n" + aheadYes.Help().Key + " " + i18n.T("tui.base.close_them_open", nil) + " · " + aheadNo.Help().Key + " " + i18n.T("tui.key.cancel", nil)
 	return m.dialog(text, color.Warning, behind)
 }

@@ -7,6 +7,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/util"
 
@@ -47,7 +48,7 @@ func (m *model) viewBreadcrumb() string {
 		bc.WriteString(sep)
 	}
 	if n := len(m.forward); n > 0 {
-		bc.WriteString(m.styles.breadcrumb.state.Render("(" + strconv.Itoa(n) + " ahead: " + m.keyMap.windows.Help().Key + ")"))
+		bc.WriteString(m.styles.breadcrumb.state.Render(i18n.T("tui.base.ahead", map[string]string{"n": strconv.Itoa(n), "key": m.keyMap.windows.Help().Key})))
 	}
 	return bc.String()
 }
@@ -101,7 +102,7 @@ func (m *model) viewHeader() string {
 	if r := CurrentRemote; r != nil {
 		header.WriteString(style.Normal.Secondary.Render(r.Header()) + "  ")
 	} else if LocalHeader {
-		header.WriteString(style.Normal.Secondary.Render("local") + "  ")
+		header.WriteString(style.Normal.Secondary.Render(i18n.T("tui.base.local", nil)) + "  ")
 	}
 	label := m.loadingLabel()
 	if label != "" {
@@ -181,5 +182,5 @@ func restartNotice() string {
 	if len(keys) == 0 {
 		return ""
 	}
-	return "restart needed: " + strings.Join(keys, ", ") + " changed"
+	return i18n.T("tui.base.restart_needed", map[string]string{"keys": strings.Join(keys, ", ")})
 }
