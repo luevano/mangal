@@ -3,6 +3,8 @@ import MetadataCard from '@/components/MetadataCard.vue'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { usePlan } from '@/stores/plan'
+import { useStatus } from '@/stores/status'
+import { change } from '@/api/changes'
 import ModalShell from '@/components/ModalShell.vue'
 import RewritePlan from '@/components/RewritePlan.vue'
 import type { MetadataRewrite } from '@/composables/rewriteMetadata'
@@ -20,6 +22,15 @@ const canApply = computed(() => {
   return true
 })
 const op = computed(() => p.result?.result?.op)
+const st = useStatus()
+const done = computed(() => p.step === 'done')
+// after the apply the dialog stays as it was, the result on top: what follows it as buttons
+const canUndo = computed(() => !!op.value && !!p.result?.undo && st.allows('POST /v1/ops/{id}/undo'))
+const hasFooter = computed(() => !['done', 'error'].includes(p.step) || canUndo.value || (!!op.value && st.allows('GET /v1/ops')) || !!p.spec?.next)
+function undo() {
+  const o = op.value
+  if (o) p.open({ title: `Undo ${p.result?.result?.kind ?? 'it'} #${o}`, verb: 'Undo', run: change('POST', `/ops/${o}/undo`) })
+}
 const keepOptions = computed(() => (p.plan && p.spec?.keep?.options(p.plan)) || [])
 // a rewrite metadata plan: its own view instead of the lines
 const rewrites = computed(() => (p.plan?.kind === 'rewrite-metadata' ? (p.plan.detail as { Rewrites?: MetadataRewrite[] } | undefined)?.Rewrites : undefined))
@@ -29,115 +40,129 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
 </script>
 
 <template>
-  <ModalShell :title="p.spec?.title ?? ''" :open="open" :size="size" data-test="plan-dialog" @close="p.close()">
-          <div v-if="p.step === 'planning'" class="text-secondary">
-            <span class="spinner-border spinner-border-sm me-2" />Planning…
+  <ModalShell :title="p.spec?.title ?? ''" :open="open" :size="size" :busy="p.step === 'applying'" :dismissable="done || p.step === 'error'" data-test="plan-dialog" @close="p.close()">
+    <div v-if="p.step === 'planning'" class="text-secondary">
+      <span class="spinner-border spinner-border-sm me-2" />Planning…
+    </div>
+
+    <!-- the result in place: the plan stays under it, nothing swaps -->
+    <Transition name="plan-done">
+      <div v-if="done" class="alert alert-success py-2 small" data-test="plan-done">
+        <div class="fw-semibold"><i class="bi bi-check-circle-fill me-1" />{{ p.result?.result?.summary || 'Done.' }}</div>
+        <PlanRows v-if="p.result?.result?.lines?.length" class="mt-2 mb-0">
+          <PlanRow v-for="(l, i) in p.result.result.lines" :key="i" data-test="plan-done-line">
+            <template #title><i class="bi me-1" :class="l.warn ? 'bi-exclamation-triangle text-warning' : 'bi-check2 text-success'" />{{ l.text }}</template>
+          </PlanRow>
+        </PlanRows>
+        <div v-if="p.spec?.next" class="mt-1" data-test="plan-next-hint">{{ p.spec.next.hint }}</div>
+      </div>
+    </Transition>
+
+    <div v-if="p.notice" class="alert alert-warning py-2" data-test="plan-notice">{{ p.notice }}</div>
+
+    <div v-if="p.spec?.compare" class="row g-2 mb-3" data-test="plan-compare">
+      <div class="col-md-6">
+        <div class="card h-100">
+          <div class="card-header py-1 small">Now</div>
+          <div class="card-body p-2">
+            <MetadataCard v-if="p.spec.compare.before" :r="p.spec.compare.before" :source="p.spec.compare.source" />
+            <span v-else-if="p.spec.compare.had" class="small text-secondary">Not found on the site any more.</span>
+            <span v-else class="small text-secondary">No id there yet.</span>
           </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card h-100 border-info">
+          <div class="card-header py-1 small">After</div>
+          <div class="card-body p-2"><MetadataCard :r="p.spec.compare.after" :source="p.spec.compare.source" /></div>
+        </div>
+      </div>
+    </div>
+    <template v-if="p.plan && ['review', 'applying', 'confirm', 'done'].includes(p.step)">
+      <p v-if="p.plan.summary" class="fw-semibold" data-test="plan-summary">{{ p.plan.summary }}</p>
+      <p v-if="p.plan.nothing" class="text-secondary">Nothing to do.</p>
+      <RewritePlan v-if="rewrites" :rewrites="rewrites" />
+      <component :is="view.component" v-else-if="view" :detail="p.plan.detail" v-bind="view.props" />
+      <!-- a plan without a detail (why there is nothing to do, an older server) shows its lines as rows -->
+      <PlanRows v-else-if="p.plan.lines.length" data-test="plan-lines">
+        <PlanRow v-for="(l, i) in p.plan.lines" :key="i" :title="l.trim()" :class="{ 'ps-4': l.startsWith('  ') }" />
+      </PlanRows>
+      <div v-if="keepOptions.length && !rewrites" class="small my-2" data-test="plan-keep">
+        <div>{{ p.spec!.keep!.label }}</div>
+        <div v-for="f in keepOptions" :key="f" class="form-check form-check-inline">
+          <input :id="`plan-keep-${f}`" class="form-check-input" type="checkbox" :checked="p.spec!.keep!.kept.includes(f)" :disabled="p.step !== 'review'" @change="p.toggleKeep(f)" />
+          <label class="form-check-label" :for="`plan-keep-${f}`">{{ f }}</label>
+        </div>
+      </div>
+      <template v-if="!done">
+        <div v-for="(w, i) in p.plan.warnings ?? []" :key="'w' + i" class="alert alert-warning py-1 my-1 small">
+          {{ w }}
+        </div>
+        <div v-for="(b, i) in p.plan.blocked ?? []" :key="'b' + i" class="alert alert-danger py-1 my-1 small">
+          {{ b }}
+        </div>
+        <div v-if="p.plan.forceable && blocked" class="form-check mt-2">
+          <input id="plan-force" v-model="p.force" class="form-check-input" type="checkbox" />
+          <label class="form-check-label" for="plan-force">Force it (loses what's blocked)</label>
+        </div>
+        <div v-if="p.plan.irreversible" class="alert alert-danger py-1 my-2 small">
+          This can't be undone.
+        </div>
+      </template>
+    </template>
 
-          <div v-if="p.notice" class="alert alert-warning py-2" data-test="plan-notice">{{ p.notice }}</div>
+    <div v-if="p.step === 'confirm'" class="mt-2" data-test="plan-confirm">
+      <div class="form-check">
+        <input id="plan-confirmed" v-model="p.confirmed" class="form-check-input" type="checkbox" />
+        <label class="form-check-label" for="plan-confirmed">
+          I understand, go ahead ({{ p.confirmWord }})
+        </label>
+      </div>
+    </div>
 
-          <div v-if="p.spec?.compare" class="row g-2 mb-3" data-test="plan-compare">
-            <div class="col-md-6">
-              <div class="card h-100">
-                <div class="card-header py-1 small">Now</div>
-                <div class="card-body p-2">
-                  <MetadataCard v-if="p.spec.compare.before" :r="p.spec.compare.before" :source="p.spec.compare.source" />
-                  <span v-else-if="p.spec.compare.had" class="small text-secondary">Not found on the site any more.</span>
-                  <span v-else class="small text-secondary">No id there yet.</span>
-                </div>
-              </div>
-            </div>
-            <div class="col-md-6">
-              <div class="card h-100 border-info">
-                <div class="card-header py-1 small">After</div>
-                <div class="card-body p-2"><MetadataCard :r="p.spec.compare.after" :source="p.spec.compare.source" /></div>
-              </div>
-            </div>
-          </div>
-          <template v-if="p.plan && ['review', 'applying', 'confirm'].includes(p.step)">
-            <p v-if="p.plan.summary" class="fw-semibold" data-test="plan-summary">{{ p.plan.summary }}</p>
-            <p v-if="p.plan.nothing" class="text-secondary">Nothing to do.</p>
-            <RewritePlan v-if="rewrites" :rewrites="rewrites" />
-            <component :is="view.component" v-else-if="view" :detail="p.plan.detail" v-bind="view.props" />
-            <!-- a plan without a detail (why there is nothing to do, an older server) shows its lines as rows -->
-            <PlanRows v-else-if="p.plan.lines.length" data-test="plan-lines">
-              <PlanRow v-for="(l, i) in p.plan.lines" :key="i" :title="l.trim()" :class="{ 'ps-4': l.startsWith('  ') }" />
-            </PlanRows>
-            <div v-if="keepOptions.length && !rewrites" class="small my-2" data-test="plan-keep">
-              <div>{{ p.spec!.keep!.label }}</div>
-              <div v-for="f in keepOptions" :key="f" class="form-check form-check-inline">
-                <input :id="`plan-keep-${f}`" class="form-check-input" type="checkbox" :checked="p.spec!.keep!.kept.includes(f)" :disabled="p.step !== 'review'" @change="p.toggleKeep(f)" />
-                <label class="form-check-label" :for="`plan-keep-${f}`">{{ f }}</label>
-              </div>
-            </div>
-            <div v-for="(w, i) in p.plan.warnings ?? []" :key="'w' + i" class="alert alert-warning py-1 my-1 small">
-              {{ w }}
-            </div>
-            <div v-for="(b, i) in p.plan.blocked ?? []" :key="'b' + i" class="alert alert-danger py-1 my-1 small">
-              {{ b }}
-            </div>
-            <div v-if="p.plan.forceable && blocked" class="form-check mt-2">
-              <input id="plan-force" v-model="p.force" class="form-check-input" type="checkbox" />
-              <label class="form-check-label" for="plan-force">Force it (loses what's blocked)</label>
-            </div>
-            <div v-if="p.plan.irreversible" class="alert alert-danger py-1 my-2 small">
-              This can't be undone.
-            </div>
-          </template>
-
-          <div v-if="p.step === 'confirm'" class="mt-2" data-test="plan-confirm">
-            <div class="form-check">
-              <input id="plan-confirmed" v-model="p.confirmed" class="form-check-input" type="checkbox" />
-              <label class="form-check-label" for="plan-confirmed">
-                I understand, go ahead ({{ p.confirmWord }})
-              </label>
-            </div>
-          </div>
-
-          <div v-if="p.step === 'done'" data-test="plan-done">
-            <p class="text-success fw-semibold">{{ p.result?.result?.summary || 'Done.' }}</p>
-            <PlanRows v-if="p.result?.result?.lines?.length">
-              <PlanRow v-for="(l, i) in p.result.result.lines" :key="i" data-test="plan-done-line">
-                <template #title><i class="bi me-1" :class="l.warn ? 'bi-exclamation-triangle text-warning' : 'bi-check2 text-success'" />{{ l.text }}</template>
-              </PlanRow>
-            </PlanRows>
-            <p v-if="p.result?.undo" class="small text-secondary mb-0" data-test="plan-undo">
-              Undo: {{ p.result.undo }}
-              <RouterLink v-if="op" :to="{ name: 'ops', query: { op } }" @click="p.close()">(operations)</RouterLink>
-            </p>
-            <p v-if="p.spec?.next" class="small mt-2 mb-0" data-test="plan-next">
-              {{ p.spec.next.hint }}
-              <a href="#" @click.prevent="p.open(p.spec.next.spec)">{{ p.spec.next.spec.title }}</a>
-            </p>
-          </div>
-
-          <div v-if="p.step === 'error'" class="alert alert-danger" data-test="plan-error">{{ p.error }}</div>
-    <template #footer>
-          <button type="button" class="btn btn-secondary" @click="p.close()">
-            {{ p.step === 'done' || p.step === 'error' ? 'Close' : 'Cancel' }}
-          </button>
-          <button
-            v-if="p.step === 'review' || p.step === 'applying'"
-            type="button"
-            class="btn"
-            :class="p.plan?.irreversible ? 'btn-danger' : 'btn-primary'"
-            :disabled="!canApply || p.step === 'applying'"
-            data-test="plan-apply"
-            @click="p.apply()"
-          >
-            <span v-if="p.step === 'applying'" class="spinner-border spinner-border-sm me-1" />
-            {{ p.spec?.verb || 'Apply' }}
-          </button>
-          <button
-            v-if="p.step === 'confirm'"
-            type="button"
-            class="btn btn-danger"
-            :disabled="!p.confirmed"
-            data-test="plan-apply-confirmed"
-            @click="p.apply()"
-          >
-            {{ p.spec?.verb || 'Apply' }}
-          </button>
+    <div v-if="p.step === 'error'" class="alert alert-danger" data-test="plan-error">{{ p.error }}</div>
+    <template v-if="hasFooter" #footer>
+      <!-- done: what may follow, grey like every other secondary action; closing is the × -->
+      <template v-if="done">
+        <button v-if="canUndo" type="button" class="opens btn btn-sm btn-outline-secondary" :title="p.result?.undo" data-test="plan-undo" @click="undo">Undo</button>
+        <RouterLink v-if="op && st.allows('GET /v1/ops')" class="btn btn-sm btn-outline-secondary" :to="{ name: 'ops', query: { op } }" data-test="plan-ops" @click="p.close()">Operations</RouterLink>
+        <button v-if="p.spec?.next" type="button" class="opens btn btn-sm btn-outline-secondary" data-test="plan-next" @click="p.open(p.spec.next.spec)">{{ p.spec.next.spec.title }}</button>
+      </template>
+      <template v-else-if="p.step !== 'error'">
+        <button type="button" class="btn btn-secondary" :disabled="p.step === 'applying'" @click="p.close()">Cancel</button>
+        <button
+          v-if="p.step === 'review' || p.step === 'applying'"
+          type="button"
+          class="btn"
+          :class="p.plan?.irreversible ? 'btn-danger' : 'btn-primary'"
+          :disabled="!canApply || p.step === 'applying'"
+          data-test="plan-apply"
+          @click="p.apply()"
+        >
+          <span v-if="p.step === 'applying'" class="spinner-border spinner-border-sm me-1" />
+          {{ p.spec?.verb || 'Apply' }}
+        </button>
+        <button
+          v-if="p.step === 'confirm'"
+          type="button"
+          class="btn btn-danger"
+          :disabled="!p.confirmed"
+          data-test="plan-apply-confirmed"
+          @click="p.apply()"
+        >
+          {{ p.spec?.verb || 'Apply' }}
+        </button>
+      </template>
     </template>
   </ModalShell>
 </template>
+
+<style scoped>
+.plan-done-enter-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.plan-done-enter-from {
+  opacity: 0;
+  transform: translateY(-0.25rem);
+}
+</style>
