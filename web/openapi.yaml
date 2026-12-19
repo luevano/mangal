@@ -5028,6 +5028,10 @@ components:
           type: integer
           format: int64
           description: the bytes of its chapter files as recorded (each download's size); absent when unknown
+        size_with_versions:
+          type: integer
+          format: int64
+          description: size plus its chapters' other versions (in .versions/, as recorded, else their files' size); absent when it has none
         latest:
           type: number
           format: float

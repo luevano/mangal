@@ -3539,6 +3539,11 @@ export interface components {
              */
             size?: number;
             /**
+             * Format: int64
+             * @description size plus its chapters' other versions (in .versions/, as recorded, else their files' size); absent when it has none
+             */
+            size_with_versions?: number;
+            /**
              * Format: float
              * @description its highest downloaded chapter number; absent when none
              */

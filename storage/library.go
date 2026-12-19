@@ -39,6 +39,10 @@ type Manga struct {
 	Chapters    int
 	// Size is the bytes of its recorded files (Download.Size), 0 when unknown.
 	Size int64
+	// SizeWithVersions is Size plus its chapters' other versions' (in .versions/), as
+	// recorded; UnsizedVersions are the files there with no recorded size.
+	SizeWithVersions int64
+	UnsizedVersions  []string `json:"-"`
 	// Latest is its highest downloaded chapter number, LastDownload when a chapter of it
 	// was last downloaded (zero when unknown).
 	Latest       float32
@@ -594,9 +598,10 @@ func (l Library) mangas(where string, args ...any) ([]Manga, error) {
 		var ids string
 		var updated, downloaded int64
 		if err := rows.Scan(&m.ID, &m.Title, &m.Parent, &m.Dir, &ids, &m.Status, &updated, &m.Hold, &m.NewProvider,
-			&m.StartDate, &m.EndDate, &m.State, &m.Chapters, &m.Size, &m.Latest, &downloaded); err != nil {
+			&m.StartDate, &m.EndDate, &m.State, &m.Chapters, &m.Size, &m.SizeWithVersions, &m.Latest, &downloaded); err != nil {
 			return m, err
 		}
+		m.SizeWithVersions += m.Size
 		m.StatusUpdated = fromUnix(updated)
 		m.LastDownload = fromUnix(downloaded)
 		return m, json.Unmarshal([]byte(ids), &m.MetadataIDs)
@@ -604,6 +609,8 @@ func (l Library) mangas(where string, args ...any) ([]Manga, error) {
 	m.start_date, m.end_date, m.state,
 	(SELECT count(*) FROM library_chapters c WHERE c.manga = m.id AND EXISTS (SELECT 1 FROM downloads d WHERE d.chapter_id = c.id)),
 	(SELECT coalesce(sum(d.size), 0) FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id WHERE c.manga = m.id),
+	(SELECT coalesce(sum(v.size), 0) FROM chapter_versions v JOIN downloads d ON d.path = v.download JOIN library_chapters c ON c.id = d.chapter_id
+		WHERE c.manga = m.id AND NOT v.active),
 	(SELECT coalesce(max(c.number), 0) FROM library_chapters c WHERE c.manga = m.id AND EXISTS (SELECT 1 FROM downloads d WHERE d.chapter_id = c.id)),
 	(SELECT coalesce(max(d.downloaded), 0) FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id WHERE c.manga = m.id)
 FROM library_mangas m `+where, args...)
@@ -654,6 +661,22 @@ FROM library_sources s WHERE s.manga IN (SELECT value FROM json_each(?)) ORDER B
 		if len(m.Sources) != 0 {
 			m.Sources[0].Current = true
 		}
+	}
+	type unsized struct {
+		manga int64
+		file  string
+	}
+	files, err := queryAll(l.DB, func(rows *sql.Rows) (unsized, error) {
+		var u unsized
+		err := rows.Scan(&u.manga, &u.file)
+		return u, err
+	}, `SELECT c.manga, v.file FROM chapter_versions v JOIN downloads d ON d.path = v.download JOIN library_chapters c ON c.id = d.chapter_id
+WHERE NOT v.active AND v.size = 0 AND v.file != '' AND c.manga IN (SELECT value FROM json_each(?)) ORDER BY v.id`, string(idsJSON))
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range files {
+		byID[u.manga].UnsizedVersions = append(byID[u.manga].UnsizedVersions, u.file)
 	}
 	return mangas, nil
 }

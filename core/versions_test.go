@@ -611,3 +611,35 @@ func TestVersionsPageFormat(t *testing.T) {
 		}
 	}
 }
+
+// a manga's size with its versions: the recorded sizes, else the file's
+func TestSizeWithVersions(t *testing.T) {
+	c, root := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dl := downloadsOf(t, c, m.ID)[0]
+	if err := os.MkdirAll(filepath.Join(root, "Berserk", library.VersionsDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "Berserk", library.VersionsDir, "1-aa.zip"), []byte("zip"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib := c.env.Storage.Library()
+	for _, v := range []storage.Version{
+		{Download: dl.Path, Kind: storage.VersionOriginal, Format: "CBZ", Size: 1000, Created: time.Now(), Active: true},
+		{Download: dl.Path, File: "1-aa.zip", Kind: storage.VersionProvider, Format: "ZIP", Created: time.Now()},
+		{Download: dl.Path, File: "1-bb.cbz", Kind: storage.VersionRepack, Format: "CBZ", Size: 40, Created: time.Now()},
+	} {
+		if _, err := lib.AddVersion(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := c.Library.Manga(ctx, m.ID)
+	if err != nil || got.SizeWithVersions != got.Size+43 {
+		t.Fatalf("manga size %d with versions %d, %v", got.Size, got.SizeWithVersions, err)
+	}
+	list, err := c.Library.Mangas(ctx, MangasOptions{})
+	if err != nil || list.Mangas[0].SizeWithVersions != got.SizeWithVersions {
+		t.Fatalf("mangas %+v, %v", list.Mangas, err)
+	}
+}
