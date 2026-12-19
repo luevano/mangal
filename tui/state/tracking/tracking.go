@@ -17,6 +17,7 @@ import (
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/huhform"
@@ -79,13 +80,13 @@ func Load(ctx context.Context, key storage.TrackKey) tea.Cmd {
 
 // Open opens the manga's tracking form, with what the trackers have.
 func Open(ctx context.Context, key storage.TrackKey, title string) tea.Cmd {
-	return base.Load(ctx, "Asking the trackers", func(ctx context.Context) (base.State, error) {
+	return base.Load(ctx, i18n.T("tui.tracking.asking", nil), func(ctx context.Context) (base.State, error) {
 		c, err := base.Services()
 		if err != nil {
 			return nil, err
 		}
 		if c.Tracking == nil {
-			return nil, errors.New("tracking isn't available here")
+			return nil, errors.New(i18n.T("tui.tracking.unavailable", nil))
 		}
 		tracks, err := c.Tracking.Of(ctx, key, true)
 		if err != nil {
@@ -100,14 +101,14 @@ func validDate(v string) error {
 		return nil
 	}
 	if _, err := time.Parse(time.DateOnly, v); err != nil {
-		return errors.New("YYYY-MM-DD")
+		return errors.New(i18n.T("tui.tracking.date_format", nil))
 	}
 	return nil
 }
 
 func validCount(v string) error {
 	if n, err := strconv.Atoi(v); err != nil || n < 0 {
-		return errors.New("a number, 0 or more")
+		return errors.New(i18n.T("tui.tracking.count_invalid", nil))
 	}
 	return nil
 }
@@ -158,26 +159,26 @@ func newState(key storage.TrackKey, title string, tracks []core.Track) *state {
 	for i, t := range tracks {
 		v := startsFrom(t)
 		on := huhform.Toggle(t.Name, t.Tracked, hint(t))
-		id := huhform.Action("  id", idDisplay(t, t.OwnID), "enter: search "+t.Name+" for your own id (a number is that id); the manga's again follows its link",
-			util.Bind("search the tracker", "enter"), func() tea.Cmd { return s.searchID(i) })
-		status := huhform.Choice("  status", statusOptions(t), v.status, "a read sets reading, the last chapter completed")
-		score := huhform.Choice("  score", scoreOptions(t), strconv.Itoa(v.score), "your score format there: "+string(t.ScoreFormat))
-		started := huhform.Text("  started", v.started, "YYYY-MM-DD; empty clears it there too, the next read sets it", validDate)
-		finished := huhform.Text("  finished", v.finished, "YYYY-MM-DD; empty clears it there too", validDate)
-		chapters := huhform.Text("  chapters read", strconv.Itoa(v.read), fmt.Sprintf("set exactly there when changed; read history: %d", t.Suggestion), validCount)
+		id := huhform.Action("  "+i18n.T("tui.tracking.field.tracker_id", nil), idDisplay(t, t.OwnID), i18n.T("tui.tracking.field.id_hint", map[string]string{"tracker": t.Name}),
+			util.Bind(i18n.T("tui.tracking.key.search", nil), "enter"), func() tea.Cmd { return s.searchID(i) })
+		status := huhform.Choice("  "+i18n.T("tui.tracking.field.status", nil), statusOptions(t), v.status, i18n.T("tui.tracking.field.status_hint", nil))
+		score := huhform.Choice("  "+i18n.T("tui.tracking.field.score", nil), scoreOptions(t), strconv.Itoa(v.score), i18n.T("tui.tracking.field.score_hint", map[string]string{"format": string(t.ScoreFormat)}))
+		started := huhform.Text("  "+i18n.T("tui.tracking.field.started", nil), v.started, i18n.T("tui.tracking.field.started_hint", nil), validDate)
+		finished := huhform.Text("  "+i18n.T("tui.tracking.field.finished", nil), v.finished, i18n.T("tui.tracking.field.finished_hint", nil), validDate)
+		chapters := huhform.Text("  "+i18n.T("tui.tracking.field.read", nil), strconv.Itoa(v.read), i18n.T("tui.tracking.field.read_hint", map[string]string{"read": strconv.Itoa(t.Suggestion)}), validCount)
 		s.on, s.id, s.status, s.score = append(s.on, on), append(s.id, id), append(s.status, status), append(s.score, score)
 		s.started, s.finished, s.read = append(s.started, started), append(s.finished, finished), append(s.read, chapters)
 		s.ownIDs = append(s.ownIDs, t.OwnID)
 		fields = append(fields, on, id, status, score, started, finished, chapters)
 		var private *huhform.Field
 		if t.HasPrivate {
-			private = huhform.Toggle("  private", v.private, "hidden from others there")
+			private = huhform.Toggle("  "+i18n.T("tui.tracking.field.private", nil), v.private, i18n.T("tui.tracking.field.private_hint", nil))
 			fields = append(fields, private)
 		}
 		s.private = append(s.private, private)
 	}
-	s.send = huhform.Toggle("Send now", false, "send the tracked ones now, checked against the trackers (and anything pending)")
-	s.removeThere = huhform.Toggle("Remove there too", false, "the trackers turned off: remove it from your lists there too")
+	s.send = huhform.Toggle(i18n.T("tui.tracking.field.send", nil), false, i18n.T("tui.tracking.field.send_hint", nil))
+	s.removeThere = huhform.Toggle(i18n.T("tui.tracking.field.remove_there", nil), false, i18n.T("tui.tracking.field.remove_there_hint", nil))
 	fields = append(fields, s.send, s.removeThere)
 	var ahead string
 	for _, t := range tracks {
@@ -186,8 +187,8 @@ func newState(key storage.TrackKey, title string, tracks []core.Track) *state {
 		}
 	}
 	if s.ahead > 0 {
-		s.markAhead = huhform.Toggle(fmt.Sprintf("Mark 1–%d read", s.ahead), false,
-			fmt.Sprintf("%s has %d read: every chapter up to it read in the read history (%d there now)", ahead, s.ahead, tracks[0].Suggestion))
+		s.markAhead = huhform.Toggle(i18n.T("tui.tracking.field.mark_ahead", map[string]string{"to": strconv.Itoa(s.ahead)}), false,
+			i18n.T("tui.tracking.field.mark_ahead_hint", map[string]string{"tracker": ahead, "read": strconv.Itoa(s.ahead), "history": strconv.Itoa(tracks[0].Suggestion)}))
 		fields = append(fields, s.markAhead)
 	}
 	s.form = huhform.New(fields...)
@@ -198,11 +199,11 @@ func newState(key storage.TrackKey, title string, tracks []core.Track) *state {
 func idDisplay(t core.Track, own string) string {
 	switch {
 	case own != "":
-		return own + " (yours)"
+		return i18n.T("tui.tracking.id_yours", map[string]string{"tracker_id": own})
 	case t.ID != "":
-		return t.ID + " (the manga's)"
+		return i18n.T("tui.tracking.id_mangas", map[string]string{"tracker_id": t.ID})
 	}
-	return "none"
+	return i18n.T("tui.tracking.none", nil)
 }
 
 // searchID opens the search of the i-th tracker's manga, the pick is the user's id there.
@@ -232,53 +233,56 @@ func hint(t core.Track) string {
 	switch {
 	case t.OwnID != "":
 	case t.ID == "" && t.LibraryManga == 0:
-		parts = append(parts, "no id: bind it first ("+base.KeyBindings.Help().Key+") or pick yours")
+		parts = append(parts, i18n.T("tui.tracking.no_id", map[string]string{"key": base.KeyBindings.Help().Key}))
 	case t.ID == "":
-		parts = append(parts, "no id: link it first ("+base.KeyBindings.Help().Key+" on the manga) or pick yours")
+		parts = append(parts, i18n.T("tui.tracking.no_id_manga", map[string]string{"key": base.KeyBindings.Help().Key}))
 	}
 	switch {
 	case !t.Enabled:
-		parts = append(parts, "off (your read.history."+t.Tracker+")")
+		parts = append(parts, i18n.T("tui.tracking.off_setting", map[string]string{"tracker": t.Tracker}))
 	case t.Account == "":
-		parts = append(parts, "not logged in ("+base.KeyAccounts.Help().Key+" logs in)")
+		parts = append(parts, i18n.T("tui.tracking.not_logged_in", map[string]string{"key": base.KeyAccounts.Help().Key}))
 	default:
-		parts = append(parts, "as "+t.Account)
+		parts = append(parts, i18n.T("tui.tracking.as", map[string]string{"account": t.Account}))
 	}
 	if t.Pending {
-		parts = append(parts, "pending")
+		parts = append(parts, i18n.T("tui.tracking.pending", nil))
 	}
 	switch r := t.Remote; {
 	case t.RemoteError != "":
-		parts = append(parts, "there: "+t.RemoteError)
+		parts = append(parts, i18n.T("tui.tracking.there_error", map[string]string{"error": t.RemoteError}))
 	case r != nil && !r.Found:
-		parts = append(parts, "there: not in the list")
+		parts = append(parts, i18n.T("tui.tracking.there_not_listed", nil))
 	case r != nil:
-		p := fmt.Sprintf("there: %d read", r.Progress)
+		// shortcut: joined fragments like the web's tracker tooltip, whole messages when a language needs them
+		p := i18n.T("tui.tracking.there_read", map[string]string{"read": strconv.Itoa(r.Progress)})
 		if r.Started != "" {
-			p += " since " + r.Started
+			p += " " + i18n.T("tui.tracking.since", map[string]string{"date": r.Started})
 		}
 		if r.Status != "" {
 			p += " (" + strings.ToLower(r.Status) + ")"
 		}
 		if r.Chapters > 0 {
-			p += fmt.Sprintf(" of %d", r.Chapters)
+			p += " " + i18n.T("tui.tracking.of", map[string]string{"chapters": strconv.Itoa(r.Chapters)})
 		}
 		parts = append(parts, p)
 	}
 	return strings.Join(parts, " · ")
 }
 
-func (s *state) Backable() bool               { return true }
-func (s *state) Inputting() bool              { return true }
-func (s *state) KeyMap() help.KeyMap          { return util.KeyMap{Short: s.form.Keys()} }
-func (s *state) Key() string                  { return "tracking/" + s.key.String() }
-func (s *state) Title() base.Title            { return base.Title{Text: s.title + " tracking"} }
+func (s *state) Backable() bool      { return true }
+func (s *state) Inputting() bool     { return true }
+func (s *state) KeyMap() help.KeyMap { return util.KeyMap{Short: s.form.Keys()} }
+func (s *state) Key() string         { return "tracking/" + s.key.String() }
+func (s *state) Title() base.Title {
+	return base.Title{Text: i18n.T("tui.tracking.title", map[string]string{"title": s.title})}
+}
 func (s *state) Status() string               { return "" }
 func (s *state) Resize(base.Size) tea.Cmd     { return nil }
 func (s *state) Init(context.Context) tea.Cmd { return s.form.Focus(0) }
 func (s *state) View() string                 { return s.form.View() }
 func (s *state) Subtitle() string {
-	return "your reads sync only to the trackers it's tracked on"
+	return i18n.T("tui.tracking.subtitle", nil)
 }
 
 // change is a tracker's change: off (there too: offThere), or on with what's set (nil:
@@ -364,10 +368,10 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		mark = s.ahead
 	}
 	if len(changes) == 0 && !send && mark == 0 {
-		return tea.Sequence(base.Back, base.Notify("Nothing changed"))
+		return tea.Sequence(base.Back, base.Notify(i18n.T("tui.tracking.nothing_changed", nil)))
 	}
 	key := s.key
-	return base.Load(ctx, "Saving", func(ctx context.Context) (savedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.tracking.saving", nil), func(ctx context.Context) (savedMsg, error) {
 		c, err := base.Services()
 		if err != nil {
 			return savedMsg{}, err
@@ -381,9 +385,9 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 					continue
 				}
 				if ch.offThere {
-					notes = append(notes, ch.name+" off, removed there")
+					notes = append(notes, i18n.T("tui.tracking.off_removed", map[string]string{"tracker": ch.name}))
 				} else {
-					notes = append(notes, ch.name+" off")
+					notes = append(notes, i18n.T("tui.tracking.off", map[string]string{"tracker": ch.name}))
 				}
 				continue
 			}
@@ -392,11 +396,11 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			case err != nil:
 				errs = append(errs, err)
 			case t.Error != "":
-				notes = append(notes, fmt.Sprintf("%s saved, not sent: %s", t.Name, t.Error))
+				notes = append(notes, i18n.T("tui.tracking.saved_not_sent", map[string]string{"tracker": t.Name, "error": t.Error}))
 			case t.Synced:
-				notes = append(notes, fmt.Sprintf("%s %d (sent)", t.Name, t.Progress))
+				notes = append(notes, i18n.T("tui.tracking.sent", map[string]string{"tracker": t.Name, "read": strconv.Itoa(t.Progress)}))
 			default:
-				notes = append(notes, fmt.Sprintf("%s %d (pending)", t.Name, t.Progress))
+				notes = append(notes, i18n.T("tui.tracking.saved_pending", map[string]string{"tracker": t.Name, "read": strconv.Itoa(t.Progress)}))
 			}
 		}
 		if mark > 0 {
@@ -404,7 +408,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			if err != nil {
 				errs = append(errs, err)
 			} else {
-				notes = append(notes, fmt.Sprintf("%d chapters marked read", m.Changed))
+				notes = append(notes, i18n.N("tui.tracking.marked_read", m.Changed, nil))
 			}
 		}
 		if send {
@@ -413,12 +417,12 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			case err != nil:
 				errs = append(errs, err)
 			case r.Error != "":
-				notes = append(notes, fmt.Sprintf("sent %d, %d pending: %s", r.Sent, r.Pending, r.Error))
+				notes = append(notes, i18n.T("tui.tracking.synced_error", map[string]string{"sent": strconv.Itoa(r.Sent), "pending": strconv.Itoa(r.Pending), "error": r.Error}))
 			default:
-				notes = append(notes, fmt.Sprintf("sent %d, %d pending", r.Sent, r.Pending))
+				notes = append(notes, i18n.T("tui.tracking.synced", map[string]string{"sent": strconv.Itoa(r.Sent), "pending": strconv.Itoa(r.Pending)}))
 			}
 		}
-		return savedMsg{notify: "Tracking: " + strings.Join(notes, ", ")}, errors.Join(errs...)
+		return savedMsg{notify: i18n.T("tui.tracking.saved", map[string]string{"notes": strings.Join(notes, ", ")})}, errors.Join(errs...)
 	}, func(msg savedMsg) tea.Msg { return msg })
 }
 
@@ -437,15 +441,15 @@ func Line(tracks []core.Track, key string) string {
 			p += " " + strings.ReplaceAll(string(t.Status), "_", " ")
 		}
 		if t.Started != "" {
-			p += " since " + t.Started
+			p += " " + i18n.T("tui.tracking.since", map[string]string{"date": t.Started})
 		}
 		if t.Pending {
-			p += " (pending)"
+			p += " " + i18n.T("tui.tracking.pending_mark", nil)
 		}
 		parts = append(parts, p)
 	}
 	if len(parts) == 0 {
-		return "tracking: none, reads aren't synced (" + key + ")"
+		return i18n.T("tui.tracking.line_none", map[string]string{"key": key})
 	}
-	return "tracking: " + strings.Join(parts, ", ") + " (" + key + ")"
+	return i18n.T("tui.tracking.line", map[string]string{"tracks": strings.Join(parts, ", "), "key": key})
 }
