@@ -9,6 +9,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/auth/oauth"
 	"github.com/luevano/mangal/v5/client/myanimelist"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/login"
@@ -23,11 +24,11 @@ var service = login.Service{
 	Color:    color.MyAnimeList,
 	Check:    check,
 	Status:   status,
-	FormHint: "the login opens in the browser, for one on another machine use mangal myanimelist login",
+	FormHint: i18n.T("tui.myanimelist.form_hint", nil),
 	FormView: func(key string) string {
-		return key + " opens the MyAnimeList login in the browser (" + oauth.MyAnimeListServerLoginURL + ")"
+		return i18n.T("tui.myanimelist.form_view", map[string]string{"key": key, "url": oauth.MyAnimeListServerLoginURL})
 	},
-	LoginLabel: "Waiting for the login in the browser",
+	LoginLabel: i18n.T("tui.myanimelist.waiting", nil),
 	LoginNew: func(ctx context.Context, _ []string) (metadata.User, error) {
 		return myanimelist.LoginNew(ctx)
 	},
@@ -41,16 +42,16 @@ var service = login.Service{
 	Forget:   myanimelist.Forget,
 	Client: &login.Client{
 		Fields: []login.Input{
-			{Label: "Client ID", RequiredUnsaved: true},
-			{Label: "Client secret", Placeholder: `(only for App Types other than "other")`, Secret: true},
+			{Label: i18n.T("tui.myanimelist.client_id", nil), RequiredUnsaved: true},
+			{Label: i18n.T("tui.myanimelist.client_secret", nil), Placeholder: i18n.T("tui.myanimelist.client_secret_placeholder", nil), Secret: true},
 		},
 		Intro: []string{
-			"MyAnimeList needs an API client of your own: register one at",
-			"https://myanimelist.net/apiconfig (App Type \"other\", App Redirect URL",
-			oauth.MyAnimeListServerCallbackURL + "), the client ID is on its page.",
+			i18n.T("tui.myanimelist.intro", nil),
+			i18n.T("tui.myanimelist.intro_2", nil),
+			i18n.T("tui.myanimelist.intro_3", map[string]string{"url": oauth.MyAnimeListServerCallbackURL}),
 		},
-		Hint:      "the MyAnimeList API client mangal logs in with, saved with the logins",
-		HintSaved: "the MyAnimeList API client mangal logs in with, an empty client ID removes it",
+		Hint:      i18n.T("tui.myanimelist.hint", nil),
+		HintSaved: i18n.T("tui.myanimelist.hint_saved", nil),
 		Load: func() ([]string, error) {
 			id, secret, err := myanimelist.Client()
 			return []string{id, secret}, err
@@ -60,9 +61,9 @@ var service = login.Service{
 				return "", err
 			}
 			if values[0] == "" {
-				return "Removed the MyAnimeList API client", nil
+				return i18n.T("tui.myanimelist.client_removed", nil), nil
 			}
-			return "Saved the MyAnimeList API client", nil
+			return i18n.T("tui.myanimelist.client_saved", nil), nil
 		},
 	},
 }

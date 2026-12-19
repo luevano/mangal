@@ -3428,6 +3428,48 @@
       "opens_over": "{title} opens over {over}",
       "close_them_open": "close them and open it",
       "as_user": "{value} as {user}"
+    },
+    "login": {
+      "item_user": "user",
+      "item_users": "users",
+      "title": "{service} login",
+      "checking": "Checking the {service} login",
+      "logging_in": "Logging in {user}",
+      "logged_in_as": "Logged in as {user}",
+      "gone": "The login of {user} is gone, removed it",
+      "logged_out": "Logged out until the next login",
+      "forgot": "Forgot the login of {user}",
+      "saved_logins": "Saved logins"
+    },
+    "myanimelist": {
+      "form_hint": "the login opens in the browser, for one on another machine use mangal myanimelist login",
+      "form_view": "{key} opens the MyAnimeList login in the browser ({url})",
+      "waiting": "Waiting for the login in the browser",
+      "client_id": "Client ID",
+      "client_secret": "Client secret",
+      "client_secret_placeholder": "(only for App Types other than {'\"'}other{'\"'})",
+      "intro": "MyAnimeList needs an API client of your own: register one at",
+      "intro_2": "https://myanimelist.net/apiconfig (App Type {'\"'}other{'\"'}, App Redirect URL",
+      "intro_3": "{url}), the client ID is on its page.",
+      "hint": "the MyAnimeList API client mangal logs in with, saved with the logins",
+      "hint_saved": "the MyAnimeList API client mangal logs in with, an empty client ID removes it",
+      "client_removed": "Removed the MyAnimeList API client",
+      "client_saved": "Saved the MyAnimeList API client"
+    },
+    "anilist": {
+      "id_label": "ID",
+      "secret": "Secret",
+      "optional": "(optional)",
+      "form_hint": "the id and secret of an Anilist API client, the login opens in the browser (none here? mangal anilist login)",
+      "logging_in": "Logging in, finish it in the browser"
+    },
+    "kitsu": {
+      "email": "Email",
+      "or_user_name": "(or user name)",
+      "password": "Password",
+      "form_hint": "your Kitsu account, only the login token is saved, never the password",
+      "logging_in": "Logging in",
+      "rejected": "Wrong email or password"
     }
   }
 }

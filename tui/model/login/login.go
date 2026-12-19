@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"charm.land/bubbles/v2/help"
@@ -17,6 +18,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -157,17 +159,17 @@ type Screen struct {
 
 // New is the login screen of svc.
 func New(svc Service) *Screen {
-	l := list.New(1, 0, "user", "users", []string{}, func(u string) _list.DefaultItem { return item(u) })
+	l := list.New(1, 0, i18n.T("tui.login.item_user", nil), i18n.T("tui.login.item_users", nil), []string{}, func(u string) _list.DefaultItem { return item(u) })
 	l.SetAccentColor(svc.Color)
 	// no filtering: its typing would also be the screen's keys
 	l.SetFilteringEnabled(false)
 
 	s := &Screen{svc: svc, list: l, keys: newKeyMap(), configured: svc.Client == nil}
 	if len(svc.Fields) != 0 {
-		s.form = newForm(svc.Color, "log in", svc.Fields)
+		s.form = newForm(svc.Color, i18n.T("tui.key.log_in", nil), svc.Fields)
 	}
 	if svc.Client != nil {
-		s.client = newForm(svc.Color, "save", svc.Client.Fields)
+		s.client = newForm(svc.Color, i18n.T("tui.key.save", nil), svc.Client.Fields)
 	}
 	s.updateKeybinds()
 	return s
@@ -212,7 +214,7 @@ func (s *Screen) Inputting() bool {
 }
 
 func (s *Screen) Title() base.Title {
-	return base.Title{Text: s.svc.Name + " login", Background: s.svc.Color, Foreground: color.Bright}
+	return base.Title{Text: i18n.T("tui.login.title", map[string]string{"service": s.svc.Name}), Background: s.svc.Color, Foreground: color.Bright}
 }
 
 func (s *Screen) Subtitle() string {
@@ -249,7 +251,7 @@ func (s *Screen) Resize(size base.Size) tea.Cmd {
 
 func (s *Screen) Init(ctx context.Context) tea.Cmd {
 	svc := s.svc
-	return base.Load(ctx, "Checking the "+svc.Name+" login", func(ctx context.Context) (statusMsg, error) {
+	return base.Load(ctx, i18n.T("tui.login.checking", map[string]string{"service": svc.Name}), func(ctx context.Context) (statusMsg, error) {
 		if err := svc.Check(ctx); err != nil {
 			// still usable, e.g. to log in again
 			log.Warn("%s login: %s", svc.ID, err)
@@ -453,12 +455,12 @@ func (s *Screen) loginSaved(ctx context.Context, user string) tea.Cmd {
 		return nil
 	}
 	svc := s.svc
-	return base.Load(ctx, fmt.Sprintf("Logging in %q", user), func(ctx context.Context) (statusMsg, error) {
+	return base.Load(ctx, i18n.T("tui.login.logging_in", map[string]string{"user": strconv.Quote(user)}), func(ctx context.Context) (statusMsg, error) {
 		err := svc.LoginSaved(ctx, user)
-		msg := statusMsg{notice: fmt.Sprintf("Logged in as %q", user)}
+		msg := statusMsg{notice: i18n.T("tui.login.logged_in_as", map[string]string{"user": strconv.Quote(user)})}
 		switch {
 		case svc.NotFound != nil && errors.Is(err, svc.NotFound):
-			msg.notice = fmt.Sprintf("The login of %q is gone, removed it", user)
+			msg.notice = i18n.T("tui.login.gone", map[string]string{"user": strconv.Quote(user)})
 		case err != nil && svc.Expired != nil && svc.Expired(err):
 			msg.notice, msg.form = err.Error(), true
 		case err != nil:
@@ -490,7 +492,7 @@ func (s *Screen) loginNew(ctx context.Context) tea.Cmd {
 			return statusMsg{}, fmt.Errorf("%s login: %w", svc.ID, err)
 		}
 		st, err := svc.Status(ctx)
-		return statusMsg{Status: st, notice: fmt.Sprintf("Logged in as %q", user.Name())}, err
+		return statusMsg{Status: st, notice: i18n.T("tui.login.logged_in_as", map[string]string{"user": strconv.Quote(user.Name())})}, err
 	}, toMsg)
 }
 
@@ -501,7 +503,7 @@ func (s *Screen) logout(ctx context.Context) tea.Cmd {
 			return statusMsg{}, fmt.Errorf("%s logout: %w", svc.ID, err)
 		}
 		st, err := svc.Status(ctx)
-		return statusMsg{Status: st, notice: "Logged out until the next login"}, err
+		return statusMsg{Status: st, notice: i18n.T("tui.login.logged_out", nil)}, err
 	}, toMsg)
 }
 
@@ -515,7 +517,7 @@ func (s *Screen) forget(ctx context.Context, user string) tea.Cmd {
 			return statusMsg{}, err
 		}
 		st, err := svc.Status(ctx)
-		return statusMsg{Status: st, notice: fmt.Sprintf("Forgot the login of %q", user)}, err
+		return statusMsg{Status: st, notice: i18n.T("tui.login.forgot", map[string]string{"user": strconv.Quote(user)})}, err
 	}, toMsg)
 }
 
@@ -545,9 +547,9 @@ func (s *Screen) View() string {
 		}
 		return lipgloss.JoinVertical(lipgloss.Left, append(lines, s.client.View())...)
 	case loggedIn:
-		return "Logged in as " + s.user.String()
+		return i18n.T("tui.login.logged_in_as", map[string]string{"user": s.user.String()})
 	case saved:
-		return lipgloss.JoinVertical(lipgloss.Left, "Saved logins", " ", s.list.View())
+		return lipgloss.JoinVertical(lipgloss.Left, i18n.T("tui.login.saved_logins", nil), " ", s.list.View())
 	}
 	if s.form == nil {
 		return s.svc.FormView(s.keys.login.Help().Key)
