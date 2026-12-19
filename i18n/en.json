@@ -567,7 +567,7 @@
       "link": {
         "change": "  {site}: {old} -> {new}",
         "has_them": "  has these links already",
-        "head": "link \"{title}\" (library manga {manga}):",
+        "head": "bind \"{title}\" (library manga {manga}):",
         "in": "  in: {where}",
         "primary": "  primary: {was} -> {site}: the next downloads' metadata (ComicInfo.xml, series.json) and the folder name follow it",
         "primary_default": "  primary: the priority's -> {site}: the next downloads' metadata (ComicInfo.xml, series.json) and the folder name follow it",
