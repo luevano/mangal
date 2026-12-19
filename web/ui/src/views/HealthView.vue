@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import ViewSwitch from '@/components/ViewSwitch.vue'
+import FilterBox from '@/components/FilterBox.vue'
+import { useTable } from '@/composables/useTable'
 import { useQueryRef } from '@/composables/useQueryRef'
 import { scanLibrary } from '@/composables/scan'
 import MangaChoices from '@/components/MangaChoices.vue'
@@ -52,9 +54,21 @@ const status = useLoad(
 
 const report = computed(() => network.value ?? offline.data.value)
 const categories = computed(() => Object.entries(report.value?.counts.by_category ?? {}).sort())
-const findings = computed(() =>
-  (report.value?.findings ?? []).filter((f) => !category.value || f.category === category.value)
-)
+// the text filter (subject, message, check) and the funnel's (severity, check) in the query
+const q = useQueryRef('q')
+const shown = computed(() => {
+  const t = q.value.toLowerCase()
+  return (report.value?.findings ?? []).filter(
+    (f) =>
+      (!category.value || f.category === category.value) &&
+      (!t || [f.subject.name ?? '', f.message, f.check].some((x) => x.toLowerCase().includes(t)))
+  )
+})
+const table = useTable(shown, {
+  severity: { filter: (f) => f.severity, all: () => ['error', 'warning', 'info'] },
+  check: { filter: (f) => f.check }
+})
+const findings = table.rows
 const pager = usePager(findings, 100)
 
 function planFix(f: HealthFinding, choice?: string, title?: string) {
@@ -184,50 +198,41 @@ function runNetwork() {
 <template>
   <div class="health-layout">
     <div class="health-main">
-      <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
-        <span class="me-auto" />
-        <div class="form-check form-switch mb-0">
-          <input id="hall" v-model="all" class="form-check-input" type="checkbox" />
-          <label class="form-check-label small" for="hall">dismissed too</label>
-        </div>
-        <button
-          class="btn btn-sm btn-outline-primary"
-          :disabled="action.busy.value"
-          @click="runNetwork"
-        >
-          <span v-if="job?.running" class="spinner-border spinner-border-sm me-1" />Network checks
-        </button>
-        <button
-          v-if="network"
-          class="btn btn-sm btn-outline-secondary"
-          @click="network = undefined"
-        >
-          Offline only
-        </button>
-      </div>
-      <p v-if="job?.running" class="small text-secondary">{{ job.status }}</p>
-      <LoadState :loading="offline.loading.value && !report" :error="offline.error.value" />
-      <template v-if="report">
-        <div class="d-flex flex-wrap gap-2 mb-3 small">
-          <span class="badge text-bg-danger">{{ report.counts.error ?? 0 }} errors</span>
-          <span class="badge text-bg-warning">{{ report.counts.warning ?? 0 }} warnings</span>
-          <span class="badge text-bg-info">{{ report.counts.info ?? 0 }} info</span>
-          <span v-if="report.dismissed" class="badge text-bg-secondary"
-            >{{ report.dismissed }} dismissed</span
-          >
-          <span v-if="report.network" class="badge text-bg-primary">with the network checks</span>
-        </div>
-        <div v-for="e in report.errors ?? []" :key="e" class="alert alert-warning py-1 small">
-          {{ e }}
-        </div>
+      <!-- one row: the filters, the counts, then the page's buttons on the right; wraps when narrow -->
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-3" data-test="health-toolbar">
+        <FilterBox v-model="q" fields="subject, message, check" :table="table" :cols="[{ col: 'severity', title: 'Severity' }, { col: 'check', title: 'Check' }]" />
         <ViewSwitch
+          v-if="report"
           v-model="category"
-          class="mb-3"
           :options="[
             { value: '', label: 'All' },
             ...categories.map(([c, n]) => ({ value: c, label: `${c} ${n}` }))
           ]"
         />
+        <div v-if="report" class="d-flex flex-wrap gap-1 small" data-test="health-counts">
+          <span class="badge text-bg-danger">{{ report.counts.error ?? 0 }} errors</span>
+          <span class="badge text-bg-warning">{{ report.counts.warning ?? 0 }} warnings</span>
+          <span class="badge text-bg-info">{{ report.counts.info ?? 0 }} info</span>
+          <span v-if="report.dismissed" class="badge text-bg-secondary">{{ report.dismissed }} dismissed</span>
+          <span v-if="report.network" class="badge text-bg-primary">with the network checks</span>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-center ms-auto">
+          <div class="form-check form-switch mb-0">
+            <input id="hall" v-model="all" class="form-check-input" type="checkbox" />
+            <label class="form-check-label small" for="hall">dismissed too</label>
+          </div>
+          <button class="btn btn-sm btn-outline-primary" :disabled="action.busy.value" @click="runNetwork">
+            <span v-if="job?.running" class="spinner-border spinner-border-sm me-1" />Network checks
+          </button>
+          <button v-if="network" class="btn btn-sm btn-outline-secondary" @click="network = undefined">Offline only</button>
+        </div>
+      </div>
+      <p v-if="job?.running" class="small text-secondary">{{ job.status }}</p>
+      <LoadState :loading="offline.loading.value && !report" :error="offline.error.value" />
+      <template v-if="report">
+        <div v-for="e in report.errors ?? []" :key="e" class="alert alert-warning py-1 small">
+          {{ e }}
+        </div>
         <LoadState :empty="!findings.length" empty-text="Nothing to fix." />
         <HealthFindingCard
           v-for="f in pager.items.value"
