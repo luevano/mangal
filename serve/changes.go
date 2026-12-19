@@ -123,7 +123,7 @@ func (a *API) MoveLibraryManga(ctx context.Context, request apiv1.MoveLibraryMan
 	if err != nil {
 		return nil, unprocessable(err)
 	}
-	resp, err := changeResponse(a.change(ctx, core.MoveReq{Manga: b.Manga, Provider: cl.Info(), To: to, Full: deref(b.Full)},
+	resp, err := changeResponse(a.change(ctx, core.MoveReq{Manga: b.Manga, Provider: cl.Info(), To: to, Full: deref(b.Full), SourceOnly: deref(b.SourceOnly)},
 		deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
 	if err != nil {
 		return nil, err

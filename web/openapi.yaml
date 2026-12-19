@@ -5869,6 +5869,8 @@ components:
                 type: integer
                 format: int64
                 description: the watch re-linked
+              outcome:
+                $ref: '#/components/schemas/Outcome'
         linked:
           type: integer
         picks:
@@ -5879,6 +5881,46 @@ components:
           type: integer
         elsewhere:
           type: integer
+    Outcome:
+      type: object
+      description: where a provider's manga lands when it becomes a library manga's source (a move, an add, the Sources fix), with the settings it depends on
+      x-go-type: library.Outcome
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/library
+      required: [dir, title, reasons]
+      properties:
+        dir:
+          type: string
+          description: the folder (relative to the download directory in an add's and the Sources fix's plan)
+        title:
+          type: string
+          description: the library title
+        provider_dir:
+          type: string
+          description: the provider directory's name, none with provider directories off
+        metadata:
+          type: object
+          description: the metadata naming the folder, none when the fallback template names it
+          required: [raw, source, code]
+          properties:
+            raw:
+              type: string
+            source:
+              type: integer
+            code:
+              type: string
+        reasons:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code:
+                type: string
+                enum: [provider_dir, provider_name, no_provider_dir, name_metadata, name_fallback, source_only, extra_source]
+              key:
+                type: string
+                description: the setting it depends on (a config key)
     DismissPickDetail:
       type: object
       description: a dismiss-pick's plan (the plan's detail of kind dismiss-pick)
@@ -6077,7 +6119,10 @@ components:
               description: the manga selector of the search (exact by default)
             full:
               type: boolean
-              description: adopt the new provider's title and folder name
+              description: the default now (the title and folder name follow the new source), kept for older clients
+            source_only:
+              type: boolean
+              description: keep the library title and the folder's name, only the source changes
     OriginRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'

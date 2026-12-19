@@ -3935,12 +3935,34 @@ export interface components {
                  * @description the watch re-linked
                  */
                 watch?: number;
+                outcome?: components["schemas"]["Outcome"];
             }[] | null;
             linked: number;
             picks: number;
             none: number;
             failed: number;
             elsewhere: number;
+        };
+        /** @description where a provider's manga lands when it becomes a library manga's source (a move, an add, the Sources fix), with the settings it depends on */
+        Outcome: {
+            /** @description the folder (relative to the download directory in an add's and the Sources fix's plan) */
+            dir: string;
+            /** @description the library title */
+            title: string;
+            /** @description the provider directory's name, none with provider directories off */
+            provider_dir?: string;
+            /** @description the metadata naming the folder, none when the fallback template names it */
+            metadata?: {
+                raw: string;
+                source: number;
+                code: string;
+            };
+            reasons: {
+                /** @enum {string} */
+                code: "provider_dir" | "provider_name" | "no_provider_dir" | "name_metadata" | "name_fallback" | "source_only" | "extra_source";
+                /** @description the setting it depends on (a config key) */
+                key?: string;
+            }[];
         };
         /** @description a dismiss-pick's plan (the plan's detail of kind dismiss-pick) */
         DismissPickDetail: {
@@ -4038,8 +4060,10 @@ export interface components {
             query?: string;
             /** @description the manga selector of the search (exact by default) */
             selector?: string;
-            /** @description adopt the new provider's title and folder name */
+            /** @description the default now (the title and folder name follow the new source), kept for older clients */
             full?: boolean;
+            /** @description keep the library title and the folder's name, only the source changes */
+            source_only?: boolean;
         };
         OriginRequest: components["schemas"]["ApplyFields"] & {
             /** @description the provider the chapters came from (their recorded one) */

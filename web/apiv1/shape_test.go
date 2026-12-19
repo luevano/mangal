@@ -17,6 +17,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/library"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/shapes.golden")
@@ -52,6 +53,7 @@ var xGoTypes = map[string]reflect.Type{
 	"core.MigrateDetail":        reflect.TypeFor[core.MigrateDetail](),
 	"core.SourcesDetail":        reflect.TypeFor[core.SourcesDetail](),
 	"core.DismissPickDetail":    reflect.TypeFor[core.DismissPickDetail](),
+	"library.Outcome":           reflect.TypeFor[library.Outcome](),
 	"health.FixResult":          reflect.TypeFor[health.FixResult](),
 	"core.LinkInfo":             reflect.TypeFor[core.LinkInfo](),
 	"core.UpgradePlan":          reflect.TypeFor[core.UpgradePlan](),
