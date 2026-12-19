@@ -43,6 +43,9 @@ func (i *downloadItem) Title() string {
 	if i.download.ChapterTitle != "" {
 		title += " - " + i.download.ChapterTitle
 	}
+	if !i.download.Gone.IsZero() {
+		title += " (file gone: d, a version takes its place)"
+	}
 	if i.selected {
 		title += " " + icon.Mark.Colored()
 	}
@@ -394,10 +397,15 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 			}
 			dl, title := item.download, item.Title()
 			message := fmt.Sprintf("Delete chapter %s (%s)? The file goes to the trash.", title, dl.Format)
+			if !dl.Gone.IsZero() {
+				message = fmt.Sprintf("Chapter %s's file is gone: its most recently made version takes its place (health picks another)?", title)
+			}
 			s.Confirm.AskDelete("Delete", message, s.View(), change("Deleting chapter "+title, core.DeleteReq{Manga: s.manga.ID, Chapter: dl.Path}, fmt.Sprintf("deleted chapter %s (in the trash until emptied)", title)))
 			return nil
 		case key.Matches(msg, s.open):
-			if item, ok := s.List.SelectedItem().(*downloadItem); ok {
+			if item, ok := s.List.SelectedItem().(*downloadItem); ok && !item.download.Gone.IsZero() {
+				return base.Notify("its file is gone: d makes a version take its place")
+			} else if ok {
 				return s.openCmd(ctx, item)
 			}
 		case key.Matches(msg, s.continueReading):
