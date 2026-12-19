@@ -62,3 +62,13 @@ func TestPlural(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestNested(t *testing.T) {
+	got := Text("pager.range", map[string]string{"from": "1", "to": "2", "total_code": "common.cancel"})
+	if got != "1–2 of Cancel" {
+		t.Errorf("got %q", got)
+	}
+	if args := map[string]string{"a": "b"}; Nested(args)["a"] != "b" {
+		t.Error("args without codes changed")
+	}
+}
