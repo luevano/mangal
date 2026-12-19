@@ -10,8 +10,8 @@ import type { Notification } from '@/api/schemas'
 vi.mock('@/stores/confirm', () => ({ useConfirm: () => ({ ask: async () => true }) }))
 
 const list: Notification[] = [
-  { id: 2, at: '2026-12-02T10:00:00Z', level: 'error', category: 'download', audience: 'yours', text: 'Berserk: not found', read: false },
-  { id: 1, at: '2026-12-01T10:00:00Z', level: 'success', category: 'watch', audience: 'everyone', text: 'Berserk: 2 new chapters', read: true },
+  { id: 2, at: '2026-12-02T10:00:00Z', level: 'error', category: 'download', audience: 'yours', text: 'Berserk: not found', read: false, subject: { kind: 'provider-manga', id: 'berserk', of: 'p' } },
+  { id: 1, at: '2026-12-01T10:00:00Z', level: 'success', category: 'watch', audience: 'everyone', text: 'Berserk: 2 new chapters', read: true, subject: { kind: 'manga', id: '7', gone: true } },
   { id: 0, at: '2026-11-30T10:00:00Z', level: 'error', category: 'health', audience: 'managers', text: 'W1: the provider is gone', read: true }
 ]
 
@@ -53,6 +53,11 @@ describe('NotificationsView', () => {
     expect(rows.map((r) => r.text())).toEqual([expect.stringContaining('Berserk: not found'), expect.stringContaining('Berserk: 2 new chapters'), expect.stringContaining('W1')])
     expect(rows[0]!.classes()).toContain('fw-semibold')
     expect(rows[1]!.text()).toContain('server: everyone')
+    // a link to what it's about; gone: said, greyed, no link
+    expect(rows[0]!.attributes('aria-label')).toBe("Berserk: not found: go to the provider's manga")
+    expect(rows[1]!.text()).toContain('(gone)')
+    expect(rows[1]!.classes()).toContain('text-secondary')
+    expect(rows[1]!.attributes('role')).toBeUndefined()
 
     // filters: the text, a category hidden, the server's for the managers only
     // (kept in the query: the router has it a tick later)

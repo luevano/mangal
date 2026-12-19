@@ -88,7 +88,7 @@ function toggle(p: JobProvider) {
     </table>
     <h6 v-if="recent.length" class="mt-3">Its jobs here</h6>
     <PlanRows v-if="recent.length" data-test="kind-jobs">
-      <PlanRow v-for="j in recent" :key="j.id">
+      <PlanRow v-for="j in recent" :key="j.id" :class="{ 'list-group-item-primary': String(j.id) === String(route.query.job) }">
         <template #title><span class="text-secondary">#{{ j.id }}</span> {{ j.title }}</template>
         <template #badges>
           <span v-if="finishedStatuses.includes(j.status) && j.finished" class="small text-secondary"><TimeText :at="j.finished" /></span>
