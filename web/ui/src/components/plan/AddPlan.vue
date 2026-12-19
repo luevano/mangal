@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import MangaChip from '@/components/MangaChip.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import { processingSteps } from '@/composables/versions'
@@ -21,7 +21,7 @@ const p = usePlan()
     </PlanFact>
     <PlanFact v-if="detail.SourceOf" label="Added as">
       <span class="badge text-bg-info">another source</span> of
-      <RouterLink :to="{ name: 'library-manga', params: { id: detail.SourceOf.ID } }" @click="p.close()">{{ detail.SourceOf.Title }}</RouterLink>
+      <MangaChip :id="detail.SourceOf.ID" :title="detail.SourceOf.Title" @navigate="p.close()" />
       <span class="text-secondary">· its downloads go to</span> <FileChip :path="detail.Folder" />
     </PlanFact>
     <PlanFact v-else label="Folder">
@@ -30,7 +30,7 @@ const p = usePlan()
       <span v-else class="text-secondary">made by its first download</span>
     </PlanFact>
     <PlanFact v-if="detail.Other && !detail.SourceOf" label="Also in library">
-      <RouterLink :to="{ name: 'library-manga', params: { id: detail.Other.ID } }" @click="p.close()">{{ detail.Other.Title }}</RouterLink>
+      <MangaChip :id="detail.Other.ID" :title="detail.Other.Title" @navigate="p.close()" />
       <template v-if="detail.Other.Provider"><span class="text-secondary">from</span> <ProviderName :id="detail.Other.Provider" /></template>
       <FileChip :path="detail.Other.Folder" />
     </PlanFact>

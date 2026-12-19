@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import FileChip from '@/components/FileChip.vue'
 import { computed, reactive, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import MangaChip from '@/components/MangaChip.vue'
 import { coverURL } from '@/api/urls'
 import CoverImg from '@/components/CoverImg.vue'
 import MarkedChange from '@/components/MarkedChange.vue'
@@ -83,7 +83,7 @@ const extra = (r: MetadataRewrite) =>
           />
           <span>“{{ r.Title }}”</span>
           <span v-if="!r.Binding" class="text-secondary">the library's own id</span>
-          <RouterLink class="ms-auto" :to="{ name: 'library-manga', params: { id: r.Manga.ID } }" @click="p.close()">library manga {{ r.Manga.ID }}</RouterLink>
+          <MangaChip class="ms-auto" :id="r.Manga.ID" @navigate="p.close()" />
         </div>
         <table v-if="r.Fields?.length || r.Kept?.length" class="table table-sm small align-middle mb-1" data-test="rewrite-fields">
           <thead>

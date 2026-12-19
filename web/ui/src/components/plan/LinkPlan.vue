@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
+import MangaChip from '@/components/MangaChip.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import { usePlan } from '@/stores/plan'
 import BeforeAfter from './BeforeAfter.vue'
@@ -38,7 +38,7 @@ const p = usePlan()
         {{ w.Watch.title }} <BeforeAfter :from="w.Has" :to="w.Want" />
       </PlanFact>
       <PlanFact v-for="o in lp.Others ?? []" :key="o.Manga.ID" label="Same manga">
-        <RouterLink :to="{ name: 'library-manga', params: { id: o.Manga.ID } }" @click="p.close()">{{ o.Manga.Title }}</RouterLink>
+        <MangaChip :id="o.Manga.ID" :title="o.Manga.Title" @navigate="p.close()" />
         <span class="text-secondary">has <MetaIDBadge :source="o.Code" :id="o.ID" />: merge them</span>
       </PlanFact>
     </PlanRow>
