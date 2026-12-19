@@ -7586,8 +7586,11 @@ components:
           description: the other provider's chapter
     FillPlan:
       type: object
-      required: [provider, manga_id, manga_title, folder, found, not_found, downloaded, lines]
+      required: [provider, manga_id, manga_title, folder, found, not_found, downloaded, lines, format]
       properties:
+        format:
+          type: string
+          description: what the chapters are downloaded as (download.format)
         provider:
           type: string
         manga_id:

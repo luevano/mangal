@@ -495,3 +495,22 @@ func TestOldProviderIDQueues(t *testing.T) {
 	close(second.gate)
 	waitFor(t, m, b.ID, "done", func(j Job) bool { return j.Status == Done })
 }
+
+// After a download, Results has every chapter with its result: a step after the download
+// (keeping versions) sees what downloaded, where Batch is only what's left to download.
+func TestResultsAfterDownload(t *testing.T) {
+	m := newManager(t)
+	var after, left client.Results
+	spec := downloadSpec("manga m", []float32{1, 2}, fakeDownload(nil))
+	run := spec.Run
+	spec.Run = func(ctx context.Context, p *Progress) error {
+		err := run(ctx, p)
+		after, left = p.Results(), p.Batch()
+		return err
+	}
+	j := m.Add(spec)
+	waitFor(t, m, j.ID, "done", status(Done))
+	if len(after.Succeed()) != 2 || len(left) != 0 {
+		t.Errorf("results %d succeeded, batch %d", len(after.Succeed()), len(left))
+	}
+}

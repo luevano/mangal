@@ -4877,6 +4877,8 @@ export interface components {
             url?: string;
         };
         FillPlan: {
+            /** @description what the chapters are downloaded as (download.format) */
+            format: string;
             provider: string;
             manga_id: string;
             manga_title: string;
