@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/luevano/mangal/v5/client/anilist"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/meta"
 	"github.com/luevano/mangal/v5/path"
@@ -124,7 +126,7 @@ func Execute() {
 	if err != nil {
 		fmt.Fprintf(styled(rootCmd.ErrOrStderr()), "%s %s\n", icon.Cross.Colored(), util.ErrorTree(err))
 		if hint := errorHint(err); hint != "" {
-			fmt.Fprintf(rootCmd.ErrOrStderr(), "hint: %s\n", hint)
+			fmt.Fprintln(rootCmd.ErrOrStderr(), i18n.T("cli.hint", map[string]string{"text": hint}))
 		}
 	}
 	util.RunExitHooks()
@@ -219,26 +221,26 @@ func setup(cmd *cobra.Command, _ []string) error {
 	// told once the log is open (it's configured by the same config)
 	var warnings []string
 	for _, key := range config.Unsupported() {
-		hint := ""
+		w := i18n.T("cli.config.unsupported", map[string]string{"key": strconv.Quote(key)})
 		if s := config.Suggest(key); s != "" {
-			hint = fmt.Sprintf(" (did you mean %q?)", s)
+			w = i18n.T("cli.config.unsupported_suggest", map[string]string{"key": strconv.Quote(key), "suggestion": strconv.Quote(s)})
 		}
-		warnings = append(warnings, fmt.Sprintf("config key %q is not supported%s, mangal config clean drops it", key, hint))
+		warnings = append(warnings, w)
 	}
 	for _, key := range config.Retired() {
-		warnings = append(warnings, fmt.Sprintf("config key %q is no longer used (%s), mangal config clean drops it", key, config.RetiredReason(key)))
+		warnings = append(warnings, i18n.T("cli.config.retired", map[string]string{"key": strconv.Quote(key), "reason": config.RetiredReason(key)}))
 	}
 	for _, env := range config.UnknownEnv() {
-		hint := ""
+		w := i18n.T("cli.config.unknown_env", map[string]string{"env": env.Key})
 		if env.Suggestion != "" {
-			hint = fmt.Sprintf(" (did you mean %s?)", env.Suggestion)
+			w = i18n.T("cli.config.unknown_env_suggest", map[string]string{"env": env.Key, "suggestion": env.Suggestion})
 		}
-		warnings = append(warnings, fmt.Sprintf("environment variable %s sets no config key%s", env.Key, hint))
+		warnings = append(warnings, w)
 	}
 	if err := config.Validate(); err != nil && level != startupConfig {
 		// no log without a valid config: they may say why
 		for _, w := range warnings {
-			cmd.PrintErrf("warning: %s\n", w)
+			cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": w}))
 		}
 		return err
 	}
@@ -278,7 +280,7 @@ func setup(cmd *cobra.Command, _ []string) error {
 	for _, w := range warnings {
 		log.Warn("%s", w)
 		if !teesLog(cmd) {
-			cmd.PrintErrf("warning: %s\n", w)
+			cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": w}))
 		}
 	}
 
@@ -287,9 +289,9 @@ func setup(cmd *cobra.Command, _ []string) error {
 	imported, err := openStorage(cmd)
 	if level == startupConfig || level == startupNoStorage {
 		if err != nil {
-			cmd.PrintErrf("warning: %s, the settings stored in the database aren't read\n", err)
+			cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": i18n.T("cli.config.db_unread", map[string]string{"error": err.Error()})}))
 		} else if imported != "" {
-			cmd.PrintErrf("notice: %s\n", imported)
+			cmd.PrintErrln(i18n.T("cli.notice", map[string]string{"text": imported}))
 		}
 		return nil
 	}
@@ -303,7 +305,7 @@ func setup(cmd *cobra.Command, _ []string) error {
 		// in the log file too; a server's log is its stderr already, the TUI shows them itself
 		log.Info("notice: %s", notice)
 		if cmd.HasParent() && !teesLog(cmd) {
-			cmd.PrintErrf("notice: %s\n", notice)
+			cmd.PrintErrln(i18n.T("cli.notice", map[string]string{"text": notice}))
 		}
 	}
 	return nil

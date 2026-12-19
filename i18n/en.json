@@ -3249,6 +3249,74 @@
       "written_by": "{writer}",
       "in_use": "{label}",
       "version": "{label}, {size}, {file}"
+    },
+    "warning": "warning: {text}",
+    "notice": "notice: {text}",
+    "connection": {
+      "on": "on {name}",
+      "in_use": "in use",
+      "this_machine": "this machine",
+      "not_added": "(not added)",
+      "not_logged_in": "not logged in",
+      "used": "used",
+      "login_unknown": "(saved by 5.29.2: who it is isn't known)",
+      "added": "added {connection}: {command} logs in",
+      "logged_in": "logged in to {connection} as {name} ({role}, {token})",
+      "as": "{connection} as {name}",
+      "now_on": "now on {connection}",
+      "env_overrides": "{env} overrides it in this environment",
+      "renamed": "renamed {old} to {new}",
+      "env_still_says": "{env} still says {connection}",
+      "removed": "removed {connection}",
+      "on_local": "on local: the commands use this machine",
+      "no_login": "none (mangal connection login)",
+      "status_server": "server: {address} ({name})",
+      "status_login": "login: {login}",
+      "status_as": "as: {kind} {name} ({scopes})"
+    },
+    "login": {
+      "client_id": "{name} client ID",
+      "client_id_saved": "{name} client ID (enter for {id})",
+      "client_secret": "Client secret (empty for an implicit grant)",
+      "client_secret_saved": "Client secret (enter for the saved one, \"-\" for an implicit grant)",
+      "anilist_pin": "AniList then shows a code: paste it here and press enter:",
+      "no_callback_server": "The callback server can't start ({error}): paste the address the browser ends up on,\nor log in with --pin (a client with the redirect URL {url}).",
+      "logged_in": "logged in to {site} as {name}",
+      "waiting_server": "Waiting for the login to finish in the browser. Or paste the code (or the address\nthe page ends on) and press enter:",
+      "server_code": "The server's page then shows a code: paste it here and press enter:",
+      "waiting_browser": "Waiting for the browser. If it runs on another machine, paste the address of the page\nit ends up on (it won't load) and press enter:",
+      "bad_paste": "Can't use that ({error}), paste the address again:",
+      "open_address": "Open this address in a browser and allow mangal:",
+      "no_browser": "couldn't open the browser: {error}",
+      "client_secret_optional": "Client secret (empty for none)",
+      "client_removed": "removed the {name} API client",
+      "client_saved": "saved the {name} API client",
+      "redirect_url": "its redirect URL must be {url} ({register})"
+    },
+    "accounts": {
+      "user": "user {name}",
+      "expires": "renews/expires {date}",
+      "error": "error: {error}"
+    },
+    "anilist": {
+      "login_expired": "The Anilist login of {user} expired on {date}, log in again from the accounts; forgetting the user there stops this notice.",
+      "login_expires": "The Anilist login of {user} expires on {date}, log in again from the accounts; forgetting the user there stops this notice."
+    },
+    "hint": "hint: {text}",
+    "config": {
+      "unsupported": "config key {key} is not supported, mangal config clean drops it",
+      "unsupported_suggest": "config key {key} is not supported (did you mean {suggestion}?), mangal config clean drops it",
+      "retired": "config key {key} is no longer used ({reason}), mangal config clean drops it",
+      "unknown_env": "environment variable {env} sets no config key",
+      "unknown_env_suggest": "environment variable {env} sets no config key (did you mean {suggestion}?)",
+      "db_unread": "{error}, the settings stored in the database aren't read"
+    },
+    "hints": {
+      "log_in": "log in: {command}",
+      "add_connection": "add the connection (mangal connection add), then log in (mangal connection login)",
+      "local": "--local works on this machine",
+      "local_providers": "--local uses this machine's providers",
+      "bind": "bind the manga (mangal bind), or set {key} = false"
     }
   },
   "tui": {

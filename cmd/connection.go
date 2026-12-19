@@ -17,6 +17,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/core/remote"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/meta"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -33,7 +34,7 @@ func remoteTarget(cmd *cobra.Command) remote.Target {
 }
 
 func remoteWarn(cmd *cobra.Command) func(string) {
-	return func(msg string) { cmd.PrintErrln("warning: " + msg) }
+	return func(msg string) { cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": msg})) }
 }
 
 // connectRemote is the client of the command's server, checked (the API version, the
@@ -48,7 +49,9 @@ func connectRemote(cmd *cobra.Command) (*remote.Client, error) {
 
 // sayOn tells where a command acts, before its plan or answer: a saved connection makes every
 // later command act there. On stderr, stdout stays what scripts read.
-func sayOn(cmd *cobra.Command, rc *remote.Client) { cmd.PrintErrf("on %s\n", rc.Name()) }
+func sayOn(cmd *cobra.Command, rc *remote.Client) {
+	cmd.PrintErrln(i18n.T("cli.connection.on", map[string]string{"name": rc.Name()}))
+}
 
 // newServices are the command's services: this machine's core, or the connection's server.
 func newServices(cmd *cobra.Command) (core.Services, error) {
@@ -104,7 +107,7 @@ func (b backend) acquire(ctx context.Context, cmd *cobra.Command, id string) (*l
 	}
 	c, warnings, err := client.AcquireByID(ctx, id)
 	for _, w := range warnings {
-		cmd.PrintErrf("warning: %s\n", w)
+		cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": w}))
 	}
 	return c, err
 }
@@ -206,12 +209,12 @@ var connectionLsCmd = &cobra.Command{
 		}
 		inUse := func(on bool) string {
 			if on {
-				return "  in use"
+				return "  " + i18n.T("cli.connection.in_use", nil)
 			}
 			return ""
 		}
 		w := cmd.OutOrStdout()
-		fmt.Fprintf(w, "local  this machine%s\n", inUse(current.Address == ""))
+		fmt.Fprintf(w, "local  %s%s\n", i18n.T("cli.connection.this_machine", nil), inUse(current.Address == ""))
 		conns := remote.Connections()
 		if current.Address != "" && !remote.IsAdded(current.Address) {
 			conns = append(conns, current)
@@ -222,7 +225,7 @@ var connectionLsCmd = &cobra.Command{
 				line += "  " + c.Address
 			}
 			if !remote.IsAdded(c.Address) {
-				line += "  (not added)"
+				line += "  " + i18n.T("cli.connection.not_added", nil)
 			}
 			token, from, err := remote.Token(c, "")
 			if err != nil {
@@ -237,16 +240,16 @@ var connectionLsCmd = &cobra.Command{
 				return err
 			}
 			if len(logins) == 0 && token == "" {
-				fmt.Fprintln(w, "  └─ not logged in")
+				fmt.Fprintln(w, "  └─ "+i18n.T("cli.connection.not_logged_in", nil))
 				continue
 			}
 			tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 			for i, l := range logins {
 				used := ""
 				if from == l.Name {
-					used = "\tused"
+					used = "\t" + i18n.T("cli.connection.used", nil)
 				}
-				fmt.Fprintf(tw, "  %s %s\t%s\t%s%s\n", branch(i == len(logins)-1), l.Name, cmp.Or(l.Role, "?"), cmp.Or(l.TokenName, "(saved by 5.29.2: who it is isn't known)"), used)
+				fmt.Fprintf(tw, "  %s %s\t%s\t%s%s\n", branch(i == len(logins)-1), l.Name, cmp.Or(l.Role, "?"), cmp.Or(l.TokenName, i18n.T("cli.connection.login_unknown", nil)), used)
 			}
 			if err := tw.Flush(); err != nil {
 				return err
@@ -273,7 +276,7 @@ address, or by --name's nickname. Then mangal connection login logs in to it.`,
 		if conn.Name != "" {
 			label += " (" + conn.Address + ")"
 		}
-		cmd.Printf("added %s: mangal connection login %s logs in\n", label, remote.ShellArg(conn.Label()))
+		cmd.Println(i18n.T("cli.connection.added", map[string]string{"connection": label, "command": "mangal connection login " + remote.ShellArg(conn.Label())}))
 		return nil
 	},
 }
@@ -332,7 +335,7 @@ one replaces its login, as another adds one. The connection uses the new login f
 		if err != nil {
 			return err
 		}
-		cmd.Printf("logged in to %s as %s (%s, %s)\n", conn.Label(), l.Name, l.Role, l.TokenName)
+		cmd.Println(i18n.T("cli.connection.logged_in", map[string]string{"connection": conn.Label(), "name": l.Name, "role": l.Role, "token": l.TokenName}))
 		return nil
 	},
 }
@@ -366,12 +369,12 @@ var connectionUseCmd = &cobra.Command{
 		on := config.Connection.Get()
 		if conn, err := remote.Lookup(on); err == nil && conn.Address != "" {
 			if l, ok, err := remote.Used(conn, ""); err == nil && ok {
-				on += " as " + l.Name
+				on = i18n.T("cli.connection.as", map[string]string{"connection": on, "name": l.Name})
 			}
 		}
-		cmd.Printf("now on %s\n", on)
+		cmd.Println(i18n.T("cli.connection.now_on", map[string]string{"connection": on}))
 		if name, set := config.EnvVar(config.Connection.Key); set {
-			cmd.PrintErrf("warning: %s overrides it in this environment\n", name)
+			cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": i18n.T("cli.connection.env_overrides", map[string]string{"env": name})}))
 		}
 		return nil
 	},
@@ -390,9 +393,9 @@ var connectionRenameCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		cmd.Printf("renamed %s to %s\n", old.Label(), conn.Label())
+		cmd.Println(i18n.T("cli.connection.renamed", map[string]string{"old": old.Label(), "new": conn.Label()}))
 		if env, set := config.EnvVar(config.Connection.Key); set && strings.EqualFold(config.Connection.Get(), old.Label()) {
-			cmd.PrintErrf("warning: %s still says %s\n", env, old.Label())
+			cmd.PrintErrln(i18n.T("cli.warning", map[string]string{"text": i18n.T("cli.connection.env_still_says", map[string]string{"env": env, "connection": old.Label()})}))
 		}
 		return nil
 	},
@@ -416,7 +419,7 @@ server, best effort) and forget it. Refused for the one in use.`,
 		if err != nil {
 			return err
 		}
-		cmd.Printf("removed %s\n", conn.Label())
+		cmd.Println(i18n.T("cli.connection.removed", map[string]string{"connection": conn.Label()}))
 		return nil
 	},
 }
@@ -428,7 +431,7 @@ var connectionStatusCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
 			if url, err := remoteTarget(cmd).Address(); err == nil && url == "" {
-				cmd.Println("on local: the commands use this machine")
+				cmd.Println(i18n.T("cli.connection.on_local", nil))
 				return nil
 			}
 		}
@@ -441,7 +444,7 @@ var connectionStatusCmd = &cobra.Command{
 			return err
 		}
 		if from == "" {
-			from = "none (mangal connection login)"
+			from = i18n.T("cli.connection.no_login", nil)
 		}
 		rc, err := remote.Open(conn.Address, token, remoteWarn(cmd))
 		if err != nil {
@@ -450,7 +453,8 @@ var connectionStatusCmd = &cobra.Command{
 		if remote.IsAdded(conn.Address) {
 			rc.Conn = conn.Label()
 		}
-		cmd.Printf("server: %s (%s)\nlogin: %s\n", conn.Address, rc.Name(), from)
+		cmd.Println(i18n.T("cli.connection.status_server", map[string]string{"address": conn.Address, "name": rc.Name()}))
+		cmd.Println(i18n.T("cli.connection.status_login", map[string]string{"login": from}))
 		st, err := rc.Status(ctxOf(cmd))
 		if err != nil {
 			return fmt.Errorf("%s: %w", conn.Address, err)
@@ -464,7 +468,7 @@ var connectionStatusCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("%s: %w", conn.Address, err)
 		}
-		cmd.Printf("as: %s %s (%s)\n", me.Kind, me.Name, strings.Join(me.Scopes, ", "))
+		cmd.Println(i18n.T("cli.connection.status_as", map[string]string{"kind": string(me.Kind), "name": me.Name, "scopes": strings.Join(me.Scopes, ", ")}))
 		return nil
 	},
 }
