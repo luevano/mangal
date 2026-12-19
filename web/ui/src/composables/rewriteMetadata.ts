@@ -23,7 +23,7 @@ interface RewriteDownload {
   Format: string
 }
 export interface MetadataRewrite {
-  Manga: { ID: number; Title: string }
+  Manga: { ID: number; Title: string; Slug?: string }
   ID: { raw: string; code: string }
   Title: string
   Binding?: { origin?: string; score?: number; approved?: boolean } | null
