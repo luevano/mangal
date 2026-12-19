@@ -1,11 +1,11 @@
 package health
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/i18n"
 )
 
 // stepWhere is where the TUI does a finding's step: the screen, then the action (not the
@@ -13,64 +13,64 @@ import (
 func stepWhere(a health.Action) string {
 	switch a.Kind {
 	case health.ActionLink, health.ActionPick, health.ActionUnlink, health.ActionBackups:
-		return "library: links"
+		return i18n.T("tui.health.where.links", nil)
 	case health.ActionDismissPick, health.ActionSources:
-		return "health: pick"
+		return i18n.T("tui.health.where.pick", nil)
 	case health.ActionResume, health.ActionPause:
-		return "watches: pause/resume"
+		return i18n.T("tui.health.where.pause", nil)
 	case health.ActionWatch:
 		if a.MangaID == "" {
-			return "mangas (a provider's search): watch"
+			return i18n.T("tui.health.where.watch_search", nil)
 		}
-		return "health: add a watch"
+		return i18n.T("tui.health.where.watch", nil)
 	case health.ActionMerge:
-		return "library: duplicates only, merge (into the keep)"
+		return i18n.T("tui.health.where.merge", nil)
 	case health.ActionMark:
-		return "health: apply fix"
+		return i18n.T("tui.health.where.apply", nil)
 	case health.ActionForget:
-		return "library: delete (forget it)"
+		return i18n.T("tui.health.where.forget", nil)
 	case health.ActionUseVersion:
-		return "library manga: delete the chapter (a version takes over)"
+		return i18n.T("tui.health.where.use_version", nil)
 	case health.ActionVersionFiles:
-		return "health: apply fix"
+		return i18n.T("tui.health.where.apply", nil)
 	case health.ActionScan, health.ActionCheckIDs:
-		return "library: scan"
+		return i18n.T("tui.health.where.scan", nil)
 	case health.ActionRename:
-		return "health: apply fix, or enter (the rename screen: pick the renames)"
+		return i18n.T("tui.health.where.rename", nil)
 	case health.ActionEmptyTrash, health.ActionTrash:
-		return "library: trash"
+		return i18n.T("tui.health.where.trash", nil)
 	case health.ActionHold:
 		if a.Watch == 0 {
-			return "library: hold"
+			return i18n.T("tui.health.where.hold", nil)
 		}
-		return "watches: hold"
+		return i18n.T("tui.health.where.hold_watch", nil)
 	case health.ActionMove:
-		return "library: move to a provider"
+		return i18n.T("tui.health.where.move", nil)
 	case health.ActionRelink:
-		return "watches: re-link manga"
+		return i18n.T("tui.health.where.relink", nil)
 	case health.ActionCheck:
 		if a.Gaps {
-			return "watches: fill gaps"
+			return i18n.T("tui.health.where.fill_gaps", nil)
 		}
-		return "watches: check now"
+		return i18n.T("tui.health.where.check", nil)
 	case health.ActionLog:
-		return "watches: details"
+		return i18n.T("tui.health.where.log", nil)
 	case health.ActionEdit:
-		return fmt.Sprintf("watches: edit (%s)", strings.ReplaceAll(a.Key, "-", " "))
+		return i18n.T("tui.health.where.edit", map[string]string{"key": strings.ReplaceAll(a.Key, "-", " ")})
 	case health.ActionFindings:
-		return "health: " + strings.Join(a.Checks, ", ")
+		return i18n.T("tui.health.where.findings", map[string]string{"checks": strings.Join(a.Checks, ", ")})
 	case health.ActionMigrate:
-		return "home: migrate"
+		return i18n.T("tui.health.where.migrate", nil)
 	case health.ActionUpgrade:
-		return "library: upgrade"
+		return i18n.T("tui.health.where.upgrade", nil)
 	case health.ActionOrigin:
-		return "health L12: set source manga"
+		return i18n.T("tui.health.where.origin", nil)
 	case health.ActionLookUpIDs:
-		return "health L12: look up ids"
+		return i18n.T("tui.health.where.look_up_ids", nil)
 	case health.ActionLogin, health.ActionWebhook:
-		return "accounts"
+		return i18n.T("tui.health.where.accounts", nil)
 	case health.ActionConfigSet, health.ActionConfigClean:
-		return "home: config"
+		return i18n.T("tui.health.where.config", nil)
 	}
 	return ""
 }

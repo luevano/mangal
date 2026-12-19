@@ -31,7 +31,7 @@ func TestHints(t *testing.T) {
 			"enter watch details · x resume"},
 		{health.Finding{Check: "M1", Subject: health.Subject{Kind: "manga", ID: 2},
 			Fix: health.Fix{Action: &health.Action{Kind: health.ActionLink, Source: metadata.IDCodeAnilist, IDs: []string{"30021"}}}},
-			"enter links · x link AniList 30021"},
+			"enter links · x bind AniList 30021"},
 		{health.Finding{Check: "M6", Subject: health.Subject{Kind: "manga", ID: 1}, Fix: health.Fix{Action: &health.Action{Kind: health.ActionMerge, Mangas: []int64{1, 2}}}},
 			"enter library manga · x merge · J merge"},
 		{health.Finding{Check: "W10", Subject: health.Subject{Kind: "library", Name: "library"}, Items: make([]health.Finding, 3)},
@@ -44,7 +44,7 @@ func TestHints(t *testing.T) {
 			"enter list them (2) · alt+s upgrade · alt+e look up ids"},
 		{health.Finding{Check: "L12", Subject: health.Subject{Kind: "manga", ID: 3, Name: "Berserk"}, Part: "mango-mangadex",
 			Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionOrigin, Manga: 3}, {Kind: health.ActionLookUpIDs, Manga: 3}}}},
-			"enter library manga · alt+e look up ids · alt+x set source manga"},
+			"enter library manga · alt+e look up ids · alt+x set provider manga"},
 		// gone from its site: moved, no id to set
 		{health.Finding{Check: "L12", Subject: health.Subject{Kind: "manga", ID: 3, Name: "Berserk"}, Part: "mango-mangapill",
 			Fix: health.Fix{Steps: []health.Action{{Kind: health.ActionMove, Manga: 3}}}},
@@ -56,7 +56,7 @@ func TestHints(t *testing.T) {
 			"enter library manga · x scan or forget"},
 		{health.Finding{Check: "L2", Subject: health.Subject{Kind: "library", Name: "library"}, Items: make([]health.Finding, 2),
 			Fix: health.Fix{Action: &health.Action{Kind: health.ActionMark, Mangas: []int64{1, 2}}}},
-			"enter list them (2) · x mark 2 folders"},
+			"enter list them (2) · x write the markers of 2 folders"},
 		{health.Finding{Check: "L4", Subject: health.Subject{Kind: "directory", Name: "mango-mangasee"},
 			Fix: health.Fix{Action: &health.Action{Kind: health.ActionRename, Paths: []string{"/dl/mango-mangasee"}}}},
 			"enter rename screen · x rename"},
@@ -128,7 +128,9 @@ func TestLookUpIDsAsks(t *testing.T) {
 // back from L12's set source manga, the summary lists what's left
 func TestSummaryReload(t *testing.T) {
 	lib := health.Subject{Kind: "library", Name: "library"}
-	item := func(id int64) health.Finding { return health.Finding{Check: "L12", Subject: health.Subject{Kind: "manga", ID: id}} }
+	item := func(id int64) health.Finding {
+		return health.Finding{Check: "L12", Subject: health.Subject{Kind: "manga", ID: id}}
+	}
 	summary := health.Finding{Check: "L12", Subject: lib, Items: []health.Finding{item(5), item(6)}}
 	s := newState(&summary)
 	s.Update(context.Background(), loadedMsg{report: health.Report{Findings: []health.Finding{
