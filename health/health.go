@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -98,15 +99,31 @@ func (f Fix) NoteText() string {
 	if f.NoteCode == "" {
 		return f.Note
 	}
-	return i18n.T(f.NoteCode, f.NoteArgs)
+	return i18n.Text(f.NoteCode, f.NoteArgs)
 }
 
-// fillNotes sets the findings' (and their items') Note from NoteCode.
+// MessageText is the message, rendered from its code when it has one.
+func (f Finding) MessageText() string {
+	if f.MessageCode == "" {
+		return f.Message
+	}
+	return i18n.Text(f.MessageCode, f.MessageArgs)
+}
+
+// fillNotes sets the findings' (and their items') Message and Note from their codes.
 func fillNotes(fs []Finding) {
 	for i := range fs {
+		fs[i].Message = fs[i].MessageText()
 		fs[i].Fix.Note = fs[i].Fix.NoteText()
 		fillNotes(fs[i].Items)
 	}
+}
+
+// say sets the message's code and args, and its English (a kept finding changed after
+// its checks isn't filled again).
+func (f *Finding) say(code string, args map[string]string) {
+	f.MessageCode, f.MessageArgs = code, args
+	f.Message = f.MessageText()
 }
 
 // Kinds of Action. The ones core.HealthFixReq applies come first, the others are steps only.
@@ -238,9 +255,16 @@ type Finding struct {
 	Category Category `json:"category"`
 	Severity Severity `json:"severity"`
 	Subject  Subject  `json:"subject"`
-	Message  string   `json:"message"`
-	Details  []string `json:"details,omitempty"`
-	Fix      Fix      `json:"fix"`
+	// Message is MessageCode's text in English, for clients that don't render the code.
+	Message string `json:"message"`
+	// MessageCode is the message's id in the wording dictionary (i18n/en.json), MessageArgs
+	// its placeholders ("n" is the plural count).
+	MessageCode string            `json:"message_code,omitempty"`
+	MessageArgs map[string]string `json:"message_args,omitempty"`
+	// DismissedItems are its items dismissed, said after the message ("(2 dismissed)").
+	DismissedItems int      `json:"dismissed_items,omitempty"`
+	Details        []string `json:"details,omitempty"`
+	Fix            Fix      `json:"fix"`
 	// Items are the subjects of a summary finding (W10's mangas), each with its fix.
 	Items []Finding `json:"items,omitempty"`
 	// Part tells apart the findings of a check on one subject (M3's link sources), in Key.
@@ -792,7 +816,8 @@ func (c Checker) dismiss(report *Report, all bool) error {
 				continue
 			}
 			if hidden != 0 {
-				f.Message += fmt.Sprintf(" (%d dismissed)", hidden)
+				f.DismissedItems = hidden
+				f.Message += " " + i18n.T("health.dismissed_items", map[string]string{"n": strconv.Itoa(hidden)})
 			}
 			f.Items = items
 		}

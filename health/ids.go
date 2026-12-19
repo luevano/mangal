@@ -153,8 +153,8 @@ func describeLinks(links library.Links) string {
 	return strings.Join(parts, " and ")
 }
 
-func backupsMessage(n int) string {
-	return fmt.Sprintf("%s linked to AniList can get backup ids", stringutil.Quantify(n, "manga", "mangas"))
+func backupsMessage(n int) map[string]string {
+	return map[string]string{"n": strconv.Itoa(n)}
 }
 
 // M2 (network): library mangas linked to AniList without a Kitsu (or MyAnimeList) id,
@@ -178,7 +178,7 @@ func checkBackups(s *snapshot) []Finding {
 		}
 		ids = append(ids, m.ID)
 		summary.Items = append(summary.Items, Finding{Severity: Info, Subject: mangaSubject(m), Network: true,
-			Message: "can get " + describeLinks(links),
+			MessageCode: "health.message.can_get", MessageArgs: map[string]string{"links": describeLinks(links)},
 			Details: []string{"linked to AniList " + b.AniList},
 			Fix: Fix{
 				Steps:  []Action{{Kind: ActionBackups, Manga: m.ID, Links: links}},
@@ -194,7 +194,7 @@ func checkBackups(s *snapshot) []Finding {
 	for i, item := range summary.Items {
 		ids[i] = item.Subject.ID
 	}
-	summary.Message = backupsMessage(len(ids))
+	summary.say("health.message.backups", backupsMessage(len(ids)))
 	summary.Details = []string{"from AniList's MyAnimeList ids, their MangaDex sources' links and Kitsu's mappings"}
 	if noKitsu != 0 {
 		summary.Details = append(summary.Details, fmt.Sprintf("no Kitsu id found for %s", stringutil.Quantify(noKitsu, "manga", "mangas")))
@@ -234,7 +234,7 @@ func keepBackups(f Finding, links map[int64]library.Links) (Finding, bool) {
 			action := *a
 			action.Links = still
 			item.Fix.Action = &action
-			item.Message = "can get " + describeLinks(still)
+			item.say("health.message.can_get", map[string]string{"links": describeLinks(still)})
 			item.Fix.Steps = []Action{action}
 		}
 		items, ids = append(items, item), append(ids, a.Manga)
@@ -243,7 +243,7 @@ func keepBackups(f Finding, links map[int64]library.Links) (Finding, bool) {
 		return f, false
 	}
 	f.Items = items
-	f.Message = backupsMessage(len(items))
+	f.say("health.message.backups", backupsMessage(len(items)))
 	if f.Fix.Action != nil {
 		action := *f.Fix.Action
 		action.Mangas = ids
@@ -276,9 +276,9 @@ func checkAdoptedIDs(s *snapshot) []Finding {
 		f := Finding{Severity: Warning, Subject: mangaSubject(m), Part: string(code) + "/" + raw, Network: true,
 			Details: []string{"a scan took it from the folder, nothing checked it (no .libmangal.json)"}}
 		if ch.Issue == library.IDNotFound {
-			f.Message = fmt.Sprintf("%s %s isn't on %s", name, raw, name)
+			f.say("health.message.id_not_found", map[string]string{"site": name, "id": raw})
 		} else {
-			f.Message = fmt.Sprintf("%s %s is %q, not like its title (score %.2f)", name, raw, ch.Metadata.Title(), ch.Score)
+			f.say("health.message.id_not_like_title", map[string]string{"site": name, "id": raw, "title": ch.Metadata.Title(), "score": fmt.Sprintf("%.2f", ch.Score)})
 		}
 		var suggest, from string
 		switch code {

@@ -25,7 +25,7 @@ func TestStatusChecks(t *testing.T) {
 		t.Fatalf("errors: %v", report.Errors)
 	}
 	want := map[string]string{
-		"W17/library":                "1 watch not checked for two ticks of their schedule",
+		"W17/library":                "1 watch not checked for two ticks of its schedule",
 		"A4/disk/library":            "50 B free of 1.0 kB (5%)",
 		"A5/database/data":           "its write-ahead log holds 800 B that can't be written back (the file is 900 B)",
 		"A6/provider/mango-mangadex": "3 of 4 watch checks failed in the last 24 hours (1 rate-limited, 1 site down, 1 failed)",

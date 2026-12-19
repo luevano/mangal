@@ -7677,6 +7677,18 @@ components:
               type: string
         message:
           type: string
+          description: the message in English (message_code rendered)
+        message_code:
+          type: string
+          description: the message's id in the wording dictionary (mangal's i18n/en.json)
+        message_args:
+          type: object
+          description: the message's placeholders; n is the count of a plural message
+          additionalProperties:
+            type: string
+        dismissed_items:
+          type: integer
+          description: its items dismissed, said after the message (health.dismissed_items)
         details:
           type: array
           items:

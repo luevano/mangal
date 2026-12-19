@@ -275,8 +275,8 @@ func TestRun(t *testing.T) {
 		{"W11", Warning, "manga", 3, "pause watch=2", "2 providers"},
 		{"G1", Warning, "manga", 1, "check watch=1 gaps=true", "2 chapters missing: 3-4"},
 		{"G3", Warning, "watch", 2, "check watch=2", "3"},
-		{"M1", Warning, "manga", 4, "check-ids", "no AniList link"},
-		{"M3", Warning, "manga", 3, "rename manga=3", "AniList links disagree: 21"},
+		{"M1", Warning, "manga", 4, "check-ids", "no AniList binding"},
+		{"M3", Warning, "manga", 3, "rename manga=3", "AniList ids disagree: 21"},
 		{"M3", Warning, "manga", 3, "link manga=3 source=kt ids=[31]", "Kitsu: pick between 30 (mango-mangadex) and 31 (Kitsu mapping)"},
 		{"M6", Warning, "manga", 1, "merge mangas=[1 2]", "AniList 74347 is in 2 folders, keep 1"},
 		{"L3", Warning, "provider", 0, "migrate", "mango-mangasee"},
@@ -286,7 +286,7 @@ func TestRun(t *testing.T) {
 		{"A3", Warning, "config", 0, "config-clean", "does nothing"},
 		{"A3", Info, "config", 0, "config-clean", "no longer used"},
 		{"L1", Warning, "manga", 4, "scan", "mango-old/Vagabond"},
-		{"L2", Warning, "library", 0, "mark", "5 folders without a .libmangal.json: 4 can be marked, 1 with nothing"},
+		{"L2", Warning, "library", 0, "mark", "5 folders without a .libmangal.json: 4 can be written, 1 with nothing"},
 		{"L4", Warning, "directory", 0, "rename paths=[/dl/MangaSee]", "MangaSee is Weeb Central's old directory name"},
 		{"L5", Warning, "library", 0, "rename", "Berserk (1989) [alid-30002] -> Berserk"},
 		{"L6", Info, "library", 0, "empty-trash", "1 file (5 B) in the trash"},
@@ -860,7 +860,7 @@ func TestSourceGone(t *testing.T) {
 	if f, ok := find(report, want{check: "L11", kind: "manga", id: 3}); !ok || f.Severity != Info || !strings.Contains(f.Message, "finished: nothing is lost") || f.Fix.Action != nil {
 		t.Errorf("finished %+v", f)
 	}
-	if f, ok := find(report, want{check: "L11", kind: "provider"}); !ok || f.Subject.Name != "mango-weebcentral" || f.Message != "can't look mangas up by id: 1 library source not checked" {
+	if f, ok := find(report, want{check: "L11", kind: "provider"}); !ok || f.Subject.Name != "mango-weebcentral" || f.Message != "can't look mangas up by id: 1 provider manga not checked" {
 		t.Errorf("unsupported %+v", f)
 	}
 	if _, err := c.Run(context.Background(), Options{Only: []string{"L11"}}); err == nil {

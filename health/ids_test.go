@@ -107,7 +107,7 @@ func TestBackups(t *testing.T) {
 		t.Errorf("asked %v", asked)
 	}
 	sum, ok := find(report, want{check: "M2", kind: "library"})
-	if !ok || sum.Severity != Info || sum.Message != "4 mangas linked to AniList can get backup ids" || hasStep(sum, "backups") ||
+	if !ok || sum.Severity != Info || sum.Message != "4 mangas bound to AniList can get backup ids" || hasStep(sum, "backups") ||
 		sum.Fix.Action == nil || sum.Fix.Action.Kind != ActionBackups || !slices.Equal(sum.Fix.Action.Mangas, []int64{6, 3, 5, 1}) {
 		t.Fatalf("M2 %+v", sum)
 	}
@@ -137,7 +137,7 @@ func TestBackups(t *testing.T) {
 	for _, i := range kept.Items {
 		items = append(items, fmt.Sprint(i.Subject.ID, " ", i.Message))
 	}
-	if !ok || kept.Message != "4 mangas linked to AniList can get backup ids" || !slices.Equal(kept.Fix.Action.Mangas, []int64{6, 5, 1, 2}) ||
+	if !ok || kept.Message != "4 mangas bound to AniList can get backup ids" || !slices.Equal(kept.Fix.Action.Mangas, []int64{6, 5, 1, 2}) ||
 		!slices.Equal(items, []string{"6 can get Kitsu k6 and MyAnimeList m6", "5 can get Kitsu k5 and MyAnimeList m5", "1 can get MyAnimeList m1", "2 can get MyAnimeList m2"}) {
 		t.Errorf("kept %+v", kept)
 	}

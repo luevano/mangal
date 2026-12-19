@@ -12,8 +12,8 @@ import (
 	"github.com/luevano/mangal/v5/i18n"
 )
 
-// TestNoteCodes walks every note code the checks set and every action kind: each has its
-// wording in i18n/en.json, and every health.note in it is used.
+// TestNoteCodes walks every note and message code the checks set: each has its wording in
+// i18n/en.json, and every health.note and health.message in it is used.
 func TestNoteCodes(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	used := map[string]bool{}
@@ -28,7 +28,7 @@ func TestNoteCodes(t *testing.T) {
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
 			if lit, ok := n.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-				if s, _ := strconv.Unquote(lit.Value); strings.HasPrefix(s, "health.note.") {
+				if s, _ := strconv.Unquote(lit.Value); strings.HasPrefix(s, "health.note.") || strings.HasPrefix(s, "health.message.") {
 					used[s] = true
 					if !i18n.Has(s) {
 						t.Errorf("%s: %s isn't in en.json", fset.Position(lit.Pos()), s)
@@ -42,9 +42,23 @@ func TestNoteCodes(t *testing.T) {
 		t.Fatal("no note codes found")
 	}
 	for _, id := range i18n.IDs() {
-		if strings.HasPrefix(id, "health.note.") && !used[id] {
+		if (strings.HasPrefix(id, "health.note.") || strings.HasPrefix(id, "health.message.")) && !used[id] {
 			t.Errorf("%s in en.json isn't used", id)
 		}
+	}
+}
+
+func TestMessageText(t *testing.T) {
+	f := Finding{MessageCode: "health.message.chapters_missing", MessageArgs: map[string]string{"n": "1", "chapters": "3"}}
+	if got := f.MessageText(); got != "1 chapter missing: 3" {
+		t.Errorf("got %q", got)
+	}
+	f.MessageArgs["n"] = "2"
+	if got := f.MessageText(); got != "2 chapters missing: 3" {
+		t.Errorf("got %q", got)
+	}
+	if got := (Finding{Message: "plain"}).MessageText(); got != "plain" {
+		t.Errorf("got %q", got)
 	}
 }
 

@@ -4985,7 +4985,16 @@ export interface components {
                 id?: number;
                 name?: string;
             };
+            /** @description the message in English (message_code rendered) */
             message: string;
+            /** @description the message's id in the wording dictionary (mangal's i18n/en.json) */
+            message_code?: string;
+            /** @description the message's placeholders; n is the count of a plural message */
+            message_args?: {
+                [key: string]: string;
+            };
+            /** @description its items dismissed, said after the message (health.dismissed_items) */
+            dismissed_items?: number;
             details?: string[];
             fix: {
                 /** @description what fixes it, alternatives or steps (the note says which); each frontend shows a step its own way */
