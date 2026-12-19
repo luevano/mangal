@@ -483,7 +483,7 @@ func checkWatchOldID(s *snapshot) []Finding {
 			Message: fmt.Sprintf("under the old provider id %s, now %s", w.Provider, l.Info().ID),
 			Fix: Fix{
 				Steps: []Action{{Kind: ActionMigrate}, {Kind: ActionRelink, Watch: w.ID, Provider: l.Info().ID}},
-				Note:  "moves it to the new id; the watch needs a re-link after",
+				Note:  "provider renamed: move the data to the new id, then re-link the watch",
 			}})
 	}
 	return out
@@ -1018,7 +1018,7 @@ func checkOldIDs(s *snapshot) []Finding {
 				id.Sources, id.Downloads, id.Reads, id.Watches, id.Bindings, id.Tracking, id.Cache)},
 			Fix: Fix{
 				Steps: []Action{{Kind: ActionMigrate}},
-				Note:  "moves it to the new id (moved watches need a re-link)",
+				Note:  "provider renamed: move the data to the new id (moved watches need a re-link)",
 			}})
 	}
 	return out
@@ -1100,7 +1100,7 @@ func checkUnattached(s *snapshot) []Finding {
 		}
 		out = append(out, Finding{Severity: Warning, Subject: Subject{Kind: "provider manga", Name: u.Provider + " " + u.MangaID},
 			Message: fmt.Sprintf("%s of history under %s %q, the library's %s under its new provider id", stringutil.Quantify(u.Rows, "row", "rows"), u.Provider, u.MangaID, title),
-			Fix:     Fix{Steps: []Action{{Kind: ActionMigrate}}, Note: "moves the old provider ids' data (the history joins the library manga)"}})
+			Fix:     Fix{Steps: []Action{{Kind: ActionMigrate}}, Note: "provider renamed: move the data of the old ids (the history joins the library manga)"}})
 	}
 	return out
 }
