@@ -420,10 +420,29 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustElements("[data-test=repack-page]")[1].MustClick()
 	step().MustElementR("[data-test=repack-outcome]", "go to the trash")
+	// a preview first (on by default for one chapter that fits in memory): the plan says so,
+	// the compare shows the chapter and the preview, Keep plans and writes it
+	if !step().MustElement("[data-test=repack-preview]").MustProperty("checked").Bool() {
+		t.Error("preview first isn't on by default")
+	}
 	step().MustElement("[data-test=repack-dialog] [data-test=form-submit]").MustClick()
 	step().MustElementR("[data-test=repack-row]", "removes page 2")
 	step().MustElementR("[data-test=repack-row]", "3 → 2 pages")
-	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElementR("[data-test=memory-mode]", "in memory")
+	step().MustElementR("[data-test=plan-apply]", "Make the preview").MustClick()
+	step().MustElement("[data-test=preview-keep]")
+	if _, err := step().ElementR("[data-test=compare-page]", "page 1 of 3"); err != nil {
+		t.Fatalf("the preview's compare: %s", page.MustEval(`() => document.querySelector('[data-test=compare-dialog]').innerText`).String())
+	}
+	if n := len(step().MustElements("[data-test=compare-image]")); n != 2 {
+		t.Errorf("%d images in the preview's compare", n)
+	}
+	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 1 || dls[0].Pages != 3 {
+		t.Errorf("a preview changed the chapter %+v", dls)
+	}
+	step().MustElement("[data-test=preview-keep]").MustClick()
+	step().MustElementR("[data-test=repack-row]", "3 → 2 pages")
+	step().MustElementR("[data-test=plan-apply]", "Keep").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 	// the apply queued a job: its repack is the chapter once the job is done
@@ -476,6 +495,7 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustElement("[data-test=repack-active]").MustClick()
 	step().MustElementR("[data-test=repack-outcome]", "stay as they are")
+	step().MustElement("[data-test=repack-preview]").MustClick()
 	step().MustElement("[data-test=repack-dialog] [data-test=form-submit]").MustClick()
 	step().MustElementR("[data-test=repack-row]", "WebP 90")
 	step().MustElement("[data-test=plan-apply]").MustClick()
