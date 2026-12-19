@@ -44,7 +44,7 @@ const statusUnknown = `UPDATE library_mangas SET status = 'unknown' WHERE status
 // statusNormalize: every stored status one of the Publication constants, the
 // spellings read used to translate (AniList's enums, the sites' words) included; the
 // stored values are read as they are since. A new manga's status (the column's default
-// '') is unknown: the trigger, as older migrations insert mangas before the column exists.
+// ”) is unknown: the trigger, as older migrations insert mangas before the column exists.
 const statusNormalize = `CREATE TRIGGER library_mangas_status AFTER INSERT ON library_mangas WHEN NEW.status = ''
 BEGIN UPDATE library_mangas SET status = 'unknown' WHERE id = NEW.id; END;
 UPDATE library_mangas SET status = CASE replace(replace(lower(trim(status)), ' ', '_'), '-', '_')
