@@ -2153,5 +2153,45 @@
     "in_use": "In use",
     "use": "Use this",
     "order_placeholder": "provider, anilist"
+  },
+  "duplicates": {
+    "crumb": "Duplicates",
+    "merge_title": "Merge {other} into {keep}",
+    "intro": "Library mangas sharing a metadata id; the suggested one to keep is first.",
+    "none": "No duplicates.",
+    "sharing": "Sharing",
+    "keep": "keep",
+    "chapters": "{n} chapters",
+    "merge_first": "Merge into the first",
+    "keep_this": "Keep this one",
+    "other_one": "other"
+  },
+  "history": {
+    "crumb": "History",
+    "forget_title": "Forget the reads of {title}",
+    "clear_title": "Clear the read history",
+    "clear_all": "Clear all",
+    "none": "Nothing read yet.",
+    "col": {
+      "manga": "Manga",
+      "chapter": "Chapter",
+      "provider": "Provider",
+      "times": "Times",
+      "last": "Last"
+    },
+    "forget_tip": "Forget this manga's reads"
+  },
+  "trash": {
+    "crumb": "Trash",
+    "empty_title": "Empty the trash",
+    "empty": "Empty the trash",
+    "none": "The trash is empty.",
+    "summary": "{files}, {size}. Undoing an operation brings its files back; emptying the trash can't be undone.",
+    "col": {
+      "batch": "Batch",
+      "files": "Files",
+      "size": "Size"
+    },
+    "files": "{n} file | {n} files"
   }
 }
