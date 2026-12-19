@@ -33,7 +33,7 @@ func TestForm(t *testing.T) {
 	if h := hint(tracks[0]); !strings.Contains(h, "pending") || !strings.Contains(h, "there: 14 read since 2025-12-01 (current)") {
 		t.Errorf("hint %q", h)
 	}
-	if !strings.Contains(hint(tracks[2]), "link it first") || !strings.Contains(hint(tracks[1]), "not logged in") {
+	if !strings.Contains(hint(tracks[2]), "bind it first (A on the manga)") || !strings.Contains(hint(tracks[1]), "not logged in") {
 		t.Errorf("hints %q, %q", hint(tracks[2]), hint(tracks[1]))
 	}
 	if h := hint(core.Track{Tracker: "kitsu", Name: "Kitsu"}); !strings.Contains(h, "bind it first") {
