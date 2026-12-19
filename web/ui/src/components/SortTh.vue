@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T">
 // SortTh is a useTable column's header: its name sorts by it (again to invert), the funnel
 // filters it by its values. With columns (useColumns) its width is the user's: its right edge
-// drags it, a double click fits it.
+// drags it, a double click fits it, and without a slot the header is its column's label (or icon).
 import { computed } from 'vue'
 import type { Columns } from '@/composables/useColumns'
 import type { Table } from '@/composables/useTable'
@@ -13,6 +13,7 @@ const c = computed(() => props.t.cols[props.col])
 const dir = computed(() => (props.t.sorted.value?.col === props.col ? (props.t.sorted.value.desc ? 'descending' : 'ascending') : undefined))
 const hidden = computed(() => new Set(props.t.hidden(props.col)))
 const width = computed(() => props.columns?.width(props.col))
+const def = computed(() => props.columns?.all.value.find((d) => d.id === props.col))
 
 function resize(e: PointerEvent) {
   const handle = e.target as HTMLElement
@@ -47,10 +48,10 @@ function lineTo(e: PointerEvent) {
     :style="width ? { width: `${width}px`, minWidth: `${width}px`, maxWidth: `${width}px` } : undefined"
   >
     <button v-if="c?.sort" type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none align-baseline" :data-test="`sort-${col}`" @click="t.toggleSort(col)">
-      <slot />
+      <slot><i v-if="def?.icon" class="bi" :class="def.icon" :title="def.label" /><template v-else>{{ def?.label }}</template></slot>
       <i class="bi ms-1 small" :class="dir === 'ascending' ? 'bi-arrow-up' : dir === 'descending' ? 'bi-arrow-down' : 'bi-arrow-down-up opacity-25'" aria-hidden="true" />
     </button>
-    <slot v-else />
+    <slot v-else><i v-if="def?.icon" class="bi" :class="def.icon" :title="def.label" /><template v-else>{{ def?.label }}</template></slot>
     <DropMenu
       v-if="c?.filter"
       class="ms-1 align-baseline"
