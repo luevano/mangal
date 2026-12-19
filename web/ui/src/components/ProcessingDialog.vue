@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
@@ -11,6 +12,8 @@ import { useLoad } from '@/composables/useLoad'
 import { choiceOf, hasSteps, requestOf, resolve, stepBadges, storedOf, type ProcessingChoice } from '@/composables/processing'
 import { useProfiles } from '@/stores/profiles'
 import { usePlan } from '@/stores/plan'
+
+const { t } = useI18n()
 
 // a library manga's processing of new chapter downloads (MANGA-102, MANGA-52) and its
 // "keep the unprocessed original"; once saved it offers to repack the chapters already
@@ -63,7 +66,7 @@ async function save() {
 function repack() {
   const body = { chapters: props.paths.map((path) => ({ path })), ...requestOf(choice.value, sources.value) }
   emit('close')
-  usePlan().open({ title: `Repack the chapters of ${props.title}`, verb: 'Repack', run: change('POST', `/library/mangas/${props.manga}/repack`, body) })
+  usePlan().open({ title: `Repack the chapters of ${props.title}`, verb: t('plan.verb.repack'), run: change('POST', `/library/mangas/${props.manga}/repack`, body) })
 }
 </script>
 

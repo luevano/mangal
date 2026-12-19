@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import FilterBox from '@/components/FilterBox.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -21,6 +22,8 @@ import { notificationTarget, notificationTo, useNotifications, type Notification
 import GoToRow from '@/components/GoToRow.vue'
 import { useStatus } from '@/stores/status'
 import { useConfirm } from '@/stores/confirm'
+
+const { t } = useI18n()
 
 crumbs(() => [{ title: 'Notifications' }])
 const st = useStatus()
@@ -64,7 +67,7 @@ async function clear(pick: NotificationsPick) {
   if ((await action.run(() => n.clear(pick))) !== undefined) sel.clear()
 }
 async function clearAll() {
-  if (await useConfirm().ask({ title: 'Remove every notification?', verb: 'Remove all', danger: true })) clear({ all: true })
+  if (await useConfirm().ask({ title: 'Remove every notification?', verb: t('plan.verb.remove_all'), danger: true })) clear({ all: true })
 }
 </script>
 

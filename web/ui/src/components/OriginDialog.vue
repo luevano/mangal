@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, reactive, watch as whenChanged } from 'vue'
 import { change } from '@/api/changes'
 import FormModal from '@/components/FormModal.vue'
@@ -6,6 +7,8 @@ import MultiSearch from '@/components/MultiSearch.vue'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
+
+const { t } = useI18n()
 
 // sets the site manga of a library manga's chapters from a provider (mangal library
 // origin): the paths, else those without a manga id. The manga is picked from a search of
@@ -31,12 +34,12 @@ function submit() {
   if (form.picked) body.title = form.picked
   if (props.paths?.length) body.paths = props.paths
   emit('close')
-  plan.open({ title: `Set the ${providers.name(props.provider)} manga of ${what.value} of ${props.title}`, verb: 'Set', run: change('POST', `/library/mangas/${props.manga}/origin`, body) })
+  plan.open({ title: `Set the ${providers.name(props.provider)} manga of ${what.value} of ${props.title}`, verb: t('plan.verb.set'), run: change('POST', `/library/mangas/${props.manga}/origin`, body) })
 }
 
 function lookUp() {
   emit('close')
-  plan.open({ title: `Look up the ${providers.name(props.provider)} manga ids of ${props.title}`, verb: 'Look up', run: change('POST', '/library/ids', { manga: props.manga, providers: [props.provider] }) })
+  plan.open({ title: `Look up the ${providers.name(props.provider)} manga ids of ${props.title}`, verb: t('plan.verb.look_up'), run: change('POST', '/library/ids', { manga: props.manga, providers: [props.provider] }) })
 }
 </script>
 

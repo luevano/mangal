@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import ExternalLink from '@/components/ExternalLink.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, onUnmounted, ref } from 'vue'
@@ -13,6 +14,8 @@ import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import type { APIClient, TrackerAccount } from '@/api/schemas'
 import { useConfirm } from '@/stores/confirm'
+
+const i18n = useI18n()
 
 crumbs(() => [{ title: 'Accounts' }])
 const st = useStatus()
@@ -97,7 +100,7 @@ async function finish() {
 }
 
 async function logout(t: TrackerAccount) {
-  if (!(await useConfirm().ask({ title: `Log out of ${t.name}?`, body: 'Your reads stop syncing there.', verb: 'Log out', danger: true }))) return
+  if (!(await useConfirm().ask({ title: `Log out of ${t.name}?`, body: 'Your reads stop syncing there.', verb: i18n.t('plan.verb.log_out'), danger: true }))) return
   await run(() => ok(client.POST('/v1/me/accounts/{source}/logout', { params: { path: { source: t.source as Source } } })), `Logged out of ${t.name}`)
   mine.load()
 }
@@ -127,13 +130,13 @@ async function saveClient(c: APIClient) {
 }
 
 async function noSecret(c: APIClient) {
-  if (!(await useConfirm().ask({ title: `Drop the ${c.name} client secret?`, body: 'It can\u2019t be shown again: setting it back means pasting it from the tracker.', verb: 'Drop it', danger: true }))) return
+  if (!(await useConfirm().ask({ title: `Drop the ${c.name} client secret?`, body: 'It can\u2019t be shown again: setting it back means pasting it from the tracker.', verb: i18n.t('plan.verb.drop_it'), danger: true }))) return
   await run(() => ok(client.PUT('/v1/accounts/clients/{source}', { params: { path: { source: c.source } }, body: { id: c.id!, secret: '' } })), `Dropped the ${c.name} client secret`)
   clients.load()
 }
 
 async function removeClient(c: APIClient) {
-  if (!(await useConfirm().ask({ title: `Remove the ${c.name} API client?`, body: 'New logins need one again (the logins made stay).', verb: 'Remove', danger: true }))) return
+  if (!(await useConfirm().ask({ title: `Remove the ${c.name} API client?`, body: 'New logins need one again (the logins made stay).', verb: i18n.t('plan.verb.remove'), danger: true }))) return
   await run(() => ok(client.DELETE('/v1/accounts/clients/{source}', { params: { path: { source: c.source } } })), `Removed the ${c.name} API client`)
   clients.load()
   mine.load()

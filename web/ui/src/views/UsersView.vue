@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import TimeText from '@/components/TimeText.vue'
 import { computed, ref } from 'vue'
 import client, { ok } from '@/api/client'
@@ -13,6 +14,8 @@ import { useStatus } from '@/stores/status'
 import type { User, Token } from '@/api/schemas'
 import { useConfirm } from '@/stores/confirm'
 import { useProfiles } from '@/stores/profiles'
+
+const i18n = useI18n()
 
 crumbs(() => [{ title: 'Users' }])
 const st = useStatus()
@@ -194,14 +197,14 @@ async function removeUser(u: User) {
   await profiles.reload()
   const kept = profiles.list.filter((p) => !p.global && !p.ownerless && p.owner?.toLowerCase() === u.name.toLowerCase()).length
   const body = kept ? `${kept} processing ${kept === 1 ? 'profile' : 'profiles'} of theirs become ownerless: they keep working, and a manager can give them to someone (Config › Processing profiles).` : undefined
-  if (!(await useConfirm().ask({ title: `Remove the user ${u.name}?`, body, verb: 'Remove', danger: true }))) return
+  if (!(await useConfirm().ask({ title: `Remove the user ${u.name}?`, body, verb: i18n.t('plan.verb.remove'), danger: true }))) return
   await run(() => ok(client.DELETE('/v1/users/{name}', { params: { path: { name: u.name } } })), `Removed ${u.name}`)
   if (kept) void profiles.reload()
   users.load()
 }
 
 async function removeToken(t: Token) {
-  if (!(await useConfirm().ask({ title: `Remove the API token ${t.name}?`, body: 'Programs using it stop working.', verb: 'Remove', danger: true }))) return
+  if (!(await useConfirm().ask({ title: `Remove the API token ${t.name}?`, body: 'Programs using it stop working.', verb: i18n.t('plan.verb.remove'), danger: true }))) return
   await run(() => ok(client.DELETE('/v1/tokens/{name}', { params: { path: { name: t.name } } })), `Removed the token ${t.name}`)
   tokens.load()
 }

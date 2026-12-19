@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import FileChip from '@/components/FileChip.vue'
 import { computed } from 'vue'
 import client, { ok } from '@/api/client'
@@ -15,6 +16,8 @@ import { useStatus } from '@/stores/status'
 import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
 
+const { t } = useI18n()
+
 crumbs(() => [{ title: 'Library', to: { name: 'library' } }, { title: 'Trash' }])
 const changes = useChanges()
 const plan = usePlan()
@@ -28,7 +31,7 @@ const table = useTable(computed(() => data.value?.batches), {
 const pager = usePager(table.rows, 100)
 
 function empty() {
-  plan.open({ title: 'Empty the trash', verb: 'Empty the trash', run: change('POST', '/library/trash/empty') })
+  plan.open({ title: 'Empty the trash', verb: t('plan.verb.empty_the_trash'), run: change('POST', '/library/trash/empty') })
 }
 </script>
 

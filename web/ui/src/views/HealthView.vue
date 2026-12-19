@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { tCode } from '@/i18n'
+import { useI18n } from 'vue-i18n'
 import FilterBox from '@/components/FilterBox.vue'
 import { useTable } from '@/composables/useTable'
 import { useQueryRef } from '@/composables/useQueryRef'
@@ -29,6 +30,8 @@ import { sourceNames } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
+
+const i18n = useI18n()
 
 crumbs(() => [{ title: 'Health' }])
 const changes = useChanges()
@@ -72,7 +75,7 @@ const pager = usePager(findings, 100)
 function planFix(f: HealthFinding, choice?: string, title?: string) {
   plan.open({
     title: title ?? `Fix ${f.check}: ${f.subject.name ?? ''}`,
-    verb: 'Fix',
+    verb: i18n.t('plan.verb.fix'),
     run: change('POST', '/health/fix', choice ? { key: f.key, choice } : { key: f.key })
   })
 }
@@ -153,7 +156,7 @@ function picked(r: MetadataResult) {
   if (!manga) return
   plan.open({
     title: `Bind ${f?.subject.name} to ${sourceNames[r.source] ?? r.source} ${r.id}`,
-    verb: 'Bind',
+    verb: i18n.t('plan.verb.bind'),
     run: change('POST', '/library/links', { manga, links: { [r.source]: r.id } })
   })
 }

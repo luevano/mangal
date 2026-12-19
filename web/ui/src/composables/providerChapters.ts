@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, ref } from 'vue'
+import { t } from '@/i18n'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import type { ChangeResponse, ChapterRef, ProviderChapter } from '@/api/schemas'
@@ -139,5 +140,5 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
       }
     }
   }
-  return { title: `Download the missing chapters of ${o.title}`, verb: 'Download', run }
+  return { title: `Download the missing chapters of ${o.title}`, verb: t('plan.verb.download'), run }
 }

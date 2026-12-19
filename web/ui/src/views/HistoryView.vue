@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import MangaLink from '@/components/MangaLink.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -18,6 +19,8 @@ import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 import ProviderName from '@/components/ProviderName.vue'
+
+const { t } = useI18n()
 
 crumbs(() => [{ title: 'History' }])
 const changes = useChanges()
@@ -47,10 +50,10 @@ watch(() => JSON.stringify(table.server.value), () => (offset.value = 0))
 const { data, loading, error } = useLoad(() => ok(client.GET('/v1/history', { params: { query: params.value } })), [params, () => changes.version])
 
 function forget(r: Read) {
-  plan.open({ title: `Forget the reads of ${r.manga_title}`, verb: 'Forget', run: change('POST', '/history/clear', { provider: r.provider, manga_id: r.manga_id }) })
+  plan.open({ title: `Forget the reads of ${r.manga_title}`, verb: t('plan.verb.forget'), run: change('POST', '/history/clear', { provider: r.provider, manga_id: r.manga_id }) })
 }
 function clearAll() {
-  plan.open({ title: 'Clear the read history', verb: 'Clear', run: change('POST', '/history/clear') })
+  plan.open({ title: 'Clear the read history', verb: t('plan.verb.clear'), run: change('POST', '/history/clear') })
 }
 </script>
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, ref } from 'vue'
 import { errorMessage } from '@/api/errors'
 import type { ProcessingInfo, ProcessingProfile } from '@/api/schemas'
@@ -13,6 +14,8 @@ import { useConfirm } from '@/stores/confirm'
 import { useProfiles } from '@/stores/profiles'
 import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
+
+const { t } = useI18n()
 
 // the processing profiles (the profiles page, the picker's Manage dialog): a row each
 // (name, whose, the default, its steps; the mangas using it under it), New, Edit (and give
@@ -43,7 +46,7 @@ async function remove(p: ProcessingProfile) {
   if (
     !(await useConfirm().ask({
       title: `Remove the profile ${p.name}?`,
-      verb: 'Remove',
+      verb: t('plan.verb.remove'),
       danger: true
     }))
   )

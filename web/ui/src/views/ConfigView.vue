@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import FilterBox from '@/components/FilterBox.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
 import TimeText from '@/components/TimeText.vue'
@@ -18,6 +19,8 @@ import { useProviders } from '@/stores/providers'
 import GoToCard from '@/components/GoToCard.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import { useProfiles } from '@/stores/profiles'
+
+const { t } = useI18n()
 
 crumbs(() => [{ title: 'Config' }])
 const profiles = useProfiles()
@@ -157,7 +160,7 @@ const lockout = [
 async function save(e: ConfigEntry, value: unknown) {
   if (
     lockout.includes(e.key) &&
-    !(await useConfirm().ask({ title: `Save ${e.key}?`, body: 'It changes how mangal serve is reached once it restarts: this page may not reach it afterwards.', verb: 'Save', danger: true }))
+    !(await useConfirm().ask({ title: `Save ${e.key}?`, body: 'It changes how mangal serve is reached once it restarts: this page may not reach it afterwards.', verb: t('plan.verb.save'), danger: true }))
   )
     return
   const params = { path: { key: e.key } }
@@ -205,7 +208,7 @@ function changed(c?: string | null): string {
 
 const canUndo = computed(() => st.allows('POST /v1/config/history/{id}/undo'))
 async function undo(c: ConfigChange) {
-  if (!(await useConfirm().ask({ title: `Undo change ${c.id} of ${c.key}?`, body: 'The setting goes back to the value it had before; the undo is a change of its own, in this history.', verb: 'Undo' }))) return
+  if (!(await useConfirm().ask({ title: `Undo change ${c.id} of ${c.key}?`, body: 'The setting goes back to the value it had before; the undo is a change of its own, in this history.', verb: t('plan.verb.undo') }))) return
   const r = await run(
     () => ok(client.POST('/v1/config/history/{id}/undo', { params: { path: { id: c.id } } })),
     (r) => `${r.key} set back (undo of change ${c.id})`

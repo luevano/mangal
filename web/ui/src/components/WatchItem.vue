@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { useAction } from '@/composables/useAction'
 import { useConfirm } from '@/stores/confirm'
 import { useStatus } from '@/stores/status'
+
+const { t } = useI18n()
 
 // a manga menu's watch item: Watch when it isn't watched, else Stop watching (asked first)
 const props = defineProps<{ provider: string; mangaId: string; watch?: number; title?: string }>()
@@ -15,7 +18,7 @@ function add() {
 }
 async function stop() {
   const id = props.watch!
-  const yes = await useConfirm().ask({ title: `Stop watching ${props.title ?? props.mangaId}?`, body: 'Its check history stays; the library isn’t touched.', verb: 'Stop watching', danger: true })
+  const yes = await useConfirm().ask({ title: `Stop watching ${props.title ?? props.mangaId}?`, body: 'Its check history stays; the library isn’t touched.', verb: t('plan.verb.stop_watching'), danger: true })
   if (!yes) return
   const r = await action.run(() => ok(client.DELETE('/v1/watches/{id}', { params: { path: { id } } })).then(() => true), 'Stopped watching')
   if (r) emit('changed')
