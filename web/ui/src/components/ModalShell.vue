@@ -16,6 +16,9 @@ const emit = defineEmits<{ close: []; submit: [] }>()
 
 const me = Symbol()
 const root = ref<HTMLElement>()
+// how many dialogs are under this one: each stacks over the last with its own backdrop
+// between them (the lower one dimmed) and a stronger shadow
+const depth = ref(0)
 
 function close() {
   if (!props.busy) emit('close')
@@ -39,6 +42,7 @@ watch(
   (o) => {
     const i = stack.indexOf(me)
     if (o && i < 0) {
+      depth.value = stack.length
       stack.push(me)
       // the focus inside, so the keys go to it (screen readers too)
       void nextTick(() => {
@@ -61,6 +65,8 @@ onBeforeUnmount(() => {
     <div
       ref="root"
       class="modal d-block"
+      :class="{ stacked: depth > 0 }"
+      :style="depth ? { zIndex: 1055 + depth * 10 } : undefined"
       tabindex="-1"
       role="dialog"
       aria-modal="true"
@@ -79,6 +85,12 @@ onBeforeUnmount(() => {
         </component>
       </div>
     </div>
-    <div class="modal-backdrop show" />
+    <div class="modal-backdrop show" :style="depth ? { zIndex: 1050 + depth * 10 } : undefined" data-test="modal-backdrop" />
   </template>
 </template>
+
+<style scoped>
+.stacked .modal-content {
+  box-shadow: 0 0.75rem 3rem rgba(0, 0, 0, 0.6);
+}
+</style>
