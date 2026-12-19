@@ -307,10 +307,13 @@ const columns = useColumns('chapters', libraryChapterColumns())
 // a chapter row's cells beyond the column's own class
 const chapterCells = { volume: 'small', provider: 'small', format: 'small', size: 'small text-nowrap', downloaded: 'small', pages: 'small', versions: 'small', last_read: 'small' }
 const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
-// continue: the first chapter above the highest read (the server's), none when all are read
-const next = computed<LibraryChapter | undefined>(() => sorted.value.find((c) => c.next))
+// continue: the first chapter above the highest read (the server's); every downloaded one
+// read, the found one on the provider (read online); none when all are read
+const next = computed<Row | undefined>(() => sorted.value.find((c) => c.next) ?? missingRows.value.find((r) => r.missing!.next))
 // next is the first chapter: nothing to continue
-const starting = computed(() => !!next.value && !sorted.value.some((c) => c.download.chapter < next.value!.download.chapter))
+const starting = computed(() => !!next.value && !rows.value.some((c) => c.download.chapter < next.value!.download.chapter))
+// every downloaded chapter read and the provider not looked at: Find chapters shows the next
+const findNext = computed(() => !next.value && sorted.value.length > 0 && canFind.value && !finding.value)
 
 // read marks: of the selected chapters, a row's, or up to a row's ("-12")
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
@@ -342,7 +345,8 @@ const selectedMissing = computed(() => missingRows.value.some((r) => selected.va
 const selectedProviders = computed(() => [...new Set(selectedChapters.value.map((c) => c.download.provider))])
 const markSelected = (unread: boolean) => markChapters(numbers(rows.value.filter((c) => selected.value.has(c.download.path)).map((c) => chapter(c.download.volume, c.download.chapter))), unread)
 
-function read(c: LibraryChapter) {
+function read(c: Row) {
+  if (c.missing) return readOnline(c.missing)
   router.push({ name: 'read-library', params: { id: id.value }, query: { path: c.download.path } })
 }
 
@@ -434,6 +438,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
     <MangaHeader :title="manga.title" :cover="coverURL(manga.id, coverV)" :description="info?.description" :genres="info?.genres" :tags="info?.tags">
       <template #actions>
         <ReadNextButton v-if="next" :chapter="next.download.chapter" :title="next.download.chapter_title" :start="starting" @click="read(next)" />
+        <button v-else-if="findNext" type="button" class="btn btn-sm btn-outline-primary" :title="`Every downloaded chapter is read: list the ones on ${providerName(live!.provider)} to continue`" data-test="find-next" @click="finding = true"><i class="bi bi-book me-1" />All read: find the next</button>
         <ZipButton v-if="sorted.length" :manga="manga.id" />
         <BindMenu v-if="st.allows('POST /v1/library/links')" @pick="(s) => metaIDs?.bind(s)" />
         <DropMenu v-if="moreActions" align="end" data-test="more-actions">
