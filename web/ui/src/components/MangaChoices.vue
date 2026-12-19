@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// pick one library manga of a list (merge's other one, or the one that stays): title, id,
+import MangaChip from '@/components/MangaChip.vue'
+
+// pick one library manga of a list (merge's other one, or the one that stays): title, its reference,
 // chapters and folder, the suggested one marked
 const model = defineModel<number | undefined>()
-defineProps<{ mangas: { id: number; title: string; chapters: number; path?: string }[]; suggested?: number }>()
+defineProps<{ mangas: { id: number; title: string; slug?: string; chapters: number; path?: string }[]; suggested?: number }>()
 </script>
 
 <template>
@@ -11,7 +13,9 @@ defineProps<{ mangas: { id: number; title: string; chapters: number; path?: stri
       <input v-model="model" class="form-check-input flex-shrink-0" type="radio" :value="m.id" />
       <span class="min-w-0">
         {{ m.title }}<span v-if="m.id === suggested" class="badge text-bg-info ms-1">suggested</span>
-        <span class="d-block small text-secondary text-truncate">#{{ m.id }} · {{ m.chapters }} chapters<template v-if="m.path"> · {{ m.path }}</template></span>
+        <span class="d-flex gap-1 align-items-center small text-secondary text-truncate"
+          ><MangaChip :id="m.id" :slug="m.slug ?? ''" :title="m.title" /> · {{ m.chapters }} chapters<template v-if="m.path"> · {{ m.path }}</template></span
+        >
       </span>
     </label>
   </div>

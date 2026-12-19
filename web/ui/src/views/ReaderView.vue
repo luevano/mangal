@@ -9,6 +9,7 @@ import type { components } from '@/api/mangal'
 import { num } from '@/composables/format'
 import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
+import { useSlugRoute } from '@/composables/slugRoute'
 import {
   clampPage,
   keyAction,
@@ -54,6 +55,9 @@ const toasts = useToasts()
 const progress = computed(() => useStatus().allows('POST /v1/reads'))
 
 const library = computed(() => route.name === 'read-library')
+// the library manga's slug, once loaded
+const slug = ref<string>()
+useSlugRoute(() => (library.value ? slug.value : undefined))
 const mangaKey = computed(() => (library.value ? `lib:${route.params.id}` : `${route.params.provider}:${route.params.manga}`))
 const chapterKey = computed(() =>
   library.value ? `lib:${route.params.id}:${route.query.path}` : `${route.params.provider}:${route.params.manga}:${route.query.volume ?? ''}:${route.query.chapter}`
@@ -129,17 +133,19 @@ async function loadLibrary() {
   const path = String(route.query.path ?? '')
   // one of the chapter's versions, read without switching to it
   const version = route.query.version !== undefined ? Number(route.query.version) : undefined
-  const [list, pg] = await Promise.all([
+  const [list, pg, detail] = await Promise.all([
     ok(client.GET('/v1/library/mangas/{id}/chapters', { params: { path: { id } } })),
-    ok(client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id }, query: { path, version } } }))
+    ok(client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id }, query: { path, version } } })),
+    ok(client.GET('/v1/library/mangas/{id}', { params: { path: { id } } }))
   ])
+  slug.value = detail.manga.slug
   const sorted = [...list].sort((a, b) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter)
   chapters.value = sorted.map((c) => {
     const d = c.download
     return {
       key: `lib:${id}:${d.path}`,
       label: `${num(d.chapter)}${d.chapter_title ? ` · ${d.chapter_title}` : ''}`,
-      to: { name: 'read-library', params: { id }, query: { path: d.path } },
+      to: { name: 'read-library', params: { id, slug: slug.value || undefined }, query: { path: d.path } },
       read: { provider: d.provider, manga_id: d.manga_id, manga_title: d.manga_title, volume: d.volume, chapter: d.chapter, chapter_title: d.chapter_title, chapter_url: d.chapter_url, library_manga: id }
     }
   })
@@ -211,7 +217,8 @@ async function load() {
   if (settings.value.mode === 'webtoon') scrollToPage(index.value, false)
 }
 
-watch(() => route.fullPath, load)
+// not on the slug's replace (useSlugRoute)
+watch(() => JSON.stringify([{ ...route.params, slug: undefined }, route.query]), load)
 onMounted(load)
 
 async function record() {
@@ -283,7 +290,7 @@ function openChapter(c: ChapterRef | undefined, last = false) {
 
 function back() {
   if (window.history.length > 1) router.back()
-  else if (library.value) router.push({ name: 'library-manga', params: { id: route.params.id } })
+  else if (library.value) router.push({ name: 'library-manga', params: { id: route.params.id, slug: route.params.slug } })
   else router.push({ name: 'provider-manga', params: { provider: route.params.provider, manga: route.params.manga } })
 }
 

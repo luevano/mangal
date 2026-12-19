@@ -28,7 +28,7 @@ const kindPages = ['check', 'sources', 'urls', 'scan', 'health']
 function subjectTo(s: Subject): { to: RouteLocationRaw; op?: Operation } {
   switch (s.kind) {
     case 'manga':
-      return { to: { name: 'library-manga', params: { id: s.id } } }
+      return { to: { name: 'library-manga', params: { id: s.id, slug: s.manga?.slug || undefined } } }
     case 'watch':
       return { to: { name: 'watch', params: { id: s.id } } }
     case 'job':
