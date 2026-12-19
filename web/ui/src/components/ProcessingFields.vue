@@ -1,23 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Processing, ProcessingInfo } from '@/api/schemas'
-import { processingSteps, pdfHelp, realesrganModels, repackFormatLabel, repackFormats, upscalerNames, upscalerScales } from '@/composables/versions'
+import { pdfHelp, realesrganModels, repackFormatLabel, repackFormats, upscalerNames, upscalerScales } from '@/composables/versions'
 import HelpText from '@/components/HelpText.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import SettingLink from '@/components/SettingLink.vue'
 import { useStatus } from '@/stores/status'
 
-// a manga's processing of new chapter downloads (MANGA-102, MANGA-52): the server's
-// default (null) or its own steps; the upscalers not set up on the server are disabled
-const model = defineModel<Processing | null>({ required: true })
+// a processing's own steps (MANGA-102, MANGA-52; ProcessingPicker's Custom, a profile's
+// editor): upscale, split (where, which direction), WebP, format; the upscalers not set up
+// on the server are disabled, with a link to their setting
+const model = defineModel<Processing>({ required: true })
 const props = defineProps<{ info?: ProcessingInfo; idPrefix: string }>()
 
-const own = computed(() => model.value !== null)
-function setOwn(v: boolean) {
-  model.value = v ? { ...(props.info?.default ?? {}) } : null
-}
 function set(patch: Partial<Processing>) {
-  model.value = { ...(model.value ?? {}), ...patch }
+  model.value = { ...model.value, ...patch }
 }
 const up = computed(() => model.value?.upscale)
 // the upscalers to set up: a link to their tools.* setting (or who to ask)
@@ -36,10 +33,6 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
 
 <template>
   <div data-test="processing-fields">
-    <select :id="`${idPrefix}-mode`" :value="own ? 'own' : ''" class="form-select form-select-sm w-auto mb-2" data-test="processing-mode" @change="setOwn(($event.target as HTMLSelectElement).value === 'own')">
-      <option value="">Server default: {{ processingSteps(info?.default) }}</option>
-      <option value="own">Own steps</option>
-    </select>
     <template v-if="model">
       <div class="d-flex align-items-center gap-2 small flex-wrap mb-1">
         <label :for="`${idPrefix}-upscale`">Upscale</label>
@@ -53,10 +46,10 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           <select v-if="up.tool === 'realesrgan'" :value="up.model" class="form-select form-select-sm w-auto" title="Model" @change="setUpscale({ model: ($event.target as HTMLSelectElement).value })">
             <option v-for="m in realesrganModels" :key="m" :value="m">{{ m }}</option>
           </select>
-          <select :value="up.scale ?? 2" class="form-select form-select-sm w-auto" title="Scale" @change="setUpscale({ scale: Number(($event.target as HTMLSelectElement).value) })">
+          <select :value="up.scale ?? 2" class="form-select form-select-sm w-auto" title="Scale" data-test="processing-scale" @change="setUpscale({ scale: Number(($event.target as HTMLSelectElement).value) })">
             <option v-for="n in upscalerScales(up.tool, up.model ?? realesrganModels[0]!)" :key="n" :value="n">{{ n }}×</option>
           </select>
-          <select v-if="up.tool === 'waifu2x'" :value="up.noise ?? 0" class="form-select form-select-sm w-auto" title="Denoise level" @change="setUpscale({ noise: Number(($event.target as HTMLSelectElement).value) })">
+          <select v-if="up.tool === 'waifu2x'" :value="up.noise ?? 0" class="form-select form-select-sm w-auto" title="Denoise level" data-test="processing-noise" @change="setUpscale({ noise: Number(($event.target as HTMLSelectElement).value) })">
             <option :value="-1">no denoise</option>
             <option v-for="n in [0, 1, 2, 3]" :key="n" :value="n">denoise {{ n }}</option>
           </select>
@@ -74,10 +67,15 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
         <label class="form-check-label" :for="`${idPrefix}-split`">Split double pages</label>
         <HelpText class="mt-0">Pages wider than tall, in reading order. Webtoon strips never.</HelpText>
       </div>
-      <div v-if="model.split" class="ms-4 mb-1">
+      <div v-if="model.split" class="ms-4 mb-1 d-flex flex-wrap gap-2">
         <select :value="model.split_mode ?? ''" class="form-select form-select-sm w-auto" title="Where a double page is cut" data-test="processing-split-mode" @change="set({ split_mode: ($event.target as HTMLSelectElement).value || undefined })">
           <option value="">In the middle</option>
           <option value="fold">At the fold</option>
+        </select>
+        <select :value="model.direction ?? ''" class="form-select form-select-sm w-auto" title="Order of the halves; right to left when the chapter doesn't say" data-test="processing-direction" @change="set({ direction: ($event.target as HTMLSelectElement).value || undefined })">
+          <option value="">The chapter's direction</option>
+          <option value="rtl">Right to left</option>
+          <option value="ltr">Left to right</option>
         </select>
       </div>
       <div class="form-check mb-1 d-flex align-items-center gap-2">
@@ -92,7 +90,7 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
         </select>
       </div>
       <HelpText v-if="model.format?.toUpperCase() === 'PDF'" class="mt-0 mb-1" data-test="processing-pdf-help">{{ pdfHelp }}</HelpText>
+      <HelpText v-if="up" class="mt-0 mb-1">Pages come out as PNG: add WebP to keep files small. Slow without a GPU.</HelpText>
     </template>
-    <HelpText>Run on each new chapter download, as a new version.</HelpText>
   </div>
 </template>

@@ -38,6 +38,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/accounts', name: 'accounts', component: () => import('@/views/AccountsView.vue') },
   { path: '/users', name: 'users', component: () => import('@/views/UsersView.vue') },
   { path: '/config', name: 'config', component: () => import('@/views/ConfigView.vue') },
+  { path: '/config/profiles', name: 'processing-profiles', component: () => import('@/views/ProfilesView.vue') },
   { path: '/read/library/:id(\\d+)', name: 'read-library', component: () => import('@/views/ReaderView.vue'), meta: { bare: true } },
   { path: '/read/:provider/:manga', name: 'read-online', component: () => import('@/views/ReaderView.vue'), meta: { bare: true } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/NotFoundView.vue') }

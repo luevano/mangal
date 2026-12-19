@@ -6,6 +6,8 @@ import PlanCounts from './PlanCounts.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
 import { chapterNumber, type FillPlan } from './types'
+import { stepBadges } from '@/composables/processing'
+import { pdfHelp } from '@/composables/versions'
 
 type Chapter = FillPlan['found'][number]
 
@@ -30,8 +32,13 @@ const from = () => props.detail.from ?? ''
     <template v-if="!versions && detail.folder"><span class="text-secondary">into</span> <FileChip :path="detail.folder" /></template>
     <span class="text-secondary ms-2">as</span>
     <span class="badge" :class="detail.format === 'PDF' && versions ? 'text-bg-warning' : 'text-bg-secondary'" data-test="fetch-format">{{ detail.format }}</span>
+    <template v-if="detail.processing">
+      <span class="text-secondary ms-2">then</span>
+      <span v-if="detail.processing_profile" class="fw-semibold">{{ detail.processing_profile }}</span>
+      <span v-for="b in stepBadges(detail.processing)" :key="b" class="badge text-bg-info" data-test="fetch-step">{{ b }}</span>
+    </template>
   </div>
-  <HelpText v-if="versions && detail.format === 'PDF'">A PDF version can't be compared or repacked: set download.format to CBZ for that.</HelpText>
+  <HelpText v-if="versions && (detail.no_pages || detail.format === 'PDF')" data-test="fetch-pdf-note">{{ pdfHelp }}</HelpText>
   <PlanRows>
     <PlanRow v-for="c in detail.found" :key="'f' + c.number" :title="title(c)" data-test="fetch-row">
       <template #badges>

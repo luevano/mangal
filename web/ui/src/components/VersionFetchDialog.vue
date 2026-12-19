@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import HelpText from '@/components/HelpText.vue'
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { ChangeResponse, VersionFetchRequest } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
+import ProcessingPicker from '@/components/ProcessingPicker.vue'
+import SettingLink from '@/components/SettingLink.vue'
+import { missingUpscaler, requestOf, resolve, type ProcessingChoice } from '@/composables/processing'
+import { useLoad } from '@/composables/useLoad'
+import { pdfHelp, repackFormatLabel, repackFormats } from '@/composables/versions'
+import { useProfiles } from '@/stores/profiles'
 import { fillSpec } from '@/composables/fill'
 import { usePlan } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
@@ -20,7 +26,36 @@ const emit = defineEmits<{ close: [] }>()
 
 const providers = useProviders()
 const st = useStatus()
-const form = reactive({ from: '', from_manga_id: '', mode: 'versions' as 'versions' | 'fill' | 'source' })
+const form = reactive({ from: '', from_manga_id: '', mode: 'versions' as 'versions' | 'fill' | 'source', format: '' })
+
+// the versions' format (download.format by default) and processing (the manga's by default)
+const choice = ref<ProcessingChoice>({ pick: 'manga' })
+const config = useLoad(() => (props.open ? ok(client.GET('/v1/config')) : Promise.resolve(undefined)), [() => props.open])
+const defaultFormat = computed(() => String(config.data.value?.find((e) => e.key === 'download.format')?.value ?? 'CBZ').toUpperCase())
+const format = computed(() => form.format || defaultFormat.value)
+const info = useLoad(() => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)), [() => props.open])
+const versions = useLoad(
+  () => (props.open ? ok(client.GET('/v1/library/mangas/{id}/versions', { params: { path: { id: props.manga } } })) : Promise.resolve(undefined)),
+  [() => props.open]
+)
+// one chapter's: the memory an upscale of it takes (the other provider's is about the same)
+const chapterInfo = useLoad(
+  () => (props.open && props.paths.length === 1 ? ok(client.GET('/v1/library/mangas/{id}/chapter-info', { params: { path: { id: props.manga }, query: { path: props.paths[0]! } } })) : Promise.resolve(undefined)),
+  [() => props.open]
+)
+const profiles = useProfiles()
+const sources = computed(() => ({ manga: versions.data.value?.effective, default: info.data.value?.default, profiles: profiles.list }))
+const steps = computed(() => requestOf(choice.value, sources.value))
+// a PDF download has no pages to process; an upscaler not set up: the picker links to it
+const blocked = computed(() => mode.value === 'versions' && ((!!steps.value && format.value === 'PDF') || !!missingUpscaler(resolve(choice.value, sources.value), info.data.value?.upscalers)))
+watch(
+  () => props.open,
+  (open) => {
+    if (!open) return
+    form.format = ''
+    choice.value = { pick: 'manga' }
+  }
+)
 
 const modes = computed(() => {
   if (props.paths.length) return []
@@ -46,6 +81,8 @@ function body(): VersionFetchRequest {
   const b: VersionFetchRequest = { from: form.from }
   if (form.from_manga_id) b.from_manga_id = form.from_manga_id
   if (props.paths.length) b.chapters = props.paths
+  if (form.format && form.format !== defaultFormat.value) b.format = form.format
+  if (steps.value) b.processing = steps.value
   return b
 }
 
@@ -78,7 +115,7 @@ function submit() {
 </script>
 
 <template>
-  <FormModal :title="paths.length ? 'Get versions from another provider' : 'From another provider'" :open="open" submit-text="Plan" :disabled="!form.from" size="lg" @close="emit('close')" @submit="submit">
+  <FormModal :title="paths.length ? 'Get versions from another provider' : 'From another provider'" :open="open" submit-text="Plan" :disabled="!form.from || blocked" size="lg" @close="emit('close')" @submit="submit">
     <HelpText v-if="paths.length" class="mt-0 mb-2">{{ paths.length === 1 ? 'This chapter' : `The ${paths.length} selected chapters` }}, matched by number, kept as versions. Yours stay in use.</HelpText>
     <fieldset v-if="modes.length" class="mb-3" data-test="fetch-modes">
       <div v-for="m in modes" :key="m.value" class="form-check">
@@ -100,5 +137,18 @@ function submit() {
         <input v-model.trim="form.from_manga_id" class="form-control form-control-sm" placeholder="optional: the title is searched" />
       </div>
     </div>
+    <section v-if="mode === 'versions'" class="mt-3" data-test="fetch-options">
+      <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">
+        <label for="vf-format">Format</label>
+        <select id="vf-format" :value="format" class="form-select form-select-sm w-auto" data-test="fetch-format" @change="form.format = ($event.target as HTMLSelectElement).value">
+          <option v-for="f in repackFormats" :key="f" :value="f">{{ repackFormatLabel(f) }}{{ f === defaultFormat ? ' · default' : '' }}</option>
+        </select>
+        <SettingLink setting="download.format">Change the default</SettingLink>
+      </div>
+      <HelpText v-if="format === 'PDF'" class="mt-0 mb-2" data-test="fetch-pdf-help">{{ pdfHelp }}{{ steps ? ' Pick another format to process them.' : '' }}</HelpText>
+      <label class="form-label small mb-1" for="vf-pick">Processing</label>
+      <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="versions.data.value?.profile" :chapter="chapterInfo.data.value?.info" id-prefix="vf" />
+      <HelpText>Each version is repacked once downloaded; the unprocessed one is kept too when the manga keeps originals.</HelpText>
+    </section>
   </FormModal>
 </template>

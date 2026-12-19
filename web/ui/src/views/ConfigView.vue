@@ -15,8 +15,13 @@ import { useToasts } from '@/stores/toasts'
 import { useConfirm } from '@/stores/confirm'
 import ProviderToggleList from '@/components/ProviderToggleList.vue'
 import { useProviders } from '@/stores/providers'
+import GoToCard from '@/components/GoToCard.vue'
+import ProcessingPicker from '@/components/ProcessingPicker.vue'
+import { useProfiles } from '@/stores/profiles'
 
 crumbs(() => [{ title: 'Config' }])
+const profiles = useProfiles()
+void profiles.load()
 const st = useStatus()
 const toasts = useToasts()
 const { busy, run } = useAction()
@@ -217,6 +222,11 @@ async function undo(c: ConfigChange) {
     network, security and log settings. <b>user</b> ones are yours: they apply to you only, and you
     change them.
   </p>
+  <GoToCard :to="{ name: 'processing-profiles' }" title="Processing profiles" icon="bi-sliders" class="mb-3" data-test="profiles-card">
+    <template #side>
+      <span class="small text-secondary">{{ profiles.list.length }} · picked for a manga, a repack, a version, the server's default</span>
+    </template>
+  </GoToCard>
   <FilterBox v-model="filter" class="mb-3" fields="key, description" />
   <LoadState :loading="loading && !data" :error="error" />
   <section
@@ -261,6 +271,15 @@ async function undo(c: ConfigChange) {
           </td>
           <td style="width: 30%">
             <ProviderToggleList v-if="e.provider_ids" :entry="e" :editable="editable(e)" @change="(ids) => save(e, ids).then(() => useProviders().reload())" />
+            <ProcessingPicker
+              v-else-if="e.key === 'download.process.profile' && editable(e)"
+              :model-value="Number(e.value) ? { pick: 'profile', profile: Number(e.value) } : { pick: 'none' }"
+              :choices="['none', 'profile']"
+              global-only
+              none-label="None: the keys below"
+              id-prefix="cfg-profile"
+              @update:model-value="(c) => c.pick !== 'custom' && save(e, c.profile ?? 0)"
+            />
             <template v-else-if="editable(e)">
               <input
                 v-if="e.kind === 'bool'"

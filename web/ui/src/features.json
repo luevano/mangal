@@ -275,6 +275,20 @@
       ]
     },
     {
+      "name": "processing profiles",
+      "web": [
+        "processing-profiles",
+        "library-manga",
+        "config"
+      ],
+      "api": [
+        "listProcessingProfiles",
+        "addProcessingProfile",
+        "setProcessingProfile",
+        "removeProcessingProfile"
+      ]
+    },
+    {
       "name": "compare chapter versions",
       "web": [
         "library-manga"
