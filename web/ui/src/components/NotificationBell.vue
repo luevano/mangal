@@ -3,9 +3,9 @@ import TimeText from '@/components/TimeText.vue'
 import LevelBadge from '@/components/LevelBadge.vue'
 import DropMenu from '@/components/DropMenu.vue'
 import { computed, ref } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import type { Notification } from '@/api/schemas'
-import { useNotifications } from '@/stores/notifications'
+import { notificationPage, notificationTo, useNotifications } from '@/stores/notifications'
 
 // the bell by the status: it opens the latest; on the notifications page it widens (to the left)
 // into that page's open tab, its name growing in
@@ -19,8 +19,13 @@ function toggled(open: boolean) {
   if (!open) router.push({ name: 'notifications' })
 }
 const menu = ref<InstanceType<typeof DropMenu>>()
-function read(x: Notification) {
+// a click reads it and, when it's about a page, goes there
+function open(x: Notification) {
   if (!x.read) n.mark({ ids: [x.id] }, true)
+  const to = notificationTo(x)
+  if (!to) return
+  menu.value?.close()
+  void router.push(to)
 }
 </script>
 
@@ -47,16 +52,28 @@ function read(x: Notification) {
       <div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom">
         <span class="fw-semibold me-auto">Notifications</span>
         <button type="button" class="btn btn-sm btn-link p-0" data-test="bell-mark-all" @click="n.mark({ all: true }, true)">Mark all read</button>
-        <RouterLink class="btn btn-sm btn-link p-0" :to="{ name: 'notifications' }" data-test="bell-all" @click="menu?.close()">View all</RouterLink>
+        <button type="button" class="btn btn-sm btn-outline-secondary py-0" data-test="bell-all" @click="(menu?.close(), router.push({ name: 'notifications' }))">View all</button>
       </div>
       <div v-if="!n.latest.length" class="p-3 text-secondary small">No notifications.</div>
       <ul v-else class="list-group list-group-flush small">
-        <li v-for="x in n.latest" :key="x.id" class="list-group-item list-group-item-action d-flex gap-2" :class="{ 'fw-semibold': !x.read }" role="button" data-test="bell-item" @click="read(x)">
+        <li
+          v-for="x in n.latest"
+          :key="x.id"
+          class="list-group-item list-group-item-action d-flex gap-2 bell-item"
+          :class="{ 'fw-semibold': !x.read }"
+          :role="notificationTo(x) ? 'link' : 'button'"
+          tabindex="0"
+          :aria-label="notificationTo(x) ? `${x.text}: go to ${notificationPage[x.category]}` : undefined"
+          data-test="bell-item"
+          @click="open(x)"
+          @keydown.enter="open(x)"
+        >
           <span class="text-primary" :class="{ invisible: x.read }" title="unread">●</span>
           <TimeText class="text-secondary text-nowrap" :at="x.at" />
           <LevelBadge class="align-self-start" :level="x.level" />
           <span v-if="x.audience !== 'yours'" class="badge align-self-start text-bg-secondary" :title="`the server's, for ${x.audience}`">server</span>
-          <span class="text-break">{{ x.text }}</span>
+          <span class="text-break me-auto">{{ x.text }}</span>
+          <i v-if="notificationTo(x)" class="bi bi-chevron-right goto-chevron align-self-center" aria-hidden="true" />
         </li>
       </ul>
       <div v-if="n.total > n.latest.length" class="px-3 py-2 border-top small text-secondary" data-test="bell-more">+ {{ n.total - n.latest.length }} more</div>
@@ -64,6 +81,15 @@ function read(x: Notification) {
 </template>
 
 <style scoped>
+.goto-chevron {
+  opacity: 0;
+  color: var(--accent);
+  transition: opacity 0.15s;
+}
+.bell-item:hover .goto-chevron,
+.bell-item:focus-visible .goto-chevron {
+  opacity: 1;
+}
 :deep(.bell-menu) {
   width: min(32rem, 90vw);
   max-height: 70vh;
