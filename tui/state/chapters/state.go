@@ -4,6 +4,7 @@ package chapters
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -16,6 +17,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/path"
 	"github.com/luevano/mangal/v5/storage"
@@ -160,7 +162,7 @@ func New(client *libmangal.Client, manga mangadata.Manga, volume mangadata.Volum
 		}
 		return tuijobs.ChapterMark(client.Info().ID, manga.Info().ID, c)
 	}
-	s.Screen = list.NewScreen(list.New(3, 1, "chapter", "chapters", chapters, func(chapter mangadata.Chapter) _list.DefaultItem {
+	s.Screen = list.NewScreen(list.New(3, 1, i18n.N("tui.chapters.items", 1, nil), i18n.N("tui.chapters.items", 2, nil), chapters, func(chapter mangadata.Chapter) _list.DefaultItem {
 		return &item{
 			chapter:               chapter,
 			renderedSep:           s.renderedSep,
@@ -208,7 +210,7 @@ func (s *state) Key() string {
 
 func (s *state) Title() base.Title {
 	if s.volume != nil {
-		return base.Title{Text: "Volume " + s.volume.String()}
+		return base.Title{Text: i18n.T("tui.volumes.volume", map[string]string{"volume": s.volume.String()})}
 	}
 	return base.Title{Text: s.manga.String()}
 }
@@ -219,15 +221,16 @@ func (s *state) Subtitle() string {
 	subtitle.WriteString(s.List.Subtitle())
 	if len(s.selected) > 0 {
 		subtitle.WriteString(s.renderedSep)
-		subtitle.WriteString(s.styles.subtitle.Render(fmt.Sprintf("%d selected", len(s.selected))))
+		subtitle.WriteString(s.styles.subtitle.Render(i18n.T("tui.chapters.selected", map[string]string{"n": strconv.Itoa(len(s.selected))})))
 	}
 	if s.next != nil {
 		subtitle.WriteString(s.renderedSep)
-		verb := "continue: "
+		args := map[string]string{"chapter": stringutil.FormatFloat32(s.next.chapter.Info().Number)}
+		next := i18n.T("tui.chapters.continue", args)
 		if s.start {
-			verb = "start: "
+			next = i18n.T("tui.chapters.start", args)
 		}
-		subtitle.WriteString(s.styles.subtitle.Render(verb + stringutil.FormatFloat32(s.next.chapter.Info().Number)))
+		subtitle.WriteString(s.styles.subtitle.Render(next))
 	}
 	subtitle.WriteString(s.renderedSubtitleFormats)
 	if len(s.watched) != 0 {
@@ -250,7 +253,7 @@ func (s *state) Init(ctx context.Context) tea.Cmd {
 	s.updateSubtitleFormats()
 	var empty tea.Cmd
 	if reason := client.NoChaptersReason(); len(s.List.Items()) == 0 && reason != "" {
-		empty = base.Notify("No chapters: " + reason)
+		empty = base.Notify(i18n.T("tui.chapters.none", map[string]string{"reason": reason}))
 	}
 	return tea.Batch(s.formats.Init(), s.refresh(ctx, true), s.watchedCmd(ctx), empty)
 }
@@ -301,14 +304,14 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		return refresh
 	case format.AskServerMsg:
 		r := base.CurrentRemote
-		s.Confirm.Ask("Download format", fmt.Sprintf("Set the download format to %s for everyone on %s?", msg.Format, r.Name()), s.View(),
+		s.Confirm.Ask(i18n.T("tui.chapters.format_title", nil), i18n.T("tui.chapters.ask_server_format", map[string]string{"format": msg.Format.String(), "server": r.Name()}), s.View(),
 			func() tea.Msg { return format.SetServerMsg(msg) })
 		return nil
 	case format.SetServerMsg:
 		return s.setServerFormat(ctx, msg)
 	case serverFormatMsg:
 		s.updateSubtitleFormats()
-		return base.Notify(fmt.Sprintf("Download format set to %s on %s", msg.format, base.CurrentRemote.Name()))
+		return base.Notify(i18n.T("tui.chapters.server_format_set", map[string]string{"format": msg.format.String(), "server": base.CurrentRemote.Name()}))
 	case format.BackMsg:
 		s.inFormats = false
 		s.updateSubtitleFormats()
@@ -353,7 +356,7 @@ func (s *state) setServerFormat(ctx context.Context, msg format.SetServerMsg) te
 		}
 	}
 	r := base.CurrentRemote
-	return base.Load(ctx, "Setting the download format on "+r.Name(), func(ctx context.Context) (serverFormatMsg, error) {
+	return base.Load(ctx, i18n.T("tui.chapters.setting_server_format", map[string]string{"server": r.Name()}), func(ctx context.Context) (serverFormatMsg, error) {
 		if _, err := r.Services.Config.Set(ctx, config.Download.Format.Key, msg.Format.String()); err != nil {
 			return serverFormatMsg{}, fmt.Errorf("set the download format on %s: %w", r.Name(), err)
 		}
@@ -404,7 +407,7 @@ func (s *state) updateKey(ctx context.Context, msg tea.KeyPressMsg) tea.Cmd {
 		c, manga := s.client, s.manga
 		return func() tea.Msg { return watches.NewAdd(c, manga, chapters) }
 	case key.Matches(msg, k.jump):
-		return watches.JumpCmd(s.watched, k.watch.Help().Key+" watches it")
+		return watches.JumpCmd(s.watched, i18n.T("tui.mangas.key_watches_it", map[string]string{"key": k.watch.Help().Key}))
 	case key.Matches(msg, k.changeFormat):
 		s.formatsBehind = s.View()
 		s.inFormats = true
@@ -439,7 +442,7 @@ func (s *state) updateItemKey(ctx context.Context, msg tea.KeyPressMsg) tea.Cmd 
 	switch {
 	case key.Matches(msg, s.keys.toggle):
 		if reason := i.unavailable(); reason != "" {
-			return base.Notify("Chapter unavailable: " + reason)
+			return base.Notify(i18n.T("tui.chapters.unavailable", map[string]string{"reason": reason}))
 		}
 		i.toggle()
 		if i.selected {
@@ -452,7 +455,7 @@ func (s *state) updateItemKey(ctx context.Context, msg tea.KeyPressMsg) tea.Cmd 
 		return s.askRead(ctx, i)
 	case key.Matches(msg, s.keys.continueReading):
 		if s.next == nil {
-			return base.Notify("Every chapter is read")
+			return base.Notify(i18n.T("tui.chapters.all_read", nil))
 		}
 		s.selectItem(s.next)
 		return s.readItem(ctx, s.next)
@@ -492,7 +495,7 @@ func (s *state) selectAll() tea.Cmd {
 	if skipped == 0 {
 		return nil
 	}
-	return base.Notify(fmt.Sprintf("Selected %d chapters (%d unavailable skipped)", len(s.selected), skipped))
+	return base.Notify(i18n.N("tui.chapters.selected_skipped", len(s.selected), map[string]string{"skipped": strconv.Itoa(skipped)}))
 }
 
 // refresh finds where the chapters are downloaded, scan checks the library against the
@@ -583,11 +586,19 @@ func (s *state) updateItemHeight() {
 }
 
 func (s *state) updateSubtitleFormats() {
-	s.renderedSubtitleFormats = s.renderedSep +
-		s.styles.subtitle.Render("download ") +
-		s.styles.format.Render(config.Download.Format.Get().String()) +
-		s.styles.subtitle.Render(" & read ") +
-		s.styles.format.Render(config.Read.Format.Get().String())
+	formats := map[string]string{"download": config.Download.Format.Get().String(), "read": config.Read.Format.Get().String()}
+	// the message's text in the subtitle's style, the formats in theirs
+	parts := strings.Split(i18n.T("tui.chapters.formats", map[string]string{"download": "\x00download\x00", "read": "\x00read\x00"}), "\x00")
+	var b strings.Builder
+	b.WriteString(s.renderedSep)
+	for n, part := range parts {
+		if n%2 == 1 {
+			b.WriteString(s.styles.format.Render(formats[part]))
+		} else if part != "" {
+			b.WriteString(s.styles.subtitle.Render(part))
+		}
+	}
+	s.renderedSubtitleFormats = b.String()
 }
 
 // updateKeys enables the keys that need a chapter.

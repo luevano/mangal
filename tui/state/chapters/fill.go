@@ -2,8 +2,8 @@ package chapters
 
 import (
 	"context"
-	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -11,6 +11,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -42,7 +43,7 @@ var (
 // other one), the ticked ones open the search; only for a manga with unavailable chapters.
 func (s *state) fillCmd() tea.Cmd {
 	if s.client == nil || !slices.ContainsFunc(s.items(), func(i *item) bool { return i.unavailable() != "" }) {
-		return base.Notify("No unavailable chapters to get from another provider")
+		return base.Notify(i18n.T("tui.chapters.fill_none", nil))
 	}
 	provider, manga, origin := s.client.Info().ID, s.manga, s.Key()
 	return func() tea.Msg {
@@ -80,10 +81,10 @@ type fillPlannedMsg struct{ plan core.FillPlan }
 func newFillState(provider string, manga mangadata.Manga, from []libmangal.ProviderInfo, origin string) *fillState {
 	s := &fillState{provider: provider, manga: manga, origin: origin, Host: confirm.NewHost(72, color.Success)}
 	s.Multi = pick.NewMulti(pick.MultiOptions{
-		Title:     "Get the unavailable chapters of " + manga.Info().Title,
+		Title:     i18n.T("tui.chapters.fill_title", map[string]string{"manga": manga.Info().Title}),
 		Providers: from,
 		Query:     manga.Info().Title,
-		Action:    "get its chapters",
+		Action:    i18n.T("tui.chapters.fill_action", nil),
 		Pick:      s.planCmd,
 	})
 	return s
@@ -110,7 +111,7 @@ func (s *fillState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 func (s *fillState) planCmd(ctx context.Context, provider string, from mangadata.Manga) tea.Cmd {
 	req := s.req(provider, from)
 	s.planned = req
-	return base.LoadWithStatus(ctx, fmt.Sprintf("Listing the chapters of %q", from.Info().Title), func(ctx context.Context, status func(string)) (fillPlannedMsg, error) {
+	return base.LoadWithStatus(ctx, i18n.T("tui.chapters.fill_listing", map[string]string{"manga": strconv.Quote(from.Info().Title)}), func(ctx context.Context, status func(string)) (fillPlannedMsg, error) {
 		plan, err := planFill(base.WithStatus(ctx, status), req)
 		return fillPlannedMsg{plan: plan}, err
 	}, func(msg fillPlannedMsg) tea.Msg { return msg })
@@ -126,10 +127,10 @@ func (s *fillState) req(provider string, from mangadata.Manga) core.FillReq {
 // ask confirms the fill, or says there's nothing to get.
 func (s *fillState) ask(ctx context.Context, plan core.FillPlan) tea.Cmd {
 	if plan.Nothing() {
-		return base.Notify("Nothing to get: " + strings.Join(plan.Lines(), "; "))
+		return base.Notify(i18n.T("tui.chapters.fill_nothing", map[string]string{"lines": strings.Join(plan.Lines(), "; ")}))
 	}
 	req, origin := s.planned, s.origin
-	s.Confirm.Ask("Get chapters", strings.Join(plan.Lines(), "\n"), s.View(), func() tea.Msg {
+	s.Confirm.Ask(i18n.T("tui.chapters.fill_ask", nil), strings.Join(plan.Lines(), "\n"), s.View(), func() tea.Msg {
 		if err := tuijobs.Service().Fill(ctx, req, plan, origin); err != nil {
 			return err
 		}
