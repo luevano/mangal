@@ -547,12 +547,12 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
           </thead>
           <tbody>
             <template v-for="c in pager.items.value" :key="c.download.path">
-            <tr v-if="c.missing" class="text-secondary" :class="{ 'table-active': selected.has(c.download.path) }" data-test="missing-row">
+            <tr v-if="c.missing" class="text-body-secondary" :class="{ 'table-active': selected.has(c.download.path) }" data-test="missing-row">
               <td v-if="canSelect"><input class="form-check-input" type="checkbox" data-test="select-chapter" :checked="sel.has(c)" :disabled="!!c.missing.unavailable" @change="sel.toggle(c)" /></td>
               <td>{{ num(c.download.chapter) }}</td>
               <td>
                 <span v-if="c.missing.unavailable" :title="`Chapter unavailable: ${c.missing.unavailable}`">{{ c.download.chapter_title }} [{{ c.missing.unavailable }}]</span>
-                <a v-else href="#" class="link-secondary" title="Read online" @click.prevent="readOnline(c.missing)">{{ c.download.chapter_title }}</a>
+                <a v-else href="#" class="text-body-secondary" title="Read online" @click.prevent="readOnline(c.missing)">{{ c.download.chapter_title }}</a>
                 <span class="badge text-bg-light border ms-1" :title="`On ${providerName(c.download.provider)}, not in the library`" data-test="not-downloaded"><i class="bi bi-cloud me-1" />not downloaded</span>
               </td>
               <td class="d-none d-sm-table-cell small">{{ c.download.volume ? num(c.download.volume) : '' }}</td>
