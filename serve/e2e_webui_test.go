@@ -672,6 +672,24 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=health-toolbar] [data-test=filter-box]")
 	step().MustElement("[data-test=health-toolbar] [data-test=health-counts]")
 
+	// a phone: no page scrolls sideways; the bell's menu (the nav collapsed) stays on screen
+	page.MustSetViewport(390, 844, 1, true)
+	for _, p := range []string{"library", fmt.Sprintf("library/%d", berserk.ID), "providers/reader/manga/m", "health", "notifications", "config", "accounts", "users", "watches", "jobs"} {
+		step().MustNavigate(s.URL + "/#/" + p)
+		step().MustElement(".app-tabs")
+		page.MustWaitIdle()
+		time.Sleep(300 * time.Millisecond)
+		if w := page.MustEval(`() => document.documentElement.scrollWidth - document.documentElement.clientWidth`).Int(); w > 0 {
+			t.Errorf("%s is %dpx wider than a phone", p, w)
+		}
+	}
+	step().MustElement(".navbar-toggler").MustClick()
+	step().MustElement("[data-test=bell]").MustClick()
+	if out := step().MustElement(".bell-menu").MustEval(`() => { const r = this.getBoundingClientRect(); return r.left < 0 || r.right > document.documentElement.clientWidth }`).Bool(); out {
+		t.Error("the bell's menu opens off screen")
+	}
+	page.MustSetViewport(1280, 900, 1, false)
+
 	// logging out goes back to the login page, the API answers no more
 	step().MustElement("[data-test=logout]").MustClick()
 	step().MustElement("[data-test=login-page]")
