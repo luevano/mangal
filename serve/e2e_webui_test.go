@@ -635,6 +635,51 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 
+	// the added manga has no chapters: Find chapters lists the reader's, both ticked go as
+	// one download; Download all missing plans them and queues another. A job holding the
+	// reader keeps them queued (nothing downloads)
+	hold := s.api.Jobs.Add(jobs.Spec{Title: "hold", Providers: []string{"reader"}, Run: func(ctx context.Context, _ *jobs.Progress) error {
+		<-ctx.Done()
+		return ctx.Err()
+	}})
+	added, _, _ := s.src.library.MangaBySource("reader", "m")
+	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, added.ID))
+	step().MustElementR("[data-test=find-hint]", "Find chapters lists the ones on")
+	step().MustElement("[data-test=find-chapters]").MustClick()
+	step().MustElement("[data-test=clear-found]")
+	missing := step().MustElements("[data-test=missing-row]")
+	if len(missing) != 2 {
+		t.Fatalf("%d chapters found", len(missing))
+	}
+	for _, r := range missing {
+		r.MustElement("[data-test=select-chapter]").MustClick()
+	}
+	step().MustElement("[data-test=download-selected]").MustClick()
+	step().MustElementR(".toast-body", "Queued")
+	downloads := func() (out []jobs.Job) {
+		for _, j := range s.api.Jobs.Jobs() {
+			if j.ID != hold.ID && j.Kind == jobs.KindDownload {
+				out = append(out, j)
+			}
+		}
+		return out
+	}
+	if d := downloads(); len(d) != 1 || !strings.Contains(d[0].Title, "chapters 1-2 (2)") {
+		t.Errorf("downloads %+v", d)
+	}
+	step().MustElement("[data-test=download-missing]").MustClick()
+	step().MustElementR("[data-test=plan-dialog]", "2 to get")
+	if n := len(step().MustElements("[data-test=plan-dialog] [data-test=fetch-row]")); n != 2 {
+		t.Errorf("%d chapters planned", n)
+	}
+	step().MustElement("[data-test=plan-apply]").MustClick()
+	step().MustElement("[data-test=plan-done]")
+	if d := downloads(); len(d) != 2 {
+		t.Errorf("%d downloads queued", len(d))
+	}
+	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
+	s.api.Jobs.CancelAll()
+
 	// the users page (david is an admin): add a user (a reader), make a token
 	step().MustElement("[data-test=nav-users]").MustClick()
 	step().MustElement("[data-test=users-table]")
