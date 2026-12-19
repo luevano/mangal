@@ -8,6 +8,7 @@ import { size } from '@/composables/format'
 import { memoryMode, memoryNote } from '@/composables/processing'
 import { useStatus } from '@/stores/status'
 import PlanFact from './PlanFact.vue'
+import { tCode } from '@/i18n'
 
 const { t } = useI18n()
 
@@ -20,7 +21,7 @@ const key = 'download.process.memory_limit'
 
 <template>
   <PlanFact :label="t('plan.memory.memory')" data-test="memory-line">
-    <span v-if="memory.blocked" class="text-danger" data-test="memory-blocked"><i class="bi bi-exclamation-triangle me-1" />{{ t('plan.memory.too_big', { why: memory.blocked }) }}</span>
+    <span v-if="memory.blocked" class="text-danger" data-test="memory-blocked"><i class="bi bi-exclamation-triangle me-1" />{{ t('plan.memory.too_big', { why: tCode(memory.blocked_code, memory.blocked_args, memory.blocked) }) }}</span>
     <template v-else>
       <span class="badge" :class="memory.stream ? 'text-bg-warning' : 'text-bg-light border'" data-test="memory-mode">{{ memoryMode(memory) }}</span>
       <span>{{ t('plan.memory.about', { size: size(memory.stream ? memory.streamed : memory.bytes) }) }}</span>

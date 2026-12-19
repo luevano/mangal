@@ -2,10 +2,12 @@
 import { ref } from 'vue'
 import { ApiError, errorMessage } from '@/api/errors'
 import { useStatus } from '@/stores/status'
+import { useI18n } from 'vue-i18n'
 
 defineProps<{ reason?: string }>()
 const emit = defineEmits<{ done: [] }>()
 
+const { t } = useI18n()
 const st = useStatus()
 const name = ref('')
 const password = ref('')
@@ -21,7 +23,7 @@ async function submit() {
     password.value = ''
     emit('done')
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) error.value = 'Wrong name or password.'
+    if (e instanceof ApiError && e.status === 401) error.value = t('login.wrong')
     else error.value = errorMessage(e)
   } finally {
     busy.value = false
@@ -34,7 +36,7 @@ async function submit() {
   <form method="post" action="/api/v1/auth/login" data-test="login-form" @submit.prevent="submit">
     <p v-if="reason" class="small text-secondary">{{ reason }}</p>
     <div class="mb-3">
-      <label for="login-name" class="form-label">Name</label>
+      <label for="login-name" class="form-label">{{ t('login.name') }}</label>
       <input
         id="login-name"
         v-model="name"
@@ -49,7 +51,7 @@ async function submit() {
       />
     </div>
     <div class="mb-3">
-      <label for="login-password" class="form-label">Password</label>
+      <label for="login-password" class="form-label">{{ t('login.password') }}</label>
       <input
         id="login-password"
         v-model="password"
@@ -63,11 +65,11 @@ async function submit() {
     </div>
     <div class="form-check mb-3">
       <input id="login-remember" v-model="remember" class="form-check-input" type="checkbox" name="remember" />
-      <label class="form-check-label" for="login-remember">Remember me</label>
+      <label class="form-check-label" for="login-remember">{{ t('login.remember') }}</label>
     </div>
     <div v-if="error" class="alert alert-danger py-2" role="alert" data-test="login-error">{{ error }}</div>
     <button type="submit" class="btn btn-primary w-100" :disabled="busy || !name.trim() || !password" data-test="login-submit">
-      <span v-if="busy" class="spinner-border spinner-border-sm me-1" />Log in
+      <span v-if="busy" class="spinner-border spinner-border-sm me-1" />{{ t('login.submit') }}
     </button>
   </form>
 </template>

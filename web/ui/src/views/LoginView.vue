@@ -3,7 +3,11 @@ import { onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import LoginForm from '@/components/LoginForm.vue'
 import { useStatus } from '@/stores/status'
+import { useI18n } from 'vue-i18n'
 
+const { t } = useI18n()
+// a command, not words
+const addCommand = 'mangal user add <name>'
 const route = useRoute()
 const router = useRouter()
 const st = useStatus()
@@ -25,11 +29,11 @@ onMounted(async () => {
     <div class="card shadow-sm w-100" style="max-width: 24rem" data-test="login-page">
       <div class="card-body p-4">
         <h1 class="h4 mb-4 text-center">mangal</h1>
-        <div v-if="st.error" class="alert alert-danger py-2">The server doesn't answer: {{ st.error }}</div>
+        <div v-if="st.error" class="alert alert-danger py-2">{{ t('login.no_answer', { error: st.error }) }}</div>
         <LoginForm @done="next" />
-        <p class="small text-secondary mt-3 mb-0">
-          Users are made on the server: <code>mangal user add &lt;name&gt;</code>.
-        </p>
+        <i18n-t keypath="login.users_made" tag="p" class="small text-secondary mt-3 mb-0" scope="global">
+          <template #command><code>{{ addCommand }}</code></template>
+        </i18n-t>
       </div>
     </div>
   </div>
