@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -241,12 +242,45 @@ func TestNotificationSubjects(t *testing.T) {
 			c.processingFailed(manga, nil, "no upscaler")
 			return storage.Subject{Kind: storage.SubjectManga, ID: fmt.Sprint(manga)}
 		}},
+		{"processing profile gone", func() storage.Subject {
+			path := "/lib/Berserk/[0002.0] Chapter 2.cbz"
+			if err := lib.RecordDownload("/lib", "Berserk", storage.Download{Path: path, Provider: "p", MangaID: "berserk", MangaTitle: "Berserk", Chapter: 2}); err != nil {
+				t.Fatal(err)
+			}
+			if err := lib.SetProcessing(manga, `{"profile":999}`); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = lib.SetProcessing(manga, "") })
+			c.processDownloads(context.Background(), []string{path})
+			if n := latest(c.user(context.Background())); !strings.Contains(n.Text, "profile 999 is gone") {
+				t.Errorf("text %q", n.Text)
+			}
+			return storage.Subject{Kind: storage.SubjectManga, ID: fmt.Sprint(manga)}
+		}},
+		{"undo", func() storage.Subject {
+			if err := c.env.Storage.History().Of("ana").Record(storage.Read{Provider: "p", MangaID: "u", Chapter: 1}); err != nil {
+				t.Fatal(err)
+			}
+			res, err := c.Changes.Apply(ana, HistoryClearReq{Provider: "p"}, ApplyOpts{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			p, err := c.Changes.Plan(ana, UndoReq{ID: res.OpID})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.Changes.ApplyPlan(ana, p, ApplyOpts{}); err != nil {
+				t.Fatal(err)
+			}
+			// about the operation undone, not the undo's own
+			return storage.Subject{Kind: storage.SubjectOp, ID: fmt.Sprint(res.OpID)}
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			want := tt.do()
 			user := "ana"
-			if tt.name == "processing failed" {
+			if strings.HasPrefix(tt.name, "processing") {
 				user = c.user(context.Background())
 			}
 			if got := latest(user); got.Subject != want || got.Gone {
