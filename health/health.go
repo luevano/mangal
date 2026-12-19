@@ -245,6 +245,9 @@ type Finding struct {
 	Dismissed bool `json:"dismissed,omitempty"`
 	// Network is true when it comes from what the network checks found.
 	Network bool `json:"network,omitempty"`
+	// Refs are the library mangas it names (its subject, its fix's), for frontends to show
+	// as references (storage.MangaRef) rather than ids.
+	Refs []storage.MangaRef `json:"refs,omitempty"`
 }
 
 // Key is what tells the subject apart in a finding's key: kind/id, kind/name, or just the
@@ -613,9 +616,41 @@ func (c Checker) Run(ctx context.Context, opts Options) (Report, error) {
 	if err := c.dismiss(&report, opts.All); err != nil {
 		report.Errors = append(report.Errors, "dismissed findings: "+err.Error())
 	}
+	if failed[partLibrary] == nil {
+		addRefs(report.Findings, s.mangas)
+	}
 	sortFindings(report.Findings)
 	report.recount()
 	return report, nil
+}
+
+// addRefs gives the findings the references of the library mangas they name.
+func addRefs(findings []Finding, mangas []storage.Manga) {
+	byID := make(map[int64]storage.Manga, len(mangas))
+	for _, m := range mangas {
+		byID[m.ID] = m
+	}
+	for i := range findings {
+		f := &findings[i]
+		var ids []int64
+		if f.Subject.Kind == "manga" {
+			ids = append(ids, f.Subject.ID)
+		}
+		actions := f.Fix.Steps
+		if f.Fix.Action != nil {
+			actions = append(slices.Clone(actions), *f.Fix.Action)
+		}
+		for _, a := range actions {
+			ids = append(append(ids, a.Manga), a.Mangas...)
+		}
+		f.Refs = nil
+		for _, id := range ids {
+			if m, ok := byID[id]; ok && !slices.ContainsFunc(f.Refs, func(r storage.MangaRef) bool { return r.ID == id }) {
+				f.Refs = append(f.Refs, m.Ref())
+			}
+		}
+		addRefs(f.Items, mangas)
+	}
 }
 
 // recount works the counts out from the findings.

@@ -94,6 +94,25 @@ func librarySlugs(tx *sql.Tx) error {
 	return refreshSlugs(tx)
 }
 
+// MangaRef is how a library manga is shown to people: its id (the key) with its slug,
+// the title for a hover. Frontends show it, never the bare id.
+type MangaRef struct {
+	ID    int64  `json:"id"`
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+}
+
+// Ref is the manga's reference.
+func (m Manga) Ref() MangaRef { return MangaRef{ID: m.ID, Slug: m.Slug, Title: m.Title} }
+
+// String is "#11 shingeki-no-kyojin", "#11" without a slug.
+func (r MangaRef) String() string {
+	if r.Slug == "" {
+		return fmt.Sprintf("#%d", r.ID)
+	}
+	return fmt.Sprintf("#%d %s", r.ID, r.Slug)
+}
+
 // slugMax cuts longer slugs at a word.
 const slugMax = 60
 
