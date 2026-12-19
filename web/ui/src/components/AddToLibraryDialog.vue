@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { tCode } from '@/i18n'
 import ExternalLink from '@/components/ExternalLink.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { change } from '@/api/changes'
@@ -362,7 +363,7 @@ function add() {
         :key="'w' + i"
         class="alert alert-warning py-1 my-1 small"
       >
-        {{ w }}
+        {{ tCode(planned.warning_codes?.[i]?.code, planned.warning_codes?.[i]?.args, w) }}
       </div>
       <div
         v-for="(b, i) in planned.blocked ?? []"
@@ -370,7 +371,7 @@ function add() {
         class="alert alert-danger py-1 my-1 small"
         data-test="add-blocked"
       >
-        {{ b }}
+        {{ tCode(planned.blocked_codes?.[i]?.code, planned.blocked_codes?.[i]?.args, b) }}
       </div>
     </template>
 

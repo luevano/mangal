@@ -120,13 +120,15 @@ describe('PlanDialog', () => {
 describe('PlanDialog summary', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  it('renders the summary from its code, plural by n', async () => {
+  it('renders the summary and blocked reasons from their codes', async () => {
     await usePlan().open({
       title: 'Forget',
       verb: 'Forget',
-      run: async (): Promise<ChangeResponse> => ({ applied: false, plan: { kind: 'forget', summary: 'x', summary_code: 'plan.summary.forget', summary_args: { n: '1' }, lines: [], hash: 'h' } })
+      run: async (): Promise<ChangeResponse> => ({ applied: false, plan: { kind: 'forget', summary: 'x', summary_code: 'plan.summary.forget', summary_args: { n: '1' }, lines: [], blocked: ['x', 'plain'], blocked_codes: [{ code: 'plan.blocked.no_folder', args: { title: 'Monster' } }, { code: '' }], hash: 'h' } })
     })
     const w = mount(PlanDialog, { global: { plugins: [router] } })
     expect(w.find('[data-test=plan-summary]').text()).toBe('forget 1 manga')
+    expect(w.text()).toContain('Monster has no folder')
+    expect(w.text()).toContain('plain')
   })
 })

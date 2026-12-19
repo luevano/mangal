@@ -100,10 +100,10 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
       </div>
       <template v-if="!done">
         <div v-for="(w, i) in p.plan.warnings ?? []" :key="'w' + i" class="alert alert-warning py-1 my-1 small">
-          {{ w }}
+          {{ tCode(p.plan.warning_codes?.[i]?.code, p.plan.warning_codes?.[i]?.args, w) }}
         </div>
         <div v-for="(b, i) in p.plan.blocked ?? []" :key="'b' + i" class="alert alert-danger py-1 my-1 small">
-          {{ b }}
+          {{ tCode(p.plan.blocked_codes?.[i]?.code, p.plan.blocked_codes?.[i]?.args, b) }}
         </div>
         <div v-if="p.plan.forceable && blocked" class="form-check mt-2">
           <input id="plan-force" v-model="p.force" class="form-check-input" type="checkbox" />
