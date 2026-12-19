@@ -108,7 +108,7 @@ describe('VersionFetchDialog', () => {
     const { default: VersionFetchDialog } = await import('../VersionFetchDialog.vue')
     const w = mount(VersionFetchDialog, { props: { open: true, manga: 7, title: 'Berserk', provider: 'mango-mangadex', paths: ['/lib/Berserk/3.cbz'] }, global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } } })
     await flushPromises()
-    expect(w.find('[data-test=fetch-format]').text()).toContain('CBZ (download.format)')
+    expect(w.find('[data-test=fetch-format]').text()).toContain('CBZ · default')
     expect(w.findAll('[data-test=processing-step]').map((b) => b.text())).toEqual(['split'])
     await w.find('[data-test=version-fetch-from]').setValue('mango-mangapill')
     await w.find('[data-test=fetch-format]').setValue('ZIP')

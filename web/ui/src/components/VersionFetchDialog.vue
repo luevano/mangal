@@ -141,7 +141,7 @@ function submit() {
       <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">
         <label for="vf-format">Format</label>
         <select id="vf-format" :value="format" class="form-select form-select-sm w-auto" data-test="fetch-format" @change="form.format = ($event.target as HTMLSelectElement).value">
-          <option v-for="f in repackFormats" :key="f" :value="f">{{ repackFormatLabel(f) }}{{ f === defaultFormat ? ' (download.format)' : '' }}</option>
+          <option v-for="f in repackFormats" :key="f" :value="f">{{ repackFormatLabel(f) }}{{ f === defaultFormat ? ' · default' : '' }}</option>
         </select>
         <SettingLink setting="download.format">Change the default</SettingLink>
       </div>
