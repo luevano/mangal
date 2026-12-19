@@ -1142,6 +1142,9 @@ type CoverPrecedenceRequest struct {
 
 // DeleteRequest defines model for DeleteRequest.
 type DeleteRequest struct {
+	// AllVersions delete the chapter's other versions too, none takes over
+	AllVersions *bool `json:"all_versions,omitempty"`
+
 	// Chapter a chapter's number or path, none for the whole manga
 	Chapter *string `json:"chapter,omitempty"`
 
@@ -1154,6 +1157,9 @@ type DeleteRequest struct {
 	// Force apply a forceable plan with blocked reasons
 	Force *bool `json:"force,omitempty"`
 	Manga int64 `json:"manga"`
+
+	// Version the chapter's version that takes its file's place, none for the most recently made one
+	Version *int64 `json:"version,omitempty"`
 }
 
 // DeviceLogin defines model for DeviceLogin.

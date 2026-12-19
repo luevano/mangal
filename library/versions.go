@@ -61,6 +61,15 @@ func (f Files) SwitchVersion(ctx context.Context, active, parked, from, to strin
 	return nil
 }
 
+// ReplaceWithVersion trashes the chapter's file at active and moves the version at from
+// (in VersionsDir) to its place to: the chapter in use deleted, another version takes over.
+func (f Files) ReplaceWithVersion(ctx context.Context, active, from, to string) error {
+	if err := f.trashIfExists(ctx, newTrashBatch(), active); err != nil {
+		return err
+	}
+	return moveFile(ctx, f.FS, f.Journal, from, to, f.Modes)
+}
+
 // KeepVersion moves a file (a repack written in the trash batch, a download) into the
 // manga folder's VersionsDir as name, journaled.
 func (f Files) KeepVersion(ctx context.Context, from, mangaDir, name string) error {

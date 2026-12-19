@@ -282,7 +282,7 @@ func (a *API) ForgetLibraryMangas(ctx context.Context, request apiv1.ForgetLibra
 // DeleteLibraryManga implements apiv1.StrictServerInterface.
 func (a *API) DeleteLibraryManga(ctx context.Context, request apiv1.DeleteLibraryMangaRequestObject) (apiv1.DeleteLibraryMangaResponseObject, error) {
 	b := deref(request.Body)
-	resp, err := changeResponse(a.change(ctx, core.DeleteReq{Manga: b.Manga, Chapter: deref(b.Chapter)}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	resp, err := changeResponse(a.change(ctx, core.DeleteReq{Manga: b.Manga, Chapter: deref(b.Chapter), Version: deref(b.Version), AllVersions: deref(b.AllVersions)}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
 	if err != nil {
 		return nil, err
 	}
