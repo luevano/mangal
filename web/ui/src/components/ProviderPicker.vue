@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import DropMenu from '@/components/DropMenu.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import { useProviders } from '@/stores/providers'
+
+const { t } = useI18n()
 
 // a provider for a form, picked from the enabled ones with their icons (a native select
 // can't show them); current: a "" choice with that label; exclude: one left out; test: the
@@ -14,7 +17,7 @@ const listed = computed(() => providers.enabled.filter((p) => p.id !== props.exc
 </script>
 
 <template>
-  <DropMenu class="w-100 flex-column provider-picker" toggle-class="form-select form-select-sm text-start" :caret="false" toggle-label="Provider" :toggle-test="test" menu-class="w-100">
+  <DropMenu class="w-100 flex-column provider-picker" toggle-class="form-select form-select-sm text-start" :caret="false" :toggle-label="t('common.provider')" :toggle-test="test" menu-class="w-100">
     <template #toggle>
       <ProviderName v-if="model" :id="model" icon />
       <template v-else>{{ current ?? '' }}&nbsp;</template>

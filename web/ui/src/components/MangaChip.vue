@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 
 // a library manga as a small chip that goes to its page (in plans and dialogs), the ›
@@ -7,6 +8,7 @@ import { useRouter } from 'vue-router'
 // id) it's the manga's reference, never a bare id: the book icon and id/slug, its title on
 // hover (MangaRef, from the API's refs: <MangaChip v-bind="ref" />); with only a title, the
 // library icon and the title.
+const { t } = useI18n()
 const props = defineProps<{ id: number; title?: string; slug?: string }>()
 const emit = defineEmits<{ navigate: [] }>()
 const router = useRouter()
@@ -22,8 +24,8 @@ function go() {
   <button
     type="button"
     class="manga-chip"
-    :title="title ?? `Library manga ${id}`"
-    :aria-label="`${title ?? `Library manga ${id}`}: go to its page`"
+    :title="title ?? t('goto.library_manga', { id })"
+    :aria-label="t('goto.its_page', { name: title ?? t('goto.library_manga', { id }) })"
     :data-test="isRef ? 'manga-ref' : 'manga-chip'"
     @click="go"
   >

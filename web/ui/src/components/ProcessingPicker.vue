@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
 import { errorMessage } from '@/api/errors'
 import type { Memory, Processing, ProcessingInfo } from '@/api/schemas'
@@ -19,6 +20,8 @@ import {
 import { upscalerNames } from '@/composables/versions'
 import { useProfiles } from '@/stores/profiles'
 import { useStatus } from '@/stores/status'
+
+const { t } = useI18n()
 
 // the one way to pick a processing (ui-decisions.md "Processing picker"): none, the manga's,
 // the server's default, a profile (global ones, the login's own, a manager's other users' and
@@ -43,7 +46,6 @@ const props = withDefaults(
   }>(),
   {
     choices: () => ['none', 'manga', 'default', 'profile', 'custom'],
-    noneLabel: 'None',
     manga: undefined,
     mangaProfile: undefined,
     info: undefined,
@@ -96,7 +98,7 @@ const deleted = computed(
 const memoryText = computed(() => memoryNote(resolved.value, props.memory))
 const missing = computed(() => missingUpscaler(resolved.value, props.info?.upscalers))
 const label = (p?: Processing, name?: string) =>
-  `${name ? `${name}: ` : ''}${stepBadges(p).join(', ') || 'nothing'}`
+  `${name ? `${name}: ` : ''}${stepBadges(p).join(', ') || t('processing.nothing')}`
 
 // Custom → a profile of its own (or global, for an admin), then picked
 const saving = ref(false)
@@ -139,30 +141,30 @@ function managed(id?: number) {
         data-test="processing-pick"
         @change="pick(($event.target as HTMLSelectElement).value)"
       >
-        <option v-if="offered('none')" value="none">{{ noneLabel }}</option>
+        <option v-if="offered('none')" value="none">{{ noneLabel ?? t('processing.none') }}</option>
         <option v-if="offered('manga')" value="manga">
-          This manga's ({{ label(manga, mangaProfile) }})
+          {{ t('processing.this_manga', { steps: label(manga, mangaProfile) }) }}
         </option>
         <option v-if="offered('default')" value="default">
-          Server default ({{ label(info?.default, info?.default_profile) }})
+          {{ t('processing.server_default', { steps: label(info?.default, info?.default_profile) }) }}
         </option>
         <template v-if="offered('profile')">
-          <optgroup v-if="globals.length" label="Global profiles">
+          <optgroup v-if="globals.length" :label="t('processing.global_profiles')">
             <option v-for="p in globals" :key="p.id" :value="`profile:${p.id}`">
               {{ p.name }}
             </option>
           </optgroup>
-          <optgroup v-if="mine.length" label="My profiles">
+          <optgroup v-if="mine.length" :label="t('processing.my_profiles')">
             <option v-for="p in mine" :key="p.id" :value="`profile:${p.id}`">{{ p.name }}</option>
           </optgroup>
-          <optgroup v-if="others.length" label="Other users' profiles">
+          <optgroup v-if="others.length" :label="t('processing.other_profiles')">
             <option v-for="p in others" :key="p.id" :value="`profile:${p.id}`">
-              {{ p.name }} · {{ p.ownerless ? 'no owner' : p.owner }}
+              {{ p.name }} · {{ p.ownerless ? t('processing.no_owner') : p.owner }}
             </option>
           </optgroup>
-          <option v-if="deleted" :value="value" disabled>Deleted profile</option>
+          <option v-if="deleted" :value="value" disabled>{{ t('processing.deleted_profile') }}</option>
         </template>
-        <option v-if="offered('custom')" value="custom">Custom steps</option>
+        <option v-if="offered('custom')" value="custom">{{ t('processing.custom') }}</option>
       </select>
       <button
         v-if="offered('profile')"
@@ -171,7 +173,7 @@ function managed(id?: number) {
         data-test="processing-manage"
         @click="managing = true"
       >
-        Manage profiles
+        {{ t('processing.manage_profiles') }}
       </button>
     </div>
     <div class="d-flex flex-wrap align-items-center gap-1 small mt-1" data-test="processing-steps">
@@ -180,8 +182,7 @@ function managed(id?: number) {
         <ProfileOwnerBadge :profile="profile" />
       </template>
       <span v-else-if="deleted" class="text-danger" data-test="profile-deleted"
-        ><i class="bi bi-exclamation-triangle" /> Deleted profile: its downloads fail, pick another
-        processing</span
+        ><i class="bi bi-exclamation-triangle" /> {{ t('processing.deleted_profile_note') }}</span
       >
       <span
         v-for="b in badges"
@@ -191,7 +192,7 @@ function managed(id?: number) {
         >{{ b }}</span
       >
       <InfoTip v-if="memoryText" :text="memoryText" data-test="processing-memory" />
-      <span v-if="!badges.length && !deleted" class="text-secondary">nothing to do</span>
+      <span v-if="!badges.length && !deleted" class="text-secondary">{{ t('processing.nothing_to_do') }}</span>
     </div>
     <div
       v-if="missing && model.pick !== 'custom'"
@@ -199,13 +200,12 @@ function managed(id?: number) {
       data-test="processing-missing"
     >
       <span
-        ><i class="bi bi-exclamation-triangle" /> Needs
-        {{ upscalerNames[missing.tool] ?? missing.tool }}, not set up on the server</span
+        ><i class="bi bi-exclamation-triangle" /> {{ t('processing.needs_upscaler', { tool: upscalerNames[missing.tool] ?? missing.tool }) }}</span
       >
       <SettingLink v-if="st.allows('PUT /v1/config/{key}')" :setting="missing.key"
-        >Set up {{ upscalerNames[missing.tool] ?? missing.tool }}</SettingLink
+        >{{ t('processing.set_up', { tool: upscalerNames[missing.tool] ?? missing.tool }) }}</SettingLink
       >
-      <HelpText v-else class="mt-0">Ask an admin to set {{ missing.key }} (mangal.toml)</HelpText>
+      <HelpText v-else class="mt-0">{{ t('processing.ask_admin', { key: missing.key }) }}</HelpText>
     </div>
     <div v-if="model.pick === 'custom'" class="mt-2 ps-3 border-start">
       <ProcessingFields v-model="custom" :info="info" :id-prefix="idPrefix" />
@@ -217,7 +217,7 @@ function managed(id?: number) {
           data-test="processing-save-as"
           @click="saving = true"
         >
-          Save as profile
+          {{ t('processing.save_as') }}
         </button>
         <div
           v-else
@@ -227,8 +227,8 @@ function managed(id?: number) {
           <input
             v-model="name"
             class="form-control form-control-sm w-auto"
-            placeholder="profile name"
-            aria-label="Profile name"
+            :placeholder="t('processing.profile_name_placeholder')"
+            :aria-label="t('processing.profile_name')"
             data-test="processing-save-name"
             @keydown.enter.prevent="name.trim() && saveAs()"
           />
@@ -239,7 +239,7 @@ function managed(id?: number) {
               class="form-check-input"
               type="checkbox"
             />
-            <label class="form-check-label small" :for="`${idPrefix}-global`">Global</label>
+            <label class="form-check-label small" :for="`${idPrefix}-global`">{{ t('processing.global') }}</label>
           </div>
           <button
             type="button"
@@ -248,10 +248,10 @@ function managed(id?: number) {
             data-test="processing-save"
             @click="saveAs"
           >
-            Save
+            {{ t('plan.verb.save') }}
           </button>
           <button type="button" class="btn btn-outline-secondary btn-sm" @click="saving = false">
-            Cancel
+            {{ t('common.cancel') }}
           </button>
         </div>
         <div v-if="error" class="text-danger small mt-1">{{ error }}</div>

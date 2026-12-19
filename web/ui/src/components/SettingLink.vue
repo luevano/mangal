@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { useStatus } from '@/stores/status'
+
+const { t } = useI18n()
 
 // a link to where a setting or a login is fixed: a small grey button with the icon (a gear by
 // default) before the text. setting: Config filtered to that key, shown only to whoever may
@@ -13,5 +16,5 @@ const shown = computed(() => !props.setting || st.allows('PUT /v1/config/{key}')
 </script>
 
 <template>
-  <RouterLink v-if="shown" class="btn btn-setting" :to="target" :title="setting ? `Config: ${setting}` : undefined"><i class="bi me-1" :class="icon" /><slot /></RouterLink>
+  <RouterLink v-if="shown" class="btn btn-setting" :to="target" :title="setting ? t('setting.config', { key: setting }) : undefined"><i class="bi me-1" :class="icon" /><slot /></RouterLink>
 </template>
