@@ -1,7 +1,6 @@
 package serve
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -60,8 +59,6 @@ func TestProcessingProfilePermissions(t *testing.T) {
 	if _, err := c.Users.Add(t.Context(), "rex", "a long password", []string{ScopeRead}); err != nil {
 		t.Fatal(err)
 	}
-	// the core's data is the package's: other tests count its users
-	t.Cleanup(func() { _ = c.Users.Remove(context.Background(), "rex") })
 	if rec := do(h, "PUT", path(own), `{"name":"Mine","global":true,"processing":{"webp":true}}`, remote, mia, nil); rec.Code != http.StatusForbidden {
 		t.Errorf("mia makes hers global: %d %s", rec.Code, rec.Body)
 	}

@@ -204,13 +204,39 @@ func newTestServer(t *testing.T, token string) *testServer {
 	// the tokens made through the API are saved in the package's one cache (TestMain):
 	// each test server starts and ends with none, a token one test makes isn't the next's
 	_ = cache.AuthFrom(cache.Storage()).SetServeTokens(nil)
+	// so are the users added through its core (the default one): they don't outlive the test
+	shared := sharedUsers(t)
 	t.Cleanup(func() {
 		cancel()
 		api.Wait()
 		srv.Close()
 		_ = cache.AuthFrom(cache.Storage()).SetServeTokens(nil)
+		shared()
 	})
 	return &testServer{Server: srv, api: api, svc: svc, src: src, key: key}
+}
+
+// sharedUsers snapshots the package's users (its one data db, TestMain's): the returned
+// func removes the ones added since.
+func sharedUsers(t *testing.T) func() {
+	t.Helper()
+	st, err := cache.Storage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	users := storage.Users{DB: st.Data}
+	before, err := users.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		after, _ := users.List()
+		for _, u := range after {
+			if !slices.ContainsFunc(before, func(b storage.User) bool { return b.Name == u.Name }) {
+				_ = users.Remove(u.Name)
+			}
+		}
+	}
 }
 
 // withKey sends the key with the requests that have no credentials.
