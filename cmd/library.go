@@ -201,7 +201,8 @@ func init() {
 	libraryMergeCmd.Flags().BoolVar(&libraryMergeArgs.Apply, "apply", false, "Merge, instead of only listing what would happen")
 	libraryCmd.AddCommand(libraryMoveCmd)
 	libraryMoveCmd.Flags().BoolVar(&libraryMoveArgs.Apply, "apply", false, "Move, instead of only listing what would happen")
-	libraryMoveCmd.Flags().BoolVar(&libraryMoveArgs.Full, "full", false, "Fully migrate: adopt the new provider's title and the folder name it gives")
+	libraryMoveCmd.Flags().BoolVar(&libraryMoveArgs.Full, "full", false, "The default now: the title and folder name follow the new source")
+	libraryMoveCmd.Flags().BoolVar(&libraryMoveArgs.SourceOnly, "source-only", false, "Keep the library title and the folder's name: only the source changes")
 	libraryMoveCmd.Flags().StringVar(&libraryMoveArgs.ID, "id", "", "The manga's id, instead of a title query")
 	libraryMoveCmd.Flags().StringVarP(&libraryMoveArgs.Selector, "manga-selector", "m", "exact", "Manga selector of the search (first|last|exact|closest|<index>)")
 	libraryCmd.AddCommand(libraryTrashCmd)
@@ -610,30 +611,33 @@ Only lists what would happen unless --apply is set.`,
 var libraryMoveArgs = struct {
 	ID          string
 	Apply, Full bool
+	SourceOnly  bool
 	Selector    string
 }{}
 
 var libraryMoveCmd = &cobra.Command{
 	Use:   "move <id> <provider> [title]",
-	Short: "Move a library manga to another provider",
+	Short: "Change a library manga's source to another provider's manga",
 	Long: `Move the library manga (id from "mangal library ls") to a manga of another provider: the
 one with the --id, or the one the manga selector picks from a search of the title
 (without a title or --id, the library manga's title, an exact match).
 
-The library manga gets that manga as a source (its other sources stay), its folder moves
-into that provider's directory (with download.provider.create_dir) under the same name
-with its .libmangal.json rewritten, its watch is re-linked to it and it gets the metadata
-bindings it hasn't got. The library title and the folder's name stay; --full adopts the
-new manga's title and the folder name the manga name template gives it (unchanged when
-the template uses the AniList title). A manga that's another library manga's already is
-an error: merge them instead.
+That manga becomes the library manga's current source (its other sources stay) and the
+rest follows from the settings, as a download of it would: the folder goes to that
+provider's directory (with download.provider.create_dir, else it stays where it is) under
+the name download.manga.name_template gives (from the metadata; without any,
+download.manga.name_template_fallback, the provider's title by default), the library
+title becomes the new manga's, the .libmangal.json is rewritten, its watch is re-linked
+and it gets the metadata bindings it hasn't got. The plan says why for each. With
+--source-only the title and the folder's name stay (--full is the default, kept for
+scripts). A manga that's another library manga's already is an error: merge them instead.
 
 A library manga without a source gets one by its AniList id with "mangal library source".
 
 Only lists what would happen unless --apply is set.`,
 	Example: `  mangal library move 12 mango-mangapill
   mangal library move 12 mango-weebcentral "Dungeon Odyssey" --apply
-  mangal library move 12 mango-weebcentral --full
+  mangal library move 12 mango-weebcentral --source-only
   mangal library move 12 mango-mangadex --id 7c145eb7-2ee0-4a82-8d5c-bbb7ba0a4d42`,
 	Args:              cobra.MinimumNArgs(2),
 	ValidArgsFunction: completionMoveArgs,
@@ -681,7 +685,7 @@ Only lists what would happen unless --apply is set.`,
 		}
 		st.Set("planning the move")
 		ctx = st.Context(ctx)
-		plan, err := c.Changes.Plan(ctx, core.MoveReq{Manga: id, Provider: cl.Info(), To: to, Full: libraryMoveArgs.Full})
+		plan, err := c.Changes.Plan(ctx, core.MoveReq{Manga: id, Provider: cl.Info(), To: to, Full: libraryMoveArgs.Full, SourceOnly: libraryMoveArgs.SourceOnly})
 		st.Done()
 		if err != nil {
 			return err

@@ -47,17 +47,23 @@ func TestMove(t *testing.T) {
 
 	pill := libmangal.ProviderInfo{ID: "pill", Name: "Mangapill"}
 	to := &dirManga{info: mangadata.MangaInfo{ID: "1/berserk", Title: "Berserk (Pill)", URL: "https://mangapill.com/manga/1/berserk"}}
-	// a full move would adopt the new title and folder name
-	full, err := m.PlanMove(ctx, manga, pill, to, MoveOptions{Full: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if full.Title != "Berserk (Pill)" || full.Manga.Title != "Berserk" || full.Dir != filepath.Join(root, "Mangapill", "Berserk (Pill)") {
-		t.Errorf("full plan %+v", full)
+	// the default adopts the new title and the folder name the template gives (Full too)
+	for _, opts := range []MoveOptions{{}, {Full: true}} {
+		full, err := m.PlanMove(ctx, manga, pill, to, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if full.Title != "Berserk (Pill)" || full.Manga.Title != "Berserk" || full.Dir != filepath.Join(root, "Mangapill", "Berserk (Pill)") || !full.Full {
+			t.Errorf("full plan %+v", full)
+		}
+		if o := full.Outcome; o == nil || o.Dir != full.Dir || o.Title != full.Title || o.ProviderDir != "Mangapill" ||
+			!slices.Equal(reasonCodes(*o), []string{ReasonProviderDir, ReasonProviderName, ReasonNameFallback}) {
+			t.Errorf("outcome %+v", full.Outcome)
+		}
 	}
 
-	// the default keeps the title and the folder's name
-	plan, err := m.PlanMove(ctx, manga, pill, to, MoveOptions{})
+	// source only keeps the title and the folder's name
+	plan, err := m.PlanMove(ctx, manga, pill, to, MoveOptions{SourceOnly: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +148,7 @@ func TestMoveFolderLines(t *testing.T) {
 	marker := &libmangal.MangaDirInfo{}
 	plan := MovePlan{Root: "/dl", From: "/dl/Asura/Berserk", Dir: "/dl/Pill/Berserk", Marker: marker, Full: true, NameFromMetadata: true,
 		Provider: libmangal.ProviderInfo{Name: "Mangapill"}, ProviderDirName: "mango-pill"}
-	if got := strings.Join(plan.FolderLines(), "\n"); got != "folder:\n  from Asura/Berserk\n  to   Pill/Berserk\n  name unchanged: it uses the AniList title\n"+
+	if got := strings.Join(plan.FolderLines(), "\n"); got != "folder:\n  from Asura/Berserk\n  to   Pill/Berserk\n  name unchanged: it comes from the metadata\n"+
 		"  Pill is Mangapill's old directory name, downloads use it too; a library rename renames it to mango-pill" {
 		t.Errorf("metadata name: %q", got)
 	}
@@ -151,7 +157,7 @@ func TestMoveFolderLines(t *testing.T) {
 	if got := strings.Join(plan.FolderLines(), "\n"); got != "folder: stays Asura/Berserk (name unchanged)" {
 		t.Errorf("same name: %q", got)
 	}
-	plan.Full = false
+	plan.SourceOnly = true
 	if got := strings.Join(plan.FolderLines(), "\n"); got != "folder: stays Asura/Berserk" {
 		t.Errorf("default: %q", got)
 	}
@@ -176,4 +182,12 @@ func TestMoveOldProviderDir(t *testing.T) {
 	if plan.Dir != filepath.Join(root, "mango-mangasee", "Clones") || plan.ProviderDirName != "mango-weebcentral" {
 		t.Fatalf("plan %s, %q", plan.Dir, plan.ProviderDirName)
 	}
+}
+
+func reasonCodes(o Outcome) []string {
+	var codes []string
+	for _, r := range o.Reasons {
+		codes = append(codes, r.Code)
+	}
+	return codes
 }

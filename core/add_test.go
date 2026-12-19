@@ -161,7 +161,8 @@ func TestAddOtherProvider(t *testing.T) {
 		t.Fatal(err)
 	}
 	d = p.Detail.(AddDetail)
-	if len(p.Blocked) != 0 || d.Folder != "Dark Gathering 2 [q]" || d.Other == nil || !slices.ContainsFunc(p.Lines, func(l string) bool {
+	if len(p.Blocked) != 0 || d.Folder != "Dark Gathering 2 [q]" || d.Outcome.Dir != d.Folder || d.Outcome.Metadata == nil ||
+		!slices.Equal(reasonCodes(&d.Outcome), []string{library.ReasonNoProviderDir, library.ReasonNameMetadata}) || d.Other == nil || !slices.ContainsFunc(p.Lines, func(l string) bool {
 		return l == "the library has Dark Gathering from p in Dark Gathering 2; this one gets its own folder Dark Gathering 2 [q]"
 	}) {
 		t.Fatalf("free folder: %+v %+v", p, d)
@@ -189,7 +190,8 @@ func TestAddOtherProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d = p.Detail.(AddDetail); len(p.Blocked) != 0 || d.Folder != "Dark Gathering 2" || !strings.Contains(p.Summary, "as a source of") {
+	if d = p.Detail.(AddDetail); len(p.Blocked) != 0 || d.Folder != "Dark Gathering 2" || !strings.Contains(p.Summary, "as a source of") ||
+		d.Outcome.Dir != d.Folder || !slices.Equal(reasonCodes(&d.Outcome), []string{library.ReasonExtraSource}) {
 		t.Fatalf("as a source: %+v %+v", p, d)
 	}
 	if res, err = c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil || res.Detail.(AddResult).Manga != first {

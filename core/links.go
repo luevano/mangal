@@ -16,30 +16,37 @@ import (
 	"github.com/luevano/mangal/v5/storage"
 )
 
-// MoveReq moves the library manga to the provider's manga To (found by the caller): it
-// gets it as a source, its folder goes to that provider's directory, its watch and
-// bindings follow; Full adopts the new title and the folder name the template gives it.
+// MoveReq changes the library manga's source to the provider's manga To (found by the
+// caller): it becomes its current source, the folder and title follow the settings
+// (library.Outcome: the provider's directory, the name the templates give, the new title),
+// its watch and bindings follow. SourceOnly keeps the title and the folder's name.
 type MoveReq struct {
 	Manga    int64                  `json:"manga"`
 	Provider libmangal.ProviderInfo `json:"-"`
 	To       mangadata.Manga        `json:"-"`
-	Full     bool                   `json:"full,omitempty"`
+	// Full is the default now, kept for older callers.
+	Full       bool `json:"full,omitempty"`
+	SourceOnly bool `json:"source_only,omitempty"`
 }
 
 func (MoveReq) Kind() Kind { return KindMove }
 
 func (c *Core) mover(ctx context.Context) (library.Mover, error) {
-	files, err := c.existingFiles()
-	if err != nil {
+	if _, err := c.existingFiles(); err != nil {
 		return library.Mover{}, err
 	}
+	return c.namer(), nil
+}
+
+// namer is mover without the download directory's check: for library.Mover.Outcome.
+func (c *Core) namer() library.Mover {
 	return library.Mover{
-		Files:        files,
+		Files:        c.files(),
 		ProviderDirs: c.env.ProviderDirs(),
 		ProviderName: c.env.ProviderName,
 		MangaName:    c.env.MangaName,
 		Metadata:     c.env.Metadata,
-	}, nil
+	}
 }
 
 func (r MoveReq) plan(ctx context.Context, c *Core) (*prepared, error) {
@@ -54,7 +61,7 @@ func (r MoveReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	mp, err := mover.PlanMove(ctx, m, r.Provider, r.To, library.MoveOptions{Full: r.Full})
+	mp, err := mover.PlanMove(ctx, m, r.Provider, r.To, library.MoveOptions{SourceOnly: r.SourceOnly})
 	if err != nil {
 		return nil, err
 	}
