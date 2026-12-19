@@ -3,7 +3,6 @@ package pick
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
@@ -82,13 +82,11 @@ func (i *sectionItem) Description() string {
 	switch {
 	case !i.done:
 		frames := base.DotSpinner.Frames
-		return style.Bold.Accent.Render(frames[*i.frame%len(frames)]) + style.Normal.Secondary.Render(" searching…")
+		return style.Bold.Accent.Render(frames[*i.frame%len(frames)]) + style.Normal.Secondary.Render(" "+i18n.T("tui.pick.searching", nil))
 	case i.err != nil:
 		return style.Normal.Error.Render(i.err.Error())
-	case len(i.mangas) == 1:
-		return style.Normal.Secondary.Render("1 manga")
 	}
-	return style.Normal.Secondary.Render(fmt.Sprintf("%d mangas", len(i.mangas)))
+	return style.Normal.Secondary.Render(i18n.N("tui.pick.mangas", len(i.mangas), nil))
 }
 
 // MultiItem is a provider's search result.
@@ -118,9 +116,9 @@ const multiSpinEvery = 100 * time.Millisecond
 
 // NewMulti is the search of the providers, of opts.Query when it's set.
 func NewMulti(opts MultiOptions) *Multi {
-	l := list.New(2, 1, "item", "items", []_list.Item{}, func(i _list.Item) _list.DefaultItem { return i.(_list.DefaultItem) })
+	l := list.New(2, 1, i18n.N("tui.pick.item", 1, nil), i18n.N("tui.pick.item", 2, nil), []_list.Item{}, func(i _list.Item) _list.DefaultItem { return i.(_list.DefaultItem) })
 	s := &Multi{
-		Screen: searchlist.New(search.New("Search the manga...", opts.Query, 64, 5), l, searchlist.History{
+		Screen: searchlist.New(search.New(i18n.T("tui.pick.placeholder", nil), opts.Query, 64, 5), l, searchlist.History{
 			Get: func(r *cache.Records) (bool, error) { return base.Searches().Mangas(r) },
 			Set: func(r cache.Records) error { return base.Searches().SetMangas(r) },
 		}),
@@ -148,7 +146,7 @@ func (s *Multi) Subtitle() string {
 	for i, p := range s.opts.Providers {
 		names[i] = p.Name
 	}
-	return "on " + strings.Join(names, ", ")
+	return i18n.T("tui.pick.on", map[string]string{"providers": strings.Join(names, ", ")})
 }
 
 func (s *Multi) Init(ctx context.Context) tea.Cmd {

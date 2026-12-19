@@ -4099,7 +4099,36 @@
       "secret": "Secret",
       "optional": "(optional)",
       "form_hint": "the id and secret of an Anilist API client, the login opens in the browser (none here? mangal anilist login)",
-      "logging_in": "Logging in, finish it in the browser"
+      "logging_in": "Logging in, finish it in the browser",
+      "key": {
+        "search": "search",
+        "bind": "bind"
+      },
+      "item_source": "source | sources",
+      "item_manga": "manga | mangas",
+      "bindings_title": "Metadata",
+      "loading_bindings": "Loading the metadata bindings",
+      "unbound": "Unbound {site}",
+      "unbind_ask": "Unbind {site} from \"{title}\" ({site_id})?",
+      "untitled": "Untitled",
+      "bad_match": "{site} · {url} · bad match ({score}%)",
+      "default": "{site} (default)",
+      "backup": "{site} (backup)",
+      "match_approved": "{score}% match, approved",
+      "match": "{score}% match",
+      "not_bound_match": "not bound · searched match: {match}",
+      "not_bound": "not bound",
+      "searching": "searching…",
+      "placeholder": "Search manga or id...",
+      "placeholder_site": "Search {site} manga or id...",
+      "search_title_site": "{site} Search",
+      "search_title": "Metadata Search",
+      "failed": "failed",
+      "bound": "Bound {site} \"{title}\"",
+      "getting": "Getting {site} \"{title}\"",
+      "no_manga": "{site} has no manga {site_id}",
+      "binding": "Binding {site} \"{title}\"",
+      "searching_on": "Searching \"{query}\" on {site}"
     },
     "kitsu": {
       "email": "Email",
@@ -4312,6 +4341,89 @@
       "copy_failed": "Copy: {error}",
       "via_terminal": "{done} (through the terminal, OSC 52)",
       "ago": "{duration} ago"
+    },
+    "jobkinds": {
+      "on": "on",
+      "off": "off",
+      "every": "every {interval}",
+      "run": "run",
+      "kinds_interval": "(the kind's)",
+      "default": "default {value}",
+      "missing": "{n} missing",
+      "next": "next {at}",
+      "item_provider": "provider | providers",
+      "item_kind": "kind | kinds",
+      "saving": "Saving",
+      "provider_set": "{kind}: {provider} {state}",
+      "provider_reset": "{kind}: {provider} back to its default",
+      "field": {
+        "on": "On",
+        "on_hint": "mangal serve runs it on its schedule",
+        "schedule": "Schedule",
+        "schedule_hint": "a Go duration, 0 off ({key})",
+        "schedule_cron_hint": "cron, e.g. \"0 */4 * * *\" or {'@'}daily ({key})",
+        "pause": "Pause",
+        "pause_hint": "between two requests to a provider, min-max (every kind)",
+        "provider_hint": "on, off or its own interval; empty: the default",
+        "provider_hint_default": "on, off or its own interval; empty: the default ({value})"
+      },
+      "settings_title": "{kind} settings",
+      "settings_subtitle": "saved in the config file ({key})",
+      "nothing_changed": "Nothing changed",
+      "saved": "Saved {kind} settings",
+      "state": {
+        "running": "running",
+        "busy": "busy",
+        "manual": "manual",
+        "paused": "paused"
+      },
+      "running": "running: {message}",
+      "last_never": "last: never",
+      "last": "last {at}: {summary}",
+      "key": {
+        "details": "details"
+      },
+      "title": "Jobs",
+      "subtitle": "the maintenance jobs; mangal serve runs their schedules ({key}: downloads)",
+      "starting": "Starting",
+      "nothing_to_do": "{kind}: nothing to do",
+      "runs_already": "{kind} runs already",
+      "started": "Started {job} ({key}: downloads)",
+      "paused": "{kind}: paused (a running job goes on)",
+      "resumed": "{kind}: resumed",
+      "counts": "{n} item, {missing} missing · next {at} | {n} items, {missing} missing · next {at}"
+    },
+    "migrate": {
+      "key": {
+        "migrate": "migrate"
+      },
+      "title": "Migrate",
+      "subtitle": "data under old provider ids moves to the current ones, the old cache is dropped",
+      "planning": "Looking for old provider ids",
+      "nothing": "Nothing to migrate.",
+      "relink": "Migrated. {n} watch needs a re-link (the site may use other ids): {watches_key}, then {list_key} lists it, {relink_key} re-links it | Migrated. {n} watches need a re-link (the site may use other ids): {watches_key}, then {list_key} lists them, {relink_key} re-links one",
+      "done": "Migrated, folders keep their names (mangal library rename renames them)",
+      "migrating": "Migrating"
+    },
+    "pick": {
+      "searching": "searching…",
+      "mangas": "{n} manga | {n} mangas",
+      "item": "item | items",
+      "item_manga": "manga | mangas",
+      "item_provider": "provider | providers",
+      "placeholder": "Search the manga...",
+      "on": "on {providers}",
+      "current": "(current)",
+      "searching_on": "Searching \"{query}\" on {provider}",
+      "getting": "Getting manga \"{manga_id}\" from {provider}",
+      "key": {
+        "search_it": "search it",
+        "search_ticked": "search the ticked"
+      },
+      "providers_title": "Providers to search",
+      "loading_providers": "Loading the providers",
+      "tick_hint": "{key} ticks a provider",
+      "manga_id": "id {manga_id}"
     }
   }
 }

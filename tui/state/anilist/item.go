@@ -6,6 +6,7 @@ import (
 	"charm.land/bubbles/v2/list"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -30,7 +31,7 @@ func (i *item) FilterValue() string {
 	if title != "" {
 		return title
 	}
-	return "Untitled"
+	return i18n.T("tui.anilist.untitled", nil)
 }
 
 // Item implements list.Item.
@@ -42,7 +43,7 @@ func (i *item) Title() string {
 func (i *item) Description() string {
 	url := i.src.MangaURL(i.meta.ID().Raw)
 	if i.bad {
-		return fmt.Sprintf("%s · %s · bad match (%.0f%%)", i.src.Name, url, i.score*100)
+		return i18n.T("tui.anilist.bad_match", map[string]string{"site": i.src.Name, "url": url, "score": fmt.Sprintf("%.0f", i.score*100)})
 	}
 	return i.src.Name + " · " + url
 }
@@ -71,9 +72,9 @@ func (i *sourceItem) Title() string {
 	case i.binding == nil:
 		return i.src.Name
 	case i.binding.Default:
-		return i.src.Name + " (default)" + i.score()
+		return i18n.T("tui.anilist.default", map[string]string{"site": i.src.Name}) + i.score()
 	}
-	return i.src.Name + " (backup)" + i.score()
+	return i18n.T("tui.anilist.backup", map[string]string{"site": i.src.Name}) + i.score()
 }
 
 // score is an automatic binding's match score (TODO: MANGA-114 ports the web's colours
@@ -84,18 +85,18 @@ func (i *sourceItem) score() string {
 		return ""
 	}
 	if b.Approved {
-		return fmt.Sprintf(" · %.0f%% match, approved", b.Score*100)
+		return " · " + i18n.T("tui.anilist.match_approved", map[string]string{"score": fmt.Sprintf("%.0f", b.Score*100)})
 	}
-	return fmt.Sprintf(" · %.0f%% match", b.Score*100)
+	return " · " + i18n.T("tui.anilist.match", map[string]string{"score": fmt.Sprintf("%.0f", b.Score*100)})
 }
 
 // Description implements list.Item.
 func (i *sourceItem) Description() string {
 	switch {
 	case i.binding == nil && i.matched != nil:
-		return fmt.Sprintf("not bound · searched match: %s", i.matched)
+		return i18n.T("tui.anilist.not_bound_match", map[string]string{"match": fmt.Sprint(i.matched)})
 	case i.binding == nil:
-		return "not bound"
+		return i18n.T("tui.anilist.not_bound", nil)
 	case i.err != nil:
 		return fmt.Sprintf("%s · %s", i.binding.ID, i.err)
 	case i.meta == nil:

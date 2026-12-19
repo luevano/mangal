@@ -3,7 +3,7 @@ package jobkinds
 import (
 	"cmp"
 	"context"
-	"fmt"
+	"strconv"
 
 	"charm.land/bubbles/v2/help"
 	"charm.land/bubbles/v2/key"
@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/theme/style"
 	"github.com/luevano/mangal/v5/tui/base"
 	"github.com/luevano/mangal/v5/tui/model/list"
@@ -26,23 +27,23 @@ func (i *providerItem) ItemKey() string     { return i.p.Provider }
 func (i *providerItem) FilterValue() string { return i.p.Name + " " + i.p.Provider }
 
 func (i *providerItem) Title() string {
-	on := style.Normal.Success.Render("on")
+	on := style.Normal.Success.Render(i18n.T("tui.jobkinds.on", nil))
 	if !i.p.On {
-		on = style.Normal.Secondary.Render("off")
+		on = style.Normal.Secondary.Render(i18n.T("tui.jobkinds.off", nil))
 	}
 	return on + " " + style.Bold.Accent.Render(i.p.Name) + " " + style.Normal.Secondary.Render(i.p.Provider)
 }
 
 func (i *providerItem) Description() string {
-	line := "every " + cmp.Or(i.p.Interval, i.kind.Schedule, "run")
+	line := i18n.T("tui.jobkinds.every", map[string]string{"interval": cmp.Or(i.p.Interval, i.kind.Schedule, i18n.T("tui.jobkinds.run", nil))})
 	if i.p.Interval == "" && i.kind.Schedule != "" {
-		line += " (the kind's)"
+		line += " " + i18n.T("tui.jobkinds.kinds_interval", nil)
 	}
 	if i.p.Default != "" {
-		line += " · default " + i.p.Default
+		line += " · " + i18n.T("tui.jobkinds.default", map[string]string{"value": i.p.Default})
 	}
 	if !i.kind.Manual {
-		line += fmt.Sprintf(" · %d items, %d missing · next %s", i.p.Items, i.p.Missing, next(i.p.Next))
+		line += " · " + i18n.N("tui.jobkinds.counts", i.p.Items, map[string]string{"missing": strconv.Itoa(i.p.Missing), "at": next(i.p.Next)})
 	}
 	return line
 }
@@ -62,7 +63,7 @@ type detailMsg struct{ k core.JobKind }
 
 func newDetail(k core.JobKind) base.State {
 	d := &detail{k: k, keys: detailKeys{toggle: base.KeyOnOff, reset: base.KeyReset, edit: base.KeyEdit}}
-	d.Screen = list.NewScreen(list.New(2, 1, "provider", "providers", []*providerItem{}, func(i *providerItem) _list.DefaultItem { return i }), d.keyMap)
+	d.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.jobkinds.item_provider", 1, nil), i18n.N("tui.jobkinds.item_provider", 2, nil), []*providerItem{}, func(i *providerItem) _list.DefaultItem { return i }), d.keyMap)
 	return d
 }
 
@@ -93,7 +94,7 @@ func (d *detail) reload(ctx context.Context) tea.Cmd {
 
 func (d *detail) set(ctx context.Context, provider, value, notify string) tea.Cmd {
 	kind := d.k.Kind
-	return base.Load(ctx, "Saving", func(ctx context.Context) (savedMsg, error) {
+	return base.Load(ctx, i18n.T("tui.jobkinds.saving", nil), func(ctx context.Context) (savedMsg, error) {
 		kinds, err := Kinds()
 		if err != nil {
 			return savedMsg{}, err
@@ -130,13 +131,13 @@ func (d *detail) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		}
 		switch {
 		case key.Matches(msg, d.keys.toggle):
-			value, word := config.ProviderOff, "off"
+			value, word := config.ProviderOff, i18n.T("tui.jobkinds.off", nil)
 			if !i.p.On {
-				value, word = config.ProviderOn, "on"
+				value, word = config.ProviderOn, i18n.T("tui.jobkinds.on", nil)
 			}
-			return d.set(ctx, i.p.Provider, value, fmt.Sprintf("%s: %s %s", d.k.Title, i.p.Name, word))
+			return d.set(ctx, i.p.Provider, value, i18n.T("tui.jobkinds.provider_set", map[string]string{"kind": d.k.Title, "provider": i.p.Name, "state": word}))
 		case key.Matches(msg, d.keys.reset):
-			return d.set(ctx, i.p.Provider, "", fmt.Sprintf("%s: %s back to its default", d.k.Title, i.p.Name))
+			return d.set(ctx, i.p.Provider, "", i18n.T("tui.jobkinds.provider_reset", map[string]string{"kind": d.k.Title, "provider": i.p.Name}))
 		}
 	}
 	return d.List.Update(msg)

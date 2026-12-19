@@ -3,6 +3,7 @@
 package anilist
 
 import (
+	"errors"
 	gocolor "image/color"
 
 	"context"
@@ -22,6 +23,7 @@ import (
 	lmmeta "github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/core"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/theme/color"
 	"github.com/luevano/mangal/v5/tui/base"
@@ -68,7 +70,7 @@ type state struct {
 }
 
 // searching is the progress of a source that didn't answer yet.
-const searching = "searching…"
+var searching = i18n.T("tui.anilist.searching", nil)
 
 // sourceResultsMsg is a source's results of a search, numbered by NewSearch.
 type sourceResultsMsg struct {
@@ -134,12 +136,12 @@ func NewPick(src client.MetadataSource, provider client.MetadataSearcher, query 
 }
 
 func newState(sources []searchSource, query string) *state {
-	l := list.New(2, 1, "manga", "mangas", []lmmeta.Metadata{}, func(meta lmmeta.Metadata) _list.DefaultItem {
+	l := list.New(2, 1, i18n.N("tui.anilist.item_manga", 1, nil), i18n.N("tui.anilist.item_manga", 2, nil), []lmmeta.Metadata{}, func(meta lmmeta.Metadata) _list.DefaultItem {
 		return &item{src: sources[0].src, meta: meta}
 	})
-	placeholder := "Search manga or id..."
+	placeholder := i18n.T("tui.anilist.placeholder", nil)
 	if len(sources) == 1 {
-		placeholder = "Search " + sources[0].src.Name + " manga or id..."
+		placeholder = i18n.T("tui.anilist.placeholder_site", map[string]string{"site": sources[0].src.Name})
 	}
 	s := &state{
 		Screen: searchlist.New(search.New(placeholder, query, 64, 5), l, searchlist.History{
@@ -147,7 +149,7 @@ func newState(sources []searchSource, query string) *state {
 			Set: func(r cache.Records) error { return base.Searches().SetAnilist(r) },
 		}),
 		sources:  sources,
-		confirm:  util.Bind("bind", "enter"),
+		confirm:  util.Bind(i18n.T("tui.anilist.key.bind", nil), "enter"),
 		search:   base.KeySearch,
 		metadata: base.KeyMetadata,
 	}
@@ -164,9 +166,9 @@ func (s *state) Key() string { return s.key }
 func (s *state) Title() base.Title {
 	if len(s.sources) == 1 {
 		src := s.sources[0].src
-		return base.Title{Text: src.Name + " Search", Background: sourceColor(src.Code), Foreground: color.Bright}
+		return base.Title{Text: i18n.T("tui.anilist.search_title_site", map[string]string{"site": src.Name}), Background: sourceColor(src.Code), Foreground: color.Bright}
 	}
-	return base.Title{Text: "Metadata Search", Background: color.Anilist, Foreground: color.Bright}
+	return base.Title{Text: i18n.T("tui.anilist.search_title", nil), Background: color.Anilist, Foreground: color.Bright}
 }
 
 // Subtitle is how each source is doing: its results, still searching or failed.
@@ -197,7 +199,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		var notice tea.Cmd
 		if msg.err != nil {
 			log.Warn("%s", msg.err)
-			s.progress[msg.src.Code] = "failed"
+			s.progress[msg.src.Code] = i18n.T("tui.anilist.failed", nil)
 			notice = base.NotifyWarning(msg.err.Error())
 		} else {
 			s.progress[msg.src.Code] = strconv.Itoa(len(msg.items))
@@ -216,7 +218,7 @@ func (s *state) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		msg.item.meta = msg.meta
 		return msg.then(msg.meta)
 	case boundMsg:
-		return tea.Sequence(base.Back, base.Notify(fmt.Sprintf("Bound %s %q", msg.src.Name, msg.meta)))
+		return tea.Sequence(base.Back, base.Notify(i18n.T("tui.anilist.bound", map[string]string{"site": msg.src.Name, "title": fmt.Sprint(msg.meta)})))
 	case search.SearchMsg:
 		return tea.Batch(s.Screen.Update(msg), s.searchCmd(ctx, string(msg)))
 	case tea.KeyPressMsg:
@@ -253,11 +255,11 @@ func (s *state) wholeCmd(ctx context.Context, i *item, then func(lmmeta.Metadata
 	}
 	idx := slices.IndexFunc(s.sources, func(source searchSource) bool { return source.src.Code == i.src.Code })
 	provider, meta := s.sources[idx].provider, i.meta
-	return base.Load(ctx, fmt.Sprintf("Getting %s %q", i.src.Name, meta), func(ctx context.Context) (wholeMsg, error) {
+	return base.Load(ctx, i18n.T("tui.anilist.getting", map[string]string{"site": i.src.Name, "title": fmt.Sprint(meta)}), func(ctx context.Context) (wholeMsg, error) {
 		defer s.binding.Store(false)
 		whole, found, err := provider.SearchByIDContext(ctx, meta.ID().Value())
 		if err == nil && !found {
-			err = fmt.Errorf("%s has no manga %s", i.src.Name, meta.ID().Raw)
+			err = errors.New(i18n.T("tui.anilist.no_manga", map[string]string{"site": i.src.Name, "site_id": meta.ID().Raw}))
 		}
 		return wholeMsg{item: i, meta: whole, then: then}, err
 	}, func(msg wholeMsg) tea.Msg { return msg })
@@ -268,7 +270,7 @@ func (s *state) bindCmd(ctx context.Context, i *item) tea.Cmd {
 		return nil
 	}
 	c, manga, src := s.client, s.manga, i.src
-	return base.Load(ctx, fmt.Sprintf("Binding %s %q", src.Name, i.meta), func(ctx context.Context) (boundMsg, error) {
+	return base.Load(ctx, i18n.T("tui.anilist.binding", map[string]string{"site": src.Name, "title": fmt.Sprint(i.meta)}), func(ctx context.Context) (boundMsg, error) {
 		defer s.binding.Store(false)
 		// no manga: its metadata is only set in Update (a download may be reading it), the
 		// bindings screen sets the default one when it's shown again
@@ -300,7 +302,7 @@ func (s *state) searchCmd(ctx context.Context, query string) tea.Cmd {
 // replace the screen with an error, over the other sources' results.
 func searchSourceCmd(ctx context.Context, n int, source searchSource, query string) tea.Cmd {
 	src := source.src
-	return base.LoadWithStatus(ctx, fmt.Sprintf("Searching %q on %s", query, src.Name), func(ctx context.Context, _ func(string)) (sourceResultsMsg, error) {
+	return base.LoadWithStatus(ctx, i18n.T("tui.anilist.searching_on", map[string]string{"query": query, "site": src.Name}), func(ctx context.Context, _ func(string)) (sourceResultsMsg, error) {
 		msg := sourceResultsMsg{search: n, src: src}
 		hits, err := client.SearchMetadataSource(ctx, src, source.provider, query)
 		msg.err = err
