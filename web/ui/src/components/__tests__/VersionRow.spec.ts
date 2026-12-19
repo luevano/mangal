@@ -18,6 +18,7 @@ const colored: ChapterVersion = {
   manga_title: 'Chainsaw Man (Official Colored)',
   chapter_title: 'Dog & Chainsaw',
   format: 'CBZ',
+  page_format: 'webp',
   size: 172000000,
   pages: 57,
   created: '2026-12-18T10:00:00Z'
@@ -25,7 +26,7 @@ const colored: ChapterVersion = {
 const repack: ChapterVersion = { id: 3, download: '/lib/C/1.cbz', file: '1-aa.cbz', kind: 'repack', steps: ['split spreads'], source: 2, format: 'PDF', size: 1000, created: '2026-12-18T11:00:00Z' }
 const versions = [original, colored, repack]
 
-async function setup(scopes: string[], version: ChapterVersion) {
+async function setup(scopes: string[], version: ChapterVersion, last = false) {
   setActivePinia(createPinia())
   vi.stubGlobal('fetch', async () => Response.json([]))
   vi.resetModules()
@@ -35,8 +36,8 @@ async function setup(scopes: string[], version: ChapterVersion) {
   const { default: VersionRow } = await import('../VersionRow.vue')
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/read/library/:id', name: 'read-library', component: { template: '<div/>' } }] })
   const w = mount(
-    { components: { VersionRow }, props: ['version'], template: `<table><tbody><VersionRow :version="version" :versions="versions" :chapter="chapter" :manga="11" manga-title="Chainsaw Man" /></tbody></table>`, data: () => ({ versions, chapter }) },
-    { props: { version }, global: { plugins: [router] } }
+    { components: { VersionRow }, props: ['version', 'last'], template: `<table><tbody><VersionRow :version="version" :versions="versions" :chapter="chapter" :manga="11" manga-title="Chainsaw Man" :last="last" /></tbody></table>`, data: () => ({ versions, chapter }) },
+    { props: { version, last }, global: { plugins: [router] } }
   )
   await flushPromises()
   return { w, router, plan: usePlan() }
@@ -98,5 +99,18 @@ describe('VersionRow', () => {
     const save = w.find('[data-test=save-version]')
     expect(save.attributes('href')).toBe('/api/v1/library/mangas/11/file?path=%2Flib%2FC%2F1.cbz&version=2')
     expect(w.find('[data-test=tools-file]').find('[data-test=save-version]').exists()).toBe(true)
+  })
+
+  it('its format with what its pages are, as the chapter row\'s', async () => {
+    const { w } = await setup(['read'], colored)
+    expect(w.text()).toContain('CBZ (webp)')
+    expect(w.find('[data-test=page-format]').text()).toBe('(webp)')
+  })
+
+  it('a branch of the tree: ├ in the middle, └ the last', async () => {
+    let { w } = await setup(['read'], colored)
+    expect(w.find('[data-test=tree-branch]').classes()).toEqual(['tree-branch'])
+    ;({ w } = await setup(['read'], colored, true))
+    expect(w.find('[data-test=tree-branch]').classes()).toEqual(['tree-branch', 'tree-last'])
   })
 })

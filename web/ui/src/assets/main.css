@@ -658,3 +658,56 @@ table:has(> .pinned-head) {
     overflow-wrap: anywhere;
   }
 }
+
+/* a chapter's other versions as a tree under its row (MANGA-102): the # cell drops a stem,
+   each version branches off it (├, └ the last); the open group shares a tint, no rule inside */
+.versions-open > tr > * {
+  --bs-table-bg: var(--bs-tertiary-bg);
+}
+.versions-open > tr:not(:last-child) > * {
+  border-bottom-width: 0;
+}
+.tree-root,
+.tree-branch {
+  --tree-x: 0.6rem;
+  --tree-line: 1px solid var(--bs-secondary-color);
+  position: relative;
+}
+.tree-root::after,
+.tree-branch::before,
+.tree-branch::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+.tree-root::after {
+  left: var(--tree-x);
+  top: calc(50% + 0.75em);
+  bottom: 0;
+  border-left: var(--tree-line);
+}
+.tree-branch::before {
+  left: var(--tree-x);
+  top: 0;
+  bottom: 0;
+  border-left: var(--tree-line);
+}
+.tree-branch::after {
+  left: var(--tree-x);
+  right: 0;
+  top: 50%;
+  border-top: var(--tree-line);
+}
+/* └: the stem stops at the branch, a rounded corner into it */
+.tree-branch.tree-last::before {
+  bottom: calc(50% - 1px);
+  width: 0.4rem;
+  border-bottom: var(--tree-line);
+  border-bottom-left-radius: 0.35rem;
+}
+.tree-branch.tree-last::after {
+  left: calc(var(--tree-x) + 0.4rem);
+}
+.version-title-cell {
+  padding-left: 0.75rem !important;
+}

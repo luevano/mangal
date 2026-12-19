@@ -321,5 +321,14 @@
       "webhook": "Set the webhook",
       "update_providers": "Providers"
     }
+  },
+  "library": {
+    "versions": {
+      "count": "+{n} version | +{n} versions",
+      "show": "Show its other versions",
+      "hide": "Hide its other versions",
+      "expand_all": "Expand all",
+      "collapse_all": "Collapse all"
+    }
   }
 }

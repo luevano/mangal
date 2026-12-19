@@ -296,8 +296,8 @@ func TestWebUI(t *testing.T) {
 	// sorted descending, chapter 1's "up to here" still marks chapter 1 only (by number, not
 	// by position); the unread filter then shows chapter 2 alone
 	step().MustElement("[data-test=sort-number]").MustClick()
-	step().MustElementR("[data-test=chapters-table] tbody tr:first-child td:nth-child(2)", "^2$")
-	step().MustElement("[data-test=chapters-table] tbody tr:nth-child(2) [data-test=mark-up-to]").MustClick()
+	step().MustElementR("[data-test=chapters-table] tbody:first-of-type tr:first-child td:nth-child(2)", "^2$")
+	step().MustElement("[data-test=chapters-table] tbody:nth-of-type(2) tr:first-child [data-test=mark-up-to]").MustClick()
 	step().MustElementR(".toast", "Marked 1 chapter read")
 	step().MustElementR("[data-test=read-next]", "Continue: chapter 2")
 	step().MustElement("[data-test=filter-read]").MustClick()
@@ -542,6 +542,8 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("%d images compared", n)
 	}
 	step().MustElement("[data-test=compare-dialog] .btn-close").MustClick()
+	// the chapter's other versions are collapsed under it: open them (kept in the URL)
+	step().MustElement("[data-test=version-toggle]").MustClick()
 	step().MustElementR("[data-test=version-row] [data-test=version-kind]", "^repack$")
 	step().MustElement("[data-test=version-row] [data-test=compare-version]").MustClick()
 	step().MustElement("[data-test=compare-dialog]")
