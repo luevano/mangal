@@ -8,8 +8,20 @@ defineProps<{ count?: number | string; on?: boolean; title: string; toggleTest: 
 </script>
 
 <template>
-  <DropMenu :caret="false" :toggle-class="`btn btn-outline-secondary${on ? ' filter-on' : ''}`" :title="title" menu-class="filter-menu p-2" :toggle-test="toggleTest">
-    <template #toggle><i class="bi" :class="count ? 'bi-funnel-fill' : 'bi-funnel'" /><span v-if="count" class="ms-1">{{ count }}</span></template>
+  <DropMenu
+    :caret="false"
+    :toggle-class="`btn btn-outline-secondary${on ? ' filter-on' : ''}`"
+    :title="title"
+    menu-class="filter-menu p-2"
+    :toggle-test="toggleTest"
+  >
+    <template #toggle
+      ><i class="bi" :class="count ? 'bi-funnel-fill' : 'bi-funnel'" /><span
+        v-if="count"
+        class="ms-1"
+        >{{ count }}</span
+      ></template
+    >
     <slot />
   </DropMenu>
 </template>

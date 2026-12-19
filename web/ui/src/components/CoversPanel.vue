@@ -53,10 +53,7 @@ function loaded(l: CoverList) {
 async function fetchCovers() {
   const r = await action.run(
     () => ok(client.POST('/v1/library/mangas/{id}/covers/fetch', path.value)),
-    (r) =>
-      r.added?.length
-        ? t('covers.new_n', r.added.length)
-        : t('covers.none_new')
+    (r) => (r.added?.length ? t('covers.new_n', r.added.length) : t('covers.none_new'))
   )
   if (!r) return
   await covers.load()
@@ -144,12 +141,9 @@ function use(c: LibraryCover) {
         v-if="covers.data.value && st.allows('PUT /v1/library/mangas/{id}/covers/precedence')"
         class="d-flex align-items-center gap-1 ms-auto small"
       >
-        <label
-          for="cover-precedence"
-          class="text-secondary"
-          :title="t('covers.precedence_tip')"
-          >{{ t('covers.precedence') }}</label
-        >
+        <label for="cover-precedence" class="text-secondary" :title="t('covers.precedence_tip')">{{
+          t('covers.precedence')
+        }}</label>
         <select
           id="cover-precedence"
           v-model="precedence"
@@ -200,9 +194,9 @@ function use(c: LibraryCover) {
             <div class="text-secondary">
               {{ c.width ? `${c.width}×${c.height} · ` : '' }}{{ size(c.size) }}
             </div>
-            <span v-if="c.active" class="badge text-bg-primary" data-test="active-cover"
-              >{{ t('covers.in_use') }}</span
-            >
+            <span v-if="c.active" class="badge text-bg-primary" data-test="active-cover">{{
+              t('covers.in_use')
+            }}</span>
             <button
               v-else-if="st.allows('POST /v1/library/mangas/{id}/covers/use')"
               class="opens btn btn-sm btn-outline-primary py-0"

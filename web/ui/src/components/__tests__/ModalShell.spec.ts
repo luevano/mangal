@@ -9,7 +9,8 @@ function shell(props: Record<string, unknown>, c: object = ModalShell) {
   mounted.push(w)
   return w
 }
-const esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+const esc = () =>
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
 async function clickOutside(w: VueWrapper) {
   const m = w.find('.modal')
   await m.trigger('mousedown')
@@ -37,7 +38,8 @@ describe('dialogs close by one rule', () => {
   it('a dialog over another: its own backdrop between them dims the lower one, a stronger shadow', () => {
     const under = shell({})
     const top = shell({})
-    const z = (w: VueWrapper, sel: string) => Number((w.find(sel).element as HTMLElement).style.zIndex || 0)
+    const z = (w: VueWrapper, sel: string) =>
+      Number((w.find(sel).element as HTMLElement).style.zIndex || 0)
     expect(under.find('.modal').classes()).not.toContain('stacked')
     expect(top.find('.modal').classes()).toContain('stacked')
     // the top's backdrop lies over the lower dialog, under the top one

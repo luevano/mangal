@@ -12,8 +12,17 @@ const here = computed(() => route.name === props.name || route.path.startsWith(`
 
 <template>
   <span class="corner-slot d-inline-flex">
-    <RouterLink :to="{ name }" :class="here ? 'btn btn-sm corner-tab here' : 'btn btn-sm btn-outline-secondary py-0 corner-tab'" :title="title" :data-test="`corner-${name}`">
-      <i class="bi" :class="icon" /><span class="corner-label" :class="{ shown: here }">{{ title }}</span>
+    <RouterLink
+      :to="{ name }"
+      :class="
+        here ? 'btn btn-sm corner-tab here' : 'btn btn-sm btn-outline-secondary py-0 corner-tab'
+      "
+      :title="title"
+      :data-test="`corner-${name}`"
+    >
+      <i class="bi" :class="icon" /><span class="corner-label" :class="{ shown: here }">{{
+        title
+      }}</span>
     </RouterLink>
   </span>
 </template>

@@ -12,7 +12,14 @@ import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
-import { mangaProfileName, missingUpscaler, requestOf, resolve, useMemoryEstimate, type ProcessingChoice } from '@/composables/processing'
+import {
+  mangaProfileName,
+  missingUpscaler,
+  requestOf,
+  resolve,
+  useMemoryEstimate,
+  type ProcessingChoice
+} from '@/composables/processing'
 import { useProfiles } from '@/stores/profiles'
 
 // repacks chapters into new versions (MANGA-102): pages removed (one chapter: picked in
@@ -21,7 +28,14 @@ import { useProfiles } from '@/stores/profiles'
 // version to repack (a version row's), else the chapters' active ones. One chapter held in
 // memory can be previewed first (ui-decisions.md "Preview before keeping"): the job makes
 // it, the compare shows it with Keep / Discard.
-const props = defineProps<{ open: boolean; manga: number; title: string; paths: string[]; label: string; version?: number }>()
+const props = defineProps<{
+  open: boolean
+  manga: number
+  title: string
+  paths: string[]
+  label: string
+  version?: number
+}>()
 const emit = defineEmits<{ close: []; queued: [job: number, paths: string[]] }>()
 const st = useStatus()
 const { t } = useI18n()
@@ -56,7 +70,17 @@ function setActive(v: boolean) {
 
 // the one chapter's pages, for the grid
 const pages = useLoad(
-  () => (props.open && single.value ? ok(client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id: props.manga }, query: { path: single.value, version: props.version } } })) : Promise.resolve(undefined)),
+  () =>
+    props.open && single.value
+      ? ok(
+          client.GET('/v1/library/mangas/{id}/pages', {
+            params: {
+              path: { id: props.manga },
+              query: { path: single.value, version: props.version }
+            }
+          })
+        )
+      : Promise.resolve(undefined),
   [() => props.open, () => single.value, () => props.version]
 )
 function toggle(n: number) {
@@ -68,19 +92,38 @@ function toggle(n: number) {
 
 // whether the replaced files are kept: the manga's setting, else the server's
 const versions = useLoad(
-  () => (props.open ? ok(client.GET('/v1/library/mangas/{id}/versions', { params: { path: { id: props.manga } } })) : Promise.resolve(undefined)),
+  () =>
+    props.open
+      ? ok(
+          client.GET('/v1/library/mangas/{id}/versions', { params: { path: { id: props.manga } } })
+        )
+      : Promise.resolve(undefined),
   [() => props.open]
 )
 const canManage = computed(() => st.allows('PUT /v1/library/mangas/{id}/versions/keep-original'))
 const keepOwn = computed(() => versions.data.value?.keep_original ?? '')
-const keeps = computed(() => (keepOwn.value ? keepOwn.value === 'on' : !!versions.data.value?.keep_original_default))
+const keeps = computed(() =>
+  keepOwn.value ? keepOwn.value === 'on' : !!versions.data.value?.keep_original_default
+)
 async function setKeep(v: string) {
-  versions.data.value = await ok(client.PUT('/v1/library/mangas/{id}/versions/keep-original', { params: { path: { id: props.manga } }, body: { keep: v } }))
+  versions.data.value = await ok(
+    client.PUT('/v1/library/mangas/{id}/versions/keep-original', {
+      params: { path: { id: props.manga } },
+      body: { keep: v }
+    })
+  )
 }
 
-const info = useLoad(() => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)), [() => props.open])
+const info = useLoad(
+  () => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)),
+  [() => props.open]
+)
 const profiles = useProfiles()
-const sources = computed(() => ({ manga: versions.data.value?.effective, default: info.data.value?.default, profiles: profiles.list }))
+const sources = computed(() => ({
+  manga: versions.data.value?.effective,
+  default: info.data.value?.default,
+  profiles: profiles.list
+}))
 const steps = computed(() => requestOf(choice.value, sources.value))
 // the server's estimate of the steps for these chapters: the picker's note, and whether a
 // preview (held in memory) can be made
@@ -91,12 +134,15 @@ const memory = useMemoryEstimate(
 )
 const noPreview = computed(() => {
   if (!single.value) return t('repack.no_preview.single')
-  if (memory.value?.blocked) return t('repack.no_preview.blocked', { blocked: memory.value.blocked })
+  if (memory.value?.blocked)
+    return t('repack.no_preview.blocked', { blocked: memory.value.blocked })
   if (memory.value?.stream) return t('repack.no_preview.stream')
   return ''
 })
 // an upscaler not set up: the picker links to its setting, no plan
-const blocked = computed(() => !!missingUpscaler(resolve(choice.value, sources.value), info.data.value?.upscalers))
+const blocked = computed(
+  () => !!missingUpscaler(resolve(choice.value, sources.value), info.data.value?.upscalers)
+)
 const nothing = computed(() => (!steps.value && !removed.value.size) || blocked.value)
 const outcome = computed(() => {
   if (!form.active) return t('repack.outcome.inactive')
@@ -108,7 +154,9 @@ function submit() {
   const body = {
     chapters: props.paths.map((path) => ({
       path,
-      ...(single.value && removed.value.size ? { remove: [...removed.value].sort((a, b) => a - b) } : {}),
+      ...(single.value && removed.value.size
+        ? { remove: [...removed.value].sort((a, b) => a - b) }
+        : {}),
       ...(single.value && props.version ? { version: props.version } : {})
     })),
     ...steps.value,
@@ -132,10 +180,21 @@ function submit() {
 </script>
 
 <template>
-  <FormModal :title="t('repack.title', { label })" :open="open" :submit-text="t('repack.plan')" :disabled="nothing" size="xl" data-test="repack-dialog" @close="emit('close')" @submit="submit">
+  <FormModal
+    :title="t('repack.title', { label })"
+    :open="open"
+    :submit-text="t('repack.plan')"
+    :disabled="nothing"
+    size="xl"
+    data-test="repack-dialog"
+    @close="emit('close')"
+    @submit="submit"
+  >
     <HelpText class="mt-0 mb-2">{{ t('repack.intro') }}</HelpText>
     <template v-if="single">
-      <label class="form-label small mb-1">{{ t('repack.pages_to_remove') }} <InfoTip :text="t('repack.pick_page')" /></label>
+      <label class="form-label small mb-1"
+        >{{ t('repack.pages_to_remove') }} <InfoTip :text="t('repack.pick_page')"
+      /></label>
       <HelpText v-if="pages.data.value?.pdf" class="mb-2">{{ t('repack.pdf') }}</HelpText>
       <div v-else class="page-grid mb-3">
         <button
@@ -144,40 +203,93 @@ function submit() {
           type="button"
           class="page btn p-0"
           :class="{ removed: removed.has(p.index + 1) }"
-          :title="t(removed.has(p.index + 1) ? 'repack.page_removed' : 'repack.page', { n: p.index + 1 })"
+          :title="
+            t(removed.has(p.index + 1) ? 'repack.page_removed' : 'repack.page', { n: p.index + 1 })
+          "
           data-test="repack-page"
           @click="toggle(p.index + 1)"
         >
-          <img :src="libraryPageURL(manga, single, p.index, version, pages.data.value?.key)" loading="lazy" :alt="t('repack.page_alt', { n: p.index + 1 })" />
+          <img
+            :src="libraryPageURL(manga, single, p.index, version, pages.data.value?.key)"
+            loading="lazy"
+            :alt="t('repack.page_alt', { n: p.index + 1 })"
+          />
           <span class="num">{{ p.index + 1 }}</span>
         </button>
       </div>
     </template>
     <label class="form-label small mb-1" for="rp-pick">{{ t('repack.processing') }}</label>
-    <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="mangaProfileName(versions.data.value)" :memory="memory" id-prefix="rp" />
+    <ProcessingPicker
+      v-model="choice"
+      :info="info.data.value"
+      :manga="versions.data.value?.effective"
+      :manga-profile="mangaProfileName(versions.data.value)"
+      :memory="memory"
+      id-prefix="rp"
+    />
     <hr />
     <div class="form-check mb-1">
-      <input id="rp-active" :checked="form.active" class="form-check-input" type="checkbox" data-test="repack-active" @change="setActive(($event.target as HTMLInputElement).checked)" />
+      <input
+        id="rp-active"
+        :checked="form.active"
+        class="form-check-input"
+        type="checkbox"
+        data-test="repack-active"
+        @change="setActive(($event.target as HTMLInputElement).checked)"
+      />
       <label class="form-check-label" for="rp-active">{{ t('repack.make_active') }}</label>
     </div>
     <div v-if="form.active" class="ms-4 mb-2 small">
       <label class="me-2" for="rp-keep">{{ t('processing.dialog.keep_original') }}</label>
-      <select id="rp-keep" :value="keepOwn" class="form-select form-select-sm d-inline-block w-auto" :disabled="!canManage" data-test="repack-keep" @change="setKeep(($event.target as HTMLSelectElement).value)">
-        <option value="">{{ t('processing.dialog.keep_default', { keep: versions.data.value?.keep_original_default ? t('processing.dialog.keep') : t('processing.dialog.dont_keep') }) }}</option>
+      <select
+        id="rp-keep"
+        :value="keepOwn"
+        class="form-select form-select-sm d-inline-block w-auto"
+        :disabled="!canManage"
+        data-test="repack-keep"
+        @change="setKeep(($event.target as HTMLSelectElement).value)"
+      >
+        <option value="">
+          {{
+            t('processing.dialog.keep_default', {
+              keep: versions.data.value?.keep_original_default
+                ? t('processing.dialog.keep')
+                : t('processing.dialog.dont_keep')
+            })
+          }}
+        </option>
         <option value="on">{{ t('processing.dialog.keep_on') }}</option>
         <option value="off">{{ t('processing.dialog.keep_off') }}</option>
       </select>
-      <div v-if="keeps" class="text-warning mt-1" data-test="repack-disk-warning"><i class="bi bi-exclamation-triangle" /> {{ t('processing.dialog.disk_warning') }}</div>
+      <div v-if="keeps" class="text-warning mt-1" data-test="repack-disk-warning">
+        <i class="bi bi-exclamation-triangle" /> {{ t('processing.dialog.disk_warning') }}
+      </div>
     </div>
     <p class="small mb-0" data-test="repack-outcome">{{ outcome }}</p>
     <div class="form-check mt-2 mb-0">
-      <input id="rp-preview" v-model="form.preview" class="form-check-input" type="checkbox" :disabled="!!noPreview" data-test="repack-preview" />
+      <input
+        id="rp-preview"
+        v-model="form.preview"
+        class="form-check-input"
+        type="checkbox"
+        :disabled="!!noPreview"
+        data-test="repack-preview"
+      />
       <label class="form-check-label" for="rp-preview">{{ t('repack.preview_first') }}</label>
       <InfoTip v-if="noPreview" :text="noPreview" data-test="repack-no-preview" />
     </div>
-    <HelpText v-if="!noPreview && form.preview" class="mt-0 ms-4">{{ t('repack.preview_help') }}</HelpText>
+    <HelpText v-if="!noPreview && form.preview" class="mt-0 ms-4">{{
+      t('repack.preview_help')
+    }}</HelpText>
   </FormModal>
-  <PreviewDialog v-if="previewing" :id="previewing" :manga="manga" :title="title" :version="version" @close="previewing = undefined" />
+  <PreviewDialog
+    v-if="previewing"
+    :id="previewing"
+    :manga="manga"
+    :title="title"
+    :version="version"
+    @close="previewing = undefined"
+  />
 </template>
 
 <style scoped>

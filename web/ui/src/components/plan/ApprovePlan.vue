@@ -12,7 +12,10 @@ defineProps<{ detail: Binding[] }>()
 <template>
   <PlanRows>
     <PlanRow v-for="b in detail" :key="`${b.provider}/${b.manga_id}`">
-      <template #title><ProviderName :id="b.provider!" icon /> <span class="text-secondary">{{ b.manga_id }}</span></template>
+      <template #title
+        ><ProviderName :id="b.provider!" icon />
+        <span class="text-secondary">{{ b.manga_id }}</span></template
+      >
       <template #badges>
         <MetaIDBadge :source="b.source" :id="b.id" :origin="b.origin" :score="b.score" />
         <i class="bi bi-arrow-right text-secondary" />

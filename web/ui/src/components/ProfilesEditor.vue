@@ -76,22 +76,20 @@ async function remove(p: ProcessingProfile) {
         {{ t('profiles.new') }}
       </button>
     </div>
-    <LoadState
-      :error="profiles.error"
-      :empty="!shown.length"
-      :empty-text="t('profiles.none')"
-    />
+    <LoadState :error="profiles.error" :empty="!shown.length" :empty-text="t('profiles.none')" />
     <PlanRows v-if="shown.length">
       <PlanRow v-for="p in shown" :key="p.id" :title="p.name" data-test="profile-row">
         <template #badges>
           <ProfileOwnerBadge :profile="p" />
-          <span v-if="p.default" class="badge text-bg-success" :title="defaultKey"
-            >{{ t('profiles.server_default') }}</span
-          >
+          <span v-if="p.default" class="badge text-bg-success" :title="defaultKey">{{
+            t('profiles.server_default')
+          }}</span>
           <span v-for="b in stepBadges(p.processing)" :key="b" class="badge text-bg-secondary">{{
             b
           }}</span>
-          <span v-if="!stepBadges(p.processing).length" class="text-secondary">{{ t('profiles.nothing') }}</span>
+          <span v-if="!stepBadges(p.processing).length" class="text-secondary">{{
+            t('profiles.nothing')
+          }}</span>
           <span v-if="canChange(p)" class="ms-2 d-inline-flex gap-1">
             <button
               type="button"

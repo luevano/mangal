@@ -8,5 +8,8 @@ crumbs(() => [{ title: t('not_found.title') }])
 
 <template>
   <h4>{{ t('not_found.title') }}</h4>
-  <p>{{ t('not_found.nothing') }} <RouterLink :to="{ name: 'library' }">{{ t('not_found.library') }}</RouterLink></p>
+  <p>
+    {{ t('not_found.nothing') }}
+    <RouterLink :to="{ name: 'library' }">{{ t('not_found.library') }}</RouterLink>
+  </p>
 </template>

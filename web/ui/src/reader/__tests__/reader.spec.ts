@@ -1,5 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { clampPage, keyAction, loadSettings, neighbors, nextFit, preload, saveSettings, step, zoneAction, loadPosition, savePosition, newer } from '../reader'
+import {
+  clampPage,
+  keyAction,
+  loadSettings,
+  neighbors,
+  nextFit,
+  preload,
+  saveSettings,
+  step,
+  zoneAction,
+  loadPosition,
+  savePosition,
+  newer
+} from '../reader'
 
 describe('reader', () => {
   beforeEach(() => localStorage.clear())
@@ -50,7 +63,12 @@ describe('reader', () => {
   it('remembers the settings per manga, the last as the default', () => {
     expect(loadSettings('lib:1').mode).toBe('ltr')
     saveSettings('lib:1', { mode: 'webtoon', fit: 'width', background: 'gray', double: true })
-    expect(loadSettings('lib:1')).toEqual({ mode: 'webtoon', fit: 'width', background: 'gray', double: true })
+    expect(loadSettings('lib:1')).toEqual({
+      mode: 'webtoon',
+      fit: 'width',
+      background: 'gray',
+      double: true
+    })
     expect(loadSettings('lib:2').mode).toBe('webtoon')
     saveSettings('lib:2', { mode: 'rtl', fit: 'screen', background: 'black', double: false })
     expect(loadSettings('lib:1').mode).toBe('webtoon')
@@ -74,7 +92,13 @@ describe('reader extras', () => {
     const tall = { width: 800, height: 1200 }
     const wide = { width: 1600, height: 1200 }
     expect(spreads([tall, tall, tall, tall, tall], false)).toEqual([[0], [1], [2], [3], [4]])
-    expect(spreads([tall, tall, tall, wide, tall, tall, tall], true)).toEqual([[0], [1, 2], [3], [4, 5], [6]])
+    expect(spreads([tall, tall, tall, wide, tall, tall, tall], true)).toEqual([
+      [0],
+      [1, 2],
+      [3],
+      [4, 5],
+      [6]
+    ])
     expect(spreads([tall, tall, wide, tall], true)).toEqual([[0], [1], [2], [3]])
     // an unknown size pairs like a single page
     expect(spreads([tall, undefined, undefined, tall], true)).toEqual([[0], [1, 2], [3]])

@@ -450,7 +450,10 @@ a.crumb:hover {
   overflow: hidden;
   vertical-align: bottom;
   white-space: nowrap;
-  transition: max-width 0.25s ease, opacity 0.25s ease, margin 0.25s ease;
+  transition:
+    max-width 0.25s ease,
+    opacity 0.25s ease,
+    margin 0.25s ease;
 }
 .corner-label.shown {
   max-width: 10rem;

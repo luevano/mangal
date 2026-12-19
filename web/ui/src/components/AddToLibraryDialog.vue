@@ -64,7 +64,10 @@ const form = reactive({
 })
 // its processing of new chapter downloads (MANGA-52): the server's default unless picked
 const processing = ref<ProcessingChoice>({ pick: 'default' })
-const processingInfo = useLoad(() => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)), [() => props.open])
+const processingInfo = useLoad(
+  () => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)),
+  [() => props.open]
+)
 // its own folder (undefined) or another source of the library's manga (MANGA-123)
 const asSourceOf = ref<number>()
 const other = ref<NonNullable<AddDetail['Other']>>()
@@ -188,11 +191,15 @@ function add() {
   >
     <div v-if="error" class="alert alert-danger py-2" data-test="add-error">{{ error }}</div>
     <div v-if="!planned && planning" class="text-secondary">
-      <span class="spinner-border spinner-border-sm me-2" />{{ t('provider_manga.add_dialog.finding') }}
+      <span class="spinner-border spinner-border-sm me-2" />{{
+        t('provider_manga.add_dialog.finding')
+      }}
     </div>
     <template v-if="planned">
       <section class="add-section" data-test="add-section">
-        <h6 class="add-head"><i class="bi bi-folder2" /> {{ t('provider_manga.add_dialog.folder') }}</h6>
+        <h6 class="add-head">
+          <i class="bi bi-folder2" /> {{ t('provider_manga.add_dialog.folder') }}
+        </h6>
         <template v-if="other">
           <div class="form-check">
             <input
@@ -203,7 +210,9 @@ function add() {
               :value="undefined"
               data-test="add-own-folder"
             />
-            <label class="form-check-label" for="add-own-folder">{{ t('provider_manga.add_dialog.own_folder') }}</label>
+            <label class="form-check-label" for="add-own-folder">{{
+              t('provider_manga.add_dialog.own_folder')
+            }}</label>
           </div>
           <div class="form-check mb-1">
             <input
@@ -215,21 +224,42 @@ function add() {
               data-test="add-as-source"
             />
             <label class="form-check-label" for="add-as-source">
-              <i18n-t :keypath="other.Provider ? 'provider_manga.add_dialog.as_source_from' : 'provider_manga.add_dialog.as_source'" scope="global"><template #title>{{ other.Title }}</template><template #provider><ProviderName v-if="other.Provider" :id="other.Provider" /></template></i18n-t>
+              <i18n-t
+                :keypath="
+                  other.Provider
+                    ? 'provider_manga.add_dialog.as_source_from'
+                    : 'provider_manga.add_dialog.as_source'
+                "
+                scope="global"
+                ><template #title>{{ other.Title }}</template
+                ><template #provider
+                  ><ProviderName v-if="other.Provider" :id="other.Provider" /></template
+              ></i18n-t>
             </label>
           </div>
         </template>
-        <div><FileChip :path="detail?.Folder ?? ''" data-test="add-folder" /><span v-if="planning" class="spinner-border spinner-border-sm ms-2" /></div>
-        <HelpText v-if="asSourceOf">{{ t('provider_manga.add_dialog.shared', { title: other?.Title }) }}</HelpText>
+        <div>
+          <FileChip :path="detail?.Folder ?? ''" data-test="add-folder" /><span
+            v-if="planning"
+            class="spinner-border spinner-border-sm ms-2"
+          />
+        </div>
+        <HelpText v-if="asSourceOf">{{
+          t('provider_manga.add_dialog.shared', { title: other?.Title })
+        }}</HelpText>
         <HelpText v-else>{{ t('provider_manga.add_dialog.folder_help') }}</HelpText>
       </section>
 
       <section class="add-section">
         <div class="d-flex align-items-center gap-2 mb-1">
-          <h6 class="add-head mb-0 me-auto"><i class="bi bi-link-45deg" /> {{ t('provider_manga.add_dialog.bindings') }}</h6>
+          <h6 class="add-head mb-0 me-auto">
+            <i class="bi bi-link-45deg" /> {{ t('provider_manga.add_dialog.bindings') }}
+          </h6>
           <BindMenu @pick="pick" />
         </div>
-        <HelpText v-if="!bindings?.length" class="mt-0" data-test="add-no-bindings">{{ t('provider_manga.add_dialog.no_bindings') }}</HelpText>
+        <HelpText v-if="!bindings?.length" class="mt-0" data-test="add-no-bindings">{{
+          t('provider_manga.add_dialog.no_bindings')
+        }}</HelpText>
         <ul v-else class="list-unstyled mb-0" data-test="add-bindings">
           <li
             v-for="b in bindings"
@@ -237,13 +267,17 @@ function add() {
             class="d-flex flex-wrap align-items-center gap-2 py-1"
           >
             <SiteIcon :source="b.source" />
-            <ExternalLink class="py-0" :href="sourceURL(b.source, b.id)">{{ sourceNames[b.source] ?? b.source }} {{ b.id }}</ExternalLink>
+            <ExternalLink class="py-0" :href="sourceURL(b.source, b.id)"
+              >{{ sourceNames[b.source] ?? b.source }} {{ b.id }}</ExternalLink
+            >
             <i
               v-if="default_ === b.source && bindings.length > 1"
               class="bi bi-star-fill small"
               :title="t('provider_manga.add_dialog.primary_tip')"
             />
-            <span class="small text-secondary">{{ t(`metadata.origin.${b.origin ?? 'picked'}`) }}</span>
+            <span class="small text-secondary">{{
+              t(`metadata.origin.${b.origin ?? 'picked'}`)
+            }}</span>
             <template v-if="b.origin === 'automatic'">
               <MatchPill :score="b.score ?? 0" :cutoff="cutoff" words />
               <span class="form-check form-check-inline small mb-0">
@@ -254,7 +288,9 @@ function add() {
                   type="checkbox"
                   data-test="add-approve"
                 />
-                <label class="form-check-label" :for="`add-approve-${b.source}`">{{ t('provider_manga.add_dialog.its_right') }}</label>
+                <label class="form-check-label" :for="`add-approve-${b.source}`">{{
+                  t('provider_manga.add_dialog.its_right')
+                }}</label>
               </span>
             </template>
             <span class="ms-auto">
@@ -281,7 +317,9 @@ function add() {
 
       <section class="add-section">
         <h6 class="add-head"><i class="bi bi-eye" /> {{ t('provider_manga.add_dialog.watch') }}</h6>
-        <span v-if="detail?.Watched" class="badge text-bg-light border">{{ t('provider_manga.add_dialog.watched') }}</span>
+        <span v-if="detail?.Watched" class="badge text-bg-light border">{{
+          t('provider_manga.add_dialog.watched')
+        }}</span>
         <template v-else>
           <div
             v-for="(label, w) in {
@@ -326,9 +364,15 @@ function add() {
       </section>
 
       <section class="add-section">
-        <h6 class="add-head"><i class="bi bi-download" /> {{ t('provider_manga.add_dialog.download') }}</h6>
+        <h6 class="add-head">
+          <i class="bi bi-download" /> {{ t('provider_manga.add_dialog.download') }}
+        </h6>
         <div
-          v-for="(label, d) in { '': t('provider_manga.add_dialog.download_none'), all: t('provider_manga.add_dialog.download_all'), from: t('provider_manga.add_dialog.download_from') }"
+          v-for="(label, d) in {
+            '': t('provider_manga.add_dialog.download_none'),
+            all: t('provider_manga.add_dialog.download_all'),
+            from: t('provider_manga.add_dialog.download_from')
+          }"
           :key="d"
           class="form-check form-check-inline"
         >
@@ -353,8 +397,15 @@ function add() {
       </section>
 
       <section class="add-section">
-        <h6 class="add-head"><i class="bi bi-gear-wide-connected" /> {{ t('provider_manga.add_dialog.processing') }}</h6>
-        <ProcessingPicker v-model="processing" :info="processingInfo.data.value" :choices="['none', 'default', 'profile', 'custom']" id-prefix="add-proc" />
+        <h6 class="add-head">
+          <i class="bi bi-gear-wide-connected" /> {{ t('provider_manga.add_dialog.processing') }}
+        </h6>
+        <ProcessingPicker
+          v-model="processing"
+          :info="processingInfo.data.value"
+          :choices="['none', 'default', 'profile', 'custom']"
+          id-prefix="add-proc"
+        />
         <HelpText>{{ t('provider_manga.add_dialog.processing_help') }}</HelpText>
       </section>
 
@@ -363,7 +414,12 @@ function add() {
         :key="'w' + i"
         class="alert alert-warning py-1 my-1 small"
       >
-        <CodeText :code="planned.warning_codes?.[i]?.code" :args="planned.warning_codes?.[i]?.args" :english="w" :refs="planned.refs" />
+        <CodeText
+          :code="planned.warning_codes?.[i]?.code"
+          :args="planned.warning_codes?.[i]?.args"
+          :english="w"
+          :refs="planned.refs"
+        />
       </div>
       <div
         v-for="(b, i) in planned.blocked ?? []"
@@ -371,12 +427,19 @@ function add() {
         class="alert alert-danger py-1 my-1 small"
         data-test="add-blocked"
       >
-        <CodeText :code="planned.blocked_codes?.[i]?.code" :args="planned.blocked_codes?.[i]?.args" :english="b" :refs="planned.refs" />
+        <CodeText
+          :code="planned.blocked_codes?.[i]?.code"
+          :args="planned.blocked_codes?.[i]?.args"
+          :english="b"
+          :refs="planned.refs"
+        />
       </div>
     </template>
 
     <template #footer>
-      <button type="button" class="btn btn-secondary" @click="emit('close')">{{ t('provider_manga.add_dialog.cancel') }}</button>
+      <button type="button" class="btn btn-secondary" @click="emit('close')">
+        {{ t('provider_manga.add_dialog.cancel') }}
+      </button>
       <button
         type="submit"
         class="btn btn-primary"

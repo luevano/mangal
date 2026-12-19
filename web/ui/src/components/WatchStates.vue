@@ -8,5 +8,7 @@ const states = computed(() => watchStates(props.watch))
 </script>
 
 <template>
-  <span v-for="s in states" :key="s.text" class="badge ms-1" :class="s.cls" :title="s.title">{{ s.text }}</span>
+  <span v-for="s in states" :key="s.text" class="badge ms-1" :class="s.cls" :title="s.title">{{
+    s.text
+  }}</span>
 </template>

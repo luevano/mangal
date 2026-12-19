@@ -36,7 +36,13 @@ const table: Table<Read> = useTable(
   {
     manga: { sort: (r) => r.manga_title },
     chapter: { sort: (r) => r.chapter },
-    provider: { sort: (r) => r.provider, filter: (r) => r.provider, all: () => data.value?.providers, label: providerName, provider: true },
+    provider: {
+      sort: (r) => r.provider,
+      filter: (r) => r.provider,
+      all: () => data.value?.providers,
+      label: providerName,
+      provider: true
+    },
     times: { sort: (r) => r.count },
     last: { sort: (r) => r.last }
   },
@@ -45,36 +51,96 @@ const table: Table<Read> = useTable(
   '-last'
 )
 type HistorySort = NonNullable<operations['listHistory']['parameters']['query']>['sort']
-const params = computed(() => ({ limit: pageSize, offset: offset.value, sort: table.server.value.sort as HistorySort, hide_provider: table.server.value.hide.provider }))
-watch(() => JSON.stringify(table.server.value), () => (offset.value = 0))
-const { data, loading, error } = useLoad(() => ok(client.GET('/v1/history', { params: { query: params.value } })), [params, () => changes.version])
+const params = computed(() => ({
+  limit: pageSize,
+  offset: offset.value,
+  sort: table.server.value.sort as HistorySort,
+  hide_provider: table.server.value.hide.provider
+}))
+watch(
+  () => JSON.stringify(table.server.value),
+  () => (offset.value = 0)
+)
+const { data, loading, error } = useLoad(
+  () => ok(client.GET('/v1/history', { params: { query: params.value } })),
+  [params, () => changes.version]
+)
 
 function forget(r: Read) {
-  plan.open({ title: t('history.forget_title', { title: r.manga_title }), verb: t('plan.verb.forget'), run: change('POST', '/history/clear', { provider: r.provider, manga_id: r.manga_id }) })
+  plan.open({
+    title: t('history.forget_title', { title: r.manga_title }),
+    verb: t('plan.verb.forget'),
+    run: change('POST', '/history/clear', { provider: r.provider, manga_id: r.manga_id })
+  })
 }
 function clearAll() {
-  plan.open({ title: t('history.clear_title'), verb: t('plan.verb.clear'), run: change('POST', '/history/clear') })
+  plan.open({
+    title: t('history.clear_title'),
+    verb: t('plan.verb.clear'),
+    run: change('POST', '/history/clear')
+  })
 }
 </script>
 
 <template>
   <div class="d-flex align-items-center mb-2">
     <span class="me-auto" />
-    <button v-if="st.allows('POST /v1/history/clear')" class="opens btn btn-sm btn-outline-danger" :disabled="!data?.total" @click="clearAll">{{ t('history.clear_all') }}</button>
+    <button
+      v-if="st.allows('POST /v1/history/clear')"
+      class="opens btn btn-sm btn-outline-danger"
+      :disabled="!data?.total"
+      @click="clearAll"
+    >
+      {{ t('history.clear_all') }}
+    </button>
   </div>
-  <LoadState :loading="loading && !data" :error="error" :empty="data && !data.reads.length" :empty-text="t('history.none')" />
+  <LoadState
+    :loading="loading && !data"
+    :error="error"
+    :empty="data && !data.reads.length"
+    :empty-text="t('history.none')"
+  />
   <table v-if="data?.reads.length || table.filtering.value" class="table table-sm">
-    <thead><tr><SortTh :t="table" col="manga">{{ t('history.col.manga') }}</SortTh><SortTh :t="table" col="chapter">{{ t('history.col.chapter') }}</SortTh><SortTh :t="table" col="provider" class="d-none d-md-table-cell">{{ t('history.col.provider') }}</SortTh><SortTh :t="table" col="times">{{ t('history.col.times') }}</SortTh><SortTh :t="table" col="last" class="d-none d-md-table-cell">{{ t('history.col.last') }}</SortTh><th></th></tr></thead>
+    <thead>
+      <tr>
+        <SortTh :t="table" col="manga">{{ t('history.col.manga') }}</SortTh
+        ><SortTh :t="table" col="chapter">{{ t('history.col.chapter') }}</SortTh
+        ><SortTh :t="table" col="provider" class="d-none d-md-table-cell">{{
+          t('history.col.provider')
+        }}</SortTh
+        ><SortTh :t="table" col="times">{{ t('history.col.times') }}</SortTh
+        ><SortTh :t="table" col="last" class="d-none d-md-table-cell">{{
+          t('history.col.last')
+        }}</SortTh>
+        <th></th>
+      </tr>
+    </thead>
     <tbody>
       <tr v-for="r in table.rows.value" :key="`${r.provider}${r.manga_id}${r.chapter}`">
         <td>
-          <MangaLink :title="r.manga_title" :library="r.library_manga" :provider="r.provider" :manga-id="r.manga_id" />
+          <MangaLink
+            :title="r.manga_title"
+            :library="r.library_manga"
+            :provider="r.provider"
+            :manga-id="r.manga_id"
+          />
         </td>
-        <td>{{ num(r.chapter) }} <span class="small text-secondary">{{ r.chapter_title }}</span></td>
+        <td>
+          {{ num(r.chapter) }} <span class="small text-secondary">{{ r.chapter_title }}</span>
+        </td>
         <td class="d-none d-md-table-cell small"><ProviderName :id="r.provider" /></td>
         <td>{{ r.count }}</td>
         <td class="d-none d-md-table-cell small"><TimeText :at="r.last" /></td>
-        <td class="text-end"><button v-if="st.allows('POST /v1/history/clear')" class="btn btn-sm btn-link text-danger py-0" :title="t('history.forget_tip')" @click="forget(r)"><i class="bi bi-trash" /></button></td>
+        <td class="text-end">
+          <button
+            v-if="st.allows('POST /v1/history/clear')"
+            class="btn btn-sm btn-link text-danger py-0"
+            :title="t('history.forget_tip')"
+            @click="forget(r)"
+          >
+            <i class="bi bi-trash" />
+          </button>
+        </td>
       </tr>
     </tbody>
   </table>

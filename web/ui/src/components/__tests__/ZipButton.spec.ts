@@ -14,7 +14,10 @@ async function setup(scopes: string[], answer: () => Response) {
     'Request',
     class extends NativeRequest {
       constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        super(
+          typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+          init
+        )
       }
     }
   )
@@ -27,7 +30,8 @@ async function setup(scopes: string[], answer: () => Response) {
   return { w, calls, toasts: useToasts() }
 }
 
-const busy = (code: string) => () => Response.json({ error: 'busy', code }, { status: 429, headers: { 'Retry-After': '10' } })
+const busy = (code: string) => () =>
+  Response.json({ error: 'busy', code }, { status: 429, headers: { 'Retry-After': '10' } })
 
 describe('ZipButton', () => {
   afterEach(() => {
@@ -42,7 +46,10 @@ describe('ZipButton', () => {
 
   it('checks, then downloads', async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    const { w, calls, toasts } = await setup(['read', 'progress', 'zip'], () => new Response(null, { status: 204 }))
+    const { w, calls, toasts } = await setup(
+      ['read', 'progress', 'zip'],
+      () => new Response(null, { status: 204 })
+    )
     await w.find('[data-test=zip]').trigger('click')
     await flushPromises()
     expect(calls).toEqual(['GET http://localhost/api/v1/library/mangas/7/zip?check=true'])

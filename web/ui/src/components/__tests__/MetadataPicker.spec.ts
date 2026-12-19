@@ -4,17 +4,59 @@ import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import type { MetadataResult, MetadataSource } from '@/api/schemas'
 
 const sources: MetadataSource[] = [
-  { code: 'al', key: 'anilist', name: 'AniList', url: 'https://anilist.co/manga/', match_score: 0.85, enabled: true },
-  { code: 'kt', key: 'kitsu', name: 'Kitsu', url: 'https://kitsu.app/manga/', match_score: 0.85, enabled: false, reason: 'kitsu isn\'t enabled' },
-  { code: 'mu', key: 'mangaupdates', name: 'MangaUpdates', url: 'https://www.mangaupdates.com/series/', match_score: 0.85, enabled: true }
+  {
+    code: 'al',
+    key: 'anilist',
+    name: 'AniList',
+    url: 'https://anilist.co/manga/',
+    match_score: 0.85,
+    enabled: true
+  },
+  {
+    code: 'kt',
+    key: 'kitsu',
+    name: 'Kitsu',
+    url: 'https://kitsu.app/manga/',
+    match_score: 0.85,
+    enabled: false,
+    reason: "kitsu isn't enabled"
+  },
+  {
+    code: 'mu',
+    key: 'mangaupdates',
+    name: 'MangaUpdates',
+    url: 'https://www.mangaupdates.com/series/',
+    match_score: 0.85,
+    enabled: true
+  }
 ]
 const results: MetadataResult[] = [
-  { source: 'al', id: '74347', title: 'One-Punch Man', year: 2012, format: 'MANGA', status: 'releasing', url: 'https://anilist.co/manga/74347', score: 1, bad: false },
-  { source: 'al', id: '86123', title: 'Mob Psycho 100', url: 'https://anilist.co/manga/86123', score: 0.3, bad: true }
+  {
+    source: 'al',
+    id: '74347',
+    title: 'One-Punch Man',
+    year: 2012,
+    format: 'MANGA',
+    status: 'releasing',
+    url: 'https://anilist.co/manga/74347',
+    score: 1,
+    bad: false
+  },
+  {
+    source: 'al',
+    id: '86123',
+    title: 'Mob Psycho 100',
+    url: 'https://anilist.co/manga/86123',
+    score: 0.3,
+    bad: true
+  }
 ]
 
 function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' }
+  })
 }
 
 // stubFetch answers each request (a promise answers when it resolves)
@@ -26,7 +68,10 @@ function stubFetch(answer: (url: string, init: Request) => Promise<Response> | R
     'Request',
     class extends NativeRequest {
       constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        super(
+          typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+          init
+        )
       }
     }
   )
@@ -38,8 +83,23 @@ describe('MetadataPicker', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('gets a partial result whole in its place, keeping its score', async () => {
-    const partial: MetadataResult = { source: 'mu', id: '55', title: 'Attack on Titan', url: 'https://www.mangaupdates.com/series/55', score: 0.4, bad: true, partial: true }
-    const whole: MetadataResult = { ...partial, status: 'releasing', authors: ['Isayama'], score: 1, bad: false, partial: undefined }
+    const partial: MetadataResult = {
+      source: 'mu',
+      id: '55',
+      title: 'Attack on Titan',
+      url: 'https://www.mangaupdates.com/series/55',
+      score: 0.4,
+      bad: true,
+      partial: true
+    }
+    const whole: MetadataResult = {
+      ...partial,
+      status: 'releasing',
+      authors: ['Isayama'],
+      score: 1,
+      bad: false,
+      partial: undefined
+    }
     const urls: string[] = []
     stubFetch((url) => {
       urls.push(url)
@@ -48,7 +108,10 @@ describe('MetadataPicker', () => {
       return json(url.includes('/mu/') ? [partial] : [])
     })
     const { default: MetadataPicker } = await import('../MetadataPicker.vue')
-    const w = mount(MetadataPicker, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { open: true, title: 'Bind', query: 'titan' } })
+    const w = mount(MetadataPicker, {
+      global: { stubs: { RouterLink: RouterLinkStub } },
+      props: { open: true, title: 'Bind', query: 'titan' }
+    })
     await flushPromises()
     expect(urls.some((u) => u.includes('id'))).toBe(false)
     await w.find('[data-test=metadata-details]').trigger('click')
@@ -67,9 +130,18 @@ describe('MetadataPicker', () => {
       return json(url.includes('/al/') ? results : [])
     })
     const { default: MetadataPicker } = await import('../MetadataPicker.vue')
-    const w = mount(MetadataPicker, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { open: true, title: 'Bind', query: 'one punch man' } })
+    const w = mount(MetadataPicker, {
+      global: { stubs: { RouterLink: RouterLinkStub } },
+      props: { open: true, title: 'Bind', query: 'one punch man' }
+    })
     await flushPromises()
-    expect(urls.some((u) => u.includes('/v1/metadata/al/search?q=one+punch+man') || u.includes('/v1/metadata/al/search?q=one%20punch%20man'))).toBe(true)
+    expect(
+      urls.some(
+        (u) =>
+          u.includes('/v1/metadata/al/search?q=one+punch+man') ||
+          u.includes('/v1/metadata/al/search?q=one%20punch%20man')
+      )
+    ).toBe(true)
     expect(urls.some((u) => u.includes('/v1/metadata/mu/search'))).toBe(true)
     expect(urls.some((u) => u.includes('/v1/metadata/kt/search'))).toBe(false)
     const items = w.findAll('[data-test=metadata-result]')
@@ -96,7 +168,10 @@ describe('MetadataPicker', () => {
       return url.includes('/mu/') ? mu : json(results)
     })
     const { default: MetadataPicker } = await import('../MetadataPicker.vue')
-    const w = mount(MetadataPicker, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { open: true, title: 'Bind', query: 'one punch man' } })
+    const w = mount(MetadataPicker, {
+      global: { stubs: { RouterLink: RouterLinkStub } },
+      props: { open: true, title: 'Bind', query: 'one punch man' }
+    })
     await flushPromises()
     const section = (code: string) => w.find(`[data-test=metadata-source-${code}]`)
     expect(section('al').findAll('[data-test=metadata-result]')).toHaveLength(2)
@@ -105,7 +180,18 @@ describe('MetadataPicker', () => {
     expect(section('al').find('[data-test=metadata-error]').exists()).toBe(false)
     expect(section('mu').find('[data-test=metadata-credit]').exists()).toBe(true)
 
-    answerMU(json([{ source: 'mu', id: '1', title: 'One-Punch Man', url: 'https://www.mangaupdates.com/series/1', score: 1, bad: false }]))
+    answerMU(
+      json([
+        {
+          source: 'mu',
+          id: '1',
+          title: 'One-Punch Man',
+          url: 'https://www.mangaupdates.com/series/1',
+          score: 1,
+          bad: false
+        }
+      ])
+    )
     await flushPromises()
     expect(section('mu').find('.spinner-border').exists()).toBe(false)
     expect(section('mu').find('[data-test=metadata-credit]').text()).toContain('MangaUpdates')
@@ -120,7 +206,10 @@ describe('MetadataPicker', () => {
       return new Promise(() => {})
     })
     const { default: MetadataPicker } = await import('../MetadataPicker.vue')
-    const w = mount(MetadataPicker, { global: { stubs: { RouterLink: RouterLinkStub } }, props: { open: true, title: 'Bind', query: 'x' } })
+    const w = mount(MetadataPicker, {
+      global: { stubs: { RouterLink: RouterLinkStub } },
+      props: { open: true, title: 'Bind', query: 'x' }
+    })
     await flushPromises()
     expect(signals).toHaveLength(2)
     await w.setProps({ open: false })

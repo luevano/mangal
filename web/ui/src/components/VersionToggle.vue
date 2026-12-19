@@ -18,6 +18,10 @@ const { t } = useI18n()
     data-test="version-toggle"
     @click="$emit('toggle')"
   >
-    <i class="bi" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" /><span class="badge rounded-pill bg-primary-subtle text-primary-emphasis ms-1" data-test="version-count">{{ t('library.versions.count', { n: count }, count) }}</span>
+    <i class="bi" :class="open ? 'bi-chevron-down' : 'bi-chevron-right'" /><span
+      class="badge rounded-pill bg-primary-subtle text-primary-emphasis ms-1"
+      data-test="version-count"
+      >{{ t('library.versions.count', { n: count }, count) }}</span
+    >
   </button>
 </template>

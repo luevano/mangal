@@ -24,9 +24,19 @@ const links: { name: string; title: string; icon: string; op?: Operation }[] = [
   { name: 'jobs', title: t('nav.jobs'), icon: 'bi-list-task' },
   { name: 'history', title: t('nav.history'), icon: 'bi-clock-history' },
   // the bell, by the status: no tab of its own
-  { name: 'notifications', title: t('nav.notifications'), icon: 'bi-bell', op: 'GET /v1/notifications' },
+  {
+    name: 'notifications',
+    title: t('nav.notifications'),
+    icon: 'bi-bell',
+    op: 'GET /v1/notifications'
+  },
   { name: 'logs', title: t('nav.logs'), icon: 'bi-journal-text', op: 'GET /v1/logs' },
-  { name: 'accounts', title: t('nav.accounts'), icon: 'bi-person-badge', op: 'GET /v1/me/accounts' },
+  {
+    name: 'accounts',
+    title: t('nav.accounts'),
+    icon: 'bi-person-badge',
+    op: 'GET /v1/me/accounts'
+  },
   // the bell's neighbour, by the status
   { name: 'config', title: t('nav.config'), icon: 'bi-gear' },
   // an admin's users and tokens, or your own tokens (the tokens permission)
@@ -36,7 +46,9 @@ const links: { name: string; title: string; icon: string; op?: Operation }[] = [
 const route = useRoute()
 const inTab = (name: string) => route.path === `/${name}` || route.path.startsWith(`/${name}/`)
 const allowed = computed(() => links.filter((l) => !l.op || st.allows(l.op)))
-const shown = computed(() => allowed.value.filter((l) => l.name !== 'notifications' && l.name !== 'config'))
+const shown = computed(() =>
+  allowed.value.filter((l) => l.name !== 'notifications' && l.name !== 'config')
+)
 // the collapsed menu hides the tabs: the page's tab is named next to the brand
 const here = computed(() => allowed.value.find((l) => inTab(l.name)))
 </script>
@@ -45,15 +57,29 @@ const here = computed(() => allowed.value.find((l) => inTab(l.name)))
   <nav ref="nav" class="navbar navbar-expand-lg bg-body-tertiary border-bottom app-tabs">
     <div class="container-fluid">
       <RouterLink class="navbar-brand" :to="{ name: 'library' }">mangal</RouterLink>
-      <span v-if="here" class="navbar-text d-lg-none me-auto" data-test="nav-here"><i class="bi me-1" :class="here.icon" />{{ here.title }}</span>
-      <button class="navbar-toggler" type="button" :aria-label="t('nav.menu')" @click="open = !open">
+      <span v-if="here" class="navbar-text d-lg-none me-auto" data-test="nav-here"
+        ><i class="bi me-1" :class="here.icon" />{{ here.title }}</span
+      >
+      <button
+        class="navbar-toggler"
+        type="button"
+        :aria-label="t('nav.menu')"
+        @click="open = !open"
+      >
         <span class="navbar-toggler-icon" />
       </button>
       <div class="collapse navbar-collapse" :class="{ show: open }">
         <ul class="navbar-nav me-auto">
           <li v-for="l in shown" :key="l.name" class="nav-item">
             <!-- on mid-size windows the tabs are their icons (the name as tooltip), the current one named -->
-            <RouterLink class="nav-link" :class="{ active: inTab(l.name) }" :to="{ name: l.name }" :title="l.title" :data-test="`nav-${l.name}`" @click="open = false">
+            <RouterLink
+              class="nav-link"
+              :class="{ active: inTab(l.name) }"
+              :to="{ name: l.name }"
+              :title="l.title"
+              :data-test="`nav-${l.name}`"
+              @click="open = false"
+            >
               <i class="bi" :class="l.icon" /><span class="tab-label ms-1">{{ l.title }}</span>
             </RouterLink>
           </li>

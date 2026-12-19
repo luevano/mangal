@@ -37,10 +37,26 @@ const { t } = useI18n()
       @drop.prevent="dragging && dragging !== c.id && !c.fixed && cols.move(dragging, c.id)"
     >
       <i class="bi bi-grip-vertical text-secondary" :class="c.fixed ? 'invisible' : 'drag'" />
-      <input :id="`col-${c.id}`" class="form-check-input mt-0" type="checkbox" :checked="!cols.hidden(c.id)" :disabled="c.fixed" @change="cols.setShown(c.id, ($event.target as HTMLInputElement).checked)" />
-      <label class="form-check-label text-nowrap flex-grow-1" :for="`col-${c.id}`">{{ c.label }}</label>
+      <input
+        :id="`col-${c.id}`"
+        class="form-check-input mt-0"
+        type="checkbox"
+        :checked="!cols.hidden(c.id)"
+        :disabled="c.fixed"
+        @change="cols.setShown(c.id, ($event.target as HTMLInputElement).checked)"
+      />
+      <label class="form-check-label text-nowrap flex-grow-1" :for="`col-${c.id}`">{{
+        c.label
+      }}</label>
     </div>
     <div class="dropdown-divider" />
-    <button type="button" class="btn btn-sm btn-link p-0 px-1" :disabled="!cols.changed.value" @click="cols.reset()">{{ t('library.columns.reset') }}</button>
+    <button
+      type="button"
+      class="btn btn-sm btn-link p-0 px-1"
+      :disabled="!cols.changed.value"
+      @click="cols.reset()"
+    >
+      {{ t('library.columns.reset') }}
+    </button>
   </DropMenu>
 </template>

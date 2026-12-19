@@ -13,10 +13,18 @@ const { t } = useI18n()
 // table's columns, each a section) and the slot (sections of the page's own: TickList under
 // a dropdown-header); active counts the slot's set ones, clear empties them
 const text = defineModel<string>({ default: '' })
-const props = defineProps<{ fields: string; table?: Table<T>; cols?: { col: string; title: string }[]; active?: number }>()
+const props = defineProps<{
+  fields: string
+  table?: Table<T>
+  cols?: { col: string; title: string }[]
+  active?: number
+}>()
 const emit = defineEmits<{ clear: [] }>()
 const slots = useSlots()
-const set = computed(() => (props.cols ?? []).filter((c) => props.table?.hidden(c.col).length).length + (props.active ?? 0))
+const set = computed(
+  () =>
+    (props.cols ?? []).filter((c) => props.table?.hidden(c.col).length).length + (props.active ?? 0)
+)
 const hasMenu = computed(() => !!props.cols?.length || !!slots.default)
 const filtering = computed(() => !!text.value || !!set.value)
 function clear() {
@@ -28,15 +36,43 @@ function clear() {
 
 <template>
   <div class="filter-box input-group input-group-sm" role="search" data-test="filter-box">
-    <FunnelMenu v-if="hasMenu" :count="set" :on="filtering" :title="t('filter.filters')" toggle-test="filter-menu">
+    <FunnelMenu
+      v-if="hasMenu"
+      :count="set"
+      :on="filtering"
+      :title="t('filter.filters')"
+      toggle-test="filter-menu"
+    >
       <template v-for="c in cols ?? []" :key="c.col">
         <h6 class="dropdown-header px-0">{{ c.title }}</h6>
         <ColumnFilter v-if="table" :t="table" :col="c.col" />
       </template>
       <slot />
     </FunnelMenu>
-    <span v-else class="input-group-text" :class="{ 'filter-on': filtering }" :title="t('filter.filter')"><i class="bi bi-funnel" /></span>
-    <input v-model="text" type="search" class="form-control" :placeholder="`(${fields})`" :aria-label="t('filter.by', { fields })" data-test="filter-text" />
-    <button v-if="filtering" type="button" class="btn btn-outline-danger" :title="t('filter.clear')" data-test="filter-clear" @click="clear"><i class="bi bi-x-lg" /><i class="bi bi-funnel ms-1" /></button>
+    <span
+      v-else
+      class="input-group-text"
+      :class="{ 'filter-on': filtering }"
+      :title="t('filter.filter')"
+      ><i class="bi bi-funnel"
+    /></span>
+    <input
+      v-model="text"
+      type="search"
+      class="form-control"
+      :placeholder="`(${fields})`"
+      :aria-label="t('filter.by', { fields })"
+      data-test="filter-text"
+    />
+    <button
+      v-if="filtering"
+      type="button"
+      class="btn btn-outline-danger"
+      :title="t('filter.clear')"
+      data-test="filter-clear"
+      @click="clear"
+    >
+      <i class="bi bi-x-lg" /><i class="bi bi-funnel ms-1" />
+    </button>
   </div>
 </template>

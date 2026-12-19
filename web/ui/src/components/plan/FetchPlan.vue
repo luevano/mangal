@@ -19,7 +19,10 @@ type Chapter = FillPlan['found'][number]
 // getting chapters from another provider (kinds fill and version-fetch, the API's FillPlan):
 // per chapter this chapter → the other provider's, the ones it doesn't have, the ones here
 const props = defineProps<{ detail: FillPlan; versions?: boolean }>()
-const title = (c: Chapter) => c.title ? t('plan.chapter_titled', { n: chapterNumber(c.number), title: c.title }) : t('plan.chapter', { n: chapterNumber(c.number) })
+const title = (c: Chapter) =>
+  c.title
+    ? t('plan.chapter_titled', { n: chapterNumber(c.number), title: c.title })
+    : t('plan.chapter', { n: chapterNumber(c.number) })
 const from = () => props.detail.from ?? ''
 </script>
 
@@ -32,33 +35,80 @@ const from = () => props.detail.from ?? ''
     ]"
   />
   <div class="small mb-2 d-flex flex-wrap gap-1 align-items-center" data-test="fetch-from">
-    <span class="text-secondary">{{ t('plan.fetch.from') }}</span> <ProviderName v-if="from()" :id="from()" icon />
+    <span class="text-secondary">{{ t('plan.fetch.from') }}</span>
+    <ProviderName v-if="from()" :id="from()" icon />
     <span v-if="detail.from_manga_title">“{{ detail.from_manga_title }}”</span>
-    <template v-if="!versions && detail.folder"><span class="text-secondary">{{ t('plan.fetch.into') }}</span> <FileChip :path="detail.folder" /></template>
+    <template v-if="!versions && detail.folder"
+      ><span class="text-secondary">{{ t('plan.fetch.into') }}</span>
+      <FileChip :path="detail.folder"
+    /></template>
     <!-- a download's: what the server will do (the manga's processing, else the default) -->
-    <DownloadProcessingBadge v-if="!versions" class="ms-2" :provider="detail.provider" :manga-id="detail.manga_id" />
+    <DownloadProcessingBadge
+      v-if="!versions"
+      class="ms-2"
+      :provider="detail.provider"
+      :manga-id="detail.manga_id"
+    />
     <span v-if="versions" class="text-secondary ms-2">{{ t('plan.fetch.as') }}</span>
-    <span v-if="versions" class="badge" :class="detail.format === 'PDF' ? 'text-bg-warning' : 'text-bg-secondary'" data-test="fetch-format">{{ detail.format }}</span>
+    <span
+      v-if="versions"
+      class="badge"
+      :class="detail.format === 'PDF' ? 'text-bg-warning' : 'text-bg-secondary'"
+      data-test="fetch-format"
+      >{{ detail.format }}</span
+    >
     <template v-if="versions && detail.processing">
       <span class="text-secondary ms-2">{{ t('plan.fetch.then') }}</span>
-      <span v-if="detail.processing_profile" class="fw-semibold">{{ detail.processing_profile }}</span>
-      <span v-for="b in stepBadges(detail.processing)" :key="b" class="badge text-bg-info" data-test="fetch-step">{{ b }}</span>
+      <span v-if="detail.processing_profile" class="fw-semibold">{{
+        detail.processing_profile
+      }}</span>
+      <span
+        v-for="b in stepBadges(detail.processing)"
+        :key="b"
+        class="badge text-bg-info"
+        data-test="fetch-step"
+        >{{ b }}</span
+      >
     </template>
   </div>
   <MemoryLine v-if="detail.memory" :memory="detail.memory" />
-  <HelpText v-if="versions && (detail.no_pages || detail.format === 'PDF')" data-test="fetch-pdf-note">{{ pdfHelp }}</HelpText>
+  <HelpText
+    v-if="versions && (detail.no_pages || detail.format === 'PDF')"
+    data-test="fetch-pdf-note"
+    >{{ pdfHelp }}</HelpText
+  >
   <PlanRows>
-    <PlanRow v-for="c in detail.found" :key="'f' + c.number" :title="title(c)" data-test="fetch-row">
+    <PlanRow
+      v-for="c in detail.found"
+      :key="'f' + c.number"
+      :title="title(c)"
+      data-test="fetch-row"
+    >
       <template #badges>
-        <span v-if="c.from_title" class="text-secondary"><i class="bi bi-arrow-left me-1" />“{{ c.from_title }}”</span>
-        <span class="badge" :class="versions ? 'text-bg-info' : 'text-bg-success'">{{ versions ? t('plan.fetch.as_version') : t('plan.fetch.download') }}</span>
+        <span v-if="c.from_title" class="text-secondary"
+          ><i class="bi bi-arrow-left me-1" />“{{ c.from_title }}”</span
+        >
+        <span class="badge" :class="versions ? 'text-bg-info' : 'text-bg-success'">{{
+          versions ? t('plan.fetch.as_version') : t('plan.fetch.download')
+        }}</span>
       </template>
     </PlanRow>
     <PlanRow v-for="c in detail.not_found" :key="'n' + c.number" :title="title(c)">
-      <template #badges><span class="badge text-bg-warning">{{ t('plan.fetch.not_on') }} <ProviderName v-if="from()" :id="from()" /><template v-else>{{ t('plan.fetch.the_other_provider') }}</template></span></template>
+      <template #badges
+        ><span class="badge text-bg-warning"
+          >{{ t('plan.fetch.not_on') }} <ProviderName v-if="from()" :id="from()" /><template
+            v-else
+            >{{ t('plan.fetch.the_other_provider') }}</template
+          ></span
+        ></template
+      >
     </PlanRow>
     <PlanRow v-for="c in detail.downloaded" :key="'d' + c.number" :title="title(c)">
-      <template #badges><span class="badge text-bg-light border">{{ t('plan.fetch.here_already') }}</span></template>
+      <template #badges
+        ><span class="badge text-bg-light border">{{
+          t('plan.fetch.here_already')
+        }}</span></template
+      >
     </PlanRow>
   </PlanRows>
 </template>

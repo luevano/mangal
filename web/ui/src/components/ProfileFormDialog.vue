@@ -85,7 +85,9 @@ async function submit() {
 
 <template>
   <FormModal
-    :title="profile ? t('profiles.form.edit_title', { name: profile.name }) : t('profiles.form.new_title')"
+    :title="
+      profile ? t('profiles.form.edit_title', { name: profile.name }) : t('profiles.form.new_title')
+    "
     :open="open"
     :submit-text="t('plan.verb.save')"
     :disabled="!name.trim()"
@@ -111,7 +113,9 @@ async function submit() {
           type="checkbox"
           data-test="profile-global-box"
         />
-        <label class="form-check-label small" for="pf-global">{{ t('profiles.form.global') }}</label>
+        <label class="form-check-label small" for="pf-global">{{
+          t('profiles.form.global')
+        }}</label>
       </div>
     </div>
     <div
@@ -140,18 +144,20 @@ async function submit() {
           type="checkbox"
           data-test="profile-owner-global"
         />
-        <label class="form-check-label small" for="pf-owner-global">{{ t('profiles.form.global') }}</label>
+        <label class="form-check-label small" for="pf-owner-global">{{
+          t('profiles.form.global')
+        }}</label>
       </div>
     </div>
-    <HelpText v-if="profile?.ownerless" class="mt-0 mb-2" data-test="profile-ownerless-help"
-      >{{ t('profiles.form.ownerless_help') }}</HelpText
-    >
+    <HelpText v-if="profile?.ownerless" class="mt-0 mb-2" data-test="profile-ownerless-help">{{
+      t('profiles.form.ownerless_help')
+    }}</HelpText>
     <HelpText v-if="!profile" class="mt-0 mb-2">{{
       global ? t('profiles.form.global_help') : t('profiles.form.own_help')
     }}</HelpText>
-    <HelpText v-else-if="profile.used_by?.length || profile.default" class="mt-0 mb-2"
-      >{{ t('profiles.form.used_help') }}</HelpText
-    >
+    <HelpText v-else-if="profile.used_by?.length || profile.default" class="mt-0 mb-2">{{
+      t('profiles.form.used_help')
+    }}</HelpText>
     <ProcessingFields v-model="processing" :info="info" id-prefix="pf" />
     <div v-if="error" class="text-danger small mt-2">{{ error }}</div>
   </FormModal>

@@ -4,7 +4,11 @@ import type { ColumnDef } from './useColumns'
 // the chapter tables' columns, one definition for both (the library manga's, a provider
 // manga's): # and Title fixed (the versions tree hangs from #, the toggle sits in Title), the
 // rest shown from a width up (phones keep #, Title, read), optional ones hidden until shown
-const col = (id: string, extra: Partial<ColumnDef> = {}): ColumnDef => ({ id, label: t(`chapters.column.${id}`), ...extra })
+const col = (id: string, extra: Partial<ColumnDef> = {}): ColumnDef => ({
+  id,
+  label: t(`chapters.column.${id}`),
+  ...extra
+})
 const number = col('number', { fixed: true, class: 'col-fit' })
 const title = col('title', { fixed: true })
 const volume = col('volume', { class: 'd-none d-sm-table-cell col-fit' })
@@ -26,4 +30,11 @@ export const libraryChapterColumns = (): ColumnDef[] => [
   col('file', { class: 'text-break', optional: true })
 ]
 
-export const providerChapterColumns = (): ColumnDef[] => [number, title, volume, col('downloaded', { icon: 'bi-download', class: 'col-fit' }), size, read]
+export const providerChapterColumns = (): ColumnDef[] => [
+  number,
+  title,
+  volume,
+  col('downloaded', { icon: 'bi-download', class: 'col-fit' }),
+  size,
+  read
+]

@@ -62,12 +62,21 @@ export function useColumns(key: string, defs: ColumnDef[]) {
   const all = computed(() => {
     const ids = allowed.value.map((d) => d.id)
     const order = layout.order.filter((id) => ids.includes(id))
-    for (const [i, id] of ids.entries()) if (!order.includes(id)) order.splice(Math.min(i, order.length), 0, id)
+    for (const [i, id] of ids.entries())
+      if (!order.includes(id)) order.splice(Math.min(i, order.length), 0, id)
     return order.map((id) => allowed.value.find((d) => d.id === id)!)
   })
-  const isHidden = (d: ColumnDef) => !d.fixed && (d.optional ? !layout.shown.includes(d.id) : layout.hidden.includes(d.id))
+  const isHidden = (d: ColumnDef) =>
+    !d.fixed && (d.optional ? !layout.shown.includes(d.id) : layout.hidden.includes(d.id))
   const shown = computed(() => all.value.filter((d) => !isHidden(d)))
-  const changed = computed(() => layout.order.length + layout.hidden.length + layout.shown.length + Object.keys(layout.widths).length > 0)
+  const changed = computed(
+    () =>
+      layout.order.length +
+        layout.hidden.length +
+        layout.shown.length +
+        Object.keys(layout.widths).length >
+      0
+  )
 
   return {
     all,
@@ -77,13 +86,22 @@ export function useColumns(key: string, defs: ColumnDef[]) {
     setShown(id: string, on: boolean) {
       const list = defs.find((d) => d.id === id)?.optional ? 'shown' : 'hidden'
       const add = list === 'shown' ? on : !on
-      layout[list] = add ? [...new Set([...layout[list], id])] : layout[list].filter((x) => x !== id)
+      layout[list] = add
+        ? [...new Set([...layout[list], id])]
+        : layout[list].filter((x) => x !== id)
       save()
     },
     // id to where to is in all
     move(id: string, to: string) {
       const order = all.value.map((d) => d.id).filter((x) => x !== id)
-      order.splice(order.indexOf(to) + (all.value.findIndex((d) => d.id === id) < all.value.findIndex((d) => d.id === to) ? 1 : 0), 0, id)
+      order.splice(
+        order.indexOf(to) +
+          (all.value.findIndex((d) => d.id === id) < all.value.findIndex((d) => d.id === to)
+            ? 1
+            : 0),
+        0,
+        id
+      )
       layout.order = order
       save()
     },

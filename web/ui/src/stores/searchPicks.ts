@@ -35,6 +35,8 @@ export function useProviderPicks(key: () => string, ids: () => string[] | undefi
   const picks = useSearchPicks()
   const among = computed(() => ids() ?? providers.enabled.map((p) => p.id))
   const on = computed(() => among.value.filter((id) => picks.isOn(key(), id)))
-  const count = computed(() => (on.value.length < among.value.length ? `${on.value.length}/${among.value.length}` : undefined))
+  const count = computed(() =>
+    on.value.length < among.value.length ? `${on.value.length}/${among.value.length}` : undefined
+  )
   return { among, on, count, name: providers.name, set: (ids: string[]) => picks.set(key(), ids) }
 }

@@ -2,7 +2,13 @@
 // default, a profile, or its own steps (custom)
 import { computed, type Ref } from 'vue'
 import client, { ok } from '@/api/client'
-import type { Memory, Processing, ProcessingProfile, UpscalerInfo, VersionList } from '@/api/schemas'
+import type {
+  Memory,
+  Processing,
+  ProcessingProfile,
+  UpscalerInfo,
+  VersionList
+} from '@/api/schemas'
 import { useLoad } from './useLoad'
 import { size } from './format'
 import { upscalerNames } from './versions'
@@ -26,7 +32,9 @@ export function choiceOf(p: Processing | null | undefined): ProcessingChoice {
 // was removed, "deleted profile" for one that isn't there
 export function mangaProfileName(v?: VersionList): string | undefined {
   if (v?.profile_deleted) return t('processing.profile_deleted')
-  return v?.profile && v.profile_ownerless ? t('processing.profile_ownerless', { name: v.profile }) : v?.profile
+  return v?.profile && v.profile_ownerless
+    ? t('processing.profile_ownerless', { name: v.profile })
+    : v?.profile
 }
 
 // a manga's own processing from a choice: null the default, {} none
@@ -88,8 +96,14 @@ export function missingUpscaler(
 export function stepBadges(p?: Processing | null): string[] {
   const out: string[] = []
   if (p?.upscale)
-    out.push(t('processing.step.upscale', { scale: p.upscale.scale ?? 2, tool: upscalerNames[p.upscale.tool]?.split('-')[0] ?? p.upscale.tool }))
-  if (p?.split) out.push(t(p.split_mode === 'fold' ? 'processing.step.split_fold' : 'processing.step.split'))
+    out.push(
+      t('processing.step.upscale', {
+        scale: p.upscale.scale ?? 2,
+        tool: upscalerNames[p.upscale.tool]?.split('-')[0] ?? p.upscale.tool
+      })
+    )
+  if (p?.split)
+    out.push(t(p.split_mode === 'fold' ? 'processing.step.split_fold' : 'processing.step.split'))
   if (p?.webp) out.push(t('processing.step.webp', { quality: p.quality || 90 }))
   if (p?.format && p.format.toUpperCase() !== 'CBZ') out.push(p.format.toUpperCase())
   return out
@@ -101,7 +115,11 @@ export function stepBadges(p?: Processing | null): string[] {
 export function memoryNote(p: Processing, m?: Memory): string {
   if (m?.bytes) {
     // what the server's estimate counts (core.estimateMemory)
-    const args = { available: m.available ? t('processing.memory.available', { size: size(m.available) }) : '', includes: t('processing.memory.includes'), held: size(m.bytes) }
+    const args = {
+      available: m.available ? t('processing.memory.available', { size: size(m.available) }) : '',
+      includes: t('processing.memory.includes'),
+      held: size(m.bytes)
+    }
     if (m.blocked) return t('processing.memory.blocked', { blocked: m.blocked })
     if (m.stream) return t('processing.memory.stream', { ...args, streamed: size(m.streamed) })
     return t('processing.memory.held', args)
@@ -112,7 +130,10 @@ export function memoryNote(p: Processing, m?: Memory): string {
 
 // how a run goes, for a plan's memory line
 export function memoryMode(m: Memory): string {
-  if (m.stream) return t(m.limit === 'always' ? 'processing.memory.mode_always' : 'processing.memory.mode_stream')
+  if (m.stream)
+    return t(
+      m.limit === 'always' ? 'processing.memory.mode_always' : 'processing.memory.mode_stream'
+    )
   return t('processing.memory.mode_memory')
 }
 
@@ -123,19 +144,16 @@ export function useMemoryEstimate(
   chapters: () => string[],
   steps: () => Processing | undefined
 ): Ref<Memory | undefined> {
-  const load = useLoad(
-    () => {
-      const id = manga()
-      const processing = steps()
-      if (!id || !processing) return Promise.resolve(undefined)
-      return ok(
-        client.POST('/v1/library/mangas/{id}/processing/memory', {
-          params: { path: { id } },
-          body: { chapters: chapters(), processing }
-        })
-      )
-    },
-    [manga, () => chapters().join('\n'), () => JSON.stringify(steps() ?? null)]
-  )
+  const load = useLoad(() => {
+    const id = manga()
+    const processing = steps()
+    if (!id || !processing) return Promise.resolve(undefined)
+    return ok(
+      client.POST('/v1/library/mangas/{id}/processing/memory', {
+        params: { path: { id } },
+        body: { chapters: chapters(), processing }
+      })
+    )
+  }, [manga, () => chapters().join('\n'), () => JSON.stringify(steps() ?? null)])
   return computed(() => load.data.value)
 }

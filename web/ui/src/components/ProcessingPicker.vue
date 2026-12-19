@@ -92,9 +92,7 @@ const profile = computed(() =>
   model.value.pick === 'profile' ? profiles.get(model.value.profile!) : undefined
 )
 // a profile id that isn't there (removed behind its back): its downloads fail
-const deleted = computed(
-  () => model.value.pick === 'profile' && profiles.loaded && !profile.value
-)
+const deleted = computed(() => model.value.pick === 'profile' && profiles.loaded && !profile.value)
 const memoryText = computed(() => memoryNote(resolved.value, props.memory))
 const missing = computed(() => missingUpscaler(resolved.value, props.info?.upscalers))
 const label = (p?: Processing, name?: string) =>
@@ -146,7 +144,9 @@ function managed(id?: number) {
           {{ t('processing.this_manga', { steps: label(manga, mangaProfile) }) }}
         </option>
         <option v-if="offered('default')" value="default">
-          {{ t('processing.server_default', { steps: label(info?.default, info?.default_profile) }) }}
+          {{
+            t('processing.server_default', { steps: label(info?.default, info?.default_profile) })
+          }}
         </option>
         <template v-if="offered('profile')">
           <optgroup v-if="globals.length" :label="t('processing.global_profiles')">
@@ -162,7 +162,9 @@ function managed(id?: number) {
               {{ p.name }} · {{ p.ownerless ? t('processing.no_owner') : p.owner }}
             </option>
           </optgroup>
-          <option v-if="deleted" :value="value" disabled>{{ t('processing.deleted_profile') }}</option>
+          <option v-if="deleted" :value="value" disabled>
+            {{ t('processing.deleted_profile') }}
+          </option>
         </template>
         <option v-if="offered('custom')" value="custom">{{ t('processing.custom') }}</option>
       </select>
@@ -192,7 +194,9 @@ function managed(id?: number) {
         >{{ b }}</span
       >
       <InfoTip v-if="memoryText" :text="memoryText" data-test="processing-memory" />
-      <span v-if="!badges.length && !deleted" class="text-secondary">{{ t('processing.nothing_to_do') }}</span>
+      <span v-if="!badges.length && !deleted" class="text-secondary">{{
+        t('processing.nothing_to_do')
+      }}</span>
     </div>
     <div
       v-if="missing && model.pick !== 'custom'"
@@ -200,11 +204,14 @@ function managed(id?: number) {
       data-test="processing-missing"
     >
       <span
-        ><i class="bi bi-exclamation-triangle" /> {{ t('processing.needs_upscaler', { tool: upscalerNames[missing.tool] ?? missing.tool }) }}</span
+        ><i class="bi bi-exclamation-triangle" />
+        {{
+          t('processing.needs_upscaler', { tool: upscalerNames[missing.tool] ?? missing.tool })
+        }}</span
       >
-      <SettingLink v-if="st.allows('PUT /v1/config/{key}')" :setting="missing.key"
-        >{{ t('processing.set_up', { tool: upscalerNames[missing.tool] ?? missing.tool }) }}</SettingLink
-      >
+      <SettingLink v-if="st.allows('PUT /v1/config/{key}')" :setting="missing.key">{{
+        t('processing.set_up', { tool: upscalerNames[missing.tool] ?? missing.tool })
+      }}</SettingLink>
       <HelpText v-else class="mt-0">{{ t('processing.ask_admin', { key: missing.key }) }}</HelpText>
     </div>
     <div v-if="model.pick === 'custom'" class="mt-2 ps-3 border-start">
@@ -239,7 +246,9 @@ function managed(id?: number) {
               class="form-check-input"
               type="checkbox"
             />
-            <label class="form-check-label small" :for="`${idPrefix}-global`">{{ t('processing.global') }}</label>
+            <label class="form-check-label small" :for="`${idPrefix}-global`">{{
+              t('processing.global')
+            }}</label>
           </div>
           <button
             type="button"

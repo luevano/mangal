@@ -7,7 +7,14 @@ import SiteIcon from '@/components/SiteIcon.vue'
 const { t } = useI18n()
 
 // provider: the value's provider id, its icon before the label
-const props = withDefaults(defineProps<{ options: { value: string; label: string; count?: number; provider?: string }[]; off: string[]; allNone?: boolean }>(), { allNone: true })
+const props = withDefaults(
+  defineProps<{
+    options: { value: string; label: string; count?: number; provider?: string }[]
+    off: string[]
+    allNone?: boolean
+  }>(),
+  { allNone: true }
+)
 const emit = defineEmits<{ set: [off: string[]] }>()
 function tick(v: string, on: boolean) {
   const off = new Set(props.off)
@@ -20,12 +27,39 @@ function tick(v: string, on: boolean) {
 <template>
   <div>
     <div v-if="allNone" class="d-flex gap-2 mb-1">
-      <button type="button" class="btn btn-sm btn-link p-0" data-test="filter-all" @click="emit('set', [])">{{ t('app.all') }}</button>
-      <button type="button" class="btn btn-sm btn-link p-0" data-test="filter-none" @click="emit('set', options.map((o) => o.value))">{{ t('app.none') }}</button>
+      <button
+        type="button"
+        class="btn btn-sm btn-link p-0"
+        data-test="filter-all"
+        @click="emit('set', [])"
+      >
+        {{ t('app.all') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm btn-link p-0"
+        data-test="filter-none"
+        @click="
+          emit(
+            'set',
+            options.map((o) => o.value)
+          )
+        "
+      >
+        {{ t('app.none') }}
+      </button>
     </div>
     <label v-for="o in options" :key="o.value" class="form-check d-flex gap-2 mb-0 small">
-      <input class="form-check-input" type="checkbox" :checked="!off.includes(o.value)" :data-test="`filter-value-${o.value}`" @change="tick(o.value, ($event.target as HTMLInputElement).checked)" />
-      <span class="form-check-label me-auto"><SiteIcon v-if="o.provider" :provider="o.provider" class="me-1" />{{ o.label }}</span>
+      <input
+        class="form-check-input"
+        type="checkbox"
+        :checked="!off.includes(o.value)"
+        :data-test="`filter-value-${o.value}`"
+        @change="tick(o.value, ($event.target as HTMLInputElement).checked)"
+      />
+      <span class="form-check-label me-auto"
+        ><SiteIcon v-if="o.provider" :provider="o.provider" class="me-1" />{{ o.label }}</span
+      >
       <span v-if="o.count !== undefined" class="text-secondary">{{ o.count }}</span>
     </label>
   </div>

@@ -9,24 +9,42 @@ const { t } = useI18n()
 
 // a cover switch (kind cover): the two covers side by side, current → new, and where each file goes
 defineProps<{ detail: CoverDetail }>()
-const source = (s: string) => (s === 'custom' ? t('plan.cover.uploaded') : s === 'file' ? t('plan.cover.found_in_folder') : s)
+const source = (s: string) =>
+  s === 'custom' ? t('plan.cover.uploaded') : s === 'file' ? t('plan.cover.found_in_folder') : s
 </script>
 
 <template>
   <div class="cover-plan small" data-test="cover-plan">
     <figure v-if="detail.old" class="m-0 text-center" data-test="cover-plan-old">
-      <div class="cover-plan-img"><CoverImg size="card" :src="detail.old.id ? coverFileURL(detail.manga, detail.old.id) : coverURL(detail.manga)" /></div>
+      <div class="cover-plan-img">
+        <CoverImg
+          size="card"
+          :src="detail.old.id ? coverFileURL(detail.manga, detail.old.id) : coverURL(detail.manga)"
+        />
+      </div>
       <figcaption class="mt-1">
-        <div class="text-secondary">{{ t('plan.cover.now', { source: source(detail.old.source) }) }}</div>
-        <div><FileChip :path="detail.old_file!" /> <i class="bi bi-arrow-right text-secondary" /> <FileChip :path="`.covers/${detail.old.file}`" /></div>
+        <div class="text-secondary">
+          {{ t('plan.cover.now', { source: source(detail.old.source) }) }}
+        </div>
+        <div>
+          <FileChip :path="detail.old_file!" /> <i class="bi bi-arrow-right text-secondary" />
+          <FileChip :path="`.covers/${detail.old.file}`" />
+        </div>
       </figcaption>
     </figure>
     <i v-if="detail.old" class="bi bi-arrow-right fs-3 text-secondary align-self-center" />
     <figure class="m-0 text-center" data-test="cover-plan-new">
-      <div class="cover-plan-img"><CoverImg size="card" :src="coverFileURL(detail.manga, detail.cover.id)" /></div>
+      <div class="cover-plan-img">
+        <CoverImg size="card" :src="coverFileURL(detail.manga, detail.cover.id)" />
+      </div>
       <figcaption class="mt-1">
-        <div class="text-secondary">{{ t('plan.cover.new', { source: source(detail.cover.source) }) }}</div>
-        <div><FileChip :path="`.covers/${detail.cover.file}`" /> <i class="bi bi-arrow-right text-secondary" /> <FileChip :path="detail.file" /></div>
+        <div class="text-secondary">
+          {{ t('plan.cover.new', { source: source(detail.cover.source) }) }}
+        </div>
+        <div>
+          <FileChip :path="`.covers/${detail.cover.file}`" />
+          <i class="bi bi-arrow-right text-secondary" /> <FileChip :path="detail.file" />
+        </div>
       </figcaption>
     </figure>
   </div>

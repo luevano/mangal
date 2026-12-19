@@ -25,7 +25,10 @@ export async function ok<T>(
 
 // fetchJSON is a plain request of the API, for what the typed client can't say (a status
 // other than 200 that isn't an error).
-export async function fetchJSON<T>(path: string, init: RequestInit = {}): Promise<{ status: number; data: T }> {
+export async function fetchJSON<T>(
+  path: string,
+  init: RequestInit = {}
+): Promise<{ status: number; data: T }> {
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   const response = await fetch(path, { ...init, headers })

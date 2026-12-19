@@ -64,11 +64,24 @@ async function submit() {
       />
     </div>
     <div class="form-check mb-3">
-      <input id="login-remember" v-model="remember" class="form-check-input" type="checkbox" name="remember" />
+      <input
+        id="login-remember"
+        v-model="remember"
+        class="form-check-input"
+        type="checkbox"
+        name="remember"
+      />
       <label class="form-check-label" for="login-remember">{{ t('login.remember') }}</label>
     </div>
-    <div v-if="error" class="alert alert-danger py-2" role="alert" data-test="login-error">{{ error }}</div>
-    <button type="submit" class="btn btn-primary w-100" :disabled="busy || !name.trim() || !password" data-test="login-submit">
+    <div v-if="error" class="alert alert-danger py-2" role="alert" data-test="login-error">
+      {{ error }}
+    </div>
+    <button
+      type="submit"
+      class="btn btn-primary w-100"
+      :disabled="busy || !name.trim() || !password"
+      data-test="login-submit"
+    >
       <span v-if="busy" class="spinner-border spinner-border-sm me-1" />{{ t('login.submit') }}
     </button>
   </form>

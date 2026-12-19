@@ -11,7 +11,11 @@ describe('AddToLibraryDialog', () => {
     // the metadata sources through the typed client (a Request), the plans through fetchJSON (a path)
     vi.stubGlobal('fetch', async (input: Request | string, init?: RequestInit) => {
       if (typeof input !== 'string')
-        return Response.json(input.url.includes('/processing/profiles') ? [] : [{ code: 'al', name: 'AniList', enabled: true, match_score: 0.85 }])
+        return Response.json(
+          input.url.includes('/processing/profiles')
+            ? []
+            : [{ code: 'al', name: 'AniList', enabled: true, match_score: 0.85 }]
+        )
       const body = JSON.parse(String(init?.body)) as Record<string, unknown>
       posted.push({ url: input, body })
       const bindings = (body.bindings as object[] | undefined) ?? [
@@ -89,7 +93,12 @@ describe('AddToLibraryDialog', () => {
           detail: {
             Folder,
             Bindings: [],
-            Other: { ID: 7, Title: 'Dark Gathering', Provider: 'mango-mp', Folder: 'Dark Gathering' }
+            Other: {
+              ID: 7,
+              Title: 'Dark Gathering',
+              Provider: 'mango-mp',
+              Folder: 'Dark Gathering'
+            }
           }
         }
       })

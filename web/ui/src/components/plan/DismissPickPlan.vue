@@ -16,9 +16,20 @@ defineProps<{ detail: DismissPickDetail }>()
 <template>
   <PlanRows>
     <PlanRow :manga="detail.manga" :title="detail.title">
-      <template #badges><span class="badge text-bg-light border">{{ t('plan.dismiss_pick.nothing_bound') }}</span></template>
-      <PlanFact v-for="c in detail.candidates" :key="c.id + c.from" :label="t('plan.dismiss_pick.dismissed')">
-        <MetaIDBadge v-if="detail.source !== 'md'" :source="detail.source" :id="c.id" /><template v-else>{{ c.title || c.id }}</template>
+      <template #badges
+        ><span class="badge text-bg-light border">{{
+          t('plan.dismiss_pick.nothing_bound')
+        }}</span></template
+      >
+      <PlanFact
+        v-for="c in detail.candidates"
+        :key="c.id + c.from"
+        :label="t('plan.dismiss_pick.dismissed')"
+      >
+        <MetaIDBadge v-if="detail.source !== 'md'" :source="detail.source" :id="c.id" /><template
+          v-else
+          >{{ c.title || c.id }}</template
+        >
         <span class="text-secondary">{{ t('plan.from') }}</span> <ProviderName :id="c.from" />
       </PlanFact>
     </PlanRow>

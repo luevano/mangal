@@ -15,7 +15,12 @@ export interface Settings {
   double: boolean
 }
 
-export const defaultSettings: Settings = { mode: 'ltr', fit: 'screen', background: 'black', double: false }
+export const defaultSettings: Settings = {
+  mode: 'ltr',
+  fit: 'screen',
+  background: 'black',
+  double: false
+}
 export const fits: Fit[] = ['screen', 'width', 'height', 'original']
 export const modes: Mode[] = ['ltr', 'rtl', 'webtoon']
 
@@ -142,7 +147,11 @@ export function zoneAction(x: number, width: number, mode: Mode): Action {
 
 // step moves from index by the action among count pages; past an end it stays and says
 // which end (the chapter prompt).
-export function step(index: number, count: number, action: Action): { index: number; edge?: 'start' | 'end' } {
+export function step(
+  index: number,
+  count: number,
+  action: Action
+): { index: number; edge?: 'start' | 'end' } {
   const last = Math.max(0, count - 1)
   switch (action) {
     case 'next':
@@ -203,7 +212,11 @@ export function spreadOf(list: number[][], page: number): number {
 }
 
 // spreadStep is step over spreads: the first page of the spread to show.
-export function spreadStep(list: number[][], page: number, action: Action): { index: number; edge?: 'start' | 'end' } {
+export function spreadStep(
+  list: number[][],
+  page: number,
+  action: Action
+): { index: number; edge?: 'start' | 'end' } {
   const r = step(spreadOf(list, page), list.length, action)
   return { index: list[r.index]?.[0] ?? 0, edge: r.edge }
 }
@@ -231,7 +244,11 @@ export function zoomAt(v: View, factor: number, cx = 0, cy = 0): View {
 export function clampPan(v: View, width: number, height: number): View {
   const mx = ((v.scale - 1) * width) / 2
   const my = ((v.scale - 1) * height) / 2
-  return { scale: v.scale, x: Math.min(Math.max(v.x, -mx), mx), y: Math.min(Math.max(v.y, -my), my) }
+  return {
+    scale: v.scale,
+    x: Math.min(Math.max(v.x, -mx), mx),
+    y: Math.min(Math.max(v.y, -my), my)
+  }
 }
 
 export function nextFit(f: Fit): Fit {
@@ -241,7 +258,10 @@ export function nextFit(f: Fit): Fit {
 // neighbors are the chapters before and after the one at i.
 export function neighbors<T>(list: T[], i: number): { prev?: T; next?: T } {
   if (i < 0) return {}
-  return { prev: i > 0 ? list[i - 1] : undefined, next: i < list.length - 1 ? list[i + 1] : undefined }
+  return {
+    prev: i > 0 ? list[i - 1] : undefined,
+    next: i < list.length - 1 ? list[i + 1] : undefined
+  }
 }
 
 // clampPage is a page asked for (1-based, typed) as an index.
@@ -275,7 +295,8 @@ function parse(raw: string | null): Partial<Settings> {
     const out: Partial<Settings> = {}
     if (v.mode && modes.includes(v.mode)) out.mode = v.mode
     if (v.fit && fits.includes(v.fit)) out.fit = v.fit
-    if (v.background && ['black', 'gray', 'white'].includes(v.background)) out.background = v.background
+    if (v.background && ['black', 'gray', 'white'].includes(v.background))
+      out.background = v.background
     if (typeof v.double === 'boolean') out.double = v.double
     return out
   } catch {

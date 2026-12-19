@@ -1,19 +1,59 @@
 import { describe, expect, it } from 'vitest'
 import type { ChapterVersion } from '@/api/schemas'
-import { baseOf, byDownload, comparable, originOf, repackFormatLabel, titleRest, versionDiff, versionLabel } from '../versions'
+import {
+  baseOf,
+  byDownload,
+  comparable,
+  originOf,
+  repackFormatLabel,
+  titleRest,
+  versionDiff,
+  versionLabel
+} from '../versions'
 
-const v = (o: Partial<ChapterVersion>): ChapterVersion => ({ id: 1, download: '/m/1.cbz', kind: 'original', format: 'CBZ', size: 1000, created: '2026-12-13T00:00:00Z', ...o })
+const v = (o: Partial<ChapterVersion>): ChapterVersion => ({
+  id: 1,
+  download: '/m/1.cbz',
+  kind: 'original',
+  format: 'CBZ',
+  size: 1000,
+  created: '2026-12-13T00:00:00Z',
+  ...o
+})
 
 describe('versions', () => {
   it('groups by chapter and compares to the original', () => {
     const orig = v({ id: 1, provider: 'p', pages: 20, active: true })
-    const repack = v({ id: 2, kind: 'repack', file: '1-a.cbz', steps: ['split spreads'], pages: 24, size: 800 })
-    const other = v({ id: 3, kind: 'provider', provider: 'q', file: '1-b.zip', format: 'ZIP', pages: 20, size: 1500 })
+    const repack = v({
+      id: 2,
+      kind: 'repack',
+      file: '1-a.cbz',
+      steps: ['split spreads'],
+      pages: 24,
+      size: 800
+    })
+    const other = v({
+      id: 3,
+      kind: 'provider',
+      provider: 'q',
+      file: '1-b.zip',
+      format: 'ZIP',
+      pages: 20,
+      size: 1500
+    })
     const map = byDownload([orig, repack, other, v({ id: 4, download: '/m/2.cbz' })])
     expect(map.get('/m/1.cbz')).toHaveLength(3)
     expect(baseOf(map.get('/m/1.cbz')!)?.id).toBe(1)
-    expect(versionDiff(repack, orig)).toEqual(['steps: split spreads', 'pages: 20 → 24 (+4)', 'size: 1.0 kB → 800 B (-20%)'])
-    expect(versionDiff(other, orig)).toEqual(['format: CBZ → ZIP', '20 pages', 'size: 1.0 kB → 1.5 kB (+50%)'])
+    expect(versionDiff(repack, orig)).toEqual([
+      'steps: split spreads',
+      'pages: 20 → 24 (+4)',
+      'size: 1.0 kB → 800 B (-20%)'
+    ])
+    expect(versionDiff(other, orig)).toEqual([
+      'format: CBZ → ZIP',
+      '20 pages',
+      'size: 1.0 kB → 1.5 kB (+50%)'
+    ])
   })
 
   it('finds where a version came from, a repack through its source', () => {
@@ -28,15 +68,33 @@ describe('versions', () => {
   })
 
   it('splits a title only where it literally goes past the library title', () => {
-    expect(titleRest('Chainsaw Man (Official Colored)', 'Chainsaw Man')).toEqual(['Chainsaw Man', ' (Official Colored)'])
+    expect(titleRest('Chainsaw Man (Official Colored)', 'Chainsaw Man')).toEqual([
+      'Chainsaw Man',
+      ' (Official Colored)'
+    ])
     expect(titleRest('Chainsaw Man Colored', 'Chainsaw-Man')).toEqual(['Chainsaw Man Colored', ''])
     expect(titleRest('Chainsaw Man', 'Chainsaw Man')).toEqual(['Chainsaw Man', ''])
     expect(titleRest('Chainsaw Man', undefined)).toEqual(['Chainsaw Man', ''])
   })
 
   it('says when the page size differs', () => {
-    const base = { id: 1, download: 'd', kind: 'original', format: 'CBZ', size: 100, created: '', active: true, info: { size: 100, mtime: 0, pages: 1, read: '', width: 800, height: 1200 } }
-    const v = { ...base, id: 2, active: false, kind: 'provider', info: { ...base.info, width: 1600, height: 2400 } }
+    const base = {
+      id: 1,
+      download: 'd',
+      kind: 'original',
+      format: 'CBZ',
+      size: 100,
+      created: '',
+      active: true,
+      info: { size: 100, mtime: 0, pages: 1, read: '', width: 800, height: 1200 }
+    }
+    const v = {
+      ...base,
+      id: 2,
+      active: false,
+      kind: 'provider',
+      info: { ...base.info, width: 1600, height: 2400 }
+    }
     expect(versionDiff(v, base)).toContain('page size: 800×1200 → 1600×2400')
   })
 

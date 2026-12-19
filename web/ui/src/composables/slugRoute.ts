@@ -14,7 +14,12 @@ export function useSlugRoute(slug: () => string | undefined) {
       if (s === undefined) return
       const want = s || undefined
       if ((route.params.slug || undefined) === want) return
-      void router.replace({ name: route.name ?? undefined, params: { ...route.params, slug: want }, query: route.query, hash: route.hash })
+      void router.replace({
+        name: route.name ?? undefined,
+        params: { ...route.params, slug: want },
+        query: route.query,
+        hash: route.hash
+      })
     },
     { immediate: true }
   )

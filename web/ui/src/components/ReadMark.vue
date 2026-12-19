@@ -8,5 +8,14 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <span v-if="reads" class="text-success text-nowrap" :title="last ? t('chapter.read_tip_last', { n: reads, date: date(last) }) : t('chapter.read_tip', { n: reads })"><i class="bi bi-check2" />{{ reads > 1 ? reads : '' }}</span>
+  <span
+    v-if="reads"
+    class="text-success text-nowrap"
+    :title="
+      last
+        ? t('chapter.read_tip_last', { n: reads, date: date(last) })
+        : t('chapter.read_tip', { n: reads })
+    "
+    ><i class="bi bi-check2" />{{ reads > 1 ? reads : '' }}</span
+  >
 </template>

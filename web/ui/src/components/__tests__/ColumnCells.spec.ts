@@ -10,7 +10,23 @@ describe('ColumnCells', () => {
       { id: 'size', label: 'Size', class: 'd-none d-md-table-cell' },
       { id: 'pages', label: 'Pages' }
     ]
-    const w = mount({ render: () => h('table', h('tbody', h('tr', h(ColumnCells, { cols, cellClass: { title: 'tree-root' } }, { title: () => 'One', size: () => '3 MB' })))) })
+    const w = mount({
+      render: () =>
+        h(
+          'table',
+          h(
+            'tbody',
+            h(
+              'tr',
+              h(
+                ColumnCells,
+                { cols, cellClass: { title: 'tree-root' } },
+                { title: () => 'One', size: () => '3 MB' }
+              )
+            )
+          )
+        )
+    })
     const tds = w.findAll('td')
     expect(tds.map((td) => [td.attributes('data-col'), td.text()])).toEqual([
       ['title', 'One'],

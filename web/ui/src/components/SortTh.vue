@@ -12,7 +12,13 @@ const i18n = useI18n()
 
 const props = defineProps<{ t: Table<T>; col: string; columns?: Columns }>()
 const c = computed(() => props.t.cols[props.col])
-const dir = computed(() => (props.t.sorted.value?.col === props.col ? (props.t.sorted.value.desc ? 'descending' : 'ascending') : undefined))
+const dir = computed(() =>
+  props.t.sorted.value?.col === props.col
+    ? props.t.sorted.value.desc
+      ? 'descending'
+      : 'ascending'
+    : undefined
+)
 const hidden = computed(() => new Set(props.t.hidden(props.col)))
 const width = computed(() => props.columns?.width(props.col))
 const def = computed(() => props.columns?.all.value.find((d) => d.id === props.col))
@@ -38,7 +44,11 @@ function resize(e: PointerEvent) {
 function lineTo(e: PointerEvent) {
   const handle = e.target as HTMLElement
   const table = handle.closest('table')
-  if (table) handle.style.setProperty('--line-h', `${table.getBoundingClientRect().bottom - handle.getBoundingClientRect().bottom}px`)
+  if (table)
+    handle.style.setProperty(
+      '--line-h',
+      `${table.getBoundingClientRect().bottom - handle.getBoundingClientRect().bottom}px`
+    )
 }
 </script>
 
@@ -47,13 +57,39 @@ function lineTo(e: PointerEvent) {
     :aria-sort="c?.sort ? (dir ?? 'none') : undefined"
     class="text-nowrap"
     :class="{ 'col-sized': columns }"
-    :style="width ? { width: `${width}px`, minWidth: `${width}px`, maxWidth: `${width}px` } : undefined"
+    :style="
+      width ? { width: `${width}px`, minWidth: `${width}px`, maxWidth: `${width}px` } : undefined
+    "
   >
-    <button v-if="c?.sort" type="button" class="btn btn-link p-0 text-reset fw-semibold text-decoration-none align-baseline" :data-test="`sort-${col}`" @click="t.toggleSort(col)">
-      <slot><i v-if="def?.icon" class="bi" :class="def.icon" :title="def.label" /><template v-else>{{ def?.label }}</template></slot>
-      <i class="bi ms-1 small" :class="dir === 'ascending' ? 'bi-arrow-up' : dir === 'descending' ? 'bi-arrow-down' : 'bi-arrow-down-up opacity-25'" aria-hidden="true" />
+    <button
+      v-if="c?.sort"
+      type="button"
+      class="btn btn-link p-0 text-reset fw-semibold text-decoration-none align-baseline"
+      :data-test="`sort-${col}`"
+      @click="t.toggleSort(col)"
+    >
+      <slot
+        ><i v-if="def?.icon" class="bi" :class="def.icon" :title="def.label" /><template v-else>{{
+          def?.label
+        }}</template></slot
+      >
+      <i
+        class="bi ms-1 small"
+        :class="
+          dir === 'ascending'
+            ? 'bi-arrow-up'
+            : dir === 'descending'
+              ? 'bi-arrow-down'
+              : 'bi-arrow-down-up opacity-25'
+        "
+        aria-hidden="true"
+      />
     </button>
-    <slot v-else><i v-if="def?.icon" class="bi" :class="def.icon" :title="def.label" /><template v-else>{{ def?.label }}</template></slot>
+    <slot v-else
+      ><i v-if="def?.icon" class="bi" :class="def.icon" :title="def.label" /><template v-else>{{
+        def?.label
+      }}</template></slot
+    >
     <DropMenu
       v-if="c?.filter"
       class="ms-1 align-baseline"
@@ -64,9 +100,18 @@ function lineTo(e: PointerEvent) {
       :toggle-label="`filter by ${col}`"
       :toggle-test="`filter-${col}`"
     >
-      <template #toggle><i class="bi" :class="hidden.size ? 'bi-funnel-fill' : 'bi-funnel'" /></template>
+      <template #toggle
+        ><i class="bi" :class="hidden.size ? 'bi-funnel-fill' : 'bi-funnel'"
+      /></template>
       <ColumnFilter :t="t" :col="col" />
     </DropMenu>
-    <span v-if="columns" class="col-resize" :title="i18n.t('app.resize')" @pointerenter="lineTo" @pointerdown.prevent="resize" @dblclick="columns.setWidth(col)" />
+    <span
+      v-if="columns"
+      class="col-resize"
+      :title="i18n.t('app.resize')"
+      @pointerenter="lineTo"
+      @pointerdown.prevent="resize"
+      @dblclick="columns.setWidth(col)"
+    />
   </th>
 </template>

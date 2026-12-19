@@ -5,5 +5,11 @@ defineProps<{ text: string }>()
 </script>
 
 <template>
-  <i class="bi bi-info-circle text-secondary small ms-1" :title="text" :aria-label="text" role="img" data-test="info-tip" />
+  <i
+    class="bi bi-info-circle text-secondary small ms-1"
+    :title="text"
+    :aria-label="text"
+    role="img"
+    data-test="info-tip"
+  />
 </template>

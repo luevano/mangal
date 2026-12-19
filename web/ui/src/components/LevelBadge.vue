@@ -1,7 +1,12 @@
 <script setup lang="ts">
 // a notification's level or a health finding's severity
 defineProps<{ level: string }>()
-const cls: Record<string, string> = { error: 'text-bg-danger', warning: 'text-bg-warning', info: 'text-bg-info', success: 'text-bg-success' }
+const cls: Record<string, string> = {
+  error: 'text-bg-danger',
+  warning: 'text-bg-warning',
+  info: 'text-bg-info',
+  success: 'text-bg-success'
+}
 </script>
 
 <template>

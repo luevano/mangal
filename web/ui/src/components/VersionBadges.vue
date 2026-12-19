@@ -15,7 +15,17 @@ const { t } = useI18n()
 
 <template>
   <span class="text-nowrap" :title="versionLabel(version, providerName)" data-test="version-badges">
-    <span v-if="version.kind !== 'provider'" class="badge rounded-pill text-bg-light border fw-normal me-1" data-test="version-kind">{{ kindWords[version.kind] ?? version.kind }}</span>
-    <span v-if="version.active" class="badge rounded-pill text-bg-success fw-normal" data-test="version-in-use">{{ t('versions.in_use') }}</span>
+    <span
+      v-if="version.kind !== 'provider'"
+      class="badge rounded-pill text-bg-light border fw-normal me-1"
+      data-test="version-kind"
+      >{{ kindWords[version.kind] ?? version.kind }}</span
+    >
+    <span
+      v-if="version.active"
+      class="badge rounded-pill text-bg-success fw-normal"
+      data-test="version-in-use"
+      >{{ t('versions.in_use') }}</span
+    >
   </span>
 </template>

@@ -32,7 +32,14 @@ export const useProviders = defineStore('providers', () => {
   const isInstalled = (id: string) => !!get(id)
   const isDisabled = (id: string) => !!get(id)?.disabled
   // why a record's provider can't be used: 'disabled', 'not installed', or '' (unknown until loaded)
-  const offReason = (id: string) => (!all.value.length ? '' : !get(id) ? t('app.provider_off.not_installed') : get(id)!.disabled ? t('app.provider_off.disabled') : '')
+  const offReason = (id: string) =>
+    !all.value.length
+      ? ''
+      : !get(id)
+        ? t('app.provider_off.not_installed')
+        : get(id)!.disabled
+          ? t('app.provider_off.disabled')
+          : ''
   // the ones to offer for searching and browsing
   const enabled = computed(() => list.value.filter((p) => !p.disabled))
 

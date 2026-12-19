@@ -8,7 +8,10 @@ const { t } = useI18n()
 // box's funnel like the filters' (SearchBar's picks); ids: the ones to choose from (every
 // enabled one by default)
 const props = defineProps<{ storageKey: string; ids?: string[] }>()
-const p = useProviderPicks(() => props.storageKey, () => props.ids)
+const p = useProviderPicks(
+  () => props.storageKey,
+  () => props.ids
+)
 </script>
 
 <template>

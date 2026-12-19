@@ -27,7 +27,10 @@ export const backPath = () => (window.history.state?.back as string | null | und
 // crumbs sets the view's breadcrumbs, again when what they read changes. from: the pages
 // (route names) whose trail it continues when opened from one of them, with how many of
 // its own last crumbs (a manga opened from a search: the search's trail and the manga).
-export function crumbs(fn: () => Crumb[], from: Partial<Record<Exclude<RouteRecordNameGeneric, symbol | undefined | null>, number>> = {}) {
+export function crumbs(
+  fn: () => Crumb[],
+  from: Partial<Record<Exclude<RouteRecordNameGeneric, symbol | undefined | null>, number>> = {}
+) {
   const c = useCrumbs()
   const route = useRoute()
   watchEffect(() => {

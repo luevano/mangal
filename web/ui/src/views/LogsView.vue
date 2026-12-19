@@ -20,8 +20,17 @@ const follow = ref(false)
 const box = ref<HTMLElement>()
 const live = ref<LogEntry[]>([])
 
-const query = computed(() => ({ since: since.value || undefined, level: level.value || undefined, grep: grep.value || undefined, file: file.value || undefined, limit: 500 }))
-const { data, loading, error } = useLoad(() => ok(client.GET('/v1/logs', { params: { query: query.value } })), [query])
+const query = computed(() => ({
+  since: since.value || undefined,
+  level: level.value || undefined,
+  grep: grep.value || undefined,
+  file: file.value || undefined,
+  limit: 500
+}))
+const { data, loading, error } = useLoad(
+  () => ok(client.GET('/v1/logs', { params: { query: query.value } })),
+  [query]
+)
 const files = useLoad(() => ok(client.GET('/v1/logs/files')))
 
 watch(data, () => (live.value = []))
@@ -64,35 +73,74 @@ watch(
   }
 )
 
-const levelClass: Record<string, string> = { error: 'text-danger', warn: 'text-warning', debug: 'text-secondary' }
+const levelClass: Record<string, string> = {
+  error: 'text-danger',
+  warn: 'text-warning',
+  debug: 'text-secondary'
+}
 </script>
 
 <template>
   <form class="row g-2 mb-2" @submit.prevent>
-    <div class="col-6 col-md-2"><input v-model.lazy.trim="since" class="form-control form-control-sm" :placeholder="t('logs.since_placeholder')" :title="t('logs.since')" /></div>
+    <div class="col-6 col-md-2">
+      <input
+        v-model.lazy.trim="since"
+        class="form-control form-control-sm"
+        :placeholder="t('logs.since_placeholder')"
+        :title="t('logs.since')"
+      />
+    </div>
     <div class="col-6 col-md-2">
       <select v-model="level" class="form-select form-select-sm">
-        <option v-for="l in levels" :key="l" :value="l">{{ t('logs.level_up', { level: l }) }}</option>
+        <option v-for="l in levels" :key="l" :value="l">
+          {{ t('logs.level_up', { level: l }) }}
+        </option>
       </select>
     </div>
-    <div class="col-12 col-md"><input v-model.lazy.trim="grep" class="form-control form-control-sm" :placeholder="t('logs.grep')" /></div>
+    <div class="col-12 col-md">
+      <input
+        v-model.lazy.trim="grep"
+        class="form-control form-control-sm"
+        :placeholder="t('logs.grep')"
+      />
+    </div>
     <div class="col-8 col-md-3">
       <select v-model="file" class="form-select form-select-sm">
         <option value="">{{ t('logs.every_file') }}</option>
-        <option v-for="f in files.data.value ?? []" :key="f.name" :value="f.name">{{ f.name }}</option>
+        <option v-for="f in files.data.value ?? []" :key="f.name" :value="f.name">
+          {{ f.name }}
+        </option>
       </select>
     </div>
     <div class="col-4 col-md-auto d-flex align-items-center">
       <div class="form-check form-switch mb-0">
-        <input id="lf" v-model="follow" class="form-check-input" type="checkbox" data-test="logs-follow" />
+        <input
+          id="lf"
+          v-model="follow"
+          class="form-check-input"
+          type="checkbox"
+          data-test="logs-follow"
+        />
         <label class="form-check-label small" for="lf">{{ t('logs.follow') }}</label>
       </div>
     </div>
   </form>
-  <LoadState :loading="loading && !data" :error="error" :empty="data && !entries.length" :empty-text="t('logs.none')" />
-  <div v-if="entries.length" ref="box" class="font-monospace small border rounded p-2" style="height: 70vh; overflow: auto" data-test="logs">
+  <LoadState
+    :loading="loading && !data"
+    :error="error"
+    :empty="data && !entries.length"
+    :empty-text="t('logs.none')"
+  />
+  <div
+    v-if="entries.length"
+    ref="box"
+    class="font-monospace small border rounded p-2"
+    style="height: 70vh; overflow: auto"
+    data-test="logs"
+  >
     <div v-for="(e, i) in entries" :key="i" :class="levelClass[e.level]">
-      <TimeText class="text-secondary" :at="e.time" mode="date" /> {{ e.level.toUpperCase() }} {{ e.message }}
+      <TimeText class="text-secondary" :at="e.time" mode="date" /> {{ e.level.toUpperCase() }}
+      {{ e.message }}
     </div>
   </div>
 </template>

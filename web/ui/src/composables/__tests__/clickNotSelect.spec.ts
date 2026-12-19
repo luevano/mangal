@@ -4,7 +4,14 @@ import { vClickNotSelect } from '../clickNotSelect'
 
 const block = () => {
   const clicked = vi.fn()
-  const w = mount({ directives: { clickNotSelect: vClickNotSelect }, setup: () => ({ clicked }), template: `<div v-click-not-select @click="clicked"><span data-test="t">Chainsaw Man</span><button data-test="b">x</button></div>` }, { attachTo: document.body })
+  const w = mount(
+    {
+      directives: { clickNotSelect: vClickNotSelect },
+      setup: () => ({ clicked }),
+      template: `<div v-click-not-select @click="clicked"><span data-test="t">Chainsaw Man</span><button data-test="b">x</button></div>`
+    },
+    { attachTo: document.body }
+  )
   return { w, clicked }
 }
 const select = (el: Element) => {
@@ -15,7 +22,8 @@ const select = (el: Element) => {
 }
 
 // a mouse click has a detail (its count), enter's has none
-const click = (el: Element, detail: number) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }))
+const click = (el: Element, detail: number) =>
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }))
 
 describe('vClickNotSelect', () => {
   it('a plain click passes', async () => {

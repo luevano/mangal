@@ -18,14 +18,20 @@ const { t } = useI18n()
 const desc = ref<HTMLElement>()
 const cut = ref(false)
 const whole = ref(false)
-onMounted(() => nextTick(() => (cut.value = !!desc.value && desc.value.scrollHeight > desc.value.clientHeight + 1)))
+onMounted(() =>
+  nextTick(
+    () => (cut.value = !!desc.value && desc.value.scrollHeight > desc.value.clientHeight + 1)
+  )
+)
 </script>
 
 <template>
   <div class="d-flex gap-3 align-items-start">
     <CoverImg size="pick" :src="r.cover ? imageURL(r.cover) : undefined" />
     <div class="me-auto min-w-0">
-      <div class="fw-semibold">{{ r.title }}<span v-if="r.year" class="text-secondary fw-normal"> ({{ r.year }})</span></div>
+      <div class="fw-semibold">
+        {{ r.title }}<span v-if="r.year" class="text-secondary fw-normal"> ({{ r.year }})</span>
+      </div>
       <div class="small text-secondary dot-list">
         <span v-if="r.format">{{ r.format.toLowerCase() }}</span>
         <span v-if="r.status"><PublicationBadge :status="r.status" /></span>
@@ -38,8 +44,15 @@ onMounted(() => nextTick(() => (cut.value = !!desc.value && desc.value.scrollHei
       </div>
       <template v-if="r.description">
         <!-- eslint-disable-next-line vue/no-v-html -- sanitized by richText -->
-        <div ref="desc" class="small mt-1 card-description" :class="{ 'clamp-2': !whole }" v-html="richText(r.description)" />
-        <button v-if="cut" type="button" class="btn btn-link btn-sm p-0" @click="whole = !whole">{{ whole ? t('manga.less') : t('manga.more') }}</button>
+        <div
+          ref="desc"
+          class="small mt-1 card-description"
+          :class="{ 'clamp-2': !whole }"
+          v-html="richText(r.description)"
+        />
+        <button v-if="cut" type="button" class="btn btn-link btn-sm p-0" @click="whole = !whole">
+          {{ whole ? t('manga.less') : t('manga.more') }}
+        </button>
       </template>
     </div>
     <slot />

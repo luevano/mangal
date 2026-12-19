@@ -22,7 +22,10 @@ export function readableMs(kind: Toast['kind'], text: string) {
 export const useToasts = defineStore('toasts', () => {
   // shown only: the server keeps the notifications (stores/notifications)
   const list = ref<Toast[]>([])
-  const timers = new Map<number, { timer?: ReturnType<typeof setTimeout>; left: number; since: number }>()
+  const timers = new Map<
+    number,
+    { timer?: ReturnType<typeof setTimeout>; left: number; since: number }
+  >()
   let next = 1
 
   // ms is at least the readable time, 0 keeps it until dismissed

@@ -12,7 +12,14 @@ import PreviewDialog from '@/components/PreviewDialog.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import ProviderPicker from '@/components/ProviderPicker.vue'
 import SettingLink from '@/components/SettingLink.vue'
-import { mangaProfileName, missingUpscaler, requestOf, resolve, useMemoryEstimate, type ProcessingChoice } from '@/composables/processing'
+import {
+  mangaProfileName,
+  missingUpscaler,
+  requestOf,
+  resolve,
+  useMemoryEstimate,
+  type ProcessingChoice
+} from '@/composables/processing'
 import { useLoad } from '@/composables/useLoad'
 import { defaultFormat, pdfHelp, repackFormatLabel, repackFormats } from '@/composables/versions'
 import { useProfiles } from '@/stores/profiles'
@@ -27,27 +34,56 @@ const { t } = useI18n()
 // do with it: versions of the chapters (the given ones, else every one; the chapters in use
 // stay), the chapters the source can't get (the provider page's fill), or change the
 // manga's source to it (a move: the folder and title follow the settings). Given chapters: versions only. The plan dialog follows.
-const props = defineProps<{ open: boolean; manga: number; title: string; provider?: string; sourceMangaId?: string; paths: string[]; chapters?: number }>()
+const props = defineProps<{
+  open: boolean
+  manga: number
+  title: string
+  provider?: string
+  sourceMangaId?: string
+  paths: string[]
+  chapters?: number
+}>()
 const emit = defineEmits<{ close: [] }>()
 
 const providers = useProviders()
 const st = useStatus()
-const form = reactive({ from: '', from_manga_id: '', mode: 'versions' as 'versions' | 'fill' | 'source', format: '', preview: true })
+const form = reactive({
+  from: '',
+  from_manga_id: '',
+  mode: 'versions' as 'versions' | 'fill' | 'source',
+  format: '',
+  preview: true
+})
 // the preview being made or shown (its id)
 const previewing = ref<string>()
 
 // the versions' format (download.format by default) and processing (the manga's by default)
 const choice = ref<ProcessingChoice>({ pick: 'manga' })
-const config = useLoad(() => (props.open ? ok(client.GET('/v1/config')) : Promise.resolve(undefined)), [() => props.open])
+const config = useLoad(
+  () => (props.open ? ok(client.GET('/v1/config')) : Promise.resolve(undefined)),
+  [() => props.open]
+)
 const defaultFmt = computed(() => defaultFormat(config.data.value))
 const format = computed(() => form.format || defaultFmt.value)
-const info = useLoad(() => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)), [() => props.open])
+const info = useLoad(
+  () => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)),
+  [() => props.open]
+)
 const versions = useLoad(
-  () => (props.open ? ok(client.GET('/v1/library/mangas/{id}/versions', { params: { path: { id: props.manga } } })) : Promise.resolve(undefined)),
+  () =>
+    props.open
+      ? ok(
+          client.GET('/v1/library/mangas/{id}/versions', { params: { path: { id: props.manga } } })
+        )
+      : Promise.resolve(undefined),
   [() => props.open]
 )
 const profiles = useProfiles()
-const sources = computed(() => ({ manga: versions.data.value?.effective, default: info.data.value?.default, profiles: profiles.list }))
+const sources = computed(() => ({
+  manga: versions.data.value?.effective,
+  default: info.data.value?.default,
+  profiles: profiles.list
+}))
 const steps = computed(() => requestOf(choice.value, sources.value))
 // the server's estimate from the library's chapters (the other provider's are about the same)
 const memory = useMemoryEstimate(
@@ -58,11 +94,17 @@ const memory = useMemoryEstimate(
 // a processed chapter can be previewed before it's kept: one, held in memory
 const noPreview = computed(() => {
   if (props.paths.length !== 1) return t('version_fetch.no_preview_one')
-  if (memory.value?.stream) return t('version_fetch.no_preview_too_big', { key: 'download.process.memory_limit' })
+  if (memory.value?.stream)
+    return t('version_fetch.no_preview_too_big', { key: 'download.process.memory_limit' })
   return ''
 })
 // a PDF download has no pages to process; an upscaler not set up: the picker links to it
-const blocked = computed(() => mode.value === 'versions' && ((!!steps.value && format.value === 'PDF') || !!missingUpscaler(resolve(choice.value, sources.value), info.data.value?.upscalers)))
+const blocked = computed(
+  () =>
+    mode.value === 'versions' &&
+    ((!!steps.value && format.value === 'PDF') ||
+      !!missingUpscaler(resolve(choice.value, sources.value), info.data.value?.upscalers))
+)
 watch(
   () => props.open,
   (open) => {
@@ -77,17 +119,34 @@ const modes = computed(() => {
   if (props.paths.length) return []
   const out: { value: typeof form.mode; label: string; help: string }[] = []
   if (props.chapters && st.allows('POST /v1/library/mangas/{id}/versions/fetch'))
-    out.push({ value: 'versions', label: t('version_fetch.mode.versions'), help: t('version_fetch.mode.versions_help') })
+    out.push({
+      value: 'versions',
+      label: t('version_fetch.mode.versions'),
+      help: t('version_fetch.mode.versions_help')
+    })
   if (props.provider && props.sourceMangaId && st.allows('POST /v1/providers/{provider}/fill'))
-    out.push({ value: 'fill', label: t('version_fetch.mode.fill'), help: t('version_fetch.mode.fill_help', { provider: providers.name(props.provider) }) })
-  if (st.allows('POST /v1/library/move')) out.push({ value: 'source', label: t('plan.verb.change_provider'), help: t('version_fetch.mode.source_help') })
+    out.push({
+      value: 'fill',
+      label: t('version_fetch.mode.fill'),
+      help: t('version_fetch.mode.fill_help', { provider: providers.name(props.provider) })
+    })
+  if (st.allows('POST /v1/library/move'))
+    out.push({
+      value: 'source',
+      label: t('plan.verb.change_provider'),
+      help: t('version_fetch.mode.source_help')
+    })
   return out
 })
 // opening starts at the first offered; a choice no longer offered falls back to it
 watch(
   [() => props.open, modes],
   ([open], [wasOpen]) => {
-    if (modes.value.length && ((open && !wasOpen) || !modes.value.some((m) => m.value === form.mode))) form.mode = modes.value[0]!.value
+    if (
+      modes.value.length &&
+      ((open && !wasOpen) || !modes.value.some((m) => m.value === form.mode))
+    )
+      form.mode = modes.value[0]!.value
   },
   { immediate: true }
 )
@@ -105,13 +164,22 @@ function body(): VersionFetchRequest {
 
 // the fetch's plan as the plan dialog's (no hash: the job checks again when it runs)
 async function run(apply: boolean): Promise<ChangeResponse> {
-  const r = await ok(client.POST('/v1/library/mangas/{id}/versions/fetch', { params: { path: { id: props.manga }, query: apply ? { apply: true } : {} }, body: body() }))
+  const r = await ok(
+    client.POST('/v1/library/mangas/{id}/versions/fetch', {
+      params: { path: { id: props.manga }, query: apply ? { apply: true } : {} },
+      body: body()
+    })
+  )
   return {
     applied: apply,
     plan: {
       kind: 'version-fetch',
       hash: '',
-      summary: t('plan.version_fetch.summary', { from: fromText(providers.name(r.from ?? form.from), r.from_manga_title) }, r.found.length),
+      summary: t(
+        'plan.version_fetch.summary',
+        { from: fromText(providers.name(r.from ?? form.from), r.from_manga_title) },
+        r.found.length
+      ),
       lines: r.lines,
       line_codes: r.line_codes,
       warnings: r.warnings,
@@ -130,13 +198,24 @@ function submit() {
   emit('close')
   const plan = usePlan()
   if (mode.value === 'fill') {
-    const b = () => ({ manga_id: props.sourceMangaId!, from: form.from, ...(form.from_manga_id ? { from_manga_id: form.from_manga_id } : {}) })
+    const b = () => ({
+      manga_id: props.sourceMangaId!,
+      from: form.from,
+      ...(form.from_manga_id ? { from_manga_id: form.from_manga_id } : {})
+    })
     plan.open(fillSpec(props.provider!, b, props.title))
   } else if (mode.value === 'source') {
     const b: Record<string, unknown> = { manga: props.manga, provider: form.from }
     if (form.from_manga_id) b.manga_id = form.from_manga_id
     else b.query = props.title
-    plan.open({ title: t('version_fetch.change_provider_title', { title: props.title, provider: providers.name(form.from) }), verb: t('plan.verb.change_provider'), run: change('POST', '/library/move', b) })
+    plan.open({
+      title: t('version_fetch.change_provider_title', {
+        title: props.title,
+        provider: providers.name(form.from)
+      }),
+      verb: t('plan.verb.change_provider'),
+      run: change('POST', '/library/move', b)
+    })
   } else {
     const preview = !!body().preview
     plan.open({
@@ -154,16 +233,39 @@ function submit() {
 </script>
 
 <template>
-  <FormModal :title="paths.length ? t('version_fetch.title_versions') : t('version_fetch.title_from')" :open="open" :submit-text="t('fill.plan')" :disabled="!form.from || blocked" size="lg" @close="emit('close')" @submit="submit">
-    <HelpText v-if="paths.length" class="mt-0 mb-2">{{ t('version_fetch.selected_help', paths.length) }}</HelpText>
+  <FormModal
+    :title="paths.length ? t('version_fetch.title_versions') : t('version_fetch.title_from')"
+    :open="open"
+    :submit-text="t('fill.plan')"
+    :disabled="!form.from || blocked"
+    size="lg"
+    @close="emit('close')"
+    @submit="submit"
+  >
+    <HelpText v-if="paths.length" class="mt-0 mb-2">{{
+      t('version_fetch.selected_help', paths.length)
+    }}</HelpText>
     <fieldset v-if="modes.length" class="mb-3" data-test="fetch-modes">
       <div v-for="m in modes" :key="m.value" class="form-check">
-        <input :id="`fetch-mode-${m.value}`" v-model="form.mode" class="form-check-input" type="radio" :value="m.value" :data-test="`fetch-mode-${m.value}`" />
+        <input
+          :id="`fetch-mode-${m.value}`"
+          v-model="form.mode"
+          class="form-check-input"
+          type="radio"
+          :value="m.value"
+          :data-test="`fetch-mode-${m.value}`"
+        />
         <label class="form-check-label" :for="`fetch-mode-${m.value}`">{{ m.label }}</label>
         <HelpText class="mt-0">{{ m.help }}</HelpText>
       </div>
     </fieldset>
-    <MultiSearch storage-key="mangal.fill.providers" :query="title" :exclude="provider" :picked="`${form.from}/${form.from_manga_id}`" @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })" />
+    <MultiSearch
+      storage-key="mangal.fill.providers"
+      :query="title"
+      :exclude="provider"
+      :picked="`${form.from}/${form.from_manga_id}`"
+      @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })"
+    />
     <div class="row g-2 mb-2">
       <div class="col-sm-6">
         <label class="form-label small mb-0">{{ t('common.provider') }}</label>
@@ -171,27 +273,67 @@ function submit() {
       </div>
       <div class="col-sm-6">
         <label class="form-label small mb-0">{{ t('fill.manga_id') }}</label>
-        <input v-model.trim="form.from_manga_id" class="form-control form-control-sm" :placeholder="t('version_fetch.manga_id_placeholder')" />
+        <input
+          v-model.trim="form.from_manga_id"
+          class="form-control form-control-sm"
+          :placeholder="t('version_fetch.manga_id_placeholder')"
+        />
       </div>
     </div>
     <section v-if="mode === 'versions'" class="mt-3" data-test="fetch-options">
       <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">
         <label for="vf-format">{{ t('version_fetch.format') }}</label>
-        <select id="vf-format" :value="format" class="form-select form-select-sm w-auto" data-test="fetch-format" @change="form.format = ($event.target as HTMLSelectElement).value">
-          <option v-for="f in repackFormats" :key="f" :value="f">{{ f === defaultFmt ? t('version_fetch.format_default', { format: repackFormatLabel(f) }) : repackFormatLabel(f) }}</option>
+        <select
+          id="vf-format"
+          :value="format"
+          class="form-select form-select-sm w-auto"
+          data-test="fetch-format"
+          @change="form.format = ($event.target as HTMLSelectElement).value"
+        >
+          <option v-for="f in repackFormats" :key="f" :value="f">
+            {{
+              f === defaultFmt
+                ? t('version_fetch.format_default', { format: repackFormatLabel(f) })
+                : repackFormatLabel(f)
+            }}
+          </option>
         </select>
         <SettingLink setting="download.format">{{ t('version_fetch.change_default') }}</SettingLink>
       </div>
-      <HelpText v-if="format === 'PDF'" class="mt-0 mb-2" data-test="fetch-pdf-help">{{ steps ? t('version_fetch.pdf_help_steps', { help: pdfHelp }) : pdfHelp }}</HelpText>
+      <HelpText v-if="format === 'PDF'" class="mt-0 mb-2" data-test="fetch-pdf-help">{{
+        steps ? t('version_fetch.pdf_help_steps', { help: pdfHelp }) : pdfHelp
+      }}</HelpText>
       <label class="form-label small mb-1" for="vf-pick">{{ t('version_fetch.processing') }}</label>
-      <ProcessingPicker v-model="choice" :info="info.data.value" :manga="versions.data.value?.effective" :manga-profile="mangaProfileName(versions.data.value)" :memory="memory" id-prefix="vf" />
+      <ProcessingPicker
+        v-model="choice"
+        :info="info.data.value"
+        :manga="versions.data.value?.effective"
+        :manga-profile="mangaProfileName(versions.data.value)"
+        :memory="memory"
+        id-prefix="vf"
+      />
       <HelpText>{{ t('version_fetch.processing_help') }}</HelpText>
       <div v-if="steps" class="form-check mt-2 mb-0">
-        <input id="vf-preview" v-model="form.preview" class="form-check-input" type="checkbox" :disabled="!!noPreview" data-test="fetch-preview" />
-        <label class="form-check-label" for="vf-preview">{{ t('version_fetch.preview_first') }}</label>
+        <input
+          id="vf-preview"
+          v-model="form.preview"
+          class="form-check-input"
+          type="checkbox"
+          :disabled="!!noPreview"
+          data-test="fetch-preview"
+        />
+        <label class="form-check-label" for="vf-preview">{{
+          t('version_fetch.preview_first')
+        }}</label>
         <InfoTip v-if="noPreview" :text="noPreview" data-test="fetch-no-preview" />
       </div>
     </section>
   </FormModal>
-  <PreviewDialog v-if="previewing" :id="previewing" :manga="manga" :title="title" @close="previewing = undefined" />
+  <PreviewDialog
+    v-if="previewing"
+    :id="previewing"
+    :manga="manga"
+    :title="title"
+    @close="previewing = undefined"
+  />
 </template>

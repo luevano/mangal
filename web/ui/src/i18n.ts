@@ -21,7 +21,11 @@ export const t = i18n.global.t
 // tCode renders a server text sent as a code (a health finding's message or note, a plan's
 // summary): its args' n is the count of a plural message (Go's i18n.Text does the same);
 // the server's English text when this UI doesn't know the code.
-export function tCode(code: string | undefined, args: Record<string, string> | undefined, english: string | undefined): string {
+export function tCode(
+  code: string | undefined,
+  args: Record<string, string> | undefined,
+  english: string | undefined
+): string {
   if (!code || !i18n.global.te(code)) return english ?? ''
   const named = nested(args)
   return named.n !== undefined ? t(code, named, Number(named.n)) : t(code, named)
@@ -33,7 +37,8 @@ export function nested(args: Record<string, string> | undefined): Record<string,
   const out = { ...(args ?? {}) }
   for (const [k, v] of Object.entries(args ?? {})) {
     if (!k.endsWith('_code') || k === '_code' || !i18n.global.te(v)) continue
-    out[k.slice(0, -'_code'.length)] = out.n !== undefined ? t(v, args ?? {}, Number(out.n)) : t(v, args ?? {})
+    out[k.slice(0, -'_code'.length)] =
+      out.n !== undefined ? t(v, args ?? {}, Number(out.n)) : t(v, args ?? {})
   }
   return out
 }

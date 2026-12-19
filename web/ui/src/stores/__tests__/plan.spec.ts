@@ -6,7 +6,12 @@ import { useChanges } from '../changes'
 import { ApiError } from '@/api/errors'
 import type { ApplyFields, ChangeResponse, Plan } from '@/api/schemas'
 
-const plan = (hash: string, extra: Partial<Plan> = {}): Plan => ({ kind: 'merge', lines: ['merge 6 into 5'], hash, ...extra })
+const plan = (hash: string, extra: Partial<Plan> = {}): Plan => ({
+  kind: 'merge',
+  lines: ['merge 6 into 5'],
+  hash,
+  ...extra
+})
 
 describe('plan dialog flow', () => {
   beforeEach(() => setActivePinia(createPinia()))
@@ -15,7 +20,13 @@ describe('plan dialog flow', () => {
     const calls: [boolean, ApplyFields][] = []
     const run = vi.fn(async (apply: boolean, fields: ApplyFields): Promise<ChangeResponse> => {
       calls.push([apply, fields])
-      return apply ? { applied: true, result: { kind: 'merge', op: 42, summary: 'merged' }, undo: 'POST /api/v1/ops/42/undo' } : { applied: false, plan: plan('h1') }
+      return apply
+        ? {
+            applied: true,
+            result: { kind: 'merge', op: 42, summary: 'merged' },
+            undo: 'POST /api/v1/ops/42/undo'
+          }
+        : { applied: false, plan: plan('h1') }
     })
     const onApplied = vi.fn()
     const p = usePlan()
@@ -37,7 +48,12 @@ describe('plan dialog flow', () => {
     let n = 0
     const run = vi.fn(async (apply: boolean, fields: ApplyFields): Promise<ChangeResponse> => {
       if (!apply) return { applied: false, plan: plan('h1') }
-      if (n++ === 0) throw new ApiError(409, { error: 'the plan changed', code: 'plan_changed', plan: plan('h2', { lines: ['merge 6 into 5', 'and 7'] }) })
+      if (n++ === 0)
+        throw new ApiError(409, {
+          error: 'the plan changed',
+          code: 'plan_changed',
+          plan: plan('h2', { lines: ['merge 6 into 5', 'and 7'] })
+        })
       expect(fields.expect).toBe('h2')
       return { applied: true }
     })
@@ -54,7 +70,12 @@ describe('plan dialog flow', () => {
   it('asks for a confirm when the server wants one', async () => {
     const run = vi.fn(async (apply: boolean, fields: ApplyFields): Promise<ChangeResponse> => {
       if (!apply) return { applied: false, plan: plan('h1', { irreversible: true }) }
-      if (fields.confirm !== 'empty-trash') throw new ApiError(428, { error: 'confirm it', code: 'confirm_required', confirm: 'empty-trash' })
+      if (fields.confirm !== 'empty-trash')
+        throw new ApiError(428, {
+          error: 'confirm it',
+          code: 'confirm_required',
+          confirm: 'empty-trash'
+        })
       return { applied: true }
     })
     const p = usePlan()
@@ -69,7 +90,8 @@ describe('plan dialog flow', () => {
 
   it('needs force for a forceable blocked plan', async () => {
     const run = vi.fn(async (apply: boolean, fields: ApplyFields): Promise<ChangeResponse> => {
-      if (!apply) return { applied: false, plan: plan('h1', { blocked: ['op 3 is newer'], forceable: true }) }
+      if (!apply)
+        return { applied: false, plan: plan('h1', { blocked: ['op 3 is newer'], forceable: true }) }
       expect(fields.force).toBe(true)
       return { applied: true }
     })
@@ -84,7 +106,11 @@ describe('plan dialog flow', () => {
     let n = 0
     const run = vi.fn(async (apply: boolean): Promise<ChangeResponse> => {
       if (!apply) return { applied: false, plan: plan('h1') }
-      if (n++ === 0) throw new ApiError(401, { error: 'this needs a token with the write scope', code: 'unauthorized' })
+      if (n++ === 0)
+        throw new ApiError(401, {
+          error: 'this needs a token with the write scope',
+          code: 'unauthorized'
+        })
       return { applied: true }
     })
     const st = useStatus()
@@ -98,7 +124,11 @@ describe('plan dialog flow', () => {
 
   it('shows an error', async () => {
     const run = vi.fn(async (): Promise<ChangeResponse> => {
-      throw new ApiError(409, { error: 'refused', code: 'refused', reasons: ['the folder is gone'] })
+      throw new ApiError(409, {
+        error: 'refused',
+        code: 'refused',
+        reasons: ['the folder is gone']
+      })
     })
     const p = usePlan()
     await p.open({ verb: 'Apply', title: 'Merge', run })

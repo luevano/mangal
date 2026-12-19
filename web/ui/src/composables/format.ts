@@ -62,7 +62,9 @@ export function ago(s?: string): string {
 // chaptersLabel is library ranges after their word: "chapter 117" for one chapter,
 // "chapters 1-79, 117" for more (library.ChaptersLabel)
 export function chaptersLabel(ranges: string): string {
-  return t(/^-?\d+(\.\d+)?$/.test(ranges.trim()) ? 'app.format.chapter' : 'app.format.chapters', { ranges })
+  return t(/^-?\d+(\.\d+)?$/.test(ranges.trim()) ? 'app.format.chapter' : 'app.format.chapters', {
+    ranges
+  })
 }
 
 export function plural(n: number, one: string, many = one + 's'): string {
@@ -87,7 +89,9 @@ export function sourceURL(source: string, id: string): string {
       return `https://kitsu.app/manga/${id}`
     case 'mu':
       // the api's ids are the pages' in base 36
-      return /^\d+$/.test(id) ? `https://www.mangaupdates.com/series/${BigInt(id).toString(36)}` : ''
+      return /^\d+$/.test(id)
+        ? `https://www.mangaupdates.com/series/${BigInt(id).toString(36)}`
+        : ''
   }
   return ''
 }
@@ -110,5 +114,8 @@ export function sourceSearchURL(source: string, q: string): string {
 
 // the publication statuses (the API's PublicationStatus) for people, unknown for none
 export const publicationLabels: Record<string, string> = Object.fromEntries(
-  ['releasing', 'finished', 'hiatus', 'cancelled', 'not_yet_released', 'unknown'].map((s) => [s, t(`app.format.status.${s}`)])
+  ['releasing', 'finished', 'hiatus', 'cancelled', 'not_yet_released', 'unknown'].map((s) => [
+    s,
+    t(`app.format.status.${s}`)
+  ])
 )

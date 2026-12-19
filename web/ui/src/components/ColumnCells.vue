@@ -9,5 +9,7 @@ defineProps<{ cols: ColumnDef[]; cellClass?: Record<string, unknown> }>()
 </script>
 
 <template>
-  <td v-for="c in cols" :key="c.id" :class="[c.class, cellClass?.[c.id]]" :data-col="c.id"><slot :name="c.id" /></td>
+  <td v-for="c in cols" :key="c.id" :class="[c.class, cellClass?.[c.id]]" :data-col="c.id">
+    <slot :name="c.id" />
+  </td>
 </template>

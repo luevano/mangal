@@ -15,11 +15,24 @@ function as(scopes: string[]) {
 
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['/', '/m/:id', '/w/:id', '/trash', '/upgrade', '/dup'].map((path, i) => ({ path, name: ['home', 'library-manga', 'watch', 'trash', 'upgrade', 'duplicates'][i], component: { template: '<div/>' } }))
+  routes: ['/', '/m/:id', '/w/:id', '/trash', '/upgrade', '/dup'].map((path, i) => ({
+    path,
+    name: ['home', 'library-manga', 'watch', 'trash', 'upgrade', 'duplicates'][i],
+    component: { template: '<div/>' }
+  }))
 })
 
 function finding(over: Partial<HealthFinding>): HealthFinding {
-  return { check: 'M6', category: 'metadata', severity: 'warning', subject: { kind: 'manga', id: 5, name: 'One-Punch Man' }, message: 'm', fix: {}, key: 'k', ...over }
+  return {
+    check: 'M6',
+    category: 'metadata',
+    severity: 'warning',
+    subject: { kind: 'manga', id: 5, name: 'One-Punch Man' },
+    message: 'm',
+    fix: {},
+    key: 'k',
+    ...over
+  }
 }
 
 describe('HealthFindingCard', () => {
@@ -33,9 +46,15 @@ describe('HealthFindingCard', () => {
     const f = finding({ fix: { action: { kind: 'merge', mangas: [5, 6] } }, refs })
     const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
     const keep = w.find('[data-test=keep-refs]')
-    expect(keep.findAll('[data-test=manga-ref]').map((r) => r.text())).toEqual(['5/one-punch-man', '6/onepunch-man'])
+    expect(keep.findAll('[data-test=manga-ref]').map((r) => r.text())).toEqual([
+      '5/one-punch-man',
+      '6/onepunch-man'
+    ])
     expect(keep.findAll('[data-test=manga-ref]')[1]!.attributes('title')).toBe('Onepunch-Man')
-    expect(keep.findAll('label').map((l) => l.text())).toEqual(['keep 5/one-punch-man (suggested)', 'keep 6/onepunch-man'])
+    expect(keep.findAll('label').map((l) => l.text())).toEqual([
+      'keep 5/one-punch-man (suggested)',
+      'keep 6/onepunch-man'
+    ])
     await keep.findAll('input[type=radio]')[1]!.setValue()
     await w.find('[data-test=fix]').trigger('click')
     expect(w.emitted('fix')![0]![1]).toBe('6')
@@ -43,9 +62,19 @@ describe('HealthFindingCard', () => {
 
   it("lists a summary's items 50 at a time, each with its fix", async () => {
     const items = Array.from({ length: 120 }, (_, i) =>
-      finding({ check: 'W10', key: `W10/manga/${i}`, subject: { kind: 'manga', id: i + 1, name: `Manga ${i}` }, fix: { action: { kind: 'watch', provider: 'p' } } })
+      finding({
+        check: 'W10',
+        key: `W10/manga/${i}`,
+        subject: { kind: 'manga', id: i + 1, name: `Manga ${i}` },
+        fix: { action: { kind: 'watch', provider: 'p' } }
+      })
     )
-    const w = mount(HealthFindingCard, { props: { finding: finding({ check: 'W10', subject: { kind: 'library', name: 'library' }, items }) }, global: { plugins: [router] } })
+    const w = mount(HealthFindingCard, {
+      props: {
+        finding: finding({ check: 'W10', subject: { kind: 'library', name: 'library' }, items })
+      },
+      global: { plugins: [router] }
+    })
     expect(w.findAll('[data-test=finding-item]')).toHaveLength(0)
     await w.find('[data-test=items]').trigger('click')
     expect(w.findAll('[data-test=finding-item]')).toHaveLength(50)
@@ -62,12 +91,24 @@ describe('HealthFindingCard', () => {
     const sent: string[] = []
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
       sent.push(`${init.method} ${url} ${init.body}`)
-      const plan = { kind: 'id-lookup', summary: 'look up', hash: 'h', lines: ['q: 2 chapters in 1 manga'], nothing: false }
-      return new Response(JSON.stringify({ plan }), { headers: { 'Content-Type': 'application/json' } })
+      const plan = {
+        kind: 'id-lookup',
+        summary: 'look up',
+        hash: 'h',
+        lines: ['q: 2 chapters in 1 manga'],
+        nothing: false
+      }
+      return new Response(JSON.stringify({ plan }), {
+        headers: { 'Content-Type': 'application/json' }
+      })
     })
     const l12 = finding({ check: 'L12', subject: { kind: 'library', name: 'library' } })
     as(['read'])
-    expect(mount(HealthFindingCard, { props: { finding: l12 }, global: { plugins: [router] } }).find('[data-test=look-up-ids]').exists()).toBe(false)
+    expect(
+      mount(HealthFindingCard, { props: { finding: l12 }, global: { plugins: [router] } })
+        .find('[data-test=look-up-ids]')
+        .exists()
+    ).toBe(false)
     as(['read', 'progress', 'browse', 'download', 'manage'])
     const w = mount(HealthFindingCard, { props: { finding: l12 }, global: { plugins: [router] } })
     await w.find('[data-test=look-up-ids]').trigger('click')
@@ -82,16 +123,31 @@ describe('HealthFindingCard', () => {
       const req = typeof input === 'string' ? new Request(input, init) : input
       const body = req.method === 'POST' ? ' ' + (await req.text()) : ''
       sent.push(`${req.method} ${req.url.replace('http://localhost', '')}${body}`)
-      if (req.url.endsWith('/v1/providers')) return Response.json([{ id: 'q', name: 'Q' }, { id: 'r', name: 'R' }])
+      if (req.url.endsWith('/v1/providers'))
+        return Response.json([
+          { id: 'q', name: 'Q' },
+          { id: 'r', name: 'R' }
+        ])
       if (req.url.includes('/search')) return Response.json([{ id: 'b', title: 'Berserk B' }])
-      return Response.json({ plan: { kind: 'origin', summary: 's', hash: 'h', lines: ['chapter 117 → q "Berserk B" (b)'], nothing: false } })
+      return Response.json({
+        plan: {
+          kind: 'origin',
+          summary: 's',
+          hash: 'h',
+          lines: ['chapter 117 → q "Berserk B" (b)'],
+          nothing: false
+        }
+      })
     })
     const NativeRequest = globalThis.Request
     vi.stubGlobal(
       'Request',
       class extends NativeRequest {
         constructor(input: RequestInfo | URL, init?: RequestInit) {
-          super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
         }
       }
     )
@@ -109,17 +165,23 @@ describe('HealthFindingCard', () => {
     await flushPromises()
     // only the chapters' provider, searched for the title right away
     expect(w.find('[data-test=multi-providers]').exists()).toBe(false)
-    expect(sent.filter((x) => x.includes('/search'))).toEqual(['GET /api/v1/providers/q/search?q=Berserk'])
+    expect(sent.filter((x) => x.includes('/search'))).toEqual([
+      'GET /api/v1/providers/q/search?q=Berserk'
+    ])
     await w.find('[data-test=multi-result]').trigger('click')
     await w.find('form').trigger('submit')
     await flushPromises()
-    expect(sent[sent.length - 1]).toBe('POST /api/v1/library/mangas/5/origin {"provider":"q","manga_id":"b","title":"Berserk B"}')
+    expect(sent[sent.length - 1]).toBe(
+      'POST /api/v1/library/mangas/5/origin {"provider":"q","manga_id":"b","title":"Berserk B"}'
+    )
     expect(usePlan().plan?.lines).toEqual(['chapter 117 → q "Berserk B" (b)'])
   })
 
   it('goes to the subject from its line, not from its buttons; steps are buttons', async () => {
     await router.push('/')
-    const f = finding({ fix: { action: { kind: 'merge', mangas: [5, 6] }, steps: [{ kind: 'upgrade' }] } })
+    const f = finding({
+      fix: { action: { kind: 'merge', mangas: [5, 6] }, steps: [{ kind: 'upgrade' }] }
+    })
     const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
     expect(w.find('[data-test=finding]').attributes('role')).toBeUndefined()
     await w.find('[data-test=fix]').trigger('click')
@@ -132,9 +194,15 @@ describe('HealthFindingCard', () => {
   })
 
   it('an L12 summary goes to the upgrade page; a subject without a page is no link', () => {
-    const up = mount(HealthFindingCard, { props: { finding: finding({ check: 'L12', subject: { kind: 'library', name: 'Library' } }) }, global: { plugins: [router] } })
+    const up = mount(HealthFindingCard, {
+      props: { finding: finding({ check: 'L12', subject: { kind: 'library', name: 'Library' } }) },
+      global: { plugins: [router] }
+    })
     expect(up.find('[data-test=subject]').attributes('role')).toBe('link')
-    const none = mount(HealthFindingCard, { props: { finding: finding({ check: 'S1', subject: { kind: 'settings', name: 'Settings' } }) }, global: { plugins: [router] } })
+    const none = mount(HealthFindingCard, {
+      props: { finding: finding({ check: 'S1', subject: { kind: 'settings', name: 'Settings' } }) },
+      global: { plugins: [router] }
+    })
     expect(none.find('[data-test=subject]').attributes('role')).toBeUndefined()
   })
 })
@@ -143,10 +211,22 @@ describe('HealthFindingCard note', () => {
   beforeEach(() => as(['read']))
 
   it('renders the note from its code, else the text the server sent', () => {
-    const coded = finding({ fix: { note: 'old text', note_code: 'health.note.watched_twice', note_args: { watch: '4' } } })
-    expect(mount(HealthFindingCard, { props: { finding: coded }, global: { plugins: [router] } }).find('[data-test=fix-note]').text()).toBe('keep watch 4, pause or stop the others')
-    const unknown = finding({ fix: { note: 'from a newer server', note_code: 'health.note.not_here_yet' } })
-    expect(mount(HealthFindingCard, { props: { finding: unknown }, global: { plugins: [router] } }).find('[data-test=fix-note]').text()).toBe('from a newer server')
+    const coded = finding({
+      fix: { note: 'old text', note_code: 'health.note.watched_twice', note_args: { watch: '4' } }
+    })
+    expect(
+      mount(HealthFindingCard, { props: { finding: coded }, global: { plugins: [router] } })
+        .find('[data-test=fix-note]')
+        .text()
+    ).toBe('keep watch 4, pause or stop the others')
+    const unknown = finding({
+      fix: { note: 'from a newer server', note_code: 'health.note.not_here_yet' }
+    })
+    expect(
+      mount(HealthFindingCard, { props: { finding: unknown }, global: { plugins: [router] } })
+        .find('[data-test=fix-note]')
+        .text()
+    ).toBe('from a newer server')
   })
 })
 
@@ -154,10 +234,30 @@ describe('HealthFindingCard message', () => {
   beforeEach(() => as(['read']))
 
   it('renders the message from its code, plural by n, with the dismissed items', () => {
-    const text = (f: ReturnType<typeof finding>) => mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } }).text()
-    expect(text(finding({ message: 'x', message_code: 'health.message.chapters_missing', message_args: { n: '1', chapters: '3' } }))).toContain('1 chapter missing: 3')
-    expect(text(finding({ message: 'x', message_code: 'health.message.chapters_missing', message_args: { n: '2', chapters: '3-4' }, dismissed_items: 1 }))).toContain('2 chapters missing: 3-4 (1 dismissed)')
-    expect(text(finding({ message: 'from a newer server', message_code: 'health.message.not_here_yet' }))).toContain('from a newer server')
+    const text = (f: ReturnType<typeof finding>) =>
+      mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } }).text()
+    expect(
+      text(
+        finding({
+          message: 'x',
+          message_code: 'health.message.chapters_missing',
+          message_args: { n: '1', chapters: '3' }
+        })
+      )
+    ).toContain('1 chapter missing: 3')
+    expect(
+      text(
+        finding({
+          message: 'x',
+          message_code: 'health.message.chapters_missing',
+          message_args: { n: '2', chapters: '3-4' },
+          dismissed_items: 1
+        })
+      )
+    ).toContain('2 chapters missing: 3-4 (1 dismissed)')
+    expect(
+      text(finding({ message: 'from a newer server', message_code: 'health.message.not_here_yet' }))
+    ).toContain('from a newer server')
   })
 })
 
@@ -165,7 +265,12 @@ describe('HealthFindingCard message refs', () => {
   beforeEach(() => as(['read']))
 
   it('shows a library manga its message names as its reference', () => {
-    const f = finding({ message: 'x', message_code: 'health.message.duplicate', message_args: { site: 'AniList', id: '30002', n: '2', keep: '6' }, refs: [{ id: 6, slug: 'berserk', title: 'Berserk' }] })
+    const f = finding({
+      message: 'x',
+      message_code: 'health.message.duplicate',
+      message_args: { site: 'AniList', id: '30002', n: '2', keep: '6' },
+      refs: [{ id: 6, slug: 'berserk', title: 'Berserk' }]
+    })
     const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
     expect(w.text()).toContain('AniList 30002 is in 2 folders, keep')
     expect(w.find('[data-test=manga-ref]').text()).toContain('6/berserk')
@@ -175,7 +280,13 @@ describe('HealthFindingCard message refs', () => {
     const f = finding({
       message: 'x',
       details: ['library manga 6 Berserk: Berserk', 'plain line'],
-      detail_codes: [{ code: 'health.detail.library_manga_at', args: { manga: '6', title: 'Berserk', path: 'Berserk' } }, { code: '' }],
+      detail_codes: [
+        {
+          code: 'health.detail.library_manga_at',
+          args: { manga: '6', title: 'Berserk', path: 'Berserk' }
+        },
+        { code: '' }
+      ],
       refs: [{ id: 6, slug: 'berserk', title: 'Berserk' }]
     })
     const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })

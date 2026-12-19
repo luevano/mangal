@@ -39,13 +39,27 @@ function submit() {
     @close="emit('close')"
     @submit="submit"
   >
-      <p class="small text-secondary">{{ t('fill.help', { title }) }}</p>
-      <MultiSearch storage-key="mangal.fill.providers" :query="title" :exclude="provider" :picked="`${form.from}/${form.from_manga_id}`" @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })" />
-      <label class="form-label small mb-0">{{ t('common.provider') }}</label>
-      <ProviderPicker v-model="form.from" class="mb-2" :exclude="provider" test="fill-from" />
-      <label class="form-label small mb-0">{{ t('fill.manga_id') }}</label>
-      <input v-model.trim="form.from_manga_id" class="form-control form-control-sm mb-2" :placeholder="t('fill.manga_id_placeholder')" />
-      <label class="form-label small mb-0">{{ t('fill.chapters') }}</label>
-      <input v-model.trim="form.chapters" class="form-control form-control-sm" :placeholder="t('fill.chapters_placeholder')" />
+    <p class="small text-secondary">{{ t('fill.help', { title }) }}</p>
+    <MultiSearch
+      storage-key="mangal.fill.providers"
+      :query="title"
+      :exclude="provider"
+      :picked="`${form.from}/${form.from_manga_id}`"
+      @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })"
+    />
+    <label class="form-label small mb-0">{{ t('common.provider') }}</label>
+    <ProviderPicker v-model="form.from" class="mb-2" :exclude="provider" test="fill-from" />
+    <label class="form-label small mb-0">{{ t('fill.manga_id') }}</label>
+    <input
+      v-model.trim="form.from_manga_id"
+      class="form-control form-control-sm mb-2"
+      :placeholder="t('fill.manga_id_placeholder')"
+    />
+    <label class="form-label small mb-0">{{ t('fill.chapters') }}</label>
+    <input
+      v-model.trim="form.chapters"
+      class="form-control form-control-sm"
+      :placeholder="t('fill.chapters_placeholder')"
+    />
   </FormModal>
 </template>

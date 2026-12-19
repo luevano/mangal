@@ -56,7 +56,8 @@ async function startSession() {
 watch(
   () => st.loggedIn,
   (logged) => {
-    if (!logged && st.checked && !route.meta.public) router.push({ name: 'login', query: { next: route.fullPath } })
+    if (!logged && st.checked && !route.meta.public)
+      router.push({ name: 'login', query: { next: route.fullPath } })
   }
 )
 
@@ -81,9 +82,21 @@ onUnmounted(() => clearInterval(timer))
   <template v-else>
     <AppNav />
     <main class="container-fluid pt-2 pb-3">
-      <div v-if="st.error" class="alert alert-danger py-2">{{ t('app.no_answer', { error: st.error }) }}</div>
-      <div v-if="st.status?.restart_needed?.length" class="alert alert-warning py-2" data-test="restart-needed">
-        {{ t('app.restart_needed', { keys: st.status.restart_needed.join(', ') }, st.status.restart_needed.length) }}
+      <div v-if="st.error" class="alert alert-danger py-2">
+        {{ t('app.no_answer', { error: st.error }) }}
+      </div>
+      <div
+        v-if="st.status?.restart_needed?.length"
+        class="alert alert-warning py-2"
+        data-test="restart-needed"
+      >
+        {{
+          t(
+            'app.restart_needed',
+            { keys: st.status.restart_needed.join(', ') },
+            st.status.restart_needed.length
+          )
+        }}
       </div>
       <AppCrumbs />
       <RouterView />

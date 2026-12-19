@@ -59,7 +59,13 @@ function valuesOf<T>(c: Column<T>, r: T): string[] {
 // apart), so a reload or a shared link keeps it. With server, the server sorts and filters (the
 // view sends server's params): the rows are the list as it is. defaultSort (col, -col for
 // descending) is the order without a sort in the query, shown like a chosen one.
-export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Column<T>>, prefix = '', server = false, defaultSort = ''): Table<T> {
+export function useTable<T>(
+  list_: Ref<T[] | undefined>,
+  cols: Record<string, Column<T>>,
+  prefix = '',
+  server = false,
+  defaultSort = ''
+): Table<T> {
   const route = useRoute()
   const router = useRouter()
   const sortKey = `${prefix}sort`
@@ -78,7 +84,8 @@ export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Co
     return list(route.query[hideKey(col)])
   }
 
-  const replace = (changes: Record<string, string | string[] | undefined>) => patchQuery(router, changes)
+  const replace = (changes: Record<string, string | string[] | undefined>) =>
+    patchQuery(router, changes)
 
   function toggleSort(col: string) {
     const s = sorted.value
@@ -95,20 +102,28 @@ export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Co
       .filter((c) => c !== skip && cols[c]!.filter)
       .map((c) => ({ c: cols[c]!, hide: new Set(hidden(c)) }))
       .filter((h) => h.hide.size)
-    return (list_.value ?? []).filter((r) => hides.every((h) => valuesOf(h.c, r).some((v) => !h.hide.has(v))))
+    return (list_.value ?? []).filter((r) =>
+      hides.every((h) => valuesOf(h.c, r).some((v) => !h.hide.has(v)))
+    )
   }
 
   function values(col: string): { value: string; count?: number }[] {
     const c = cols[col]
     if (!c?.filter) return []
-    const byLabel = (a: { value: string }, b: { value: string }) => compare(c.label?.(a.value) ?? a.value, c.label?.(b.value) ?? b.value)
+    const byLabel = (a: { value: string }, b: { value: string }) =>
+      compare(c.label?.(a.value) ?? a.value, c.label?.(b.value) ?? b.value)
     if (server) {
       // the page's counts aren't the list's: none shown
-      const vs = new Set([...(c.all?.() ?? []), ...(list_.value ?? []).flatMap((r) => valuesOf(c, r)), ...hidden(col)])
+      const vs = new Set([
+        ...(c.all?.() ?? []),
+        ...(list_.value ?? []).flatMap((r) => valuesOf(c, r)),
+        ...hidden(col)
+      ])
       return [...vs].map((value) => ({ value })).sort(byLabel)
     }
     const counts = new Map<string, number>()
-    for (const r of passing(col)) for (const v of new Set(valuesOf(c, r))) counts.set(v, (counts.get(v) ?? 0) + 1)
+    for (const r of passing(col))
+      for (const v of new Set(valuesOf(c, r))) counts.set(v, (counts.get(v) ?? 0) + 1)
     // a hidden value stays listed (to tick it back) even when nothing else has it, and so do
     // the ones it can have
     for (const v of [...hidden(col), ...(c.all?.() ?? [])]) if (!counts.has(v)) counts.set(v, 0)
@@ -118,7 +133,8 @@ export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Co
   const serverParams = computed(() => {
     const s = sorted.value
     const hide: Record<string, string[] | undefined> = {}
-    for (const c of Object.keys(cols)) if (cols[c]!.filter) hide[c] = hidden(c).length ? hidden(c) : undefined
+    for (const c of Object.keys(cols))
+      if (cols[c]!.filter) hide[c] = hidden(c).length ? hidden(c) : undefined
     return { sort: s && `${s.desc ? '-' : ''}${s.col}`, hide }
   })
   const filtering = computed(() => Object.values(serverParams.value.hide).some((h) => h))
@@ -140,5 +156,15 @@ export function useTable<T>(list_: Ref<T[] | undefined>, cols: Record<string, Co
       .map((x) => x.r)
   })
 
-  return { rows, cols, sorted, server: serverParams, filtering, toggleSort, values, hidden, setHidden }
+  return {
+    rows,
+    cols,
+    sorted,
+    server: serverParams,
+    filtering,
+    toggleSort,
+    values,
+    hidden,
+    setHidden
+  }
 }

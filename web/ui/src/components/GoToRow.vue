@@ -13,9 +13,19 @@ const go = useGoTo(() => props.to)
 </script>
 
 <template>
-  <tr v-click-not-select :class="{ 'goto-on': !!to }" :role="to ? 'link' : undefined" :tabindex="to ? 0 : undefined" :aria-label="to ? label : undefined" @click="go" @keydown.enter="go">
+  <tr
+    v-click-not-select
+    :class="{ 'goto-on': !!to }"
+    :role="to ? 'link' : undefined"
+    :tabindex="to ? 0 : undefined"
+    :aria-label="to ? label : undefined"
+    @click="go"
+    @keydown.enter="go"
+  >
     <slot />
-    <td class="goto-cell"><i v-if="to" class="bi bi-chevron-right goto-chevron" aria-hidden="true" /></td>
+    <td class="goto-cell">
+      <i v-if="to" class="bi bi-chevron-right goto-chevron" aria-hidden="true" />
+    </td>
   </tr>
 </template>
 

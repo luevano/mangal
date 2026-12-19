@@ -3,7 +3,9 @@
 </script>
 
 <template>
-  <ul class="list-group small plan-rows mb-2" data-test="plan-rows"><slot /></ul>
+  <ul class="list-group small plan-rows mb-2" data-test="plan-rows">
+    <slot />
+  </ul>
 </template>
 
 <style scoped>

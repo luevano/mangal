@@ -18,7 +18,12 @@ const { t } = useI18n()
     >
       <div class="d-flex">
         <div class="toast-body">{{ toast.text }}</div>
-        <button type="button" class="btn-close btn-close-white me-2 m-auto" :aria-label="t('app.close')" @click="toasts.dismiss(toast.id)" />
+        <button
+          type="button"
+          class="btn-close btn-close-white me-2 m-auto"
+          :aria-label="t('app.close')"
+          @click="toasts.dismiss(toast.id)"
+        />
       </div>
     </div>
   </div>

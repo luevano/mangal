@@ -2,14 +2,21 @@ import { computed, ref, watch, type Ref } from 'vue'
 
 // useSelection is a table's ticked rows, by key: of the rows shown (a filter drops the ones it
 // hides), select-all over the selectable ones
-export function useSelection<T>(rows: Ref<T[]>, key: (row: T) => string | number, selectable: (row: T) => boolean = () => true) {
+export function useSelection<T>(
+  rows: Ref<T[]>,
+  key: (row: T) => string | number,
+  selectable: (row: T) => boolean = () => true
+) {
   const selected = ref(new Set<string | number>())
   const pickable = computed(() => rows.value.filter(selectable))
-  const allSelected = computed(() => pickable.value.length > 0 && pickable.value.every((r) => selected.value.has(key(r))))
+  const allSelected = computed(
+    () => pickable.value.length > 0 && pickable.value.every((r) => selected.value.has(key(r)))
+  )
   const some = computed(() => selected.value.size > 0 && !allSelected.value)
   watch(rows, (now) => {
     const shown = new Set(now.map(key))
-    if ([...selected.value].some((k) => !shown.has(k))) selected.value = new Set([...selected.value].filter((k) => shown.has(k)))
+    if ([...selected.value].some((k) => !shown.has(k)))
+      selected.value = new Set([...selected.value].filter((k) => shown.has(k)))
   })
   const has = (row: T) => selected.value.has(key(row))
   function toggle(row: T) {

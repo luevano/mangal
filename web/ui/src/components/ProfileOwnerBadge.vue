@@ -9,7 +9,9 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <span v-if="profile.global" class="badge text-bg-info" data-test="profile-global">{{ t('profiles.global') }}</span>
+  <span v-if="profile.global" class="badge text-bg-info" data-test="profile-global">{{
+    t('profiles.global')
+  }}</span>
   <span
     v-else-if="profile.ownerless"
     class="badge text-bg-warning"
@@ -17,7 +19,7 @@ const { t } = useI18n()
     data-test="profile-ownerless"
     >{{ t('profiles.ownerless') }}</span
   >
-  <span v-else-if="!profile.mine" class="badge text-bg-light border" data-test="profile-owner"
-    >{{ t('profiles.owner', { owner: profile.owner }) }}</span
-  >
+  <span v-else-if="!profile.mine" class="badge text-bg-light border" data-test="profile-owner">{{
+    t('profiles.owner', { owner: profile.owner })
+  }}</span>
 </template>

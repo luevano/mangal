@@ -37,8 +37,26 @@ function status(over: Partial<HealthStatus> = {}): HealthStatus {
     backups: folder,
     snapshots: { count: 3, bytes: 48e6, oldest: '2026-12-01T00:00:00Z' },
     days: [
-      { day: '2026-12-12', library: 10e9, data: 0, cache: 0, logs: 0, trash: 0, backups: 0, covers: 0 },
-      { day: '2026-12-13', library: 12e9, data: 0, cache: 0, logs: 0, trash: 0, backups: 0, covers: 0 }
+      {
+        day: '2026-12-12',
+        library: 10e9,
+        data: 0,
+        cache: 0,
+        logs: 0,
+        trash: 0,
+        backups: 0,
+        covers: 0
+      },
+      {
+        day: '2026-12-13',
+        library: 12e9,
+        data: 0,
+        cache: 0,
+        logs: 0,
+        trash: 0,
+        backups: 0,
+        covers: 0
+      }
     ],
     growth_week: 2e9,
     library: {

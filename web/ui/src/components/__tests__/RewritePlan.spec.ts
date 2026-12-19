@@ -7,9 +7,28 @@ import { usePlan } from '@/stores/plan'
 import type { ChangeResponse } from '@/api/schemas'
 import type { MetadataRewrite } from '@/composables/rewriteMetadata'
 
-const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div/>' } }, { path: '/library/:id', name: 'library-manga', component: { template: '<div/>' } }] })
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: '/', component: { template: '<div/>' } },
+    { path: '/library/:id', name: 'library-manga', component: { template: '<div/>' } }
+  ]
+})
 
-const empty = { Fields: null, Chapters: null, Unchanged: 0, Kept: null, Skipped: null, SeriesJSON: false, Cover: false, Marker: false, Warnings: null, Binding: null, Title: '', Note: '' }
+const empty = {
+  Fields: null,
+  Chapters: null,
+  Unchanged: 0,
+  Kept: null,
+  Skipped: null,
+  SeriesJSON: false,
+  Cover: false,
+  Marker: false,
+  Warnings: null,
+  Binding: null,
+  Title: '',
+  Note: ''
+}
 function berserk(kept: string[]): MetadataRewrite {
   return {
     ...empty,
@@ -17,7 +36,10 @@ function berserk(kept: string[]): MetadataRewrite {
     ID: { raw: '30002', code: 'al' },
     Title: 'Berserk',
     Binding: { origin: 'automatic', score: 0.91 },
-    Fields: [{ Name: 'Series', Old: ['Dark Gathering'], New: 'Berserk', Files: 1 }, ...(kept.length ? [] : [{ Name: 'Publisher', Old: ['Shueisha'], New: '', Files: 1 }])],
+    Fields: [
+      { Name: 'Series', Old: ['Dark Gathering'], New: 'Berserk', Files: 1 },
+      ...(kept.length ? [] : [{ Name: 'Publisher', Old: ['Shueisha'], New: '', Files: 1 }])
+    ],
     Kept: kept.length ? kept : null,
     Chapters: [{ Path: '/lib/Berserk/[0001.0] Chapter 1.cbz', Format: 'CBZ' }],
     Skipped: [{ Download: { Path: '/lib/Berserk/3.pdf', Format: 'PDF' }, Why: 'no ComicInfo.xml' }],
@@ -27,7 +49,12 @@ function berserk(kept: string[]): MetadataRewrite {
 const rewrites = (kept: string[]): MetadataRewrite[] => [
   berserk(kept),
   { ...empty, Manga: { ID: 2, Title: 'Done' }, ID: { raw: '1', code: 'al' }, Unchanged: 3 },
-  { ...empty, Manga: { ID: 3, Title: 'Unlinked' }, ID: { raw: '', code: '' }, Note: 'no metadata link' }
+  {
+    ...empty,
+    Manga: { ID: 3, Title: 'Unlinked' },
+    ID: { raw: '', code: '' },
+    Note: 'no metadata link'
+  }
 ]
 
 describe('RewritePlan', () => {
@@ -43,19 +70,35 @@ describe('RewritePlan', () => {
       keep: { label: '', options: () => [], kept },
       run: async (): Promise<ChangeResponse> => {
         sent.push([...kept])
-        return { applied: false, plan: { kind: 'rewrite-metadata', lines: ['text'], hash: String(kept.length), detail: { Rewrites: rewrites(kept), Removable: ['Publisher'] } } }
+        return {
+          applied: false,
+          plan: {
+            kind: 'rewrite-metadata',
+            lines: ['text'],
+            hash: String(kept.length),
+            detail: { Rewrites: rewrites(kept), Removable: ['Publisher'] }
+          }
+        }
       }
     })
     const w = mount(PlanDialog, { global: { plugins: [router] } })
     expect(w.find('[data-test=plan-lines]').exists()).toBe(false)
-    expect(w.find('[data-test=rewrite-summary]').text()).toMatch(/3 mangas · 2 files changed · 3 unchanged · 1 skipped · 1 without metadata/)
+    expect(w.find('[data-test=rewrite-summary]').text()).toMatch(
+      /3 mangas · 2 files changed · 3 unchanged · 1 skipped · 1 without metadata/
+    )
     // the changes only, then all
-    expect(w.findAll('[data-test=rewrite-row]').map((r) => r.text())).toEqual([expect.stringContaining('Berserk')])
+    expect(w.findAll('[data-test=rewrite-row]').map((r) => r.text())).toEqual([
+      expect.stringContaining('Berserk')
+    ])
     expect(w.find('[data-test=rewrite-row]').text()).toContain('1 chapter files')
     expect(w.find('[data-test=rewrite-row]').text()).toContain('1 skipped (PDF)')
     expect(w.find('[data-test=rewrite-row]').text()).toContain('series.json')
     await w.find('[data-test=rewrite-filter-all]').trigger('click')
-    expect(w.findAll('[data-test=rewrite-row]').map((r) => r.text())).toEqual([expect.stringContaining('Berserk'), expect.stringContaining('unchanged'), expect.stringContaining('no metadata link')])
+    expect(w.findAll('[data-test=rewrite-row]').map((r) => r.text())).toEqual([
+      expect.stringContaining('Berserk'),
+      expect.stringContaining('unchanged'),
+      expect.stringContaining('no metadata link')
+    ])
     // opened: the metadata used, the fields, the files
     await w.find('[data-test=rewrite-row] button').trigger('click')
     const d = w.find('[data-test=rewrite-detail]')

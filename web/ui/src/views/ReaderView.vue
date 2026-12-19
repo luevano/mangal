@@ -60,9 +60,13 @@ const library = computed(() => route.name === 'read-library')
 // the library manga's slug, once loaded
 const slug = ref<string>()
 useSlugRoute(() => (library.value ? slug.value : undefined))
-const mangaKey = computed(() => (library.value ? `lib:${route.params.id}` : `${route.params.provider}:${route.params.manga}`))
+const mangaKey = computed(() =>
+  library.value ? `lib:${route.params.id}` : `${route.params.provider}:${route.params.manga}`
+)
 const chapterKey = computed(() =>
-  library.value ? `lib:${route.params.id}:${route.query.path}` : `${route.params.provider}:${route.params.manga}:${route.query.volume ?? ''}:${route.query.chapter}`
+  library.value
+    ? `lib:${route.params.id}:${route.query.path}`
+    : `${route.params.provider}:${route.params.manga}:${route.query.volume ?? ''}:${route.query.chapter}`
 )
 
 const settings = ref<Settings>(loadSettings(mangaKey.value))
@@ -101,10 +105,19 @@ const paged = computed(() => settings.value.mode !== 'webtoon')
 
 // double pages: the sizes the server read, else the images' once loaded
 const sizes = ref<PageSize[]>([])
-const spreadList = computed(() => spreads(urls.value.map((_, i) => sizes.value[i]), settings.value.double && paged.value))
-const shown = computed(() => spreadList.value[spreadOf(spreadList.value, index.value)] ?? [index.value])
+const spreadList = computed(() =>
+  spreads(
+    urls.value.map((_, i) => sizes.value[i]),
+    settings.value.double && paged.value
+  )
+)
+const shown = computed(
+  () => spreadList.value[spreadOf(spreadList.value, index.value)] ?? [index.value]
+)
 // in display order: right to left shows the first page on the right
-const displayed = computed(() => (settings.value.mode === 'rtl' ? [...shown.value].reverse() : shown.value))
+const displayed = computed(() =>
+  settings.value.mode === 'rtl' ? [...shown.value].reverse() : shown.value
+)
 const preloads = computed(() => {
   if (!paged.value) return []
   const last = shown.value[shown.value.length - 1] ?? index.value
@@ -124,7 +137,9 @@ const thumbStrip = ref<HTMLElement>()
 watch([thumbs, index], async () => {
   if (!thumbs.value) return
   await nextTick()
-  thumbStrip.value?.querySelector('.current')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  thumbStrip.value
+    ?.querySelector('.current')
+    ?.scrollIntoView({ block: 'nearest', inline: 'center' })
 })
 
 watch(settings, (s) => saveSettings(mangaKey.value, s), { deep: true })
@@ -137,18 +152,37 @@ async function loadLibrary() {
   const version = route.query.version !== undefined ? Number(route.query.version) : undefined
   const [list, pg, detail] = await Promise.all([
     ok(client.GET('/v1/library/mangas/{id}/chapters', { params: { path: { id } } })),
-    ok(client.GET('/v1/library/mangas/{id}/pages', { params: { path: { id }, query: { path, version } } })),
+    ok(
+      client.GET('/v1/library/mangas/{id}/pages', {
+        params: { path: { id }, query: { path, version } }
+      })
+    ),
     ok(client.GET('/v1/library/mangas/{id}', { params: { path: { id } } }))
   ])
   slug.value = detail.manga.slug
-  const sorted = [...list].sort((a, b) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter)
+  const sorted = [...list].sort(
+    (a, b) => a.download.volume - b.download.volume || a.download.chapter - b.download.chapter
+  )
   chapters.value = sorted.map((c) => {
     const d = c.download
     return {
       key: `lib:${id}:${d.path}`,
       label: `${num(d.chapter)}${d.chapter_title ? ` · ${d.chapter_title}` : ''}`,
-      to: { name: 'read-library', params: { id, slug: slug.value || undefined }, query: { path: d.path } },
-      read: { provider: d.provider, manga_id: d.manga_id, manga_title: d.manga_title, volume: d.volume, chapter: d.chapter, chapter_title: d.chapter_title, chapter_url: d.chapter_url, library_manga: id }
+      to: {
+        name: 'read-library',
+        params: { id, slug: slug.value || undefined },
+        query: { path: d.path }
+      },
+      read: {
+        provider: d.provider,
+        manga_id: d.manga_id,
+        manga_title: d.manga_title,
+        volume: d.volume,
+        chapter: d.chapter,
+        chapter_title: d.chapter_title,
+        chapter_url: d.chapter_url,
+        library_manga: id
+      }
     }
   })
   title.value = sorted[0]?.download.manga_title ?? ''
@@ -169,11 +203,26 @@ async function loadOnline() {
   const provider = String(route.params.provider)
   const mangaID = String(route.params.manga)
   const number = Number(route.query.chapter)
-  const volume = route.query.volume !== undefined && route.query.volume !== '' ? Number(route.query.volume) : undefined
+  const volume =
+    route.query.volume !== undefined && route.query.volume !== ''
+      ? Number(route.query.volume)
+      : undefined
   const [list, pg, pm] = await Promise.all([
-    ok(client.GET('/v1/providers/{provider}/chapters', { params: { path: { provider }, query: { manga_id: mangaID } } })),
-    ok(client.GET('/v1/providers/{provider}/pages', { params: { path: { provider }, query: { manga_id: mangaID, chapter: number, volume } } })),
-    ok(client.GET('/v1/providers/{provider}/manga', { params: { path: { provider }, query: { manga_id: mangaID } } }))
+    ok(
+      client.GET('/v1/providers/{provider}/chapters', {
+        params: { path: { provider }, query: { manga_id: mangaID } }
+      })
+    ),
+    ok(
+      client.GET('/v1/providers/{provider}/pages', {
+        params: { path: { provider }, query: { manga_id: mangaID, chapter: number, volume } }
+      })
+    ),
+    ok(
+      client.GET('/v1/providers/{provider}/manga', {
+        params: { path: { provider }, query: { manga_id: mangaID } }
+      })
+    )
   ])
   title.value = pm.manga.title
   // in reading order: the providers list them their way
@@ -181,8 +230,20 @@ async function loadOnline() {
   chapters.value = ordered.map((c) => ({
     key: `${provider}:${mangaID}:${c.volume}:${c.number}`,
     label: `${num(c.number)}${c.title ? ` · ${c.title}` : ''}`,
-    to: { name: 'read-online', params: { provider, manga: mangaID }, query: { chapter: String(c.number), volume: String(c.volume) } },
-    read: { provider, manga_id: mangaID, manga_title: pm.manga.title, volume: c.volume, chapter: c.number, chapter_title: c.title, chapter_url: c.url }
+    to: {
+      name: 'read-online',
+      params: { provider, manga: mangaID },
+      query: { chapter: String(c.number), volume: String(c.volume) }
+    },
+    read: {
+      provider,
+      manga_id: mangaID,
+      manga_title: pm.manga.title,
+      volume: c.volume,
+      chapter: c.number,
+      chapter_title: c.title,
+      chapter_url: c.url
+    }
   }))
   // a chapter asked without its volume: the first with the number
   if (volume === undefined) {
@@ -191,7 +252,15 @@ async function loadOnline() {
   }
   pages.value = pg
   sizes.value = []
-  urls.value = pg.pages.map((p) => providerPageURL(provider, mangaID, number, volume ?? list.find((x) => x.number === number)?.volume, p.index))
+  urls.value = pg.pages.map((p) =>
+    providerPageURL(
+      provider,
+      mangaID,
+      number,
+      volume ?? list.find((x) => x.number === number)?.volume,
+      p.index
+    )
+  )
 }
 
 async function load() {
@@ -230,11 +299,16 @@ async function record() {
     const res = await ok(client.POST('/v1/reads', { body: chapter.value.read }))
     if (res.error) toasts.push('warning', t('reader.not_synced', { error: res.error }), 6000)
     if (res.note) toasts.push('info', t('reader.not_in_history', { note: res.note }), 4000)
-    else if (res.synced.length) toasts.push('success', t('reader.synced', { trackers: res.synced.join(', ') }), 3000)
+    else if (res.synced.length)
+      toasts.push('success', t('reader.synced', { trackers: res.synced.join(', ') }), 3000)
   } catch (e) {
     recorded.value = false
     const perm = e instanceof ApiError && e.needsLogin
-    toasts.push('warning', t(perm ? 'reader.not_recorded_perm' : 'reader.not_recorded', { error: errorMessage(e) }), 6000)
+    toasts.push(
+      'warning',
+      t(perm ? 'reader.not_recorded_perm' : 'reader.not_recorded', { error: errorMessage(e) }),
+      6000
+    )
   }
 }
 
@@ -258,7 +332,11 @@ function pushPosition() {
   const p = pending
   pending = undefined
   if (!p) return
-  client.PUT('/v1/reader/position', { body: { chapter: p.chapter, page: p.page, updated: new Date(p.at).toISOString() } }).catch(() => {})
+  client
+    .PUT('/v1/reader/position', {
+      body: { chapter: p.chapter, page: p.page, updated: new Date(p.at).toISOString() }
+    })
+    .catch(() => {})
 }
 
 watch(index, (i) => {
@@ -286,14 +364,26 @@ function go(i: number) {
 function openChapter(c: ChapterRef | undefined, last = false) {
   if (!c) return
   prompt.value = undefined
-  const to = c.to as { name: string; params: Record<string, unknown>; query: Record<string, string> }
-  router.replace({ ...to, query: { ...to.query, ...(last ? { page: 'last' } : { page: '1' }) } } as RouteLocationRaw)
+  const to = c.to as {
+    name: string
+    params: Record<string, unknown>
+    query: Record<string, string>
+  }
+  router.replace({
+    ...to,
+    query: { ...to.query, ...(last ? { page: 'last' } : { page: '1' }) }
+  } as RouteLocationRaw)
 }
 
 function back() {
   if (window.history.length > 1) router.back()
-  else if (library.value) router.push({ name: 'library-manga', params: { id: route.params.id, slug: route.params.slug } })
-  else router.push({ name: 'provider-manga', params: { provider: route.params.provider, manga: route.params.manga } })
+  else if (library.value)
+    router.push({ name: 'library-manga', params: { id: route.params.id, slug: route.params.slug } })
+  else
+    router.push({
+      name: 'provider-manga',
+      params: { provider: route.params.provider, manga: route.params.manga }
+    })
 }
 
 function act(a: Action) {
@@ -434,7 +524,9 @@ function onPointerMove(e: PointerEvent) {
     if (!p || !lastPinch.d) return
     const c = center(p.x, p.y)
     const v = zoomAt(view.value, p.d / lastPinch.d, c.x, c.y)
-    view.value = clamped(v.scale > 1 ? { ...v, x: v.x + p.x - lastPinch.x, y: v.y + p.y - lastPinch.y } : v)
+    view.value = clamped(
+      v.scale > 1 ? { ...v, x: v.x + p.x - lastPinch.x, y: v.y + p.y - lastPinch.y } : v
+    )
     lastPinch = p
     dragged = true
   } else if (pointers.size === 1 && view.value.scale > 1) {
@@ -459,13 +551,19 @@ function onWheel(e: WheelEvent) {
 function onDoubleClick(e: MouseEvent) {
   const el = e.currentTarget as HTMLElement
   const rect = el.getBoundingClientRect()
-  if (view.value.scale === 1 && zoneAction(e.clientX - rect.left, rect.width, settings.value.mode) !== 'menu') return
+  if (
+    view.value.scale === 1 &&
+    zoneAction(e.clientX - rect.left, rect.width, settings.value.mode) !== 'menu'
+  )
+    return
   // the two clicks toggled the menu twice
   const c = center(e.clientX, e.clientY)
   view.value = view.value.scale > 1 ? { ...unzoomed } : clamped(zoomAt(view.value, 2.5, c.x, c.y))
 }
 const zoomStyle = computed(() =>
-  view.value.scale === 1 ? {} : { transform: `translate(${view.value.x}px, ${view.value.y}px) scale(${view.value.scale})` }
+  view.value.scale === 1
+    ? {}
+    : { transform: `translate(${view.value.x}px, ${view.value.y}px) scale(${view.value.scale})` }
 )
 
 function submitJump() {
@@ -522,7 +620,9 @@ onUnmounted(() => {
   if (pdf.value) URL.revokeObjectURL(pdf.value)
 })
 
-const bg = computed(() => ({ black: '#000', gray: '#555', white: '#fff' })[settings.value.background])
+const bg = computed(
+  () => ({ black: '#000', gray: '#555', white: '#fff' })[settings.value.background]
+)
 const imgClass = computed(() => `fit-${settings.value.fit}${shown.value.length > 1 ? ' half' : ''}`)
 document.title = t('reader.doc_title')
 watch([title, chapter], () => {
@@ -533,38 +633,95 @@ watch([title, chapter], () => {
 <template>
   <div class="reader" :style="{ background: bg }" data-test="reader" :data-mode="settings.mode">
     <!-- toolbar -->
-    <div v-show="menu" class="reader-bar top d-flex flex-wrap align-items-center gap-2 px-2 py-1" data-test="reader-bar">
-      <button class="btn btn-sm btn-outline-light" :title="t('reader.back')" @click="back"><i class="bi bi-arrow-left" /></button>
+    <div
+      v-show="menu"
+      class="reader-bar top d-flex flex-wrap align-items-center gap-2 px-2 py-1"
+      data-test="reader-bar"
+    >
+      <button class="btn btn-sm btn-outline-light" :title="t('reader.back')" @click="back">
+        <i class="bi bi-arrow-left" />
+      </button>
       <span class="text-truncate small me-auto" style="max-width: 40vw">
         <strong>{{ title }}</strong>
         <span v-if="chapter"> · {{ chapter.label }}</span>
       </span>
-      <select class="form-select form-select-sm w-auto" :value="chapterKey" :title="t('reader.chapter')" @change="openChapter(chapters.find((c) => c.key === ($event.target as HTMLSelectElement).value))">
+      <select
+        class="form-select form-select-sm w-auto"
+        :value="chapterKey"
+        :title="t('reader.chapter')"
+        @change="
+          openChapter(chapters.find((c) => c.key === ($event.target as HTMLSelectElement).value))
+        "
+      >
         <option v-for="c in chapters" :key="c.key" :value="c.key">{{ c.label }}</option>
       </select>
       <div class="btn-group btn-group-sm" role="group" :aria-label="t('reader.mode')">
-        <button v-for="m in modes" :key="m" class="btn" :class="settings.mode === m ? 'btn-light' : 'btn-outline-light'" :data-test="`mode-${m}`" @click="setMode(m)">
+        <button
+          v-for="m in modes"
+          :key="m"
+          class="btn"
+          :class="settings.mode === m ? 'btn-light' : 'btn-outline-light'"
+          :data-test="`mode-${m}`"
+          @click="setMode(m)"
+        >
           {{ t(`reader.modes.${m}`) }}
         </button>
       </div>
-      <select v-model="settings.fit" class="form-select form-select-sm w-auto" :title="t('reader.fit_tip')">
+      <select
+        v-model="settings.fit"
+        class="form-select form-select-sm w-auto"
+        :title="t('reader.fit_tip')"
+      >
         <option v-for="f in fits" :key="f" :value="f">{{ t(`reader.fits.${f}`) }}</option>
       </select>
-      <select v-model="settings.background" class="form-select form-select-sm w-auto" :title="t('reader.background')">
+      <select
+        v-model="settings.background"
+        class="form-select form-select-sm w-auto"
+        :title="t('reader.background')"
+      >
         <option value="black">{{ t('reader.bg.black') }}</option>
         <option value="gray">{{ t('reader.bg.gray') }}</option>
         <option value="white">{{ t('reader.bg.white') }}</option>
       </select>
-      <div v-if="progress" class="form-check form-switch mb-0 small text-light" :title="t('reader.incognito')">
-        <input id="incog" v-model="incognito" class="form-check-input" type="checkbox" data-test="incognito" />
+      <div
+        v-if="progress"
+        class="form-check form-switch mb-0 small text-light"
+        :title="t('reader.incognito')"
+      >
+        <input
+          id="incog"
+          v-model="incognito"
+          class="form-check-input"
+          type="checkbox"
+          data-test="incognito"
+        />
         <label class="form-check-label" for="incog"><i class="bi bi-incognito" /></label>
       </div>
-      <button v-if="paged && !pdf" class="btn btn-sm" :class="settings.double ? 'btn-light' : 'btn-outline-light'" :title="t('reader.double')" data-test="double" @click="act('double')"><i class="bi bi-book-half" /></button>
-      <button class="btn btn-sm btn-outline-light" :title="t('reader.fullscreen')" @click="act('fullscreen')"><i class="bi bi-arrows-fullscreen" /></button>
-      <button class="btn btn-sm btn-outline-light" :title="t('reader.help')" @click="help = !help"><i class="bi bi-question-lg" /></button>
+      <button
+        v-if="paged && !pdf"
+        class="btn btn-sm"
+        :class="settings.double ? 'btn-light' : 'btn-outline-light'"
+        :title="t('reader.double')"
+        data-test="double"
+        @click="act('double')"
+      >
+        <i class="bi bi-book-half" />
+      </button>
+      <button
+        class="btn btn-sm btn-outline-light"
+        :title="t('reader.fullscreen')"
+        @click="act('fullscreen')"
+      >
+        <i class="bi bi-arrows-fullscreen" />
+      </button>
+      <button class="btn btn-sm btn-outline-light" :title="t('reader.help')" @click="help = !help">
+        <i class="bi bi-question-lg" />
+      </button>
     </div>
 
-    <div v-if="loading" class="text-light p-4"><span class="spinner-border spinner-border-sm me-2" />{{ t('reader.loading') }}</div>
+    <div v-if="loading" class="text-light p-4">
+      <span class="spinner-border spinner-border-sm me-2" />{{ t('reader.loading') }}
+    </div>
     <div v-else-if="error" class="alert alert-danger m-3">{{ error }}</div>
 
     <iframe v-else-if="pdf" :src="pdf" class="reader-pdf" :title="t('reader.pdf')" />
@@ -595,31 +752,106 @@ watch([title, chapter], () => {
           @load="sized(i, $event)"
         />
       </div>
-      <img v-for="i in preloads" :key="'p' + i" :src="urls[i]" class="d-none" alt="" loading="eager" @load="sized(i, $event)" />
+      <img
+        v-for="i in preloads"
+        :key="'p' + i"
+        :src="urls[i]"
+        class="d-none"
+        alt=""
+        loading="eager"
+        @load="sized(i, $event)"
+      />
     </div>
 
     <!-- webtoon -->
     <div v-else ref="webtoon" class="reader-strip" data-test="reader-webtoon" @click="onTap">
-      <img v-for="(u, i) in urls" :key="u" :src="u" :data-index="i" :class="imgClass" :alt="t('reader.page', { n: i + 1 })" loading="lazy" />
+      <img
+        v-for="(u, i) in urls"
+        :key="u"
+        :src="u"
+        :data-index="i"
+        :class="imgClass"
+        :alt="t('reader.page', { n: i + 1 })"
+        loading="lazy"
+      />
     </div>
 
     <!-- bottom bar: thumbnails, page -->
     <div v-show="menu && count" class="reader-bar bottom px-2 py-1">
-      <div v-if="thumbs" ref="thumbStrip" class="reader-thumbs d-flex gap-1 pb-1" :style="settings.mode === 'rtl' ? 'flex-direction: row-reverse' : ''" data-test="reader-thumbs">
-        <button v-for="(u, i) in urls" :key="'t' + u" class="btn p-0 border-0 position-relative" :class="{ current: shown.includes(i) }" :title="t('reader.page', { n: i + 1 })" @click="go(i)">
+      <div
+        v-if="thumbs"
+        ref="thumbStrip"
+        class="reader-thumbs d-flex gap-1 pb-1"
+        :style="settings.mode === 'rtl' ? 'flex-direction: row-reverse' : ''"
+        data-test="reader-thumbs"
+      >
+        <button
+          v-for="(u, i) in urls"
+          :key="'t' + u"
+          class="btn p-0 border-0 position-relative"
+          :class="{ current: shown.includes(i) }"
+          :title="t('reader.page', { n: i + 1 })"
+          @click="go(i)"
+        >
           <img :src="u" loading="lazy" alt="" />
           <span class="thumb-n">{{ i + 1 }}</span>
         </button>
       </div>
       <div class="d-flex align-items-center gap-2">
-      <button class="btn btn-sm btn-outline-light" :disabled="!near.prev" :title="t('reader.prev_chapter')" @click="act('prev-chapter')"><i class="bi bi-skip-start" /></button>
-      <input type="range" class="form-range flex-grow-1" min="1" :max="count" :value="index + 1" :style="settings.mode === 'rtl' ? 'direction: rtl' : ''" @change="go(Number(($event.target as HTMLInputElement).value) - 1)" />
-      <form v-if="jumpOpen" class="d-flex" @submit.prevent="submitJump">
-        <input v-model="jumpTo" type="number" min="1" :max="count" class="form-control form-control-sm" style="width: 5rem" autofocus />
-      </form>
-      <button v-else class="btn btn-sm btn-outline-light text-nowrap" :title="t('reader.jump')" data-test="reader-page" @click="act('jump')">{{ shown.length > 1 ? `${shown[0]! + 1}-${shown[1]! + 1}` : index + 1 }} / {{ count }}</button>
-      <button class="btn btn-sm" :class="thumbs ? 'btn-light' : 'btn-outline-light'" :title="t('reader.thumbnails')" data-test="thumbnails" @click="act('thumbnails')"><i class="bi bi-grid-3x2" /></button>
-      <button class="btn btn-sm btn-outline-light" :disabled="!near.next" :title="t('reader.next_chapter')" @click="act('next-chapter')"><i class="bi bi-skip-end" /></button>
+        <button
+          class="btn btn-sm btn-outline-light"
+          :disabled="!near.prev"
+          :title="t('reader.prev_chapter')"
+          @click="act('prev-chapter')"
+        >
+          <i class="bi bi-skip-start" />
+        </button>
+        <input
+          type="range"
+          class="form-range flex-grow-1"
+          min="1"
+          :max="count"
+          :value="index + 1"
+          :style="settings.mode === 'rtl' ? 'direction: rtl' : ''"
+          @change="go(Number(($event.target as HTMLInputElement).value) - 1)"
+        />
+        <form v-if="jumpOpen" class="d-flex" @submit.prevent="submitJump">
+          <input
+            v-model="jumpTo"
+            type="number"
+            min="1"
+            :max="count"
+            class="form-control form-control-sm"
+            style="width: 5rem"
+            autofocus
+          />
+        </form>
+        <button
+          v-else
+          class="btn btn-sm btn-outline-light text-nowrap"
+          :title="t('reader.jump')"
+          data-test="reader-page"
+          @click="act('jump')"
+        >
+          {{ shown.length > 1 ? `${shown[0]! + 1}-${shown[1]! + 1}` : index + 1 }} / {{ count }}
+        </button>
+        <button
+          class="btn btn-sm"
+          :class="thumbs ? 'btn-light' : 'btn-outline-light'"
+          :title="t('reader.thumbnails')"
+          data-test="thumbnails"
+          @click="act('thumbnails')"
+        >
+          <i class="bi bi-grid-3x2" />
+        </button>
+        <button
+          class="btn btn-sm btn-outline-light"
+          :disabled="!near.next"
+          :title="t('reader.next_chapter')"
+          @click="act('next-chapter')"
+        >
+          <i class="bi bi-skip-end" />
+        </button>
       </div>
     </div>
 
@@ -628,15 +860,30 @@ watch([title, chapter], () => {
       <div class="card-body">
         <template v-if="prompt === 'end'">
           <p class="mb-2">{{ t('reader.end', { label: chapter?.label }) }}</p>
-          <button v-if="near.next" class="btn btn-primary btn-sm me-2" data-test="next-chapter" @click="openChapter(near.next)">{{ t('reader.prompt_next', { label: near.next.label }) }}</button>
+          <button
+            v-if="near.next"
+            class="btn btn-primary btn-sm me-2"
+            data-test="next-chapter"
+            @click="openChapter(near.next)"
+          >
+            {{ t('reader.prompt_next', { label: near.next.label }) }}
+          </button>
           <span v-else class="text-secondary me-2">{{ t('reader.last') }}</span>
         </template>
         <template v-else>
           <p class="mb-2">{{ t('reader.start', { label: chapter?.label }) }}</p>
-          <button v-if="near.prev" class="btn btn-primary btn-sm me-2" @click="openChapter(near.prev, true)">{{ t('reader.prompt_previous', { label: near.prev.label }) }}</button>
+          <button
+            v-if="near.prev"
+            class="btn btn-primary btn-sm me-2"
+            @click="openChapter(near.prev, true)"
+          >
+            {{ t('reader.prompt_previous', { label: near.prev.label }) }}
+          </button>
           <span v-else class="text-secondary me-2">{{ t('reader.first') }}</span>
         </template>
-        <button class="btn btn-outline-light btn-sm" @click="prompt = undefined">{{ t('reader.stay') }}</button>
+        <button class="btn btn-outline-light btn-sm" @click="prompt = undefined">
+          {{ t('reader.stay') }}
+        </button>
       </div>
     </div>
 
@@ -646,11 +893,18 @@ watch([title, chapter], () => {
         <h6>{{ t('reader.keys', { mode: settings.mode }) }}</h6>
         <table class="table table-sm table-dark mb-2">
           <tbody>
-            <tr v-for="[k, what] in keyHelp(settings.mode)" :key="k"><td class="text-nowrap"><kbd>{{ k }}</kbd></td><td>{{ what }}</td></tr>
+            <tr v-for="[k, what] in keyHelp(settings.mode)" :key="k">
+              <td class="text-nowrap">
+                <kbd>{{ k }}</kbd>
+              </td>
+              <td>{{ what }}</td>
+            </tr>
           </tbody>
         </table>
         <p class="text-secondary mb-2">{{ t('reader.help_note') }}</p>
-        <button class="btn btn-outline-light btn-sm" @click="help = false">{{ t('reader.close') }}</button>
+        <button class="btn btn-outline-light btn-sm" @click="help = false">
+          {{ t('reader.close') }}
+        </button>
       </div>
     </div>
   </div>

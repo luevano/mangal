@@ -17,6 +17,11 @@ const { t } = useI18n()
     data-test="pause"
     @click="$emit('toggle')"
   >
-    <i class="bi" :class="[paused ? 'bi-play-circle' : 'bi-pause-circle', { 'me-1': !compact }]" /><template v-if="!compact">{{ t(paused ? 'jobs.actions.resume' : 'jobs.actions.pause') }}</template>
+    <i
+      class="bi"
+      :class="[paused ? 'bi-play-circle' : 'bi-pause-circle', { 'me-1': !compact }]"
+    /><template v-if="!compact">{{
+      t(paused ? 'jobs.actions.resume' : 'jobs.actions.pause')
+    }}</template>
   </button>
 </template>

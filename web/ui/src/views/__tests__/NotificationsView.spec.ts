@@ -10,9 +10,35 @@ import type { Notification } from '@/api/schemas'
 vi.mock('@/stores/confirm', () => ({ useConfirm: () => ({ ask: async () => true }) }))
 
 const list: Notification[] = [
-  { id: 2, at: '2026-12-02T10:00:00Z', level: 'error', category: 'download', audience: 'yours', text: 'Berserk: not found', read: false, subject: { kind: 'provider-manga', id: 'berserk', of: 'p' } },
-  { id: 1, at: '2026-12-01T10:00:00Z', level: 'success', category: 'watch', audience: 'everyone', text: 'Berserk: 2 new chapters', read: true, subject: { kind: 'manga', id: '7', gone: true } },
-  { id: 0, at: '2026-11-30T10:00:00Z', level: 'error', category: 'health', audience: 'managers', text: 'W1: the provider is gone', read: true }
+  {
+    id: 2,
+    at: '2026-12-02T10:00:00Z',
+    level: 'error',
+    category: 'download',
+    audience: 'yours',
+    text: 'Berserk: not found',
+    read: false,
+    subject: { kind: 'provider-manga', id: 'berserk', of: 'p' }
+  },
+  {
+    id: 1,
+    at: '2026-12-01T10:00:00Z',
+    level: 'success',
+    category: 'watch',
+    audience: 'everyone',
+    text: 'Berserk: 2 new chapters',
+    read: true,
+    subject: { kind: 'manga', id: '7', gone: true }
+  },
+  {
+    id: 0,
+    at: '2026-11-30T10:00:00Z',
+    level: 'error',
+    category: 'health',
+    audience: 'managers',
+    text: 'W1: the provider is gone',
+    read: true
+  }
 ]
 
 async function render() {
@@ -20,7 +46,8 @@ async function render() {
   vi.stubGlobal('fetch', async (input: Request) => {
     if (input.method === 'POST') sent.push({ url: input.url, body: JSON.parse(await input.text()) })
     let out: unknown = { count: 1 }
-    if (input.method === 'GET' && input.url.endsWith('/v1/notifications')) out = { total: list.length, notifications: list }
+    if (input.method === 'GET' && input.url.endsWith('/v1/notifications'))
+      out = { total: list.length, notifications: list }
     return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } })
   })
   const NativeRequest = globalThis.Request
@@ -28,7 +55,10 @@ async function render() {
     'Request',
     class extends NativeRequest {
       constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input, init)
+        super(
+          typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+          init
+        )
       }
     }
   )
@@ -36,7 +66,13 @@ async function render() {
   const { default: NotificationsView } = await import('../NotificationsView.vue')
   const pinia = createPinia()
   setActivePinia(pinia)
-  useStatus().me = { name: 'r', kind: 'token', scopes: ['read'], admin: false, hide_unavailable: true }
+  useStatus().me = {
+    name: 'r',
+    kind: 'token',
+    scopes: ['read'],
+    admin: false,
+    hide_unavailable: true
+  }
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push('/notifications')
   const w = mount(NotificationsView, { global: { plugins: [pinia, router] } })
@@ -50,7 +86,11 @@ describe('NotificationsView', () => {
   it('lists them newest first; marks and clears the selected ones, or all', async () => {
     const { w, sent } = await render()
     let rows = w.findAll('[data-test=notification]')
-    expect(rows.map((r) => r.text())).toEqual([expect.stringContaining('Berserk: not found'), expect.stringContaining('Berserk: 2 new chapters'), expect.stringContaining('W1')])
+    expect(rows.map((r) => r.text())).toEqual([
+      expect.stringContaining('Berserk: not found'),
+      expect.stringContaining('Berserk: 2 new chapters'),
+      expect.stringContaining('W1')
+    ])
     expect(rows[0]!.classes()).toContain('fw-semibold')
     expect(rows[1]!.text()).toContain('server: everyone')
     // a link to what it's about; gone: said, greyed, no link
@@ -69,7 +109,9 @@ describe('NotificationsView', () => {
     await w.find('[data-test=filter-category]').trigger('click')
     await w.find('[data-test="filter-value-health"]').setValue(false)
     await flushPromises()
-    expect(w.findAll('[data-test=notification]').map((r) => r.text())).not.toContainEqual(expect.stringContaining('W1'))
+    expect(w.findAll('[data-test=notification]').map((r) => r.text())).not.toContainEqual(
+      expect.stringContaining('W1')
+    )
     await w.find('[data-test="filter-value-health"]').setValue(true)
     await flushPromises()
     await w.find('[data-test=filter-from]').trigger('click')

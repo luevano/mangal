@@ -3,13 +3,22 @@ import { mount } from '@vue/test-utils'
 import { createRouter, createMemoryHistory } from 'vue-router'
 import GoToCard from '../GoToCard.vue'
 
-const router = createRouter({ history: createMemoryHistory(), routes: ['/', '/jobs', '/run'].map((path) => ({ path, component: { template: '<div/>' } })) })
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: ['/', '/jobs', '/run'].map((path) => ({ path, component: { template: '<div/>' } }))
+})
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
 describe('GoToCard', () => {
   it('goes to its page on a click or enter; an inner one to its own', async () => {
     await router.push('/')
-    const w = mount({ components: { GoToCard }, template: `<GoToCard title="Jobs" to="/jobs"><template #side><b>2 running</b></template><GoToCard flat title="Last" to="/run" data-test="inner" /></GoToCard>` }, { global: { plugins: [router] } })
+    const w = mount(
+      {
+        components: { GoToCard },
+        template: `<GoToCard title="Jobs" to="/jobs"><template #side><b>2 running</b></template><GoToCard flat title="Last" to="/run" data-test="inner" /></GoToCard>`
+      },
+      { global: { plugins: [router] } }
+    )
     const card = w.find('.goto-card')
     expect(card.attributes('role')).toBe('link')
     expect(card.attributes('tabindex')).toBe('0')
@@ -35,7 +44,14 @@ describe('GoToCard with buttons inside', () => {
   it('leaves their clicks and enters to them', async () => {
     await router.push('/')
     let clicked = 0
-    const w = mount({ components: { GoToCard }, setup: () => ({ hit: () => clicked++ }), template: `<GoToCard title="Kind" to="/jobs"><template #title><b>Kind</b></template><button data-test="b" @click="hit">Run</button></GoToCard>` }, { global: { plugins: [router] } })
+    const w = mount(
+      {
+        components: { GoToCard },
+        setup: () => ({ hit: () => clicked++ }),
+        template: `<GoToCard title="Kind" to="/jobs"><template #title><b>Kind</b></template><button data-test="b" @click="hit">Run</button></GoToCard>`
+      },
+      { global: { plugins: [router] } }
+    )
     await w.find('[data-test=b]').trigger('click')
     await w.find('[data-test=b]').trigger('keydown', { key: 'Enter' })
     await tick()

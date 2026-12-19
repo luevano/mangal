@@ -16,7 +16,8 @@ const mangas = computed(() => {
   const out = new Map<string, { title: string; provider: string; manga: number; reads: Read[] }>()
   for (const r of props.detail) {
     const k = `${r.Provider}/${r.MangaID}`
-    if (!out.has(k)) out.set(k, { title: r.MangaTitle, provider: r.Provider, manga: r.LibraryManga, reads: [] })
+    if (!out.has(k))
+      out.set(k, { title: r.MangaTitle, provider: r.Provider, manga: r.LibraryManga, reads: [] })
     out.get(k)!.reads.push(r)
   }
   return [...out.values()]
@@ -24,12 +25,31 @@ const mangas = computed(() => {
 </script>
 
 <template>
-  <PlanCounts :parts="[t('plan.history_clear.chapters_forgotten', { n: detail.length }), t('plan.mangas_n', mangas.length)]" />
+  <PlanCounts
+    :parts="[
+      t('plan.history_clear.chapters_forgotten', { n: detail.length }),
+      t('plan.mangas_n', mangas.length)
+    ]"
+  />
   <PlanRows>
-    <PlanRow v-for="m in mangas" :key="m.provider + m.title" :manga="m.manga || undefined" expandable :title="m.title">
-      <template #badges><ProviderName :id="m.provider" /><span class="badge text-bg-light border">{{ t('plan.chapters_n', { n: m.reads.length }) }}</span></template>
+    <PlanRow
+      v-for="m in mangas"
+      :key="m.provider + m.title"
+      :manga="m.manga || undefined"
+      expandable
+      :title="m.title"
+    >
+      <template #badges
+        ><ProviderName :id="m.provider" /><span class="badge text-bg-light border">{{
+          t('plan.chapters_n', { n: m.reads.length })
+        }}</span></template
+      >
       <ul class="list-unstyled mb-0">
-        <li v-for="r in m.reads" :key="r.Chapter">{{ t('plan.chapter', { n: chapterNumber(r.Chapter) }) }}<span v-if="r.ChapterTitle" class="text-secondary"> “{{ r.ChapterTitle }}”</span> · <TimeText :at="r.Last" /></li>
+        <li v-for="r in m.reads" :key="r.Chapter">
+          {{ t('plan.chapter', { n: chapterNumber(r.Chapter) })
+          }}<span v-if="r.ChapterTitle" class="text-secondary"> “{{ r.ChapterTitle }}”</span> ·
+          <TimeText :at="r.Last" />
+        </li>
       </ul>
     </PlanRow>
   </PlanRows>

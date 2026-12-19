@@ -1,6 +1,16 @@
 import type { Event } from './schemas'
 
-export type Topic = 'watch' | 'job' | 'op' | 'health' | 'log' | 'library' | 'history' | 'settings' | 'watches' | 'notifications'
+export type Topic =
+  | 'watch'
+  | 'job'
+  | 'op'
+  | 'health'
+  | 'log'
+  | 'library'
+  | 'history'
+  | 'settings'
+  | 'watches'
+  | 'notifications'
 export type Listener = (e: Event) => void
 export type StreamState = 'idle' | 'connecting' | 'open' | 'retrying' | 'refused'
 
@@ -15,7 +25,10 @@ export interface StreamOptions {
 
 // parseSSE splits a chunk of an event stream into events (what a blank line ends) and
 // the rest, still incomplete.
-export function parseSSE(buffer: string): { events: { id?: string; data: string }[]; rest: string } {
+export function parseSSE(buffer: string): {
+  events: { id?: string; data: string }[]
+  rest: string
+} {
   const events: { id?: string; data: string }[] = []
   const text = buffer.replace(/\r\n?/g, '\n')
   const blocks = text.split('\n\n')

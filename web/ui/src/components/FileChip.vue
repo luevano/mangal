@@ -5,5 +5,10 @@ defineProps<{ path: string; gone?: boolean }>()
 </script>
 
 <template>
-  <code class="file-chip text-break" :class="{ 'text-decoration-line-through opacity-75': gone }" data-test="file-chip"><slot>{{ path }}</slot></code>
+  <code
+    class="file-chip text-break"
+    :class="{ 'text-decoration-line-through opacity-75': gone }"
+    data-test="file-chip"
+    ><slot>{{ path }}</slot></code
+  >
 </template>

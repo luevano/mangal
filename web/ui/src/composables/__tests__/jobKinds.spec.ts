@@ -14,7 +14,14 @@ const urls: JobKind = {
   no_next: 'paused',
   providers: [
     { provider: 'mango-mangadex', name: 'MangaDex', on: true, items: 3, missing: 1 },
-    { provider: 'mango-mangaplus', name: 'MangaPlus', on: false, default: 'off', items: 0, missing: 0 }
+    {
+      provider: 'mango-mangaplus',
+      name: 'MangaPlus',
+      on: false,
+      default: 'off',
+      items: 0,
+      missing: 0
+    }
   ]
 }
 

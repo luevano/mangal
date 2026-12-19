@@ -164,5 +164,20 @@ export const usePlan = defineStore('plan', () => {
     reset()
   }
 
-  return { spec, step, plan, result, error, notice, force, confirmWord, confirmed, open, apply, close, toggleKeep, choose }
+  return {
+    spec,
+    step,
+    plan,
+    result,
+    error,
+    notice,
+    force,
+    confirmWord,
+    confirmed,
+    open,
+    apply,
+    close,
+    toggleKeep,
+    choose
+  }
 })
