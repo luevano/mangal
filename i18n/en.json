@@ -901,7 +901,21 @@
     "server_for": "the server's, for {audience}",
     "server": "server",
     "gone": "(gone)",
-    "more": "+ {n} more"
+    "more": "+ {n} more",
+    "yours": "yours",
+    "from_server": "server: {audience}",
+    "read": "read",
+    "remove_all_title": "Remove every notification?",
+    "remove": "Remove",
+    "remove_all": "Remove all",
+    "column": {
+      "when": "When",
+      "level": "Level",
+      "about": "About",
+      "text": "Text",
+      "from": "From",
+      "read": "Read"
+    }
   },
   "processing": {
     "none": "None",
@@ -936,5 +950,247 @@
       "tip_steps": "Downloaded as {format}, then repacked into a new version ({whose}): {steps}.",
       "tip_steps_profile": "Downloaded as {format}, then repacked into a new version ({whose}, profile {profile}): {steps}."
     }
+  },
+  "users": {
+    "title": "Users",
+    "intro": "Who logs in (the web UI, OPDS readers). A new password ends the user's logins, new permissions apply to them at once. Also from the server: {command}, the TUI's accounts screen.",
+    "add": "Add a user",
+    "none": "No users.",
+    "column": {
+      "name": "Name",
+      "role": "Role",
+      "last_login": "Last login",
+      "made": "Made",
+      "last_used": "Last used"
+    },
+    "you": "you",
+    "no_password": "no password",
+    "no_password_tip": "Only mangal on the server's machine is this user: no login until it gets a password",
+    "server_machine": "server's machine",
+    "server_machine_tip": "mangal on the server's machine (its TUI, CLI) is this user (auth.user)",
+    "never": "never",
+    "permissions": "Permissions",
+    "password": "Password",
+    "new_password": "New password",
+    "rename": "Rename",
+    "server_user": "Server's user",
+    "server_user_tip": "Make mangal on the server's machine (its TUI, CLI) this user",
+    "log_out_tip": "End the logins (every browser and app)",
+    "last_admin": "the last admin",
+    "added": "Added {name} ({role})",
+    "perms_changed": "Changed the permissions of {name}, its logins have them now",
+    "renamed": "Renamed {name} to {to}, their logins ended",
+    "password_changed": "Changed the password of {name}, its logins ended",
+    "be_local": {
+      "title": "Make mangal on the server's machine {name}?",
+      "body": "Its TUI and CLI then read, search and sync as {name}.",
+      "verb": "Make it {name}",
+      "done": "mangal on the server's machine is {name} now"
+    },
+    "logins_ended": "Ended the logins of {name}",
+    "remove": {
+      "title": "Remove the user {name}?",
+      "profiles_kept": "{n} processing profile of theirs become ownerless: they keep working, and a manager can give them to someone (Config › Processing profiles). | {n} processing profiles of theirs become ownerless: they keep working, and a manager can give them to someone (Config › Processing profiles).",
+      "done": "Removed {name}"
+    },
+    "name": "Name",
+    "password_hint": "8 characters or more.",
+    "rename_hint": "Their history, tokens and tracker logins follow the name; their logins end.",
+    "role": "Role",
+    "custom": "Custom: {perms}.",
+    "nothing": "nothing",
+    "admin_warning": "An admin manages the users, every token and every setting.",
+    "can_tokens": "Can make API tokens",
+    "can_tokens_note": "· their own, never with more than they have",
+    "hide_permissions": "Hide permissions",
+    "show_permissions": "Show all permissions",
+    "tokens": {
+      "title": "API tokens",
+      "yours": "Your API tokens",
+      "intro": "For programs (scripts, other apps): {header}. Not a password for the web UI.",
+      "intro_own": "A token never has more than you do.",
+      "add": "Make a token",
+      "form_title": "Make an API token",
+      "none": "No API tokens.",
+      "owner": "{owner}'s",
+      "name_placeholder": "what it's for: a script, an app",
+      "remove": {
+        "title": "Remove the API token {name}?",
+        "body": "Programs using it stop working.",
+        "done": "Removed the token {name}"
+      },
+      "made": "API token made",
+      "shown_once": "The token {name}, shown only now:",
+      "copy": "Copy",
+      "done": "Done"
+    }
+  },
+  "config": {
+    "title": "Config",
+    "intro": "Every setting of the server: {file} ones are this server's machine, {database} ones are shared by every mangal using its data. Secrets are masked and set from the accounts or {command}. Only an admin changes them and sees the paths, network, security and log settings. {user} ones are yours: they apply to you only, and you change them.",
+    "copied": "copied {key}",
+    "copy_failed": "couldn't copy: {key}",
+    "copy": "copy {key}",
+    "stored": {
+      "user": "user",
+      "db": "database",
+      "file": "mangal.toml",
+      "tip": "where it's stored",
+      "user_tip": "a user setting: it applies to you only, each user has their own"
+    },
+    "source": {
+      "from": "from {name}",
+      "run": "set for this run",
+      "default": "default",
+      "user": "yours",
+      "stored": "stored",
+      "tip": "where the server's value comes from"
+    },
+    "lockout": {
+      "title": "Save {key}?",
+      "body": "It changes how mangal serve is reached once it restarts: this page may not reach it afterwards."
+    },
+    "saved_restart": "{key} saved: the server uses it once it restarts",
+    "saved_reload": "{key} saved: it applies when the providers load again (a restart of the server)",
+    "saved": "{key} saved",
+    "not_json": "{key}: not a JSON object",
+    "default": "default",
+    "undo": {
+      "title": "Undo change {n} of {key}?",
+      "body": "The setting goes back to the value it had before; the undo is a change of its own, in this history.",
+      "done": "{key} set back (undo of change {n})"
+    },
+    "profiles": "Processing profiles",
+    "profiles_note": "· picked for a manga, a repack, a version, the server's default",
+    "profile_none": "None: the keys below",
+    "zone_search_user": "search; empty: the server's",
+    "zone_search": "search; empty: each device's own",
+    "zone_device": "your device's own zone",
+    "applies_tip": "when a change applies",
+    "restart": "restart needed",
+    "risky": "admin",
+    "risky_tip": "weakens access: only an admin sees it",
+    "reset": "reset to default",
+    "history": "History",
+    "history_intro": "The changes of the database settings, newest first (the mangal.toml ones have none). Undo sets a key back to its value before the change.",
+    "no_changes": "No changes yet."
+  },
+  "providers": {
+    "title": "Providers",
+    "prefers": "{name} prefers {mirror}",
+    "updated": "{n} provider updated | {n} providers updated",
+    "disable": {
+      "title": "Disable {name}?",
+      "body": "It's left out of every search, watch check and job until it's enabled again; its library mangas, watches and settings stay.",
+      "tip": "Disable {name}: left out of everything"
+    },
+    "disabled_done": "{name} disabled",
+    "enabled_done": "{name} enabled",
+    "search_placeholder": "search the providers switched on",
+    "update_tip": "git pull of each installed provider (installing one is mangal providers add)",
+    "update": "Update providers",
+    "none": "No providers installed (mangal providers add).",
+    "disabled_group": "Disabled",
+    "disabled": "disabled",
+    "enable": "Enable",
+    "searched_tip": "In the search of every provider (top): switch off to leave it out (this browser)",
+    "left_out_tip": "Left out of the search of every provider (this browser)",
+    "in_multi_search": "in multi-search",
+    "mirror_tip": "the preferred website, the others are tried when it's down",
+    "site": "site",
+    "website": "{site} (website)",
+    "search_one": "search {name}"
+  },
+  "profiles": {
+    "title": "Processing profiles",
+    "intro": "Named steps picked instead of setting each one: global ones are everyone's (an admin changes them), the others only yours. A manga using one gets its changes."
+  },
+  "not_found": {
+    "title": "Not found",
+    "nothing": "Nothing here.",
+    "library": "Library"
+  },
+  "logs": {
+    "title": "Logs",
+    "since_placeholder": "since (30m, 7d)",
+    "since": "since",
+    "level_up": "{level}+",
+    "grep": "grep (regexp)",
+    "every_file": "every file",
+    "follow": "follow",
+    "none": "No log lines."
+  },
+  "downloads": {
+    "title": "Downloads",
+    "cancelling": "Cancelling",
+    "queued_again": "Queued again as {job}",
+    "clear": {
+      "title": "Clear the queue?",
+      "body": "The queued jobs are removed before they run; the running ones go on.",
+      "done": "{n} removed from the queue"
+    },
+    "counts": "{running} running · {queued} queued",
+    "jobs": "Jobs",
+    "clear_queue": "Clear the queue",
+    "none": "No jobs (downloads and scans asked here or through the API show here).",
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "remove_tip": "Remove from the list",
+    "behind": "behind {n}",
+    "added": "added",
+    "chapter": "Chapter {chapter}",
+    "chapter_titled": "Chapter {chapter} “{title}”",
+    "failed": "failed",
+    "skipped": "skipped",
+    "unavailable": "unavailable",
+    "downloaded": "downloaded",
+    "lately": "Downloaded lately",
+    "none_lately": "Nothing downloaded yet.",
+    "column": {
+      "manga": "Manga",
+      "chapter": "Chapter",
+      "format": "Format",
+      "size": "Size",
+      "when": "When"
+    }
+  },
+  "upgrade": {
+    "title": "Upgrade",
+    "library": "Library",
+    "plan_one": "Upgrade the chapters of {title}",
+    "plan_all": "Upgrade the chapters of every manga",
+    "look_up_one": "Look up the manga ids of {provider}'s chapters",
+    "look_up_all": "Look up the manga ids of every site's chapters",
+    "cant": {
+      "not_installed": "can't look up: not installed",
+      "unsupported": "can't look up: the site can't tell a chapter's manga",
+      "why": "can't look up: {why}"
+    },
+    "export_failed": "export: {error}",
+    "export": "Export",
+    "upgrade_all": "Upgrade all",
+    "intro": "What the chapters lack of what mangal records of a chapter now (schema {schema}); only a real gain counts. Export has every chapter and field.",
+    "kind_count": "{chapters} chapters in {mangas} mangas",
+    "unfillable": "No provider manga to give",
+    "unfillable_count": "{n} chapters, no provider",
+    "nothing": "Nothing to do",
+    "up_to_date": "{n} mangas",
+    "ids_intro": "No provider manga id: the sites can tell each chapter's manga by its address.",
+    "look_up_all_ids": "Look up all ids",
+    "column": {
+      "site": "Site",
+      "chapters": "Chapters",
+      "mangas": "Mangas"
+    },
+    "look_up_ids": "Look up ids",
+    "no_provider": "no provider {n}",
+    "upgrade": "Upgrade",
+    "range": "{chapters}: {what}",
+    "unfillable_range": "{chapters}: no provider to give them a provider manga",
+    "hide_chapters": "Hide the {n} chapters",
+    "show_chapters": "Show the {n} chapters",
+    "none": "(none)",
+    "in_file": "(file)",
+    "in_db": "(db)"
   }
 }

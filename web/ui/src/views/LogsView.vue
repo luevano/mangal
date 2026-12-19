@@ -6,9 +6,11 @@ import type { LogEntry } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
 import { useLoad } from '@/composables/useLoad'
 import { crumbs } from '@/stores/crumbs'
+import { useI18n } from 'vue-i18n'
 import { useEvents } from '@/stores/events'
 
-crumbs(() => [{ title: 'Logs' }])
+const { t } = useI18n()
+crumbs(() => [{ title: t('logs.title') }])
 const events = useEvents()
 const since = ref('1h')
 const level = ref('info')
@@ -67,27 +69,27 @@ const levelClass: Record<string, string> = { error: 'text-danger', warn: 'text-w
 
 <template>
   <form class="row g-2 mb-2" @submit.prevent>
-    <div class="col-6 col-md-2"><input v-model.lazy.trim="since" class="form-control form-control-sm" placeholder="since (30m, 7d)" title="since" /></div>
+    <div class="col-6 col-md-2"><input v-model.lazy.trim="since" class="form-control form-control-sm" :placeholder="t('logs.since_placeholder')" :title="t('logs.since')" /></div>
     <div class="col-6 col-md-2">
       <select v-model="level" class="form-select form-select-sm">
-        <option v-for="l in levels" :key="l" :value="l">{{ l }}+</option>
+        <option v-for="l in levels" :key="l" :value="l">{{ t('logs.level_up', { level: l }) }}</option>
       </select>
     </div>
-    <div class="col-12 col-md"><input v-model.lazy.trim="grep" class="form-control form-control-sm" placeholder="grep (regexp)" /></div>
+    <div class="col-12 col-md"><input v-model.lazy.trim="grep" class="form-control form-control-sm" :placeholder="t('logs.grep')" /></div>
     <div class="col-8 col-md-3">
       <select v-model="file" class="form-select form-select-sm">
-        <option value="">every file</option>
+        <option value="">{{ t('logs.every_file') }}</option>
         <option v-for="f in files.data.value ?? []" :key="f.name" :value="f.name">{{ f.name }}</option>
       </select>
     </div>
     <div class="col-4 col-md-auto d-flex align-items-center">
       <div class="form-check form-switch mb-0">
         <input id="lf" v-model="follow" class="form-check-input" type="checkbox" data-test="logs-follow" />
-        <label class="form-check-label small" for="lf">follow</label>
+        <label class="form-check-label small" for="lf">{{ t('logs.follow') }}</label>
       </div>
     </div>
   </form>
-  <LoadState :loading="loading && !data" :error="error" :empty="data && !entries.length" empty-text="No log lines." />
+  <LoadState :loading="loading && !data" :error="error" :empty="data && !entries.length" :empty-text="t('logs.none')" />
   <div v-if="entries.length" ref="box" class="font-monospace small border rounded p-2" style="height: 70vh; overflow: auto" data-test="logs">
     <div v-for="(e, i) in entries" :key="i" :class="levelClass[e.level]">
       <TimeText class="text-secondary" :at="e.time" mode="date" /> {{ e.level.toUpperCase() }} {{ e.message }}
