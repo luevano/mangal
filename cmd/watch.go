@@ -18,6 +18,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/notify"
@@ -54,7 +55,7 @@ func newWatchManager(cmd *cobra.Command) (watch.Manager, error) {
 	}
 	return core.WatchManager(cmd.Context(), core.WatchOptions{Notifier: notify.Watches(), OnError: func(err error) {
 		log.Warn("%s", err)
-		cmd.PrintErrf("warning: %s\n", err)
+		cmd.PrintErrln(i18n.T("cli.plan.warning", map[string]string{"text": err.Error()}))
 	}})
 }
 
@@ -206,20 +207,20 @@ after --from.`,
 		state := ""
 		switch {
 		case w.NeedsRelink:
-			state = ", " + w.RelinkLabel() + " (mangal watch move)"
+			state = ", " + i18n.T("cli.watch.add.relink", map[string]string{"label": w.RelinkLabel()})
 		case !w.Enabled:
-			state = ", paused"
+			state = ", " + i18n.T("cli.watch.add.paused", nil)
 		case w.WaitingFor != "":
-			state = ", paused, waiting for " + w.WaitingFor
+			state = ", " + i18n.T("cli.watch.add.waiting", map[string]string{"what": w.WaitingFor})
 		case w.ProviderMissing:
-			state = ", provider missing"
+			state = ", " + i18n.T("cli.watch.add.provider_missing", nil)
 		}
-		successf(cmd, "watching %q from %s (id %d), last downloaded %s%s", w.Title, w.Provider, w.ID, watch.FormatNumber(w.LastDownloaded), state)
+		successf(cmd, "%s%s", i18n.T("cli.watch.add.done", map[string]string{"title": strconv.Quote(w.Title), "provider": w.Provider, "watch": strconv.FormatInt(w.ID, 10), "last": watch.FormatNumber(w.LastDownloaded)}), state)
 		if w.LibraryProblem() != "" {
-			cmd.Printf("library: %s\n", w.LibraryProblem())
+			cmd.Println(i18n.T("cli.watch.library", map[string]string{"problem": w.LibraryProblem()}))
 		}
 		if len(w.Bindings) != 0 {
-			cmd.Printf("metadata: %s\n", formatBindings(w.Bindings))
+			cmd.Println(i18n.T("cli.watch.metadata", map[string]string{"bindings": formatBindings(w.Bindings)}))
 		}
 		return nil
 	},
@@ -255,7 +256,7 @@ var watchLsCmd = &cobra.Command{
 			return printJSON(cmd.OutOrStdout(), watches)
 		}
 		if len(watches) == 0 {
-			cmd.Println(`no watches, "mangal watch add" adds one`)
+			cmd.Println(i18n.T("cli.watch.ls.empty", nil))
 			return nil
 		}
 		printWatches(cmd.OutOrStdout(), watches)
@@ -265,7 +266,7 @@ var watchLsCmd = &cobra.Command{
 
 func printWatches(out io.Writer, watches []watch.Watch) {
 	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "ID\tPROVIDER\tTITLE\tLAST\tCHECKED\tNEXT\tERRORS")
+	fmt.Fprintln(tw, i18n.T("cli.watch.ls.header", nil))
 	now := display.Time(time.Now())
 	for _, w := range watches {
 		next := display.NextLabel(w, now, config.Watch.Backoff.Get())
@@ -280,10 +281,10 @@ func printWatches(out io.Writer, watches []watch.Watch) {
 		}
 		title := firstLine(w.Title, 50)
 		if w.Gaps {
-			title += " (gaps)"
+			title += " (" + i18n.T("cli.watch.ls.gaps", nil) + ")"
 		}
 		if w.LibraryProblem() != "" {
-			title += " (not in library)"
+			title += " (" + i18n.T("cli.watch.ls.not_in_library", nil) + ")"
 		}
 		// releasing is what's expected of a watch
 		if status := library.StatusLabel(w.Status); status != "" && w.Status != storage.PublicationReleasing {
@@ -298,7 +299,7 @@ func printWatches(out io.Writer, watches []watch.Watch) {
 			continue
 		}
 		if first {
-			fmt.Fprintln(out, "\nnot in the library:")
+			fmt.Fprintln(out, "\n"+i18n.T("cli.watch.ls.not_in_library_header", nil))
 			first = false
 		}
 		fmt.Fprintf(out, "  %d  %s: %s\n", w.ID, firstLine(w.Title, 50), w.LibraryProblem())
@@ -309,7 +310,7 @@ func printWatches(out io.Writer, watches []watch.Watch) {
 			continue
 		}
 		if first {
-			fmt.Fprintln(out, "\nanother provider? (mangal watch move <id> <provider>, or mangal watch hold <id> provider):")
+			fmt.Fprintln(out, "\n"+i18n.T("cli.watch.ls.coverage_header", nil))
 			first = false
 		}
 		fmt.Fprintf(out, "  %d  %s: %s\n", w.ID, firstLine(w.Title, 50), w.Coverage)
@@ -320,7 +321,7 @@ func printWatches(out io.Writer, watches []watch.Watch) {
 			continue
 		}
 		if first {
-			fmt.Fprintln(out, "\nnever downloaded (skip list):")
+			fmt.Fprintln(out, "\n"+i18n.T("cli.watch.ls.skip_header", nil))
 			first = false
 		}
 		fmt.Fprintf(out, "  %d  %s: %s\n", w.ID, firstLine(w.Title, 50), watch.FormatNumbers(w.Skip))
@@ -373,9 +374,9 @@ Only lists them unless --apply is set.`,
 		}
 		if !watchRmArgs.Apply {
 			for _, w := range watches {
-				cmd.Printf("would stop watching %d %q from %s\n", w.ID, w.Title, w.Provider)
+				cmd.Println(i18n.T("cli.watch.rm.would", map[string]string{"watch": strconv.FormatInt(w.ID, 10), "title": strconv.Quote(w.Title), "provider": w.Provider}))
 			}
-			cmd.Println("run with --apply to stop watching them")
+			cmd.Println(i18n.T("cli.watch.rm.apply_hint", nil))
 			return nil
 		}
 		if local, ok := svc.(*watch.Service); ok {
@@ -393,7 +394,7 @@ Only lists them unless --apply is set.`,
 			}
 		}
 		for _, w := range watches {
-			successf(cmd, "stopped watching %q from %s", w.Title, w.Provider)
+			successf(cmd, "%s", i18n.T("cli.watch.rm.done", map[string]string{"title": strconv.Quote(w.Title), "provider": w.Provider}))
 		}
 		return nil
 	},
@@ -404,9 +405,9 @@ func init() {
 }
 
 func pauseCmd(resume bool) *cobra.Command {
-	use, short, done := "pause", "Pause watches (not checked until resumed)", "paused"
+	use, short := "pause", "Pause watches (not checked until resumed)"
 	if resume {
-		use, short, done = "resume", "Resume paused watches", "resumed"
+		use, short = "resume", "Resume paused watches"
 	}
 	var provider string
 	c := &cobra.Command{
@@ -439,7 +440,11 @@ func pauseCmd(resume bool) *cobra.Command {
 					}
 				}
 				if len(ids) == 0 {
-					successf(cmd, "no watches of %s to %s", provider, use)
+					if resume {
+						successf(cmd, "%s", i18n.T("cli.watch.resume.none", map[string]string{"provider": provider}))
+					} else {
+						successf(cmd, "%s", i18n.T("cli.watch.pause.none", map[string]string{"provider": provider}))
+					}
 					return nil
 				}
 			}
@@ -448,7 +453,12 @@ func pauseCmd(resume bool) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				successf(cmd, "%s %q from %s", done, w.Title, w.Provider)
+				args := map[string]string{"title": strconv.Quote(w.Title), "provider": w.Provider}
+				if resume {
+					successf(cmd, "%s", i18n.T("cli.watch.resume.done", args))
+				} else {
+					successf(cmd, "%s", i18n.T("cli.watch.pause.done", args))
+				}
 			}
 			return nil
 		},
@@ -542,7 +552,7 @@ var watchSetCmd = &cobra.Command{
 			if w, err = svc.Relink(cmd.Context(), id, watch.RelinkOptions{MangaID: relinkID, Query: relink}); err != nil {
 				return err
 			}
-			successf(cmd, "re-linked watch %d to %q from %s (manga id %s)", w.ID, w.Title, w.Provider, w.MangaID)
+			successf(cmd, "%s", i18n.T("cli.watch.set.relinked", map[string]string{"watch": strconv.FormatInt(w.ID, 10), "title": strconv.Quote(w.Title), "provider": w.Provider, "manga": w.MangaID}))
 			if opts == (watch.UpdateOptions{}) {
 				return nil
 			}
@@ -550,12 +560,12 @@ var watchSetCmd = &cobra.Command{
 		if w, err = svc.Update(cmd.Context(), id, opts); err != nil {
 			return err
 		}
-		successf(cmd, "updated %q from %s, next check %s", w.Title, w.Provider, display.FormatNext(w.NextScheduled, time.Now()))
+		successf(cmd, "%s", i18n.T("cli.watch.set.done", map[string]string{"title": strconv.Quote(w.Title), "provider": w.Provider, "next": display.FormatNext(w.NextScheduled, time.Now())}))
 		if opts.Skip != nil {
 			if len(w.Skip) == 0 {
-				cmd.Println("skip list: empty")
+				cmd.Println(i18n.T("cli.watch.set.skip_empty", nil))
 			} else {
-				cmd.Println("skip list: " + watch.FormatNumbers(w.Skip))
+				cmd.Println(i18n.T("cli.watch.set.skip", map[string]string{"chapters": watch.FormatNumbers(w.Skip)}))
 			}
 		}
 		return nil
@@ -655,10 +665,10 @@ without a title or --id, the watch's title (an exact match).`,
 		if err != nil {
 			return err
 		}
-		successf(cmd, "watch %d: %q from %s (manga id %s), was %s %s, last downloaded %s", w.ID, w.Title, w.Provider, w.MangaID,
-			before.Provider, before.MangaID, watch.FormatNumber(w.LastDownloaded))
+		successf(cmd, "%s", i18n.T("cli.watch.move.done", map[string]string{"watch": strconv.FormatInt(w.ID, 10), "title": strconv.Quote(w.Title), "provider": w.Provider,
+			"manga": w.MangaID, "was_provider": before.Provider, "was_manga": before.MangaID, "last": watch.FormatNumber(w.LastDownloaded)}))
 		if len(w.Bindings) != 0 {
-			cmd.Printf("metadata: %s\n", formatBindings(w.Bindings))
+			cmd.Println(i18n.T("cli.watch.metadata", map[string]string{"bindings": formatBindings(w.Bindings)}))
 		}
 		return nil
 	},

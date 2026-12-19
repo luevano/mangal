@@ -8,6 +8,7 @@ import (
 
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/spf13/cobra"
 )
 
@@ -65,7 +66,7 @@ exit code 1.`,
 			}
 			ids = selectWatches(all, ids, watchCheckArgs.Provider, watchCheckArgs.Due, time.Now())
 			if len(ids) == 0 {
-				cmd.Println("no watches to check")
+				cmd.Println(i18n.T("cli.watch.check.none", nil))
 				return nil
 			}
 		}
@@ -93,7 +94,7 @@ exit code 1.`,
 				return err
 			}
 		case len(report.Results) == 0:
-			cmd.Println("no watches to check")
+			cmd.Println(i18n.T("cli.watch.check.none", nil))
 		case remote:
 			// the progress streamed, the results are what the server recorded
 			for _, r := range report.Results {
@@ -101,7 +102,7 @@ exit code 1.`,
 			}
 		}
 		for _, p := range report.Busy {
-			cmd.PrintErrf("%s is busy (another check or a download), its watches were skipped\n", p)
+			cmd.PrintErrln(i18n.T("cli.watch.check.busy", map[string]string{"provider": p}))
 		}
 		if err := cmd.Context().Err(); err != nil {
 			return err
