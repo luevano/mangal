@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import LevelBadge from '@/components/LevelBadge.vue'
 import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
+import GoToCard from '@/components/GoToCard.vue'
 import type { HealthFinding } from '@/api/schemas'
 import PagerNav from '@/components/PagerNav.vue'
 import PlanRow from '@/components/plan/PlanRow.vue'
@@ -25,6 +26,15 @@ const choices = computed(() => choiceList(f.value))
 const choice = ref(choices.value[0])
 const label = computed(() => applyLabel(f.value))
 const steps = computed(() => stepLinks(f.value))
+// the subject's page: its manga, its watch, the trash (L6) or the upgrade page (L12)
+const subjectTo = computed((): RouteLocationRaw | undefined => {
+  const sub = f.value.subject
+  if (sub.kind === 'manga' && sub.id) return { name: 'library-manga', params: { id: sub.id } }
+  if (sub.kind === 'watch' && sub.id) return { name: 'watch', params: { id: sub.id } }
+  if (f.value.check === 'L6') return { name: 'trash' }
+  if (f.value.check === 'L12') return { name: 'upgrade' }
+  return undefined
+})
 const open = ref(false)
 const items = computed(() => (open.value ? f.value.items : undefined))
 const pager = usePager(items, 50)
@@ -46,35 +56,37 @@ function lookUpIDs() {
 <template>
   <div :class="nested ? 'border-top py-2' : 'card mb-2'" :data-test="nested ? 'finding-item' : 'finding'">
     <div :class="[nested ? '' : 'card-body py-2', { 'opacity-50': f.dismissed }]">
-      <div class="d-flex flex-wrap gap-2 align-items-center">
-        <LevelBadge :level="f.severity" />
-        <span v-if="!nested" class="badge text-bg-dark">{{ f.check }}</span>
-        <RouterLink v-if="f.subject.kind === 'manga' && f.subject.id" :to="{ name: 'library-manga', params: { id: f.subject.id } }" class="fw-semibold">{{ f.subject.name }}</RouterLink>
-        <RouterLink v-else-if="f.subject.kind === 'watch' && f.subject.id" :to="{ name: 'watch', params: { id: f.subject.id } }" class="fw-semibold">{{ f.subject.name }}</RouterLink>
-        <RouterLink v-else-if="f.check === 'L6'" :to="{ name: 'trash' }" class="fw-semibold">{{ f.subject.name }}</RouterLink>
-        <RouterLink v-else-if="f.check === 'L12'" :to="{ name: 'upgrade' }" class="fw-semibold" data-test="upgrade">{{ f.subject.name }}</RouterLink>
-        <span v-else class="fw-semibold">{{ f.subject.name }}</span>
-        <span class="me-auto">{{ f.message }}</span>
-        <template v-if="f.fix.action && st.allows('POST /v1/health/fix')">
-          <select v-if="choices.length > 1" v-model="choice" class="form-select form-select-sm w-auto" data-test="fix-choice" :title="f.fix.action.kind === 'merge' ? 'the manga to keep' : 'the id to link'">
-            <option v-for="c in choices" :key="c" :value="c">{{ choiceLabel(f, c) }}</option>
-          </select>
-          <button class="btn btn-sm btn-outline-primary py-0" data-test="fix" :title="label" @click="emit('fix', f, choices.length > 1 ? choice : undefined)">{{ label }}</button>
+      <GoToCard flat :title="f.subject.name ?? ''" :to="subjectTo" data-test="subject">
+        <template #title>
+          <span class="d-inline-flex flex-wrap gap-2 align-items-center">
+            <LevelBadge :level="f.severity" />
+            <span v-if="!nested" class="badge text-bg-dark">{{ f.check }}</span>
+            <span class="fw-semibold">{{ f.subject.name }}</span>
+            <span class="fw-normal">{{ f.message }}</span>
+          </span>
         </template>
-        <button v-if="noSourceID && st.allows('POST /v1/library/mangas/{id}/origin')" class="opens btn btn-sm btn-outline-primary py-0" data-test="set-origin" title="Pick the site manga they came from" @click="originOpen = true">Set source manga</button>
-        <button v-if="f.check === 'L12' && (f.subject.kind !== 'manga' || noSourceID) && st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="look-up-ids" title="Ask the sites the manga of the chapters without a source id" @click="lookUpIDs">Look up ids</button>
-        <button v-if="f.items?.length" class="btn btn-sm btn-outline-secondary py-0" data-test="items" @click="open = !open">{{ open ? 'Hide' : 'List' }} them ({{ f.items.length }})</button>
-        <template v-if="st.allows('POST /v1/health/dismiss')">
-          <button v-if="!f.dismissed" class="btn btn-sm btn-outline-secondary py-0" title="Fine as it is" @click="emit('dismiss', f, false)">Dismiss</button>
-          <button v-else class="btn btn-sm btn-outline-secondary py-0" @click="emit('dismiss', f, true)">Bring back</button>
+        <template #side>
+          <template v-if="f.fix.action && st.allows('POST /v1/health/fix')">
+            <select v-if="choices.length > 1" v-model="choice" class="form-select form-select-sm w-auto" data-test="fix-choice" :title="f.fix.action.kind === 'merge' ? 'the manga to keep' : 'the id to link'">
+              <option v-for="c in choices" :key="c" :value="c">{{ choiceLabel(f, c) }}</option>
+            </select>
+            <button class="btn btn-sm btn-outline-primary py-0" data-test="fix" :title="label" @click="emit('fix', f, choices.length > 1 ? choice : undefined)">{{ label }}</button>
+          </template>
+          <button v-if="noSourceID && st.allows('POST /v1/library/mangas/{id}/origin')" class="opens btn btn-sm btn-outline-primary py-0" data-test="set-origin" title="Pick the site manga they came from" @click="originOpen = true">Set source manga</button>
+          <button v-if="f.check === 'L12' && (f.subject.kind !== 'manga' || noSourceID) && st.allows('POST /v1/library/ids')" class="opens btn btn-sm btn-outline-primary py-0" data-test="look-up-ids" title="Ask the sites the manga of the chapters without a source id" @click="lookUpIDs">Look up ids</button>
+          <button v-if="f.items?.length" class="btn btn-sm btn-outline-secondary py-0" data-test="items" @click="open = !open">{{ open ? 'Hide' : 'List' }} them ({{ f.items.length }})</button>
+          <template v-if="st.allows('POST /v1/health/dismiss')">
+            <button v-if="!f.dismissed" class="btn btn-sm btn-outline-secondary py-0" title="Fine as it is" @click="emit('dismiss', f, false)">Dismiss</button>
+            <button v-else class="btn btn-sm btn-outline-secondary py-0" @click="emit('dismiss', f, true)">Bring back</button>
+          </template>
         </template>
-      </div>
+      </GoToCard>
       <PlanRows v-if="f.details?.length" class="mt-1 mb-1" data-test="finding-details">
         <PlanRow v-for="(d, i) in f.details" :key="i" :title="d" />
       </PlanRows>
       <div v-if="f.fix.note" class="small text-secondary">{{ f.fix.note }}</div>
-      <div v-if="steps.length" class="small" data-test="steps">
-        <RouterLink v-for="s in steps" :key="s.label" :to="s.to" class="me-3 d-inline-block">{{ s.label }}</RouterLink>
+      <div v-if="steps.length" class="d-flex flex-wrap gap-2 mt-1" data-test="steps">
+        <RouterLink v-for="s in steps" :key="s.label" :to="s.to" class="btn btn-outline-secondary btn-sm py-0">{{ s.label }}</RouterLink>
       </div>
       <OriginDialog v-if="noSourceID" :open="originOpen" :manga="f.subject.id ?? 0" :title="f.subject.name ?? ''" :provider="f.part ?? ''" @close="originOpen = false" />
       <div v-if="items?.length" class="ms-3 mt-2">

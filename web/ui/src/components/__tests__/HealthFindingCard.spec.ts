@@ -15,7 +15,7 @@ function as(scopes: string[]) {
 
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['/', '/m/:id', '/w/:id', '/trash', '/upgrade'].map((path, i) => ({ path, name: ['home', 'library-manga', 'watch', 'trash', 'upgrade'][i], component: { template: '<div/>' } }))
+  routes: ['/', '/m/:id', '/w/:id', '/trash', '/upgrade', '/dup'].map((path, i) => ({ path, name: ['home', 'library-manga', 'watch', 'trash', 'upgrade', 'duplicates'][i], component: { template: '<div/>' } }))
 })
 
 function finding(over: Partial<HealthFinding>): HealthFinding {
@@ -109,5 +109,26 @@ describe('HealthFindingCard', () => {
     await flushPromises()
     expect(sent[sent.length - 1]).toBe('POST /api/v1/library/mangas/5/origin {"provider":"q","manga_id":"b","title":"Berserk B"}')
     expect(usePlan().plan?.lines).toEqual(['chapter 117 → q "Berserk B" (b)'])
+  })
+
+  it('goes to the subject from its line, not from its buttons; steps are buttons', async () => {
+    await router.push('/')
+    const f = finding({ fix: { action: { kind: 'merge', mangas: [5, 6] }, steps: [{ kind: 'upgrade' }] } })
+    const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
+    expect(w.find('[data-test=finding]').attributes('role')).toBeUndefined()
+    await w.find('[data-test=fix]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    await w.find('[data-test=subject]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/m/5')
+    expect(w.findAll('[data-test=steps] .btn').length).toBeGreaterThan(0)
+  })
+
+  it('an L12 summary goes to the upgrade page; a subject without a page is no link', () => {
+    const up = mount(HealthFindingCard, { props: { finding: finding({ check: 'L12', subject: { kind: 'library', name: 'Library' } }) }, global: { plugins: [router] } })
+    expect(up.find('[data-test=subject]').attributes('role')).toBe('link')
+    const none = mount(HealthFindingCard, { props: { finding: finding({ check: 'S1', subject: { kind: 'settings', name: 'Settings' } }) }, global: { plugins: [router] } })
+    expect(none.find('[data-test=subject]').attributes('role')).toBeUndefined()
   })
 })
