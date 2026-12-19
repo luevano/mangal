@@ -6520,6 +6520,9 @@ components:
           type: boolean
         info:
           $ref: '#/components/schemas/ChapterFileInfo'
+        page_format:
+          type: string
+          description: what its pages are by their names (webp, jpeg, png, ..., mixed), absent when unknown (a PDF); in the versions list
     ChapterFileInfo:
       type: object
       description: what a chapter file is made of, read from its pages' headers

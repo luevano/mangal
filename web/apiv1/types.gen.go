@@ -956,6 +956,9 @@ type ChapterVersion struct {
 
 	// MangaTitle that manga's title there ("Chainsaw Man (Official Colored)"), absent when unknown
 	MangaTitle *string `json:"manga_title,omitempty"`
+
+	// PageFormat what its pages are by their names (webp, jpeg, png, ..., mixed), absent when unknown (a PDF); in the versions list
+	PageFormat *string `json:"page_format,omitempty"`
 	Pages      *int    `json:"pages,omitempty"`
 
 	// Provider where it was downloaded from (a repack has none, its source's)

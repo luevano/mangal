@@ -4329,6 +4329,8 @@ export interface components {
             created: string;
             active?: boolean;
             info?: components["schemas"]["ChapterFileInfo"];
+            /** @description what its pages are by their names (webp, jpeg, png, ..., mixed), absent when unknown (a PDF); in the versions list */
+            page_format?: string;
         };
         /** @description what a chapter file is made of, read from its pages' headers */
         ChapterFileInfo: {
