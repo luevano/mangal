@@ -75,6 +75,18 @@ func TestMemoryDecision(t *testing.T) {
 	}
 }
 
+func TestMemAvailable(t *testing.T) {
+	if n := readMemAvailable(); n <= 0 {
+		t.Errorf("memory available %d, want it known here", n)
+	}
+	// not known (an unsupported system): never streams on auto, never blocks
+	memAvailable = func() int64 { return 0 }
+	t.Cleanup(func() { memAvailable = readMemAvailable })
+	if m := (Memory{Bytes: 1 << 50, Streamed: 1 << 50}).decide(libmangal.FormatCBZ); m.Available != 0 || m.Stream || m.Blocked != "" {
+		t.Errorf("unknown: %+v", m)
+	}
+}
+
 // spreadChapter writes a CBZ of 3 pages, the second a spread, at path
 func spreadChapter(t *testing.T, path string) {
 	t.Helper()
