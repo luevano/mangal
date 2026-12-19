@@ -50,7 +50,8 @@ describe('VersionRow', () => {
     expect(w.find('[data-test=version-title]').text()).toBe('Chainsaw Man (Official Colored)')
     expect(w.find('[data-test=version-title] strong').text()).toBe('(Official Colored)')
     expect(w.find('[data-test=version-provider]').text()).toContain('mango-mangadex')
-    expect(w.find('[data-test=version-kind]').text()).toBe('other provider')
+    // no kind badge: the Provider column names it
+    expect(w.find('[data-test=version-kind]').exists()).toBe(false)
     expect(w.find('[data-test=version-in-use]').exists()).toBe(false)
     // badges never act: nothing clickable in them
     expect(w.find('[data-test=version-badges] button').exists()).toBe(false)
