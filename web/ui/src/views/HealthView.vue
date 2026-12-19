@@ -200,7 +200,7 @@ function runNetwork() {
     <div class="health-main">
       <!-- one row: the filters, the counts, then the page's buttons on the right; wraps when narrow -->
       <div class="d-flex flex-wrap gap-2 align-items-center mb-3" data-test="health-toolbar">
-        <FilterBox v-model="q" fields="subject, message, check" :table="table" :cols="[{ col: 'severity', title: 'Severity' }, { col: 'check', title: 'Check' }]" />
+        <FilterBox v-model="q" class="health-filter" fields="subject, message, check" :table="table" :cols="[{ col: 'severity', title: 'Severity' }, { col: 'check', title: 'Check' }]" />
         <ViewSwitch
           v-if="report"
           v-model="category"
@@ -209,12 +209,12 @@ function runNetwork() {
             ...categories.map(([c, n]) => ({ value: c, label: `${c} ${n}` }))
           ]"
         />
-        <div v-if="report" class="d-flex flex-wrap gap-1 small" data-test="health-counts">
-          <span class="badge text-bg-danger">{{ report.counts.error ?? 0 }} errors</span>
-          <span class="badge text-bg-warning">{{ report.counts.warning ?? 0 }} warnings</span>
-          <span class="badge text-bg-info">{{ report.counts.info ?? 0 }} info</span>
-          <span v-if="report.dismissed" class="badge text-bg-secondary">{{ report.dismissed }} dismissed</span>
-          <span v-if="report.network" class="badge text-bg-primary">with the network checks</span>
+        <div v-if="report" class="d-flex flex-wrap gap-1" data-test="health-counts">
+          <span class="badge text-bg-danger" :title="`${report.counts.error ?? 0} errors`"><i class="bi bi-x-octagon me-1" />{{ report.counts.error ?? 0 }}</span>
+          <span class="badge text-bg-warning" :title="`${report.counts.warning ?? 0} warnings`"><i class="bi bi-exclamation-triangle me-1" />{{ report.counts.warning ?? 0 }}</span>
+          <span class="badge text-bg-info" :title="`${report.counts.info ?? 0} info`"><i class="bi bi-info-circle me-1" />{{ report.counts.info ?? 0 }}</span>
+          <span v-if="report.dismissed" class="badge text-bg-secondary" :title="`${report.dismissed} dismissed`"><i class="bi bi-eye-slash me-1" />{{ report.dismissed }}</span>
+          <span v-if="report.network" class="badge text-bg-primary" title="With the network checks"><i class="bi bi-globe" /></span>
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center ms-auto">
           <div class="form-check form-switch mb-0">
@@ -308,6 +308,12 @@ function runNetwork() {
 </template>
 
 <style scoped>
+/* the filter gives way first, so the row stays one row as long as it can */
+.health-filter {
+  width: auto;
+  flex: 1 1 8rem;
+  max-width: 22rem;
+}
 /* the findings take ~70% of a wide window, the status widgets the rest; one column below */
 .health-layout {
   display: grid;

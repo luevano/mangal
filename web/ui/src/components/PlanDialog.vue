@@ -79,7 +79,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
       </div>
     </div>
     <template v-if="p.plan && ['review', 'applying', 'confirm', 'done'].includes(p.step)">
-      <p v-if="p.plan.summary" class="fw-semibold" data-test="plan-summary">{{ p.plan.summary }}</p>
+      <p v-if="p.plan.summary && !done" class="fw-semibold" data-test="plan-summary">{{ p.plan.summary }}</p>
       <p v-if="p.plan.nothing" class="text-secondary">Nothing to do.</p>
       <RewritePlan v-if="rewrites" :rewrites="rewrites" />
       <component :is="view.component" v-else-if="view" :detail="p.plan.detail" v-bind="view.props" />
