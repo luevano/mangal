@@ -63,6 +63,11 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 		k := [2]string{b.Provider, b.MangaID}
 		bySource[k] = append(bySource[k], b)
 	}
+	// a title the slugs lack is looked up too
+	titled, err := storage.MetadataTitles(f.Library).Known(metadata.IDCodeAnilist)
+	if err != nil {
+		return fmt.Errorf("metadata titles: %w", err)
+	}
 	anilist := map[int][]int{} // AniList id -> indexes of mangas
 	var cachedIDs, fetchIDs []int
 	for i, m := range mangas {
@@ -77,14 +82,15 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 		if _, seen := anilist[id]; !seen {
 			age := now.Sub(m.StatusUpdated)
 			// no dates yet (they came after the statuses): the cache may have them
-			if m.Status == storage.PublicationUnknown || age > cachedFresh || m.StartDate == "" {
+			untitled := !titled[strconv.Itoa(id)]
+			if m.Status == storage.PublicationUnknown || age > cachedFresh || m.StartDate == "" || untitled {
 				cachedIDs = append(cachedIDs, id)
 			}
 			fresh := statusFresh
 			if StatusDone(m.Status) {
 				fresh = statusDoneFresh
 			}
-			if fetch && (m.Status == storage.PublicationUnknown || age > fresh) {
+			if fetch && (m.Status == storage.PublicationUnknown || age > fresh || untitled) {
 				fetchIDs = append(fetchIDs, id)
 			}
 		}
@@ -116,9 +122,14 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 	}
 	statuses := map[int64]string{}
 	dates := map[int64][2]string{}
+	titles := storage.MetadataTitles(f.Library)
 	for id, meta := range found {
 		if meta == nil {
 			continue
+		}
+		// the slugs' titles too (storage.Library.SlugOrigins)
+		if err := titles.Set(metadata.IDCodeAnilist, strconv.Itoa(id), SlugTitle(meta)); err != nil {
+			return err
 		}
 		status := storage.PublicationStatus(meta.Status())
 		start, end := meta.StartDate().String(), meta.EndDate().String()

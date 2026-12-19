@@ -131,7 +131,20 @@ func boundMetadata(ctx context.Context, c metadataProvider, code metadata.IDCode
 	if !found {
 		return nil, fmt.Errorf("%s manga %d not found", src.Name, n)
 	}
+	recordTitle(code, id, meta)
 	return meta, nil
+}
+
+// recordTitle keeps the metadata's title for the library slugs (storage.MetadataTitles),
+// when client has the databases.
+func recordTitle(code metadata.IDCode, id string, meta metadata.Metadata) {
+	st, err := Stores()
+	if err != nil || st.Data == nil {
+		return
+	}
+	if err := (storage.MetadataTitles{DB: st.Data}).Set(code, id, library.SlugTitle(meta)); err != nil {
+		log.Warn("%s", err)
+	}
 }
 
 type withoutBindingKey struct{}

@@ -31,6 +31,8 @@ func TestStatusFinder(t *testing.T) {
 	old, _, _ := lib.MangaBySource("p", "Old")
 	// looked up an hour ago: not asked again
 	_ = lib.SetStatuses(map[int64]string{old.ID: storage.PublicationReleasing}, now.Add(-time.Hour))
+	// its title known (a manga whose title the slugs lack is looked up)
+	_ = storage.MetadataTitles(lib).Set("al", "1", "Old")
 
 	var cachedAsk, fetchAsk [][]int
 	finder := StatusFinder{
@@ -62,6 +64,9 @@ func TestStatusFinder(t *testing.T) {
 			}
 		}
 		return "?"
+	}
+	if dn, _, _ := lib.MangaBySource("p", "Death Note"); dn.Slug != "x" {
+		t.Errorf("slug from the metadata %q", dn.Slug)
 	}
 	if status("Death Note") != "finished" || status("HxH") != "unknown" || status("Old") != "releasing" {
 		t.Errorf("after the cache: %q %q %q", status("Death Note"), status("HxH"), status("Old"))
