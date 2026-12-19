@@ -215,7 +215,9 @@
       "upgrade_one": "upgrade {n} chapter of \"{title}\" | upgrade {n} chapters of \"{title}\"",
       "use_version": "use version {version} of chapter {chapter} of {manga} \"{title}\"",
       "version_keep": "keep chapter {chapter} from {provider} as a version in {manga} \"{title}\", processed (its preview)",
-      "gone_version_takes_over": "chapter {chapter} of {manga} \"{title}\": its file is gone, its version {version} takes over"
+      "gone_version_takes_over": "chapter {chapter} of {manga} \"{title}\": its file is gone, its version {version} takes over",
+      "version_files_restore": "bring back {n} .versions/ file of {manga} \"{title}\" | bring back {n} .versions/ files of {manga} \"{title}\"",
+      "version_files_trash": "trash {n} .versions/ file of {manga} \"{title}\" | trash {n} .versions/ files of {manga} \"{title}\""
     },
     "from": "from",
     "of": "of",

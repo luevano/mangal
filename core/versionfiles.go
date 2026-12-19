@@ -162,17 +162,17 @@ func (r VersionFilesReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		}
 		n++
 	}
-	verb := "bring back"
+	code := "plan.summary.version_files_restore"
 	if r.Delete {
-		verb = "trash"
+		code = "plan.summary.version_files_trash"
 	}
-	summary := fmt.Sprintf("%s %s of %d %q", verb, stringutil.Quantify(n, ".versions/ file", ".versions/ files"), m.ID, m.Title)
-	p := &prepared{plan: Plan{Summary: summary, Lines: lines.en, LineCodes: lines.codes, Nothing: n == 0, Detail: d}, tables: libraryTables}
+	p := &prepared{plan: Plan{Lines: lines.en, LineCodes: lines.codes, Nothing: n == 0, Detail: d}, tables: libraryTables}
+	p.plan.say(Text{code, map[string]string{"n": strconv.Itoa(n), "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}})
 	if n == 0 {
 		return p, nil
 	}
 	p.apply = func(ctx context.Context, opts ApplyOpts, res *OpResult) error {
-		return c.journaled(ctx, string(KindVersion), summary, res, func(j library.Journal) error {
+		return c.journaled(ctx, string(KindVersion), p.plan.Summary, res, func(j library.Journal) error {
 			files := c.files()
 			files.Journal = j
 			if r.Delete {

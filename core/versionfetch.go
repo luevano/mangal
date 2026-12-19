@@ -241,7 +241,11 @@ func (c *Core) planFetchMemory(plan *VersionFetchPlan, req VersionFetchReq) {
 		mem := estimateMemory(info, o, 0).decide(o.Format)
 		most = most.most(mem)
 		if mem.Blocked != "" {
-			plan.block(tx("plan.line.version_fetch.chapter_memory", "chapter", stringutil.FormatFloat32(ch.Number), "why", mem.Blocked))
+			if mem.BlockedCode != "" {
+				plan.block(nestTx("plan.line.version_fetch.chapter_memory", "why", i18n.Msg{Code: mem.BlockedCode, Args: mem.BlockedArgs}, "chapter", stringutil.FormatFloat32(ch.Number)))
+			} else {
+				plan.block(tx("plan.line.version_fetch.chapter_memory", "chapter", stringutil.FormatFloat32(ch.Number), "why", mem.Blocked))
+			}
 		}
 	}
 	if most.Bytes > 0 {
