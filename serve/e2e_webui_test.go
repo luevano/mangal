@@ -377,7 +377,7 @@ func TestWebUI(t *testing.T) {
 		t.Errorf("changed to %+v %t %v", m, ok, err)
 	}
 	step().MustNavigate(s.URL + "/#/library/ops")
-	step().MustElementR("tr", "change the source of").MustElement("[data-test=undo]").MustClick()
+	step().MustElementR("tr", "change the provider of").MustElement("[data-test=undo]").MustClick()
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
@@ -519,7 +519,7 @@ func TestWebUI(t *testing.T) {
 		t.Error("still no provider after the link")
 	}
 	step().MustNavigate(s.URL + "/#/library/ops")
-	step().MustElementR("tr", "change the source of").MustElement("[data-test=undo]").MustClick()
+	step().MustElementR("tr", "change the provider of").MustElement("[data-test=undo]").MustClick()
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
@@ -865,7 +865,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 	// undone, then added in its own folder (the default) for what follows
 	step().MustNavigate(s.URL + "/#/library/ops")
-	step().MustElementR("tr", "as a source of Berserk").MustElement("[data-test=undo]").MustClick()
+	step().MustElementR("tr", "as another provider of Berserk").MustElement("[data-test=undo]").MustClick()
 	step().MustElement("[data-test=plan-apply]").MustClick()
 	step().MustElement("[data-test=plan-done]")
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
