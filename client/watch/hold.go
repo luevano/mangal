@@ -33,7 +33,7 @@ type HoldOptions struct {
 	// marks (the watches the hold paused resume).
 	Mark string `json:"mark"`
 	// Reason is why it needs another provider (MarkProvider), else what the watch's last
-	// check found missing (its Coverage), else "marked by hand".
+	// check found missing (its Coverage), else relinkByHand.
 	Reason string `json:"reason,omitempty"`
 	// NoCheck pauses without checking first.
 	NoCheck bool `json:"no_check,omitempty"`
@@ -145,13 +145,13 @@ func (s *Service) Hold(ctx context.Context, opts HoldOptions) (HoldResult, error
 		}
 	case MarkProvider:
 		if len(marked) == 0 {
-			if err := s.Library.SetNewProvider(res.Manga, cmp.Or(opts.Reason, "marked by hand")); err != nil {
+			if err := s.Library.SetNewProvider(res.Manga, cmp.Or(opts.Reason, relinkByHand)); err != nil {
 				return HoldResult{}, err
 			}
 		}
 		for _, w := range marked {
 			// what its last check found, if anything
-			reason := cmp.Or(opts.Reason, w.Coverage, "marked by hand")
+			reason := cmp.Or(opts.Reason, w.Coverage, relinkByHand)
 			if _, err := s.update(w.ID, func(sw *storage.Watch) {
 				sw.NeedsRelink, sw.RelinkKind, sw.RelinkReason = true, storage.RelinkProvider, reason
 			}); err != nil {

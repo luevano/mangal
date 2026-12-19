@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"maps"
 	"math"
 	"net/url"
@@ -124,11 +125,23 @@ func (m MangaUpgrade) kindChapters() map[string][]float32 {
 
 // ChaptersLabel is Ranges' ranges after their word: "chapter 117" for one chapter,
 // "chapters 1-79, 117" for more.
-func ChaptersLabel(ranges string) string {
+func ChaptersLabel(ranges string) string { return ChaptersMsg(ranges).String() }
+
+// ChaptersMsg is ChaptersLabel as a message (args: ranges).
+func ChaptersMsg(ranges string) i18n.Msg {
+	code := "library.chapters_label.several"
 	if _, err := strconv.ParseFloat(ranges, 32); err == nil {
-		return "chapter " + ranges
+		code = "library.chapters_label.single"
 	}
-	return "chapters " + ranges
+	return i18n.Msg{Code: code, Args: map[string]string{"ranges": ranges}}
+}
+
+// ChaptersArgs sets args' chapters to ChaptersLabel, with its code nested (chapters_code
+// and ranges).
+func ChaptersArgs(args map[string]string, ranges string) map[string]string {
+	m := ChaptersMsg(ranges)
+	args["chapters"], args["chapters_code"], args["ranges"] = m.String(), m.Code, ranges
+	return args
 }
 
 // Ranges are the chapter numbers as ranges of consecutive whole numbers, the extras (12.5)

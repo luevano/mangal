@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,6 +24,7 @@ import (
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/provider/manager"
 	"github.com/luevano/mangal/v5/storage"
@@ -90,12 +92,19 @@ type Watch struct {
 	// when it is, or when nothing was downloaded yet (see libraryIssue). The scheduler
 	// skips such a watch: a check would download into a folder of its own.
 	LibraryIssue string `json:"library_issue,omitempty"`
+	// LibraryIssueCode and LibraryIssueArgs are LibraryIssue as a code of the wording
+	// dictionary (i18n/en.json).
+	LibraryIssueCode string            `json:"library_issue_code,omitempty"`
+	LibraryIssueArgs map[string]string `json:"library_issue_args,omitempty"`
 	// LibraryElsewhere is the issue of a library manga in another provider's directory:
 	// even an explicit check is refused until it's moved.
 	LibraryElsewhere bool `json:"library_elsewhere,omitempty"`
 	// LibraryNote is why a watch without an issue has no library manga (nothing matches
 	// it yet), empty when it has one.
 	LibraryNote string `json:"library_note,omitempty"`
+	// LibraryNoteCode and LibraryNoteArgs are LibraryNote as a code.
+	LibraryNoteCode string            `json:"library_note_code,omitempty"`
+	LibraryNoteArgs map[string]string `json:"library_note_args,omitempty"`
 	// Status is the publication status of its library manga (storage.Manga.Status), empty
 	// when unknown.
 	Status string `json:"status,omitempty"`
@@ -480,7 +489,7 @@ func (s *Service) addOffline(ctx context.Context, opts AddOptions) (Watch, error
 		Added:    s.now(),
 	}
 	if strings.HasPrefix(id, storage.PlaceholderPrefix) {
-		w.NeedsRelink, w.RelinkReason = true, "placeholder manga id"
+		w.NeedsRelink, w.RelinkReason = true, relinkPlaceholder
 	}
 	if opts.Enabled != nil {
 		w.Enabled = *opts.Enabled
@@ -743,11 +752,13 @@ func (s *Service) completeWith(w storage.Watch, since time.Time, view libraryVie
 			libraryManga = match.Manga.ID
 			full.LibraryManga = libraryManga
 		default:
-			full.LibraryIssue = libraryIssue(match, view.downloads[w.ID])
-			full.LibraryElsewhere = match.Elsewhere
-			if full.LibraryIssue == "" {
-				full.LibraryNote = libraryNote(ids)
+			if issue := libraryIssue(match, view.downloads[w.ID]); issue.Code != "" {
+				full.LibraryIssue, full.LibraryIssueCode, full.LibraryIssueArgs = issue.String(), issue.Code, issue.Args
+			} else {
+				note := libraryNote(ids)
+				full.LibraryNote, full.LibraryNoteCode, full.LibraryNoteArgs = note.String(), note.Code, note.Args
 			}
+			full.LibraryElsewhere = match.Elsewhere
 		}
 	}
 	full.SetBindings(bindings)
@@ -774,29 +785,58 @@ func (s *Service) completeWith(w storage.Watch, since time.Time, view libraryVie
 // library where its downloads don't go (another provider's directory), or chapters it
 // downloaded aren't in the library. Nothing when it matches (it's linked on its next
 // check) or never downloaded anything.
-func libraryIssue(match storage.LibraryMatch, downloaded bool) string {
+func libraryIssue(match storage.LibraryMatch, downloaded bool) i18n.Msg {
 	switch {
 	case match.Linked:
-		return ""
+		return i18n.Msg{}
 	case match.Elsewhere:
-		return fmt.Sprintf("in the library under %s (%s): move it there", filepath.Base(match.Manga.Parent), match.Manga.Title)
+		return i18n.Msg{Code: "watches.issue.elsewhere", Args: map[string]string{"dir": filepath.Base(match.Manga.Parent), "title": match.Manga.Title}}
 	case downloaded:
-		return "its downloads aren't in the library (library scan?)"
+		return i18n.Msg{Code: "watches.issue.downloads_not_in_library"}
 	}
-	return ""
+	return i18n.Msg{}
 }
 
 // libraryNote is why a watch has no library manga when nothing matches it.
-func libraryNote(ids []metadata.ID) string {
+func libraryNote(ids []metadata.ID) i18n.Msg {
 	if len(ids) == 0 {
-		return "no library manga: no metadata ids to match by (bind its AniList id)"
+		return i18n.Msg{Code: "watches.note.no_ids"}
 	}
 	var parts []string
 	for _, id := range ids {
 		parts = append(parts, string(id.Code)+" "+id.Raw)
 	}
-	return "no library manga with " + strings.Join(parts, ", ") + " where its downloads go"
+	return i18n.Msg{Code: "watches.note.no_match", Args: map[string]string{"ids": strings.Join(parts, ", ")}}
 }
+
+// relinkNotFound is the re-link reason of a manga the provider doesn't have.
+const relinkNotFound = "manga %q not found on %s"
+
+var relinkNotFoundRe = regexp.MustCompile(`^manga "(.*)" not found on (\S+)$`)
+
+// RelinkReasonMsg is a stored re-link reason as a code, none for a reason without one
+// (a hold's coverage, one typed in). Reasons are stored in English: this reads them back.
+func RelinkReasonMsg(reason string) i18n.Msg {
+	switch reason {
+	case "":
+		return i18n.Msg{}
+	case relinkPlaceholder:
+		return i18n.Msg{Code: "watches.relink.placeholder"}
+	case relinkByHand:
+		return i18n.Msg{Code: "watches.relink.by_hand"}
+	}
+	if m := relinkNotFoundRe.FindStringSubmatch(reason); m != nil {
+		// the id as quoted (%q), so the English is the stored reason
+		return i18n.Msg{Code: "watches.relink.not_found", Args: map[string]string{"manga_id": m[1], "provider": m[2]}}
+	}
+	return i18n.Msg{}
+}
+
+// The re-link reasons without args.
+const (
+	relinkPlaceholder = "placeholder manga id"
+	relinkByHand      = "marked by hand"
+)
 
 // ElsewhereReason is why a watch whose library manga is in another provider's directory
 // isn't checked, with what moves it.

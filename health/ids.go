@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/luevano/mangal/v5/i18n"
 	"slices"
 	"strconv"
 	"strings"
@@ -142,15 +143,22 @@ func (s *snapshot) backupLinks(b library.Backup) library.Links {
 	return links
 }
 
-// describeLinks is the links as "Kitsu 1 and MyAnimeList 2".
-func describeLinks(links library.Links) string {
+// linksArgs are the args of a message naming the links ({links}): "Kitsu 1", or "Kitsu 1
+// and MyAnimeList 2" (and a third) as its own message (links_code).
+func linksArgs(links library.Links) map[string]string {
 	var parts []string
 	for _, code := range backupCodes {
 		if id, ok := links[code]; ok {
 			parts = append(parts, linkNames[code]+" "+id)
 		}
 	}
-	return strings.Join(parts, " and ")
+	switch len(parts) {
+	case 2:
+		return nestedArg("links", i18n.Msg{Code: "health.message.part.two_links", Args: map[string]string{"first": parts[0], "second": parts[1]}})
+	case 3:
+		return nestedArg("links", i18n.Msg{Code: "health.message.part.three_links", Args: map[string]string{"first": parts[0], "second": parts[1], "third": parts[2]}})
+	}
+	return map[string]string{"links": strings.Join(parts, " and ")}
 }
 
 func backupsMessage(n int) map[string]string {
@@ -178,7 +186,7 @@ func checkBackups(s *snapshot) []Finding {
 		}
 		ids = append(ids, m.ID)
 		summary.Items = append(summary.Items, Finding{Severity: Info, Subject: mangaSubject(m), Network: true,
-			MessageCode: "health.message.can_get", MessageArgs: map[string]string{"links": describeLinks(links)},
+			MessageCode: "health.message.can_get", MessageArgs: linksArgs(links),
 			Details: []string{"linked to AniList " + b.AniList},
 			Fix: Fix{
 				Steps:  []Action{{Kind: ActionBackups, Manga: m.ID, Links: links}},
@@ -234,7 +242,7 @@ func keepBackups(f Finding, links map[int64]library.Links) (Finding, bool) {
 			action := *a
 			action.Links = still
 			item.Fix.Action = &action
-			item.say("health.message.can_get", map[string]string{"links": describeLinks(still)})
+			item.say("health.message.can_get", linksArgs(still))
 			item.Fix.Steps = []Action{action}
 		}
 		items, ids = append(items, item), append(ids, a.Manga)

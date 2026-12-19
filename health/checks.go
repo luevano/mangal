@@ -78,13 +78,10 @@ func checkRelink(s *snapshot) []Finding {
 		if !w.NeedsRelink {
 			continue
 		}
-		reason := w.RelinkReason
-		if reason == "" {
-			reason = i18n.T("health.message.manga_id_may_be_wrong", nil)
-		}
+		reason := relinkArgs(w.RelinkReason)
 		if w.RelinkKind == storage.RelinkProvider {
 			out = append(out, Finding{Severity: Error, Subject: watchSubject(w),
-				MessageCode: "health.message.needs_new_provider", MessageArgs: map[string]string{"reason": reason},
+				MessageCode: "health.message.needs_new_provider", MessageArgs: reason,
 				Fix: Fix{
 					Steps:    []Action{{Kind: ActionRelink, Watch: w.ID}, {Kind: ActionHold, Watch: w.ID}},
 					NoteCode: "health.note.relink_most_chapters",
@@ -92,7 +89,7 @@ func checkRelink(s *snapshot) []Finding {
 			continue
 		}
 		f := Finding{Severity: Error, Subject: watchSubject(w),
-			MessageCode: "health.message.needs_relink", MessageArgs: map[string]string{"reason": reason},
+			MessageCode: "health.message.needs_relink", MessageArgs: reason,
 			Fix: Fix{
 				Steps:    []Action{{Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
 				NoteCode: "health.note.search_title_on", NoteArgs: map[string]string{"provider": w.Provider},
@@ -133,7 +130,7 @@ func checkLibraryIssue(s *snapshot) []Finding {
 		switch {
 		case w.LibraryElsewhere && w.NeedsRelink:
 			// W1 has it: its manga id may be wrong, a library move would take it over
-			f := Finding{Severity: Info, Subject: watchSubject(w), MessageCode: "health.message.relink_first", MessageArgs: map[string]string{"issue": w.LibraryIssue},
+			f := Finding{Severity: Info, Subject: watchSubject(w), MessageCode: "health.message.relink_first", MessageArgs: issueArgs(w),
 				Fix: Fix{Steps: []Action{{Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
 					NoteCode: "health.note.relink_then_move"}}
 			if m, src, ok := s.libraryElsewhere(w); ok {
@@ -143,7 +140,7 @@ func checkLibraryIssue(s *snapshot) []Finding {
 			}
 			out = append(out, f)
 		case w.LibraryElsewhere:
-			f := Finding{Severity: Error, Subject: watchSubject(w), MessageCode: "health.message.not_in_library_not_checked", MessageArgs: map[string]string{"issue": w.LibraryIssue}}
+			f := Finding{Severity: Error, Subject: watchSubject(w), MessageCode: "health.message.not_in_library_not_checked", MessageArgs: issueArgs(w)}
 			match := storage.MatchLibrary(s.mangas, s.providerInfo(w.Provider), w.MangaID, storage.BindingIDs(w.Bindings), s.providerDirs)
 			if match.Elsewhere && !strings.HasPrefix(w.MangaID, storage.PlaceholderPrefix) {
 				f.Details = []string{fmt.Sprintf("library manga %d %s: %s", match.Manga.ID, match.Manga.Title, s.rel(match.Manga.Path()))}
@@ -153,13 +150,13 @@ func checkLibraryIssue(s *snapshot) []Finding {
 			out = append(out, f)
 		case w.LibraryIssue != "":
 			out = append(out, Finding{Severity: Error, Subject: watchSubject(w),
-				MessageCode: "health.message.not_in_library_not_scheduled", MessageArgs: map[string]string{"issue": w.LibraryIssue},
+				MessageCode: "health.message.not_in_library_not_scheduled", MessageArgs: issueArgs(w),
 				Fix: Fix{
 					Steps:    []Action{{Kind: ActionScan}, {Kind: ActionCheck, Watch: w.ID}},
 					NoteCode: "health.note.scan_finds_moved_folders",
 				}})
 		case w.LibraryNote != "" && w.LibraryManga == 0 && !w.NeedsRelink && !w.ProviderMissing:
-			f := Finding{Severity: Info, Subject: watchSubject(w), Message: w.LibraryNote}
+			f := Finding{Severity: Info, Subject: watchSubject(w), Message: w.LibraryNote, MessageCode: w.LibraryNoteCode, MessageArgs: w.LibraryNoteArgs}
 			if len(w.Bindings) == 0 {
 				f.Fix = Fix{Steps: []Action{{Kind: ActionEdit, Watch: w.ID, Key: EditAnilistID}},
 					NoteCode: "health.note.anilist_finds_library_manga"}
@@ -181,9 +178,9 @@ func checkPaused(s *snapshot) []Finding {
 		}
 		if w.Hold != "" {
 			f := Finding{Severity: Info, Subject: watchSubject(w)}
-			f.say("health.message.hold", map[string]string{"hold": library.HoldLabel(w.Hold)})
+			f.say("health.message.hold", holdArgs(map[string]string{}, w.Hold))
 			if status := library.StatusLabel(w.Status); status != "" {
-				f.say("health.message.hold_status", map[string]string{"hold": library.HoldLabel(w.Hold), "status": status})
+				f.say("health.message.hold_status", library.StatusArgs(holdArgs(map[string]string{}, w.Hold), w.Status))
 			}
 			f.Fix = Fix{Steps: []Action{{Kind: ActionHold, Watch: w.ID}, {Kind: ActionCheck, Watch: w.ID, Gaps: true}},
 				NoteCode: "health.note.clearing_hold_resumes_check",
@@ -248,7 +245,7 @@ func checkStale(s *snapshot) []Finding {
 		}
 		days := int(s.now.Sub(last) / (24 * time.Hour))
 		mark := storage.HoldHiatus
-		args := map[string]string{"date": last.Format(time.DateOnly), "n": strconv.Itoa(days), "status": status}
+		args := library.StatusArgs(map[string]string{"date": last.Format(time.DateOnly), "n": strconv.Itoa(days)}, w.Status)
 		f := Finding{Severity: Info, Subject: watchSubject(w), MessageCode: what, MessageArgs: args,
 			Fix: Fix{
 				Steps:    []Action{{Kind: ActionHold, Watch: w.ID, Mark: mark}, {Kind: ActionRelink, Watch: w.ID, Provider: w.Provider}},
@@ -270,7 +267,7 @@ func checkHoldSuggested(s *snapshot) []Finding {
 			continue
 		}
 		out = append(out, Finding{Severity: Info, Subject: watchSubject(w),
-			MessageCode: "health.message.status_put_on_hold", MessageArgs: map[string]string{"status": library.StatusLabel(w.Status), "hold": string(mark)},
+			MessageCode: "health.message.status_put_on_hold", MessageArgs: library.StatusArgs(map[string]string{"hold": string(mark)}, w.Status),
 			Fix: Fix{
 				Steps:    []Action{{Kind: ActionHold, Watch: w.ID, Mark: mark}},
 				NoteCode: "health.note.checks_once_more_for",
@@ -526,7 +523,7 @@ func checkNotWatched(s *snapshot) []Finding {
 		switch {
 		case library.StatusDone(m.Status):
 			done++
-			f.say("health.message.not_watched_fine", map[string]string{"status": status})
+			f.say("health.message.not_watched_fine", library.StatusArgs(map[string]string{}, m.Status))
 		case m.Status == storage.PublicationHiatus:
 			hiatus++
 			f.say("health.message.not_watched_hiatus", nil)
@@ -535,7 +532,7 @@ func checkNotWatched(s *snapshot) []Finding {
 			f.say("health.message.not_watched_unknown", nil)
 		default:
 			open++
-			f.say("health.message.not_watched_status", map[string]string{"status": status})
+			f.say("health.message.not_watched_status", library.StatusArgs(map[string]string{}, m.Status))
 		}
 		if src, ok := installedSource(s, m); ok {
 			f.Fix.Steps = []Action{{Kind: ActionWatch, Manga: m.ID, Provider: src.Provider, MangaID: src.MangaID}}
@@ -1069,7 +1066,7 @@ func checkChapterRecords(s *snapshot) []Finding {
 				// no id can fix them: the manga moves to a provider that has it
 				gone += p.Chapters
 				f.Items = append(f.Items, Finding{Severity: Warning, Subject: Subject{Kind: "manga", ID: m.ID, Name: m.Title}, Part: p.Provider,
-					MessageCode: "health.message.chapters_gone", MessageArgs: map[string]string{"chapters": library.ChaptersLabel(p.Ranges), "provider": p.Provider},
+					MessageCode: "health.message.chapters_gone", MessageArgs: library.ChaptersArgs(map[string]string{"provider": p.Provider}, p.Ranges),
 					Fix: Fix{
 						Steps:    []Action{{Kind: ActionMove, Manga: m.ID}},
 						NoteCode: "health.note.move_manga_provider_that",
@@ -1078,7 +1075,7 @@ func checkChapterRecords(s *snapshot) []Finding {
 			}
 			noID += p.Chapters
 			f.Items = append(f.Items, Finding{Severity: Info, Subject: Subject{Kind: "manga", ID: m.ID, Name: m.Title}, Part: p.Provider,
-				MessageCode: "health.message.chapters_no_id", MessageArgs: map[string]string{"chapters": library.ChaptersLabel(p.Ranges), "provider": p.Provider},
+				MessageCode: "health.message.chapters_no_id", MessageArgs: library.ChaptersArgs(map[string]string{"provider": p.Provider}, p.Ranges),
 				Fix: Fix{
 					Steps:    []Action{{Kind: ActionOrigin, Manga: m.ID, Provider: p.Provider}, {Kind: ActionLookUpIDs, Manga: m.ID, Provider: p.Provider}},
 					NoteCode: "health.note.set_their_manga_site",
@@ -1206,4 +1203,45 @@ func checkAccounts(s *snapshot) []Finding {
 		out = append(out, Finding{Severity: Info, Subject: Subject{Kind: "account", Name: "storage"}, Part: n, Message: n})
 	}
 	return out
+}
+
+// holdArgs sets args' hold to library.HoldLabel, with its code nested (hold_code).
+func holdArgs(args map[string]string, hold string) map[string]string {
+	args["hold"] = library.HoldLabel(hold)
+	if code := library.HoldCode(hold); code != "" {
+		args["hold_code"] = code
+	}
+	return args
+}
+
+// nestedArg are the args of a message whose arg name is m: m's own args, name its English
+// and name_code its code (i18n.Nested renders it from the dictionary).
+func nestedArg(name string, m i18n.Msg) map[string]string {
+	args := make(map[string]string, len(m.Args)+2)
+	for k, v := range m.Args {
+		args[k] = v
+	}
+	args[name], args[name+i18n.CodeSuffix] = m.String(), m.Code
+	return args
+}
+
+// relinkArgs are the args of a message with a watch's re-link reason ({reason}), its code
+// nested when it has one.
+func relinkArgs(reason string) map[string]string {
+	if reason == "" {
+		return nestedArg("reason", i18n.Msg{Code: "health.message.manga_id_may_be_wrong"})
+	}
+	if m := watch.RelinkReasonMsg(reason); m.Code != "" {
+		return nestedArg("reason", m)
+	}
+	return map[string]string{"reason": reason}
+}
+
+// issueArgs are the args of a message with the watch's library issue ({issue}), its code
+// nested.
+func issueArgs(w watch.Watch) map[string]string {
+	if w.LibraryIssueCode == "" {
+		return map[string]string{"issue": w.LibraryIssue}
+	}
+	return nestedArg("issue", i18n.Msg{Code: w.LibraryIssueCode, Args: w.LibraryIssueArgs})
 }

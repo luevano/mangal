@@ -793,7 +793,9 @@
         "batches": "{n} batch | {n} batches",
         "challenged": ", through a Cloudflare challenge",
         "probe_gone": " ({title} isn't there any more)",
-        "account": "; account: {account}"
+        "account": "; account: {account}",
+        "two_links": "{first} and {second}",
+        "three_links": "{first} and {second} and {third}"
       },
       "paused": "paused",
       "pick_between": "{site}: pick between {ids}",
@@ -1089,6 +1091,35 @@
       "rewrite": "Rewrite metadata",
       "none": "No mangas match.",
       "added_tip": "Added before downloading: its folder is made by its first download"
+    },
+    "status": {
+      "releasing": "releasing",
+      "finished": "finished",
+      "hiatus": "hiatus",
+      "cancelled": "cancelled",
+      "not_yet_released": "not yet released"
+    },
+    "hold_label": {
+      "hiatus": "on hold: hiatus",
+      "ended": "on hold: ended"
+    },
+    "chapters_label": {
+      "single": "chapter {ranges}",
+      "several": "chapters {ranges}"
+    },
+    "mark": {
+      "evidence": {
+        "from_source": "from the library source",
+        "from_dir": "provider from its directory, no manga id",
+        "from_ids": "metadata ids only, no provider nor manga id",
+        "ids": "metadata ids from the library"
+      },
+      "disagree": {
+        "no_manga_id": "has no manga id, the library source is {provider} {manga_id}",
+        "no_provider": "has no provider, the library source is {provider} {manga_id}",
+        "says": "says {marker_provider} {marker_id}, not a source of the library manga (it's on {provider} {manga_id})",
+        "says_no_provider": "says no provider {marker_id}, not a source of the library manga (it's on {provider} {manga_id})"
+      }
     }
   },
   "chapters": {
@@ -2193,5 +2224,20 @@
       "size": "Size"
     },
     "files": "{n} file | {n} files"
+  },
+  "watches": {
+    "issue": {
+      "elsewhere": "in the library under {dir} ({title}): move it there",
+      "downloads_not_in_library": "its downloads aren't in the library (library scan?)"
+    },
+    "note": {
+      "no_ids": "no library manga: no metadata ids to match by (bind its AniList id)",
+      "no_match": "no library manga with {ids} where its downloads go"
+    },
+    "relink": {
+      "placeholder": "placeholder manga id",
+      "by_hand": "marked by hand",
+      "not_found": "manga \"{manga_id}\" not found on {provider}"
+    }
   }
 }

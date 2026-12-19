@@ -1402,7 +1402,7 @@ func TestLibraryIssue(t *testing.T) {
 		{storage.LibraryMatch{}, true, "its downloads aren't in the library (library scan?)"},
 		{storage.LibraryMatch{}, false, ""},
 	} {
-		if got := libraryIssue(c.match, c.downloaded); got != c.want {
+		if got := libraryIssue(c.match, c.downloaded).String(); got != c.want {
 			t.Errorf("%+v, %t: %q, want %q", c.match, c.downloaded, got, c.want)
 		}
 	}

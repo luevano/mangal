@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal/metadata"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -18,7 +19,28 @@ func StatusLabel(status string) string {
 	if status == storage.PublicationUnknown || status == "" {
 		return ""
 	}
+	if code := StatusCode(status); code != "" {
+		return i18n.T(code, nil)
+	}
 	return strings.ReplaceAll(status, "_", " ")
+}
+
+// StatusCode is StatusLabel's message id, "" when it has none.
+func StatusCode(status string) string {
+	if code := "library.status." + status; i18n.Has(code) {
+		return code
+	}
+	return ""
+}
+
+// StatusArgs sets args' status to StatusLabel and status_code to its code (a nested
+// message, i18n.Nested), so a text sent as a code renders the status from the dictionary.
+func StatusArgs(args map[string]string, status string) map[string]string {
+	args["status"] = StatusLabel(status)
+	if code := StatusCode(status); code != "" && args["status"] != "" {
+		args["status_code"] = code
+	}
+	return args
 }
 
 // StatusDone is true for a manga nothing new comes out of: finished or cancelled.
@@ -152,5 +174,16 @@ func HoldLabel(hold string) string {
 	if hold == "" {
 		return ""
 	}
+	if code := HoldCode(hold); code != "" {
+		return i18n.T(code, nil)
+	}
 	return "on hold: " + hold
+}
+
+// HoldCode is HoldLabel's message id, "" when it has none.
+func HoldCode(hold string) string {
+	if code := "library.hold_label." + hold; hold != "" && i18n.Has(code) {
+		return code
+	}
+	return ""
 }

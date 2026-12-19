@@ -555,7 +555,7 @@ func (s *Service) checkOne(ctx context.Context, src Source, w storage.Watch, gap
 	if err != nil {
 		r := s.failed(w, started, err)
 		if errors.Is(err, ErrMangaNotFound) {
-			r.Relink = fmt.Sprintf("manga %q not found on %s", w.MangaID, src.Info().ID)
+			r.Relink = fmt.Sprintf(relinkNotFound, w.MangaID, src.Info().ID)
 		}
 		return r
 	}
