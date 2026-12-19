@@ -35,7 +35,7 @@ func (a *API) FillProviderManga(ctx context.Context, request apiv1.FillProviderM
 	}
 	resp := apiv1.FillPlan{
 		Provider: plan.Provider.ID, MangaId: plan.Manga.ID, MangaTitle: plan.Manga.Title, Folder: plan.Folder, Lines: plan.Lines(),
-		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded),
+		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded), Format: plan.Format,
 	}
 	if plan.From.ID != "" {
 		resp.From, resp.FromMangaId, resp.FromMangaTitle = new(plan.From.ID), new(plan.FromManga.ID), new(plan.FromManga.Title)
@@ -73,7 +73,7 @@ func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapt
 	}
 	resp := apiv1.FillPlan{
 		Provider: plan.Provider.ID, MangaId: plan.Manga.ID, MangaTitle: plan.Manga.Title, Folder: plan.Folder, Lines: plan.Lines(),
-		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded),
+		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded), Format: plan.Format,
 		From: new(plan.From.ID), FromMangaId: new(plan.FromManga.ID), FromMangaTitle: new(plan.FromManga.Title),
 	}
 	if len(plan.Warnings) != 0 {

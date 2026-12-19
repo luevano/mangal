@@ -777,6 +777,13 @@ func (p *Progress) Batch() client.Results {
 	return p.e.results.ToDownload()
 }
 
+// Results are every chapter of the download with its result so far (Batch's and the done).
+func (p *Progress) Results() client.Results {
+	p.m.mu.Lock()
+	defer p.m.mu.Unlock()
+	return slices.Clone(p.e.results)
+}
+
 // Result sets the result of a chapter of the batch (one of Batch's).
 func (p *Progress) Result(r *client.Result, result client.Result) {
 	p.update(func(e *entry) {

@@ -51,6 +51,8 @@ type FillPlan struct {
 	// Folder is where the chapters go (the manga's folder).
 	Folder                      string
 	Found, NotFound, Downloaded []FillChapter
+	// Format is what the chapters are downloaded as (download.format).
+	Format string
 
 	fill     client.Fill
 	chapters []mangadata.Chapter
@@ -143,6 +145,7 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 	}
 
 	plan.options = DownloadOptions(false)
+	plan.Format = plan.options.Format.String()
 	plan.options.Directory, plan.options.CreateProviderDir = c.env.Root(), c.env.ProviderDirs()
 	if plan.fill, err = client.NewFill(ctx, hc, manga, unavailable[0], libmangal.ProviderInfo{}, plan.options); err != nil {
 		return FillPlan{}, err

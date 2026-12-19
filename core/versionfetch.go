@@ -64,7 +64,7 @@ func (p VersionFetchPlan) Job(origin string) jobs.Spec {
 	run := spec.Run
 	spec.Run = func(ctx context.Context, pr *jobs.Progress) error {
 		err := run(ctx, pr)
-		kept, keepErr := p.core.keepFetched(ctx, p, pr.Batch())
+		kept, keepErr := p.core.keepFetched(ctx, p, pr.Results())
 		if kept > 0 {
 			pr.Message(fmt.Sprintf("%s kept as versions", stringutil.Quantify(kept, "chapter", "chapters")))
 		}
@@ -128,6 +128,7 @@ func (c *Core) PlanVersionFetch(ctx context.Context, req VersionFetchReq) (Versi
 	}
 	plan.Provider, plan.Manga = home, homeManga.Info()
 	plan.options = DownloadOptions(false)
+	plan.Format = plan.options.Format.String()
 	plan.fill = client.Fill{Provider: home, Manga: homeManga, From: fc.Info(), Folder: m.Path(), MangaDir: true, Staging: library.VersionStaging(c.env.Root())}
 
 	available := map[float32]mangadata.Chapter{}
@@ -198,6 +199,7 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 	}
 	summary := fmt.Sprintf("keep %s from %s as versions in %d %q", stringutil.Quantify(len(done), "chapter", "chapters"), p.From.ID, p.library.ID, p.library.Title)
 	var res OpResult
+	kept := 0
 	err := c.journaled(ctx, string(KindVersion), summary, &res, func(j library.Journal) error {
 		files := c.files()
 		files.Journal = j
@@ -210,10 +212,14 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 			if _, err := c.keepAsVersion(ctx, files, p.library, dl, r.Down.Path(), v); err != nil {
 				return err
 			}
+			kept++
 		}
 		return nil
 	})
-	return len(done), err
+	if err == nil && kept < len(done) {
+		err = fmt.Errorf("%d of %d downloaded chapters matched no library chapter", len(done)-kept, len(done))
+	}
+	return kept, err
 }
 
 // keepAsVersion moves the file at path into the manga's .versions/ as a version of the

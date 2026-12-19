@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ProviderName from '@/components/ProviderName.vue'
 import FileChip from '@/components/FileChip.vue'
+import HelpText from '@/components/HelpText.vue'
 import PlanCounts from './PlanCounts.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
@@ -27,7 +28,10 @@ const from = () => props.detail.from ?? ''
     <span class="text-secondary">From</span> <ProviderName v-if="from()" :id="from()" icon />
     <span v-if="detail.from_manga_title">“{{ detail.from_manga_title }}”</span>
     <template v-if="!versions && detail.folder"><span class="text-secondary">into</span> <FileChip :path="detail.folder" /></template>
+    <span class="text-secondary ms-2">as</span>
+    <span class="badge" :class="detail.format === 'PDF' && versions ? 'text-bg-warning' : 'text-bg-secondary'" data-test="fetch-format">{{ detail.format }}</span>
   </div>
+  <HelpText v-if="versions && detail.format === 'PDF'">A PDF version can't be compared or repacked: set download.format to CBZ for that.</HelpText>
   <PlanRows>
     <PlanRow v-for="c in detail.found" :key="'f' + c.number" :title="title(c)" data-test="fetch-row">
       <template #badges>

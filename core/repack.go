@@ -93,7 +93,7 @@ type RepackChapterPlan struct {
 	// NoPages is a format whose pages mangal can't read back (a PDF): the version is only
 	// read, never repacked again or compared.
 	NoPages bool `json:"no_pages,omitempty"`
-	Nothing     bool `json:"nothing,omitempty"`
+	Nothing bool `json:"nothing,omitempty"`
 }
 
 func (r RepackReq) plan(ctx context.Context, c *Core) (*prepared, error) {

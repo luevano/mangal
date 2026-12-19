@@ -1260,6 +1260,9 @@ type FillPlan struct {
 	// Folder where the chapters go
 	Folder string `json:"folder"`
 
+	// Format what the chapters are downloaded as (download.format)
+	Format string `json:"format"`
+
 	// Found the chapters to get
 	Found []FillChapter `json:"found"`
 
