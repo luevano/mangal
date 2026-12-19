@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { useAction } from '@/composables/useAction'
 import { useStatus } from '@/stores/status'
@@ -9,10 +10,11 @@ const props = defineProps<{ provider: string; mangaId: string; item?: boolean }>
 const emit = defineEmits<{ refreshed: [] }>()
 const st = useStatus()
 const action = useAction()
+const { t } = useI18n()
 
 async function refresh() {
   const params = { path: { provider: props.provider }, query: { manga_id: props.mangaId } }
-  const r = await action.run(() => ok(client.POST('/v1/providers/{provider}/manga/refresh', { params })), 'Data refreshed from the site')
+  const r = await action.run(() => ok(client.POST('/v1/providers/{provider}/manga/refresh', { params })), t('provider_manga.refresh.done'))
   if (r !== undefined) emit('refreshed')
 }
 </script>
@@ -23,10 +25,10 @@ async function refresh() {
     type="button"
     :class="item ? 'dropdown-item' : 'btn btn-sm btn-outline-secondary'"
     data-test="refresh-data"
-    title="Ask the site again for the manga and its chapters, past the cache"
+    :title="t('provider_manga.refresh.title')"
     :disabled="action.busy.value"
     @click="refresh"
   >
-    <i class="bi bi-arrow-repeat" :class="item ? 'me-2' : 'me-1'" />Refresh data
+    <i class="bi bi-arrow-repeat" :class="item ? 'me-2' : 'me-1'" />{{ t('provider_manga.refresh.button') }}
   </button>
 </template>

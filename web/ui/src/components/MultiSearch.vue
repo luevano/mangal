@@ -2,6 +2,7 @@
 import LoadState from '@/components/LoadState.vue'
 import MangaCard from '@/components/MangaCard.vue'
 import { computed, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { Manga } from '@/api/schemas'
 import SearchBar from '@/components/SearchBar.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
@@ -16,6 +17,7 @@ import { useSearchPicks } from '@/stores/searchPicks'
 const props = defineProps<{ storageKey: string; query?: string; exclude?: string; only?: string; picked?: string; expand?: boolean; goes?: boolean; small?: boolean; placeholder?: string }>()
 const emit = defineEmits<{ search: [q: string]; input: [q: string]; pick: [provider: string, manga: Manga]; expand: [provider: string, q: string] }>()
 
+const { t } = useI18n()
 const providers = useProviders()
 const picks = useSearchPicks()
 const loadError = ref('')
@@ -30,7 +32,7 @@ const asked = computed(() => listed.value.filter((p) => props.only || picks.isOn
 onMounted(async () => {
   await providers.load()
   if (providers.error) loadError.value = providers.error
-  else if (props.only && !listed.value.length) loadError.value = `${props.only} isn't installed`
+  else if (props.only && !listed.value.length) loadError.value = t('search.not_installed', { provider: props.only })
   else if (input.value.trim()) submit(input.value.trim())
 })
 
@@ -55,14 +57,14 @@ function submit(q: string) {
     <div class="card-header d-flex align-items-center gap-2 py-1">
       <SiteIcon :provider="r.provider.id" />
       <span class="fw-semibold">{{ r.provider.name }}</span>
-      <span v-if="r.loading" class="spinner-border spinner-border-sm" role="status" aria-label="Searching" />
+      <span v-if="r.loading" class="spinner-border spinner-border-sm" role="status" :aria-label="t('search.searching')" />
       <span v-else-if="!r.error" class="badge text-bg-secondary">{{ r.mangas.length }}</span>
       <button v-if="expand && !r.loading && r.mangas.length" type="button" class="opens btn btn-sm btn-link ms-auto py-0" data-test="multi-expand" @click="emit('expand', r.provider.id, searched)">
-        Show all
+        {{ t('search.show_all') }}
       </button>
     </div>
     <div v-if="r.error" class="small text-danger m-2" data-test="multi-error">{{ r.error }}</div>
-    <div v-else-if="!r.loading && !r.mangas.length" class="small text-secondary m-2">Nothing found.</div>
+    <div v-else-if="!r.loading && !r.mangas.length" class="small text-secondary m-2">{{ t('search.nothing_found') }}</div>
     <div v-else class="result-strip p-2" :style="{ gridTemplateColumns: `repeat(${stripColumns(r.loading ? 4 : r.mangas.length)}, 9.5rem)` }">
       <template v-if="r.loading">
         <div v-for="n in 4" :key="n" class="card placeholder-glow" data-test="multi-placeholder">

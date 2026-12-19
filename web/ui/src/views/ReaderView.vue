@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { ApiError, errorMessage } from '@/api/errors'
@@ -48,6 +49,7 @@ interface ChapterRef {
   read: ReadRequest
 }
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const toasts = useToasts()
@@ -226,13 +228,13 @@ async function record() {
   recorded.value = true
   try {
     const res = await ok(client.POST('/v1/reads', { body: chapter.value.read }))
-    if (res.error) toasts.push('warning', `Not synced: ${res.error}`, 6000)
-    if (res.note) toasts.push('info', `Not in the read history: ${res.note}`, 4000)
-    else if (res.synced.length) toasts.push('success', `Read; synced to ${res.synced.join(', ')}`, 3000)
+    if (res.error) toasts.push('warning', t('reader.not_synced', { error: res.error }), 6000)
+    if (res.note) toasts.push('info', t('reader.not_in_history', { note: res.note }), 4000)
+    else if (res.synced.length) toasts.push('success', t('reader.synced', { trackers: res.synced.join(', ') }), 3000)
   } catch (e) {
     recorded.value = false
-    const hint = e instanceof ApiError && e.needsLogin ? ' (your user needs the progress permission)' : ''
-    toasts.push('warning', `The read wasn't recorded: ${errorMessage(e)}${hint}`, 6000)
+    const perm = e instanceof ApiError && e.needsLogin
+    toasts.push('warning', t(perm ? 'reader.not_recorded_perm' : 'reader.not_recorded', { error: errorMessage(e) }), 6000)
   }
 }
 
@@ -374,9 +376,9 @@ function setMode(m: Settings['mode']) {
 }
 
 function onKey(e: KeyboardEvent) {
-  const t = e.target as HTMLElement | null
-  if (t && ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName)) {
-    if (e.key === 'Escape') (t as HTMLInputElement).blur()
+  const el = e.target as HTMLElement | null
+  if (el && ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)) {
+    if (e.key === 'Escape') (el as HTMLInputElement).blur()
     return
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -522,7 +524,7 @@ onUnmounted(() => {
 
 const bg = computed(() => ({ black: '#000', gray: '#555', white: '#fff' })[settings.value.background])
 const imgClass = computed(() => `fit-${settings.value.fit}${shown.value.length > 1 ? ' half' : ''}`)
-document.title = 'Reader · mangal'
+document.title = t('reader.doc_title')
 watch([title, chapter], () => {
   document.title = `${title.value}${chapter.value ? ` ${chapter.value.label}` : ''} · mangal`
 })
@@ -532,40 +534,40 @@ watch([title, chapter], () => {
   <div class="reader" :style="{ background: bg }" data-test="reader" :data-mode="settings.mode">
     <!-- toolbar -->
     <div v-show="menu" class="reader-bar top d-flex flex-wrap align-items-center gap-2 px-2 py-1" data-test="reader-bar">
-      <button class="btn btn-sm btn-outline-light" title="Back (esc)" @click="back"><i class="bi bi-arrow-left" /></button>
+      <button class="btn btn-sm btn-outline-light" :title="t('reader.back')" @click="back"><i class="bi bi-arrow-left" /></button>
       <span class="text-truncate small me-auto" style="max-width: 40vw">
         <strong>{{ title }}</strong>
         <span v-if="chapter"> · {{ chapter.label }}</span>
       </span>
-      <select class="form-select form-select-sm w-auto" :value="chapterKey" title="Chapter" @change="openChapter(chapters.find((c) => c.key === ($event.target as HTMLSelectElement).value))">
+      <select class="form-select form-select-sm w-auto" :value="chapterKey" :title="t('reader.chapter')" @change="openChapter(chapters.find((c) => c.key === ($event.target as HTMLSelectElement).value))">
         <option v-for="c in chapters" :key="c.key" :value="c.key">{{ c.label }}</option>
       </select>
-      <div class="btn-group btn-group-sm" role="group" aria-label="Mode">
+      <div class="btn-group btn-group-sm" role="group" :aria-label="t('reader.mode')">
         <button v-for="m in modes" :key="m" class="btn" :class="settings.mode === m ? 'btn-light' : 'btn-outline-light'" :data-test="`mode-${m}`" @click="setMode(m)">
-          {{ m === 'ltr' ? 'LTR' : m === 'rtl' ? 'RTL' : 'Webtoon' }}
+          {{ t(`reader.modes.${m}`) }}
         </button>
       </div>
-      <select v-model="settings.fit" class="form-select form-select-sm w-auto" title="Fit (c)">
-        <option v-for="f in fits" :key="f" :value="f">fit {{ f }}</option>
+      <select v-model="settings.fit" class="form-select form-select-sm w-auto" :title="t('reader.fit_tip')">
+        <option v-for="f in fits" :key="f" :value="f">{{ t(`reader.fits.${f}`) }}</option>
       </select>
-      <select v-model="settings.background" class="form-select form-select-sm w-auto" title="Background">
-        <option value="black">black</option>
-        <option value="gray">gray</option>
-        <option value="white">white</option>
+      <select v-model="settings.background" class="form-select form-select-sm w-auto" :title="t('reader.background')">
+        <option value="black">{{ t('reader.bg.black') }}</option>
+        <option value="gray">{{ t('reader.bg.gray') }}</option>
+        <option value="white">{{ t('reader.bg.white') }}</option>
       </select>
-      <div v-if="progress" class="form-check form-switch mb-0 small text-light" title="Incognito: no read history, no sync">
+      <div v-if="progress" class="form-check form-switch mb-0 small text-light" :title="t('reader.incognito')">
         <input id="incog" v-model="incognito" class="form-check-input" type="checkbox" data-test="incognito" />
         <label class="form-check-label" for="incog"><i class="bi bi-incognito" /></label>
       </div>
-      <button v-if="paged && !pdf" class="btn btn-sm" :class="settings.double ? 'btn-light' : 'btn-outline-light'" title="Double page (d)" data-test="double" @click="act('double')"><i class="bi bi-book-half" /></button>
-      <button class="btn btn-sm btn-outline-light" title="Fullscreen (f)" @click="act('fullscreen')"><i class="bi bi-arrows-fullscreen" /></button>
-      <button class="btn btn-sm btn-outline-light" title="Help (h)" @click="help = !help"><i class="bi bi-question-lg" /></button>
+      <button v-if="paged && !pdf" class="btn btn-sm" :class="settings.double ? 'btn-light' : 'btn-outline-light'" :title="t('reader.double')" data-test="double" @click="act('double')"><i class="bi bi-book-half" /></button>
+      <button class="btn btn-sm btn-outline-light" :title="t('reader.fullscreen')" @click="act('fullscreen')"><i class="bi bi-arrows-fullscreen" /></button>
+      <button class="btn btn-sm btn-outline-light" :title="t('reader.help')" @click="help = !help"><i class="bi bi-question-lg" /></button>
     </div>
 
-    <div v-if="loading" class="text-light p-4"><span class="spinner-border spinner-border-sm me-2" />Loading…</div>
+    <div v-if="loading" class="text-light p-4"><span class="spinner-border spinner-border-sm me-2" />{{ t('reader.loading') }}</div>
     <div v-else-if="error" class="alert alert-danger m-3">{{ error }}</div>
 
-    <iframe v-else-if="pdf" :src="pdf" class="reader-pdf" title="PDF" />
+    <iframe v-else-if="pdf" :src="pdf" class="reader-pdf" :title="t('reader.pdf')" />
 
     <!-- paged -->
     <div
@@ -587,7 +589,7 @@ watch([title, chapter], () => {
           :key="urls[i]"
           :src="urls[i]"
           :class="imgClass"
-          :alt="`page ${i + 1}`"
+          :alt="t('reader.page', { n: i + 1 })"
           :data-test="i === index ? 'reader-image' : 'reader-image-2'"
           draggable="false"
           @load="sized(i, $event)"
@@ -598,26 +600,26 @@ watch([title, chapter], () => {
 
     <!-- webtoon -->
     <div v-else ref="webtoon" class="reader-strip" data-test="reader-webtoon" @click="onTap">
-      <img v-for="(u, i) in urls" :key="u" :src="u" :data-index="i" :class="imgClass" :alt="`page ${i + 1}`" loading="lazy" />
+      <img v-for="(u, i) in urls" :key="u" :src="u" :data-index="i" :class="imgClass" :alt="t('reader.page', { n: i + 1 })" loading="lazy" />
     </div>
 
     <!-- bottom bar: thumbnails, page -->
     <div v-show="menu && count" class="reader-bar bottom px-2 py-1">
       <div v-if="thumbs" ref="thumbStrip" class="reader-thumbs d-flex gap-1 pb-1" :style="settings.mode === 'rtl' ? 'flex-direction: row-reverse' : ''" data-test="reader-thumbs">
-        <button v-for="(u, i) in urls" :key="'t' + u" class="btn p-0 border-0 position-relative" :class="{ current: shown.includes(i) }" :title="`page ${i + 1}`" @click="go(i)">
+        <button v-for="(u, i) in urls" :key="'t' + u" class="btn p-0 border-0 position-relative" :class="{ current: shown.includes(i) }" :title="t('reader.page', { n: i + 1 })" @click="go(i)">
           <img :src="u" loading="lazy" alt="" />
           <span class="thumb-n">{{ i + 1 }}</span>
         </button>
       </div>
       <div class="d-flex align-items-center gap-2">
-      <button class="btn btn-sm btn-outline-light" :disabled="!near.prev" title="Previous chapter (P)" @click="act('prev-chapter')"><i class="bi bi-skip-start" /></button>
+      <button class="btn btn-sm btn-outline-light" :disabled="!near.prev" :title="t('reader.prev_chapter')" @click="act('prev-chapter')"><i class="bi bi-skip-start" /></button>
       <input type="range" class="form-range flex-grow-1" min="1" :max="count" :value="index + 1" :style="settings.mode === 'rtl' ? 'direction: rtl' : ''" @change="go(Number(($event.target as HTMLInputElement).value) - 1)" />
       <form v-if="jumpOpen" class="d-flex" @submit.prevent="submitJump">
         <input v-model="jumpTo" type="number" min="1" :max="count" class="form-control form-control-sm" style="width: 5rem" autofocus />
       </form>
-      <button v-else class="btn btn-sm btn-outline-light text-nowrap" title="Jump to a page (g)" data-test="reader-page" @click="act('jump')">{{ shown.length > 1 ? `${shown[0]! + 1}-${shown[1]! + 1}` : index + 1 }} / {{ count }}</button>
-      <button class="btn btn-sm" :class="thumbs ? 'btn-light' : 'btn-outline-light'" title="Thumbnails (t)" data-test="thumbnails" @click="act('thumbnails')"><i class="bi bi-grid-3x2" /></button>
-      <button class="btn btn-sm btn-outline-light" :disabled="!near.next" title="Next chapter (N)" @click="act('next-chapter')"><i class="bi bi-skip-end" /></button>
+      <button v-else class="btn btn-sm btn-outline-light text-nowrap" :title="t('reader.jump')" data-test="reader-page" @click="act('jump')">{{ shown.length > 1 ? `${shown[0]! + 1}-${shown[1]! + 1}` : index + 1 }} / {{ count }}</button>
+      <button class="btn btn-sm" :class="thumbs ? 'btn-light' : 'btn-outline-light'" :title="t('reader.thumbnails')" data-test="thumbnails" @click="act('thumbnails')"><i class="bi bi-grid-3x2" /></button>
+      <button class="btn btn-sm btn-outline-light" :disabled="!near.next" :title="t('reader.next_chapter')" @click="act('next-chapter')"><i class="bi bi-skip-end" /></button>
       </div>
     </div>
 
@@ -625,30 +627,30 @@ watch([title, chapter], () => {
     <div v-if="prompt" class="reader-prompt card text-bg-dark shadow" data-test="reader-prompt">
       <div class="card-body">
         <template v-if="prompt === 'end'">
-          <p class="mb-2">End of chapter {{ chapter?.label }}.</p>
-          <button v-if="near.next" class="btn btn-primary btn-sm me-2" data-test="next-chapter" @click="openChapter(near.next)">Next: {{ near.next.label }}</button>
-          <span v-else class="text-secondary me-2">That was the last chapter.</span>
+          <p class="mb-2">{{ t('reader.end', { label: chapter?.label }) }}</p>
+          <button v-if="near.next" class="btn btn-primary btn-sm me-2" data-test="next-chapter" @click="openChapter(near.next)">{{ t('reader.prompt_next', { label: near.next.label }) }}</button>
+          <span v-else class="text-secondary me-2">{{ t('reader.last') }}</span>
         </template>
         <template v-else>
-          <p class="mb-2">Start of chapter {{ chapter?.label }}.</p>
-          <button v-if="near.prev" class="btn btn-primary btn-sm me-2" @click="openChapter(near.prev, true)">Previous: {{ near.prev.label }}</button>
-          <span v-else class="text-secondary me-2">That's the first chapter.</span>
+          <p class="mb-2">{{ t('reader.start', { label: chapter?.label }) }}</p>
+          <button v-if="near.prev" class="btn btn-primary btn-sm me-2" @click="openChapter(near.prev, true)">{{ t('reader.prompt_previous', { label: near.prev.label }) }}</button>
+          <span v-else class="text-secondary me-2">{{ t('reader.first') }}</span>
         </template>
-        <button class="btn btn-outline-light btn-sm" @click="prompt = undefined">Stay</button>
+        <button class="btn btn-outline-light btn-sm" @click="prompt = undefined">{{ t('reader.stay') }}</button>
       </div>
     </div>
 
     <!-- help -->
     <div v-if="help" class="reader-prompt card text-bg-dark shadow" data-test="reader-help">
       <div class="card-body small">
-        <h6>Keys ({{ settings.mode }})</h6>
+        <h6>{{ t('reader.keys', { mode: settings.mode }) }}</h6>
         <table class="table table-sm table-dark mb-2">
           <tbody>
             <tr v-for="[k, what] in keyHelp(settings.mode)" :key="k"><td class="text-nowrap"><kbd>{{ k }}</kbd></td><td>{{ what }}</td></tr>
           </tbody>
         </table>
-        <p class="text-secondary mb-2">The mode and fit are remembered per manga. A chapter read to its end is recorded in the read history and synced (AniList, MyAnimeList, Kitsu per the config), unless incognito.</p>
-        <button class="btn btn-outline-light btn-sm" @click="help = false">Close</button>
+        <p class="text-secondary mb-2">{{ t('reader.help_note') }}</p>
+        <button class="btn btn-outline-light btn-sm" @click="help = false">{{ t('reader.close') }}</button>
       </div>
     </div>
   </div>
