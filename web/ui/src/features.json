@@ -272,7 +272,8 @@
       ],
       "api": [
         "setMangaProcessing",
-        "getProcessingInfo"
+        "getProcessingInfo",
+        "getDownloadProcessing"
       ]
     },
     {

@@ -103,7 +103,7 @@ var Features = []Feature{
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "repack chapters", Web: []string{"library-manga"}, API: []string{"repackChapters"}, Script: "api", CLI: []string{"library version repack"}, Change: KindRepack,
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
-	{Name: "processing per manga", Web: []string{"library-manga", "provider-manga"}, API: []string{"setMangaProcessing", "getProcessingInfo"}, Script: "api", CLI: []string{"library version processing"},
+	{Name: "processing per manga", Web: []string{"library-manga", "provider-manga"}, API: []string{"setMangaProcessing", "getProcessingInfo", "getDownloadProcessing"}, Script: "api", CLI: []string{"library version processing"},
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "processing profiles", Web: []string{"processing-profiles", "library-manga", "config"}, API: []string{"listProcessingProfiles", "addProcessingProfile", "setProcessingProfile", "removeProcessingProfile"}, Script: "api",
 		CLI:           []string{"library processing profile ls", "library processing profile add", "library processing profile set", "library processing profile rm"},

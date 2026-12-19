@@ -1247,6 +1247,24 @@ type DownloadList struct {
 	Total     int        `json:"total"`
 }
 
+// DownloadProcessing defines model for DownloadProcessing.
+type DownloadProcessing struct {
+	// Format what the chapters are downloaded as (download.format)
+	Format string `json:"format"`
+
+	// Library the library manga whose processing it is, absent for the server's default
+	Library *int64 `json:"library,omitempty"`
+
+	// Processing what a repack after each new chapter download does (MANGA-52), in order upscale, split, WebP, written as format; or a processing profile's steps (profile)
+	Processing *Processing `json:"processing,omitempty"`
+
+	// Profile the processing's profile name, absent for none
+	Profile *string `json:"profile,omitempty"`
+
+	// ProfileDeleted the manga's processing is a profile that isn't there (its downloads' processing fails)
+	ProfileDeleted *bool `json:"profile_deleted,omitempty"`
+}
+
 // DownloadRequest defines model for DownloadRequest.
 type DownloadRequest struct {
 	// AnilistId the AniList manga whose metadata the chapters get (`mangal inline --anilist-id`), kept as it is (no search, no binding); needs the manage permission (as binding)
@@ -3359,6 +3377,15 @@ type ListConfigHistoryParams struct {
 
 	// Limit at most this many (0 or none for all)
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetDownloadProcessingParams defines parameters for GetDownloadProcessing.
+type GetDownloadProcessingParams struct {
+	LibraryManga *int64  `form:"library_manga,omitempty" json:"library_manga,omitempty"`
+	Provider     *string `form:"provider,omitempty" json:"provider,omitempty"`
+
+	// MangaId a provider's manga id (with provider)
+	MangaId *MangaIDParam `form:"manga_id,omitempty" json:"manga_id,omitempty"`
 }
 
 // GetEventsParams defines parameters for GetEvents.

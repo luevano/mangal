@@ -259,6 +259,42 @@ func mangaProcessing(lib storage.Library, manga int64) (Processing, error) {
 	return defaultProcessingOf(lib.DB)
 }
 
+// DownloadProcessing is what a download of a manga gets, before it's queued (MANGA-123):
+// Format (download.format), then Processing, its library manga's (Library, 0 when the
+// library doesn't have it) else the server's default, resolved; Profile its profile's
+// name, ProfileDeleted a profile that isn't there (its processing fails).
+type DownloadProcessing struct {
+	Format         string     `json:"format"`
+	Processing     Processing `json:"processing"`
+	Profile        string     `json:"profile,omitempty"`
+	ProfileDeleted bool       `json:"profile_deleted,omitempty"`
+	Library        int64      `json:"library,omitempty"`
+}
+
+// DownloadProcessing is what a download of the manga (a library manga, or a provider's
+// resolved as processDownloads finds it) gets.
+func (e Env) DownloadProcessing(key storage.TrackKey) (DownloadProcessing, error) {
+	key, err := e.Resolve(key)
+	if err != nil {
+		return DownloadProcessing{}, err
+	}
+	out := DownloadProcessing{Format: config.Download.Format.Get().String(), Library: key.Manga}
+	p, err := mangaProcessing(e.Storage.Library(), key.Manga)
+	if errors.Is(err, ErrNotFound) && key.Manga != 0 {
+		out.ProfileDeleted = true
+		return out, nil
+	}
+	if err != nil {
+		return DownloadProcessing{}, err
+	}
+	out.Processing = p
+	if p.Profile != 0 {
+		prof, _ := e.Storage.Profiles().Get(p.Profile)
+		out.Profile = prof.Name
+	}
+	return out, nil
+}
+
 // setProcessing sets the manga's own processing (nil for the default), checked: a
 // profile one ctx's user may use, kept as the reference.
 func (c *Core) setProcessing(ctx context.Context, manga int64, p *Processing) error {

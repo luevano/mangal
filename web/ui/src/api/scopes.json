@@ -18,6 +18,7 @@
   "GET /v1/bindings": "read",
   "GET /v1/config": "read",
   "GET /v1/config/history": "read",
+  "GET /v1/downloads/processing": "read",
   "GET /v1/events": "read",
   "GET /v1/formats": "read",
   "GET /v1/health": "manage",
