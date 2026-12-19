@@ -1,13 +1,24 @@
-<!-- a data row's icon buttons (chapters, versions): each <span> in the slot is a group,
-     a gap and a thin rule between groups -->
+<!-- a data row's icon buttons (chapters, versions), the same four groups in every row type:
+     info | read (marks, use) | the file (repack, save, a version / compare) | delete. Each
+     group is a cell, so the table lines the shared icons up whatever a row lacks; a thin rule
+     between groups. The header spans them: <th colspan="4"> -->
 <template>
-  <td class="text-end text-nowrap row-tools"><slot /></td>
+  <td class="row-tools text-nowrap" data-test="tools-info"><slot name="info" /></td>
+  <td class="row-tools text-nowrap" data-test="tools-read"><slot name="read" /></td>
+  <td class="row-tools text-nowrap" data-test="tools-file"><slot name="file" /></td>
+  <td class="row-tools text-nowrap" data-test="tools-delete"><slot name="delete" /></td>
 </template>
 
 <style>
-.row-tools > span + span {
-  margin-left: 0.5rem;
-  padding-left: 0.5rem;
+.row-tools {
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+}
+.row-tools + .row-tools:not(:empty) {
   border-left: 1px solid var(--bs-border-color);
+}
+/* a group no row has collapses: no gap, no rule */
+.row-tools:empty {
+  padding: 0;
 }
 </style>

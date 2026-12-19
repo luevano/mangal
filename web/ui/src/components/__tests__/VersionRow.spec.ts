@@ -86,7 +86,16 @@ describe('VersionRow', () => {
     expect(row.emitted('info')).toHaveLength(1)
     expect(row.emitted('repack')).toHaveLength(1)
     expect((row.emitted('compare')?.[0]?.[0] as ChapterVersion).id).toBe(1)
-    // grouped as a chapter row's: info | read | use | repack, compare | delete
-    expect(w.findAll('.row-tools > span')).toHaveLength(5)
+    // the chapter row's four group cells, the same slots: info | read, use | repack, save, compare | delete
+    expect(w.findAll('td.row-tools').map((td) => td.findAll('.btn').length)).toEqual([1, 2, 3, 1])
+    // delete has no ▸, as the chapter row's delete
+    expect(w.find('[data-test=delete-version]').classes()).not.toContain('opens')
+  })
+
+  it('saves the file of this version, in the slot of the chapter row\'s save', async () => {
+    const { w } = await setup(['read'], colored)
+    const save = w.find('[data-test=save-version]')
+    expect(save.attributes('href')).toBe('/api/v1/library/mangas/11/file?path=%2Flib%2FC%2F1.cbz&version=2')
+    expect(w.find('[data-test=tools-file]').find('[data-test=save-version]').exists()).toBe(true)
   })
 })

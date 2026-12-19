@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import type { ChapterVersion, LibraryChapter } from '@/api/schemas'
 import { change } from '@/api/changes'
+import { chapterFileURL } from '@/api/urls'
 import ProviderName from '@/components/ProviderName.vue'
 import RowTools from '@/components/RowTools.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -14,8 +15,8 @@ import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 
 // one of a chapter's versions that isn't in use, as a row under the chapter's (MANGA-102):
-// the chapter table's columns, its tools grouped as a chapter's: [info] [read it] [use it]
-// [repack from it, compare with the one in use] [delete it]
+// the chapter table's columns, its tools in the chapter's groups: [info] [read it, use it]
+// [repack from it, save its file, compare with the one in use] [delete it]
 const props = defineProps<{ version: ChapterVersion; versions: ChapterVersion[]; chapter: LibraryChapter; manga: number; mangaTitle?: string; select?: boolean }>()
 const emit = defineEmits<{ info: []; repack: []; compare: [active: ChapterVersion] }>()
 const st = useStatus()
@@ -52,14 +53,17 @@ function remove() {
     <td class="d-none d-lg-table-cell small"><TimeText :at="version.created" /></td>
     <td></td>
     <RowTools>
-      <span v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')"><button class="btn btn-sm btn-link py-0" title="Info: the file, where it came from, how it differs" data-test="version-info" @click="emit('info')"><i class="bi bi-info-circle" /></button></span>
-      <span><button class="btn btn-sm btn-link py-0" title="Read this version (the chapter stays as it is)" data-test="read-version" @click="read"><i class="bi bi-book" /></button></span>
-      <span v-if="st.allows('POST /v1/library/mangas/{id}/versions/use')"><button class="opens btn btn-sm btn-link py-0" title="Use this version: it becomes the chapter's file, the one in use is kept here" data-test="use-version" @click="use"><i class="bi bi-arrow-up-square" /></button></span>
-      <span>
+      <template #info><button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" title="Info: the file, where it came from, how it differs" data-test="version-info" @click="emit('info')"><i class="bi bi-info-circle" /></button></template>
+      <template #read>
+        <button class="btn btn-sm btn-link py-0" title="Read this version (the chapter stays as it is)" data-test="read-version" @click="read"><i class="bi bi-book" /></button>
+        <button v-if="st.allows('POST /v1/library/mangas/{id}/versions/use')" class="opens btn btn-sm btn-link py-0" title="Use this version: it becomes the chapter's file, the one in use is kept here" data-test="use-version" @click="use"><i class="bi bi-arrow-up-square" /></button>
+      </template>
+      <template #file>
         <button v-if="st.allows('POST /v1/library/mangas/{id}/repack')" class="opens btn btn-sm btn-link py-0" :disabled="isPDF" :title="isPDF ? pdfHelp : 'Repack from this version'" data-test="repack-version" @click="emit('repack')"><i class="bi bi-scissors" /></button>
+        <a class="btn btn-sm btn-link py-0" title="Save the file of this version" data-test="save-version" :href="chapterFileURL(manga, chapter.download.path, false, version.id)"><i class="bi bi-file-earmark-arrow-down" /></a>
         <button class="opens btn btn-sm btn-link py-0" :disabled="!comparable(version, active)" :title="comparable(version, active) ? 'Compare with the one in use, side by side' : pdfHelp" data-test="compare-version" @click="emit('compare', active!)"><i class="bi bi-layout-split" /></button>
-      </span>
-      <span v-if="st.allows('POST /v1/library/mangas/{id}/versions/delete')"><button class="opens btn btn-sm btn-link text-danger py-0" title="Delete this version (to the trash)" data-test="delete-version" @click="remove"><i class="bi bi-trash" /></button></span>
+      </template>
+      <template #delete><button v-if="st.allows('POST /v1/library/mangas/{id}/versions/delete')" class="btn btn-sm btn-link text-danger py-0" title="Delete this version (to the trash)" data-test="delete-version" @click="remove"><i class="bi bi-trash" /></button></template>
     </RowTools>
   </tr>
 </template>

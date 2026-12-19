@@ -459,7 +459,7 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <SortTh :t="table" col="size" class="d-none d-md-table-cell">Size</SortTh>
               <SortTh :t="table" col="downloaded" class="d-none d-lg-table-cell">Downloaded</SortTh>
               <SortTh :t="table" col="read"><i class="bi bi-check2" title="Read" /></SortTh>
-              <th></th>
+              <th colspan="4"></th>
             </tr>
           </thead>
           <tbody>
@@ -478,10 +478,9 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
               <td class="d-none d-md-table-cell small text-nowrap" data-test="chapter-size">{{ c.download.size ? size(c.download.size) : '' }}</td>
               <td class="d-none d-lg-table-cell small"><TimeText :at="c.download.downloaded" /></td>
               <td><ReadMark :reads="c.reads" :last="c.last_read" /></td>
-              <!-- grouped: info | read, marks | the file: repack, save, a version | delete -->
               <RowTools>
-                <span v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')"><button class="btn btn-sm btn-link py-0" title="Info: format, pages, image sizes, where it's from, versions" data-test="chapter-info-button" @click="infoOf = { c }"><i class="bi bi-info-circle" /></button></span>
-                <span>
+                <template #info><button v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')" class="btn btn-sm btn-link py-0" title="Info: format, pages, image sizes, where it's from, versions" data-test="chapter-info-button" @click="infoOf = { c }"><i class="bi bi-info-circle" /></button></template>
+                <template #read>
                   <button class="btn btn-sm btn-link py-0" title="Read" data-test="read-chapter" @click="read(c)"><i class="bi bi-book" /></button>
                   <template v-if="canMark">
                     <button class="btn btn-sm btn-link py-0" :title="c.reads ? 'Mark unread' : 'Mark read'" data-test="mark-chapter" :disabled="action.busy.value" @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)">
@@ -489,13 +488,13 @@ const watchOf = (s: LibrarySource) => detail.data.value?.watches.find((w) => w.p
                     </button>
                     <button class="btn btn-sm btn-link py-0" :title="`Mark read up to ${num(c.download.chapter)}`" data-test="mark-up-to" :disabled="action.busy.value" @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"><i class="bi bi-check2-all" /></button>
                   </template>
-                </span>
-                <span>
+                </template>
+                <template #file>
                   <button v-if="st.allows('POST /v1/library/mangas/{id}/repack')" class="opens btn btn-sm btn-link py-0" title="Repack: remove pages, split double pages, WebP" data-test="repack-chapter" @click="openRepack([c])"><i class="bi bi-scissors" /></button>
-                  <a class="btn btn-sm btn-link py-0" title="Save the file" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
+                  <a class="btn btn-sm btn-link py-0" title="Save the file" data-test="save-chapter" :href="chapterFileURL(manga.id, c.download.path)"><i class="bi bi-file-earmark-arrow-down" /></a>
                   <button v-if="canFetch" class="opens btn btn-sm btn-link py-0" title="Get a version of this chapter from another provider" data-test="fetch-version-chapter" @click="openFetch([c])"><i class="bi bi-layers" /></button>
-                </span>
-                <span v-if="st.allows('POST /v1/library/delete')"><button class="btn btn-sm btn-link text-danger py-0" title="Delete" @click="deleteChapter(c)"><i class="bi bi-trash" /></button></span>
+                </template>
+                <template #delete><button v-if="st.allows('POST /v1/library/delete')" class="btn btn-sm btn-link text-danger py-0" title="Delete" data-test="delete-chapter" @click="deleteChapter(c)"><i class="bi bi-trash" /></button></template>
               </RowTools>
             </tr>
             <VersionRow
