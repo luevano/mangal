@@ -30,7 +30,7 @@ const others = computed(() => details.data.value?.versions?.filter((v) => !v.act
 </script>
 
 <template>
-  <ModalShell :title="`Chapter ${title}`" :open="open" size="lg" data-test="chapter-info" @close="emit('close')">
+  <ModalShell :title="`Chapter ${title}`" :open="open" size="lg" dismissable data-test="chapter-info" @close="emit('close')">
     <LoadState :loading="details.loading.value && !details.data.value" :error="details.error.value" />
     <template v-if="details.data.value">
       <p class="small"><FileChip :path="details.data.value.download.path" /></p>

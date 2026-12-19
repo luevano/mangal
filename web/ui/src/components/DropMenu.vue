@@ -30,6 +30,12 @@ function toggle() {
 defineExpose({ close: () => (open.value = false) })
 watch(open, (v) => v || emit('closed'))
 
+// escape closes the open menu only, not the dialog it's in
+function escape(e: KeyboardEvent) {
+  if (!open.value) return
+  e.preventDefault()
+  open.value = false
+}
 function blur(e: FocusEvent) {
   if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) open.value = false
 }
@@ -40,7 +46,7 @@ function picked(e: MouseEvent) {
 </script>
 
 <template>
-  <div class="dropdown d-inline-flex" @focusout="blur" @keydown.esc="open = false">
+  <div class="dropdown d-inline-flex" @focusout="blur" @keydown.esc="escape">
     <button type="button" :class="[toggleClass, { 'dropdown-toggle': props.caret }]" :title="title" :aria-label="toggleLabel" :aria-expanded="open" aria-haspopup="menu" :data-test="toggleTest" @click="toggle">
       <slot name="toggle">{{ label }}</slot>
     </button>

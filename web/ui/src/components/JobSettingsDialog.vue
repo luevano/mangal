@@ -40,7 +40,7 @@ async function save() {
 </script>
 
 <template>
-  <FormModal :open="open" :title="`${kind.title} settings`" submit-text="Save" size="lg" :disabled="action.busy.value" @close="emit('close')" @submit="save">
+  <FormModal :open="open" :title="`${kind.title} settings`" submit-text="Save" size="lg" :busy="action.busy.value" @close="emit('close')" @submit="save">
     <div v-if="!kind.manual" class="form-check form-switch mb-3">
       <input id="job-enabled" v-model="form.enabled" class="form-check-input" type="checkbox" role="switch" />
       <label class="form-check-label" for="job-enabled">mangal serve runs it on its schedule</label>
