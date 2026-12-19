@@ -16,6 +16,7 @@ import MangaChip from '@/components/MangaChip.vue'
 import { useStatus } from '@/stores/status'
 import { useI18n } from 'vue-i18n'
 import { tCode } from '@/i18n'
+import CodeText from '@/components/CodeText.vue'
 
 // HealthFindingCard is a finding with its fix (the TUI's x and its choices) and, for a
 // summary, its items, paged (the TUI's enter on a summary). Each button shows only with the
@@ -26,12 +27,7 @@ const emit = defineEmits<{ fix: [f: HealthFinding, choice?: string]; dismiss: [f
 
 const f = computed(() => props.finding)
 const { t } = useI18n()
-// the message and note from their codes; the server's English for a code this UI doesn't know
-const message = computed(() => {
-  const m = tCode(f.value.message_code, f.value.message_args, f.value.message)
-  // the server's English says the dismissed items already
-  return f.value.message_code && f.value.dismissed_items ? `${m} ${t('health.dismissed_items', { n: f.value.dismissed_items })}` : m
-})
+// the note from its code (the message: CodeText); the server's English for a code this UI doesn't know
 const note = computed(() => tCode(f.value.fix.note_code, f.value.fix.note_args, f.value.fix.note))
 const choices = computed(() => choiceList(f.value))
 const choice = ref(choices.value[0])
@@ -79,7 +75,7 @@ function lookUpIDs() {
             <LevelBadge :level="f.severity" />
             <span v-if="!nested" class="badge text-bg-dark">{{ f.check }}</span>
             <span class="fw-semibold">{{ f.subject.name }}</span>
-            <span class="fw-normal">{{ message }}</span>
+            <span class="fw-normal"><CodeText :code="f.message_code" :args="f.message_args" :english="f.message" :refs="f.refs" /><template v-if="f.message_code && f.dismissed_items">{{ ' ' + t('health.dismissed_items', { n: f.dismissed_items }) }}</template></span>
           </span>
         </template>
         <template #side>

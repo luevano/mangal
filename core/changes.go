@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal/progress"
@@ -62,8 +63,11 @@ type Plan struct {
 	// (i18n/en.json), "" when it has none.
 	SummaryCode string            `json:"summary_code,omitempty"`
 	SummaryArgs map[string]string `json:"summary_args,omitempty"`
-	Lines       []string          `json:"lines"`
-	Warnings    []string          `json:"warnings,omitempty"`
+	// SummaryRefs are the library mangas its args name (manga, keep, other), for frontends
+	// to show as references.
+	SummaryRefs []storage.MangaRef `json:"summary_refs,omitempty"`
+	Lines       []string           `json:"lines"`
+	Warnings    []string           `json:"warnings,omitempty"`
 	// WarningCodes are Warnings as codes, in their order (an empty code where there's
 	// only the English).
 	WarningCodes []Text `json:"warning_codes,omitempty"`
@@ -117,11 +121,12 @@ type OpResult struct {
 	// Snapshot is the database snapshot taken before it, "" when none.
 	Snapshot string `json:"snapshot,omitempty"`
 	Summary  string `json:"summary,omitempty"`
-	// SummaryCode and SummaryArgs are the plan's (Plan.SummaryCode), none when the journal
-	// says otherwise.
-	SummaryCode string            `json:"summary_code,omitempty"`
-	SummaryArgs map[string]string `json:"summary_args,omitempty"`
-	Lines       []Line            `json:"lines,omitempty"`
+	// SummaryCode, SummaryArgs and SummaryRefs are the plan's (Plan.SummaryCode), none when
+	// the journal says otherwise.
+	SummaryCode string             `json:"summary_code,omitempty"`
+	SummaryArgs map[string]string  `json:"summary_args,omitempty"`
+	SummaryRefs []storage.MangaRef `json:"summary_refs,omitempty"`
+	Lines       []Line             `json:"lines,omitempty"`
 	// Detail is the kind's own result (library.MarkResult, RenameResult, ...).
 	Detail any `json:"detail,omitempty"`
 }
@@ -253,6 +258,9 @@ func (c *changes) prepare(ctx context.Context, ch Change) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
+	if p.plan.SummaryRefs, err = c.core.refsOf(p.plan.SummaryArgs); err != nil {
+		return nil, err
+	}
 	return p, finish(ch, p, fp)
 }
 
@@ -371,7 +379,7 @@ func (c *changes) apply(ctx context.Context, ch Change, prep *prepared, opts App
 	} else if len(p.Blocked) != 0 && !(opts.Force && p.Forceable) {
 		return OpResult{}, &RefusedError{Reasons: p.Blocked}
 	}
-	res := OpResult{Kind: p.Kind, Summary: p.Summary, SummaryCode: p.SummaryCode, SummaryArgs: p.SummaryArgs}
+	res := OpResult{Kind: p.Kind, Summary: p.Summary, SummaryCode: p.SummaryCode, SummaryArgs: p.SummaryArgs, SummaryRefs: p.SummaryRefs}
 	err := prep.apply(ctx, opts, &res)
 	return res, err
 }
@@ -383,7 +391,7 @@ func (c *Core) journaled(ctx context.Context, kind, summary string, res *OpResul
 		err := do(j)
 		// the journal says what was done (SetSummary), so does the result
 		if op, ok := j.(*storage.Op); ok && op.Summary != res.Summary {
-			res.Summary, res.SummaryCode, res.SummaryArgs = op.Summary, "", nil
+			res.Summary, res.SummaryCode, res.SummaryArgs, res.SummaryRefs = op.Summary, "", nil, nil
 		}
 		return err
 	})
@@ -431,4 +439,26 @@ func (ts *planTexts) add(code string, args map[string]string) {
 // plain is a text that has no code (an error's).
 func (ts *planTexts) plain(s string) {
 	ts.en, ts.codes = append(ts.en, s), append(ts.codes, Text{})
+}
+
+// refArgs are the args of a text that name a library manga by its id.
+var refArgs = []string{"manga", "keep", "other"}
+
+// refsOf are the references of the library mangas args name (refArgs), the ones there.
+func (c *Core) refsOf(args map[string]string) ([]storage.MangaRef, error) {
+	var out []storage.MangaRef
+	for _, k := range refArgs {
+		id, err := strconv.ParseInt(args[k], 10, 64)
+		if err != nil {
+			continue
+		}
+		m, ok, err := c.env.Storage.Library().MangaByID(id)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, m.Ref())
+		}
+	}
+	return out, nil
 }

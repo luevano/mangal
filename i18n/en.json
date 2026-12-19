@@ -882,8 +882,7 @@
   },
   "goto": {
     "its_page": "{name}: go to its page",
-    "library_manga": "Library manga {id}",
-    "library_manga_short": "library manga {id}"
+    "library_manga": "Library manga {id}"
   },
   "setting": {
     "config": "Config: {key}"

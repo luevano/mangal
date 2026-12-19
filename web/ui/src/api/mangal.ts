@@ -3771,6 +3771,8 @@ export interface components {
             summary_args?: {
                 [key: string]: string;
             };
+            /** @description the library mangas the summary's args name (manga, keep, other), to show as references */
+            summary_refs?: components["schemas"]["MangaRef"][];
             lines: string[];
             warnings?: string[];
             /** @description the warnings as codes of the wording dictionary, in their order (an empty code where there's only the English) */
@@ -3808,6 +3810,8 @@ export interface components {
             summary_args?: {
                 [key: string]: string;
             };
+            /** @description the library mangas the summary's args name (manga, keep, other), to show as references */
+            summary_refs?: components["schemas"]["MangaRef"][];
             lines?: {
                 text?: string;
                 warn?: boolean;
