@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -15,6 +16,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/theme/icon"
@@ -44,7 +46,7 @@ func (i *downloadItem) Title() string {
 		title += " - " + i.download.ChapterTitle
 	}
 	if !i.download.Gone.IsZero() {
-		title += " (file gone: d, a version takes its place)"
+		title += " " + i18n.T("tui.library.manga.file_gone", map[string]string{"key": "d"})
 	}
 	if i.selected {
 		title += " " + icon.Mark.Colored()
@@ -59,7 +61,7 @@ func (i *downloadItem) Description() string {
 	}
 	desc += " · " + i.download.Provider
 	if i.download.Pages != 0 {
-		desc += fmt.Sprintf(" · %d pages", i.download.Pages)
+		desc += " · " + i18n.N("tui.library.manga.pages", i.download.Pages, nil)
 	}
 	if i.download.Size > 0 {
 		desc += " · " + stringutil.HumanSize(i.download.Size)
@@ -104,7 +106,7 @@ type mangaScannedMsg struct {
 func newMangaState(manga storage.Manga) *mangaState {
 	s := &mangaState{
 		manga:    manga,
-		open:     util.Bind("open", "enter"),
+		open:     util.Bind(i18n.T("tui.library.manga.key.open", nil), "enter"),
 		openURL:  base.KeyOpenURL,
 		scan:     base.KeyScan,
 		delete:   base.KeyDelete,
@@ -119,7 +121,7 @@ func newMangaState(manga storage.Manga) *mangaState {
 		// continueReading opens it and marks it read
 		continueReading: base.KeyContinue,
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "chapter", "chapters", []*downloadItem{}, func(i *downloadItem) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.library.item_chapter", 1, nil), i18n.N("tui.library.item_chapter", 2, nil), []*downloadItem{}, func(i *downloadItem) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = newDialog()
 	return s
 }
@@ -177,10 +179,10 @@ func (s *mangaState) bindingsCmd(ctx context.Context) tea.Cmd {
 func (s *mangaState) header() string {
 	lines := display.SourceLines(s.manga.Sources)
 	if s.manga.Hold != "" {
-		lines = append(lines, library.HoldLabel(s.manga.Hold)+" ("+s.hold.Help().Key+" changes it)")
+		lines = append(lines, library.HoldLabel(s.manga.Hold)+" "+i18n.T("tui.library.manga.hold_change", map[string]string{"key": s.hold.Help().Key}))
 	}
 	if s.manga.NewProvider != "" {
-		lines = append(lines, "needs a new provider: "+s.manga.NewProvider)
+		lines = append(lines, i18n.T("tui.library.manga.needs_provider", map[string]string{"reason": s.manga.NewProvider}))
 	}
 	for _, w := range s.watches {
 		lines = append(lines, watches.Describe(w))
@@ -190,17 +192,17 @@ func (s *mangaState) header() string {
 		b = strings.TrimPrefix(b+" · "+tag, " · ")
 	}
 	if b != "" {
-		lines = append(lines, "metadata: "+b)
+		lines = append(lines, i18n.T("tui.library.manga.metadata", map[string]string{"bindings": b}))
 	}
 	if t := tracking.Line(s.tracking, s.track.Help().Key); t != "" {
 		lines = append(lines, t)
 	}
 	if s.next != nil {
-		verb := "continue: "
+		next := i18n.T("tui.library.manga.continue", map[string]string{"chapter": s.next.Title(), "key": s.continueReading.Help().Key})
 		if s.start {
-			verb = "start: "
+			next = i18n.T("tui.library.manga.start", map[string]string{"chapter": s.next.Title(), "key": s.continueReading.Help().Key})
 		}
-		lines = append(lines, verb+s.next.Title()+" ("+s.continueReading.Help().Key+" reads it)")
+		lines = append(lines, next)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -228,7 +230,7 @@ func formatBindings(bindings []storage.Binding) string {
 		}
 		entry := fmt.Sprintf("%s %s", b.Source, b.ID)
 		if b.Default {
-			entry += " (default)"
+			entry += " " + i18n.T("tui.library.manga.default", nil)
 		}
 		g.list = append(g.list, entry)
 	}
@@ -287,9 +289,9 @@ func (s *mangaState) onScanned(ctx context.Context, msg mangaScannedMsg) tea.Cmd
 	resize := s.Resize(s.size)
 	switch {
 	case len(res.Missing) != 0:
-		return tea.Batch(resize, withNotify(s.reload(ctx), "the manga's folder wasn't found, a library scan looks everywhere"))
+		return tea.Batch(resize, withNotify(s.reload(ctx), i18n.T("tui.library.manga.folder_missing", nil)))
 	case res.Added+res.Moved+res.Removed+res.Relocated != 0:
-		return tea.Batch(resize, withNotify(s.reload(ctx), fmt.Sprintf("updated from the files: %d added, %d moved, %d removed", res.Added, res.Moved, res.Removed)))
+		return tea.Batch(resize, withNotify(s.reload(ctx), i18n.T("tui.library.manga.updated", map[string]string{"added": strconv.Itoa(res.Added), "moved": strconv.Itoa(res.Moved), "removed": strconv.Itoa(res.Removed)})))
 	}
 	return tea.Batch(resize, s.reload(ctx))
 }
@@ -363,7 +365,7 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 		case key.Matches(msg, s.openURL):
 			return s.openURLCmd(ctx)
 		case key.Matches(msg, s.itsWatch):
-			return watches.JumpCmd(s.watches, s.watch.Help().Key+" watches it")
+			return watches.JumpCmd(s.watches, i18n.T("tui.library.manga.watch_hint", map[string]string{"key": s.watch.Help().Key}))
 		case key.Matches(msg, s.watch):
 			return s.addWatch(ctx)
 		case key.Matches(msg, s.links):
@@ -396,15 +398,15 @@ func (s *mangaState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 				return base.Notify(busyNotice)
 			}
 			dl, title := item.download, item.Title()
-			message := fmt.Sprintf("Delete chapter %s (%s)? The file goes to the trash.", title, dl.Format)
+			message := i18n.T("tui.library.manga.delete_ask", map[string]string{"chapter": title, "format": dl.Format})
 			if !dl.Gone.IsZero() {
-				message = fmt.Sprintf("Chapter %s's file is gone: its most recently made version takes its place (health picks another)?", title)
+				message = i18n.T("tui.library.manga.delete_gone_ask", map[string]string{"chapter": title})
 			}
-			s.Confirm.AskDelete("Delete", message, s.View(), change("Deleting chapter "+title, core.DeleteReq{Manga: s.manga.ID, Chapter: dl.Path}, fmt.Sprintf("deleted chapter %s (in the trash until emptied)", title)))
+			s.Confirm.AskDelete(i18n.T("glossary.delete.name", nil), message, s.View(), change(i18n.T("tui.library.manga.deleting", map[string]string{"chapter": title}), core.DeleteReq{Manga: s.manga.ID, Chapter: dl.Path}, i18n.T("tui.library.manga.deleted", map[string]string{"chapter": title})))
 			return nil
 		case key.Matches(msg, s.open):
 			if item, ok := s.List.SelectedItem().(*downloadItem); ok && !item.download.Gone.IsZero() {
-				return base.Notify("its file is gone: d makes a version take its place")
+				return base.Notify(i18n.T("tui.library.manga.gone_hint", map[string]string{"key": "d"}))
 			} else if ok {
 				return s.openCmd(ctx, item)
 			}
@@ -433,12 +435,12 @@ func (s *mangaState) originCmd() tea.Cmd {
 	paths := make([]string, len(chosen))
 	for i, d := range chosen {
 		if d.Provider != chosen[0].Provider {
-			return base.Notify("The selected chapters came from several providers: select one's")
+			return base.Notify(i18n.T("tui.library.manga.several_providers", nil))
 		}
 		paths[i] = d.Path
 	}
 	if chosen[0].Provider == "" {
-		return base.Notify("No provider recorded for the chapter")
+		return base.Notify(i18n.T("tui.library.manga.no_provider", nil))
 	}
 	m, provider := s.manga, chosen[0].Provider
 	return func() tea.Msg { return NewOrigin(m, provider, paths) }
@@ -463,7 +465,7 @@ func (s *mangaState) openCmd(ctx context.Context, item *downloadItem) tea.Cmd {
 func (s *mangaState) continueCmd(ctx context.Context) tea.Cmd {
 	item := s.next
 	if item == nil {
-		return base.Notify("Every chapter is read")
+		return base.Notify(i18n.T("tui.library.manga.all_read", nil))
 	}
 	for i, li := range s.List.Items() {
 		if li == item {
@@ -481,7 +483,7 @@ func (s *mangaState) continueCmd(ctx context.Context) tea.Cmd {
 		}
 		m, err := svc.History.Mark(ctx, req)
 		if err == nil && m.Error != "" {
-			return reloadMsg{notify: "read, " + m.Error}, nil
+			return reloadMsg{notify: i18n.T("tui.library.manga.read_error", map[string]string{"error": m.Error})}, nil
 		}
 		return reloadMsg{}, err
 	}, func(m reloadMsg) tea.Msg { return m }))
@@ -493,7 +495,7 @@ var openFile = open.Start
 // fetchCmd fetches the server's chapter file into the read cache and opens it.
 func fetchCmd(ctx context.Context, r *base.Remote, manga int64, item *downloadItem) tea.Cmd {
 	cache, file, title := base.ReadCache(), item.download.Path, item.Title()
-	return base.Load(ctx, fmt.Sprintf("Fetching %q", title), func(ctx context.Context) (struct{}, error) {
+	return base.Load(ctx, i18n.T("tui.library.manga.fetching", map[string]string{"chapter": title}), func(ctx context.Context) (struct{}, error) {
 		p, err := r.Client.ChapterFile(ctx, cache, manga, file)
 		if err != nil {
 			return struct{}{}, err
@@ -509,12 +511,12 @@ func fetchCmd(ctx context.Context, r *base.Remote, manga int64, item *downloadIt
 // when it isn't known.
 func (s *mangaState) openURLCmd(ctx context.Context) tea.Cmd {
 	if len(s.manga.Sources) == 0 {
-		return base.Notify("No source, no web page")
+		return base.Notify(i18n.T("tui.library.manga.no_web_page", nil))
 	}
 	id, src := s.manga.ID, s.manga.Sources[0]
 	label := ""
 	if !core.WebURL(src.URL) || !src.Gone.IsZero() {
-		label = "Looking up the address on " + src.Provider
+		label = i18n.T("tui.library.manga.looking_up_url", map[string]string{"provider": src.Provider})
 	}
 	return base.Load(ctx, label, func(ctx context.Context) (string, error) {
 		lib, err := base.Library()
@@ -539,7 +541,7 @@ var openURL = open.Start
 // the watch screen's options; it opens its watch when it's watched there already.
 func (s *mangaState) addWatch(ctx context.Context) tea.Cmd {
 	if len(s.manga.Sources) == 0 {
-		return base.Notify("No source to watch it on")
+		return base.Notify(i18n.T("tui.library.manga.nothing_to_watch", nil))
 	}
 	src := s.manga.Sources[0]
 	for _, w := range s.watches {

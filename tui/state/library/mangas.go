@@ -3,7 +3,6 @@ package library
 
 import (
 	"context"
-	"fmt"
 	gocolor "image/color"
 	"strconv"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/display"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
@@ -47,22 +47,22 @@ func (i *mangaItem) ItemKey() string     { return strconv.FormatInt(i.manga.ID, 
 func (i *mangaItem) Title() string {
 	title := i.manga.Title
 	if i.keep {
-		title += " (keep)"
+		title += " " + i18n.T("tui.library.mangas.keep", nil)
 	}
 	if i.missing {
-		title += " (missing)"
+		title += " " + i18n.T("tui.library.mangas.missing", nil)
 	}
 	if i.duplicate {
-		title += " (duplicate)"
+		title += " " + i18n.T("tui.library.mangas.duplicate", nil)
 	}
 	if len(i.watches) != 0 {
 		title += " " + watches.Mark()
 	}
 	if i.manga.Hold != "" {
-		title += " (hold: " + i.manga.Hold + ")"
+		title += " " + i18n.T("tui.library.mangas.hold", map[string]string{"mark": i.manga.Hold})
 	}
 	if i.manga.NewProvider != "" {
-		title += " (needs a new provider)"
+		title += " " + i18n.T("tui.library.mangas.needs_provider", nil)
 	}
 	// last: a style's reset would uncolor what follows
 	if tag := statusTag(i.manga.Status); tag != "" {
@@ -95,7 +95,7 @@ func statusTag(status string) string {
 }
 
 func (i *mangaItem) Description() string {
-	parts := []string{fmt.Sprintf("%d chapters", i.manga.Chapters)}
+	parts := []string{i18n.N("tui.library.chapters", i.manga.Chapters, nil)}
 	if i.manga.Size > 0 {
 		parts = append(parts, stringutil.HumanSize(i.manga.Size))
 	}
@@ -162,7 +162,7 @@ func New() base.State {
 func newMangasState() *mangasState {
 	s := &mangasState{
 		keys: mangasKeyMap{
-			confirm: util.Bind("chapters", "enter"),
+			confirm: util.Bind(i18n.T("tui.library.mangas.key.chapters", nil), "enter"),
 			scan:    base.KeyScan,
 			check:   base.KeyScanIDs,
 			merge:   base.KeyMerge,
@@ -180,7 +180,7 @@ func newMangasState() *mangasState {
 			upgrade:    base.KeyUpgrade,
 		},
 	}
-	s.Screen = list.NewScreen(list.New(2, 1, "manga", "mangas", []*mangaItem{}, func(i *mangaItem) _list.DefaultItem { return i }), s.keyMap)
+	s.Screen = list.NewScreen(list.New(2, 1, i18n.N("tui.library.item_manga", 1, nil), i18n.N("tui.library.item_manga", 2, nil), []*mangaItem{}, func(i *mangaItem) _list.DefaultItem { return i }), s.keyMap)
 	s.Confirm = newDialog()
 	return s
 }
@@ -240,13 +240,13 @@ func trashSummary(ctx context.Context, lib core.Library) string {
 	for _, b := range batches {
 		n += b.Files
 	}
-	return fmt.Sprintf("%d files in the trash", n)
+	return i18n.N("tui.library.mangas.trash", n, nil)
 }
 
 func (s *mangasState) Key() string { return "library" }
 
 func (s *mangasState) Title() base.Title {
-	return base.Title{Text: "Library"}
+	return base.Title{Text: i18n.T("tui.library.mangas.title", nil)}
 }
 
 func (s *mangasState) Subtitle() string {
@@ -259,9 +259,9 @@ func (s *mangasState) Subtitle() string {
 	}
 	switch {
 	case s.duplicates:
-		parts = append(parts, "duplicates")
+		parts = append(parts, i18n.T("tui.library.mangas.duplicates", nil))
 	case n > 0:
-		parts = append(parts, fmt.Sprintf("%d duplicates (%s)", n, s.keys.duplicates.Help().Key))
+		parts = append(parts, i18n.N("tui.library.mangas.duplicates_n", n, map[string]string{"key": s.keys.duplicates.Help().Key}))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -296,7 +296,7 @@ func (s *mangasState) Update(ctx context.Context, msg tea.Msg) tea.Cmd {
 					return tea.Batch(cmd, s.merge(ctx, item))
 				}
 			}
-			return tea.Batch(cmd, base.Notify("Nothing to merge any more"))
+			return tea.Batch(cmd, base.Notify(i18n.T("tui.library.mangas.nothing_to_merge", nil)))
 		}
 		return cmd
 	case base.DBChangedMsg:
@@ -373,7 +373,7 @@ func (s *mangasState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 		s.duplicates = !s.duplicates
 		cmd := s.setItems()
 		if s.duplicates && len(s.List.Items()) == 0 {
-			cmd = tea.Batch(cmd, base.Notify("No two mangas share a metadata id"))
+			cmd = tea.Batch(cmd, base.Notify(i18n.T("tui.library.mangas.no_duplicates", nil)))
 		}
 		return cmd, true
 	}
@@ -400,16 +400,16 @@ func (s *mangasState) updateKey(ctx context.Context, msg tea.KeyPressMsg) (tea.C
 		return nil, true
 	case key.Matches(msg, s.keys.delete) && !item.missing:
 		m := item.manga
-		message := fmt.Sprintf("Delete %q? Its folder (%d chapters) goes to the trash and it leaves the library.", m.Title, m.Chapters)
+		message := i18n.N("tui.library.mangas.delete_ask", m.Chapters, map[string]string{"title": m.Title})
 		if m.Dir == "" {
-			message = fmt.Sprintf("Delete %q? Its %d chapters go to the trash and it leaves the library.", m.Title, m.Chapters)
+			message = i18n.N("tui.library.mangas.delete_ask_files", m.Chapters, map[string]string{"title": m.Title})
 		}
-		s.Confirm.AskDelete("Delete", message, s.View(), change("Deleting "+m.Title, core.DeleteReq{Manga: m.ID}, fmt.Sprintf("deleted %s (in the trash until emptied)", m.Title)))
+		s.Confirm.AskDelete(i18n.T("glossary.delete.name", nil), message, s.View(), change(i18n.T("tui.library.mangas.deleting", map[string]string{"title": m.Title}), core.DeleteReq{Manga: m.ID}, i18n.T("tui.library.mangas.deleted", map[string]string{"title": m.Title})))
 		return nil, true
 	case key.Matches(msg, s.keys.delete):
 		// its folder is gone: delete forgets it
 		m := item.manga
-		s.Confirm.AskDelete("Remove", fmt.Sprintf("Forget %q? Its folder is gone.", m.Title), s.View(), change("Removing "+m.Title, core.ForgetReq{Mangas: []int64{m.ID}}, "removed "+m.Title))
+		s.Confirm.AskDelete(i18n.T("glossary.forget.name", nil), i18n.T("tui.library.mangas.forget_ask", map[string]string{"title": m.Title}), s.View(), change(i18n.T("tui.library.mangas.forgetting", map[string]string{"title": m.Title}), core.ForgetReq{Mangas: []int64{m.ID}}, i18n.T("tui.library.mangas.forgot", map[string]string{"title": m.Title})))
 		return nil, true
 	}
 	return nil, false
@@ -459,7 +459,7 @@ func (s *mangasState) setItems() tea.Cmd {
 }
 
 func (s *mangasState) scanCmd(ctx context.Context, check bool) tea.Cmd {
-	return base.LoadWithStatus(ctx, "Scanning the library", func(ctx context.Context, status func(string)) (scannedMsg, error) {
+	return base.LoadWithStatus(ctx, i18n.T("tui.library.mangas.scanning", nil), func(ctx context.Context, status func(string)) (scannedMsg, error) {
 		return scan(ctx, check, status)
 	}, func(msg scannedMsg) tea.Msg { return msg })
 }
@@ -479,32 +479,32 @@ func scan(ctx context.Context, check bool, status func(string)) (scannedMsg, err
 
 func (s *mangasState) onScanned(msg scannedMsg) tea.Cmd {
 	if msg.summary != "" {
-		return base.Viewport("Library scan", "The server's scan: "+msg.summary+".", color.Accent)
+		return base.Viewport(i18n.T("tui.library.mangas.scan_title", nil), i18n.T("tui.library.mangas.server_scan", map[string]string{"summary": msg.summary}), color.Accent)
 	}
 	if dir := msg.otherRoot; dir != "" {
-		message := fmt.Sprintf("%d mangas are in %s, but download.path is %s. Use %s as download.path?", len(msg.result.Missing), dir, msg.root, dir)
-		s.Confirm.Ask("Download path", message, s.View(), func() tea.Msg { return setRootMsg{dir: dir, check: msg.checked} })
+		message := i18n.N("tui.library.mangas.other_root", len(msg.result.Missing), map[string]string{"dir": dir, "root": msg.root})
+		s.Confirm.Ask(i18n.T("tui.library.mangas.download_path", nil), message, s.View(), func() tea.Msg { return setRootMsg{dir: dir, check: msg.checked} })
 		return nil
 	}
 	report := scanReport(msg.result)
 	if lines := display.DuplicateLines(msg.dups, msg.root); len(lines) != 0 {
-		report += "\n\n" + strings.Join(lines, "\n") + "\n(" + s.keys.duplicates.Help().Key + " shows them, " + s.keys.merge.Help().Key + " on one merges it into its keep)"
+		report += "\n\n" + strings.Join(lines, "\n") + "\n" + i18n.T("tui.library.mangas.duplicates_hint", map[string]string{"key": s.keys.duplicates.Help().Key, "merge_key": s.keys.merge.Help().Key})
 	}
 	if msg.checked {
 		report += "\n\n" + checkReport(msg.checks, msg.checkErr)
 	}
-	return base.Viewport("Library scan", report, color.Accent)
+	return base.Viewport(i18n.T("tui.library.mangas.scan_title", nil), report, color.Accent)
 }
 
 func checkReport(checks []library.IDCheck, err error) string {
 	switch {
 	case err != nil:
-		return "Checking the ids: " + err.Error()
+		return i18n.T("tui.library.mangas.check_error", map[string]string{"error": err.Error()})
 	case len(checks) == 0:
-		return "The ids of the folders without a .libmangal.json look right."
+		return i18n.T("tui.library.mangas.check_ok", nil)
 	}
 	var report strings.Builder
-	fmt.Fprintf(&report, "Check the ids of %d folders without a .libmangal.json:", len(checks))
+	report.WriteString(i18n.N("tui.library.mangas.check", len(checks), nil))
 	for _, c := range checks {
 		report.WriteString("\n  ")
 		report.WriteString(c.String())
@@ -514,17 +514,16 @@ func checkReport(checks []library.IDCheck, err error) string {
 
 func scanReport(res library.ScanResult) string {
 	var report strings.Builder
-	fmt.Fprintf(&report, "Added %d, moved %d, removed %d chapters.\nFound %d moved manga folders, %d new.",
-		res.Added, res.Moved, res.Removed, res.Relocated, res.New)
+	report.WriteString(i18n.T("tui.library.mangas.scanned", map[string]string{"added": strconv.Itoa(res.Added), "moved": strconv.Itoa(res.Moved), "removed": strconv.Itoa(res.Removed), "relocated": strconv.Itoa(res.Relocated), "new": strconv.Itoa(res.New)}))
 	if res.Gone != 0 {
-		fmt.Fprintf(&report, "\n%d chapters' file gone, kept for their other versions (health fixes them).", res.Gone)
+		report.WriteString("\n" + i18n.N("tui.library.mangas.scan_gone", res.Gone, nil))
 	}
-	fmt.Fprintf(&report, "\nHashed %d chapter files, %d with changed content.", res.Hashed, len(res.Changed))
+	report.WriteString("\n" + i18n.T("tui.library.mangas.scan_hashed", map[string]string{"hashed": strconv.Itoa(res.Hashed), "changed": strconv.Itoa(len(res.Changed))}))
 	if n := res.Sources.FromWatches + res.Sources.FromDownloads; n > 0 {
-		fmt.Fprintf(&report, "\n%d sources found from watches/downloads.", n)
+		report.WriteString("\n" + i18n.N("tui.library.mangas.scan_providers", n, nil))
 	}
 	if len(res.Missing) != 0 {
-		fmt.Fprintf(&report, "\n\n%d mangas weren't found (marked missing in the list, %s removes one):", len(res.Missing), base.KeyDelete.Help().Key)
+		report.WriteString("\n\n" + i18n.N("tui.library.mangas.scan_missing", len(res.Missing), map[string]string{"key": base.KeyDelete.Help().Key}))
 		for _, m := range res.Missing {
 			report.WriteString("\n  ")
 			report.WriteString(m.Title)
@@ -533,7 +532,7 @@ func scanReport(res library.ScanResult) string {
 		}
 	}
 	if len(res.Unrecognized) != 0 {
-		fmt.Fprintf(&report, "\n\n%d files without a chapter number:", len(res.Unrecognized))
+		report.WriteString("\n\n" + i18n.N("tui.library.mangas.scan_unrecognized", len(res.Unrecognized), nil))
 		for _, f := range res.Unrecognized {
 			report.WriteString("\n  ")
 			report.WriteString(f)
@@ -552,10 +551,10 @@ func (s *mangasState) merge(ctx context.Context, item *mangaItem) tea.Cmd {
 	switch {
 	case keepID == 0:
 		s.keep, item.keep = item.manga.ID, true
-		return base.Notify(fmt.Sprintf("keeping %q, select the manga to merge into it and press %s", item.manga.Title, s.keys.merge.Help().Key))
+		return base.Notify(i18n.T("tui.library.mangas.keeping", map[string]string{"title": item.manga.Title, "key": s.keys.merge.Help().Key}))
 	case keepID == item.manga.ID:
 		s.keep, item.keep = 0, false
-		return base.Notify("merge cancelled")
+		return base.Notify(i18n.T("tui.library.mangas.merge_cancelled", nil))
 	case base.Busy(ctx):
 		// nothing marked: the merge isn't on
 		return base.Notify(busyNotice)
@@ -568,22 +567,21 @@ func (s *mangasState) merge(ctx context.Context, item *mangaItem) tea.Cmd {
 		}
 	}
 	other := item.manga
-	return base.PlanChange(ctx, "Planning the merge", core.MergeReq{Keep: keep.ID, Other: other.ID}, func(p core.Plan) tea.Msg {
+	return base.PlanChange(ctx, i18n.T("tui.library.mangas.planning_merge", nil), core.MergeReq{Keep: keep.ID, Other: other.ID}, func(p core.Plan) tea.Msg {
 		return mergePlannedMsg{keep: keep, other: other, plan: p}
 	})
 }
 
 func (s *mangasState) askMerge(msg mergePlannedMsg) {
 	mp := msg.plan.Detail.(library.MergePlan)
-	message := fmt.Sprintf("Merge %q into %q? %d chapters move, %d already there go to the trash.",
-		msg.other.Title, msg.keep.Title, len(mp.Moves), len(mp.Trashed))
+	message := i18n.T("tui.library.mangas.merge_ask", map[string]string{"other": msg.other.Title, "keep": msg.keep.Title, "moves": strconv.Itoa(len(mp.Moves)), "trashed": strconv.Itoa(len(mp.Trashed))})
 	plan := msg.plan
-	s.Confirm.Ask("Merge", message, s.View(), func() tea.Msg {
-		return actionMsg{label: "Merging", do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
+	s.Confirm.Ask(i18n.T("health.fix.merge", nil), message, s.View(), func() tea.Msg {
+		return actionMsg{label: i18n.T("tui.library.mangas.merging", nil), do: func(ctx context.Context, status func(string)) (reloadMsg, error) {
 			if _, err := base.ApplyPlan(ctx, plan, status); err != nil {
 				return reloadMsg{merged: true}, err
 			}
-			return reloadMsg{notify: undoNotice("merged into " + msg.keep.Title), merged: true}, nil
+			return reloadMsg{notify: undoNotice(i18n.T("tui.library.mangas.merged", map[string]string{"title": msg.keep.Title})), merged: true}, nil
 		}}
 	})
 }

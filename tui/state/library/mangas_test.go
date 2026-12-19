@@ -38,7 +38,7 @@ func TestOnScanned(t *testing.T) {
 	}
 
 	report := scanReport(library.ScanResult{Added: 2, Missing: missing, Unrecognized: []string{"/dl/x/extra.cbz"}})
-	for _, want := range []string{"Added 2", "1 mangas weren't found", "Berserk  /old/Berserk", "1 files without a chapter number", "extra.cbz"} {
+	for _, want := range []string{"Added 2", "1 manga wasn't found", "Berserk  /old/Berserk", "1 file without a chapter number", "extra.cbz"} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report misses %q:\n%s", want, report)
 		}
@@ -82,7 +82,7 @@ func TestMangaWatches(t *testing.T) {
 		t.Errorf("W not watched: %#v", n)
 	}
 	// w without a source: nothing to watch it on
-	if n, ok := s.Update(ctx, press("w"))().(base.NotificationMsg); !ok || !strings.Contains(n.Message, "No source") {
+	if n, ok := s.Update(ctx, press("w"))().(base.NotificationMsg); !ok || !strings.Contains(n.Message, "No provider") {
 		t.Errorf("w without a source: %#v", n)
 	}
 	w := watch.Watch{ID: 3, Title: "Berserk", Provider: "mango-mangapill", Enabled: true, NextCheck: time.Now().Add(3*time.Hour + time.Minute), NextScheduled: time.Now().Add(3*time.Hour + time.Minute)}
