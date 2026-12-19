@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import MangaChip from '@/components/MangaChip.vue'
 import FileChip from '@/components/FileChip.vue'
 import MarkedChange from '@/components/MarkedChange.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
@@ -75,7 +75,7 @@ const n = computed(() => folderSummary(props.folders))
         <PlanFact label="Named from">
           <MetaIDBadge v-if="f.metadata_code && f.metadata_id" :source="f.metadata_code" :id="f.metadata_id" />
           <span v-else>the fallback template: no metadata</span>
-          <RouterLink v-if="f.manga" :to="{ name: 'library-manga', params: { id: f.manga } }" @click="emit('navigate')">library manga {{ f.manga }}</RouterLink>
+          <MangaChip v-if="f.manga" :id="f.manga" @navigate="emit('navigate')" />
         </PlanFact>
         <ul v-if="f.gaps?.length" class="list-unstyled mb-1" data-test="folder-gaps">
           <li v-for="g in f.gaps" :key="g.kind + g.message"><i class="bi bi-exclamation-triangle text-warning me-1" />{{ g.message }}</li>
