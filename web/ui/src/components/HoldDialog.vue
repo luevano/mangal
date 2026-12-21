@@ -130,8 +130,14 @@ function submit() {
       class="form-control form-control-sm mt-2"
       :placeholder="t('library.hold.reason_placeholder')"
     />
-    <div v-if="form.mark === 'hiatus' || form.mark === 'ended'" class="form-check mt-2">
-      <input id="hold-nocheck" v-model="form.noCheck" class="form-check-input" type="checkbox" />
+    <div v-if="form.mark === 'hiatus' || form.mark === 'ended'" class="form-check form-switch mt-2">
+      <input
+        id="hold-nocheck"
+        v-model="form.noCheck"
+        class="form-check-input"
+        type="checkbox"
+        role="switch"
+      />
       <label class="form-check-label" for="hold-nocheck">{{ t('library.hold.no_check') }}</label>
       <HelpText>{{ t('library.hold.no_check_help') }}</HelpText>
     </div>

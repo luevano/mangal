@@ -15,6 +15,7 @@ import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
 import LiveLog from '@/components/LiveLog.vue'
 import LoadState from '@/components/LoadState.vue'
+import SectionHead from '@/components/SectionHead.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
@@ -296,7 +297,7 @@ function remove() {
 
     <div class="row g-3">
       <div class="col-12 col-xl-6">
-        <h6>{{ t('watches.page.checks') }}</h6>
+        <SectionHead icon="bi-list-check" :title="t('watches.page.checks')" />
         <LoadState
           :loading="runs.loading.value && !runs.data.value"
           :error="runs.error.value"
@@ -332,7 +333,7 @@ function remove() {
         </table>
       </div>
       <div class="col-12 col-xl-6">
-        <h6>{{ t('watches.page.live') }}</h6>
+        <SectionHead icon="bi-broadcast" :title="t('watches.page.live')" />
         <LiveLog :events="live" />
       </div>
     </div>
@@ -363,12 +364,14 @@ function remove() {
       class="form-control form-control-sm mb-2"
       :placeholder="cronExample"
     />
-    <div class="form-check mb-2">
-      <input id="eg" v-model="edit.gaps" class="form-check-input" type="checkbox" /><label
-        class="form-check-label"
-        for="eg"
-        >{{ t('watches.edit.gaps') }}</label
-      >
+    <div class="form-check form-switch mb-2">
+      <input
+        id="eg"
+        v-model="edit.gaps"
+        class="form-check-input"
+        type="checkbox"
+        role="switch"
+      /><label class="form-check-label" for="eg">{{ t('watches.edit.gaps') }}</label>
     </div>
     <label class="form-label small mb-0">{{ t('watches.edit.anilist_id') }}</label>
     <input v-model.trim="edit.anilist_id" type="number" class="form-control form-control-sm mb-2" />

@@ -251,7 +251,9 @@ const pasteHint = computed(() =>
 
 <template>
   <section v-if="st.allows('GET /v1/me/accounts')" class="card mb-4" data-test="section-trackers">
-    <h6 class="card-header mb-0">{{ t('accounts.trackers.title') }}</h6>
+    <h6 class="card-header mb-0 fw-semibold">
+      <i class="bi bi-person-check me-2 text-secondary" />{{ t('accounts.trackers.title') }}
+    </h6>
     <p class="small text-secondary px-3 pt-2 mb-2">{{ t('accounts.trackers.intro') }}</p>
     <LoadState
       class="mx-3"
@@ -322,7 +324,9 @@ const pasteHint = computed(() =>
     class="card mb-4"
     data-test="section-clients"
   >
-    <h6 class="card-header mb-0">{{ t('accounts.clients.title') }}</h6>
+    <h6 class="card-header mb-0 fw-semibold">
+      <i class="bi bi-key me-2 text-secondary" />{{ t('accounts.clients.title') }}
+    </h6>
     <p class="small text-secondary px-3 pt-2 mb-2">{{ t('accounts.clients.intro') }}</p>
     <LoadState
       class="mx-3"
@@ -419,7 +423,9 @@ const pasteHint = computed(() =>
   </section>
 
   <section v-if="st.allows('GET /v1/accounts')" class="card mb-4" data-test="section-server">
-    <h6 class="card-header mb-0">{{ t('accounts.server.title') }}</h6>
+    <h6 class="card-header mb-0 fw-semibold">
+      <i class="bi bi-hdd-network me-2 text-secondary" />{{ t('accounts.server.title') }}
+    </h6>
     <p class="small text-secondary px-3 pt-2 mb-2">
       <i18n-t keypath="accounts.server.intro" scope="global"
         ><template #command

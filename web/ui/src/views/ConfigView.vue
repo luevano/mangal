@@ -564,9 +564,9 @@ async function undo(c: ConfigChange) {
                     :title="t('config.source.tip')"
                     >{{ sourceLabel(e) }}</span
                   >
-                  <span class="badge text-bg-dark me-1" :title="t('config.applies_tip')">{{
-                    e.applies
-                  }}</span>
+                  <span class="badge text-bg-light border me-1" :title="t('config.applies_tip')"
+                    ><i class="bi bi-clock me-1" />{{ e.applies }}</span
+                  >
                   <span v-if="e.restart" class="badge text-bg-warning me-1">{{
                     t('config.restart')
                   }}</span>

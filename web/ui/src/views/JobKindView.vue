@@ -4,6 +4,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { JobProvider } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
+import SectionHead from '@/components/SectionHead.vue'
 import JobKindSummary from '@/components/JobKindSummary.vue'
 import JobStatusBadge from '@/components/JobStatusBadge.vue'
 import KindActions from '@/components/KindActions.vue'
@@ -155,7 +156,7 @@ function toggle(p: JobProvider) {
         </tr>
       </tbody>
     </table>
-    <h6 v-if="recent.length" class="mt-3">{{ t('jobs.kind.its_jobs') }}</h6>
+    <SectionHead v-if="recent.length" icon="bi-list-task" :title="t('jobs.kind.its_jobs')" />
     <PlanRows v-if="recent.length" data-test="kind-jobs">
       <PlanRow
         v-for="j in recent"

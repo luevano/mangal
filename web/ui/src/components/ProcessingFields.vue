@@ -125,7 +125,7 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           <InfoTip v-if="u.error" :text="u.error" />
         </template>
       </div>
-      <div class="form-check mb-1">
+      <div class="form-check form-switch mb-1">
         <input
           :id="`${idPrefix}-split`"
           :checked="!!model.split"
@@ -133,6 +133,7 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           type="checkbox"
           data-test="processing-split"
           @change="set({ split: ($event.target as HTMLInputElement).checked || undefined })"
+          role="switch"
         />
         <label class="form-check-label" :for="`${idPrefix}-split`">{{
           t('processing.fields.split')
@@ -162,7 +163,7 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           <option value="ltr">{{ t('processing.fields.ltr') }}</option>
         </select>
       </div>
-      <div class="form-check mb-1 d-flex align-items-center gap-2">
+      <div class="form-check form-switch mb-1 d-flex align-items-center gap-2">
         <input
           :id="`${idPrefix}-webp`"
           :checked="!!model.webp"
@@ -170,6 +171,7 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           type="checkbox"
           data-test="processing-webp"
           @change="set({ webp: ($event.target as HTMLInputElement).checked || undefined })"
+          role="switch"
         />
         <label class="form-check-label" :for="`${idPrefix}-webp`">{{
           t('processing.fields.webp')

@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import FormModal from '@/components/FormModal.vue'
 import LoadState from '@/components/LoadState.vue'
+import SectionHead from '@/components/SectionHead.vue'
 import SortTh from '@/components/SortTh.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useTable } from '@/composables/useTable'
@@ -363,7 +364,9 @@ async function copySecret() {
               >
             </td>
             <td>
-              <span class="badge text-bg-light" :title="u.perms.join(', ')">{{ u.role }}</span>
+              <span class="badge text-bg-light border" :title="u.perms.join(', ')">{{
+                u.role
+              }}</span>
             </td>
             <td class="d-none d-md-table-cell small">
               <TimeText :at="u.last_login" :none="t('users.never')" />
@@ -424,9 +427,7 @@ async function copySecret() {
     </div>
   </template>
 
-  <h5 :class="{ 'mt-4': isAdmin }">
-    {{ isAdmin ? t('users.tokens.title') : t('users.tokens.yours') }}
-  </h5>
+  <SectionHead icon="bi-key" :title="isAdmin ? t('users.tokens.title') : t('users.tokens.yours')" />
   <p class="small text-secondary">
     <i18n-t keypath="users.tokens.intro" scope="global"
       ><template #header><code>Authorization: Bearer &lt;token&gt;</code></template></i18n-t
@@ -466,7 +467,7 @@ async function copySecret() {
       <tr v-for="k in tokenTable.rows.value" :key="k.name">
         <td>{{ k.name }}</td>
         <td>
-          <span class="badge text-bg-light" :title="k.scopes.join(', ')">{{ k.role }}</span>
+          <span class="badge text-bg-light border" :title="k.scopes.join(', ')">{{ k.role }}</span>
         </td>
         <td class="d-none d-md-table-cell small">
           <TimeText :at="k.created" mode="date" /><template v-if="k.owner">

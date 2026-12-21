@@ -105,13 +105,14 @@ async function submit() {
         :aria-label="t('profiles.form.name')"
         data-test="profile-name"
       />
-      <div v-if="!profile && st.canAdmin() && !globalOnly" class="form-check mb-0">
+      <div v-if="!profile && st.canAdmin() && !globalOnly" class="form-check form-switch mb-0">
         <input
           id="pf-global"
           v-model="global"
           class="form-check-input"
           type="checkbox"
           data-test="profile-global-box"
+          role="switch"
         />
         <label class="form-check-label small" for="pf-global">{{
           t('profiles.form.global')

@@ -26,7 +26,8 @@ import MetaIDs from '@/components/MetaIDs.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import SortTh from '@/components/SortTh.vue'
 import SizeWithVersions from '@/components/SizeWithVersions.vue'
-import { date, publicationLabels } from '@/composables/format'
+import { publicationLabels } from '@/composables/format'
+import TimeText from '@/components/TimeText.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
@@ -252,7 +253,7 @@ const columns = useColumns('library', [
   {
     id: 'path',
     label: t('library.list.col.path'),
-    class: 'small text-secondary text-break',
+    class: 'small text-secondary col-path',
     optional: true,
     perm: 'GET /v1/library/duplicates'
   }
@@ -390,7 +391,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
           <td v-else-if="c.id === 'chapters'" class="text-end">{{ m.chapters }}</td>
           <td v-else-if="c.id === 'latest'" class="text-end">{{ m.latest }}</td>
           <td v-else-if="c.id === 'last_download'" class="text-nowrap small">
-            {{ date(m.last_download) }}
+            <TimeText :at="m.last_download" />
           </td>
           <td v-else-if="c.id === 'size'" class="text-end text-nowrap small">
             <SizeWithVersions :size="m.size" :all="m.size_with_versions" />
@@ -399,7 +400,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
             {{ m[c.id] }}
           </td>
           <td v-else-if="c.id === 'path'" :class="c.class" :title="m.path">
-            {{ m.library_path ?? m.path }}
+            <span>{{ m.library_path ?? m.path }}</span>
           </td>
           <td v-else-if="c.id === 'status'" :class="c.class">
             <PublicationBadge :status="m.status" />
@@ -435,6 +436,17 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
 </template>
 
 <style scoped>
+/* a path on one line, cut (whole on hover): never broken letter by letter in a narrow column */
+.col-path {
+  min-width: 10rem;
+  max-width: 24rem;
+}
+.col-path > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* the filter box narrows before the bar wraps: a selection's count and actions don't move the list */
 .narrowing {
   flex: 1 1 10rem;

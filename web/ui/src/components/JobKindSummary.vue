@@ -73,7 +73,10 @@ const live = computed(() =>
       <span v-else class="text-secondary">{{ t('jobs.summary_card.never') }}</span>
     </dd>
     <dt class="col-4">{{ t('jobs.summary_card.next_run') }}</dt>
-    <dd class="col-8" data-test="kind-next">{{ nextLabel(kind) }}</dd>
+    <dd class="col-8" data-test="kind-next">
+      <TimeText v-if="kind.next" :at="kind.next" />
+      <template v-else>{{ nextLabel(kind) }}</template>
+    </dd>
     <template v-if="kind.schedule">
       <dt class="col-4">{{ t('jobs.summary_card.schedule') }}</dt>
       <dd class="col-8">

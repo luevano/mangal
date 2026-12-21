@@ -7,6 +7,7 @@ import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { Job } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
+import SectionHead from '@/components/SectionHead.vue'
 import SortTh from '@/components/SortTh.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
@@ -190,7 +191,7 @@ async function clearQueue() {
     </div>
   </div>
   <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
-  <h6 class="mt-4">{{ t('downloads.lately') }}</h6>
+  <SectionHead icon="bi-clock-history" :title="t('downloads.lately')" />
   <LoadState
     :loading="recent.loading.value && !recent.data.value"
     :error="recent.error.value"

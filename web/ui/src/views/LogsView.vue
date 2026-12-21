@@ -75,7 +75,7 @@ watch(
 
 const levelClass: Record<string, string> = {
   error: 'text-danger',
-  warn: 'text-warning',
+  warn: 'text-warning-emphasis',
   debug: 'text-secondary'
 }
 </script>
@@ -138,9 +138,44 @@ const levelClass: Record<string, string> = {
     style="height: 70vh; overflow: auto"
     data-test="logs"
   >
-    <div v-for="(e, i) in entries" :key="i" :class="levelClass[e.level]">
-      <TimeText class="text-secondary" :at="e.time" mode="date" /> {{ e.level.toUpperCase() }}
-      {{ e.message }}
+    <div v-for="(e, i) in entries" :key="i" class="log-line" :class="levelClass[e.level]">
+      <TimeText class="text-secondary" :at="e.time" mode="date" />
+      <span class="log-level" :class="`log-${e.level}`">{{ e.level.toUpperCase() }}</span>
+      <span>{{ e.message }}</span>
     </div>
   </div>
 </template>
+
+<style scoped>
+/* a line's time, level and message as columns: the level fixed-width, coloured by kind */
+.log-line {
+  display: flex;
+  gap: 0.6rem;
+}
+.log-line > time {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.log-line > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.log-level {
+  flex: 0 0 5ch;
+  font-weight: 600;
+}
+.log-error .log-level,
+.log-level.log-error {
+  color: var(--bs-danger);
+}
+.log-level.log-warn {
+  color: var(--bs-warning-text-emphasis);
+}
+.log-level.log-info {
+  color: var(--bs-secondary-color);
+  font-weight: normal;
+}
+.log-level.log-debug {
+  color: var(--bs-secondary-color);
+}
+</style>

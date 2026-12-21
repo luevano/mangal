@@ -6,6 +6,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import client, { ok } from '@/api/client'
 import LiveLog from '@/components/LiveLog.vue'
 import LoadState from '@/components/LoadState.vue'
+import SectionHead from '@/components/SectionHead.vue'
 import SortTh from '@/components/SortTh.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
@@ -123,7 +124,7 @@ function cancel() {
     </table>
     <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
     <template v-if="!run.data.value.finished">
-      <h6>{{ t('jobs.run.live') }}</h6>
+      <SectionHead icon="bi-broadcast" :title="t('jobs.run.live')" />
       <LiveLog :events="live" />
     </template>
   </template>

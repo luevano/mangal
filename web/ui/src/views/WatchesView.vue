@@ -11,6 +11,7 @@ import type { CheckResponse, Watch } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
 import LiveLog from '@/components/LiveLog.vue'
 import LoadState from '@/components/LoadState.vue'
+import SectionHead from '@/components/SectionHead.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import SortTh from '@/components/SortTh.vue'
 import { usePager } from '@/composables/usePager'
@@ -241,7 +242,7 @@ function submitAdd() {
   </table>
   <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
 
-  <h6 class="mt-4">{{ t('watches.live') }}</h6>
+  <SectionHead icon="bi-broadcast" :title="t('watches.live')" />
   <LiveLog :events="watches.live" />
 
   <FormModal
