@@ -11,6 +11,7 @@ import { imageURL } from '@/api/urls'
 import type { ProviderChapter } from '@/api/schemas'
 import FillDialog from '@/components/FillDialog.vue'
 import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
+import { useDownloadProcessing } from '@/composables/downloadProcessing'
 import AddToLibraryDialog from '@/components/AddToLibraryDialog.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import DropMenu from '@/components/DropMenu.vue'
@@ -192,6 +193,11 @@ function selectorRanges(): string[] {
   return ranges
 }
 
+// what a download gets, named on the row's download button and the toast
+const processing = useDownloadProcessing(() => ({
+  provider: provider.value,
+  mangaId: mangaID.value
+}))
 async function download(selectors: string[]) {
   for (const chapters of selectors) {
     await action.run(
@@ -201,7 +207,7 @@ async function download(selectors: string[]) {
             body: { provider: provider.value, manga_id: mangaID.value, chapters }
           })
         ),
-      (j) => t('library.queued', { title: j.title })
+      (j) => t('library.queued_processing', { title: j.title, processing: processing.label.value })
     )
   }
   sel.clear()
@@ -499,7 +505,13 @@ function read(c: ProviderChapter) {
             <button
               v-if="!c.downloaded && !c.unavailable && st.allows('POST /v1/downloads')"
               class="btn btn-sm btn-link py-0"
-              :title="t('library.chapters.download')"
+              :title="
+                t('library.chapters.download_row', {
+                  n: num(c.number),
+                  processing: processing.label.value
+                })
+              "
+              data-test="download-chapter"
               @click="download([num(c.number)])"
             >
               <i class="bi bi-download" />
