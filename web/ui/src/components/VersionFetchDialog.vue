@@ -42,6 +42,8 @@ const props = defineProps<{
   sourceMangaId?: string
   paths: string[]
   chapters?: number
+  // a processed chapter's original again: from here, not processed, nothing to pick
+  original?: { provider: string; manga_id: string }
 }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -108,10 +110,15 @@ const blocked = computed(
 watch(
   () => props.open,
   (open) => {
-    if (!open) return
+    if (!open) {
+      if (props.original) form.from = form.from_manga_id = ''
+      return
+    }
     form.format = ''
     form.preview = true
-    choice.value = { pick: 'manga' }
+    choice.value = props.original ? { pick: 'custom', custom: {} } : { pick: 'manga' }
+    if (props.original)
+      Object.assign(form, { from: props.original.provider, from_manga_id: props.original.manga_id })
   }
 )
 
@@ -234,7 +241,13 @@ function submit() {
 
 <template>
   <FormModal
-    :title="paths.length ? t('version_fetch.title_versions') : t('version_fetch.title_from')"
+    :title="
+      original
+        ? t('version_fetch.title_original')
+        : paths.length
+          ? t('version_fetch.title_versions')
+          : t('version_fetch.title_from')
+    "
     :open="open"
     :submit-text="t('fill.plan')"
     :disabled="!form.from || blocked"
@@ -243,7 +256,9 @@ function submit() {
     @submit="submit"
   >
     <HelpText v-if="paths.length" class="mt-0 mb-2">{{
-      t('version_fetch.selected_help', paths.length)
+      original
+        ? t('version_fetch.original_help', { provider: providers.name(original.provider) })
+        : t('version_fetch.selected_help', paths.length)
     }}</HelpText>
     <fieldset v-if="modes.length" class="mb-3" data-test="fetch-modes">
       <div v-for="m in modes" :key="m.value" class="form-check">
@@ -260,13 +275,14 @@ function submit() {
       </div>
     </fieldset>
     <MultiSearch
+      v-if="!original"
       storage-key="mangal.fill.providers"
       :query="title"
       :exclude="provider"
       :picked="`${form.from}/${form.from_manga_id}`"
       @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })"
     />
-    <div class="row g-2 mb-2">
+    <div v-if="!original" class="row g-2 mb-2">
       <div class="col-sm-6">
         <label class="form-label small mb-0">{{ t('common.provider') }}</label>
         <ProviderPicker v-model="form.from" test="version-fetch-from" />

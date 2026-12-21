@@ -11,7 +11,7 @@ describe('VersionBadges', () => {
     for (const [kind, word] of [
       ['original', 'original'],
       ['provider', ''],
-      ['repack', 'repack']
+      ['repack', 'processed']
     ]) {
       const w = mount(VersionBadges, { props: { version: { ...v, kind: kind! } } })
       // another provider's version: no badge, the Provider column names it

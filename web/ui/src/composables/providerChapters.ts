@@ -78,19 +78,23 @@ export function withReads(
 // the list with a mark (markReads' selector: "5", "v2:5", "-12" up to 12, comma separated)
 // applied, as the server just did
 export function markListed(list: ProviderChapter[], which: string, unread: boolean) {
+  const hit = marksChapter(which)
+  return list.map((c) =>
+    hit(c) && !!c.reads === unread ? { ...c, reads: unread ? 0 : Math.max(1, c.reads) } : c
+  )
+}
+// whether a mark's selector ("-12", "v2:5,6") picks a chapter
+export function marksChapter(which: string): (c: ProviderChapter) => boolean {
   const parts = which.split(',').flatMap((s) => {
     const m = /^(-)?(?:v([\d.]+):)?([\d.]+)$/.exec(s.trim())
     return m ? [{ upTo: !!m[1], volume: Number(m[2] ?? 0), number: Number(m[3]) }] : []
   })
-  const hit = (c: ProviderChapter) =>
+  return (c) =>
     parts.some((p) =>
       p.upTo
         ? !before(p, c)
         : c.number === p.number && (!p.volume || !c.volume || c.volume === p.volume)
     )
-  return list.map((c) =>
-    hit(c) && !!c.reads === unread ? { ...c, reads: unread ? 0 : Math.max(1, c.reads) } : c
-  )
 }
 
 // one page's list of a manga's provider chapters, the found rows', the read next pill's and

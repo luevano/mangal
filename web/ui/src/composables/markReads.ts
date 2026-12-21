@@ -4,7 +4,10 @@ import { loadIncognito } from '@/reader/reader'
 import { t } from '@/i18n'
 
 // the manga whose chapters are marked: a library manga, or a provider's manga
-export type MarkTarget = { library_manga: number } | { provider: string; manga_id: string }
+// (with one of its sources, also the chapters it lists that the library lacks)
+export type MarkTarget =
+  | { library_manga: number; provider?: string; manga_id?: string }
+  | { provider: string; manga_id: string }
 
 // markReads marks the chapters the selector picks ("-12": every one up to 12, "-v2:5" up to
 // volume 2's 5) read, or

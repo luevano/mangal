@@ -168,7 +168,7 @@ describe('plan views', () => {
       version: version(2, 'repack', { steps: ['webp 90'] }),
       active: version(1, 'original')
     })
-    expect(w.text()).toContain('Repack: webp 90')
+    expect(w.text()).toContain('Processed: webp 90')
     expect(w.text()).toContain('Original')
     expect(w.find('[data-test=file-chip]').text()).toBe('1.cbz')
   })

@@ -113,12 +113,48 @@ describe('ChapterInfoDialog', () => {
     expect(w.text()).toContain('mostly 800×1200 (width 800–1600, height 1200)')
     // the one in use: a repack, its source the original
     expect(w.find('[data-test=info-steps]').text()).toBe('split spreads')
+    expect(w.find('[data-test=info-save-original]').attributes('href')).toContain('version=1')
     // as a version row says it: the provider as a badge, the title, no "From p:" text
     expect(w.find('[data-test=info-source] [data-test=version-label-provider]').text()).toBe('p')
     expect(w.find('[data-test=info-source] [data-test=version-title]').text()).toBe('B')
     expect(w.find('[data-test=version-in-use]').exists()).toBe(true)
     expect(w.find('[data-test=info-others] [data-test=version-label-provider]').text()).toBe('p')
     expect(w.find('[data-test=info-others]').text()).not.toContain('from p')
+  })
+
+  // the bug: processed as it downloaded, its original not kept: no provider nor titles
+  it("a processed chapter without its original: the download's origin, the original again", async () => {
+    setActivePinia(createPinia())
+    const repack = { ...details.versions[0]!, source: undefined }
+    vi.stubGlobal('fetch', async (input: Request | string) =>
+      String(typeof input === 'string' ? input : input.url).includes('/chapter-info')
+        ? Response.json({ ...details, versions: [repack] })
+        : Response.json([{ id: 'p', name: 'Pee' }])
+    )
+    const NativeRequest = globalThis.Request
+    vi.stubGlobal(
+      'Request',
+      class extends NativeRequest {
+        constructor(input: RequestInfo | URL, init?: RequestInit) {
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
+        }
+      }
+    )
+    vi.resetModules()
+    const { default: ChapterInfoDialog } = await import('../ChapterInfoDialog.vue')
+    const w = mount(ChapterInfoDialog, {
+      props: { open: true, manga: 7, path: '/lib/B/1.cbz', title: '1', canFetch: true }
+    })
+    await flushPromises()
+    expect(w.find('[data-test=info-provider]').text()).toBe('Pee')
+    expect(w.find('[data-test=info-origin-chapter]').text()).toBe('1 · One')
+    expect(w.find('[data-test=version-kind]').text()).toBe('processed')
+    expect(w.find('[data-test=version-in-use]').exists()).toBe(false)
+    await w.find('[data-test=info-get-original]').trigger('click')
+    expect(w.emitted('original')?.[0]).toEqual([{ provider: 'p', manga_id: 'm' }])
   })
 
   it('shows another version: its file, its origin and how it differs', async () => {

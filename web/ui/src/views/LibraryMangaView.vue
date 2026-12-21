@@ -84,6 +84,7 @@ import { useQueryRef } from '@/composables/useQueryRef'
 import {
   downloadChapters,
   downloadMissingSpec,
+  marksChapter,
   useProviderChapters,
   withReads
 } from '@/composables/providerChapters'
@@ -147,8 +148,11 @@ function toggleVersions(c: LibraryChapter) {
 // dialog's choice (versions of every one, the chapters the source lacks, a new source)
 const fetchOpen = ref(false)
 const fetchPaths = ref<string[]>([])
-function openFetch(list: LibraryChapter[]) {
+// a processed chapter's original again, from where it came
+const fetchOriginal = ref<{ provider: string; manga_id: string }>()
+function openFetch(list: LibraryChapter[], original?: { provider: string; manga_id: string }) {
   fetchPaths.value = list.map((c) => c.download.path)
+  fetchOriginal.value = original
   fetchOpen.value = true
 }
 const canFetch = computed(
@@ -184,10 +188,11 @@ function openRepack(list: LibraryChapter[], version?: ChapterVersion) {
 }
 // the info dialog's chapter, and its version (a version row's)
 const infoOf = ref<{ c: LibraryChapter; version?: number }>()
-// the chapter's provider: where its file in use came from
+// the chapter's provider: where its file in use came from (its record's when the original of
+// a repack wasn't kept)
 const providerOf = (c: LibraryChapter) => {
   const a = activeOf(c)
-  return a ? (originOf(a, versionsOf(c)).provider ?? '') : c.download.provider
+  return (a && originOf(a, versionsOf(c)).provider) || c.download.provider
 }
 // the manga's processing of new chapters (MANGA-52)
 const processingOpen = ref(false)
@@ -328,9 +333,7 @@ async function downloadOne(c: ProviderChapter) {
 }
 async function downloadSelected() {
   const s = live.value
-  const list = missingRows.value
-    .filter((r) => selected.value.has(r.download.path))
-    .map((r) => r.missing!)
+  const list = selectedMissing.value.map((r) => r.missing!)
   if (
     s &&
     (await action.run(
@@ -519,9 +522,12 @@ watch(
   { immediate: true }
 )
 async function markChapters(which: string, unread = false) {
+  // found chapters not downloaded are marked too: their source lists them to the server
+  const s = missingRows.value.some((r) => marksChapter(which)(r.missing!)) ? live.value : undefined
+  const target = { library_manga: id.value, provider: s?.provider, manga_id: s?.manga_id }
   if (
     await action.run(
-      () => markReads({ library_manga: id.value }, which, unread),
+      () => markReads(target, which, unread),
       (r) => marked(r, unread)
     )
   ) {
@@ -537,8 +543,13 @@ const selectedChapters = computed(() =>
   sorted.value.filter((c) => selected.value.has(c.download.path))
 )
 const selectedMissing = computed(() =>
-  missingRows.value.some((r) => selected.value.has(r.download.path))
+  missingRows.value.filter((r) => selected.value.has(r.download.path))
 )
+// a gone file has nothing to repack
+const selectedRepack = computed(() => selectedChapters.value.filter((c) => !isGone(c)))
+// how many of the selected an action is for, when not all of them
+const ofSelected = (list: unknown[]) =>
+  list.length === selected.value.size ? '' : ` (${list.length})`
 const selectedProviders = computed(() => [
   ...new Set(selectedChapters.value.map((c) => c.download.provider))
 ])
@@ -986,17 +997,19 @@ const watchOf = (s: LibrarySource) =>
         <SelectionBar
           :count="selected.size"
           :busy="action.busy.value"
+          :marks="canMark"
           @mark="markSelected"
           @unselect="sel.clear()"
         >
           <button
-            v-if="selectedMissing && canDownload"
+            v-if="selectedMissing.length && canDownload"
             class="btn btn-sm btn-primary"
             :disabled="action.busy.value"
             data-test="download-selected"
             @click="downloadSelected"
           >
-            <i class="bi bi-download me-1" />{{ t('library.chapters.download_selected') }}
+            <i class="bi bi-download me-1" />{{ t('library.chapters.download_selected')
+            }}{{ ofSelected(selectedMissing) }}
           </button>
           <template v-if="selectedChapters.length">
             <button
@@ -1005,13 +1018,15 @@ const watchOf = (s: LibrarySource) =>
               :disabled="selectedProviders.length !== 1 || !selectedProviders[0]"
               :title="
                 selectedProviders.length === 1
-                  ? t('library.chapters.origin_tip', { provider: selectedProviders[0] })
+                  ? t('library.chapters.origin_tip', {
+                      provider: providerName(selectedProviders[0]!)
+                    })
                   : t('library.chapters.origin_one_provider')
               "
               data-test="origin-selected"
               @click="originOpen = true"
             >
-              {{ t('library.chapters.set_origin') }}
+              {{ t('library.chapters.set_origin') }}{{ ofSelected(selectedChapters) }}
             </button>
             <button
               v-if="st.allows('POST /v1/library/mangas/{id}/versions/fetch')"
@@ -1020,16 +1035,16 @@ const watchOf = (s: LibrarySource) =>
               data-test="fetch-versions-selected"
               @click="openFetch(selectedChapters)"
             >
-              {{ t('library.chapters.fetch') }}
+              {{ t('library.chapters.fetch') }}{{ ofSelected(selectedChapters) }}
             </button>
             <button
-              v-if="st.allows('POST /v1/library/mangas/{id}/repack')"
+              v-if="selectedRepack.length && st.allows('POST /v1/library/mangas/{id}/repack')"
               class="opens btn btn-sm btn-outline-primary"
               :title="t('library.chapters.repack_tip')"
               data-test="repack-selected"
-              @click="openRepack(selectedChapters)"
+              @click="openRepack(selectedRepack)"
             >
-              {{ t('library.chapters.repack') }}
+              {{ t('library.chapters.repack') }}{{ ofSelected(selectedRepack) }}
             </button>
           </template>
         </SelectionBar>
@@ -1388,9 +1403,10 @@ const watchOf = (s: LibrarySource) =>
                     @toggle="toggleVersions(c)"
                   />
                   <VersionBadges
-                    v-if="alternatives(c).length && activeOf(c)"
+                    v-if="activeOf(c) && (alternatives(c).length || activeOf(c)!.kind === 'repack')"
                     class="ms-1"
                     :version="activeOf(c)!"
+                    :alone="!alternatives(c).length"
                   />
                   <InfoTip v-if="pdfActive(c)" :text="pdfHelp" data-test="active-version-pdf" />
                 </template>
@@ -1548,7 +1564,9 @@ const watchOf = (s: LibrarySource) =>
     :version="infoOf?.version"
     :manga-title="manga?.title"
     @close="infoOf = undefined"
+    :can-fetch="canFetch"
     @compare="(v, base) => ((infoOf = undefined), openCompare(v, base))"
+    @original="(from) => (openFetch([infoOf!.c], from), (infoOf = undefined))"
   />
 
   <HoldDialog
@@ -1627,6 +1645,7 @@ const watchOf = (s: LibrarySource) =>
     :provider="currentSource?.provider"
     :source-manga-id="currentSource?.manga_id"
     :paths="fetchPaths"
+    :original="fetchOriginal"
     :chapters="sorted.length"
     @close="fetchOpen = false"
   />

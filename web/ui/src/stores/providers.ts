@@ -33,7 +33,7 @@ export const useProviders = defineStore('providers', () => {
   const isDisabled = (id: string) => !!get(id)?.disabled
   // why a record's provider can't be used: 'disabled', 'not installed', or '' (unknown until loaded)
   const offReason = (id: string) =>
-    !all.value.length
+    !id || !all.value.length
       ? ''
       : !get(id)
         ? t('app.provider_off.not_installed')

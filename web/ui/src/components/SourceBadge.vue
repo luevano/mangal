@@ -133,7 +133,7 @@ async function relink() {
     </template>
     <template v-if="manga">
       <MenuHead
-        :label="t('library.source.id', { provider: name })"
+        :label="t('library.source.id_label')"
         :value="source.manga_id"
         :copy-label="t('library.source.copy_id')"
         ><i18n-t

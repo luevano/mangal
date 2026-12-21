@@ -368,6 +368,52 @@ describe('LibraryMangaView provider chapters', () => {
     expect(w.find('[data-test=selection-bar]').exists()).toBe(false)
   })
 
+  // the bug: a repack whose original wasn't kept said "(not installed)"
+  it("a repack without its original shows the chapter's provider", async () => {
+    const repack = {
+      id: 5,
+      download: libraryChapter.download.path,
+      kind: 'repack',
+      steps: ['webp 90'],
+      active: true,
+      format: 'CBZ',
+      size: 1,
+      pages: 3,
+      created: '2026-12-01T00:00:00Z'
+    }
+    const { w } = await render([source], all, [libraryChapter], [repack])
+    expect(w.find('[data-test=chapter-provider]').text()).toBe('MangaDex')
+  })
+
+  // the bug: a not downloaded chapter's mark never reached the server
+  it('a mixed selection: each action names how many it is for, marks cover both kinds', async () => {
+    const gone = { ...libraryChapter, download: { ...libraryChapter.download, gone: true } }
+    gone.download.path += '.gone'
+    gone.download.chapter = 0.5
+    const { w, posts } = await render([source], [...all, 'progress'], [libraryChapter, gone])
+    await w.find('[data-test=find-chapters]').trigger('click')
+    await flushPromises()
+    for (const b of w.findAll('[data-test=select-chapter]:not(:disabled)'))
+      await b.trigger('change')
+    await flushPromises()
+    const text = (id: string) => w.find(`[data-test=${id}]`).text()
+    expect(text('selection-bar')).toContain('4 selected')
+    expect(text('download-selected')).toBe('Download selected (2)')
+    expect(text('fetch-versions-selected')).toBe('Get versions (2)')
+    expect(text('repack-selected')).toBe('Repack (1)')
+    await w.find('[data-test=mark-selected-read]').trigger('click')
+    await flushPromises()
+    expect(posts[0]!.body).toMatchObject({
+      library_manga: 7,
+      provider: 'mango-mangadex',
+      manga_id: 'md1'
+    })
+    // only downloaded ones: the site isn't asked
+    await w.findAll('[data-test=mark-chapter]')[1]!.trigger('click')
+    await flushPromises()
+    expect(posts[1]!.body).not.toHaveProperty('provider')
+  })
+
   it('Download all missing plans the missing ones with the format and processing, applied one job', async () => {
     const { w, open, posts } = await render([source], all, [libraryChapter])
     await w.find('[data-test=download-missing]').trigger('click')

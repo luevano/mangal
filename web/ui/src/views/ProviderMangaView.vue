@@ -42,6 +42,7 @@ import { usePinned } from '@/composables/usePinned'
 import { useTable, type Table } from '@/composables/useTable'
 import { num, size } from '@/composables/format'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
+import { downloadChapters } from '@/composables/providerChapters'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -204,46 +205,24 @@ function selectMissing() {
     useToasts().push('info', t('provider_manga.selected_skipped', { n: available.length, skipped }))
 }
 
-// selectorRanges are the chapter selectors (from-to) of the runs of selected chapters, in
-// the list's order: one download each.
-function selectorRanges(): string[] {
-  const list = chapters.data.value ?? []
-  const ranges: string[] = []
-  let start: ProviderChapter | undefined
-  let last: ProviderChapter | undefined
-  for (const c of list) {
-    if (selected.value.has(key(c))) {
-      start ??= c
-      last = c
-    } else if (start && last) {
-      ranges.push(start === last ? num(start.number) : `${num(start.number)}-${num(last.number)}`)
-      start = last = undefined
-    }
-  }
-  if (start && last)
-    ranges.push(start === last ? num(start.number) : `${num(start.number)}-${num(last.number)}`)
-  return ranges
-}
-
 // what a download gets, named on the row's download button and the toast
 const processing = useDownloadProcessing(() => ({
   provider: provider.value,
   mangaId: mangaID.value
 }))
-async function download(selectors: string[]) {
-  for (const chapters of selectors) {
+// the chapters exactly as listed, one job; the server skips the downloaded ones
+// (download.skip_if_exists)
+async function download(list: ProviderChapter[]) {
+  if (
     await action.run(
-      () =>
-        ok(
-          client.POST('/v1/downloads', {
-            body: { provider: provider.value, manga_id: mangaID.value, chapters }
-          })
-        ),
+      () => downloadChapters(provider.value, mangaID.value, list),
       (j) => t('library.queued_processing', { title: j.title, processing: processing.label.value })
     )
-  }
-  sel.clear()
+  )
+    sel.clear()
 }
+const downloadSelected = () =>
+  download((chapters.data.value ?? []).filter((c) => selected.value.has(key(c))))
 
 // add to library: before downloading (MANGA-123)
 const addOpen = ref(false)
@@ -325,7 +304,7 @@ function read(c: ProviderChapter) {
             }}<span class="live-dot" aria-hidden="true"
           /></template>
           <MenuHead
-            :label="t('library.source.id', { provider: providerName })"
+            :label="t('library.source.id_label')"
             :value="mangaID"
             :copy-label="t('library.source.copy_id')"
           />
@@ -406,7 +385,7 @@ function read(c: ProviderChapter) {
           class="btn btn-sm btn-primary"
           :disabled="action.busy.value"
           data-test="download-selected"
-          @click="download(selectorRanges())"
+          @click="downloadSelected"
         >
           <i class="bi bi-download me-1" />{{ t('provider_manga.download') }}
         </button>
@@ -541,7 +520,7 @@ function read(c: ProviderChapter) {
                 })
               "
               data-test="download-chapter"
-              @click="download([num(c.number)])"
+              @click="download([c])"
             >
               <i class="bi bi-download" />
             </button>

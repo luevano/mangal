@@ -6,6 +6,7 @@ import InfoTip from '@/components/InfoTip.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
+import { chapterFileURL } from '@/api/urls'
 import type { ChapterVersion } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
 import ModalShell from '@/components/ModalShell.vue'
@@ -17,6 +18,7 @@ import VersionBadges from '@/components/VersionBadges.vue'
 import VersionLabel from '@/components/VersionLabel.vue'
 import { useLoad } from '@/composables/useLoad'
 import { num, size } from '@/composables/format'
+import { useProviders } from '@/stores/providers'
 import {
   comparable,
   formats,
@@ -40,8 +42,13 @@ const props = defineProps<{
   title: string
   version?: number
   mangaTitle?: string
+  canFetch?: boolean
 }>()
-const emit = defineEmits<{ close: []; compare: [v: ChapterVersion, base: ChapterVersion] }>()
+const emit = defineEmits<{
+  close: []
+  compare: [v: ChapterVersion, base: ChapterVersion]
+  original: [from: { provider: string; manga_id: string }]
+}>()
 const { t } = useI18n()
 const details = useLoad(
   () =>
@@ -73,11 +80,12 @@ const info = computed(() =>
   shown.value && !shown.value.active ? shown.value.info : details.data.value?.info
 )
 const format = computed(() => shown.value?.format ?? details.data.value?.download.format ?? '')
-// where it came from: the version's origin (a repack's source's), else the download's
+// where it came from: the version's origin (a repack's source's), else the download's (the
+// chapter in use is a repack whose source wasn't kept)
 const origin = computed(() => {
   const d = details.data.value!.download
   const o = shown.value ? originOf(shown.value, versions.value) : undefined
-  if (!o)
+  if (!o || (o.kind === 'repack' && shown.value?.active))
     return {
       provider: d.provider,
       manga: d.manga_title,
@@ -99,6 +107,17 @@ const titleParts = computed(() => titleRest(origin.value.manga, props.mangaTitle
 const source = computed(() =>
   shown.value?.kind === 'repack' ? sourceOf(shown.value, versions.value) : undefined
 )
+// a repack in use whose source wasn't kept: its original can be got again, unless a
+// version from there is kept already
+const providers = useProviders()
+const again = computed(() => {
+  const d = details.data.value?.download
+  const v = shown.value
+  if (!props.canFetch || !d?.provider || !d.manga_id || v?.kind !== 'repack' || !v.active) return
+  if (source.value || providers.offReason(d.provider)) return
+  if (others.value.some((o) => o.kind !== 'repack' && o.provider === d.provider)) return
+  return { provider: d.provider, manga_id: d.manga_id }
+})
 const diff = computed(() =>
   shown.value && active.value && !shown.value.active ? versionDiff(shown.value, active.value) : []
 )
@@ -122,7 +141,11 @@ const diff = computed(() =>
     <template v-if="details.data.value">
       <p class="small d-flex flex-wrap gap-2 align-items-center">
         <FileChip :path="file" data-test="info-path" />
-        <VersionBadges v-if="shown && versions.length > 1" :version="shown" />
+        <VersionBadges
+          v-if="shown && (others.length || shown.kind === 'repack')"
+          :version="shown"
+          :alone="!others.length"
+        />
       </p>
       <dl class="row small mb-0">
         <dt class="col-sm-3">{{ t('chapter.info.file') }}</dt>
@@ -164,6 +187,27 @@ const diff = computed(() =>
               :chapter-title="details.data.value.download.chapter_title"
             />
             <span v-else class="text-secondary">{{ t('chapter.info.not_kept') }}</span>
+            <a
+              v-if="source"
+              class="btn btn-sm btn-outline-secondary py-0 ms-2"
+              :href="chapterFileURL(manga, path, false, source.id)"
+              data-test="info-save-original"
+              ><i class="bi bi-file-earmark-arrow-down me-1" />{{
+                t('chapter.info.save_original')
+              }}</a
+            >
+            <button
+              v-else-if="again"
+              type="button"
+              class="opens btn btn-sm btn-outline-secondary py-0 ms-2"
+              :title="
+                t('chapter.info.get_original_tip', { provider: providers.name(again.provider) })
+              "
+              data-test="info-get-original"
+              @click="emit('original', again)"
+            >
+              <i class="bi bi-download me-1" />{{ t('chapter.info.get_original') }}
+            </button>
           </dd>
         </template>
         <dt class="col-sm-3">{{ t('chapter.info.from') }}</dt>

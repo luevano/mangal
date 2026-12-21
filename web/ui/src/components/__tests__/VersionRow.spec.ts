@@ -116,7 +116,7 @@ describe('VersionRow', () => {
     expect(w.find('[data-test=version-title] strong').text()).toBe('(Official Colored)')
     expect(w.find('[data-test=version-steps]').classes()).toContain('text-secondary')
     expect(w.find('[data-test=version-provider]').text()).toContain('mango-mangadex')
-    expect(w.find('[data-test=version-kind]').text()).toBe('repack')
+    expect(w.find('[data-test=version-kind]').text()).toBe('processed')
     expect(w.find('[data-test=compare-version]').attributes('disabled')).toBeDefined()
     expect(w.find('[data-test=repack-version]').attributes('disabled')).toBeDefined()
   })

@@ -1460,11 +1460,11 @@
       "kind": {
         "original": "original",
         "provider": "other provider",
-        "repack": "repack"
+        "repack": "processed"
       },
       "label": {
-        "repack": "Repack",
-        "repack_steps": "Repack: {steps}",
+        "repack": "Processed",
+        "repack_steps": "Processed: {steps}",
         "from": "From {provider}{title}",
         "another_provider": "another provider",
         "original": "Original{title}",
@@ -1514,7 +1514,7 @@
       "refresh_link_title": "Ask {name} for the manga's address again: for a link that's stale or gone",
       "provider_page": "Provider page",
       "provider_page_title": "This manga on {name}, live, in mangal",
-      "id": "id",
+      "id_label": "id",
       "copy_id": "Copy the id"
     },
     "crumb": "Library",
@@ -1574,7 +1574,7 @@
     },
     "chapters": {
       "download_selected": "Download selected",
-      "origin_tip": "The {provider} manga they came from",
+      "origin_tip": "Fix which {provider} manga these chapters are recorded as coming from: only the record changes, no file does",
       "origin_one_provider": "Select the chapters of one provider",
       "set_origin": "Set provider manga",
       "fetch_tip": "These chapters from another provider, kept as versions next to them",
@@ -2747,7 +2747,7 @@
       "spreads_n": "{n} pages wider than tall",
       "images": "Images",
       "uncompressed": "{size} uncompressed",
-      "steps": "Steps",
+      "steps": "Processing",
       "none": "none",
       "made_from": "Made from",
       "not_kept": "a version not kept",
@@ -2759,7 +2759,10 @@
       "not_recorded": "not recorded",
       "compared": "Compared to the one in use",
       "side_by_side": "Side by side",
-      "other_versions": "Other versions"
+      "other_versions": "Other versions",
+      "save_original": "Save the original",
+      "get_original": "Get the original again",
+      "get_original_tip": "From {provider}, not processed, kept as a version next to this one"
     }
   },
   "tracking": {
@@ -3335,7 +3338,9 @@
       "fill": "Get the chapters you don't have",
       "fill_help": "Those {provider} can't download, into this manga's folder.",
       "source_help": "New chapters and the watch come from it; the folder and title follow the settings (the plan shows how)."
-    }
+    },
+    "title_original": "Get the original again",
+    "original_help": "The chapter from {provider} as it is there, kept as a version: the one in use stays."
   },
   "cli": {
     "chapter_detail": {
