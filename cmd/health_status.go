@@ -100,7 +100,7 @@ func printStatus(w io.Writer, s health.Status) {
 	for _, f := range []struct {
 		name string
 		f    health.Folder
-	}{{i18n.T("cli.status.covers", nil), s.Covers}, {i18n.T("cli.status.logs", nil), s.Logs}, {i18n.T("cli.status.trash", nil), s.Trash},
+	}{{i18n.T("cli.status.versions", nil), s.Versions}, {i18n.T("cli.status.covers", nil), s.Covers}, {i18n.T("cli.status.logs", nil), s.Logs}, {i18n.T("cli.status.trash", nil), s.Trash},
 		{i18n.T("cli.status.backups", nil), s.Backups}, {i18n.T("cli.status.snapshots", nil), s.Snapshots}} {
 		args := map[string]string{"name": f.name, "size": sizeText(f.f.Bytes), "files": i18n.N("cli.common.files", f.f.Count, nil), "time": display.FormatTime(f.f.Oldest)}
 		text := i18n.T("cli.status.folder", args)

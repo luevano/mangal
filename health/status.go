@@ -29,9 +29,11 @@ type Status struct {
 	// Logs, Trash, Backups (the databases' copies before a schema migration) and
 	// Snapshots (before each library operation, what an undo restores) are folders,
 	// Covers the files of the mangas' .covers/ (from the covers table, Oldest when the
-	// oldest was added).
+	// oldest was added), Versions the chapters' versions not in use (in .versions/: their
+	// recorded sizes, else their files').
 	Logs      Folder `json:"logs"`
 	Covers    Folder `json:"covers"`
+	Versions  Folder `json:"versions"`
 	Trash     Folder `json:"trash"`
 	Backups   Folder `json:"backups"`
 	Snapshots Folder `json:"snapshots"`
@@ -58,7 +60,7 @@ type Status struct {
 
 // StorageDayOf is the status' storage numbers as the day's record.
 func StorageDayOf(s Status, day string) storage.StorageDay {
-	d := storage.StorageDay{Day: day, Library: s.Library.Bytes, Logs: s.Logs.Bytes, Trash: s.Trash.Bytes, Backups: s.Backups.Bytes + s.Snapshots.Bytes, Covers: s.Covers.Bytes}
+	d := storage.StorageDay{Day: day, Library: s.Library.Bytes, Logs: s.Logs.Bytes, Trash: s.Trash.Bytes, Backups: s.Backups.Bytes + s.Snapshots.Bytes, Covers: s.Covers.Bytes, Versions: s.Versions.Bytes}
 	for _, db := range s.Databases {
 		switch db.Name {
 		case "data":
@@ -68,6 +70,31 @@ func StorageDayOf(s Status, day string) storage.StorageDay {
 		}
 	}
 	return d
+}
+
+// StoragePiece is a part of the storage: its name, the dictionary's code for it and its
+// bytes.
+type StoragePiece struct {
+	Name  string `json:"name"`
+	Code  string `json:"code"`
+	Bytes int64  `json:"bytes"`
+}
+
+// Storage are the parts of the storage, in a fixed order (the web's bar colours follow
+// it): the library's chapters in use, their other versions, the covers, the databases
+// (with their WALs), the logs, the trash, the backups with the undo snapshots (as the
+// daily record has them).
+func (s Status) Storage() []StoragePiece {
+	d := StorageDayOf(s, "")
+	out := make([]StoragePiece, 0, 8)
+	for _, p := range []struct {
+		name  string
+		bytes int64
+	}{{"library", d.Library}, {"versions", d.Versions}, {"covers", d.Covers}, {"data", d.Data}, {"cache", d.Cache},
+		{"logs", d.Logs}, {"trash", d.Trash}, {"backups", d.Backups}} {
+		out = append(out, StoragePiece{Name: p.name, Code: "health.storage." + p.name, Bytes: p.bytes})
+	}
+	return out
 }
 
 // Disk is a file system and what's on it.

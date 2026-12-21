@@ -33,9 +33,20 @@ function status(over: Partial<HealthStatus> = {}): HealthStatus {
     databases: [{ name: 'data', size: 16e6, wal: 4e6, backlog: 0 }],
     logs: folder,
     covers: { count: 4, bytes: 2e6, oldest: '2026-11-01T00:00:00Z' },
+    versions: { count: 5, bytes: 3e9 },
     trash: folder,
     backups: folder,
     snapshots: { count: 3, bytes: 48e6, oldest: '2026-12-01T00:00:00Z' },
+    storage: [
+      { name: 'library', code: 'health.storage.library', bytes: 12e9 },
+      { name: 'versions', code: 'health.storage.versions', bytes: 3e9 },
+      { name: 'covers', code: 'health.storage.covers', bytes: 2e6 },
+      { name: 'data', code: 'health.storage.data', bytes: 20e6 },
+      { name: 'cache', code: 'health.storage.cache', bytes: 0 },
+      { name: 'logs', code: 'health.storage.logs', bytes: 0 },
+      { name: 'trash', code: 'health.storage.trash', bytes: 0 },
+      { name: 'backups', code: 'health.storage.backups', bytes: 48e6 }
+    ],
     days: [
       {
         day: '2026-12-12',
@@ -45,7 +56,8 @@ function status(over: Partial<HealthStatus> = {}): HealthStatus {
         logs: 0,
         trash: 0,
         backups: 0,
-        covers: 0
+        covers: 0,
+        versions: 0
       },
       {
         day: '2026-12-13',
@@ -55,7 +67,8 @@ function status(over: Partial<HealthStatus> = {}): HealthStatus {
         logs: 0,
         trash: 0,
         backups: 0,
-        covers: 0
+        covers: 0,
+        versions: 0
       }
     ],
     growth_week: 2e9,

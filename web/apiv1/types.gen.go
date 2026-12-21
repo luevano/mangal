@@ -1547,11 +1547,15 @@ type HealthStatus struct {
 	Snapshots  StatusFolder     `json:"snapshots"`
 
 	// Started when mangal serve started
-	Started *time.Time    `json:"started,omitempty"`
-	Taken   time.Time     `json:"taken"`
-	Trash   StatusFolder  `json:"trash"`
-	Version string        `json:"version"`
-	Watches StatusWatches `json:"watches"`
+	Started *time.Time `json:"started,omitempty"`
+
+	// Storage the parts of the storage in a fixed order (library, versions, covers, data, cache, logs, trash, backups with the snapshots), zero ones included
+	Storage  []StoragePiece `json:"storage"`
+	Taken    time.Time      `json:"taken"`
+	Trash    StatusFolder   `json:"trash"`
+	Version  string         `json:"version"`
+	Versions StatusFolder   `json:"versions"`
+	Watches  StatusWatches  `json:"watches"`
 }
 
 // HealthSummary the library's health in short (the local checks, a few minutes old at most, none before the first); the findings need manage
@@ -3012,6 +3016,18 @@ type StorageDay struct {
 	Library int64  `json:"library"`
 	Logs    int64  `json:"logs"`
 	Trash   int64  `json:"trash"`
+
+	// Versions the chapters' versions not in use (0 on days recorded before it was)
+	Versions int64 `json:"versions"`
+}
+
+// StoragePiece defines model for StoragePiece.
+type StoragePiece struct {
+	Bytes int64 `json:"bytes"`
+
+	// Code the dictionary's code for its name
+	Code string `json:"code"`
+	Name string `json:"name"`
 }
 
 // TemplateProblem defines model for TemplateProblem.

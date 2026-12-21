@@ -4888,9 +4888,13 @@ export interface components {
             logs: components["schemas"]["StatusFolder"];
             /** @description the mangas' .covers/ files, from the covers table (oldest is when the oldest was added) */
             covers: components["schemas"]["StatusFolder"];
+            /** @description the chapters' versions not in use (in .versions/), their recorded sizes, else their files' (no oldest) */
+            versions: components["schemas"]["StatusFolder"];
             trash: components["schemas"]["StatusFolder"];
             backups: components["schemas"]["StatusFolder"];
             snapshots: components["schemas"]["StatusFolder"];
+            /** @description the parts of the storage in a fixed order (library, versions, covers, data, cache, logs, trash, backups with the snapshots), zero ones included */
+            storage: components["schemas"]["StoragePiece"][];
             /** @description the storage numbers recorded once a day, the last 30 days, oldest first */
             days: components["schemas"]["StorageDay"][];
             /**
@@ -4941,6 +4945,13 @@ export interface components {
             /** Format: date-time */
             oldest?: string;
         };
+        StoragePiece: {
+            name: string;
+            /** @description the dictionary's code for its name */
+            code: string;
+            /** Format: int64 */
+            bytes: number;
+        };
         StorageDay: {
             /** @description the UTC date (2006-01-02) */
             day: string;
@@ -4961,6 +4972,11 @@ export interface components {
              * @description the mangas' .covers/ (0 on days recorded before it was)
              */
             covers: number;
+            /**
+             * Format: int64
+             * @description the chapters' versions not in use (0 on days recorded before it was)
+             */
+            versions: number;
         };
         StatusLibrary: {
             mangas: number;

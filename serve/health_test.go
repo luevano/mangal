@@ -318,7 +318,7 @@ func TestSourceCheckRun(t *testing.T) {
 func TestStatusWithoutAdmin(t *testing.T) {
 	s := health.Status{
 		Disks:        []health.Disk{{Uses: []string{"library", "logs"}}, {Uses: []string{"logs"}}},
-		Logs:         health.Folder{Count: 2},
+		Logs:         health.Folder{Count: 2, Bytes: 7},
 		Days:         []storage.StorageDay{{Day: "d", Logs: 5, Library: 1}},
 		Accounts:     []health.Account{{Service: "AniList"}},
 		FlareSolverr: &health.FlareSolverr{},
@@ -327,6 +327,10 @@ func TestStatusWithoutAdmin(t *testing.T) {
 	if len(got.Disks) != 1 || len(got.Disks[0].Uses) != 1 || got.Logs.Count != 0 || got.Days[0].Logs != 0 || got.Days[0].Library != 1 ||
 		got.Accounts != nil || got.FlareSolverr != nil {
 		t.Errorf("%+v", got)
+	}
+	// the logs' piece of the storage goes with them
+	if p := got.Storage()[5]; p.Name != "logs" || p.Bytes != 0 {
+		t.Errorf("logs piece %+v", p)
 	}
 	if s.Days[0].Logs != 5 || len(s.Disks[0].Uses) != 2 {
 		t.Error("the status given changed")

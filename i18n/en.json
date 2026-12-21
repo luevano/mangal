@@ -111,7 +111,13 @@
     "done": "Done.",
     "now": "Now",
     "after": "After",
-    "provider": "Provider"
+    "provider": "Provider",
+    "stacked": {
+      "other_name": "Other",
+      "piece": "{name}: {value}, {share}",
+      "other_piece": "Other ({names}): {value}, {share}",
+      "legend": "Legend"
+    }
   },
   "pager": {
     "prev": "‹ Prev",
@@ -1346,7 +1352,12 @@
       "no_answer": "doesn't answer",
       "server": "Server",
       "version": "mangal {version}",
-      "up_since": "up since {at}"
+      "up_since": "up since {at}",
+      "storage_bar": "The storage by part, {total} in all",
+      "share": "{n}%",
+      "share_title": "of the storage shown",
+      "since_yesterday": "{size} since yesterday",
+      "since_day": "{size} since {day}"
     },
     "status_badge": {
       "offline": "offline",
@@ -1415,6 +1426,16 @@
       "versions_deleted": "deleted chapter {chapter}'s versions",
       "file_again": "chapter {chapter} has a file again",
       "bound": "bound {title} to {site} {id}"
+    },
+    "storage": {
+      "library": "Library",
+      "versions": "Versions",
+      "covers": "Covers",
+      "data": "Data database",
+      "cache": "Cache database",
+      "logs": "Logs",
+      "trash": "Trash",
+      "backups": "Backups and undo snapshots"
     }
   },
   "library": {
@@ -3751,6 +3772,7 @@
       "this_week": "{growth} this week",
       "this_month": "{growth} this month",
       "database": "{name} database: {size}, write-ahead log {wal}",
+      "versions": "versions",
       "covers": "covers",
       "logs": "logs",
       "trash": "trash",

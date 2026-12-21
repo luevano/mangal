@@ -10,13 +10,13 @@ func TestStorageDays(t *testing.T) {
 	cache, data := openBoth(t)
 	st := Storage{Cache: cache, Data: data}
 	days := st.StorageDays()
-	for _, d := range []StorageDay{{Day: "2026-12-12", Library: 1}, {Day: "2026-12-13", Library: 2, Covers: 5}, {Day: "2026-12-13", Library: 3}} {
+	for _, d := range []StorageDay{{Day: "2026-12-12", Library: 1}, {Day: "2026-12-13", Library: 2, Covers: 5, Versions: 9}, {Day: "2026-12-13", Library: 3}} {
 		if err := days.Record(d); err != nil {
 			t.Fatal(err)
 		}
 	}
 	got, err := days.Since("2026-12-13")
-	if err != nil || len(got) != 1 || got[0].Library != 2 || got[0].Covers != 5 {
+	if err != nil || len(got) != 1 || got[0].Library != 2 || got[0].Covers != 5 || got[0].Versions != 9 {
 		t.Fatalf("since: %+v, %v (the first numbers of a day stay)", got, err)
 	}
 	if ok, err := days.Has(DayOf(time.Date(2026, 12, 12, 23, 0, 0, 0, time.UTC))); err != nil || !ok {

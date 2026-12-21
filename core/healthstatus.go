@@ -83,6 +83,15 @@ func (c *Core) HealthStatus(ctx context.Context, m watch.Manager) (health.Status
 	s.Library = health.LibraryStatus{Mangas: stats.Mangas, Chapters: stats.Chapters, Added: stats.Added, Files: stats.Files, Bytes: stats.Bytes,
 		NoMetadata: stats.NoMetadata, Unapproved: stats.Unapproved}
 	s.Covers = health.Folder{Count: stats.Covers, Bytes: stats.CoverBytes, Oldest: stats.CoversOldest}
+	s.Versions = health.Folder{Count: stats.VersionFiles}
+	if mangas, err := c.env.Storage.Library().Mangas(); err != nil {
+		fail("versions", err)
+	} else {
+		for _, m := range mangas {
+			c.statVersions(&m)
+			s.Versions.Bytes += m.SizeWithVersions - m.Size
+		}
+	}
 	c.storageDays(&s, now, fail)
 
 	if m != nil {

@@ -50,9 +50,12 @@ func HealthStatus(s health.Status) apiv1.HealthStatus {
 		Databases: orEmpty(mapList(s.Databases, func(d health.Database) apiv1.StatusDatabase {
 			return apiv1.StatusDatabase{Name: apiv1.StatusDatabaseName(d.Name), Size: d.Size, Wal: d.WAL, Backlog: d.Backlog, Stuck: optTrue(d.Stuck)}
 		})),
-		Logs: folder(s.Logs), Covers: folder(s.Covers), Trash: folder(s.Trash), Backups: folder(s.Backups), Snapshots: folder(s.Snapshots),
+		Logs: folder(s.Logs), Covers: folder(s.Covers), Versions: folder(s.Versions), Trash: folder(s.Trash), Backups: folder(s.Backups), Snapshots: folder(s.Snapshots),
+		Storage: mapList(s.Storage(), func(p health.StoragePiece) apiv1.StoragePiece {
+			return apiv1.StoragePiece{Name: p.Name, Code: p.Code, Bytes: p.Bytes}
+		}),
 		Days: orEmpty(mapList(s.Days, func(d storage.StorageDay) apiv1.StorageDay {
-			return apiv1.StorageDay{Day: d.Day, Library: d.Library, Data: d.Data, Cache: d.Cache, Logs: d.Logs, Trash: d.Trash, Backups: d.Backups, Covers: d.Covers}
+			return apiv1.StorageDay{Day: d.Day, Library: d.Library, Data: d.Data, Cache: d.Cache, Logs: d.Logs, Trash: d.Trash, Backups: d.Backups, Covers: d.Covers, Versions: d.Versions}
 		})),
 		GrowthWeek: s.GrowthWeek, GrowthMonth: s.GrowthMonth,
 		Library: apiv1.StatusLibrary{Mangas: s.Library.Mangas, Chapters: s.Library.Chapters, Added: s.Library.Added, Files: s.Library.Files, Bytes: s.Library.Bytes,
@@ -115,9 +118,9 @@ func HealthStatusOf(s apiv1.HealthStatus) health.Status {
 		Databases: mapList(s.Databases, func(d apiv1.StatusDatabase) health.Database {
 			return health.Database{Name: string(d.Name), Size: d.Size, WAL: d.Wal, Backlog: d.Backlog, Stuck: deref(d.Stuck)}
 		}),
-		Logs: folderOf(s.Logs), Covers: folderOf(s.Covers), Trash: folderOf(s.Trash), Backups: folderOf(s.Backups), Snapshots: folderOf(s.Snapshots),
+		Logs: folderOf(s.Logs), Covers: folderOf(s.Covers), Versions: folderOf(s.Versions), Trash: folderOf(s.Trash), Backups: folderOf(s.Backups), Snapshots: folderOf(s.Snapshots),
 		Days: mapList(s.Days, func(d apiv1.StorageDay) storage.StorageDay {
-			return storage.StorageDay{Day: d.Day, Library: d.Library, Data: d.Data, Cache: d.Cache, Logs: d.Logs, Trash: d.Trash, Backups: d.Backups, Covers: d.Covers}
+			return storage.StorageDay{Day: d.Day, Library: d.Library, Data: d.Data, Cache: d.Cache, Logs: d.Logs, Trash: d.Trash, Backups: d.Backups, Covers: d.Covers, Versions: d.Versions}
 		}),
 		GrowthWeek: s.GrowthWeek, GrowthMonth: s.GrowthMonth,
 		Library: health.LibraryStatus{Mangas: s.Library.Mangas, Chapters: s.Library.Chapters, Added: s.Library.Added, Files: s.Library.Files, Bytes: s.Library.Bytes,

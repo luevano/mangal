@@ -7484,7 +7484,7 @@ components:
           type: integer
     HealthStatus:
       type: object
-      required: [taken, version, disks, databases, logs, covers, trash, backups, snapshots, days, library, watches, providers]
+      required: [taken, version, disks, databases, logs, covers, versions, trash, backups, snapshots, storage, days, library, watches, providers]
       properties:
         taken:
           type: string
@@ -7508,12 +7508,20 @@ components:
         covers:
           $ref: '#/components/schemas/StatusFolder'
           description: the mangas' .covers/ files, from the covers table (oldest is when the oldest was added)
+        versions:
+          $ref: '#/components/schemas/StatusFolder'
+          description: the chapters' versions not in use (in .versions/), their recorded sizes, else their files' (no oldest)
         trash:
           $ref: '#/components/schemas/StatusFolder'
         backups:
           $ref: '#/components/schemas/StatusFolder'
         snapshots:
           $ref: '#/components/schemas/StatusFolder'
+        storage:
+          type: array
+          description: the parts of the storage in a fixed order (library, versions, covers, data, cache, logs, trash, backups with the snapshots), zero ones included
+          items:
+            $ref: '#/components/schemas/StoragePiece'
         days:
           type: array
           description: the storage numbers recorded once a day, the last 30 days, oldest first
@@ -7597,9 +7605,21 @@ components:
         oldest:
           type: string
           format: date-time
+    StoragePiece:
+      type: object
+      required: [name, code, bytes]
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+          description: the dictionary's code for its name
+        bytes:
+          type: integer
+          format: int64
     StorageDay:
       type: object
-      required: [day, library, data, cache, logs, trash, backups, covers]
+      required: [day, library, data, cache, logs, trash, backups, covers, versions]
       properties:
         day:
           type: string
@@ -7626,6 +7646,10 @@ components:
           type: integer
           format: int64
           description: the mangas' .covers/ (0 on days recorded before it was)
+        versions:
+          type: integer
+          format: int64
+          description: the chapters' versions not in use (0 on days recorded before it was)
     StatusLibrary:
       type: object
       required: [mangas, chapters, added, files, bytes, no_metadata]
