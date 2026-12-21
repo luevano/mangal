@@ -396,6 +396,7 @@ function read(c: ProviderChapter) {
         v-if="st.allows('POST /v1/downloads')"
         :provider="provider"
         :manga-id="mangaID"
+        :title="pm.data.value.manga.title"
       />
       <button
         v-if="st.allows('POST /v1/downloads')"

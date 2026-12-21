@@ -21,17 +21,53 @@ function go(e: MouseEvent, to: RouteLocationRaw) {
 
 <template>
   <h1 v-if="c.list.length" class="visually-hidden">{{ c.list[c.list.length - 1]!.title }}</h1>
-  <nav v-if="parents.length" :aria-label="t('app.breadcrumb')">
-    <ol class="breadcrumb crumbs small mb-3" data-test="crumbs">
-      <li v-for="(cr, i) in parents" :key="i" class="breadcrumb-item">
-        <a v-if="cr.to" class="crumb" :href="href(cr.to)" @click="go($event, cr.to)">{{
-          cr.title
-        }}</a>
-        <span v-else class="crumb">{{ cr.title }}</span>
-      </li>
-      <li class="breadcrumb-item active" aria-current="page">
-        <span class="crumb crumb-current text-truncate">{{ current!.title }}</span>
-      </li>
-    </ol>
-  </nav>
+  <!-- the crumbs, and on their right a page's own buttons (a manga's: MangaHeader puts them
+       in #crumb-actions) -->
+  <div class="crumb-row">
+    <nav v-if="parents.length" class="min-w-0" :aria-label="t('app.breadcrumb')">
+      <ol class="breadcrumb crumbs small mb-0" data-test="crumbs">
+        <li v-for="(cr, i) in parents" :key="i" class="breadcrumb-item">
+          <a v-if="cr.to" class="crumb" :href="href(cr.to)" @click="go($event, cr.to)">{{
+            cr.title
+          }}</a>
+          <span v-else class="crumb">{{ cr.title }}</span>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">
+          <span class="crumb crumb-current text-truncate">{{ current!.title }}</span>
+        </li>
+      </ol>
+    </nav>
+    <div id="crumb-actions" class="crumb-actions" />
+  </div>
 </template>
+
+<style scoped>
+.crumb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.crumb-row:not(:has(nav)):has(> .crumb-actions:empty) {
+  display: none;
+}
+/* the buttons keep to the right and one line: one unfolding (All read) grows to the left */
+.crumb-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.crumb-actions:empty {
+  display: none;
+}
+/* phones: the buttons on their own line under the crumbs, wrapping */
+@media (max-width: 575.98px) {
+  .crumb-actions {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+}
+</style>

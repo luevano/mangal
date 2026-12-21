@@ -213,7 +213,7 @@ function makePrimary(m: MetaID) {
 </script>
 
 <template>
-  <span class="d-inline-flex flex-wrap gap-1">
+  <span class="meta-ids d-inline-flex flex-wrap gap-1">
     <MetaIDBadge
       v-for="m in ids"
       :key="m.source + m.id"

@@ -45,7 +45,7 @@ async function render(answer: unknown, props: Record<string, unknown>) {
 describe('DownloadProcessingBadge', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it("a library manga's profile: its steps and format, the tip, a link to its processing", async () => {
+  it("a library manga's profile: its steps and format, the tip, its processing changed in place", async () => {
     const { w, asked } = await render(
       {
         format: 'CBZ',
@@ -62,7 +62,9 @@ describe('DownloadProcessingBadge', () => {
     expect(w.find('[data-test=info-tip]').attributes('title')).toContain(
       "then repacked into a new version (the manga's, profile Big)"
     )
-    expect(w.find('a').attributes('href')).toContain('/library/7?processing=1')
+    // the manga's processing dialog opens here, not on its library page
+    expect(w.find('a').exists()).toBe(false)
+    expect(w.find('[data-test=processing-change]').exists()).toBe(true)
   })
 
   it("nothing to do: no processing, the server's default to change", async () => {

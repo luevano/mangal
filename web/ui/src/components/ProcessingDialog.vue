@@ -26,12 +26,26 @@ const { t } = useI18n()
 // a library manga's processing of new chapter downloads (MANGA-102, MANGA-52) and its
 // "keep the unprocessed original"; once saved it offers to repack the chapters already
 // there with the new steps (a choice, never by itself)
-const props = defineProps<{ open: boolean; manga: number; title: string; paths: string[] }>()
+// paths are the chapters a save offers to process again; without them (a provider manga's
+// page) the dialog asks the library for them
+const props = defineProps<{ open: boolean; manga: number; title: string; paths?: string[] }>()
 const emit = defineEmits<{ close: [] }>()
 
 const info = useLoad(
   () => (props.open ? ok(client.GET('/v1/library/processing')) : Promise.resolve(undefined)),
   [() => props.open]
+)
+const chapters = useLoad(
+  () =>
+    props.open && !props.paths
+      ? ok(
+          client.GET('/v1/library/mangas/{id}/chapters', { params: { path: { id: props.manga } } })
+        )
+      : Promise.resolve(undefined),
+  [() => props.open]
+)
+const allPaths = computed(
+  () => props.paths ?? (chapters.data.value ?? []).map((c) => c.download.path)
 )
 const versions = useLoad(
   () =>
@@ -86,7 +100,7 @@ async function save() {
           body: { keep: keep.value }
         })
       )
-    if (!hasSteps(effective.value) || !props.paths.length) emit('close')
+    if (!hasSteps(effective.value) || !allPaths.value.length) emit('close')
     else saved.value = true
   } catch (e) {
     error.value = errorMessage(e)
@@ -94,7 +108,7 @@ async function save() {
 }
 function repack() {
   const body = {
-    chapters: props.paths.map((path) => ({ path })),
+    chapters: allPaths.value.map((path) => ({ path })),
     ...requestOf(choice.value, sources.value)
   }
   emit('close')
@@ -157,7 +171,7 @@ function repack() {
     </template>
     <template v-else>
       <div class="mb-2" data-test="processing-offer">
-        {{ t('processing.dialog.saved_offer', { n: paths.length }) }}
+        {{ t('processing.dialog.saved_offer', { n: allPaths.length }) }}
         <div class="d-flex flex-wrap gap-1 mt-1">
           <span v-for="b in stepBadges(effective)" :key="b" class="badge text-bg-secondary">{{
             b

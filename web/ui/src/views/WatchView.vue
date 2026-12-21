@@ -159,6 +159,7 @@ function remove() {
         <DownloadProcessingBadge
           :provider="w.data.value.provider"
           :manga-id="w.data.value.manga_id"
+          :title="w.data.value.title"
         />
         <button
           class="btn btn-sm btn-outline-primary"

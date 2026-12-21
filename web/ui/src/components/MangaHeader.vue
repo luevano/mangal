@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import CoverImg from '@/components/CoverImg.vue'
-import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { richText } from '@/composables/richText'
 
@@ -19,6 +19,8 @@ const props = defineProps<{
 // tags one row under it: each has its own "more" when that cuts something
 const { t } = useI18n()
 const openDesc = ref(false)
+const crumbRow = ref(false)
+onMounted(() => (crumbRow.value = !!document.getElementById('crumb-actions')))
 const openTags = ref(false)
 const open = computed(() => openDesc.value || openTags.value)
 // opening the tags keeps the description at the height it had
@@ -45,7 +47,7 @@ function measure() {
     box = main.value,
     text = descBody.value
   if (el && box && text && !open.value) {
-    if (getComputedStyle(box).contain.includes('size')) {
+    if (getComputedStyle(box.parentElement!).contain.includes('size')) {
       // beside the tracking: cut only when the text doesn't fit in the whole space (the
       // "more" button's room included, or "more" would show for half a line)
       const tags = tagRow.value
@@ -89,17 +91,16 @@ onBeforeUnmount(() => resize.disconnect())
 </script>
 
 <template>
-  <div class="manga-head d-flex gap-3 mb-3" data-test="manga-header">
-    <div class="manga-cover flex-shrink-0">
+  <div
+    class="manga-head mb-3"
+    :class="{ 'with-side': $slots.default, open }"
+    data-test="manga-header"
+  >
+    <div class="manga-cover">
       <CoverImg size="large" :src="cover" />
     </div>
-    <div class="manga-side flex-grow-1 min-w-0">
-      <div class="manga-titlerow d-flex flex-wrap align-items-start gap-2">
-        <h4 class="mb-0 me-auto text-break" data-test="manga-title">{{ title }}</h4>
-        <div class="d-flex flex-wrap gap-2 justify-content-end" data-test="manga-actions">
-          <slot name="actions" />
-        </div>
-      </div>
+    <div class="manga-side min-w-0">
+      <h4 class="manga-title mb-0 text-break" data-test="manga-title">{{ title }}</h4>
       <div v-if="$slots.subtitle" class="manga-sub small text-secondary mt-1">
         <slot name="subtitle" />
       </div>
@@ -110,7 +111,7 @@ onBeforeUnmount(() => resize.disconnect())
       >
         <slot name="badges" />
       </div>
-      <div class="manga-body mt-2" :class="{ 'with-side': $slots.default, open }">
+      <div class="manga-body mt-2">
         <div
           v-if="description || all.length || $slots.default"
           ref="main"
@@ -184,25 +185,64 @@ onBeforeUnmount(() => resize.disconnect())
             }}</span>
           </div>
         </div>
-        <div v-if="$slots.default" class="min-w-0"><slot /></div>
       </div>
+    </div>
+    <div class="manga-aside">
+      <!-- the buttons go up to the crumbs' row (on its right) when the app shows one -->
+      <Teleport to="#crumb-actions" :disabled="!crumbRow">
+        <div
+          class="manga-actions d-flex justify-content-end gap-2"
+          :class="crumbRow ? 'flex-nowrap' : 'flex-wrap'"
+          data-test="manga-actions"
+        >
+          <slot name="actions" />
+        </div>
+      </Teleport>
+      <div v-if="$slots.default" class="manga-track min-w-0"><slot /></div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.manga-cover {
-  width: clamp(96px, 16vw, 200px);
+/* cover | title, line, badges, description and tags | the actions then the tracking; under
+   992px the actions and tracking go under the details, on a phone the actions right after
+   the title and badges, the description and tracking the whole width */
+.manga-head {
+  display: grid;
+  grid-template-columns: clamp(96px, 16vw, 200px) minmax(0, 1fr);
+  grid-template-areas: 'cover main' 'cover aside';
+  column-gap: 1rem;
+  row-gap: 0.75rem;
+  align-items: start;
 }
-/* the header's text column as tall as the cover at least: the description fills it */
+.manga-cover {
+  grid-area: cover;
+}
+/* the text column as tall as the row at least: the description fills it */
 .manga-side {
+  grid-area: main;
+  align-self: stretch;
   display: flex;
   flex-direction: column;
+}
+.manga-aside {
+  grid-area: aside;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+/* the metadata badges in the same row as the others: each wraps only when it doesn't fit */
+.manga-badges :deep(.meta-ids) {
+  display: contents !important;
+}
+.manga-aside .manga-track {
+  min-width: 17rem;
 }
 .manga-body {
   flex: 1 1 auto;
   display: grid;
-  gap: 1rem;
+  grid-template-rows: minmax(0, 1fr);
 }
 .manga-main {
   display: flex;
@@ -239,53 +279,57 @@ onBeforeUnmount(() => resize.disconnect())
 .tag-measurer > * {
   flex-shrink: 0;
 }
-/* phones: the title, its line and badges beside the cover, the description and tracking
-   the whole width under it */
-@media (max-width: 575.98px) {
-  .manga-head {
-    display: grid !important;
-    grid-template-columns: 96px minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr auto;
-    column-gap: 1rem;
-  }
-  .manga-side {
-    display: contents;
-  }
-  .manga-cover {
-    grid-area: 1 / 1 / 4 / 2;
-    align-self: start;
-    width: 96px;
-  }
-  .manga-titlerow {
-    grid-area: 1 / 2;
-  }
-  .manga-sub {
-    grid-area: 2 / 2;
-  }
-  .manga-badges {
-    grid-area: 3 / 2;
-    align-self: start;
-  }
-  .manga-body {
-    grid-area: 4 / 1 / 5 / 3;
-  }
-  .manga-titlerow > [data-test='manga-actions'] {
-    justify-content: flex-start !important;
-  }
-}
 @media (min-width: 992px) {
-  .manga-body.with-side {
-    grid-template-columns: 7fr 3fr;
+  .manga-head {
+    grid-template-columns: clamp(96px, 16vw, 200px) minmax(0, 1fr) fit-content(26rem);
+    grid-template-areas: 'cover main aside';
   }
-  /* beside the tracking: as tall as it is (contain: its own height doesn't count) */
-  .manga-body.with-side:not(.open) .manga-main {
+  /* beside the tracking: as tall as the row (contain: its own height doesn't count) */
+  .manga-head.with-side:not(.open) .manga-body {
     contain: size;
     min-height: 9em;
   }
-  .manga-body.with-side:not(.open) .manga-clip {
+  .manga-head.with-side:not(.open) .manga-clip {
     flex: 1 1 auto;
     min-height: 4.5em;
     max-height: none;
+  }
+}
+@media (max-width: 575.98px) {
+  .manga-head {
+    grid-template-columns: 96px minmax(0, 1fr);
+    grid-template-areas: 'cover title' 'cover sub' 'cover badges' 'actions actions' 'body body' 'track track';
+    row-gap: 0;
+  }
+  .manga-side,
+  .manga-aside {
+    display: contents;
+  }
+  .manga-cover {
+    align-self: start;
+  }
+  .manga-title {
+    grid-area: title;
+  }
+  .manga-sub {
+    grid-area: sub;
+  }
+  .manga-badges {
+    grid-area: badges;
+    align-self: start;
+  }
+  .manga-actions {
+    grid-area: actions;
+    justify-content: flex-start !important;
+    flex-wrap: wrap !important;
+    margin-top: 0.75rem;
+  }
+  .manga-body {
+    grid-area: body;
+  }
+  .manga-track {
+    grid-area: track;
+    margin-top: 0.75rem;
   }
 }
 </style>

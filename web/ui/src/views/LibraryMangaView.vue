@@ -1085,7 +1085,7 @@ const watchOf = (s: LibrarySource) =>
             <i class="bi bi-search me-1" />{{ t('library.chapters.find') }}
           </button>
           <template v-else-if="found.data.value">
-            <DownloadProcessingBadge v-if="canDownload" :library="manga.id" />
+            <DownloadProcessingBadge v-if="canDownload" :library="manga.id" :title="manga.title" />
             <span
               class="small text-secondary align-self-center"
               data-test="found-age"

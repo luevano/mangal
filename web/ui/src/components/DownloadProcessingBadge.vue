@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Processing } from '@/api/schemas'
 import InfoTip from '@/components/InfoTip.vue'
 import SettingLink from '@/components/SettingLink.vue'
+import ProcessingDialog from '@/components/ProcessingDialog.vue'
 import { useDownloadProcessing } from '@/composables/downloadProcessing'
 import { stepBadges } from '@/composables/processing'
 import { useStatus } from '@/stores/status'
@@ -17,6 +18,8 @@ const props = defineProps<{
   mangaId?: string
   library?: number
   processing?: Processing | null
+  // the manga's title, for its processing dialog
+  title?: string
 }>()
 const st = useStatus()
 const { t } = useI18n()
@@ -55,6 +58,8 @@ const tip = computed(() => {
 })
 // the manga's processing on its page (More → Processing), else the server's default
 const lib = computed(() => d.data.value?.library)
+// the manga's processing dialog, opened here (on a provider manga's page too)
+const dialog = ref(false)
 </script>
 
 <template>
@@ -79,14 +84,25 @@ const lib = computed(() => d.data.value?.library)
     </span>
     <InfoTip :text="tip" />
     <template v-if="!own">
-      <SettingLink
+      <button
         v-if="lib && st.allows('PUT /v1/library/mangas/{id}/versions/processing')"
-        :to="{ name: 'library-manga', params: { id: lib }, query: { processing: 1 } }"
-        >{{ t('processing.download.change') }}</SettingLink
+        type="button"
+        class="opens btn btn-link btn-sm p-0 small"
+        data-test="processing-change"
+        @click="dialog = true"
       >
+        {{ t('processing.download.change') }}
+      </button>
       <SettingLink v-else-if="!lib" setting="download.process.profile">{{
         t('processing.download.change')
       }}</SettingLink>
     </template>
+    <ProcessingDialog
+      v-if="lib"
+      :open="dialog"
+      :manga="lib"
+      :title="title ?? ''"
+      @close="dialog = false"
+    />
   </span>
 </template>

@@ -756,13 +756,14 @@ main:has(.selection-bar.docked) {
 }
 
 /* phones: a wide table scrolls inside itself, not the page (its pinned head pins no more
-   there), and a tool row wraps its buttons */
+   there) */
 @media (max-width: 767.98px) {
   .phone-x-scroll {
     overflow-x: auto;
   }
 }
-@media (max-width: 575.98px) {
+/* under 992px a long one (a tab row's) wraps instead of widening the page */
+@media (max-width: 991.98px) {
   .tool-row {
     flex-wrap: wrap;
     max-width: 100%;
