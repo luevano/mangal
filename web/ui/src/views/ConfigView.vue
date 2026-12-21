@@ -159,7 +159,19 @@ const current = computed(
     nodes.value.find((n) => n.id === selected.value) ??
     (selected.value === HISTORY ? undefined : tree.value[0])
 )
+// phones: the tree folds behind a button naming the open section, opened to pick another
+const treeOpen = ref(false)
+const shownLabel = computed(() => {
+  if (selected.value === HISTORY) return t('config.history')
+  const c = current.value
+  return c
+    ? c.id.includes('/')
+      ? `${sectionLabel(c.id.split('/')[0]!)} › ${nodeName(c)}`
+      : sectionLabel(c.id)
+    : ''
+})
 function pick(id: string) {
+  treeOpen.value = false
   filter.value = ''
   selected.value = id
   const s = id.split('/')[0]!
@@ -363,8 +375,23 @@ async function undo(c: ConfigChange) {
   </i18n-t>
   <LoadState :loading="loading && !data" :error="error" />
   <div class="config-layout">
-    <nav class="config-side" :aria-label="t('config.sections_label')" data-test="config-tree">
+    <nav
+      class="config-side"
+      :class="{ 'tree-folded': !treeOpen && !searching }"
+      :aria-label="t('config.sections_label')"
+      data-test="config-tree"
+    >
       <FilterBox v-model="filter" class="mb-2" fields="key, description" />
+      <button
+        type="button"
+        class="btn btn-outline-secondary w-100 d-md-none tree-fold mb-2"
+        :aria-expanded="treeOpen || searching"
+        data-test="tree-fold"
+        @click="treeOpen = !treeOpen"
+      >
+        <i class="bi bi-list me-2" /><span class="text-truncate me-auto">{{ shownLabel }}</span
+        ><i class="bi" :class="treeOpen ? 'bi-chevron-up' : 'bi-chevron-down'" />
+      </button>
       <ul class="config-tree list-unstyled mb-0">
         <li v-for="(n, i) in tree" :key="n.id" v-show="!searching || count(n)">
           <div
@@ -709,6 +736,15 @@ async function undo(c: ConfigChange) {
     position: static;
     max-height: none;
   }
+  .tree-folded .config-tree,
+  .tree-folded hr {
+    display: none;
+  }
+}
+.tree-fold {
+  display: flex;
+  align-items: center;
+  text-align: start;
 }
 .tree-cluster {
   margin: 0.6rem 0 0.15rem 2rem;

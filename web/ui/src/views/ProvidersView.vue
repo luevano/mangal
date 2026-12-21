@@ -166,7 +166,7 @@ const queries = ref<Record<string, string>>({})
         >
           <div class="card-body">
             <div class="d-flex align-items-start gap-2">
-              <h6 class="card-title mb-0 me-auto">
+              <h6 class="card-title mb-0 me-auto min-w-0 text-break">
                 <SiteIcon :provider="p.id" class="me-1" />{{ p.name }}
                 <small class="text-secondary">{{ p.version }}</small>
               </h6>

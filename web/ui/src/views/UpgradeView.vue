@@ -195,13 +195,19 @@ async function exportJSON() {
           data-test="upgrade-goto"
         >
           <template #title
-            ><a
-              href="#"
-              class="fw-semibold"
+            ><button
+              type="button"
+              class="btn btn-sm p-0 me-1 text-secondary border-0"
+              :aria-expanded="open.has(m.id)"
+              :aria-label="t('upgrade.show_plan', { title: m.title })"
               data-test="upgrade-open"
-              @click.prevent="toggle(m.id)"
-              >{{ m.title }}</a
-            ></template
+              @click.stop="toggle(m.id)"
+            >
+              <i
+                class="bi"
+                :class="open.has(m.id) ? 'bi-chevron-down' : 'bi-chevron-right'"
+              /></button
+            ><span class="fw-semibold">{{ m.title }}</span></template
           >
           <template #side>
             <span v-for="k in m.kinds" :key="k.kind" class="badge text-bg-secondary"

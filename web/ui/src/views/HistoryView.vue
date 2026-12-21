@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import MangaLink from '@/components/MangaLink.vue'
+import GoToRow from '@/components/GoToRow.vue'
+import { mangaRoute } from '@/composables/mangaRoute'
 import PagerNav from '@/components/PagerNav.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, ref, watch } from 'vue'
@@ -113,18 +114,17 @@ function clearAll() {
           t('history.col.last')
         }}</SortTh>
         <th></th>
+        <th></th>
       </tr>
     </thead>
     <tbody>
-      <tr v-for="r in table.rows.value" :key="`${r.provider}${r.manga_id}${r.chapter}`">
-        <td>
-          <MangaLink
-            :title="r.manga_title"
-            :library="r.library_manga"
-            :provider="r.provider"
-            :manga-id="r.manga_id"
-          />
-        </td>
+      <GoToRow
+        v-for="r in table.rows.value"
+        :key="`${r.provider}${r.manga_id}${r.chapter}`"
+        :to="mangaRoute(r.library_manga, r.provider, r.manga_id)"
+        :label="r.manga_title"
+      >
+        <td>{{ r.manga_title }}</td>
         <td>
           {{ num(r.chapter) }} <span class="small text-secondary">{{ r.chapter_title }}</span>
         </td>
@@ -141,7 +141,7 @@ function clearAll() {
             <i class="bi bi-trash" />
           </button>
         </td>
-      </tr>
+      </GoToRow>
     </tbody>
   </table>
   <PagerNav v-if="data" v-model="offset" :total="data.total" :size="pageSize" />

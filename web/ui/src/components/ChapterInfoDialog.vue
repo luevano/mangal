@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import TextChips from '@/components/TextChips.vue'
 import ExternalLink from '@/components/ExternalLink.vue'
 import FileChip from '@/components/FileChip.vue'
 import InfoTip from '@/components/InfoTip.vue'
@@ -151,7 +152,7 @@ const diff = computed(() =>
         <template v-if="shown?.kind === 'repack'">
           <dt class="col-sm-3">{{ t('chapter.info.steps') }}</dt>
           <dd class="col-sm-9" data-test="info-steps">
-            {{ shown.steps?.join(', ') || t('chapter.info.none') }}
+            <TextChips :items="shown.steps" :none="t('chapter.info.none')" />
           </dd>
           <dt class="col-sm-3">{{ t('chapter.info.made_from') }}</dt>
           <dd class="col-sm-9" data-test="info-source">
@@ -211,7 +212,7 @@ const diff = computed(() =>
             {{ t('chapter.info.side_by_side') }}
           </button>
         </h6>
-        <p class="small mb-0" data-test="info-diff">{{ diff.join(' · ') }}</p>
+        <p class="small mb-0" data-test="info-diff"><TextChips :items="diff" /></p>
       </template>
       <template v-if="others.length">
         <h6 class="mt-3">{{ t('chapter.info.other_versions') }}</h6>

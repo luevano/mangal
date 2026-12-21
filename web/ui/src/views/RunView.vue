@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import TextChips from '@/components/TextChips.vue'
 import { useProviders } from '@/stores/providers'
 import TimeText from '@/components/TimeText.vue'
 import { computed } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { useRoute } from 'vue-router'
 import client, { ok } from '@/api/client'
 import LiveLog from '@/components/LiveLog.vue'
 import LoadState from '@/components/LoadState.vue'
+import GoToRow from '@/components/GoToRow.vue'
 import SectionHead from '@/components/SectionHead.vue'
 import SortTh from '@/components/SortTh.vue'
 import PagerNav from '@/components/PagerNav.vue'
@@ -97,29 +99,29 @@ function cancel() {
           ><SortTh :t="table" col="provider">{{ t('common.provider') }}</SortTh
           ><SortTh :t="table" col="status">{{ t('jobs.run.status_col') }}</SortTh
           ><SortTh :t="table" col="chapters">{{ t('jobs.run.chapters') }}</SortTh>
+          <th></th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="r in pager.items.value" :key="r.id">
-          <td>
-            <RouterLink v-if="r.watch" :to="{ name: 'watch', params: { id: r.watch } }">{{
-              r.title
-            }}</RouterLink
-            ><span v-else>{{ r.title }}</span>
-          </td>
+        <GoToRow
+          v-for="r in pager.items.value"
+          :key="r.id"
+          :to="r.watch ? { name: 'watch', params: { id: r.watch } } : undefined"
+          :label="r.title"
+        >
+          <td>{{ r.title }}</td>
           <td class="small"><ProviderName :id="r.provider" /></td>
           <td :class="{ 'text-danger': r.status === 'error', 'text-success': r.status === 'new' }">
             {{ status(r.status) }}<span v-if="r.error" class="small"> · {{ r.error }}</span>
           </td>
           <td class="small">
-            {{ (r.chapters ?? []).map((c) => num(c.number)).join(', ')
-            }}<span v-if="r.skipped?.length" class="text-secondary">
-              {{
-                t('jobs.run.skipped', { chapters: r.skipped.map((n) => num(n)).join(', ') })
-              }}</span
-            >
+            <TextChips :items="(r.chapters ?? []).map((c) => num(c.number))" />
+            <span v-if="r.skipped?.length" class="text-secondary ms-1"
+              >{{ t('jobs.run.skipped_label') }}
+              <TextChips muted :items="r.skipped.map((n) => num(n))"
+            /></span>
           </td>
-        </tr>
+        </GoToRow>
       </tbody>
     </table>
     <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />

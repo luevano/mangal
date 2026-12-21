@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
+import { mangaRoute } from '@/composables/mangaRoute'
 
 // a manga's title leading to its page, the same rule everywhere: the library manga when it's
 // in the library, else the provider's manga, else just the title
@@ -10,12 +11,7 @@ const props = defineProps<{
   provider?: string
   mangaId?: string
 }>()
-const to = computed(() => {
-  if (props.library) return { name: 'library-manga', params: { id: props.library } }
-  if (props.provider && props.mangaId)
-    return { name: 'provider-manga', params: { provider: props.provider, manga: props.mangaId } }
-  return undefined
-})
+const to = computed(() => mangaRoute(props.library, props.provider, props.mangaId))
 </script>
 
 <template>

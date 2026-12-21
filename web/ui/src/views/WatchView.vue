@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
-import MangaLink from '@/components/MangaLink.vue'
+import GoToCard from '@/components/GoToCard.vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
 import PauseButton from '@/components/PauseButton.vue'
 import WatchStates from '@/components/WatchStates.vue'
 import { watchStates } from '@/composables/watchState'
 import { computed, reactive, ref } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import GoToRow from '@/components/GoToRow.vue'
 import client, { ok } from '@/api/client'
 import type { CheckResponse } from '@/api/schemas'
@@ -201,18 +201,62 @@ function remove() {
         {{ t('plan.verb.remove') }}
       </button>
     </div>
-    <dl class="row small">
-      <dt class="col-sm-3">{{ t('watches.page.provider') }}</dt>
-      <dd class="col-sm-9">
-        <RouterLink
+    <!-- where it is: the provider's manga, the library's, as go-to cards (no bare links) -->
+    <div class="row row-cols-1 row-cols-md-2 g-2 mb-3" data-test="watch-places">
+      <div class="col">
+        <GoToCard
+          class="h-100"
+          icon="bi-plug"
+          :title="t('watches.page.provider')"
           :to="{
             name: 'provider-manga',
             params: { provider: w.data.value.provider, manga: w.data.value.manga_id }
           }"
-          ><ProviderName :id="w.data.value.provider" icon /> ·
-          {{ w.data.value.manga_id }}</RouterLink
         >
-      </dd>
+          <template #side
+            ><span class="small"
+              ><ProviderName :id="w.data.value.provider" icon /> · {{ w.data.value.manga_id }}</span
+            ></template
+          >
+        </GoToCard>
+      </div>
+      <div v-if="w.data.value.library_manga" class="col">
+        <GoToCard
+          class="h-100"
+          icon="bi-collection"
+          :title="t('watches.page.library')"
+          :to="{ name: 'library-manga', params: { id: w.data.value.library_manga } }"
+        >
+          <template #side
+            ><span class="small text-truncate">{{ w.data.value.title }}</span></template
+          >
+          <div
+            v-if="w.data.value.library_issue || w.data.value.library_note"
+            class="small"
+            data-test="library-issue"
+          >
+            <span v-if="w.data.value.library_issue" class="text-warning-emphasis">{{
+              tCode(
+                w.data.value.library_issue_code,
+                w.data.value.library_issue_args,
+                w.data.value.library_issue
+              )
+            }}</span>
+            <span v-if="w.data.value.library_note" class="text-secondary">
+              {{ w.data.value.library_issue ? '· ' : ''
+              }}{{
+                tCode(
+                  w.data.value.library_note_code,
+                  w.data.value.library_note_args,
+                  w.data.value.library_note
+                )
+              }}</span
+            >
+          </div>
+        </GoToCard>
+      </div>
+    </div>
+    <dl class="row small">
       <dt class="col-sm-3">{{ t('watches.page.state') }}</dt>
       <dd class="col-sm-9">
         <span v-if="!watchStates(w.data.value).length">{{ t('watches.page.watched') }}</span
@@ -265,32 +309,6 @@ function remove() {
               n: w.data.value.failures ?? 0
             })
           }}
-        </dd>
-      </template>
-      <template v-if="w.data.value.library_manga">
-        <dt class="col-sm-3">{{ t('watches.page.library') }}</dt>
-        <dd class="col-sm-9">
-          <MangaLink :title="w.data.value.title" :library="w.data.value.library_manga" />
-          <span v-if="w.data.value.library_issue" class="text-warning">
-            ·
-            {{
-              tCode(
-                w.data.value.library_issue_code,
-                w.data.value.library_issue_args,
-                w.data.value.library_issue
-              )
-            }}</span
-          >
-          <span v-if="w.data.value.library_note" class="text-secondary">
-            ·
-            {{
-              tCode(
-                w.data.value.library_note_code,
-                w.data.value.library_note_args,
-                w.data.value.library_note
-              )
-            }}</span
-          >
         </dd>
       </template>
     </dl>

@@ -327,110 +327,112 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
     :empty-text="t('library.list.none')"
   />
 
-  <table
-    v-if="data?.mangas.length || table.filtering.value"
-    class="table table-sm table-hover"
-    data-test="library-table"
-  >
-    <thead class="pinned-head">
-      <tr>
-        <th v-if="canSelect" class="col-select">
-          <SelectAllCheckbox :sel="sel" />
-        </th>
-        <SortTh
-          v-for="c in columns.shown.value"
-          :key="c.id"
-          :t="table"
-          :col="c.id"
-          :columns="columns"
-          :class="c.class"
+  <div class="phone-x-scroll">
+    <table
+      v-if="data?.mangas.length || table.filtering.value"
+      class="table table-sm table-hover"
+      data-test="library-table"
+    >
+      <thead class="pinned-head">
+        <tr>
+          <th v-if="canSelect" class="col-select">
+            <SelectAllCheckbox :sel="sel" />
+          </th>
+          <SortTh
+            v-for="c in columns.shown.value"
+            :key="c.id"
+            :t="table"
+            :col="c.id"
+            :columns="columns"
+            :class="c.class"
+          >
+            {{ c.id === 'cover' ? '' : c.label }}
+          </SortTh>
+          <!-- its own column: there whichever columns the screen's width hides -->
+          <th class="col-fit text-end"><ColumnsMenu :cols="columns" /></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="m in table.rows.value"
+          :key="m.id"
+          v-click-not-select
+          class="clickable"
+          :class="{ 'table-active': selected.has(m.id) }"
+          @click="router.push({ name: 'library-manga', params: { id: m.id } })"
         >
-          {{ c.id === 'cover' ? '' : c.label }}
-        </SortTh>
-        <!-- its own column: there whichever columns the screen's width hides -->
-        <th class="col-fit text-end"><ColumnsMenu :cols="columns" /></th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr
-        v-for="m in table.rows.value"
-        :key="m.id"
-        v-click-not-select
-        class="clickable"
-        :class="{ 'table-active': selected.has(m.id) }"
-        @click="router.push({ name: 'library-manga', params: { id: m.id } })"
-      >
-        <td v-if="canSelect" @click.stop>
-          <input
-            class="form-check-input"
-            type="checkbox"
-            data-test="select-manga"
-            :checked="sel.has(m)"
-            @change="sel.toggle(m)"
-          />
-        </td>
-        <template v-for="c in columns.shown.value" :key="c.id">
-          <td v-if="c.id === 'cover'"><CoverImg size="thumb" :src="coverURL(m.id)" /></td>
-          <td v-else-if="c.id === 'title'" class="text-break">
-            <RouterLink
-              :to="{ name: 'library-manga', params: { id: m.id } }"
-              class="text-decoration-none"
-              @click.stop
-              >{{ m.title }}</RouterLink
-            >
-            <WatchBadge v-if="m.watched" class="ms-1" />
-            <span
-              v-if="m.state === 'added'"
-              class="badge text-bg-info ms-1"
-              :title="t('library.list.added_tip')"
-              data-test="added-badge"
-              >{{ t('library.list.filter_added') }}</span
-            >
-            <div v-if="m.dir && m.dir !== m.title" class="small text-secondary">{{ m.dir }}</div>
-          </td>
-          <td v-else-if="c.id === 'chapters'" class="text-end">{{ m.chapters }}</td>
-          <td v-else-if="c.id === 'latest'" class="text-end">{{ m.latest }}</td>
-          <td v-else-if="c.id === 'last_download'" class="text-nowrap small">
-            <TimeText :at="m.last_download" />
-          </td>
-          <td v-else-if="c.id === 'size'" class="text-end text-nowrap small">
-            <SizeWithVersions :size="m.size" :all="m.size_with_versions" />
-          </td>
-          <td v-else-if="c.id === 'start_date' || c.id === 'end_date'" class="text-nowrap small">
-            {{ m[c.id] }}
-          </td>
-          <td v-else-if="c.id === 'path'" :class="c.class" :title="m.path">
-            <span>{{ m.library_path ?? m.path }}</span>
-          </td>
-          <td v-else-if="c.id === 'status'" :class="c.class">
-            <PublicationBadge :status="m.status" />
-          </td>
-          <!-- menus: their clicks don't open the manga -->
-          <td v-else-if="c.id === 'sources'" :class="c.class" @click.stop>
-            <SourceBadge
-              v-for="s in m.sources"
-              :key="s.provider + s.manga_id"
-              class="me-1"
-              :source="s"
-              :star="s.current && m.sources.length > 1"
-              :manga="m.id"
+          <td v-if="canSelect" @click.stop>
+            <input
+              class="form-check-input"
+              type="checkbox"
+              data-test="select-manga"
+              :checked="sel.has(m)"
+              @change="sel.toggle(m)"
             />
           </td>
-          <td v-else-if="c.id === 'ids'" :class="c.class" @click.stop>
-            <MetaIDs
-              :ids="m.metadata_ids"
-              :library="m.id"
-              :title="m.title"
-              :folder="m.dir"
-              unbound
-              compact
-            />
-          </td>
-        </template>
-        <td />
-      </tr>
-    </tbody>
-  </table>
+          <template v-for="c in columns.shown.value" :key="c.id">
+            <td v-if="c.id === 'cover'"><CoverImg size="thumb" :src="coverURL(m.id)" /></td>
+            <td v-else-if="c.id === 'title'" class="text-break">
+              <RouterLink
+                :to="{ name: 'library-manga', params: { id: m.id } }"
+                class="text-decoration-none"
+                @click.stop
+                >{{ m.title }}</RouterLink
+              >
+              <WatchBadge v-if="m.watched" class="ms-1" />
+              <span
+                v-if="m.state === 'added'"
+                class="badge text-bg-info ms-1"
+                :title="t('library.list.added_tip')"
+                data-test="added-badge"
+                >{{ t('library.list.filter_added') }}</span
+              >
+              <div v-if="m.dir && m.dir !== m.title" class="small text-secondary">{{ m.dir }}</div>
+            </td>
+            <td v-else-if="c.id === 'chapters'" class="text-end">{{ m.chapters }}</td>
+            <td v-else-if="c.id === 'latest'" class="text-end">{{ m.latest }}</td>
+            <td v-else-if="c.id === 'last_download'" class="text-nowrap small">
+              <TimeText :at="m.last_download" />
+            </td>
+            <td v-else-if="c.id === 'size'" class="text-end text-nowrap small">
+              <SizeWithVersions :size="m.size" :all="m.size_with_versions" />
+            </td>
+            <td v-else-if="c.id === 'start_date' || c.id === 'end_date'" class="text-nowrap small">
+              {{ m[c.id] }}
+            </td>
+            <td v-else-if="c.id === 'path'" :class="c.class" :title="m.path">
+              <span>{{ m.library_path ?? m.path }}</span>
+            </td>
+            <td v-else-if="c.id === 'status'" :class="c.class">
+              <PublicationBadge :status="m.status" />
+            </td>
+            <!-- menus: their clicks don't open the manga -->
+            <td v-else-if="c.id === 'sources'" :class="c.class" @click.stop>
+              <SourceBadge
+                v-for="s in m.sources"
+                :key="s.provider + s.manga_id"
+                class="me-1"
+                :source="s"
+                :star="s.current && m.sources.length > 1"
+                :manga="m.id"
+              />
+            </td>
+            <td v-else-if="c.id === 'ids'" :class="c.class" @click.stop>
+              <MetaIDs
+                :ids="m.metadata_ids"
+                :library="m.id"
+                :title="m.title"
+                :folder="m.dir"
+                unbound
+                compact
+              />
+            </td>
+          </template>
+          <td />
+        </tr>
+      </tbody>
+    </table>
+  </div>
 
   <PagerNav v-if="data" v-model="offset" :total="data.total" :size="pageSize" />
 </template>

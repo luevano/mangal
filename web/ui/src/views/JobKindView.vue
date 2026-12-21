@@ -110,55 +110,57 @@ function toggle(p: JobProvider) {
         ><i class="bi bi-heart-pulse me-1" />{{ t('health.page.title') }}</RouterLink
       >
     </div>
-    <table
-      v-if="k.data.value.providers?.length"
-      class="table table-sm small"
-      data-test="kind-providers"
-    >
-      <thead>
-        <tr>
-          <th>{{ t('common.provider') }}</th>
-          <th>{{ t('jobs.kind.on') }}</th>
-          <th>{{ t('jobs.kind.interval') }}</th>
-          <th v-if="!k.data.value.manual" class="text-end">{{ items }}</th>
-          <th v-if="!k.data.value.manual" class="text-end">{{ t('jobs.kind.missing') }}</th>
-          <th v-if="!k.data.value.manual" class="d-none d-md-table-cell">
-            {{ t('jobs.kind.next') }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="p in k.data.value.providers"
-          :key="p.provider"
-          :class="{ 'text-secondary': !p.on }"
-        >
-          <td><ProviderName :id="p.provider" /></td>
-          <td>
-            <div class="form-check form-switch mb-0">
-              <input
-                class="form-check-input"
-                type="checkbox"
-                role="switch"
-                :checked="p.on"
-                :disabled="!admin"
-                :aria-label="t('jobs.kind.provider_on', { name: p.name })"
-                @change="toggle(p)"
-              />
-            </div>
-            <span v-if="p.default" class="text-secondary">{{
-              t('jobs.kind.default', { value: p.default })
-            }}</span>
-          </td>
-          <td>{{ p.interval || '-' }}</td>
-          <td v-if="!k.data.value.manual" class="text-end">{{ p.items }}</td>
-          <td v-if="!k.data.value.manual" class="text-end">{{ p.missing }}</td>
-          <td v-if="!k.data.value.manual" class="d-none d-md-table-cell">
-            <TimeText :at="p.next" mode="date" none="-" />
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="phone-x-scroll">
+      <table
+        v-if="k.data.value.providers?.length"
+        class="table table-sm small"
+        data-test="kind-providers"
+      >
+        <thead>
+          <tr>
+            <th>{{ t('common.provider') }}</th>
+            <th>{{ t('jobs.kind.on') }}</th>
+            <th>{{ t('jobs.kind.interval') }}</th>
+            <th v-if="!k.data.value.manual" class="text-end">{{ items }}</th>
+            <th v-if="!k.data.value.manual" class="text-end">{{ t('jobs.kind.missing') }}</th>
+            <th v-if="!k.data.value.manual" class="d-none d-md-table-cell">
+              {{ t('jobs.kind.next') }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="p in k.data.value.providers"
+            :key="p.provider"
+            :class="{ 'text-secondary': !p.on }"
+          >
+            <td><ProviderName :id="p.provider" /></td>
+            <td>
+              <div class="form-check form-switch mb-0">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  role="switch"
+                  :checked="p.on"
+                  :disabled="!admin"
+                  :aria-label="t('jobs.kind.provider_on', { name: p.name })"
+                  @change="toggle(p)"
+                />
+              </div>
+              <span v-if="p.default" class="text-secondary">{{
+                t('jobs.kind.default', { value: p.default })
+              }}</span>
+            </td>
+            <td>{{ p.interval || '-' }}</td>
+            <td v-if="!k.data.value.manual" class="text-end">{{ p.items }}</td>
+            <td v-if="!k.data.value.manual" class="text-end">{{ p.missing }}</td>
+            <td v-if="!k.data.value.manual" class="d-none d-md-table-cell">
+              <TimeText :at="p.next" mode="date" none="-" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <SectionHead v-if="recent.length" icon="bi-list-task" :title="t('jobs.kind.its_jobs')" />
     <PlanRows v-if="recent.length" data-test="kind-jobs">
       <PlanRow

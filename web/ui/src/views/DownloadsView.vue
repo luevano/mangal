@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useProviders } from '@/stores/providers'
-import MangaLink from '@/components/MangaLink.vue'
+import GoToRow from '@/components/GoToRow.vue'
+import { mangaRoute } from '@/composables/mangaRoute'
 import { computed, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -222,13 +223,17 @@ async function clearQueue() {
           t('downloads.column.size')
         }}</SortTh
         ><SortTh :t="table" col="when">{{ t('downloads.column.when') }}</SortTh>
+        <th></th>
       </tr>
     </thead>
     <tbody>
-      <tr v-for="d in table.rows.value" :key="d.path">
-        <td>
-          <MangaLink :title="d.manga_title" :provider="d.provider" :manga-id="d.manga_id" />
-        </td>
+      <GoToRow
+        v-for="d in table.rows.value"
+        :key="d.path"
+        :to="mangaRoute(undefined, d.provider, d.manga_id)"
+        :label="d.manga_title"
+      >
+        <td>{{ d.manga_title }}</td>
         <td>
           {{ num(d.chapter) }} <span class="small text-secondary">{{ d.chapter_title }}</span>
         </td>
@@ -236,7 +241,7 @@ async function clearQueue() {
         <td class="d-none d-md-table-cell small">{{ d.format }}</td>
         <td class="d-none d-md-table-cell small text-nowrap">{{ d.size ? size(d.size) : '' }}</td>
         <td class="small"><TimeText :at="d.downloaded" /></td>
-      </tr>
+      </GoToRow>
     </tbody>
   </table>
 </template>

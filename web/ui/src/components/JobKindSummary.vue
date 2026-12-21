@@ -34,8 +34,8 @@ const live = computed(() =>
   </div>
   <div v-else-if="kind.busy" class="mb-2">{{ kind.busy }}</div>
   <dl class="row mb-0 kind-facts">
-    <dt class="col-4">{{ t('jobs.summary_card.last_run') }}</dt>
-    <dd class="col-8" data-test="kind-last">
+    <dt class="col-5 col-sm-4">{{ t('jobs.summary_card.last_run') }}</dt>
+    <dd class="col-7 col-sm-8" data-test="kind-last">
       <template v-if="kind.last">
         <TimeText :at="kind.last.finished || kind.last.started" />
         <span class="text-secondary"
@@ -72,28 +72,29 @@ const live = computed(() =>
       </template>
       <span v-else class="text-secondary">{{ t('jobs.summary_card.never') }}</span>
     </dd>
-    <dt class="col-4">{{ t('jobs.summary_card.next_run') }}</dt>
-    <dd class="col-8" data-test="kind-next">
+    <dt class="col-5 col-sm-4">{{ t('jobs.summary_card.next_run') }}</dt>
+    <dd class="col-7 col-sm-8" data-test="kind-next">
       <TimeText v-if="kind.next" :at="kind.next" />
       <template v-else>{{ nextLabel(kind) }}</template>
     </dd>
     <template v-if="kind.schedule">
-      <dt class="col-4">{{ t('jobs.summary_card.schedule') }}</dt>
-      <dd class="col-8">
-        <code>{{ kind.schedule }}</code> <span class="text-secondary">{{ kind.schedule_key }}</span>
+      <dt class="col-5 col-sm-4">{{ t('jobs.summary_card.schedule') }}</dt>
+      <dd class="col-7 col-sm-8">
+        <code>{{ kind.schedule }}</code>
+        <span class="text-secondary text-break ms-1">{{ kind.schedule_key }}</span>
       </dd>
     </template>
     <template v-if="kind.delay">
-      <dt class="col-4">{{ t('jobs.summary_card.delay') }}</dt>
-      <dd class="col-8">{{ kind.delay }}</dd>
+      <dt class="col-5 col-sm-4">{{ t('jobs.summary_card.delay') }}</dt>
+      <dd class="col-7 col-sm-8">{{ kind.delay }}</dd>
     </template>
     <template v-if="kind.missing !== undefined">
-      <dt class="col-4">{{ t('jobs.kind.missing') }}</dt>
-      <dd class="col-8">
+      <dt class="col-5 col-sm-4">{{ t('jobs.kind.missing') }}</dt>
+      <dd class="col-7 col-sm-8">
         <span class="fw-semibold" :class="{ 'text-warning-emphasis': kind.missing }">{{
           kind.missing
         }}</span>
-        <span class="text-secondary">{{ kind.missing_what }}</span>
+        <span class="text-secondary ms-1">{{ kind.missing_what }}</span>
       </dd>
     </template>
   </dl>

@@ -2238,6 +2238,7 @@
     "upgrade": "Upgrade",
     "range": "{chapters}: {what}",
     "unfillable_range": "{chapters}: no provider to give them a provider manga",
+    "show_plan": "Show the plan of {title}",
     "hide_chapters": "Hide the {n} chapters",
     "show_chapters": "Show the {n} chapters",
     "none": "(none)",
@@ -3093,7 +3094,7 @@
     "server": {
       "title": "The server's accounts",
       "intro": "As last checked (no request here). Logins happen in the TUI or the CLI ({command}).",
-      "users": "Who logs into mangal: {users}.",
+      "users": "Who logs into mangal",
       "users_link": "Users",
       "none": "No accounts.",
       "col": {
@@ -3207,7 +3208,7 @@
       "watch": "Watch",
       "status_col": "Status",
       "chapters": "Chapters",
-      "skipped": "(skipped {chapters})",
+      "skipped_label": "skipped",
       "live": "Live"
     },
     "kind": {

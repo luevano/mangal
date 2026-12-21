@@ -1219,331 +1219,349 @@ const watchOf = (s: LibrarySource) =>
           @click="repackJob = undefined"
         />
       </div>
-      <table v-if="rows.length" class="table table-sm table-hover" data-test="chapters-table">
-        <thead>
-          <tr>
-            <th v-if="canSelect" class="col-select">
-              <SelectAllCheckbox :sel="sel" />
-            </th>
-            <SortTh
-              v-for="col in columns.shown.value"
-              :key="col.id"
-              :t="table"
-              :col="col.id"
-              :columns="columns"
-              :class="col.class"
-            />
-            <!-- the row tools' four groups: always there, last, with the columns button -->
-            <th colspan="4" class="col-fit text-end text-nowrap" data-test="tools-head">
-              <button
-                v-if="withVersions.length"
-                type="button"
-                class="btn btn-sm btn-link py-0 text-nowrap text-decoration-none"
-                data-test="versions-all"
-                @click="openVersions = allOpen ? '' : 'all'"
-              >
-                <i class="bi me-1" :class="allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand'" />{{
-                  t(allOpen ? 'library.versions.collapse_all' : 'library.versions.expand_all')
-                }}
-              </button>
-              <ColumnsMenu :cols="columns" class="ms-1" />
-            </th>
-          </tr>
-        </thead>
-        <tbody
-          v-for="c in pager.items.value"
-          :key="c.download.path"
-          :class="{ 'versions-open': !c.missing && isOpen(c) && alternatives(c).length }"
-        >
-          <tr
-            v-if="c.missing"
-            class="text-body-secondary"
-            :class="{ 'table-active': selected.has(c.download.path) }"
-            data-test="missing-row"
-          >
-            <td v-if="canSelect">
-              <input
-                class="form-check-input"
-                type="checkbox"
-                data-test="select-chapter"
-                :checked="sel.has(c)"
-                :disabled="!!c.missing.unavailable"
-                @change="sel.toggle(c)"
+      <div class="phone-x-scroll">
+        <table v-if="rows.length" class="table table-sm table-hover" data-test="chapters-table">
+          <thead>
+            <tr>
+              <th v-if="canSelect" class="col-select">
+                <SelectAllCheckbox :sel="sel" />
+              </th>
+              <SortTh
+                v-for="col in columns.shown.value"
+                :key="col.id"
+                :t="table"
+                :col="col.id"
+                :columns="columns"
+                :class="col.class"
               />
-            </td>
-            <ColumnCells :cols="columns.shown.value" :cell-class="chapterCells">
-              <template #number>{{ num(c.download.chapter) }}</template>
-              <template #title>
-                <span
-                  v-if="c.missing.unavailable"
-                  :title="t('library.chapters.unavailable_tip', { reason: c.missing.unavailable })"
-                  >{{ c.download.chapter_title }} [{{ c.missing.unavailable }}]</span
-                >
-                <a
-                  v-else
-                  href="#"
-                  class="text-body-secondary"
-                  :title="t('library.chapters.read_online')"
-                  @click.prevent="readOnline(c.missing)"
-                  >{{ c.download.chapter_title }}</a
-                >
-                <span
-                  class="badge text-bg-light border ms-1"
-                  :title="
-                    t('library.chapters.not_downloaded_tip', {
-                      provider: providerName(c.download.provider)
-                    })
-                  "
-                  data-test="not-downloaded"
-                  ><i class="bi bi-cloud me-1" />{{ t('library.chapters.not_downloaded') }}</span
-                >
-              </template>
-              <template #volume>{{ c.download.volume ? num(c.download.volume) : '' }}</template>
-              <template #provider><ProviderName :id="c.download.provider" icon /></template>
-              <template #read><ReadMark :reads="c.reads" /></template>
-            </ColumnCells>
-            <RowTools>
-              <template #read>
+              <!-- the row tools' four groups: always there, last, with the columns button -->
+              <th colspan="4" class="col-fit text-end text-nowrap" data-test="tools-head">
                 <button
-                  v-if="!c.missing.unavailable"
-                  class="btn btn-sm btn-link py-0"
-                  :title="t('library.chapters.read_online')"
-                  data-test="read-online"
-                  @click="readOnline(c.missing)"
+                  v-if="withVersions.length"
+                  type="button"
+                  class="btn btn-sm btn-link py-0 text-nowrap text-decoration-none"
+                  data-test="versions-all"
+                  @click="openVersions = allOpen ? '' : 'all'"
                 >
-                  <i class="bi bi-book" />
+                  <i
+                    class="bi me-1"
+                    :class="allOpen ? 'bi-arrows-collapse' : 'bi-arrows-expand'"
+                  />{{
+                    t(allOpen ? 'library.versions.collapse_all' : 'library.versions.expand_all')
+                  }}
                 </button>
-                <template v-if="canMark">
-                  <button
-                    class="btn btn-sm btn-link py-0"
-                    :title="
-                      c.reads ? t('library.chapters.mark_unread') : t('library.chapters.mark_read')
-                    "
-                    data-test="mark-chapter"
-                    :disabled="action.busy.value"
-                    @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)"
-                  >
-                    <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
-                  </button>
-                  <button
-                    class="btn btn-sm btn-link py-0"
-                    :title="t('library.chapters.mark_up_to', { n: num(c.download.chapter) })"
-                    data-test="mark-up-to"
-                    :disabled="action.busy.value"
-                    @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"
-                  >
-                    <i class="bi bi-check2-all" />
-                  </button>
-                </template>
-              </template>
-              <template #file>
-                <button
-                  v-if="canDownload && !c.missing.unavailable"
-                  class="btn btn-sm btn-link py-0"
-                  :title="
-                    t('library.chapters.download_row', {
-                      n: num(c.missing.number),
-                      processing: processing.label.value
-                    })
-                  "
-                  data-test="download-chapter"
-                  :disabled="action.busy.value"
-                  @click="downloadOne(c.missing)"
-                >
-                  <i class="bi bi-download" />
-                </button>
-              </template>
-            </RowTools>
-          </tr>
-          <tr
-            v-else
-            :class="{ 'table-active': selected.has(c.download.path), 'text-secondary': isGone(c) }"
-            :data-test="isGone(c) ? 'gone-row' : undefined"
+                <ColumnsMenu :cols="columns" class="ms-1" />
+              </th>
+            </tr>
+          </thead>
+          <tbody
+            v-for="c in pager.items.value"
+            :key="c.download.path"
+            :class="{ 'versions-open': !c.missing && isOpen(c) && alternatives(c).length }"
           >
-            <td v-if="canSelect">
-              <input
-                class="form-check-input"
-                type="checkbox"
-                data-test="select-chapter"
-                :checked="sel.has(c)"
-                @change="sel.toggle(c)"
-              />
-            </td>
-            <ColumnCells
-              :cols="columns.shown.value"
-              :cell-class="{
-                ...chapterCells,
-                number: { 'tree-root': isOpen(c) && alternatives(c).length }
-              }"
+            <tr
+              v-if="c.missing"
+              class="text-body-secondary"
+              :class="{ 'table-active': selected.has(c.download.path) }"
+              data-test="missing-row"
             >
-              <template #number>{{ num(c.download.chapter) }}</template>
-              <template #title>
-                <span v-if="isGone(c)">{{ c.download.chapter_title }}</span>
-                <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
-                  c.download.chapter_title
-                }}</a>
-                <span
-                  v-if="isGone(c)"
-                  class="badge text-bg-warning ms-1"
-                  :title="t('library.versions.file_gone_tip')"
-                  data-test="file-gone"
-                  >{{ t('library.versions.file_gone') }}</span
-                >
-                <VersionToggle
-                  v-if="alternatives(c).length"
-                  :count="alternatives(c).length"
-                  :open="isOpen(c)"
-                  :controls="
-                    alternatives(c)
-                      .map((v) => `version-${v.id}`)
-                      .join(' ')
-                  "
-                  @toggle="toggleVersions(c)"
+              <td v-if="canSelect">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  data-test="select-chapter"
+                  :checked="sel.has(c)"
+                  :disabled="!!c.missing.unavailable"
+                  @change="sel.toggle(c)"
                 />
-                <VersionBadges
-                  v-if="alternatives(c).length && activeOf(c)"
-                  class="ms-1"
-                  :version="activeOf(c)!"
-                />
-                <InfoTip v-if="pdfActive(c)" :text="pdfHelp" data-test="active-version-pdf" />
-              </template>
-              <template #volume>{{ c.download.volume ? num(c.download.volume) : '' }}</template>
-              <template #provider
-                ><ProviderName :id="providerOf(c)" icon data-test="chapter-provider"
-              /></template>
-              <template #format
-                ><FileFormat :format="c.download.format" :page-format="c.download.page_format"
-              /></template>
-              <template #size
-                ><span data-test="chapter-size"
-                  ><SizeWithVersions
-                    :size="c.download.size"
-                    :all="withVersionsSize(c)"
-                    :others="alternatives(c).length" /></span
-              ></template>
-              <template #downloaded><TimeText :at="c.download.downloaded" /></template>
-              <template #read><ReadMark :reads="c.reads" :last="c.last_read" /></template>
-              <template #pages>{{ c.download.pages || '' }}</template>
-              <template #versions>{{ alternatives(c).length || '' }}</template>
-              <template #last_read><TimeText v-if="c.last_read" :at="c.last_read" /></template>
-              <template #file
-                ><FileChip :path="c.download.path" :title="c.download.path">{{
-                  baseName(c.download.path)
-                }}</FileChip></template
-              >
-            </ColumnCells>
-            <RowTools>
-              <template #info
-                ><button
-                  v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')"
-                  class="btn btn-sm btn-link py-0"
-                  :title="t('library.chapters.info')"
-                  data-test="chapter-info-button"
-                  @click="infoOf = { c }"
-                >
-                  <i class="bi bi-info-circle" /></button
-              ></template>
-              <template #read>
-                <button
-                  class="btn btn-sm btn-link py-0"
-                  :title="t('library.chapters.read')"
-                  data-test="read-chapter"
-                  :disabled="isGone(c)"
-                  @click="read(c)"
-                >
-                  <i class="bi bi-book" />
-                </button>
-                <template v-if="canMark">
+              </td>
+              <ColumnCells :cols="columns.shown.value" :cell-class="chapterCells">
+                <template #number>{{ num(c.download.chapter) }}</template>
+                <template #title>
+                  <span
+                    v-if="c.missing.unavailable"
+                    :title="
+                      t('library.chapters.unavailable_tip', { reason: c.missing.unavailable })
+                    "
+                    >{{ c.download.chapter_title }} [{{ c.missing.unavailable }}]</span
+                  >
+                  <a
+                    v-else
+                    href="#"
+                    class="text-body-secondary"
+                    :title="t('library.chapters.read_online')"
+                    @click.prevent="readOnline(c.missing)"
+                    >{{ c.download.chapter_title }}</a
+                  >
+                  <span
+                    class="badge text-bg-light border ms-1"
+                    :title="
+                      t('library.chapters.not_downloaded_tip', {
+                        provider: providerName(c.download.provider)
+                      })
+                    "
+                    data-test="not-downloaded"
+                    ><i class="bi bi-cloud me-1" />{{ t('library.chapters.not_downloaded') }}</span
+                  >
+                </template>
+                <template #volume>{{ c.download.volume ? num(c.download.volume) : '' }}</template>
+                <template #provider><ProviderName :id="c.download.provider" icon /></template>
+                <template #read><ReadMark :reads="c.reads" /></template>
+              </ColumnCells>
+              <RowTools>
+                <template #read>
                   <button
+                    v-if="!c.missing.unavailable"
+                    class="btn btn-sm btn-link py-0"
+                    :title="t('library.chapters.read_online')"
+                    data-test="read-online"
+                    @click="readOnline(c.missing)"
+                  >
+                    <i class="bi bi-book" />
+                  </button>
+                  <template v-if="canMark">
+                    <button
+                      class="btn btn-sm btn-link py-0"
+                      :title="
+                        c.reads
+                          ? t('library.chapters.mark_unread')
+                          : t('library.chapters.mark_read')
+                      "
+                      data-test="mark-chapter"
+                      :disabled="action.busy.value"
+                      @click="
+                        markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)
+                      "
+                    >
+                      <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
+                    </button>
+                    <button
+                      class="btn btn-sm btn-link py-0"
+                      :title="t('library.chapters.mark_up_to', { n: num(c.download.chapter) })"
+                      data-test="mark-up-to"
+                      :disabled="action.busy.value"
+                      @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"
+                    >
+                      <i class="bi bi-check2-all" />
+                    </button>
+                  </template>
+                </template>
+                <template #file>
+                  <button
+                    v-if="canDownload && !c.missing.unavailable"
                     class="btn btn-sm btn-link py-0"
                     :title="
-                      c.reads ? t('library.chapters.mark_unread') : t('library.chapters.mark_read')
+                      t('library.chapters.download_row', {
+                        n: num(c.missing.number),
+                        processing: processing.label.value
+                      })
                     "
-                    data-test="mark-chapter"
+                    data-test="download-chapter"
                     :disabled="action.busy.value"
-                    @click="markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)"
+                    @click="downloadOne(c.missing)"
                   >
-                    <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
-                  </button>
-                  <button
-                    class="btn btn-sm btn-link py-0"
-                    :title="t('library.chapters.mark_up_to', { n: num(c.download.chapter) })"
-                    data-test="mark-up-to"
-                    :disabled="action.busy.value"
-                    @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"
-                  >
-                    <i class="bi bi-check2-all" />
+                    <i class="bi bi-download" />
                   </button>
                 </template>
-              </template>
-              <template v-if="isGone(c)" #file>
-                <button
-                  v-if="st.allows('POST /v1/library/delete')"
-                  class="opens btn btn-sm btn-outline-secondary py-0"
-                  data-test="use-version"
-                  @click="useVersion(c)"
+              </RowTools>
+            </tr>
+            <tr
+              v-else
+              :class="{
+                'table-active': selected.has(c.download.path),
+                'text-secondary': isGone(c)
+              }"
+              :data-test="isGone(c) ? 'gone-row' : undefined"
+            >
+              <td v-if="canSelect">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  data-test="select-chapter"
+                  :checked="sel.has(c)"
+                  @change="sel.toggle(c)"
+                />
+              </td>
+              <ColumnCells
+                :cols="columns.shown.value"
+                :cell-class="{
+                  ...chapterCells,
+                  number: { 'tree-root': isOpen(c) && alternatives(c).length }
+                }"
+              >
+                <template #number>{{ num(c.download.chapter) }}</template>
+                <template #title>
+                  <span v-if="isGone(c)">{{ c.download.chapter_title }}</span>
+                  <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
+                    c.download.chapter_title
+                  }}</a>
+                  <span
+                    v-if="isGone(c)"
+                    class="badge text-bg-warning ms-1"
+                    :title="t('library.versions.file_gone_tip')"
+                    data-test="file-gone"
+                    >{{ t('library.versions.file_gone') }}</span
+                  >
+                  <VersionToggle
+                    v-if="alternatives(c).length"
+                    :count="alternatives(c).length"
+                    :open="isOpen(c)"
+                    :controls="
+                      alternatives(c)
+                        .map((v) => `version-${v.id}`)
+                        .join(' ')
+                    "
+                    @toggle="toggleVersions(c)"
+                  />
+                  <VersionBadges
+                    v-if="alternatives(c).length && activeOf(c)"
+                    class="ms-1"
+                    :version="activeOf(c)!"
+                  />
+                  <InfoTip v-if="pdfActive(c)" :text="pdfHelp" data-test="active-version-pdf" />
+                </template>
+                <template #volume>{{ c.download.volume ? num(c.download.volume) : '' }}</template>
+                <template #provider
+                  ><ProviderName :id="providerOf(c)" icon data-test="chapter-provider"
+                /></template>
+                <template #format
+                  ><FileFormat :format="c.download.format" :page-format="c.download.page_format"
+                /></template>
+                <template #size
+                  ><span data-test="chapter-size"
+                    ><SizeWithVersions
+                      :size="c.download.size"
+                      :all="withVersionsSize(c)"
+                      :others="alternatives(c).length" /></span
+                ></template>
+                <template #downloaded><TimeText :at="c.download.downloaded" /></template>
+                <template #read><ReadMark :reads="c.reads" :last="c.last_read" /></template>
+                <template #pages>{{ c.download.pages || '' }}</template>
+                <template #versions>{{ alternatives(c).length || '' }}</template>
+                <template #last_read><TimeText v-if="c.last_read" :at="c.last_read" /></template>
+                <template #file
+                  ><FileChip :path="c.download.path" :title="c.download.path">{{
+                    baseName(c.download.path)
+                  }}</FileChip></template
                 >
-                  {{ t('library.versions.use_version') }}
-                </button>
-              </template>
-              <template v-else #file>
-                <button
-                  v-if="st.allows('POST /v1/library/mangas/{id}/repack')"
-                  class="opens btn btn-sm btn-link py-0"
-                  :title="t('library.chapters.repack_row')"
-                  data-test="repack-chapter"
-                  @click="openRepack([c])"
-                >
-                  <i class="bi bi-scissors" />
-                </button>
-                <a
-                  class="btn btn-sm btn-link py-0"
-                  :title="t('library.chapters.save')"
-                  data-test="save-chapter"
-                  :href="chapterFileURL(manga.id, c.download.path)"
-                  ><i class="bi bi-file-earmark-arrow-down"
-                /></a>
-                <button
-                  v-if="canFetch"
-                  class="opens btn btn-sm btn-link py-0"
-                  :title="t('library.chapters.fetch_row')"
-                  data-test="fetch-version-chapter"
-                  @click="openFetch([c])"
-                >
-                  <i class="bi bi-layers" />
-                </button>
-              </template>
-              <template #delete
-                ><button
-                  v-if="st.allows('POST /v1/library/delete')"
-                  class="btn btn-sm btn-link text-danger py-0"
-                  :title="t('library.chapters.delete')"
-                  data-test="delete-chapter"
-                  @click="deleteChapter(c)"
-                >
-                  <i class="bi bi-trash" /></button
-              ></template>
-            </RowTools>
-          </tr>
-          <VersionRow
-            v-for="(v, i) in c.missing ? [] : alternatives(c)"
-            v-show="isOpen(c)"
-            :id="`version-${v.id}`"
-            :key="'v' + v.id"
-            :last="i === alternatives(c).length - 1"
-            :version="v"
-            :versions="versionsOf(c)"
-            :chapter="c"
-            :manga="manga.id"
-            :manga-title="manga.title"
-            :select="canSelect"
-            :cols="columns.shown.value"
-            @info="infoOf = { c, version: v.id }"
-            @repack="openRepack([c], v)"
-            @compare="(a) => openCompare(v, a)"
-          />
-        </tbody>
-      </table>
+              </ColumnCells>
+              <RowTools>
+                <template #info
+                  ><button
+                    v-if="st.allows('GET /v1/library/mangas/{id}/chapter-info')"
+                    class="btn btn-sm btn-link py-0"
+                    :title="t('library.chapters.info')"
+                    data-test="chapter-info-button"
+                    @click="infoOf = { c }"
+                  >
+                    <i class="bi bi-info-circle" /></button
+                ></template>
+                <template #read>
+                  <button
+                    class="btn btn-sm btn-link py-0"
+                    :title="t('library.chapters.read')"
+                    data-test="read-chapter"
+                    :disabled="isGone(c)"
+                    @click="read(c)"
+                  >
+                    <i class="bi bi-book" />
+                  </button>
+                  <template v-if="canMark">
+                    <button
+                      class="btn btn-sm btn-link py-0"
+                      :title="
+                        c.reads
+                          ? t('library.chapters.mark_unread')
+                          : t('library.chapters.mark_read')
+                      "
+                      data-test="mark-chapter"
+                      :disabled="action.busy.value"
+                      @click="
+                        markChapters(chapter(c.download.volume, c.download.chapter), !!c.reads)
+                      "
+                    >
+                      <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
+                    </button>
+                    <button
+                      class="btn btn-sm btn-link py-0"
+                      :title="t('library.chapters.mark_up_to', { n: num(c.download.chapter) })"
+                      data-test="mark-up-to"
+                      :disabled="action.busy.value"
+                      @click="markChapters(`-${chapter(c.download.volume, c.download.chapter)}`)"
+                    >
+                      <i class="bi bi-check2-all" />
+                    </button>
+                  </template>
+                </template>
+                <template v-if="isGone(c)" #file>
+                  <button
+                    v-if="st.allows('POST /v1/library/delete')"
+                    class="opens btn btn-sm btn-outline-secondary py-0"
+                    data-test="use-version"
+                    @click="useVersion(c)"
+                  >
+                    {{ t('library.versions.use_version') }}
+                  </button>
+                </template>
+                <template v-else #file>
+                  <button
+                    v-if="st.allows('POST /v1/library/mangas/{id}/repack')"
+                    class="opens btn btn-sm btn-link py-0"
+                    :title="t('library.chapters.repack_row')"
+                    data-test="repack-chapter"
+                    @click="openRepack([c])"
+                  >
+                    <i class="bi bi-scissors" />
+                  </button>
+                  <a
+                    class="btn btn-sm btn-link py-0"
+                    :title="t('library.chapters.save')"
+                    data-test="save-chapter"
+                    :href="chapterFileURL(manga.id, c.download.path)"
+                    ><i class="bi bi-file-earmark-arrow-down"
+                  /></a>
+                  <button
+                    v-if="canFetch"
+                    class="opens btn btn-sm btn-link py-0"
+                    :title="t('library.chapters.fetch_row')"
+                    data-test="fetch-version-chapter"
+                    @click="openFetch([c])"
+                  >
+                    <i class="bi bi-layers" />
+                  </button>
+                </template>
+                <template #delete
+                  ><button
+                    v-if="st.allows('POST /v1/library/delete')"
+                    class="btn btn-sm btn-link text-danger py-0"
+                    :title="t('library.chapters.delete')"
+                    data-test="delete-chapter"
+                    @click="deleteChapter(c)"
+                  >
+                    <i class="bi bi-trash" /></button
+                ></template>
+              </RowTools>
+            </tr>
+            <VersionRow
+              v-for="(v, i) in c.missing ? [] : alternatives(c)"
+              v-show="isOpen(c)"
+              :id="`version-${v.id}`"
+              :key="'v' + v.id"
+              :last="i === alternatives(c).length - 1"
+              :version="v"
+              :versions="versionsOf(c)"
+              :chapter="c"
+              :manga="manga.id"
+              :manga-title="manga.title"
+              :select="canSelect"
+              :cols="columns.shown.value"
+              @info="infoOf = { c, version: v.id }"
+              @repack="openRepack([c], v)"
+              @compare="(a) => openCompare(v, a)"
+            />
+          </tbody>
+        </table>
+      </div>
       <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
     </section>
   </template>

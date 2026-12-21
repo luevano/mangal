@@ -564,7 +564,7 @@ func TestWebUI(t *testing.T) {
 	barItem("upgrade")
 	step().MustElementR("[data-test=upgrade-kinds]", "content hash")
 	step().MustElementR("[data-test=upgrade-kinds]", "no provider")
-	step().MustElementR("[data-test=upgrade-open]", "^Berserk$").MustClick()
+	step().MustElement(`[data-test=upgrade-open][aria-label$="Berserk"]`).MustClick()
 	step().MustElementR("[data-test=upgrade-range]", "chapters? [\\d, -]+: db records the content hash")
 	step().MustElement("[data-test=upgrade-chapters]").MustClick()
 	step().MustElementR("[data-test=upgrade-chapter]", `Chapter \d\.cbz`)

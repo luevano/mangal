@@ -648,17 +648,7 @@ main:has(.selection-bar.docked) {
   [data-test='api-clients'] td:nth-child(2) {
     grid-column: 1 / -1;
     grid-row: 2;
-  }
-  /* Config's keys: the key and its value on a line, the description under them */
-  .config-keys tr {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  }
-  .config-keys td {
-    width: auto !important;
-  }
-  .config-keys td:last-child {
-    grid-column: 1 / -1;
+    padding: 0 1rem 0.5rem;
   }
   /* toasts at the bottom: at the top they cover a dialog's title and its × */
   .toast-container {
@@ -763,4 +753,18 @@ main:has(.selection-bar.docked) {
 }
 .text-info {
   color: var(--mg-text-info) !important;
+}
+
+/* phones: a wide table scrolls inside itself, not the page (its pinned head pins no more
+   there), and a tool row wraps its buttons */
+@media (max-width: 767.98px) {
+  .phone-x-scroll {
+    overflow-x: auto;
+  }
+}
+@media (max-width: 575.98px) {
+  .tool-row {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
 }

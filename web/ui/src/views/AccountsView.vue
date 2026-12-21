@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GoToCard from '@/components/GoToCard.vue'
 import { useI18n } from 'vue-i18n'
 import ExternalLink from '@/components/ExternalLink.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -432,14 +433,17 @@ const pasteHint = computed(() =>
           ><code>{{ accountsCommand }}</code></template
         ></i18n-t
       >
-      <i18n-t v-if="st.allows('GET /v1/users')" keypath="accounts.server.users" scope="global"
-        ><template #users
-          ><RouterLink :to="{ name: 'users' }">{{
-            t('accounts.server.users_link')
-          }}</RouterLink></template
-        ></i18n-t
-      >
     </p>
+    <GoToCard
+      v-if="st.allows('GET /v1/users')"
+      flat
+      class="mx-3 mb-2"
+      icon="bi-people"
+      :title="t('accounts.server.users_link')"
+      :to="{ name: 'users' }"
+      data-test="to-users"
+      ><template #side>{{ t('accounts.server.users') }}</template></GoToCard
+    >
     <LoadState
       class="mx-3"
       :loading="server.loading.value && !server.data.value"
