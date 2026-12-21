@@ -3,6 +3,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { routes } from '@/router'
+import { useChanges } from '@/stores/changes'
+import { useEvents } from '@/stores/events'
 import { useStatus } from '@/stores/status'
 
 async function render(answer: unknown, props: Record<string, unknown>) {
@@ -84,5 +86,19 @@ describe('DownloadProcessingBadge', () => {
   it('a deleted profile says so', async () => {
     const { w } = await render({ format: 'CBZ', profile_deleted: true, library: 7 }, { library: 7 })
     expect(w.text()).toContain('deleted profile')
+  })
+
+  it("asks again when the manga's processing or the default changes, no reload", async () => {
+    const { asked } = await render({ format: 'CBZ' }, { library: 7 })
+    expect(asked).toHaveLength(1)
+    // a manga's processing is the library's (its More → Processing, in any tab or process)
+    useChanges().bump()
+    await flushPromises()
+    expect(asked).toHaveLength(2)
+    // the default is a setting (Config)
+    const e = { seq: 1, time: '', topic: 'settings', kind: 'changed' }
+    ;(useEvents().stream as unknown as { dispatch: (e: unknown) => void }).dispatch(e)
+    await flushPromises()
+    expect(asked).toHaveLength(3)
   })
 })

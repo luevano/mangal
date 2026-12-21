@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import client, { ok } from '@/api/client'
 import type { Processing } from '@/api/schemas'
 import InfoTip from '@/components/InfoTip.vue'
 import SettingLink from '@/components/SettingLink.vue'
+import { useDownloadProcessing } from '@/composables/downloadProcessing'
 import { stepBadges } from '@/composables/processing'
-import { useLoad } from '@/composables/useLoad'
 import { useStatus } from '@/stores/status'
 
 // what a download of the manga gets before it's queued (the server's resolution: its library
-// manga's processing, else the default): "⚙ steps · format" or "no processing · format", the
-// steps in a tip, a link to where it's set. processing: given steps instead (an add's own)
+// manga's processing, else the default; asked again when that changes): "⚙ steps · format" or
+// "no processing · format", the steps in a tip, a link to where it's set. processing: given
+// steps instead (an add's own)
 const props = defineProps<{
   provider?: string
   mangaId?: string
@@ -20,17 +20,11 @@ const props = defineProps<{
 }>()
 const st = useStatus()
 const { t } = useI18n()
-const d = useLoad(
-  () =>
-    ok(
-      client.GET('/v1/downloads/processing', {
-        params: {
-          query: { library_manga: props.library, provider: props.provider, manga_id: props.mangaId }
-        }
-      })
-    ),
-  [() => props.library, () => props.provider, () => props.mangaId]
-)
+const d = useDownloadProcessing(() => ({
+  library: props.library,
+  provider: props.provider,
+  mangaId: props.mangaId
+}))
 const own = computed(() => props.processing !== undefined)
 const steps = computed(() => (own.value ? props.processing : d.data.value?.processing))
 const profile = computed(() => (own.value ? undefined : d.data.value?.profile))
