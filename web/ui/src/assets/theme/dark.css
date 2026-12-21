@@ -23,3 +23,13 @@
   --mg-chart-7: #9887ef;
   --mg-chart-8: #eb6263;
 }
+
+/* Bootstrap's dark text colours lifted to AA (4.5:1) on every dark surface, the lightest
+   being a striped table's active row (#383b3f): the least lift that gets there */
+[data-bs-theme='dark'] {
+  --mg-text-primary: #69a5fe;
+  --mg-text-secondary: #9fa5aa;
+  --mg-text-success: #6cb292;
+  --mg-text-danger: #ea8891;
+  --bs-code-color: #e888b8;
+}

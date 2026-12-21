@@ -1,9 +1,9 @@
 /* the light theme: Bootstrap's light, with these base tokens (see tokens.css); the accent and
    admin colours darker than Bootstrap's info and warning, for text contrast on white (AA) */
 [data-bs-theme='light'] {
-  --mg-accent: #087990;
+  --mg-accent: #076f84;
   --mg-on-accent: #fff;
-  --mg-admin: #8a6500;
+  --mg-admin: #846100;
   --mg-on-admin: #fff;
   --mg-live: #e5484d;
   --mg-join-hover: rgb(255 255 255 / 20%);
@@ -32,5 +32,11 @@
   --bs-primary-rgb: 11, 94, 215;
   --bs-link-color: #0b5ed7;
   --bs-link-color-rgb: 11, 94, 215;
-  --bs-code-color: #c02d76;
+  --bs-code-color: #ba2c72;
+  /* status text darkened to AA (4.5:1) on every light surface, the darkest being a
+     striped table's active row (#e5e5e5) */
+  --mg-text-success: #167549;
+  --mg-text-danger: #bf2e3c;
+  --mg-text-warning: #826204;
+  --mg-text-info: #076f84;
 }

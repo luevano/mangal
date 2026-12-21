@@ -729,10 +729,38 @@ main:has(.selection-bar.docked) {
   --bs-table-color: var(--bs-secondary-color);
 }
 
-/* the outline buttons' text follows the theme's colours (Bootstrap compiles its own) */
+/* text in a status colour follows the theme's text tokens (Bootstrap compiles its own or
+   shares them with the fills) */
 .btn-outline-primary {
-  --bs-btn-color: rgb(var(--bs-primary-rgb));
+  --bs-btn-color: var(--mg-text-primary);
 }
 .btn-outline-secondary {
-  --bs-btn-color: rgb(var(--bs-secondary-rgb));
+  --bs-btn-color: var(--mg-text-secondary);
+}
+.btn-outline-success {
+  --bs-btn-color: var(--mg-text-success);
+}
+.btn-outline-danger {
+  --bs-btn-color: var(--mg-text-danger);
+}
+.dropdown-menu {
+  --bs-dropdown-header-color: var(--mg-text-secondary);
+}
+.text-primary {
+  color: var(--mg-text-primary) !important;
+}
+.text-secondary {
+  color: var(--mg-text-secondary) !important;
+}
+.text-success {
+  color: var(--mg-text-success) !important;
+}
+.text-danger {
+  color: var(--mg-text-danger) !important;
+}
+.text-warning {
+  color: var(--mg-text-warning) !important;
+}
+.text-info {
+  color: var(--mg-text-info) !important;
 }

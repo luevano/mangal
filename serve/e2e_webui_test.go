@@ -98,7 +98,7 @@ func TestWebUI(t *testing.T) {
 		return page.MustEval(`() => document.documentElement.dataset.bsTheme`).Str(),
 			page.MustEval(`() => getComputedStyle(document.documentElement).getPropertyValue('--mg-accent').trim()`).Str()
 	}
-	if th, accent := theme("light"); th != "light" || accent != "#087990" {
+	if th, accent := theme("light"); th != "light" || accent != "#076f84" {
 		t.Errorf("light theme: %s, accent %q", th, accent)
 	}
 	if th, accent := theme("dark"); th != "dark" || accent != "#0dcaf0" {

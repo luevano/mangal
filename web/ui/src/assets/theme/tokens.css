@@ -18,6 +18,15 @@
   --mg-pub-dates-color: var(--bs-dark); /* the publication run: a light tint of its status */
   --mg-pub-dates-mix: var(--bs-white);
 
+  /* text in a status colour (.text-*, the outline buttons' text, menu headers; main.css):
+     Bootstrap's, a theme sets its own where that misses AA (4.5:1) on its surfaces */
+  --mg-text-primary: rgb(var(--bs-primary-rgb));
+  --mg-text-secondary: rgb(var(--bs-secondary-rgb));
+  --mg-text-success: rgb(var(--bs-success-rgb));
+  --mg-text-danger: rgb(var(--bs-danger-rgb));
+  --mg-text-warning: rgb(var(--bs-warning-rgb));
+  --mg-text-info: rgb(var(--bs-info-rgb));
+
   /* derived tokens */
   --mg-crumb-bg: color-mix(in srgb, var(--mg-accent) 7%, var(--bs-tertiary-bg));
   --mg-crumb-border: color-mix(in srgb, var(--mg-accent) 22%, var(--bs-border-color));
