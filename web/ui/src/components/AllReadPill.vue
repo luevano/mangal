@@ -2,8 +2,8 @@
 import { useI18n } from 'vue-i18n'
 import { num } from '@/composables/format'
 
-// every downloaded chapter read: a compact "All read" that, hovered or focused, shows what a
-// click does: Find next (the provider's chapters, nothing else), then Read chapter N online and,
+// every downloaded chapter read: a compact "All read" with card edges peeking out behind it
+// that, hovered or focused, unfolds into what a click does: Find next (the provider's chapters, nothing else), then Read chapter N online and,
 // with download, Download chapter N ▸ (its plan); "nothing new" when the provider has none
 defineProps<{
   provider: string
@@ -69,7 +69,9 @@ const { t } = useI18n()
 </template>
 
 <style scoped>
-/* the actions are folded at rest and unfold on hover or focus: a width and opacity transition */
+/* the actions are folded at rest and unfold on hover or focus (a width and opacity
+   transition); folded, two card edges peek out behind the pill in the actions' colour, so
+   it's clear there's more under it */
 .all-read-actions {
   display: inline-flex;
   gap: 0.25rem;
@@ -87,11 +89,31 @@ const { t } = useI18n()
   opacity: 1;
   margin-left: 0.25rem;
 }
+.all-read {
+  margin-right: 0.5rem;
+  transition: margin-right 0.25s ease;
+}
+.all-read:hover,
+.all-read:focus-within {
+  margin-right: 0;
+}
 .all-read-label {
   cursor: default;
+  box-shadow:
+    3px 0 0 -1px var(--bs-body-bg),
+    4px 0 0 -1px var(--bs-primary),
+    7px 0 0 -2px var(--bs-body-bg),
+    8px 0 0 -2px color-mix(in srgb, var(--bs-primary) 55%, transparent);
+  transition: box-shadow 0.2s ease;
+}
+.all-read:hover .all-read-label,
+.all-read:focus-within .all-read-label {
+  box-shadow: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .all-read-actions {
+  .all-read,
+  .all-read-actions,
+  .all-read-label {
     transition: none;
   }
 }
