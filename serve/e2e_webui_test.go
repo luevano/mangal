@@ -1032,6 +1032,7 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustElement("[data-test=form-submit]").MustClick()
 	step().MustElementR("[data-test=users-table] td", "^guest$")
+	step().MustElement("[data-test=pane-tokens]").MustClick()
 	step().MustElement("[data-test=token-add]").MustClick()
 	if checked, disabled := progressBox(); checked || disabled {
 		t.Errorf("a token's progress: checked %v, disabled %v", checked, disabled)

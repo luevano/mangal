@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import ProfilesPane from '@/components/ProfilesPane.vue'
 import FilterBox from '@/components/FilterBox.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
 import TimeText from '@/components/TimeText.vue'
@@ -25,7 +25,6 @@ const { t, te } = useI18n()
 crumbs(() => [{ title: t('config.title') }])
 const profiles = useProfiles()
 void profiles.load()
-const router = useRouter()
 const st = useStatus()
 const toasts = useToasts()
 const { busy, run } = useAction()
@@ -141,6 +140,17 @@ function clusterHead(i: number): string | undefined {
   if (prev && at(prev) === at(n)) return undefined
   return CLUSTERS[at(n)]![0]
 }
+// a cluster's sections fold under its heading; which are folded is kept for the next visit
+const clusterName = (n: Node) =>
+  CLUSTERS[clusterOf(n.id) < 0 ? CLUSTERS.length - 2 : clusterOf(n.id)]![0]
+const FOLDED_KEY = 'mangal.config.folded'
+const folded = reactive(new Set<string>(JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]')))
+function fold(c: string) {
+  if (folded.has(c)) folded.delete(c)
+  else folded.add(c)
+  localStorage.setItem(FOLDED_KEY, JSON.stringify([...folded]))
+}
+const shown = (n: Node) => searching.value || !folded.has(clusterName(n))
 const nodes = computed(() => tree.value.flatMap((n) => [n, ...n.children]))
 const count = (n: Node): number =>
   n.entries.filter(matches).length + n.children.reduce((c, x) => c + count(x), 0)
@@ -149,6 +159,8 @@ const nodeName = (n: Node) => (n.id.includes('/') ? n.id.split('/')[1]! : sectio
 // ?q= filters every section (a link to one setting); ?s= is the node shown
 const selected = useQueryRef('s')
 const HISTORY = 'history'
+const PROFILES = 'profiles'
+const PANES = [HISTORY, PROFILES]
 const searching = computed(() => !!filter.value.trim())
 function matches(e: ConfigEntry): boolean {
   const q = filter.value.trim().toLowerCase()
@@ -157,12 +169,13 @@ function matches(e: ConfigEntry): boolean {
 const current = computed(
   () =>
     nodes.value.find((n) => n.id === selected.value) ??
-    (selected.value === HISTORY ? undefined : tree.value[0])
+    (PANES.includes(selected.value as string) ? undefined : tree.value[0])
 )
 // phones: the tree folds behind a button naming the open section, opened to pick another
 const treeOpen = ref(false)
 const shownLabel = computed(() => {
   if (selected.value === HISTORY) return t('config.history')
+  if (selected.value === PROFILES) return t('config.profiles')
   const c = current.value
   return c
     ? c.id.includes('/')
@@ -175,7 +188,7 @@ function pick(id: string) {
   filter.value = ''
   selected.value = id
   const s = id.split('/')[0]!
-  if (s !== HISTORY) open.add(s)
+  if (!PANES.includes(s)) open.add(s)
   // one column (a phone): the tree is above, the picked settings below it
   if (window.matchMedia?.('(max-width: 767.98px)').matches)
     void nextTick(() => main.value?.scrollIntoView({ block: 'start' }))
@@ -392,92 +405,110 @@ async function undo(c: ConfigChange) {
         <i class="bi bi-list me-2" /><span class="text-truncate me-auto">{{ shownLabel }}</span
         ><i class="bi" :class="treeOpen ? 'bi-chevron-up' : 'bi-chevron-down'" />
       </button>
-      <ul class="config-tree list-unstyled mb-0">
-        <li v-for="(n, i) in tree" :key="n.id" v-show="!searching || count(n)">
-          <div
-            v-if="clusterHead(i) && !searching"
-            class="tree-cluster"
-            :data-test="`cluster-${clusterHead(i)}`"
-          >
-            {{ t(`config.clusters.${clusterHead(i)}`) }}
-          </div>
-          <div class="d-flex align-items-center">
+      <div class="tree-scroll">
+        <ul class="config-tree list-unstyled mb-0">
+          <li v-for="(n, i) in tree" :key="n.id" v-show="!searching || count(n)">
             <button
-              v-if="n.children.length"
+              v-if="clusterHead(i) && !searching"
               type="button"
-              class="btn btn-sm tree-caret"
-              :aria-expanded="isOpen(n)"
-              :aria-label="t('config.expand', { name: sectionLabel(n.id) })"
-              :data-test="`toggle-${n.id}`"
-              @click="open.has(n.id) ? open.delete(n.id) : open.add(n.id)"
+              class="tree-cluster"
+              :aria-expanded="!folded.has(clusterHead(i)!)"
+              :data-test="`cluster-${clusterHead(i)}`"
+              @click="fold(clusterHead(i)!)"
             >
-              <i class="bi" :class="isOpen(n) ? 'bi-chevron-down' : 'bi-chevron-right'" />
+              <i
+                class="bi me-1"
+                :class="folded.has(clusterHead(i)!) ? 'bi-chevron-right' : 'bi-chevron-down'"
+              />{{ t(`config.clusters.${clusterHead(i)}`) }}
             </button>
-            <span v-else class="tree-caret" />
+            <div v-if="shown(n)" class="d-flex align-items-center">
+              <button
+                v-if="n.children.length"
+                type="button"
+                class="btn btn-sm tree-caret"
+                :aria-expanded="isOpen(n)"
+                :aria-label="t('config.expand', { name: sectionLabel(n.id) })"
+                :data-test="`toggle-${n.id}`"
+                @click="open.has(n.id) ? open.delete(n.id) : open.add(n.id)"
+              >
+                <i class="bi" :class="isOpen(n) ? 'bi-chevron-down' : 'bi-chevron-right'" />
+              </button>
+              <span v-else class="tree-caret" />
+              <button
+                type="button"
+                class="tree-item"
+                :class="{ 'tree-on': !searching && current?.id === n.id }"
+                :aria-current="!searching && current?.id === n.id ? 'page' : undefined"
+                :data-test="`node-${n.id}`"
+                @click="pick(n.id)"
+              >
+                <i class="bi me-2" :class="SECTION_ICONS[n.id] ?? 'bi-gear'" />
+                <span class="text-truncate">{{ sectionLabel(n.id) }}</span>
+                <span class="tree-count">{{ count(n) }}</span>
+              </button>
+            </div>
+            <ul
+              v-if="n.children.length && isOpen(n)"
+              v-show="shown(n)"
+              class="list-unstyled tree-sub"
+            >
+              <li v-for="c in n.children" :key="c.id" v-show="!searching || count(c)">
+                <button
+                  type="button"
+                  class="tree-item mono"
+                  :class="{ 'tree-on': !searching && current?.id === c.id }"
+                  :aria-current="!searching && current?.id === c.id ? 'page' : undefined"
+                  :data-test="`node-${c.id}`"
+                  @click="pick(c.id)"
+                >
+                  <span class="text-truncate">{{ nodeName(c) }}</span>
+                  <span class="tree-count">{{ count(c) }}</span>
+                </button>
+              </li>
+            </ul>
+          </li>
+        </ul>
+        <hr class="my-2" />
+        <ul class="config-tree list-unstyled mb-0">
+          <li class="d-flex">
+            <span class="tree-caret" />
             <button
               type="button"
               class="tree-item"
-              :class="{ 'tree-on': !searching && current?.id === n.id }"
-              :aria-current="!searching && current?.id === n.id ? 'page' : undefined"
-              :data-test="`node-${n.id}`"
-              @click="pick(n.id)"
+              :class="{ 'tree-on': !searching && selected === HISTORY }"
+              data-test="node-history"
+              @click="pick(HISTORY)"
             >
-              <i class="bi me-2" :class="SECTION_ICONS[n.id] ?? 'bi-gear'" />
-              <span class="text-truncate">{{ sectionLabel(n.id) }}</span>
-              <span class="tree-count">{{ count(n) }}</span>
+              <i class="bi bi-clock-history me-2" /><span>{{ t('config.history') }}</span>
             </button>
-          </div>
-          <ul v-if="n.children.length && isOpen(n)" class="list-unstyled tree-sub">
-            <li v-for="c in n.children" :key="c.id" v-show="!searching || count(c)">
-              <button
-                type="button"
-                class="tree-item mono"
-                :class="{ 'tree-on': !searching && current?.id === c.id }"
-                :aria-current="!searching && current?.id === c.id ? 'page' : undefined"
-                :data-test="`node-${c.id}`"
-                @click="pick(c.id)"
-              >
-                <span class="text-truncate">{{ nodeName(c) }}</span>
-                <span class="tree-count">{{ count(c) }}</span>
-              </button>
-            </li>
-          </ul>
-        </li>
-      </ul>
-      <hr class="my-2" />
-      <ul class="config-tree list-unstyled mb-0">
-        <li class="d-flex">
-          <span class="tree-caret" />
-          <button
-            type="button"
-            class="tree-item"
-            :class="{ 'tree-on': !searching && selected === HISTORY }"
-            data-test="node-history"
-            @click="pick(HISTORY)"
-          >
-            <i class="bi bi-clock-history me-2" /><span>{{ t('config.history') }}</span>
-          </button>
-        </li>
-        <li class="d-flex">
-          <span class="tree-caret" />
-          <button
-            type="button"
-            class="tree-item tree-goto"
-            data-test="profiles-card"
-            @click="router.push({ name: 'processing-profiles' })"
-          >
-            <i class="bi bi-sliders me-2" /><span class="text-truncate">{{
-              t('config.profiles')
-            }}</span>
-            <span class="tree-count">{{ profiles.list.length }}</span>
-            <i class="bi bi-chevron-right goto-chevron" />
-          </button>
-        </li>
-      </ul>
+          </li>
+          <li class="d-flex">
+            <span class="tree-caret" />
+            <button
+              type="button"
+              class="tree-item"
+              :class="{ 'tree-on': !searching && selected === PROFILES }"
+              data-test="profiles-card"
+              @click="pick(PROFILES)"
+            >
+              <i class="bi bi-sliders me-2" /><span class="text-truncate">{{
+                t('config.profiles')
+              }}</span>
+              <span class="tree-count">{{ profiles.list.length }}</span>
+            </button>
+          </li>
+        </ul>
+      </div>
     </nav>
 
     <main ref="main" class="config-main">
-      <template v-if="!searching && selected === HISTORY">
+      <template v-if="!searching && selected === PROFILES">
+        <h5 class="config-title" data-test="section-profiles">
+          <i class="bi bi-sliders me-2" />{{ t('config.profiles') }}
+        </h5>
+        <ProfilesPane />
+      </template>
+      <template v-else-if="!searching && selected === HISTORY">
         <h5 class="config-title">
           <i class="bi bi-clock-history me-2" />{{ t('config.history') }}
         </h5>
@@ -722,8 +753,15 @@ async function undo(c: ConfigChange) {
 }
 .config-side {
   position: sticky;
-  top: 4rem;
-  max-height: calc(100vh - 5rem);
+  top: calc(var(--nav-h, 0px) + 0.5rem);
+  max-height: calc(100vh - var(--nav-h, 0px) - 1rem);
+  display: flex;
+  flex-direction: column;
+}
+/* the filter stays, the tree scrolls on its own */
+.tree-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
   padding-right: 0.25rem;
@@ -747,7 +785,13 @@ async function undo(c: ConfigChange) {
   text-align: start;
 }
 .tree-cluster {
-  margin: 0.6rem 0 0.15rem 2rem;
+  display: block;
+  width: 100%;
+  text-align: start;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0.6rem 0 0.15rem 0.6rem;
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -806,10 +850,6 @@ li:first-child > .tree-cluster {
   font-size: 0.8em;
   transition: opacity 0.15s;
 }
-.tree-goto .goto-chevron {
-  margin-left: 0.35rem;
-}
-.tree-goto:hover .goto-chevron,
 .config-card-go:hover .goto-chevron {
   opacity: 1;
 }
@@ -818,6 +858,12 @@ li:first-child > .tree-cluster {
   align-items: baseline;
   flex-wrap: wrap;
   margin-bottom: 0.75rem;
+  /* pinned over the settings it heads */
+  position: sticky;
+  top: var(--nav-h, 0px);
+  z-index: 5;
+  padding: 0.5rem 0;
+  background-color: var(--bs-body-bg);
 }
 .config-up {
   font-size: inherit;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import GoToCard from '@/components/GoToCard.vue'
+import SidePanes, { type Pane } from '@/components/SidePanes.vue'
 import { useI18n } from 'vue-i18n'
 import ExternalLink from '@/components/ExternalLink.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -24,6 +24,34 @@ const accountsCommand = 'mangal accounts'
 
 crumbs(() => [{ title: t('accounts.title') }])
 const st = useStatus()
+// the page's parts (SidePanes), the ones this login may see; Users is a page of its own
+const panes = computed(() =>
+  (
+    [
+      st.allows('GET /v1/me/accounts') && {
+        id: 'trackers',
+        icon: 'bi-person-check',
+        title: t('accounts.trackers.title')
+      },
+      st.allows('GET /v1/accounts/clients') && {
+        id: 'clients',
+        icon: 'bi-key',
+        title: t('accounts.clients.title')
+      },
+      st.allows('GET /v1/accounts') && {
+        id: 'server',
+        icon: 'bi-hdd-network',
+        title: t('accounts.server.title')
+      },
+      st.allows('GET /v1/users') && {
+        id: 'users',
+        icon: 'bi-people',
+        title: t('nav.users'),
+        to: { name: 'users' }
+      }
+    ] as (Pane | false)[]
+  ).filter((p): p is Pane => !!p)
+)
 const { busy, run } = useAction()
 
 // your own trackers (your reads sync there); the server's accounts are an admin's
@@ -251,235 +279,229 @@ const pasteHint = computed(() =>
 </script>
 
 <template>
-  <section v-if="st.allows('GET /v1/me/accounts')" class="card mb-4" data-test="section-trackers">
-    <h6 class="card-header mb-0 fw-semibold">
-      <i class="bi bi-person-check me-2 text-secondary" />{{ t('accounts.trackers.title') }}
-    </h6>
-    <p class="small text-secondary px-3 pt-2 mb-2">{{ t('accounts.trackers.intro') }}</p>
-    <LoadState
-      class="mx-3"
-      :loading="mine.loading.value && !mine.data.value"
-      :error="mine.error.value"
-    />
-    <table
-      v-if="mine.data.value?.length"
-      class="table table-sm table-striped mb-0"
-      data-test="my-accounts"
-    >
-      <thead>
-        <tr>
-          <th>{{ t('accounts.trackers.col.tracker') }}</th>
-          <th>{{ t('accounts.trackers.col.account') }}</th>
-          <th class="d-none d-md-table-cell">{{ t('accounts.trackers.col.expires') }}</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="tr in mine.data.value" :key="tr.source">
-          <td>{{ tr.name }}</td>
-          <td>
-            <template v-if="tr.account"
-              >{{ tr.account
-              }}<span v-if="tr.expired" class="text-danger small">{{
-                t('accounts.trackers.expired')
-              }}</span></template
-            >
-            <span v-else class="text-secondary">{{ t('accounts.trackers.not_logged_in') }}</span>
-            <div v-if="!tr.ready" class="small text-secondary">
-              {{
-                t(
-                  st.allows('GET /v1/accounts/clients')
-                    ? 'accounts.trackers.needs_client_below'
-                    : 'accounts.trackers.needs_client'
-                )
-              }}
-            </div>
-          </td>
-          <td class="d-none d-md-table-cell small"><TimeText :at="tr.expires" /></td>
-          <td class="text-end text-nowrap">
-            <button
-              v-if="!tr.account || tr.expired"
-              class="opens btn btn-sm btn-outline-primary py-0"
-              :disabled="busy || !tr.ready"
-              :data-test="`login-${tr.source}`"
-              @click="open(tr)"
-            >
-              {{ tr.expired ? t('accounts.trackers.log_in_again') : t('accounts.trackers.log_in') }}
-            </button>
-            <button
-              v-if="tr.account"
-              class="opens btn btn-sm btn-outline-secondary py-0 ms-1"
-              :disabled="busy"
-              @click="logout(tr)"
-            >
-              {{ t('accounts.trackers.log_out') }}
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
+  <SidePanes :panes="panes" :label="t('accounts.parts')">
+    <template #trackers>
+      <section class="card mb-4" data-test="section-trackers">
+        <p class="small text-secondary px-3 pt-2 mb-2">{{ t('accounts.trackers.intro') }}</p>
+        <LoadState
+          class="mx-3"
+          :loading="mine.loading.value && !mine.data.value"
+          :error="mine.error.value"
+        />
+        <table
+          v-if="mine.data.value?.length"
+          class="table table-sm table-striped mb-0"
+          data-test="my-accounts"
+        >
+          <thead>
+            <tr>
+              <th>{{ t('accounts.trackers.col.tracker') }}</th>
+              <th>{{ t('accounts.trackers.col.account') }}</th>
+              <th class="d-none d-md-table-cell">{{ t('accounts.trackers.col.expires') }}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="tr in mine.data.value" :key="tr.source">
+              <td>{{ tr.name }}</td>
+              <td>
+                <template v-if="tr.account"
+                  >{{ tr.account
+                  }}<span v-if="tr.expired" class="text-danger small">{{
+                    t('accounts.trackers.expired')
+                  }}</span></template
+                >
+                <span v-else class="text-secondary">{{
+                  t('accounts.trackers.not_logged_in')
+                }}</span>
+                <div v-if="!tr.ready" class="small text-secondary">
+                  {{
+                    t(
+                      st.allows('GET /v1/accounts/clients')
+                        ? 'accounts.trackers.needs_client_below'
+                        : 'accounts.trackers.needs_client'
+                    )
+                  }}
+                </div>
+              </td>
+              <td class="d-none d-md-table-cell small"><TimeText :at="tr.expires" /></td>
+              <td class="text-end text-nowrap">
+                <button
+                  v-if="!tr.account || tr.expired"
+                  class="opens btn btn-sm btn-outline-primary py-0"
+                  :disabled="busy || !tr.ready"
+                  :data-test="`login-${tr.source}`"
+                  @click="open(tr)"
+                >
+                  {{
+                    tr.expired ? t('accounts.trackers.log_in_again') : t('accounts.trackers.log_in')
+                  }}
+                </button>
+                <button
+                  v-if="tr.account"
+                  class="opens btn btn-sm btn-outline-secondary py-0 ms-1"
+                  :disabled="busy"
+                  @click="logout(tr)"
+                >
+                  {{ t('accounts.trackers.log_out') }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </template>
 
-  <section
-    v-if="st.allows('GET /v1/accounts/clients')"
-    class="card mb-4"
-    data-test="section-clients"
-  >
-    <h6 class="card-header mb-0 fw-semibold">
-      <i class="bi bi-key me-2 text-secondary" />{{ t('accounts.clients.title') }}
-    </h6>
-    <p class="small text-secondary px-3 pt-2 mb-2">{{ t('accounts.clients.intro') }}</p>
-    <LoadState
-      class="mx-3"
-      :loading="clients.loading.value && !clients.data.value"
-      :error="clients.error.value"
-    />
-    <table v-if="clients.data.value?.length" class="table table-sm mb-0" data-test="api-clients">
-      <thead>
-        <tr>
-          <th>{{ t('accounts.clients.col.tracker') }}</th>
-          <th>{{ t('accounts.clients.col.client') }}</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="c in clients.data.value" :key="c.source">
-          <td>{{ c.name }}</td>
-          <td>
-            <template v-if="c.configured"
-              >{{ c.id
-              }}<span class="small text-secondary">
-                ·
-                {{
-                  c.secret ? t('accounts.clients.with_secret') : t('accounts.clients.no_secret')
-                }}</span
-              ></template
-            >
-            <span v-else class="text-secondary">{{ t('accounts.clients.not_set') }}</span>
-            <i18n-t
-              keypath="accounts.clients.register"
-              tag="div"
-              class="small text-secondary"
-              scope="global"
-            >
-              <template #url
-                ><ExternalLink class="py-0" :href="c.registerUrl">{{
-                  c.registerUrl
-                }}</ExternalLink></template
-              >
-              <template #redirect
-                ><code>{{ c.redirectUrl }}</code></template
-              >
-            </i18n-t>
-            <div v-if="c.redirect" class="small mt-1">
-              {{ t('accounts.clients.logins') }}
-              <select
-                class="form-select form-select-sm d-inline-block w-auto"
-                :value="c.redirect"
-                :disabled="busy || !st.allows('PUT /v1/config/{key}')"
-                :data-test="`redirect-${c.source}`"
-                @change="setRedirect(c, ($event.target as HTMLSelectElement).value)"
-              >
-                <option value="server">{{ t('accounts.clients.redirect.server') }}</option>
-                <option v-if="c.source === 'anilist'" value="pin">
-                  {{ t('accounts.clients.redirect.pin') }}
-                </option>
-                <option value="local">{{ t('accounts.clients.redirect.local') }}</option>
-              </select>
-              <span class="text-secondary">{{
-                ' ' + t('accounts.clients.redirect_note', { key: `metadata.${c.source}.redirect` })
-              }}</span>
-            </div>
-          </td>
-          <td class="text-end text-nowrap">
-            <button
-              v-if="st.allows('PUT /v1/accounts/clients/{source}')"
-              class="opens btn btn-sm btn-outline-primary py-0"
-              :disabled="busy"
-              :data-test="`client-${c.source}`"
-              @click="editClient(c)"
-            >
-              {{ c.configured ? t('accounts.clients.change') : t('accounts.clients.set') }}
-            </button>
-            <button
-              v-if="c.configured && c.secret && st.allows('PUT /v1/accounts/clients/{source}')"
-              class="opens btn btn-sm btn-outline-secondary py-0 ms-1"
-              :disabled="busy"
-              @click="noSecret(c)"
-            >
-              {{ t('accounts.clients.no_secret_button') }}
-            </button>
-            <button
-              v-if="c.configured && st.allows('DELETE /v1/accounts/clients/{source}')"
-              class="opens btn btn-sm btn-outline-danger py-0 ms-1"
-              :disabled="busy"
-              @click="removeClient(c)"
-            >
-              {{ t('accounts.clients.remove') }}
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
+    <template #clients>
+      <section class="card mb-4" data-test="section-clients">
+        <p class="small text-secondary px-3 pt-2 mb-2">{{ t('accounts.clients.intro') }}</p>
+        <LoadState
+          class="mx-3"
+          :loading="clients.loading.value && !clients.data.value"
+          :error="clients.error.value"
+        />
+        <table
+          v-if="clients.data.value?.length"
+          class="table table-sm mb-0"
+          data-test="api-clients"
+        >
+          <thead>
+            <tr>
+              <th>{{ t('accounts.clients.col.tracker') }}</th>
+              <th>{{ t('accounts.clients.col.client') }}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in clients.data.value" :key="c.source">
+              <td>{{ c.name }}</td>
+              <td>
+                <template v-if="c.configured"
+                  >{{ c.id
+                  }}<span class="small text-secondary">
+                    ·
+                    {{
+                      c.secret ? t('accounts.clients.with_secret') : t('accounts.clients.no_secret')
+                    }}</span
+                  ></template
+                >
+                <span v-else class="text-secondary">{{ t('accounts.clients.not_set') }}</span>
+                <i18n-t
+                  keypath="accounts.clients.register"
+                  tag="div"
+                  class="small text-secondary"
+                  scope="global"
+                >
+                  <template #url
+                    ><ExternalLink class="py-0" :href="c.registerUrl">{{
+                      c.registerUrl
+                    }}</ExternalLink></template
+                  >
+                  <template #redirect
+                    ><code>{{ c.redirectUrl }}</code></template
+                  >
+                </i18n-t>
+                <div v-if="c.redirect" class="small mt-1">
+                  {{ t('accounts.clients.logins') }}
+                  <select
+                    class="form-select form-select-sm d-inline-block w-auto"
+                    :value="c.redirect"
+                    :disabled="busy || !st.allows('PUT /v1/config/{key}')"
+                    :data-test="`redirect-${c.source}`"
+                    @change="setRedirect(c, ($event.target as HTMLSelectElement).value)"
+                  >
+                    <option value="server">{{ t('accounts.clients.redirect.server') }}</option>
+                    <option v-if="c.source === 'anilist'" value="pin">
+                      {{ t('accounts.clients.redirect.pin') }}
+                    </option>
+                    <option value="local">{{ t('accounts.clients.redirect.local') }}</option>
+                  </select>
+                  <span class="text-secondary">{{
+                    ' ' +
+                    t('accounts.clients.redirect_note', { key: `metadata.${c.source}.redirect` })
+                  }}</span>
+                </div>
+              </td>
+              <td class="text-end text-nowrap">
+                <button
+                  v-if="st.allows('PUT /v1/accounts/clients/{source}')"
+                  class="opens btn btn-sm btn-outline-primary py-0"
+                  :disabled="busy"
+                  :data-test="`client-${c.source}`"
+                  @click="editClient(c)"
+                >
+                  {{ c.configured ? t('accounts.clients.change') : t('accounts.clients.set') }}
+                </button>
+                <button
+                  v-if="c.configured && c.secret && st.allows('PUT /v1/accounts/clients/{source}')"
+                  class="opens btn btn-sm btn-outline-secondary py-0 ms-1"
+                  :disabled="busy"
+                  @click="noSecret(c)"
+                >
+                  {{ t('accounts.clients.no_secret_button') }}
+                </button>
+                <button
+                  v-if="c.configured && st.allows('DELETE /v1/accounts/clients/{source}')"
+                  class="opens btn btn-sm btn-outline-danger py-0 ms-1"
+                  :disabled="busy"
+                  @click="removeClient(c)"
+                >
+                  {{ t('accounts.clients.remove') }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </template>
 
-  <section v-if="st.allows('GET /v1/accounts')" class="card mb-4" data-test="section-server">
-    <h6 class="card-header mb-0 fw-semibold">
-      <i class="bi bi-hdd-network me-2 text-secondary" />{{ t('accounts.server.title') }}
-    </h6>
-    <p class="small text-secondary px-3 pt-2 mb-2">
-      <i18n-t keypath="accounts.server.intro" scope="global"
-        ><template #command
-          ><code>{{ accountsCommand }}</code></template
-        ></i18n-t
-      >
-    </p>
-    <GoToCard
-      v-if="st.allows('GET /v1/users')"
-      flat
-      class="mx-3 mb-2"
-      icon="bi-people"
-      :title="t('accounts.server.users_link')"
-      :to="{ name: 'users' }"
-      data-test="to-users"
-      ><template #side>{{ t('accounts.server.users') }}</template></GoToCard
-    >
-    <LoadState
-      class="mx-3"
-      :loading="server.loading.value && !server.data.value"
-      :error="server.error.value"
-      :empty="server.data.value && !server.data.value.length"
-      :empty-text="t('accounts.server.none')"
-    />
-    <table v-if="server.data.value?.length" class="table table-sm table-striped mb-0">
-      <thead>
-        <tr>
-          <th>{{ t('accounts.server.col.service') }}</th>
-          <th class="d-none d-sm-table-cell">{{ t('common.provider') }}</th>
-          <th>{{ t('accounts.server.col.user') }}</th>
-          <th>{{ t('accounts.server.col.status') }}</th>
-          <th class="d-none d-md-table-cell">{{ t('accounts.server.col.expires') }}</th>
-          <th class="d-none d-md-table-cell">{{ t('accounts.server.col.checked') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="a in server.data.value" :key="a.service + (a.provider ?? '')">
-          <td>{{ a.service }}</td>
-          <td class="d-none d-sm-table-cell small">{{ a.provider }}</td>
-          <td>{{ a.user }}</td>
-          <td>
-            {{ tCode(a.status_code, undefined, a.status)
-            }}<span v-if="a.error" class="text-danger small"> · {{ a.error }}</span>
-            <div v-for="(d, i) in a.details ?? []" :key="d" class="small text-secondary">
-              {{ tCode(a.detail_codes?.[i]?.code, a.detail_codes?.[i]?.args, d) }}
-            </div>
-          </td>
-          <td class="d-none d-md-table-cell small"><TimeText :at="a.expires" /></td>
-          <td class="d-none d-md-table-cell small"><TimeText :at="a.checked" /></td>
-        </tr>
-      </tbody>
-    </table>
-  </section>
+    <template #server>
+      <section class="card mb-4" data-test="section-server">
+        <p class="small text-secondary px-3 pt-2 mb-2">
+          <i18n-t keypath="accounts.server.intro" scope="global"
+            ><template #command
+              ><code>{{ accountsCommand }}</code></template
+            ></i18n-t
+          >
+        </p>
+        <LoadState
+          class="mx-3"
+          :loading="server.loading.value && !server.data.value"
+          :error="server.error.value"
+          :empty="server.data.value && !server.data.value.length"
+          :empty-text="t('accounts.server.none')"
+        />
+        <table v-if="server.data.value?.length" class="table table-sm table-striped mb-0">
+          <thead>
+            <tr>
+              <th>{{ t('accounts.server.col.service') }}</th>
+              <th class="d-none d-sm-table-cell">{{ t('common.provider') }}</th>
+              <th>{{ t('accounts.server.col.user') }}</th>
+              <th>{{ t('accounts.server.col.status') }}</th>
+              <th class="d-none d-md-table-cell">{{ t('accounts.server.col.expires') }}</th>
+              <th class="d-none d-md-table-cell">{{ t('accounts.server.col.checked') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="a in server.data.value" :key="a.service + (a.provider ?? '')">
+              <td>{{ a.service }}</td>
+              <td class="d-none d-sm-table-cell small">{{ a.provider }}</td>
+              <td>{{ a.user }}</td>
+              <td>
+                {{ tCode(a.status_code, undefined, a.status)
+                }}<span v-if="a.error" class="text-danger small"> · {{ a.error }}</span>
+                <div v-for="(d, i) in a.details ?? []" :key="d" class="small text-secondary">
+                  {{ tCode(a.detail_codes?.[i]?.code, a.detail_codes?.[i]?.args, d) }}
+                </div>
+              </td>
+              <td class="d-none d-md-table-cell small"><TimeText :at="a.expires" /></td>
+              <td class="d-none d-md-table-cell small"><TimeText :at="a.checked" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </template>
+  </SidePanes>
 
   <FormModal
     :title="t('accounts.login.title', { name: tracker?.name ?? '' })"

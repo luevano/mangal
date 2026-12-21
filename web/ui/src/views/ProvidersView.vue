@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { stateClass } from '@/composables/jobKinds'
 import { useI18n } from 'vue-i18n'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { Provider, ProvidersUpdate } from '@/api/schemas'
@@ -100,6 +100,16 @@ const q = ref('')
 const ids = () => (data.value ?? []).map((p) => p.id)
 // one provider's search, from its card
 const queries = ref<Record<string, string>>({})
+// one provider's search at a time, under its row (its 🔍 opens it, focused)
+const searchOpen = ref('')
+function toggleSearch(id: string) {
+  searchOpen.value = searchOpen.value === id ? '' : id
+  if (searchOpen.value)
+    void nextTick(() =>
+      document.querySelector<HTMLInputElement>(`[data-test="search-${id}"] input`)?.focus()
+    )
+}
+const about = (p: Provider) => (p.description ? `${p.id} · ${p.description}` : p.id)
 </script>
 
 <template>
@@ -157,102 +167,169 @@ const queries = ref<Record<string, string>>({})
       }}
       <span class="badge text-bg-secondary">{{ g.list.length }}</span>
     </button>
-    <div v-if="!g.off || showDisabled" class="row g-2">
-      <div v-for="p in g.list" :key="p.id" class="col-12 col-md-6 col-xl-4">
-        <div
-          class="card h-100"
-          :class="{ 'opacity-75': p.disabled || !picks.isOn(searchKey, p.id) }"
-          data-test="provider"
-        >
-          <div class="card-body">
-            <div class="d-flex align-items-start gap-2">
-              <h6 class="card-title mb-0 me-auto min-w-0 text-break">
-                <SiteIcon :provider="p.id" class="me-1" />{{ p.name }}
-                <small class="text-secondary">{{ p.version }}</small>
-              </h6>
-              <template v-if="p.disabled">
-                <span class="badge" :class="stateClass.disabled">{{
-                  t('providers.disabled')
-                }}</span>
-                <button
-                  v-if="canDisable"
-                  type="button"
-                  class="btn btn-sm btn-outline-primary py-0"
-                  :disabled="action.busy.value"
-                  :data-test="`enable-${p.id}`"
-                  @click="setDisabled(p, false)"
-                >
-                  <i class="bi bi-power me-1" />{{ t('providers.enable') }}
-                </button>
-              </template>
-              <div
-                v-else
-                class="form-check form-switch form-check-reverse mb-0 text-nowrap"
-                :title="
-                  picks.isOn(searchKey, p.id)
-                    ? t('providers.searched_tip')
-                    : t('providers.left_out_tip')
-                "
-              >
-                <input
-                  :id="`searched-${p.id}`"
-                  class="form-check-input"
-                  type="checkbox"
-                  role="switch"
-                  :checked="picks.isOn(searchKey, p.id)"
-                  :data-test="`searched-${p.id}`"
-                  @change="picks.toggle(searchKey, p.id, ids())"
-                />
-                <label class="form-check-label small text-secondary" :for="`searched-${p.id}`">{{
-                  t('providers.in_multi_search')
-                }}</label>
-              </div>
-              <button
-                v-if="!p.disabled && canDisable"
-                type="button"
-                class="btn btn-sm btn-link text-danger p-0"
-                :disabled="action.busy.value"
-                :title="t('providers.disable.tip', { name: p.name })"
-                :data-test="`disable-${p.id}`"
-                @click="setDisabled(p, true)"
-              >
-                <i class="bi bi-power" />
-              </button>
-            </div>
-            <div class="small text-secondary mb-2">
-              {{ p.id }}<span v-if="p.description"> · {{ p.description }}</span>
-            </div>
-            <div
-              v-if="p.mirrors?.length"
-              class="input-group input-group-sm mb-2"
-              :title="t('providers.mirror_tip')"
+    <div
+      v-if="!g.off || showDisabled"
+      class="card provider-list mb-3"
+      :data-test="g.off ? 'providers-off' : 'providers-on'"
+    >
+      <div
+        v-for="p in g.list"
+        :key="p.id"
+        class="provider-row"
+        :class="{ 'provider-dim': p.disabled || !picks.isOn(searchKey, p.id) }"
+        data-test="provider"
+      >
+        <div class="provider-line">
+          <span class="provider-name text-truncate" :title="`${p.name} ${p.version} · ${p.id}`"
+            ><SiteIcon :provider="p.id" class="me-1" /><span class="fw-semibold">{{ p.name }}</span>
+            <small class="text-secondary ms-1">{{ p.version }}</small></span
+          >
+          <span class="provider-about small text-secondary text-truncate" :title="about(p)">{{
+            about(p)
+          }}</span>
+          <select
+            v-if="p.mirrors?.length"
+            class="form-select form-select-sm provider-mirror"
+            :value="p.preferred"
+            :title="t('providers.mirror_tip')"
+            :aria-label="t('providers.site')"
+            :disabled="!st.allows('PUT /v1/providers/{provider}/mirror')"
+            :data-test="`mirror-${p.id}`"
+            @change="prefer(p, ($event.target as HTMLSelectElement).value)"
+          >
+            <option v-for="site in sites(p)" :key="site" :value="site">
+              {{ site === p.website ? t('providers.website', { site }) : site }}
+            </option>
+          </select>
+          <template v-if="p.disabled">
+            <span class="badge" :class="stateClass.disabled">{{ t('providers.disabled') }}</span>
+            <button
+              v-if="canDisable"
+              type="button"
+              class="btn btn-sm btn-outline-primary py-0"
+              :disabled="action.busy.value"
+              :data-test="`enable-${p.id}`"
+              @click="setDisabled(p, false)"
             >
-              <span class="input-group-text">{{ t('providers.site') }}</span>
-              <select
-                class="form-select"
-                :value="p.preferred"
-                :disabled="!st.allows('PUT /v1/providers/{provider}/mirror')"
-                :data-test="`mirror-${p.id}`"
-                @change="prefer(p, ($event.target as HTMLSelectElement).value)"
-              >
-                <option v-for="site in sites(p)" :key="site" :value="site">
-                  {{ site === p.website ? t('providers.website', { site }) : site }}
-                </option>
-              </select>
-            </div>
-            <SearchBar
-              v-if="!p.disabled"
-              v-model="queries[p.id]"
-              small
-              :placeholder="t('providers.search_one', { name: p.name })"
-              :data-test="`search-${p.id}`"
-              @submit="
-                (s) => router.push({ name: 'search', params: { provider: p.id }, query: { q: s } })
+              <i class="bi bi-power me-1" />{{ t('providers.enable') }}
+            </button>
+          </template>
+          <template v-else>
+            <button
+              type="button"
+              class="btn btn-sm py-0"
+              :class="searchOpen === p.id ? 'btn-secondary' : 'btn-outline-secondary'"
+              :aria-expanded="searchOpen === p.id"
+              :aria-label="t('providers.search_one', { name: p.name })"
+              :title="t('providers.search_one', { name: p.name })"
+              :data-test="`open-search-${p.id}`"
+              @click="toggleSearch(p.id)"
+            >
+              <i class="bi bi-search" />
+            </button>
+            <div
+              class="form-check form-switch mb-0 text-nowrap"
+              :title="
+                picks.isOn(searchKey, p.id)
+                  ? t('providers.searched_tip')
+                  : t('providers.left_out_tip')
               "
-            />
-          </div>
+            >
+              <input
+                :id="`searched-${p.id}`"
+                class="form-check-input"
+                type="checkbox"
+                role="switch"
+                :checked="picks.isOn(searchKey, p.id)"
+                :data-test="`searched-${p.id}`"
+                @change="picks.toggle(searchKey, p.id, ids())"
+              />
+              <label class="form-check-label small text-secondary" :for="`searched-${p.id}`">{{
+                t('providers.in_multi_search')
+              }}</label>
+            </div>
+            <button
+              v-if="canDisable"
+              type="button"
+              class="btn btn-sm btn-link text-danger p-0"
+              :disabled="action.busy.value"
+              :title="t('providers.disable.tip', { name: p.name })"
+              :data-test="`disable-${p.id}`"
+              @click="setDisabled(p, true)"
+            >
+              <i class="bi bi-power" />
+            </button>
+          </template>
         </div>
+        <SearchBar
+          v-if="!p.disabled && searchOpen === p.id"
+          v-model="queries[p.id]"
+          small
+          class="mt-2"
+          :placeholder="t('providers.search_one', { name: p.name })"
+          :data-test="`search-${p.id}`"
+          @submit="
+            (s) => router.push({ name: 'search', params: { provider: p.id }, query: { q: s } })
+          "
+        />
       </div>
     </div>
   </template>
 </template>
+
+<style scoped>
+/* a provider a line: name, what it is, its site, then its search, multi-search and power */
+.provider-row {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--bs-border-color-translucent);
+}
+.provider-row:last-child {
+  border-bottom: 0;
+}
+.provider-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.provider-name {
+  flex: 0 0 15rem;
+  min-width: 0;
+}
+.provider-about {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.provider-mirror {
+  width: auto;
+  max-width: 14rem;
+}
+.provider-dim .provider-name,
+.provider-dim .provider-about {
+  opacity: 0.6;
+}
+@media (max-width: 767.98px) {
+  .provider-line {
+    flex-wrap: wrap;
+  }
+  .provider-name {
+    flex: 1 1 0;
+  }
+  /* the switch's words go (its tooltip and the screen reader keep them): one line */
+  .provider-line .form-check-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .provider-about {
+    order: 9;
+    flex-basis: 100%;
+  }
+  .provider-mirror {
+    order: 10;
+    max-width: 100%;
+  }
+}
+</style>

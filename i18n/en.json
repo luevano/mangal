@@ -3014,6 +3014,7 @@
     }
   },
   "accounts": {
+    "parts": "Sections",
     "status": {
       "not_checked": "not checked",
       "not_set": "not set",
@@ -3063,7 +3064,7 @@
       "expired": " · expired, log in again",
       "not_logged_in": "not logged in",
       "needs_client": "needs the server's API client: an admin sets it",
-      "needs_client_below": "needs the server's API client: an admin sets it below",
+      "needs_client_below": "needs the server's API client: an admin sets it under API clients",
       "log_in": "Log in",
       "log_in_again": "Log in again",
       "log_out": "Log out"
@@ -3094,8 +3095,6 @@
     "server": {
       "title": "The server's accounts",
       "intro": "As last checked (no request here). Logins happen in the TUI or the CLI ({command}).",
-      "users": "Who logs into mangal",
-      "users_link": "Users",
       "none": "No accounts.",
       "col": {
         "service": "Service",

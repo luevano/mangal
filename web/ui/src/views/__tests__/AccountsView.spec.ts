@@ -76,6 +76,7 @@ async function render(me: Me, login?: (body: { wait?: boolean; paste?: string })
   setActivePinia(pinia)
   useStatus().me = me
   const router = createRouter({ history: createMemoryHistory(), routes })
+  await router.push('/accounts')
   const w = mount(AccountsView, { global: { plugins: [pinia, router] } })
   await flushPromises()
   return { w, sent }
@@ -86,6 +87,8 @@ describe('AccountsView', () => {
 
   it('sets the server’s API clients for an admin, the secret kept unless typed', async () => {
     const { w, sent } = await render(admin)
+    await w.find('[data-test=pane-clients]').trigger('click')
+    await flushPromises()
     expect(w.find('[data-test=api-clients]').text()).toContain(
       'https://anilist.co/api/v2/oauth/pin'
     )
