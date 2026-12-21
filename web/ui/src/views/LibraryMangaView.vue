@@ -9,7 +9,7 @@ import SourceBadge from '@/components/SourceBadge.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
@@ -612,15 +612,15 @@ const moveOpen = ref(false)
 const moveWord = computed(() =>
   t(manga.value?.sources.length ? 'plan.verb.change_provider' : 'plan.verb.link_provider')
 )
-const move = reactive({ provider: '', manga_id: '', query: '' })
+const move = ref({ provider: '', manga_id: '', query: '' })
 // a scanned folder may have no title: its folder's name then
 const moveName = computed(() => manga.value?.title || manga.value?.dir)
 function planMove() {
   moveOpen.value = false
-  const body: Record<string, unknown> = { manga: id.value, provider: move.provider }
-  if (move.manga_id) body.manga_id = move.manga_id
-  if (move.query) body.query = move.query
-  const args = { title: moveName.value, provider: providerName(move.provider) }
+  const body: Record<string, unknown> = { manga: id.value, provider: move.value.provider }
+  if (move.value.manga_id) body.manga_id = move.value.manga_id
+  if (move.value.query) body.query = move.value.query
+  const args = { title: moveName.value, provider: providerName(move.value.provider) }
   const title = manga.value?.sources.length
     ? t('library.title.change_provider', args)
     : t('library.title.link_provider', args)
@@ -629,12 +629,12 @@ function planMove() {
 
 // retitle: the titles of another provider's manga (the current source's by default)
 const retitleOpen = ref(false)
-const retitle = reactive({ provider: '', manga_id: '', query: '' })
+const retitle = ref({ provider: '', manga_id: '', query: '' })
 function planRetitle() {
   retitleOpen.value = false
   const body: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(retitle)) if (v) body[k] = v
-  const from = retitle.provider || t('library.current_provider')
+  for (const [k, v] of Object.entries(retitle.value)) if (v) body[k] = v
+  const from = retitle.value.provider || t('library.current_provider')
   plan.open({
     title: t('library.title.retitle', { title: manga.value?.title, from }),
     verb: t('plan.verb.retitle'),

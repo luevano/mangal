@@ -108,20 +108,20 @@ function submitEdit() {
 }
 
 const relinkOpen = ref(false)
-const relink = reactive({ provider: '', manga_id: '', query: '' })
+const relink = ref({ provider: '', manga_id: '', query: '' })
 function openRelink() {
-  relink.provider = w.data.value?.provider ?? ''
-  relink.manga_id = ''
-  relink.query = w.data.value?.title ?? ''
+  relink.value.provider = w.data.value?.provider ?? ''
+  relink.value.manga_id = ''
+  relink.value.query = w.data.value?.title ?? ''
   relinkOpen.value = true
 }
 function submitRelink() {
   relinkOpen.value = false
   const body: { provider?: string; manga_id?: string; query?: string } = {
-    provider: relink.provider
+    provider: relink.value.provider
   }
-  if (relink.manga_id) body.manga_id = relink.manga_id
-  else body.query = relink.query
+  if (relink.value.manga_id) body.manga_id = relink.value.manga_id
+  else body.query = relink.value.query
   action
     .run(
       () =>

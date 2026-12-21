@@ -3,7 +3,7 @@ import FilterBox from '@/components/FilterBox.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import GoToRow from '@/components/GoToRow.vue'
 import client, { ok } from '@/api/client'
@@ -112,15 +112,15 @@ function remove() {
 }
 
 const addOpen = ref(false)
-const add = reactive({ provider: '', query: '', manga_id: '', from: '' })
+const add = ref({ provider: '', query: '', manga_id: '', from: '' })
 function submitAdd() {
   addOpen.value = false
   const body: { provider: string; query?: string; manga_id?: string; from?: number } = {
-    provider: add.provider
+    provider: add.value.provider
   }
-  if (add.manga_id) body.manga_id = add.manga_id
-  else body.query = add.query
-  if (add.from !== '') body.from = Number(add.from)
+  if (add.value.manga_id) body.manga_id = add.value.manga_id
+  else body.query = add.value.query
+  if (add.value.from !== '') body.from = Number(add.value.from)
   action
     .run(
       () => ok(client.POST('/v1/watches', { body })),
