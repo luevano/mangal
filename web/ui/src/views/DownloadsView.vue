@@ -16,6 +16,7 @@ import { useLoad } from '@/composables/useLoad'
 import { useTable } from '@/composables/useTable'
 import { num, size } from '@/composables/format'
 import JobProgress from '@/components/JobProgress.vue'
+import { kindIcon } from '@/composables/jobKinds'
 import JobStatusBadge from '@/components/JobStatusBadge.vue'
 import TimeText from '@/components/TimeText.vue'
 import PlanRow from '@/components/plan/PlanRow.vue'
@@ -126,7 +127,9 @@ async function clearQueue() {
     <div class="card-body py-2">
       <div class="d-flex flex-wrap gap-2 align-items-center">
         <JobStatusBadge :status="j.status" />
-        <span class="small text-secondary">{{ j.kind }} #{{ j.id }}</span>
+        <span class="small text-secondary"
+          ><i class="bi me-1" :class="kindIcon(j.kind)" />{{ j.kind }} #{{ j.id }}</span
+        >
         <span class="fw-semibold me-auto">{{ j.title }}</span>
         <span v-if="j.total" class="small">{{ j.done ?? 0 }}/{{ j.total }}</span>
         <button
@@ -155,7 +158,13 @@ async function clearQueue() {
           <i class="bi bi-trash" />
         </button>
       </div>
-      <JobProgress v-if="activeStatuses.includes(j.status) && j.part" class="mt-2" :part="j.part" />
+      <JobProgress
+        v-if="j.results?.length || (activeStatuses.includes(j.status) && j.part)"
+        class="mt-2"
+        :part="activeStatuses.includes(j.status) ? j.part : undefined"
+        :results="j.results"
+        legend
+      />
       <div class="small text-secondary mt-1">
         <span v-if="j.message">{{ j.message }}</span>
         <span v-if="j.note"> · {{ j.note }}</span>

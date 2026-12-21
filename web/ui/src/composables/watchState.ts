@@ -1,5 +1,6 @@
 import type { Watch } from '@/api/schemas'
 import { i18n, t, tCode } from '@/i18n'
+import { stateClass } from '@/composables/jobKinds'
 
 export type WatchLike = Partial<
   Pick<
@@ -28,9 +29,9 @@ export interface WatchState {
 // manga pages' watch badge); none = watched and fine
 export function watchStates(w: WatchLike): WatchState[] {
   const out: WatchState[] = []
-  if (w.hold) out.push({ text: holdLabel(w.hold), cls: 'text-bg-secondary' })
+  if (w.hold) out.push({ text: holdLabel(w.hold), cls: stateClass.hold! })
   else if (w.enabled === false)
-    out.push({ text: t('watches.state.paused'), cls: 'text-bg-secondary' })
+    out.push({ text: t('watches.state.paused'), cls: stateClass.paused! })
   else if (w.waiting_for)
     out.push({
       text: t('watches.state.waiting_for', { name: w.waiting_for }),

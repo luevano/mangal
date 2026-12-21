@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stateClass } from '@/composables/jobKinds'
 import { computed, ref } from 'vue'
 import type { HealthReport, HealthStatus } from '@/api/schemas'
 import GoToCard from '@/components/GoToCard.vue'
@@ -595,13 +596,13 @@ const bars = computed<Bar[]>(() => {
         data-test="widget-watches"
       >
         <template #side>
-          <span class="badge text-bg-success">{{
+          <span class="badge" :class="stateClass.active">{{
             t('health.widget.active', { n: s.watches.active })
           }}</span>
-          <span v-if="s.watches.paused" class="badge text-bg-secondary">{{
+          <span v-if="s.watches.paused" class="badge" :class="stateClass.paused">{{
             t('health.widget.paused', { n: s.watches.paused })
           }}</span>
-          <span v-if="s.watches.held" class="badge text-bg-warning">{{
+          <span v-if="s.watches.held" class="badge" :class="stateClass.held">{{
             t('health.widget.held', { n: s.watches.held })
           }}</span>
           <span v-if="s.watches.failing" class="badge text-bg-danger">{{

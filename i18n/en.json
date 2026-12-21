@@ -2188,6 +2188,14 @@
     "unavailable": "unavailable",
     "downloaded": "downloaded",
     "lately": "Downloaded lately",
+    "progress": {
+      "downloaded": "{n} downloaded",
+      "existing": "{n} already there",
+      "unavailable": "{n} unavailable",
+      "failed": "{n} failed",
+      "todo": "{n} to go",
+      "going": "the chapter going: {n}%"
+    },
     "none_lately": "Nothing downloaded yet.",
     "column": {
       "manga": "Manga",

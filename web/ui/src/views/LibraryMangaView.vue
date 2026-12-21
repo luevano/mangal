@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stateClass } from '@/composables/jobKinds'
 import HelpText from '@/components/HelpText.vue'
 import FileChip from '@/components/FileChip.vue'
 import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
@@ -914,7 +915,7 @@ const watchOf = (s: LibrarySource) =>
             >{{ t('library.badge.no_marker') }}</span
           >
         </template>
-        <span v-if="manga.hold" class="badge text-bg-secondary" data-test="hold-badge">{{
+        <span v-if="manga.hold" class="badge" :class="stateClass.hold" data-test="hold-badge">{{
           t('library.badge.on_hold', { hold: manga.hold })
         }}</span>
         <span v-if="needsProvider" class="badge text-bg-warning" :title="manga.new_provider">{{

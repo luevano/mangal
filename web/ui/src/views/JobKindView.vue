@@ -14,7 +14,7 @@ import PlanRows from '@/components/plan/PlanRows.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
-import { kindState } from '@/composables/jobKinds'
+import { kindState, kindIcon } from '@/composables/jobKinds'
 import { crumbs } from '@/stores/crumbs'
 import { useJobs, finishedStatuses } from '@/stores/jobs'
 import { useStatus } from '@/stores/status'
@@ -75,7 +75,10 @@ function toggle(p: JobProvider) {
   <template v-if="k.data.value">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
       <h4 class="me-auto mb-0">
-        {{ k.data.value.title }} <JobStatusBadge class="fs-6" :status="kindState(k.data.value)" />
+        <i class="bi me-1 text-secondary" :class="kindIcon(k.data.value.kind)" />{{
+          k.data.value.title
+        }}
+        <JobStatusBadge class="fs-6" :status="kindState(k.data.value)" />
       </h4>
       <KindActions :kind="k.data.value" @changed="k.load()" />
     </div>

@@ -12,7 +12,10 @@ export function kindState(k: JobKind): string {
 }
 
 // a job's status or a kind's state, one colour per word (JobStatusBadge)
-export const jobStateClass: Record<string, string> = {
+// a state's badge colour, one meaning one colour on every page: going (info), waiting its turn
+// (secondary), fine (success), failed (danger), stopped by someone and coming back (warning:
+// paused, held, on hold), out of action (secondary: off, disabled, cancelled)
+export const stateClass: Record<string, string> = {
   running: 'text-bg-info',
   waiting: 'text-bg-info',
   busy: 'text-bg-info',
@@ -20,13 +23,30 @@ export const jobStateClass: Record<string, string> = {
   manual: 'text-bg-secondary',
   done: 'text-bg-success',
   on: 'text-bg-success',
+  active: 'text-bg-success',
   failed: 'text-bg-danger',
-  cancelled: 'text-bg-dark',
-  off: 'text-bg-dark',
-  paused: 'text-bg-warning'
+  paused: 'text-bg-warning',
+  held: 'text-bg-warning',
+  hold: 'text-bg-warning',
+  cancelled: 'text-bg-secondary',
+  off: 'text-bg-secondary',
+  disabled: 'text-bg-secondary'
 }
+export const jobStateClass = stateClass
 
 // when it runs next, or why it doesn't
+// a job kind's icon, the same wherever it shows (the Jobs cards, its page, the job lists): a
+// watch check is the Watches', health the Health's, a download the Downloads'
+const KIND_ICONS: Record<string, string> = {
+  download: 'bi-download',
+  check: 'bi-eye',
+  sources: 'bi-patch-check',
+  urls: 'bi-link-45deg',
+  scan: 'bi-folder2-open',
+  health: 'bi-heart-pulse'
+}
+export const kindIcon = (kind: string) => KIND_ICONS[kind] ?? 'bi-list-task'
+
 export function nextLabel(k: JobKind): string {
   return k.next ? date(k.next) : (k.no_next ?? '')
 }

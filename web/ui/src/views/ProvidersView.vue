@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stateClass } from '@/composables/jobKinds'
 import { useI18n } from 'vue-i18n'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -170,7 +171,9 @@ const queries = ref<Record<string, string>>({})
                 <small class="text-secondary">{{ p.version }}</small>
               </h6>
               <template v-if="p.disabled">
-                <span class="badge text-bg-secondary">{{ t('providers.disabled') }}</span>
+                <span class="badge" :class="stateClass.disabled">{{
+                  t('providers.disabled')
+                }}</span>
                 <button
                   v-if="canDisable"
                   type="button"

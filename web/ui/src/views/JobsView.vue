@@ -7,7 +7,7 @@ import JobKindSummary from '@/components/JobKindSummary.vue'
 import JobStatusBadge from '@/components/JobStatusBadge.vue'
 import KindActions from '@/components/KindActions.vue'
 import { useLoad } from '@/composables/useLoad'
-import { kindState } from '@/composables/jobKinds'
+import { kindIcon, kindState } from '@/composables/jobKinds'
 import { crumbs } from '@/stores/crumbs'
 import { useJobs, activeStatuses } from '@/stores/jobs'
 import { useI18n } from 'vue-i18n'
@@ -47,6 +47,7 @@ const downloads = computed(() => {
     <div v-for="k in kinds.data.value ?? []" :key="k.kind" class="col">
       <GoToCard
         class="h-100"
+        :icon="kindIcon(k.kind)"
         :title="k.title"
         :to="{ name: 'job-kind', params: { kind: k.kind } }"
         :data-test="`kind-${k.kind}`"

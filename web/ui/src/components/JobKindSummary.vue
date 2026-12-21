@@ -33,7 +33,7 @@ const live = computed(() =>
     <JobProgress v-if="live.total" class="mt-1" :done="live.done" :total="live.total" />
   </div>
   <div v-else-if="kind.busy" class="mb-2">{{ kind.busy }}</div>
-  <dl class="row mb-0">
+  <dl class="row mb-0 kind-facts">
     <dt class="col-4">{{ t('jobs.summary_card.last_run') }}</dt>
     <dd class="col-8" data-test="kind-last">
       <template v-if="kind.last">
@@ -90,8 +90,25 @@ const live = computed(() =>
     <template v-if="kind.missing !== undefined">
       <dt class="col-4">{{ t('jobs.kind.missing') }}</dt>
       <dd class="col-8">
-        {{ kind.missing }} <span class="text-secondary">{{ kind.missing_what }}</span>
+        <span class="fw-semibold" :class="{ 'text-warning-emphasis': kind.missing }">{{
+          kind.missing
+        }}</span>
+        <span class="text-secondary">{{ kind.missing_what }}</span>
       </dd>
     </template>
   </dl>
 </template>
+
+<style scoped>
+/* the facts as the Health widgets' rows: the label muted, its value beside it */
+.kind-facts {
+  row-gap: 0.15rem;
+}
+.kind-facts dt {
+  font-weight: normal;
+  color: var(--bs-secondary-color);
+}
+.kind-facts dd {
+  margin-bottom: 0;
+}
+</style>
