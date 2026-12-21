@@ -4,6 +4,7 @@ import { computed, useId } from 'vue'
 import type { ConfigEntry } from '@/api/schemas'
 import { useProviders } from '@/stores/providers'
 import SiteIcon from './SiteIcon.vue'
+import { stateClass } from '@/composables/jobKinds'
 const { t } = useI18n()
 
 // a setting that lists provider ids (provider_ids, e.g. providers.disabled) as a switch per
@@ -39,6 +40,9 @@ const drop = (id: string) =>
 <template>
   <div data-test="provider-toggles">
     <div v-if="providers.error" class="text-danger small">{{ providers.error }}</div>
+    <p class="small text-secondary mb-1" data-test="toggles-meaning">
+      {{ t(on === 'unlisted' ? 'app.toggles_unlisted' : 'app.toggles_listed', { key: entry.key }) }}
+    </p>
     <ul class="list-group">
       <li
         v-for="p in providers.list"
@@ -61,6 +65,13 @@ const drop = (id: string) =>
           >
         </div>
         <span class="text-secondary ms-auto text-truncate">{{ p.id }}</span>
+        <span
+          v-if="on === 'unlisted'"
+          class="badge"
+          :class="isOn(p.id) ? stateClass.on : stateClass.disabled"
+          :data-test="`state-${p.id}`"
+          >{{ t(isOn(p.id) ? 'app.toggle_enabled' : 'app.toggle_disabled') }}</span
+        >
       </li>
       <li
         v-for="id in missing"

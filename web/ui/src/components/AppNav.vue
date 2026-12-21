@@ -15,7 +15,7 @@ usePinned(nav, '--nav-h')
 const st = useStatus()
 
 // the TUI's windows, each with the operation it shows
-const links: { name: string; title: string; icon: string; op?: Operation }[] = [
+const links: { name: string; title: string; icon: string; op?: Operation | Operation[] }[] = [
   { name: 'library', title: t('nav.library'), icon: 'bi-collection' },
   { name: 'providers', title: t('nav.providers'), icon: 'bi-search' },
   { name: 'watches', title: t('nav.watches'), icon: 'bi-eye' },
@@ -35,17 +35,18 @@ const links: { name: string; title: string; icon: string; op?: Operation }[] = [
     name: 'accounts',
     title: t('nav.accounts'),
     icon: 'bi-person-badge',
-    op: 'GET /v1/me/accounts'
+    // the trackers, or the users and tokens
+    op: ['GET /v1/me/accounts', 'GET /v1/tokens']
   },
   // the bell's neighbour, by the status
-  { name: 'config', title: t('nav.config'), icon: 'bi-gear' },
-  // an admin's users and tokens, or your own tokens (the tokens permission)
-  { name: 'users', title: t('nav.users'), icon: 'bi-people', op: 'GET /v1/tokens' }
+  { name: 'config', title: t('nav.config'), icon: 'bi-gear' }
 ]
 // a page under a tab (a manga in the library, the check runs) keeps that tab selected
 const route = useRoute()
 const inTab = (name: string) => route.path === `/${name}` || route.path.startsWith(`/${name}/`)
-const allowed = computed(() => links.filter((l) => !l.op || st.allows(l.op)))
+const allowed = computed(() =>
+  links.filter((l) => !l.op || [l.op].flat().some((op) => st.allows(op)))
+)
 const shown = computed(() =>
   allowed.value.filter((l) => l.name !== 'notifications' && l.name !== 'config')
 )

@@ -1015,8 +1015,9 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustNavigate(s.URL + "/#/library")
 
-	// the users page (david is an admin): add a user (a reader), make a token
-	step().MustElement("[data-test=nav-users]").MustClick()
+	// Accounts' users (david is an admin): add a user (a reader), make a token
+	step().MustElement("[data-test=nav-accounts]").MustClick()
+	step().MustElement("[data-test=pane-users]").MustClick()
 	step().MustElement("[data-test=users-table]")
 	step().MustElement("[data-test=user-add]").MustClick()
 	step().MustElement("[data-test=u-name]").MustInput("guest")

@@ -50,14 +50,14 @@ describe('actions by permission', () => {
     ).toBe(true)
   })
 
-  it('lists Users for an admin and the tokens permission', async () => {
-    expect((await render(AppNav, reader)).find('[data-test=nav-users]').exists()).toBe(false)
+  it('lists Accounts (users and tokens) for an admin and the tokens permission', async () => {
+    expect((await render(AppNav, reader)).find('[data-test=nav-accounts]').exists()).toBe(false)
     expect(
       (await render(AppNav, { ...reader, scopes: ['read', 'tokens'] }))
-        .find('[data-test=nav-users]')
+        .find('[data-test=nav-accounts]')
         .exists()
     ).toBe(true)
-    expect((await render(AppNav, admin)).find('[data-test=nav-users]').exists()).toBe(true)
+    expect((await render(AppNav, admin)).find('[data-test=nav-accounts]').exists()).toBe(true)
     expect(
       (
         await render(AppNav, {
@@ -68,7 +68,7 @@ describe('actions by permission', () => {
           hide_unavailable: true
         })
       )
-        .find('[data-test=nav-users]')
+        .find('[data-test=nav-accounts]')
         .exists()
     ).toBe(true)
   })

@@ -62,7 +62,7 @@ const title = computed(() =>
   <DropMenu toggle-class="badge text-bg-secondary border-0" :title="title">
     <template #toggle
       ><SiteIcon :source="source" /> {{ name }} {{ id
-      }}<i v-if="star" class="bi bi-star-fill" /><MatchPill
+      }}<i v-if="star" class="bi bi-star-fill ms-1 star-gold" /><MatchPill
         v-if="unsure"
         :score="score ?? 0"
         :cutoff="cutoff"
@@ -79,7 +79,7 @@ const title = computed(() =>
           ? t(`metadata.origin.${origin}`)
           : origin
       }}<template v-if="automatic">
-        <MatchPill :score="score ?? 0" :cutoff="cutoff" words /></template
+        <MatchPill class="ms-1" :score="score ?? 0" :cutoff="cutoff" words /></template
       ><template v-if="automatic && approved"> {{ t('metadata.badge.approved') }}</template></span
     >
     <a v-if="url" class="dropdown-item" :href="url" target="_blank" rel="noopener noreferrer"

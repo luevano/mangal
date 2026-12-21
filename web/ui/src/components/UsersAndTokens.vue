@@ -5,12 +5,10 @@ import { computed, ref } from 'vue'
 import client, { ok } from '@/api/client'
 import FormModal from '@/components/FormModal.vue'
 import LoadState from '@/components/LoadState.vue'
-import SidePanes, { type Pane } from '@/components/SidePanes.vue'
 import SortTh from '@/components/SortTh.vue'
 import { useLoad } from '@/composables/useLoad'
 import { useTable } from '@/composables/useTable'
 import { useAction } from '@/composables/useAction'
-import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import type { User, Token } from '@/api/schemas'
 import { useConfirm } from '@/stores/confirm'
@@ -18,7 +16,8 @@ import { useProfiles } from '@/stores/profiles'
 
 const { t } = useI18n()
 
-crumbs(() => [{ title: t('users.title') }])
+// Accounts' Users and API tokens panes: pane is the one shown (its dialogs come with it)
+defineProps<{ pane: 'users' | 'tokens' }>()
 const st = useStatus()
 const { busy, run } = useAction()
 // what each permission and role allows (the server's words)
@@ -27,31 +26,6 @@ const roles = computed(() => permissions.data.value?.roles ?? [])
 
 // the users are an admin's; the tokens permission alone shows your own tokens
 const isAdmin = computed(() => st.allows('GET /v1/users'))
-// the page's parts (SidePanes): the users (an admin's), the tokens, and Accounts beside it
-const panes = computed(() =>
-  (
-    [
-      isAdmin.value && {
-        id: 'users',
-        icon: 'bi-people',
-        title: t('users.title'),
-        side: users.data.value?.length
-      },
-      {
-        id: 'tokens',
-        icon: 'bi-key',
-        title: isAdmin.value ? t('users.tokens.title') : t('users.tokens.yours'),
-        side: tokens.data.value?.length
-      },
-      st.allows('GET /v1/me/accounts') && {
-        id: 'accounts',
-        icon: 'bi-person-badge',
-        title: t('nav.accounts'),
-        to: { name: 'accounts' }
-      }
-    ] as (Pane | false)[]
-  ).filter((p): p is Pane => !!p)
-)
 const users = useLoad(() =>
   isAdmin.value ? ok(client.GET('/v1/users')) : Promise.resolve([] as User[])
 )
@@ -341,178 +315,107 @@ async function copySecret() {
 </script>
 
 <template>
-  <SidePanes :panes="panes" :label="t('accounts.parts')">
-    <template v-if="isAdmin" #users>
-      <i18n-t keypath="users.intro" tag="p" class="small text-secondary" scope="global">
-        <template #command><code>mangal user</code></template>
-      </i18n-t>
-      <div class="mb-2">
-        <button class="opens btn btn-sm btn-primary" data-test="user-add" @click="open('add')">
-          {{ t('users.add') }}
-        </button>
-      </div>
-      <LoadState
-        :loading="users.loading.value && !users.data.value"
-        :error="users.error.value"
-        :empty="users.data.value && !users.data.value.length"
-        :empty-text="t('users.none')"
-      />
-      <div v-if="users.data.value?.length" class="table-responsive">
-        <table class="table table-sm" data-test="users-table">
-          <thead>
-            <tr>
-              <SortTh :t="userTable" col="name">{{ t('users.column.name') }}</SortTh
-              ><SortTh :t="userTable" col="role">{{ t('users.column.role') }}</SortTh
-              ><SortTh :t="userTable" col="login" class="d-none d-md-table-cell">{{
-                t('users.column.last_login')
-              }}</SortTh>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="u in userTable.rows.value" :key="u.name">
-              <td>
-                {{ u.name
-                }}<span v-if="u.name === st.me?.name" class="badge text-bg-secondary ms-1">{{
-                  t('users.you')
-                }}</span>
-                <span
-                  v-if="!u.password"
-                  class="badge text-bg-warning ms-1"
-                  :title="t('users.no_password_tip')"
-                  >{{ t('users.no_password') }}</span
-                >
-                <span
-                  v-if="u.local"
-                  class="badge text-bg-info ms-1"
-                  :title="t('users.server_machine_tip')"
-                  >{{ t('users.server_machine') }}</span
-                >
-              </td>
-              <td>
-                <span class="badge text-bg-light border" :title="u.perms.join(', ')">{{
-                  u.role
-                }}</span>
-              </td>
-              <td class="d-none d-md-table-cell small">
-                <TimeText :at="u.last_login" :none="t('users.never')" />
-              </td>
-              <td class="text-end text-nowrap">
-                <button
-                  class="opens btn btn-sm btn-outline-secondary py-0"
-                  :disabled="busy"
-                  @click="open('perms', u)"
-                >
-                  {{ t('users.permissions') }}
-                </button>
-                <button
-                  class="opens btn btn-sm btn-outline-secondary py-0 ms-1"
-                  :disabled="busy"
-                  @click="open('password', u)"
-                >
-                  {{ t('users.password') }}
-                </button>
-                <button
-                  class="opens btn btn-sm btn-outline-secondary py-0 ms-1"
-                  :disabled="busy"
-                  :data-test="`user-rename-${u.name}`"
-                  @click="open('rename', u)"
-                >
-                  {{ t('users.rename') }}
-                </button>
-                <button
-                  v-if="!u.local"
-                  class="opens btn btn-sm btn-outline-secondary py-0 ms-1"
-                  :disabled="busy"
-                  :title="t('users.server_user_tip')"
-                  @click="beLocal(u)"
-                >
-                  {{ t('users.server_user') }}
-                </button>
-                <button
-                  class="btn btn-sm btn-outline-secondary py-0 ms-1"
-                  :disabled="busy"
-                  :title="t('users.log_out_tip')"
-                  @click="endLogins(u)"
-                >
-                  {{ t('plan.verb.log_out') }}
-                </button>
-                <button
-                  class="opens btn btn-sm btn-outline-danger py-0 ms-1"
-                  :disabled="busy || (u.admin && admins <= 1)"
-                  :title="u.admin && admins <= 1 ? t('users.last_admin') : ''"
-                  :data-test="`user-rm-${u.name}`"
-                  @click="removeUser(u)"
-                >
-                  <i class="bi bi-trash" />
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </template>
-
-    <template #tokens>
-      <p class="small text-secondary">
-        <i18n-t keypath="users.tokens.intro" scope="global"
-          ><template #header><code>Authorization: Bearer &lt;token&gt;</code></template></i18n-t
-        >
-        <template v-if="!isAdmin">{{ ' ' + t('users.tokens.intro_own') }}</template>
-      </p>
-      <div class="mb-2">
-        <button
-          class="opens btn btn-sm btn-outline-primary"
-          data-test="token-add"
-          @click="open('token')"
-        >
-          {{ t('users.tokens.add') }}
-        </button>
-      </div>
-      <LoadState
-        :loading="tokens.loading.value && !tokens.data.value"
-        :error="tokens.error.value"
-        :empty="tokens.data.value && !tokens.data.value.length"
-        :empty-text="t('users.tokens.none')"
-      />
-      <table v-if="tokens.data.value?.length" class="table table-sm" data-test="tokens-table">
+  <template v-if="pane === 'users' && isAdmin">
+    <i18n-t keypath="users.intro" tag="p" class="small text-secondary" scope="global">
+      <template #command><code>mangal user</code></template>
+    </i18n-t>
+    <div class="mb-2">
+      <button class="opens btn btn-sm btn-primary" data-test="user-add" @click="open('add')">
+        {{ t('users.add') }}
+      </button>
+    </div>
+    <LoadState
+      :loading="users.loading.value && !users.data.value"
+      :error="users.error.value"
+      :empty="users.data.value && !users.data.value.length"
+      :empty-text="t('users.none')"
+    />
+    <div v-if="users.data.value?.length" class="table-responsive">
+      <table class="table table-sm" data-test="users-table">
         <thead>
           <tr>
-            <SortTh :t="tokenTable" col="name">{{ t('users.column.name') }}</SortTh
-            ><SortTh :t="tokenTable" col="role">{{ t('users.column.role') }}</SortTh
-            ><SortTh :t="tokenTable" col="made" class="d-none d-md-table-cell">{{
-              t('users.column.made')
-            }}</SortTh
-            ><SortTh :t="tokenTable" col="used" class="d-none d-md-table-cell">{{
-              t('users.column.last_used')
+            <SortTh :t="userTable" col="name">{{ t('users.column.name') }}</SortTh
+            ><SortTh :t="userTable" col="role">{{ t('users.column.role') }}</SortTh
+            ><SortTh :t="userTable" col="login" class="d-none d-md-table-cell">{{
+              t('users.column.last_login')
             }}</SortTh>
             <th />
           </tr>
         </thead>
         <tbody>
-          <tr v-for="k in tokenTable.rows.value" :key="k.name">
-            <td>{{ k.name }}</td>
+          <tr v-for="u in userTable.rows.value" :key="u.name">
             <td>
-              <span class="badge text-bg-light border" :title="k.scopes.join(', ')">{{
-                k.role
+              {{ u.name
+              }}<span v-if="u.name === st.me?.name" class="badge text-bg-secondary ms-1">{{
+                t('users.you')
+              }}</span>
+              <span
+                v-if="!u.password"
+                class="badge text-bg-warning ms-1"
+                :title="t('users.no_password_tip')"
+                >{{ t('users.no_password') }}</span
+              >
+              <span
+                v-if="u.local"
+                class="badge text-bg-info ms-1"
+                :title="t('users.server_machine_tip')"
+                >{{ t('users.server_machine') }}</span
+              >
+            </td>
+            <td>
+              <span class="badge text-bg-light border" :title="u.perms.join(', ')">{{
+                u.role
               }}</span>
             </td>
             <td class="d-none d-md-table-cell small">
-              <TimeText :at="k.created" mode="date" /><template v-if="k.owner">
-                · {{ t('users.tokens.owner', { owner: k.owner }) }}</template
-              >
+              <TimeText :at="u.last_login" :none="t('users.never')" />
             </td>
-            <td class="d-none d-md-table-cell small">
-              <template v-if="k.last_used"
-                ><TimeText :at="k.last_used" /> · {{ k.last_address }}</template
-              ><template v-else>{{ t('users.never') }}</template>
-            </td>
-            <td class="text-end">
+            <td class="text-end text-nowrap">
               <button
-                class="btn btn-sm btn-link text-danger py-0"
+                class="opens btn btn-sm btn-outline-secondary py-0"
                 :disabled="busy"
-                :title="t('plan.verb.remove')"
-                @click="removeToken(k)"
+                @click="open('perms', u)"
+              >
+                {{ t('users.permissions') }}
+              </button>
+              <button
+                class="opens btn btn-sm btn-outline-secondary py-0 ms-1"
+                :disabled="busy"
+                @click="open('password', u)"
+              >
+                {{ t('users.password') }}
+              </button>
+              <button
+                class="opens btn btn-sm btn-outline-secondary py-0 ms-1"
+                :disabled="busy"
+                :data-test="`user-rename-${u.name}`"
+                @click="open('rename', u)"
+              >
+                {{ t('users.rename') }}
+              </button>
+              <button
+                v-if="!u.local"
+                class="opens btn btn-sm btn-outline-secondary py-0 ms-1"
+                :disabled="busy"
+                :title="t('users.server_user_tip')"
+                @click="beLocal(u)"
+              >
+                {{ t('users.server_user') }}
+              </button>
+              <button
+                class="btn btn-sm btn-outline-secondary py-0 ms-1"
+                :disabled="busy"
+                :title="t('users.log_out_tip')"
+                @click="endLogins(u)"
+              >
+                {{ t('plan.verb.log_out') }}
+              </button>
+              <button
+                class="opens btn btn-sm btn-outline-danger py-0 ms-1"
+                :disabled="busy || (u.admin && admins <= 1)"
+                :title="u.admin && admins <= 1 ? t('users.last_admin') : ''"
+                :data-test="`user-rm-${u.name}`"
+                @click="removeUser(u)"
               >
                 <i class="bi bi-trash" />
               </button>
@@ -520,8 +423,77 @@ async function copySecret() {
           </tr>
         </tbody>
       </table>
-    </template>
-  </SidePanes>
+    </div>
+  </template>
+
+  <template v-if="pane === 'tokens'">
+    <p class="small text-secondary">
+      <i18n-t keypath="users.tokens.intro" scope="global"
+        ><template #header><code>Authorization: Bearer &lt;token&gt;</code></template></i18n-t
+      >
+      <template v-if="!isAdmin">{{ ' ' + t('users.tokens.intro_own') }}</template>
+    </p>
+    <div class="mb-2">
+      <button
+        class="opens btn btn-sm btn-outline-primary"
+        data-test="token-add"
+        @click="open('token')"
+      >
+        {{ t('users.tokens.add') }}
+      </button>
+    </div>
+    <LoadState
+      :loading="tokens.loading.value && !tokens.data.value"
+      :error="tokens.error.value"
+      :empty="tokens.data.value && !tokens.data.value.length"
+      :empty-text="t('users.tokens.none')"
+    />
+    <table v-if="tokens.data.value?.length" class="table table-sm" data-test="tokens-table">
+      <thead>
+        <tr>
+          <SortTh :t="tokenTable" col="name">{{ t('users.column.name') }}</SortTh
+          ><SortTh :t="tokenTable" col="role">{{ t('users.column.role') }}</SortTh
+          ><SortTh :t="tokenTable" col="made" class="d-none d-md-table-cell">{{
+            t('users.column.made')
+          }}</SortTh
+          ><SortTh :t="tokenTable" col="used" class="d-none d-md-table-cell">{{
+            t('users.column.last_used')
+          }}</SortTh>
+          <th />
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="k in tokenTable.rows.value" :key="k.name">
+          <td>{{ k.name }}</td>
+          <td>
+            <span class="badge text-bg-light border" :title="k.scopes.join(', ')">{{
+              k.role
+            }}</span>
+          </td>
+          <td class="d-none d-md-table-cell small">
+            <TimeText :at="k.created" mode="date" /><template v-if="k.owner">
+              · {{ t('users.tokens.owner', { owner: k.owner }) }}</template
+            >
+          </td>
+          <td class="d-none d-md-table-cell small">
+            <template v-if="k.last_used"
+              ><TimeText :at="k.last_used" /> · {{ k.last_address }}</template
+            ><template v-else>{{ t('users.never') }}</template>
+          </td>
+          <td class="text-end">
+            <button
+              class="btn btn-sm btn-link text-danger py-0"
+              :disabled="busy"
+              :title="t('plan.verb.remove')"
+              @click="removeToken(k)"
+            >
+              <i class="bi bi-trash" />
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </template>
 
   <FormModal
     :title="form ? titles[form] + (target ? `: ${target.name}` : '') : ''"

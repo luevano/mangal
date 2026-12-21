@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import SidePanes, { type Pane } from '@/components/SidePanes.vue'
+import UsersAndTokens from '@/components/UsersAndTokens.vue'
 import { useI18n } from 'vue-i18n'
 import ExternalLink from '@/components/ExternalLink.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -24,7 +25,8 @@ const accountsCommand = 'mangal accounts'
 
 crumbs(() => [{ title: t('accounts.title') }])
 const st = useStatus()
-// the page's parts (SidePanes), the ones this login may see; Users is a page of its own
+// the page's parts (SidePanes), the ones this login may see: the trackers, the server's
+// clients and accounts, the users (an admin's) and the API tokens (an admin's, else yours)
 const panes = computed(() =>
   (
     [
@@ -46,8 +48,12 @@ const panes = computed(() =>
       st.allows('GET /v1/users') && {
         id: 'users',
         icon: 'bi-people',
-        title: t('nav.users'),
-        to: { name: 'users' }
+        title: t('users.title')
+      },
+      st.allows('GET /v1/tokens') && {
+        id: 'tokens',
+        icon: 'bi-key-fill',
+        title: st.allows('GET /v1/users') ? t('users.tokens.title') : t('users.tokens.yours')
       }
     ] as (Pane | false)[]
   ).filter((p): p is Pane => !!p)
@@ -501,6 +507,8 @@ const pasteHint = computed(() =>
         </table>
       </section>
     </template>
+    <template #users><UsersAndTokens pane="users" /></template>
+    <template #tokens><UsersAndTokens pane="tokens" /></template>
   </SidePanes>
 
   <FormModal

@@ -2359,6 +2359,10 @@
     "problem": "{at}: {message}"
   },
   "app": {
+    "toggle_enabled": "enabled",
+    "toggle_disabled": "disabled",
+    "toggles_unlisted": "On: enabled. Off: in {key}, left out of everything.",
+    "toggles_listed": "On: in {key}.",
     "format": {
       "ago": "{n}{unit} ago",
       "in": "in {n}{unit}",

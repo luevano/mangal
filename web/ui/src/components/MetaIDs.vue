@@ -250,7 +250,7 @@ function makePrimary(m: MetaID) {
         class="dropdown-item disabled"
         :title="m.why"
         data-test="is-primary"
-        ><i class="bi bi-star-fill me-2" />{{ t('metadata.menu.the_primary') }}</span
+        ><i class="bi bi-star-fill me-2 star-gold" />{{ t('metadata.menu.the_primary') }}</span
       >
       <button
         v-if="canUnbind && m.own !== false"

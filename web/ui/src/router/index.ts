@@ -66,7 +66,8 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/views/ProviderMangaView.vue')
   },
   { path: '/accounts', name: 'accounts', component: () => import('@/views/AccountsView.vue') },
-  { path: '/users', name: 'users', component: () => import('@/views/UsersView.vue') },
+  // the users and tokens are Accounts' panes now
+  { path: '/users', name: 'users', redirect: { name: 'accounts', query: { p: 'users' } } },
   { path: '/config', name: 'config', component: () => import('@/views/ConfigView.vue') },
   {
     path: '/config/profiles',

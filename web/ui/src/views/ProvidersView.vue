@@ -253,7 +253,7 @@ const about = (p: Provider) => (p.description ? `${p.id} · ${p.description}` : 
             <button
               v-if="canDisable"
               type="button"
-              class="btn btn-sm btn-link text-danger p-0"
+              class="btn btn-sm btn-link p-0 provider-power"
               :disabled="action.busy.value"
               :title="t('providers.disable.tip', { name: p.name })"
               :data-test="`disable-${p.id}`"
@@ -305,6 +305,14 @@ const about = (p: Provider) => (p.description ? `${p.id} · ${p.description}` : 
 .provider-mirror {
   width: auto;
   max-width: 14rem;
+}
+/* the switch-off button: grey (the provider is on), red only when it's about to be used */
+.provider-power {
+  color: var(--bs-secondary-color);
+}
+.provider-power:hover,
+.provider-power:focus-visible {
+  color: var(--bs-danger);
 }
 .provider-dim .provider-name,
 .provider-dim .provider-about {

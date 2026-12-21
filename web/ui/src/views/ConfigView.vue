@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import ProfilesPane from '@/components/ProfilesPane.vue'
 import FilterBox from '@/components/FilterBox.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
+import { usePinned } from '@/composables/usePinned'
 import TimeText from '@/components/TimeText.vue'
 import { computed, nextTick, reactive, ref } from 'vue'
 import client, { ok } from '@/api/client'
@@ -189,11 +190,24 @@ function pick(id: string) {
   selected.value = id
   const s = id.split('/')[0]!
   if (!PANES.includes(s)) open.add(s)
-  // one column (a phone): the tree is above, the picked settings below it
-  if (window.matchMedia?.('(max-width: 767.98px)').matches)
-    void nextTick(() => main.value?.scrollIntoView({ block: 'start' }))
+  // the picked settings from their top: on a phone under the tree, beside it otherwise (the
+  // page back up only when it was scrolled past the layout's top, so nothing jumps)
+  void nextTick(() => {
+    const phone = window.matchMedia?.('(max-width: 767.98px)').matches
+    const el = phone ? main.value : layout.value
+    if (!el) return
+    const pinned =
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h') || '0') +
+      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h') || '0')
+    if (phone || el.getBoundingClientRect().top < pinned)
+      window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - pinned })
+  })
 }
 const main = ref<HTMLElement>()
+const layout = ref<HTMLElement>()
+// the intro stays pinned under the tabs, the tree and the pane's title under it
+const intro = ref<HTMLElement>()
+usePinned(intro, '--bar-h')
 // the sections whose groups are listed in the tree: the shown one's, and the ones opened
 const open = reactive(new Set<string>())
 const isOpen = (n: Node) =>
@@ -376,18 +390,20 @@ async function undo(c: ConfigChange) {
 </script>
 
 <template>
-  <i18n-t keypath="config.intro" tag="p" class="small text-secondary" scope="global">
-    <template #file><b>mangal.toml</b></template>
-    <template #database
-      ><b>{{ t('config.stored.db') }}</b></template
-    >
-    <template #command><code>mangal config set</code></template>
-    <template #user
-      ><b>{{ t('config.stored.user') }}</b></template
-    >
-  </i18n-t>
+  <div ref="intro" class="pinned-bar config-intro">
+    <i18n-t keypath="config.intro" tag="p" class="small text-secondary mb-2" scope="global">
+      <template #file><b>mangal.toml</b></template>
+      <template #database
+        ><b>{{ t('config.stored.db') }}</b></template
+      >
+      <template #command><code>mangal config set</code></template>
+      <template #user
+        ><b>{{ t('config.stored.user') }}</b></template
+      >
+    </i18n-t>
+  </div>
   <LoadState :loading="loading && !data" :error="error" />
-  <div class="config-layout">
+  <div ref="layout" class="config-layout">
     <nav
       class="config-side"
       :class="{ 'tree-folded': !treeOpen && !searching }"
@@ -753,8 +769,8 @@ async function undo(c: ConfigChange) {
 }
 .config-side {
   position: sticky;
-  top: calc(var(--nav-h, 0px) + 0.5rem);
-  max-height: calc(100vh - var(--nav-h, 0px) - 1rem);
+  top: calc(var(--nav-h, 0px) + var(--bar-h, 0px) + 0.5rem);
+  max-height: calc(100vh - var(--nav-h, 0px) - var(--bar-h, 0px) - 1rem);
   display: flex;
   flex-direction: column;
 }
@@ -763,6 +779,7 @@ async function undo(c: ConfigChange) {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: thin;
   padding-right: 0.25rem;
 }
@@ -773,6 +790,13 @@ async function undo(c: ConfigChange) {
   .config-side {
     position: static;
     max-height: none;
+  }
+  /* phones: the intro scrolls away (pinned it'd take the screen), the title under the tabs */
+  .config-intro {
+    position: static;
+  }
+  .config-main .config-title {
+    top: var(--nav-h, 0px);
   }
   .tree-folded .config-tree,
   .tree-folded hr {
@@ -785,8 +809,8 @@ async function undo(c: ConfigChange) {
   text-align: start;
 }
 .tree-cluster {
-  display: block;
-  width: 100%;
+  display: flex;
+  align-items: center;
   text-align: start;
   border: 0;
   background: none;
@@ -860,7 +884,7 @@ li:first-child > .tree-cluster {
   margin-bottom: 0.75rem;
   /* pinned over the settings it heads */
   position: sticky;
-  top: var(--nav-h, 0px);
+  top: calc(var(--nav-h, 0px) + var(--bar-h, 0px));
   z-index: 5;
   padding: 0.5rem 0;
   background-color: var(--bs-body-bg);
