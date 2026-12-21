@@ -11,6 +11,7 @@ import LoadState from '@/components/LoadState.vue'
 import { markReads, marked } from '@/composables/markReads'
 import { useStatus } from '@/stores/status'
 import SettingLink from '@/components/SettingLink.vue'
+import DropMenu from '@/components/DropMenu.vue'
 
 // a manga's tracking: per tracker on/off, the status, score (in your format there), start
 // and finish dates, private and the chapters read (the read history's suggestion when it's
@@ -20,7 +21,9 @@ import SettingLink from '@/components/SettingLink.vue'
 // of the manga on a tracker (searched for title), instead of the manga's.
 const props = defineProps<{ manga?: number; provider?: string; mangaId?: string; title?: string }>()
 // marked: chapters were marked read here (the tracker's count applied)
-const emit = defineEmits<{ marked: [] }>()
+// link: a tracker without the manga's id, its site's code: the page's badges bind it (the
+// one place links change)
+const emit = defineEmits<{ marked: []; link: [source: string] }>()
 const st = useStatus()
 const { t, te } = useI18n()
 const codes: Record<string, string> = { anilist: 'al', kitsu: 'kt', myanimelist: 'mal' }
@@ -309,8 +312,17 @@ async function sendNow() {
         class="small fw-semibold align-self-center"
         :title="t('tracking.title_tip')"
         data-test="tracking-title"
-        ><i class="bi bi-person me-1" />{{ t('tracking.title') }}</span
-      >
+        ><i class="bi bi-person me-1" />{{ t('tracking.title')
+        }}<i
+          class="bi ms-1 text-secondary"
+          :class="list.data.value[0]?.library_manga ? 'bi-collection' : 'bi-globe2'"
+          :title="
+            t(
+              list.data.value[0]?.library_manga ? 'tracking.scope_library' : 'tracking.scope_online'
+            )
+          "
+          data-test="tracking-scope"
+      /></span>
       <button
         class="btn btn-sm btn-outline-secondary py-0"
         :disabled="list.loading.value"
@@ -359,36 +371,20 @@ async function sendNow() {
               ><SiteIcon :source="codes[tr.tracker]" /> {{ tr.name }}</label
             >
           </div>
+          <!-- the manga's id is its badge's (changed there): a row names only yours -->
           <div class="text-secondary me-auto">
             <span v-if="tr.own_id" data-test="tracking-own-id" :title="t('tracking.own_id_tip')">{{
               t('tracking.own_id', { id: tr.own_id })
             }}</span>
-            <span v-else-if="!tr.id" :title="t('tracking.no_id_tip')">{{
-              t('tracking.no_id')
-            }}</span>
-            <span v-else>{{ t('tracking.id_label', { id: tr.id }) }}</span>
-            ·
             <button
+              v-else-if="!tr.id"
               class="btn btn-link btn-sm p-0 align-baseline"
-              :disabled="action.busy.value"
-              data-test="tracking-pick-id"
-              :title="t('tracking.pick_id_tip', { name: tr.name })"
-              @click="pickID(tr)"
+              :title="t('tracking.link_tip', { name: tr.name })"
+              data-test="tracking-link"
+              @click="emit('link', codes[tr.tracker]!)"
             >
-              {{ tr.own_id || tr.id ? t('tracking.change') : t('tracking.pick') }}
+              {{ t('tracking.link') }}
             </button>
-            <template v-if="tr.own_id && tr.id">
-              ·
-              <button
-                class="btn btn-link btn-sm p-0 align-baseline"
-                :disabled="action.busy.value"
-                data-test="tracking-manga-id"
-                :title="t('tracking.manga_id_tip', { id: tr.id })"
-                @click="setID(tr, '')"
-              >
-                {{ t('tracking.use_id', { id: tr.id }) }}
-              </button>
-            </template>
           </div>
           <SettingLink
             v-if="!tr.enabled"
@@ -431,6 +427,35 @@ async function sendNow() {
           >
             {{ t('tracking.save') }}
           </button>
+          <!-- your own entry there, for the rare list that has it as another one -->
+          <DropMenu
+            toggle-class="btn btn-sm btn-link text-secondary p-0"
+            :caret="false"
+            align="end"
+            :toggle-label="t('tracking.menu', { name: tr.name })"
+            :toggle-test="`tracking-menu-${tr.tracker}`"
+          >
+            <template #toggle><i class="bi bi-three-dots-vertical" /></template>
+            <button
+              class="opens dropdown-item"
+              :disabled="action.busy.value"
+              data-test="tracking-pick-id"
+              @click="pickID(tr)"
+            >
+              <i class="bi bi-person-gear me-2" />{{ t('tracking.own_entry') }}
+            </button>
+            <button
+              v-if="tr.own_id && tr.id"
+              class="dropdown-item"
+              :disabled="action.busy.value"
+              data-test="tracking-manga-id"
+              @click="setID(tr, '')"
+            >
+              <i class="bi bi-arrow-counterclockwise me-2" />{{
+                t('tracking.use_id', { id: tr.id })
+              }}
+            </button>
+          </DropMenu>
         </div>
         <div v-if="tr.remote_error" class="text-secondary" data-test="tracking-there">
           {{ t('tracking.there.error', { error: tr.remote_error }) }}
@@ -462,89 +487,101 @@ async function sendNow() {
             t('tracking.remove_there', { name: tr.name })
           }}</label>
         </div>
-        <div v-if="form[tr.tracker]?.on" class="row g-2 mt-1">
-          <div class="col-6">
-            <label class="form-label mb-0" :for="`status-${tr.tracker}`">{{
-              t('tracking.status_label')
-            }}</label>
-            <select
-              :id="`status-${tr.tracker}`"
-              v-model="form[tr.tracker]!.status"
-              class="form-select form-select-sm"
-              :title="t('tracking.status_tip')"
-            >
-              <option value="" disabled>-</option>
-              <option v-for="s in tr.statuses ?? []" :key="s" :value="s">
-                {{ statusName(s) }}
-              </option>
-            </select>
-          </div>
-          <div class="col-6">
-            <label class="form-label mb-0" :for="`score-${tr.tracker}`">{{
-              t('tracking.score')
-            }}</label>
-            <select
-              :id="`score-${tr.tracker}`"
-              v-model.number="form[tr.tracker]!.score"
-              class="form-select form-select-sm"
-              :title="t('tracking.score_tip', { format: tr.score_format })"
-            >
-              <option v-for="c in tr.scores ?? []" :key="c.raw" :value="c.raw">
-                {{ c.label }}
-              </option>
-            </select>
-          </div>
-          <div v-for="d in ['started', 'finished'] as const" :key="d" class="col-6">
-            <label class="form-label mb-0" :for="`${d}-${tr.tracker}`">{{
-              d === 'started' ? t('tracking.started') : t('tracking.finished')
-            }}</label>
-            <div class="input-group input-group-sm">
-              <input
-                :id="`${d}-${tr.tracker}`"
-                v-model="form[tr.tracker]![d]"
-                type="date"
-                class="form-control"
-                :max="new Date().toISOString().slice(0, 10)"
-                :title="d === 'started' ? t('tracking.started_tip') : t('tracking.finished_tip')"
-              />
-              <button
-                v-if="form[tr.tracker]![d]"
-                class="btn btn-outline-secondary"
-                type="button"
-                :data-test="`tracking-clear-${d}`"
-                :title="t('tracking.clear_tip', { name: tr.name })"
-                @click="form[tr.tracker]![d] = ''"
-              >
-                <i class="bi bi-x-lg" />
-              </button>
-            </div>
-          </div>
-          <div class="col-6">
-            <label class="form-label mb-0" :for="`read-${tr.tracker}`">{{
-              t('tracking.chapters_read')
-            }}</label>
-            <input
-              :id="`read-${tr.tracker}`"
-              v-model.number="form[tr.tracker]!.read"
-              type="number"
-              min="0"
-              class="form-control form-control-sm"
-              :placeholder="String(tr.suggestion)"
-              :title="t('tracking.read_tip', { n: tr.suggestion })"
-            />
-          </div>
-          <div v-if="tr.has_private" class="col-6 d-flex align-items-end">
-            <div class="form-check form-switch mb-1">
-              <input
-                :id="`private-${tr.tracker}`"
-                v-model="form[tr.tracker]!.private"
-                class="form-check-input"
-                type="checkbox"
-                role="switch"
-              />
-              <label class="form-check-label" :for="`private-${tr.tracker}`">{{
-                t('tracking.private')
-              }}</label>
+        <!-- the form slides open with the switch (and closed: it stays, out of reach) -->
+        <div
+          v-if="form[tr.tracker]"
+          class="track-form"
+          :class="{ open: form[tr.tracker]!.on }"
+          :inert="!form[tr.tracker]!.on"
+        >
+          <div class="track-form-clip">
+            <div class="row g-2 mt-1">
+              <div class="col-6">
+                <label class="form-label mb-0" :for="`status-${tr.tracker}`">{{
+                  t('tracking.status_label')
+                }}</label>
+                <select
+                  :id="`status-${tr.tracker}`"
+                  v-model="form[tr.tracker]!.status"
+                  class="form-select form-select-sm"
+                  :title="t('tracking.status_tip')"
+                >
+                  <option value="" disabled>-</option>
+                  <option v-for="s in tr.statuses ?? []" :key="s" :value="s">
+                    {{ statusName(s) }}
+                  </option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label mb-0" :for="`score-${tr.tracker}`">{{
+                  t('tracking.score')
+                }}</label>
+                <select
+                  :id="`score-${tr.tracker}`"
+                  v-model.number="form[tr.tracker]!.score"
+                  class="form-select form-select-sm"
+                  :title="t('tracking.score_tip', { format: tr.score_format })"
+                >
+                  <option v-for="c in tr.scores ?? []" :key="c.raw" :value="c.raw">
+                    {{ c.label }}
+                  </option>
+                </select>
+              </div>
+              <div v-for="d in ['started', 'finished'] as const" :key="d" class="col-6">
+                <label class="form-label mb-0" :for="`${d}-${tr.tracker}`">{{
+                  d === 'started' ? t('tracking.started') : t('tracking.finished')
+                }}</label>
+                <div class="input-group input-group-sm">
+                  <input
+                    :id="`${d}-${tr.tracker}`"
+                    v-model="form[tr.tracker]![d]"
+                    type="date"
+                    class="form-control"
+                    :max="new Date().toISOString().slice(0, 10)"
+                    :title="
+                      d === 'started' ? t('tracking.started_tip') : t('tracking.finished_tip')
+                    "
+                  />
+                  <button
+                    v-if="form[tr.tracker]![d]"
+                    class="btn btn-outline-secondary"
+                    type="button"
+                    :data-test="`tracking-clear-${d}`"
+                    :title="t('tracking.clear_tip', { name: tr.name })"
+                    @click="form[tr.tracker]![d] = ''"
+                  >
+                    <i class="bi bi-x-lg" />
+                  </button>
+                </div>
+              </div>
+              <div class="col-6">
+                <label class="form-label mb-0" :for="`read-${tr.tracker}`">{{
+                  t('tracking.chapters_read')
+                }}</label>
+                <input
+                  :id="`read-${tr.tracker}`"
+                  v-model.number="form[tr.tracker]!.read"
+                  type="number"
+                  min="0"
+                  class="form-control form-control-sm"
+                  :placeholder="String(tr.suggestion)"
+                  :title="t('tracking.read_tip', { n: tr.suggestion })"
+                />
+              </div>
+              <div v-if="tr.has_private" class="col-6 d-flex align-items-end">
+                <div class="form-check form-switch mb-1">
+                  <input
+                    :id="`private-${tr.tracker}`"
+                    v-model="form[tr.tracker]!.private"
+                    class="form-check-input"
+                    type="checkbox"
+                    role="switch"
+                  />
+                  <label class="form-check-label" :for="`private-${tr.tracker}`">{{
+                    t('tracking.private')
+                  }}</label>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -566,3 +603,21 @@ async function sendNow() {
     />
   </template>
 </template>
+
+<style scoped>
+.track-form {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.25s ease;
+}
+.track-form.open {
+  grid-template-rows: 1fr;
+}
+/* room for the fields' focus rings inside the clip */
+.track-form-clip {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 0.2rem 0.2rem;
+  margin: 0 -0.2rem;
+}
+</style>

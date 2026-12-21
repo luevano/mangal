@@ -17,6 +17,7 @@ import MangaHeader from '@/components/MangaHeader.vue'
 import DropMenu from '@/components/DropMenu.vue'
 import WatchItem from '@/components/WatchItem.vue'
 import MetaIDs, { defaultWhy } from '@/components/MetaIDs.vue'
+import { libraryBadges } from '@/composables/libraryLinks'
 import ReadNextButton from '@/components/ReadNextButton.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
@@ -140,6 +141,31 @@ const starting = computed(
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
 const canSelect = computed(() => canMark.value || st.allows('POST /v1/downloads'))
 const trackingKey = ref(0)
+// in the library: its links are the library manga's (the same badges as its page, changed
+// there too); outside it, this manga's own bindings
+const libDetail = useLoad(() => {
+  const lib = pm.data.value?.library
+  return lib
+    ? ok(client.GET('/v1/library/mangas/{id}', { params: { path: { id: lib } } }))
+    : Promise.resolve(undefined)
+}, [() => pm.data.value?.library, () => changes.version])
+const badges = computed(() => {
+  const d = pm.data.value
+  if (!d) return []
+  const lib = libDetail.data.value
+  if (d.library && lib) return libraryBadges(lib.bindings, lib.manga.metadata_ids, providers.name)
+  return d.bindings.map((b) => ({
+    source: b.source,
+    id: b.id,
+    default: b.default,
+    primary: b.primary,
+    why: b.default ? defaultWhy(!!b.primary) : undefined,
+    origin: b.origin,
+    score: b.score,
+    approved: b.approved
+  }))
+})
+const inLibrary = computed(() => !!pm.data.value?.library && !!libDetail.data.value)
 async function markChapters(which: string, unread = false) {
   if (
     await action.run(
@@ -327,32 +353,25 @@ function read(c: ProviderChapter) {
         <WatchBadge v-if="pm.data.value.watch" :id="pm.data.value.watch" />
         <MetaIDs
           ref="metaIDs"
-          :ids="
-            pm.data.value.bindings.map((b) => ({
-              source: b.source,
-              id: b.id,
-              default: b.default,
-              primary: b.primary,
-              why: b.default ? defaultWhy(!!b.primary) : undefined,
-              origin: b.origin,
-              score: b.score,
-              approved: b.approved
-            }))
-          "
-          :provider="provider"
-          :manga-id="mangaID"
-          :title="pm.data.value.manga.title"
+          :ids="badges"
+          :library="inLibrary ? pm.data.value.library : undefined"
+          :folder="inLibrary ? libDetail.data.value?.manga.dir : undefined"
+          :provider="inLibrary ? undefined : provider"
+          :manga-id="inLibrary ? undefined : mangaID"
+          :title="inLibrary ? libDetail.data.value?.manga.title : pm.data.value.manga.title"
+          :scope="inLibrary ? 'library' : 'online'"
           unbound
         />
       </template>
       <!-- the ids come from the bindings: a new one reloads it -->
       <TrackingPanel
         v-if="st.allows('GET /v1/providers/{provider}/tracking')"
-        :key="pm.data.value.bindings.map((b) => b.source + b.id).join() + trackingKey"
+        :key="badges.map((b) => b.source + b.id).join() + trackingKey"
         :provider="provider"
         :manga-id="mangaID"
         :title="pm.data.value.manga.title"
         @marked="chapters.load()"
+        @link="(s) => metaIDs?.bind(s)"
       />
     </MangaHeader>
 

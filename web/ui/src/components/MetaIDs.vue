@@ -37,6 +37,8 @@ export interface MetaID {
   origin?: string
   score?: number
   approved?: boolean
+  // another id for the same site on this manga (its sources disagree)
+  conflict?: boolean
 }
 
 // a manga's metadata ids, the same badges everywhere: each a menu (open on the site, replace
@@ -54,6 +56,8 @@ const props = defineProps<{
   folder?: string
   unbound?: boolean
   compact?: boolean
+  // whose links these are, an icon first: the library manga's or an online manga's
+  scope?: 'library' | 'online'
 }>()
 const { t } = useI18n()
 const st = useStatus()
@@ -77,6 +81,16 @@ const missing = computed(() =>
   props.unbound && canBind.value
     ? sources.value.filter((s) => !props.ids.some((i) => i.source === s.code))
     : []
+)
+// whose links these are: an icon before the first badge (wrapping with it)
+const lead = computed(() =>
+  props.scope
+    ? {
+        icon: props.scope === 'library' ? 'bi-collection' : 'bi-globe2',
+        title: t(`metadata.scope.${props.scope}`, { title: props.title ?? '' }),
+        test: `links-scope-${props.scope}`
+      }
+    : undefined
 )
 const name = (source: string) =>
   sources.value.find((s) => s.code === source)?.name ?? sourceNames[source] ?? source
@@ -214,9 +228,17 @@ function makePrimary(m: MetaID) {
 
 <template>
   <span class="meta-ids d-inline-flex flex-wrap gap-1">
+    <i
+      v-if="lead && !ids.length"
+      class="bi align-self-center"
+      :class="lead.icon"
+      :title="lead.title"
+      :data-test="lead.test"
+    />
     <MetaIDBadge
-      v-for="m in ids"
+      v-for="(m, i) in ids"
       :key="m.source + m.id"
+      :lead="i === 0 ? lead : undefined"
       :source="m.source"
       :id="m.id"
       :star="m.default && ids.length > 1"
@@ -224,6 +246,8 @@ function makePrimary(m: MetaID) {
       :origin="m.origin"
       :score="m.score"
       :approved="m.approved"
+      :conflict="m.conflict"
+      hide-id
       data-test="meta-badge"
     >
       <button

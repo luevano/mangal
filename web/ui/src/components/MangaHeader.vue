@@ -104,11 +104,7 @@ onBeforeUnmount(() => resize.disconnect())
       <div v-if="$slots.subtitle" class="manga-sub small text-secondary mt-1">
         <slot name="subtitle" />
       </div>
-      <div
-        v-if="$slots.badges"
-        class="manga-badges d-flex flex-wrap align-items-center gap-1 mt-2"
-        data-test="manga-badges"
-      >
+      <div v-if="$slots.badges" class="manga-badges mt-2" data-test="manga-badges">
         <slot name="badges" />
       </div>
       <div class="manga-body mt-2">
@@ -232,12 +228,23 @@ onBeforeUnmount(() => resize.disconnect())
   gap: 0.75rem;
   min-width: 0;
 }
-/* the metadata badges in the same row as the others: each wraps only when it doesn't fit */
-.manga-badges :deep(.meta-ids) {
-  display: contents !important;
+/* the badges flow as text: each wraps only when it doesn't fit, and the links keep one
+   border around them, drawn on every line they wrap to */
+.manga-badges {
+  line-height: 1.9;
 }
-.manga-aside .manga-track {
-  min-width: 17rem;
+.manga-badges :deep(> *),
+.manga-badges :deep(.meta-ids > *) {
+  vertical-align: middle;
+  margin-right: 0.25rem;
+}
+.manga-badges :deep(.meta-ids) {
+  display: inline !important;
+  padding: 0.3rem 0 0.3rem 0.35rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 .manga-body {
   flex: 1 1 auto;
@@ -281,7 +288,7 @@ onBeforeUnmount(() => resize.disconnect())
 }
 @media (min-width: 992px) {
   .manga-head {
-    grid-template-columns: clamp(96px, 16vw, 200px) minmax(0, 1fr) fit-content(26rem);
+    grid-template-columns: clamp(96px, 16vw, 200px) minmax(0, 1fr) 26rem;
     grid-template-areas: 'cover main aside';
   }
   /* beside the tracking: as tall as the row (contain: its own height doesn't count) */

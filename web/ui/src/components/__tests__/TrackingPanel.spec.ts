@@ -68,7 +68,9 @@ describe('TrackingPanel', () => {
     await flushPromises()
     // no id: it can't be turned on
     expect((w.find('#track-myanimelist').element as HTMLInputElement).disabled).toBe(true)
-    expect(w.find('[data-test=tracking-myanimelist]').text()).toContain('no id')
+    // no id: linking it is the badges' (the page binds it)
+    await w.find('[data-test=tracking-myanimelist] [data-test=tracking-link]').trigger('click')
+    expect(w.emitted('link')?.[0]).toEqual(['mal'])
     // Kitsu on as shown (the suggestion): nothing set exactly
     await w.find('#track-kitsu').setValue(true)
     expect((w.find('#read-kitsu').element as HTMLInputElement).value).toBe('12')
@@ -156,7 +158,7 @@ describe('TrackingPanel', () => {
     await flushPromises()
     expect(urls[0]).toBe('GET http://localhost/api/v1/providers/mango-x/tracking?manga_id=m%201')
     expect(w.find('[data-test=tracking-anilist] [data-test=tracking-pending]').exists()).toBe(true)
-    expect(w.find('[data-test=tracking-kitsu] [title*="Bind gets one"]').exists()).toBe(true)
+    expect(w.find('[data-test=tracking-kitsu] [data-test=tracking-link]').exists()).toBe(true)
     expect(w.find('[data-test=tracking-there]').exists()).toBe(false)
     await w.find('[data-test=tracking-remote]').trigger('click')
     await flushPromises()
@@ -312,6 +314,7 @@ describe('TrackingPanel', () => {
     ).toContain('read.history.myanimelist')
     // MyAnimeList has no id: picked from its search
     expect((w.find('#track-myanimelist').element as HTMLInputElement).disabled).toBe(true)
+    await w.find('[data-test=tracking-menu-myanimelist]').trigger('click')
     await w.find('[data-test=tracking-myanimelist] [data-test=tracking-pick-id]').trigger('click')
     await flushPromises()
     await w.find('[data-test=metadata-pick]').trigger('click')
@@ -321,6 +324,7 @@ describe('TrackingPanel', () => {
       body: { id: '55' }
     })
     // AniList back to the manga's
+    await w.find('[data-test=tracking-menu-anilist]').trigger('click')
     await w.find('[data-test=tracking-anilist] [data-test=tracking-manga-id]').trigger('click')
     await flushPromises()
     expect(puts[1]).toEqual({
@@ -336,6 +340,7 @@ describe('TrackingPanel', () => {
       hide_unavailable: true
     }
     vi.stubGlobal('prompt', () => ' 77 ')
+    await w.find('[data-test=tracking-menu-anilist]').trigger('click')
     await w.find('[data-test=tracking-anilist] [data-test=tracking-pick-id]').trigger('click')
     await flushPromises()
     expect(puts[2]!.body).toEqual({ id: '77' })

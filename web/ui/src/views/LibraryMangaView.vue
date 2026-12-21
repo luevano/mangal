@@ -30,7 +30,8 @@ import { usePager } from '@/composables/usePager'
 import { rewriteMetadata } from '@/composables/rewriteMetadata'
 import DropMenu from '@/components/DropMenu.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
-import MetaIDs, { defaultWhy } from '@/components/MetaIDs.vue'
+import MetaIDs from '@/components/MetaIDs.vue'
+import { libraryBadges } from '@/composables/libraryLinks'
 import ReadNextButton from '@/components/ReadNextButton.vue'
 import AllReadPill from '@/components/AllReadPill.vue'
 import { useDownloadProcessing } from '@/composables/downloadProcessing'
@@ -377,56 +378,9 @@ const moreActions = computed(
 // the metadata ids, one badge each: the sources' bindings and the manga's own ids (the
 // default ★ is the downloads' metadata: the current source's, which comes first), where
 // each comes from in the tooltip
-const metaBadges = computed(() => {
-  const out: {
-    source: string
-    id: string
-    default: boolean
-    primary: boolean
-    why: string[]
-    origin?: string
-    score?: number
-    approved?: boolean
-  }[] = []
-  const first = detail.data.value?.bindings.find((b) => b.default)
-  for (const b of detail.data.value?.bindings ?? []) {
-    let m = out.find((x) => x.source === b.source && x.id === b.id)
-    if (!m) out.push((m = { source: b.source, id: b.id, default: false, primary: false, why: [] }))
-    m.default ||= b === first
-    m.primary ||= b === first && !!b.primary
-    m.why.push(
-      b.provider
-        ? t('library.bound_on', { provider: providerName(b.provider), id: b.manga_id })
-        : t('library.own_id')
-    )
-    // a search's binding nobody approved yet wins: it's the one to look at
-    if (b.origin && (!m.origin || (b.origin === 'automatic' && !b.approved)))
-      Object.assign(m, { origin: b.origin, score: b.score, approved: b.approved })
-  }
-  for (const x of manga.value?.metadata_ids ?? []) {
-    if (!out.some((m) => m.source === x.source && m.id === x.id))
-      out.push({
-        source: x.source,
-        id: x.id,
-        default: false,
-        primary: false,
-        why: [t('library.own_id')]
-      })
-  }
-  // no source binds one (a folder of its own): the first of the server's order is the default
-  if (!out.some((m) => m.default)) {
-    const d =
-      ['al', 'kt', 'mal'].map((src) => out.find((m) => m.source === src)).find(Boolean) ?? out[0]
-    if (d) d.default = true
-  }
-  const own = (m: { source: string; id: string }) =>
-    !!manga.value?.metadata_ids.some((i) => i.source === m.source && i.id === m.id)
-  return out.map((m) => ({
-    ...m,
-    own: own(m),
-    why: [...m.why, ...(m.default ? [defaultWhy(m.primary)] : [])].join(' · ')
-  }))
-})
+const metaBadges = computed(() =>
+  libraryBadges(detail.data.value?.bindings ?? [], manga.value?.metadata_ids ?? [], providerName)
+)
 
 const manga = computed(() => detail.data.value?.manga)
 // a list the server keeps shows the found chapters at once (no site request)
@@ -981,6 +935,7 @@ const watchOf = (s: LibrarySource) =>
           :library="manga.id"
           :title="manga.title"
           :folder="manga.dir"
+          scope="library"
           unbound
         />
       </template>
@@ -990,6 +945,7 @@ const watchOf = (s: LibrarySource) =>
         :manga="manga.id"
         :title="manga.title"
         @marked="chapters.load()"
+        @link="(s) => metaIDs?.bind(s)"
       />
     </MangaHeader>
 

@@ -1523,8 +1523,6 @@
       "chapter_from": "chapter {n} from {version}",
       "chapters": "{n} chapters"
     },
-    "bound_on": "bound on {provider} {id}",
-    "own_id": "this manga's own id",
     "title": {
       "delete_chapter": "Delete chapter {n}",
       "delete": "Delete {title}",
@@ -2467,7 +2465,9 @@
     "badge": {
       "title": "{site} {id}: the manga's metadata id, the same for every user",
       "approved": "· approved",
-      "open_on": "Open on {site}"
+      "open_on": "Open on {site}",
+      "id": "id:",
+      "copy": "Copy the id"
     },
     "origin": {
       "automatic": "automatic",
@@ -2476,7 +2476,9 @@
       "automatic_approved": "automatic {match}, approved",
       "automatic_approve": "automatic {match}: approve it if it's right",
       "provided_why": "the id the provider gives for its manga",
-      "picked_why": "picked by a person"
+      "picked_why": "picked by a person",
+      "folder": "from the folder",
+      "folder_why": "kept with the library manga: read from its folder (its .libmangal.json, the tags in its name), which downloads fill with the sites' ids (AniList's gives MyAnimeList's), or an older pick"
     },
     "default_why_primary": "the primary (picked): the downloads' metadata and the folder name follow it",
     "default_why_order": "the default (first of AniList, Kitsu, MyAnimeList): the downloads' metadata and the folder name follow it",
@@ -2529,6 +2531,12 @@
       "open_on": "Open on {site}",
       "open": "Open",
       "details": "Details"
+    },
+    "conflict": "its sources disagree on this site: one of them may be another manga",
+    "conflict_on": "this one is on {sources}",
+    "scope": {
+      "library": "The links of {title} in your library: changing one here changes the library manga's",
+      "online": "This online manga's links: adding it to the library keeps them"
     }
   },
   "reader": {
@@ -2791,13 +2799,7 @@
     "logged_out_tip": "Not logged in to {name}: turned on, it's saved and sent when you log in",
     "own_id_tip": "Your own id: only your tracking uses it",
     "own_id": "your id {id}",
-    "no_id_tip": "No id yet: Bind gets one, or pick yours",
-    "no_id": "no id",
-    "pick_id_tip": "Your own id of it on {name}: search it (or type the id)",
-    "change": "change",
-    "pick": "pick",
-    "manga_id_tip": "Back to the manga's id {id} (its link or binding)",
-    "use_id": "use {id}",
+    "use_id": "Back to the manga's link ({id})",
     "not_set_up": "not set up",
     "off_link": "off",
     "login_tip": "Not logged in to {name} (Accounts)",
@@ -2823,7 +2825,12 @@
     "private": "Private",
     "picker_title": "Your {name} id of {title}",
     "the_manga": "the manga",
-    "id_label": "id {id}"
+    "link": "link it",
+    "link_tip": "The manga has no {name} id yet: link it (the badges' search)",
+    "menu": "{name}: your entry",
+    "own_entry": "Use another entry for my list",
+    "scope_library": "Tracked as the library manga (its page and its sources' pages share it)",
+    "scope_online": "Tracked as this online manga (not in the library)"
   },
   "covers": {
     "uploaded": "Uploaded",
