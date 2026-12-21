@@ -106,7 +106,7 @@ const go = useGoTo(() => props.to)
 /* the › keeps its room so nothing moves when it shows */
 .goto-chevron {
   opacity: 0;
-  color: var(--accent);
+  color: var(--mg-accent);
   transition: opacity 0.15s;
 }
 .goto-on {
@@ -117,11 +117,11 @@ const go = useGoTo(() => props.to)
 }
 .goto-on:hover,
 .goto-on:focus-visible {
-  background-color: var(--bs-tertiary-bg);
+  background-color: var(--mg-hover-bg);
 }
 .goto-card.goto-on:hover,
 .goto-card.goto-on:focus-visible {
-  border-color: var(--accent);
+  border-color: var(--mg-accent);
 }
 /* an inner one hovered: only it lights up */
 .goto-card.goto-on:has(.goto-on:hover) {
@@ -132,7 +132,7 @@ const go = useGoTo(() => props.to)
   opacity: 0;
 }
 .goto-on:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--mg-focus);
   outline-offset: 1px;
 }
 .goto-on:hover > .goto-head > .goto-chevron,

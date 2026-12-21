@@ -620,9 +620,7 @@ onUnmounted(() => {
   if (pdf.value) URL.revokeObjectURL(pdf.value)
 })
 
-const bg = computed(
-  () => ({ black: '#000', gray: '#555', white: '#fff' })[settings.value.background]
-)
+const bg = computed(() => `var(--mg-reader-${settings.value.background})`)
 const imgClass = computed(() => `fit-${settings.value.fit}${shown.value.length > 1 ? ' half' : ''}`)
 document.title = t('reader.doc_title')
 watch([title, chapter], () => {
@@ -631,7 +629,13 @@ watch([title, chapter], () => {
 </script>
 
 <template>
-  <div class="reader" :style="{ background: bg }" data-test="reader" :data-mode="settings.mode">
+  <div
+    class="reader"
+    data-bs-theme="dark"
+    :style="{ background: bg }"
+    data-test="reader"
+    :data-mode="settings.mode"
+  >
     <!-- toolbar -->
     <div
       v-show="menu"
@@ -913,14 +917,14 @@ watch([title, chapter], () => {
 <style scoped>
 .reader {
   min-height: 100vh;
-  color: #ddd;
+  color: var(--mg-reader-text);
 }
 .reader-bar {
   position: fixed;
   left: 0;
   right: 0;
   z-index: 10;
-  background: rgba(20, 20, 20, 0.88);
+  background: var(--mg-reader-bar);
 }
 .reader-bar.top {
   top: 0;
@@ -974,8 +978,8 @@ watch([title, chapter], () => {
   bottom: 0;
   right: 2px;
   font-size: 0.7rem;
-  color: #fff;
-  text-shadow: 0 0 2px #000;
+  color: var(--mg-reader-number);
+  text-shadow: 0 0 2px var(--mg-reader-number-shadow);
 }
 .reader-strip {
   display: flex;

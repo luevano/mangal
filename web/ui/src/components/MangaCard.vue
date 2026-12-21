@@ -47,16 +47,16 @@ const props = defineProps<{
 }
 .manga-card:hover,
 .manga-card:focus-visible {
-  border-color: var(--accent);
-  background-color: var(--bs-tertiary-bg);
+  border-color: var(--mg-accent);
+  background-color: var(--mg-hover-bg);
 }
 .manga-card:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--mg-focus);
   outline-offset: 1px;
 }
 .goto-chevron {
   opacity: 0;
-  color: var(--accent);
+  color: var(--mg-accent);
   transition: opacity 0.15s;
 }
 .manga-card:hover .goto-chevron,

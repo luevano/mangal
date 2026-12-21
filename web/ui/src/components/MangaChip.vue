@@ -51,7 +51,7 @@ function go() {
   color: var(--bs-body-color);
   background-color: var(--bs-secondary-bg);
   border: 1px solid var(--bs-border-color);
-  border-radius: 0.375rem;
+  border-radius: var(--mg-radius);
   vertical-align: baseline;
   transition:
     border-color 0.15s,
@@ -62,15 +62,15 @@ function go() {
 }
 .manga-chip:hover,
 .manga-chip:focus-visible {
-  border-color: var(--accent);
-  background-color: var(--bs-tertiary-bg);
+  border-color: var(--mg-accent);
+  background-color: var(--mg-hover-bg);
 }
 .manga-chip:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--mg-focus);
   outline-offset: 1px;
 }
 .goto-chevron {
-  color: var(--accent);
+  color: var(--mg-accent);
   opacity: 0.5;
   transition: opacity 0.15s;
 }

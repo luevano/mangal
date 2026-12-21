@@ -172,7 +172,7 @@ const folders = computed(() => {
           <polyline
             :points="spark.line"
             fill="none"
-            stroke="var(--accent)"
+            stroke="var(--mg-chart-line)"
             stroke-width="2"
             vector-effect="non-scaling-stroke"
             stroke-linejoin="round"
@@ -537,7 +537,7 @@ const folders = computed(() => {
 .meter {
   height: 6px;
   border-radius: 3px;
-  background: var(--bs-tertiary-bg);
+  background: var(--mg-meter-track);
   overflow: hidden;
 }
 .meter-fill {
@@ -545,7 +545,7 @@ const folders = computed(() => {
   border-radius: 3px;
 }
 .meter-ok {
-  background: var(--accent);
+  background: var(--mg-meter-fill);
 }
 .spark {
   display: block;

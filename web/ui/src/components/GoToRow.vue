@@ -35,10 +35,10 @@ const go = useGoTo(() => props.to)
 }
 .goto-on:hover > :deep(td),
 .goto-on:focus-visible > :deep(td) {
-  --bs-table-bg-state: var(--bs-tertiary-bg);
+  --bs-table-bg-state: var(--mg-hover-bg);
 }
 .goto-on:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--mg-focus);
   outline-offset: -2px;
 }
 .goto-cell {
@@ -48,7 +48,7 @@ const go = useGoTo(() => props.to)
 }
 .goto-chevron {
   opacity: 0;
-  color: var(--accent);
+  color: var(--mg-accent);
   transition: opacity 0.15s;
 }
 .goto-on:hover .goto-chevron,

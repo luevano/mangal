@@ -388,14 +388,14 @@ onScopeDispose(() => abort?.abort())
 }
 /* the closest match */
 .top-pick {
-  background-color: var(--crumb-bg);
-  box-shadow: inset 3px 0 0 var(--crumb-border);
+  background-color: var(--mg-crumb-bg);
+  box-shadow: inset 3px 0 0 var(--mg-crumb-border);
 }
 /* the id bound now: marked like the crumbs' current step */
 .bound-pick,
 .bound-now .card-header {
-  background-color: color-mix(in srgb, var(--bs-info) 8%, transparent);
-  box-shadow: inset 3px 0 0 var(--bs-info);
+  background-color: var(--mg-picked-bg);
+  box-shadow: inset 3px 0 0 var(--mg-picked-edge);
 }
 /* two results in view, the rest scroll */
 .picker-results {

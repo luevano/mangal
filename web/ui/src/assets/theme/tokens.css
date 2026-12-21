@@ -1,0 +1,65 @@
+/* the theme layer (docs/ui-decisions.md "Themes"): every colour the app uses is Bootstrap's
+   --bs-* (its own light and dark) or a --mg-* token below; components never hold a colour.
+   A theme file (dark.css, light.css) sets the base tokens' values; the rest follow from them.
+   Set on every [data-bs-theme] too, so a nested theme scope resolves them again. */
+:root,
+[data-bs-theme] {
+  /* base tokens: each theme file sets these */
+  --mg-accent: var(--bs-info); /* breadcrumbs' shade, filtering, the columns button, go-to hover */
+  --mg-on-accent: var(--bs-dark); /* text on an accent fill */
+  --mg-admin: var(--bs-warning); /* admin-only actions */
+  --mg-on-admin: var(--bs-dark);
+  --mg-live: var(--bs-danger); /* the live dot */
+  --mg-join-hover: transparent; /* a joined badge button's hover, over its colour */
+  --mg-shadow-bar: none; /* bars fixed over the page */
+  --mg-shadow-modal: var(--bs-box-shadow-lg);
+  --mg-on-solid: var(--bs-white); /* text on a solid status colour */
+  --mg-on-bright: var(--bs-dark); /* text on a bright one (warning, orange) */
+  --mg-pub-dates-color: var(--bs-dark); /* the publication run: a light tint of its status */
+  --mg-pub-dates-mix: var(--bs-white);
+
+  /* derived tokens */
+  --mg-crumb-bg: color-mix(in srgb, var(--mg-accent) 7%, var(--bs-tertiary-bg));
+  --mg-crumb-border: color-mix(in srgb, var(--mg-accent) 22%, var(--bs-border-color));
+  --mg-crumb-hover-border: color-mix(in srgb, var(--mg-accent) 45%, var(--bs-border-color));
+  --mg-focus: var(--mg-accent); /* the outline of a focused go-to block */
+  --mg-hover-bg: var(--bs-tertiary-bg); /* a clickable row's or card's hover */
+  --mg-placeholder: var(--bs-secondary-bg); /* a cover's box while it loads or is missing */
+  --mg-stripe: var(--bs-secondary-bg); /* the card tables' stripes */
+  --mg-group-tint: var(--bs-tertiary-bg); /* an open group of rows (a chapter's versions) */
+  --mg-tree-line-color: var(--bs-secondary-color); /* the versions' tree lines */
+  --mg-picked-bg: color-mix(in srgb, var(--bs-info) 8%, transparent); /* a picker's chosen result */
+  --mg-picked-edge: var(--bs-info);
+  --mg-badge-quiet-bg: var(--bs-tertiary-bg); /* a light badge: unchanged, inactive */
+  --mg-badge-quiet-color: var(--bs-body-color);
+  --mg-live-glow: color-mix(in srgb, var(--mg-live) 80%, transparent);
+  --mg-live-glow-off: color-mix(in srgb, var(--mg-live) 0%, transparent);
+
+  /* a search's match score bands (composables/match.ts) */
+  --mg-match-good: var(--bs-success);
+  --mg-match-fair: var(--bs-warning);
+  --mg-match-low: var(--bs-orange);
+  --mg-match-bad: var(--bs-danger);
+
+  /* a manga's publication status (PublicationBadge) */
+  --mg-pub-upcoming: var(--bs-purple);
+
+  /* charts (the health page): meters and the library's size line */
+  --mg-chart-line: var(--mg-accent);
+  --mg-meter-fill: var(--mg-accent);
+  --mg-meter-track: var(--bs-tertiary-bg);
+
+  /* radii */
+  --mg-radius-sm: var(--bs-border-radius-sm);
+  --mg-radius: var(--bs-border-radius);
+  --mg-radius-lg: var(--bs-border-radius-lg);
+
+  /* the reader: dark whatever the theme, its background the reader's own setting */
+  --mg-reader-black: #000;
+  --mg-reader-gray: #555;
+  --mg-reader-white: #fff;
+  --mg-reader-text: #ddd;
+  --mg-reader-bar: rgb(20 20 20 / 88%);
+  --mg-reader-number: #fff;
+  --mg-reader-number-shadow: #000;
+}

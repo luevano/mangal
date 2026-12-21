@@ -118,6 +118,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .stacked .modal-content {
-  box-shadow: 0 0.75rem 3rem rgba(0, 0, 0, 0.6);
+  box-shadow: var(--mg-shadow-modal);
 }
 </style>

@@ -24,7 +24,7 @@ const colors: Record<string, string> = {
   finished: 'var(--bs-primary)',
   hiatus: 'var(--bs-warning)',
   cancelled: 'var(--bs-danger)',
-  not_yet_released: 'var(--bs-purple)',
+  not_yet_released: 'var(--mg-pub-upcoming)',
   unknown: 'var(--bs-secondary)'
 }
 const key = computed(() => (props.status && props.status in classes ? props.status : 'unknown'))
@@ -50,11 +50,11 @@ const key = computed(() => (props.status && props.status in classes ? props.stat
 
 <style scoped>
 .pub-upcoming {
-  color: #fff;
-  background-color: var(--bs-purple);
+  color: var(--mg-on-solid);
+  background-color: var(--mg-pub-upcoming);
 }
 .pub-dates {
-  color: #111;
-  background-color: color-mix(in srgb, var(--pub-color) 45%, white);
+  color: var(--mg-pub-dates-color);
+  background-color: color-mix(in srgb, var(--pub-color) 45%, var(--mg-pub-dates-mix));
 }
 </style>

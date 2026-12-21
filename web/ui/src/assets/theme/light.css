@@ -1,0 +1,26 @@
+/* the light theme: Bootstrap's light, with these base tokens (see tokens.css); the accent and
+   admin colours darker than Bootstrap's info and warning, for text contrast on white (AA) */
+[data-bs-theme='light'] {
+  --mg-accent: #087990;
+  --mg-on-accent: #fff;
+  --mg-admin: #8a6500;
+  --mg-on-admin: #fff;
+  --mg-live: #e5484d;
+  --mg-join-hover: rgb(255 255 255 / 20%);
+  --mg-shadow-bar: 0 -0.25rem 0.75rem rgb(0 0 0 / 8%);
+  --mg-shadow-modal: 0 0.75rem 3rem rgb(0 0 0 / 30%);
+  --mg-on-solid: #fff;
+  --mg-on-bright: var(--bs-dark);
+  --mg-pub-dates-color: #111;
+  --mg-pub-dates-mix: #fff;
+}
+
+/* Bootstrap's light, a shade darker where its text misses AA on the tertiary background
+   (cards, the nav): secondary text, links, code, the outline buttons' text (main.css) */
+[data-bs-theme='light'] {
+  --bs-secondary-rgb: 92, 99, 106;
+  --bs-primary-rgb: 11, 94, 215;
+  --bs-link-color: #0b5ed7;
+  --bs-link-color-rgb: 11, 94, 215;
+  --bs-code-color: #c02d76;
+}

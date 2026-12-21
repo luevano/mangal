@@ -143,7 +143,7 @@ function open(x: Notification) {
 <style scoped>
 .goto-chevron {
   opacity: 0;
-  color: var(--accent);
+  color: var(--mg-accent);
   transition: opacity 0.15s;
 }
 .bell-item:hover .goto-chevron,

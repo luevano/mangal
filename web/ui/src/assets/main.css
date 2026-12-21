@@ -6,8 +6,8 @@ body {
   width: 48px;
   height: 68px;
   object-fit: cover;
-  border-radius: 0.25rem;
-  background: var(--bs-secondary-bg);
+  border-radius: var(--mg-radius-sm);
+  background: var(--mg-placeholder);
 }
 
 .cover-large {
@@ -15,8 +15,8 @@ body {
   max-width: 220px;
   aspect-ratio: 5 / 7;
   object-fit: cover;
-  border-radius: 0.5rem;
-  background: var(--bs-secondary-bg);
+  border-radius: var(--mg-radius-lg);
+  background: var(--mg-placeholder);
 }
 
 /* search results: every cover the same 5:7 box, so rows line up and nothing moves while
@@ -25,7 +25,7 @@ body {
   width: 100%;
   aspect-ratio: 5 / 7;
   object-fit: cover;
-  background: var(--bs-secondary-bg);
+  background: var(--mg-placeholder);
 }
 
 .clamp-3 {
@@ -115,10 +115,10 @@ button.badge:hover {
 .badge {
   min-height: 1.9em;
 }
-/* a light badge (unchanged, inactive) stays quiet in the dark theme: Bootstrap's is near white */
-[data-bs-theme='dark'] .badge.text-bg-light {
-  background-color: var(--bs-tertiary-bg) !important;
-  color: var(--bs-body-color) !important;
+/* a light badge (unchanged, inactive) stays quiet in every theme: Bootstrap's dark one is near white */
+.badge.text-bg-light {
+  background-color: var(--mg-badge-quiet-bg) !important;
+  color: var(--mg-badge-quiet-color) !important;
 }
 /* a badge that opens a menu: a chevron after a divider */
 .badge.dropdown-toggle::after {
@@ -157,7 +157,7 @@ button.badge:hover {
    part under it: an inset shadow brightens it in place */
 .badge-join > button.badge:last-child:not(:first-child):hover {
   filter: none;
-  box-shadow: inset 0 0 0 100vmax rgb(255 255 255 / 15%);
+  box-shadow: inset 0 0 0 100vmax var(--mg-join-hover);
 }
 
 /* a search's match score inside a metadata badge (composables/match.ts): its band's colour */
@@ -170,20 +170,20 @@ button.badge:hover {
   line-height: 1.2;
 }
 .match-good {
-  background-color: var(--bs-success);
-  color: var(--bs-white);
+  background-color: var(--mg-match-good);
+  color: var(--mg-on-solid);
 }
 .match-fair {
-  background-color: var(--bs-warning);
-  color: var(--bs-dark);
+  background-color: var(--mg-match-fair);
+  color: var(--mg-on-bright);
 }
 .match-low {
-  background-color: var(--bs-orange);
-  color: var(--bs-dark);
+  background-color: var(--mg-match-low);
+  color: var(--mg-on-bright);
 }
 .match-bad {
-  background-color: var(--bs-danger);
-  color: var(--bs-white);
+  background-color: var(--mg-match-bad);
+  color: var(--mg-on-solid);
 }
 
 /* a button that opens a dialog or a plan (not the action itself): a chevron pointing on */
@@ -245,18 +245,18 @@ a:hover,
   width: 0.6em;
   height: 0.6em;
   border-radius: 50%;
-  background-color: #e5484d;
+  background-color: var(--mg-live);
   animation: live-pulse 1.6s ease-in-out infinite;
 }
 @keyframes live-pulse {
   0%,
   100% {
     opacity: 1;
-    box-shadow: 0 0 0.2em 0.1em rgba(229, 72, 77, 0.8);
+    box-shadow: 0 0 0.2em 0.1em var(--mg-live-glow);
   }
   50% {
     opacity: 0.25;
-    box-shadow: 0 0 0 0 rgba(229, 72, 77, 0);
+    box-shadow: 0 0 0 0 var(--mg-live-glow-off);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -265,28 +265,18 @@ a:hover,
   }
 }
 
-/* the named colours, change them here:
-   --accent: the breadcrumbs' shade, filtering (the funnels, the filter box's glow), the
-             tables' columns button
-   --admin:  the actions only an admin has (the library's admin group) */
-:root {
-  --accent: var(--bs-info);
-  --admin: var(--bs-warning);
-  --crumb-bg: color-mix(in srgb, var(--accent) 7%, var(--bs-tertiary-bg));
-  --crumb-border: color-mix(in srgb, var(--accent) 22%, var(--bs-border-color));
-}
 .text-accent {
-  color: var(--accent) !important;
+  color: var(--mg-accent) !important;
 }
 .btn-outline-admin {
-  --bs-btn-color: var(--admin);
-  --bs-btn-border-color: var(--admin);
-  --bs-btn-hover-color: var(--bs-dark);
-  --bs-btn-hover-bg: var(--admin);
-  --bs-btn-hover-border-color: var(--admin);
-  --bs-btn-active-color: var(--bs-dark);
-  --bs-btn-active-bg: var(--admin);
-  --bs-btn-active-border-color: var(--admin);
+  --bs-btn-color: var(--mg-admin);
+  --bs-btn-border-color: var(--mg-admin);
+  --bs-btn-hover-color: var(--mg-on-admin);
+  --bs-btn-hover-bg: var(--mg-admin);
+  --bs-btn-hover-border-color: var(--mg-admin);
+  --bs-btn-active-color: var(--mg-on-admin);
+  --bs-btn-active-bg: var(--mg-admin);
+  --bs-btn-active-border-color: var(--mg-admin);
 }
 
 /* the breadcrumb trail above a page: a box per step, a chevron between them; a slate
@@ -313,15 +303,15 @@ a:hover,
   display: inline-block;
   max-width: 24rem;
   padding: 0.2rem 0.6rem;
-  border: 1px solid var(--crumb-border);
+  border: 1px solid var(--mg-crumb-border);
   border-radius: var(--bs-border-radius);
-  background-color: var(--crumb-bg);
+  background-color: var(--mg-crumb-bg);
   color: var(--bs-secondary-color);
   text-decoration: none;
 }
 a.crumb:hover {
   color: var(--bs-emphasis-color);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--bs-border-color));
+  border-color: var(--mg-crumb-hover-border);
 }
 .crumb-current {
   color: var(--bs-emphasis-color);
@@ -358,7 +348,7 @@ a.crumb:hover {
 
 /* the card tables' stripes: a visible step from the rows between, in both themes */
 .card > .table-striped {
-  --bs-table-striped-bg: var(--bs-secondary-bg);
+  --bs-table-striped-bg: var(--mg-stripe);
 }
 
 /* a job's progress: a thin bar */
@@ -372,8 +362,8 @@ a.crumb:hover {
   aspect-ratio: 5 / 7;
   object-fit: cover;
   flex-shrink: 0;
-  border-radius: 0.25rem;
-  background: var(--bs-secondary-bg);
+  border-radius: var(--mg-radius-sm);
+  background: var(--mg-placeholder);
 }
 
 /* the library list's cover column */
@@ -394,14 +384,14 @@ a.crumb:hover {
 }
 /* filtering: the funnel in the accent, glowing slowly like the live dot */
 .filter-on {
-  color: var(--accent) !important;
-  border-color: var(--accent) !important;
+  color: var(--mg-accent) !important;
+  border-color: var(--mg-accent) !important;
   animation: filter-glow 2.4s ease-in-out infinite;
 }
 @keyframes filter-glow {
   0%,
   100% {
-    box-shadow: 0 0 0.35em 0.05em color-mix(in srgb, var(--accent) 60%, transparent);
+    box-shadow: 0 0 0.35em 0.05em color-mix(in srgb, var(--mg-accent) 60%, transparent);
   }
   50% {
     box-shadow: 0 0 0 0 transparent;
@@ -505,7 +495,7 @@ th.col-sized {
 }
 .col-resize:hover,
 .col-resize.active {
-  border-right: 2px solid var(--accent);
+  border-right: 2px solid var(--mg-accent);
 }
 /* the column's edge down the table, as dim as the rows' lines (--line-h: set on hover) */
 .col-resize:hover::after,
@@ -527,17 +517,17 @@ th.col-fit {
   white-space: nowrap;
 }
 .btn-outline-accent {
-  --bs-btn-color: var(--accent);
-  --bs-btn-border-color: var(--accent);
-  --bs-btn-hover-color: var(--bs-dark);
-  --bs-btn-hover-bg: var(--accent);
-  --bs-btn-hover-border-color: var(--accent);
-  --bs-btn-active-color: var(--bs-dark);
-  --bs-btn-active-bg: var(--accent);
-  --bs-btn-active-border-color: var(--accent);
+  --bs-btn-color: var(--mg-accent);
+  --bs-btn-border-color: var(--mg-accent);
+  --bs-btn-hover-color: var(--mg-on-accent);
+  --bs-btn-hover-bg: var(--mg-accent);
+  --bs-btn-hover-border-color: var(--mg-accent);
+  --bs-btn-active-color: var(--mg-on-accent);
+  --bs-btn-active-bg: var(--mg-accent);
+  --bs-btn-active-border-color: var(--mg-accent);
 }
 .text-admin {
-  color: var(--admin) !important;
+  color: var(--mg-admin) !important;
 }
 
 /* pinned: the tabs always; on a list page what's above the list and its header too, the
@@ -672,7 +662,7 @@ table:has(> .pinned-head) {
 /* a chapter's other versions as a tree under its row (MANGA-102): the # cell drops a stem,
    each version branches off it (├, └ the last); the open group shares a tint, no rule inside */
 .versions-open > tr > * {
-  --bs-table-bg: var(--bs-tertiary-bg);
+  --bs-table-bg: var(--mg-group-tint);
 }
 .versions-open > tr:not(:last-child) > * {
   border-bottom-width: 0;
@@ -680,7 +670,7 @@ table:has(> .pinned-head) {
 .tree-root,
 .tree-branch {
   --tree-x: 0.6rem;
-  --tree-line: 1px solid var(--bs-secondary-color);
+  --tree-line: 1px solid var(--mg-tree-line-color);
   position: relative;
 }
 .tree-root::after,
@@ -725,4 +715,12 @@ table:has(> .pinned-head) {
 /* a greyed table row (gone, off, unavailable): Bootstrap colours the cells, not the row */
 .table > tbody > tr.text-secondary {
   --bs-table-color: var(--bs-secondary-color);
+}
+
+/* the outline buttons' text follows the theme's colours (Bootstrap compiles its own) */
+.btn-outline-primary {
+  --bs-btn-color: rgb(var(--bs-primary-rgb));
+}
+.btn-outline-secondary {
+  --bs-btn-color: rgb(var(--bs-secondary-rgb));
 }

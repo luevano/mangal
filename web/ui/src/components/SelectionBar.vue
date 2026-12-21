@@ -49,7 +49,7 @@ defineEmits<{ mark: [unread: boolean]; unselect: [] }>()
     padding: 0.5rem 0.75rem;
     background: var(--bs-body-bg);
     border-top: 1px solid var(--bs-border-color);
-    box-shadow: 0 -0.25rem 0.75rem rgba(0, 0, 0, 0.15);
+    box-shadow: var(--mg-shadow-bar);
   }
 }
 </style>
