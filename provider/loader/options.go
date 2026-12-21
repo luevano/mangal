@@ -1,6 +1,7 @@
 package loader
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/go-rod/rod"
 	"github.com/luevano/libmangal/logger"
 	"github.com/luevano/libmangal/netutil"
 	"github.com/luevano/luaprovider"
@@ -84,19 +86,67 @@ func ProviderHTTPClient() *http.Client {
 
 type requestCountKey struct{}
 
-// CountRequests is ctx counting the requests made with it through ProviderHTTPClient.
+// CountRequests is ctx counting the requests made with it through ProviderHTTPClient; the
+// counts of ctx's own CountRequests go on.
 func CountRequests(ctx context.Context) (context.Context, *atomic.Int64) {
 	n := new(atomic.Int64)
-	return context.WithValue(ctx, requestCountKey{}, n), n
+	outer, _ := ctx.Value(requestCountKey{}).([]*atomic.Int64)
+	return context.WithValue(ctx, requestCountKey{}, append(slices.Clip(outer), n)), n
+}
+
+type offlineKey struct{}
+
+// ErrOffline is a request refused under Offline.
+var ErrOffline = errors.New("cached answers only, not asking the site")
+
+// Offline is ctx under which the providers answer from their caches only: a request through
+// ProviderHTTPClient, FlareSolverr or a Lua provider's headless browser fails with ErrOffline.
+// shortcut: mangoprovider's own headless browser (fetch.Headless, no provider uses it) isn't
+// guarded, guard it in mangoprovider when one does.
+func Offline(ctx context.Context) context.Context {
+	return context.WithValue(ctx, offlineKey{}, true)
+}
+
+// IsOffline reports whether ctx was made by Offline.
+func IsOffline(ctx context.Context) bool {
+	return ctx.Value(offlineKey{}) != nil
+}
+
+// offline refuses the requests of an Offline ctx, then sends them to next (nil:
+// http.DefaultTransport).
+type offline struct{ next http.RoundTripper }
+
+func (t offline) RoundTrip(req *http.Request) (*http.Response, error) {
+	if IsOffline(req.Context()) {
+		if req.Body != nil {
+			req.Body.Close()
+		}
+		return nil, fmt.Errorf("%s %s: %w", req.Method, redactURL(req.URL), ErrOffline)
+	}
+	return cmp.Or(t.next, http.DefaultTransport).RoundTrip(req)
 }
 
 type countRequests struct{ next http.RoundTripper }
 
 func (t countRequests) RoundTrip(req *http.Request) (*http.Response, error) {
-	if n, ok := req.Context().Value(requestCountKey{}).(*atomic.Int64); ok {
+	if IsOffline(req.Context()) {
+		return offline{}.RoundTrip(req)
+	}
+	counts, _ := req.Context().Value(requestCountKey{}).([]*atomic.Int64)
+	for _, n := range counts {
 		n.Add(1)
 	}
 	return t.next.RoundTrip(req)
+}
+
+// offlineHeadless is a Lua provider's headless browser, refused under Offline.
+type offlineHeadless struct{ headless.Context }
+
+func (h offlineHeadless) Acquire(ctx context.Context) (*rod.Browser, func(), error) {
+	if IsOffline(ctx) {
+		return nil, nil, fmt.Errorf("headless browser: %w", ErrOffline)
+	}
+	return h.Context.Acquire(ctx)
 }
 
 // DebugTransport is next (nil: http.DefaultTransport) logging every request at debug level
@@ -130,7 +180,7 @@ func flareSolverr() func() http.RoundTripper {
 	url := config.Providers.Headless.FlaresolverrURL.Get()
 	return func() http.RoundTripper {
 		// no timeout, each solve has its own; not guarded, the user chose it
-		return flaresolverr.NewTransportClient(url, &http.Client{Transport: DebugTransport(nil)})
+		return flaresolverr.NewTransportClient(url, &http.Client{Transport: offline{DebugTransport(nil)}})
 	}
 }
 
@@ -183,7 +233,7 @@ func LuaOptions(dir string, filters ...FilterOption) luaprovider.Options {
 // headlessContext: Lua providers get a context in the browser mangoprovider's providers
 // share, so mangal runs one chromium.
 func headlessContext(log *logger.ProviderLogger) luaprovider.HeadlessContext {
-	return mangorod.NewContext(log)
+	return offlineHeadless{mangorod.NewContext(log)}
 }
 
 // SDKOptions are the options of the Lua sdk library outside a provider (mangal script),

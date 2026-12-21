@@ -2801,8 +2801,10 @@ paths:
       summary: A provider's manga's chapters, with what the library has
       description: >-
         The list is asked of the site (past the provider's cache) and shared by every user for
-        30 minutes; a watch check or a download job listing the manga fills it too. Age says
-        how old the list is.
+        30 minutes; a watch check or a download job listing the manga fills it too. The
+        provider keeps it in its own cache for cache.ttl (24h by default): cached answers from
+        there, never asking the site. Age says how old the list is, Mangal-Expires-In when the
+        cache that keeps it longest (Mangal-Cache) drops it.
       operationId: listProviderChapters
       tags: [v1, providers]
       x-mangal-scope: browse
@@ -2819,6 +2821,13 @@ paths:
           description: ask the site again even when a list of the last 30 minutes is kept
           schema:
             type: boolean
+        - name: cached
+          in: query
+          description: >-
+            only a kept list, never asking the site: the shared one, else the provider's cache
+            (204 when neither has it)
+          schema:
+            type: boolean
       responses:
         '200':
           description: the chapters, by volume and number
@@ -2827,12 +2836,25 @@ paths:
               description: seconds since the list was asked of the site
               schema:
                 type: integer
+            Mangal-Expires-In:
+              description: seconds until Mangal-Cache drops the list; absent when it never does
+              schema:
+                type: integer
+            Mangal-Cache:
+              description: >-
+                the cache that keeps the list longest: shared (every user's, 30 minutes), or
+                provider (the provider's own, cache.ttl)
+              schema:
+                type: string
+                enum: [shared, provider]
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/ProviderChapter'
+        '204':
+          description: cached was asked and no list is kept
         default:
           $ref: '#/components/responses/Error'
   /v1/providers/{provider}/tracking:

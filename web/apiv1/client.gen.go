@@ -1560,7 +1560,7 @@ type ClientInterface interface {
 
 	// ListProviderChapters A provider's manga's chapters, with what the library has
 	//
-	// The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. Age says how old the list is.
+	// The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. The provider keeps it in its own cache for cache.ttl (24h by default): cached answers from there, never asking the site. Age says how old the list is, Mangal-Expires-In when the cache that keeps it longest (Mangal-Cache) drops it.
 	//
 	// Corresponds with GET /v1/providers/{provider}/chapters (the `ListProviderChapters` operationId).
 	ListProviderChapters(ctx context.Context, provider ProviderPathParam, params *ListProviderChaptersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5365,7 +5365,7 @@ func (c *Client) GetProviderInfo(ctx context.Context, provider ProviderPathParam
 
 // ListProviderChapters A provider's manga's chapters, with what the library has
 //
-// The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. Age says how old the list is.
+// The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. The provider keeps it in its own cache for cache.ttl (24h by default): cached answers from there, never asking the site. Age says how old the list is, Mangal-Expires-In when the cache that keeps it longest (Mangal-Cache) drops it.
 //
 // Corresponds with GET /v1/providers/{provider}/chapters (the `ListProviderChapters` operationId).
 func (c *Client) ListProviderChapters(ctx context.Context, provider ProviderPathParam, params *ListProviderChaptersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13328,6 +13328,18 @@ func NewListProviderChaptersRequest(server string, provider ProviderPathParam, p
 
 		}
 
+		if params.Cached != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cached", *params.Cached, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -16890,7 +16902,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListProviderChaptersWithResponse A provider's manga's chapters, with what the library has
 	//
-	// The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. Age says how old the list is.
+	// The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. The provider keeps it in its own cache for cache.ttl (24h by default): cached answers from there, never asking the site. Age says how old the list is, Mangal-Expires-In when the cache that keeps it longest (Mangal-Cache) drops it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23893,7 +23905,9 @@ func (r GetProviderInfoResponse) ContentType() string {
 
 // ListProviderChaptersResponse200Headers the declared response headers of an HTTP 200 response for ListProviderChapters
 type ListProviderChaptersResponse200Headers struct {
-	Age *int
+	Age             *int
+	MangalCache     *string
+	MangalExpiresIn *int
 }
 
 type ListProviderChaptersResponse struct {
@@ -28501,7 +28515,7 @@ func (c *ClientWithResponses) GetProviderInfoWithResponse(ctx context.Context, p
 
 // ListProviderChaptersWithResponse A provider's manga's chapters, with what the library has
 //
-// The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. Age says how old the list is.
+// The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. The provider keeps it in its own cache for cache.ttl (24h by default): cached answers from there, never asking the site. Age says how old the list is, Mangal-Expires-In when the cache that keeps it longest (Mangal-Cache) drops it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -33836,6 +33850,9 @@ func ParseListProviderChaptersResponse(rsp *http.Response) (*ListProviderChapter
 		}
 		response.JSON200 = &dest
 
+	case rsp.StatusCode == 204:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -33854,6 +33871,20 @@ func ParseListProviderChaptersResponse(rsp *http.Response) (*ListProviderChapter
 				return nil, err
 			}
 			headers.Age = &value
+		}
+		if values := rsp.Header.Values("Mangal-Cache"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Mangal-Cache", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.MangalCache = &value
+		}
+		if values := rsp.Header.Values("Mangal-Expires-In"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Mangal-Expires-In", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.MangalExpiresIn = &value
 		}
 		response.Headers200 = &headers
 	}

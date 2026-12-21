@@ -3910,6 +3910,9 @@ type ListProviderChaptersParams struct {
 
 	// Fresh ask the site again even when a list of the last 30 minutes is kept
 	Fresh *bool `form:"fresh,omitempty" json:"fresh,omitempty"`
+
+	// Cached only a kept list, never asking the site: the shared one, else the provider's cache (204 when neither has it)
+	Cached *bool `form:"cached,omitempty" json:"cached,omitempty"`
 }
 
 // FillProviderMangaParams defines parameters for FillProviderManga.

@@ -23,6 +23,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/provider/loader"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiconv"
 	"github.com/luevano/mangal/v5/web/apiv1"
@@ -308,17 +309,37 @@ func (a *API) GetProviderManga(ctx context.Context, request apiv1.GetProviderMan
 // ListProviderChapters implements apiv1.StrictServerInterface.
 func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProviderChaptersRequestObject) (apiv1.ListProviderChaptersResponseObject, error) {
 	return withClient(ctx, a, request.Provider, func(c *libmangal.Client) (apiv1.ListProviderChaptersResponseObject, error) {
-		m, err := providerManga(ctx, c, request.Params.MangaId, deref(request.Params.Q))
+		cached := deref(request.Params.Cached)
+		lookup := ctx
+		if cached {
+			lookup = loader.Offline(ctx)
+		}
+		m, err := providerManga(lookup, c, request.Params.MangaId, deref(request.Params.Q))
+		if cached && err != nil {
+			return apiv1.ListProviderChapters204Response{}, nil
+		}
 		if err != nil {
 			return nil, err
 		}
-		// the list every user shares for a few minutes, else asked of the site past its cache
+		// the list every user shares for a few minutes, else asked of the site past its cache;
+		// cached: else the provider's cached one, never asking the site
 		chapters, at, ok := client.ListedChapters(c, m.Info().ID)
-		if !ok || deref(request.Params.Fresh) {
+		listed, expires, kept := client.ListedAt(c, m.Info().ID)
+		switch {
+		case cached && !ok:
+			if !kept {
+				return apiv1.ListProviderChapters204Response{}, nil
+			}
+			if chapters, err = client.MangaChapters(lookup, c, m); err != nil {
+				return apiv1.ListProviderChapters204Response{}, nil
+			}
+			at = listed
+		case !ok || deref(request.Params.Fresh) && !cached:
 			if chapters, err = client.MangaChapters(libmangal.Fresh(ctx), c, m); err != nil {
 				return nil, providerError(err)
 			}
 			at = time.Now()
+			_, expires, kept = client.ListedAt(c, m.Info().ID)
 		}
 		svc, err := a.services(ctx)
 		if err != nil {
@@ -328,8 +349,16 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		if err != nil {
 			return nil, err
 		}
-		out := apiv1.ListProviderChapters200JSONResponse{Body: []apiv1.ProviderChapter{},
-			Headers: apiv1.ListProviderChapters200ResponseHeaders{Age: new(int(time.Since(at).Seconds()))}}
+		// the cache that keeps it longest says until when
+		which, until := "shared", at.Add(client.ChapterListFresh)
+		if kept && (expires.IsZero() || expires.After(until)) {
+			which, until = "provider", expires
+		}
+		headers := apiv1.ListProviderChapters200ResponseHeaders{Age: new(int(time.Since(at).Seconds())), MangalCache: &which}
+		if !until.IsZero() {
+			headers.MangalExpiresIn = new(max(0, int(time.Until(until).Seconds())))
+		}
+		out := apiv1.ListProviderChapters200JSONResponse{Body: []apiv1.ProviderChapter{}, Headers: headers}
 		for i, state := range core.ProviderChapterStates(chapters, files) {
 			info := chapters[i].Info()
 			pc := apiv1.ProviderChapter{Volume: selector.PositionOf(chapters[i]).Volume, Number: info.Number, Title: info.Title, Reads: state.Reads.Count}

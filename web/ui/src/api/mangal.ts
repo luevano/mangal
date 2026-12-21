@@ -2214,7 +2214,7 @@ export interface paths {
         };
         /**
          * A provider's manga's chapters, with what the library has
-         * @description The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. Age says how old the list is.
+         * @description The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. The provider keeps it in its own cache for cache.ttl (24h by default): cached answers from there, never asking the site. Age says how old the list is, Mangal-Expires-In when the cache that keeps it longest (Mangal-Cache) drops it.
          */
         get: operations["listProviderChapters"];
         put?: never;
@@ -9146,6 +9146,8 @@ export interface operations {
                 q?: string;
                 /** @description ask the site again even when a list of the last 30 minutes is kept */
                 fresh?: boolean;
+                /** @description only a kept list, never asking the site: the shared one, else the provider's cache (204 when neither has it) */
+                cached?: boolean;
             };
             header?: never;
             path: {
@@ -9161,11 +9163,22 @@ export interface operations {
                 headers: {
                     /** @description seconds since the list was asked of the site */
                     Age?: number;
+                    /** @description seconds until Mangal-Cache drops the list; absent when it never does */
+                    "Mangal-Expires-In"?: number;
+                    /** @description the cache that keeps the list longest: shared (every user's, 30 minutes), or provider (the provider's own, cache.ttl) */
+                    "Mangal-Cache"?: "shared" | "provider";
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderChapter"][];
                 };
+            };
+            /** @description cached was asked and no list is kept */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

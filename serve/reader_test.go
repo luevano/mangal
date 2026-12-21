@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -23,6 +24,7 @@ import (
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/provider/loader"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web/apiv1"
@@ -310,11 +312,11 @@ func (readerLoader) Load(context.Context) (libmangal.Provider, error) { return r
 
 type readerProvider struct{}
 
-// readerFresh is whether the last chapters were asked for under libmangal.Fresh;
-// readerLists counts the chapter lists asked.
+// readerFresh is whether the last chapters were asked for under libmangal.Fresh,
+// readerOffline under loader.Offline; readerLists counts the chapter lists asked.
 var (
-	readerFresh atomic.Bool
-	readerLists atomic.Int32
+	readerFresh, readerOffline atomic.Bool
+	readerLists                atomic.Int32
 )
 
 type (
@@ -360,6 +362,7 @@ func (readerProvider) MangaVolumes(context.Context, mangadata.Manga) ([]mangadat
 }
 func (readerProvider) VolumeChapters(ctx context.Context, _ mangadata.Volume) ([]mangadata.Chapter, error) {
 	readerFresh.Store(libmangal.IsFresh(ctx))
+	readerOffline.Store(loader.IsOffline(ctx))
 	readerLists.Add(1)
 	return []mangadata.Chapter{rChapter{1}, rChapter{2}}, nil
 }
@@ -508,4 +511,48 @@ func TestV1ChapterListShared(t *testing.T) {
 	}
 	release()
 	list("Bearer other", "", 3)
+}
+
+// TestV1ChapterListCached: cached answers from the shared list, else from the provider's cache
+// (asked offline) while the listing it kept is there, else 204; it never asks the site.
+func TestV1ChapterListCached(t *testing.T) {
+	s, _ := newReaderServer(t)
+	list := func(query string, status int, cache string, asked int32) http.Header {
+		t.Helper()
+		resp, err := http.Get(s.URL + "/api/v1/providers/reader/chapters?manga_id=m" + query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != status || resp.Header.Get("Mangal-Cache") != cache || readerLists.Load() != asked {
+			t.Errorf("%s: %d, cache %q, asked %d times; want %d, %q, %d", query, resp.StatusCode, resp.Header.Get("Mangal-Cache"), readerLists.Load(), status, cache, asked)
+		}
+		return resp.Header
+	}
+	old := client.ChapterListFresh
+	t.Cleanup(func() { client.ChapterListFresh = old })
+	client.ChapterListFresh = 0
+	// the listing an earlier test kept, in the process's cache db
+	st, err := client.Stores()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if listed, err := cache.StoreOf(st, "reader", "listed"); err != nil || listed.Delete("m") != nil {
+		t.Fatal(err)
+	}
+	readerLists.Store(0)
+	list("&cached=true", http.StatusNoContent, "", 0)
+
+	list("&fresh=true", http.StatusOK, "provider", 1)
+	h := list("&cached=true", http.StatusOK, "provider", 2)
+	if !readerOffline.Load() || readerFresh.Load() {
+		t.Error("the provider's cache wasn't asked offline")
+	}
+	if left, _ := strconv.Atoi(h.Get("Mangal-Expires-In")); left < 23*3600 || h.Get("Age") == "" {
+		t.Errorf("age %q, expires in %q", h.Get("Age"), h.Get("Mangal-Expires-In"))
+	}
+
+	client.ChapterListFresh = old
+	list("&fresh=true", http.StatusOK, "provider", 3)
+	list("&cached=true", http.StatusOK, "provider", 3)
 }

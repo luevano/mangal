@@ -7,6 +7,10 @@ import (
 	"github.com/hashicorp/golang-lru/v2/expirable"
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
+	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/util/cache"
+	"github.com/philippgille/gokv"
 )
 
 // ChapterListFresh is how long a manga's chapter list asked of the site is reused (the web's
@@ -40,4 +44,43 @@ func ListedChapters(c *libmangal.Client, mangaID string) ([]mangadata.Chapter, t
 		return nil, time.Time{}, false
 	}
 	return slices.Clone(l.chapters), l.at, true
+}
+
+// listedBucket keeps when the site last listed a manga's chapters, in the provider's cache db
+// with its cache.ttl: the provider's cached list is that old (cleared with its cache).
+const listedBucket = "listed"
+
+func listedStore(c *libmangal.Client) (gokv.Store, error) {
+	st, err := Stores()
+	if err != nil {
+		return nil, err
+	}
+	return cache.StoreOf(st, c.Info().ID, listedBucket)
+}
+
+func keepListedAt(c *libmangal.Client, mangaID string, at time.Time) {
+	store, err := listedStore(c)
+	if err == nil {
+		err = store.Set(mangaID, at)
+	}
+	if err != nil {
+		log.Warn("keep when %s listed %q: %s", c.Info().ID, mangaID, err)
+	}
+}
+
+// ListedAt is when the site last listed the manga's chapters through c's provider (any
+// listing that asked it), while its cache keeps them; expires is when that cache drops them,
+// zero when it never does.
+func ListedAt(c *libmangal.Client, mangaID string) (at, expires time.Time, ok bool) {
+	store, err := listedStore(c)
+	if err != nil {
+		return
+	}
+	if ok, err = store.Get(mangaID, &at); err != nil || !ok {
+		return time.Time{}, time.Time{}, false
+	}
+	if ttl, err := time.ParseDuration(config.Cache.TTL.Get()); err == nil && ttl > 0 {
+		expires = at.Add(ttl)
+	}
+	return at, expires, true
 }
