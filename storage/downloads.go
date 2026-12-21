@@ -10,8 +10,10 @@ import (
 type Download struct {
 	// Path of the chapter file (or directory, for the images format).
 	Path string
-	// ChapterID is the library chapter, set when recorded.
-	ChapterID int64
+	// ChapterID is the library chapter, set when recorded; LibraryManga its manga (read only,
+	// from the chapter).
+	ChapterID    int64
+	LibraryManga int64
 
 	Provider   string
 	MangaID    string
@@ -194,13 +196,13 @@ func queryDownloads(db *DB, where string, args ...any) ([]Download, error) {
 	downloads, err := queryAll(db, func(rows *sql.Rows) (Download, error) {
 		var dl Download
 		var downloaded, titleChanged, changed, gone int64
-		err := rows.Scan(&dl.Path, &dl.ChapterID, &dl.Provider, &dl.MangaID, &dl.MangaTitle, &dl.Volume, &dl.Chapter,
+		err := rows.Scan(&dl.Path, &dl.ChapterID, &dl.LibraryManga, &dl.Provider, &dl.MangaID, &dl.MangaTitle, &dl.Volume, &dl.Chapter,
 			&dl.ChapterTitle, &dl.ChapterURL, &dl.Format, &dl.Pages, &downloaded, &dl.TitleProvider, &dl.TitleMangaID, &titleChanged, &dl.PageFormat, &dl.PageFormatMTime,
 			&dl.Writer, &dl.Recorded, &dl.MetaSchema, &dl.Hash, &dl.Size, &dl.MTime, &changed, &dl.OriginNote, &gone)
 		dl.Downloaded, dl.TitleChanged, dl.Changed = time.Unix(downloaded, 0), fromUnix(titleChanged), fromUnix(changed)
 		dl.Gone = fromUnix(gone)
 		return dl, err
-	}, `SELECT d.path, coalesce(d.chapter_id, 0), d.provider, d.manga_id, d.manga_title, d.volume, d.chapter,
+	}, `SELECT d.path, coalesce(d.chapter_id, 0), coalesce(c.manga, 0), d.provider, d.manga_id, d.manga_title, d.volume, d.chapter,
 	d.chapter_title, d.chapter_url, d.format, d.pages, d.downloaded, d.title_provider, d.title_manga_id, d.title_changed, d.page_format, d.page_format_mtime,
 	d.writer, d.recorded, d.meta_schema, d.hash, d.size, d.mtime, d.changed, d.origin_note, d.gone
 FROM downloads d LEFT JOIN library_chapters c ON c.id = d.chapter_id `+where, args...)

@@ -90,6 +90,10 @@ func TestV1ReadEndpoints(t *testing.T) {
 	if code := s.call(t, "GET", "/api/v1/library/downloads?provider=fake&limit=2", "", &downloads); code != http.StatusOK || downloads.Total != 3 || len(downloads.Downloads) != 2 {
 		t.Errorf("downloads %d %+v", code, downloads)
 	}
+	// the library's downloads lead to their library manga
+	if d := downloads.Downloads[0]; d.LibraryManga == nil || *d.LibraryManga != 1 {
+		t.Errorf("download's library manga %v", d.LibraryManga)
+	}
 	for _, path := range []string{"/api/v1/library/duplicates", "/api/v1/library/trash", "/api/v1/ops", "/api/v1/health",
 		"/api/v1/history", "/api/v1/bindings", "/api/v1/logs/files", "/api/v1/logs?limit=5", "/api/v1/formats", "/api/v1/watches", "/api/v1/runs"} {
 		if code := s.call(t, "GET", path, "", nil); code != http.StatusOK {

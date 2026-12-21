@@ -5336,6 +5336,10 @@ components:
           type: string
         manga_title:
           type: string
+        library_manga:
+          type: integer
+          format: int64
+          description: the library manga its chapter is of; absent when it isn't recorded in the library
         volume:
           type: number
           format: float

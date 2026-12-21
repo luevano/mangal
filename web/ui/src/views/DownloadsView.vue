@@ -230,7 +230,7 @@ async function clearQueue() {
       <GoToRow
         v-for="d in table.rows.value"
         :key="d.path"
-        :to="mangaRoute(undefined, d.provider, d.manga_id)"
+        :to="mangaRoute(d.library_manga, d.provider, d.manga_id)"
         :label="d.manga_title"
       >
         <td>{{ d.manga_title }}</td>

@@ -3689,6 +3689,11 @@ export interface components {
             provider: string;
             manga_id: string;
             manga_title: string;
+            /**
+             * Format: int64
+             * @description the library manga its chapter is of; absent when it isn't recorded in the library
+             */
+            library_manga?: number;
             /** Format: float */
             volume: number;
             /** Format: float */
