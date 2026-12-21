@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="en">
 
 <head>
   <meta charset="UTF-8">
@@ -10,6 +10,19 @@
   <link rel="manifest" href="/site.webmanifest">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>mangal</title>
+  <script>
+    // the theme before the first paint (no flash): the device's choice, else its light or dark
+    // (composables/theme.ts keeps both keys and follows the device's setting afterwards)
+    (function () {
+      var id = localStorage.getItem('mangal.theme')
+      var base = id && localStorage.getItem('mangal.theme-base')
+      if (!id || !base) {
+        id = base = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+      }
+      document.documentElement.setAttribute('data-bs-theme', base)
+      document.documentElement.setAttribute('data-mg-theme', id)
+    })()
+  </script>
 </head>
 
 <body>

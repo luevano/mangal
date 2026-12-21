@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useStatus } from '@/stores/status'
 import { useEvents } from '@/stores/events'
+import ThemePicker from '@/components/ThemePicker.vue'
 import { useI18n } from 'vue-i18n'
 
 const st = useStatus()
@@ -65,6 +66,7 @@ const title = computed(() => {
     >
       <i class="bi bi-person" /><span class="me-name ms-1" data-test="me">{{ name }}</span>
     </span>
+    <ThemePicker />
     <button
       v-if="st.me?.kind === 'user'"
       class="btn btn-sm btn-outline-secondary py-0"

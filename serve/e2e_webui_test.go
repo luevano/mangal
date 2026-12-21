@@ -90,6 +90,19 @@ func TestWebUI(t *testing.T) {
 	if who := step().MustElement("[data-test=me]").MustText(); who != "david" {
 		t.Errorf("logged in as %q", who)
 	}
+	// the theme picker: light, its tokens, then dark (the rest of the test's theme)
+	theme := func(id string) (string, string) {
+		step().MustElement("[data-test=theme]").MustClick()
+		step().MustElement("[data-test=theme-" + id + "]").MustClick()
+		return page.MustEval(`() => document.documentElement.dataset.bsTheme`).Str(),
+			page.MustEval(`() => getComputedStyle(document.documentElement).getPropertyValue('--mg-accent').trim()`).Str()
+	}
+	if th, accent := theme("light"); th != "light" || accent != "#087990" {
+		t.Errorf("light theme: %s, accent %q", th, accent)
+	}
+	if th, accent := theme("dark"); th != "dark" || accent != "#0dcaf0" {
+		t.Errorf("dark theme: %s, accent %q", th, accent)
+	}
 	if n := len(step().MustElements("[data-test=library-table] tbody tr")); n != 2 {
 		t.Fatalf("%d mangas listed", n)
 	}

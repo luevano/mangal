@@ -2353,6 +2353,12 @@
     "config": "Config",
     "users": "Users"
   },
+  "theme": {
+    "title": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
   "preview": {
     "keep_title": "Keep the preview of chapter {chapter} of {title}",
     "the_version": "The version",
