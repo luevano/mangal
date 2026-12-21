@@ -41,7 +41,7 @@ import { useSlugRoute } from '@/composables/slugRoute'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
-import { num } from '@/composables/format'
+import { localeTime, num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -80,7 +80,8 @@ import { useQueryRef } from '@/composables/useQueryRef'
 import {
   downloadChapters,
   downloadMissingSpec,
-  useProviderChapters
+  useProviderChapters,
+  withReads
 } from '@/composables/providerChapters'
 
 const route = useRoute()
@@ -230,7 +231,8 @@ const providerName = providers.name
 
 // Find chapters: the current provider's chapters merged into the table, the ones the library
 // lacks as rows of their own; view state only (Clear drops them, nothing is deleted). One list
-// per visit, shared with Download all missing (useProviderChapters)
+// per manga, shared with the read next pill and Download all missing (useProviderChapters);
+// a list the server keeps shows on load, without asking the site
 type Row = LibraryChapter & { missing?: ProviderChapter }
 const finding = ref(false)
 const live = computed(() => {
@@ -240,7 +242,8 @@ const live = computed(() => {
 const canFind = computed(() => !!live.value && st.allows('GET /v1/providers/{provider}/chapters'))
 const canDownload = computed(() => canFind.value && st.allows('POST /v1/downloads'))
 const found = useProviderChapters(() => live.value)
-watch(finding, (f) => f && found.get().catch(() => {}))
+// Find asks the site; a kept list is already there
+watch(finding, (f) => f && !found.data.value && found.get(true).catch(() => {}))
 watch(id, () => {
   finding.value = false
   found.reset()
@@ -253,10 +256,35 @@ function clearFound() {
   finding.value = false
   found.reset()
 }
+// the found list with the library's reads and the next chapter after them, as they are now
+const foundList = computed(() =>
+  withReads(
+    listed(found.data.value ?? []),
+    sorted.value.map((c) => ({
+      volume: c.download.volume,
+      number: c.download.chapter,
+      reads: c.reads
+    }))
+  )
+)
+// when the found list's cache drops it, and which cache that is
+const foundTip = computed(() => {
+  const cache =
+    found.cache.value === 'provider'
+      ? t('library.chapters.cache_provider')
+      : t('library.chapters.cache_shared')
+  return found.expires.value
+    ? t('library.chapters.listed_tip', {
+        until: localeTime(new Date(found.expires.value), { hour: '2-digit', minute: '2-digit' }),
+        left: found.left.value,
+        cache
+      })
+    : t('library.chapters.listed_tip_kept', { cache })
+})
 const missingRows = computed<Row[]>(() => {
   const s = live.value
   if (!finding.value || !s) return []
-  return listed(found.data.value ?? [])
+  return foundList.value
     .filter((c) => !c.downloaded)
     .map((c) => ({
       download: {
@@ -400,6 +428,17 @@ const metaBadges = computed(() => {
 })
 
 const manga = computed(() => detail.data.value?.manga)
+// a list the server keeps shows the found chapters at once (no site request)
+watch(
+  () => canFind.value && live.value && `${live.value.provider}/${live.value.manga_id}`,
+  (k) => {
+    if (k && !found.data.value)
+      void found.load().then((l) => {
+        if (l && live.value) finding.value = true
+      })
+  },
+  { immediate: true }
+)
 useSlugRoute(() => manga.value?.slug)
 // the chapters or the covers, in the URL
 const tab = useQueryRef('tab', 'chapters')
@@ -527,6 +566,7 @@ async function markChapters(which: string, unread = false) {
     )
   ) {
     sel.clear()
+    found.mark(which, unread)
     chapters.load()
     trackingKey.value++
   }
@@ -1048,7 +1088,7 @@ const watchOf = (s: LibrarySource) =>
             <span
               class="small text-secondary align-self-center"
               data-test="found-age"
-              :title="t('library.chapters.listed_tip')"
+              :title="foundTip"
               >{{ t('library.chapters.listed', { age: found.age.value }) }} ·
               <a
                 href="#"

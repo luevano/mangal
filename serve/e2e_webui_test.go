@@ -905,6 +905,9 @@ func TestWebUI(t *testing.T) {
 	}})
 	added, _, _ := s.src.library.MangaBySource("reader", "m")
 	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, added.ID))
+	// the provider page listed them: they show at once, from the server's cache; Clear hides them
+	step().MustElementR("[data-test=found-age]", "listed")
+	step().MustElement("[data-test=clear-found]").MustClick()
 	step().MustElementR("[data-test=find-hint]", "Find chapters lists the ones on")
 	if has, _, _ := page.Has("[data-test=read-next]"); has {
 		t.Error("a read button without chapters")
@@ -975,8 +978,9 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 	s.api.Jobs.CancelAll()
 
-	// chapter 1 downloaded and read: the All read pill unfolds on hover, Find next lists the
-	// provider's, then Read chapter 2 online reads it
+	// chapter 1 downloaded and read: a reload keeps the found chapters (the server's cache),
+	// the All read pill unfolds on hover with the next one after the read, Read chapter 2
+	// online reads it
 	if err := os.MkdirAll(added.Path(), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -999,9 +1003,12 @@ func TestWebUI(t *testing.T) {
 	if w := actions.MustEval(`() => this.getBoundingClientRect().width`).Num(); w > 1 {
 		t.Errorf("the pill's actions are %vpx wide at rest", w)
 	}
+	step().MustElementR("[data-test=found-age]", "listed")
+	if n := len(step().MustElements("[data-test=missing-row]")); n != 1 {
+		t.Errorf("%d found chapters after the reload", n)
+	}
 	pill.MustHover()
-	step().MustElement("[data-test=find-next]").MustWaitVisible().MustClick()
-	step().MustElementR("[data-test=read-next-online]", "^Read chapter 2 online$").MustClick()
+	step().MustElementR("[data-test=read-next-online]", "^Read chapter 2 online$").MustWaitVisible().MustClick()
 	step().MustElement("[data-test=reader]")
 	if u := page.MustInfo().URL; !strings.Contains(u, "/read/reader/m") || !strings.Contains(u, "chapter=2") {
 		t.Errorf("read online at %s", u)

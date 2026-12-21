@@ -22,6 +22,8 @@ const providerList = [
   { volume: 0, number: 3, title: 'Three', url: 'https://md/c/3', downloaded: false, reads: 0 },
   { volume: 0, number: 4, title: 'Four', downloaded: false, unavailable: 'external', reads: 0 }
 ]
+// whether the server keeps a list (cached=true answers it, else 204)
+let kept = false
 const libraryChapter = {
   download: {
     path: '/lib/Berserk/1.cbz',
@@ -74,8 +76,20 @@ async function render(
     if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/chapters')) out = downloaded
     if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/versions'))
       out = { versions, effective: { webp: true, quality: 90 }, profile: 'Small' }
-    if (input.method === 'GET' && path.endsWith('/v1/providers/mango-mangadex/chapters'))
-      out = providerList
+    if (input.method === 'GET' && path.endsWith('/v1/providers/mango-mangadex/chapters')) {
+      if (new URL(input.url).searchParams.has('cached')) {
+        gets[gets.length - 1] += '?cached'
+        if (!kept) return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify(providerList), {
+        headers: {
+          'Content-Type': 'application/json',
+          Age: '0',
+          'Mangal-Expires-In': String(30 * 60),
+          'Mangal-Cache': 'shared'
+        }
+      })
+    }
     if (input.method === 'GET' && path.endsWith('/v1/downloads/processing'))
       out = { format: 'CBZ', processing: { webp: true, quality: 90 }, profile: 'Small', library: 7 }
     if (input.method === 'GET' && path.endsWith('/v1/me/ui/columns.chapters'))
@@ -84,6 +98,7 @@ async function render(
     if (input.method === 'POST') {
       posts.push({ path, body: await input.clone().json() })
       if (path.endsWith('/v1/downloads')) out = { id: 9, title: 'Berserk: chapters 2-3 (2)' }
+      if (path.endsWith('/v1/history/mark')) out = { chapters: 1, changed: 1, synced: [] }
     }
     return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'application/json' } })
   })
@@ -225,6 +240,7 @@ describe('LibraryMangaView provider chapters', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     document.body.innerHTML = ''
+    kept = false
   })
   const all = ['read', 'manage', 'browse', 'download']
 
@@ -381,6 +397,34 @@ describe('LibraryMangaView provider chapters', () => {
 
   const listed = (gets: string[]) =>
     gets.filter((p) => p.endsWith('/v1/providers/mango-mangadex/chapters')).length
+
+  it('a kept list shows the found rows on load, its cache in the tooltip, without asking the site', async () => {
+    kept = true
+    const { w, gets } = await render([source], all, [libraryChapter])
+    expect(listed(gets)).toBe(0)
+    expect(w.findAll('[data-test=missing-row]').length).toBe(3)
+    const age = w.find('[data-test=found-age]')
+    expect(age.text()).toMatch(/^listed \d+s ago · refresh$/)
+    expect(age.attributes('title')).toMatch(/^Cached until .+ \(in 30m\) in the server's list/)
+    await w.find('[data-test=refresh-found]').trigger('click')
+    await flushPromises()
+    expect(gets[gets.length - 1]).toBe('/api/v1/providers/mango-mangadex/chapters')
+  })
+
+  // the bug: listed with 2 next, 2 marked read since: the pill said nothing new
+  it('a mark read moves the next found chapter, no new list', async () => {
+    kept = true
+    const { w, gets } = await render(
+      [source],
+      [...all, 'progress'],
+      [{ ...libraryChapter, reads: 1 }]
+    )
+    const row = w.findAll('[data-test=missing-row]')[0]!
+    await row.find('[data-test=mark-chapter]').trigger('click')
+    await flushPromises()
+    expect(listed(gets)).toBe(0)
+    expect(w.find('[data-test=read-next-online]').text()).toBe('Read chapter 3 online')
+  })
 
   it('Download all missing after Find reuses its list: one list, apply asks nothing', async () => {
     const { w, open, gets, posts } = await render([source], all, [libraryChapter])

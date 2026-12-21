@@ -10,28 +10,100 @@ import { ago } from './format'
 
 // a library manga's chapters on its provider, as the provider page lists them: downloaded
 // is the library's match by number (the same as the watches'), one request per manga. The
-// server shares a list for 30 minutes (fresh: asks the site again); at is when it was listed
-export async function providerChapters(provider: string, mangaId: string, fresh = false) {
+// server shares a list for 30 minutes and the provider caches it for cache.ttl; fresh asks the
+// site again, cached only takes a kept one (undefined when none is). at is when the site listed
+// it, expires when the cache keeping it longest (cache) drops it
+export async function providerChapters(
+  provider: string,
+  mangaId: string,
+  mode?: 'fresh' | 'cached'
+): Promise<ListedChapters | undefined> {
   const r = client.GET('/v1/providers/{provider}/chapters', {
-    params: { path: { provider }, query: { manga_id: mangaId, fresh: fresh || undefined } }
+    params: {
+      path: { provider },
+      query: {
+        manga_id: mangaId,
+        fresh: mode === 'fresh' || undefined,
+        cached: mode === 'cached' || undefined
+      }
+    }
   })
   const list = await ok(r)
-  const age = Number((await r).response.headers.get('Age')) || 0
-  return { list, at: new Date(Date.now() - age * 1000).toISOString() }
+  const { headers, status } = (await r).response
+  if (status === 204) return undefined
+  const now = Date.now()
+  const left = headers.get('Mangal-Expires-In')
+  return {
+    list,
+    at: new Date(now - (Number(headers.get('Age')) || 0) * 1000).toISOString(),
+    expires: left === null ? undefined : new Date(now + Number(left) * 1000).toISOString(),
+    cache: headers.get('Mangal-Cache') ?? undefined
+  }
 }
 
-// how long a listed manga's chapters are reused: Find chapters, then Download all missing's
-// plan and apply in one go; a revisit, Clear or refresh lists them again
-export const FRESH_MS = 30 * 60_000
+export interface ListedChapters {
+  list: ProviderChapter[]
+  at: string
+  expires?: string
+  cache?: string
+}
 
-// one page's list of a manga's provider chapters, shared by the found rows and Download all
-// missing: get reuses it until it's FRESH_MS old (refresh: the site is asked again), reset
-// drops it; age is how long ago the server listed it ("2m ago"), kept current
+type Position = { volume: number; number: number }
+// selector.Position.Before: by volume when both have one, else by number
+const before = (a: Position, b: Position) =>
+  a.volume && b.volume && a.volume !== b.volume ? a.volume < b.volume : a.number < b.number
+
+// the list with the library's reads (by number: its chapters load again after a mark) and
+// next worked out again the server's way (core.NextChapter): the first available chapter
+// above the highest read, of the list's or the library's. The list's own next is when it
+// was listed: a read marked since moves it
+export function withReads(
+  list: ProviderChapter[],
+  library: { volume: number; number: number; reads: number }[]
+): ProviderChapter[] {
+  const reads = new Map<number, number>()
+  for (const l of library) reads.set(l.number, Math.max(reads.get(l.number) ?? 0, l.reads))
+  const out = list.map((c) => {
+    const r = reads.get(c.number)
+    return r === undefined || r === c.reads ? c : { ...c, reads: r }
+  })
+  let top: Position | undefined
+  for (const p of [...out, ...library]) if (p.reads && (!top || before(top, p))) top = p
+  let next: ProviderChapter | undefined
+  for (const c of out)
+    if (!c.unavailable && (!top || before(top, c)) && (!next || before(c, next))) next = c
+  return out.map((c) => ((c === next) === !!c.next ? c : { ...c, next: c === next || undefined }))
+}
+
+// the list with a mark (markReads' selector: "5", "v2:5", "-12" up to 12, comma separated)
+// applied, as the server just did
+export function markListed(list: ProviderChapter[], which: string, unread: boolean) {
+  const parts = which.split(',').flatMap((s) => {
+    const m = /^(-)?(?:v([\d.]+):)?([\d.]+)$/.exec(s.trim())
+    return m ? [{ upTo: !!m[1], volume: Number(m[2] ?? 0), number: Number(m[3]) }] : []
+  })
+  const hit = (c: ProviderChapter) =>
+    parts.some((p) =>
+      p.upTo
+        ? !before(p, c)
+        : c.number === p.number && (!p.volume || !c.volume || c.volume === p.volume)
+    )
+  return list.map((c) =>
+    hit(c) && !!c.reads === unread ? { ...c, reads: unread ? 0 : Math.max(1, c.reads) } : c
+  )
+}
+
+// one page's list of a manga's provider chapters, the found rows', the read next pill's and
+// Download all missing's: load takes a kept one (no site request), get reuses it until its
+// cache drops it (refresh: the site is asked again), reset drops it; age is how long ago the
+// site listed it ("2m ago"), left how long its cache keeps it, both kept current
 export function useProviderChapters(
   source: () => { provider: string; manga_id: string } | undefined
 ) {
   const data = ref<ProviderChapter[]>()
   const at = ref<string>()
+  const expires = ref<string>()
+  const cache = ref<string>()
   const loading = ref(false)
   const error = ref('')
   let pending: Promise<ProviderChapter[]> | undefined
@@ -40,23 +112,23 @@ export function useProviderChapters(
   const tick = setInterval(() => (now.value = Date.now()), 15_000)
   onScopeDispose(() => clearInterval(tick))
   const age = computed(() => (now.value && at.value ? ago(at.value) : ''))
+  const left = computed(() => (now.value && expires.value ? ago(expires.value) : ''))
 
-  function get(refresh = false): Promise<ProviderChapter[]> {
+  function ask(mode?: 'fresh' | 'cached'): Promise<ProviderChapter[] | undefined> {
     const s = source()
-    if (!s) return Promise.resolve([])
-    if (!refresh && data.value && at.value && Date.now() - Date.parse(at.value) < FRESH_MS)
-      return Promise.resolve(data.value)
-    if (pending && !refresh) return pending
+    if (!s) return Promise.resolve(undefined)
     const mine = ++seq
     loading.value = true
-    const p = providerChapters(s.provider, s.manga_id, refresh)
+    const p = providerChapters(s.provider, s.manga_id, mode)
       .then((r) => {
-        if (mine === seq) {
+        if (mine === seq && r) {
           data.value = r.list
           at.value = r.at
+          expires.value = r.expires
+          cache.value = r.cache
           error.value = ''
         }
-        return r.list
+        return r?.list
       })
       .catch((e) => {
         if (mine === seq) error.value = errorMessage(e)
@@ -68,17 +140,29 @@ export function useProviderChapters(
           pending = undefined
         }
       })
-    pending = p
+    if (mode !== 'cached') pending = p as Promise<ProviderChapter[]>
     return p
+  }
+  // a kept list, if any: never asks the site
+  const load = () => ask('cached').catch(() => undefined)
+  function get(refresh = false): Promise<ProviderChapter[]> {
+    if (!refresh && data.value && (!expires.value || Date.now() < Date.parse(expires.value)))
+      return Promise.resolve(data.value)
+    if (pending && !refresh) return pending
+    return ask(refresh ? 'fresh' : undefined).then((l) => l ?? [])
+  }
+  // a mark read the server just did, on the list: no new list
+  function mark(which: string, unread: boolean) {
+    if (data.value) data.value = markListed(data.value, which, unread)
   }
   function reset() {
     seq++
     pending = undefined
     loading.value = false
-    data.value = at.value = undefined
+    data.value = at.value = expires.value = cache.value = undefined
     error.value = ''
   }
-  return { data, at, age, loading, error, get, reset }
+  return { data, at, age, expires, left, cache, loading, error, load, get, mark, reset }
 }
 
 // the ones the library lacks that can be downloaded, the first of each number
