@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { useQueryRef } from '@/composables/useQueryRef'
+import PaneLayout from '@/components/PaneLayout.vue'
 
 // a settings-style page, Config's look: its parts listed on the left, one shown on the right
 // (?p= keeps which, the first by default); a part with to is another page (a hover chevron).
@@ -25,8 +26,8 @@ function pick(p: Pane) {
 </script>
 
 <template>
-  <div class="panes-layout">
-    <nav class="panes-side" :aria-label="label" data-test="panes">
+  <PaneLayout :label="label" side-test="panes">
+    <template #side>
       <button
         v-for="p in panes"
         :key="p.id"
@@ -42,28 +43,19 @@ function pick(p: Pane) {
         <span v-if="p.side !== undefined" class="pane-side">{{ p.side }}</span>
         <i v-if="p.to" class="bi bi-chevron-right goto-chevron" />
       </button>
-    </nav>
-    <main v-if="current" class="panes-main" :data-test="`pane-body-${current.id}`">
-      <h5 class="panes-title"><i class="bi me-2" :class="current.icon" />{{ current.title }}</h5>
+    </template>
+    <template #head>
+      <h5 v-if="current" class="pane-title">
+        <i class="bi me-2" :class="current.icon" />{{ current.title }}
+      </h5>
+    </template>
+    <div v-if="current" :data-test="`pane-body-${current.id}`">
       <slot :name="current.id" />
-    </main>
-  </div>
+    </div>
+  </PaneLayout>
 </template>
 
 <style scoped>
-.panes-layout {
-  display: grid;
-  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: start;
-}
-.panes-side {
-  position: sticky;
-  top: calc(var(--nav-h, 0px) + 0.5rem);
-  display: flex;
-  flex-direction: column;
-  gap: 0.1rem;
-}
 .pane-item {
   display: flex;
   align-items: center;
@@ -108,23 +100,20 @@ function pick(p: Pane) {
 .pane-item:focus-visible .goto-chevron {
   opacity: 1;
 }
-.panes-title {
+.pane-title {
   display: flex;
   align-items: baseline;
-  position: sticky;
-  top: var(--nav-h, 0px);
-  z-index: 5;
-  margin-bottom: 0.75rem;
-  padding: 0.5rem 0;
-  background-color: var(--bs-body-bg);
+  margin: 0;
+  padding: 0.25rem 0 0.75rem;
+}
+/* the list a column of buttons */
+:deep(.pane-side-list) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
 }
 @media (max-width: 767.98px) {
-  .panes-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-  }
-  .panes-side {
-    position: static;
+  :deep(.pane-side-list) {
     flex-direction: row;
     flex-wrap: wrap;
     gap: 0.25rem;

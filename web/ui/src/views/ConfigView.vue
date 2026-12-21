@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 import ProfilesPane from '@/components/ProfilesPane.vue'
 import FilterBox from '@/components/FilterBox.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
-import { usePinned } from '@/composables/usePinned'
+import PaneLayout from '@/components/PaneLayout.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, nextTick, reactive, ref } from 'vue'
 import client, { ok } from '@/api/client'
@@ -190,24 +190,10 @@ function pick(id: string) {
   selected.value = id
   const s = id.split('/')[0]!
   if (!PANES.includes(s)) open.add(s)
-  // the picked settings from their top: on a phone under the tree, beside it otherwise (the
-  // page back up only when it was scrolled past the layout's top, so nothing jumps)
-  void nextTick(() => {
-    const phone = window.matchMedia?.('(max-width: 767.98px)').matches
-    const el = phone ? main.value : layout.value
-    if (!el) return
-    const pinned =
-      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h') || '0') +
-      parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h') || '0')
-    if (phone || el.getBoundingClientRect().top < pinned)
-      window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - pinned })
-  })
+  // the picked settings from their top (only when scrolled past it: nothing jumps)
+  void nextTick(() => layout.value?.toTop())
 }
-const main = ref<HTMLElement>()
-const layout = ref<HTMLElement>()
-// the intro stays pinned under the tabs, the tree and the pane's title under it
-const intro = ref<HTMLElement>()
-usePinned(intro, '--bar-h')
+const layout = ref<InstanceType<typeof PaneLayout>>()
 // the sections whose groups are listed in the tree: the shown one's, and the ones opened
 const open = reactive(new Set<string>())
 const isOpen = (n: Node) =>
@@ -390,26 +376,14 @@ async function undo(c: ConfigChange) {
 </script>
 
 <template>
-  <div ref="intro" class="pinned-bar config-intro">
-    <i18n-t keypath="config.intro" tag="p" class="small text-secondary mb-2" scope="global">
-      <template #file><b>mangal.toml</b></template>
-      <template #database
-        ><b>{{ t('config.stored.db') }}</b></template
-      >
-      <template #command><code>mangal config set</code></template>
-      <template #user
-        ><b>{{ t('config.stored.user') }}</b></template
-      >
-    </i18n-t>
-  </div>
   <LoadState :loading="loading && !data" :error="error" />
-  <div ref="layout" class="config-layout">
-    <nav
-      class="config-side"
-      :class="{ 'tree-folded': !treeOpen && !searching }"
-      :aria-label="t('config.sections_label')"
-      data-test="config-tree"
-    >
+  <PaneLayout
+    ref="layout"
+    :label="t('config.sections_label')"
+    :side-class="{ 'tree-folded': !treeOpen && !searching }"
+    side-test="config-tree"
+  >
+    <template #side-top>
       <FilterBox v-model="filter" class="mb-2" fields="key, description" />
       <button
         type="button"
@@ -421,113 +395,149 @@ async function undo(c: ConfigChange) {
         <i class="bi bi-list me-2" /><span class="text-truncate me-auto">{{ shownLabel }}</span
         ><i class="bi" :class="treeOpen ? 'bi-chevron-up' : 'bi-chevron-down'" />
       </button>
-      <div class="tree-scroll">
-        <ul class="config-tree list-unstyled mb-0">
-          <li v-for="(n, i) in tree" :key="n.id" v-show="!searching || count(n)">
+    </template>
+    <template #side>
+      <ul class="config-tree list-unstyled mb-0">
+        <li v-for="(n, i) in tree" :key="n.id" v-show="!searching || count(n)">
+          <button
+            v-if="clusterHead(i) && !searching"
+            type="button"
+            class="tree-cluster"
+            :aria-expanded="!folded.has(clusterHead(i)!)"
+            :data-test="`cluster-${clusterHead(i)}`"
+            @click="fold(clusterHead(i)!)"
+          >
+            <i
+              class="bi me-1"
+              :class="folded.has(clusterHead(i)!) ? 'bi-chevron-right' : 'bi-chevron-down'"
+            />{{ t(`config.clusters.${clusterHead(i)}`) }}
+          </button>
+          <div v-if="shown(n)" class="d-flex align-items-center">
             <button
-              v-if="clusterHead(i) && !searching"
+              v-if="n.children.length"
               type="button"
-              class="tree-cluster"
-              :aria-expanded="!folded.has(clusterHead(i)!)"
-              :data-test="`cluster-${clusterHead(i)}`"
-              @click="fold(clusterHead(i)!)"
+              class="btn btn-sm tree-caret"
+              :aria-expanded="isOpen(n)"
+              :aria-label="t('config.expand', { name: sectionLabel(n.id) })"
+              :data-test="`toggle-${n.id}`"
+              @click="open.has(n.id) ? open.delete(n.id) : open.add(n.id)"
             >
-              <i
-                class="bi me-1"
-                :class="folded.has(clusterHead(i)!) ? 'bi-chevron-right' : 'bi-chevron-down'"
-              />{{ t(`config.clusters.${clusterHead(i)}`) }}
+              <i class="bi" :class="isOpen(n) ? 'bi-chevron-down' : 'bi-chevron-right'" />
             </button>
-            <div v-if="shown(n)" class="d-flex align-items-center">
-              <button
-                v-if="n.children.length"
-                type="button"
-                class="btn btn-sm tree-caret"
-                :aria-expanded="isOpen(n)"
-                :aria-label="t('config.expand', { name: sectionLabel(n.id) })"
-                :data-test="`toggle-${n.id}`"
-                @click="open.has(n.id) ? open.delete(n.id) : open.add(n.id)"
-              >
-                <i class="bi" :class="isOpen(n) ? 'bi-chevron-down' : 'bi-chevron-right'" />
-              </button>
-              <span v-else class="tree-caret" />
-              <button
-                type="button"
-                class="tree-item"
-                :class="{ 'tree-on': !searching && current?.id === n.id }"
-                :aria-current="!searching && current?.id === n.id ? 'page' : undefined"
-                :data-test="`node-${n.id}`"
-                @click="pick(n.id)"
-              >
-                <i class="bi me-2" :class="SECTION_ICONS[n.id] ?? 'bi-gear'" />
-                <span class="text-truncate">{{ sectionLabel(n.id) }}</span>
-                <span class="tree-count">{{ count(n) }}</span>
-              </button>
-            </div>
-            <ul
-              v-if="n.children.length && isOpen(n)"
-              v-show="shown(n)"
-              class="list-unstyled tree-sub"
-            >
-              <li v-for="c in n.children" :key="c.id" v-show="!searching || count(c)">
-                <button
-                  type="button"
-                  class="tree-item mono"
-                  :class="{ 'tree-on': !searching && current?.id === c.id }"
-                  :aria-current="!searching && current?.id === c.id ? 'page' : undefined"
-                  :data-test="`node-${c.id}`"
-                  @click="pick(c.id)"
-                >
-                  <span class="text-truncate">{{ nodeName(c) }}</span>
-                  <span class="tree-count">{{ count(c) }}</span>
-                </button>
-              </li>
-            </ul>
-          </li>
-        </ul>
-        <hr class="my-2" />
-        <ul class="config-tree list-unstyled mb-0">
-          <li class="d-flex">
-            <span class="tree-caret" />
+            <span v-else class="tree-caret" />
             <button
               type="button"
               class="tree-item"
-              :class="{ 'tree-on': !searching && selected === HISTORY }"
-              data-test="node-history"
-              @click="pick(HISTORY)"
+              :class="{ 'tree-on': !searching && current?.id === n.id }"
+              :aria-current="!searching && current?.id === n.id ? 'page' : undefined"
+              :data-test="`node-${n.id}`"
+              @click="pick(n.id)"
             >
-              <i class="bi bi-clock-history me-2" /><span>{{ t('config.history') }}</span>
+              <i class="bi me-2" :class="SECTION_ICONS[n.id] ?? 'bi-gear'" />
+              <span class="text-truncate">{{ sectionLabel(n.id) }}</span>
+              <span class="tree-count">{{ count(n) }}</span>
             </button>
-          </li>
-          <li class="d-flex">
-            <span class="tree-caret" />
-            <button
-              type="button"
-              class="tree-item"
-              :class="{ 'tree-on': !searching && selected === PROFILES }"
-              data-test="profiles-card"
-              @click="pick(PROFILES)"
-            >
-              <i class="bi bi-sliders me-2" /><span class="text-truncate">{{
-                t('config.profiles')
-              }}</span>
-              <span class="tree-count">{{ profiles.list.length }}</span>
-            </button>
-          </li>
-        </ul>
-      </div>
-    </nav>
-
-    <main ref="main" class="config-main">
+          </div>
+          <ul
+            v-if="n.children.length && isOpen(n)"
+            v-show="shown(n)"
+            class="list-unstyled tree-sub"
+          >
+            <li v-for="c in n.children" :key="c.id" v-show="!searching || count(c)">
+              <button
+                type="button"
+                class="tree-item mono"
+                :class="{ 'tree-on': !searching && current?.id === c.id }"
+                :aria-current="!searching && current?.id === c.id ? 'page' : undefined"
+                :data-test="`node-${c.id}`"
+                @click="pick(c.id)"
+              >
+                <span class="text-truncate">{{ nodeName(c) }}</span>
+                <span class="tree-count">{{ count(c) }}</span>
+              </button>
+            </li>
+          </ul>
+        </li>
+      </ul>
+      <hr class="my-2" />
+      <ul class="config-tree list-unstyled mb-0">
+        <li class="d-flex">
+          <span class="tree-caret" />
+          <button
+            type="button"
+            class="tree-item"
+            :class="{ 'tree-on': !searching && selected === HISTORY }"
+            data-test="node-history"
+            @click="pick(HISTORY)"
+          >
+            <i class="bi bi-clock-history me-2" /><span>{{ t('config.history') }}</span>
+          </button>
+        </li>
+        <li class="d-flex">
+          <span class="tree-caret" />
+          <button
+            type="button"
+            class="tree-item"
+            :class="{ 'tree-on': !searching && selected === PROFILES }"
+            data-test="profiles-card"
+            @click="pick(PROFILES)"
+          >
+            <i class="bi bi-sliders me-2" /><span class="text-truncate">{{
+              t('config.profiles')
+            }}</span>
+            <span class="tree-count">{{ profiles.list.length }}</span>
+          </button>
+        </li>
+      </ul>
+    </template>
+    <template #head>
+      <i18n-t keypath="config.intro" tag="p" class="small text-secondary mb-2" scope="global">
+        <template #file><b>mangal.toml</b></template>
+        <template #database
+          ><b>{{ t('config.stored.db') }}</b></template
+        >
+        <template #command><code>mangal config set</code></template>
+        <template #user
+          ><b>{{ t('config.stored.user') }}</b></template
+        >
+      </i18n-t>
+      <h5
+        v-if="!searching && selected === PROFILES"
+        class="config-title"
+        data-test="section-profiles"
+      >
+        <i class="bi bi-sliders me-2" />{{ t('config.profiles') }}
+      </h5>
+      <h5 v-else-if="!searching && selected === HISTORY" class="config-title">
+        <i class="bi bi-clock-history me-2" />{{ t('config.history') }}
+      </h5>
+      <h5 v-else-if="searching" class="config-title">
+        <i class="bi bi-search me-2" />{{
+          t('config.matches', { n: matchCount, q: filter }, matchCount)
+        }}
+      </h5>
+      <h5 v-else-if="current" class="config-title" :data-test="`section-${current.id}`">
+        <i class="bi me-2" :class="SECTION_ICONS[current.id.split('/')[0]!] ?? 'bi-gear'" />
+        <template v-if="current.id.includes('/')"
+          ><button
+            type="button"
+            class="btn btn-link p-0 config-up"
+            @click="pick(current.id.split('/')[0]!)"
+          >
+            {{ sectionLabel(current.id.split('/')[0]!) }}
+          </button>
+          <span class="text-secondary mx-1">›</span
+          ><span class="mono">{{ nodeName(current) }}</span></template
+        >
+        <template v-else>{{ sectionLabel(current.id) }}</template>
+        <span class="config-prefix mono">{{ `${current.prefix}*` }}</span>
+      </h5>
+    </template>
+    <div class="config-main">
       <template v-if="!searching && selected === PROFILES">
-        <h5 class="config-title" data-test="section-profiles">
-          <i class="bi bi-sliders me-2" />{{ t('config.profiles') }}
-        </h5>
         <ProfilesPane />
       </template>
       <template v-else-if="!searching && selected === HISTORY">
-        <h5 class="config-title">
-          <i class="bi bi-clock-history me-2" />{{ t('config.history') }}
-        </h5>
         <p class="small text-secondary">{{ t('config.history_intro') }}</p>
         <LoadState
           :loading="history.loading.value && !history.data.value"
@@ -556,27 +566,6 @@ async function undo(c: ConfigChange) {
         <LoadState v-else :empty="!!history.data.value" :empty-text="t('config.no_changes')" />
       </template>
       <template v-else>
-        <h5 v-if="searching" class="config-title">
-          <i class="bi bi-search me-2" />{{
-            t('config.matches', { n: matchCount, q: filter }, matchCount)
-          }}
-        </h5>
-        <h5 v-else-if="current" class="config-title" :data-test="`section-${current.id}`">
-          <i class="bi me-2" :class="SECTION_ICONS[current.id.split('/')[0]!] ?? 'bi-gear'" />
-          <template v-if="current.id.includes('/')"
-            ><button
-              type="button"
-              class="btn btn-link p-0 config-up"
-              @click="pick(current.id.split('/')[0]!)"
-            >
-              {{ sectionLabel(current.id.split('/')[0]!) }}
-            </button>
-            <span class="text-secondary mx-1">›</span
-            ><span class="mono">{{ nodeName(current) }}</span></template
-          >
-          <template v-else>{{ sectionLabel(current.id) }}</template>
-          <span class="config-prefix mono">{{ `${current.prefix}*` }}</span>
-        </h5>
         <LoadState v-if="data && !cards.length" :empty="true" :empty-text="t('config.no_match')" />
         <section
           v-for="c in cards"
@@ -754,50 +743,13 @@ async function undo(c: ConfigChange) {
           </div>
         </section>
       </template>
-    </main>
-  </div>
+    </div>
+  </PaneLayout>
 </template>
 
 <style scoped>
-/* a settings page: the sections' tree on the left (sticky), the shown one's settings on the
-   right; one column on a narrow screen, the tree first */
-.config-layout {
-  display: grid;
-  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: start;
-}
-.config-side {
-  position: sticky;
-  top: calc(var(--nav-h, 0px) + var(--bar-h, 0px) + 0.5rem);
-  max-height: calc(100vh - var(--nav-h, 0px) - var(--bar-h, 0px) - 1rem);
-  display: flex;
-  flex-direction: column;
-}
-/* the filter stays, the tree scrolls on its own */
-.tree-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
-  padding-right: 0.25rem;
-}
+/* phones: the tree folds behind its button (see treeOpen) */
 @media (max-width: 767.98px) {
-  .config-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .config-side {
-    position: static;
-    max-height: none;
-  }
-  /* phones: the intro scrolls away (pinned it'd take the screen), the title under the tabs */
-  .config-intro {
-    position: static;
-  }
-  .config-main .config-title {
-    top: var(--nav-h, 0px);
-  }
   .tree-folded .config-tree,
   .tree-folded hr {
     display: none;
@@ -881,13 +833,8 @@ li:first-child > .tree-cluster {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  margin-bottom: 0.75rem;
-  /* pinned over the settings it heads */
-  position: sticky;
-  top: calc(var(--nav-h, 0px) + var(--bar-h, 0px));
-  z-index: 5;
-  padding: 0.5rem 0;
-  background-color: var(--bs-body-bg);
+  margin: 0;
+  padding: 0.25rem 0 0.75rem;
 }
 .config-up {
   font-size: inherit;
