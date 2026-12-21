@@ -13,6 +13,16 @@
   --mg-on-bright: var(--bs-dark);
   --mg-pub-dates-color: #111;
   --mg-pub-dates-mix: #fff;
+  /* the stacked bar's pieces: the dataviz skill's categorical palette, stepped darker
+     for 3:1 on white and the tertiary background */
+  --mg-chart-1: #257de0;
+  --mg-chart-2: #d4581a;
+  --mg-chart-3: #00896d;
+  --mg-chart-4: #a87800;
+  --mg-chart-5: #d0507f;
+  --mg-chart-6: #008a17;
+  --mg-chart-7: #6a4ce2;
+  --mg-chart-8: #dc3233;
 }
 
 /* Bootstrap's light, a shade darker where its text misses AA on the tertiary background

@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { HealthReport, HealthStatus } from '@/api/schemas'
 import GoToCard from '@/components/GoToCard.vue'
 import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
+import StackedBar from '@/components/StackedBar.vue'
 import TimeText from '@/components/TimeText.vue'
 import { size } from '@/composables/format'
+import { groupPieces, OTHER } from '@/composables/stacked'
 import { matchLevel, type MatchLevel } from '@/composables/match'
 import { useMetadataSources } from '@/composables/metadataSources'
 import { useStatus } from '@/stores/status'
@@ -22,7 +24,7 @@ const props = defineProps<{
   report?: HealthReport
 }>()
 const st = useStatus()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const sources = useMetadataSources()
 
 const s = computed(() => props.status)
@@ -96,15 +98,23 @@ const folders = computed(() => {
       f: v.logs,
       to: st.allows('GET /v1/logs/files') ? { name: 'logs' } : undefined,
       test: 'logs',
+      piece: 'logs',
       count: t('health.widget.files', v.logs.count),
       none: t('health.widget.none')
     },
-    { name: t('health.widget.covers'), f: v.covers, test: 'covers', none: t('health.widget.none') },
+    {
+      name: t('health.widget.covers'),
+      f: v.covers,
+      test: 'covers',
+      piece: 'covers',
+      none: t('health.widget.none')
+    },
     {
       name: t('health.widget.trash'),
       f: v.trash,
       to: st.allows('GET /v1/library/trash') ? { name: 'trash' } : undefined,
       test: 'trash',
+      piece: 'trash',
       none: t('health.widget.empty'),
       noCount: true
     },
@@ -113,6 +123,7 @@ const folders = computed(() => {
       f: v.snapshots,
       to: ops,
       test: 'snapshots',
+      piece: 'backups',
       none: t('health.widget.none')
     },
     {
@@ -120,6 +131,7 @@ const folders = computed(() => {
       f: v.backups,
       to: ops,
       test: 'backups',
+      piece: 'backups',
       none: t('health.widget.none')
     }
   ] as {
@@ -127,10 +139,138 @@ const folders = computed(() => {
     f: { count: number; bytes: number; oldest?: string }
     to?: { name: string }
     test: string
+    piece: string
     count?: string
     none: string
     noCount?: boolean
   }[]
+})
+
+// the storage bar (StackedBar): the server's parts in its order (their colours), those under
+// 20 MB grouped into Other; active are the pieces hovered, in the bar, its legend or the rows
+const OTHER_UNDER = 20e6
+const pieces = computed(() =>
+  (s.value?.storage ?? []).map((p) => ({
+    key: p.name,
+    label: te(p.code) ? t(p.code) : p.name,
+    value: p.bytes
+  }))
+)
+const total = computed(() => pieces.value.reduce((n, p) => n + p.value, 0))
+const active = ref<string[]>([])
+const share = (bytes: number) => {
+  const pc = total.value ? (bytes * 100) / total.value : 0
+  return pc > 0 && pc < 1 ? '<1' : String(Math.round(pc))
+}
+
+type Database = NonNullable<HealthStatus['databases']>[number]
+interface Row {
+  test: string
+  title: string
+  bytes: number
+  // the pieces it stands for (hovered: highlighted in the bar), on when they're hovered
+  keys: string[]
+  on?: boolean
+  // its piece's colour (0: Other), sub: one of Other's, listed under it
+  slot?: number
+  sub?: boolean
+  to?: { name: string }
+  db?: Database
+  f?: (typeof folders.value)[number]
+  detail?: string
+}
+// every part of the bar is a row, in the bar's order: Other's under an Other row, the empty
+// ones last
+const rows = computed<Row[]>(() => {
+  const v = s.value
+  if (!v) return []
+  const all: (Row & { piece: string })[] = [
+    {
+      test: 'row-library',
+      piece: 'library',
+      title: t('health.storage.library'),
+      bytes: v.library.bytes,
+      keys: [],
+      detail: t('health.widget.files', v.library.files)
+    },
+    {
+      test: 'row-versions',
+      piece: 'versions',
+      title: t('health.storage.versions'),
+      bytes: v.versions.bytes,
+      keys: [],
+      detail: v.versions.count
+        ? t('health.widget.files', v.versions.count)
+        : t('health.widget.none')
+    },
+    ...v.databases.map((db) => ({
+      test: 'row-' + db.name,
+      piece: db.name,
+      title: t('health.widget.database', { name: cap(db.name) }),
+      bytes: db.size + db.wal,
+      keys: [],
+      db
+    })),
+    ...folders.value.map((f) => ({
+      test: f.test,
+      piece: f.piece,
+      title: f.name,
+      bytes: f.f.bytes,
+      keys: [],
+      to: f.to,
+      f
+    }))
+  ]
+  const on = (keys: string[]) => keys.length > 0 && keys.every((k) => active.value.includes(k))
+  const out: Row[] = []
+  const placed = new Set<string>()
+  for (const p of groupPieces(pieces.value, OTHER_UNDER)) {
+    const sub = p.key === OTHER
+    if (sub) {
+      const keys = p.members.map((m) => m.key)
+      out.push({
+        test: 'row-other',
+        title: p.label,
+        bytes: p.value,
+        keys,
+        on: on(keys),
+        slot: 0,
+        detail: ''
+      })
+    }
+    for (const m of p.members)
+      for (const r of all.filter((r) => r.piece === m.key && !placed.has(r.test))) {
+        placed.add(r.test)
+        out.push({ ...r, keys: [m.key], on: on([m.key]), slot: sub ? undefined : p.slot, sub })
+      }
+  }
+  for (const r of all.filter((r) => !placed.has(r.test)))
+    out.push({ ...r, keys: [r.piece], on: on([r.piece]) })
+  return out
+})
+
+// the storage's change since the last day recorded before today (versions only once the
+// day has them: older days were recorded without)
+const since = computed(() => {
+  const v = s.value
+  if (!v || !total.value) return ''
+  const today = new Date(v.taken).toISOString().slice(0, 10)
+  const prev = [...v.days].reverse().find((d) => d.day < today)
+  if (!prev) return ''
+  const before =
+    prev.library +
+    prev.data +
+    prev.cache +
+    prev.logs +
+    prev.trash +
+    prev.backups +
+    prev.covers +
+    prev.versions
+  const now = prev.versions ? total.value : total.value - v.versions.bytes
+  const yesterday = new Date(new Date(today).getTime() - 864e5).toISOString().slice(0, 10)
+  return prev.day === yesterday
+    ? t('health.widget.since_yesterday', { size: growth(now - before) })
+    : t('health.widget.since_day', { size: growth(now - before), day: prev.day })
 })
 </script>
 
@@ -212,50 +352,69 @@ const folders = computed(() => {
             />
           </div>
         </div>
-        <div class="mt-2">
-          <GoToCard
-            v-for="db in s.databases"
-            :key="db.name"
-            flat
-            :title="t('health.widget.database', { name: cap(db.name) })"
+        <StackedBar
+          v-model:active="active"
+          class="mt-1"
+          :pieces="pieces"
+          :label="t('health.widget.storage_bar', { total: size(total) })"
+          :format="size"
+          :other="OTHER_UNDER"
+        >
+          <template v-if="since" #end
+            ><span class="text-secondary" data-test="storage-since">{{ since }}</span></template
           >
+        </StackedBar>
+        <div class="mt-2 storage-rows" data-test="storage-rows">
+          <GoToCard
+            v-for="r in rows"
+            :key="r.test"
+            flat
+            :class="{ 'storage-on': r.on, 'storage-sub': r.sub }"
+            :title="r.title"
+            :to="r.to"
+            :data-test="r.test"
+            @mouseenter="active = r.keys"
+            @mouseleave="active = []"
+          >
+            <template #title
+              ><span
+                v-if="!r.sub"
+                class="storage-dot"
+                :class="r.slot === undefined ? '' : r.slot ? `stacked-c${r.slot}` : 'stacked-other'"
+                aria-hidden="true"
+              />{{ r.title }}</template
+            >
             <template #side>
-              <span class="num">{{ size(db.size) }}</span>
+              <span class="num">{{ size(r.bytes) }}</span>
+              <span class="share" :title="t('health.widget.share_title')">{{
+                t('health.widget.share', { n: share(r.bytes) })
+              }}</span>
               <span
+                v-if="r.db"
                 class="detail"
-                :class="db.stuck ? 'text-danger fw-semibold' : 'text-secondary'"
+                :class="r.db.stuck ? 'text-danger fw-semibold' : 'text-secondary'"
                 :title="
-                  db.stuck
-                    ? t('health.widget.wal_stuck', { size: size(db.backlog) })
+                  r.db.stuck
+                    ? t('health.widget.wal_stuck', { size: size(r.db.backlog) })
                     : t('health.widget.wal_title')
                 "
-                ><i v-if="db.stuck" class="bi bi-exclamation-triangle-fill me-1" />{{
-                  t('health.widget.wal', { size: size(db.wal) })
+                ><i v-if="r.db.stuck" class="bi bi-exclamation-triangle-fill me-1" />{{
+                  t('health.widget.wal', { size: size(r.db.wal) })
                 }}</span
               >
-            </template>
-          </GoToCard>
-          <GoToCard
-            v-for="f in folders"
-            :key="f.name"
-            flat
-            :title="f.name"
-            :to="f.to"
-            :data-test="f.test"
-          >
-            <template #side>
-              <span class="num">{{ size(f.f.bytes) }}</span>
               <span
+                v-else-if="r.f"
                 class="detail text-secondary"
-                :title="f.f.oldest ? t('health.widget.the_oldest') : ''"
+                :title="r.f.f.oldest ? t('health.widget.the_oldest') : ''"
               >
-                <template v-if="f.count">{{ f.count }}</template>
-                <TimeText v-else-if="f.noCount" :at="f.f.oldest" :none="f.none" />
-                <template v-else-if="f.f.count"
-                  >{{ f.f.count }} · <TimeText :at="f.f.oldest"
+                <template v-if="r.f.count">{{ r.f.count }}</template>
+                <TimeText v-else-if="r.f.noCount" :at="r.f.f.oldest" :none="r.f.none" />
+                <template v-else-if="r.f.f.count"
+                  >{{ r.f.f.count }} · <TimeText :at="r.f.f.oldest"
                 /></template>
-                <template v-else>{{ f.none }}</template>
+                <template v-else>{{ r.f.none }}</template>
               </span>
+              <span v-else class="detail text-secondary">{{ r.detail }}</span>
             </template>
           </GoToCard>
         </div>
@@ -533,6 +692,48 @@ const folders = computed(() => {
 .detail {
   min-width: 6.5rem;
   text-align: right;
+}
+.share {
+  min-width: 2.25rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--bs-secondary-color);
+}
+/* the storage rows hold a share column too: tighter, so the names stay on one line */
+.storage-rows .num {
+  min-width: 3.75rem;
+}
+.storage-rows .detail {
+  min-width: 5rem;
+}
+.storage-rows :deep(.goto-side) {
+  gap: 0.25rem 0.4rem;
+}
+/* the rows tint with their piece of the bar (hovered there or here) */
+.storage-rows > * {
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s;
+}
+.storage-on {
+  background-color: var(--bs-tertiary-bg);
+  box-shadow: inset 2px 0 0 var(--mg-accent);
+}
+.storage-sub {
+  margin-left: 1rem;
+}
+.storage-dot {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  margin-right: 0.4rem;
+  vertical-align: 0.05rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .storage-rows > * {
+    transition: none;
+  }
 }
 .meter {
   height: 6px;

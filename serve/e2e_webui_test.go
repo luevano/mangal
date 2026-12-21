@@ -992,9 +992,23 @@ func TestWebUI(t *testing.T) {
 	step().MustElementR(".modal-footer button", "Done").MustClick()
 	step().MustElementR("[data-test=tokens-table] td", "^script$")
 
-	// the health page: the findings beside the status widgets
+	// the health page: the findings beside the status widgets; the storage bar with a piece
+	// for the versions not in use (one recorded here, 25 MB: not grouped into Other), a
+	// piece lighting its row
+	if dls, _ := s.src.library.Downloads(berserk.ID); len(dls) != 0 {
+		if _, err := s.src.library.AddVersion(storage.Version{Download: dls[0].Path, File: "e2e-storage.cbz", Kind: storage.VersionRepack, Format: "CBZ", Size: 25e6, Created: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	step().MustNavigate(s.URL + "/#/health")
 	step().MustElement("[data-test=widget-storage] [data-test=disk]")
+	// the fixture's files are tiny: the rest is one Other, its rows listed under it
+	step().MustElement("[data-test=widget-storage] [data-test=piece-other]")
+	step().MustElement("[data-test=widget-storage] [data-test=row-library].storage-sub")
+	step().MustElement("[data-test=widget-storage] [data-test=legend-versions]")
+	step().MustElement("[data-test=widget-storage] [data-test=piece-versions]").MustHover()
+	step().MustElement("[data-test=row-versions].storage-on")
+	step().MustElementR("[data-test=piece-versions] .stacked-pop", "^Versions$")
 	step().MustElementR("[data-test=widget-library]", "mangas")
 	step().MustElement("[data-test=widget-server]")
 	step().MustElement("[data-test=health-toolbar] [data-test=filter-box]")

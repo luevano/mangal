@@ -12,4 +12,14 @@
   --mg-on-bright: var(--bs-dark);
   --mg-pub-dates-color: #111;
   --mg-pub-dates-mix: #fff;
+  /* the stacked bar's pieces: the dataviz skill's categorical palette, dark steps (3:1
+     on the body and tertiary backgrounds) */
+  --mg-chart-1: #338ced;
+  --mg-chart-2: #e76624;
+  --mg-chart-3: #00a888;
+  --mg-chart-4: #d28e05;
+  --mg-chart-5: #e24d8b;
+  --mg-chart-6: #0aac23;
+  --mg-chart-7: #9887ef;
+  --mg-chart-8: #eb6263;
 }

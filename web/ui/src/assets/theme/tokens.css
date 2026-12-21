@@ -48,6 +48,21 @@
   --mg-chart-line: var(--mg-accent);
   --mg-meter-fill: var(--mg-accent);
   --mg-meter-track: var(--bs-tertiary-bg);
+  /* a stacked bar's pieces (StackedBar), in this order: each theme sets its validated
+     steps; Other is grey stripes, not a ninth hue */
+  --mg-chart-1: var(--bs-blue);
+  --mg-chart-2: var(--bs-orange);
+  --mg-chart-3: var(--bs-teal);
+  --mg-chart-4: var(--bs-yellow);
+  --mg-chart-5: var(--bs-pink);
+  --mg-chart-6: var(--bs-green);
+  --mg-chart-7: var(--bs-indigo);
+  --mg-chart-8: var(--bs-red);
+  --mg-chart-other: repeating-linear-gradient(
+    135deg,
+    var(--bs-secondary-color) 0 2px,
+    var(--bs-secondary-bg) 2px 4px
+  );
 
   /* radii */
   --mg-radius-sm: var(--bs-border-radius-sm);

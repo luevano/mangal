@@ -146,6 +146,67 @@ describe('HealthWidgets', () => {
     expect(w.find('a').exists()).toBe(false)
   })
 
+  it('lists every piece of the storage bar, highlighting both ways', async () => {
+    const w = mount(HealthWidgets, {
+      props: { status: status(), loading: false, error: '' },
+      global: { plugins: [router] }
+    })
+    const rows = () => w.findAll('[data-test=storage-rows] > *')
+    // the bar's order (covers, the only piece under 20 MB, isn't grouped alone; the backups'
+    // piece has the snapshots too), then the empty ones
+    expect(rows().map((r) => r.attributes('data-test'))).toEqual([
+      'row-library',
+      'row-versions',
+      'covers',
+      'row-data',
+      'snapshots',
+      'backups',
+      'logs',
+      'trash'
+    ])
+    expect(w.find('[data-test=row-library]').text()).toContain('12 GB')
+    expect(w.find('[data-test=row-library]').text()).toContain('80%')
+    expect(w.find('[data-test=row-versions]').text()).toContain('3.0 GB')
+    expect(w.find('[data-test=covers]').text()).toContain('<1%')
+    // a row lights its piece, the piece its rows
+    await w.find('[data-test=row-versions]').trigger('mouseenter')
+    expect(w.find('[data-test=piece-versions]').classes()).toContain('stacked-on')
+    expect(w.find('[data-test=piece-versions]').text()).toBe('Versions')
+    await w.find('[data-test=row-versions]').trigger('mouseleave')
+    await w.find('[data-test=piece-backups]').trigger('mouseenter')
+    expect(w.find('[data-test=snapshots]').classes()).toContain('storage-on')
+    expect(w.find('[data-test=backups]').classes()).toContain('storage-on')
+    expect(w.find('[data-test=row-library]').classes()).not.toContain('storage-on')
+    // since the last day recorded (versions left out: that day hasn't them)
+    expect(w.find('[data-test=storage-since]').text()).toBe('+2.1 GB since yesterday')
+  })
+
+  it('groups the small pieces into Other, their rows under it', async () => {
+    const s = status()
+    s.storage = s.storage.map((p) => (p.name === 'logs' ? { ...p, bytes: 1e6 } : p))
+    s.logs = { count: 2, bytes: 1e6 }
+    const w = mount(HealthWidgets, {
+      props: { status: s, loading: false, error: '' },
+      global: { plugins: [router] }
+    })
+    const tests = w.findAll('[data-test=storage-rows] > *').map((r) => r.attributes('data-test'))
+    expect(tests.slice(tests.indexOf('row-other'), tests.indexOf('row-other') + 3)).toEqual([
+      'row-other',
+      'covers',
+      'logs'
+    ])
+    expect(w.find('[data-test=covers]').classes()).toContain('storage-sub')
+    await w.find('[data-test=piece-other]').trigger('mouseenter')
+    expect(w.find('[data-test=covers]').classes()).toContain('storage-on')
+    expect(w.find('[data-test=logs]').classes()).toContain('storage-on')
+    expect(w.find('[data-test=row-other]').classes()).toContain('storage-on')
+    await w.find('[data-test=piece-other]').trigger('mouseleave')
+    // one of Other's rows: Other lights up with that row's name
+    await w.find('[data-test=logs]').trigger('mouseenter')
+    expect(w.find('[data-test=piece-other]').classes()).toContain('stacked-on')
+    expect(w.find('[data-test=piece-other]').text()).toBe('Logs')
+  })
+
   it('shows an admin the jobs, the accounts and FlareSolverr', () => {
     as(['read', 'progress', 'browse', 'download', 'manage', 'tokens', 'admin'], true)
     const s = status({
