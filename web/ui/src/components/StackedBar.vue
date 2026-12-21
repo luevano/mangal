@@ -9,7 +9,10 @@ import { groupPieces, type Part, type Piece } from '@/composables/stacked'
 // legend under it (the end slot on its right). No tooltip: hovering or focusing a piece (or
 // its legend entry) sets `active` to the keys it stands for, so the page highlights their
 // rows, and pops the piece's name up above it; the page sets `active` from its rows the
-// same way. The pieces grow in from nothing, and move when their sizes change.
+// same way. The pieces grow in from nothing, and move when their sizes change. With a
+// capacity (a disk) the bar is that whole: the pieces at their real width (a tiny one a
+// hairline, still hoverable), then rest (the disk's other files, plain grey), then free
+// track.
 const props = withDefaults(
   defineProps<{
     pieces: Piece[]
@@ -17,6 +20,9 @@ const props = withDefaults(
     format?: (n: number) => string
     // pieces under it form one Other when there are two of them at least
     other?: number
+    // the bar's whole when it's more than the pieces (a disk's size), rest drawn after them
+    capacity?: number
+    rest?: Piece
   }>(),
   { format: (n: number) => String(n), other: 0 }
 )
@@ -25,6 +31,9 @@ const { t } = useI18n()
 
 const parts = computed(() => groupPieces(props.pieces, props.other))
 const total = computed(() => parts.value.reduce((n, p) => n + p.value, 0))
+const restValue = computed(() => Math.max(0, props.rest?.value ?? 0))
+const scale = computed(() => Math.max(props.capacity ?? 0, total.value + restValue.value))
+const free = computed(() => scale.value - total.value - restValue.value)
 // drawn empty first, so the first sizes animate in too
 const grown = ref(false)
 onMounted(() => requestAnimationFrame(() => (grown.value = true)))
@@ -37,7 +46,7 @@ const share = (v: number) => {
 const align = computed(() => {
   let before = 0
   return parts.value.map((p) => {
-    const mid = (before + p.value / 2) / total.value
+    const mid = (before + p.value / 2) / scale.value
     before += p.value
     return mid < 0.15 ? 'start' : mid > 0.85 ? 'end' : 'mid'
   })
@@ -73,7 +82,7 @@ const said = (p: Part) =>
         :key="p.key"
         class="stacked-piece"
         :class="[p.slot ? `stacked-c${p.slot}` : 'stacked-other', { 'stacked-on': isOn(p) }]"
-        :style="{ flexGrow: grown ? p.value / total : 0 }"
+        :style="{ flexGrow: grown ? p.value / scale : 0 }"
         role="listitem"
         tabindex="0"
         :aria-label="said(p)"
@@ -87,6 +96,28 @@ const said = (p: Part) =>
           pop(p)
         }}</span>
       </div>
+      <div
+        v-if="rest && restValue"
+        class="stacked-piece stacked-rest"
+        :class="{ 'stacked-on': active.includes(rest.key) }"
+        :style="{ flexGrow: grown ? restValue / scale : 0 }"
+        role="listitem"
+        tabindex="0"
+        :aria-label="t('common.stacked.piece_of', { name: rest.label, value: format(restValue) })"
+        data-test="piece-rest"
+        @mouseenter="active = [rest.key]"
+        @mouseleave="set()"
+        @focus="active = [rest.key]"
+        @blur="set()"
+      >
+        <span
+          class="stacked-pop"
+          :class="(total + restValue / 2) / scale > 0.85 ? 'stacked-end' : 'stacked-mid'"
+          aria-hidden="true"
+          >{{ rest.label }}</span
+        >
+      </div>
+      <div v-if="free > 0" class="stacked-free" :style="{ flexGrow: grown ? free / scale : 1 }" />
     </div>
     <div class="stacked-foot">
       <ul class="stacked-legend" aria-hidden="true">
@@ -101,6 +132,15 @@ const said = (p: Part) =>
           <span class="stacked-dot" :class="p.slot ? `stacked-c${p.slot}` : 'stacked-other'" />{{
             p.label
           }}
+        </li>
+        <li
+          v-if="rest && restValue"
+          :class="{ 'stacked-on': active.includes(rest.key) }"
+          data-test="legend-rest"
+          @mouseenter="active = [rest.key]"
+          @mouseleave="set()"
+        >
+          <span class="stacked-dot stacked-rest" />{{ rest.label }}
         </li>
       </ul>
       <div v-if="$slots.end" class="stacked-end-slot"><slot name="end" /></div>
@@ -138,6 +178,9 @@ const said = (p: Part) =>
 .stacked-other {
   background: var(--mg-chart-other);
 }
+.stacked-rest {
+  background: color-mix(in srgb, var(--bs-secondary-color) 45%, transparent);
+}
 </style>
 
 <style scoped>
@@ -149,12 +192,18 @@ const said = (p: Part) =>
   display: flex;
   gap: 2px;
   height: 8px;
+  border-radius: 4px;
+  background: var(--bs-tertiary-bg);
+}
+.stacked-free {
+  flex-basis: 0;
+  transition: flex-grow 0.5s ease-out;
 }
 .stacked-piece {
   position: relative;
   flex-basis: 0;
-  /* a tiny piece still shows */
-  min-width: 4px;
+  /* a tiny piece still shows, as a hairline */
+  min-width: 2px;
   border-radius: 2px;
   cursor: default;
   transition:
@@ -175,7 +224,7 @@ const said = (p: Part) =>
 .stacked-piece::before {
   content: '';
   position: absolute;
-  inset: -6px 0;
+  inset: -6px -3px;
 }
 .stacked-piece:focus-visible {
   outline: 2px solid var(--mg-focus);

@@ -6,8 +6,8 @@ import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import StackedBar from '@/components/StackedBar.vue'
 import TimeText from '@/components/TimeText.vue'
-import { size } from '@/composables/format'
-import { groupPieces, OTHER } from '@/composables/stacked'
+import { date, size } from '@/composables/format'
+import { groupPieces, OTHER, type Piece } from '@/composables/stacked'
 import { matchLevel, type MatchLevel } from '@/composables/match'
 import { useMetadataSources } from '@/composables/metadataSources'
 import { useStatus } from '@/stores/status'
@@ -32,23 +32,6 @@ const used = (d: { total: number; free: number }) =>
   d.total > 0 ? Math.round(((d.total - d.free) * 100) / d.total) : 0
 const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1)
 const uses = (list: string[]) => cap(list.join(', '))
-
-// the library's size over the recorded days, a line scaled to its own range
-const spark = computed(() => {
-  const days = s.value?.days ?? []
-  if (days.length < 2) return undefined
-  const values = days.map((d) => d.library)
-  const lo = Math.min(...values)
-  const hi = Math.max(...values)
-  const w = 100
-  const h = 28
-  const pts = values.map((v, i) => ({
-    x: (i * w) / (values.length - 1),
-    y: hi === lo ? h / 2 : h - 2 - ((v - lo) * (h - 4)) / (hi - lo),
-    tip: `${days[i]!.day}: ${size(values[i])}`
-  }))
-  return { w, h, pts, line: pts.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' ') }
-})
 
 function growth(n?: number) {
   if (n === undefined || n === null) return ''
@@ -249,28 +232,140 @@ const rows = computed<Row[]>(() => {
   return out
 })
 
-// the storage's change since the last day recorded before today (versions only once the
-// day has them: older days were recorded without)
-const since = computed(() => {
+// the storage over the days: the recorded ones before today, then today's live numbers
+// (the pieces), each a size per piece; the graph, the growth and "since" all read it
+type DayKey = (typeof DAY_KEYS)[number]
+const DAY_KEYS = [
+  'library',
+  'versions',
+  'covers',
+  'data',
+  'cache',
+  'logs',
+  'trash',
+  'backups'
+] as const
+// recorded later: a day without them is compared without them
+const LATER: DayKey[] = ['versions', 'covers']
+const today = computed(() => (s.value ? new Date(s.value.taken).toISOString().slice(0, 10) : ''))
+const series = computed(() => {
   const v = s.value
-  if (!v || !total.value) return ''
-  const today = new Date(v.taken).toISOString().slice(0, 10)
-  const prev = [...v.days].reverse().find((d) => d.day < today)
-  if (!prev) return ''
-  const before =
-    prev.library +
-    prev.data +
-    prev.cache +
-    prev.logs +
-    prev.trash +
-    prev.backups +
-    prev.covers +
-    prev.versions
-  const now = prev.versions ? total.value : total.value - v.versions.bytes
-  const yesterday = new Date(new Date(today).getTime() - 864e5).toISOString().slice(0, 10)
-  return prev.day === yesterday
-    ? t('health.widget.since_yesterday', { size: growth(now - before) })
-    : t('health.widget.since_day', { size: growth(now - before), day: prev.day })
+  if (!v) return []
+  const live = Object.fromEntries(pieces.value.map((p) => [p.key, p.value]))
+  return [
+    ...v.days
+      .filter((d) => d.day < today.value)
+      .map((d) => ({ day: d.day, at: (k: string) => d[k as DayKey] ?? 0 })),
+    { day: today.value, at: (k: string) => live[k] ?? 0 }
+  ]
+})
+// the change from the last day recorded on or before `day` to now, nil without one; tip
+// names the two ends
+function changeSince(day: string): { n: number; tip: string } | undefined {
+  const days = series.value.slice(0, -1)
+  const now = series.value.at(-1)
+  const prev = [...days].reverse().find((d) => d.day <= day)
+  if (!prev || !now) return undefined
+  return {
+    n: DAY_KEYS.reduce(
+      (n, k) => (LATER.includes(k) && !prev.at(k) ? n : n + now.at(k) - prev.at(k)),
+      0
+    ),
+    tip: t('health.widget.growth_tip', { from: prev.day, to: date(s.value?.taken) })
+  }
+}
+const daysAgo = (n: number) =>
+  new Date(new Date(today.value).getTime() - n * 864e5).toISOString().slice(0, 10)
+const week = computed(() => (s.value ? changeSince(daysAgo(7)) : undefined))
+const month = computed(() => (s.value ? changeSince(daysAgo(30)) : undefined))
+// since the last day recorded before today
+const since = computed(() => {
+  const prev = series.value.at(-2)
+  if (!prev || !total.value) return undefined
+  const { n, tip } = changeSince(prev.day)!
+  return {
+    tip,
+    text:
+      prev.day === daysAgo(1)
+        ? t('health.widget.since_yesterday', { size: growth(n) })
+        : t('health.widget.since_day', { size: growth(n), day: prev.day })
+  }
+})
+
+// the days stacked by piece in the bar's colours (Other's together), zoomed to their range so
+// the change shows: the bottom piece keeps a band, cut under it
+const spark = computed(() => {
+  const days = series.value
+  if (days.length < 2) return undefined
+  const parts = groupPieces(pieces.value, OTHER_UNDER)
+  const tops = days.map((d) => {
+    let n = 0
+    return parts.map((p) => (n += p.members.reduce((m, x) => m + d.at(x.key), 0)))
+  })
+  const totals = tops.map((t) => t.at(-1) ?? 0)
+  const hi = Math.max(...totals)
+  const floor = Math.min(...tops.map((t) => t[0] ?? 0))
+  const lo = Math.max(0, floor - (hi - floor) * 0.25)
+  const w = 100
+  const h = 28
+  const x = (i: number) => ((i * w) / (days.length - 1)).toFixed(2)
+  const y = (v: number) => (hi === lo ? h / 2 : h - ((v - lo) * (h - 2)) / (hi - lo)).toFixed(2)
+  const areas = parts.map((p, j) => ({
+    key: p.key,
+    slot: p.slot,
+    keys: p.members.map((m) => m.key),
+    points: [
+      ...days.map((_, i) => `${x(i)},${y(tops[i]![j]!)}`),
+      ...days.map((_, i) => `${x(i)},${j ? y(tops[i]![j - 1]!) : h}`).reverse()
+    ].join(' ')
+  }))
+  const pts = days.map((d, i) => ({ x: Number(x(i)), tip: `${d.day}: ${size(totals[i]!)}` }))
+  return { w, h, pts, areas }
+})
+
+// a bar per disk: the pieces whose files are on it (the library's folder holds the versions,
+// covers and trash, the data's the backups) at their real size, then its other files; no
+// disks known: one bar of the pieces
+const DISK_OF: Record<string, string> = {
+  versions: 'library',
+  covers: 'library',
+  trash: 'library',
+  backups: 'data'
+}
+interface Bar {
+  key: string
+  pieces: Piece[]
+  disk?: NonNullable<HealthStatus['disks']>[number]
+  capacity?: number
+  rest?: Piece
+  sum?: number
+}
+// the disk bars show mangal's storage only, or (the overview clicked) the whole disk
+const wholeDisk = ref(false)
+const bars = computed<Bar[]>(() => {
+  const disks = s.value?.disks ?? []
+  if (!disks.length) return [{ key: 'all', pieces: pieces.value }]
+  const home = (p: Piece) =>
+    Math.max(
+      0,
+      disks.findIndex((d) => d.uses.includes(DISK_OF[p.key] ?? p.key))
+    )
+  return disks.map((d, i) => {
+    const mine = pieces.value.map((p) => (home(p) === i ? p : { ...p, value: 0 }))
+    const sum = mine.reduce((n, p) => n + p.value, 0)
+    return {
+      key: uses(d.uses),
+      disk: d,
+      pieces: mine,
+      sum,
+      capacity: d.total,
+      rest: {
+        key: `rest-${i}`,
+        label: t('health.widget.disk_rest'),
+        value: Math.max(0, d.total - d.free - sum)
+      }
+    }
+  })
 })
 </script>
 
@@ -285,20 +380,14 @@ const since = computed(() => {
         data-test="widget-storage"
       >
         <template #side>
-          <span class="stat-inline" :title="t('health.widget.the_library')">{{
-            size(s.library.bytes)
-          }}</span>
-          <span
-            v-if="s.growth_week != null || s.growth_month != null"
-            class="small text-secondary"
-            data-test="growth"
-          >
-            <span v-if="s.growth_week != null">{{
-              t('health.widget.this_week', { size: growth(s.growth_week) })
+          <span class="stat-inline" :title="t('health.widget.the_total')">{{ size(total) }}</span>
+          <span v-if="week || month" class="small text-secondary" data-test="growth">
+            <span v-if="week" :title="week.tip">{{
+              t('health.widget.this_week', { size: growth(week.n) })
             }}</span>
-            <span v-if="s.growth_week != null && s.growth_month != null"> · </span>
-            <span v-if="s.growth_month != null">{{
-              t('health.widget.this_month', { size: growth(s.growth_month) })
+            <span v-if="week && month"> · </span>
+            <span v-if="month" :title="month.tip">{{
+              t('health.widget.this_month', { size: growth(month.n) })
             }}</span>
           </span>
         </template>
@@ -309,13 +398,13 @@ const since = computed(() => {
           preserveAspectRatio="none"
           :aria-label="t('health.widget.spark')"
         >
-          <polyline
-            :points="spark.line"
-            fill="none"
-            stroke="var(--mg-chart-line)"
-            stroke-width="2"
-            vector-effect="non-scaling-stroke"
-            stroke-linejoin="round"
+          <polygon
+            v-for="a in spark.areas"
+            :key="a.key"
+            :points="a.points"
+            :fill="a.slot ? `var(--mg-chart-${a.slot})` : 'var(--mg-chart-other)'"
+            class="spark-area"
+            :class="{ 'spark-dim': active.length && !a.keys.some((k) => active.includes(k)) }"
           />
           <rect
             v-for="(p, i) in spark.pts"
@@ -329,41 +418,62 @@ const since = computed(() => {
             <title>{{ p.tip }}</title>
           </rect>
         </svg>
-        <div v-for="d in s.disks" :key="uses(d.uses)" class="mb-1" data-test="disk">
-          <div class="d-flex small">
-            <span class="me-auto">{{ uses(d.uses) }}</span>
-            <span :class="d.low ? 'text-danger fw-semibold' : 'text-secondary'"
-              ><i v-if="d.low" class="bi bi-exclamation-triangle-fill me-1" />{{
-                t('health.widget.free_of', { free: size(d.free), total: size(d.total) })
+        <div v-for="(b, i) in bars" :key="b.key" data-test="disk">
+          <div v-if="b.disk" class="d-flex small">
+            <span class="me-auto">{{ b.key }}</span>
+            <span
+              :class="b.disk.low ? 'text-danger fw-semibold' : 'text-secondary'"
+              :title="t('health.widget.used', { n: used(b.disk) })"
+              ><i v-if="b.disk.low" class="bi bi-exclamation-triangle-fill me-1" />{{
+                t('health.widget.free_of', { free: size(b.disk.free), total: size(b.disk.total) })
               }}</span
             >
           </div>
-          <div
-            class="meter"
-            role="meter"
-            :aria-valuenow="used(d)"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            :title="t('health.widget.used', { n: used(d) })"
-          >
-            <div
-              :class="['meter-fill', d.low ? 'bg-danger' : 'meter-ok']"
-              :style="{ width: used(d) + '%' }"
-            />
+          <div v-if="b.disk && b.rest" class="d-flex justify-content-end mt-1 mb-1">
+            <button
+              type="button"
+              class="disk-overview"
+              :class="{ 'disk-overview-on': wholeDisk, 'disk-low': b.disk.low }"
+              :aria-pressed="wholeDisk"
+              :aria-label="t('health.widget.disk_overview')"
+              data-test="disk-overview"
+              @click="wholeDisk = !wholeDisk"
+            >
+              <span
+                class="disk-mangal"
+                :style="{ flexGrow: b.sum }"
+                :title="t('common.stacked.piece_of', { name: 'mangal', value: size(b.sum!) })"
+              />
+              <span
+                class="stacked-rest"
+                :style="{ flexGrow: b.rest.value }"
+                :title="
+                  t('common.stacked.piece_of', { name: b.rest.label, value: size(b.rest.value) })
+                "
+              />
+              <span
+                :style="{ flexGrow: b.disk.free }"
+                :title="t('health.widget.disk_free', { size: size(b.disk.free) })"
+              />
+            </button>
           </div>
-        </div>
-        <StackedBar
-          v-model:active="active"
-          class="mt-1"
-          :pieces="pieces"
-          :label="t('health.widget.storage_bar', { total: size(total) })"
-          :format="size"
-          :other="OTHER_UNDER"
-        >
-          <template v-if="since" #end
-            ><span class="text-secondary" data-test="storage-since">{{ since }}</span></template
+          <StackedBar
+            v-model:active="active"
+            :class="{ 'disk-low': wholeDisk && b.disk?.low }"
+            :pieces="b.pieces"
+            :capacity="wholeDisk ? b.capacity : undefined"
+            :rest="wholeDisk ? b.rest : undefined"
+            :label="t('health.widget.storage_bar', { total: size(total) })"
+            :format="size"
+            :other="OTHER_UNDER"
           >
-        </StackedBar>
+            <template v-if="since && i === bars.length - 1" #end
+              ><span class="text-secondary" :title="since.tip" data-test="storage-since">{{
+                since.text
+              }}</span></template
+            >
+          </StackedBar>
+        </div>
         <div class="mt-2 storage-rows" data-test="storage-rows">
           <GoToCard
             v-for="r in rows"
@@ -377,12 +487,16 @@ const since = computed(() => {
             @mouseleave="active = []"
           >
             <template #title
-              ><span
-                v-if="!r.sub"
-                class="storage-dot"
-                :class="r.slot === undefined ? '' : r.slot ? `stacked-c${r.slot}` : 'stacked-other'"
-                aria-hidden="true"
-              />{{ r.title }}</template
+              ><span :title="r.title"
+                ><span
+                  v-if="!r.sub"
+                  class="storage-dot"
+                  :class="
+                    r.slot === undefined ? '' : r.slot ? `stacked-c${r.slot}` : 'stacked-other'
+                  "
+                  aria-hidden="true"
+                />{{ r.title }}</span
+              ></template
             >
             <template #side>
               <span class="num">{{ size(r.bytes) }}</span>
@@ -699,15 +813,36 @@ const since = computed(() => {
   font-variant-numeric: tabular-nums;
   color: var(--bs-secondary-color);
 }
-/* the storage rows hold a share column too: tighter, so the names stay on one line */
+/* the storage rows are a table: fixed columns (size, share, detail) on one line, a row
+   without a link keeping the › room, so every column lines up */
+.storage-rows :deep(.goto-side) {
+  flex-wrap: nowrap;
+  max-width: none;
+  gap: 0.4rem;
+}
 .storage-rows .num {
-  min-width: 3.75rem;
+  width: 4.25rem;
+  min-width: 0;
+}
+.storage-rows .share {
+  width: 2.5rem;
+  min-width: 0;
 }
 .storage-rows .detail {
-  min-width: 5rem;
+  width: 6.25rem;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.storage-rows :deep(.goto-side) {
-  gap: 0.25rem 0.4rem;
+.storage-rows > :not(.goto-on) :deep(.goto-side) {
+  margin-right: calc(1em + 0.4rem);
+}
+/* a name too long for the narrowest column ends in … (whole on hover) instead of wrapping */
+.storage-rows :deep(.goto-title) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* the rows tint with their piece of the bar (hovered there or here) */
 .storage-rows > * {
@@ -735,18 +870,57 @@ const since = computed(() => {
     transition: none;
   }
 }
-.meter {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--mg-meter-track);
+/* a disk's overview (mangal, its other files, free), a quarter of the width under its free
+   size: clicked, it's on and the bar below shows the whole disk */
+.disk-overview {
+  display: flex;
+  gap: 1px;
+  width: 25%;
+  height: 8px;
+  padding: 0;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 4px;
   overflow: hidden;
+  background: var(--bs-secondary-bg);
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity 0.15s;
 }
-.meter-fill {
-  height: 100%;
-  border-radius: 3px;
+.disk-overview > span {
+  flex-basis: 0;
 }
-.meter-ok {
+.disk-overview:hover,
+.disk-overview-on {
+  opacity: 1;
+}
+/* a ring, not an outline: Bootstrap drops a clicked button's outline */
+.disk-overview-on {
+  box-shadow:
+    0 0 0 1px var(--bs-body-bg),
+    0 0 0 3px var(--mg-accent);
+}
+.disk-mangal {
+  min-width: 2px;
   background: var(--mg-meter-fill);
+}
+.disk-overview.disk-low {
+  box-shadow: inset 0 0 0 1px var(--bs-danger);
+}
+.disk-overview-on.disk-low {
+  box-shadow:
+    inset 0 0 0 1px var(--bs-danger),
+    0 0 0 1px var(--bs-body-bg),
+    0 0 0 3px var(--mg-accent);
+}
+/* a low disk's bar: its free track outlined in red */
+.disk-low :deep(.stacked-bar) {
+  box-shadow: inset 0 0 0 1px var(--bs-danger);
+}
+.spark-area {
+  transition: opacity 0.15s;
+}
+.spark-dim {
+  opacity: 0.35;
 }
 .spark {
   display: block;

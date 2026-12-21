@@ -49,6 +49,17 @@ function status(over: Partial<HealthStatus> = {}): HealthStatus {
     ],
     days: [
       {
+        day: '2026-12-06',
+        library: 10e9,
+        data: 0,
+        cache: 0,
+        logs: 0,
+        trash: 0,
+        backups: 0,
+        covers: 0,
+        versions: 0
+      },
+      {
         day: '2026-12-12',
         library: 10e9,
         data: 0,
@@ -127,7 +138,10 @@ describe('HealthWidgets', () => {
     await router.isReady()
     await new Promise((r) => setTimeout(r, 0))
     expect(router.currentRoute.value.fullPath).toBe('/library?hide.added=with+chapters')
-    expect(w.find('[data-test=growth]').text()).toBe('+2.0 GB this week')
+    // the week's growth and the change since the last recorded day read the same days, over
+    // the same pieces (versions and covers left out: that day was recorded without them)
+    expect(w.find('[data-test=growth]').text()).toBe('+2.1 GB this week')
+    expect(w.find('[data-test=storage-since]').text()).toBe('+2.1 GB since yesterday')
     expect(
       w
         .findAll('[data-test=unapproved] .match-pill')

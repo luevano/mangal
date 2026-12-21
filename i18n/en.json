@@ -116,6 +116,7 @@
       "other_name": "Other",
       "piece": "{name}: {value}, {share}",
       "other_piece": "Other ({names}): {value}, {share}",
+      "piece_of": "{name}: {value}",
       "legend": "Legend"
     }
   },
@@ -1306,7 +1307,10 @@
       "none": "none",
       "empty": "empty",
       "storage": "Storage",
-      "the_library": "the library",
+      "the_total": "everything mangal stores: the library, versions, covers, databases, logs, trash and backups",
+      "disk_rest": "Other files on the disk",
+      "disk_free": "Free: {size}",
+      "disk_overview": "The disk: mangal, other files and free space; click to show the whole disk in the bar below",
       "this_week": "{size} this week",
       "this_month": "{size} this month",
       "spark": "the library's size, the last 30 days",
@@ -1358,6 +1362,7 @@
       "share": "{n}%",
       "share_title": "of the storage shown",
       "since_yesterday": "{size} since yesterday",
+      "growth_tip": "From the sizes recorded on {from} to now ({to})",
       "since_day": "{size} since {day}"
     },
     "status_badge": {
