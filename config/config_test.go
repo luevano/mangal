@@ -718,3 +718,19 @@ func TestConnectionsTables(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// the settings list in the order mangal declares them, not by name
+func TestOrder(t *testing.T) {
+	declared := []string{"download.path", "download.format", "download.skip_if_exists", "download.process.split", "serve.host", "serve.port"}
+	for i := 1; i < len(declared); i++ {
+		if a, b := Order(declared[i-1]), Order(declared[i]); a < 0 || a >= b {
+			t.Errorf("Order(%s) = %d, Order(%s) = %d: want the declared order", declared[i-1], a, declared[i], b)
+		}
+	}
+	if u := Order(UserSettings[0].Key); u <= Order("serve.port") {
+		t.Errorf("a user setting's order %d isn't after mangal's keys", u)
+	}
+	if o := Order("no.such.key"); o != -1 {
+		t.Errorf("an unknown key's order is %d, want -1", o)
+	}
+}

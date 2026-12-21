@@ -5691,6 +5691,8 @@ export interface components {
             values?: string[];
             /** @description a list of provider ids, comma separated (providers.disabled) */
             provider_ids?: boolean;
+            /** @description the key's place as mangal declares its settings (mangal.toml's sections, their keys in a sensible order; then the providers', each one's in its order; then the user settings): sorting by it lists them that way. Absent from an older server. */
+            order?: number;
             /**
              * @description client: each machine keeps its own (the TUI's look, the serve it uses), a frontend on a server shows its own; both: every mangal process has its own (log, data and cache paths), a frontend on a server shows its own and the server's; server: what the server runs with
              * @enum {string}

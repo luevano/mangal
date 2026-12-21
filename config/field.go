@@ -10,6 +10,10 @@ import (
 // fields are all the registered entries by key, the config as a flattened map.
 var fields = make(map[string]field)
 
+// order is each key's place as declared (the sections of mangal.toml, its keys in a sensible
+// order), for the lists that show them that way
+var order = make(map[string]int)
+
 // field is an entry without its types.
 type field interface {
 	description() string
@@ -181,5 +185,6 @@ func reg[Raw, Value any](e entry[Raw, Value]) *entry[Raw, Value] {
 		panic(fmt.Sprintf("config key %q: invalid default: %s", e.Key, err))
 	}
 	fields[e.Key] = &e
+	order[e.Key] = len(order)
 	return &e
 }

@@ -1063,6 +1063,9 @@ type ConfigEntry struct {
 	// Machine set only on the server's machine (mangal.toml), never over HTTP: a program it runs (tools.*)
 	Machine *bool `json:"machine,omitempty"`
 
+	// Order the key's place as mangal declares its settings (mangal.toml's sections, their keys in a sensible order; then the providers', each one's in its order; then the user settings): sorting by it lists them that way. Absent from an older server.
+	Order *int `json:"order,omitempty"`
+
 	// Provider the provider of a provider's setting (providers.<id>.<key>)
 	Provider *string `json:"provider,omitempty"`
 

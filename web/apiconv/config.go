@@ -41,6 +41,7 @@ func Config(e core.ConfigEntry) apiv1.ConfigEntry {
 	if len(e.Values) > 0 {
 		out.Values = &e.Values
 	}
+	out.Order = &e.Order
 	return out
 }
 
@@ -52,6 +53,11 @@ func ConfigOf(e apiv1.ConfigEntry) core.ConfigEntry {
 		Restart: deref(e.Restart), Risky: deref(e.Risky), Machine: deref(e.Machine), Side: config.Side(e.Key), ProviderIDs: deref(e.ProviderIds)}
 	if e.Kind != nil {
 		out.Kind = string(*e.Kind)
+	}
+	// an older server doesn't say: this mangal's own order of the key
+	out.Order = config.Order(e.Key)
+	if e.Order != nil {
+		out.Order = *e.Order
 	}
 	// a server before API 1.1 doesn't say: this mangal's rule
 	if e.Side != nil {

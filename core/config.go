@@ -92,6 +92,8 @@ type ConfigEntry struct {
 	Side string `json:"side"`
 	// ProviderIDs is true for a list of provider ids (comma separated), e.g. providers.disabled.
 	ProviderIDs bool `json:"provider_ids,omitempty"`
+	// Order is the key's place as mangal declares its settings (config.Order).
+	Order int `json:"order"`
 }
 
 // WithWho says who changes the config (in the settings' history) or the library (the
@@ -155,7 +157,7 @@ func configEntry(key string) (ConfigEntry, error) {
 		Kind: configKinds[config.KindOf(key)], Secret: config.IsSecret(key), Values: config.Values(key),
 		Stored: string(config.StoredIn(key)), Source: config.SourceOf(key), Provider: config.ProviderOf(key),
 		Applies: config.Applies(key), Restart: slices.Contains(config.RestartNeeded(), key), Risky: config.IsRisky(key), Machine: config.MachineOnly(key), Side: config.Side(key),
-		ProviderIDs: config.ProviderIDs(key)}
+		ProviderIDs: config.ProviderIDs(key), Order: config.Order(key)}
 	if name, set := config.EnvVar(key); set {
 		e.Env = name
 	}
@@ -310,7 +312,8 @@ func (l localConfig) userEntry(ctx context.Context, s config.UserSetting) (Confi
 		kind = "string"
 	}
 	e := ConfigEntry{Key: s.Key, Value: value, Default: s.Default, Description: s.Description, Kind: kind,
-		Stored: config.StoredUser, Source: config.Source{Kind: "default"}, Applies: "now", Side: config.SideServer}
+		Stored: config.StoredUser, Source: config.Source{Kind: "default"}, Applies: "now", Side: config.SideServer,
+		Order: config.Order(s.Key)}
 	if set {
 		e.Source.Kind = config.StoredUser
 	}

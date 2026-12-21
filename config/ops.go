@@ -268,6 +268,24 @@ func Exists(key string) bool {
 	return err == nil
 }
 
+// Order is the key's place as mangal declares its settings: its own keys in their order, then
+// the providers' (each provider's in its order), then the user settings; a list sorted by it
+// shows a section's keys the way mangal.toml has them. -1 for an unknown key.
+func Order(key string) int {
+	if i, ok := order[key]; ok {
+		return i
+	}
+	if i := slices.IndexFunc(UserSettings, func(s UserSetting) bool { return s.Key == key }); i >= 0 {
+		return 2<<20 + i
+	}
+	pmu.RLock()
+	defer pmu.RUnlock()
+	if f, ok := providerFields[key]; ok {
+		return 1<<20 + f.order
+	}
+	return -1
+}
+
 // Keys returns all the registered keys (the providers' settings included), sorted.
 func Keys() []string {
 	return slices.Sorted(slices.Values(append(slices.Collect(maps.Keys(fields)), providerKeys()...)))

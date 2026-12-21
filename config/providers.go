@@ -38,6 +38,8 @@ type providerField struct {
 	// mangal declares it (aliases.go), check validates its value further
 	mangal bool
 	check  func(string) error
+	// order is its place among its provider's settings: the provider's, then mangal's
+	order int
 }
 
 func (p *providerField) description() string {
@@ -127,13 +129,14 @@ func RegisterProviders(infos []libmangal.ProviderInfo) {
 				log.Warn("config: provider %s's setting %q is left out, it's mangal's key %s", info.ID, s.Key, key)
 				continue
 			}
-			registered[key] = &providerField{provider: info.ID, setting: s}
+			registered[key] = &providerField{provider: info.ID, setting: s, order: len(registered)}
 		}
 		for _, f := range mangalSettings(info) {
 			key := providerKey(info.ID, f.setting.Key)
 			if _, declared := registered[key]; declared {
 				log.Warn("config: provider %s's setting %q is left out, it's mangal's %s", info.ID, f.setting.Key, key)
 			}
+			f.order = len(registered)
 			registered[key] = f
 		}
 	}
