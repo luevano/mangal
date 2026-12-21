@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
@@ -311,9 +312,13 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		if err != nil {
 			return nil, err
 		}
-		chapters, err := client.MangaChapters(ctx, c, m)
-		if err != nil {
-			return nil, providerError(err)
+		// the list every user shares for a few minutes, else asked of the site past its cache
+		chapters, at, ok := client.ListedChapters(c, m.Info().ID)
+		if !ok || deref(request.Params.Fresh) {
+			if chapters, err = client.MangaChapters(libmangal.Fresh(ctx), c, m); err != nil {
+				return nil, providerError(err)
+			}
+			at = time.Now()
 		}
 		svc, err := a.services(ctx)
 		if err != nil {
@@ -323,7 +328,8 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		if err != nil {
 			return nil, err
 		}
-		out := apiv1.ListProviderChapters200JSONResponse{}
+		out := apiv1.ListProviderChapters200JSONResponse{Body: []apiv1.ProviderChapter{},
+			Headers: apiv1.ListProviderChapters200ResponseHeaders{Age: new(int(time.Since(at).Seconds()))}}
 		for i, state := range core.ProviderChapterStates(chapters, files) {
 			info := chapters[i].Info()
 			pc := apiv1.ProviderChapter{Volume: selector.PositionOf(chapters[i]).Volume, Number: info.Number, Title: info.Title, Reads: state.Reads.Count}
@@ -342,7 +348,7 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 			if state.Next {
 				pc.Next = new(true)
 			}
-			out = append(out, pc)
+			out.Body = append(out.Body, pc)
 		}
 		return out, nil
 	})

@@ -2799,6 +2799,10 @@ paths:
   /v1/providers/{provider}/chapters:
     get:
       summary: A provider's manga's chapters, with what the library has
+      description: >-
+        The list is asked of the site (past the provider's cache) and shared by every user for
+        30 minutes; a watch check or a download job listing the manga fills it too. Age says
+        how old the list is.
       operationId: listProviderChapters
       tags: [v1, providers]
       x-mangal-scope: browse
@@ -2810,9 +2814,19 @@ paths:
           description: a title to search when the provider can't get a manga by id
           schema:
             type: string
+        - name: fresh
+          in: query
+          description: ask the site again even when a list of the last 30 minutes is kept
+          schema:
+            type: boolean
       responses:
         '200':
           description: the chapters, by volume and number
+          headers:
+            Age:
+              description: seconds since the list was asked of the site
+              schema:
+                type: integer
           content:
             application/json:
               schema:

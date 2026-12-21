@@ -241,7 +241,8 @@ func (c *Core) folderNumbers(fill client.Fill) (map[float32]bool, error) {
 }
 
 // providerChapters finds the provider's manga (selector.Find) with its client, held until
-// release, and lists its chapters.
+// release, and lists its chapters as the site has them now (a download job's and a fill's
+// must be current; the list is kept for client.ListedChapters).
 func providerChapters(ctx context.Context, provider, id, query, sel string) (*libmangal.Client, mangadata.Manga, []mangadata.Chapter, func(), error) {
 	cl, release, err := holdFiltered(ctx, provider)
 	if err != nil {
@@ -250,7 +251,7 @@ func providerChapters(ctx context.Context, provider, id, query, sel string) (*li
 	manga, err := selector.Find(ctx, client.Searcher(cl), id, query, sel)
 	var chapters []mangadata.Chapter
 	if err == nil {
-		chapters, err = client.MangaChapters(ctx, cl, manga)
+		chapters, err = client.MangaChapters(libmangal.Fresh(ctx), cl, manga)
 	}
 	if err != nil {
 		release()

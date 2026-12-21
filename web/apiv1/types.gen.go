@@ -3907,6 +3907,9 @@ type ListProviderChaptersParams struct {
 
 	// Q a title to search when the provider can't get a manga by id
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// Fresh ask the site again even when a list of the last 30 minutes is kept
+	Fresh *bool `form:"fresh,omitempty" json:"fresh,omitempty"`
 }
 
 // FillProviderMangaParams defines parameters for FillProviderManga.

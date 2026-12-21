@@ -2212,7 +2212,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A provider's manga's chapters, with what the library has */
+        /**
+         * A provider's manga's chapters, with what the library has
+         * @description The list is asked of the site (past the provider's cache) and shared by every user for 30 minutes; a watch check or a download job listing the manga fills it too. Age says how old the list is.
+         */
         get: operations["listProviderChapters"];
         put?: never;
         post?: never;
@@ -9141,6 +9144,8 @@ export interface operations {
                 manga_id: components["parameters"]["MangaIDRequiredParam"];
                 /** @description a title to search when the provider can't get a manga by id */
                 q?: string;
+                /** @description ask the site again even when a list of the last 30 minutes is kept */
+                fresh?: boolean;
             };
             header?: never;
             path: {
@@ -9154,6 +9159,8 @@ export interface operations {
             /** @description the chapters, by volume and number */
             200: {
                 headers: {
+                    /** @description seconds since the list was asked of the site */
+                    Age?: number;
                     [name: string]: unknown;
                 };
                 content: {

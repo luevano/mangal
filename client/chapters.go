@@ -19,7 +19,8 @@ func NoChaptersReason() string {
 	return fmt.Sprintf("the unavailable ones (external, 0 pages) are hidden (%s)", config.Providers.Filter.ShowUnavailableChapters.Key)
 }
 
-// MangaChapters are the chapters of every volume of the manga, in order.
+// MangaChapters are the chapters of every volume of the manga, in order. Under
+// libmangal.Fresh the list is kept for ListedChapters.
 func MangaChapters(ctx context.Context, client *libmangal.Client, manga mangadata.Manga) ([]mangadata.Chapter, error) {
 	volumes, err := client.MangaVolumesContext(ctx, manga)
 	if err != nil {
@@ -35,6 +36,9 @@ func MangaChapters(ctx context.Context, client *libmangal.Client, manga mangadat
 			return nil, fmt.Errorf("get chapters of %q: %w", volume, err)
 		}
 		chapters = append(chapters, c...)
+	}
+	if libmangal.IsFresh(ctx) {
+		keepChapterList(client, manga, chapters)
 	}
 	return chapters, nil
 }

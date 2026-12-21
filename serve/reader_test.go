@@ -24,6 +24,7 @@ import (
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/luevano/mangal/v5/web/apiv1"
 	"github.com/spf13/afero"
 )
@@ -309,8 +310,12 @@ func (readerLoader) Load(context.Context) (libmangal.Provider, error) { return r
 
 type readerProvider struct{}
 
-// readerFresh is whether the last chapters were asked for under libmangal.Fresh.
-var readerFresh atomic.Bool
+// readerFresh is whether the last chapters were asked for under libmangal.Fresh;
+// readerLists counts the chapter lists asked.
+var (
+	readerFresh atomic.Bool
+	readerLists atomic.Int32
+)
 
 type (
 	rManga   struct{ meta metadata.Metadata }
@@ -355,6 +360,7 @@ func (readerProvider) MangaVolumes(context.Context, mangadata.Manga) ([]mangadat
 }
 func (readerProvider) VolumeChapters(ctx context.Context, _ mangadata.Volume) ([]mangadata.Chapter, error) {
 	readerFresh.Store(libmangal.IsFresh(ctx))
+	readerLists.Add(1)
 	return []mangadata.Chapter{rChapter{1}, rChapter{2}}, nil
 }
 func (readerProvider) ChapterPages(_ context.Context, c mangadata.Chapter) ([]mangadata.Page, error) {
@@ -440,7 +446,7 @@ func TestV1MarkReads(t *testing.T) {
 	if code := s.call(t, "POST", "/api/v1/history/mark", `{"provider":"reader","manga_id":"m","chapters":"-1"}`, &out); code != http.StatusOK || out.Chapters != 1 || out.Changed != 1 {
 		t.Fatalf("mark %d %+v", code, out)
 	}
-	var chapters apiv1.ListProviderChapters200JSONResponse
+	var chapters []apiv1.ProviderChapter
 	if code := s.call(t, "GET", "/api/v1/providers/reader/chapters?manga_id=m", "", &chapters); code != http.StatusOK || len(chapters) != 2 ||
 		chapters[0].Reads != 1 || deref(chapters[0].Next) || !deref(chapters[1].Next) {
 		t.Errorf("chapters %d %+v", code, chapters)
@@ -452,4 +458,54 @@ func TestV1MarkReads(t *testing.T) {
 	if code := s.call(t, "POST", "/api/v1/history/mark", `{"chapters":"1"}`, &e); code != http.StatusBadRequest {
 		t.Errorf("no manga %d %+v", code, e)
 	}
+}
+
+// TestV1ChapterListShared: a manga's chapter list is asked of the site (past its cache) once
+// and shared by every user for client.ChapterListFresh, its Age in the header; fresh asks
+// again, an expired one is asked again, and a watch check's listing (fresh, through the shared
+// client) fills it.
+func TestV1ChapterListShared(t *testing.T) {
+	s, _ := newReaderServer(t)
+	s.api.Auth.Tokens = func() ([]cache.ServeTokenEntry, error) {
+		return []cache.ServeTokenEntry{{Name: "other", Hash: HashToken("other"), Perms: []string{ScopeRead, ScopeBrowse}, PermsVersion: cache.TokenPermsZip}}, nil
+	}
+	s.api.Auth.Forget()
+	list := func(auth, query string, asked int32) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodGet, s.URL+"/api/v1/providers/reader/chapters?manga_id=m"+query, nil)
+		if auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || resp.Header.Get("Age") == "" || readerLists.Load() != asked {
+			t.Errorf("%q %s: %d, age %q, asked %d times, want %d", auth, query, resp.StatusCode, resp.Header.Get("Age"), readerLists.Load(), asked)
+		}
+	}
+	readerLists.Store(0)
+	list("", "&fresh=true", 1)
+	if !readerFresh.Load() {
+		t.Error("listed through the provider's cache")
+	}
+	list("", "", 1)
+	list("Bearer other", "", 1)
+
+	old := client.ChapterListFresh
+	client.ChapterListFresh = 0
+	list("", "", 2)
+	client.ChapterListFresh = old
+
+	ctx := context.Background()
+	c, release, err := client.Hold(ctx, readerLoader{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.MangaChapters(libmangal.Fresh(ctx), c, &rManga{}); err != nil {
+		t.Fatal(err)
+	}
+	release()
+	list("Bearer other", "", 3)
 }
