@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DropMenu from '@/components/DropMenu.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { sourceNames, sourceURL } from '@/composables/format'
 import MatchPill from '@/components/MatchPill.vue'
+import MenuHead from '@/components/MenuHead.vue'
 import { matchText } from '@/composables/match'
 import { useMetadataSources } from '@/composables/metadataSources'
 
@@ -31,17 +32,6 @@ const props = defineProps<{
   lead?: { icon: string; title: string; test: string }
 }>()
 const sources = useMetadataSources()
-// the id to the clipboard (the badge shows only the site), a check a moment after
-const copied = ref(false)
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(props.id)
-    copied.value = true
-    setTimeout(() => (copied.value = false), 1500)
-  } catch {
-    // not over plain HTTP off localhost: it's selectable by hand
-  }
-}
 const { t } = useI18n()
 const name = computed(() => sourceNames[props.source] ?? props.source)
 const url = computed(() => props.url || sourceURL(props.source, props.id))
@@ -56,6 +46,12 @@ const ORIGIN_ICONS: Record<string, string> = {
 }
 const originIcon = computed(() =>
   automatic.value ? (props.approved ? 'bi-check2' : '') : (ORIGIN_ICONS[props.origin ?? ''] ?? '')
+)
+// the menu's first line: "picked id", "automatic id" (its score after it), "id from the folder"
+const headLabel = computed(() =>
+  ['automatic', 'provided', 'picked', 'folder'].includes(props.origin ?? '')
+    ? t(`metadata.badge.head_${props.origin}`, { site: name.value })
+    : t('metadata.badge.head', { site: name.value })
 )
 const originWhy = computed(() => {
   switch (props.origin) {
@@ -113,32 +109,17 @@ const title = computed(() =>
           :cutoff="cutoff"
           data-test="match-pill"
       /></template>
-      <div class="dropdown-header d-flex align-items-center gap-1" data-test="meta-id">
-        {{ t('metadata.badge.id') }}<span class="user-select-all text-body">{{ id }}</span
-        ><button
-          type="button"
-          class="btn btn-link btn-sm p-0 ms-1"
-          :title="t('metadata.badge.copy')"
-          :aria-label="t('metadata.badge.copy')"
-          data-test="copy-id"
-          @click="copy"
-        >
-          <i class="bi" :class="copied ? 'bi-clipboard-check' : 'bi-clipboard'" />
-        </button>
-      </div>
-      <hr class="dropdown-divider" />
-      <span
-        v-if="originWhy"
-        class="dropdown-item-text small text-body-secondary"
-        :title="originWhy"
-        data-test="binding-origin"
-        >{{
-          ['automatic', 'provided', 'picked', 'folder'].includes(origin!)
-            ? t(`metadata.origin.${origin}`)
-            : origin
-        }}<template v-if="automatic">
+      <!-- what it is (where it came from), the id to copy -->
+      <MenuHead
+        :label="headLabel"
+        :label-title="originWhy || undefined"
+        :value="id"
+        :copy-label="t('metadata.badge.copy')"
+        ><template v-if="automatic">
           <MatchPill class="ms-1" :score="score ?? 0" :cutoff="cutoff" words /></template
-        ><template v-if="automatic && approved"> {{ t('metadata.badge.approved') }}</template></span
+        ><template v-if="automatic && approved">
+          {{ t('metadata.badge.approved') }}</template
+        ></MenuHead
       >
       <a v-if="url" class="dropdown-item" :href="url" target="_blank" rel="noopener noreferrer"
         ><i class="bi bi-box-arrow-up-right me-2" />{{

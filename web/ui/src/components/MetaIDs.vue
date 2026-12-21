@@ -276,6 +276,7 @@ function makePrimary(m: MetaID) {
         data-test="is-primary"
         ><i class="bi bi-star-fill me-2 star-gold" />{{ t('metadata.menu.the_primary') }}</span
       >
+      <hr v-if="canUnbind && m.own !== false" class="dropdown-divider" />
       <button
         v-if="canUnbind && m.own !== false"
         class="dropdown-item text-danger"

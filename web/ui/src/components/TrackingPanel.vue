@@ -386,31 +386,7 @@ async function sendNow() {
               {{ t('tracking.link') }}
             </button>
           </div>
-          <SettingLink
-            v-if="!tr.enabled"
-            class="ms-auto"
-            :to="{ name: 'config', query: { q: `.${tr.tracker}` } }"
-            :title="offTitle(tr)"
-            data-test="tracking-off"
-            >{{
-              tr.off === 'not_set_up' ? t('tracking.not_set_up') : t('tracking.off_link')
-            }}</SettingLink
-          >
-          <SettingLink
-            v-else-if="!tr.account"
-            class="ms-auto"
-            :to="{ name: 'accounts' }"
-            icon="bi-box-arrow-in-right"
-            :title="t('tracking.login_tip', { name: tr.name })"
-            data-test="tracking-login"
-            >{{ t('tracking.login') }}</SettingLink
-          >
-          <span
-            v-else
-            class="text-secondary text-truncate ms-auto"
-            :title="t('tracking.account_tip', { account: tr.account })"
-            >{{ tr.account }}</span
-          >
+          <!-- what comes and goes sits left of the account: nothing on its right moves -->
           <span
             v-if="tr.pending"
             class="badge text-bg-warning"
@@ -427,6 +403,29 @@ async function sendNow() {
           >
             {{ t('tracking.save') }}
           </button>
+          <SettingLink
+            v-if="!tr.enabled"
+            :to="{ name: 'config', query: { q: `.${tr.tracker}` } }"
+            :title="offTitle(tr)"
+            data-test="tracking-off"
+            >{{
+              tr.off === 'not_set_up' ? t('tracking.not_set_up') : t('tracking.off_link')
+            }}</SettingLink
+          >
+          <SettingLink
+            v-else-if="!tr.account"
+            :to="{ name: 'accounts' }"
+            icon="bi-box-arrow-in-right"
+            :title="t('tracking.login_tip', { name: tr.name })"
+            data-test="tracking-login"
+            >{{ t('tracking.login') }}</SettingLink
+          >
+          <span
+            v-else
+            class="text-secondary text-truncate"
+            :title="t('tracking.account_tip', { account: tr.account })"
+            >{{ tr.account }}</span
+          >
           <!-- your own entry there, for the rare list that has it as another one -->
           <DropMenu
             toggle-class="btn btn-sm btn-link text-secondary p-0"

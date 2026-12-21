@@ -59,21 +59,24 @@ describe('DownloadProcessingBadge', () => {
     expect(w.find('[data-test=download-processing-badge]').text()).toBe(
       'Big: upscale 2× (waifu2x) · WebP 90 · CBZ'
     )
-    expect(w.find('[data-test=info-tip]').attributes('title')).toContain(
+    const badge = w.find('[data-test=download-processing-badge]')
+    expect(badge.attributes('title')).toContain(
       "then repacked into a new version (the manga's, profile Big)"
     )
-    // the manga's processing dialog opens here, not on its library page
+    // the badge is the button: the manga's processing dialog opens here, not on its page
     expect(w.find('a').exists()).toBe(false)
-    expect(w.find('[data-test=processing-change]').exists()).toBe(true)
+    expect(badge.element.tagName).toBe('BUTTON')
   })
 
   it("nothing to do: no processing, the server's default to change", async () => {
     const { w } = await render({ format: 'PDF' }, { provider: 'p', mangaId: 'm' })
     expect(w.find('[data-test=download-processing-badge]').text()).toBe('no processing · PDF')
-    expect(w.find('[data-test=info-tip]').attributes('title')).toBe(
+    const badge = w.find('[data-test=download-processing-badge]')
+    expect(badge.attributes('title')).toBe(
       "Downloaded as PDF, not processed (the server's default)."
     )
-    expect(w.find('a').attributes('href')).toContain('download.process.profile')
+    // the badge links to the setting
+    expect(badge.attributes('href')).toContain('download.process.profile')
   })
 
   it("given steps (an add's own) win, no link", async () => {

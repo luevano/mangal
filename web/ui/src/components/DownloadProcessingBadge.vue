@@ -2,8 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Processing } from '@/api/schemas'
-import InfoTip from '@/components/InfoTip.vue'
-import SettingLink from '@/components/SettingLink.vue'
+import { RouterLink } from 'vue-router'
 import ProcessingDialog from '@/components/ProcessingDialog.vue'
 import { useDownloadProcessing } from '@/composables/downloadProcessing'
 import { stepBadges } from '@/composables/processing'
@@ -60,12 +59,20 @@ const tip = computed(() => {
 const lib = computed(() => d.data.value?.library)
 // the manga's processing dialog, opened here (on a provider manga's page too)
 const dialog = ref(false)
+// what clicking it does: the manga's dialog, the server's default in Config, or nothing (an
+// add's own steps, or nobody who may change it)
+const act = computed(() => {
+  if (own.value) return undefined
+  if (lib.value)
+    return st.allows('PUT /v1/library/mangas/{id}/versions/processing') ? 'dialog' : undefined
+  return st.allows('PUT /v1/config/{key}') ? 'config' : undefined
+})
 </script>
 
 <template>
   <span
     v-if="d.data.value"
-    class="d-inline-flex flex-wrap align-items-center gap-1 small"
+    class="d-inline-flex flex-wrap align-items-center gap-1"
     data-test="download-processing"
   >
     <span
@@ -74,29 +81,27 @@ const dialog = ref(false)
       :title="t('processing.download.deleted_profile_tip')"
       >{{ t('processing.download.deleted_profile') }}</span
     >
-    <span v-else class="badge text-bg-light border" data-test="download-processing-badge">
-      <i class="bi bi-gear me-1" />
+    <!-- the badge is the button (the manga's processing, else the server's default), the
+         tip its tooltip -->
+    <component
+      :is="act === 'config' ? RouterLink : act === 'dialog' ? 'button' : 'span'"
+      v-else
+      :type="act === 'dialog' ? 'button' : undefined"
+      :to="
+        act === 'config' ? { name: 'config', query: { q: 'download.process.profile' } } : undefined
+      "
+      class="badge text-bg-light border"
+      :title="tip"
+      data-test="download-processing-badge"
+      @click="act === 'dialog' && (dialog = true)"
+    >
+      <i class="bi bi-gear" />
       <template v-if="badges.length"
         >{{ profile ? `${profile}: ` : '' }}{{ badges.join(' · ') }}</template
       >
       <template v-else>{{ t('processing.download.none') }}</template>
       · {{ d.data.value.format }}
-    </span>
-    <InfoTip :text="tip" />
-    <template v-if="!own">
-      <button
-        v-if="lib && st.allows('PUT /v1/library/mangas/{id}/versions/processing')"
-        type="button"
-        class="opens btn btn-link btn-sm p-0 small"
-        data-test="processing-change"
-        @click="dialog = true"
-      >
-        {{ t('processing.download.change') }}
-      </button>
-      <SettingLink v-else-if="!lib" setting="download.process.profile">{{
-        t('processing.download.change')
-      }}</SettingLink>
-    </template>
+    </component>
     <ProcessingDialog
       v-if="lib"
       :open="dialog"

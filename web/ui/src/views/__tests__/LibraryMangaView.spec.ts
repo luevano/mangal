@@ -404,7 +404,7 @@ describe('LibraryMangaView provider chapters', () => {
     expect(listed(gets)).toBe(0)
     expect(w.findAll('[data-test=missing-row]').length).toBe(3)
     const age = w.find('[data-test=found-age]')
-    expect(age.text()).toMatch(/^listed \d+s ago · refresh$/)
+    expect(age.text()).toMatch(/^listed \d+s ago$/)
     expect(age.attributes('title')).toMatch(/^Cached until .+ \(in 30m\) in the server's list/)
     await w.find('[data-test=refresh-found]').trigger('click')
     await flushPromises()
@@ -431,7 +431,7 @@ describe('LibraryMangaView provider chapters', () => {
     await w.find('[data-test=find-chapters]').trigger('click')
     await flushPromises()
     expect(listed(gets)).toBe(1)
-    expect(w.find('[data-test=found-age]').text()).toMatch(/^listed \d+s ago · refresh$/)
+    expect(w.find('[data-test=found-age]').text()).toMatch(/^listed \d+s ago$/)
     await w.find('[data-test=download-missing]').trigger('click')
     const spec = open.mock.lastCall![0]
     await spec.run(false, {})

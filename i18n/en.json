@@ -1513,7 +1513,9 @@
       "refresh_link": "Refresh the site link",
       "refresh_link_title": "Ask {name} for the manga's address again: for a link that's stale or gone",
       "provider_page": "Provider page",
-      "provider_page_title": "This manga on {name}, live, in mangal"
+      "provider_page_title": "This manga on {name}, live, in mangal",
+      "id": "id",
+      "copy_id": "Copy the id"
     },
     "crumb": "Library",
     "queued": "Queued: {title}",
@@ -1744,7 +1746,11 @@
       "download": "Download chapter {n}",
       "nothing": "Nothing new on {provider}"
     },
-    "queued_processing": "Queued: {title} · {processing}"
+    "queued_processing": "Queued: {title} · {processing}",
+    "folder": {
+      "copy": "Copy the path",
+      "size": "Size:"
+    }
   },
   "chapters": {
     "column": {
@@ -2466,8 +2472,12 @@
       "title": "{site} {id}: the manga's metadata id, the same for every user",
       "approved": "· approved",
       "open_on": "Open on {site}",
-      "id": "id:",
-      "copy": "Copy the id"
+      "copy": "Copy the id",
+      "head": "id",
+      "head_automatic": "automatic id",
+      "head_picked": "picked id",
+      "head_provided": "id given by the provider",
+      "head_folder": "id from the folder"
     },
     "origin": {
       "automatic": "automatic",
@@ -2535,8 +2545,8 @@
     "conflict": "its sources disagree on this site: one of them may be another manga",
     "conflict_on": "this one is on {sources}",
     "scope": {
-      "library": "The links of {title} in your library: changing one here changes the library manga's",
-      "online": "This online manga's links: adding it to the library keeps them"
+      "library": "The bindings of {title} in your library: changing one here changes the library manga's",
+      "online": "This online manga's bindings: adding it to the library keeps them"
     }
   },
   "reader": {
@@ -2825,8 +2835,8 @@
     "private": "Private",
     "picker_title": "Your {name} id of {title}",
     "the_manga": "the manga",
-    "link": "link it",
-    "link_tip": "The manga has no {name} id yet: link it (the badges' search)",
+    "link": "bind it",
+    "link_tip": "The manga has no {name} binding yet: bind it (the badges' search)",
     "menu": "{name}: your entry",
     "own_entry": "Use another entry for my list",
     "scope_library": "Tracked as the library manga (its page and its sources' pages share it)",

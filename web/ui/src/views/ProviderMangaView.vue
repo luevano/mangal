@@ -4,7 +4,7 @@ import ReadMark from '@/components/ReadMark.vue'
 import { useSelection } from '@/composables/useSelection'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
 import { errorMessage, mangaGone } from '@/api/errors'
 import { imageURL } from '@/api/urls'
@@ -18,6 +18,8 @@ import DropMenu from '@/components/DropMenu.vue'
 import WatchItem from '@/components/WatchItem.vue'
 import MetaIDs, { defaultWhy } from '@/components/MetaIDs.vue'
 import { libraryBadges } from '@/composables/libraryLinks'
+import MenuHead from '@/components/MenuHead.vue'
+import FolderBadge from '@/components/FolderBadge.vue'
 import ReadNextButton from '@/components/ReadNextButton.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
@@ -36,6 +38,7 @@ import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
+import { usePinned } from '@/composables/usePinned'
 import { useTable, type Table } from '@/composables/useTable'
 import { num, size } from '@/composables/format'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
@@ -57,6 +60,9 @@ const providers = useProviders()
 const changes = useChanges()
 const jobs = useJobs()
 const metaIDs = ref<InstanceType<typeof MetaIDs>>()
+// the chapters' row pins under the tabs once it reaches them, the table's header under it
+const tabRow = ref<HTMLElement>()
+usePinned(tabRow, '--bar-h')
 const action = useAction()
 const st = useStatus()
 
@@ -309,7 +315,7 @@ function read(c: ProviderChapter) {
           :from="pm.data.value.info.dates_from"
         />
         <DropMenu
-          toggle-class="badge text-bg-info border-0"
+          toggle-class="badge text-bg-secondary border-0"
           :title="t('provider_manga.live_tip')"
           data-test="live-source"
         >
@@ -318,7 +324,11 @@ function read(c: ProviderChapter) {
             {{ t('provider_manga.live', { provider: providerName })
             }}<span class="live-dot" aria-hidden="true"
           /></template>
-          <h6 class="dropdown-header user-select-all">{{ mangaID }}</h6>
+          <MenuHead
+            :label="t('library.source.id', { provider: providerName })"
+            :value="mangaID"
+            :copy-label="t('library.source.copy_id')"
+          />
           <a
             v-if="pm.data.value.manga.url || info.data.value?.preferred"
             class="dropdown-item"
@@ -344,11 +354,10 @@ function read(c: ProviderChapter) {
             @refreshed="(pm.load(), chapters.load())"
           />
         </DropMenu>
-        <RouterLink
+        <FolderBadge
           v-if="pm.data.value.library"
-          class="badge text-bg-secondary"
           :to="{ name: 'library-manga', params: { id: pm.data.value.library } }"
-          ><i class="bi bi-collection" /> {{ t('provider_manga.in_library') }}</RouterLink
+          >{{ t('provider_manga.in_library') }}</FolderBadge
         >
         <WatchBadge v-if="pm.data.value.watch" :id="pm.data.value.watch" />
         <MetaIDs
@@ -375,7 +384,7 @@ function read(c: ProviderChapter) {
       />
     </MangaHeader>
 
-    <div class="tool-row flex-wrap mb-2" data-selection-row>
+    <div ref="tabRow" class="tool-row pinned-bar pin-wide flex-wrap mb-2" data-selection-row>
       <h5 class="mb-0">
         {{ t('provider_manga.chapters') }}
         <small v-if="chapters.data.value" class="text-secondary">{{
@@ -446,7 +455,7 @@ function read(c: ProviderChapter) {
       class="table table-sm table-hover"
       data-test="provider-chapters"
     >
-      <thead>
+      <thead class="pinned-head pin-wide">
         <tr>
           <th class="col-select">
             <SelectAllCheckbox v-if="canSelect" :sel="sel" />

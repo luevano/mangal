@@ -87,6 +87,12 @@ body {
   height: 1.15em;
   vertical-align: 0;
 }
+/* a spinner takes its icon's place at the icon's size: the badge never grows */
+.badge .spinner-border-sm {
+  --bs-spinner-width: 1em;
+  --bs-spinner-height: 1em;
+  --bs-spinner-border-width: 0.15em;
+}
 a.badge,
 button.badge {
   text-decoration: none;
@@ -544,6 +550,16 @@ th.col-fit {
   color: var(--mg-admin) !important;
 }
 
+/* every menu at the buttons' size (btn-sm), one item height; over the pinned rows (a
+   manga's chapters row, a table's header), under the tabs */
+.dropdown-menu {
+  --bs-dropdown-zindex: 1025;
+  --bs-dropdown-font-size: 0.875rem;
+  --bs-dropdown-item-padding-y: 0.3rem;
+  --bs-dropdown-item-padding-x: 0.75rem;
+  --bs-dropdown-header-padding-x: 0.75rem;
+}
+
 /* pinned: the tabs always; on a list page what's above the list and its header too, the
    list scrolling under them (usePinned keeps each height for the next one's top) */
 .app-tabs {
@@ -571,6 +587,14 @@ table:has(> .pinned-head) {
   z-index: 1010;
   background-color: var(--bs-body-bg);
   border-bottom: 2px solid var(--bs-border-color);
+}
+/* pinned only from 768px (a manga's chapters row and header): on a phone they'd take the
+   screen */
+@media (max-width: 767.98px) {
+  .pinned-bar.pin-wide,
+  .pinned-head.pin-wide th {
+    position: static;
+  }
 }
 .fold-bar {
   position: relative;

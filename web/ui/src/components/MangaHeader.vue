@@ -231,20 +231,36 @@ onBeforeUnmount(() => resize.disconnect())
 /* the badges flow as text: each wraps only when it doesn't fit, and the links keep one
    border around them, drawn on every line they wrap to */
 .manga-badges {
-  line-height: 1.9;
+  line-height: 2.3rem;
+}
+/* the border's height can't come from a font (each system measures its own differently):
+   the group has none (font-size 0), its badges sit on its middle line and the padding is
+   half a badge's height and the gap, the same above and below everywhere */
+.manga-badges :deep(.meta-ids) {
+  --ids-badge-h: 1.4rem;
+  --ids-gap: 0.25rem;
+  display: inline !important;
+  font-size: 0;
+  vertical-align: middle;
+  padding: calc(var(--ids-badge-h) / 2 + var(--ids-gap)) 0
+    calc(var(--ids-badge-h) / 2 + var(--ids-gap)) var(--ids-gap);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.manga-badges :deep(.meta-ids > *) {
+  font-size: 1rem;
+  height: var(--ids-badge-h);
 }
 .manga-badges :deep(> *),
 .manga-badges :deep(.meta-ids > *) {
   vertical-align: middle;
   margin-right: 0.25rem;
 }
-.manga-badges :deep(.meta-ids) {
-  display: inline !important;
-  padding: 0.3rem 0 0.3rem 0.35rem;
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--bs-border-radius);
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+/* their menus keep the page's own line height */
+.manga-badges :deep(.dropdown-menu) {
+  line-height: var(--bs-body-line-height);
 }
 .manga-body {
   flex: 1 1 auto;

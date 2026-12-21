@@ -28,8 +28,8 @@ describe('MetaIDBadge', () => {
     expect(approved.find('[data-test="match-pill"]').exists()).toBe(false)
     await approved.find('button').trigger('click')
     await nextTick()
-    expect(approved.find('[data-test="binding-origin"]').text()).toContain('50%')
-    expect(approved.find('[data-test="binding-origin"]').text()).toContain('approved')
+    expect(approved.find('[data-test="menu-head-label"]').text()).toContain('50%')
+    expect(approved.find('[data-test="menu-head-label"]').text()).toContain('approved')
 
     const picked = mount(MetaIDBadge, { props: { source: 'al', id: '7', origin: 'picked' } })
     expect(picked.find('[data-test="match-pill"]').exists()).toBe(false)

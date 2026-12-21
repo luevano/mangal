@@ -7,6 +7,7 @@ import ReadMark from '@/components/ReadMark.vue'
 import MangaChoices from '@/components/MangaChoices.vue'
 import { useSelection } from '@/composables/useSelection'
 import SourceBadge from '@/components/SourceBadge.vue'
+import FolderBadge from '@/components/FolderBadge.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import ProviderMangaField from '@/components/ProviderMangaField.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -39,6 +40,7 @@ import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import { useLoad } from '@/composables/useLoad'
+import { usePinned } from '@/composables/usePinned'
 import { useSlugRoute } from '@/composables/slugRoute'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
@@ -489,6 +491,9 @@ const selected = sel.selected
 // trackingKey reloads the tracking panel: a mark read counts there
 const trackingKey = ref(0)
 const metaIDs = ref<InstanceType<typeof MetaIDs>>()
+// the chapters' row pins under the tabs once it reaches them, the table's header under it
+const tabRow = ref<HTMLElement>()
+usePinned(tabRow, '--bar-h')
 // ?bind=1 opens the bind search (a change of source's "Bind metadata first")
 watch(
   [() => route.query.bind, metaIDs],
@@ -829,11 +834,6 @@ const watchOf = (s: LibrarySource) =>
           </template>
         </DropMenu>
       </template>
-      <template #subtitle>
-        <FileChip :path="manga.path" /><span v-if="manga.size" data-test="manga-size">
-          · <SizeWithVersions :size="manga.size" :all="manga.size_with_versions"
-        /></span>
-      </template>
       <template #badges>
         <PublicationBadge
           v-if="manga.status || info?.publication_run || info?.year"
@@ -914,6 +914,8 @@ const watchOf = (s: LibrarySource) =>
             <i class="bi bi-arrow-left-right" />
           </button>
         </span>
+        <!-- where the provider page has its "in the library": right after the providers -->
+        <FolderBadge :path="manga.path" :size="manga.size" :all="manga.size_with_versions" />
         <WatchBadge
           v-for="w in detail.data.value.watches"
           :key="'w' + w.id"
@@ -949,7 +951,11 @@ const watchOf = (s: LibrarySource) =>
       />
     </MangaHeader>
 
-    <ul class="nav nav-tabs mt-2 mb-2 align-items-end" data-selection-row>
+    <ul
+      ref="tabRow"
+      class="nav nav-tabs pinned-bar pin-wide mt-2 mb-2 align-items-end"
+      data-selection-row
+    >
       <li class="nav-item">
         <a
           href="#"
@@ -1040,20 +1046,36 @@ const watchOf = (s: LibrarySource) =>
           >
             <i class="bi bi-search me-1" />{{ t('library.chapters.find') }}
           </button>
+          <!-- the first look: where its age and refresh go, not under the tabs -->
+          <span
+            v-else-if="found.loading.value && !found.data.value"
+            class="badge text-bg-light border align-self-center"
+            data-test="finding"
+            ><span class="spinner-border spinner-border-sm" aria-hidden="true" />{{
+              t('common.loading')
+            }}</span
+          >
           <template v-else-if="found.data.value">
             <DownloadProcessingBadge v-if="canDownload" :library="manga.id" :title="manga.title" />
             <span
               class="small text-secondary align-self-center"
               data-test="found-age"
               :title="foundTip"
-              >{{ t('library.chapters.listed', { age: found.age.value }) }} ·
-              <a
-                href="#"
-                data-test="refresh-found"
-                @click.prevent="found.get(true).catch(() => {})"
-                >{{ t('library.chapters.refresh') }}</a
-              ></span
+              >{{ t('library.chapters.listed', { age: found.age.value }) }}</span
             >
+            <button
+              type="button"
+              class="badge text-bg-light border align-self-center"
+              :disabled="found.loading.value"
+              data-test="refresh-found"
+              @click="found.get(true).catch(() => {})"
+            >
+              <span
+                v-if="found.loading.value"
+                class="spinner-border spinner-border-sm"
+                aria-hidden="true"
+              /><i v-else class="bi bi-arrow-clockwise" />{{ t('library.chapters.refresh') }}
+            </button>
             <button
               type="button"
               class="btn btn-sm btn-outline-primary"
@@ -1108,11 +1130,7 @@ const watchOf = (s: LibrarySource) =>
       @active="(h) => (coverV = h)"
     />
     <section v-else>
-      <LoadState
-        v-if="finding"
-        :loading="found.loading.value && !found.data.value"
-        :error="found.error.value"
-      />
+      <LoadState v-if="finding" :error="found.error.value" />
       <LoadState
         :loading="chapters.loading.value && !chapters.data.value"
         :error="chapters.error.value"
@@ -1177,7 +1195,7 @@ const watchOf = (s: LibrarySource) =>
       </div>
       <div class="phone-x-scroll">
         <table v-if="rows.length" class="table table-sm table-hover" data-test="chapters-table">
-          <thead>
+          <thead class="pinned-head pin-wide">
             <tr>
               <th v-if="canSelect" class="col-select">
                 <SelectAllCheckbox :sel="sel" />

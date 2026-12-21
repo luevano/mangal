@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useSlots } from 'vue'
 import { useI18n } from 'vue-i18n'
+import MenuHead from '@/components/MenuHead.vue'
 import { RouterLink } from 'vue-router'
 import client, { ok } from '@/api/client'
 import type { LibrarySource } from '@/api/schemas'
@@ -131,17 +132,18 @@ async function relink() {
       ><i v-if="star" class="bi bi-star-fill" :title="t('library.source.current')" />
     </template>
     <template v-if="manga">
-      <h6 class="dropdown-header">
-        <span class="user-select-all">{{ source.manga_id }}</span>
-        <i18n-t
+      <MenuHead
+        :label="t('library.source.id', { provider: name })"
+        :value="source.manga_id"
+        :copy-label="t('library.source.copy_id')"
+        ><i18n-t
           v-if="source.moved"
           keypath="library.source.moved"
           tag="span"
           scope="global"
-          class="fw-normal"
-          ><template #when><TimeText :at="source.moved" /></template
-        ></i18n-t>
-      </h6>
+          class="ms-1"
+          ><template #when><TimeText :at="source.moved" /></template></i18n-t
+      ></MenuHead>
       <div v-if="off" class="dropdown-item-text small text-secondary">
         {{ t('library.source.off', { name, reason: off }) }}
       </div>
