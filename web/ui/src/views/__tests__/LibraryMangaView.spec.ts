@@ -284,7 +284,7 @@ describe('LibraryMangaView provider chapters', () => {
     // folded at rest, the actions unfold on hover or focus (CSS); the label isn't a button
     expect(pill.find('.all-read-label').text()).toBe('All read')
     expect(pill.find('.all-read-label').classes()).not.toContain('opens')
-    expect(pill.find('.all-read-actions').exists()).toBe(true)
+    expect(pill.find('[data-test=folded-actions]').exists()).toBe(true)
     expect(pill.find('[data-test=find-next]').text()).toBe('Find next')
     expect(pill.find('[data-test=find-next]').classes()).not.toContain('opens')
     await pill.find('[data-test=find-next]').trigger('click')

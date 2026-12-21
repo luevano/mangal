@@ -999,7 +999,7 @@ func TestWebUI(t *testing.T) {
 	page.MustReload()
 	step().MustElement("[data-test=chapters-table]")
 	pill := step().MustElement("[data-test=all-read]")
-	actions := step().MustElement("[data-test=all-read-actions]")
+	actions := step().MustElement("[data-test=all-read] [data-test=folded-actions]")
 	if w := actions.MustEval(`() => this.getBoundingClientRect().width`).Num(); w > 1 {
 		t.Errorf("the pill's actions are %vpx wide at rest", w)
 	}
