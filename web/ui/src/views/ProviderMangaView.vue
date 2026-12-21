@@ -350,14 +350,15 @@ function read(c: ProviderChapter) {
       />
     </MangaHeader>
 
-    <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
-      <h5 class="me-auto mb-0">
+    <div class="tool-row flex-wrap mb-2" data-selection-row>
+      <h5 class="mb-0">
         {{ t('provider_manga.chapters') }}
         <small v-if="chapters.data.value" class="text-secondary">{{
           chapters.data.value.length
         }}</small>
       </h5>
-      <!-- the selection's actions replace the row's buttons: ticking a row never moves the list -->
+      <!-- the selection's actions right after the heading, the buttons stay on the right:
+           ticking a row never moves the list -->
       <SelectionBar
         v-if="selected.size"
         :count="selected.size"
@@ -368,37 +369,35 @@ function read(c: ProviderChapter) {
       >
         <button
           v-if="st.allows('POST /v1/downloads')"
-          class="btn btn-sm btn-primary py-0"
+          class="btn btn-sm btn-primary"
           :disabled="action.busy.value"
           data-test="download-selected"
           @click="download(selectorRanges())"
         >
           <i class="bi bi-download me-1" />{{ t('provider_manga.download') }}
         </button>
-        <DownloadProcessingBadge :provider="provider" :manga-id="mangaID" />
       </SelectionBar>
-      <template v-else>
-        <button
-          v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')"
-          class="btn btn-sm btn-outline-primary"
-          data-test="fill"
-          @click="fillOpen = true"
-        >
-          {{ t('provider_manga.fill') }}
-        </button>
-        <DownloadProcessingBadge
-          v-if="st.allows('POST /v1/downloads')"
-          :provider="provider"
-          :manga-id="mangaID"
-        />
-        <button
-          v-if="st.allows('POST /v1/downloads')"
-          class="btn btn-sm btn-outline-secondary"
-          @click="selectMissing"
-        >
-          {{ t('provider_manga.select_missing') }}
-        </button>
-      </template>
+      <span class="me-auto" />
+      <button
+        v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')"
+        class="btn btn-sm btn-outline-primary"
+        data-test="fill"
+        @click="fillOpen = true"
+      >
+        {{ t('provider_manga.fill') }}
+      </button>
+      <DownloadProcessingBadge
+        v-if="st.allows('POST /v1/downloads')"
+        :provider="provider"
+        :manga-id="mangaID"
+      />
+      <button
+        v-if="st.allows('POST /v1/downloads')"
+        class="btn btn-sm btn-outline-secondary"
+        @click="selectMissing"
+      >
+        {{ t('provider_manga.select_missing') }}
+      </button>
     </div>
     <LoadState
       :loading="chapters.loading.value && !chapters.data.value"
@@ -435,7 +434,7 @@ function read(c: ProviderChapter) {
             :class="col.class"
           />
           <!-- the row tools: always there, last, with the columns button -->
-          <th class="text-end" data-test="tools-head"><ColumnsMenu :cols="columns" /></th>
+          <th class="col-fit text-end" data-test="tools-head"><ColumnsMenu :cols="columns" /></th>
         </tr>
       </thead>
       <tbody>
@@ -483,7 +482,7 @@ function read(c: ProviderChapter) {
             >
             <template #read><ReadMark :reads="c.reads" /></template>
           </ColumnCells>
-          <td class="text-end text-nowrap">
+          <td class="col-fit text-end" data-test="row-tools">
             <button
               v-if="!c.unavailable"
               class="btn btn-sm btn-link py-0"

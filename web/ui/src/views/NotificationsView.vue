@@ -92,7 +92,7 @@ async function clearAll() {
 </script>
 
 <template>
-  <div v-if="canChange" class="d-flex flex-wrap align-items-center gap-2 mb-2">
+  <div v-if="canChange" class="tool-row flex-wrap mb-2" data-selection-row>
     <SelectionBar
       v-if="selected.size"
       :count="selected.size"
@@ -101,7 +101,7 @@ async function clearAll() {
       @unselect="sel.clear()"
     >
       <button
-        class="btn btn-sm btn-outline-danger py-0"
+        class="btn btn-sm btn-outline-danger"
         :disabled="action.busy.value"
         data-test="clear-selected"
         @click="clear(picked())"

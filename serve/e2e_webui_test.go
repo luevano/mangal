@@ -12,6 +12,7 @@ import (
 	"image/color"
 	"image/png"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -920,19 +921,30 @@ func TestWebUI(t *testing.T) {
 	if len(missing) != 2 {
 		t.Fatalf("%d chapters found", len(missing))
 	}
+	// wide enough for the tabs, the selection and the tools (found ones shown) on one line
+	page.MustSetViewport(2000, 900, 1, false)
 	tableY := func() float64 { return step().MustElement("[data-test=chapters-table]").MustShape().Box().Y }
 	y := tableY()
 	for _, r := range missing {
 		r.MustElement("[data-test=select-chapter]").MustClick()
 	}
-	step().MustElement("ul.nav-tabs [data-test=selection-bar]")
+	// the selection right after the tabs, on their line, left of the tools that stay
+	bar := step().MustElement("ul.nav-tabs [data-test=selection-bar]").MustShape().Box()
+	tabBox := step().MustElement("[data-test=tab-chapters]").MustShape().Box()
+	tools := step().MustElement("[data-test=tab-actions] [data-test=download-missing]").MustShape().Box()
+	if bar.X < tabBox.X+tabBox.Width || bar.X+bar.Width > tools.X || bar.Y+bar.Height < tabBox.Y || bar.Y > tabBox.Y+tabBox.Height {
+		t.Errorf("selection %+v, tab %+v, tools %+v", bar, tabBox, tools)
+	}
 	if after := tableY(); after != y {
 		t.Errorf("ticking a row moved the table from %v to %v", y, after)
 	}
 	// what the download does before it's queued: the server's default here
-	step().MustElementR("[data-test=selection-bar] [data-test=download-processing-badge]", `no processing · \w+`)
-	if after := tableY(); after != y {
-		t.Errorf("the processing badge moved the table from %v to %v", y, after)
+	step().MustElementR("[data-test=tab-actions] [data-test=download-processing-badge]", `no processing · \w+`)
+	// too narrow for all three: the selection docks at the window's bottom, the table stays
+	page.MustSetViewport(1280, 900, 1, false)
+	step().MustElement("[data-test=selection-bar].docked")
+	if pos := step().MustElement("[data-test=selection-bar]").MustEval(`() => getComputedStyle(this).position`).String(); pos != "fixed" {
+		t.Errorf("docked selection at %s", pos)
 	}
 	step().MustElement("[data-test=download-selected]").MustClick()
 	step().MustElementR(".toast-body", "Queued")
@@ -962,6 +974,39 @@ func TestWebUI(t *testing.T) {
 	}
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()
 	s.api.Jobs.CancelAll()
+
+	// chapter 1 downloaded and read: the All read pill unfolds on hover, Find next lists the
+	// provider's, then Read chapter 2 online reads it
+	if err := os.MkdirAll(added.Path(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(added.Path(), "1.cbz"), []byte("PK"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.src.library.RecordDownload(filepath.Dir(added.Path()), added.Dir, storage.Download{Path: filepath.Join(added.Path(), "1.cbz"),
+		Provider: "reader", MangaID: "m", MangaTitle: "M", Chapter: 1, ChapterTitle: "1", Format: "CBZ", Pages: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if code := page.MustEval(`(id) => fetch('/api/v1/history/mark', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ library_manga: id, chapters: '1' }) }).then((r) => r.status)`, added.ID).Int(); code != http.StatusOK {
+		t.Fatalf("mark chapter 1 read: %d", code)
+	}
+	step().MustNavigate(fmt.Sprintf("%s/#/library/%d", s.URL, added.ID))
+	page.MustReload()
+	step().MustElement("[data-test=chapters-table]")
+	pill := step().MustElement("[data-test=all-read]")
+	actions := step().MustElement("[data-test=all-read-actions]")
+	if w := actions.MustEval(`() => this.getBoundingClientRect().width`).Num(); w > 1 {
+		t.Errorf("the pill's actions are %vpx wide at rest", w)
+	}
+	pill.MustHover()
+	step().MustElement("[data-test=find-next]").MustWaitVisible().MustClick()
+	step().MustElementR("[data-test=read-next-online]", "^Read chapter 2 online$").MustClick()
+	step().MustElement("[data-test=reader]")
+	if u := page.MustInfo().URL; !strings.Contains(u, "/read/reader/m") || !strings.Contains(u, "chapter=2") {
+		t.Errorf("read online at %s", u)
+	}
+	step().MustNavigate(s.URL + "/#/library")
 
 	// the users page (david is an admin): add a user (a reader), make a token
 	step().MustElement("[data-test=nav-users]").MustClick()

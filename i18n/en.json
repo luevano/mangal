@@ -884,7 +884,8 @@
       "line": "download chapter {n} {title}",
       "unavailable": "{n} unavailable on {provider}, skipped: From another provider gets them.",
       "queued": "Queued: {title}",
-      "nothing": "Nothing to get."
+      "nothing": "Nothing to get.",
+      "title_one": "Download chapter {n} of {title}"
     },
     "changed": "The library changed since the plan: review the new one.",
     "implied": {
@@ -1531,8 +1532,6 @@
       "merge": "Merge {other} into {keep}"
     },
     "current_provider": "the current provider",
-    "find_next_tip": "Every downloaded chapter is read: list the ones on {provider} to continue",
-    "find_next": "All read: find the next",
     "more": "More",
     "action": {
       "retitle_tip": "Give the chapters another provider's titles",
@@ -1579,7 +1578,7 @@
       "repack": "Repack",
       "find_tip": "List the chapters on {provider}, the ones not downloaded to pick",
       "find": "Find chapters",
-      "listed_tip": "Download all missing reuses this list for 5 minutes",
+      "listed_tip": "The server lists a manga's chapters once for everyone for 30 minutes: refresh asks the site again",
       "listed": "listed {age}",
       "refresh": "refresh",
       "clear_tip": "Hide the chapters not downloaded",
@@ -1611,7 +1610,8 @@
       "repack_row": "Repack: remove pages, split double pages, WebP",
       "save": "Save the file",
       "fetch_row": "Get a version of this chapter from another provider",
-      "delete": "Delete"
+      "delete": "Delete",
+      "download_row": "Download chapter {n} · {processing}"
     },
     "move_help": "The folder and title follow the settings, as a download from it would: the plan shows how and why.",
     "retitle_form": "Retitle the chapters",
@@ -1726,7 +1726,19 @@
         "says": "says {marker_provider} {marker_id}, not a source of the library manga (it's on {provider} {manga_id})",
         "says_no_provider": "says no provider {marker_id}, not a source of the library manga (it's on {provider} {manga_id})"
       }
-    }
+    },
+    "all_read": {
+      "label": "All read",
+      "tip": "Every downloaded chapter is read",
+      "find": "Find next",
+      "find_tip": "List the chapters on {provider} to find the next one",
+      "finding": "Finding the next",
+      "read_online": "Read chapter {n} online",
+      "read_online_tip": "Read it from {provider} as you go, nothing is downloaded",
+      "download": "Download chapter {n}",
+      "nothing": "Nothing new on {provider}"
+    },
+    "queued_processing": "Queued: {title} · {processing}"
   },
   "chapters": {
     "column": {

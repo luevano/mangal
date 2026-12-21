@@ -261,13 +261,64 @@ describe('LibraryMangaView provider chapters', () => {
     expect(w.find('[data-test=find-chapters]').exists()).toBe(true)
   })
 
-  it('every downloaded chapter read: find the next, then continue online with it', async () => {
-    const { w } = await render([source], all, [{ ...libraryChapter, reads: 1 }])
+  it('every downloaded chapter read: the All read pill finds the next, then reads it online or plans its download', async () => {
+    const { w, open, router } = await render([source], all, [{ ...libraryChapter, reads: 1 }])
     expect(w.find('[data-test=read-next]').exists()).toBe(false)
-    await w.find('[data-test=find-next]').trigger('click')
+    const pill = w.find('[data-test=all-read]')
+    // folded at rest, the actions unfold on hover or focus (CSS); the label isn't a button
+    expect(pill.find('.all-read-label').text()).toBe('All read')
+    expect(pill.find('.all-read-label').classes()).not.toContain('opens')
+    expect(pill.find('.all-read-actions').exists()).toBe(true)
+    expect(pill.find('[data-test=find-next]').text()).toBe('Find next')
+    expect(pill.find('[data-test=find-next]').classes()).not.toContain('opens')
+    await pill.find('[data-test=find-next]').trigger('click')
     await flushPromises()
     expect(w.find('[data-test=find-next]').exists()).toBe(false)
-    expect(w.find('[data-test=read-next]').text()).toContain('Continue: chapter 2')
+    const read = w.find('[data-test=read-next-online]')
+    expect(read.text()).toBe('Read chapter 2 online')
+    expect(read.classes()).not.toContain('opens')
+    const download = w.find('[data-test=download-next]')
+    expect(download.text()).toBe('Download chapter 2')
+    expect(download.classes()).toContain('opens')
+    expect(download.attributes('title')).toBe('Download chapter 2 · Small: WebP 90 · CBZ')
+    await download.trigger('click')
+    expect(open.mock.lastCall![0]).toMatchObject({ title: 'Download chapter 2 of Berserk' })
+    const planned = await open.mock.lastCall![0].run(false, {})
+    expect(planned.plan!.detail).toMatchObject({ found: [{ number: 2 }] })
+    const push = vi.spyOn(router, 'push').mockResolvedValue()
+    await read.trigger('click')
+    expect(push).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'read-online',
+        query: expect.objectContaining({ chapter: '2' })
+      })
+    )
+  })
+
+  it('All read: Find next needs browse, Download chapter N download; nothing new says so', async () => {
+    const reads = [{ ...libraryChapter, reads: 1 }]
+    let { w } = await render([source], ['read', 'download'], reads)
+    expect(w.find('[data-test=all-read]').exists()).toBe(false)
+    ;({ w } = await render([source], ['read', 'browse'], reads))
+    await w.find('[data-test=find-next]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test=read-next-online]').exists()).toBe(true)
+    expect(w.find('[data-test=download-next]').exists()).toBe(false)
+  })
+
+  it("a not downloaded row's download names its processing, so does its toast", async () => {
+    const { w, posts } = await render([source], all, [libraryChapter])
+    await w.find('[data-test=find-chapters]').trigger('click')
+    await flushPromises()
+    const button = w.find('[data-test=missing-row] [data-test=download-chapter]')
+    expect(button.attributes('title')).toBe('Download chapter 2 · Small: WebP 90 · CBZ')
+    await button.trigger('click')
+    await flushPromises()
+    expect(posts.length).toBe(1)
+    const { useToasts } = await import('@/stores/toasts')
+    expect(useToasts().list.map((x) => x.text)).toContain(
+      'Queued: Berserk: chapters 2-3 (2) · Small: WebP 90 · CBZ'
+    )
   })
 
   it('Download selected queues one job of the ticked chapters', async () => {
@@ -277,8 +328,8 @@ describe('LibraryMangaView provider chapters', () => {
     for (const r of w.findAll('[data-test=missing-row]').slice(0, 2))
       await r.find('[data-test=select-chapter]').trigger('change')
     await flushPromises()
-    // what the download does, before it's queued
-    expect(w.find('[data-test=selection-bar] [data-test=download-processing-badge]').text()).toBe(
+    // what the download does, before it's queued: the tab row's badge stays beside the selection
+    expect(w.find('[data-test=tab-actions] [data-test=download-processing-badge]').text()).toBe(
       'Small: WebP 90 · CBZ'
     )
     // library actions only for library chapters
@@ -347,7 +398,7 @@ describe('LibraryMangaView provider chapters', () => {
     expect(posts.length).toBe(1)
   })
 
-  it('Download all missing without Find lists once and shows the found rows; after 5 minutes it lists again', async () => {
+  it('Download all missing without Find lists once and shows the found rows; after 30 minutes it lists again', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       const { w, open, gets } = await render([source], all, [libraryChapter])
@@ -356,7 +407,7 @@ describe('LibraryMangaView provider chapters', () => {
       await flushPromises()
       expect(listed(gets)).toBe(1)
       expect(w.findAll('[data-test=missing-row]').length).toBe(3)
-      vi.setSystemTime(Date.now() + 4 * 60_000)
+      vi.setSystemTime(Date.now() + 29 * 60_000)
       await w.find('[data-test=download-missing]').trigger('click')
       await open.mock.lastCall![0].run(false, {})
       expect(listed(gets)).toBe(1)
@@ -370,13 +421,21 @@ describe('LibraryMangaView provider chapters', () => {
     }
   })
 
-  it('the selection bar takes the tab row: the table stays put', async () => {
+  it('the selection sits right after the tabs, the tools stay on the right: the table stays put', async () => {
     const { w } = await render([source], all, [libraryChapter])
     const tabs = w.find('ul.nav-tabs')
     await w.find('[data-test=chapters-table] [data-test=select-chapter]').trigger('change')
-    expect(tabs.find('[data-test=tab-actions] [data-test=selection-bar]').exists()).toBe(true)
+    expect(tabs.find('[data-test=selection-bar]').exists()).toBe(true)
+    expect(tabs.find('[data-test=tab-actions] [data-test=selection-bar]').exists()).toBe(false)
     expect(w.findAll('[data-test=selection-bar]').length).toBe(1)
-    expect(tabs.find('[data-test=find-chapters]').exists()).toBe(false)
+    expect(tabs.find('[data-test=tab-actions] [data-test=find-chapters]').exists()).toBe(true)
+    const items = tabs
+      .findAll(':scope > li')
+      .map((li) => li.find('[data-test]').attributes('data-test'))
+    expect(items.indexOf('selection-bar')).toBe(items.length - 2)
+    // one button size: both rows are tool rows
+    expect(tabs.find('[data-test=tab-actions]').classes()).toContain('tool-row')
+    expect(tabs.find('[data-test=selection-bar] .selection-items').classes()).toContain('tool-row')
     // nothing new above the table
     expect(w.find('section [data-test=selection-bar]').exists()).toBe(false)
   })
@@ -597,6 +656,9 @@ describe("LibraryMangaView chapter columns (the library list's module)", () => {
     ])
     expect(row.findAll('td.row-tools')).toHaveLength(4)
     expect(w.find('[data-test=tools-head]').attributes('colspan')).toBe('4')
+    // the tools shrink to their buttons, the spare width is Title's
+    expect(w.find('[data-test=tools-head]').classes()).toContain('col-fit')
+    expect(w.find('[data-test=tools-info]').classes()).toContain('row-tools')
     // responsive defaults: phones keep #, Title and read
     expect(w.findAll('[data-test=chapters-table] thead th.d-none').length).toBe(5)
     await w.find('[data-test=columns]').trigger('click')

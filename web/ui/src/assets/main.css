@@ -516,6 +516,20 @@ th.col-fit {
 .col-fit {
   white-space: nowrap;
 }
+/* a toolbar row (a tab row's tools, a heading's buttons, a selection bar): one button size
+   (btn-sm's) whatever a button's own classes, one gap */
+.tool-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.tool-row .btn {
+  --bs-btn-padding-y: 0.25rem;
+  --bs-btn-padding-x: 0.5rem;
+  --bs-btn-font-size: 0.875rem;
+  --bs-btn-border-radius: var(--bs-border-radius-sm);
+}
 .btn-outline-accent {
   --bs-btn-color: var(--mg-accent);
   --bs-btn-border-color: var(--mg-accent);
@@ -589,11 +603,9 @@ table:has(> .pinned-head) {
   text-align: start;
 }
 
-/* below 1200px the selection bar is fixed at the bottom: room under the last rows */
-@media (max-width: 1199.98px) {
-  main:has(.selection-bar) {
-    padding-bottom: 4rem !important;
-  }
+/* the selection bar docked at the bottom (SelectionBar): room under the last rows */
+main:has(.selection-bar.docked) {
+  padding-bottom: 4rem !important;
 }
 
 /* below 992px a data row's tool groups (a cell each) wrap their buttons when narrow */

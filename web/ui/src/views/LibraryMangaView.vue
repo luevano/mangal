@@ -31,6 +31,8 @@ import DropMenu from '@/components/DropMenu.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import MetaIDs, { defaultWhy } from '@/components/MetaIDs.vue'
 import ReadNextButton from '@/components/ReadNextButton.vue'
+import AllReadPill from '@/components/AllReadPill.vue'
+import { useDownloadProcessing } from '@/composables/downloadProcessing'
 import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
@@ -282,12 +284,14 @@ function readOnline(c: ProviderChapter) {
       query: { chapter: String(c.number), volume: String(c.volume) }
     })
 }
+// what a download of the manga gets, named on the row's download button and its toast
+const processing = useDownloadProcessing(() => ({ library: id.value }))
 async function downloadOne(c: ProviderChapter) {
   const s = live.value
   if (s)
     await action.run(
       () => downloadChapters(s.provider, s.manga_id, [c]),
-      (j) => t('library.queued', { title: j.title })
+      (j) => t('library.queued_processing', { title: j.title, processing: processing.label.value })
     )
 }
 async function downloadSelected() {
@@ -304,13 +308,15 @@ async function downloadSelected() {
   )
     sel.clear()
 }
-function downloadMissing() {
+// one: only that chapter (the all read pill's Download chapter N), its plan the same
+function downloadMissing(one?: ProviderChapter) {
   const s = live.value
   if (!s || !manga.value) return
   finding.value = true
   plan.open(
     downloadMissingSpec({
-      list: () => found.get().then(listed),
+      list: one ? () => Promise.resolve([one]) : () => found.get().then(listed),
+      one: one?.number,
       provider: s.provider,
       mangaId: s.manga_id,
       title: manga.value.title,
@@ -466,10 +472,16 @@ const next = computed<Row | undefined>(
 const starting = computed(
   () => !!next.value && !rows.value.some((c) => c.download.chapter < next.value!.download.chapter)
 )
-// every downloaded chapter read and the provider not looked at: Find chapters shows the next
-const findNext = computed(
-  () => !next.value && sorted.value.length > 0 && canFind.value && !finding.value
+// every downloaded chapter read: the All read pill finds the provider's next (online, or to
+// download) in the read button's place
+const allRead = computed(
+  () => sorted.value.length > 0 && !sorted.value.some((c) => c.next) && canFind.value
 )
+// the provider's next chapter after the reads: undefined until found, null when there's none
+const nextOnline = computed<ProviderChapter | null | undefined>(() => {
+  if (!finding.value || !found.data.value) return undefined
+  return missingRows.value.find((r) => r.missing!.next && !r.missing!.unavailable)?.missing ?? null
+})
 
 // read marks: of the selected chapters, a row's, or up to a row's ("-12")
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
@@ -704,23 +716,31 @@ const watchOf = (s: LibrarySource) =>
       :tags="info?.tags"
     >
       <template #actions>
+        <AllReadPill
+          v-if="allRead"
+          :provider="providerName(live!.provider)"
+          :next="nextOnline === undefined ? undefined : (nextOnline?.number ?? null)"
+          :finding="finding && found.loading.value"
+          :can-download="canDownload"
+          :processing="
+            nextOnline
+              ? t('library.chapters.download_row', {
+                  n: num(nextOnline.number),
+                  processing: processing.label.value
+                })
+              : undefined
+          "
+          @find="finding = true"
+          @read="readOnline(nextOnline!)"
+          @download="downloadMissing(nextOnline!)"
+        />
         <ReadNextButton
-          v-if="next"
+          v-else-if="next"
           :chapter="next.download.chapter"
           :title="next.download.chapter_title"
           :start="starting"
           @click="read(next)"
         />
-        <button
-          v-else-if="findNext"
-          type="button"
-          class="btn btn-sm btn-outline-primary"
-          :title="t('library.find_next_tip', { provider: providerName(live!.provider) })"
-          data-test="find-next"
-          @click="finding = true"
-        >
-          <i class="bi bi-book me-1" />{{ t('library.find_next') }}
-        </button>
         <ZipButton v-if="sorted.length" :manga="manga.id" />
         <BindMenu v-if="st.allows('POST /v1/library/links')" @pick="(s) => metaIDs?.bind(s)" />
         <DropMenu v-if="moreActions" align="end" data-test="more-actions">
@@ -932,7 +952,7 @@ const watchOf = (s: LibrarySource) =>
       />
     </MangaHeader>
 
-    <ul class="nav nav-tabs mt-2 mb-2 align-items-end">
+    <ul class="nav nav-tabs mt-2 mb-2 align-items-end" data-selection-row>
       <li class="nav-item">
         <a
           href="#"
@@ -957,14 +977,10 @@ const watchOf = (s: LibrarySource) =>
           >{{ t('library.tab.covers') }}</a
         >
       </li>
-      <!-- the selection's actions take the tab row's right side: ticking a row never moves the list -->
-      <li
-        v-if="tab !== 'covers'"
-        class="nav-item ms-auto pb-1 d-flex flex-wrap gap-2 justify-content-end"
-        data-test="tab-actions"
-      >
+      <!-- the selection's actions right after the tabs, the tools stay on the right: ticking a
+           row never moves the list -->
+      <li v-if="tab !== 'covers' && selected.size" class="nav-item pb-1 ms-3">
         <SelectionBar
-          v-if="selected.size"
           :count="selected.size"
           :busy="action.busy.value"
           @mark="markSelected"
@@ -972,18 +988,17 @@ const watchOf = (s: LibrarySource) =>
         >
           <button
             v-if="selectedMissing && canDownload"
-            class="btn btn-sm btn-primary py-0"
+            class="btn btn-sm btn-primary"
             :disabled="action.busy.value"
             data-test="download-selected"
             @click="downloadSelected"
           >
             <i class="bi bi-download me-1" />{{ t('library.chapters.download_selected') }}
           </button>
-          <DownloadProcessingBadge v-if="selectedMissing && canDownload" :library="manga.id" />
           <template v-if="selectedChapters.length">
             <button
               v-if="st.allows('POST /v1/library/mangas/{id}/origin')"
-              class="opens btn btn-sm btn-outline-primary py-0"
+              class="opens btn btn-sm btn-outline-primary"
               :disabled="selectedProviders.length !== 1 || !selectedProviders[0]"
               :title="
                 selectedProviders.length === 1
@@ -997,7 +1012,7 @@ const watchOf = (s: LibrarySource) =>
             </button>
             <button
               v-if="st.allows('POST /v1/library/mangas/{id}/versions/fetch')"
-              class="opens btn btn-sm btn-outline-primary py-0"
+              class="opens btn btn-sm btn-outline-primary"
               :title="t('library.chapters.fetch_tip')"
               data-test="fetch-versions-selected"
               @click="openFetch(selectedChapters)"
@@ -1006,7 +1021,7 @@ const watchOf = (s: LibrarySource) =>
             </button>
             <button
               v-if="st.allows('POST /v1/library/mangas/{id}/repack')"
-              class="opens btn btn-sm btn-outline-primary py-0"
+              class="opens btn btn-sm btn-outline-primary"
               :title="t('library.chapters.repack_tip')"
               data-test="repack-selected"
               @click="openRepack(selectedChapters)"
@@ -1015,78 +1030,78 @@ const watchOf = (s: LibrarySource) =>
             </button>
           </template>
         </SelectionBar>
-        <template v-else>
-          <template v-if="canFind">
+      </li>
+      <li v-if="tab !== 'covers'" class="nav-item ms-auto pb-1 tool-row" data-test="tab-actions">
+        <template v-if="canFind">
+          <button
+            v-if="!finding"
+            type="button"
+            class="btn btn-sm btn-outline-primary"
+            :title="t('library.chapters.find_tip', { provider: providerName(live!.provider) })"
+            data-test="find-chapters"
+            @click="finding = true"
+          >
+            <i class="bi bi-search me-1" />{{ t('library.chapters.find') }}
+          </button>
+          <template v-else-if="found.data.value">
+            <DownloadProcessingBadge v-if="canDownload" :library="manga.id" />
+            <span
+              class="small text-secondary align-self-center"
+              data-test="found-age"
+              :title="t('library.chapters.listed_tip')"
+              >{{ t('library.chapters.listed', { age: found.age.value }) }} ·
+              <a
+                href="#"
+                data-test="refresh-found"
+                @click.prevent="found.get(true).catch(() => {})"
+                >{{ t('library.chapters.refresh') }}</a
+              ></span
+            >
             <button
-              v-if="!finding"
               type="button"
               class="btn btn-sm btn-outline-primary"
-              :title="t('library.chapters.find_tip', { provider: providerName(live!.provider) })"
-              data-test="find-chapters"
-              @click="finding = true"
+              :title="t('library.chapters.clear_tip')"
+              data-test="clear-found"
+              @click="clearFound"
             >
-              <i class="bi bi-search me-1" />{{ t('library.chapters.find') }}
-            </button>
-            <template v-else-if="found.data.value">
-              <DownloadProcessingBadge v-if="canDownload" :library="manga.id" />
-              <span
-                class="small text-secondary align-self-center"
-                data-test="found-age"
-                :title="t('library.chapters.listed_tip')"
-                >{{ t('library.chapters.listed', { age: found.age.value }) }} ·
-                <a
-                  href="#"
-                  data-test="refresh-found"
-                  @click.prevent="found.get(true).catch(() => {})"
-                  >{{ t('library.chapters.refresh') }}</a
-                ></span
-              >
-              <button
-                type="button"
-                class="btn btn-sm btn-outline-primary"
-                :title="t('library.chapters.clear_tip')"
-                data-test="clear-found"
-                @click="clearFound"
-              >
-                <i class="bi bi-x-lg me-1" />{{ t('library.chapters.clear') }}
-              </button>
-            </template>
-            <button
-              v-if="canDownload"
-              type="button"
-              class="opens btn btn-sm btn-primary"
-              :title="
-                t('library.chapters.download_missing_tip', {
-                  provider: providerName(live!.provider)
-                })
-              "
-              data-test="download-missing"
-              @click="downloadMissing"
-            >
-              <i class="bi bi-download me-1" />{{ t('library.chapters.download_missing') }}
+              <i class="bi bi-x-lg me-1" />{{ t('library.chapters.clear') }}
             </button>
           </template>
           <button
-            v-else-if="!manga.sources.length && st.allows('POST /v1/library/move')"
+            v-if="canDownload"
             type="button"
-            class="opens btn btn-sm btn-outline-primary"
-            :title="t('library.chapters.link_provider_tip')"
-            data-test="link-provider-tab"
-            @click="moveOpen = true"
+            class="opens btn btn-sm btn-primary"
+            :title="
+              t('library.chapters.download_missing_tip', {
+                provider: providerName(live!.provider)
+              })
+            "
+            data-test="download-missing"
+            @click="downloadMissing()"
           >
-            <i class="bi bi-link-45deg me-1" />{{ t('plan.verb.link_provider') }}
-          </button>
-          <button
-            v-if="fromOther"
-            type="button"
-            class="opens btn btn-sm btn-outline-secondary"
-            :title="t('library.chapters.from_other_tip')"
-            data-test="from-other-provider"
-            @click="openFetch([])"
-          >
-            <i class="bi bi-layers me-1" />{{ t('library.chapters.from_other') }}
+            <i class="bi bi-download me-1" />{{ t('library.chapters.download_missing') }}
           </button>
         </template>
+        <button
+          v-else-if="!manga.sources.length && st.allows('POST /v1/library/move')"
+          type="button"
+          class="opens btn btn-sm btn-outline-primary"
+          :title="t('library.chapters.link_provider_tip')"
+          data-test="link-provider-tab"
+          @click="moveOpen = true"
+        >
+          <i class="bi bi-link-45deg me-1" />{{ t('plan.verb.link_provider') }}
+        </button>
+        <button
+          v-if="fromOther"
+          type="button"
+          class="opens btn btn-sm btn-outline-secondary"
+          :title="t('library.chapters.from_other_tip')"
+          data-test="from-other-provider"
+          @click="openFetch([])"
+        >
+          <i class="bi bi-layers me-1" />{{ t('library.chapters.from_other') }}
+        </button>
       </li>
     </ul>
     <CoversPanel
@@ -1178,7 +1193,7 @@ const watchOf = (s: LibrarySource) =>
               :class="col.class"
             />
             <!-- the row tools' four groups: always there, last, with the columns button -->
-            <th colspan="4" class="text-end text-nowrap" data-test="tools-head">
+            <th colspan="4" class="col-fit text-end text-nowrap" data-test="tools-head">
               <button
                 v-if="withVersions.length"
                 type="button"
@@ -1284,7 +1299,12 @@ const watchOf = (s: LibrarySource) =>
                 <button
                   v-if="canDownload && !c.missing.unavailable"
                   class="btn btn-sm btn-link py-0"
-                  :title="t('library.chapters.download')"
+                  :title="
+                    t('library.chapters.download_row', {
+                      n: num(c.missing.number),
+                      processing: processing.label.value
+                    })
+                  "
                   data-test="download-chapter"
                   :disabled="action.busy.value"
                   @click="downloadOne(c.missing)"

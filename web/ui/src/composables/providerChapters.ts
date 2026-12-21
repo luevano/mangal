@@ -9,22 +9,24 @@ import { useProviders } from '@/stores/providers'
 import { ago } from './format'
 
 // a library manga's chapters on its provider, as the provider page lists them: downloaded
-// is the library's match by number (the same as the watches'), one request per manga
-export function providerChapters(provider: string, mangaId: string) {
-  return ok(
-    client.GET('/v1/providers/{provider}/chapters', {
-      params: { path: { provider }, query: { manga_id: mangaId } }
-    })
-  )
+// is the library's match by number (the same as the watches'), one request per manga. The
+// server shares a list for 30 minutes (fresh: asks the site again); at is when it was listed
+export async function providerChapters(provider: string, mangaId: string, fresh = false) {
+  const r = client.GET('/v1/providers/{provider}/chapters', {
+    params: { path: { provider }, query: { manga_id: mangaId, fresh: fresh || undefined } }
+  })
+  const list = await ok(r)
+  const age = Number((await r).response.headers.get('Age')) || 0
+  return { list, at: new Date(Date.now() - age * 1000).toISOString() }
 }
 
 // how long a listed manga's chapters are reused: Find chapters, then Download all missing's
 // plan and apply in one go; a revisit, Clear or refresh lists them again
-export const FRESH_MS = 5 * 60_000
+export const FRESH_MS = 30 * 60_000
 
 // one page's list of a manga's provider chapters, shared by the found rows and Download all
-// missing: get reuses it for FRESH_MS (refresh: always asks), reset drops it; age is how
-// long ago it was listed ("2m ago"), kept current
+// missing: get reuses it until it's FRESH_MS old (refresh: the site is asked again), reset
+// drops it; age is how long ago the server listed it ("2m ago"), kept current
 export function useProviderChapters(
   source: () => { provider: string; manga_id: string } | undefined
 ) {
@@ -47,14 +49,14 @@ export function useProviderChapters(
     if (pending && !refresh) return pending
     const mine = ++seq
     loading.value = true
-    const p = providerChapters(s.provider, s.manga_id)
-      .then((list) => {
+    const p = providerChapters(s.provider, s.manga_id, refresh)
+      .then((r) => {
         if (mine === seq) {
-          data.value = list
-          at.value = new Date().toISOString()
+          data.value = r.list
+          at.value = r.at
           error.value = ''
         }
-        return list
+        return r.list
       })
       .catch((e) => {
         if (mine === seq) error.value = errorMessage(e)
@@ -108,6 +110,8 @@ export interface MissingOptions {
   mangaId: string
   title: string
   folder: string
+  // the plan of this one chapter (its number), titled so
+  one?: number
 }
 
 // "Download all missing" as the plan dialog's spec (no hash), its plan the fetch's view: the
@@ -181,7 +185,10 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
     }
   }
   return {
-    title: t('plan.download_missing.title', { title: o.title }),
+    title:
+      o.one === undefined
+        ? t('plan.download_missing.title', { title: o.title })
+        : t('plan.download_missing.title_one', { n: o.one, title: o.title }),
     verb: t('plan.verb.download'),
     run
   }
