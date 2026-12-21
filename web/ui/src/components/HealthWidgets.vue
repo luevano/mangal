@@ -264,7 +264,7 @@ const series = computed(() => {
 // names the two ends
 function changeSince(day: string): { n: number; tip: string } | undefined {
   const days = series.value.slice(0, -1)
-  const now = series.value.at(-1)
+  const now = series.value[series.value.length - 1]
   const prev = [...days].reverse().find((d) => d.day <= day)
   if (!prev || !now) return undefined
   return {
@@ -281,7 +281,7 @@ const week = computed(() => (s.value ? changeSince(daysAgo(7)) : undefined))
 const month = computed(() => (s.value ? changeSince(daysAgo(30)) : undefined))
 // since the last day recorded before today
 const since = computed(() => {
-  const prev = series.value.at(-2)
+  const prev = series.value[series.value.length - 2]
   if (!prev || !total.value) return undefined
   const { n, tip } = changeSince(prev.day)!
   return {
@@ -303,7 +303,7 @@ const spark = computed(() => {
     let n = 0
     return parts.map((p) => (n += p.members.reduce((m, x) => m + d.at(x.key), 0)))
   })
-  const totals = tops.map((t) => t.at(-1) ?? 0)
+  const totals = tops.map((t) => t[t.length - 1] ?? 0)
   const hi = Math.max(...totals)
   const floor = Math.min(...tops.map((t) => t[0] ?? 0))
   const lo = Math.max(0, floor - (hi - floor) * 0.25)
