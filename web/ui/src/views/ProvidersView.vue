@@ -61,9 +61,11 @@ function updateAll() {
 // disabled ones are listed apart, folded, in the configured order
 const canDisable = computed(() => st.allows('PUT /v1/providers/{provider}/disabled'))
 const showDisabled = ref(false)
+// a hidden provider (not offered anymore, MANGA-121) isn't listed, as in the providers store
+const offered = computed(() => (data.value ?? []).filter((p) => !p.hidden))
 const groups = computed(() => [
-  { off: false, list: (data.value ?? []).filter((p) => !p.disabled) },
-  { off: true, list: (data.value ?? []).filter((p) => p.disabled) }
+  { off: false, list: offered.value.filter((p) => !p.disabled) },
+  { off: true, list: offered.value.filter((p) => p.disabled) }
 ])
 async function setDisabled(p: Provider, disabled: boolean) {
   if (
@@ -97,7 +99,7 @@ async function setDisabled(p: Provider, disabled: boolean) {
 const searchKey = 'mangal.search.providers'
 const picks = useSearchPicks()
 const q = ref('')
-const ids = () => (data.value ?? []).map((p) => p.id)
+const ids = () => offered.value.map((p) => p.id)
 // one provider's search, from its card
 const queries = ref<Record<string, string>>({})
 // one provider's search at a time, under its row (its 🔍 opens it, focused)
