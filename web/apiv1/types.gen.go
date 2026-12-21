@@ -2022,7 +2022,7 @@ type MangaUpgrade struct {
 	UnfillableRanges *string    `json:"unfillable_ranges,omitempty"`
 }
 
-// MarkReadsRequest a library manga (library_manga), or a provider's manga (provider and manga_id)
+// MarkReadsRequest a library manga's downloaded chapters (library_manga; with provider and manga_id, one of its sources, also the chapters that source lists and the library lacks), or a provider's manga (provider and manga_id)
 type MarkReadsRequest struct {
 	// Chapters the chapter selector, as mangal inline -c: numbers, ranges, @substr@, lists, new, unread ("-12" is every chapter up to 12)
 	Chapters     string  `json:"chapters"`

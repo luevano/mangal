@@ -5625,7 +5625,7 @@ export interface components {
             /** @description set the progress on the metadata sources (default true; only for an admin, the accounts are the server's) */
             sync?: boolean;
         };
-        /** @description a library manga (library_manga), or a provider's manga (provider and manga_id) */
+        /** @description a library manga's downloaded chapters (library_manga; with provider and manga_id, one of its sources, also the chapters that source lists and the library lacks), or a provider's manga (provider and manga_id) */
         MarkReadsRequest: {
             /** Format: int64 */
             library_manga?: number;

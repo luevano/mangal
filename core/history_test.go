@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/luevano/libmangal"
+	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -171,6 +172,50 @@ func TestTrackAhead(t *testing.T) {
 	}
 	if r := MarkTrackedReq(storage.TrackKey{Manga: 4}, 12); r.Chapters != "-12" || !r.NoSync || r.LibraryManga != 4 {
 		t.Errorf("req %+v", r)
+	}
+}
+
+// a library manga's mark with one of its sources covers the chapters it lists and the
+// library lacks, in one mark (one tracker update)
+func TestMarkReadNotDownloaded(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := WithHistoryUser(context.Background(), "ana")
+	info := &fillManga{info: mangadata.MangaInfo{ID: "b", Title: "Berserk"}}
+	env := c.env
+	env.ProviderChapters = func(ctx context.Context, provider, _, _, _ string) (*libmangal.Client, mangadata.Manga, []mangadata.Chapter, func(), error) {
+		var list []mangadata.Chapter
+		for n := range 4 {
+			list = append(list, fillCh{mangadata.ChapterInfo{Number: float32(n + 1)}, fillVol{info}})
+		}
+		cl, err := libmangal.NewClientContext(ctx, infoLoader{libmangal.ProviderInfo{ID: provider, Name: provider, Version: "1.0.0"}}, libmangal.DefaultClientOptions())
+		return cl, info, list, func() {}, err
+	}
+	c, _ = New(ctx, env)
+	m := addManga(t, c, "Berserk", "mango-mangadex", "b", "Berserk", 1, 3)
+	var sent []float32
+	trackRead = func(_ context.Context, _ storage.Storage, _ string, _ storage.TrackKey, chapter float32) ([]string, error) {
+		sent = append(sent, chapter)
+		return nil, nil
+	}
+	t.Cleanup(func() { trackRead = defaultTrackRead })
+	req := MarkReadReq{LibraryManga: m.ID, Provider: "mango-mangadex", MangaID: "b", Chapters: "1,2,4"}
+	if out, err := c.History.Mark(ctx, req); err != nil || out.Chapters != 3 || out.Changed != 3 {
+		t.Errorf("mark %+v %v", out, err)
+	}
+	set, err := c.env.Storage.History().Of("ana").ReadSet(storage.TrackKey{Manga: m.ID})
+	if err != nil || len(set) != 3 || len(set[2]) != 1 || len(set[4]) != 1 {
+		t.Errorf("read %v %v", set, err)
+	}
+	if len(sent) != 1 || sent[0] != 4 {
+		t.Errorf("tracked %v", sent)
+	}
+	req.Unread = true
+	if out, err := c.History.Mark(ctx, req); err != nil || out.Changed != 3 {
+		t.Errorf("unread %+v %v", out, err)
+	}
+	req.MangaID = "other"
+	if _, err := c.History.Mark(ctx, req); !errors.Is(err, ErrInvalid) {
+		t.Errorf("not its source: %v", err)
 	}
 }
 

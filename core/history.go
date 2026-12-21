@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
@@ -30,8 +31,9 @@ type History interface {
 // MarkReadReq marks chapters of a manga read without opening them (a chapter read already
 // is left as is) or unread (their reads are forgotten), in the ctx's user's history.
 type MarkReadReq struct {
-	// LibraryManga is a library manga, its chapters its downloads; else Provider and
-	// MangaID, the provider's chapters.
+	// LibraryManga is a library manga, its chapters its downloads, and with Provider and
+	// MangaID (one of its sources) the ones that source lists and it lacks; else Provider
+	// and MangaID alone, the provider's chapters.
 	LibraryManga int64  `json:"library_manga,omitempty"`
 	Provider     string `json:"provider,omitempty"`
 	MangaID      string `json:"manga_id,omitempty"`
@@ -125,6 +127,36 @@ func (h *localHistory) Mark(ctx context.Context, req MarkReadReq) (MarkedRead, e
 				Chapter: d.Chapter, ChapterTitle: d.ChapterTitle, ChapterURL: d.ChapterURL, LibraryManga: m.ID})
 			known.Downloaded = append(known.Downloaded, d.Chapter)
 		}
+		if req.Provider != "" {
+			owner, err := h.core.env.Resolve(storage.TrackKey{Provider: req.Provider, MangaID: req.MangaID})
+			if err != nil {
+				return MarkedRead{}, err
+			}
+			if owner.Manga != m.ID {
+				return MarkedRead{}, invalid("%s %q isn't a source of library manga %d", req.Provider, req.MangaID, m.ID)
+			}
+			cl, manga, list, release, err := h.core.env.ProviderChapters(ctx, req.Provider, req.MangaID, "", "")
+			if err != nil {
+				return MarkedRead{}, err
+			}
+			defer release()
+			for _, ch := range list {
+				r := listedRead(cl, manga, ch, m.ID)
+				if slices.ContainsFunc(downloads, func(d storage.Download) bool {
+					return d.Chapter == r.Chapter && (d.Volume == r.Volume || d.Volume == 0 || r.Volume == 0)
+				}) {
+					continue
+				}
+				// in its place among the downloads
+				i := slices.IndexFunc(reads, func(o storage.Read) bool {
+					return cmp.Or(cmp.Compare(o.Volume, r.Volume), cmp.Compare(o.Chapter, r.Chapter)) > 0
+				})
+				if i < 0 {
+					i = len(reads)
+				}
+				chapters, reads = slices.Insert(chapters, i, ch), slices.Insert(reads, i, r)
+			}
+		}
 	} else {
 		cl, manga, list, release, err := h.core.env.ProviderChapters(ctx, req.Provider, req.MangaID, "", "")
 		if err != nil {
@@ -133,9 +165,7 @@ func (h *localHistory) Mark(ctx context.Context, req MarkReadReq) (MarkedRead, e
 		defer release()
 		info := manga.Info()
 		for _, ch := range list {
-			ci := ch.Info()
-			reads = append(reads, storage.Read{Provider: cl.Info().ID, MangaID: info.ID, MangaTitle: info.Title, Volume: ch.Volume().Info().Number,
-				Chapter: ci.Number, ChapterTitle: ci.Title, ChapterURL: ci.URL, LibraryManga: key.Manga})
+			reads = append(reads, listedRead(cl, manga, ch, key.Manga))
 		}
 		chapters = list
 		files, err := h.core.Library.ChapterFiles(ctx, ChapterFilesReq{Provider: cl.Info(), MangaID: info.ID, MetadataIDs: storage.MangaMetadataIDs(manga)})
@@ -179,6 +209,13 @@ func (h *localHistory) Mark(ctx context.Context, req MarkReadReq) (MarkedRead, e
 		}
 	}
 	return out, nil
+}
+
+// listedRead is the read of a chapter the provider lists, the library manga's (0: none).
+func listedRead(cl *libmangal.Client, manga mangadata.Manga, ch mangadata.Chapter, libraryManga int64) storage.Read {
+	info, ci := manga.Info(), ch.Info()
+	return storage.Read{Provider: cl.Info().ID, MangaID: info.ID, MangaTitle: info.Title, Volume: ch.Volume().Info().Number,
+		Chapter: ci.Number, ChapterTitle: ci.Title, ChapterURL: ci.URL, LibraryManga: libraryManga}
 }
 
 // pickChapters are the chapters the selector picks. "-N" (or -v<volume>:<N>) is every one
