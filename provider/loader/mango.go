@@ -48,6 +48,7 @@ func mangoOptions(filters ...FilterOption) mango.Options {
 	o.Headless.FlaresolverrURL = config.Providers.Headless.FlaresolverrURL.Get()
 	// no timeout, each solve has its own; not guarded, the user chose it
 	o.Headless.FlaresolverrClient = &http.Client{Transport: offline{DebugTransport(nil)}}
+	o.Headless.Guard = offlineGuard
 	o.Debug = debugLog()
 	o.Mirrors = config.Providers.Mirrors.Get()
 	// the providers' settings (MangaDex's groups, MangaPlus' quality, ...): flag,

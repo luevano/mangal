@@ -14,7 +14,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/go-rod/rod"
 	"github.com/luevano/libmangal/logger"
 	"github.com/luevano/libmangal/netutil"
 	"github.com/luevano/luaprovider"
@@ -100,9 +99,7 @@ type offlineKey struct{}
 var ErrOffline = errors.New("cached answers only, not asking the site")
 
 // Offline is ctx under which the providers answer from their caches only: a request through
-// ProviderHTTPClient, FlareSolverr or a Lua provider's headless browser fails with ErrOffline.
-// shortcut: mangoprovider's own headless browser (fetch.Headless, no provider uses it) isn't
-// guarded, guard it in mangoprovider when one does.
+// ProviderHTTPClient, FlareSolverr or the headless browser fails with ErrOffline.
 func Offline(ctx context.Context) context.Context {
 	return context.WithValue(ctx, offlineKey{}, true)
 }
@@ -139,14 +136,12 @@ func (t countRequests) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.next.RoundTrip(req)
 }
 
-// offlineHeadless is a Lua provider's headless browser, refused under Offline.
-type offlineHeadless struct{ headless.Context }
-
-func (h offlineHeadless) Acquire(ctx context.Context) (*rod.Browser, func(), error) {
+// offlineGuard refuses the headless browser (every provider's, one shared) under Offline.
+func offlineGuard(ctx context.Context) error {
 	if IsOffline(ctx) {
-		return nil, nil, fmt.Errorf("headless browser: %w", ErrOffline)
+		return fmt.Errorf("headless browser: %w", ErrOffline)
 	}
-	return h.Context.Acquire(ctx)
+	return nil
 }
 
 // DebugTransport is next (nil: http.DefaultTransport) logging every request at debug level
@@ -233,7 +228,7 @@ func LuaOptions(dir string, filters ...FilterOption) luaprovider.Options {
 // headlessContext: Lua providers get a context in the browser mangoprovider's providers
 // share, so mangal runs one chromium.
 func headlessContext(log *logger.ProviderLogger) luaprovider.HeadlessContext {
-	return offlineHeadless{mangorod.NewContext(log)}
+	return mangorod.NewContext(log, offlineGuard)
 }
 
 // SDKOptions are the options of the Lua sdk library outside a provider (mangal script),
