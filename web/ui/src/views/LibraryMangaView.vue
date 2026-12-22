@@ -22,7 +22,7 @@ import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
 import BindMenu from '@/components/BindMenu.vue'
 import OriginDialog from '@/components/OriginDialog.vue'
-import LoadingBadge from '@/components/LoadingBadge.vue'
+import ListedAge from '@/components/ListedAge.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
@@ -47,7 +47,7 @@ import { useSlugRoute } from '@/composables/slugRoute'
 import { useAction } from '@/composables/useAction'
 import { useTable, type Table } from '@/composables/useTable'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
-import { localeTime, num } from '@/composables/format'
+import { num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -262,7 +262,10 @@ const live = computed(() => {
 })
 const canFind = computed(() => !!live.value && st.allows('GET /v1/providers/{provider}/chapters'))
 const canDownload = computed(() => canFind.value && st.allows('POST /v1/downloads'))
-const found = useProviderChapters(() => live.value)
+const found = useProviderChapters(
+  () => live.value,
+  () => (finding.value = true)
+)
 // Find asks the site; a kept list is already there
 watch(finding, (f) => f && !found.data.value && found.get(true).catch(() => {}))
 watch(id, () => {
@@ -288,20 +291,6 @@ const foundList = computed(() =>
     }))
   )
 )
-// when the found list's cache drops it, and which cache that is
-const foundTip = computed(() => {
-  const cache =
-    found.cache.value === 'provider'
-      ? t('library.chapters.cache_provider')
-      : t('library.chapters.cache_shared')
-  return found.expires.value
-    ? t('library.chapters.listed_tip', {
-        until: localeTime(new Date(found.expires.value), { hour: '2-digit', minute: '2-digit' }),
-        left: found.left.value,
-        cache
-      })
-    : t('library.chapters.listed_tip_kept', { cache })
-})
 const missingRows = computed<Row[]>(() => {
   const s = live.value
   if (!finding.value || !s) return []
@@ -1080,7 +1069,7 @@ const watchOf = (s: LibrarySource) =>
       <li v-if="tab !== 'covers'" class="nav-item ms-auto pb-1 tool-row" data-test="tab-actions">
         <template v-if="canFind">
           <button
-            v-if="!finding"
+            v-if="!finding && !found.loading.value"
             type="button"
             class="btn btn-sm btn-outline-primary"
             :title="t('library.chapters.find_tip', { provider: providerName(live!.provider) })"
@@ -1089,30 +1078,11 @@ const watchOf = (s: LibrarySource) =>
           >
             <i class="bi bi-search me-1" />{{ t('library.chapters.find') }}
           </button>
-          <!-- the first look: where its age and refresh go, not under the tabs -->
-          <LoadingBadge v-else-if="found.loading.value && !found.data.value" data-test="finding" />
-          <template v-else-if="found.data.value">
+          <template v-else>
             <DownloadProcessingBadge v-if="canDownload" :library="manga.id" :title="manga.title" />
-            <span
-              class="small text-secondary align-self-center"
-              data-test="found-age"
-              :title="foundTip"
-              >{{ t('library.chapters.listed', { age: found.age.value }) }}</span
-            >
+            <ListedAge :found="found" />
             <button
-              type="button"
-              class="badge text-bg-light border align-self-center"
-              :disabled="found.loading.value"
-              data-test="refresh-found"
-              @click="found.get(true).catch(() => {})"
-            >
-              <span
-                v-if="found.loading.value"
-                class="spinner-border spinner-border-sm"
-                aria-hidden="true"
-              /><i v-else class="bi bi-arrow-clockwise" />{{ t('library.chapters.refresh') }}
-            </button>
-            <button
+              v-if="found.data.value"
               type="button"
               class="btn btn-sm btn-outline-primary"
               :title="t('library.chapters.clear_tip')"

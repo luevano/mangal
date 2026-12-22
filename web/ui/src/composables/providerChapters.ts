@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, ref } from 'vue'
+import { computed, onBeforeMount, onScopeDispose, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
@@ -7,6 +7,7 @@ import type { FillPlan } from '@/components/plan/types'
 import type { PlanSpec } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 import { ago } from './format'
+import { refreshState } from './refreshing'
 
 // a library manga's chapters on its provider, as the provider page lists them: downloaded
 // is the library's match by number (the same as the watches'), one request per manga. The
@@ -101,14 +102,18 @@ export function marksChapter(which: string): (c: ProviderChapter) => boolean {
 // Download all missing's: load takes a kept one (no site request), get reuses it until its
 // cache drops it (refresh: the site is asked again), reset drops it; age is how long ago the
 // site listed it ("2m ago"), left how long its cache keeps it, both kept current
+// reload asks the server again (no site request while it keeps the list). "Refresh the data"
+// of the manga counts as loading and loads the list again (refreshed: called after)
 export function useProviderChapters(
-  source: () => { provider: string; manga_id: string } | undefined
+  source: () => { provider: string; manga_id: string } | undefined,
+  refreshed?: () => void
 ) {
   const data = ref<ProviderChapter[]>()
   const at = ref<string>()
   const expires = ref<string>()
   const cache = ref<string>()
-  const loading = ref(false)
+  const asking = ref(false)
+  const loading = computed(() => asking.value || refreshState(source()).busy)
   const error = ref('')
   let pending: Promise<ProviderChapter[]> | undefined
   let seq = 0
@@ -122,7 +127,7 @@ export function useProviderChapters(
     const s = source()
     if (!s) return Promise.resolve(undefined)
     const mine = ++seq
-    loading.value = true
+    asking.value = true
     const p = providerChapters(s.provider, s.manga_id, mode)
       .then((r) => {
         if (mine === seq && r) {
@@ -140,7 +145,7 @@ export function useProviderChapters(
       })
       .finally(() => {
         if (mine === seq) {
-          loading.value = false
+          asking.value = false
           pending = undefined
         }
       })
@@ -149,6 +154,17 @@ export function useProviderChapters(
   }
   // a kept list, if any: never asks the site
   const load = () => ask('cached').catch(() => undefined)
+  const reload = () => ask().catch(() => undefined)
+  // at mount: source reads what its page defines further down
+  onBeforeMount(() =>
+    watch(
+      () => [source(), refreshState(source()).done] as const,
+      ([s, done], [was, before]) => {
+        if (s?.provider === was?.provider && s?.manga_id === was?.manga_id && done > before)
+          void reload().then((l) => l && refreshed?.())
+      }
+    )
+  )
   function get(refresh = false): Promise<ProviderChapter[]> {
     if (!refresh && data.value && (!expires.value || Date.now() < Date.parse(expires.value)))
       return Promise.resolve(data.value)
@@ -162,11 +178,11 @@ export function useProviderChapters(
   function reset() {
     seq++
     pending = undefined
-    loading.value = false
+    asking.value = false
     data.value = at.value = expires.value = cache.value = undefined
     error.value = ''
   }
-  return { data, at, age, expires, left, cache, loading, error, load, get, mark, reset }
+  return { data, at, age, expires, left, cache, loading, error, load, reload, get, mark, reset }
 }
 
 // the ones the library lacks that can be downloaded, the first of each number

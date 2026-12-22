@@ -57,7 +57,6 @@ export const routes: RouteRecordRaw[] = [
   // the providers page searches in place
   {
     path: '/search',
-    name: 'multi-search',
     redirect: (to) => ({ name: 'providers', query: to.query })
   },
   {

@@ -2,7 +2,7 @@
 import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import ReadMark from '@/components/ReadMark.vue'
 import { useSelection } from '@/composables/useSelection'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -29,7 +29,7 @@ import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import SettingLink from '@/components/SettingLink.vue'
 import BindMenu from '@/components/BindMenu.vue'
-import LoadingBadge from '@/components/LoadingBadge.vue'
+import ListedAge from '@/components/ListedAge.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
@@ -47,7 +47,7 @@ import { usePinned } from '@/composables/usePinned'
 import { useTable, type Table } from '@/composables/useTable'
 import { num, size } from '@/composables/format'
 import { chapter, markReads, marked, numbers } from '@/composables/markReads'
-import { downloadChapters } from '@/composables/providerChapters'
+import { downloadChapters, useProviderChapters } from '@/composables/providerChapters'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
@@ -92,15 +92,16 @@ const pm = useLoad(async () => {
     )
   }
 }, [provider, mangaID, () => changes.version])
-const chapters = useLoad(
-  () =>
-    ok(
-      client.GET('/v1/providers/{provider}/chapters', {
-        params: { path: { provider: provider.value }, query: { manga_id: mangaID.value } }
-      })
-    ),
-  [provider, mangaID, () => jobs.finished]
+const chapters = useProviderChapters(() => ({ provider: provider.value, manga_id: mangaID.value }))
+watch(
+  [provider, mangaID],
+  () => {
+    chapters.reset()
+    void chapters.reload()
+  },
+  { immediate: true }
 )
+watch(() => jobs.finished, chapters.reload)
 const info = useLoad(
   () =>
     ok(client.GET('/v1/providers/{provider}', { params: { path: { provider: provider.value } } })),
@@ -220,7 +221,7 @@ async function markChapters(which: string, unread = false) {
     )
   ) {
     sel.clear()
-    chapters.load()
+    chapters.reload()
     trackingKey.value++
   }
 }
@@ -310,7 +311,7 @@ function read(c: ProviderChapter) {
   <ProviderDisabled
     v-else-if="providers.isDisabled(provider)"
     :provider="provider"
-    @enabled="(pm.load(), chapters.load())"
+    @enabled="(pm.load(), chapters.reload())"
   />
   <LoadState v-else :loading="pm.loading.value && !pm.data.value" :error="pm.error.value" />
   <template v-if="pm.data.value">
@@ -384,12 +385,7 @@ function read(c: ProviderChapter) {
             :title="pm.data.value.manga.title"
             @changed="pm.load()"
           />
-          <RefreshDataButton
-            :provider="provider"
-            :manga-id="mangaID"
-            item
-            @refreshed="(pm.load(), chapters.load())"
-          />
+          <RefreshDataButton :provider="provider" :manga-id="mangaID" item @refreshed="pm.load()" />
         </DropMenu>
         <FolderBadge
           v-if="pm.data.value.library"
@@ -416,7 +412,7 @@ function read(c: ProviderChapter) {
         :provider="provider"
         :manga-id="mangaID"
         :title="pm.data.value.manga.title"
-        @marked="chapters.load()"
+        @marked="chapters.reload()"
         @link="(s) => metaIDs?.bind(s)"
       />
     </MangaHeader>
@@ -452,10 +448,6 @@ function read(c: ProviderChapter) {
         </button>
       </SelectionBar>
       <span class="me-auto" />
-      <LoadingBadge
-        v-if="chapters.loading.value && !chapters.data.value"
-        data-test="chapters-loading"
-      />
       <button
         v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')"
         class="btn btn-sm btn-outline-primary"
@@ -470,6 +462,7 @@ function read(c: ProviderChapter) {
         :manga-id="mangaID"
         :title="pm.data.value.manga.title"
       />
+      <ListedAge :found="chapters" />
       <button
         v-if="st.allows('POST /v1/downloads')"
         class="btn btn-sm btn-outline-secondary"
