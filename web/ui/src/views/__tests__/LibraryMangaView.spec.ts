@@ -271,6 +271,7 @@ describe('LibraryMangaView provider chapters', () => {
     expect(w.findAll('[data-test=missing-row]').length).toBe(3)
     expect(w.findAll('[data-test=not-downloaded]').length).toBe(3)
     expect(rows[3]!.find('[data-test=download-chapter]').exists()).toBe(false)
+    expect(rows[3]!.find('[data-test=unavailable]').text()).toBe('external')
     await w.find('[data-test=clear-found]').trigger('click')
     await flushPromises()
     expect(w.findAll('[data-test=chapters-table] tbody tr').length).toBe(1)

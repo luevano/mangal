@@ -66,6 +66,7 @@ import ColumnsMenu from '@/components/ColumnsMenu.vue'
 import { useColumns } from '@/composables/useColumns'
 import { libraryChapterColumns } from '@/composables/chapterColumns'
 import ChapterInfoDialog from '@/components/ChapterInfoDialog.vue'
+import UnavailableBadge from '@/components/UnavailableBadge.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
 import RepackDialog from '@/components/RepackDialog.vue'
 import CompareDialog, { type CompareSide } from '@/components/CompareDialog.vue'
@@ -1293,13 +1294,10 @@ const watchOf = (s: LibrarySource) =>
               <ColumnCells :cols="columns.shown.value" :cell-class="chapterCells">
                 <template #number>{{ num(c.download.chapter) }}</template>
                 <template #title>
-                  <span
-                    v-if="c.missing.unavailable"
-                    :title="
-                      t('library.chapters.unavailable_tip', { reason: c.missing.unavailable })
-                    "
-                    >{{ c.download.chapter_title }} [{{ c.missing.unavailable }}]</span
-                  >
+                  <span v-if="c.missing.unavailable"
+                    >{{ c.download.chapter_title
+                    }}<UnavailableBadge :reason="c.missing.unavailable"
+                  /></span>
                   <a
                     v-else
                     href="#"

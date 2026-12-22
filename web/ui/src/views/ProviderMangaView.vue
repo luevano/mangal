@@ -9,6 +9,7 @@ import client, { ok } from '@/api/client'
 import { errorMessage, mangaGone } from '@/api/errors'
 import { imageURL } from '@/api/urls'
 import type { ProviderChapter } from '@/api/schemas'
+import UnavailableBadge from '@/components/UnavailableBadge.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
 import { byDownload, originalAgain, versionLabel } from '@/composables/versions'
 import FillDialog from '@/components/FillDialog.vue'
@@ -533,12 +534,9 @@ function read(c: ProviderChapter) {
           >
             <template #number>{{ num(c.number) }}</template>
             <template #title>
-              <span
-                v-if="blocked(c)"
-                data-test="unavailable"
-                :title="t('library.chapters.unavailable_tip', { reason: c.unavailable })"
-                >{{ c.title }} [{{ c.unavailable }}]</span
-              >
+              <span v-if="blocked(c)"
+                >{{ c.title }}<UnavailableBadge :reason="c.unavailable!"
+              /></span>
               <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
                 c.title
               }}</a>
