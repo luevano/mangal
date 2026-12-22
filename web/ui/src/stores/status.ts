@@ -88,6 +88,7 @@ export const useStatus = defineStore('status', () => {
     return me.value
   }
 
+  // changed tells who follows the login (the app's session) that it's another one.
   function changed() {
     loginListeners.forEach((fn) => fn())
   }
@@ -152,6 +153,7 @@ export const useStatus = defineStore('status', () => {
     allows,
     refresh,
     loadMe,
+    changed,
     login,
     logout,
     askLogin,

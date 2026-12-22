@@ -22,7 +22,7 @@ function next() {
 
 onMounted(async () => {
   // already logged in (another tab), or nothing to log into (serve.auth none)
-  if (!st.checked) await st.loadMe()
+  if (!st.checked && (await st.loadMe())) st.changed()
   if (st.me) next()
 })
 </script>
