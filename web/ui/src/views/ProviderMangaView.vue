@@ -29,6 +29,7 @@ import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import SettingLink from '@/components/SettingLink.vue'
 import BindMenu from '@/components/BindMenu.vue'
+import LoadingBadge from '@/components/LoadingBadge.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
@@ -451,6 +452,10 @@ function read(c: ProviderChapter) {
         </button>
       </SelectionBar>
       <span class="me-auto" />
+      <LoadingBadge
+        v-if="chapters.loading.value && !chapters.data.value"
+        data-test="chapters-loading"
+      />
       <button
         v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')"
         class="btn btn-sm btn-outline-primary"
@@ -474,7 +479,6 @@ function read(c: ProviderChapter) {
       </button>
     </div>
     <LoadState
-      :loading="chapters.loading.value && !chapters.data.value"
       :error="chapters.error.value"
       :empty="chapters.data.value && !chapters.data.value.length"
       :empty-text="t('provider_manga.none')"

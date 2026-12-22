@@ -22,6 +22,7 @@ import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
 import BindMenu from '@/components/BindMenu.vue'
 import OriginDialog from '@/components/OriginDialog.vue'
+import LoadingBadge from '@/components/LoadingBadge.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
@@ -1089,14 +1090,7 @@ const watchOf = (s: LibrarySource) =>
             <i class="bi bi-search me-1" />{{ t('library.chapters.find') }}
           </button>
           <!-- the first look: where its age and refresh go, not under the tabs -->
-          <span
-            v-else-if="found.loading.value && !found.data.value"
-            class="badge text-bg-light border align-self-center"
-            data-test="finding"
-            ><span class="spinner-border spinner-border-sm" aria-hidden="true" />{{
-              t('common.loading')
-            }}</span
-          >
+          <LoadingBadge v-else-if="found.loading.value && !found.data.value" data-test="finding" />
           <template v-else-if="found.data.value">
             <DownloadProcessingBadge v-if="canDownload" :library="manga.id" :title="manga.title" />
             <span
