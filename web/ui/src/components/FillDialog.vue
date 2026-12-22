@@ -41,7 +41,6 @@ function submit() {
   >
     <p class="small text-secondary">{{ t('fill.help', { title }) }}</p>
     <MultiSearch
-      storage-key="mangal.fill.providers"
       :query="title"
       :exclude="provider"
       :picked="`${form.from}/${form.from_manga_id}`"

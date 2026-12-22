@@ -114,7 +114,7 @@ crumbs(
     { title: providerName.value, to: { name: 'search', params: { provider: provider.value } } },
     { title: pm.data.value?.manga.title ?? mangaID.value }
   ],
-  { search: 1, 'multi-search': 1, 'library-manga': 2 }
+  { search: 1, providers: 1, 'library-manga': 2 }
 )
 
 const key = (c: ProviderChapter) => `${c.volume}/${c.number}`

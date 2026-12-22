@@ -3,47 +3,49 @@ import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import type { Manga, Provider } from '@/api/schemas'
 
-// ProviderResults is a provider's part of a multi-provider search.
+// ProviderResults is a provider's part of a search.
 export interface ProviderResults {
-  provider: Provider
   loading: boolean
   error: string
   mangas: Manga[]
 }
 
-// useMultiSearch searches several providers at once, one request each: every provider's
-// results fill in as it answers. A new search aborts the one before.
+// useMultiSearch searches providers, one request each: every provider's results (by its id)
+// fill in as it answers. A new search aborts the one before, searchOne only that provider's.
 export function useMultiSearch() {
-  const results = ref<ProviderResults[]>([])
-  let abort: AbortController | undefined
+  const results = ref<Record<string, ProviderResults>>({})
+  const aborts = new Map<string, AbortController>()
 
+  async function searchOne(id: string, q: string) {
+    aborts.get(id)?.abort()
+    const ctl = new AbortController()
+    aborts.set(id, ctl)
+    results.value[id] = { loading: true, error: '', mangas: [] }
+    const r = results.value[id]!
+    try {
+      r.mangas = await ok(
+        client.GET('/v1/providers/{provider}/search', {
+          params: { path: { provider: id }, query: { q } },
+          signal: ctl.signal
+        })
+      )
+    } catch (e) {
+      if (ctl.signal.aborted) return
+      r.error = errorMessage(e)
+    }
+    r.loading = false
+  }
+  function clear() {
+    aborts.forEach((ctl) => ctl.abort())
+    results.value = {}
+  }
   function search(providers: Provider[], q: string) {
-    abort?.abort()
-    const ctl = (abort = new AbortController())
-    results.value = providers.map((provider) => ({
-      provider,
-      loading: true,
-      error: '',
-      mangas: []
-    }))
-    results.value.forEach(async (r) => {
-      try {
-        r.mangas = await ok(
-          client.GET('/v1/providers/{provider}/search', {
-            params: { path: { provider: r.provider.id }, query: { q } },
-            signal: ctl.signal
-          })
-        )
-      } catch (e) {
-        if (ctl.signal.aborted) return
-        r.error = errorMessage(e)
-      }
-      r.loading = false
-    })
+    clear()
+    providers.forEach((p) => void searchOne(p.id, q))
   }
 
-  onScopeDispose(() => abort?.abort())
-  return { results, search }
+  onScopeDispose(clear)
+  return { results, search, searchOne, clear }
 }
 
 // storedProviders are the provider ids ticked last under the key, undefined when none

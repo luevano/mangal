@@ -1793,7 +1793,12 @@
     "quoted": "“{q}”",
     "crumb_provider": "{provider}: {q}",
     "by_id_tip": "open the manga with this id",
-    "by_id": "By id"
+    "by_id": "By id",
+    "show_less": "Show less",
+    "fold": "Hide what it found",
+    "unfold": "Show what it found",
+    "asked": "search it",
+    "asked_tip": "Asked by this search or not: the switches on the Providers page stay as they are"
   },
   "filter": {
     "filters": "Filters",

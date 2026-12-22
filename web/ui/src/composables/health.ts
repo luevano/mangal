@@ -149,7 +149,7 @@ export function stepLink(a: HealthAction): { label: string; to: RouteLocationRaw
           label: t('health.step.search_on', { provider: a.provider }),
           to: { name: 'search', params: { provider: a.provider }, query: { q: a.title } }
         }
-      return { label: step('search'), to: { name: 'multi-search', query: { q: a.title } } }
+      return { label: step('search'), to: { name: 'providers', query: { q: a.title } } }
     case 'findings':
       return {
         label: t(a.network ? 'health.step.findings_network' : 'health.step.findings', {

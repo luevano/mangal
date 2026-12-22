@@ -798,3 +798,58 @@ main:has(.selection-bar.docked) {
 .star-gold {
   color: var(--bs-warning);
 }
+/* the providers searched (MultiSearch, the providers page), a line each: name, what it is, its
+   site, what it found, then its search, switch and power */
+.provider-row {
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--bs-border-color-translucent);
+}
+.provider-row:last-child {
+  border-bottom: 0;
+}
+.provider-line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.provider-name {
+  flex: 0 0 15rem;
+  min-width: 0;
+}
+.provider-about {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.provider-mirror {
+  width: auto;
+  max-width: 14rem;
+}
+.provider-dim .provider-name,
+.provider-dim .provider-about {
+  opacity: 0.6;
+}
+@media (max-width: 767.98px) {
+  .provider-line {
+    flex-wrap: wrap;
+  }
+  .provider-name {
+    flex: 1 1 0;
+  }
+  /* the switch's words go (its tooltip and the screen reader keep them): one line */
+  .provider-line .form-check-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .provider-about {
+    order: 9;
+    flex-basis: 100%;
+  }
+  .provider-mirror {
+    order: 10;
+    max-width: 100%;
+  }
+}

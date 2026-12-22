@@ -85,7 +85,6 @@ function lookUp() {
     </p>
     <LeftOutNote :text="leftOut" />
     <MultiSearch
-      storage-key="mangal.origin.providers"
       :query="title"
       :only="provider"
       :picked="`${provider}/${form.manga_id}`"

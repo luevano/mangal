@@ -5,7 +5,7 @@ describe('MultiSearch', () => {
   beforeEach(() => localStorage.clear())
   afterEach(() => vi.unstubAllGlobals())
 
-  it('fills in each provider as it answers, remembers the ticked ones', async () => {
+  it('searches when asked, each provider under its line, with switches of its own', async () => {
     let slow: (r: Response) => void = () => {}
     const searched: string[] = []
     vi.stubGlobal('fetch', async (input: Request) => {
@@ -39,44 +39,59 @@ describe('MultiSearch', () => {
     const { createPinia, setActivePinia } = await import('pinia')
     setActivePinia(createPinia())
     const { default: MultiSearch } = await import('../MultiSearch.vue')
-    const w = mount(MultiSearch, { props: { storageKey: 'k', query: 'frieren', exclude: 'own' } })
+    localStorage.setItem('mangal.search.providers', JSON.stringify(['a', 'b', 'own']))
+    // a dialog's: the title is there, nothing is searched until asked
+    const w = mount(MultiSearch, { props: { query: 'frieren', exclude: 'own' } })
     await flushPromises()
-    // every one but the excluded, searched at once
-    await w.find('[data-test=search-filters]').trigger('click')
-    expect(w.findAll('[data-test=provider-filter] label').map((l) => l.text().trim())).toEqual([
-      'Alpha',
-      'Beta',
-      'Gamma'
-    ])
-    expect(searched.sort()).toEqual(['a: frieren', 'b: frieren', 'c: frieren'])
-    const sections = () => w.findAll('[data-test=multi-section]')
-    expect(sections()[0]!.find('[aria-label=Searching]').exists()).toBe(true)
-    expect(sections()[0]!.findAll('[data-test=multi-placeholder]').length).toBe(4)
-    // a failed one last
-    expect(sections()[2]!.find('[data-test=multi-error]').exists()).toBe(true)
-    expect(sections()[1]!.text()).toContain('Frieren')
-    await sections()[1]!.find('[data-test=multi-result]').trigger('click')
-    expect(w.emitted('pick')?.[0]).toEqual(['c', { id: 'c1', title: 'Frieren' }])
+    expect(searched).toEqual([])
+    const line = (i: number) => w.findAll('[data-test=provider]')[i]!
+    const on = (id: string) =>
+      (w.find(`[data-test=searched-${id}]`).element as HTMLInputElement).checked
+    expect(w.findAll('[data-test=provider]').length).toBe(3)
+    expect([on('a'), on('b'), on('c')]).toEqual([true, true, false])
 
-    slow(Response.json([{ id: 'a1', title: 'Frieren A' }]))
-    await flushPromises()
-    expect(sections()[0]!.text()).toContain('Frieren A')
-    expect(sections()[0]!.find('[aria-label=Searching]').exists()).toBe(false)
+    // its switches start as the providers page's and never change them
+    await w.find('[data-test=searched-c]').trigger('change')
+    expect(on('c')).toBe(true)
+    expect(JSON.parse(localStorage.getItem('mangal.search.providers')!)).toEqual(['a', 'b', 'own'])
 
-    // unticked: remembered, not searched
-    await w.find('[data-test=filter-value-b]').setValue(false)
-    expect(JSON.parse(localStorage.getItem('k')!)).toEqual(['a', 'c'])
-    searched.length = 0
     await w.find('[data-test=search-submit]').trigger('click')
     await flushPromises()
-    expect(searched.sort()).toEqual(['a: frieren', 'c: frieren'])
-    expect(w.emitted('search')?.length).toBe(2)
-
-    const again = mount(MultiSearch, { props: { storageKey: 'k', exclude: 'own' } })
+    expect(searched.sort()).toEqual(['a: frieren', 'b: frieren', 'c: frieren'])
+    // each provider's under its own line, as it answers
+    expect(line(0).find('[aria-label=Searching]').exists()).toBe(true)
+    expect(line(0).findAll('[data-test=multi-placeholder]').length).toBe(4)
+    expect(line(1).find('[data-test=multi-error]').exists()).toBe(true)
+    await line(2).find('[data-test=multi-result]').trigger('click')
+    expect(w.emitted('pick')?.[0]).toEqual(['c', { id: 'c1', title: 'Frieren' }])
+    slow(Response.json([{ id: 'a1', title: 'Frieren A' }]))
     await flushPromises()
-    await again.find('[data-test=search-filters]').trigger('click')
-    expect(
-      again.findAll('input[type=checkbox]').map((i) => (i.element as HTMLInputElement).checked)
-    ).toEqual([true, false, true])
+    expect(line(0).text()).toContain('Frieren A')
+    expect(line(0).find('[aria-label=Searching]').exists()).toBe(false)
+    await w.find('[data-test=fold-a]').trigger('click')
+    expect(line(0).find('[data-test=multi-result]').exists()).toBe(false)
+
+    // one provider's own search leaves the others' results
+    searched.length = 0
+    await w.find('[data-test=open-search-c]').trigger('click')
+    await w.find('[data-test=search-c] [data-test=search-input]').setValue('other')
+    await w.find('[data-test=search-c] [data-test=search-submit]').trigger('click')
+    await flushPromises()
+    expect(searched).toEqual(['c: other'])
+    expect(line(1).find('[data-test=multi-error]').exists()).toBe(true)
+    w.unmount()
+
+    // the providers page's follows its address, with the switches everyone starts from
+    searched.length = 0
+    const page = mount(MultiSearch, { props: { page: true, query: 'x' } })
+    await flushPromises()
+    expect(searched).toEqual(['a: x', 'b: x', 'own: x'])
+    await page.setProps({ query: 'x', one: 'c' })
+    await flushPromises()
+    expect(searched.slice(3)).toEqual(['c: x'])
+    await page.setProps({ query: '', one: undefined })
+    expect(page.find('[data-test=multi-section]').exists()).toBe(false)
+    await page.find('[data-test=searched-b]').trigger('change')
+    expect(JSON.parse(localStorage.getItem('mangal.search.providers')!)).toEqual(['a', 'own'])
   })
 })

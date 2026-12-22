@@ -1,74 +1,127 @@
 <script setup lang="ts">
 import LoadState from '@/components/LoadState.vue'
 import MangaCard from '@/components/MangaCard.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Manga } from '@/api/schemas'
+import type { Manga, Provider } from '@/api/schemas'
 import SearchBar from '@/components/SearchBar.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { useMultiSearch } from '@/composables/multiSearch'
 import { useProviders } from '@/stores/providers'
-import { useSearchPicks } from '@/stores/searchPicks'
+import { searchPicksKey, useSearchPicks } from '@/stores/searchPicks'
 
-// searches the picked providers at once (useSearchPicks under storageKey), each in its own
-// box filling in as it answers: two rows of mangas that scroll sideways, a card click picks
-// the manga, "show all" (expand) opens the provider's whole answer. only: that provider
-// alone, without the filter; goes: a pick opens the manga (the cards show the ›)
+// the search of the providers, one wherever a manga is searched (the providers page, the
+// dialogs): a line per provider with its switch (asked or not) and its own search, and what
+// it found under its line: two rows of mangas that scroll sideways, or all of them ("show
+// all"); a card click picks the manga.
+// page: the providers page's own switches, and the search follows the props (its URL);
+// else the switches are a copy, for this search only, and nothing is searched until asked.
+// only: that provider alone, without lines, searched right away; one: the provider whose own
+// search query is; goes: a pick opens the manga (the cards show the ›)
 const props = defineProps<{
-  storageKey: string
+  page?: boolean
   query?: string
+  one?: string
   exclude?: string
   only?: string
   picked?: string
-  expand?: boolean
   goes?: boolean
   small?: boolean
   placeholder?: string
 }>()
 const emit = defineEmits<{
-  search: [q: string]
+  search: [q: string, one?: string]
   input: [q: string]
   pick: [provider: string, manga: Manga]
-  expand: [provider: string, q: string]
+}>()
+// bar: buttons after the search box; between: over the list; about, tools: a line's own
+defineSlots<{
+  bar?(): unknown
+  between?(): unknown
+  about?(p: { provider: Provider }): unknown
+  tools?(p: { provider: Provider }): unknown
 }>()
 
 const { t } = useI18n()
 const providers = useProviders()
 const picks = useSearchPicks()
+const picksKey = props.page ? searchPicksKey : picks.copy(searchPicksKey)
 const loadError = ref('')
-const input = ref(props.query ?? '')
+const input = ref(props.one ? '' : (props.query ?? ''))
 watch(input, (q) => emit('input', q))
-const searched = ref('')
-const { results, search } = useMultiSearch()
-// covers that failed to load show the placeholder
+const { results, search, searchOne, clear } = useMultiSearch()
 const listed = computed(() =>
   providers.enabled.filter((p) => p.id !== props.exclude && (!props.only || p.id === props.only))
 )
-const asked = computed(() =>
-  listed.value.filter((p) => props.only || picks.isOn(props.storageKey, p.id))
-)
+const isOn = (id: string) => !!props.only || picks.isOn(picksKey, id)
+const asked = computed(() => listed.value.filter((p) => isOn(p.id)))
+const toggle = (id: string) =>
+  picks.toggle(
+    picksKey,
+    id,
+    providers.list.map((p) => p.id)
+  )
+
+// a provider's own search, under its line (its 🔍 opens it, focused), one at a time
+const ownOpen = ref('')
+const queries = reactive<Record<string, string>>({})
+function toggleOwn(id: string) {
+  ownOpen.value = ownOpen.value === id ? '' : id
+  if (!ownOpen.value) return
+  queries[id] ||= input.value
+  void nextTick(() =>
+    document.querySelector<HTMLInputElement>(`[data-test="search-${id}"] input`)?.focus()
+  )
+}
+
+// the lines folded, and those showing everything they found
+const folded = reactive(new Set<string>())
+const whole = reactive(new Set<string>())
+const flip = (set: Set<string>, id: string) => void (set.delete(id) || set.add(id))
+
+let last = ''
+function submit(q: string, one?: string) {
+  last = `${one ?? ''}/${q}`
+  if (one) {
+    folded.delete(one)
+    whole.delete(one)
+    void searchOne(one, q)
+  } else {
+    folded.clear()
+    whole.clear()
+    search(asked.value, q)
+  }
+  emit('search', q, one)
+}
+// the query the props ask for
+function follow() {
+  const q = props.query?.trim() ?? ''
+  if (`${props.one ?? ''}/${q}` === last) return
+  if (!q) {
+    last = ''
+    input.value = ''
+    clear()
+  } else if (!props.one) {
+    input.value = q
+    submit(q)
+  } else if (listed.value.some((p) => p.id === props.one)) {
+    ownOpen.value = props.one
+    queries[props.one] = q
+    submit(q, props.one)
+  } else loadError.value = t('search.not_installed', { provider: props.one })
+}
 
 onMounted(async () => {
   await providers.load()
   if (providers.error) loadError.value = providers.error
   else if (props.only && !listed.value.length)
     loadError.value = t('search.not_installed', { provider: props.only })
-  else if (input.value.trim()) submit(input.value.trim())
+  else if (props.page || props.only) follow()
+  if (props.page) watch(() => [props.query, props.one], follow)
 })
-
-// in the providers' order, those that found nothing after, those that failed last
-const rank = (r: (typeof results.value)[number]) =>
-  r.error ? 2 : !r.loading && !r.mangas.length ? 1 : 0
-const ordered = computed(() => [...results.value].sort((a, b) => rank(a) - rank(b)))
 
 // one row while it fits (8 cards), then two rows, the rest further right
 const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
-
-function submit(q: string) {
-  searched.value = q
-  search(asked.value, q)
-  emit('search', q)
-}
 </script>
 
 <template>
@@ -78,70 +131,160 @@ function submit(q: string) {
     :small="small"
     :class="{ 'mb-2': small }"
     :disabled="!asked.length"
-    :picks="only ? undefined : storageKey"
+    :picks="only ? undefined : picksKey"
     :pick-ids="listed.map((p) => p.id)"
-    :placeholder="placeholder"
+    :placeholder="placeholder ?? (only ? undefined : t('providers.search_placeholder'))"
     @submit="submit"
-  />
+  >
+    <slot name="bar" />
+  </SearchBar>
+  <slot name="between" />
   <LoadState :error="loadError" />
-  <section v-for="r in ordered" :key="r.provider.id" class="card mb-3" data-test="multi-section">
-    <div class="card-header d-flex align-items-center gap-2 py-1">
-      <SiteIcon :provider="r.provider.id" />
-      <span class="fw-semibold">{{ r.provider.name }}</span>
-      <span
-        v-if="r.loading"
-        class="spinner-border spinner-border-sm"
-        role="status"
-        :aria-label="t('search.searching')"
-      />
-      <span v-else-if="!r.error" class="badge text-bg-secondary">{{ r.mangas.length }}</span>
-      <button
-        v-if="expand && !r.loading && r.mangas.length"
-        type="button"
-        class="opens btn btn-sm btn-link ms-auto py-0"
-        data-test="multi-expand"
-        @click="emit('expand', r.provider.id, searched)"
-      >
-        {{ t('search.show_all') }}
-      </button>
-    </div>
-    <div v-if="r.error" class="small text-danger m-2" data-test="multi-error">{{ r.error }}</div>
-    <div v-else-if="!r.loading && !r.mangas.length" class="small text-secondary m-2">
-      {{ t('search.nothing_found') }}
-    </div>
+  <div v-if="listed.length" class="card provider-list mb-3">
     <div
-      v-else
-      class="result-strip p-2"
-      :style="{
-        gridTemplateColumns: `repeat(${stripColumns(r.loading ? 4 : r.mangas.length)}, 9.5rem)`
-      }"
+      v-for="p in listed"
+      :key="p.id"
+      class="provider-row"
+      :class="{ 'provider-dim': !isOn(p.id) }"
+      data-test="provider"
     >
-      <template v-if="r.loading">
-        <div v-for="n in 4" :key="n" class="card placeholder-glow" data-test="multi-placeholder">
-          <div class="card-img-top cover-card placeholder" />
-          <div class="card-body p-2">
-            <span class="placeholder col-10" /><span class="placeholder col-6" />
+      <div class="provider-line">
+        <span class="provider-name text-truncate" :title="`${p.name} ${p.version ?? ''} · ${p.id}`"
+          ><SiteIcon :provider="p.id" class="me-1" /><span class="fw-semibold">{{ p.name }}</span>
+          <small v-if="page" class="text-secondary ms-1">{{ p.version }}</small></span
+        >
+        <slot name="about" :provider="p"><span class="provider-about" /></slot>
+        <template v-if="results[p.id]">
+          <span
+            v-if="results[p.id]!.loading"
+            class="spinner-border spinner-border-sm flex-shrink-0"
+            role="status"
+            :aria-label="t('search.searching')"
+          />
+          <template v-else-if="results[p.id]!.mangas.length">
+            <button
+              v-if="!folded.has(p.id)"
+              type="button"
+              class="btn btn-sm btn-link py-0 text-nowrap"
+              :data-test="`whole-${p.id}`"
+              @click="flip(whole, p.id)"
+            >
+              {{ whole.has(p.id) ? t('search.show_less') : t('search.show_all') }}
+            </button>
+            <button
+              type="button"
+              class="badge text-bg-secondary border-0"
+              :aria-expanded="!folded.has(p.id)"
+              :title="t(folded.has(p.id) ? 'search.unfold' : 'search.fold')"
+              :data-test="`fold-${p.id}`"
+              @click="flip(folded, p.id)"
+            >
+              {{ results[p.id]!.mangas.length
+              }}<i class="bi" :class="folded.has(p.id) ? 'bi-chevron-right' : 'bi-chevron-down'" />
+            </button>
+          </template>
+          <span v-else-if="!results[p.id]!.error" class="small text-secondary text-nowrap">{{
+            t('search.nothing_found')
+          }}</span>
+        </template>
+        <template v-if="!only">
+          <button
+            type="button"
+            class="btn btn-sm py-0"
+            :class="ownOpen === p.id ? 'btn-secondary' : 'btn-outline-secondary'"
+            :aria-expanded="ownOpen === p.id"
+            :aria-label="t('providers.search_one', { name: p.name })"
+            :title="t('providers.search_one', { name: p.name })"
+            :data-test="`open-search-${p.id}`"
+            @click="toggleOwn(p.id)"
+          >
+            <i class="bi bi-search" />
+          </button>
+          <div
+            class="form-check form-switch mb-0 text-nowrap"
+            :title="
+              page
+                ? t(isOn(p.id) ? 'providers.searched_tip' : 'providers.left_out_tip')
+                : t('search.asked_tip')
+            "
+          >
+            <input
+              :id="`searched-${picksKey}-${p.id}`"
+              class="form-check-input"
+              type="checkbox"
+              role="switch"
+              :checked="isOn(p.id)"
+              :data-test="`searched-${p.id}`"
+              @change="toggle(p.id)"
+            />
+            <label
+              class="form-check-label small text-secondary"
+              :for="`searched-${picksKey}-${p.id}`"
+              >{{ page ? t('providers.in_multi_search') : t('search.asked') }}</label
+            >
           </div>
+        </template>
+        <slot name="tools" :provider="p" />
+      </div>
+      <SearchBar
+        v-if="ownOpen === p.id"
+        v-model="queries[p.id]"
+        small
+        class="mt-2"
+        :placeholder="t('providers.search_one', { name: p.name })"
+        :data-test="`search-${p.id}`"
+        @submit="(q) => submit(q, p.id)"
+      />
+      <template v-if="results[p.id]">
+        <div v-if="results[p.id]!.error" class="small text-danger mt-1" data-test="multi-error">
+          {{ results[p.id]!.error }}
+        </div>
+        <div
+          v-else-if="results[p.id]!.loading || (results[p.id]!.mangas.length && !folded.has(p.id))"
+          class="results py-2"
+          :class="{ whole: whole.has(p.id) }"
+          :style="{
+            '--columns': stripColumns(results[p.id]!.loading ? 4 : results[p.id]!.mangas.length)
+          }"
+          data-test="multi-section"
+        >
+          <template v-if="results[p.id]!.loading">
+            <div
+              v-for="n in 4"
+              :key="n"
+              class="card placeholder-glow"
+              data-test="multi-placeholder"
+            >
+              <div class="card-img-top cover-card placeholder" />
+              <div class="card-body p-2">
+                <span class="placeholder col-10" /><span class="placeholder col-6" />
+              </div>
+            </div>
+          </template>
+          <MangaCard
+            v-for="m in results[p.id]!.mangas"
+            :key="m.id"
+            :manga="m"
+            :picked="picked === `${p.id}/${m.id}`"
+            :goes="goes"
+            data-test="multi-result"
+            @click="emit('pick', p.id, m)"
+          />
         </div>
       </template>
-      <MangaCard
-        v-for="m in r.mangas"
-        :key="m.id"
-        :manga="m"
-        :picked="picked === `${r.provider.id}/${m.id}`"
-        :goes="goes"
-        data-test="multi-result"
-        @click="emit('pick', r.provider.id, m)"
-      />
     </div>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-/* at most two rows (stripColumns), scrolls sideways */
-.result-strip {
+/* at most two rows (stripColumns), scrolls sideways; whole: every one, down the page */
+.results {
   display: grid;
+  grid-template-columns: repeat(var(--columns), 9.5rem);
   gap: 0.5rem;
   overflow-x: auto;
+}
+.results.whole {
+  grid-template-columns: repeat(auto-fill, 9.5rem);
 }
 </style>

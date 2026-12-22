@@ -40,7 +40,6 @@ const searched = computed(() => model.value.provider || props.currentId || '')
     <label class="form-label small mb-0">{{ t('provider_manga.field.or_search') }}</label>
     <MultiSearch
       :key="searched"
-      storage-key="mangal.pm.providers"
       :only="searched"
       small
       :query="model.query"

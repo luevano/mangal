@@ -54,7 +54,12 @@ export const routes: RouteRecordRaw[] = [
   },
   { path: '/logs', name: 'logs', component: () => import('@/views/LogsView.vue') },
   { path: '/providers', name: 'providers', component: () => import('@/views/ProvidersView.vue') },
-  { path: '/search', name: 'multi-search', component: () => import('@/views/SearchView.vue') },
+  // the providers page searches in place
+  {
+    path: '/search',
+    name: 'multi-search',
+    redirect: (to) => ({ name: 'providers', query: to.query })
+  },
   {
     path: '/providers/:provider/search',
     name: 'search',

@@ -280,7 +280,6 @@ function submit() {
     </fieldset>
     <MultiSearch
       v-if="!original"
-      storage-key="mangal.fill.providers"
       :query="title"
       :exclude="provider"
       :picked="`${form.from}/${form.from_manga_id}`"

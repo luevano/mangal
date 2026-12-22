@@ -59,8 +59,11 @@ describe('FillDialog', () => {
     // each with its icon
     expect(w.find('.dropdown-item .site-icon').exists()).toBe(true)
     await w.find('[data-test=fill-from]').trigger('click')
-    // the title searched on the other providers right away, a result picks the manga
-    expect(w.findAll('[data-test=multi-section]').map((x) => x.text())).toEqual([
+    // the title is there, searched on the other providers when asked; a result picks the manga
+    expect(w.find('[data-test=multi-section]').exists()).toBe(false)
+    await w.find('[data-test=search-submit]').trigger('click')
+    await flushPromises()
+    expect(w.findAll('[data-test=provider]').map((x) => x.text())).toEqual([
       expect.stringContaining('Mangapill')
     ])
     await w.find('[data-test=multi-result]').trigger('click')

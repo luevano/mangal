@@ -83,7 +83,7 @@ function submit() {
         data-test="search-submit"
         @click="submit"
       >
-        <i class="bi bi-search" /><template v-if="!small"> {{ t('search.search') }}</template>
+        <i class="bi bi-search" /><span v-if="!small" class="ms-1">{{ t('search.search') }}</span>
       </button>
     </div>
     <slot />

@@ -60,7 +60,7 @@
     {
       "name": "multi-provider search",
       "web": [
-        "multi-search",
+        "providers",
         "provider-manga"
       ],
       "api": [

@@ -3,9 +3,12 @@ import { computed, reactive } from 'vue'
 import { storedProviders, storeProviders } from '@/composables/multiSearch'
 import { useProviders } from './providers'
 
-// which providers a search asks, per storage key (the providers page and the search share
-// one; each dialog has its own), remembered in this browser and kept in step across tabs.
-// Nothing stored yet: all of them.
+// the switches of the providers page
+export const searchPicksKey = 'mangal.search.providers'
+
+// which providers a search asks, per storage key, remembered in this browser and kept in step
+// across tabs. Nothing stored yet: all of them. A dialog's search starts with a copy of the
+// providers page's: its own until it closes, never stored.
 export const useSearchPicks = defineStore('searchPicks', () => {
   const stored = reactive(new Map<string, string[] | undefined>())
   function read(key: string) {
@@ -15,7 +18,15 @@ export const useSearchPicks = defineStore('searchPicks', () => {
   const isOn = (key: string, id: string) => read(key)?.includes(id) ?? true
   function set(key: string, ids: string[]) {
     stored.set(key, ids)
-    storeProviders(key, ids)
+    if (!copies.has(key)) storeProviders(key, ids)
+  }
+  const copies = new Set<string>()
+  let copied = 0
+  function copy(from: string) {
+    const key = `copy:${copied++}`
+    copies.add(key)
+    stored.set(key, read(from))
+    return key
   }
   // among: every provider the key's search can ask
   function toggle(key: string, id: string, among: string[]) {
@@ -25,7 +36,7 @@ export const useSearchPicks = defineStore('searchPicks', () => {
   window.addEventListener('storage', (e) => {
     if (e.key && stored.has(e.key)) stored.set(e.key, storedProviders(e.key))
   })
-  return { isOn, set, toggle }
+  return { isOn, set, toggle, copy }
 })
 
 // useProviderPicks is a search's provider picks under key: the ones it may ask (ids, else
