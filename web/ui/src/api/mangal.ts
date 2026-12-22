@@ -4104,10 +4104,23 @@ export interface components {
                     /** @description why it isn't retitled, empty when it is */
                     Skip: string;
                 }[] | null;
+                /** @description the downloads whose title stays, though the provider's manga has one for their number */
+                Kept?: {
+                    Download: {
+                        Path: string;
+                        /** Format: float */
+                        Chapter: number;
+                        ChapterTitle: string;
+                    };
+                    Title: string;
+                    /** @description the title is only the chapter number */
+                    Number: boolean;
+                }[] | null;
                 /** @description the downloads without a title for their number */
                 Unmatched: {
                     /** Format: float */
                     Chapter: number;
+                    ChapterTitle: string;
                 }[] | null;
             };
         };
@@ -4684,6 +4697,8 @@ export interface components {
             query?: string;
             /** @description the manga selector of the search (exact by default) */
             selector?: string;
+            /** @description the downloads to retitle, with a title that's only the number too; without it every one the titles say more for. Applying takes the hash of either plan (these paths' or the whole one's) as expect */
+            paths?: string[];
         };
         LinkRequest: components["schemas"]["ApplyFields"] & {
             /** Format: int64 */

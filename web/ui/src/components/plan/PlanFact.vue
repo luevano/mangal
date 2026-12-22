@@ -4,7 +4,7 @@ defineProps<{ label: string }>()
 </script>
 
 <template>
-  <div class="d-flex flex-wrap gap-2 align-items-baseline mb-1" data-test="plan-fact">
+  <div class="plan-fact d-flex flex-wrap gap-2 align-items-baseline mb-1" data-test="plan-fact">
     <span class="text-secondary plan-fact-label">{{ label }}</span>
     <span class="d-flex flex-wrap gap-1 align-items-center plan-fact-value"><slot /></span>
   </div>

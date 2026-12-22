@@ -151,11 +151,34 @@ func (a *API) RetitleLibraryManga(ctx context.Context, request apiv1.RetitleLibr
 		}
 		return nil, err
 	}
-	resp, err := changeResponse(a.change(ctx, req, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	fields := applyFields{b.Expect, b.Force, b.Confirm}
+	if b.Paths != nil {
+		if req, fields.expect, err = pickedRetitle(ctx, c, req, *b.Paths, deref(b.Expect)); err != nil {
+			return nil, err
+		}
+	}
+	resp, err := changeResponse(a.change(ctx, req, deref(request.Params.Apply), fields))
 	if err != nil {
 		return nil, err
 	}
 	return apiv1.RetitleLibraryManga200JSONResponse{ChangeJSONResponse: resp}, nil
+}
+
+// pickedRetitle is the retitle of only the paths and the hash it applies with: chapters are
+// picked in the plan of all of them, so that plan's hash confirms them too. Any other hash
+// leaves the whole one, refused with its plan now.
+func pickedRetitle(ctx context.Context, c *core.Core, req core.RetitleReq, paths []string, expect string) (core.RetitleReq, *string, error) {
+	picked := req
+	picked.Paths = paths
+	plan, err := c.Changes.Plan(ctx, picked)
+	if err != nil || expect == "" || plan.Hash == expect {
+		return picked, &expect, err
+	}
+	all, err := c.Changes.Plan(ctx, req)
+	if err != nil || all.Hash != expect {
+		return req, &expect, err
+	}
+	return picked, &plan.Hash, nil
 }
 
 // SetLibraryChapterOrigin implements apiv1.StrictServerInterface.

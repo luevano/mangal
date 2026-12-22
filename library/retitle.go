@@ -62,6 +62,9 @@ type Retitler struct {
 	Loaders []libmangal.ProviderLoader
 	// ChapterName is the chapter name template.
 	ChapterName func(libmangal.NameInput) string
+	// Only are the downloads to retitle (paths), with a title that's only the number too;
+	// nil: every one a title says more for.
+	Only []string
 }
 
 // Retitle is a downloaded chapter's new title.
@@ -76,12 +79,22 @@ type Retitle struct {
 	Skip string
 }
 
+// KeptTitle is a downloaded chapter that keeps its title.
+type KeptTitle struct {
+	Download storage.Download
+	// Title is what the other source has, Number set when it's only the number.
+	Title  string
+	Number bool
+}
+
 // RetitlePlan is what retitling a library manga's chapters does.
 type RetitlePlan struct {
 	Manga storage.Manga
 	// From is the provider's manga the titles are from.
 	From     storage.Source
 	Retitles []Retitle
+	// Kept are the downloads whose title stays, though From has one for their number.
+	Kept []KeptTitle
 	// Unmatched are the downloads without a title for their number.
 	Unmatched []storage.Download
 }
@@ -104,7 +117,12 @@ func (r Retitler) PlanRetitle(m storage.Manga, from storage.Source, titles map[f
 			plan.Unmatched = append(plan.Unmatched, dl)
 			continue
 		}
-		if !retitles(dl.ChapterTitle, title, dl.Chapter) {
+		retitle := retitles(dl.ChapterTitle, title, dl.Chapter)
+		if r.Only != nil {
+			retitle = title != dl.ChapterTitle && slices.Contains(r.Only, dl.Path)
+		}
+		if !retitle {
+			plan.Kept = append(plan.Kept, KeptTitle{Download: dl, Title: title, Number: OnlyNumber(title, dl.Chapter)})
 			continue
 		}
 		rt := Retitle{Download: dl, Title: title, To: dl.Path}

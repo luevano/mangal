@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FileChip from '@/components/FileChip.vue'
 import HelpText from '@/components/HelpText.vue'
+import PickBox from '@/components/PickBox.vue'
 import PlanFact from './PlanFact.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
@@ -26,12 +27,6 @@ const fileGone = computed(
   () => !!props.detail.Download?.Gone && !props.detail.Download.Gone.startsWith('0001-')
 )
 const pick = computed(() => (props.detail.AllVersions ? 'all' : String(takes.value?.id ?? '')))
-function choose(e: Event) {
-  const v = (e.target as HTMLSelectElement).value
-  p.choose(
-    v === 'all' ? { version: 0, all_versions: true } : { version: Number(v), all_versions: false }
-  )
-}
 </script>
 
 <template>
@@ -72,19 +67,26 @@ function choose(e: Event) {
           :label="t('plan.delete.takes_over')"
           data-test="delete-takeover"
         >
-          <select
-            v-if="canChoose"
-            class="form-select form-select-sm w-auto"
-            :value="pick"
-            :disabled="p.step !== 'review'"
-            data-test="delete-takeover-select"
-            @change="choose"
-          >
-            <option v-for="v in versions" :key="v.id" :value="String(v.id)">
-              {{ versionLabel(v, name) }} ({{ v.format }})
-            </option>
-            <option value="all">{{ t('plan.delete.none_all_versions') }}</option>
-          </select>
+          <template v-if="canChoose">
+            <PickBox
+              v-for="v in versions"
+              :key="v.id"
+              group="delete-takeover"
+              :checked="pick === String(v.id)"
+              :disabled="p.step !== 'review'"
+              :data-test="`delete-takeover-${v.id}`"
+              @pick="p.choose({ version: v.id, all_versions: false })"
+              >{{ versionLabel(v, name) }} ({{ v.format }})</PickBox
+            >
+            <PickBox
+              group="delete-takeover"
+              :checked="pick === 'all'"
+              :disabled="p.step !== 'review'"
+              data-test="delete-takeover-all"
+              @pick="p.choose({ version: 0, all_versions: true })"
+              >{{ t('plan.delete.none_all_versions') }}</PickBox
+            >
+          </template>
           <span v-else-if="takes" class="badge text-bg-info">{{ versionLabel(takes, name) }}</span>
           <span v-else class="badge text-bg-danger">{{ t('plan.none') }}</span>
           <FileChip v-if="takes" :path="`.versions/${takes.file}`" />
@@ -109,7 +111,7 @@ function choose(e: Event) {
       <template v-else-if="!detail.Missing">
         <div v-if="detail.Manga.Dir">
           <FileChip :path="folderOf(detail.Manga)" gone />
-          <span class="text-secondary">{{ t('plan.delete.whole_folder') }}</span>
+          <span class="text-secondary ms-2">{{ t('plan.delete.whole_folder') }}</span>
         </div>
         <div v-if="versions.length" class="text-secondary" data-test="delete-manga-versions">
           {{ t('plan.delete.with_versions', versions.length) }}

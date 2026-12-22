@@ -83,8 +83,13 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 		resp, err = sent(api.MoveLibraryMangaWithResponse(ctx, &apiv1.MoveLibraryMangaParams{Apply: p},
 			apiv1.MoveRequest{Manga: ch.Manga, Provider: ch.Provider.ID, MangaId: opt(ch.To.Info().ID), Full: opt(ch.Full), SourceOnly: opt(ch.SourceOnly), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.RetitleReq:
+		// none picked isn't every one
+		var paths *[]string
+		if ch.Paths != nil {
+			paths = &ch.Paths
+		}
 		resp, err = sent(api.RetitleLibraryMangaWithResponse(ctx, ch.Manga, &apiv1.RetitleLibraryMangaParams{Apply: p},
-			apiv1.RetitleRequest{Provider: opt(ch.Provider.ID), MangaId: opt(ch.From.ID), Query: opt(ch.Query), Selector: opt(ch.Selector), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+			apiv1.RetitleRequest{Provider: opt(ch.Provider.ID), MangaId: opt(ch.From.ID), Query: opt(ch.Query), Selector: opt(ch.Selector), Paths: paths, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.DismissPickReq:
 		resp, err = sent(api.DismissLinkPickWithResponse(ctx, &apiv1.DismissLinkPickParams{Apply: p},
 			apiv1.DismissPickRequest{Manga: ch.Manga, Source: string(ch.Source), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))

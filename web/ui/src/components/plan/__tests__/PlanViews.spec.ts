@@ -287,9 +287,9 @@ describe('plan views', () => {
     expect(w.find('[data-test=delete-takeover]').text()).toContain('.versions/1-bb.cbz')
     expect(w.find('[data-test=delete-stays]').exists()).toBe(true)
     expect(w.find('[data-test=delete-takeover-why]').text()).toContain('most recently made')
-    const sel = w.find<HTMLSelectElement>('[data-test=delete-takeover-select]')
-    expect(sel.element.value).toBe('6')
-    await sel.setValue('5')
+    const box = (v: string) => w.find<HTMLInputElement>(`[data-test=delete-takeover-${v}]`)
+    expect(box('6').element.checked).toBe(true)
+    await box('5').setValue()
     await flushPromises()
     expect(bodies[bodies.length - 1]).toEqual({
       manga: 1,
@@ -299,7 +299,7 @@ describe('plan views', () => {
     })
     expect(w.find('[data-test=delete-takeover]').text()).toContain('.versions/1-aa.zip')
     expect(w.find('[data-test=delete-takeover-why]').exists()).toBe(false)
-    await w.find('[data-test=delete-takeover-select]').setValue('all')
+    await box('all').setValue()
     await flushPromises()
     expect(bodies[bodies.length - 1]).toEqual({
       manga: 1,
@@ -353,13 +353,12 @@ describe('plan views', () => {
     })
     expect(w.find('[data-test=folder-summary]').text()).toContain('1 renamed')
     expect(w.find('[data-test=folder-row]').text()).toContain('Berserk → Berserk (1989)')
-    await w.find('[data-test=folder-row] button').trigger('click')
     expect(w.find('[data-test=folder-detail]').text()).toContain('Ch. 1.cbz')
     expect(w.text()).toContain('2 chapter files kept')
     expect(w.findAll('[data-test=file-chip]').some((c) => c.text() === 'old-p')).toBe(true)
   })
 
-  it('retitle: title and file before → after, skipped, unmatched', async () => {
+  it('retitle: the names side by side, picked per chapter or a whole side', async () => {
     const dl = (n: number, t: string) => ({
       Path: `/lib/p/B/${n}.cbz`,
       Chapter: n,
@@ -386,15 +385,30 @@ describe('plan views', () => {
             Skip: 'a file of that name exists'
           }
         ],
-        Unmatched: [{ Chapter: 3 }]
+        Kept: [
+          { Download: dl(4, 'Guts'), Title: 'Guts', Number: false },
+          { Download: dl(5, 'Casca'), Title: 'Chapter 5', Number: true }
+        ],
+        Unmatched: [{ Chapter: 3, ChapterTitle: 'y' }]
       }
     })
     expect(w.find('[data-test=plan-counts]').text()).toBe(
-      '1 chapter retitled · 1 skipped · 1 without a title there'
+      '1 chapter retitled · 2 stay · 1 skipped · 1 without a title there'
     )
-    expect(w.findAll('[data-test=retitle-row]')[0]!.text()).toContain('1 Black Swordsman.cbz')
-    expect(w.findAll('[data-test=retitle-row]')[1]!.text()).toContain('a file of that name exists')
-    expect(w.find('[data-test=retitle-unmatched]').text()).toContain('3')
+    const rows = w.findAll('[data-test=retitle-row]')
+    expect(rows.map((r) => r.find('.badge').text())).toEqual([
+      'new title',
+      'skipped',
+      'no title there',
+      'stays',
+      'stays'
+    ])
+    expect(rows[1]!.text()).toContain('a file of that name exists')
+    expect(rows[0]!.text()).not.toContain('.cbz')
+    await w.find('#retitle-files').setValue(true)
+    expect(rows[0]!.text()).toContain('1 Black Swordsman.cbz')
+    // nothing to pick without the dialog's own plan
+    expect(w.findAll('input[type=radio]')).toHaveLength(0)
   })
 
   it('origin, id-lookup, upgrade: chapters as ranges, sites, kinds', async () => {
@@ -646,7 +660,7 @@ describe('change source: the outcome and its reasons', () => {
     expect(w.find('[data-test=reason-no_provider_dir]').text()).toContain(
       'Provider folders are off'
     )
-    expect(w.text()).toContain('(stays)')
+    expect(w.text()).toContain('stays')
     expect(w.find('[data-test=outcome-change]').exists()).toBe(false)
   })
 

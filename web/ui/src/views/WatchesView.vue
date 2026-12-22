@@ -256,6 +256,7 @@ function submitAdd() {
   </FormModal>
 
   <FormModal
+    size="lg"
     :title="t('watches.add.title')"
     :open="addOpen"
     :submit-text="t('plan.verb.add')"

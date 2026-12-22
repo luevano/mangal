@@ -330,7 +330,8 @@
       "not_on": "not on",
       "the_other_provider": "the other provider",
       "here_already": "here already",
-      "picked": "{n} of {total} selected"
+      "picked": "{n} of {total} selected",
+      "no_name": "no name"
     },
     "forget": {
       "forgotten_n": "{n} manga forgotten | {n} mangas forgotten",
@@ -386,8 +387,8 @@
       "kept": "kept",
       "merged_in": "merged in, forgotten",
       "left_to_trash": "what's left goes to the trash",
-      "moved": "{n} chapter files moved",
-      "files_to_trash": "{n} chapter files to the trash"
+      "file_moved": "moved in",
+      "file_trashed": "to the trash"
     },
     "migrate": {
       "old_ids": "{n} old provider ids",
@@ -409,8 +410,7 @@
     },
     "move": {
       "provider_only": "provider only",
-      "has": "has",
-      "adds": "adds",
+      "has": "it has it already",
       "keeps": "Keeps",
       "title": "Title",
       "no_folder": "none of its own",
@@ -464,11 +464,17 @@
     },
     "retitle": {
       "titles_from": "Titles from",
+      "also": "Also",
+      "comicinfo": "the ComicInfo.xml of {n} chapter (the original goes to the trash) | the ComicInfo.xml of {n} chapters (the originals go to the trash)",
       "retitled": "{n} chapter retitled | {n} chapters retitled",
+      "stay_n": "{n} stay",
       "skipped_n": "{n} skipped",
       "without_title": "{n} without a title there",
       "skipped": "skipped",
-      "no_title_there": "No title there"
+      "no_title_there": "no title there",
+      "new_title": "new title",
+      "now": "names now",
+      "files": "File names"
     },
     "outcome": {
       "why": "Why",
@@ -902,7 +908,8 @@
       "merge": "library manga {manga} {title} has {site} {site_id} too, merge them",
       "merge_how": "library manga {manga} {title} has {site} {site_id} too, merge them: {how}",
       "mark": "{how} writes a {file}"
-    }
+    },
+    "same": "stays"
   },
   "health": {
     "note": {
@@ -1628,7 +1635,7 @@
     "retitle_help": "The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.",
     "merge_form": "Merge",
     "merge_search": "find the other manga",
-    "merge_keep": "keep this one (the other merges into it)",
+    "merge_keep": "The one that stays",
     "hold": {
       "hiatus_on_anilist": "hiatus on AniList",
       "status_on_anilist": "{status} on AniList",
@@ -1643,11 +1650,16 @@
       "done_failed": "{title}: {mark} (the check before failed: {error})",
       "done_new_failed": "{title}: {mark}, got {n} new chapters first (the check before failed: {error})",
       "title": "Hold {title}",
-      "suggested": "Suggested: {mark} ({why})",
+      "suggested": "suggested: {why}",
       "reason_placeholder": "why (e.g. only has 60-63)",
       "no_check": "Skip the last check",
       "no_check_help": "Pause without checking for the last chapters first.",
-      "help": "A hold checks the watches once more for the last chapters, then pauses them; \"Check now\" (with gaps) still gets what's missing anytime. A new provider skips the watch until it's re-linked."
+      "help": {
+        "hiatus": "Checks its watches once more for the last chapters, then pauses them. “Check now” (with gaps) still gets what's missing.",
+        "ended": "The same, for one with nothing more to come.",
+        "provider": "Its watch is skipped until it's re-linked.",
+        "clear": "Its watches run again."
+      }
     },
     "origin": {
       "what_n": "{n} chapter | {n} chapters",
@@ -1758,7 +1770,9 @@
       "gone": "Chapter {chapters}'s file is gone: left out. | The files of chapters {chapters} are gone: left out.",
       "downloaded": "Chapter {chapters} is already downloaded: left out. | Chapters {chapters} are already downloaded: left out.",
       "unavailable": "Chapter {chapters} can't be downloaded from the provider: left out. | Chapters {chapters} can't be downloaded from the provider: left out."
-    }
+    },
+    "merge_this": "this one",
+    "merge_other": "the other one"
   },
   "chapters": {
     "column": {
@@ -2647,9 +2661,8 @@
       "done": "Data refreshed from the site"
     },
     "field": {
-      "manga_id": "Manga id",
       "manga_id_placeholder": "the provider's manga id",
-      "or_search": "or a search"
+      "or_id": "or its id there"
     },
     "get_failed": "Couldn't get it from {provider}: {error}",
     "crumb": "Providers",

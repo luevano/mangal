@@ -29,6 +29,8 @@ type RetitleReq struct {
 	// Query and Selector find the manga on a server, instead of From (RetitleFrom's).
 	Query    string `json:"-"`
 	Selector string `json:"-"`
+	// Paths are the downloads to retitle, nil for every one the titles say more for.
+	Paths []string `json:"paths,omitempty"`
 }
 
 func (RetitleReq) Kind() Kind { return KindRetitle }
@@ -96,10 +98,12 @@ func (r RetitleReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if r.Titles == nil {
 		// unresolved, as a server gets it: the titles are found as RetitleSource finds them
 		var err error
+		paths := r.Paths
 		r, err = c.RetitleSource(ctx, r.Manga, RetitleFrom{Provider: r.Provider.ID, MangaID: r.From.ID, Query: cmp.Or(r.Query, r.From.Title), Selector: r.Selector})
 		if err != nil {
 			return nil, err
 		}
+		r.Paths = paths
 	}
 	if r.Provider.ID == "" {
 		return nil, invalid("no manga to take the titles from")
@@ -116,7 +120,7 @@ func (r RetitleReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	rt := library.Retitler{Files: files, Loaders: loaders, ChapterName: c.env.ChapterName}
+	rt := library.Retitler{Files: files, Loaders: loaders, ChapterName: c.env.ChapterName, Only: r.Paths}
 	rp, err := rt.PlanRetitle(m, storage.Source{Provider: r.Provider.ID, MangaID: r.From.ID, Title: r.From.Title}, r.Titles)
 	if err != nil {
 		return nil, err

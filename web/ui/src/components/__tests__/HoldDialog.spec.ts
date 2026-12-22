@@ -32,7 +32,7 @@ describe('HoldDialog', () => {
       props: { open: false, title: 'Kingdom', watch: 21, status: 'hiatus' }
     })
     await w.setProps({ open: true })
-    expect(w.find('[data-test=hold-suggested]').text()).toContain('hiatus on AniList')
+    expect(w.find('label[for=hold-hiatus]').text()).toContain('hiatus on AniList')
     expect((w.find('#hold-hiatus').element as HTMLInputElement).checked).toBe(true)
     // nothing to clear
     expect((w.find('#hold-').element as HTMLInputElement).disabled).toBe(true)

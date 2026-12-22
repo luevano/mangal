@@ -406,6 +406,7 @@ function remove() {
   </FormModal>
 
   <FormModal
+    size="lg"
     :title="t('watches.relink_form.title')"
     :open="relinkOpen"
     :submit-text="t('watches.relink_form.submit')"

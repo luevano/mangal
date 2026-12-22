@@ -4,6 +4,7 @@ import { computed, reactive, watch as whenChanged } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import type { HoldRequest, HoldResult } from '@/api/schemas'
+import ChoiceBoxes, { type Choice } from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
 import { useAction } from '@/composables/useAction'
 
@@ -33,7 +34,8 @@ const suggested = computed(() => {
   return undefined
 })
 
-const form = reactive<{ mark: HoldRequest['mark']; reason: string; noCheck: boolean }>({
+type Mark = NonNullable<HoldRequest['mark']>
+const form = reactive<{ mark: Mark; reason: string; noCheck: boolean }>({
   mark: 'hiatus',
   reason: '',
   noCheck: false
@@ -43,13 +45,30 @@ whenChanged(
   (open) => {
     if (!open) return
     form.mark =
-      (suggested.value?.mark as HoldRequest['mark']) ??
-      (props.hold || props.provider ? '' : 'hiatus')
+      (suggested.value?.mark as Mark | undefined) ?? (props.hold || props.provider ? '' : 'hiatus')
     form.reason = suggested.value?.mark === 'provider' ? (props.coverage ?? '') : ''
     form.noCheck = false
   }
 )
 
+const choices = computed<Choice<Mark>[]>(() =>
+  (['hiatus', 'ended', 'provider', ''] as const).map((value) => ({
+    value,
+    label: labels.value[value]!,
+    icon: {
+      hiatus: 'bi-pause-circle',
+      ended: 'bi-flag',
+      provider: 'bi-shuffle',
+      '': 'bi-play-circle'
+    }[value],
+    badge:
+      suggested.value?.mark === value
+        ? t('library.hold.suggested', { why: suggested.value.why })
+        : undefined,
+    help: t(`library.hold.help.${value || 'clear'}`),
+    disabled: value === '' && !props.hold && !props.provider
+  }))
+)
 const labels = computed<Record<string, string>>(() => ({
   hiatus: t('library.hold.mark.hiatus'),
   ended: t('library.hold.mark.ended'),
@@ -102,28 +121,7 @@ function submit() {
     @close="emit('close')"
     @submit="submit"
   >
-    <i18n-t
-      v-if="suggested"
-      keypath="library.hold.suggested"
-      tag="p"
-      scope="global"
-      class="small"
-      data-test="hold-suggested"
-      ><template #mark
-        ><strong>{{ labels[suggested.mark] }}</strong></template
-      ><template #why>{{ suggested.why }}</template></i18n-t
-    >
-    <div v-for="(label, mark) in labels" :key="mark" class="form-check">
-      <input
-        :id="`hold-${mark}`"
-        v-model="form.mark"
-        class="form-check-input"
-        type="radio"
-        :value="mark"
-        :disabled="mark === '' && !hold && !provider"
-      />
-      <label class="form-check-label" :for="`hold-${mark}`">{{ label }}</label>
-    </div>
+    <ChoiceBoxes v-model="form.mark" :choices="choices" test="hold" />
     <input
       v-if="form.mark === 'provider'"
       v-model.trim="form.reason"
@@ -141,6 +139,5 @@ function submit() {
       <label class="form-check-label" for="hold-nocheck">{{ t('library.hold.no_check') }}</label>
       <HelpText>{{ t('library.hold.no_check_help') }}</HelpText>
     </div>
-    <HelpText>{{ t('library.hold.help') }}</HelpText>
   </FormModal>
 </template>

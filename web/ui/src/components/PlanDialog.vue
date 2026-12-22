@@ -21,9 +21,11 @@ const p = usePlan()
 const open = computed(() => p.step !== 'idle')
 const blocked = computed(() => (p.plan?.blocked?.length ?? 0) > 0)
 // how many of the plan's chapters are ticked, when not all of them
-const picked = computed(() => p.spec?.pick?.numbers?.length)
+const picked = computed(() => (p.spec?.pick?.numbers ?? p.spec?.pick?.paths)?.length)
 const canApply = computed(() => {
-  if (!p.plan || p.plan.nothing || p.refreshing || picked.value === 0) return false
+  // chapters picked in a plan that had nothing to do
+  const nothing = p.plan?.nothing && !picked.value
+  if (!p.plan || nothing || p.refreshing || picked.value === 0) return false
   if (blocked.value && !(p.plan.forceable && p.force)) return false
   return true
 })
@@ -140,7 +142,12 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
       </div>
     </div>
     <template v-if="p.plan && ['review', 'applying', 'confirm', 'done'].includes(p.step)">
-      <p v-if="p.plan.summary && !done" class="fw-semibold" data-test="plan-summary">
+      <!-- a view says it all: the summary only without one -->
+      <p
+        v-if="p.plan.summary && !done && !view && !rewrites"
+        class="fw-semibold"
+        data-test="plan-summary"
+      >
         <CodeText
           :code="p.plan.summary_code"
           :args="p.plan.summary_args"
@@ -148,7 +155,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
           :refs="p.plan.summary_refs"
         />
       </p>
-      <p v-if="p.plan.nothing" class="text-secondary">{{ t('common.nothing_to_do') }}</p>
+      <p v-if="p.plan.nothing && !picked" class="text-secondary">{{ t('common.nothing_to_do') }}</p>
       <RewritePlan v-if="rewrites" :rewrites="rewrites" />
       <component
         :is="view.component"

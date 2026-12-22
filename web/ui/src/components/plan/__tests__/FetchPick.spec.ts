@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import client from '@/api/client'
 import PlanDialog from '@/components/PlanDialog.vue'
 import { fillSpec } from '@/composables/fill'
-import { usePlan } from '@/stores/plan'
+import { usePlan, type ChapterPick } from '@/stores/plan'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -139,5 +139,66 @@ it("names a fill's chapters a side or one at a time, never planned again", async
     { manga_id: 'm', from: 'b' },
     { manga_id: 'm', from: 'b', from_titles: [1, 5] }
   ])
+  w.unmount()
+})
+
+it('retitle: the picked chapters go as paths, a whole side leaves out the numbers', async () => {
+  setActivePinia(createPinia())
+  const dl = (n: number, title: string) => ({
+    Path: `/l/${n}.cbz`,
+    Chapter: n,
+    ChapterTitle: title
+  })
+  const plan = usePlan()
+  const pick: ChapterPick = {}
+  await plan.open({
+    title: 't',
+    verb: 'v',
+    pick,
+    run: async () => ({
+      applied: false,
+      plan: {
+        kind: 'retitle',
+        hash: 'h',
+        lines: [],
+        detail: {
+          provider: { id: 'p', name: 'P' },
+          from: { id: 'b', title: 'B' },
+          plan: {
+            Manga: { ID: 1, Title: 'B' },
+            Retitles: [1, 2].map((n) => ({
+              Download: dl(n, `old ${n}`),
+              Title: `new ${n}`,
+              To: `/l/n${n}.cbz`,
+              ComicInfo: false,
+              Skip: ''
+            })),
+            Kept: [{ Download: dl(3, 'Casca'), Title: 'Chapter 3', Number: true }],
+            Unmatched: null
+          }
+        }
+      }
+    })
+  })
+  const w = mount(PlanDialog, { attachTo: document.body, global: { stubs: { RouterLink: true } } })
+  await flushPromises()
+  const boxes = (row: number) => [
+    ...document
+      .querySelectorAll('[data-test=retitle-row]')
+      [row]!.querySelectorAll<HTMLInputElement>('input[type=radio]')
+  ]
+  const click = async (el: Element | null) => {
+    ;(el as HTMLElement).click()
+    await flushPromises()
+  }
+  expect(pick.paths).toBeUndefined()
+  await click(boxes(0)[0]!)
+  await click(boxes(2)[1]!)
+  expect(pick.paths).toEqual(['/l/2.cbz', '/l/3.cbz'])
+  await click(document.querySelector('[data-test=retitle-side-now]'))
+  expect(pick.paths).toEqual([])
+  await click(document.querySelector('[data-test=retitle-side-theirs]'))
+  // the plan's own pick again
+  expect(pick.paths).toBeUndefined()
   w.unmount()
 })

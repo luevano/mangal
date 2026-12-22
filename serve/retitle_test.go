@@ -59,7 +59,22 @@ func TestV1Retitle(t *testing.T) {
 	if len(asked) != 1 || asked[0] != "fake opm One-Punch Man" {
 		t.Errorf("default source: %q", asked)
 	}
+	// only the picked ones, confirmed by the whole plan's hash; another hash is refused
 	var applied apiv1.ChangeResponse
+	picked := `{"expect":%q,"paths":["/lib/One-Punch Man/2.cbz"]}`
+	var refused ErrorResponse
+	if code := s.call(t, "POST", "/api/v1/library/mangas/1/retitle?apply=1", fmt.Sprintf(picked, "sha256:other"), &refused); code != http.StatusConflict || refused.Code != CodePlanChanged {
+		t.Fatalf("picked with another hash: %d %+v", code, refused)
+	}
+	if code := s.call(t, "POST", "/api/v1/library/mangas/1/retitle?apply=1", fmt.Sprintf(picked, plan.Plan.Hash), &applied); code != http.StatusOK || !applied.Applied {
+		t.Fatalf("apply picked %d %+v", code, applied)
+	}
+	if dls, err := s.src.library.Downloads(1); err != nil || dls[0].ChapterTitle == "One Punch" || dls[1].ChapterTitle != "Two" {
+		t.Fatalf("picked: %+v %v", dls, err)
+	}
+	if code := s.call(t, "POST", "/api/v1/library/mangas/1/retitle", `{}`, &plan); code != http.StatusOK {
+		t.Fatalf("second plan %d", code)
+	}
 	body := fmt.Sprintf(`{"expect":%q}`, plan.Plan.Hash)
 	if code := s.call(t, "POST", "/api/v1/library/mangas/1/retitle?apply=1", body, &applied); code != http.StatusOK || !applied.Applied || applied.Result.OpID == 0 {
 		t.Fatalf("apply %d %+v", code, applied)

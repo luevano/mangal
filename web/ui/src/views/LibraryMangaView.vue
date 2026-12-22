@@ -18,6 +18,7 @@ import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { chapterFileURL, coverURL } from '@/api/urls'
 import type { LibraryChapter, LibrarySource, ProviderChapter } from '@/api/schemas'
+import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
 import BindMenu from '@/components/BindMenu.vue'
@@ -51,7 +52,7 @@ import { num } from '@/composables/format'
 import { crumbs } from '@/stores/crumbs'
 import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
-import { usePlan } from '@/stores/plan'
+import { usePlan, type ChapterPick } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
 import { useProviders } from '@/stores/providers'
@@ -685,11 +686,19 @@ function planRetitle() {
   retitleOpen.value = false
   const body: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(retitle.value)) if (v) body[k] = v
-  const from = retitle.value.provider || t('library.current_provider')
+  const from =
+    providerName(retitle.value.provider || currentSource.value?.provider || '') ||
+    t('library.current_provider')
+  const pick: ChapterPick = {}
   plan.open({
     title: t('library.title.retitle', { title: manga.value?.title, from }),
     verb: t('plan.verb.retitle'),
-    run: change('POST', `/library/mangas/${id.value}/retitle`, body)
+    run: (apply, fields) =>
+      change('POST', `/library/mangas/${id.value}/retitle`, { ...body, paths: pick.paths })(
+        apply,
+        fields
+      ),
+    pick
   })
 }
 
@@ -709,6 +718,25 @@ const candidates = useLoad(
       : Promise.resolve(undefined),
   [mergeOpen, mergeQ]
 )
+const mergeSides = computed(() => {
+  const side = (value: boolean, m?: { title: string; dir?: string; chapters?: number }) => ({
+    value,
+    label: m?.title || m?.dir || '',
+    help: [
+      t(value ? 'library.merge_this' : 'library.merge_other'),
+      m?.chapters !== undefined && t('library.choices.chapters', m.chapters)
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  })
+  return [
+    side(true, manga.value),
+    side(
+      false,
+      candidates.data.value?.mangas.find((m) => m.id === mergeOther.value)
+    )
+  ]
+})
 function planMerge() {
   if (!mergeOther.value) return
   mergeOpen.value = false
@@ -1585,6 +1613,7 @@ const watchOf = (s: LibrarySource) =>
   <FormModal
     :title="moveWord"
     :open="moveOpen"
+    size="lg"
     :submit-text="t('library.plan_submit')"
     :disabled="!move.provider || (!move.manga_id && !move.query)"
     @close="moveOpen = false"
@@ -1597,6 +1626,7 @@ const watchOf = (s: LibrarySource) =>
   <FormModal
     :title="t('library.retitle_form')"
     :open="retitleOpen"
+    size="lg"
     :submit-text="t('library.plan_submit')"
     @close="retitleOpen = false"
     @submit="planRetitle"
@@ -1685,12 +1715,9 @@ const watchOf = (s: LibrarySource) =>
       class="mb-2"
       :mangas="(candidates.data.value?.mangas ?? []).filter((x) => x.id !== id)"
     />
-    <div class="form-check">
-      <input id="mk" v-model="mergeKeepThis" class="form-check-input" type="checkbox" /><label
-        class="form-check-label"
-        for="mk"
-        >{{ t('library.merge_keep') }}</label
-      >
-    </div>
+    <template v-if="mergeOther">
+      <div class="small text-secondary mb-1">{{ t('library.merge_keep') }}</div>
+      <ChoiceBoxes v-model="mergeKeepThis" :choices="mergeSides" test="merge-keep" columns />
+    </template>
   </FormModal>
 </template>

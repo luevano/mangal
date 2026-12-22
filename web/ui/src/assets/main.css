@@ -878,3 +878,39 @@ main:has(.selection-bar.docked) {
     max-width: 100%;
   }
 }
+
+/* a table with a column per side (a chapter's names on two providers): on a phone the other
+   side's name goes under the first, not beside it */
+.name-only {
+  display: inline-block;
+  padding-left: calc(1.5em + 1px);
+}
+.side-off td:not(:first-child) {
+  opacity: 0.6;
+}
+@media (max-width: 575.98px) {
+  .side-table tr {
+    display: grid;
+    grid-template-columns: auto minmax(3rem, max-content) 1fr auto;
+    align-items: center;
+    border-bottom: 1px solid var(--bs-border-color);
+  }
+  .side-table :is(th, td) {
+    border: 0;
+  }
+  .at-number {
+    grid-area: 1 / 2;
+  }
+  .at-own {
+    grid-area: 1 / 3;
+  }
+  .at-status {
+    grid-area: 1 / 4;
+  }
+  .at-mark {
+    grid-area: 2 / 2;
+  }
+  .at-theirs {
+    grid-area: 2 / 3 / 3 / 5;
+  }
+}

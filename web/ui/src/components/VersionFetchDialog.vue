@@ -6,6 +6,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { ChangeResponse, VersionFetchRequest } from '@/api/schemas'
+import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
@@ -266,20 +267,15 @@ function submit() {
         : t('version_fetch.selected_help', paths.length)
     }}</HelpText>
     <LeftOutNote :text="leftOut" />
-    <fieldset v-if="modes.length" class="mb-3" data-test="fetch-modes">
-      <div v-for="m in modes" :key="m.value" class="form-check">
-        <input
-          :id="`fetch-mode-${m.value}`"
-          v-model="form.mode"
-          class="form-check-input"
-          type="radio"
-          :value="m.value"
-          :data-test="`fetch-mode-${m.value}`"
-        />
-        <label class="form-check-label" :for="`fetch-mode-${m.value}`">{{ m.label }}</label>
-        <HelpText class="mt-0">{{ m.help }}</HelpText>
-      </div>
-    </fieldset>
+    <ChoiceBoxes
+      v-if="modes.length"
+      v-model="form.mode"
+      class="mb-3"
+      :choices="modes"
+      test="fetch-mode"
+      columns
+      data-test="fetch-modes"
+    />
     <MultiSearch
       v-if="!original"
       :query="title"

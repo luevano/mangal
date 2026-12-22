@@ -6077,17 +6077,43 @@ components:
                   Skip:
                     type: string
                     description: why it isn't retitled, empty when it is
+            Kept:
+              type: array
+              nullable: true
+              description: the downloads whose title stays, though the provider's manga has one for their number
+              items:
+                type: object
+                required: [Download, Title, Number]
+                properties:
+                  Download:
+                    type: object
+                    required: [Path, Chapter, ChapterTitle]
+                    properties:
+                      Path:
+                        type: string
+                      Chapter:
+                        type: number
+                        format: float
+                      ChapterTitle:
+                        type: string
+                  Title:
+                    type: string
+                  Number:
+                    type: boolean
+                    description: the title is only the chapter number
             Unmatched:
               type: array
               nullable: true
               description: the downloads without a title for their number
               items:
                 type: object
-                required: [Chapter]
+                required: [Chapter, ChapterTitle]
                 properties:
                   Chapter:
                     type: number
                     format: float
+                  ChapterTitle:
+                    type: string
     OriginDetail:
       type: object
       description: an origin's plan (the plan's detail of kind origin)
@@ -7132,6 +7158,11 @@ components:
             selector:
               type: string
               description: the manga selector of the search (exact by default)
+            paths:
+              type: array
+              items:
+                type: string
+              description: the downloads to retitle, with a title that's only the number too; without it every one the titles say more for. Applying takes the hash of either plan (these paths' or the whole one's) as expect
     LinkRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'

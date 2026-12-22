@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
-import ProviderName from '@/components/ProviderName.vue'
 import PlanCounts from './PlanCounts.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
+import PlanSource from './PlanSource.vue'
 import type { MarkDetail } from './types'
 
 const { t } = useI18n()
@@ -30,7 +30,7 @@ defineProps<{ detail: MarkDetail }>()
       :title="m.Manga.Title"
     >
       <template #badges>
-        <ProviderName :id="m.Info.provider" />
+        <PlanSource :id="m.Info.manga.id" :provider="m.Info.provider" :title="m.Info.manga.title" />
         <MetaIDBadge
           v-for="id in m.Info.metadata_ids ?? []"
           :key="id.code"

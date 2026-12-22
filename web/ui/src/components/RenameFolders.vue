@@ -52,7 +52,12 @@ const n = computed(() => folderSummary(props.folders))
         n.unchanged && t('rename.count.unchanged', { n: n.unchanged })
       ]"
     />
-    <div class="btn-group btn-group-sm" role="group" :aria-label="t('rename.show')">
+    <div
+      v-if="folders.length > 1"
+      class="btn-group btn-group-sm"
+      role="group"
+      :aria-label="t('rename.show')"
+    >
       <button
         v-for="f in ['changes', 'gaps', 'all'] as const"
         :key="f"
@@ -71,7 +76,14 @@ const n = computed(() => folderSummary(props.folders))
     {{ t(`rename.empty.${by}`) }}
   </div>
   <PlanRows v-else data-test="folder-renames">
-    <PlanRow v-for="f in shown" :key="f.from" expandable data-test="folder-row">
+    <!-- a manga's own rename: nothing to unfold -->
+    <PlanRow
+      v-for="f in shown"
+      :key="f.from"
+      expandable
+      :opened="folders.length === 1"
+      data-test="folder-row"
+    >
       <template #title>
         <template v-if="f.renamed">
           <span class="text-secondary">{{ splitPath(f.from)[1] }}</span> →

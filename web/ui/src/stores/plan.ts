@@ -38,6 +38,8 @@ export interface ChapterPick {
   positions?: string[]
   // the numbers named as the other provider does, absent when each keeps the plan's name
   titles?: number[]
+  // the downloads a retitle names as the other provider does, absent for the plan's
+  paths?: string[]
 }
 
 export type PlanStep = 'idle' | 'planning' | 'review' | 'applying' | 'confirm' | 'done' | 'error'

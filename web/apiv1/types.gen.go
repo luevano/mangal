@@ -2827,6 +2827,9 @@ type RetitleRequest struct {
 	// MangaId the provider's manga (without it and query, the current source's manga or a search of the library title)
 	MangaId *string `json:"manga_id,omitempty"`
 
+	// Paths the downloads to retitle, with a title that's only the number too; without it every one the titles say more for. Applying takes the hash of either plan (these paths' or the whole one's) as expect
+	Paths *[]string `json:"paths,omitempty"`
+
 	// Provider the provider to take the titles from, the library manga's current source's when empty
 	Provider *string `json:"provider,omitempty"`
 
