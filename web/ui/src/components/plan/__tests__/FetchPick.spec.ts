@@ -81,3 +81,63 @@ it('gets the chapters ticked in the plan, every one at first', async () => {
   expect(row('1').checked).toBe(true)
   w.unmount()
 })
+
+it("names a fill's chapters a side or one at a time, never planned again", async () => {
+  setActivePinia(createPinia())
+  const bodies: unknown[] = []
+  vi.spyOn(client, 'GET').mockResolvedValue({ data: [], response: new Response() } as never)
+  vi.spyOn(client, 'POST').mockImplementation((async (_: string, init: { body: never }) => {
+    bodies.push(init.body)
+    return {
+      data: {
+        provider: 'a',
+        manga_id: 'm',
+        manga_title: 'Berserk',
+        folder: '/lib/a/Berserk',
+        library_path: 'a/Berserk',
+        from: 'b',
+        found: [
+          { number: 1, title: 'A1', own_title: 'A1', from_title: 'B1' },
+          { number: 2, title: 'A2', own_title: 'A2', from_title: 'Chapter 2', from_plain: true },
+          { number: 3, title: 'It’s On', own_title: 'It’s On', from_title: 'Chapter 3: its on' },
+          { number: 4, title: 'Same', own_title: 'Same', from_title: 'Same' },
+          { number: 5, title: 'B5', from_title: 'B5' }
+        ],
+        not_found: [],
+        downloaded: [],
+        lines: [],
+        format: 'CBZ'
+      },
+      response: new Response()
+    }
+  }) as never)
+  const plan = usePlan()
+  const w = mount(PlanDialog, { attachTo: document.body, global: { stubs: { RouterLink: true } } })
+  const $ = (test: string) => document.querySelector<HTMLInputElement>(`[data-test=${test}]`)!
+  const theirs = (n: number) =>
+    document.getElementById(`fetch-name-v0:${n}-true`) as HTMLInputElement | null
+  const click = async (el: HTMLElement) => (el.click(), await flushPromises())
+  await plan.open(fillSpec('a', () => ({ manga_id: 'm', from: 'b' }), 'Berserk'))
+  await flushPromises()
+  expect($('fetch-names-own').checked).toBe(true)
+  // the same name, or only one: nothing to pick
+  expect([theirs(4), theirs(5)]).toEqual([null, null])
+  const marks = [...document.querySelectorAll('[data-test=fetch-alike]')].map((e) => e.textContent)
+  expect(marks).toEqual(['≈', '='])
+
+  await click($('fetch-names-from'))
+  expect([1, 2, 3].map((n) => theirs(n)!.checked)).toEqual([true, false, true])
+  // one of them back: neither side is picked whole
+  await click(document.getElementById('fetch-name-v0:3-false')!)
+  expect([$('fetch-names-own').checked, $('fetch-names-from').checked]).toEqual([false, false])
+  // the path in the library, the whole one on a click
+  expect($('file-chip').textContent).toBe('a/Berserk')
+  await click($('file-chip'))
+  expect($('file-chip').textContent).toBe('/lib/a/Berserk')
+  await click($('plan-apply'))
+  expect(bodies).toEqual([
+    { manga_id: 'm', from: 'b' },
+    { manga_id: 'm', from: 'b', from_titles: [1, 5] }
+  ])
+  w.unmount()
+})

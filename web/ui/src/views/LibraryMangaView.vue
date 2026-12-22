@@ -374,7 +374,8 @@ function downloadMissing(one?: ProviderChapter) {
       provider: s.provider,
       mangaId: s.manga_id,
       title: manga.value.title,
-      folder: manga.value.library_path ?? manga.value.path
+      folder: manga.value.path,
+      libraryPath: manga.value.library_path
     })
   )
 }

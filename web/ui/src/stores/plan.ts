@@ -36,6 +36,8 @@ export interface ChapterPick {
   // the same with their volume, v<volume>:<number> (v0 without one): the library may have a
   // number in two volumes
   positions?: string[]
+  // the numbers named as the other provider does, absent when each keeps the plan's name
+  titles?: number[]
 }
 
 export type PlanStep = 'idle' | 'planning' | 'review' | 'applying' | 'confirm' | 'done' | 'error'

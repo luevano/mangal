@@ -329,8 +329,8 @@ describe('plan views', () => {
 
   it("fill and version fetch: chapter → the provider's, by name", async () => {
     const w = await show('version-fetch', fill)
-    expect(w.find('[data-test=fetch-row]').text()).toContain('Chapter 1 “Couper”')
-    expect(w.find('[data-test=fetch-row]').text()).toContain('“Chapter 1”')
+    const cells = w.find('[data-test=fetch-row]').findAll('td')
+    expect(cells.map((c) => c.text())).toEqual(['1', 'Couper', '', 'Chapter 1', 'as a version'])
     expect(w.find('[data-test=fetch-row]').text()).toContain('as a version')
     expect(w.find('[data-test=plan-counts]').text()).toBe('1 to get · 1 not there')
   })

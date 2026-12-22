@@ -309,7 +309,6 @@
       "no_undo_after": "no undo after this"
     },
     "chapter": "Chapter {n}",
-    "chapter_titled": "Chapter {n} “{title}”",
     "chapters_n": "{n} chapters",
     "mangas_n": "{n} manga | {n} mangas",
     "fetch": {
@@ -317,8 +316,14 @@
       "not_there": "{n} not there",
       "here_already_n": "{n} here already",
       "from": "From",
-      "into": "into",
-      "as": "as",
+      "into": "Into",
+      "as": "As",
+      "names_from": "names from",
+      "same": "The same name on both",
+      "alike": "Nearly the same name on both",
+      "names_tip": "Name every chapter as this provider does, except where its name is only the number. The name is only a label: chapters go by number.",
+      "in_library": "In the library",
+      "copy_path": "Copy the full path",
       "then": "then",
       "as_version": "as a version",
       "download": "download",
@@ -872,14 +877,9 @@
       }
     },
     "fill": {
-      "summary": "{n} chapter from {from} | {n} chapters from {from}",
-      "from_titled": "{provider} \"{title}\"",
       "title": "Get the unavailable chapters of {title}",
       "queued": "Queued: {title}",
       "nothing": "Nothing to get."
-    },
-    "version_fetch": {
-      "summary": "{n} chapter from {from}, as a version | {n} chapters from {from}, as versions"
     },
     "download_missing": {
       "title": "Download the missing chapters of {title}",

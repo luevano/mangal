@@ -23,7 +23,7 @@ import {
 import { useLoad } from '@/composables/useLoad'
 import { defaultFormat, pdfHelp, repackFormatLabel, repackFormats } from '@/composables/versions'
 import { useProfiles } from '@/stores/profiles'
-import { fillSpec, fromText, queuedText } from '@/composables/fill'
+import { fillSpec, queuedText } from '@/composables/fill'
 import { usePlan, type ChapterPick } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 import { useStatus } from '@/stores/status'
@@ -186,11 +186,6 @@ async function run(apply: boolean, pick: ChapterPick, fresh?: string[]): Promise
     plan: {
       kind: 'version-fetch',
       hash: '',
-      summary: t(
-        'plan.version_fetch.summary',
-        { from: fromText(providers.name(r.from ?? form.from), r.from_manga_title) },
-        r.found.length
-      ),
       lines: r.lines,
       line_codes: r.line_codes,
       warnings: r.warnings,

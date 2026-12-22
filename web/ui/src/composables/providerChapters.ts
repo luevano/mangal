@@ -223,6 +223,8 @@ export interface MissingOptions {
   mangaId: string
   title: string
   folder: string
+  // it in the download directory, absent elsewhere
+  libraryPath?: string
   // the plan of this one chapter (its number), titled so
   one?: number
 }
@@ -272,6 +274,7 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
       manga_title: o.title,
       from: o.provider,
       folder: o.folder,
+      library_path: o.libraryPath,
       found: todo.map((c) => ({ number: c.number, title: c.title, url: c.url })),
       not_found: [],
       downloaded: [],
@@ -286,7 +289,6 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
       plan: {
         kind: 'download-missing',
         hash: '',
-        summary: t('plan.fill.summary', { from: providers.name(o.provider) }, todo.length),
         lines: detail.lines,
         warnings: unavailable
           ? [

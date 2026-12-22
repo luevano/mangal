@@ -74,7 +74,6 @@ describe('VersionFetchDialog', () => {
     })
     const { usePlan } = await import('@/stores/plan')
     const p = usePlan()
-    expect(p.plan?.summary).toBe('1 chapter from Mangapill "Berserk", as a version')
     await p.apply()
     expect(posted[1]!.url).toContain('apply=true')
     expect(p.result?.result?.summary).toBe('Queued: Berserk: chapter 3 from Mangapill, as versions')
