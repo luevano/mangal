@@ -3,6 +3,7 @@ package core
 import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/health"
+	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -38,12 +39,14 @@ type HealthFinding struct {
 	MessageArgs    map[string]string `json:"message_args,omitempty"`
 	DismissedItems int               `json:"dismissed_items,omitempty"`
 	Details        []string          `json:"details,omitempty"`
-	Fix            HealthFix         `json:"fix"`
-	Items          []HealthFinding   `json:"items,omitempty"`
-	Part           string            `json:"part,omitempty"`
-	Key            string            `json:"key"`
-	Dismissed      bool              `json:"dismissed,omitempty"`
-	Network        bool              `json:"network,omitempty"`
+	// DetailCodes are Details as codes, in their order.
+	DetailCodes []i18n.Msg      `json:"detail_codes,omitempty"`
+	Fix         HealthFix       `json:"fix"`
+	Items       []HealthFinding `json:"items,omitempty"`
+	Part        string          `json:"part,omitempty"`
+	Key         string          `json:"key"`
+	Dismissed   bool            `json:"dismissed,omitempty"`
+	Network     bool            `json:"network,omitempty"`
 	// Refs are the library mangas it names (health.Finding.Refs).
 	Refs []storage.MangaRef `json:"refs,omitempty"`
 }
@@ -105,7 +108,7 @@ func HealthFindingsOf(fs []health.Finding) []HealthFinding { return convertSlice
 // HealthFindingOf is the finding on the API.
 func HealthFindingOf(f health.Finding) HealthFinding {
 	out := HealthFinding{Check: f.Check, Category: string(f.Category), Severity: string(f.Severity), Subject: HealthSubject(f.Subject),
-		Message: f.Message, MessageCode: f.MessageCode, MessageArgs: f.MessageArgs, DismissedItems: f.DismissedItems, Details: f.Details, Items: HealthFindingsOf(f.Items), Part: f.Part, Key: f.Key, Dismissed: f.Dismissed, Network: f.Network,
+		Message: f.Message, MessageCode: f.MessageCode, MessageArgs: f.MessageArgs, DismissedItems: f.DismissedItems, Details: f.Details, DetailCodes: f.DetailCodes, Items: HealthFindingsOf(f.Items), Part: f.Part, Key: f.Key, Dismissed: f.Dismissed, Network: f.Network,
 		Refs: f.Refs, Fix: HealthFix{Note: f.Fix.Note, NoteCode: f.Fix.NoteCode, NoteArgs: f.Fix.NoteArgs, Steps: convertSlice(f.Fix.Steps, healthActionOf)}}
 	if f.Fix.Action != nil {
 		a := healthActionOf(*f.Fix.Action)
@@ -141,7 +144,7 @@ func HealthFindings(fs []HealthFinding) []health.Finding {
 // Health is the finding as the health checks have it.
 func (f HealthFinding) Health() health.Finding {
 	out := health.Finding{Check: f.Check, Category: health.Category(f.Category), Severity: health.Severity(f.Severity), Subject: health.Subject(f.Subject),
-		Message: f.Message, MessageCode: f.MessageCode, MessageArgs: f.MessageArgs, DismissedItems: f.DismissedItems, Details: f.Details, Items: HealthFindings(f.Items), Part: f.Part, Key: f.Key, Dismissed: f.Dismissed, Network: f.Network,
+		Message: f.Message, MessageCode: f.MessageCode, MessageArgs: f.MessageArgs, DismissedItems: f.DismissedItems, Details: f.Details, DetailCodes: f.DetailCodes, Items: HealthFindings(f.Items), Part: f.Part, Key: f.Key, Dismissed: f.Dismissed, Network: f.Network,
 		Refs: f.Refs, Fix: health.Fix{Note: f.Fix.Note, NoteCode: f.Fix.NoteCode, NoteArgs: f.Fix.NoteArgs, Steps: convertSlice(f.Fix.Steps, HealthAction.health)}}
 	if f.Fix.Action != nil {
 		a := f.Fix.Action.health()
