@@ -2524,6 +2524,9 @@ type ProviderAlias = libmangal.ProviderAlias
 type ProviderChapter struct {
 	Downloaded bool `json:"downloaded"`
 
+	// ExternalUrl the other site's page an external chapter is read on
+	ExternalUrl *string `json:"external_url,omitempty"`
+
 	// Next the chapter to continue reading with (the first above the highest read)
 	Next   *bool   `json:"next,omitempty"`
 	Number float32 `json:"number"`

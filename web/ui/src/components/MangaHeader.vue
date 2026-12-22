@@ -253,6 +253,10 @@ onBeforeUnmount(() => resize.disconnect())
   font-size: 1rem;
   height: var(--ids-badge-h);
 }
+/* one that's directly in the group (a site without an id): a badge's own size */
+.manga-badges :deep(.meta-ids > .badge) {
+  font-size: 0.75rem;
+}
 .manga-badges :deep(> *),
 .manga-badges :deep(.meta-ids > *) {
   vertical-align: middle;

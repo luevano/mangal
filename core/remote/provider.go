@@ -217,7 +217,7 @@ func (p *provider) VolumeChapters(ctx context.Context, v mangadata.Volume) ([]ma
 	for _, ch := range list {
 		if ch.Volume == vol.info.Number {
 			out = append(out, &chapter{volume: vol, info: mangadata.ChapterInfo{Title: ch.Title, URL: deref(ch.Url), Number: ch.Number,
-				Unavailable: deref(ch.Unavailable)}})
+				Unavailable: deref(ch.Unavailable), ExternalURL: deref(ch.ExternalUrl)}})
 		}
 	}
 	return out, nil

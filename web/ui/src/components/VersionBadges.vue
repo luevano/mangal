@@ -18,7 +18,7 @@ const { t } = useI18n()
   <span class="text-nowrap" :title="versionLabel(version, providerName)" data-test="version-badges">
     <span
       v-if="version.kind !== 'provider'"
-      class="badge rounded-pill text-bg-light border fw-normal me-1"
+      class="badge text-bg-light border fw-normal me-1"
       data-test="version-kind"
       ><i v-if="version.kind === 'repack'" class="bi bi-gear" />{{
         kindWords[version.kind] ?? version.kind
@@ -26,7 +26,7 @@ const { t } = useI18n()
     >
     <span
       v-if="version.active && !alone"
-      class="badge rounded-pill text-bg-success fw-normal"
+      class="badge text-bg-success fw-normal"
       data-test="version-in-use"
       >{{ t('versions.in_use') }}</span
     >

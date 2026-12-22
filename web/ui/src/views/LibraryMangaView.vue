@@ -1296,7 +1296,9 @@ const watchOf = (s: LibrarySource) =>
                 <template #title>
                   <span v-if="c.missing.unavailable"
                     >{{ c.download.chapter_title
-                    }}<UnavailableBadge :reason="c.missing.unavailable"
+                    }}<UnavailableBadge
+                      :reason="c.missing.unavailable"
+                      :url="c.missing.external_url"
                   /></span>
                   <a
                     v-else

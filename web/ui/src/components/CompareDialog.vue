@@ -191,7 +191,7 @@ const offset = computed(() => {
         </div>
         <span
           v-if="offset"
-          class="badge rounded-pill text-bg-info fw-normal"
+          class="badge text-bg-info fw-normal"
           :title="t('versions.compare.offset_title')"
           data-test="compare-offset"
           >{{ offset }}</span

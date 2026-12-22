@@ -5461,6 +5461,8 @@ export interface components {
             reads: number;
             /** @description why the chapter can't be downloaded (e.g. "external", "retired"), if it can't */
             unavailable?: string;
+            /** @description the other site's page an external chapter is read on */
+            external_url?: string;
             /** @description the chapter to continue reading with (the first above the highest read) */
             next?: boolean;
         };

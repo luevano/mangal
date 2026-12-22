@@ -8535,6 +8535,9 @@ components:
         unavailable:
           type: string
           description: why the chapter can't be downloaded (e.g. "external", "retired"), if it can't
+        external_url:
+          type: string
+          description: the other site's page an external chapter is read on
         next:
           type: boolean
           description: the chapter to continue reading with (the first above the highest read)

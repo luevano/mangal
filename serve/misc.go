@@ -368,6 +368,9 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 			if info.Unavailable != "" {
 				pc.Unavailable = &info.Unavailable
 			}
+			if info.ExternalURL != "" {
+				pc.ExternalUrl = &info.ExternalURL
+			}
 			if state.Downloaded {
 				pc.Downloaded, pc.Path = true, &state.Download.Path
 				if state.Download.Size > 0 {

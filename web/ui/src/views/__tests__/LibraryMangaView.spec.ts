@@ -20,7 +20,15 @@ const providerList = [
     next: true
   },
   { volume: 0, number: 3, title: 'Three', url: 'https://md/c/3', downloaded: false, reads: 0 },
-  { volume: 0, number: 4, title: 'Four', downloaded: false, unavailable: 'external', reads: 0 }
+  {
+    volume: 0,
+    number: 4,
+    title: 'Four',
+    downloaded: false,
+    unavailable: 'external',
+    external_url: 'https://x.test/4',
+    reads: 0
+  }
 ]
 // whether the server keeps a list (cached=true answers it, else 204)
 let kept = false
@@ -271,7 +279,9 @@ describe('LibraryMangaView provider chapters', () => {
     expect(w.findAll('[data-test=missing-row]').length).toBe(3)
     expect(w.findAll('[data-test=not-downloaded]').length).toBe(3)
     expect(rows[3]!.find('[data-test=download-chapter]').exists()).toBe(false)
-    expect(rows[3]!.find('[data-test=unavailable]').text()).toBe('external')
+    const external = rows[3]!.find('[data-test=unavailable]')
+    expect(external.text()).toBe('external')
+    expect(external.attributes('href')).toBe('https://x.test/4')
     await w.find('[data-test=clear-found]').trigger('click')
     await flushPromises()
     expect(w.findAll('[data-test=chapters-table] tbody tr').length).toBe(1)

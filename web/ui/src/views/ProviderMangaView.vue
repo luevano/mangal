@@ -535,7 +535,7 @@ function read(c: ProviderChapter) {
             <template #number>{{ num(c.number) }}</template>
             <template #title>
               <span v-if="blocked(c)"
-                >{{ c.title }}<UnavailableBadge :reason="c.unavailable!"
+                >{{ c.title }}<UnavailableBadge :reason="c.unavailable!" :url="c.external_url"
               /></span>
               <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
                 c.title

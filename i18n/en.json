@@ -1619,7 +1619,8 @@
       "save": "Save the file",
       "fetch_row": "Get a version of this chapter from another provider",
       "delete": "Delete",
-      "download_row": "Download chapter {n} · {processing}"
+      "download_row": "Download chapter {n} · {processing}",
+      "open_external": "Read on another site, opens in a new tab: {url}"
     },
     "move_help": "The folder and title follow the settings, as a download from it would: the plan shows how and why.",
     "retitle_form": "Retitle the chapters",
