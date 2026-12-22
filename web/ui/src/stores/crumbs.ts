@@ -12,13 +12,15 @@ export interface Crumb {
 // Each page's trail is kept by its path, so a page opened from another can continue it.
 export const useCrumbs = defineStore('crumbs', () => {
   const list = ref<Crumb[]>([])
+  // the last change was the shown page's own (not another page): AppCrumbs slides it
+  const inPage = ref(false)
   const trails = new Map<string, Crumb[]>()
   function set(c: Crumb[], path?: string) {
     list.value = c
     if (path) trails.set(path, c)
     document.title = c.length ? `${c[c.length - 1]!.title} · mangal` : 'mangal'
   }
-  return { list, trails, set }
+  return { list, inPage, trails, set }
 })
 
 // the page the browser's back goes to, as vue-router keeps it
@@ -33,8 +35,11 @@ export function crumbs(
 ) {
   const c = useCrumbs()
   const route = useRoute()
+  let first = true
   watchEffect(() => {
     const own = fn()
+    c.inPage = !first
+    first = false
     const back = backPath()
     const prev = back ? c.trails.get(back) : undefined
     const name = back ? router.resolve(back).name : undefined

@@ -241,7 +241,7 @@ mangal library fill 12 --from mango-mangapill --id 2085/dark-gathering --chapter
 mangal library fill --provider mango-mangadex --manga-id <id> --from mango-mangapill   # a provider manga, in the library or not
 ```
 
-In the TUI: `alt+g` on a manga's chapters screen (when it has unavailable chapters) ticks the providers to search, then pick the manga, review and confirm; it runs as a download. In the web UI: "Get unavailable chapters from another provider" on the provider manga page.
+In the TUI: `alt+g` on a manga's chapters screen (when it has unavailable chapters) ticks the providers to search, then pick the manga, review and confirm; it runs as a download. In the web UI: a library manga's "From another provider", "Get the chapters you don't have".
 
 **Download, merge, retitle**: download the chapters from the other provider as usual; when they land in another library manga, merge it into the first, then give the files the first one's titles:
 
@@ -492,7 +492,7 @@ What it has:
   (looked up when unknown).
 - **Search**: one provider (by title or "By id"), or "Search several" at once; a provider
   manga's chapters (downloaded, read and unavailable marked), download, read, watch,
-  bind, "Get unavailable chapters from another provider". Site icons on the providers and metadata
+  bind, "From another provider". Site icons on the providers and metadata
   sources.
 - **Reader**: downloaded and online chapters, paged (left to right, right to left) or webtoon,
   double pages, zoom, keys and tap zones, the position kept per chapter; each user has their own

@@ -12,7 +12,6 @@ import type { ProviderChapter } from '@/api/schemas'
 import UnavailableBadge from '@/components/UnavailableBadge.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
 import { byDownload, originalAgain, versionLabel } from '@/composables/versions'
-import FillDialog from '@/components/FillDialog.vue'
 import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import { leftOut } from '@/composables/leftOut'
 import { useDownloadProcessing } from '@/composables/downloadProcessing'
@@ -112,10 +111,10 @@ const providerName = computed(() => info.data.value?.name ?? provider.value)
 crumbs(
   () => [
     { title: t('provider_manga.crumb'), to: { name: 'providers' } },
-    { title: providerName.value, to: { name: 'search', params: { provider: provider.value } } },
+    { title: providerName.value, to: { name: 'providers', query: { p: provider.value } } },
     { title: pm.data.value?.manga.title ?? mangaID.value }
   ],
-  { search: 1, providers: 1, 'library-manga': 2 }
+  { providers: 1, 'library-manga': 2 }
 )
 
 const key = (c: ProviderChapter) => `${c.volume}/${c.number}`
@@ -287,8 +286,6 @@ function downloadSelected() {
 const addOpen = ref(false)
 
 // fill: the unavailable chapters from another provider
-const fillOpen = ref(false)
-const hasUnavailable = computed(() => (chapters.data.value ?? []).some((c) => c.unavailable))
 function read(c: ProviderChapter) {
   const lib = pm.data.value?.library
   if (c.downloaded && c.path && lib) {
@@ -448,14 +445,6 @@ function read(c: ProviderChapter) {
         </button>
       </SelectionBar>
       <span class="me-auto" />
-      <button
-        v-if="hasUnavailable && st.allows('POST /v1/providers/{provider}/fill')"
-        class="btn btn-sm btn-outline-primary"
-        data-test="fill"
-        @click="fillOpen = true"
-      >
-        {{ t('provider_manga.fill') }}
-      </button>
       <DownloadProcessingBadge
         v-if="st.allows('POST /v1/downloads')"
         :provider="provider"
@@ -635,12 +624,5 @@ function read(c: ProviderChapter) {
     :paths="again ? [again.path] : []"
     :original="again?.from"
     @close="againOpen = false"
-  />
-  <FillDialog
-    :open="fillOpen"
-    :provider="provider"
-    :manga-id="mangaID"
-    :title="pm.data.value?.manga.title ?? mangaID"
-    @close="fillOpen = false"
   />
 </template>

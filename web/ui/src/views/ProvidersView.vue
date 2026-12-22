@@ -7,6 +7,7 @@ import client, { ok } from '@/api/client'
 import type { Provider, ProvidersUpdate } from '@/api/schemas'
 import LoadState from '@/components/LoadState.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
+import ProviderDisabled from '@/components/ProviderDisabled.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { useAction } from '@/composables/useAction'
 import { crumbs } from '@/stores/crumbs'
@@ -26,10 +27,20 @@ crumbs(() =>
   q.value
     ? [
         { title: t('providers.title'), to: { name: 'providers' } },
-        { title: t('search.quoted', { q: q.value }) }
+        {
+          title: one.value
+            ? t('search.crumb_provider', {
+                provider: useProviders().name(one.value),
+                q: t('search.quoted', { q: q.value })
+              })
+            : t('search.quoted', { q: q.value })
+        }
       ]
     : [{ title: t('providers.title') }]
 )
+function open(provider: string, manga: string) {
+  router.push({ name: 'provider-manga', params: { provider, manga } })
+}
 const action = useAction()
 const st = useStatus()
 const providers = useProviders()
@@ -113,7 +124,8 @@ const about = (p: Provider) => (p.description ? `${p.id} · ${p.description}` : 
     :query="q"
     :one="one"
     @search="(s, p) => router.replace({ query: { q: s, p } })"
-    @pick="(p, m) => router.push({ name: 'provider-manga', params: { provider: p, manga: m.id } })"
+    @pick="(p, m) => open(p, m.id)"
+    @open="open"
   >
     <template #bar>
       <span class="me-auto" />
@@ -131,6 +143,7 @@ const about = (p: Provider) => (p.description ? `${p.id} · ${p.description}` : 
       </button>
     </template>
     <template #between>
+      <ProviderDisabled v-if="one && providers.isDisabled(one)" :provider="one" />
       <div v-if="update" class="alert alert-light small py-2" data-test="update-result">
         <button
           type="button"

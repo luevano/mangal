@@ -11,7 +11,6 @@ import InfoTip from '@/components/InfoTip.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
 import PreviewDialog from '@/components/PreviewDialog.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
-import ProviderPicker from '@/components/ProviderPicker.vue'
 import SettingLink from '@/components/SettingLink.vue'
 import {
   mangaProfileName,
@@ -33,7 +32,7 @@ const { t } = useI18n()
 
 // a library manga and another provider (MANGA-102): pick the provider's manga, then what to
 // do with it: versions of the chapters (the given ones, else every one; the chapters in use
-// stay), the chapters the source can't get (the provider page's fill), or change the
+// stay), the chapters the source can't get (the fill), or change the
 // manga's source to it (a move: the folder and title follow the settings). Given chapters: versions only. The plan dialog follows.
 const props = defineProps<{
   open: boolean
@@ -54,6 +53,7 @@ const st = useStatus()
 const form = reactive({
   from: '',
   from_manga_id: '',
+  chapters: '',
   mode: 'versions' as 'versions' | 'fill' | 'source',
   format: '',
   preview: true
@@ -110,13 +110,11 @@ const blocked = computed(
       !!missingUpscaler(resolve(choice.value, sources.value), info.data.value?.upscalers))
 )
 // the plan asks with the form after the dialog closed: it's only reset when it opens
-let wasOriginal = false
 watch(
   () => props.open,
   (open) => {
     if (!open) return
-    if (wasOriginal) form.from = form.from_manga_id = ''
-    wasOriginal = !!props.original
+    form.from = form.from_manga_id = form.chapters = ''
     form.format = ''
     form.preview = true
     choice.value = props.original ? { pick: 'custom', custom: {} } : { pick: 'manga' }
@@ -163,8 +161,7 @@ watch(
 const mode = computed(() => (props.paths.length ? 'versions' : form.mode))
 
 function body(): VersionFetchRequest {
-  const b: VersionFetchRequest = { from: form.from }
-  if (form.from_manga_id) b.from_manga_id = form.from_manga_id
+  const b: VersionFetchRequest = { from: form.from, from_manga_id: form.from_manga_id }
   if (props.paths.length) b.chapters = props.paths
   if (form.format && form.format !== defaultFmt.value) b.format = form.format
   if (steps.value) b.processing = steps.value
@@ -211,13 +208,16 @@ function submit() {
     const b = () => ({
       manga_id: props.sourceMangaId!,
       from: form.from,
-      ...(form.from_manga_id ? { from_manga_id: form.from_manga_id } : {})
+      from_manga_id: form.from_manga_id,
+      ...(form.chapters ? { chapters: form.chapters } : {})
     })
     plan.open(fillSpec(props.provider!, b, props.title))
   } else if (mode.value === 'source') {
-    const b: Record<string, unknown> = { manga: props.manga, provider: form.from }
-    if (form.from_manga_id) b.manga_id = form.from_manga_id
-    else b.query = props.title
+    const b: Record<string, unknown> = {
+      manga: props.manga,
+      provider: form.from,
+      manga_id: form.from_manga_id
+    }
     plan.open({
       title: t('version_fetch.change_provider_title', {
         title: props.title,
@@ -253,7 +253,7 @@ function submit() {
     "
     :open="open"
     :submit-text="t('fill.plan')"
-    :disabled="!form.from || blocked"
+    :disabled="!form.from_manga_id || blocked"
     size="lg"
     @close="emit('close')"
     @submit="submit"
@@ -283,22 +283,19 @@ function submit() {
       :query="title"
       :exclude="provider"
       :picked="`${form.from}/${form.from_manga_id}`"
+      @search="form.from = form.from_manga_id = ''"
       @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })"
     />
-    <div v-if="!original" class="row g-2 mb-2">
-      <div class="col-sm-6">
-        <label class="form-label small mb-0">{{ t('common.provider') }}</label>
-        <ProviderPicker v-model="form.from" test="version-fetch-from" />
-      </div>
-      <div class="col-sm-6">
-        <label class="form-label small mb-0">{{ t('fill.manga_id') }}</label>
-        <input
-          v-model.trim="form.from_manga_id"
-          class="form-control form-control-sm"
-          :placeholder="t('version_fetch.manga_id_placeholder')"
-        />
-      </div>
-    </div>
+    <template v-if="mode === 'fill'">
+      <label class="form-label small mb-0" for="vf-chapters">{{ t('fill.chapters') }}</label>
+      <input
+        id="vf-chapters"
+        v-model.trim="form.chapters"
+        class="form-control form-control-sm"
+        :placeholder="t('fill.chapters_placeholder')"
+        data-test="fetch-chapters"
+      />
+    </template>
     <section v-if="mode === 'versions'" class="mt-3" data-test="fetch-options">
       <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">
         <label for="vf-format">{{ t('version_fetch.format') }}</label>

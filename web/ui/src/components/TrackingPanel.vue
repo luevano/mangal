@@ -489,11 +489,11 @@ async function sendNow() {
         <!-- the form slides open with the switch (and closed: it stays, out of reach) -->
         <div
           v-if="form[tr.tracker]"
-          class="track-form"
-          :class="{ open: form[tr.tracker]!.on }"
+          class="unfold"
+          :class="{ folded: !form[tr.tracker]!.on }"
           :inert="!form[tr.tracker]!.on"
         >
-          <div class="track-form-clip">
+          <div class="unfold-clip">
             <div class="row g-2 mt-1">
               <div class="col-6">
                 <label class="form-label mb-0" :for="`status-${tr.tracker}`">{{
@@ -602,21 +602,3 @@ async function sendNow() {
     />
   </template>
 </template>
-
-<style scoped>
-.track-form {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.25s ease;
-}
-.track-form.open {
-  grid-template-rows: 1fr;
-}
-/* room for the fields' focus rings inside the clip */
-.track-form-clip {
-  min-height: 0;
-  overflow: hidden;
-  padding: 0 0.2rem 0.2rem;
-  margin: 0 -0.2rem;
-}
-</style>

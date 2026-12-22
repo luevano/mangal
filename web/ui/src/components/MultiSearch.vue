@@ -16,6 +16,7 @@ import { searchPicksKey, useSearchPicks } from '@/stores/searchPicks'
 // all"); a card click picks the manga.
 // page: the providers page's own switches, and the search follows the props (its URL);
 // else the switches are a copy, for this search only, and nothing is searched until asked.
+// open: By id, in a line's own search (page).
 // only: that provider alone, without lines, searched right away; one: the provider whose own
 // search query is; goes: a pick opens the manga (the cards show the ›)
 const props = defineProps<{
@@ -33,6 +34,7 @@ const emit = defineEmits<{
   search: [q: string, one?: string]
   input: [q: string]
   pick: [provider: string, manga: Manga]
+  open: [provider: string, id: string]
 }>()
 // bar: buttons after the search box; between: over the list; about, tools: a line's own
 defineSlots<{
@@ -69,6 +71,9 @@ function toggleOwn(id: string) {
   ownOpen.value = ownOpen.value === id ? '' : id
   if (!ownOpen.value) return
   queries[id] ||= input.value
+  focusOwn(id)
+}
+function focusOwn(id: string) {
   void nextTick(() =>
     document.querySelector<HTMLInputElement>(`[data-test="search-${id}"] input`)?.focus()
   )
@@ -97,10 +102,17 @@ function submit(q: string, one?: string) {
 function follow() {
   const q = props.query?.trim() ?? ''
   if (`${props.one ?? ''}/${q}` === last) return
+  loadError.value = ''
   if (!q) {
     last = ''
     input.value = ''
     clear()
+    // a link to a provider: its line, ready to search
+    if (props.one && listed.value.some((p) => p.id === props.one)) {
+      last = `${props.one}/`
+      ownOpen.value = props.one
+      focusOwn(props.one)
+    }
   } else if (!props.one) {
     input.value = q
     submit(q)
@@ -108,7 +120,8 @@ function follow() {
     ownOpen.value = props.one
     queries[props.one] = q
     submit(q, props.one)
-  } else loadError.value = t('search.not_installed', { provider: props.one })
+  } else if (!providers.isDisabled(props.one))
+    loadError.value = t('search.not_installed', { provider: props.one })
 }
 
 onMounted(async () => {
@@ -117,7 +130,7 @@ onMounted(async () => {
   else if (props.only && !listed.value.length)
     loadError.value = t('search.not_installed', { provider: props.only })
   else if (props.page || props.only) follow()
-  if (props.page) watch(() => [props.query, props.one], follow)
+  if (props.page) watch(() => [props.query, props.one, listed.value.length], follow)
 })
 
 // one row while it fits (8 cards), then two rows, the rest further right
@@ -226,52 +239,58 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
         </template>
         <slot name="tools" :provider="p" />
       </div>
-      <SearchBar
-        v-if="ownOpen === p.id"
-        v-model="queries[p.id]"
-        small
-        class="mt-2"
-        :placeholder="t('providers.search_one', { name: p.name })"
-        :data-test="`search-${p.id}`"
-        @submit="(q) => submit(q, p.id)"
-      />
-      <template v-if="results[p.id]">
-        <div v-if="results[p.id]!.error" class="small text-danger mt-1" data-test="multi-error">
-          {{ results[p.id]!.error }}
-        </div>
-        <div
-          v-else-if="results[p.id]!.loading || (results[p.id]!.mangas.length && !folded.has(p.id))"
-          class="results py-2"
-          :class="{ whole: whole.has(p.id) }"
-          :style="{
-            '--columns': stripColumns(results[p.id]!.loading ? 4 : results[p.id]!.mangas.length)
-          }"
-          data-test="multi-section"
-        >
-          <template v-if="results[p.id]!.loading">
-            <div
-              v-for="n in 4"
-              :key="n"
-              class="card placeholder-glow"
-              data-test="multi-placeholder"
+      <Transition name="unfold">
+        <div v-if="ownOpen === p.id" class="unfold">
+          <div class="unfold-clip">
+            <SearchBar
+              v-model="queries[p.id]"
+              small
+              class="mt-2"
+              :placeholder="t('providers.search_one', { name: p.name })"
+              :data-test="`search-${p.id}`"
+              @submit="(q) => submit(q, p.id)"
             >
-              <div class="card-img-top cover-card placeholder" />
-              <div class="card-body p-2">
-                <span class="placeholder col-10" /><span class="placeholder col-6" />
-              </div>
-            </div>
-          </template>
-          <MangaCard
-            v-for="m in results[p.id]!.mangas"
-            :key="m.id"
-            :manga="m"
-            :picked="picked === `${p.id}/${m.id}`"
-            :goes="goes"
-            data-test="multi-result"
-            @click="emit('pick', p.id, m)"
-          />
+              <button
+                v-if="page"
+                class="btn btn-sm btn-outline-secondary"
+                type="button"
+                :disabled="!queries[p.id]?.trim()"
+                :title="t('search.by_id_tip')"
+                data-test="open-id"
+                @click="emit('open', p.id, queries[p.id]!.trim())"
+              >
+                {{ t('search.by_id') }}
+              </button>
+            </SearchBar>
+          </div>
         </div>
-      </template>
+      </Transition>
+      <div v-if="results[p.id]?.error" class="small text-danger mt-1" data-test="multi-error">
+        {{ results[p.id]!.error }}
+      </div>
+      <!-- slides open when they arrive; a new search's take the place of the ones before -->
+      <Transition name="unfold">
+        <div v-if="results[p.id]?.mangas.length && !folded.has(p.id)" class="unfold">
+          <div class="unfold-clip">
+            <div
+              class="results py-2"
+              :class="{ whole: whole.has(p.id), stale: results[p.id]!.loading }"
+              :style="{ '--columns': stripColumns(results[p.id]!.mangas.length) }"
+              data-test="multi-section"
+            >
+              <MangaCard
+                v-for="m in results[p.id]!.mangas"
+                :key="m.id"
+                :manga="m"
+                :picked="picked === `${p.id}/${m.id}`"
+                :goes="goes"
+                data-test="multi-result"
+                @click="emit('pick', p.id, m)"
+              />
+            </div>
+          </div>
+        </div>
+      </Transition>
     </div>
   </div>
 </template>
@@ -283,6 +302,10 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
   grid-template-columns: repeat(var(--columns), 9.5rem);
   gap: 0.5rem;
   overflow-x: auto;
+  transition: opacity 0.25s ease;
+}
+.results.stale {
+  opacity: 0.5;
 }
 .results.whole {
   grid-template-columns: repeat(auto-fill, 9.5rem);

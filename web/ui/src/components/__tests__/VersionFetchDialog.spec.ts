@@ -21,7 +21,8 @@ describe('VersionFetchDialog', () => {
       lines: ['get chapter 3 from mango-mangapill ("Three") as a version']
     }
     vi.stubGlobal('fetch', async (input: Request) => {
-      if (input.method === 'GET' && input.url.includes('/search')) return Response.json([])
+      if (input.method === 'GET' && input.url.includes('/search'))
+        return Response.json([{ id: 'mp', title: 'Berserk' }])
       if (input.method === 'GET')
         return Response.json([
           { id: 'mango-mangadex', name: 'MangaDex' },
@@ -60,12 +61,17 @@ describe('VersionFetchDialog', () => {
     })
     await flushPromises()
     expect(w.text()).toContain('This chapter')
-    await w.find('[data-test=version-fetch-from]').trigger('click')
-    await w.find('[data-test=version-fetch-from-mango-mangapill]').trigger('click')
+    await w.find('[data-test=search-submit]').trigger('click')
+    await flushPromises()
+    await w.find('[data-test=multi-result]').trigger('click')
     await w.find('form').trigger('submit')
     await flushPromises()
     expect(posted[0]!.url).toContain('/v1/library/mangas/7/versions/fetch')
-    expect(posted[0]!.body).toEqual({ from: 'mango-mangapill', chapters: ['/lib/Berserk/3.cbz'] })
+    expect(posted[0]!.body).toEqual({
+      from: 'mango-mangapill',
+      from_manga_id: 'mp',
+      chapters: ['/lib/Berserk/3.cbz']
+    })
     const { usePlan } = await import('@/stores/plan')
     const p = usePlan()
     expect(p.plan?.summary).toBe('1 chapter from Mangapill "Berserk", as a version')
@@ -90,7 +96,8 @@ describe('VersionFetchDialog', () => {
       lines: ['get chapter 3 from mango-mangapill ("Three") as a version']
     }
     vi.stubGlobal('fetch', async (input: Request) => {
-      if (input.method === 'GET' && input.url.includes('/search')) return Response.json([])
+      if (input.method === 'GET' && input.url.includes('/search'))
+        return Response.json([{ id: 'mp', title: 'Berserk' }])
       if (input.method === 'GET')
         return Response.json([
           { id: 'mango-mangadex', name: 'MangaDex' },
@@ -152,7 +159,8 @@ describe('VersionFetchDialog', () => {
     // the move goes through change(): fetch(url, init), not a Request
     vi.stubGlobal('fetch', async (req: Request | string, init?: RequestInit) => {
       const input = typeof req === 'string' ? new Request(`http://localhost${req}`, init) : req
-      if (input.method === 'GET' && input.url.includes('/search')) return Response.json([])
+      if (input.method === 'GET' && input.url.includes('/search'))
+        return Response.json([{ id: 'mp', title: 'Berserk' }])
       if (input.method === 'GET')
         return Response.json([
           { id: 'mango-mangadex', name: 'MangaDex' },
@@ -198,12 +206,25 @@ describe('VersionFetchDialog', () => {
     expect(w.find('[data-test=fetch-mode-versions]').exists()).toBe(true)
     expect(w.find('[data-test=fetch-mode-fill]').exists()).toBe(true)
     await w.find('[data-test=fetch-mode-source]').setValue(true)
-    await w.find('[data-test=version-fetch-from]').trigger('click')
-    await w.find('[data-test=version-fetch-from-mango-mangapill]').trigger('click')
+    await w.find('[data-test=search-submit]').trigger('click')
+    await flushPromises()
+    await w.find('[data-test=multi-result]').trigger('click')
     await w.find('form').trigger('submit')
     await flushPromises()
     expect(posted[0]!.url).toContain('/v1/library/move')
-    expect(posted[0]!.body).toEqual({ manga: 7, provider: 'mango-mangapill', query: 'Berserk' })
+    expect(posted[0]!.body).toEqual({ manga: 7, provider: 'mango-mangapill', manga_id: 'mp' })
+
+    await w.find('[data-test=fetch-mode-fill]').setValue(true)
+    await w.find('[data-test=fetch-chapters]').setValue('1-2')
+    await w.find('form').trigger('submit')
+    await flushPromises()
+    expect(posted[1]!.url).toContain('/v1/providers/mango-mangadex/fill')
+    expect(posted[1]!.body).toEqual({
+      manga_id: 'md',
+      from: 'mango-mangapill',
+      from_manga_id: 'mp',
+      chapters: '1-2'
+    })
   })
 
   it("fetches as another format with the manga's processing, a profile needing a missing upscaler blocks with its setup", async () => {
@@ -211,7 +232,8 @@ describe('VersionFetchDialog', () => {
     const posted: unknown[] = []
     vi.stubGlobal('fetch', async (input: Request) => {
       const u = input.url
-      if (input.method === 'GET' && u.includes('/search')) return Response.json([])
+      if (input.method === 'GET' && u.includes('/search'))
+        return Response.json([{ id: 'mp', title: 'Berserk' }])
       if (u.endsWith('/v1/config')) return Response.json([{ key: 'download.format', value: 'CBZ' }])
       if (u.includes('/processing/profiles'))
         return Response.json([
@@ -297,13 +319,15 @@ describe('VersionFetchDialog', () => {
     await flushPromises()
     expect(w.find('[data-test=fetch-format]').text()).toContain('CBZ · default')
     expect(w.findAll('[data-test=processing-step]').map((b) => b.text())).toEqual(['split'])
-    await w.find('[data-test=version-fetch-from]').trigger('click')
-    await w.find('[data-test=version-fetch-from-mango-mangapill]').trigger('click')
+    await w.find('[data-test=search-submit]').trigger('click')
+    await flushPromises()
+    await w.find('[data-test=multi-result]').trigger('click')
     await w.find('[data-test=fetch-format]').setValue('ZIP')
     await w.find('form').trigger('submit')
     await flushPromises()
     expect(posted[0]).toEqual({
       from: 'mango-mangapill',
+      from_manga_id: 'mp',
       chapters: ['/lib/Berserk/3.cbz'],
       format: 'ZIP',
       processing: { split: true },

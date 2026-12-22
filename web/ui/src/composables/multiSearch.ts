@@ -11,7 +11,7 @@ export interface ProviderResults {
 }
 
 // useMultiSearch searches providers, one request each: every provider's results (by its id)
-// fill in as it answers. A new search aborts the one before, searchOne only that provider's.
+// fill in as it answers, the ones before kept until then. A new search aborts the one before, searchOne only that provider's.
 export function useMultiSearch() {
   const results = ref<Record<string, ProviderResults>>({})
   const aborts = new Map<string, AbortController>()
@@ -20,7 +20,11 @@ export function useMultiSearch() {
     aborts.get(id)?.abort()
     const ctl = new AbortController()
     aborts.set(id, ctl)
-    results.value[id] = { loading: true, error: '', mangas: [] }
+    results.value[id] = {
+      loading: true,
+      error: '',
+      mangas: results.value[id]?.mangas ?? []
+    }
     const r = results.value[id]!
     try {
       r.mangas = await ok(
@@ -32,6 +36,7 @@ export function useMultiSearch() {
     } catch (e) {
       if (ctl.signal.aborted) return
       r.error = errorMessage(e)
+      r.mangas = []
     }
     r.loading = false
   }
@@ -40,7 +45,11 @@ export function useMultiSearch() {
     results.value = {}
   }
   function search(providers: Provider[], q: string) {
-    clear()
+    for (const id of Object.keys(results.value)) {
+      if (providers.some((p) => p.id === id)) continue
+      aborts.get(id)?.abort()
+      delete results.value[id]
+    }
     providers.forEach((p) => void searchOne(p.id, q))
   }
 

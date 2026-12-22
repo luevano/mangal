@@ -5,8 +5,8 @@ import type { PlanSpec } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 
 // the fill of a provider manga's unavailable chapters from another provider, as the plan
-// dialog's spec (no hash: the job checks again when it runs); the provider page's Fill and the
-// library manga's "From another provider"
+// dialog's spec (no hash: the job checks again when it runs): the library manga's
+// "From another provider"
 export function fillSpec(provider: string, body: () => FillRequest, title: string): PlanSpec {
   const providers = useProviders()
   async function run(apply: boolean): Promise<ChangeResponse> {

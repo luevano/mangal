@@ -60,7 +60,7 @@ describe('MultiSearch', () => {
     expect(searched.sort()).toEqual(['a: frieren', 'b: frieren', 'c: frieren'])
     // each provider's under its own line, as it answers
     expect(line(0).find('[aria-label=Searching]').exists()).toBe(true)
-    expect(line(0).findAll('[data-test=multi-placeholder]').length).toBe(4)
+    expect(line(0).find('[data-test=multi-section]').exists()).toBe(false)
     expect(line(1).find('[data-test=multi-error]').exists()).toBe(true)
     await line(2).find('[data-test=multi-result]').trigger('click')
     expect(w.emitted('pick')?.[0]).toEqual(['c', { id: 'c1', title: 'Frieren' }])
@@ -89,6 +89,12 @@ describe('MultiSearch', () => {
     await page.setProps({ query: 'x', one: 'c' })
     await flushPromises()
     expect(searched.slice(3)).toEqual(['c: x'])
+    await page.find('[data-test=open-id]').trigger('click')
+    expect(page.emitted('open')?.[0]).toEqual(['c', 'x'])
+    // a link to a provider opens its line, nothing searched
+    await page.setProps({ query: '', one: 'b' })
+    expect(page.find('[data-test=search-b]').exists()).toBe(true)
+    expect(searched.length).toBe(4)
     await page.setProps({ query: '', one: undefined })
     expect(page.find('[data-test=multi-section]').exists()).toBe(false)
     await page.find('[data-test=searched-b]').trigger('change')

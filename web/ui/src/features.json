@@ -46,7 +46,7 @@
     {
       "name": "search and browse",
       "web": [
-        "search",
+        "providers",
         "provider-manga"
       ],
       "api": [
@@ -385,7 +385,7 @@
     {
       "name": "get unavailable chapters elsewhere",
       "web": [
-        "provider-manga"
+        "library-manga"
       ],
       "api": [
         "fillProviderManga"

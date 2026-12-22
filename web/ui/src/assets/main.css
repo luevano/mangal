@@ -794,6 +794,31 @@ main:has(.selection-bar.docked) {
   }
 }
 
+/* what slides open and closed: with <Transition name="unfold">, or staying, .folded */
+.unfold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.25s ease;
+}
+.unfold.folded,
+.unfold-enter-from,
+.unfold-leave-to {
+  grid-template-rows: 0fr;
+}
+/* room for focus rings inside the clip */
+.unfold-clip {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 0.2rem 0.2rem;
+  margin: 0 -0.2rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .unfold {
+    transition: none;
+  }
+}
+
 /* the primary's star, gold wherever it shows */
 .star-gold {
   color: var(--bs-warning);

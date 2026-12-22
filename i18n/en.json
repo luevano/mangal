@@ -1790,15 +1790,15 @@
     "show_all": "Show all",
     "nothing_found": "Nothing found.",
     "not_installed": "{provider} isn't installed",
-    "quoted": "“{q}”",
-    "crumb_provider": "{provider}: {q}",
     "by_id_tip": "open the manga with this id",
     "by_id": "By id",
     "show_less": "Show less",
     "fold": "Hide what it found",
     "unfold": "Show what it found",
     "asked": "search it",
-    "asked_tip": "Asked by this search or not: the switches on the Providers page stay as they are"
+    "asked_tip": "Asked by this search or not: the switches on the Providers page stay as they are",
+    "quoted": "“{q}”",
+    "crumb_provider": "{provider}: {q}"
   },
   "filter": {
     "filters": "Filters",
@@ -2662,7 +2662,6 @@
     "in_library": "in the library",
     "chapters": "Chapters",
     "download": "Download",
-    "fill": "Get unavailable chapters from another provider",
     "select_missing": "Select the missing",
     "none": "No chapters. Unavailable ones (external, licensed, 0 pages) are hidden.",
     "show_unavailable": "Show unavailable chapters",
@@ -3322,11 +3321,7 @@
     "undone": "undone {at}"
   },
   "fill": {
-    "title": "Get unavailable chapters from another provider",
     "plan": "Plan",
-    "help": "The chapters of {title} that can't be downloaded here, from another provider's manga (matched by number): they go into this manga's folder with its titles, recorded as the other provider's.",
-    "manga_id": "Manga id",
-    "manga_id_placeholder": "the provider's manga id",
     "chapters": "Chapters",
     "chapters_placeholder": "every unavailable one, or 1-2, 10-"
   },
@@ -3338,7 +3333,6 @@
     "selected_help": "This chapter, matched by number, kept as versions. Yours stay in use. | The {n} selected chapters, matched by number, kept as versions. Yours stay in use.",
     "no_preview_one": "One chapter at a time: get a version of one chapter to preview it.",
     "no_preview_too_big": "Too big to hold in memory: it is written page by page, so there is no preview ({key}).",
-    "manga_id_placeholder": "optional: the title is searched",
     "format": "Format",
     "format_default": "{format} · default",
     "change_default": "Change the default",

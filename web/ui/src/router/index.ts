@@ -61,8 +61,10 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     path: '/providers/:provider/search',
-    name: 'search',
-    component: () => import('@/views/SearchView.vue')
+    redirect: (to) => ({
+      name: 'providers',
+      query: { ...to.query, p: String(to.params.provider) }
+    })
   },
   {
     path: '/providers/:provider/manga/:manga',
