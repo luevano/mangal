@@ -127,12 +127,7 @@ func Run(ctx context.Context, args Args, out io.Writer) error {
 		ctx:     ctx,
 	}
 	api.watchDB(ctx)
-	rl.toolsChanged = func() {
-		core.CheckUpscalers()
-		if c, err := api.services(ctx); err == nil {
-			c.SyncUpscalerWatches()
-		}
-	}
+	rl.toolsChanged = func() { api.toolsChanged(ctx) }
 	// the services now: the jobs are notified from the first one on
 	if _, err := api.services(ctx); err != nil {
 		log.Warn("%s", err)
@@ -373,6 +368,16 @@ func (r *reloader) reloadTools() {
 	if r.toolsChanged != nil {
 		r.toolsChanged()
 	}
+}
+
+// toolsChanged checks the upscalers again, and tells the watches that wait for one or
+// resumed (nothing in the database changes, so its watcher doesn't).
+func (a *API) toolsChanged(ctx context.Context) {
+	core.CheckUpscalers()
+	if c, err := a.services(ctx); err == nil {
+		c.SyncUpscalerWatches()
+	}
+	a.Events.Publish(TopicWatches, "changed", "", nil)
 }
 
 func (r *reloader) reload() checker {

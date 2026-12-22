@@ -2,11 +2,14 @@ package serve
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
 )
@@ -39,6 +42,23 @@ func TestReloadTools(t *testing.T) {
 	}
 	if src := config.SourceOf(config.Tools.Waifu2x.Path.Key).Kind; src != string(config.StoredFile) {
 		t.Errorf("source %q", src)
+	}
+}
+
+// a tool set again changes what its watches wait for without touching the database: the
+// open pages are told
+func TestToolsChangedEvent(t *testing.T) {
+	t.Cleanup(core.CheckUpscalers)
+	a := &API{Events: NewEvents(), Core: func(watch.Manager) (*core.Core, error) { return nil, errors.New("no services") }, Manager: func() watch.Manager { return nil }}
+	events := a.Events.Subscribe(t.Context(), []string{TopicWatches}, 0)
+	a.toolsChanged(t.Context())
+	select {
+	case e := <-events:
+		if e.Topic != TopicWatches || e.Kind != "changed" {
+			t.Errorf("event %+v", e)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no watches event")
 	}
 }
 
