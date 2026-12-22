@@ -1754,7 +1754,8 @@
     "left_out": {
       "missing": "Chapter {chapters} isn't downloaded: left out. | Chapters {chapters} aren't downloaded: left out.",
       "gone": "Chapter {chapters}'s file is gone: left out. | The files of chapters {chapters} are gone: left out.",
-      "downloaded": "Chapter {chapters} is already downloaded: left out. | Chapters {chapters} are already downloaded: left out."
+      "downloaded": "Chapter {chapters} is already downloaded: left out. | Chapters {chapters} are already downloaded: left out.",
+      "unavailable": "Chapter {chapters} can't be downloaded from the provider: left out. | Chapters {chapters} can't be downloaded from the provider: left out."
     }
   },
   "chapters": {
@@ -2697,7 +2698,7 @@
       "add": "Add",
       "bind_title": "Bind {title}"
     },
-    "download_again": "Already downloaded: the job skips the ones the library has in the same format (download.skip_if_exists)",
+    "download_again": "Already downloaded: the job skips the ones the library has in the same format (download.skip_if_exists).",
     "get_original": "Get chapter {n}'s original again: not processed, kept as a version next to the one you have"
   },
   "versions": {

@@ -270,7 +270,7 @@ describe('LibraryMangaView provider chapters', () => {
     expect(rows.map((r) => r.find('td[data-col=number]').text())).toEqual(['1', '2', '3', '4'])
     expect(w.findAll('[data-test=missing-row]').length).toBe(3)
     expect(w.findAll('[data-test=not-downloaded]').length).toBe(3)
-    expect(rows[3]!.find('[data-test=select-chapter]').attributes('disabled')).toBeDefined()
+    expect(rows[3]!.find('[data-test=download-chapter]').exists()).toBe(false)
     await w.find('[data-test=clear-found]').trigger('click')
     await flushPromises()
     expect(w.findAll('[data-test=chapters-table] tbody tr').length).toBe(1)
@@ -397,7 +397,7 @@ describe('LibraryMangaView provider chapters', () => {
       await b.trigger('change')
     await flushPromises()
     const text = (id: string) => w.find(`[data-test=${id}]`).text()
-    expect(text('selection-bar')).toContain('4 selected')
+    expect(text('selection-bar')).toContain('5 selected')
     expect(text('download-selected')).toBe('Download selected (2)')
     expect(text('fetch-versions-selected')).toBe('Get versions (2)')
     expect(text('repack-selected')).toBe('Repack (1)')
@@ -405,8 +405,16 @@ describe('LibraryMangaView provider chapters', () => {
     await w.find('[data-test=repack-selected]').trigger('click')
     await flushPromises()
     expect(w.find('[data-test=left-out]').text()).toBe(
-      "Chapters 2-3 aren't downloaded: left out. Chapter 0.5's file is gone: left out."
+      "Chapters 2-4 aren't downloaded: left out. Chapter 0.5's file is gone: left out."
     )
+    // an unavailable one is only marked: the download leaves it out and says so
+    await w.find('[data-test=download-selected]').trigger('click')
+    await flushPromises()
+    const { useToasts } = await import('@/stores/toasts')
+    expect(useToasts().list.map((x) => x.text)).toContain(
+      "Chapter 1 is already downloaded: left out. Chapter 0.5's file is gone: left out. Chapter 4 can't be downloaded from the provider: left out."
+    )
+    for (const b of w.findAll('[data-test=select-chapter]')) await b.trigger('change')
     await w.find('[data-test=mark-selected-read]').trigger('click')
     await flushPromises()
     expect(posts.find((p) => p.path.endsWith('/history/mark'))!.body).toMatchObject({

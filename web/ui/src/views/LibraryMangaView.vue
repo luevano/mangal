@@ -343,10 +343,12 @@ async function downloadOne(c: ProviderChapter) {
 }
 async function downloadSelected() {
   const s = live.value
-  const list = selectedMissing.value.map((r) => r.missing!)
+  const missing = selectedMissing.value.map((r) => r.missing!)
+  const list = toDownload.value
   const left = leftOut({
     downloaded: selectedRepack.value.map((c) => c.download.chapter),
-    gone: gone.value
+    gone: gone.value,
+    unavailable: missing.filter((c) => c.unavailable).map((c) => c.number)
   })
   if (
     s &&
@@ -504,7 +506,7 @@ const canSelect = computed(() => canMark.value || canDownload.value)
 const sel = useSelection(
   table.rows,
   (c) => c.download.path,
-  (c) => !c.missing?.unavailable
+  (c) => canMark.value || !c.missing?.unavailable
 )
 const selected = sel.selected
 // trackingKey reloads the tracking panel: a mark read counts there
@@ -560,6 +562,9 @@ const selectedChapters = computed(() =>
 )
 const selectedMissing = computed(() =>
   missingRows.value.filter((r) => selected.value.has(r.download.path))
+)
+const toDownload = computed(() =>
+  selectedMissing.value.map((r) => r.missing!).filter((c) => !c.unavailable)
 )
 // a gone file has nothing to repack
 const selectedRepack = computed(() => selectedChapters.value.filter((c) => !isGone(c)))
@@ -1025,12 +1030,12 @@ const watchOf = (s: LibrarySource) =>
           <button
             v-if="selectedMissing.length && canDownload"
             class="btn btn-sm btn-primary"
-            :disabled="action.busy.value"
+            :disabled="action.busy.value || !toDownload.length"
             data-test="download-selected"
             @click="downloadSelected"
           >
             <i class="bi bi-download me-1" />{{ t('library.chapters.download_selected')
-            }}{{ ofSelected(selectedMissing) }}
+            }}{{ ofSelected(toDownload) }}
           </button>
           <template v-if="selectedChapters.length">
             <button
@@ -1281,7 +1286,7 @@ const watchOf = (s: LibrarySource) =>
                   type="checkbox"
                   data-test="select-chapter"
                   :checked="sel.has(c)"
-                  :disabled="!!c.missing.unavailable"
+                  :disabled="!canMark && !!c.missing.unavailable"
                   @change="sel.toggle(c)"
                 />
               </td>

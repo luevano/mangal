@@ -9,9 +9,8 @@ import client, { ok } from '@/api/client'
 import { errorMessage, mangaGone } from '@/api/errors'
 import { imageURL } from '@/api/urls'
 import type { ProviderChapter } from '@/api/schemas'
-import VersionBadges from '@/components/VersionBadges.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
-import { byDownload, originalAgain } from '@/composables/versions'
+import { byDownload, originalAgain, versionLabel } from '@/composables/versions'
 import FillDialog from '@/components/FillDialog.vue'
 import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import { leftOut } from '@/composables/leftOut'
@@ -137,9 +136,12 @@ const table: Table<ProviderChapter> = useTable(
   'number'
 )
 const pager = usePager(table.rows, 100)
+const canMark = computed(() => st.allows('POST /v1/history/mark'))
+// the provider can't give it and the library doesn't have it: only marked
+const blocked = (c: ProviderChapter) => !!c.unavailable && !c.downloaded
 // the columns as the user set them, as the library manga's chapters
 const columns = useColumns('provider-chapters', providerChapterColumns())
-const sel = useSelection(table.rows, key, (c) => !c.unavailable)
+const sel = useSelection(table.rows, key, (c) => canMark.value || !c.unavailable)
 const selected = sel.selected
 // continue: the first chapter above the highest read (the server's), none when all are read
 const next = computed(() => chapters.data.value?.find((c) => c.next))
@@ -149,7 +151,6 @@ const starting = computed(
 )
 
 // read marks: of the selected chapters, a row's, or up to a row's ("-12")
-const canMark = computed(() => st.allows('POST /v1/history/mark'))
 const canSelect = computed(() => canMark.value || st.allows('POST /v1/downloads'))
 const trackingKey = ref(0)
 // in the library: its links are the library manga's (the same badges as its page, changed
@@ -195,7 +196,8 @@ const versionsOf = (c: ProviderChapter) => libChapters.data.value?.versions.get(
 const processed = (c: ProviderChapter) => versionsOf(c).find((v) => v.active && v.kind === 'repack')
 function originalOf(c: ProviderChapter) {
   const from = originalAgain(libChapters.data.value?.downloads.get(c.path ?? ''), versionsOf(c))
-  return from?.provider === provider.value &&
+  return !c.unavailable &&
+    from?.provider === provider.value &&
     st.allows('POST /v1/library/mangas/{id}/versions/fetch')
     ? from
     : undefined
@@ -262,12 +264,20 @@ async function download(list: ProviderChapter[], note = '') {
 const selectedList = computed(() =>
   (chapters.data.value ?? []).filter((c) => selected.value.has(key(c)))
 )
-const selectedMissing = computed(() => selectedList.value.filter((c) => !c.downloaded))
+const selectedOpen = computed(() => selectedList.value.filter((c) => !c.unavailable))
+const selectedMissing = computed(() => selectedOpen.value.filter((c) => !c.downloaded))
+const toDownload = computed(() =>
+  selectedMissing.value.length ? selectedMissing.value : selectedOpen.value
+)
 function downloadSelected() {
-  const have = selectedList.value.filter((c) => c.downloaded).map((c) => c.number)
-  if (selectedMissing.value.length)
-    return download(selectedMissing.value, leftOut({ downloaded: have }))
-  return download(selectedList.value, t('provider_manga.download_again'))
+  const unavailable = selectedList.value.filter((c) => c.unavailable).map((c) => c.number)
+  if (!selectedMissing.value.length)
+    return download(
+      toDownload.value,
+      [t('provider_manga.download_again'), leftOut({ unavailable })].filter(Boolean).join(' ')
+    )
+  const downloaded = selectedOpen.value.filter((c) => c.downloaded).map((c) => c.number)
+  return download(toDownload.value, leftOut({ downloaded, unavailable }))
 }
 
 // add to library: before downloading (MANGA-123)
@@ -429,13 +439,13 @@ function read(c: ProviderChapter) {
         <button
           v-if="st.allows('POST /v1/downloads')"
           class="btn btn-sm btn-primary"
-          :disabled="action.busy.value"
+          :disabled="action.busy.value || !toDownload.length"
           data-test="download-selected"
           @click="downloadSelected"
         >
           <i class="bi bi-download me-1" />{{ t('provider_manga.download')
-          }}<template v-if="selectedMissing.length && selectedMissing.length !== selected.size">
-            ({{ selectedMissing.length }})</template
+          }}<template v-if="toDownload.length !== selected.size">
+            ({{ toDownload.length }})</template
           >
         </button>
       </SelectionBar>
@@ -504,7 +514,7 @@ function read(c: ProviderChapter) {
         <tr
           v-for="c in pager.items.value"
           :key="key(c)"
-          :class="{ 'table-active': selected.has(key(c)), 'text-secondary': c.unavailable }"
+          :class="{ 'table-active': selected.has(key(c)), 'text-secondary': blocked(c) }"
         >
           <td>
             <input
@@ -513,7 +523,7 @@ function read(c: ProviderChapter) {
               type="checkbox"
               data-test="select-chapter"
               :checked="sel.has(c)"
-              :disabled="!!c.unavailable"
+              :disabled="!canMark && !!c.unavailable"
               @change="sel.toggle(c)"
             />
           </td>
@@ -524,7 +534,7 @@ function read(c: ProviderChapter) {
             <template #number>{{ num(c.number) }}</template>
             <template #title>
               <span
-                v-if="c.unavailable"
+                v-if="blocked(c)"
                 data-test="unavailable"
                 :title="t('library.chapters.unavailable_tip', { reason: c.unavailable })"
                 >{{ c.title }} [{{ c.unavailable }}]</span
@@ -532,14 +542,17 @@ function read(c: ProviderChapter) {
               <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
                 c.title
               }}</a>
-              <VersionBadges v-if="processed(c)" class="ms-1" :version="processed(c)!" alone />
             </template>
             <template #volume>{{ c.volume ? num(c.volume) : '' }}</template>
             <template #downloaded
               ><i
                 v-if="c.downloaded"
                 class="bi bi-download text-success"
-                :title="t('provider_manga.downloaded')"
+                :title="t('provider_manga.downloaded')" /><i
+                v-if="processed(c)"
+                class="bi bi-gear text-secondary ms-1"
+                :title="versionLabel(processed(c)!, providers.name)"
+                data-test="processed"
             /></template>
             <template #size
               ><span data-test="chapter-size">{{ c.size ? size(c.size) : '' }}</span></template
@@ -548,7 +561,7 @@ function read(c: ProviderChapter) {
           </ColumnCells>
           <td class="col-fit text-end" data-test="row-tools">
             <button
-              v-if="!c.unavailable"
+              v-if="!blocked(c)"
               class="btn btn-sm btn-link py-0"
               :title="
                 c.downloaded

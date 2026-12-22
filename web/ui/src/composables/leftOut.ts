@@ -14,7 +14,7 @@ export function numberRanges(numbers: number[]): string {
 }
 
 // the ticked chapters an action leaves out and why, each reason a sentence ('' for none)
-export type LeftOutWhy = 'missing' | 'gone' | 'downloaded'
+export type LeftOutWhy = 'missing' | 'gone' | 'downloaded' | 'unavailable'
 export function leftOut(groups: Partial<Record<LeftOutWhy, number[]>>): string {
   return (Object.entries(groups) as [LeftOutWhy, number[]][])
     .filter(([, list]) => list.length)
