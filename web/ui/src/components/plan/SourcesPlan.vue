@@ -7,6 +7,7 @@ import PlanCounts from './PlanCounts.vue'
 import PlanFact from './PlanFact.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
+import PlanSource from './PlanSource.vue'
 import SourceOutcome from './SourceOutcome.vue'
 import BeforeAfter from './BeforeAfter.vue'
 import type { SourcesDetail } from './types'
@@ -53,8 +54,8 @@ defineProps<{ detail: SourcesDetail }>()
         }}</span>
       </template>
       <PlanFact v-if="r.provider && r.to" :label="t('plan.sources.linked_to')"
-        ><ProviderName :id="r.provider" icon /> {{ r.to.title }}
-        <span class="text-secondary">{{ r.to.id }}</span></PlanFact
+        ><PlanSource :id="r.to.id" :provider="r.provider" :title="r.to.title" />
+        {{ r.to.title }}</PlanFact
       >
       <PlanFact v-if="r.outcome" :label="t('plan.move.title')"
         ><BeforeAfter :from="r.title" :to="r.outcome.title"

@@ -23,7 +23,7 @@ const p = usePlan()
     <PlanFact :label="t('plan.fact.manga')">
       <span class="fw-semibold">{{ detail.Title }}</span>
       <span class="text-secondary">{{ t('plan.from') }}</span>
-      <ProviderName :id="detail.Provider" icon />
+      <ProviderName :id="detail.Provider" />
     </PlanFact>
     <PlanFact v-if="detail.SourceOf" :label="t('plan.add.added_as')">
       <span class="badge text-bg-info">{{ t('plan.add.another_provider') }}</span>

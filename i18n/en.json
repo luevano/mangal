@@ -2900,14 +2900,11 @@
   "duplicates": {
     "crumb": "Duplicates",
     "merge_title": "Merge {other} into {keep}",
-    "intro": "Library mangas sharing a metadata id; the suggested one to keep is first.",
+    "intro": "Library mangas sharing a metadata id: pick the one that stays, the others merge into it.",
     "none": "No duplicates.",
     "sharing": "Sharing",
-    "keep": "keep",
-    "chapters": "{n} chapters",
-    "merge_first": "Merge into the first",
-    "keep_this": "Keep this one",
-    "other_one": "other"
+    "merge": "Merge into it",
+    "stays": "stays"
   },
   "history": {
     "crumb": "History",
@@ -2922,7 +2919,8 @@
       "times": "Times",
       "last": "Last"
     },
-    "forget_tip": "Forget this manga's reads"
+    "forget_tip": "Forget this manga's reads",
+    "total": "{n} chapter read | {n} chapters read"
   },
   "trash": {
     "crumb": "Trash",

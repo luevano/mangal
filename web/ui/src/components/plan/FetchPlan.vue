@@ -263,7 +263,7 @@ const mark = (c: Chapter) => (props.versions ? '' : nameMark(own(c), c.from_titl
         /></template>
         <td class="at-status text-end">
           <span class="badge text-bg-warning"
-            >{{ t('plan.fetch.not_on') }} <ProviderName v-if="from()" :id="from()" /><template
+            >{{ t('plan.fetch.not_on') }} <ProviderName v-if="from()" :id="from()" plain /><template
               v-else
               >{{ t('plan.fetch.the_other_provider') }}</template
             ></span

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import { useI18n } from 'vue-i18n'
 import TimeText from '@/components/TimeText.vue'
 import { computed, ref } from 'vue'
@@ -532,21 +533,18 @@ async function copySecret() {
     <div v-if="form === 'rename'" class="form-text mb-2">{{ t('users.rename_hint') }}</div>
     <div v-if="form !== 'password' && form !== 'rename'">
       <div class="form-label">{{ t('users.role') }}</div>
-      <div v-for="r in roles" :key="r.name" class="form-check">
-        <input
-          :id="`role-${r.name}`"
-          class="form-check-input"
-          type="radio"
-          name="role"
-          :checked="role === r.name"
-          :data-test="`role-${r.name}`"
-          @change="pickRole(r.name)"
-        />
-        <label class="form-check-label" :for="`role-${r.name}`"
-          ><span class="text-capitalize fw-semibold">{{ r.name }}</span>
-          <span class="small text-secondary">· {{ r.line }}</span></label
-        >
-      </div>
+      <ChoiceBoxes
+        :model-value="role"
+        :choices="
+          roles.map((r) => ({
+            value: r.name,
+            label: r.name[0]!.toUpperCase() + r.name.slice(1),
+            help: r.line
+          }))
+        "
+        test="role"
+        @update:model-value="(r) => pickRole(r!)"
+      />
       <div v-if="role === 'custom'" class="form-text">
         {{ t('users.custom', { perms: perms.join(', ') || t('users.nothing') }) }}
       </div>

@@ -43,18 +43,29 @@ describe('HealthFindingCard', () => {
       { id: 5, slug: 'one-punch-man', title: 'One-Punch Man' },
       { id: 6, slug: 'onepunch-man', title: 'Onepunch-Man' }
     ]
-    const f = finding({ fix: { action: { kind: 'merge', mangas: [5, 6] } }, refs })
+    const details = refs.map((r) => ({
+      code: 'health.detail.duplicate_other',
+      args: { manga: `${r.id}`, title: r.title, n: '3', how: 'no provider', folder: `p/${r.slug}` }
+    }))
+    const f = finding({
+      fix: { action: { kind: 'merge', mangas: [5, 6] } },
+      refs,
+      details: ['a', 'b'],
+      detail_codes: details
+    })
     const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
-    const keep = w.find('[data-test=keep-refs]')
+    const keep = w.find('[data-test=keep-mangas]')
     expect(keep.findAll('[data-test=manga-ref]').map((r) => r.text())).toEqual([
       '5/one-punch-man',
       '6/onepunch-man'
     ])
-    expect(keep.findAll('[data-test=manga-ref]')[1]!.attributes('title')).toBe('Onepunch-Man')
-    expect(keep.findAll('label').map((l) => l.text())).toEqual([
-      'keep 5/one-punch-man (suggested)',
-      'keep 6/onepunch-man'
-    ])
+    const boxes = keep.findAll('[data-test=manga-choice]').map((l) => l.text())
+    expect(boxes[0]).toContain('One-Punch Man')
+    expect(boxes[0]).toContain('suggested')
+    expect(boxes[1]).toContain('Onepunch-Man')
+    expect(boxes[1]).toContain('3 chapters')
+    expect(boxes[1]).toContain('p/onepunch-man')
+    expect(w.find('[data-test=finding-details]').exists()).toBe(false)
     await keep.findAll('input[type=radio]')[1]!.setValue()
     await w.find('[data-test=fix]').trigger('click')
     expect(w.emitted('fix')![0]![1]).toBe('6')

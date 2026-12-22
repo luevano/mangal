@@ -2,7 +2,9 @@
 import { useI18n } from 'vue-i18n'
 import { useProviders } from '@/stores/providers'
 import { versionLabel } from '@/composables/versions'
-import BeforeAfter from './BeforeAfter.vue'
+import MarkedChange from '@/components/MarkedChange.vue'
+import ChangeRow from './ChangeRow.vue'
+import ChangeTable from './ChangeTable.vue'
 import FileChip from '@/components/FileChip.vue'
 import PlanFact from './PlanFact.vue'
 import PlanRow from './PlanRow.vue'
@@ -39,18 +41,33 @@ const name = useProviders().name
         >
       </template>
       <template v-else>
-        <PlanFact :label="t('plan.version.becomes')"
-          ><span class="badge text-bg-info">{{
-            versionLabel(detail.version, name)
-          }}</span></PlanFact
-        >
-        <PlanFact :label="t('plan.version.now')"
-          ><span class="badge text-bg-light border">{{ versionLabel(detail.active, name) }}</span>
-          <span class="text-secondary">{{ t('plan.version.moves_into_versions') }}</span></PlanFact
-        >
-        <PlanFact :label="t('plan.version.file')"
-          ><BeforeAfter files :from="base(detail.path)" :to="base(detail.target)"
-        /></PlanFact>
+        <ChangeTable>
+          <ChangeRow :label="t('plan.version.in_use')">
+            <template #now
+              ><span class="badge text-bg-light border">{{
+                versionLabel(detail.active, name)
+              }}</span>
+              <div class="text-secondary">
+                {{ t('plan.version.moves_into_versions') }}
+              </div></template
+            >
+            <template #after
+              ><span class="badge text-bg-info">{{
+                versionLabel(detail.version, name)
+              }}</span></template
+            >
+          </ChangeRow>
+          <ChangeRow
+            :label="t('plan.version.file')"
+            :same="base(detail.path) === base(detail.target)"
+          >
+            <template #now><FileChip :path="base(detail.path)" /></template>
+            <template #after
+              ><FileChip :path="base(detail.target)"
+                ><MarkedChange :from="base(detail.path)" :to="base(detail.target)" /></FileChip
+            ></template>
+          </ChangeRow>
+        </ChangeTable>
       </template>
     </PlanRow>
   </PlanRows>

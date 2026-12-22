@@ -23,7 +23,7 @@ const cant = (why: string) =>
   <PlanCounts v-if="detail.chapters" :parts="[t('plan.id_lookup.looked_up_n', detail.chapters)]" />
   <PlanRows v-if="detail.providers.length">
     <PlanRow v-for="p in detail.providers" :key="p.provider" data-test="id-lookup-row">
-      <template #title><ProviderName :id="p.provider" icon /></template>
+      <template #title><ProviderName :id="p.provider" /></template>
       <template #badges>
         <span class="badge text-bg-light border">{{
           t('plan.id_lookup.chapters_in', {

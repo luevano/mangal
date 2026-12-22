@@ -12,7 +12,7 @@ import { applyLabel, choiceList, choiceLabel, stepLinks } from '@/composables/he
 import { change } from '@/api/changes'
 import { usePlan } from '@/stores/plan'
 import OriginDialog from '@/components/OriginDialog.vue'
-import MangaChip from '@/components/MangaChip.vue'
+import MangaChoices from '@/components/MangaChoices.vue'
 import { useStatus } from '@/stores/status'
 import { useI18n } from 'vue-i18n'
 import { tCode } from '@/i18n'
@@ -35,12 +35,22 @@ const note = computed(() => tCode(f.value.fix.note_code, f.value.fix.note_args, 
 const choices = computed(() => choiceList(f.value))
 const choice = ref(choices.value[0])
 const label = computed(() => applyLabel(f.value))
-// a merge picks the manga to keep: each a reference (the API's refs), the suggested first
-const keepRefs = computed(() =>
+// a merge picks the manga that stays, the suggested first: what its details say of each
+const keep = computed(() =>
   f.value.fix.action?.kind === 'merge' && choices.value.length > 1
-    ? choices.value.map(
-        (c) => f.value.refs?.find((r) => String(r.id) === c) ?? { id: Number(c), slug: '' }
-      )
+    ? choices.value.map((c) => {
+        const ref = f.value.refs?.find((r) => String(r.id) === c)
+        const args =
+          f.value.detail_codes?.map((d) => d.args).find((a) => a?.manga === c && a.title) ?? {}
+        return {
+          id: Number(c),
+          slug: ref?.slug ?? '',
+          title: args.title ?? ref?.title ?? f.value.subject.name ?? '',
+          chapters: args.n ? Number(args.n) : undefined,
+          path: args.folder,
+          note: args.how
+        }
+      })
     : []
 )
 const steps = computed(() => stepLinks(f.value))
@@ -118,35 +128,8 @@ function lookUpIDs() {
         </template>
         <template #side>
           <template v-if="f.fix.action && st.allows('POST /v1/health/fix')">
-            <span
-              v-if="keepRefs.length"
-              class="d-inline-flex flex-wrap gap-2 align-items-center small"
-              role="radiogroup"
-              :aria-label="t('health.card.manga_to_keep')"
-              data-test="keep-refs"
-            >
-              <label
-                v-for="(r, i) in keepRefs"
-                :key="r.id"
-                class="d-inline-flex gap-1 align-items-center"
-              >
-                <input
-                  v-model="choice"
-                  class="form-check-input mt-0"
-                  type="radio"
-                  :value="String(r.id)"
-                />
-                <i18n-t
-                  :keypath="i === 0 ? 'health.fix.keep_suggested' : 'health.fix.keep'"
-                  tag="span"
-                  scope="global"
-                >
-                  <template #id><MangaChip v-bind="r" /></template>
-                </i18n-t>
-              </label>
-            </span>
             <select
-              v-else-if="choices.length > 1"
+              v-if="choices.length > 1 && !keep.length"
               v-model="choice"
               class="form-select form-select-sm w-auto"
               data-test="fix-choice"
@@ -218,7 +201,22 @@ function lookUpIDs() {
           </template>
         </template>
       </GoToCard>
-      <PlanRows v-if="f.details?.length" class="mt-1 mb-1" data-test="finding-details">
+      <MangaChoices
+        v-if="keep.length"
+        whole
+        class="my-1"
+        :model-value="Number(choice)"
+        :mangas="keep"
+        :suggested="keep[0]?.id"
+        :aria-label="t('health.card.manga_to_keep')"
+        data-test="keep-mangas"
+        @update:model-value="(id) => (choice = String(id))"
+      />
+      <PlanRows
+        v-if="f.details?.length && !(keep.length && f.detail_codes)"
+        class="mt-1 mb-1"
+        data-test="finding-details"
+      >
         <PlanRow v-for="(d, i) in f.details" :key="i">
           <template #title
             ><CodeText

@@ -674,7 +674,7 @@ const bars = computed<Bar[]>(() => {
             class="d-flex gap-3 px-1"
             data-test="provider-row"
           >
-            <ProviderName class="me-auto" :id="p.provider" icon />
+            <ProviderName class="me-auto" :id="p.provider" />
             <span
               :class="p.failing ? 'text-danger fw-semibold' : p.day.errors ? '' : 'text-secondary'"
               :title="

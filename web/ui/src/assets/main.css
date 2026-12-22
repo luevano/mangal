@@ -885,6 +885,10 @@ main:has(.selection-bar.docked) {
   display: inline-block;
   padding-left: calc(1.5em + 1px);
 }
+/* in a plan's row, already small */
+.plan-row-detail .side-table {
+  font-size: inherit;
+}
 .side-off td:not(:first-child) {
   opacity: 0.6;
 }

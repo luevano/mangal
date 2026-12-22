@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import GoToCard from '@/components/GoToCard.vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { Duplicate } from '@/api/schemas'
@@ -12,9 +12,8 @@ import { crumbs } from '@/stores/crumbs'
 import { useStatus } from '@/stores/status'
 import { useChanges } from '@/stores/changes'
 import { usePlan } from '@/stores/plan'
-import SourceBadge from '@/components/SourceBadge.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
-import MangaChip from '@/components/MangaChip.vue'
+import MangaChoices from '@/components/MangaChoices.vue'
 
 const { t } = useI18n()
 
@@ -30,6 +29,11 @@ const { data, loading, error } = useLoad(
   [() => changes.version]
 )
 const pager = usePager(data, 50)
+
+// the one that stays of each group: the suggested one, or the one picked while it's there
+const kept = reactive<Record<string, number>>({})
+const keep = (d: Duplicate) =>
+  (d.mangas.find((m) => m.id === kept[d.source + d.id]) ?? d.mangas[0])!.id
 
 function merge(d: Duplicate, keep: number, other: number) {
   const k = d.mangas.find((m) => m.id === keep)
@@ -59,51 +63,43 @@ function merge(d: Duplicate, keep: number, other: number) {
     <div class="card-header small d-flex align-items-center gap-2">
       {{ t('duplicates.sharing') }} <MetaIDBadge :source="d.source" :id="d.id" />
     </div>
-    <ul class="list-group list-group-flush">
-      <li v-for="(m, i) in d.mangas" :key="m.id" class="list-group-item px-2 py-1">
-        <GoToCard
-          flat
-          :title="m.title"
-          :to="{ name: 'library-manga', params: { id: m.id, slug: m.slug || undefined } }"
-          data-test="duplicate-manga"
-        >
-          <template #title>
-            <span class="badge me-2" :class="i === 0 ? 'text-bg-success' : 'text-bg-secondary'">{{
-              i === 0 ? t('duplicates.keep') : t('duplicates.other_one')
-            }}</span
-            >{{ m.title }}
-          </template>
-          <template #side>
-            <MangaChip :id="m.id" :slug="m.slug" :title="m.title" class="small" />
-            <span class="small text-secondary">{{
-              t('duplicates.chapters', { n: m.chapters })
-            }}</span>
-            <SourceBadge
-              v-for="s in m.sources"
-              :key="s.provider + s.manga_id"
-              :source="s"
-              :star="s.current && m.sources.length > 1"
-              :manga="m.id"
-            />
-            <button
-              v-if="i > 0 && st.allows('POST /v1/library/merge')"
-              class="opens btn btn-sm btn-outline-primary py-0"
-              data-test="merge-into-first"
-              @click="merge(d, d.mangas[0]!.id, m.id)"
-            >
-              {{ t('duplicates.merge_first') }}
-            </button>
-            <button
-              v-if="i > 0 && st.allows('POST /v1/library/merge')"
-              class="opens btn btn-sm btn-outline-secondary py-0"
-              @click="merge(d, m.id, d.mangas[0]!.id)"
-            >
-              {{ t('duplicates.keep_this') }}
-            </button>
-          </template>
-        </GoToCard>
-      </li>
-    </ul>
+    <MangaChoices
+      whole
+      class="p-2"
+      :model-value="keep(d)"
+      :mangas="d.mangas"
+      :suggested="d.mangas[0]?.id"
+      @update:model-value="(id) => (kept[d.source + d.id] = id!)"
+    >
+      <template #side="{ manga }">
+        <span class="duplicate-side">
+          <button
+            v-if="manga.id !== keep(d) && st.allows('POST /v1/library/merge')"
+            class="opens btn btn-sm btn-outline-primary"
+            data-test="merge-into"
+            @click="merge(d, keep(d), manga.id)"
+          >
+            {{ t('duplicates.merge') }}
+          </button>
+          <span v-else-if="manga.id === keep(d)" class="badge text-bg-success">{{
+            t('duplicates.stays')
+          }}</span>
+        </span>
+      </template>
+    </MangaChoices>
   </div>
   <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
 </template>
+
+<style scoped>
+/* the same width with a button or the badge: the boxes line up */
+.duplicate-side {
+  flex: 0 0 9rem;
+  text-align: right;
+}
+@media (max-width: 575.98px) {
+  .duplicate-side {
+    flex-basis: auto;
+  }
+}
+</style>

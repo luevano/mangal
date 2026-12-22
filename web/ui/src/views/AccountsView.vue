@@ -3,6 +3,8 @@ import SidePanes, { type Pane } from '@/components/SidePanes.vue'
 import UsersAndTokens from '@/components/UsersAndTokens.vue'
 import { useI18n } from 'vue-i18n'
 import ExternalLink from '@/components/ExternalLink.vue'
+import ProviderName from '@/components/ProviderName.vue'
+import SiteIcon from '@/components/SiteIcon.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, onUnmounted, ref } from 'vue'
 import client, { ok } from '@/api/client'
@@ -309,7 +311,9 @@ const pasteHint = computed(() =>
           </thead>
           <tbody>
             <tr v-for="tr in mine.data.value" :key="tr.source">
-              <td>{{ tr.name }}</td>
+              <td class="text-nowrap">
+                <SiteIcon :source="tr.source" class="me-1" />{{ tr.name }}
+              </td>
               <td>
                 <template v-if="tr.account"
                   >{{ tr.account
@@ -380,7 +384,7 @@ const pasteHint = computed(() =>
           </thead>
           <tbody>
             <tr v-for="c in clients.data.value" :key="c.source">
-              <td>{{ c.name }}</td>
+              <td class="text-nowrap"><SiteIcon :source="c.source" class="me-1" />{{ c.name }}</td>
               <td>
                 <template v-if="c.configured"
                   >{{ c.id
@@ -491,7 +495,9 @@ const pasteHint = computed(() =>
           <tbody>
             <tr v-for="a in server.data.value" :key="a.service + (a.provider ?? '')">
               <td>{{ a.service }}</td>
-              <td class="d-none d-sm-table-cell small">{{ a.provider }}</td>
+              <td class="d-none d-sm-table-cell small">
+                <ProviderName v-if="a.provider" :id="a.provider" />
+              </td>
               <td>{{ a.user }}</td>
               <td>
                 {{ tCode(a.status_code, undefined, a.status)

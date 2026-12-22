@@ -108,7 +108,7 @@ function remove() {
         <VersionBadges class="ms-1" :version="version" />
       </template>
       <template #provider
-        ><ProviderName v-if="provider" :id="provider" icon data-test="version-provider"
+        ><ProviderName v-if="provider" :id="provider" data-test="version-provider"
       /></template>
       <template #format
         ><FileFormat :format="version.format" :page-format="version.page_format"

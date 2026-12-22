@@ -47,7 +47,7 @@ function pick(id: string) {
       :checked="!model.provider"
       data-test="pm-provider-current"
       @pick="pick('')"
-      ><ProviderName v-if="currentId" :id="currentId" icon class="me-1" /><span
+      ><ProviderName v-if="currentId" :id="currentId" class="me-1" /><span
         :class="{ 'text-secondary ms-2': currentId }"
         >{{ current }}</span
       ></PickBox
@@ -59,7 +59,7 @@ function pick(id: string) {
       :checked="model.provider === p.id"
       :data-test="`pm-provider-${p.id}`"
       @pick="pick(p.id)"
-      ><ProviderName :id="p.id" icon
+      ><ProviderName :id="p.id"
     /></PickBox>
   </div>
   <MultiSearch

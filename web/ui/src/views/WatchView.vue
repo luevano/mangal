@@ -216,7 +216,7 @@ function remove() {
         >
           <template #side
             ><span class="small"
-              ><ProviderName :id="w.data.value.provider" icon /> · {{ w.data.value.manga_id }}</span
+              ><ProviderName :id="w.data.value.provider" /> · {{ w.data.value.manga_id }}</span
             ></template
           >
         </GoToCard>

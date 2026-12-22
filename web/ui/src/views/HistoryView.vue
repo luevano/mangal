@@ -85,7 +85,9 @@ function clearAll() {
 
 <template>
   <div class="d-flex align-items-center mb-2">
-    <span class="me-auto" />
+    <span class="small text-secondary me-auto">{{
+      data ? t('history.total', data.total) : ''
+    }}</span>
     <button
       v-if="st.allows('POST /v1/history/clear')"
       class="opens btn btn-sm btn-outline-danger"

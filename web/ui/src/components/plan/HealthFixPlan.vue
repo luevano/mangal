@@ -50,7 +50,7 @@ const action = computed(() => {
         ><span class="badge text-bg-info">{{ action }}</span></template
       >
       <PlanFact :label="t('common.provider')"
-        ><ProviderName :id="w.provider" icon />
+        ><ProviderName :id="w.provider" />
         <span v-if="w.manga_id" class="text-secondary">{{ w.manga_id }}</span></PlanFact
       >
       <PlanFact v-if="detail.kind === 'watch'" :label="t('plan.health_fix.first_check')">{{

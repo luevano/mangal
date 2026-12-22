@@ -28,7 +28,7 @@ const { t } = useI18n()
     @pick="emit('pick')"
     ><slot
       ><span class="d-none d-sm-inline me-2">{{ t('plan.fetch.names_from') }} </span
-      ><ProviderName :id="provider!" icon /></slot
+      ><ProviderName :id="provider!" /></slot
   ></PickBox>
-  <slot v-else><ProviderName :id="provider!" icon /></slot>
+  <slot v-else><ProviderName :id="provider!" /></slot>
 </template>

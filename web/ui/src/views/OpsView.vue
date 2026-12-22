@@ -79,7 +79,9 @@ function undo(o: Op) {
         :class="{ 'table-active': String(o.id) === String(route.query.op) }"
       >
         <td>{{ o.id }}</td>
-        <td>{{ o.kind }}</td>
+        <td>
+          <span class="badge text-bg-light border">{{ o.kind }}</span>
+        </td>
         <td class="small">
           <CodeText
             :code="o.summary_code"

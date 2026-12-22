@@ -210,7 +210,7 @@ const diff = computed(() =>
         <dt class="col-sm-3">{{ t('chapter.info.from') }}</dt>
         <dd class="col-sm-9" data-test="info-from">
           <span v-if="origin.provider" class="badge text-bg-light border fw-normal"
-            ><ProviderName :id="origin.provider" icon data-test="info-provider"
+            ><ProviderName :id="origin.provider" data-test="info-provider"
           /></span>
           <ExternalLink
             v-if="origin.url"

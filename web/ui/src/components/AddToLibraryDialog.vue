@@ -11,6 +11,7 @@ import { useLoad } from '@/composables/useLoad'
 import BindMenu from '@/components/BindMenu.vue'
 import FileChip from '@/components/FileChip.vue'
 import HelpText from '@/components/HelpText.vue'
+import PickBox from '@/components/PickBox.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import MatchPill from '@/components/MatchPill.vue'
 import MetadataPicker from '@/components/MetadataPicker.vue'
@@ -201,29 +202,22 @@ function add() {
           <i class="bi bi-folder2" /> {{ t('provider_manga.add_dialog.folder') }}
         </h6>
         <template v-if="other">
-          <div class="form-check">
-            <input
+          <div class="d-flex flex-wrap gap-1 mb-2" role="radiogroup">
+            <PickBox
               id="add-own-folder"
-              v-model="asSourceOf"
-              class="form-check-input"
-              type="radio"
-              :value="undefined"
+              group="add-folder"
+              :checked="asSourceOf === undefined"
               data-test="add-own-folder"
-            />
-            <label class="form-check-label" for="add-own-folder">{{
-              t('provider_manga.add_dialog.own_folder')
-            }}</label>
-          </div>
-          <div class="form-check mb-1">
-            <input
+              @pick="asSourceOf = undefined"
+              >{{ t('provider_manga.add_dialog.own_folder') }}</PickBox
+            >
+            <PickBox
               id="add-as-source"
-              v-model="asSourceOf"
-              class="form-check-input"
-              type="radio"
-              :value="other.ID"
+              group="add-folder"
+              :checked="asSourceOf === other.ID"
               data-test="add-as-source"
-            />
-            <label class="form-check-label" for="add-as-source">
+              @pick="asSourceOf = other.ID"
+            >
               <i18n-t
                 :keypath="
                   other.Provider
@@ -235,7 +229,7 @@ function add() {
                 ><template #provider
                   ><ProviderName v-if="other.Provider" :id="other.Provider" /></template
               ></i18n-t>
-            </label>
+            </PickBox>
           </div>
         </template>
         <div>
@@ -321,24 +315,21 @@ function add() {
           t('provider_manga.add_dialog.watched')
         }}</span>
         <template v-else>
-          <div
-            v-for="(label, w) in {
-              '': t('provider_manga.add_dialog.watch_none'),
-              paused: t('provider_manga.add_dialog.watch_paused'),
-              started: t('provider_manga.add_dialog.watch_started')
-            }"
-            :key="w"
-            class="form-check form-check-inline"
-          >
-            <input
+          <div class="d-inline-flex flex-wrap gap-1 me-2" role="radiogroup">
+            <PickBox
+              v-for="(label, w) in {
+                '': t('provider_manga.add_dialog.watch_none'),
+                paused: t('provider_manga.add_dialog.watch_paused'),
+                started: t('provider_manga.add_dialog.watch_started')
+              }"
               :id="`add-watch-${w || 'off'}`"
-              v-model="form.watch"
-              class="form-check-input"
-              type="radio"
-              :value="w"
+              :key="w"
+              group="add-watch"
+              :checked="form.watch === w"
               data-test="add-watch"
-            />
-            <label class="form-check-label" :for="`add-watch-${w || 'off'}`">{{ label }}</label>
+              @pick="form.watch = w"
+              >{{ label }}</PickBox
+            >
           </div>
           <div v-if="form.watch" class="row g-2 mt-1">
             <div class="col-sm-4">
@@ -367,24 +358,21 @@ function add() {
         <h6 class="add-head">
           <i class="bi bi-download" /> {{ t('provider_manga.add_dialog.download') }}
         </h6>
-        <div
-          v-for="(label, d) in {
-            '': t('provider_manga.add_dialog.download_none'),
-            all: t('provider_manga.add_dialog.download_all'),
-            from: t('provider_manga.add_dialog.download_from')
-          }"
-          :key="d"
-          class="form-check form-check-inline"
-        >
-          <input
+        <div class="d-inline-flex flex-wrap gap-1 me-2" role="radiogroup">
+          <PickBox
+            v-for="(label, d) in {
+              '': t('provider_manga.add_dialog.download_none'),
+              all: t('provider_manga.add_dialog.download_all'),
+              from: t('provider_manga.add_dialog.download_from')
+            }"
             :id="`add-download-${d || 'none'}`"
-            v-model="form.download"
-            class="form-check-input"
-            type="radio"
-            :value="d"
+            :key="d"
+            group="add-download"
+            :checked="form.download === d"
             data-test="add-download"
-          />
-          <label class="form-check-label" :for="`add-download-${d || 'none'}`">{{ label }}</label>
+            @pick="form.download = d"
+            >{{ label }}</PickBox
+          >
         </div>
         <input
           v-if="form.download === 'from'"

@@ -4,7 +4,9 @@ import FileChip from '@/components/FileChip.vue'
 import { computed } from 'vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
+import CrumbActions from '@/components/CrumbActions.vue'
 import LoadState from '@/components/LoadState.vue'
+import TimeText from '@/components/TimeText.vue'
 import SortTh from '@/components/SortTh.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
@@ -36,6 +38,15 @@ const table = useTable(
 )
 const pager = usePager(table.rows, 100)
 
+// a batch is named by when it was made, and what made it when it's not an operation's
+// (2026-12-18 18-26-50 versions)
+const stamp = /^(\d{4}-\d\d-\d\d)[ T_](\d\d)-(\d\d)-(\d\d)(?:\D|$)/
+function batchAt(name: string) {
+  const m = stamp.exec(name)
+  return m ? new Date(`${m[1]}T${m[2]}:${m[3]}:${m[4]}`).toISOString() : undefined
+}
+const batchKind = (name: string) => (stamp.test(name) ? name.slice(19).trim() : '')
+
 function empty() {
   plan.open({
     title: t('trash.empty_title'),
@@ -46,8 +57,7 @@ function empty() {
 </script>
 
 <template>
-  <div class="d-flex align-items-center mb-2">
-    <span class="me-auto" />
+  <CrumbActions>
     <button
       v-if="st.allows('POST /v1/library/trash/empty')"
       class="opens btn btn-sm btn-outline-danger"
@@ -57,7 +67,7 @@ function empty() {
     >
       {{ t('trash.empty') }}
     </button>
-  </div>
+  </CrumbActions>
   <LoadState
     :loading="loading && !data"
     :error="error"
@@ -78,7 +88,13 @@ function empty() {
       </thead>
       <tbody>
         <tr v-for="b in pager.items.value" :key="b.path">
-          <td class="small"><FileChip :path="b.name" /></td>
+          <td class="small">
+            <TimeText v-if="batchAt(b.name)" :at="batchAt(b.name)" mode="date" />
+            <FileChip v-else :path="b.name" />
+            <span v-if="batchKind(b.name)" class="badge text-bg-light border ms-2">{{
+              batchKind(b.name)
+            }}</span>
+          </td>
           <td class="text-end">{{ b.files }}</td>
           <td class="text-end">{{ size(b.size) }}</td>
         </tr>

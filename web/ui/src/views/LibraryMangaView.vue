@@ -1192,7 +1192,7 @@ const watchOf = (s: LibrarySource) =>
                   : 'library.chapters.find_hint'
             "
             scope="global"
-            ><template #provider><ProviderName :id="live.provider" icon /></template
+            ><template #provider><ProviderName :id="live.provider" /></template
             ><template #folder><FileChip :path="manga.library_path ?? manga.path" /></template
           ></i18n-t>
         </span>
@@ -1323,7 +1323,7 @@ const watchOf = (s: LibrarySource) =>
                   >
                 </template>
                 <template #volume>{{ c.download.volume ? num(c.download.volume) : '' }}</template>
-                <template #provider><ProviderName :id="c.download.provider" icon /></template>
+                <template #provider><ProviderName :id="c.download.provider" /></template>
                 <template #read><ReadMark :reads="c.reads" /></template>
               </ColumnCells>
               <RowTools>
@@ -1441,7 +1441,7 @@ const watchOf = (s: LibrarySource) =>
                 </template>
                 <template #volume>{{ c.download.volume ? num(c.download.volume) : '' }}</template>
                 <template #provider
-                  ><ProviderName :id="providerOf(c)" icon data-test="chapter-provider"
+                  ><ProviderName :id="providerOf(c)" data-test="chapter-provider"
                 /></template>
                 <template #format
                   ><FileFormat :format="c.download.format" :page-format="c.download.page_format"

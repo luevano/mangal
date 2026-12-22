@@ -25,7 +25,7 @@ const provider = computed(() => originOf(props.version, props.versions).provider
       v-if="provider"
       class="badge text-bg-light border fw-normal me-1"
       data-test="version-label-provider"
-      ><ProviderName :id="provider" icon /></span
+      ><ProviderName :id="provider" /></span
     ><VersionTitle
       :version="version"
       :versions="versions"

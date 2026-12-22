@@ -13,7 +13,7 @@ defineProps<{ detail: Binding[] }>()
   <PlanRows>
     <PlanRow v-for="b in detail" :key="`${b.provider}/${b.manga_id}`">
       <template #title
-        ><ProviderName :id="b.provider!" icon />
+        ><ProviderName :id="b.provider!" />
         <span class="text-secondary">{{ b.manga_id }}</span></template
       >
       <template #badges>

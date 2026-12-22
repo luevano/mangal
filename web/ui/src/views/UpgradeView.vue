@@ -2,11 +2,15 @@
 import { useI18n } from 'vue-i18n'
 import { computed, reactive } from 'vue'
 import GoToCard from '@/components/GoToCard.vue'
+import FileChip from '@/components/FileChip.vue'
+import BeforeAfter from '@/components/plan/BeforeAfter.vue'
+import { base } from '@/components/plan/types'
 import PlanRow from '@/components/plan/PlanRow.vue'
 import PlanRows from '@/components/plan/PlanRows.vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { MangaUpgrade } from '@/api/schemas'
+import CrumbActions from '@/components/CrumbActions.vue'
 import LoadState from '@/components/LoadState.vue'
 import PagerNav from '@/components/PagerNav.vue'
 import { usePager } from '@/composables/usePager'
@@ -103,8 +107,7 @@ async function exportJSON() {
 </script>
 
 <template>
-  <div class="d-flex flex-wrap gap-2 align-items-center">
-    <span class="me-auto" />
+  <CrumbActions>
     <button class="btn btn-sm btn-outline-secondary" data-test="export" @click="exportJSON">
       {{ t('upgrade.export') }}
     </button>
@@ -116,7 +119,7 @@ async function exportJSON() {
     >
       {{ t('upgrade.upgrade_all') }}
     </button>
-  </div>
+  </CrumbActions>
   <p class="small text-secondary">{{ t('upgrade.intro', { schema: data?.schema ?? '' }) }}</p>
   <LoadState :loading="loading && !data" :error="error" />
   <template v-if="data">
@@ -186,8 +189,13 @@ async function exportJSON() {
         </tbody>
       </table>
     </div>
-    <div v-for="m in pager.items.value" :key="m.id" class="card mb-2" data-test="upgrade-manga">
-      <div class="card-body py-2">
+    <ul v-if="pager.items.value.length" class="list-group mb-2">
+      <li
+        v-for="m in pager.items.value"
+        :key="m.id"
+        class="list-group-item px-2 py-1"
+        data-test="upgrade-manga"
+      >
         <GoToCard
           flat
           :title="m.title"
@@ -262,16 +270,16 @@ async function exportJSON() {
                   <td>{{ ch.chapter }}</td>
                   <td>
                     <div v-for="c in ch.changes" :key="c.kind">
-                      {{ c.field
-                      }}<template v-if="c.after"
-                        >: {{ c.before || t('upgrade.none') }} → {{ c.after }}</template
-                      >
+                      <span class="text-secondary me-2">{{ c.field }}</span>
+                      <BeforeAfter v-if="c.after" :from="c.before" :to="c.after" />
                       <span class="text-secondary">{{
                         c.file ? t('upgrade.in_file') : t('upgrade.in_db')
                       }}</span>
                     </div>
                     <div class="text-secondary">
-                      {{ ch.path }}<template v-if="ch.writer"> · {{ ch.writer }}</template>
+                      <FileChip :path="base(ch.path)" :title="ch.path" /><template v-if="ch.writer">
+                        · {{ ch.writer }}</template
+                      >
                     </div>
                   </td>
                 </tr>
@@ -279,8 +287,8 @@ async function exportJSON() {
             </table>
           </template>
         </div>
-      </div>
-    </div>
+      </li>
+    </ul>
     <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
   </template>
 </template>

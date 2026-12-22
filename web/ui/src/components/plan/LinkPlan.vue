@@ -4,7 +4,12 @@ import { computed } from 'vue'
 import MangaChip from '@/components/MangaChip.vue'
 import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import { usePlan } from '@/stores/plan'
+import FileChip from '@/components/FileChip.vue'
+import MarkedChange from '@/components/MarkedChange.vue'
+import { sourceNames } from '@/composables/format'
 import BeforeAfter from './BeforeAfter.vue'
+import ChangeRow from './ChangeRow.vue'
+import ChangeTable from './ChangeTable.vue'
 import PlanFact from './PlanFact.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
@@ -27,34 +32,50 @@ const p = usePlan()
       :slug="lp.Info.Manga.Slug ?? ''"
       :title="lp.Info.Manga.Title"
     >
-      <table
-        v-if="lp.Changes?.length"
-        class="table table-sm small align-middle mb-1"
-        data-test="link-changes"
-      >
-        <tbody>
-          <tr v-for="c in lp.Changes" :key="c.Code">
-            <td class="col-fit">
-              <MetaIDBadge v-if="c.New" :source="c.Code" :id="c.New" /><span
-                v-else
-                class="badge text-bg-light border"
-                >{{ c.Code }}</span
-              >
-            </td>
-            <td>
-              <BeforeAfter :from="c.Old?.join(', ')" :to="c.New" :none="t('plan.link.unbound')" />
-            </td>
-            <td class="text-secondary">{{ found(c.Code) }}</td>
-          </tr>
-        </tbody>
-      </table>
-      <PlanFact v-if="lp.Primary" :label="t('plan.fact.primary')"
-        ><BeforeAfter :from="lp.WasPrimary || undefined" :to="lp.Primary"
-      /></PlanFact>
-      <PlanFact v-if="lp.Rename" :label="t('plan.fact.folder')"
-        ><BeforeAfter files :from="rel(lp.Rename.From, lp.Root)" :to="rel(lp.Rename.To, lp.Root)"
-      /></PlanFact>
-      <PlanFact v-else-if="lp.RenameNote" :label="t('plan.fact.folder')"
+      <ChangeTable v-if="lp.Changes?.length || lp.Primary || lp.Rename">
+        <ChangeRow
+          v-for="c in lp.Changes ?? []"
+          :key="c.Code"
+          :label="sourceNames[c.Code] ?? c.Code"
+          data-test="link-changes"
+        >
+          <template #now
+            ><MetaIDBadge v-for="id in c.Old ?? []" :key="id" :source="c.Code" :id="id" /><span
+              v-if="!c.Old?.length"
+              class="text-secondary"
+              >{{ t('plan.none') }}</span
+            ></template
+          >
+          <template #after
+            ><MetaIDBadge v-if="c.New" :source="c.Code" :id="c.New" /><span
+              v-else
+              class="badge text-bg-danger"
+              >{{ t('plan.link.unbound') }}</span
+            >
+            <span v-if="found(c.Code)" class="text-secondary">{{ found(c.Code) }}</span></template
+          >
+        </ChangeRow>
+        <ChangeRow
+          v-if="lp.Primary"
+          :label="t('plan.fact.primary')"
+          :same="lp.WasPrimary === lp.Primary"
+        >
+          <template #now>{{
+            (lp.WasPrimary && (sourceNames[lp.WasPrimary] ?? lp.WasPrimary)) || t('plan.none')
+          }}</template>
+          <template #after>{{ sourceNames[lp.Primary] ?? lp.Primary }}</template>
+        </ChangeRow>
+        <ChangeRow v-if="lp.Rename" :label="t('plan.fact.folder')">
+          <template #now><FileChip :path="rel(lp.Rename.From, lp.Root)" gone /></template>
+          <template #after
+            ><FileChip :path="rel(lp.Rename.To, lp.Root)"
+              ><MarkedChange
+                :from="rel(lp.Rename.From, lp.Root)"
+                :to="rel(lp.Rename.To, lp.Root)" /></FileChip
+          ></template>
+        </ChangeRow>
+      </ChangeTable>
+      <PlanFact v-if="!lp.Rename && lp.RenameNote" :label="t('plan.fact.folder')"
         ><span class="text-secondary">{{ lp.RenameNote }}</span></PlanFact
       >
       <PlanFact v-if="lp.Marker" label=".libmangal.json"
