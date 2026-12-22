@@ -4,7 +4,7 @@ import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
 import type { ChangeResponse, ChapterRef, ProviderChapter } from '@/api/schemas'
 import type { FillPlan } from '@/components/plan/types'
-import type { PlanSpec } from '@/stores/plan'
+import type { ChapterPick, PlanSpec } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 import { ago } from './format'
 import { refreshState } from './refreshing'
@@ -224,10 +224,12 @@ export interface MissingOptions {
 // chapters, no new list (the job skips what the library got meanwhile: download.skip_if_exists)
 export function downloadMissingSpec(o: MissingOptions): PlanSpec {
   const providers = useProviders()
+  const pick: ChapterPick = {}
   let planned: { todo: ProviderChapter[]; plan: NonNullable<ChangeResponse['plan']> } | undefined
   async function run(apply: boolean): Promise<ChangeResponse> {
     if (!apply || !planned) planned = await makePlan()
-    const { todo, plan } = planned
+    const { plan } = planned
+    const todo = planned.todo.filter((c) => pick.numbers?.includes(c.number) ?? true)
     const job =
       apply && todo.length ? await downloadChapters(o.provider, o.mangaId, todo) : undefined
     return {
@@ -294,6 +296,7 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
         ? t('plan.download_missing.title', { title: o.title })
         : t('plan.download_missing.title_one', { n: o.one, title: o.title }),
     verb: t('plan.verb.download'),
-    run
+    run,
+    pick
   }
 }

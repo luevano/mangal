@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import FileChip from '@/components/FileChip.vue'
@@ -10,7 +12,9 @@ import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
 import { chapterNumber, type FillPlan } from './types'
 import { stepBadges } from '@/composables/processing'
+import { useSelection } from '@/composables/useSelection'
 import { pdfHelp } from '@/composables/versions'
+import { usePlan } from '@/stores/plan'
 
 const { t } = useI18n()
 
@@ -24,6 +28,25 @@ const title = (c: Chapter) =>
     ? t('plan.chapter_titled', { n: chapterNumber(c.number), title: c.title })
     : t('plan.chapter', { n: chapterNumber(c.number) })
 const from = () => props.detail.from ?? ''
+
+// which ones to get: every one ticked at first, the ticked ones sent when it applies
+const plan = usePlan()
+const sel = useSelection(
+  computed(() => props.detail.found),
+  (c) => c.number
+)
+const canPick = computed(() => !!plan.spec?.pick && props.detail.found.length > 1)
+watch(
+  () => props.detail.found,
+  (found) => sel.set(found),
+  { immediate: true }
+)
+watch(sel.selected, () => {
+  if (plan.spec?.pick)
+    plan.spec.pick.numbers = sel.allSelected.value
+      ? undefined
+      : props.detail.found.filter(sel.has).map((c) => c.number)
+})
 </script>
 
 <template>
@@ -77,13 +100,33 @@ const from = () => props.detail.from ?? ''
     data-test="fetch-pdf-note"
     >{{ pdfHelp }}</HelpText
   >
+  <div v-if="canPick" class="form-check small ms-2 mb-1">
+    <SelectAllCheckbox id="fetch-all" :sel="sel" :disabled="plan.step !== 'review'" />
+    <label class="form-check-label" for="fetch-all" data-test="fetch-picked">{{
+      t('plan.fetch.picked', { n: sel.selected.value.size, total: detail.found.length })
+    }}</label>
+  </div>
   <PlanRows>
     <PlanRow
       v-for="c in detail.found"
       :key="'f' + c.number"
       :title="title(c)"
+      :class="{ 'fetch-off': canPick && !sel.has(c) }"
       data-test="fetch-row"
     >
+      <template v-if="canPick" #title>
+        <div class="form-check mb-0">
+          <input
+            :id="`fetch-${c.number}`"
+            class="form-check-input"
+            type="checkbox"
+            :checked="sel.has(c)"
+            :disabled="plan.step !== 'review'"
+            @change="sel.toggle(c)"
+          />
+          <label class="form-check-label" :for="`fetch-${c.number}`">{{ title(c) }}</label>
+        </div>
+      </template>
       <template #badges>
         <span v-if="c.from_title" class="text-secondary"
           ><i class="bi bi-arrow-left me-1" />“{{ c.from_title }}”</span
@@ -112,3 +155,10 @@ const from = () => props.detail.from ?? ''
     </PlanRow>
   </PlanRows>
 </template>
+
+<style scoped>
+.fetch-off :deep(.badge),
+.fetch-off :deep(.form-check-label) {
+  opacity: 0.6;
+}
+</style>

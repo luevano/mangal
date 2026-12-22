@@ -20,8 +20,10 @@ const p = usePlan()
 
 const open = computed(() => p.step !== 'idle')
 const blocked = computed(() => (p.plan?.blocked?.length ?? 0) > 0)
+// how many of the plan's chapters are ticked, when not all of them
+const picked = computed(() => p.spec?.pick?.numbers?.length)
 const canApply = computed(() => {
-  if (!p.plan || p.plan.nothing) return false
+  if (!p.plan || p.plan.nothing || picked.value === 0) return false
   if (blocked.value && !(p.plan.forceable && p.force)) return false
   return true
 })
@@ -277,7 +279,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
           @click="p.apply()"
         >
           <span v-if="p.step === 'applying'" class="spinner-border spinner-border-sm me-1" />
-          {{ p.spec?.verb || t('common.apply') }}
+          {{ p.spec?.verb || t('common.apply') }}{{ picked ? ` (${picked})` : '' }}
         </button>
         <button
           v-if="p.step === 'confirm'"

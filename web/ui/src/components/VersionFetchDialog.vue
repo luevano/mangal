@@ -24,7 +24,7 @@ import { useLoad } from '@/composables/useLoad'
 import { defaultFormat, pdfHelp, repackFormatLabel, repackFormats } from '@/composables/versions'
 import { useProfiles } from '@/stores/profiles'
 import { fillSpec, fromText, queuedText } from '@/composables/fill'
-import { usePlan } from '@/stores/plan'
+import { usePlan, type ChapterPick } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 import { useStatus } from '@/stores/status'
 
@@ -170,11 +170,16 @@ function body(): VersionFetchRequest {
 }
 
 // the fetch's plan as the plan dialog's (no hash: the job checks again when it runs)
-async function run(apply: boolean): Promise<ChangeResponse> {
+// shortcut: the ticked ones go by number, refused when two files share it (a number in two
+// volumes); send their paths once the plan has them
+async function run(apply: boolean, pick: ChapterPick): Promise<ChangeResponse> {
   const r = await ok(
     client.POST('/v1/library/mangas/{id}/versions/fetch', {
       params: { path: { id: props.manga }, query: apply ? { apply: true } : {} },
-      body: body()
+      body: {
+        ...body(),
+        ...(apply && pick.numbers ? { chapters: pick.numbers.map(String) } : {})
+      }
     })
   )
   return {
@@ -228,10 +233,12 @@ function submit() {
     })
   } else {
     const preview = !!body().preview
+    const pick: ChapterPick = {}
     plan.open({
       title: t('version_fetch.title', { title: props.title }, props.paths.length),
       verb: preview ? t('plan.verb.get_it_and_preview') : t('plan.verb.get_them'),
-      run,
+      run: (apply) => run(apply, pick),
+      pick,
       onApplied: (res) => {
         if (!res.preview) return
         plan.close()

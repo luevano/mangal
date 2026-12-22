@@ -1,7 +1,7 @@
 import { t } from '@/i18n'
 import client, { ok } from '@/api/client'
 import type { ChangeResponse, FillRequest } from '@/api/schemas'
-import type { PlanSpec } from '@/stores/plan'
+import type { ChapterPick, PlanSpec } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
 
 // the fill of a provider manga's unavailable chapters from another provider, as the plan
@@ -9,8 +9,10 @@ import { useProviders } from '@/stores/providers'
 // "From another provider"
 export function fillSpec(provider: string, body: () => FillRequest, title: string): PlanSpec {
   const providers = useProviders()
+  const pick: ChapterPick = {}
   async function run(apply: boolean): Promise<ChangeResponse> {
     const b = body()
+    if (apply && pick.numbers) b.chapters = pick.numbers.join(',')
     const r = await ok(
       client.POST('/v1/providers/{provider}/fill', {
         params: { path: { provider }, query: apply ? { apply: true } : {} },
@@ -37,7 +39,7 @@ export function fillSpec(provider: string, body: () => FillRequest, title: strin
       result: apply ? { kind: 'fill', summary: queuedText(r.job?.title) } : undefined
     }
   }
-  return { title: t('plan.fill.title', { title }), verb: t('plan.verb.get_them'), run }
+  return { title: t('plan.fill.title', { title }), verb: t('plan.verb.get_them'), run, pick }
 }
 
 // fromText is the other provider of a fill or version fetch, with its manga's title

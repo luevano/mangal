@@ -25,6 +25,12 @@ export interface PlanSpec {
   // the request body's choices the plan's view may change (which version takes over a
   // deleted chapter): the same object run sends, choose sets them and plans again
   choice?: Record<string, unknown>
+  // the chapters ticked in the plan's view (their numbers), every one without: the same object
+  // run reads when it applies, never planned again
+  pick?: ChapterPick
+}
+export interface ChapterPick {
+  numbers?: number[]
 }
 
 export type PlanStep = 'idle' | 'planning' | 'review' | 'applying' | 'confirm' | 'done' | 'error'

@@ -324,7 +324,8 @@
       "download": "download",
       "not_on": "not on",
       "the_other_provider": "the other provider",
-      "here_already": "here already"
+      "here_already": "here already",
+      "picked": "{n} of {total} selected"
     },
     "forget": {
       "forgotten_n": "{n} manga forgotten | {n} mangas forgotten",
