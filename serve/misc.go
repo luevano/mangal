@@ -323,23 +323,26 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		}
 		// the list every user shares for a few minutes, else asked of the site past its cache;
 		// cached: else the provider's cached one, never asking the site
-		chapters, at, ok := client.ListedChapters(c, m.Info().ID)
-		listed, expires, kept := client.ListedAt(c, m.Info().ID)
-		switch {
-		case cached && !ok:
-			if !kept {
+		var (
+			chapters []mangadata.Chapter
+			listed   client.Listing
+			ok       bool
+		)
+		if cached {
+			if chapters, listed, ok = client.KeptChapters(lookup, c, m); !ok {
 				return apiv1.ListProviderChapters204Response{}, nil
 			}
-			if chapters, err = client.MangaChapters(lookup, c, m); err != nil {
-				return apiv1.ListProviderChapters204Response{}, nil
+		} else if !deref(request.Params.Fresh) {
+			var at time.Time
+			if chapters, at, ok = client.ListedChapters(c, m.Info().ID); ok {
+				listed = client.ListingOf(c, m.Info().ID, at)
 			}
-			at = listed
-		case !ok || deref(request.Params.Fresh) && !cached:
+		}
+		if !ok {
 			if chapters, err = client.MangaChapters(libmangal.Fresh(ctx), c, m); err != nil {
 				return nil, providerError(err)
 			}
-			at = time.Now()
-			_, expires, kept = client.ListedAt(c, m.Info().ID)
+			listed = client.ListingOf(c, m.Info().ID, time.Now())
 		}
 		svc, err := a.services(ctx)
 		if err != nil {
@@ -349,14 +352,9 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 		if err != nil {
 			return nil, err
 		}
-		// the cache that keeps it longest says until when
-		which, until := "shared", at.Add(client.ChapterListFresh)
-		if kept && (expires.IsZero() || expires.After(until)) {
-			which, until = "provider", expires
-		}
-		headers := apiv1.ListProviderChapters200ResponseHeaders{Age: new(int(time.Since(at).Seconds())), MangalCache: &which}
-		if !until.IsZero() {
-			headers.MangalExpiresIn = new(max(0, int(time.Until(until).Seconds())))
+		headers := apiv1.ListProviderChapters200ResponseHeaders{Age: new(int(time.Since(listed.At).Seconds())), MangalCache: &listed.Cache}
+		if !listed.Until.IsZero() {
+			headers.MangalExpiresIn = new(max(0, int(time.Until(listed.Until).Seconds())))
 		}
 		out := apiv1.ListProviderChapters200JSONResponse{Body: []apiv1.ProviderChapter{}, Headers: headers}
 		for i, state := range core.ProviderChapterStates(chapters, files) {

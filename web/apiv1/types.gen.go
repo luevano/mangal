@@ -208,6 +208,24 @@ func (e LibraryMangaState) Valid() bool {
 	}
 }
 
+// Defines values for ListingCache.
+const (
+	ListingCacheProvider ListingCache = "provider"
+	ListingCacheShared   ListingCache = "shared"
+)
+
+// Valid indicates whether the value is a known member of the ListingCache enum.
+func (e ListingCache) Valid() bool {
+	switch e {
+	case ListingCacheProvider:
+		return true
+	case ListingCacheShared:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MeKind.
 const (
 	MeKindLocal MeKind = "local"
@@ -1347,6 +1365,9 @@ type FillChapter struct {
 
 	// Url the other provider's chapter
 	Url *string `json:"url,omitempty"`
+
+	// Volume its volume, absent without one
+	Volume *float32 `json:"volume,omitempty"`
 }
 
 // FillPlan defines model for FillPlan.
@@ -1376,10 +1397,13 @@ type FillPlan struct {
 	Job            *Job    `json:"job,omitempty"`
 
 	// LineCodes the lines as codes of the wording dictionary, in their order
-	LineCodes  *[]Text  `json:"line_codes,omitempty"`
-	Lines      []string `json:"lines"`
-	MangaId    string   `json:"manga_id"`
-	MangaTitle string   `json:"manga_title"`
+	LineCodes *[]Text  `json:"line_codes,omitempty"`
+	Lines     []string `json:"lines"`
+
+	// Listed the chapter lists the plan comes from, one per site
+	Listed     *[]Listing `json:"listed,omitempty"`
+	MangaId    string     `json:"manga_id"`
+	MangaTitle string     `json:"manga_title"`
 
 	// Memory how a repack or processing run of a chapter uses memory (the biggest chapter's for several)
 	Memory *Memory `json:"memory,omitempty"`
@@ -1411,6 +1435,9 @@ type FillPlan struct {
 type FillRequest struct {
 	// Chapters only these chapter numbers (12, 10-20, 30-)
 	Chapters *string `json:"chapters,omitempty"`
+
+	// Fresh the providers (ids) to ask for their chapter list again even when mangal keeps it
+	Fresh *[]string `json:"fresh,omitempty"`
 
 	// From the provider to get the chapters from
 	From string `json:"from"`
@@ -1933,6 +1960,22 @@ type LinkRequest struct {
 
 // ListStatus a list entry's status, the same on every tracker (none when unknown)
 type ListStatus = metadata.ListStatus
+
+// Listing defines model for Listing.
+type Listing struct {
+	// At when the site listed the chapters
+	At time.Time `json:"at"`
+
+	// Cache the cache that keeps the list longest: shared (every user's, 30 minutes), or provider (the provider's own, cache.ttl)
+	Cache ListingCache `json:"cache"`
+
+	// Expires when the cache drops the list, absent when it never does
+	Expires  *time.Time `json:"expires,omitempty"`
+	Provider string     `json:"provider"`
+}
+
+// ListingCache the cache that keeps the list longest: shared (every user's, 30 minutes), or provider (the provider's own, cache.ttl)
+type ListingCache string
 
 // LogEntry defines model for LogEntry.
 type LogEntry struct {
@@ -3263,11 +3306,14 @@ type UserChange struct {
 
 // VersionFetchRequest defines model for VersionFetchRequest.
 type VersionFetchRequest struct {
-	// Chapters the chapters (paths, file names or numbers), every one without
+	// Chapters the chapters (paths, file names, numbers or v<volume>:<number>, v0 without a volume), every one without
 	Chapters *[]string `json:"chapters,omitempty"`
 
 	// Format what they're downloaded as (CBZ, ZIP, TAR, TARGZ, EPUB, PDF), download.format without it
 	Format *string `json:"format,omitempty"`
+
+	// Fresh the providers (ids) to ask for their chapter list again even when mangal keeps it
+	Fresh *[]string `json:"fresh,omitempty"`
 
 	// From the provider to get the chapters from
 	From string `json:"from"`

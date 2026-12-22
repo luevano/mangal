@@ -71,6 +71,19 @@ describe('MultiSearch', () => {
     await w.find('[data-test=fold-a]').trigger('click')
     expect(line(0).find('[data-test=multi-result]').exists()).toBe(false)
 
+    // another search box takes what they answered, the failed one too; the same search again asks
+    searched.length = 0
+    const other = mount(MultiSearch, { props: { query: 'Frieren' } })
+    await flushPromises()
+    await other.find('[data-test=search-submit]').trigger('click')
+    await flushPromises()
+    expect(searched).toEqual(['own: Frieren'])
+    expect(other.find('[data-test=multi-error]').exists()).toBe(true)
+    await other.find('[data-test=search-submit]').trigger('click')
+    await flushPromises()
+    expect(searched).toContain('b: Frieren')
+    other.unmount()
+
     // one provider's own search leaves the others' results
     searched.length = 0
     await w.find('[data-test=open-search-c]').trigger('click')

@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"slices"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/log"
+	"github.com/luevano/mangal/v5/provider/loader"
 	"github.com/luevano/mangal/v5/util/cache"
 	"github.com/philippgille/gokv"
 )
@@ -44,6 +46,42 @@ func ListedChapters(c *libmangal.Client, mangaID string) ([]mangadata.Chapter, t
 		return nil, time.Time{}, false
 	}
 	return slices.Clone(l.chapters), l.at, true
+}
+
+// Listing is when the site listed a manga's chapters and the cache that keeps the list
+// longest: "shared" (ListedChapters) or "provider" (the provider's own), until Until, zero
+// when it never drops it.
+type Listing struct {
+	Provider string
+	At       time.Time
+	Until    time.Time
+	Cache    string
+}
+
+// ListingOf is the Listing of the list the site gave at.
+func ListingOf(c *libmangal.Client, mangaID string, at time.Time) Listing {
+	l := Listing{Provider: c.Info().ID, At: at, Until: at.Add(ChapterListFresh), Cache: "shared"}
+	if _, expires, ok := ListedAt(c, mangaID); ok && (expires.IsZero() || expires.After(l.Until)) {
+		l.Until, l.Cache = expires, "provider"
+	}
+	return l
+}
+
+// KeptChapters are the manga's chapters from the shared list, else the provider's cache,
+// never asking the site: false when neither has them.
+func KeptChapters(ctx context.Context, c *libmangal.Client, manga mangadata.Manga) ([]mangadata.Chapter, Listing, bool) {
+	id := manga.Info().ID
+	chapters, at, ok := ListedChapters(c, id)
+	if !ok {
+		if at, _, ok = ListedAt(c, id); !ok {
+			return nil, Listing{}, false
+		}
+		var err error
+		if chapters, err = MangaChapters(loader.Offline(ctx), c, manga); err != nil {
+			return nil, Listing{}, false
+		}
+	}
+	return chapters, ListingOf(c, id, at), true
 }
 
 // listedBucket keeps when the site last listed a manga's chapters, in the provider's cache db

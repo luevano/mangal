@@ -10,8 +10,8 @@ import { useProviders } from '@/stores/providers'
 export function fillSpec(provider: string, body: () => FillRequest, title: string): PlanSpec {
   const providers = useProviders()
   const pick: ChapterPick = {}
-  async function run(apply: boolean): Promise<ChangeResponse> {
-    const b = body()
+  async function run(apply: boolean, fresh?: string[]): Promise<ChangeResponse> {
+    const b = { ...body(), fresh }
     if (apply && pick.numbers) b.chapters = pick.numbers.join(',')
     const r = await ok(
       client.POST('/v1/providers/{provider}/fill', {
@@ -39,7 +39,13 @@ export function fillSpec(provider: string, body: () => FillRequest, title: strin
       result: apply ? { kind: 'fill', summary: queuedText(r.job?.title) } : undefined
     }
   }
-  return { title: t('plan.fill.title', { title }), verb: t('plan.verb.get_them'), run, pick }
+  return {
+    title: t('plan.fill.title', { title }),
+    verb: t('plan.verb.get_them'),
+    run: (apply) => run(apply),
+    pick,
+    again: (id) => run(false, [id])
+  }
 }
 
 // fromText is the other provider of a fill or version fetch, with its manga's title

@@ -17,6 +17,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
 )
@@ -144,7 +145,7 @@ func TestKeepFetched(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeTestCBZ(t, filepath.Join(staging, "1.cbz"), encodePNG(t, testArt(1)))
-	plan := VersionFetchPlan{library: m, downloads: map[float32]storage.Download{dl.Chapter: dl}}
+	plan := VersionFetchPlan{library: m, downloads: map[selector.Position]storage.Download{downloadPosition(dl): dl}}
 	plan.From.ID = "other"
 	plan.FromManga.ID, plan.FromManga.Title = "cm-colored", "Berserk (Official Colored)"
 	plan.Found = []FillChapter{{Number: dl.Chapter, Title: dl.ChapterTitle, FromTitle: "matched at plan time"}}

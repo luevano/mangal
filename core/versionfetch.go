@@ -16,6 +16,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/library/pages"
@@ -25,8 +26,9 @@ import (
 
 // VersionFetchReq gets a library manga's chapters from another provider (From, its
 // Provider needed; the search defaults to the manga's title) as versions of the ones it
-// has (MANGA-102), matched by number. Chapters are paths, file names or numbers, none
-// for every one.
+// has (MANGA-102), matched by number, and by volume where the number isn't enough. Chapters
+// are paths, file names, numbers or v<volume>:<number> (v0: without a volume), none for
+// every one.
 // Format is what they're downloaded as (download.format without it); Processing, when
 // given, repacks each one once downloaded (the unprocessed one kept as a version too
 // when the manga keeps originals).
@@ -41,6 +43,9 @@ type VersionFetchReq struct {
 	// KeepPreviewReq keeps it (and the unprocessed one when the manga keeps originals).
 	Preview   bool
 	PreviewID string
+	// Cached, Fresh: as a FillReq's.
+	Cached bool
+	Fresh  []string
 }
 
 // VersionFetchPlan is what a VersionFetchReq gets: Found from From's manga, NotFound
@@ -71,7 +76,7 @@ type VersionFetchPlan struct {
 
 	core      *Core
 	library   storage.Manga
-	downloads map[float32]storage.Download
+	downloads map[selector.Position]storage.Download
 }
 
 // Title names the job: "Berserk: chapter 3 from Mangapill, as versions".
@@ -149,6 +154,18 @@ func (c *Core) PlanVersionFetch(ctx context.Context, req VersionFetchReq) (Versi
 		downloads = all
 	}
 	for _, ch := range req.Chapters {
+		if p, volume, err := selector.ParsePosition(ch); err == nil && volume {
+			n := len(downloads)
+			for _, dl := range all {
+				if downloadPosition(dl) == p {
+					downloads = append(downloads, dl)
+				}
+			}
+			if len(downloads) == n {
+				return VersionFetchPlan{}, &NotFoundError{What: fmt.Sprintf("no chapter %q downloaded", ch)}
+			}
+			continue
+		}
 		dl, err := findDownload(all, ch, m.Path(), c.env.Root())
 		if err != nil {
 			return VersionFetchPlan{}, err
@@ -158,19 +175,20 @@ func (c *Core) PlanVersionFetch(ctx context.Context, req VersionFetchReq) (Versi
 	if len(downloads) == 0 {
 		return VersionFetchPlan{}, invalid("%q has no chapters", m.Title)
 	}
-	plan := VersionFetchPlan{core: c, library: m, downloads: map[float32]storage.Download{}}
+	plan := VersionFetchPlan{core: c, library: m, downloads: map[selector.Position]storage.Download{}}
 	plan.Folder = m.Path()
 
 	from := req.From
 	from.Query = cmp.Or(from.Query, m.Title)
 	report(ctx, library.Progress{Message: "finding the manga on " + from.Provider})
+	ctx, lists := withLists(ctx, req.Cached, req.Fresh)
 	fc, fromManga, fromChapters, release, err := c.env.ProviderChapters(ctx, from.Provider, from.MangaID, from.Query, from.Selector)
 	if err != nil {
 		return VersionFetchPlan{}, err
 	}
 	// the job holds the provider's client while it runs
 	release()
-	plan.From, plan.FromManga = fc.Info(), fromManga.Info()
+	plan.From, plan.FromManga, plan.Listed = fc.Info(), fromManga.Info(), lists.got
 
 	// the files get the library manga's titles and series metadata: its current source's
 	home, homeManga := fc.Info(), mangadata.Manga(fromManga)
@@ -196,30 +214,52 @@ func (c *Core) PlanVersionFetch(ctx context.Context, req VersionFetchReq) (Versi
 	}
 	plan.fill = client.Fill{Provider: home, Manga: homeManga, From: fc.Info(), Folder: m.Path(), MangaDir: true, Staging: library.VersionStaging(c.env.Root())}
 
-	available := map[float32]mangadata.Chapter{}
-	for _, ch := range fromChapters {
-		info := ch.Info()
-		if _, ok := available[info.Number]; !ok && info.Unavailable == "" {
-			available[info.Number] = ch
-		}
-	}
-	slices.SortStableFunc(downloads, func(a, b storage.Download) int { return cmp.Compare(a.Chapter, b.Chapter) })
+	slices.SortStableFunc(downloads, func(a, b storage.Download) int {
+		return cmp.Or(cmp.Compare(a.Volume, b.Volume), cmp.Compare(a.Chapter, b.Chapter))
+	})
 	for _, dl := range downloads {
-		if _, dup := plan.downloads[dl.Chapter]; dup {
+		p := downloadPosition(dl)
+		if _, dup := plan.downloads[p]; dup {
 			continue
 		}
-		plan.downloads[dl.Chapter] = dl
-		src, ok := available[dl.Chapter]
-		if !ok {
-			plan.NotFound = append(plan.NotFound, FillChapter{Number: dl.Chapter, Title: dl.ChapterTitle})
+		plan.downloads[p] = dl
+		src := chapterAt(fromChapters, p, slices.ContainsFunc(all, func(o storage.Download) bool {
+			return o.Chapter == dl.Chapter && o.Volume != dl.Volume
+		}))
+		if src == nil {
+			plan.NotFound = append(plan.NotFound, FillChapter{Number: dl.Chapter, Title: dl.ChapterTitle, Volume: dl.Volume})
 			continue
 		}
 		info := src.Info()
-		plan.Found = append(plan.Found, FillChapter{Number: dl.Chapter, Title: dl.ChapterTitle, FromTitle: info.Title, URL: info.URL})
+		plan.Found = append(plan.Found, FillChapter{Number: dl.Chapter, Title: dl.ChapterTitle, FromTitle: info.Title, URL: info.URL, Volume: dl.Volume})
 		plan.chapters = append(plan.chapters, plan.fill.Chapter(src, dl.ChapterTitle, mangadata.VolumeInfo{Number: dl.Volume}))
 	}
 	c.planFetchMemory(&plan, req)
 	return plan, nil
+}
+
+// downloadPosition is the download's volume and number.
+func downloadPosition(dl storage.Download) selector.Position {
+	return selector.Position{Volume: dl.Volume, Number: dl.Chapter}
+}
+
+// chapterAt is the available chapter at the volume and number, else the first with the
+// number (many sites have no volumes, or others) unless sameVolume: the number alone could be
+// another volume's chapter. Nil for none.
+func chapterAt(chapters []mangadata.Chapter, p selector.Position, sameVolume bool) mangadata.Chapter {
+	var byNumber mangadata.Chapter
+	for _, ch := range chapters {
+		if ch.Info().Number != p.Number || ch.Info().Unavailable != "" {
+			continue
+		}
+		if selector.PositionOf(ch) == p {
+			return ch
+		}
+		if byNumber == nil && !sameVolume {
+			byNumber = ch
+		}
+	}
+	return byNumber
 }
 
 // planFetchMemory estimates the processing's memory from the library's chapters (the
@@ -234,7 +274,7 @@ func (c *Core) planFetchMemory(plan *VersionFetchPlan, req VersionFetchReq) {
 	}
 	var most Memory
 	for _, ch := range plan.Found {
-		dl := plan.downloads[ch.Number]
+		dl := plan.downloads[selector.Position{Volume: ch.Volume, Number: ch.Number}]
 		info, _ := c.chapterInfo(dl.Path)
 		o, _, _ := c.repackOptions(*plan.Processing, nil, dl.Path, dl.Format)
 		o.Upscale = upscalerOf(plan.Processing.Upscale)
@@ -321,6 +361,17 @@ func (c *Core) sourceManga(ctx context.Context, src storage.Source) (libmangal.P
 	return cl.Info(), pm, nil
 }
 
+// dropStaging removes the staging folder and the results' volume folders in it (Fill.Staging),
+// those left empty: what isn't kept stays there, a trash batch.
+func (c *Core) dropStaging(staging string, results ...*client.Result) {
+	for _, r := range results {
+		if dir := filepath.Dir(r.Down.Path()); dir != staging {
+			_ = c.env.FS.Remove(dir)
+		}
+	}
+	_ = c.env.FS.Remove(staging)
+}
+
 // keepFetched keeps the downloaded chapters of the plan as versions, in one journaled
 // operation; how many.
 func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results client.Results) (int, error) {
@@ -331,14 +382,14 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 		}
 	}
 	if p.Preview && len(done) == 1 {
-		if dl, ok := p.downloads[done[0].Chapter.Info().Number]; ok {
+		if dl, ok := p.downloads[selector.PositionOf(done[0].Chapter)]; ok {
 			return 0, c.previewFetched(ctx, p, dl, done[0])
 		}
 	}
 	if p.PreviewID != "" {
 		c.FailPreview(p.PreviewID, errors.New("nothing was downloaded"))
 	}
-	defer func() { _ = c.env.FS.Remove(p.fill.Staging) }()
+	defer c.dropStaging(p.fill.Staging, done...)
 	if len(done) == 0 {
 		return 0, nil
 	}
@@ -359,7 +410,7 @@ func (c *Core) keepFetched(ctx context.Context, p VersionFetchPlan, results clie
 		files.Journal = j
 		batch := library.NewTrashBatch()
 		for i, r := range done {
-			dl, ok := p.downloads[r.Chapter.Info().Number]
+			dl, ok := p.downloads[selector.PositionOf(r.Chapter)]
 			if !ok {
 				continue
 			}
@@ -472,7 +523,7 @@ func (c *Core) keepAsVersion(ctx context.Context, files library.Files, m storage
 func (c *Core) previewFetched(ctx context.Context, p VersionFetchPlan, dl storage.Download, r *client.Result) error {
 	// as keepFetched: what isn't kept stays in the staging folder, a trash batch
 	staging := p.fill.Staging
-	release := func() { _ = c.env.FS.Remove(staging) }
+	release := func() { c.dropStaging(staging, r) }
 	fail := func(err error) error {
 		release()
 		c.FailPreview(p.PreviewID, err)

@@ -24,7 +24,7 @@ func (a *API) FillProviderManga(ctx context.Context, request apiv1.FillProviderM
 		return nil, err
 	}
 	plan, err := c.PlanFill(ctx, core.FillReq{
-		Provider: request.Provider, MangaID: deref(b.MangaId), Query: deref(b.Query), Chapters: deref(b.Chapters),
+		Provider: request.Provider, MangaID: deref(b.MangaId), Query: deref(b.Query), Chapters: deref(b.Chapters), Cached: true, Fresh: deref(b.Fresh),
 		From: core.RetitleFrom{Provider: b.From, MangaID: deref(b.FromMangaId), Query: deref(b.FromQuery), Selector: deref(b.Selector)},
 	})
 	if err != nil {
@@ -35,7 +35,7 @@ func (a *API) FillProviderManga(ctx context.Context, request apiv1.FillProviderM
 	}
 	resp := apiv1.FillPlan{
 		Provider: plan.Provider.ID, MangaId: plan.Manga.ID, MangaTitle: plan.Manga.Title, Folder: plan.Folder, Lines: plan.Lines(), LineCodes: new(plan.Texts()),
-		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded), Format: plan.Format,
+		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded), Format: plan.Format, Listed: apiconv.Listings(plan.Listed),
 	}
 	if plan.From.ID != "" {
 		resp.From, resp.FromMangaId, resp.FromMangaTitle = new(plan.From.ID), new(plan.FromManga.ID), new(plan.FromManga.Title)
@@ -65,7 +65,7 @@ func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapt
 	}
 	plan, err := c.PlanVersionFetch(ctx, core.VersionFetchReq{Manga: request.Id, Chapters: deref(b.Chapters),
 		From:   core.RetitleFrom{Provider: b.From, MangaID: deref(b.FromMangaId), Query: deref(b.FromQuery), Selector: deref(b.Selector)},
-		Format: deref(b.Format), Processing: apiconv.ProcessingOf(b.Processing), Preview: deref(b.Preview)})
+		Format: deref(b.Format), Processing: apiconv.ProcessingOf(b.Processing), Preview: deref(b.Preview), Cached: true, Fresh: deref(b.Fresh)})
 	if err != nil {
 		if !errors.Is(err, core.ErrNotFound) && !errors.Is(err, core.ErrInvalid) {
 			err = unprocessable(err)
@@ -74,7 +74,7 @@ func (a *API) FetchChapterVersions(ctx context.Context, request apiv1.FetchChapt
 	}
 	resp := apiv1.FillPlan{
 		Provider: plan.Provider.ID, MangaId: plan.Manga.ID, MangaTitle: plan.Manga.Title, Folder: plan.Folder, Lines: plan.Lines(), LineCodes: new(plan.Texts()),
-		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded), Format: plan.Format,
+		Found: apiconv.FillChapters(plan.Found), NotFound: apiconv.FillChapters(plan.NotFound), Downloaded: apiconv.FillChapters(plan.Downloaded), Format: plan.Format, Listed: apiconv.Listings(plan.Listed),
 		From: new(plan.From.ID), FromMangaId: new(plan.FromManga.ID), FromMangaTitle: new(plan.FromManga.Title),
 	}
 	if len(plan.Warnings) != 0 {

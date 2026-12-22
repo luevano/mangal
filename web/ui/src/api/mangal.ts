@@ -4665,13 +4665,15 @@ export interface components {
             from_query?: string;
             /** @description the manga selector of that search (exact by default) */
             selector?: string;
-            /** @description the chapters (paths, file names or numbers), every one without */
+            /** @description the chapters (paths, file names, numbers or v<volume>:<number>, v0 without a volume), every one without */
             chapters?: string[];
             /** @description what they're downloaded as (CBZ, ZIP, TAR, TARGZ, EPUB, PDF), download.format without it */
             format?: string;
             processing?: components["schemas"]["Processing"];
             /** @description one chapter with processing, held processed as a preview (the response's preview) instead of kept */
             preview?: boolean;
+            /** @description the providers (ids) to ask for their chapter list again even when mangal keeps it */
+            fresh?: string[];
         };
         RetitleRequest: components["schemas"]["ApplyFields"] & {
             /** @description the provider to take the titles from, the library manga's current source's when empty */
@@ -5361,6 +5363,26 @@ export interface components {
             selector?: string;
             /** @description only these chapter numbers (12, 10-20, 30-) */
             chapters?: string;
+            /** @description the providers (ids) to ask for their chapter list again even when mangal keeps it */
+            fresh?: string[];
+        };
+        Listing: {
+            provider: string;
+            /**
+             * Format: date-time
+             * @description when the site listed the chapters
+             */
+            at: string;
+            /**
+             * Format: date-time
+             * @description when the cache drops the list, absent when it never does
+             */
+            expires?: string;
+            /**
+             * @description the cache that keeps the list longest: shared (every user's, 30 minutes), or provider (the provider's own, cache.ttl)
+             * @enum {string}
+             */
+            cache: "shared" | "provider";
         };
         FillChapter: {
             /** Format: float */
@@ -5371,10 +5393,17 @@ export interface components {
             from_title?: string;
             /** @description the other provider's chapter */
             url?: string;
+            /**
+             * Format: float
+             * @description its volume, absent without one
+             */
+            volume?: number;
         };
         FillPlan: {
             /** @description what the chapters are downloaded as (download.format) */
             format: string;
+            /** @description the chapter lists the plan comes from, one per site */
+            listed?: components["schemas"]["Listing"][];
             provider: string;
             manga_id: string;
             manga_title: string;
@@ -9514,6 +9543,7 @@ export interface operations {
             /** @description the image */
             200: {
                 headers: {
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {

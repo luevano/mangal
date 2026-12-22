@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/client"
+	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/internal/fakeupscaler"
 	"github.com/luevano/mangal/v5/library"
@@ -241,7 +242,7 @@ func TestFetchProcessing(t *testing.T) {
 	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
 	dl := downloadsOf(t, c, m.ID)[0]
 
-	plan := VersionFetchPlan{library: m, downloads: map[float32]storage.Download{dl.Chapter: dl}}
+	plan := VersionFetchPlan{library: m, downloads: map[selector.Position]storage.Download{downloadPosition(dl): dl}}
 	plan.options.Format, plan.Format = libmangal.FormatCBZ, "CBZ"
 	up := &Processing{Upscale: &Upscale{Tool: "waifu2x"}, Format: "ZIP"}
 	if err := c.planFetchProcessing(ctx, &plan, up); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "tools.waifu2x.path") {
@@ -276,7 +277,8 @@ func TestFetchProcessing(t *testing.T) {
 		}
 		writeTestCBZ(t, filepath.Join(staging, "1.cbz"), encodePNG(t, testArt(1)))
 		plan.From.ID, plan.fill.Staging = "other", staging
-		results := client.Results{{Chapter: fillCh{info: mangadata.ChapterInfo{Number: dl.Chapter, URL: "https://x/1"}}, Down: &metadata.DownloadedChapter{Directory: staging, Filename: "1.cbz", Pages: 1}}}
+		src := fillCh{mangadata.ChapterInfo{Number: dl.Chapter, URL: "https://x/1"}, fillVol{&fillManga{}}}
+		results := client.Results{{Chapter: client.Fill{Manga: &fillManga{}}.Chapter(src, "", mangadata.VolumeInfo{Number: dl.Volume}), Down: &metadata.DownloadedChapter{Directory: staging, Filename: "1.cbz", Pages: 1}}}
 		if n, err := c.keepFetched(ctx, plan, results); err != nil || n != 1 {
 			t.Fatalf("kept %d %v", n, err)
 		}

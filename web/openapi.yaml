@@ -3127,6 +3127,10 @@ paths:
       responses:
         '200':
           description: the image
+          headers:
+            Cache-Control:
+              schema:
+                type: string
           content:
             image/*:
               schema:
@@ -7095,7 +7099,7 @@ components:
           description: the manga selector of that search (exact by default)
         chapters:
           type: array
-          description: the chapters (paths, file names or numbers), every one without
+          description: the chapters (paths, file names, numbers or v<volume>:<number>, v0 without a volume), every one without
           items:
             type: string
         format:
@@ -7106,6 +7110,11 @@ components:
         preview:
           type: boolean
           description: one chapter with processing, held processed as a preview (the response's preview) instead of kept
+        fresh:
+          type: array
+          description: the providers (ids) to ask for their chapter list again even when mangal keeps it
+          items:
+            type: string
     RetitleRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'
@@ -8355,6 +8364,31 @@ components:
         chapters:
           type: string
           description: only these chapter numbers (12, 10-20, 30-)
+        fresh:
+          type: array
+          description: the providers (ids) to ask for their chapter list again even when mangal keeps it
+          items:
+            type: string
+    Listing:
+      type: object
+      required: [provider, at, cache]
+      properties:
+        provider:
+          type: string
+        at:
+          type: string
+          format: date-time
+          description: when the site listed the chapters
+        expires:
+          type: string
+          format: date-time
+          description: when the cache drops the list, absent when it never does
+        cache:
+          type: string
+          enum: [shared, provider]
+          description: >-
+            the cache that keeps the list longest: shared (every user's, 30 minutes), or
+            provider (the provider's own, cache.ttl)
     FillChapter:
       type: object
       required: [number, title]
@@ -8371,6 +8405,10 @@ components:
         url:
           type: string
           description: the other provider's chapter
+        volume:
+          type: number
+          format: float
+          description: its volume, absent without one
     FillPlan:
       type: object
       required: [provider, manga_id, manga_title, folder, found, not_found, downloaded, lines, format]
@@ -8378,6 +8416,11 @@ components:
         format:
           type: string
           description: what the chapters are downloaded as (download.format)
+        listed:
+          type: array
+          description: the chapter lists the plan comes from, one per site
+          items:
+            $ref: '#/components/schemas/Listing'
         provider:
           type: string
         manga_id:

@@ -25,12 +25,17 @@ export interface PlanSpec {
   // the request body's choices the plan's view may change (which version takes over a
   // deleted chapter): the same object run sends, choose sets them and plans again
   choice?: Record<string, unknown>
-  // the chapters ticked in the plan's view (their numbers), every one without: the same object
+  // the chapters ticked in the plan's view, every one without: the same object
   // run reads when it applies, never planned again
   pick?: ChapterPick
+  // the same plan with the provider's chapter list asked of its site again (its view's refresh)
+  again?: (provider: string) => Promise<ChangeResponse>
 }
 export interface ChapterPick {
   numbers?: number[]
+  // the same with their volume, v<volume>:<number> (v0 without one): the library may have a
+  // number in two volumes
+  positions?: string[]
 }
 
 export type PlanStep = 'idle' | 'planning' | 'review' | 'applying' | 'confirm' | 'done' | 'error'
@@ -49,6 +54,8 @@ export const usePlan = defineStore('plan', () => {
   const force = ref(false)
   const confirmWord = ref('')
   const confirmed = ref(false)
+  // the provider asked again
+  const refreshing = ref('')
 
   function reset() {
     plan.value = undefined
@@ -58,6 +65,7 @@ export const usePlan = defineStore('plan', () => {
     force.value = false
     confirmWord.value = ''
     confirmed.value = false
+    refreshing.value = ''
   }
 
   async function withLogin<T>(fn: () => Promise<T>): Promise<T> {
@@ -104,6 +112,24 @@ export const usePlan = defineStore('plan', () => {
       if (mine !== round) return
       error.value = errorMessage(e)
       step.value = 'error'
+    }
+  }
+
+  // a failed refresh keeps the plan in view
+  async function refresh(provider: string) {
+    const again = spec.value?.again
+    if (!again || step.value !== 'review' || refreshing.value) return
+    const mine = ++round
+    refreshing.value = provider
+    try {
+      const res = await withLogin(() => again(provider))
+      if (mine !== round) return
+      plan.value = res.plan
+      notice.value = ''
+    } catch (e) {
+      if (mine === round) notice.value = errorMessage(e)
+    } finally {
+      if (mine === round) refreshing.value = ''
     }
   }
 
@@ -180,6 +206,8 @@ export const usePlan = defineStore('plan', () => {
     force,
     confirmWord,
     confirmed,
+    refreshing,
+    refresh,
     open,
     apply,
     close,

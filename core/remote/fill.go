@@ -11,9 +11,17 @@ import (
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
+// freshOf are the providers the server asks again: all of the request's without cached.
+func freshOf(cached bool, fresh []string, all ...string) []string {
+	if cached {
+		return fresh
+	}
+	return all
+}
+
 func (c *Client) fill(ctx context.Context, req core.FillReq, apply bool) (apiv1.FillPlan, error) {
 	body := apiv1.FillRequest{MangaId: opt(req.MangaID), Query: opt(req.Query), From: req.From.Provider, FromMangaId: opt(req.From.MangaID),
-		FromQuery: opt(req.From.Query), Selector: opt(req.From.Selector), Chapters: opt(req.Chapters)}
+		FromQuery: opt(req.From.Query), Selector: opt(req.From.Selector), Chapters: opt(req.Chapters), Fresh: optList(freshOf(req.Cached, req.Fresh, req.Provider, req.From.Provider))}
 	r, err := c.API.FillProviderMangaWithResponse(ctx, req.Provider, &apiv1.FillProviderMangaParams{Apply: &apply}, body)
 	if err != nil {
 		return apiv1.FillPlan{}, fmt.Errorf("mangal serve: %w", err)
@@ -50,7 +58,7 @@ func (c *Client) ApplyFill(ctx context.Context, req core.FillReq, origin string)
 
 func (c *Client) versionFetch(ctx context.Context, req core.VersionFetchReq, apply bool) (apiv1.FillPlan, error) {
 	body := apiv1.VersionFetchRequest{From: req.From.Provider, FromMangaId: opt(req.From.MangaID), FromQuery: opt(req.From.Query),
-		Selector: opt(req.From.Selector), Chapters: optList(req.Chapters), Format: opt(req.Format), Processing: apiconv.Processing(req.Processing)}
+		Selector: opt(req.From.Selector), Chapters: optList(req.Chapters), Format: opt(req.Format), Processing: apiconv.Processing(req.Processing), Fresh: optList(freshOf(req.Cached, req.Fresh, req.From.Provider))}
 	r, err := c.API.FetchChapterVersionsWithResponse(ctx, req.Manga, &apiv1.FetchChapterVersionsParams{Apply: &apply}, body)
 	if err != nil {
 		return apiv1.FillPlan{}, fmt.Errorf("mangal serve: %w", err)

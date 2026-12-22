@@ -8,6 +8,7 @@ import FileChip from '@/components/FileChip.vue'
 import HelpText from '@/components/HelpText.vue'
 import MemoryLine from './MemoryLine.vue'
 import PlanCounts from './PlanCounts.vue'
+import PlanListed from './PlanListed.vue'
 import PlanRow from './PlanRow.vue'
 import PlanRows from './PlanRows.vue'
 import { chapterNumber, type FillPlan } from './types'
@@ -23,29 +24,47 @@ type Chapter = FillPlan['found'][number]
 // getting chapters from another provider (kinds fill and version-fetch, the API's FillPlan):
 // per chapter this chapter → the other provider's, the ones it doesn't have, the ones here
 const props = defineProps<{ detail: FillPlan; versions?: boolean }>()
-const title = (c: Chapter) =>
-  c.title
-    ? t('plan.chapter_titled', { n: chapterNumber(c.number), title: c.title })
-    : t('plan.chapter', { n: chapterNumber(c.number) })
+const title = (c: Chapter) => {
+  const n = chapterNumber(c.number)
+  const name = c.title ? t('plan.chapter_titled', { n, title: c.title }) : t('plan.chapter', { n })
+  // its volume when the number alone doesn't say which
+  const twice = [...props.detail.found, ...props.detail.not_found].some(
+    (o) => o.number === c.number && o.volume !== c.volume
+  )
+  return twice && c.volume
+    ? `${t('chapters.column.volume')} ${chapterNumber(c.volume)} · ${name}`
+    : name
+}
 const from = () => props.detail.from ?? ''
+// a fill: the manga's own provider was asked which ones it's missing
+const ours = computed(
+  () => !props.versions && props.detail.provider !== props.detail.from && !!props.detail.listed
+)
 
 // which ones to get: every one ticked at first, the ticked ones sent when it applies
 const plan = usePlan()
+// a number may be in two volumes
+const position = (c: Chapter) => `v${c.volume ?? 0}:${c.number}`
 const sel = useSelection(
   computed(() => props.detail.found),
-  (c) => c.number
+  position
 )
 const canPick = computed(() => !!plan.spec?.pick && props.detail.found.length > 1)
 watch(
   () => props.detail.found,
-  (found) => sel.set(found),
+  // refreshed: the ones unticked stay so
+  (found, was) => {
+    const off = new Set(was?.filter((c) => !sel.has(c)).map(position))
+    sel.set(found.filter((c) => !off.has(position(c))))
+  },
   { immediate: true }
 )
 watch(sel.selected, () => {
-  if (plan.spec?.pick)
-    plan.spec.pick.numbers = sel.allSelected.value
-      ? undefined
-      : props.detail.found.filter(sel.has).map((c) => c.number)
+  const pick = plan.spec?.pick
+  if (!pick) return
+  const some = sel.allSelected.value ? undefined : props.detail.found.filter(sel.has)
+  pick.numbers = some?.map((c) => c.number)
+  pick.positions = some?.map(position)
 })
 </script>
 
@@ -61,9 +80,14 @@ watch(sel.selected, () => {
     <span class="text-secondary">{{ t('plan.fetch.from') }}</span>
     <ProviderName v-if="from()" :id="from()" icon />
     <span v-if="detail.from_manga_title">“{{ detail.from_manga_title }}”</span>
+    <PlanListed v-if="from()" class="ms-1" :provider="from()" :listed="detail.listed" />
+    <!-- then the manga they're for, a line of its own when it has a list too -->
+    <span v-if="ours" class="w-100" />
     <template v-if="!versions && detail.folder"
       ><span class="text-secondary">{{ t('plan.fetch.into') }}</span>
-      <FileChip :path="detail.folder"
+      <ProviderName v-if="ours" :id="detail.provider" icon />
+      <FileChip :path="detail.folder" />
+      <PlanListed v-if="ours" class="ms-1" :provider="detail.provider" :listed="detail.listed"
     /></template>
     <!-- a download's: what the server will do (the manga's processing, else the default) -->
     <DownloadProcessingBadge
@@ -109,7 +133,7 @@ watch(sel.selected, () => {
   <PlanRows>
     <PlanRow
       v-for="c in detail.found"
-      :key="'f' + c.number"
+      :key="'f' + position(c)"
       :title="title(c)"
       :class="{ 'fetch-off': canPick && !sel.has(c) }"
       data-test="fetch-row"
@@ -117,14 +141,14 @@ watch(sel.selected, () => {
       <template v-if="canPick" #title>
         <div class="form-check mb-0">
           <input
-            :id="`fetch-${c.number}`"
+            :id="`fetch-${position(c)}`"
             class="form-check-input"
             type="checkbox"
             :checked="sel.has(c)"
             :disabled="plan.step !== 'review'"
             @change="sel.toggle(c)"
           />
-          <label class="form-check-label" :for="`fetch-${c.number}`">{{ title(c) }}</label>
+          <label class="form-check-label" :for="`fetch-${position(c)}`">{{ title(c) }}</label>
         </div>
       </template>
       <template #badges>
@@ -136,7 +160,7 @@ watch(sel.selected, () => {
         }}</span>
       </template>
     </PlanRow>
-    <PlanRow v-for="c in detail.not_found" :key="'n' + c.number" :title="title(c)">
+    <PlanRow v-for="c in detail.not_found" :key="'n' + position(c)" :title="title(c)">
       <template #badges
         ><span class="badge text-bg-warning"
           >{{ t('plan.fetch.not_on') }} <ProviderName v-if="from()" :id="from()" /><template

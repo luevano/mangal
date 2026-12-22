@@ -170,15 +170,14 @@ function body(): VersionFetchRequest {
 }
 
 // the fetch's plan as the plan dialog's (no hash: the job checks again when it runs)
-// shortcut: the ticked ones go by number, refused when two files share it (a number in two
-// volumes); send their paths once the plan has them
-async function run(apply: boolean, pick: ChapterPick): Promise<ChangeResponse> {
+async function run(apply: boolean, pick: ChapterPick, fresh?: string[]): Promise<ChangeResponse> {
   const r = await ok(
     client.POST('/v1/library/mangas/{id}/versions/fetch', {
       params: { path: { id: props.manga }, query: apply ? { apply: true } : {} },
       body: {
         ...body(),
-        ...(apply && pick.numbers ? { chapters: pick.numbers.map(String) } : {})
+        fresh,
+        ...(apply && pick.positions ? { chapters: pick.positions } : {})
       }
     })
   )
@@ -239,6 +238,7 @@ function submit() {
       verb: preview ? t('plan.verb.get_it_and_preview') : t('plan.verb.get_them'),
       run: (apply) => run(apply, pick),
       pick,
+      again: (id) => run(false, pick, [id]),
       onApplied: (res) => {
         if (!res.preview) return
         plan.close()

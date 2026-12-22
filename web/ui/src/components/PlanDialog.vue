@@ -23,7 +23,7 @@ const blocked = computed(() => (p.plan?.blocked?.length ?? 0) > 0)
 // how many of the plan's chapters are ticked, when not all of them
 const picked = computed(() => p.spec?.pick?.numbers?.length)
 const canApply = computed(() => {
-  if (!p.plan || p.plan.nothing || picked.value === 0) return false
+  if (!p.plan || p.plan.nothing || p.refreshing || picked.value === 0) return false
   if (blocked.value && !(p.plan.forceable && p.force)) return false
   return true
 })

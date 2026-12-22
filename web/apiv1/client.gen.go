@@ -18830,11 +18830,18 @@ func (r MarkReadsResponse) ContentType() string {
 	return ""
 }
 
+// ProxyImageResponse200Headers the declared response headers of an HTTP 200 response for ProxyImage
+type ProxyImageResponse200Headers struct {
+	CacheControl *string
+}
+
 type ProxyImageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ProxyImageResponse200Headers
 }
 
 // GetJSONDefault returns the response for an HTTP default `application/json` response
@@ -30322,6 +30329,19 @@ func ParseProxyImageResponse(rsp *http.Response) (*ProxyImageResponse, error) {
 		}
 		response.JSONDefault = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ProxyImageResponse200Headers
+		if values := rsp.Header.Values("Cache-Control"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Cache-Control", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.CacheControl = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

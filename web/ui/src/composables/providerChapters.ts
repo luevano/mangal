@@ -1,4 +1,4 @@
-import { computed, onBeforeMount, onScopeDispose, ref, watch } from 'vue'
+import { computed, onBeforeMount, onScopeDispose, ref, watch, type Ref } from 'vue'
 import { t } from '@/i18n'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
@@ -98,6 +98,17 @@ export function marksChapter(which: string): (c: ProviderChapter) => boolean {
     )
 }
 
+// how long ago a list was listed ("2m ago") and how long its cache keeps it, kept current
+export function useListed(at: Ref<string | undefined>, expires: Ref<string | undefined>) {
+  const now = ref(Date.now())
+  const tick = setInterval(() => (now.value = Date.now()), 15_000)
+  onScopeDispose(() => clearInterval(tick))
+  return {
+    age: computed(() => (now.value && at.value ? ago(at.value) : '')),
+    left: computed(() => (now.value && expires.value ? ago(expires.value) : ''))
+  }
+}
+
 // one page's list of a manga's provider chapters, the found rows', the read next pill's and
 // Download all missing's: load takes a kept one (no site request), get reuses it until its
 // cache drops it (refresh: the site is asked again), reset drops it; age is how long ago the
@@ -117,11 +128,7 @@ export function useProviderChapters(
   const error = ref('')
   let pending: Promise<ProviderChapter[]> | undefined
   let seq = 0
-  const now = ref(Date.now())
-  const tick = setInterval(() => (now.value = Date.now()), 15_000)
-  onScopeDispose(() => clearInterval(tick))
-  const age = computed(() => (now.value && at.value ? ago(at.value) : ''))
-  const left = computed(() => (now.value && expires.value ? ago(expires.value) : ''))
+  const { age, left } = useListed(at, expires)
 
   function ask(mode?: 'fresh' | 'cached'): Promise<ProviderChapter[] | undefined> {
     const s = source()
@@ -209,7 +216,9 @@ export function downloadChapters(provider: string, mangaId: string, list: Provid
 
 export interface MissingOptions {
   // the manga's provider chapters (useProviderChapters' get)
-  list: () => Promise<ProviderChapter[]>
+  list: (refresh?: boolean) => Promise<ProviderChapter[]>
+  // when the site listed them, once list answered
+  listed?: () => Omit<NonNullable<FillPlan['listed']>[number], 'provider'> | undefined
   provider: string
   mangaId: string
   title: string
@@ -226,8 +235,8 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
   const providers = useProviders()
   const pick: ChapterPick = {}
   let planned: { todo: ProviderChapter[]; plan: NonNullable<ChangeResponse['plan']> } | undefined
-  async function run(apply: boolean): Promise<ChangeResponse> {
-    if (!apply || !planned) planned = await makePlan()
+  async function run(apply: boolean, refresh = false): Promise<ChangeResponse> {
+    if (!apply || !planned) planned = await makePlan(refresh)
     const { plan } = planned
     const todo = planned.todo.filter((c) => pick.numbers?.includes(c.number) ?? true)
     const job =
@@ -245,8 +254,9 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
         : undefined
     }
   }
-  async function makePlan() {
-    const list = await o.list()
+  async function makePlan(refresh: boolean) {
+    const list = await o.list(refresh)
+    const listed = o.listed?.()
     const todo = missingChapters(list)
     const unavailable = new Set(
       list.filter((c) => !c.downloaded && c.unavailable).map((c) => c.number)
@@ -268,7 +278,8 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
       lines: todo.map((c) =>
         t('plan.download_missing.line', { n: c.number, title: JSON.stringify(c.title) })
       ),
-      format: what.format
+      format: what.format,
+      listed: listed && [{ provider: o.provider, ...listed }]
     }
     return {
       todo,
@@ -296,7 +307,8 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
         ? t('plan.download_missing.title', { title: o.title })
         : t('plan.download_missing.title_one', { n: o.one, title: o.title }),
     verb: t('plan.verb.download'),
-    run,
-    pick
+    run: (apply) => run(apply),
+    pick,
+    again: o.listed && (() => run(false, true))
   }
 }

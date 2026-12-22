@@ -112,6 +112,10 @@ func (f Fill) download(ctx context.Context, client *libmangal.Client, chapter ma
 	options.Directory, options.CreateProviderDir, options.CreateMangaDir = f.Folder, false, false
 	if f.Staging != "" {
 		options.Directory, options.CreateVolumeDir = f.Staging, false
+		// two volumes may have a chapter with the same number, so the same file name
+		if v := chapter.Volume().Info().Number; v != 0 {
+			options.Directory = filepath.Join(f.Staging, "v"+stringutil.FormatFloat32(v))
+		}
 	}
 	if c, ok := chapter.(fillChapter); ok {
 		options.ComicInfoXMLOptions.NotesFooter = notesFooter(c.volume.manga.origin)

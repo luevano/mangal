@@ -7,6 +7,7 @@ import (
 	"github.com/luevano/mangal/v5/i18n"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/luevano/libmangal"
 	"github.com/luevano/libmangal/mangadata"
@@ -26,15 +27,20 @@ type FillReq struct {
 	Provider, MangaID, Query string
 	From                     RetitleFrom
 	Chapters                 string
+	// Cached takes the chapter lists mangal keeps (client.KeptChapters) before asking the
+	// sites again, except Fresh's (provider ids).
+	Cached bool
+	Fresh  []string
 }
 
 // FillChapter is a chapter of a fill: Title is the manga's for it (the file's), FromTitle
-// and URL the other provider's chapter's.
+// and URL the other provider's chapter's, Volume its volume (0: none).
 type FillChapter struct {
 	Number    float32 `json:"number"`
 	Title     string  `json:"title"`
 	FromTitle string  `json:"from_title,omitempty"`
 	URL       string  `json:"url,omitempty"`
+	Volume    float32 `json:"volume,omitempty"`
 }
 
 func (c FillChapter) line() i18n.Msg {
@@ -71,6 +77,8 @@ type FillPlan struct {
 	Found, NotFound, Downloaded []FillChapter
 	// Format is what the chapters are downloaded as (download.format).
 	Format string
+	// Listed are the chapter lists the plan comes from, one per site.
+	Listed []client.Listing
 
 	fill     client.Fill
 	chapters []mangadata.Chapter
@@ -131,12 +139,13 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 		return FillPlan{}, invalid("the chapters come from another provider than %s", req.Provider)
 	}
 	report(ctx, library.Progress{Message: "listing the chapters on " + req.Provider})
+	ctx, lists := withLists(ctx, req.Cached, req.Fresh)
 	hc, manga, chapters, release, err := c.env.ProviderChapters(ctx, req.Provider, req.MangaID, req.Query, "")
 	if err != nil {
 		return FillPlan{}, err
 	}
 	defer release()
-	plan := FillPlan{Provider: hc.Info(), Manga: manga.Info()}
+	plan := FillPlan{Provider: hc.Info(), Manga: manga.Info(), Listed: lists.got}
 
 	byNumber := map[float32][]mangadata.Chapter{}
 	var unavailable []mangadata.Chapter
@@ -194,6 +203,7 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 	}
 	// the job holds the provider's client while it runs
 	releaseFrom()
+	plan.Listed = lists.got
 	plan.From, plan.FromManga, plan.fill.From = fc.Info(), fromManga.Info(), fc.Info()
 	available := map[float32]mangadata.Chapter{}
 	for _, ch := range fromChapters {
@@ -212,7 +222,7 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 		// the manga's title, else src's when it says more than the number
 		title := library.ChapterTitles(append(slices.Clone(byNumber[n]), src))[n]
 		info := src.Info()
-		plan.Found = append(plan.Found, FillChapter{Number: n, Title: title, FromTitle: info.Title, URL: info.URL})
+		plan.Found = append(plan.Found, FillChapter{Number: n, Title: title, FromTitle: info.Title, URL: info.URL, Volume: ch.Volume().Info().Number})
 		plan.chapters = append(plan.chapters, plan.fill.Chapter(src, title, ch.Volume().Info()))
 	}
 	return plan, nil
@@ -241,8 +251,8 @@ func (c *Core) folderNumbers(fill client.Fill) (map[float32]bool, error) {
 }
 
 // providerChapters finds the provider's manga (selector.Find) with its client, held until
-// release, and lists its chapters as the site has them now (a download job's and a fill's
-// must be current; the list is kept for client.ListedChapters).
+// release, and lists its chapters as the site has them now (a download job's must be current;
+// the list is kept for client.ListedChapters), or as withLists takes them.
 func providerChapters(ctx context.Context, provider, id, query, sel string) (*libmangal.Client, mangadata.Manga, []mangadata.Chapter, func(), error) {
 	cl, release, err := holdFiltered(ctx, provider)
 	if err != nil {
@@ -251,13 +261,49 @@ func providerChapters(ctx context.Context, provider, id, query, sel string) (*li
 	manga, err := selector.Find(ctx, client.Searcher(cl), id, query, sel)
 	var chapters []mangadata.Chapter
 	if err == nil {
-		chapters, err = client.MangaChapters(libmangal.Fresh(ctx), cl, manga)
+		chapters, err = listFor(ctx, cl, manga)
 	}
 	if err != nil {
 		release()
 		return nil, nil, nil, nil, err
 	}
 	return cl, manga, chapters, release, nil
+}
+
+// lists is how a plan lists chapters: the kept lists first with cached, except the fresh
+// providers'; got are the ones it got.
+type lists struct {
+	cached bool
+	fresh  []string
+	got    []client.Listing
+}
+
+type listsKey struct{}
+
+func withLists(ctx context.Context, cached bool, fresh []string) (context.Context, *lists) {
+	l := &lists{cached: cached, fresh: fresh}
+	return context.WithValue(ctx, listsKey{}, l), l
+}
+
+func (l *lists) add(got client.Listing) {
+	if l != nil {
+		l.got = append(l.got, got)
+	}
+}
+
+func listFor(ctx context.Context, cl *libmangal.Client, manga mangadata.Manga) ([]mangadata.Chapter, error) {
+	l, _ := ctx.Value(listsKey{}).(*lists)
+	if l != nil && l.cached && !slices.Contains(l.fresh, cl.Info().ID) {
+		if chapters, listing, ok := client.KeptChapters(ctx, cl, manga); ok {
+			l.add(listing)
+			return chapters, nil
+		}
+	}
+	chapters, err := client.MangaChapters(libmangal.Fresh(ctx), cl, manga)
+	if err == nil {
+		l.add(client.ListingOf(cl, manga.Info().ID, time.Now()))
+	}
+	return chapters, err
 }
 
 type filterKey struct{}

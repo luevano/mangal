@@ -359,7 +359,17 @@ function downloadMissing(one?: ProviderChapter) {
   finding.value = true
   plan.open(
     downloadMissingSpec({
-      list: one ? () => Promise.resolve([one]) : () => found.get().then(listed),
+      list: one ? () => Promise.resolve([one]) : (refresh) => found.get(refresh).then(listed),
+      listed: one
+        ? undefined
+        : () =>
+            found.at.value
+              ? {
+                  at: found.at.value,
+                  expires: found.expires.value,
+                  cache: found.cache.value === 'provider' ? 'provider' : 'shared'
+                }
+              : undefined,
       one: one?.number,
       provider: s.provider,
       mangaId: s.manga_id,
