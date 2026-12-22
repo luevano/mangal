@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import LeftOutNote from '@/components/LeftOutNote.vue'
 import HelpText from '@/components/HelpText.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
@@ -44,6 +45,7 @@ const props = defineProps<{
   chapters?: number
   // a processed chapter's original again: from here, not processed, nothing to pick
   original?: { provider: string; manga_id: string }
+  leftOut?: string
 }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -107,13 +109,14 @@ const blocked = computed(
     ((!!steps.value && format.value === 'PDF') ||
       !!missingUpscaler(resolve(choice.value, sources.value), info.data.value?.upscalers))
 )
+// the plan asks with the form after the dialog closed: it's only reset when it opens
+let wasOriginal = false
 watch(
   () => props.open,
   (open) => {
-    if (!open) {
-      if (props.original) form.from = form.from_manga_id = ''
-      return
-    }
+    if (!open) return
+    if (wasOriginal) form.from = form.from_manga_id = ''
+    wasOriginal = !!props.original
     form.format = ''
     form.preview = true
     choice.value = props.original ? { pick: 'custom', custom: {} } : { pick: 'manga' }
@@ -260,6 +263,7 @@ function submit() {
         ? t('version_fetch.original_help', { provider: providers.name(original.provider) })
         : t('version_fetch.selected_help', paths.length)
     }}</HelpText>
+    <LeftOutNote :text="leftOut" />
     <fieldset v-if="modes.length" class="mb-3" data-test="fetch-modes">
       <div v-for="m in modes" :key="m.value" class="form-check">
         <input
@@ -319,30 +323,34 @@ function submit() {
       <HelpText v-if="format === 'PDF'" class="mt-0 mb-2" data-test="fetch-pdf-help">{{
         steps ? t('version_fetch.pdf_help_steps', { help: pdfHelp }) : pdfHelp
       }}</HelpText>
-      <label class="form-label small mb-1" for="vf-pick">{{ t('version_fetch.processing') }}</label>
-      <ProcessingPicker
-        v-model="choice"
-        :info="info.data.value"
-        :manga="versions.data.value?.effective"
-        :manga-profile="mangaProfileName(versions.data.value)"
-        :memory="memory"
-        id-prefix="vf"
-      />
-      <HelpText>{{ t('version_fetch.processing_help') }}</HelpText>
-      <div v-if="steps" class="form-check mt-2 mb-0">
-        <input
-          id="vf-preview"
-          v-model="form.preview"
-          class="form-check-input"
-          type="checkbox"
-          :disabled="!!noPreview"
-          data-test="fetch-preview"
-        />
-        <label class="form-check-label" for="vf-preview">{{
-          t('version_fetch.preview_first')
+      <template v-if="!original">
+        <label class="form-label small mb-1" for="vf-pick">{{
+          t('version_fetch.processing')
         }}</label>
-        <InfoTip v-if="noPreview" :text="noPreview" data-test="fetch-no-preview" />
-      </div>
+        <ProcessingPicker
+          v-model="choice"
+          :info="info.data.value"
+          :manga="versions.data.value?.effective"
+          :manga-profile="mangaProfileName(versions.data.value)"
+          :memory="memory"
+          id-prefix="vf"
+        />
+        <HelpText>{{ t('version_fetch.processing_help') }}</HelpText>
+        <div v-if="steps" class="form-check mt-2 mb-0">
+          <input
+            id="vf-preview"
+            v-model="form.preview"
+            class="form-check-input"
+            type="checkbox"
+            :disabled="!!noPreview"
+            data-test="fetch-preview"
+          />
+          <label class="form-check-label" for="vf-preview">{{
+            t('version_fetch.preview_first')
+          }}</label>
+          <InfoTip v-if="noPreview" :text="noPreview" data-test="fetch-no-preview" />
+        </div>
+      </template>
     </section>
   </FormModal>
   <PreviewDialog

@@ -29,6 +29,18 @@ export function sourceOf(v: ChapterVersion, list: ChapterVersion[]): ChapterVers
   return v.source ? list.find((x) => x.id === v.source) : undefined
 }
 
+// where a processed chapter's original can be got again (its download's provider and manga):
+// the repack in use has no source kept, nor is another version from there
+export function originalAgain(
+  d: { provider: string; manga_id: string } | undefined,
+  list: ChapterVersion[]
+): { provider: string; manga_id: string } | undefined {
+  const v = list.find((x) => x.active)
+  if (!d?.provider || !d.manga_id || v?.kind !== 'repack' || sourceOf(v, list)) return
+  if (list.some((o) => o.kind !== 'repack' && o.provider === d.provider)) return
+  return { provider: d.provider, manga_id: d.manga_id }
+}
+
 // where the version came from: its provider, a repack's source's (up the chain)
 export function originOf(v: ChapterVersion, list: ChapterVersion[]): ChapterVersion {
   let o = v

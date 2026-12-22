@@ -115,6 +115,16 @@ func TestPlanFill(t *testing.T) {
 	if plan, err = c.PlanFill(ctx, req); err != nil || len(plan.Found) != 1 || plan.Found[0].Number != 2 || len(plan.NotFound) != 1 {
 		t.Errorf("2-3: %+v %v", plan, err)
 	}
+	// a version from the manga's own provider: a processed chapter's original again
+	home, _, err := c.env.Storage.Library().MangaBySource("mango-mangadex", "md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	download(t, c, "Dark Gathering", "mango-mangadex", "md", "Dark Gathering", 5)
+	own, err := c.PlanVersionFetch(ctx, VersionFetchReq{Manga: home.ID, From: RetitleFrom{Provider: "mango-mangadex", MangaID: "md"}, Chapters: []string{"5"}})
+	if err != nil || len(own.Found) != 1 || own.Found[0].Number != 5 || own.From.ID != "mango-mangadex" || own.Processing != nil || len(own.Blocked) != 0 {
+		t.Errorf("its own provider: %+v %v", own, err)
+	}
 	req.From.Provider = "mango-mangadex"
 	if _, err := c.PlanFill(ctx, req); !errors.Is(err, ErrInvalid) {
 		t.Errorf("same provider: %v", err)

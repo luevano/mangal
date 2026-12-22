@@ -4,6 +4,7 @@ import {
   baseOf,
   byDownload,
   comparable,
+  originalAgain,
   originOf,
   repackFormatLabel,
   titleRest,
@@ -19,6 +20,20 @@ const v = (o: Partial<ChapterVersion>): ChapterVersion => ({
   size: 1000,
   created: '2026-12-13T00:00:00Z',
   ...o
+})
+
+describe('originalAgain', () => {
+  const d = { provider: 'p', manga_id: 'm' }
+  const v = { download: '/1.cbz', format: 'CBZ', size: 1, created: '' }
+  const repack = { ...v, id: 2, kind: 'repack', active: true }
+  it('only for a repack in use whose original is not kept', () => {
+    expect(originalAgain(d, [repack])).toEqual(d)
+    expect(originalAgain(d, [{ ...v, id: 1, kind: 'original', active: true }])).toBeUndefined()
+    const original = { ...v, id: 1, kind: 'original', provider: 'p' }
+    expect(originalAgain(d, [{ ...repack, source: 1 }, original])).toBeUndefined()
+    expect(originalAgain(d, [repack, { ...original, kind: 'provider' }])).toBeUndefined()
+    expect(originalAgain(d, [repack, { ...original, provider: 'q' }])).toEqual(d)
+  })
 })
 
 describe('versions', () => {

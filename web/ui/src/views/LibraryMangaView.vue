@@ -35,6 +35,7 @@ import MetaIDs from '@/components/MetaIDs.vue'
 import { libraryBadges } from '@/composables/libraryLinks'
 import ReadNextButton from '@/components/ReadNextButton.vue'
 import AllReadPill from '@/components/AllReadPill.vue'
+import { leftOut } from '@/composables/leftOut'
 import { useDownloadProcessing } from '@/composables/downloadProcessing'
 import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
@@ -51,6 +52,7 @@ import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
+import { useToasts } from '@/stores/toasts'
 import { useProviders } from '@/stores/providers'
 import ProviderName from '@/components/ProviderName.vue'
 import CoversPanel from '@/components/CoversPanel.vue'
@@ -149,8 +151,14 @@ function toggleVersions(c: LibraryChapter) {
 const fetchOpen = ref(false)
 const fetchPaths = ref<string[]>([])
 // a processed chapter's original again, from where it came
+const fetchLeftOut = ref('')
 const fetchOriginal = ref<{ provider: string; manga_id: string }>()
-function openFetch(list: LibraryChapter[], original?: { provider: string; manga_id: string }) {
+function openFetch(
+  list: LibraryChapter[],
+  original?: { provider: string; manga_id: string },
+  left = ''
+) {
+  fetchLeftOut.value = left
   fetchPaths.value = list.map((c) => c.download.path)
   fetchOriginal.value = original
   fetchOpen.value = true
@@ -171,9 +179,11 @@ const currentSource = computed(
 // repack: a row's chapter, or the selected ones
 const repackPaths = ref<string[]>([])
 const repackLabel = ref('')
+const repackLeftOut = ref('')
 // a version row's: that version, not the chapter's active one
 const repackVersion = ref<number>()
-function openRepack(list: LibraryChapter[], version?: ChapterVersion) {
+function openRepack(list: LibraryChapter[], version?: ChapterVersion, left = '') {
+  repackLeftOut.value = left
   repackPaths.value = list.map((c) => c.download.path)
   repackLabel.value =
     list.length === 1
@@ -334,14 +344,20 @@ async function downloadOne(c: ProviderChapter) {
 async function downloadSelected() {
   const s = live.value
   const list = selectedMissing.value.map((r) => r.missing!)
+  const left = leftOut({
+    downloaded: selectedRepack.value.map((c) => c.download.chapter),
+    gone: gone.value
+  })
   if (
     s &&
     (await action.run(
       () => downloadChapters(s.provider, s.manga_id, list),
       (j) => t('library.queued', { title: j.title })
     ))
-  )
+  ) {
+    if (left) useToasts().push('info', left)
     sel.clear()
+  }
 }
 // one: only that chapter (the all read pill's Download chapter N), its plan the same
 function downloadMissing(one?: ProviderChapter) {
@@ -547,6 +563,11 @@ const selectedMissing = computed(() =>
 )
 // a gone file has nothing to repack
 const selectedRepack = computed(() => selectedChapters.value.filter((c) => !isGone(c)))
+// what the actions leave out, said in their dialogs and the download's toast
+const notDownloaded = computed(() => ({
+  missing: selectedMissing.value.map((r) => r.missing!.number)
+}))
+const gone = computed(() => selectedChapters.value.filter(isGone).map((c) => c.download.chapter))
 // how many of the selected an action is for, when not all of them
 const ofSelected = (list: unknown[]) =>
   list.length === selected.value.size ? '' : ` (${list.length})`
@@ -1033,7 +1054,7 @@ const watchOf = (s: LibrarySource) =>
               class="opens btn btn-sm btn-outline-primary"
               :title="t('library.chapters.fetch_tip')"
               data-test="fetch-versions-selected"
-              @click="openFetch(selectedChapters)"
+              @click="openFetch(selectedChapters, undefined, leftOut(notDownloaded))"
             >
               {{ t('library.chapters.fetch') }}{{ ofSelected(selectedChapters) }}
             </button>
@@ -1042,7 +1063,7 @@ const watchOf = (s: LibrarySource) =>
               class="opens btn btn-sm btn-outline-primary"
               :title="t('library.chapters.repack_tip')"
               data-test="repack-selected"
-              @click="openRepack(selectedRepack)"
+              @click="openRepack(selectedRepack, undefined, leftOut({ ...notDownloaded, gone }))"
             >
               {{ t('library.chapters.repack') }}{{ ofSelected(selectedRepack) }}
             </button>
@@ -1616,6 +1637,7 @@ const watchOf = (s: LibrarySource) =>
     :paths="repackPaths"
     :label="repackLabel"
     :version="repackVersion"
+    :left-out="repackLeftOut"
     @close="repackPaths = []"
     @queued="(_job, paths) => repackQueued(paths)"
   />
@@ -1646,6 +1668,7 @@ const watchOf = (s: LibrarySource) =>
     :source-manga-id="currentSource?.manga_id"
     :paths="fetchPaths"
     :original="fetchOriginal"
+    :left-out="fetchLeftOut"
     :chapters="sorted.length"
     @close="fetchOpen = false"
   />
@@ -1656,6 +1679,7 @@ const watchOf = (s: LibrarySource) =>
     :title="manga?.title ?? ''"
     :provider="selectedProviders[0] ?? ''"
     :paths="selectedChapters.map((c) => c.download.path)"
+    :left-out="leftOut(notDownloaded)"
     @close="originOpen = false"
   />
 

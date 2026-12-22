@@ -9,8 +9,12 @@ import client, { ok } from '@/api/client'
 import { errorMessage, mangaGone } from '@/api/errors'
 import { imageURL } from '@/api/urls'
 import type { ProviderChapter } from '@/api/schemas'
+import VersionBadges from '@/components/VersionBadges.vue'
+import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
+import { byDownload, originalAgain } from '@/composables/versions'
 import FillDialog from '@/components/FillDialog.vue'
 import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
+import { leftOut } from '@/composables/leftOut'
 import { useDownloadProcessing } from '@/composables/downloadProcessing'
 import AddToLibraryDialog from '@/components/AddToLibraryDialog.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
@@ -172,6 +176,37 @@ const badges = computed(() => {
     approved: b.approved
   }))
 })
+// the library's record and versions of the downloaded chapters, by path: a processed one says
+// so, its original (not kept) can be got again
+const libChapters = useLoad(async () => {
+  const lib = pm.data.value?.library
+  if (!lib) return undefined
+  const params = { path: { id: lib } }
+  const [list, versions] = await Promise.all([
+    ok(client.GET('/v1/library/mangas/{id}/chapters', { params })),
+    ok(client.GET('/v1/library/mangas/{id}/versions', { params }))
+  ])
+  return {
+    downloads: new Map(list.map((c) => [c.download.path, c.download])),
+    versions: byDownload(versions.versions)
+  }
+}, [() => pm.data.value?.library, () => changes.version])
+const versionsOf = (c: ProviderChapter) => libChapters.data.value?.versions.get(c.path ?? '') ?? []
+const processed = (c: ProviderChapter) => versionsOf(c).find((v) => v.active && v.kind === 'repack')
+function originalOf(c: ProviderChapter) {
+  const from = originalAgain(libChapters.data.value?.downloads.get(c.path ?? ''), versionsOf(c))
+  return from?.provider === provider.value &&
+    st.allows('POST /v1/library/mangas/{id}/versions/fetch')
+    ? from
+    : undefined
+}
+// the chapter whose original is got again
+const again = ref<{ path: string; from: { provider: string; manga_id: string } }>()
+const againOpen = ref(false)
+function getOriginal(c: ProviderChapter) {
+  again.value = { path: c.path!, from: originalOf(c)! }
+  againOpen.value = true
+}
 const inLibrary = computed(() => !!pm.data.value?.library && !!libDetail.data.value)
 async function markChapters(which: string, unread = false) {
   if (
@@ -210,19 +245,30 @@ const processing = useDownloadProcessing(() => ({
   provider: provider.value,
   mangaId: mangaID.value
 }))
-// the chapters exactly as listed, one job; the server skips the downloaded ones
-// (download.skip_if_exists)
-async function download(list: ProviderChapter[]) {
+// the chapters exactly as listed, one job; note: said after it
+async function download(list: ProviderChapter[], note = '') {
   if (
     await action.run(
       () => downloadChapters(provider.value, mangaID.value, list),
       (j) => t('library.queued_processing', { title: j.title, processing: processing.label.value })
     )
-  )
+  ) {
+    if (note) useToasts().push('info', note)
     sel.clear()
+  }
 }
-const downloadSelected = () =>
-  download((chapters.data.value ?? []).filter((c) => selected.value.has(key(c))))
+// the selected not downloaded, the others said; only downloaded ones selected are asked for
+// again: the server skips the ones there in the format (download.skip_if_exists)
+const selectedList = computed(() =>
+  (chapters.data.value ?? []).filter((c) => selected.value.has(key(c)))
+)
+const selectedMissing = computed(() => selectedList.value.filter((c) => !c.downloaded))
+function downloadSelected() {
+  const have = selectedList.value.filter((c) => c.downloaded).map((c) => c.number)
+  if (selectedMissing.value.length)
+    return download(selectedMissing.value, leftOut({ downloaded: have }))
+  return download(selectedList.value, t('provider_manga.download_again'))
+}
 
 // add to library: before downloading (MANGA-123)
 const addOpen = ref(false)
@@ -387,7 +433,10 @@ function read(c: ProviderChapter) {
           data-test="download-selected"
           @click="downloadSelected"
         >
-          <i class="bi bi-download me-1" />{{ t('provider_manga.download') }}
+          <i class="bi bi-download me-1" />{{ t('provider_manga.download')
+          }}<template v-if="selectedMissing.length && selectedMissing.length !== selected.size">
+            ({{ selectedMissing.length }})</template
+          >
         </button>
       </SelectionBar>
       <span class="me-auto" />
@@ -483,6 +532,7 @@ function read(c: ProviderChapter) {
               <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
                 c.title
               }}</a>
+              <VersionBadges v-if="processed(c)" class="ms-1" :version="processed(c)!" alone />
             </template>
             <template #volume>{{ c.volume ? num(c.volume) : '' }}</template>
             <template #downloaded
@@ -524,6 +574,15 @@ function read(c: ProviderChapter) {
             >
               <i class="bi bi-download" />
             </button>
+            <button
+              v-else-if="originalOf(c)"
+              class="opens btn btn-sm btn-link py-0"
+              :title="t('provider_manga.get_original', { n: num(c.number) })"
+              data-test="get-original"
+              @click="getOriginal(c)"
+            >
+              <i class="bi bi-download" />
+            </button>
             <template v-if="canMark">
               <button
                 class="btn btn-sm btn-link py-0"
@@ -559,6 +618,15 @@ function read(c: ProviderChapter) {
     :manga-id="mangaID"
     :title="pm.data.value?.manga.title ?? mangaID"
     @close="addOpen = false"
+  />
+  <VersionFetchDialog
+    v-if="pm.data.value?.library"
+    :open="againOpen"
+    :manga="pm.data.value.library"
+    :title="pm.data.value.manga.title"
+    :paths="again ? [again.path] : []"
+    :original="again?.from"
+    @close="againOpen = false"
   />
   <FillDialog
     :open="fillOpen"

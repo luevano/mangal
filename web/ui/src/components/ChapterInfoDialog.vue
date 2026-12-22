@@ -22,6 +22,7 @@ import { useProviders } from '@/stores/providers'
 import {
   comparable,
   formats,
+  originalAgain,
   originOf,
   pageSizes,
   pdfHelp,
@@ -107,16 +108,12 @@ const titleParts = computed(() => titleRest(origin.value.manga, props.mangaTitle
 const source = computed(() =>
   shown.value?.kind === 'repack' ? sourceOf(shown.value, versions.value) : undefined
 )
-// a repack in use whose source wasn't kept: its original can be got again, unless a
-// version from there is kept already
 const providers = useProviders()
 const again = computed(() => {
-  const d = details.data.value?.download
-  const v = shown.value
-  if (!props.canFetch || !d?.provider || !d.manga_id || v?.kind !== 'repack' || !v.active) return
-  if (source.value || providers.offReason(d.provider)) return
-  if (others.value.some((o) => o.kind !== 'repack' && o.provider === d.provider)) return
-  return { provider: d.provider, manga_id: d.manga_id }
+  const from = originalAgain(details.data.value?.download, versions.value)
+  return from && props.canFetch && shown.value?.active && !providers.offReason(from.provider)
+    ? from
+    : undefined
 })
 const diff = computed(() =>
   shown.value && active.value && !shown.value.active ? versionDiff(shown.value, active.value) : []

@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { computed, reactive, watch as whenChanged } from 'vue'
 import { change } from '@/api/changes'
+import LeftOutNote from '@/components/LeftOutNote.vue'
 import FormModal from '@/components/FormModal.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
 import { useStatus } from '@/stores/status'
@@ -20,6 +21,7 @@ const props = defineProps<{
   title: string
   provider: string
   paths?: string[]
+  leftOut?: string
 }>()
 const emit = defineEmits<{ close: [] }>()
 const plan = usePlan()
@@ -81,6 +83,7 @@ function lookUp() {
     <p class="small text-secondary">
       {{ t('library.origin.help', { provider: providers.name(provider), what }) }}
     </p>
+    <LeftOutNote :text="leftOut" />
     <MultiSearch
       storage-key="mangal.origin.providers"
       :query="title"

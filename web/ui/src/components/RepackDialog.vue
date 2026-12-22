@@ -5,6 +5,7 @@ import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { libraryPageURL } from '@/api/urls'
 import FormModal from '@/components/FormModal.vue'
+import LeftOutNote from '@/components/LeftOutNote.vue'
 import HelpText from '@/components/HelpText.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import PreviewDialog from '@/components/PreviewDialog.vue'
@@ -35,6 +36,7 @@ const props = defineProps<{
   paths: string[]
   label: string
   version?: number
+  leftOut?: string
 }>()
 const emit = defineEmits<{ close: []; queued: [job: number, paths: string[]] }>()
 const st = useStatus()
@@ -191,6 +193,7 @@ function submit() {
     @submit="submit"
   >
     <HelpText class="mt-0 mb-2">{{ t('repack.intro') }}</HelpText>
+    <LeftOutNote :text="leftOut" />
     <template v-if="single">
       <label class="form-label small mb-1"
         >{{ t('repack.pages_to_remove') }} <InfoTip :text="t('repack.pick_page')"

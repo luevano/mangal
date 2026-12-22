@@ -401,9 +401,15 @@ describe('LibraryMangaView provider chapters', () => {
     expect(text('download-selected')).toBe('Download selected (2)')
     expect(text('fetch-versions-selected')).toBe('Get versions (2)')
     expect(text('repack-selected')).toBe('Repack (1)')
+    // and says which it leaves out, and why
+    await w.find('[data-test=repack-selected]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test=left-out]').text()).toBe(
+      "Chapters 2-3 aren't downloaded: left out. Chapter 0.5's file is gone: left out."
+    )
     await w.find('[data-test=mark-selected-read]').trigger('click')
     await flushPromises()
-    expect(posts[0]!.body).toMatchObject({
+    expect(posts.find((p) => p.path.endsWith('/history/mark'))!.body).toMatchObject({
       library_manga: 7,
       provider: 'mango-mangadex',
       manga_id: 'md1'
@@ -411,7 +417,7 @@ describe('LibraryMangaView provider chapters', () => {
     // only downloaded ones: the site isn't asked
     await w.findAll('[data-test=mark-chapter]')[1]!.trigger('click')
     await flushPromises()
-    expect(posts[1]!.body).not.toHaveProperty('provider')
+    expect(posts[posts.length - 1]!.body).not.toHaveProperty('provider')
   })
 
   it('Download all missing plans the missing ones with the format and processing, applied one job', async () => {

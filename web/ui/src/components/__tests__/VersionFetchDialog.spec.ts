@@ -74,6 +74,78 @@ describe('VersionFetchDialog', () => {
     expect(p.result?.result?.summary).toBe('Queued: Berserk: chapter 3 from Mangapill, as versions')
   })
 
+  it("a processed chapter's original again: from its own provider, not processed, as the parent closes it", async () => {
+    setActivePinia(createPinia())
+    const posted: { url: string; body: unknown }[] = []
+    const plan = {
+      provider: 'mango-mangadex',
+      manga_id: 'md',
+      manga_title: 'Berserk',
+      from: 'mango-mangapill',
+      from_manga_title: 'Berserk',
+      folder: '/lib/Berserk',
+      found: [{ number: 3, title: 'Three' }],
+      not_found: [],
+      downloaded: [],
+      lines: ['get chapter 3 from mango-mangapill ("Three") as a version']
+    }
+    vi.stubGlobal('fetch', async (input: Request) => {
+      if (input.method === 'GET' && input.url.includes('/search')) return Response.json([])
+      if (input.method === 'GET')
+        return Response.json([
+          { id: 'mango-mangadex', name: 'MangaDex' },
+          { id: 'mango-mangapill', name: 'Mangapill' }
+        ])
+      posted.push({ url: input.url, body: await input.json() })
+      return Response.json({
+        ...plan,
+        ...(input.url.includes('apply=true')
+          ? { job: { id: 4, title: 'Berserk: chapter 3 from Mangapill, as versions' } }
+          : {})
+      })
+    })
+    const NativeRequest = globalThis.Request
+    vi.stubGlobal(
+      'Request',
+      class extends NativeRequest {
+        constructor(input: RequestInfo | URL, init?: RequestInit) {
+          super(
+            typeof input === 'string' && input.startsWith('/') ? `http://localhost${input}` : input,
+            init
+          )
+        }
+      }
+    )
+    vi.resetModules()
+    const { default: VersionFetchDialog } = await import('../VersionFetchDialog.vue')
+    const w = mount(VersionFetchDialog, {
+      props: {
+        open: false,
+        manga: 7,
+        title: 'Berserk',
+        provider: 'mango-mangadex',
+        paths: ['/lib/Berserk/3.cbz'],
+        original: { provider: 'mango-mangadex', manga_id: 'md' }
+      }
+    })
+    await w.setProps({ open: true })
+    await flushPromises()
+    expect(w.find('#vf-pick').exists()).toBe(false)
+    await w.find('form').trigger('submit')
+    // the bug: closing it cleared the provider before the plan was asked for
+    await w.setProps({ open: false })
+    await flushPromises()
+    const { usePlan } = await import('@/stores/plan')
+    await usePlan().apply()
+    for (const p of posted)
+      expect(p.body).toEqual({
+        from: 'mango-mangadex',
+        from_manga_id: 'md',
+        chapters: ['/lib/Berserk/3.cbz']
+      })
+    expect(posted.length).toBe(2)
+  })
+
   it('without chapters offers the fill and Change provider, which plans the move with the settings deciding', async () => {
     setActivePinia(createPinia())
     const posted: { url: string; body: unknown }[] = []
