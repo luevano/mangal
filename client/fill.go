@@ -53,8 +53,11 @@ func NewFill(ctx context.Context, c *libmangal.Client, manga mangadata.Manga, ch
 func (f Fill) Chapter(src mangadata.Chapter, title string, volume mangadata.VolumeInfo) mangadata.Chapter {
 	info := src.Info()
 	srcManga := src.Volume().Manga().Info()
-	origin := library.Origin{Provider: f.From.ID, MangaID: srcManga.ID, MangaURL: srcManga.URL, ChapterURL: info.URL,
-		TitleProvider: f.Provider.ID, TitleMangaID: f.Manga.Info().ID}
+	origin := library.Origin{Provider: f.From.ID, MangaID: srcManga.ID, MangaURL: srcManga.URL, ChapterURL: info.URL}
+	// src's own title is nobody else's
+	if title != info.Title {
+		origin.TitleProvider, origin.TitleMangaID = f.Provider.ID, f.Manga.Info().ID
+	}
 	info.Title = title
 	return fillChapter{src: src, info: info, volume: fillVolume{info: volume, manga: fillManga{Manga: f.Manga, origin: origin}}}
 }

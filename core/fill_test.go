@@ -97,8 +97,8 @@ func TestPlanFill(t *testing.T) {
 	if plan.Folder != folder || plan.From.ID != "mango-mangapill" || plan.FromManga.ID != "mp" {
 		t.Errorf("plan %+v", plan)
 	}
-	want := []FillChapter{{Number: 1, Title: "Lie Low", FromTitle: "Chapter 1", URL: "https://mangapill.com/1", Volume: 2},
-		{Number: 2, Title: "Second", FromTitle: "Second", URL: "https://mangapill.com/2", Volume: 2}}
+	want := []FillChapter{{Number: 1, Title: "Lie Low", OwnTitle: "Lie Low", FromTitle: "Chapter 1", FromPlain: true, URL: "https://mangapill.com/1", Volume: 2},
+		{Number: 2, Title: "Second", OwnTitle: "Chapter 2", FromTitle: "Second", URL: "https://mangapill.com/2", Volume: 2}}
 	if len(plan.Found) != 2 || plan.Found[0] != want[0] || plan.Found[1] != want[1] {
 		t.Errorf("found %+v", plan.Found)
 	}
@@ -118,6 +118,13 @@ func TestPlanFill(t *testing.T) {
 		t.Errorf("chapter %T doesn't unwrap to mangapill's", got)
 	}
 
+	// each named as asked, a number only too
+	providers["mango-mangadex"].chapters[1] = ch(md, 2, "Ours", "", "retired")
+	req.FromTitles = []float32{1}
+	if plan, err = c.PlanFill(ctx, req); err != nil || len(plan.Found) != 2 || plan.Found[0].Title != "Chapter 1" || plan.Found[1].Title != "Ours" || plan.Found[1].OwnTitle != "Ours" {
+		t.Errorf("their titles: %+v %v", plan.Found, err)
+	}
+	req.FromTitles = nil
 	req.Chapters = "2-3"
 	if plan, err = c.PlanFill(ctx, req); err != nil || len(plan.Found) != 1 || plan.Found[0].Number != 2 || len(plan.NotFound) != 1 {
 		t.Errorf("2-3: %+v %v", plan, err)

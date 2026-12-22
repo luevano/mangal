@@ -119,6 +119,12 @@ func TestDownloadFill(t *testing.T) {
 		}
 	}
 
+	// named as its own provider does: the title is nobody else's
+	src2 := &fChapter{info: mangadata.ChapterInfo{Number: 2, Title: "Theirs", URL: "https://mangapill.com/chapters/2"}, volume: fVolume{from}}
+	if r := DownloadFill(ctx, c, fill, []mangadata.Chapter{fill.Chapter(src2, "Theirs", mangadata.VolumeInfo{Number: 1})}, options, nil); len(r.Succeed()) != 1 {
+		t.Fatalf("their title: %+v (%v)", r[0], r[0].Err)
+	}
+
 	dirInfo, err := libmangal.ReadMangaDirInfo(c.FS(), folder)
 	if err != nil || dirInfo.Provider != "mango-mangadex" || dirInfo.Manga.ID != "md" {
 		t.Errorf(".libmangal.json %+v %v", dirInfo, err)
@@ -133,11 +139,14 @@ func TestDownloadFill(t *testing.T) {
 		t.Fatalf("library manga %+v %t %v", m, ok, err)
 	}
 	downloads, err := library.Downloads(m.ID)
-	if err != nil || len(downloads) != 1 {
+	if err != nil || len(downloads) != 2 {
 		t.Fatalf("downloads %+v %v", downloads, err)
 	}
 	if d := downloads[0]; d.Provider != "mango-mangapill" || d.MangaID != "mp" || d.ChapterURL != src.info.URL || d.ChapterTitle != "Lie Low" ||
 		d.TitleProvider != "mango-mangadex" || d.TitleMangaID != "md" || d.TitleChanged.IsZero() || d.PageFormat != "jpeg" || d.PageFormatMTime == 0 {
 		t.Errorf("download %+v", d)
+	}
+	if d := downloads[1]; d.ChapterTitle != "Theirs" || d.TitleProvider != "" || d.TitleMangaID != "" {
+		t.Errorf("download named as its provider does %+v", d)
 	}
 }

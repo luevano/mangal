@@ -27,18 +27,24 @@ type FillReq struct {
 	Provider, MangaID, Query string
 	From                     RetitleFrom
 	Chapters                 string
+	// FromTitles are the numbers of the chapters named as From's manga does, the rest as the
+	// manga's own provider; nil: its own names, one that's only the number giving way to From's.
+	FromTitles []float32
 	// Cached takes the chapter lists mangal keeps (client.KeptChapters) before asking the
 	// sites again, except Fresh's (provider ids).
 	Cached bool
 	Fresh  []string
 }
 
-// FillChapter is a chapter of a fill: Title is the manga's for it (the file's), FromTitle
-// and URL the other provider's chapter's, Volume its volume (0: none).
+// FillChapter is a chapter of a fill: Title is the file's, OwnTitle the manga's own provider's
+// for it, FromTitle and URL the other provider's chapter's, Volume its volume (0: none).
 type FillChapter struct {
 	Number    float32 `json:"number"`
 	Title     string  `json:"title"`
+	OwnTitle  string  `json:"own_title,omitempty"`
 	FromTitle string  `json:"from_title,omitempty"`
+	// FromPlain: FromTitle is only the number ("Chapter 1")
+	FromPlain bool    `json:"from_plain,omitempty"`
 	URL       string  `json:"url,omitempty"`
 	Volume    float32 `json:"volume,omitempty"`
 }
@@ -219,10 +225,16 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 			plan.NotFound = append(plan.NotFound, FillChapter{Number: n, Title: titles[n]})
 			continue
 		}
+		info := src.Info()
 		// the manga's title, else src's when it says more than the number
 		title := library.ChapterTitles(append(slices.Clone(byNumber[n]), src))[n]
-		info := src.Info()
-		plan.Found = append(plan.Found, FillChapter{Number: n, Title: title, FromTitle: info.Title, URL: info.URL, Volume: ch.Volume().Info().Number})
+		if req.FromTitles != nil {
+			title = cmp.Or(titles[n], info.Title)
+			if slices.Contains(req.FromTitles, n) {
+				title = cmp.Or(info.Title, titles[n])
+			}
+		}
+		plan.Found = append(plan.Found, FillChapter{Number: n, Title: title, OwnTitle: titles[n], FromTitle: info.Title, FromPlain: library.OnlyNumber(info.Title, n), URL: info.URL, Volume: ch.Volume().Info().Number})
 		plan.chapters = append(plan.chapters, plan.fill.Chapter(src, title, ch.Volume().Info()))
 	}
 	return plan, nil

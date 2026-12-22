@@ -14,6 +14,12 @@ func FillChapters(chapters []core.FillChapter) []apiv1.FillChapter {
 		if ch.URL != "" {
 			out[i].FromTitle, out[i].Url = new(ch.FromTitle), new(ch.URL)
 		}
+		if ch.FromPlain {
+			out[i].FromPlain = &ch.FromPlain
+		}
+		if ch.OwnTitle != "" {
+			out[i].OwnTitle = new(ch.OwnTitle)
+		}
 		if ch.Volume != 0 {
 			out[i].Volume = new(ch.Volume)
 		}
@@ -40,7 +46,7 @@ func Listings(list []client.Listing) *[]apiv1.Listing {
 func FillChaptersOf(list []apiv1.FillChapter) []core.FillChapter {
 	out := make([]core.FillChapter, len(list))
 	for i, ch := range list {
-		out[i] = core.FillChapter{Number: ch.Number, Title: ch.Title, FromTitle: deref(ch.FromTitle), URL: deref(ch.Url), Volume: deref(ch.Volume)}
+		out[i] = core.FillChapter{Number: ch.Number, Title: ch.Title, OwnTitle: deref(ch.OwnTitle), FromTitle: deref(ch.FromTitle), FromPlain: deref(ch.FromPlain), URL: deref(ch.Url), Volume: deref(ch.Volume)}
 	}
 	return out
 }

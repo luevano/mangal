@@ -25,7 +25,7 @@ func ChapterTitles(chapters []mangadata.Chapter) map[float32]string {
 	titles := map[float32]string{}
 	for _, c := range chapters {
 		info := c.Info()
-		if t, ok := titles[info.Number]; info.Title != "" && (!ok || onlyNumber(t, info.Number) && !onlyNumber(info.Title, info.Number)) {
+		if t, ok := titles[info.Number]; info.Title != "" && (!ok || OnlyNumber(t, info.Number) && !OnlyNumber(info.Title, info.Number)) {
 			titles[info.Number] = info.Title
 		}
 	}
@@ -35,8 +35,8 @@ func ChapterTitles(chapters []mangadata.Chapter) map[float32]string {
 // "Chapter 1", "Ch.1", "# 1", "Capítulo 1", "Глава 1", "第1話", "1화", "1"
 var numberTitle = regexp.MustCompile(`(?i)^(?:(?:chapter|chap|ch|episode|ep|capítulo|capitulo|capitolo|cap|chapitre|kapitel|kap|rozdział|bölüm|chương|глава|розділ|第)\.?)?\s*#?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:話|话|章|화|회)?\s*[:.\-–—]?$`)
 
-// onlyNumber is true for a title that's only the chapter's number ("Chapter 1", "Ch. 1").
-func onlyNumber(title string, number float32) bool {
+// OnlyNumber is true for a title that's only the chapter's number ("Chapter 1", "Ch. 1").
+func OnlyNumber(title string, number float32) bool {
 	m := numberTitle.FindStringSubmatch(strings.TrimSpace(title))
 	if m == nil {
 		return false
@@ -51,7 +51,7 @@ func retitles(current, title string, number float32) bool {
 	if title == "" || title == current {
 		return false
 	}
-	return current == "" || onlyNumber(current, number) || !onlyNumber(title, number)
+	return current == "" || OnlyNumber(current, number) || !OnlyNumber(title, number)
 }
 
 // Retitler gives the downloaded chapters of a library manga the titles another source has

@@ -5363,6 +5363,8 @@ export interface components {
             selector?: string;
             /** @description only these chapter numbers (12, 10-20, 30-) */
             chapters?: string;
+            /** @description the numbers of the chapters named as the other provider does, the rest as the manga's own; absent: its own names, one that's only the number giving way to the other's */
+            from_titles?: number[];
             /** @description the providers (ids) to ask for their chapter list again even when mangal keeps it */
             fresh?: string[];
         };
@@ -5387,10 +5389,14 @@ export interface components {
         FillChapter: {
             /** Format: float */
             number: number;
-            /** @description the manga's title for it (the file's) */
+            /** @description its title in the file */
             title: string;
+            /** @description the manga's own provider's title for it (a fill's) */
+            own_title?: string;
             /** @description the other provider's chapter's title */
             from_title?: string;
+            /** @description from_title is only the number ("Chapter 1") */
+            from_plain?: boolean;
             /** @description the other provider's chapter */
             url?: string;
             /**
@@ -5413,6 +5419,8 @@ export interface components {
             from_manga_title?: string;
             /** @description where the chapters go */
             folder: string;
+            /** @description the folder relative to download.path (slashes); absent when it's elsewhere */
+            library_path?: string;
             /** @description the chapters to get */
             found: components["schemas"]["FillChapter"][];
             /** @description the ones the other provider's manga doesn't have */

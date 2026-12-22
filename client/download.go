@@ -426,8 +426,10 @@ func recordIn(parent, dir string, home storage.Source, provider string, manga ma
 		Pages:        down.Pages,
 		Downloaded:   time.Now(),
 	}
-	// a fill: the title is home's
-	if home.Provider != provider || home.MangaID != manga.ID {
+	// a fill: the title is home's, unless it's the chapter's own
+	w, wrapped := chapter.(mangadata.WrappedChapter)
+	own := wrapped && w.Unwrap().Info().Title == info.Title
+	if (home.Provider != provider || home.MangaID != manga.ID) && !own {
 		dl.TitleProvider, dl.TitleMangaID, dl.TitleChanged = home.Provider, home.MangaID, dl.Downloaded
 	}
 	dl.Writer, dl.Recorded, dl.MetaSchema = meta.AppName+" "+meta.Version, storage.RecordedDownload, storage.ChapterSchema

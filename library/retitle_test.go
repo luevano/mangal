@@ -31,7 +31,7 @@ func TestRetitlesNeverWithOnlyTheNumber(t *testing.T) {
 	for _, title := range []string{"Chapter 68", "chapter 68", "Ch. 68", "Ch.68", "Chap. 68", "# 68", "#68", "Episode 68",
 		"Ep. 68", "68", "Chapter 68:", "Capítulo 68", "Cap. 68", "Chapitre 68", "Kapitel 68", "Capitolo 68", "Глава 68",
 		"Bölüm 68", "Chương 68", "第68話", "第68话", "第68章", "68화"} {
-		if !onlyNumber(title, 68) {
+		if !OnlyNumber(title, 68) {
 			t.Errorf("%q isn't only the number", title)
 		}
 		if retitles("Zero/First Battle", title, 68) {

@@ -10,6 +10,14 @@ import (
 	"github.com/luevano/mangal/v5/web/apiv1"
 )
 
+// LibraryPath is the folder relative to root (the download directory), nil when it's elsewhere.
+func LibraryPath(root, folder string) *string {
+	if rel, err := filepath.Rel(root, folder); err == nil && rel != "." && filepath.IsLocal(rel) {
+		return new(filepath.ToSlash(rel))
+	}
+	return nil
+}
+
 // LibraryManga is the library manga as the API answers it: its folder relative to root
 // (the download directory), watched when a watch has it.
 func LibraryManga(m storage.Manga, root string, watched bool) apiv1.LibraryManga {
@@ -18,9 +26,7 @@ func LibraryManga(m storage.Manga, root string, watched bool) apiv1.LibraryManga
 	if m.Dir != "" {
 		out.Dir = &m.Dir
 	}
-	if rel, err := filepath.Rel(root, m.Path()); err == nil && rel != "." && filepath.IsLocal(rel) {
-		out.LibraryPath = new(filepath.ToSlash(rel))
-	}
+	out.LibraryPath = LibraryPath(root, m.Path())
 	out.Status = new(apiv1.PublicationStatus(m.Status))
 	out.StatusUpdated = optTime(m.StatusUpdated)
 	if m.Hold != "" {

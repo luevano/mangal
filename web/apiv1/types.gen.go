@@ -1356,11 +1356,17 @@ type ErrorResponse struct {
 
 // FillChapter defines model for FillChapter.
 type FillChapter struct {
+	// FromPlain from_title is only the number ("Chapter 1")
+	FromPlain *bool `json:"from_plain,omitempty"`
+
 	// FromTitle the other provider's chapter's title
 	FromTitle *string `json:"from_title,omitempty"`
 	Number    float32 `json:"number"`
 
-	// Title the manga's title for it (the file's)
+	// OwnTitle the manga's own provider's title for it (a fill's)
+	OwnTitle *string `json:"own_title,omitempty"`
+
+	// Title its title in the file
 	Title string `json:"title"`
 
 	// Url the other provider's chapter
@@ -1395,6 +1401,9 @@ type FillPlan struct {
 	FromMangaId    *string `json:"from_manga_id,omitempty"`
 	FromMangaTitle *string `json:"from_manga_title,omitempty"`
 	Job            *Job    `json:"job,omitempty"`
+
+	// LibraryPath the folder relative to download.path (slashes); absent when it's elsewhere
+	LibraryPath *string `json:"library_path,omitempty"`
 
 	// LineCodes the lines as codes of the wording dictionary, in their order
 	LineCodes *[]Text  `json:"line_codes,omitempty"`
@@ -1445,6 +1454,9 @@ type FillRequest struct {
 	// FromMangaId its manga (without it, a search of from_query, else of the manga's title)
 	FromMangaId *string `json:"from_manga_id,omitempty"`
 	FromQuery   *string `json:"from_query,omitempty"`
+
+	// FromTitles the numbers of the chapters named as the other provider does, the rest as the manga's own; absent: its own names, one that's only the number giving way to the other's
+	FromTitles *[]float32 `json:"from_titles,omitempty"`
 
 	// MangaId the provider's manga
 	MangaId *string `json:"manga_id,omitempty"`
