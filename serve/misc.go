@@ -125,7 +125,7 @@ func (a *API) GetProviderInfo(ctx context.Context, request apiv1.GetProviderInfo
 	return apiv1.GetProviderInfo200JSONResponse(apiconv.Provider(info)), nil
 }
 
-// iconCache is how long the browser keeps a site's icon.
+// iconCache is how long the browser keeps a site's icon, or a cover of its.
 const iconCache = "private, max-age=86400"
 
 // GetProviderIcon implements apiv1.StrictServerInterface.
@@ -406,7 +406,8 @@ func (a *API) ProxyImage(ctx context.Context, request apiv1.ProxyImageRequestObj
 	if err != nil {
 		return nil, err
 	}
-	return apiv1.ProxyImage200ImageResponse{Body: bytes.NewReader(data), ContentType: contentType, ContentLength: int64(len(data))}, nil
+	return apiv1.ProxyImage200ImageResponse{Body: bytes.NewReader(data), ContentType: contentType, ContentLength: int64(len(data)),
+		Headers: apiv1.ProxyImage200ResponseHeaders{CacheControl: new(iconCache)}}, nil
 }
 
 // ListBindings implements apiv1.StrictServerInterface.

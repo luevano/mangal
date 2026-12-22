@@ -10,14 +10,30 @@ export interface ProviderResults {
   mangas: Manga[]
 }
 
+// what each provider answered lately ("id/query"), wherever it was searched. The server keeps the
+// results found; a site that fails or finds nothing would be asked, and waited for, every time
+const KEEP = 5 * 60_000
+const kept = new Map<string, { at: number; error: string; mangas: Manga[] }>()
+export const forgetSearches = () => kept.clear()
+
 // useMultiSearch searches providers, one request each: every provider's results (by its id)
 // fill in as it answers, the ones before kept until then. A new search aborts the one before, searchOne only that provider's.
+// The same search again asks the site, any other takes what it answered in the last 5 minutes.
 export function useMultiSearch() {
   const results = ref<Record<string, ProviderResults>>({})
   const aborts = new Map<string, AbortController>()
+  const last = new Map<string, string>()
 
   async function searchOne(id: string, q: string) {
     aborts.get(id)?.abort()
+    const key = `${id}/${q.trim().toLowerCase()}`
+    const had = kept.get(key)
+    const again = last.get(id) === key
+    last.set(id, key)
+    if (had && !again && Date.now() - had.at < KEEP) {
+      results.value[id] = { loading: false, error: had.error, mangas: had.mangas }
+      return
+    }
     const ctl = new AbortController()
     aborts.set(id, ctl)
     results.value[id] = {
@@ -39,9 +55,11 @@ export function useMultiSearch() {
       r.mangas = []
     }
     r.loading = false
+    kept.set(key, { at: Date.now(), error: r.error, mangas: r.mangas })
   }
   function clear() {
     aborts.forEach((ctl) => ctl.abort())
+    last.clear()
     results.value = {}
   }
   function search(providers: Provider[], q: string) {
