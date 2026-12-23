@@ -1093,6 +1093,30 @@ paths:
                 format: binary
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/covers/from:
+    post:
+      summary: Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+      description: The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+      operationId: addLibraryCoverFrom
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoverFromRequest'
+      responses:
+        '200':
+          description: the cover
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryCover'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/covers/fetch:
     post:
       summary: Get the cover of each of the manga's sources (its providers, its metadata sites) and keep the new ones
@@ -6862,6 +6886,19 @@ components:
           type: array
           items:
             type: string
+    CoverFromRequest:
+      type: object
+      required: [source, id]
+      properties:
+        source:
+          type: string
+          description: a metadata site (its key, code or name) or a provider id
+        id:
+          type: string
+          description: the source's id of the manga
+        query:
+          type: string
+          description: finds it on a provider that can't get a manga by its id (its title)
     CoverPrecedenceRequest:
       type: object
       required: [precedence]

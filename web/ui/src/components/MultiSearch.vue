@@ -33,6 +33,8 @@ const props = defineProps<{
   currentOff?: boolean
   goes?: boolean
   small?: boolean
+  // the caller searches more than providers: the box works with none asked
+  searchAlways?: boolean
   placeholder?: string
 }>()
 const emit = defineEmits<{
@@ -152,7 +154,7 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
     narrow
     :small="small"
     :class="{ 'mb-2': small }"
-    :disabled="!asked.length"
+    :disabled="!asked.length && !searchAlways"
     :picks="only ? undefined : picksKey"
     :pick-ids="listed.map((p) => p.id)"
     history="mangas"

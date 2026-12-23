@@ -53,6 +53,20 @@ func (a *API) AddLibraryCover(ctx context.Context, request apiv1.AddLibraryCover
 	return apiv1.AddLibraryCover200JSONResponse(apiconv.Cover(cv)), nil
 }
 
+// AddLibraryCoverFrom implements apiv1.StrictServerInterface.
+func (a *API) AddLibraryCoverFrom(ctx context.Context, request apiv1.AddLibraryCoverFromRequestObject) (apiv1.AddLibraryCoverFromResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := deref(request.Body)
+	cv, err := c.Covers.AddFrom(ctx, request.Id, core.CoverFrom{Source: b.Source, ID: b.Id, Query: deref(b.Query)})
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.AddLibraryCoverFrom200JSONResponse(apiconv.Cover(cv)), nil
+}
+
 // GetLibraryCoverFile implements apiv1.StrictServerInterface.
 func (a *API) GetLibraryCoverFile(ctx context.Context, request apiv1.GetLibraryCoverFileRequestObject) (apiv1.GetLibraryCoverFileResponseObject, error) {
 	c, err := a.services(ctx)

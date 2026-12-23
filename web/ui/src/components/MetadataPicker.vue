@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ExternalLink from '@/components/ExternalLink.vue'
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
@@ -16,6 +16,7 @@ import MatchPill from '@/components/MatchPill.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import { useStatus } from '@/stores/status'
 import SettingLink from '@/components/SettingLink.vue'
+import { useMetadataSearch, type SourceResults } from '@/composables/metadataSearch'
 import { loadMetadataSources } from '@/composables/metadataSources'
 
 // MetadataPicker is the TUI's metadata search (bindings s, links): search every source at
@@ -39,23 +40,15 @@ const emit = defineEmits<{
 }>()
 const { t } = useI18n()
 
-interface SourceResults {
-  source: MetadataSource
-  loading: boolean
-  error: string
-  results?: MetadataResult[]
-}
-
 const st = useStatus()
 // an off site needs the server's API client (Accounts) or its setting turned on (Config)
 const needsClient = (s: MetadataSource) => /API client/.test(s.reason ?? '')
 
 const all = ref<MetadataSource[]>([])
 const q = ref(props.query ?? '')
-const searches = ref<SourceResults[]>([])
+const { searches, searching, search: searchSites, stop, signal } = useMetadataSearch()
 const error = ref('')
 const loadingDetails = ref<MetadataResult>()
-let abort: AbortController | undefined
 
 // a site without its API client can't be searched, but an id of it can still be bound (the server
 // takes it unchecked): typed, or its page's link
@@ -77,29 +70,8 @@ const sources = computed(() =>
     .sort((a, b) => Number(b.code === props.source) - Number(a.code === props.source))
 )
 const enabled = computed(() => sources.value.filter((s) => s.enabled))
-const searching = computed(() => searches.value.some((s) => s.loading))
 
-function search() {
-  abort?.abort()
-  const query = q.value.trim()
-  if (!query) return
-  const ctl = (abort = new AbortController())
-  searches.value = enabled.value.map((source) => ({ source, loading: true, error: '' }))
-  searches.value.forEach(async (s) => {
-    try {
-      s.results = await ok(
-        client.GET('/v1/metadata/{source}/search', {
-          params: { path: { source: s.source.code }, query: { q: query } },
-          signal: ctl.signal
-        })
-      )
-    } catch (e) {
-      if (ctl.signal.aborted) return
-      s.error = errorMessage(e)
-    }
-    s.loading = false
-  })
-}
+const search = () => searchSites(enabled.value, q.value)
 
 const boundOf = (s: SourceResults) => props.bound?.find((b) => b.source === s.source.code)
 const isBound = (s: SourceResults, r: MetadataResult) => boundOf(s)?.id === r.id
@@ -136,7 +108,7 @@ function loadBound() {
     ok(
       client.GET('/v1/metadata/{source}/search', {
         params: { path: { source: t.source.code }, query: { q: `id:${t.id}` } },
-        signal: abort?.signal
+        signal: signal()
       })
     )
       .then(([whole]) => (now.value[t.key] = whole ?? null))
@@ -152,14 +124,14 @@ async function details(s: SourceResults, r: MetadataResult) {
     const [whole] = await ok(
       client.GET('/v1/metadata/{source}/search', {
         params: { path: { source: s.source.code }, query: { q: `id:${r.id}` } },
-        signal: abort?.signal
+        signal: signal()
       })
     )
     if (whole && s.results)
       s.results[s.results.indexOf(r)] = { ...whole, score: r.score, bad: r.bad }
     else s.error = t('metadata.picker.not_there', { site: s.source.name, id: r.id })
   } catch (e) {
-    if (!abort?.signal.aborted) s.error = errorMessage(e)
+    if (!signal()?.aborted) s.error = errorMessage(e)
   }
   loadingDetails.value = undefined
 }
@@ -168,7 +140,7 @@ watch(
   () => props.open,
   async (open) => {
     if (!open) {
-      abort?.abort()
+      stop()
       return
     }
     q.value = props.query ?? ''
@@ -188,7 +160,6 @@ watch(
   },
   { immediate: true }
 )
-onScopeDispose(() => abort?.abort())
 </script>
 
 <template>

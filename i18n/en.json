@@ -2936,7 +2936,19 @@
     "none": "No covers kept yet: Fetch covers gets them.",
     "in_use": "In use",
     "use": "Use this",
-    "order_placeholder": "provider, anilist"
+    "order_placeholder": "provider, anilist",
+    "find": {
+      "button": "Find covers",
+      "tip": "Search every metadata site and provider for a cover",
+      "title": "Find a cover for {title}",
+      "placeholder": "Search the metadata sites and providers",
+      "pick_one": "Pick a cover to see its size.",
+      "keep": "Keep",
+      "keep_tip": "Add it to the manga's covers without using it yet",
+      "is_kept": "Kept",
+      "kept": "Cover kept",
+      "no_image": "no cover"
+    }
   },
   "duplicates": {
     "crumb": "Duplicates",

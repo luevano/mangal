@@ -5,6 +5,7 @@ import client, { fetchJSON, ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { coverFileURL } from '@/api/urls'
 import type { CoverList, LibraryCover } from '@/api/schemas'
+import CoverSearchDialog from '@/components/CoverSearchDialog.vue'
 import CoverImg from '@/components/CoverImg.vue'
 import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
@@ -93,6 +94,13 @@ async function savePrecedence() {
   if (r) loaded(r)
 }
 
+const finding = ref(false)
+async function useFound(c: LibraryCover) {
+  finding.value = false
+  await covers.load()
+  use(c)
+}
+
 function use(c: LibraryCover) {
   plan.open({
     title: t('covers.use_title', { title: props.title }),
@@ -118,6 +126,16 @@ function use(c: LibraryCover) {
         @click="fetchCovers"
       >
         <i class="bi bi-arrow-repeat me-1" />{{ t('covers.fetch') }}
+      </button>
+      <button
+        v-if="st.allows('POST /v1/library/mangas/{id}/covers/from')"
+        class="btn btn-sm btn-outline-secondary"
+        data-test="find-covers"
+        :title="t('covers.find.tip')"
+        :disabled="action.busy.value"
+        @click="finding = true"
+      >
+        <i class="bi bi-search me-1" />{{ t('covers.find.button') }}
       </button>
       <template v-if="st.allows('POST /v1/library/mangas/{id}/covers')">
         <input
@@ -174,6 +192,14 @@ function use(c: LibraryCover) {
         </template>
       </div>
     </div>
+    <CoverSearchDialog
+      v-if="finding"
+      :manga="manga"
+      :title="title"
+      @close="finding = false"
+      @kept="covers.load()"
+      @use="useFound"
+    />
     <LoadState
       :loading="covers.loading.value && !covers.data.value"
       :error="covers.error.value"

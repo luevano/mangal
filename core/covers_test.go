@@ -69,6 +69,9 @@ func TestCovers(t *testing.T) {
 		meta.CoverImage = "https://img/b.jpg"
 		return meta, nil
 	}
+	env.BindMetadata = func(ctx context.Context, _ metadata.IDCode, _ string) (metadata.Metadata, error) {
+		return env.Metadata(ctx, nil)
+	}
 	env.Cover = func(context.Context, string) ([]byte, error) { return served, nil }
 	c, _ = New(ctx, env)
 	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
@@ -168,6 +171,16 @@ func TestCovers(t *testing.T) {
 		t.Fatalf("again %+v %v", again, err)
 	}
 
+	// from another manga of a metadata site (the picked one, whatever the manga is linked to)
+	served = encodePNG(t, testArt(50))
+	from, err := c.Covers.AddFrom(ctx, m.ID, CoverFrom{Source: "mangaupdates", ID: "77"})
+	if err != nil || from.Source != "mu" || from.Active {
+		t.Fatalf("from %+v %v", from, err)
+	}
+	if _, err := c.Covers.AddFrom(ctx, m.ID, CoverFrom{Source: "nope", ID: "77"}); err == nil {
+		t.Fatal("a cover from an unknown source")
+	}
+
 	// use: the first cover (A) moves out as cover.png, C moves into .covers/ (no trash),
 	// undo moves both back
 	trash := filepath.Join(root, library.TrashDir)
@@ -255,8 +268,8 @@ func TestCovers(t *testing.T) {
 	fetch(1)
 	isCover("cover.jpg", dJPEG)
 	list, _ = c.Covers.List(ctx, m.ID)
-	if len(list.Covers) != 6 {
-		t.Errorf("%d covers, want 6", len(list.Covers))
+	if len(list.Covers) != 7 {
+		t.Errorf("%d covers, want 7", len(list.Covers))
 	}
 	if _, err := c.Covers.SetPrecedence(ctx, m.ID, "pinned, newest"); !errors.Is(err, ErrInvalid) {
 		t.Errorf("bad precedence: %v", err)

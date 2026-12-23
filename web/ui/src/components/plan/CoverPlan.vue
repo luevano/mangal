@@ -3,14 +3,21 @@ import { useI18n } from 'vue-i18n'
 import { coverFileURL, coverURL } from '@/api/urls'
 import CoverImg from '@/components/CoverImg.vue'
 import FileChip from '@/components/FileChip.vue'
+import { sourceNames } from '@/composables/format'
+import { useProviders } from '@/stores/providers'
 import type { CoverDetail } from './types'
 
 const { t } = useI18n()
 
 // a cover switch (kind cover): the two covers side by side, current → new, and where each file goes
 defineProps<{ detail: CoverDetail }>()
+const providers = useProviders()
 const source = (s: string) =>
-  s === 'custom' ? t('plan.cover.uploaded') : s === 'file' ? t('plan.cover.found_in_folder') : s
+  s === 'custom'
+    ? t('plan.cover.uploaded')
+    : s === 'file'
+      ? t('plan.cover.found_in_folder')
+      : (sourceNames[s] ?? providers.name(s))
 </script>
 
 <template>
