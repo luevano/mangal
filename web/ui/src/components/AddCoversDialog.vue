@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
@@ -19,7 +19,7 @@ import { useToasts } from '@/stores/toasts'
 // covers for the library manga: every new one of its own sources at once, or picked ones of
 // any metadata site or provider (a tab each, one search text and one selection for both). A
 // card toggles; a provider that lists a manga's covers (MangaDex's volumes) shows them under
-// its results. The manga isn't linked to what's picked.
+// its card. The manga isn't linked to what's picked.
 const props = defineProps<{ manga: number; title: string }>()
 // added: kept in the manga's covers; use: the only one, to make its cover (the caller plans it)
 const emit = defineEmits<{
@@ -49,12 +49,6 @@ async function fetchOwn() {
 
 const query = ref(props.title)
 const tab = ref('sites')
-// the providers' search is made when its tab first opens
-const seen = ref(false)
-const showTab = (v: string) => {
-  tab.value = v
-  seen.value ||= v === 'providers'
-}
 
 interface Pick {
   source: string
@@ -107,6 +101,7 @@ const volumes = ref<{
 const opened = computed(
   () => volumes.value && `${volumes.value.provider}/${volumes.value.manga.id}`
 )
+const volumesBox = useTemplateRef<HTMLElement>('volumesBox')
 async function showVolumes(provider: string, manga: Manga) {
   if (opened.value === `${provider}/${manga.id}`) return void (volumes.value = undefined)
   volumes.value = { provider, manga, locale: '' }
@@ -120,6 +115,8 @@ async function showVolumes(provider: string, manga: Manga) {
   } catch (e) {
     v.error = errorMessage(e)
   }
+  await nextTick()
+  volumesBox.value?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
 }
 const locales = computed(() =>
   [...new Set((volumes.value?.covers ?? []).map((c) => c.locale ?? ''))].filter(Boolean).sort()
@@ -230,96 +227,95 @@ const busy = computed(() => action.busy.value || !!adding.value)
         </button>
       </div>
     </div>
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-      <span class="fw-semibold">{{ t('covers.add.pick') }}</span>
-      <ViewSwitch :model-value="tab" :options="tabs" @update:model-value="showTab" />
-    </div>
-    <div v-show="tab === 'sites'" data-test="covers-sites">
-      <MultiSearch
-        sites
-        auto
-        small
-        :query="query"
-        :picked="mangaKeys"
-        :placeholder="t('covers.add.sites_placeholder')"
-        @input="query = $event"
-        @pick="(s, m) => toggleManga(true, s, m)"
-      />
-    </div>
-    <div v-if="seen" v-show="tab === 'providers'" data-test="covers-providers">
-      <MultiSearch
-        small
-        covers
-        :query="query"
-        :picked="mangaKeys"
-        :opened="opened"
-        @input="query = $event"
-        @search="(_, one) => (!one || one === volumes?.provider) && (volumes = undefined)"
-        @pick="(p, m) => toggleManga(false, p, m)"
-        @covers="showVolumes"
-      >
-        <template #under="{ provider }">
-          <div v-if="volumes?.provider === provider.id" class="border-top py-2" data-test="volumes">
-            <div class="d-flex flex-wrap align-items-center gap-2 small">
-              <span class="fw-semibold text-truncate">{{
-                t('covers.add.volumes_of', { title: volumes.manga.title })
-              }}</span>
-              <LoadingBadge
-                v-if="!volumes.covers && !volumes.error"
-                :text="t('search.searching')"
-              />
-              <template v-else-if="volumes.covers">
-                <span class="badge text-bg-secondary">{{ shown.length }}</span>
-                <select
-                  v-if="locales.length > 1"
-                  v-model="volumes.locale"
-                  class="form-select form-select-sm w-auto"
-                  :aria-label="t('covers.add.language')"
-                  data-test="volumes-locale"
-                >
-                  <option value="">{{ t('covers.add.every_language') }}</option>
-                  <option v-for="l in locales" :key="l" :value="l">{{ l }}</option>
-                </select>
+    <div class="fw-semibold mb-2">{{ t('covers.add.pick') }}</div>
+    <div class="d-flex flex-wrap align-items-center column-gap-2">
+      <ViewSwitch v-model="tab" class="mb-2" :options="tabs" />
+      <div v-show="tab === 'sites'" class="tab-body" data-test="covers-sites">
+        <MultiSearch
+          sites
+          small
+          :query="query"
+          :picked="mangaKeys"
+          :placeholder="t('covers.add.sites_placeholder')"
+          @input="query = $event"
+          @pick="(s, m) => toggleManga(true, s, m)"
+        />
+      </div>
+      <div v-show="tab === 'providers'" class="tab-body" data-test="covers-providers">
+        <MultiSearch
+          small
+          covers
+          :query="query"
+          :picked="mangaKeys"
+          :opened="opened"
+          @input="query = $event"
+          @search="(_, one) => (!one || one === volumes?.provider) && (volumes = undefined)"
+          @pick="(p, m) => toggleManga(false, p, m)"
+          @covers="showVolumes"
+        >
+          <template #under>
+            <div v-if="volumes" ref="volumesBox" class="volumes-box" data-test="volumes">
+              <div class="d-flex flex-wrap align-items-center gap-2 small">
+                <span class="fw-semibold text-truncate">{{
+                  t('covers.add.volumes_of', { title: volumes.manga.title })
+                }}</span>
+                <LoadingBadge
+                  v-if="!volumes.covers && !volumes.error"
+                  :text="t('search.searching')"
+                />
+                <template v-else-if="volumes.covers">
+                  <span class="badge text-bg-secondary">{{ shown.length }}</span>
+                  <select
+                    v-if="locales.length > 1"
+                    v-model="volumes.locale"
+                    class="form-select form-select-sm w-auto"
+                    :aria-label="t('covers.add.language')"
+                    data-test="volumes-locale"
+                  >
+                    <option value="">{{ t('covers.add.every_language') }}</option>
+                    <option v-for="l in locales" :key="l" :value="l">{{ l }}</option>
+                  </select>
+                  <button
+                    v-if="shown.length"
+                    type="button"
+                    class="btn btn-sm btn-outline-secondary py-0"
+                    data-test="volumes-all"
+                    @click="toggleShown"
+                  >
+                    {{ t(allShown ? 'covers.add.unselect_all' : 'covers.add.select_all') }}
+                  </button>
+                </template>
                 <button
-                  v-if="shown.length"
                   type="button"
-                  class="btn btn-sm btn-outline-secondary py-0"
-                  data-test="volumes-all"
-                  @click="toggleShown"
-                >
-                  {{ t(allShown ? 'covers.add.unselect_all' : 'covers.add.select_all') }}
-                </button>
-              </template>
-              <button
-                type="button"
-                class="btn-close btn-sm ms-auto"
-                :aria-label="t('covers.add.close_volumes')"
-                :title="t('covers.add.close_volumes')"
-                @click="volumes = undefined"
-              />
+                  class="btn-close btn-sm ms-auto"
+                  :aria-label="t('covers.add.close_volumes')"
+                  :title="t('covers.add.close_volumes')"
+                  @click="volumes = undefined"
+                />
+              </div>
+              <div v-if="volumes.error" class="small text-danger mt-1">{{ volumes.error }}</div>
+              <div v-else-if="volumes.covers && !shown.length" class="small text-secondary mt-1">
+                {{ t('search.nothing_found') }}
+              </div>
+              <div v-else class="volumes pt-2">
+                <MangaCard
+                  v-for="c in shown"
+                  :key="c.url"
+                  :manga="{
+                    id: c.locale ?? '',
+                    title: volumeName(c),
+                    cover: c.thumbnail || c.url,
+                    url: volumes.manga.url
+                  }"
+                  :picked="picks.has(volumeKey(c))"
+                  data-test="volume-cover"
+                  @click="toggleVolume(c)"
+                />
+              </div>
             </div>
-            <div v-if="volumes.error" class="small text-danger mt-1">{{ volumes.error }}</div>
-            <div v-else-if="volumes.covers && !shown.length" class="small text-secondary mt-1">
-              {{ t('search.nothing_found') }}
-            </div>
-            <div v-else class="volumes pt-2">
-              <MangaCard
-                v-for="c in shown"
-                :key="c.url"
-                :manga="{
-                  id: c.locale ?? '',
-                  title: volumeName(c),
-                  cover: c.thumbnail || c.url,
-                  url: volumes.manga.url
-                }"
-                :picked="picks.has(volumeKey(c))"
-                data-test="volume-cover"
-                @click="toggleVolume(c)"
-              />
-            </div>
-          </div>
-        </template>
-      </MultiSearch>
+          </template>
+        </MultiSearch>
+      </div>
     </div>
     <template #footer>
       <div class="d-flex flex-wrap align-items-center gap-2 w-100">
@@ -389,11 +385,25 @@ const busy = computed(() => action.busy.value || !!adding.value)
 </template>
 
 <style scoped>
+/* its search bar sits beside the tabs, the rest under them */
+.tab-body {
+  display: contents;
+}
+.tab-body > :deep(*) {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+.tab-body > :deep(:first-child) {
+  flex: 1 1 20rem;
+}
+.volumes-box {
+  scroll-margin: 0.75rem;
+}
 .volumes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
   gap: 0.5rem;
-  max-height: 26rem;
+  max-height: 22rem;
   overflow-y: auto;
 }
 .picks {

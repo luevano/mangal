@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { config, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
-Object.assign(config.global.stubs, { RouterLink: RouterLinkStub, teleport: true })
+Object.assign(config.global.stubs, { RouterLink: RouterLinkStub })
 
 describe('AddCoversDialog', () => {
   afterEach(() => vi.unstubAllGlobals())
@@ -67,6 +67,10 @@ describe('AddCoversDialog', () => {
     await flushPromises()
     await flushPromises()
     const sites = w.find('[data-test=covers-sites]')
+    // nothing is searched until asked, in either tab
+    expect(w.find('[data-test=multi-result]').exists()).toBe(false)
+    await sites.find('[data-test=search-submit]').trigger('click')
+    await flushPromises()
     expect(sites.findAll('[data-test=provider]')).toHaveLength(1)
     await sites.find('[data-test=fold-al]').trigger('click')
     expect(sites.find('[data-test=multi-result]').exists()).toBe(false)
@@ -81,6 +85,7 @@ describe('AddCoversDialog', () => {
     await provs.find('[data-test=card-covers]').trigger('click')
     await flushPromises()
     await flushPromises()
+    expect(w.find('.card-opened').element.nextElementSibling?.className).toBe('under')
     await w.find('[data-test=volumes-locale]').setValue('ja')
     await w.find('[data-test=volumes-all]').trigger('click')
     expect(w.findAll('[data-test=picked-cover]')).toHaveLength(3)

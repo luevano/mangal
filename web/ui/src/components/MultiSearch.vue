@@ -23,7 +23,7 @@ import { searchPicksKey, useSearchPicks } from '@/stores/searchPicks'
 // open: By id, in a line's own search (page).
 // only: that provider alone, without lines, searched right away; one: the provider whose own
 // search query is; goes: a pick opens the manga (the cards show the ›)
-// sites: the metadata sites instead, with the same lines; auto: the query is searched right away.
+// sites: the metadata sites instead, with the same lines.
 // picked: provider/id, several when more than one can be; covers: a card of a provider that
 // lists its manga's covers gets a button for them (opened: the one whose are shown)
 const props = defineProps<{
@@ -39,7 +39,6 @@ const props = defineProps<{
   goes?: boolean
   small?: boolean
   sites?: boolean
-  auto?: boolean
   covers?: boolean
   opened?: string
   placeholder?: string
@@ -52,13 +51,13 @@ const emit = defineEmits<{
   covers: [provider: string, manga: Manga]
 }>()
 // bar: buttons after the search box; between: over the list; about, tools: a line's own;
-// under: under what a line found
+// under: under the opened card, joined to it
 defineSlots<{
   bar?(): unknown
   between?(): unknown
   about?(p: { provider: Provider }): unknown
   tools?(p: { provider: Provider }): unknown
-  under?(p: { provider: Provider }): unknown
+  under?(): unknown
 }>()
 
 const { t } = useI18n()
@@ -170,7 +169,6 @@ onMounted(async () => {
     } catch (e) {
       loadError.value = errorMessage(e)
     }
-    if (props.auto && input.value.trim()) submit(input.value)
     return
   }
   await providers.load()
@@ -329,30 +327,31 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
               :style="{ '--columns': stripColumns(results[p.id]!.mangas.length) }"
               data-test="multi-section"
             >
-              <MangaCard
-                v-for="m in results[p.id]!.mangas"
-                :key="m.id"
-                :manga="m"
-                :picked="isPicked(`${p.id}/${m.id}`)"
-                :current="current === `${p.id}/${m.id}`"
-                :off="currentOff && current === `${p.id}/${m.id}`"
-                :goes="goes"
-                :page="
-                  goes || sites
-                    ? undefined
-                    : { name: 'provider-manga', params: { provider: p.id, manga: m.id } }
-                "
-                :covers="covers && p.traits?.covers"
-                :covers-open="opened === `${p.id}/${m.id}`"
-                data-test="multi-result"
-                @covers="emit('covers', p.id, m)"
-                @click="(currentOff && current === `${p.id}/${m.id}`) || emit('pick', p.id, m)"
-              />
+              <template v-for="m in results[p.id]!.mangas" :key="m.id">
+                <MangaCard
+                  :manga="m"
+                  :class="{ 'card-opened': opened === `${p.id}/${m.id}` }"
+                  :picked="isPicked(`${p.id}/${m.id}`)"
+                  :current="current === `${p.id}/${m.id}`"
+                  :off="currentOff && current === `${p.id}/${m.id}`"
+                  :goes="goes"
+                  :page="
+                    goes || sites
+                      ? undefined
+                      : { name: 'provider-manga', params: { provider: p.id, manga: m.id } }
+                  "
+                  :covers="covers && p.traits?.covers"
+                  :covers-open="opened === `${p.id}/${m.id}`"
+                  data-test="multi-result"
+                  @covers="emit('covers', p.id, m)"
+                  @click="(currentOff && current === `${p.id}/${m.id}`) || emit('pick', p.id, m)"
+                />
+                <div v-if="opened === `${p.id}/${m.id}`" class="under"><slot name="under" /></div>
+              </template>
             </div>
           </div>
         </div>
       </Transition>
-      <slot name="under" :provider="p" />
     </div>
   </div>
 </template>
@@ -365,11 +364,48 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
   gap: 0.5rem;
   overflow-x: auto;
   transition: opacity 0.25s ease;
+  /* the cards after an opened one fill its row, over what it opened */
+  grid-auto-flow: row dense;
+  container-type: inline-size;
 }
 .results.stale {
   opacity: 0.5;
 }
 .results.whole {
   grid-template-columns: repeat(auto-fill, 9.5rem);
+}
+/* an opened card and what it opened are one shape: the same edge and fill, joined over the gap */
+.card-opened,
+.under {
+  --opened-bg: color-mix(in srgb, var(--mg-accent) 14%, var(--bs-body-bg));
+  border: 2px solid var(--mg-accent) !important;
+  background: var(--opened-bg) !important;
+}
+.card-opened {
+  border-bottom: 0 !important;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.card-opened::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  left: -2px;
+  right: -2px;
+  height: calc(0.5rem + 2px);
+  border: solid var(--mg-accent);
+  border-width: 0 2px;
+  background: var(--opened-bg);
+}
+/* as wide as what's seen of the strip, wherever it's scrolled to */
+.under {
+  grid-column: 1 / -1;
+  justify-self: start;
+  position: sticky;
+  left: 0;
+  width: 100cqi;
+  padding: 0.5rem;
+  border-radius: var(--bs-border-radius);
 }
 </style>

@@ -417,6 +417,12 @@ a.crumb:hover {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
+/* a small box's funnel is small too (Bootstrap sizes only the group's own children) */
+.input-group-sm > .dropdown > .btn {
+  --bs-btn-padding-y: 0.25rem;
+  --bs-btn-padding-x: 0.5rem;
+  --bs-btn-font-size: 0.875rem;
+}
 /* a filter's tick lists (a column's funnel, the providers searched, a filter box) */
 .filter-menu {
   min-width: 12rem;
