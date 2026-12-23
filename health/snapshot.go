@@ -26,6 +26,7 @@ type snapshot struct {
 
 	coverageMin    float64
 	coverageExempt []string
+	endedTolerance int
 
 	mangas []storage.Manga
 	// numbers are the downloaded chapter numbers by library manga, sorted

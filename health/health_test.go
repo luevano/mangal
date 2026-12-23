@@ -872,12 +872,13 @@ func TestGapsBeforeAndEndedHold(t *testing.T) {
 	// manga 1 has chapters 1, 2, 5 and 7
 	c := newChecker(t)
 	from := float32(3)
+	c.EndedTolerance = 1
 	c.Watches = fakeManager{list: []watch.Watch{{ID: 1, Provider: "mango-mangadex", MangaID: "opm", Title: "One-Punch Man",
 		LibraryManga: 1, Enabled: true, Added: c.Now(), From: &from, Status: storage.PublicationFinished}}}
 	for total, message := range map[int]string{
 		0:   "chapter count unknown), the library is up to chapter 7",
 		8:   "the library is up to chapter 7 of 8",
-		293: "",
+		9:   "",
 	} {
 		c.ChapterTotal = func(int) int { return total }
 		report, err := c.Run(context.Background(), Options{Only: []string{"W14", "G1"}})

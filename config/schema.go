@@ -219,9 +219,12 @@ type configHealth struct {
 	// DiskFreePercent and DiskFreeMin are the free space under which a disk warns (A4),
 	// WALMax the write-ahead log backlog (A5), ProviderErrorRate the share of a day's
 	// failed watch checks (A6), JobStuck how long a job may stay queued (A7).
-	DiskFreePercent   *entry[int64, int]
-	DiskFreeMin       *entry[string, int64]
-	WALMax            *entry[string, int64]
+	DiskFreePercent *entry[int64, int]
+	DiskFreeMin     *entry[string, int64]
+	WALMax          *entry[string, int64]
+	// EndedTolerance is how many chapters short of AniList's count a manga may be for W14 to
+	// suggest marking it ended.
+	EndedTolerance    *entry[int64, int]
 	ProviderErrorRate *entry[int64, int]
 	JobStuck          *entry[string, string]
 }

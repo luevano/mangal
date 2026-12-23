@@ -74,6 +74,19 @@ const mangaRef = (f: HealthFinding) =>
 const mangaTitle = computed(
   () => (report.value?.findings ?? []).map(mangaRef).find(Boolean)?.title ?? `#${manga.value}`
 )
+// the manga's own counts when only its findings show, else the whole report's
+const counts = computed(() => {
+  const r = report.value
+  if (!r || !manga.value) return { ...r?.counts, dismissed: r?.dismissed }
+  const own = r.findings.filter(mangaRef)
+  const n = (s: string) => own.filter((f) => !f.dismissed && f.severity === s).length
+  return {
+    error: n('error'),
+    warning: n('warning'),
+    info: n('info'),
+    dismissed: own.filter((f) => f.dismissed).length
+  }
+})
 const match = (f: HealthFinding) => {
   if (manga.value && !mangaRef(f)) return false
   const t = q.value.toLowerCase()
@@ -240,24 +253,24 @@ function runNetwork() {
         <div v-if="report" class="d-flex flex-wrap gap-1" data-test="health-counts">
           <span
             class="badge text-bg-danger"
-            :title="i18n.t('health.page.errors', { n: report.counts.error ?? 0 })"
-            ><i class="bi bi-x-octagon me-1" />{{ report.counts.error ?? 0 }}</span
+            :title="i18n.t('health.page.errors', { n: counts.error ?? 0 })"
+            ><i class="bi bi-x-octagon me-1" />{{ counts.error ?? 0 }}</span
           >
           <span
             class="badge text-bg-warning"
-            :title="i18n.t('health.page.warnings', { n: report.counts.warning ?? 0 })"
-            ><i class="bi bi-exclamation-triangle me-1" />{{ report.counts.warning ?? 0 }}</span
+            :title="i18n.t('health.page.warnings', { n: counts.warning ?? 0 })"
+            ><i class="bi bi-exclamation-triangle me-1" />{{ counts.warning ?? 0 }}</span
           >
           <span
             class="badge text-bg-info"
-            :title="i18n.t('health.page.info', { n: report.counts.info ?? 0 })"
-            ><i class="bi bi-info-circle me-1" />{{ report.counts.info ?? 0 }}</span
+            :title="i18n.t('health.page.info', { n: counts.info ?? 0 })"
+            ><i class="bi bi-info-circle me-1" />{{ counts.info ?? 0 }}</span
           >
           <span
-            v-if="report.dismissed"
+            v-if="counts.dismissed"
             class="badge text-bg-secondary"
-            :title="i18n.t('health.page.dismissed_n', { n: report.dismissed })"
-            ><i class="bi bi-eye-slash me-1" />{{ report.dismissed }}</span
+            :title="i18n.t('health.page.dismissed_n', { n: counts.dismissed })"
+            ><i class="bi bi-eye-slash me-1" />{{ counts.dismissed }}</span
           >
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center ms-auto">

@@ -783,6 +783,8 @@ var Health = configHealth{
 		"Health warns (A4) when a disk the library, the databases or the logs are on has less than this free (a size like 20GB, 500MiB), or less than health.disk_free_percent. 0 turns this one off."),
 	WALMax: sizeEntry("health.wal_max", "64MB",
 		"Health warns (A5) when this much of a database's write-ahead log can't be written back into it (a process keeps a read open). 0 never warns."),
+	EndedTolerance: intEntry("health.ended_tolerance", 5, 0, 10000,
+		"Health suggests marking a finished manga's watch ended (W14) only when the library's last chapter is at most this many short of AniList's chapter count, which counts extras too. 0 needs the full count; raise it for mangas with many extras."),
 	ProviderErrorRate: intEntry("health.provider_error_rate", 50, 0, 100,
 		"Health warns (A6) when more than this percent of a provider's watch checks of the last 24 hours failed (3 checks at least). 0 never warns."),
 	JobStuck: durationEntry("health.job_stuck", "1h",
