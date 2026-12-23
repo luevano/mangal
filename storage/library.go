@@ -112,6 +112,30 @@ type LibraryChapter struct {
 	Name string
 }
 
+// libraryApart (MANGA-136): chapter numbers that restart each volume. apart is the volume a
+// second chapter of a number is told apart by, 0 for the number's first. UNIQUE is part of
+// the table, so it's rebuilt: downloads.chapter_id cascades on delete and foreign keys are
+// on, the downloads are unlinked before the old table goes and linked again after.
+const libraryApart = `CREATE TEMP TABLE chapters_copy AS SELECT id, manga, number, volume, name FROM library_chapters;
+CREATE TEMP TABLE chapter_links (path TEXT PRIMARY KEY, chapter_id INTEGER NOT NULL);
+INSERT INTO chapter_links SELECT path, chapter_id FROM downloads WHERE chapter_id IS NOT NULL;
+UPDATE downloads SET chapter_id = NULL;
+DROP TABLE library_chapters;
+CREATE TABLE library_chapters (
+	id     INTEGER PRIMARY KEY,
+	manga  INTEGER NOT NULL REFERENCES library_mangas (id) ON DELETE CASCADE,
+	number REAL NOT NULL,
+	volume REAL NOT NULL DEFAULT 0,
+	name   TEXT NOT NULL DEFAULT '',
+	apart  REAL NOT NULL DEFAULT 0,
+	UNIQUE (manga, number, apart)
+);
+INSERT INTO library_chapters (id, manga, number, volume, name) SELECT id, manga, number, volume, name FROM chapters_copy;
+UPDATE downloads SET chapter_id = (SELECT l.chapter_id FROM chapter_links l WHERE l.path = downloads.path)
+	WHERE path IN (SELECT path FROM chapter_links);
+DROP TABLE chapters_copy;
+DROP TABLE chapter_links`
+
 const libraryTables = `
 CREATE TABLE library_mangas (
 	id           INTEGER PRIMARY KEY,
@@ -188,8 +212,11 @@ func migrateLibrary(tx *sql.Tx) error {
 		if err != nil {
 			return err
 		}
-		chapter, err := upsertChapter(tx, manga, dl.Chapter, dl.Volume, dl.ChapterTitle)
-		if err != nil {
+		var chapter int64
+		if err := tx.QueryRow(`INSERT INTO library_chapters (manga, number, volume, name) VALUES (?, ?, ?, ?)
+ON CONFLICT (manga, number) DO UPDATE SET volume = excluded.volume,
+	name = CASE excluded.name WHEN '' THEN name ELSE excluded.name END
+RETURNING id`, manga, dl.Chapter, dl.Volume, dl.ChapterTitle).Scan(&chapter); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(`UPDATE downloads SET chapter_id = ? WHERE path = ?`, chapter, dl.Path); err != nil {
@@ -512,31 +539,86 @@ func ReplaceIDs(ids []metadata.ID, links map[metadata.IDCode]string) []metadata.
 }
 
 // upsertChapter returns the chapter of the manga with the number, keeping a known name.
-func upsertChapter(tx *sql.Tx, manga int64, number, volume float32, name string) (int64, error) {
+// A file of a known number with another volume is that chapter with its volume corrected,
+// unless byVolume (the number restarts each volume) or a chapter is already kept apart by
+// that volume.
+func upsertChapter(tx *sql.Tx, manga int64, number, volume float32, name string, byVolume bool) (int64, error) {
 	var id int64
-	err := tx.QueryRow(`INSERT INTO library_chapters (manga, number, volume, name) VALUES (?, ?, ?, ?)
-ON CONFLICT (manga, number) DO UPDATE SET volume = excluded.volume,
+	apart := float32(0)
+	if volume != 0 {
+		err := tx.QueryRow(`UPDATE library_chapters SET name = CASE ?4 WHEN '' THEN name ELSE ?4 END
+WHERE manga = ?1 AND number = ?2 AND apart = ?3 RETURNING id`, manga, number, volume, name).Scan(&id)
+		if !errors.Is(err, sql.ErrNoRows) {
+			return id, err
+		}
+		if byVolume {
+			var first float32
+			err := tx.QueryRow(`SELECT volume FROM library_chapters WHERE manga = ? AND number = ? AND apart = 0`, manga, number).Scan(&first)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return 0, err
+			}
+			if err == nil && first != volume {
+				apart = volume
+			}
+		}
+	}
+	// a file without a volume doesn't take the volume of a number that restarts each volume
+	err := tx.QueryRow(`INSERT INTO library_chapters (manga, number, volume, name, apart) VALUES (?1, ?2, ?3, ?4, ?5)
+ON CONFLICT (manga, number, apart) DO UPDATE SET
+	volume = CASE WHEN excluded.volume = 0 AND (?6 OR EXISTS (SELECT 1 FROM library_chapters WHERE manga = ?1 AND number = ?2 AND apart != 0))
+		THEN volume ELSE excluded.volume END,
 	name = CASE excluded.name WHEN '' THEN name ELSE excluded.name END
-RETURNING id`, manga, number, volume, name).Scan(&id)
+RETURNING id`, manga, number, volume, name, apart, byVolume).Scan(&id)
 	return id, err
 }
 
+// inMangaDir matches the manga m in the folder, or with chapters directly in it.
+const inMangaDir = `((m.parent = ? AND m.dir = ?) OR (m.parent = ? AND m.dir = ''))`
+
 // FindChapter implements libmangal.ChapterIndex: a download of the chapter number in the
-// format, in the manga folder (or, for chapters without a manga folder, in mangaDir itself).
+// format, in the manga folder (or, for chapters without a manga folder, in mangaDir
+// itself), the chapter's volume first.
 func (l Library) FindChapter(mangaDir string, chapter mangadata.Chapter, format libmangal.Format) (string, string, bool, error) {
+	return l.findChapter(mangaDir, chapter, format, false)
+}
+
+// FindVolumeChapter implements libmangal.VolumeChapterIndex: FindChapter of the chapter's
+// volume only.
+func (l Library) FindVolumeChapter(mangaDir string, chapter mangadata.Chapter, format libmangal.Format) (string, string, bool, error) {
+	return l.findChapter(mangaDir, chapter, format, true)
+}
+
+func (l Library) findChapter(mangaDir string, chapter mangadata.Chapter, format libmangal.Format, sameVolume bool) (string, string, bool, error) {
 	var path, provider string
+	number, volume := chapter.Info().Number, float32(0)
+	if v := chapter.Volume(); v != nil {
+		volume = v.Info().Number
+	}
 	err := l.DB.QueryRow(`SELECT d.path, d.provider FROM downloads d
 JOIN library_chapters c ON c.id = d.chapter_id
 JOIN library_mangas m ON m.id = c.manga
-WHERE ((m.parent = ? AND m.dir = ?) OR (m.parent = ? AND m.dir = '')) AND c.number = ? AND d.format = ?
-LIMIT 1`, filepath.Dir(mangaDir), filepath.Base(mangaDir), mangaDir, chapter.Info().Number, format.String()).Scan(&path, &provider)
+WHERE `+inMangaDir+` AND c.number = ? AND d.format = ? AND (NOT ? OR c.volume = ?)
+ORDER BY c.volume != ? LIMIT 1`, filepath.Dir(mangaDir), filepath.Base(mangaDir), mangaDir, number, format.String(), sameVolume, volume, volume).Scan(&path, &provider)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", "", false, nil
 	}
 	if err != nil {
-		return "", "", false, fmt.Errorf("find chapter %g: %w", chapter.Info().Number, err)
+		return "", "", false, fmt.Errorf("find chapter %g: %w", number, err)
 	}
 	return path, provider, true, nil
+}
+
+// KeptApart is true when the manga of the folder keeps chapters of the number apart by
+// volume and has one of this volume.
+func (l Library) KeptApart(mangaDir string, number, volume float32) (bool, error) {
+	var n int
+	err := l.DB.QueryRow(`SELECT count(*) FROM library_chapters c JOIN library_mangas m ON m.id = c.manga
+WHERE `+inMangaDir+` AND c.number = ? AND c.volume = ? AND EXISTS (SELECT 1 FROM library_chapters a
+	WHERE a.manga = c.manga AND a.number = c.number AND a.apart != 0)`, filepath.Dir(mangaDir), filepath.Base(mangaDir), mangaDir, number, volume).Scan(&n)
+	if err != nil {
+		return false, fmt.Errorf("chapter %g of %s: %w", number, mangaDir, err)
+	}
+	return n > 0, nil
 }
 
 // RecordDownload records a downloaded chapter of the manga folder.
@@ -557,7 +639,7 @@ func (l Library) RecordFill(parent, dir string, home Source, dl Download) error 
 		if err != nil {
 			return err
 		}
-		if dl.ChapterID, err = upsertChapter(tx, manga, dl.Chapter, dl.Volume, dl.ChapterTitle); err != nil {
+		if dl.ChapterID, err = upsertChapter(tx, manga, dl.Chapter, dl.Volume, dl.ChapterTitle, dl.ByVolume); err != nil {
 			return err
 		}
 		if err := recordDownload(tx, dl); err != nil {
@@ -966,6 +1048,8 @@ func (l Library) RemoveMangas(ids ...int64) error {
 // MergeMove is a file of the merged manga moved into the kept one.
 type MergeMove struct {
 	From, To string
+	// ByVolume keeps it a chapter of its volume (the merged mangas have its number in two).
+	ByVolume bool `json:",omitempty"`
 }
 
 // MergeDownload records a file of a manga moved into keep (to keep's chapter).
@@ -979,11 +1063,12 @@ func (l Library) MergeDownload(keep int64, m MergeMove) error {
 func mergeDownload(tx *sql.Tx, keep int64, m MergeMove) error {
 	var number, volume float32
 	var name string
-	err := tx.QueryRow(`SELECT c.number, c.volume, c.name FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id WHERE d.path = ?`, m.From).Scan(&number, &volume, &name)
+	var apart bool
+	err := tx.QueryRow(`SELECT c.number, c.volume, c.name, c.apart != 0 FROM downloads d JOIN library_chapters c ON c.id = d.chapter_id WHERE d.path = ?`, m.From).Scan(&number, &volume, &name, &apart)
 	if err != nil {
 		return fmt.Errorf("%s: %w", m.From, err)
 	}
-	chapter, err := upsertChapter(tx, keep, number, volume, name)
+	chapter, err := upsertChapter(tx, keep, number, volume, name, apart || m.ByVolume)
 	if err != nil {
 		return err
 	}
