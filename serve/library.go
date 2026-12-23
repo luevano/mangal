@@ -7,6 +7,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/luevano/libmangal"
@@ -84,6 +85,7 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 	}
 	q := strings.ToLower(deref(p.Q))
 	var list []apiv1.LibraryManga
+	counts := filterCounts{}
 	providers := map[string]bool{}
 	for _, m := range mangas {
 		_, isWatched := watched[m.ID]
@@ -91,24 +93,20 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 		for _, s := range provs {
 			providers[s] = true
 		}
-		switch {
-		case q != "" && !mangaMatches(m, q):
+		if q != "" && !mangaMatches(m, q) || deref(p.Duplicates) && !duplicates[m.ID] || p.SimilarTo != nil && likeness[m.ID] == 0 {
 			continue
-		case p.Status != nil && !statusMatches(m.Status, *p.Status):
-			continue
-		case p.HideStatus != nil && slices.ContainsFunc(*p.HideStatus, func(s string) bool { return statusMatches(m.Status, s) }):
-			continue
-		case p.Provider != nil && !slices.ContainsFunc(provs, func(s string) bool { return slices.Contains(*p.Provider, s) }):
-			continue
-		case p.HideProvider != nil && !slices.ContainsFunc(provs, func(s string) bool { return !slices.Contains(*p.HideProvider, s) }):
-			continue
-		case deref(p.Duplicates) && !duplicates[m.ID]:
-			continue
-		case p.SimilarTo != nil && likeness[m.ID] == 0:
-			continue
-		case p.Watched != nil && *p.Watched != isWatched:
-			continue
-		case p.Added != nil && *p.Added != (m.State == storage.StateAdded):
+		}
+		isAdded := m.State == storage.StateAdded
+		if !counts.count([]filterCol{
+			{"status", []string{cmp.Or(string(m.Status), storage.PublicationUnknown)},
+				(p.Status == nil || statusMatches(m.Status, *p.Status)) &&
+					!slices.ContainsFunc(deref(p.HideStatus), func(s string) bool { return statusMatches(m.Status, s) })},
+			{"sources", provs,
+				(p.Provider == nil || slices.ContainsFunc(provs, func(s string) bool { return slices.Contains(*p.Provider, s) })) &&
+					slices.ContainsFunc(provs, func(s string) bool { return !slices.Contains(deref(p.HideProvider), s) })},
+			{"watched", []string{strconv.FormatBool(isWatched)}, p.Watched == nil || *p.Watched == isWatched},
+			{"added", []string{strconv.FormatBool(isAdded)}, p.Added == nil || *p.Added == isAdded},
+		}) {
 			continue
 		}
 		list = append(list, apiconv.LibraryManga(m, c.Env().Root(), isWatched))
@@ -149,7 +147,7 @@ func (a *API) ListLibraryMangas(ctx context.Context, request apiv1.ListLibraryMa
 		markUnsure(shown[i].MetadataIds, bindings)
 	}
 	out := apiv1.ListLibraryMangas200JSONResponse{Total: len(list), Mangas: orEmpty(shown),
-		Providers: slices.Sorted(maps.Keys(providers))}
+		Providers: slices.Sorted(maps.Keys(providers)), Counts: (*apiv1.FilterCounts)(&counts)}
 	if deref(p.Missing) {
 		out.Missing = &ml.Missing
 	}
@@ -183,6 +181,42 @@ func mangaMatches(m storage.Manga, q string) bool {
 
 func statusMatches(status, want string) bool {
 	return status == storage.PublicationStatus(metadata.StatusFromWord(want))
+}
+
+// filterCol is a column a list is filtered by: a row's values in it and whether it passes.
+type filterCol struct {
+	name   string
+	values []string
+	pass   bool
+}
+
+// filterCounts are how many rows each value of a column filter would list
+// (apiv1.FilterCounts).
+type filterCounts map[string]map[string]int
+
+// count counts the row in every column whose other columns it passes, and is true when it
+// passes all.
+func (c filterCounts) count(cols []filterCol) bool {
+	failed := 0
+	for _, col := range cols {
+		if !col.pass {
+			failed++
+		}
+	}
+	for _, col := range cols {
+		if failed > 1 || failed == 1 && col.pass {
+			continue
+		}
+		if c[col.name] == nil {
+			c[col.name] = map[string]int{}
+		}
+		for i, v := range col.values {
+			if !slices.Contains(col.values[:i], v) {
+				c[col.name][v]++
+			}
+		}
+	}
+	return failed == 0
 }
 
 // sourceProviders are the providers of m's sources, an empty one when it has none.

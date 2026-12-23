@@ -147,5 +147,20 @@ describe('useTable', () => {
       { value: 'weebcentral' },
       { value: '' }
     ])
+    // with the server's own counts of the whole list, those: a value without one has none
+    const counted = useTable(
+      list,
+      {
+        sources: {
+          filter: (w) => w.sources,
+          all: () => ['mangadex', 'weebcentral'],
+          counts: () => ({ mangadex: 140, '': 2 })
+        }
+      },
+      '',
+      true
+    )
+    expect(counted.values('sources')).toContainEqual({ value: 'mangadex', count: 140 })
+    expect(counted.values('sources')).toContainEqual({ value: 'weebcentral', count: 0 })
   })
 })

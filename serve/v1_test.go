@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"io"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -645,6 +646,22 @@ func TestV1ListSortFilter(t *testing.T) {
 		if got := reads(path); !slices.Equal(got, want) {
 			t.Errorf("%s: %v, want %v", path, got, want)
 		}
+	}
+}
+
+// TestFilterCounts: a column's values count with the other columns' filters, not its own.
+func TestFilterCounts(t *testing.T) {
+	c := filterCounts{}
+	row := func(status string, statusOK bool, provs []string, provOK bool) bool {
+		return c.count([]filterCol{{"status", []string{status}, statusOK}, {"sources", provs, provOK}})
+	}
+	if !row("releasing", true, []string{"a", "a", "b"}, true) || row("finished", false, []string{"a"}, true) ||
+		row("releasing", true, []string{"c"}, false) || row("finished", false, []string{"c"}, false) {
+		t.Error("only the row passing every filter is listed")
+	}
+	want := filterCounts{"status": {"releasing": 1, "finished": 1}, "sources": {"a": 1, "b": 1, "c": 1}}
+	if !reflect.DeepEqual(c, want) {
+		t.Errorf("counts %v, want %v", c, want)
 	}
 }
 

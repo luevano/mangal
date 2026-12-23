@@ -1507,6 +1507,11 @@ type FillRequest struct {
 	Selector *string `json:"selector,omitempty"`
 }
 
+// FilterCounts by filter (status, sources, watched, added; provider in the history) and its value (true
+// or false for watched and added), how many it would list with the other filters applied and
+// its own not; a value that isn't there has none
+type FilterCounts map[string]map[string]int
+
 // ForgetRequest defines model for ForgetRequest.
 type ForgetRequest struct {
 	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
@@ -1944,6 +1949,10 @@ type LibraryMangaDetail struct {
 
 // LibraryMangaList defines model for LibraryMangaList.
 type LibraryMangaList struct {
+	// Counts by filter (status, sources, watched, added; provider in the history) and its value (true
+	// or false for watched and added), how many it would list with the other filters applied and
+	// its own not; a value that isn't there has none
+	Counts *FilterCounts  `json:"counts,omitempty"`
 	Mangas []LibraryManga `json:"mangas"`
 
 	// Missing the ids of the mangas (of all, not only this page) whose folder is gone, with missing=true
@@ -2725,6 +2734,11 @@ type Read struct {
 
 // ReadList defines model for ReadList.
 type ReadList struct {
+	// Counts by filter (status, sources, watched, added; provider in the history) and its value (true
+	// or false for watched and added), how many it would list with the other filters applied and
+	// its own not; a value that isn't there has none
+	Counts *FilterCounts `json:"counts,omitempty"`
+
 	// Providers the providers of the reads (of the manga_id), before the provider filters, for one to pick from
 	Providers []string `json:"providers"`
 	Reads     []Read   `json:"reads"`
