@@ -273,6 +273,10 @@ func TestChangedIgnoresStatusesAndPicks(t *testing.T) {
 	if err := lib.SetStatuses(map[int64]string{mangas[0].ID: PublicationFinished}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	// nor a day's storage numbers, kept by the restore
+	if _, err := db.Exec(`INSERT INTO storage_days (day, library, data, cache, logs, trash, backups) VALUES (1, 1, 1, 1, 1, 1, 1)`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := lib.SetLinkPick(LinkPick{Manga: mangas[0].ID, Source: "kt", Candidates: []LinkCandidate{{ID: "1", From: "x"}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -284,6 +288,10 @@ func TestChangedIgnoresStatusesAndPicks(t *testing.T) {
 	}
 	if m, _, _ := lib.MangaByID(mangas[0].ID); m.Title != "A" {
 		t.Errorf("not restored: %+v", m)
+	}
+	var days int
+	if err := db.QueryRow(`SELECT count(*) FROM storage_days`).Scan(&days); err != nil || days != 1 {
+		t.Errorf("%d storage days after the restore, %v", days, err)
 	}
 }
 

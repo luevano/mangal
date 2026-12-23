@@ -31,8 +31,13 @@ type Volumes interface {
 	// Tag sets the volume of chapters by hand (0 for in none), nil forgets it: a lookup's
 	// counts again.
 	Tag(ctx context.Context, manga int64, chapters []VolumeChapterRef, volume *float32) (VolumeList, error)
+	// PlanTag is what Tag would change, and what else belongs with it by the last lookup.
+	PlanTag(ctx context.Context, manga int64, chapters []VolumeChapterRef, volume *float32) (VolumeTagPlan, error)
+	// Source is what a site says of the manga's volumes, to compare before using it (Lookup).
+	Source(ctx context.Context, manga int64, from VolumeFrom) (VolumeSource, error)
 	// Lookup asks a site which volume each chapter is in (its one list), keeping what was
-	// set by hand. With an empty from: the source it used before, else the manga's own.
+	// set by hand, and the covers of the volumes that have none. With an empty from: the source
+	// it used before, else the manga's own.
 	Lookup(ctx context.Context, manga int64, from VolumeFrom) (VolumeLookup, error)
 	// Set sets a volume's title and main cover.
 	Set(ctx context.Context, manga int64, v storage.VolumeInfo) (VolumeList, error)
@@ -114,6 +119,8 @@ type VolumeList struct {
 	Default Layout  `json:"default"`
 	// From is the site's manga picked to look the volumes up on, empty for its own sources.
 	From VolumeFrom `json:"from,omitzero"`
+	// Sources are the manga's own providers' mangas, asked without a From.
+	Sources []VolumeFrom `json:"sources"`
 	// Checked is when the volumes were last looked up.
 	Checked time.Time     `json:"checked,omitzero"`
 	Volumes []VolumeEntry `json:"volumes"`
@@ -158,16 +165,71 @@ type VolumeLookup struct {
 	Used VolumeFrom `json:"used,omitzero"`
 	// Found is how many chapters got a volume, 0 when the site has none.
 	Found int `json:"found"`
+	// Covers is how many volume covers it added; CoversError why it couldn't.
+	Covers      int    `json:"covers"`
+	CoversError string `json:"covers_error,omitempty"`
+}
+
+// VolumeTagPlan is what setting the volume of chapters would do.
+type VolumeTagPlan struct {
+	// Changes are the chapters whose volume changes, Same how many have it already.
+	Changes []VolumeTagChange `json:"changes"`
+	Same    int               `json:"same"`
+	// Unknown are the chapters no lookup nor download says a volume of (automatic).
+	Unknown []VolumeChapterRef `json:"unknown"`
+	// Together are the chapters the last lookup has in the same volume that would stay out of
+	// it, Missing those of the volume (or that would join it) not downloaded.
+	Together []VolumeChapterRef `json:"together"`
+	Missing  []VolumeChapterRef `json:"missing"`
+	// Files are the volumes whose file would be out of date.
+	Files []float32 `json:"files"`
+	// Checked is when the volumes were last looked up, zero for never: then nobody knows what
+	// else belongs together.
+	Checked time.Time `json:"checked,omitzero"`
+}
+
+// VolumeTagChange is a chapter's volume before and after, 0 for none.
+type VolumeTagChange struct {
+	VolumeChapterRef
+	Title string  `json:"title,omitempty"`
+	From  float32 `json:"from"`
+	To    float32 `json:"to"`
+	// Source is who says To: storage.VolumeManual, a provider, "" for the download's.
+	Source string `json:"source,omitempty"`
+}
+
+// VolumeSource is what a site says of a manga's volumes.
+type VolumeSource struct {
+	From    VolumeFrom     `json:"from"`
+	Volumes []SourceVolume `json:"volumes"`
+	// Chapters is how many chapters it gives a volume; Matched how many of the manga's
+	// Downloaded ones.
+	Chapters   int `json:"chapters"`
+	Matched    int `json:"matched"`
+	Downloaded int `json:"downloaded"`
+	// Covers is how many volumes it has a cover of.
+	Covers int `json:"covers"`
+}
+
+// SourceVolume is a volume as a site has it.
+type SourceVolume struct {
+	Number   float32   `json:"number"`
+	Chapters []float32 `json:"chapters"`
+	// Downloaded is how many of them the library has.
+	Downloaded int `json:"downloaded"`
+	// Cover is its image's url, a small one when the site has it.
+	Cover string `json:"cover,omitempty"`
 }
 
 type localVolumes struct{ core *Core }
 
 // mangaVolumes is what the volumes of a manga are worked out from.
 type mangaVolumes struct {
-	m      storage.Manga
-	list   VolumeList
-	covers []storage.Cover
-	files  []storage.VolumeFile
+	m         storage.Manga
+	list      VolumeList
+	downloads []storage.Download
+	covers    []storage.Cover
+	files     []storage.VolumeFile
 	// layout is the one that applies
 	layout Layout
 }
@@ -212,6 +274,7 @@ func (c *Core) mangaVolumes(m storage.Manga) (mangaVolumes, error) {
 	if err != nil {
 		return out, err
 	}
+	out.downloads = downloads
 	tags, err := lib.ChapterVolumes(m.ID)
 	if err != nil {
 		return out, err
@@ -234,7 +297,7 @@ func (c *Core) mangaVolumes(m storage.Manga) (mangaVolumes, error) {
 	if own != nil && own.Kind == "" {
 		own = nil
 	}
-	l := VolumeList{Manga: m.ID, Layout: own, From: out.layout.From, Default: defaultLayout(), Volumes: []VolumeEntry{}, Loose: []VolumeChapter{}}
+	l := VolumeList{Manga: m.ID, Layout: own, From: out.layout.From, Default: defaultLayout(), Volumes: []VolumeEntry{}, Loose: []VolumeChapter{}, Sources: ownSources(m)}
 	if l.Checked, err = lib.VolumesChecked(m.ID); err != nil {
 		return out, err
 	}
@@ -364,6 +427,179 @@ func (v localVolumes) Tag(ctx context.Context, manga int64, chapters []VolumeCha
 	return v.List(ctx, manga)
 }
 
+func (v localVolumes) PlanTag(_ context.Context, manga int64, chapters []VolumeChapterRef, volume *float32) (VolumeTagPlan, error) {
+	out := VolumeTagPlan{Changes: []VolumeTagChange{}, Unknown: []VolumeChapterRef{}, Together: []VolumeChapterRef{}, Missing: []VolumeChapterRef{}, Files: []float32{}}
+	if len(chapters) == 0 || volume != nil && *volume < 0 {
+		return out, invalid("give the chapters, and a volume (0 for none)")
+	}
+	m, err := v.core.manga(manga)
+	if err != nil {
+		return out, err
+	}
+	mv, err := v.core.mangaVolumes(m)
+	if err != nil {
+		return out, err
+	}
+	tags, err := v.core.env.Storage.Library().ChapterVolumes(manga)
+	if err != nil {
+		return out, err
+	}
+	out.Checked = mv.list.Checked
+	byRef := make(map[VolumeChapterRef]storage.ChapterVolume, len(tags))
+	for _, t := range tags {
+		byRef[VolumeChapterRef{t.Number, t.Apart}] = t
+	}
+	// each chapter's volume now, the downloaded ones' first
+	now, have := map[VolumeChapterRef]float32{}, map[VolumeChapterRef]VolumeChapter{}
+	files := map[float32]bool{}
+	for _, e := range mv.list.Volumes {
+		for _, ch := range e.Chapters {
+			now[ch.VolumeChapterRef], have[ch.VolumeChapterRef] = e.Number, ch
+		}
+		for _, ref := range e.Missing {
+			now[ref] = e.Number
+		}
+		files[e.Number] = e.File != nil
+	}
+	for _, ch := range mv.list.Loose {
+		have[ch.VolumeChapterRef] = ch
+	}
+	own := storage.NewVolumeTags(nil, mv.downloads)
+	picked, targets, stale := map[VolumeChapterRef]bool{}, map[float32]bool{}, map[float32]bool{}
+	for _, ref := range chapters {
+		if picked[ref] {
+			continue
+		}
+		picked[ref] = true
+		ch, t := have[ref], byRef[ref]
+		c := VolumeTagChange{VolumeChapterRef: ref, Title: ch.Title, From: now[ref]}
+		switch {
+		case volume != nil:
+			c.To, c.Source = *volume, storage.VolumeManual
+		case t.Site != "":
+			c.To, c.Source = t.SiteVolume, t.Site
+		default:
+			if c.To = own.Of(ch.dl); c.To == 0 {
+				out.Unknown = append(out.Unknown, ref)
+			}
+		}
+		if c.To != 0 {
+			targets[c.To] = true
+			if t.SiteVolume != 0 {
+				targets[t.SiteVolume] = true
+			}
+		}
+		if c.From == c.To {
+			out.Same++
+			continue
+		}
+		out.Changes = append(out.Changes, c)
+		stale[c.From], stale[c.To] = true, true
+	}
+	for _, t := range tags {
+		ref := VolumeChapterRef{t.Number, t.Apart}
+		_, down := have[ref]
+		together := false
+		// in none, nothing goes together; one put elsewhere by hand stays there
+		if volume != nil && *volume > 0 && !picked[ref] && targets[t.SiteVolume] && now[ref] != *volume && t.Source != storage.VolumeManual {
+			together = true
+			out.Together = append(out.Together, ref)
+		}
+		in := now[ref]
+		if picked[ref] && volume != nil {
+			in = *volume
+		} else if picked[ref] {
+			in = t.SiteVolume
+		}
+		if !down && in != 0 && (together || (volume == nil || *volume == in) && targets[in]) {
+			out.Missing = append(out.Missing, ref)
+		}
+	}
+	for _, n := range slices.Sorted(maps.Keys(stale)) {
+		if files[n] {
+			out.Files = append(out.Files, n)
+		}
+	}
+	return out, nil
+}
+
+func (v localVolumes) Source(ctx context.Context, manga int64, from VolumeFrom) (VolumeSource, error) {
+	c := v.core
+	out := VolumeSource{From: from, Volumes: []SourceVolume{}}
+	if from.Provider == "" || from.ID == "" {
+		return out, invalid("give the provider and its manga's id")
+	}
+	m, err := c.manga(manga)
+	if err != nil {
+		return out, err
+	}
+	list, err := c.siteVolumes(ctx, from, m.Title, true, true)
+	if errors.Is(err, libmangal.ErrMangaVolumeListUnsupported) {
+		list, err = c.siteVolumes(ctx, from, m.Title, false, true)
+	}
+	if err != nil {
+		return out, err
+	}
+	downloads, err := c.env.Storage.Library().Downloads(m.ID)
+	if err != nil {
+		return out, err
+	}
+	found := volumes.Assign(list)
+	have := map[float32]bool{}
+	for _, d := range downloads {
+		have[d.Chapter] = have[d.Chapter] || d.Gone.IsZero()
+	}
+	tags := storage.NewVolumeTags(found, nil)
+	for _, d := range downloads {
+		if d.Gone.IsZero() {
+			out.Downloaded++
+			if tags.Of(d) != 0 {
+				out.Matched++
+			}
+		}
+	}
+	byNumber := map[float32]*SourceVolume{}
+	need := map[float32]bool{}
+	for _, f := range found {
+		e := byNumber[f.Volume]
+		if e == nil {
+			e = &SourceVolume{Number: f.Volume}
+			byNumber[f.Volume], need[f.Volume] = e, true
+		}
+		e.Chapters = append(e.Chapters, f.Number)
+		if have[f.Number] {
+			e.Downloaded++
+		}
+		out.Chapters++
+	}
+	covers, err := c.volumeCovers(ctx, from, need)
+	if err != nil && !errors.Is(err, libmangal.ErrMangaCoversUnsupported) {
+		if ctx.Err() != nil {
+			return out, ctx.Err()
+		}
+		log.Warn("covers of %s %q: %s", from.Provider, from.ID, err)
+	}
+	for _, n := range slices.Sorted(maps.Keys(byNumber)) {
+		if cv, ok := covers[n]; ok {
+			byNumber[n].Cover = cmp.Or(cv.Thumbnail, cv.URL)
+			out.Covers++
+		}
+		out.Volumes = append(out.Volumes, *byNumber[n])
+	}
+	return out, nil
+}
+
+// ownSources are the manga's own providers' mangas, still there.
+func ownSources(m storage.Manga) []VolumeFrom {
+	out := []VolumeFrom{}
+	for _, s := range m.Sources {
+		if s.Gone.IsZero() {
+			out = append(out, VolumeFrom{s.Provider, s.MangaID})
+		}
+	}
+	return out
+}
+
 func (v localVolumes) Set(ctx context.Context, manga int64, info storage.VolumeInfo) (VolumeList, error) {
 	if info.Number <= 0 {
 		return VolumeList{}, invalid("volume %g: give its number", info.Number)
@@ -424,14 +660,10 @@ func (v localVolumes) FetchCovers(ctx context.Context, manga int64, wanted []flo
 	if mv.layout.From != (VolumeFrom{}) {
 		tries = append(tries, mv.layout.From)
 	}
-	for _, s := range m.Sources {
-		if s.Gone.IsZero() {
-			tries = append(tries, VolumeFrom{s.Provider, s.MangaID})
-		}
-	}
+	tries = append(tries, ownSources(m)...)
 	var errs []error
 	for _, t := range tries {
-		urls, err := c.volumeCoverURLs(ctx, t, need)
+		covers, err := c.volumeCovers(ctx, t, need)
 		if ctx.Err() != nil {
 			return CoverFetch{}, ctx.Err()
 		}
@@ -442,8 +674,12 @@ func (v localVolumes) FetchCovers(ctx context.Context, manga int64, wanted []flo
 			errs = append(errs, err)
 			continue
 		}
-		if len(urls) == 0 {
+		if len(covers) == 0 {
 			continue
+		}
+		var urls []string
+		for _, n := range slices.Sorted(maps.Keys(covers)) {
+			urls = append(urls, covers[n].URL)
 		}
 		return c.Covers.AddFrom(ctx, manga, CoverFrom{Source: t.Provider, ID: t.ID, Query: m.Title, Covers: urls})
 	}
@@ -453,8 +689,8 @@ func (v localVolumes) FetchCovers(ctx context.Context, manga int64, wanted []flo
 	return CoverFetch{}, &NotFoundError{What: fmt.Sprintf("no provider of %q has covers for its volumes: add them from another manga", m.Title)}
 }
 
-// volumeCoverURLs are the site's covers of the volumes, one each.
-func (c *Core) volumeCoverURLs(ctx context.Context, from VolumeFrom, need map[float32]bool) ([]string, error) {
+// volumeCovers are the site's covers of the volumes, one each.
+func (c *Core) volumeCovers(ctx context.Context, from VolumeFrom, need map[float32]bool) (map[float32]libmangal.MangaCover, error) {
 	cl, release, err := c.Providers.Hold(ctx, from.Provider)
 	if err != nil {
 		return nil, err
@@ -464,7 +700,7 @@ func (c *Core) volumeCoverURLs(ctx context.Context, from VolumeFrom, need map[fl
 	if err != nil {
 		return nil, err
 	}
-	byLocale := map[string]map[float32]string{}
+	byLocale := map[string]map[float32]libmangal.MangaCover{}
 	var locales []string
 	for _, mc := range list {
 		n := coverVolume(mc.Volume)
@@ -472,28 +708,24 @@ func (c *Core) volumeCoverURLs(ctx context.Context, from VolumeFrom, need map[fl
 			continue
 		}
 		if byLocale[mc.Locale] == nil {
-			byLocale[mc.Locale] = map[float32]string{}
+			byLocale[mc.Locale] = map[float32]libmangal.MangaCover{}
 			locales = append(locales, mc.Locale)
 		}
-		if byLocale[mc.Locale][n] == "" {
-			byLocale[mc.Locale][n] = mc.URL
+		if _, ok := byLocale[mc.Locale][n]; !ok {
+			byLocale[mc.Locale][n] = mc
 		}
 	}
 	// the most complete edition, the others for what it lacks
 	slices.SortStableFunc(locales, func(a, b string) int { return cmp.Compare(len(byLocale[b]), len(byLocale[a])) })
-	picked := map[float32]string{}
+	picked := map[float32]libmangal.MangaCover{}
 	for _, l := range locales {
-		for n, url := range byLocale[l] {
-			if picked[n] == "" {
-				picked[n] = url
+		for n, mc := range byLocale[l] {
+			if _, ok := picked[n]; !ok {
+				picked[n] = mc
 			}
 		}
 	}
-	var urls []string
-	for _, n := range slices.Sorted(maps.Keys(picked)) {
-		urls = append(urls, picked[n])
-	}
-	return urls, nil
+	return picked, nil
 }
 
 func (v localVolumes) SetLayout(ctx context.Context, manga int64, l *Layout) (VolumeList, error) {
@@ -526,8 +758,17 @@ func (v localVolumes) Lookup(ctx context.Context, manga int64, from VolumeFrom) 
 	if err != nil {
 		return VolumeLookup{}, err
 	}
-	list, err := v.List(ctx, manga)
-	return VolumeLookup{VolumeList: list, Used: used, Found: found}, err
+	out := VolumeLookup{Used: used, Found: found}
+	if found != 0 {
+		var none *NotFoundError
+		if added, err := v.FetchCovers(ctx, manga, nil); err == nil {
+			out.Covers = len(added.Added)
+		} else if !errors.As(err, &none) {
+			out.CoversError = err.Error()
+		}
+	}
+	out.VolumeList, err = v.List(ctx, manga)
+	return out, err
 }
 
 // lookupVolumes asks the site which volume each chapter is in and records it.
@@ -548,11 +789,7 @@ func (c *Core) lookupVolumes(ctx context.Context, m storage.Manga, from VolumeFr
 		if own != nil && own.From != (VolumeFrom{}) {
 			tries = append(tries, own.From)
 		}
-		for _, s := range m.Sources {
-			if s.Gone.IsZero() {
-				tries = append(tries, VolumeFrom{s.Provider, s.MangaID})
-			}
-		}
+		tries = append(tries, ownSources(m)...)
 		if len(tries) == 0 {
 			return from, 0, invalid("%q isn't linked to a provider: pick a manga to take the volumes from", m.Title)
 		}

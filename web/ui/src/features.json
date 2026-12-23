@@ -257,6 +257,8 @@
       "api": [
         "listLibraryVolumes",
         "tagLibraryVolumes",
+        "planLibraryVolumeTag",
+        "previewVolumeSource",
         "lookupLibraryVolumes",
         "setLibraryVolume",
         "setLibraryCoverVolume",

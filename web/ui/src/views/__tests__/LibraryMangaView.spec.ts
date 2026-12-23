@@ -214,18 +214,15 @@ describe('LibraryMangaView badges', () => {
     )
   })
 
-  it('Change provider: the providers with their icons, the search filled with the title', async () => {
+  it('Change provider: every provider searched for the title, or an id on one', async () => {
     const { w, open } = await render([source])
     await w.find('[data-test=change-provider]').trigger('click')
     await flushPromises()
     const modal = document.querySelector('.modal')!
-    const boxes = [...modal.querySelectorAll('[data-test^=pm-provider-]')]
-    expect(boxes.map((i) => i.nextElementSibling!.textContent!.trim())).toEqual([
-      'MangaDex',
-      'Mangapill'
-    ])
-    expect(boxes.every((i) => i.nextElementSibling!.querySelector('.site-icon'))).toBe(true)
-    ;(modal.querySelector('[data-test=pm-provider-mango-mangapill]') as HTMLElement).click()
+    const site = modal.querySelector('[data-test=pm-provider]') as HTMLSelectElement
+    expect([...site.options].map((o) => o.text)).toEqual(['Provider', 'MangaDex', 'Mangapill'])
+    site.value = 'mango-mangapill'
+    site.dispatchEvent(new Event('change'))
     await flushPromises()
     expect(
       (modal.querySelector('[data-test=pm-query] input, input[type=search]') as HTMLInputElement)

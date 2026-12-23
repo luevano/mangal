@@ -61,9 +61,11 @@ func TestWebUI(t *testing.T) {
 	page.MustSetViewport(1280, 900, 1, false)
 	// each step gets its time
 	step := func() *rod.Page { return page.Timeout(20 * time.Second) }
-	// pickProvider picks a provider's box in a provider manga field
+	// pickProvider picks the provider of the id typed in a provider manga field
 	pickProvider := func(id string) {
-		step().MustElement("[data-test=pm-provider-" + id + "] + label").MustClick()
+		if err := step().MustElement("[data-test=pm-provider]").Select([]string{`[value="` + id + `"]`}, true, rod.SelectorTypeCSSSector); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// barItem clicks a library toolbar item, in the bar or folded into its menu
 	barItem := func(key string) {
@@ -381,11 +383,6 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=change-provider]").MustClick()
 	pickProvider("reader")
 	step().MustElement("[data-test=pm-id]").MustInput("m")
-	// the search that starts on the pick leaves the typed id
-	step().MustElement("[data-test=multi-result]")
-	if id := step().MustElement("[data-test=pm-id]").MustProperty("value").String(); id != "m" {
-		t.Errorf("manga id %q after the search", id)
-	}
 	step().MustElement("[data-test=form-submit]").MustClick()
 	step().MustElementR("[data-test=plan-dialog] .modal-title", "Change the provider of Berserk to reader")
 	step().MustElement("[data-test=outcome-reasons]")

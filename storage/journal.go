@@ -64,6 +64,8 @@ var keptTables = []string{
 	// settings-like, edited directly (as a manga's processing): an undo neither brings back
 	// nor is refused by a profile's change
 	"processing_profiles",
+	// a day's numbers are what they were then, undone or not
+	"storage_days",
 	// counters that only go up: a restore moves them on (the triggers), never back
 	"revisions",
 	// facts learnt of the metadata, and the slugs to work out (done by the restore itself)

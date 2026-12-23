@@ -2790,10 +2790,8 @@
     },
     "field": {
       "manga_id_placeholder": "the provider's manga id",
-      "or_id": "or its id there",
+      "or_id": "or by id",
       "current": "current",
-      "pick_provider": "Pick a provider: it is searched for the title.",
-      "pick_provider_first": "Pick a provider to search it.",
       "same_provider": "Another manga of {provider}, the provider it has now: be sure it's the one you want (a coloured edition, a reupload)."
     },
     "get_failed": "Couldn't get it from {provider}: {error}",
@@ -4223,7 +4221,12 @@
       "lookup_none": "the site has no volumes for it",
       "lookup_found": "{n} chapter with a volume, from {from} | {n} chapters with a volume, from {from}",
       "saved": "saved: it applies from the next download, or with mangal library volume layout --apply",
-      "apply_hint": "run with --apply to do it"
+      "apply_hint": "run with --apply to do it",
+      "none": "none",
+      "change": "chapter {chapter}: volume {from} → {to}",
+      "unknown": "note: nothing says which volume chapters {chapters} are in, look them up",
+      "together": "note: the last lookup has chapters {chapters} in the same volume, they stay out of it",
+      "not_downloaded": "note: chapters {chapters} of it aren't downloaded"
     }
   },
   "tui": {
@@ -5828,14 +5831,21 @@
     "covers_tip": "The covers of the volumes that have none, from its providers that list them (MangaDex)",
     "lookup": {
       "button": "Look up volumes",
-      "own": "On its own providers",
-      "elsewhere": "On another manga…",
-      "title": "Look up the volumes of {title}",
-      "help": "Which volume each chapter is in, from this manga's list. What you set by hand stays, and later lookups use it too.",
-      "now": "Now from",
+      "own": "its own",
+      "elsewhere": "Compare with another manga",
+      "title": "Volumes of {title}",
+      "help": "What each site says; only sites that know volumes are useful (MangaDex the most). Using one gets its volume covers too. What you set by hand stays, and later lookups use the one you pick.",
       "checked": "Looked up",
-      "none": "No volumes there",
-      "found": "{n} chapter with a volume, from {provider} | {n} chapters with a volume, from {provider}"
+      "none": "no volumes",
+      "found": "{n} chapter with a volume, from {provider} | {n} chapters with a volume, from {provider}",
+      "tip": "Which volume each chapter is in, and the volume covers, from the site you choose",
+      "no_own": "Not linked to a provider: search for the manga below.",
+      "volumes_n": "{n} volume | {n} volumes",
+      "matched": "{n} of {all} chapters",
+      "matched_tip": "How many of the downloaded chapters it has a volume for",
+      "covers_n": "{n} cover | {n} covers",
+      "use": "Use",
+      "before": "picked before"
     },
     "set": {
       "title": "Volume of chapter {chapters} | Volume of chapters {chapters}",
@@ -5845,7 +5855,19 @@
       "auto_help": "What a lookup or their download says",
       "placeholder": "Its number",
       "note": "Kept by chapter number: renames, repacks and new downloads keep it. No file moves until the layout is applied.",
-      "saved": "Volume set"
+      "saved": "Volume set",
+      "changes": "What changes",
+      "in_none": "no volume",
+      "by_download": "its download",
+      "same": "{n} chapter has that volume already | {n} chapters have that volume already",
+      "unknown": "Nothing says which volume chapter {chapters} is in. | Nothing says which volumes chapters {chapters} are in.",
+      "together": "Chapter {chapters} is in the same volume by the last lookup. | Chapters {chapters} are in the same volume by the last lookup.",
+      "include": "Put them in too",
+      "missing": "Chapter {chapters} of it isn't downloaded. | Chapters {chapters} of it aren't downloaded.",
+      "set_download": "Set and download",
+      "download": "Download",
+      "files": "The file of Vol. {volumes} will be out of date: apply the layout after. | The files of Vol. {volumes} will be out of date: apply the layout after.",
+      "unchecked": "Never looked up: can't tell if other chapters belong with these."
     },
     "layout": {
       "button": "Layout: {kind}",

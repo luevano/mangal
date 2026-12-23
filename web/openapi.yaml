@@ -1256,6 +1256,54 @@ paths:
                 $ref: '#/components/schemas/VolumeList'
         default:
           $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/volumes/tag/plan:
+    post:
+      summary: What setting the volume of chapters would change
+      description: Also the chapters the last lookup has in the same volume that would stay out of it, and those of it not downloaded. Changes nothing.
+      operationId: planLibraryVolumeTag
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolumeTagRequest'
+      responses:
+        '200':
+          description: the plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VolumeTagPlan'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/volumes/source:
+    post:
+      summary: What a site says of the volumes, to compare before using it
+      description: Its volume list (else its chapter list) and its volume covers. Changes nothing.
+      operationId: previewVolumeSource
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolumeFrom'
+      responses:
+        '200':
+          description: its volumes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VolumeSource'
+        default:
+          $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/volumes/lookup:
     post:
       summary: Ask a site which volume each chapter is in
@@ -7314,7 +7362,7 @@ components:
       x-go-type: core.VolumeList
       x-go-type-import:
         path: github.com/luevano/mangal/v5/core
-      required: [manga, default, volumes, loose]
+      required: [manga, default, sources, volumes, loose]
       properties:
         manga:
           type: integer
@@ -7325,6 +7373,11 @@ components:
           $ref: '#/components/schemas/Layout'
         from:
           $ref: '#/components/schemas/VolumeFrom'
+        sources:
+          type: array
+          description: the manga's own providers' mangas, asked when no other is picked
+          items:
+            $ref: '#/components/schemas/VolumeFrom'
         checked:
           type: string
           format: date-time
@@ -7344,7 +7397,7 @@ components:
       x-go-type: core.VolumeLookup
       x-go-type-import:
         path: github.com/luevano/mangal/v5/core
-      required: [manga, default, volumes, loose, found]
+      required: [manga, default, sources, volumes, loose, found, covers]
       properties:
         manga:
           type: integer
@@ -7355,6 +7408,11 @@ components:
           $ref: '#/components/schemas/Layout'
         from:
           $ref: '#/components/schemas/VolumeFrom'
+        sources:
+          type: array
+          description: the manga's own providers' mangas, asked when no other is picked
+          items:
+            $ref: '#/components/schemas/VolumeFrom'
         checked:
           type: string
           format: date-time
@@ -7371,6 +7429,119 @@ components:
         found:
           type: integer
           description: how many chapters got a volume
+        covers:
+          type: integer
+          description: how many volume covers it added
+        covers_error:
+          type: string
+    VolumeTagPlan:
+      type: object
+      x-go-type: core.VolumeTagPlan
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [changes, same, unknown, together, missing, files]
+      properties:
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VolumeTagChange'
+        same:
+          type: integer
+          description: how many chapters have that volume already
+        unknown:
+          type: array
+          description: the chapters nothing says a volume of (automatic)
+          items:
+            $ref: '#/components/schemas/VolumeChapterRef'
+        together:
+          type: array
+          description: the chapters the last lookup has in the same volume that would stay out of it
+          items:
+            $ref: '#/components/schemas/VolumeChapterRef'
+        missing:
+          type: array
+          description: the chapters of the volume that are not downloaded
+          items:
+            $ref: '#/components/schemas/VolumeChapterRef'
+        files:
+          type: array
+          description: the volumes whose file would be out of date
+          items:
+            type: number
+            format: float
+        checked:
+          type: string
+          format: date-time
+          description: when the volumes were last looked up; without it nobody knows what else belongs together
+    VolumeTagChange:
+      type: object
+      x-go-type: core.VolumeTagChange
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [number, from, to]
+      properties:
+        number:
+          type: number
+          format: float
+        apart:
+          type: number
+          format: float
+        title:
+          type: string
+        from:
+          type: number
+          format: float
+          description: 0 for none
+        to:
+          type: number
+          format: float
+        source:
+          type: string
+          description: who says it, manual or a provider; absent for the download's own
+    VolumeSource:
+      type: object
+      x-go-type: core.VolumeSource
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [from, volumes, chapters, matched, downloaded, covers]
+      properties:
+        from:
+          $ref: '#/components/schemas/VolumeFrom'
+        volumes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SourceVolume'
+        chapters:
+          type: integer
+          description: how many chapters it gives a volume
+        matched:
+          type: integer
+          description: how many of the downloaded chapters get one
+        downloaded:
+          type: integer
+        covers:
+          type: integer
+          description: how many volumes it has a cover of
+    SourceVolume:
+      type: object
+      x-go-type: core.SourceVolume
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [number, chapters, downloaded]
+      properties:
+        number:
+          type: number
+          format: float
+        chapters:
+          type: array
+          items:
+            type: number
+            format: float
+        downloaded:
+          type: integer
+        cover:
+          type: string
+          description: the image's url
     VolumeEntry:
       type: object
       x-go-type: core.VolumeEntry

@@ -238,3 +238,53 @@ func TestRepackInsert(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, ch.Pages, 4)
 }
+
+// Setting some chapters of a volume says what the lookup has in it too, and automatic goes back
+// to what it said.
+func TestPlanTag(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "M", "p", "1", "M", 1, 2, 3, 4, 6)
+	ref := func(numbers ...float32) []VolumeChapterRef {
+		out := []VolumeChapterRef{}
+		for _, n := range numbers {
+			out = append(out, VolumeChapterRef{Number: n})
+		}
+		return out
+	}
+	seven := float32(7)
+	plan, err := c.Volumes.PlanTag(ctx, m.ID, ref(1, 2, 3), &seven)
+	require.NoError(t, err)
+	require.True(t, plan.Checked.IsZero())
+	require.Len(t, plan.Changes, 3)
+
+	var found []storage.ChapterVolume
+	for n := range 6 {
+		found = append(found, storage.ChapterVolume{Number: float32(n + 1), Volume: float32(1 + n/5)})
+	}
+	require.NoError(t, c.env.Storage.Library().LookedUpVolumes(m.ID, "p", found, time.Now()))
+	plan, err = c.Volumes.PlanTag(ctx, m.ID, ref(1, 2, 3), &seven)
+	require.NoError(t, err)
+	require.Equal(t, ref(4, 5), plan.Together)
+	require.Equal(t, ref(5), plan.Missing)
+	require.Equal(t, VolumeTagChange{VolumeChapterRef: ref(1)[0], Title: plan.Changes[0].Title, From: 1, To: 7, Source: storage.VolumeManual}, plan.Changes[0])
+
+	// as they are already: only what isn't there is worth saying
+	one := float32(1)
+	plan, err = c.Volumes.PlanTag(ctx, m.ID, ref(1, 2, 3), &one)
+	require.NoError(t, err)
+	require.Equal(t, 3, plan.Same)
+	require.Empty(t, plan.Together)
+	require.Equal(t, ref(5), plan.Missing)
+
+	_, err = c.Volumes.Tag(ctx, m.ID, ref(1, 2), &seven)
+	require.NoError(t, err)
+	plan, err = c.Volumes.PlanTag(ctx, m.ID, ref(1, 2, 3), nil)
+	require.NoError(t, err)
+	require.Len(t, plan.Changes, 2)
+	require.EqualValues(t, 1, plan.Changes[0].To)
+	require.Equal(t, "p", plan.Changes[0].Source)
+	list, err := c.Volumes.Tag(ctx, m.ID, ref(1, 2), nil)
+	require.NoError(t, err)
+	require.Len(t, list.Volumes[0].Chapters, 4)
+}
