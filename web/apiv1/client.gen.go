@@ -719,18 +719,18 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers/fetch (the `FetchLibraryCovers` operationId).
 	FetchLibraryCovers(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddLibraryCoverFromWithBody Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+	// AddLibraryCoverFromWithBody Keep the cover, or picked covers, of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
 	//
-	// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+	// The server gets the images itself. The manga isn't linked to the one its covers are from. The same bytes again answer the cover they already are. When only some of the covers fail they are the warnings.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/covers/from (the `AddLibraryCoverFrom` operationId).
 	AddLibraryCoverFromWithBody(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddLibraryCoverFrom Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+	// AddLibraryCoverFrom Keep the cover, or picked covers, of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
 	//
-	// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+	// The server gets the images itself. The manga isn't linked to the one its covers are from. The same bytes again answer the cover they already are. When only some of the covers fail they are the warnings.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1660,6 +1660,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /v1/providers/{provider}/manga (the `GetProviderManga` operationId).
 	GetProviderManga(ctx context.Context, provider ProviderPathParam, params *GetProviderMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListProviderMangaCovers Every cover a provider's site has for a manga, by volume
+	//
+	// Only of the providers with the covers trait (MangaDex), 400 for the others. One keeps them with addLibraryCoverFrom.
+	//
+	// Corresponds with GET /v1/providers/{provider}/manga/covers (the `ListProviderMangaCovers` operationId).
+	ListProviderMangaCovers(ctx context.Context, provider ProviderPathParam, params *ListProviderMangaCoversParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MatchProviderManga The metadata a provider's manga would be bound to
 	//
@@ -3467,9 +3474,9 @@ func (c *Client) FetchLibraryCovers(ctx context.Context, id IDParam, reqEditors 
 	return c.Client.Do(req)
 }
 
-// AddLibraryCoverFromWithBody Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+// AddLibraryCoverFromWithBody Keep the cover, or picked covers, of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
 //
-// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+// The server gets the images itself. The manga isn't linked to the one its covers are from. The same bytes again answer the cover they already are. When only some of the covers fail they are the warnings.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3486,9 +3493,9 @@ func (c *Client) AddLibraryCoverFromWithBody(ctx context.Context, id IDParam, co
 	return c.Client.Do(req)
 }
 
-// AddLibraryCoverFrom Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+// AddLibraryCoverFrom Keep the cover, or picked covers, of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
 //
-// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+// The server gets the images itself. The manga isn't linked to the one its covers are from. The same bytes again answer the cover they already are. When only some of the covers fail they are the warnings.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -5639,6 +5646,23 @@ func (c *Client) GetProviderIcon(ctx context.Context, provider ProviderPathParam
 // Corresponds with GET /v1/providers/{provider}/manga (the `GetProviderManga` operationId).
 func (c *Client) GetProviderManga(ctx context.Context, provider ProviderPathParam, params *GetProviderMangaParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProviderMangaRequest(c.Server, provider, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListProviderMangaCovers Every cover a provider's site has for a manga, by volume
+//
+// Only of the providers with the covers trait (MangaDex), 400 for the others. One keeps them with addLibraryCoverFrom.
+//
+// Corresponds with GET /v1/providers/{provider}/manga/covers (the `ListProviderMangaCovers` operationId).
+func (c *Client) ListProviderMangaCovers(ctx context.Context, provider ProviderPathParam, params *ListProviderMangaCoversParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProviderMangaCoversRequest(c.Server, provider, params)
 	if err != nil {
 		return nil, err
 	}
@@ -13994,6 +14018,63 @@ func NewGetProviderMangaRequest(server string, provider ProviderPathParam, param
 	return req, nil
 }
 
+// NewListProviderMangaCoversRequest constructs an http.Request for the ListProviderMangaCovers method
+func NewListProviderMangaCoversRequest(server string, provider ProviderPathParam, params *ListProviderMangaCoversParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "provider", provider, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/providers/%s/manga/covers", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "manga_id", params.MangaId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewMatchProviderMangaRequest constructs an http.Request for the MatchProviderManga method
 func NewMatchProviderMangaRequest(server string, provider ProviderPathParam, params *MatchProviderMangaParams) (*http.Request, error) {
 	var err error
@@ -16452,18 +16533,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/library/mangas/{id}/covers/fetch (the `FetchLibraryCovers` operationId).
 	FetchLibraryCoversWithResponse(ctx context.Context, id IDParam, reqEditors ...RequestEditorFn) (*FetchLibraryCoversResponse, error)
 
-	// AddLibraryCoverFromWithBodyWithResponse Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+	// AddLibraryCoverFromWithBodyWithResponse Keep the cover, or picked covers, of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
 	//
-	// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+	// The server gets the images itself. The manga isn't linked to the one its covers are from. The same bytes again answer the cover they already are. When only some of the covers fail they are the warnings.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/library/mangas/{id}/covers/from (the `AddLibraryCoverFrom` operationId).
 	AddLibraryCoverFromWithBodyWithResponse(ctx context.Context, id IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddLibraryCoverFromResponse, error)
 
-	// AddLibraryCoverFromWithResponse Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+	// AddLibraryCoverFromWithResponse Keep the cover, or picked covers, of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
 	//
-	// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+	// The server gets the images itself. The manga isn't linked to the one its covers are from. The same bytes again answer the cover they already are. When only some of the covers fail they are the warnings.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -17485,6 +17566,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /v1/providers/{provider}/manga (the `GetProviderManga` operationId).
 	GetProviderMangaWithResponse(ctx context.Context, provider ProviderPathParam, params *GetProviderMangaParams, reqEditors ...RequestEditorFn) (*GetProviderMangaResponse, error)
+
+	// ListProviderMangaCoversWithResponse Every cover a provider's site has for a manga, by volume
+	//
+	// Only of the providers with the covers trait (MangaDex), 400 for the others. One keeps them with addLibraryCoverFrom.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/providers/{provider}/manga/covers (the `ListProviderMangaCovers` operationId).
+	ListProviderMangaCoversWithResponse(ctx context.Context, provider ProviderPathParam, params *ListProviderMangaCoversParams, reqEditors ...RequestEditorFn) (*ListProviderMangaCoversResponse, error)
 
 	// MatchProviderMangaWithResponse The metadata a provider's manga would be bound to
 	//
@@ -20847,13 +20937,13 @@ type AddLibraryCoverFromResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *LibraryCover
+	JSON200 *CoverFetch
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AddLibraryCoverFromResponse) GetJSON200() *LibraryCover {
+func (r AddLibraryCoverFromResponse) GetJSON200() *CoverFetch {
 	return r.JSON200
 }
 
@@ -24869,6 +24959,54 @@ func (r GetProviderMangaResponse) ContentType() string {
 	return ""
 }
 
+type ListProviderMangaCoversResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ProviderMangaCover
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProviderMangaCoversResponse) GetJSON200() *[]ProviderMangaCover {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListProviderMangaCoversResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProviderMangaCoversResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProviderMangaCoversResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProviderMangaCoversResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProviderMangaCoversResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type MatchProviderMangaResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27691,9 +27829,9 @@ func (c *ClientWithResponses) FetchLibraryCoversWithResponse(ctx context.Context
 	return ParseFetchLibraryCoversResponse(rsp)
 }
 
-// AddLibraryCoverFromWithBodyWithResponse Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+// AddLibraryCoverFromWithBodyWithResponse Keep the cover, or picked covers, of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
 //
-// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+// The server gets the images itself. The manga isn't linked to the one its covers are from. The same bytes again answer the cover they already are. When only some of the covers fail they are the warnings.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -27706,9 +27844,9 @@ func (c *ClientWithResponses) AddLibraryCoverFromWithBodyWithResponse(ctx contex
 	return ParseAddLibraryCoverFromResponse(rsp)
 }
 
-// AddLibraryCoverFromWithResponse Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+// AddLibraryCoverFromWithResponse Keep the cover, or picked covers, of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
 //
-// The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+// The server gets the images itself. The manga isn't linked to the one its covers are from. The same bytes again answer the cover they already are. When only some of the covers fail they are the warnings.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -29467,6 +29605,21 @@ func (c *ClientWithResponses) GetProviderMangaWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetProviderMangaResponse(rsp)
+}
+
+// ListProviderMangaCoversWithResponse Every cover a provider's site has for a manga, by volume
+//
+// Only of the providers with the covers trait (MangaDex), 400 for the others. One keeps them with addLibraryCoverFrom.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/providers/{provider}/manga/covers (the `ListProviderMangaCovers` operationId).
+func (c *ClientWithResponses) ListProviderMangaCoversWithResponse(ctx context.Context, provider ProviderPathParam, params *ListProviderMangaCoversParams, reqEditors ...RequestEditorFn) (*ListProviderMangaCoversResponse, error) {
+	rsp, err := c.ListProviderMangaCovers(ctx, provider, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProviderMangaCoversResponse(rsp)
 }
 
 // MatchProviderMangaWithResponse The metadata a provider's manga would be bound to
@@ -32213,7 +32366,7 @@ func ParseAddLibraryCoverFromResponse(rsp *http.Response) (*AddLibraryCoverFromR
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest LibraryCover
+		var dest CoverFetch
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -35019,6 +35172,39 @@ func ParseGetProviderMangaResponse(rsp *http.Response) (*GetProviderMangaRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ProviderManga
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProviderMangaCoversResponse parses an HTTP response from a ListProviderMangaCoversWithResponse call
+func ParseListProviderMangaCoversResponse(rsp *http.Response) (*ListProviderMangaCoversResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProviderMangaCoversResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ProviderMangaCover
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

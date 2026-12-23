@@ -796,8 +796,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
-         * @description The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+         * Keep the cover, or picked covers, of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+         * @description The server gets the images itself. The manga isn't linked to the one its covers are from. The same bytes again answer the cover they already are. When only some of the covers fail they are the warnings.
          */
         post: operations["addLibraryCoverFrom"];
         delete?: never;
@@ -2233,6 +2233,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/providers/{provider}/manga/covers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every cover a provider's site has for a manga, by volume
+         * @description Only of the providers with the covers trait (MangaDex), 400 for the others. One keeps them with addLibraryCoverFrom.
+         */
+        get: operations["listProviderMangaCovers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/providers/{provider}/manga/match": {
         parameters: {
             query?: never;
@@ -3401,6 +3421,15 @@ export interface components {
             /** @description shown when the user changes it (a risk to the account) */
             warning?: string;
         };
+        ProviderMangaCover: {
+            url: string;
+            /** @description a smaller version of the image, absent when the site has none */
+            thumbnail?: string;
+            /** @description the volume it's the cover of, as the site writes it */
+            volume?: string;
+            /** @description the edition's language (ja, pt-br) */
+            locale?: string;
+        };
         /** @description how the app treats the provider */
         ProviderTraits: {
             /** @description lists only some of a manga's chapters */
@@ -3410,6 +3439,8 @@ export interface components {
             hidden?: boolean;
             /** @description its mangas link to the metadata sites' ids */
             metadata_links?: boolean;
+            /** @description it lists every cover its site has for a manga (listProviderMangaCovers) */
+            covers?: boolean;
         };
         DisabledRequest: {
             /** @description true disables the provider, false enables it */
@@ -4542,6 +4573,8 @@ export interface components {
             id: string;
             /** @description finds it on a provider that can't get a manga by its id (its title) */
             query?: string;
+            /** @description the urls of the covers to keep, of those listProviderMangaCovers lists; without it the manga's cover */
+            covers?: string[];
         };
         CoverPrecedenceRequest: {
             /** @description pinned, newest or a source order ("provider, anilist"); empty for the default */
@@ -7415,13 +7448,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description the cover */
+            /** @description the covers kept, those it already had too */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LibraryCover"];
+                    "application/json": components["schemas"]["CoverFetch"];
                 };
             };
             default: components["responses"]["Error"];
@@ -9407,6 +9440,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProviderManga"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listProviderMangaCovers: {
+        parameters: {
+            query: {
+                /** @description the provider's manga id */
+                manga_id: components["parameters"]["MangaIDRequiredParam"];
+            };
+            header?: never;
+            path: {
+                /** @description a provider id */
+                provider: components["parameters"]["ProviderPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the covers, those without a volume last */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderMangaCover"][];
                 };
             };
             default: components["responses"]["Error"];

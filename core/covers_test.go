@@ -174,7 +174,7 @@ func TestCovers(t *testing.T) {
 	// from another manga of a metadata site (the picked one, whatever the manga is linked to)
 	served = encodePNG(t, testArt(50))
 	from, err := c.Covers.AddFrom(ctx, m.ID, CoverFrom{Source: "mangaupdates", ID: "77"})
-	if err != nil || from.Source != "mu" || from.Active {
+	if err != nil || len(from.Added) != 1 || from.Added[0].Source != "mu" || from.Added[0].Active {
 		t.Fatalf("from %+v %v", from, err)
 	}
 	if _, err := c.Covers.AddFrom(ctx, m.ID, CoverFrom{Source: "nope", ID: "77"}); err == nil {

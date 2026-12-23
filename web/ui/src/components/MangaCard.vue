@@ -18,7 +18,11 @@ const props = defineProps<{
   // the one the manga has now; off: it can't be picked
   current?: boolean
   off?: boolean
+  // its site has more covers of it: a button shows them; coversOpen: they show
+  covers?: boolean
+  coversOpen?: boolean
 }>()
+const emit = defineEmits<{ covers: [] }>()
 const { t } = useI18n()
 </script>
 
@@ -54,6 +58,19 @@ const { t } = useI18n()
       @keydown.enter.stop
       ><i class="bi bi-box-arrow-up-right"
     /></RouterLink>
+    <button
+      v-if="covers"
+      type="button"
+      class="btn btn-sm manga-page position-absolute top-0 start-0 m-1 py-0 px-1"
+      :class="coversOpen ? 'btn-primary' : 'btn-dark'"
+      :aria-expanded="coversOpen"
+      :title="t('covers.add.volumes_tip', { title: manga.title })"
+      data-test="card-covers"
+      @click.stop="emit('covers')"
+      @keydown.enter.stop
+    >
+      <i class="bi bi-images me-1" />{{ t('covers.add.volumes') }}
+    </button>
     <CoverImg
       class="card-img-top"
       size="card"

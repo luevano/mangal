@@ -26,6 +26,8 @@ const props = defineProps<{
   live?: boolean
   picks?: string
   pickIds?: string[]
+  // the picks are metadata sites
+  pickSites?: boolean
   history?: SearchKind
 }>()
 const emit = defineEmits<{ submit: [q: string] }>()
@@ -115,10 +117,10 @@ function forget(s: string) {
         v-if="picks && p"
         :count="p.count.value"
         :on="!!p.count.value"
-        :title="t('search.providers_searched')"
+        :title="t(pickSites ? 'search.sites_searched' : 'search.providers_searched')"
         toggle-test="search-filters"
       >
-        <ProviderFilter :storage-key="picks" :ids="pickIds" />
+        <ProviderFilter :storage-key="picks" :ids="pickIds" :sites="pickSites" />
       </FunnelMenu>
       <span v-else-if="live" class="input-group-text" :title="t('search.search')"
         ><i class="bi bi-search"

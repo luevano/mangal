@@ -81,8 +81,10 @@ it('an action in words looks like a button', () => {
 })
 
 it('a button opening a popup says so (▸)', () => {
-  // a row's trash icon alone says enough
-  const opening = buttons.filter((b) => b.opens && !/^<i class="bi bi-trash" \/>$/.test(b.body))
+  // a row's trash icon or the corner's ? alone says enough
+  const opening = buttons.filter(
+    (b) => b.opens && !/^<i class="bi bi-(trash|question-lg)" \/>$/.test(b.body)
+  )
   expect(opening.length).toBeGreaterThan(5)
   expect(
     opening.filter((b) => !/\bopens\b/.test(b.attrs)).map((b) => `${b.file}: ${b.body}`)

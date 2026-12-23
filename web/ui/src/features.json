@@ -243,6 +243,7 @@
         "getLibraryCoverFile",
         "addLibraryCover",
         "addLibraryCoverFrom",
+        "listProviderMangaCovers",
         "fetchLibraryCovers",
         "setLibraryCoverPrecedence",
         "useLibraryCover"

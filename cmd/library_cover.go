@@ -1,9 +1,12 @@
 package cmd
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 
 	"github.com/dustin/go-humanize"
@@ -22,6 +25,8 @@ func init() {
 	libraryCmd.AddCommand(libraryCoverCmd)
 	libraryCoverCmd.AddCommand(libraryCoverLsCmd, libraryCoverFetchCmd, libraryCoverAddCmd, libraryCoverUseCmd, libraryCoverPrecedenceCmd)
 	libraryCoverAddCmd.Flags().StringVar(&libraryCoverAddArgs.From, "from", "", "Take the cover of this metadata site's or provider's manga, by its id")
+	libraryCoverAddCmd.Flags().StringSliceVar(&libraryCoverAddArgs.Volumes, "volume", nil, "With --from: the covers of these volumes (1,2), from a provider that lists them")
+	libraryCoverAddCmd.Flags().StringVar(&libraryCoverAddArgs.Locale, "locale", "", "With --volume: only the covers of this language's edition (ja, en)")
 	libraryCoverUseCmd.Flags().BoolVar(&libraryCoverUseArgs.Apply, "apply", false, "Make it the cover file, instead of only listing what would change")
 }
 
@@ -116,7 +121,11 @@ var libraryCoverFetchCmd = &cobra.Command{
 	},
 }
 
-var libraryCoverAddArgs struct{ From string }
+var libraryCoverAddArgs struct {
+	From    string
+	Volumes []string
+	Locale  string
+}
 
 var libraryCoverAddCmd = &cobra.Command{
 	Use:   "add <id> <file | manga id>",
@@ -125,8 +134,9 @@ var libraryCoverAddCmd = &cobra.Command{
 ` + library.CoversDir + `/ as a custom cover. "mangal library cover use" makes it the cover file.
 
 With --from it's the cover of another manga: a metadata site or a provider, and its id of that
-manga. The library manga isn't linked to it.`,
-	Example: "  mangal library cover add 12 ~/covers/vol1.jpg\n  mangal library cover add 12 --from anilist 30002",
+manga. The library manga isn't linked to it. --volume keeps those volumes' covers instead, from a
+provider that lists them (MangaDex).`,
+	Example: "  mangal library cover add 12 ~/covers/vol1.jpg\n  mangal library cover add 12 --from anilist 30002\n  mangal library cover add 12 --from mango-mangadex 801513ba-a712-498c-8f57-cae55b38cc92 --volume 1,2 --locale ja",
 	Args:    cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		id, err := parseMangaID(cmd, args[0])
@@ -138,12 +148,26 @@ manga. The library manga isn't linked to it.`,
 			if err != nil {
 				return err
 			}
-			c, err := svc.Covers.AddFrom(cmd.Context(), id, core.CoverFrom{Source: libraryCoverAddArgs.From, ID: args[1]})
+			from := core.CoverFrom{Source: libraryCoverAddArgs.From, ID: args[1]}
+			if len(libraryCoverAddArgs.Volumes) != 0 {
+				if from.Covers, err = volumeCovers(cmd.Context(), svc, from); err != nil {
+					return err
+				}
+			}
+			res, err := svc.Covers.AddFrom(cmd.Context(), id, from)
 			if err != nil {
 				return err
 			}
-			cmd.Println(i18n.T("cli.library.cover.added", map[string]string{"cover": strconv.FormatInt(c.ID, 10), "file": c.File}))
+			for _, w := range res.Warnings {
+				cmd.PrintErrln(w)
+			}
+			for _, c := range res.Added {
+				cmd.Println(i18n.T("cli.library.cover.added", map[string]string{"cover": strconv.FormatInt(c.ID, 10), "file": c.File}))
+			}
 			return nil
+		}
+		if len(libraryCoverAddArgs.Volumes) != 0 || libraryCoverAddArgs.Locale != "" {
+			return errors.New("--volume and --locale need --from")
 		}
 		var r io.Reader = cmd.InOrStdin()
 		if args[1] != "-" {
@@ -169,6 +193,29 @@ manga. The library manga isn't linked to it.`,
 		cmd.Println(i18n.T("cli.library.cover.added", map[string]string{"cover": strconv.FormatInt(c.ID, 10), "file": c.File}))
 		return nil
 	},
+}
+
+// volumeCovers are the urls of the provider's covers of --volume (in --locale).
+func volumeCovers(ctx context.Context, svc core.Services, from core.CoverFrom) ([]string, error) {
+	cl, release, err := svc.Providers.Hold(ctx, from.Source)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	covers, err := cl.MangaCoversContext(ctx, from.ID)
+	if err != nil {
+		return nil, err
+	}
+	var urls []string
+	for _, c := range covers {
+		if slices.Contains(libraryCoverAddArgs.Volumes, c.Volume) && (libraryCoverAddArgs.Locale == "" || libraryCoverAddArgs.Locale == c.Locale) {
+			urls = append(urls, c.URL)
+		}
+	}
+	if len(urls) == 0 {
+		return nil, fmt.Errorf("%s has no cover of those volumes", from.Source)
+	}
+	return urls, nil
 }
 
 var libraryCoverUseCmd = &cobra.Command{

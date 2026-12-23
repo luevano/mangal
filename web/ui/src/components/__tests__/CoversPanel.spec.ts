@@ -70,7 +70,7 @@ describe('CoversPanel', () => {
     expect(cards[0]!.text()).toContain('460×650')
     expect(cards[1]!.find('[data-test=active-cover]').exists()).toBe(true)
     expect(w.find('[data-test=use-cover]').exists()).toBe(false)
-    expect(w.find('[data-test=fetch-covers]').exists()).toBe(false)
+    expect(w.find('[data-test=open-add-covers]').exists()).toBe(false)
     expect(w.find('[data-test=cover-precedence]').exists()).toBe(false)
   })
 
@@ -81,6 +81,8 @@ describe('CoversPanel', () => {
     expect(open).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Use this cover for Berserk', verb: 'Use' })
     )
+    await w.find('[data-test=open-add-covers]').trigger('click')
+    await flushPromises()
     await w.find('[data-test=fetch-covers]').trigger('click')
     await flushPromises()
     expect(calls).toContain('POST /api/v1/library/mangas/7/covers/fetch')

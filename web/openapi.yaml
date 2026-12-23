@@ -1095,8 +1095,8 @@ paths:
           $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/covers/from:
     post:
-      summary: Keep the cover of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
-      description: The server gets the image itself. The manga isn't linked to the one its cover is from. The same bytes again answer the cover they already are.
+      summary: Keep the cover, or picked covers, of another manga (a metadata site's or a provider's) in the manga's .covers/, not made active
+      description: The server gets the images itself. The manga isn't linked to the one its covers are from. The same bytes again answer the cover they already are. When only some of the covers fail they are the warnings.
       operationId: addLibraryCoverFrom
       tags: [v1, library]
       x-mangal-scope: manage
@@ -1110,11 +1110,11 @@ paths:
               $ref: '#/components/schemas/CoverFromRequest'
       responses:
         '200':
-          description: the cover
+          description: the covers kept, those it already had too
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LibraryCover'
+                $ref: '#/components/schemas/CoverFetch'
         default:
           $ref: '#/components/responses/Error'
   /v1/library/mangas/{id}/covers/fetch:
@@ -2876,6 +2876,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProviderManga'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/providers/{provider}/manga/covers:
+    get:
+      summary: Every cover a provider's site has for a manga, by volume
+      description: Only of the providers with the covers trait (MangaDex), 400 for the others. One keeps them with addLibraryCoverFrom.
+      operationId: listProviderMangaCovers
+      tags: [v1, providers]
+      x-mangal-scope: browse
+      parameters:
+        - $ref: '#/components/parameters/ProviderPathParam'
+        - $ref: '#/components/parameters/MangaIDRequiredParam'
+      responses:
+        '200':
+          description: the covers, those without a volume last
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProviderMangaCover'
         default:
           $ref: '#/components/responses/Error'
   /v1/providers/{provider}/manga/match:
@@ -4823,6 +4844,24 @@ components:
         warning:
           type: string
           description: shown when the user changes it (a risk to the account)
+    ProviderMangaCover:
+      type: object
+      x-go-type: libmangal.MangaCover
+      x-go-type-import:
+        path: github.com/luevano/libmangal
+      required: [url]
+      properties:
+        url:
+          type: string
+        thumbnail:
+          type: string
+          description: a smaller version of the image, absent when the site has none
+        volume:
+          type: string
+          description: the volume it's the cover of, as the site writes it
+        locale:
+          type: string
+          description: the edition's language (ja, pt-br)
     ProviderTraits:
       type: object
       x-go-type: libmangal.ProviderTraits
@@ -4841,6 +4880,9 @@ components:
         metadata_links:
           type: boolean
           description: its mangas link to the metadata sites' ids
+        covers:
+          type: boolean
+          description: it lists every cover its site has for a manga (listProviderMangaCovers)
     DisabledRequest:
       type: object
       required: [disabled]
@@ -6930,6 +6972,12 @@ components:
         query:
           type: string
           description: finds it on a provider that can't get a manga by its id (its title)
+        covers:
+          type: array
+          description: the urls of the covers to keep, of those listProviderMangaCovers lists; without it the manga's cover
+          maxItems: 500
+          items:
+            type: string
     CoverPrecedenceRequest:
       type: object
       required: [precedence]
