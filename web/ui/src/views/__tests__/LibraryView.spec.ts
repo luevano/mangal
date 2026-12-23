@@ -100,4 +100,14 @@ describe('LibraryView', () => {
       { url: 'http://localhost/api/v1/library/rewrite-metadata', body: { mangas: [1, 2] } }
     ])
   })
+
+  it("shows each manga's health count, leading to its findings", async () => {
+    const { w } = await render(['read', 'manage'])
+    useStatus().status = {
+      health: { warnings: 3, errors: 1, checked: '', mangas: [{ id: 2, errors: 1, warnings: 2 }] }
+    } as never
+    await flushPromises()
+    const badges = w.findAll('[data-test=health-badge]')
+    expect(badges.map((b) => [b.text(), b.attributes('href')])).toEqual([['3', '/health?manga=2']])
+  })
 })

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -251,6 +252,11 @@ func (a *API) GetStatus(ctx context.Context, _ apiv1.GetStatusRequestObject) (ap
 		resp.RestartNeeded = &keys
 	}
 	resp.Health = a.summary.get(a)
+	if id, ok := identityOf(ctx); resp.Health != nil && (!ok || !id.has(ScopeManage)) {
+		short := *resp.Health
+		short.Mangas = nil
+		resp.Health = &short
+	}
 	return resp, nil
 }
 
@@ -301,7 +307,7 @@ func (h *healthSummary) get(a *API) *apiv1.HealthSummary {
 			}
 			was := h.last
 			h.last = sum
-			if a.Events != nil && (was == nil || was.Errors != sum.Errors || was.Warnings != sum.Warnings) {
+			if a.Events != nil && (was == nil || was.Errors != sum.Errors || was.Warnings != sum.Warnings || !reflect.DeepEqual(was.Mangas, sum.Mangas)) {
 				a.Events.Publish(TopicHealth, "summary", "", nil)
 			}
 		}()
@@ -323,7 +329,14 @@ func (a *API) runSummary() *apiv1.HealthSummary {
 		log.Warn("health summary: %s", err)
 		return nil
 	}
-	return &apiv1.HealthSummary{Warnings: report.Counts.Warning, Errors: report.Counts.Error, Checked: time.Now()}
+	sum := &apiv1.HealthSummary{Warnings: report.Counts.Warning, Errors: report.Counts.Error, Checked: time.Now()}
+	mangas := []apiv1.HealthManga{}
+	for id, n := range report.ByManga() {
+		mangas = append(mangas, apiv1.HealthManga{Id: id, Errors: n.Error, Warnings: n.Warning})
+	}
+	slices.SortFunc(mangas, func(a, b apiv1.HealthManga) int { return cmp.Compare(a.Id, b.Id) })
+	sum.Mangas = &mangas
+	return sum
 }
 
 func optTime(t time.Time) *time.Time {

@@ -1581,6 +1581,13 @@ type HealthJob struct {
 	Status   *string       `json:"status,omitempty"`
 }
 
+// HealthManga defines model for HealthManga.
+type HealthManga struct {
+	Errors   int   `json:"errors"`
+	Id       int64 `json:"id"`
+	Warnings int   `json:"warnings"`
+}
+
 // HealthReport defines model for HealthReport.
 type HealthReport = core.HealthReport
 
@@ -1623,9 +1630,12 @@ type HealthStatus struct {
 
 // HealthSummary the library's health in short (the local checks, a few minutes old at most, none before the first); the findings need manage
 type HealthSummary struct {
-	Checked  time.Time `json:"checked"`
-	Errors   int       `json:"errors"`
-	Warnings int       `json:"warnings"`
+	Checked time.Time `json:"checked"`
+	Errors  int       `json:"errors"`
+
+	// Mangas the library mangas with errors or warnings (needs manage)
+	Mangas   *[]HealthManga `json:"mangas,omitempty"`
+	Warnings int            `json:"warnings"`
 }
 
 // HistoryClearRequest defines model for HistoryClearRequest.

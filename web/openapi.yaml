@@ -5101,6 +5101,22 @@ components:
         checked:
           type: string
           format: date-time
+        mangas:
+          type: array
+          description: the library mangas with errors or warnings (needs manage)
+          items:
+            $ref: '#/components/schemas/HealthManga'
+    HealthManga:
+      type: object
+      required: [id, errors, warnings]
+      properties:
+        id:
+          type: integer
+          format: int64
+        errors:
+          type: integer
+        warnings:
+          type: integer
     ProviderStatus:
       type: object
       x-go-type: core.ProviderStatus

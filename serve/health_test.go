@@ -18,6 +18,7 @@ import (
 	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/luevano/mangal/v5/web/apiv1"
 	"github.com/spf13/afero"
 )
 
@@ -378,5 +379,18 @@ func TestHealthSummaryFollowsChanges(t *testing.T) {
 	}
 	if after := warnings(before); after != before-1 {
 		t.Errorf("%d warnings, had %d", after, before)
+	}
+	// each manga's count, only for who may manage
+	var st apiv1.Status
+	s.call(t, "GET", "/api/v1/status", "", &st)
+	if st.Health == nil || st.Health.Mangas == nil {
+		t.Fatalf("no counts by manga: %+v", st.Health)
+	}
+	n := 0
+	for _, m := range *st.Health.Mangas {
+		n += m.Warnings
+	}
+	if n == 0 && before > 1 {
+		t.Errorf("no manga has a warning, %d in all", before-1)
 	}
 }

@@ -8,6 +8,7 @@ import { scanLibrary } from '@/composables/scan'
 import SourceBadge from '@/components/SourceBadge.vue'
 import CoverImg from '@/components/CoverImg.vue'
 import PagerNav from '@/components/PagerNav.vue'
+import HealthBadge from '@/components/HealthBadge.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import { computed, ref, watch } from 'vue'
 import FoldBar, { type BarItem } from '@/components/FoldBar.vue'
@@ -380,6 +381,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
                 >{{ m.title }}</RouterLink
               >
               <WatchBadge v-if="m.watched" class="ms-1" />
+              <HealthBadge :manga="m.id" class="ms-1" @click.stop />
               <span
                 v-if="m.state === 'added'"
                 class="badge text-bg-info ms-1"

@@ -1416,6 +1416,7 @@
       "network_never": "never run",
       "network_checked_tip": "What the last run found is saved and shown while it still holds",
       "offline_only": "offline only",
+      "every_manga": "Only this manga's findings: click for every one",
       "nothing_to_fix": "Nothing to fix.",
       "plan": "Plan",
       "library_manga": "Library manga",

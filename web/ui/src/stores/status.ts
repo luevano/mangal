@@ -30,6 +30,10 @@ export const useStatus = defineStore('status', () => {
   const loginListeners: (() => void)[] = []
 
   const scopes = computed<string[]>(() => me.value?.scopes ?? [])
+  // the library mangas' health errors and warnings (only for who may manage)
+  const healthOf = computed(
+    () => new Map((status.value?.health?.mangas ?? []).map((m) => [m.id, m]))
+  )
   const online = computed(() => !!status.value && !error.value)
   const loggedIn = computed(() => !!me.value)
 
@@ -167,6 +171,7 @@ export const useStatus = defineStore('status', () => {
     loginReason,
     scopes,
     online,
+    healthOf,
     admin,
     can,
     canAdmin,
