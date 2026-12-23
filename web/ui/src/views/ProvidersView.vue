@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { stateClass } from '@/composables/jobKinds'
 import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
@@ -209,30 +210,34 @@ const about = (p: Provider) => (p.description ? `${p.id} · ${p.description}` : 
       }}
       <span class="badge text-bg-secondary">{{ off.length }}</span>
     </button>
-    <div v-if="showDisabled" class="card provider-list mb-3" data-test="providers-off">
-      <div v-for="p in off" :key="p.id" class="provider-row provider-dim" data-test="provider">
-        <div class="provider-line">
-          <span class="provider-name text-truncate" :title="`${p.name} ${p.version} · ${p.id}`"
-            ><SiteIcon :provider="p.id" class="me-1" /><span class="fw-semibold">{{ p.name }}</span>
-            <small class="text-secondary ms-1">{{ p.version }}</small></span
-          >
-          <span class="provider-about small text-secondary text-truncate" :title="about(p)">{{
-            about(p)
-          }}</span>
-          <span class="badge" :class="stateClass.disabled">{{ t('providers.disabled') }}</span>
-          <button
-            v-if="canDisable"
-            type="button"
-            class="btn btn-sm btn-outline-primary py-0"
-            :disabled="action.busy.value"
-            :data-test="`enable-${p.id}`"
-            @click="setDisabled(p, false)"
-          >
-            <i class="bi bi-power me-1" />{{ t('providers.enable') }}
-          </button>
+    <UnfoldBox :open="showDisabled"
+      ><div class="card provider-list mb-3" data-test="providers-off">
+        <div v-for="p in off" :key="p.id" class="provider-row provider-dim" data-test="provider">
+          <div class="provider-line">
+            <span class="provider-name text-truncate" :title="`${p.name} ${p.version} · ${p.id}`"
+              ><SiteIcon :provider="p.id" class="me-1" /><span class="fw-semibold">{{
+                p.name
+              }}</span>
+              <small class="text-secondary ms-1">{{ p.version }}</small></span
+            >
+            <span class="provider-about small text-secondary text-truncate" :title="about(p)">{{
+              about(p)
+            }}</span>
+            <span class="badge" :class="stateClass.disabled">{{ t('providers.disabled') }}</span>
+            <button
+              v-if="canDisable"
+              type="button"
+              class="btn btn-sm btn-outline-primary py-0"
+              :disabled="action.busy.value"
+              :data-test="`enable-${p.id}`"
+              @click="setDisabled(p, false)"
+            >
+              <i class="bi bi-power me-1" />{{ t('providers.enable') }}
+            </button>
+          </div>
         </div>
-      </div>
-    </div>
+      </div></UnfoldBox
+    >
   </template>
 </template>
 

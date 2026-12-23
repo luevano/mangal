@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { useI18n } from 'vue-i18n'
 import LeftOutNote from '@/components/LeftOutNote.vue'
 import HelpText from '@/components/HelpText.vue'
@@ -294,7 +295,7 @@ function submit() {
       @search="form.from = form.from_manga_id = ''"
       @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })"
     />
-    <template v-if="mode === 'fill'">
+    <UnfoldBox :open="mode === 'fill'">
       <label class="form-label small mb-0" for="vf-chapters">{{ t('fill.chapters') }}</label>
       <ChaptersField
         id="vf-chapters"
@@ -308,59 +309,65 @@ function submit() {
         <SettingLink setting="download.format">{{ t('version_fetch.change_format') }}</SettingLink>
       </div>
       <HelpText>{{ t('version_fetch.fill_as_help') }}</HelpText>
-    </template>
-    <section v-if="mode === 'versions'" class="mt-3" data-test="fetch-options">
-      <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">
-        <label for="vf-format">{{ t('version_fetch.format') }}</label>
-        <select
-          id="vf-format"
-          :value="format"
-          class="form-select form-select-sm w-auto"
-          data-test="fetch-format"
-          @change="form.format = ($event.target as HTMLSelectElement).value"
-        >
-          <option v-for="f in repackFormats" :key="f" :value="f">
-            {{
-              f === defaultFmt
-                ? t('version_fetch.format_default', { format: repackFormatLabel(f) })
-                : repackFormatLabel(f)
-            }}
-          </option>
-        </select>
-        <SettingLink setting="download.format">{{ t('version_fetch.change_default') }}</SettingLink>
-      </div>
-      <HelpText v-if="format === 'PDF'" class="mt-0 mb-2" data-test="fetch-pdf-help">{{
-        steps ? t('version_fetch.pdf_help_steps', { help: pdfHelp }) : pdfHelp
-      }}</HelpText>
-      <template v-if="!original">
-        <label class="form-label small mb-1" for="vf-pick">{{
-          t('version_fetch.processing')
-        }}</label>
-        <ProcessingPicker
-          v-model="choice"
-          :info="info.data.value"
-          :manga="versions.data.value?.effective"
-          :manga-profile="mangaProfileName(versions.data.value)"
-          :memory="memory"
-          id-prefix="vf"
-        />
-        <HelpText>{{ t('version_fetch.processing_help') }}</HelpText>
-        <div v-if="steps" class="form-check mt-2 mb-0">
-          <input
-            id="vf-preview"
-            v-model="form.preview"
-            class="form-check-input"
-            type="checkbox"
-            :disabled="!!noPreview"
-            data-test="fetch-preview"
-          />
-          <label class="form-check-label" for="vf-preview">{{
-            t('version_fetch.preview_first')
-          }}</label>
-          <InfoTip v-if="noPreview" :text="noPreview" data-test="fetch-no-preview" />
+    </UnfoldBox>
+    <UnfoldBox :open="mode === 'versions'"
+      ><section class="mt-3" data-test="fetch-options">
+        <div class="d-flex flex-wrap align-items-center gap-2 small mb-2">
+          <label for="vf-format">{{ t('version_fetch.format') }}</label>
+          <select
+            id="vf-format"
+            :value="format"
+            class="form-select form-select-sm w-auto"
+            data-test="fetch-format"
+            @change="form.format = ($event.target as HTMLSelectElement).value"
+          >
+            <option v-for="f in repackFormats" :key="f" :value="f">
+              {{
+                f === defaultFmt
+                  ? t('version_fetch.format_default', { format: repackFormatLabel(f) })
+                  : repackFormatLabel(f)
+              }}
+            </option>
+          </select>
+          <SettingLink setting="download.format">{{
+            t('version_fetch.change_default')
+          }}</SettingLink>
         </div>
-      </template>
-    </section>
+        <UnfoldBox :open="format === 'PDF'"
+          ><HelpText class="mt-0 mb-2" data-test="fetch-pdf-help">{{
+            steps ? t('version_fetch.pdf_help_steps', { help: pdfHelp }) : pdfHelp
+          }}</HelpText></UnfoldBox
+        >
+        <template v-if="!original">
+          <label class="form-label small mb-1" for="vf-pick">{{
+            t('version_fetch.processing')
+          }}</label>
+          <ProcessingPicker
+            v-model="choice"
+            :info="info.data.value"
+            :manga="versions.data.value?.effective"
+            :manga-profile="mangaProfileName(versions.data.value)"
+            :memory="memory"
+            id-prefix="vf"
+          />
+          <HelpText>{{ t('version_fetch.processing_help') }}</HelpText>
+          <UnfoldBox :open="steps"
+            ><div class="form-check mt-2 mb-0">
+              <input
+                id="vf-preview"
+                v-model="form.preview"
+                class="form-check-input"
+                type="checkbox"
+                :disabled="!!noPreview"
+                data-test="fetch-preview"
+              />
+              <label class="form-check-label" for="vf-preview">{{
+                t('version_fetch.preview_first')
+              }}</label>
+              <InfoTip v-if="noPreview" :text="noPreview" data-test="fetch-no-preview" /></div
+          ></UnfoldBox>
+        </template></section
+    ></UnfoldBox>
   </FormModal>
   <PreviewDialog
     v-if="previewing"

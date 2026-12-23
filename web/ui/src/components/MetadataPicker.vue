@@ -189,6 +189,7 @@ onScopeDispose(() => abort?.abort())
       <SearchBar
         v-model="q"
         small
+        history="metadata"
         class="mb-2"
         :placeholder="t('metadata.picker.placeholder')"
         :disabled="searching || !enabled.length"
@@ -356,7 +357,7 @@ onScopeDispose(() => abort?.abort())
                   data-test="metadata-pick"
                   @click="emit('pick', r, s.source, now['bound' + s.source.code] ?? undefined)"
                 >
-                  {{ boundOf(s) ? t('plan.verb.replace') : t('metadata.picker.pick') }}
+                  {{ boundOf(s) ? t('plan.verb.rebind') : t('metadata.picker.pick') }}
                 </button>
                 <ExternalLink
                   v-if="r.url"

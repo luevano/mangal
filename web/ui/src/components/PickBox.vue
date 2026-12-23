@@ -46,6 +46,10 @@ const auto = useId()
   border-radius: var(--bs-border-radius);
   color: var(--bs-secondary-color);
   font-weight: normal;
+  transition:
+    color 0.15s,
+    background-color 0.15s,
+    border-color 0.15s;
 }
 .pick-block {
   display: flex;

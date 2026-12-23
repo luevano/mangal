@@ -257,6 +257,45 @@ func TestV1UserSettings(t *testing.T) {
 	}
 }
 
+// the recent searches are each user's own: the newest first, one or all removed
+func TestV1Searches(t *testing.T) {
+	s, _, _ := newHealthServer(t)
+	addUser(t, s, "reader", "a long password", ScopeRead)
+	addUser(t, s, "admin", "a long password", Scopes...)
+	h := s.handler(t)
+	call := func(user, method, path, body string) (int, string) {
+		t.Helper()
+		auth := "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":a long password"))
+		rec := do(h, method, "/api/v1/me/searches/"+path, body, "127.0.0.1:1", auth, nil)
+		return rec.Code, strings.TrimSpace(rec.Body.String())
+	}
+	want := func(user, kind, list string) {
+		t.Helper()
+		if code, body := call(user, "GET", kind, ""); code != http.StatusOK || body != list {
+			t.Errorf("%s's %s: %d %s, want %s", user, kind, code, body, list)
+		}
+	}
+	want("reader", "mangas", `[]`)
+	for _, q := range []string{"berserk", "akira", " berserk "} {
+		if code, body := call("reader", "POST", "mangas", `{"query": "`+q+`"}`); code != http.StatusNoContent {
+			t.Fatalf("add %q: %d %s", q, code, body)
+		}
+	}
+	want("reader", "mangas", `["berserk","akira"]`)
+	want("reader", "metadata", `[]`)
+	want("admin", "mangas", `[]`)
+	if code, _ := call("reader", "POST", "mangas", `{"query": "  "}`); code != http.StatusBadRequest {
+		t.Errorf("an empty search: %d", code)
+	}
+	if code, _ := call("reader", "GET", "nope", ""); code != http.StatusBadRequest {
+		t.Errorf("an unknown kind: %d", code)
+	}
+	_, _ = call("reader", "DELETE", "mangas?q=berserk", "")
+	want("reader", "mangas", `["akira"]`)
+	_, _ = call("reader", "DELETE", "mangas", "")
+	want("reader", "mangas", `[]`)
+}
+
 // a web UI preference is each user's own, any JSON, none listed as a setting
 func TestV1UIPrefs(t *testing.T) {
 	s, _, _ := newHealthServer(t)

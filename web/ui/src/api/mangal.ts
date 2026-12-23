@@ -257,6 +257,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/searches/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description mangas (the providers' searches) or metadata (the metadata sites') */
+                kind: "mangas" | "metadata";
+            };
+            cookie?: never;
+        };
+        /**
+         * Your last searches, the newest first
+         * @description The same history the TUI keeps for you on the server.
+         */
+        get: operations["listMySearches"];
+        put?: never;
+        /** Record a search of yours */
+        post: operations["addMySearch"];
+        /** Remove one of your searches, or all of them */
+        delete: operations["removeMySearches"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/tracking/sync": {
         parameters: {
             query?: never;
@@ -6445,6 +6470,83 @@ export interface operations {
         };
         responses: {
             /** @description set */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMySearches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description mangas (the providers' searches) or metadata (the metadata sites') */
+                kind: "mangas" | "metadata";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the searches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addMySearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description mangas (the providers' searches) or metadata (the metadata sites') */
+                kind: "mangas" | "metadata";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    query: string;
+                };
+            };
+        };
+        responses: {
+            /** @description recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeMySearches: {
+        parameters: {
+            query?: {
+                /** @description the search to remove, all of them without it */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                /** @description mangas (the providers' searches) or metadata (the metadata sites') */
+                kind: "mangas" | "metadata";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description removed */
             204: {
                 headers: {
                     [name: string]: unknown;

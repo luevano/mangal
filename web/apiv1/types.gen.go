@@ -3944,6 +3944,17 @@ type LoginMyAccountParamsSource string
 // LogoutMyAccountParamsSource defines parameters for LogoutMyAccount.
 type LogoutMyAccountParamsSource string
 
+// RemoveMySearchesParams defines parameters for RemoveMySearches.
+type RemoveMySearchesParams struct {
+	// Q the search to remove, all of them without it
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// AddMySearchJSONBody defines parameters for AddMySearch.
+type AddMySearchJSONBody struct {
+	Query string `json:"query"`
+}
+
 // SearchMetadataParams defines parameters for SearchMetadata.
 type SearchMetadataParams struct {
 	Q string `form:"q" json:"q"`
@@ -4270,6 +4281,9 @@ type LookupSourceURLsJSONRequestBody = SourceURLsRequest
 
 // LoginMyAccountJSONRequestBody defines body for LoginMyAccount for application/json ContentType.
 type LoginMyAccountJSONRequestBody = TrackerLogin
+
+// AddMySearchJSONRequestBody defines body for AddMySearch for application/json ContentType.
+type AddMySearchJSONRequestBody AddMySearchJSONBody
 
 // SetMySettingJSONRequestBody defines body for SetMySetting for application/json ContentType.
 type SetMySettingJSONRequestBody = ConfigSetRequest

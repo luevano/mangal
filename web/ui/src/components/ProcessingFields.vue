@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Processing, ProcessingInfo } from '@/api/schemas'
@@ -110,21 +111,21 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           </select>
         </template>
       </div>
-      <div
-        v-if="notReady.length"
-        class="d-flex flex-wrap gap-2 align-items-center mb-2"
-        data-test="upscaler-setup"
-      >
-        <template v-for="u in notReady" :key="u.tool">
-          <SettingLink v-if="canConfig" :setting="u.key">{{
-            t('processing.fields.set_up', { tool: upscalerNames[u.tool] ?? u.tool })
-          }}</SettingLink>
-          <HelpText v-else class="mt-0">{{
-            t('processing.fields.ask_admin', { tool: upscalerNames[u.tool] ?? u.tool, key: u.key })
-          }}</HelpText>
-          <InfoTip v-if="u.error" :text="u.error" />
-        </template>
-      </div>
+      <UnfoldBox :open="notReady.length"
+        ><div class="d-flex flex-wrap gap-2 align-items-center mb-2" data-test="upscaler-setup">
+          <template v-for="u in notReady" :key="u.tool">
+            <SettingLink v-if="canConfig" :setting="u.key">{{
+              t('processing.fields.set_up', { tool: upscalerNames[u.tool] ?? u.tool })
+            }}</SettingLink>
+            <HelpText v-else class="mt-0">{{
+              t('processing.fields.ask_admin', {
+                tool: upscalerNames[u.tool] ?? u.tool,
+                key: u.key
+              })
+            }}</HelpText>
+            <InfoTip v-if="u.error" :text="u.error" />
+          </template></div
+      ></UnfoldBox>
       <div class="form-check form-switch mb-1">
         <input
           :id="`${idPrefix}-split`"
@@ -140,29 +141,31 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
         }}</label>
         <HelpText class="mt-0">{{ t('processing.fields.split_help') }}</HelpText>
       </div>
-      <div v-if="model.split" class="ms-4 mb-1 d-flex flex-wrap gap-2">
-        <select
-          :value="model.split_mode ?? ''"
-          class="form-select form-select-sm w-auto"
-          :title="t('processing.fields.split_where')"
-          data-test="processing-split-mode"
-          @change="set({ split_mode: ($event.target as HTMLSelectElement).value || undefined })"
-        >
-          <option value="">{{ t('processing.fields.split_middle') }}</option>
-          <option value="fold">{{ t('processing.fields.split_fold') }}</option>
-        </select>
-        <select
-          :value="model.direction ?? ''"
-          class="form-select form-select-sm w-auto"
-          :title="t('processing.fields.direction_tip')"
-          data-test="processing-direction"
-          @change="set({ direction: ($event.target as HTMLSelectElement).value || undefined })"
-        >
-          <option value="">{{ t('processing.fields.direction_chapter') }}</option>
-          <option value="rtl">{{ t('processing.fields.rtl') }}</option>
-          <option value="ltr">{{ t('processing.fields.ltr') }}</option>
-        </select>
-      </div>
+      <UnfoldBox :open="!!model.split"
+        ><div class="ms-4 mb-1 d-flex flex-wrap gap-2">
+          <select
+            :value="model.split_mode ?? ''"
+            class="form-select form-select-sm w-auto"
+            :title="t('processing.fields.split_where')"
+            data-test="processing-split-mode"
+            @change="set({ split_mode: ($event.target as HTMLSelectElement).value || undefined })"
+          >
+            <option value="">{{ t('processing.fields.split_middle') }}</option>
+            <option value="fold">{{ t('processing.fields.split_fold') }}</option>
+          </select>
+          <select
+            :value="model.direction ?? ''"
+            class="form-select form-select-sm w-auto"
+            :title="t('processing.fields.direction_tip')"
+            data-test="processing-direction"
+            @change="set({ direction: ($event.target as HTMLSelectElement).value || undefined })"
+          >
+            <option value="">{{ t('processing.fields.direction_chapter') }}</option>
+            <option value="rtl">{{ t('processing.fields.rtl') }}</option>
+            <option value="ltr">{{ t('processing.fields.ltr') }}</option>
+          </select>
+        </div></UnfoldBox
+      >
       <div class="form-check form-switch mb-1 d-flex align-items-center gap-2">
         <input
           :id="`${idPrefix}-webp`"
@@ -206,11 +209,10 @@ function setUpscale(patch: Partial<NonNullable<Processing['upscale']>>) {
           <option v-for="f in repackFormats" :key="f" :value="f">{{ repackFormatLabel(f) }}</option>
         </select>
       </div>
-      <HelpText
-        v-if="model.format?.toUpperCase() === 'PDF'"
-        class="mt-0 mb-1"
-        data-test="processing-pdf-help"
-        >{{ pdfHelp }}</HelpText
+      <UnfoldBox :open="model.format?.toUpperCase() === 'PDF'"
+        ><HelpText class="mt-0 mb-1" data-test="processing-pdf-help">{{
+          pdfHelp
+        }}</HelpText></UnfoldBox
       >
       <HelpText v-if="up" class="mt-0 mb-1">{{ t('processing.fields.upscale_help') }}</HelpText>
     </template>

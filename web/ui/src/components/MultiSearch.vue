@@ -152,6 +152,7 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
     :disabled="!asked.length"
     :picks="only ? undefined : picksKey"
     :pick-ids="listed.map((p) => p.id)"
+    history="mangas"
     :placeholder="placeholder ?? (only ? undefined : t('providers.search_placeholder'))"
     @submit="submit"
   >
@@ -241,11 +242,12 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
         <slot name="tools" :provider="p" />
       </div>
       <Transition name="unfold">
-        <div v-if="ownOpen === p.id" class="unfold">
+        <div v-if="ownOpen === p.id" class="unfold unfold-free">
           <div class="unfold-clip">
             <SearchBar
               v-model="queries[p.id]"
               small
+              history="mangas"
               class="mt-2"
               :placeholder="t('providers.search_one', { name: p.name })"
               :data-test="`search-${p.id}`"

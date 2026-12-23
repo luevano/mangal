@@ -198,7 +198,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=bind-any]").MustClick()
 	step().MustElementR("[data-test=metadata-result]", "Berserk \\(1989\\)").MustElement("[data-test=metadata-bound]")
 	step().MustElementR("[data-test=metadata-result]", "Prototype").MustElement("[data-test=metadata-pick]").MustClick()
-	step().MustElementR("[data-test=plan-dialog] .modal-title", "Replace AniList 30002 with 1")
+	step().MustElementR("[data-test=plan-dialog] .modal-title", "Rebind AniList from 30002 to 1")
 	step().MustElementR("[data-test=plan-compare]", "Prototype")
 	// (the fake AniList doesn't know 1: the plan stops there); closed, back at the search
 	step().MustElement("[data-test=plan-dialog] .btn-close").MustClick()

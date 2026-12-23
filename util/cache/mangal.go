@@ -99,12 +99,16 @@ func ClaimUserData(st storage.Storage, from, user string) error {
 
 // Searches are the local user's search histories in the databases st (SearchesOf).
 type Searches struct {
-	st  storage.Storage
-	err error
+	st   storage.Storage
+	user string
+	err  error
 }
 
 // SearchesOf are the local user's search histories in st.
 func SearchesOf(st storage.Storage) Searches { return Searches{st: st} }
+
+// SearchesOfUser are the user's search histories in st.
+func SearchesOfUser(st storage.Storage, user string) Searches { return Searches{st: st, user: user} }
 
 // SearchesFrom is SearchesOf, failing with err when it's set.
 func SearchesFrom(st storage.Storage, err error) Searches { return Searches{st: st, err: err} }
@@ -112,6 +116,9 @@ func SearchesFrom(st storage.Storage, err error) Searches { return Searches{st: 
 func (s Searches) key(key string) (string, error) {
 	if s.err != nil {
 		return "", s.err
+	}
+	if s.user != "" {
+		return s.user + "/" + key, nil
 	}
 	user, err := LocalUserOf(s.st)
 	return user + "/" + key, err

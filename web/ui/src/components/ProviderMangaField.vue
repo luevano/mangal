@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MultiSearch from '@/components/MultiSearch.vue'
@@ -54,32 +55,38 @@ function pick(id: string) {
       t(title ? 'provider_manga.field.pick_provider' : 'provider_manga.field.pick_provider_first')
     }}
   </p>
-  <div v-else data-test="pm-query">
-    <MultiSearch
-      :key="model.provider"
-      :only="model.provider"
-      small
-      :query="title"
-      :picked="`${model.provider}/${model.manga_id}`"
-      :current="current && `${current.provider}/${current.manga_id}`"
-      :current-off="!currentPickable"
-      @search="model.manga_id = ''"
-      @pick="(_, m) => (model.manga_id = m.id)"
-    />
-    <div class="d-flex align-items-center gap-2 mb-2">
-      <label class="small text-secondary text-nowrap" :for="`${group}-id`">{{
-        t('provider_manga.field.or_id')
-      }}</label>
-      <input
-        :id="`${group}-id`"
-        v-model.trim="model.manga_id"
-        class="form-control form-control-sm"
-        :placeholder="t('provider_manga.field.manga_id_placeholder')"
-        data-test="pm-id"
+  <UnfoldBox :open="!!model.provider"
+    ><div data-test="pm-query">
+      <MultiSearch
+        :key="model.provider"
+        :only="model.provider"
+        small
+        :query="title"
+        :picked="`${model.provider}/${model.manga_id}`"
+        :current="current && `${current.provider}/${current.manga_id}`"
+        :current-off="!currentPickable"
+        @search="model.manga_id = ''"
+        @pick="(_, m) => (model.manga_id = m.id)"
       />
-    </div>
-    <div v-if="samePlace" class="alert alert-warning py-1 small mb-2" data-test="pm-same-provider">
-      {{ t('provider_manga.field.same_provider', { provider: providers.name(model.provider) }) }}
-    </div>
-  </div>
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <label class="small text-secondary text-nowrap" :for="`${group}-id`">{{
+          t('provider_manga.field.or_id')
+        }}</label>
+        <input
+          :id="`${group}-id`"
+          v-model.trim="model.manga_id"
+          class="form-control form-control-sm"
+          :placeholder="t('provider_manga.field.manga_id_placeholder')"
+          data-test="pm-id"
+        />
+      </div>
+      <div
+        v-if="samePlace"
+        class="alert alert-warning py-1 small mb-2"
+        data-test="pm-same-provider"
+      >
+        {{ t('provider_manga.field.same_provider', { provider: providers.name(model.provider) }) }}
+      </div>
+    </div></UnfoldBox
+  >
 </template>

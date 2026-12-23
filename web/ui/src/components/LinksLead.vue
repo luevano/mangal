@@ -24,7 +24,7 @@ const tip = computed(() => t(`metadata.scope.${props.scope}`, { title: props.tit
   >
     <template #toggle><i class="bi" :class="icon" /></template>
     <button class="opens dropdown-item" data-test="bind-any" @click="$emit('bind')">
-      <i class="bi bi-search me-2" />{{ t('metadata.bind.rebind_all') }}
+      <i class="bi bi-arrow-repeat me-2" />{{ t('metadata.bind.rebind_all') }}
     </button>
   </DropMenu>
   <i

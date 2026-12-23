@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import HelpText from '@/components/HelpText.vue'
 import { computed, reactive, watch as whenChanged } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -122,22 +123,24 @@ function submit() {
     @submit="submit"
   >
     <ChoiceBoxes v-model="form.mark" :choices="choices" test="hold" />
-    <input
-      v-if="form.mark === 'provider'"
-      v-model.trim="form.reason"
-      class="form-control form-control-sm mt-2"
-      :placeholder="t('library.hold.reason_placeholder')"
-    />
-    <div v-if="form.mark === 'hiatus' || form.mark === 'ended'" class="form-check form-switch mt-2">
-      <input
-        id="hold-nocheck"
-        v-model="form.noCheck"
-        class="form-check-input"
-        type="checkbox"
-        role="switch"
-      />
-      <label class="form-check-label" for="hold-nocheck">{{ t('library.hold.no_check') }}</label>
-      <HelpText>{{ t('library.hold.no_check_help') }}</HelpText>
-    </div>
+    <UnfoldBox :open="form.mark === 'provider'"
+      ><input
+        v-model.trim="form.reason"
+        class="form-control form-control-sm mt-2"
+        :placeholder="t('library.hold.reason_placeholder')"
+    /></UnfoldBox>
+    <UnfoldBox :open="form.mark === 'hiatus' || form.mark === 'ended'"
+      ><div class="form-check form-switch mt-2">
+        <input
+          id="hold-nocheck"
+          v-model="form.noCheck"
+          class="form-check-input"
+          type="checkbox"
+          role="switch"
+        />
+        <label class="form-check-label" for="hold-nocheck">{{ t('library.hold.no_check') }}</label>
+        <HelpText>{{ t('library.hold.no_check_help') }}</HelpText>
+      </div></UnfoldBox
+    >
   </FormModal>
 </template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import { useI18n } from 'vue-i18n'
 import TimeText from '@/components/TimeText.vue'
@@ -545,12 +546,16 @@ async function copySecret() {
         test="role"
         @update:model-value="(r) => pickRole(r!)"
       />
-      <div v-if="role === 'custom'" class="form-text">
-        {{ t('users.custom', { perms: perms.join(', ') || t('users.nothing') }) }}
-      </div>
-      <div v-if="role === 'admin'" class="alert alert-warning py-1 px-2 small mt-2 mb-0">
-        {{ t('users.admin_warning') }}
-      </div>
+      <UnfoldBox :open="role === 'custom'"
+        ><div class="form-text">
+          {{ t('users.custom', { perms: perms.join(', ') || t('users.nothing') }) }}
+        </div></UnfoldBox
+      >
+      <UnfoldBox :open="role === 'admin'"
+        ><div class="alert alert-warning py-1 px-2 small mt-2 mb-0">
+          {{ t('users.admin_warning') }}
+        </div></UnfoldBox
+      >
       <div v-if="role !== 'admin'" class="form-check mt-2">
         <input
           id="perm-tokens"

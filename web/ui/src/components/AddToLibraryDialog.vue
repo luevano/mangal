@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { useI18n } from 'vue-i18n'
 import CodeText from '@/components/CodeText.vue'
 import { computed, reactive, ref, watch as whenChanged } from 'vue'
@@ -283,11 +284,9 @@ function add() {
             >{{ label }}</PickBox
           >
         </div>
-        <ChaptersField
-          v-if="form.download === 'some'"
-          v-model="form.chapters"
-          data-test="add-chapters"
-        />
+        <UnfoldBox :open="form.download === 'some'"
+          ><ChaptersField v-model="form.chapters" data-test="add-chapters"
+        /></UnfoldBox>
       </FormSection>
 
       <FormSection icon="bi-gear-wide-connected" :title="t('provider_manga.add_dialog.processing')">

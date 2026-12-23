@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { ref, useSlots } from 'vue'
 import { coverURL } from '@/api/urls'
 import CoverImg from '@/components/CoverImg.vue'
@@ -50,13 +51,13 @@ const open = ref(!!props.opened)
           @navigate="usePlan().close()" /><slot name="badges"
       /></span>
     </component>
-    <div
-      v-if="slots.default && (!expandable || open)"
-      class="plan-row-detail my-1"
-      :class="{ 'ms-4': expandable }"
-      data-test="plan-row-detail"
-    >
-      <slot />
-    </div>
+    <UnfoldBox :open="!!(slots.default && (!expandable || open))"
+      ><div
+        class="plan-row-detail my-1"
+        :class="{ 'ms-4': expandable }"
+        data-test="plan-row-detail"
+      >
+        <slot /></div
+    ></UnfoldBox>
   </li>
 </template>

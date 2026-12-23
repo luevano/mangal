@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
@@ -205,40 +206,42 @@ async function apply() {
       }}
       <span class="small text-secondary fw-normal">{{ t('rename.template.reference_note') }}</span>
     </button>
-    <div v-if="showRef" class="template-ref border rounded mb-2" data-test="template-reference">
-      <table class="table table-sm small align-middle mb-0">
-        <tbody>
-          <tr v-for="r in reference" :key="r.expr">
-            <td>
-              <button
-                type="button"
-                class="btn btn-link btn-sm p-0 font-monospace text-start"
-                :title="
-                  t(
-                    last === 'manga'
-                      ? 'rename.template.insert_name'
-                      : 'rename.template.insert_fallback'
-                  )
-                "
-                @click="insert(r)"
-              >
-                {{ snippet(r) }}
-              </button>
-            </td>
-            <td>
-              {{ r.description }}
-              <span
-                v-if="r.metadata"
-                class="text-secondary"
-                :title="t('rename.template.metadata_tip', metadataBlock)"
-                >{{ t('rename.template.metadata') }}</span
-              >
-            </td>
-            <td class="text-secondary text-break font-monospace">{{ r.example }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <UnfoldBox :open="showRef"
+      ><div class="template-ref border rounded mb-2" data-test="template-reference">
+        <table class="table table-sm small align-middle mb-0">
+          <tbody>
+            <tr v-for="r in reference" :key="r.expr">
+              <td>
+                <button
+                  type="button"
+                  class="btn btn-link btn-sm p-0 font-monospace text-start"
+                  :title="
+                    t(
+                      last === 'manga'
+                        ? 'rename.template.insert_name'
+                        : 'rename.template.insert_fallback'
+                    )
+                  "
+                  @click="insert(r)"
+                >
+                  {{ snippet(r) }}
+                </button>
+              </td>
+              <td>
+                {{ r.description }}
+                <span
+                  v-if="r.metadata"
+                  class="text-secondary"
+                  :title="t('rename.template.metadata_tip', metadataBlock)"
+                  >{{ t('rename.template.metadata') }}</span
+                >
+              </td>
+              <td class="text-secondary text-break font-monospace">{{ r.example }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div></UnfoldBox
+    >
 
     <div v-if="error" class="alert alert-danger small mt-2 mb-0">{{ error }}</div>
     <div v-else-if="invalid" class="small text-danger mt-2">{{ t('rename.template.fix') }}</div>

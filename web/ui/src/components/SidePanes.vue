@@ -49,7 +49,7 @@ function pick(p: Pane) {
         <i class="bi me-2" :class="current.icon" />{{ current.title }}
       </h5>
     </template>
-    <div v-if="current" :data-test="`pane-body-${current.id}`">
+    <div v-if="current" :key="current.id" class="fade-in" :data-test="`pane-body-${current.id}`">
       <slot :name="current.id" />
     </div>
   </PaneLayout>

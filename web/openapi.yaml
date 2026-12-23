@@ -288,6 +288,68 @@ paths:
           description: set
         default:
           $ref: '#/components/responses/Error'
+  /v1/me/searches/{kind}:
+    parameters:
+      - name: kind
+        in: path
+        required: true
+        description: mangas (the providers' searches) or metadata (the metadata sites')
+        schema:
+          type: string
+          enum: [mangas, metadata]
+    get:
+      summary: Your last searches, the newest first
+      description: The same history the TUI keeps for you on the server.
+      operationId: listMySearches
+      tags: [v1, auth]
+      x-mangal-scope: read
+      responses:
+        '200':
+          description: the searches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      summary: Record a search of yours
+      operationId: addMySearch
+      tags: [v1, auth]
+      x-mangal-scope: read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query:
+                  type: string
+      responses:
+        '204':
+          description: recorded
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      summary: Remove one of your searches, or all of them
+      operationId: removeMySearches
+      tags: [v1, auth]
+      x-mangal-scope: read
+      parameters:
+        - name: q
+          in: query
+          description: the search to remove, all of them without it
+          schema:
+            type: string
+      responses:
+        '204':
+          description: removed
+        default:
+          $ref: '#/components/responses/Error'
   /v1/me/tracking/sync:
     post:
       summary: Send your pending tracking now

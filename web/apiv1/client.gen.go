@@ -1388,6 +1388,32 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 	LogoutMyAccount(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RemoveMySearches Remove one of your searches, or all of them
+	//
+	// Corresponds with DELETE /v1/me/searches/{kind} (the `RemoveMySearches` operationId).
+	RemoveMySearches(ctx context.Context, kind string, params *RemoveMySearchesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMySearches Your last searches, the newest first
+	//
+	// The same history the TUI keeps for you on the server.
+	//
+	// Corresponds with GET /v1/me/searches/{kind} (the `ListMySearches` operationId).
+	ListMySearches(ctx context.Context, kind string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddMySearchWithBody Record a search of yours
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/searches/{kind} (the `AddMySearch` operationId).
+	AddMySearchWithBody(ctx context.Context, kind string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddMySearch Record a search of yours
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/me/searches/{kind} (the `AddMySearch` operationId).
+	AddMySearch(ctx context.Context, kind string, body AddMySearchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetMySettingWithBody Set one of your own settings
 	//
 	// A user setting (stored user in GET /v1/config, read.history.*): each user has their
@@ -4950,6 +4976,72 @@ func (c *Client) LoginMyAccount(ctx context.Context, source LoginMyAccountParams
 // Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 func (c *Client) LogoutMyAccount(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewLogoutMyAccountRequest(c.Server, source)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveMySearches Remove one of your searches, or all of them
+//
+// Corresponds with DELETE /v1/me/searches/{kind} (the `RemoveMySearches` operationId).
+func (c *Client) RemoveMySearches(ctx context.Context, kind string, params *RemoveMySearchesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveMySearchesRequest(c.Server, kind, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMySearches Your last searches, the newest first
+//
+// The same history the TUI keeps for you on the server.
+//
+// Corresponds with GET /v1/me/searches/{kind} (the `ListMySearches` operationId).
+func (c *Client) ListMySearches(ctx context.Context, kind string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMySearchesRequest(c.Server, kind)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddMySearchWithBody Record a search of yours
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/searches/{kind} (the `AddMySearch` operationId).
+func (c *Client) AddMySearchWithBody(ctx context.Context, kind string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddMySearchRequestWithBody(c.Server, kind, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddMySearch Record a search of yours
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/me/searches/{kind} (the `AddMySearch` operationId).
+func (c *Client) AddMySearch(ctx context.Context, kind string, body AddMySearchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddMySearchRequest(c.Server, kind, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12530,6 +12622,148 @@ func NewLogoutMyAccountRequest(server string, source LogoutMyAccountParamsSource
 	return req, nil
 }
 
+// NewRemoveMySearchesRequest constructs an http.Request for the RemoveMySearches method
+func NewRemoveMySearchesRequest(server string, kind string, params *RemoveMySearchesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/searches/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMySearchesRequest constructs an http.Request for the ListMySearches method
+func NewListMySearchesRequest(server string, kind string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/searches/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddMySearchRequest calls the generic AddMySearch builder with application/json body
+func NewAddMySearchRequest(server string, kind string, body AddMySearchJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddMySearchRequestWithBody(server, kind, "application/json", bodyReader)
+}
+
+// NewAddMySearchRequestWithBody constructs an http.Request for the AddMySearch method, with any body, and a specified content type
+func NewAddMySearchRequestWithBody(server string, kind string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/searches/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSetMySettingRequest calls the generic SetMySetting builder with application/json body
 func NewSetMySettingRequest(server string, key string, body SetMySettingJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -16794,6 +17028,36 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/me/accounts/{source}/logout (the `LogoutMyAccount` operationId).
 	LogoutMyAccountWithResponse(ctx context.Context, source LogoutMyAccountParamsSource, reqEditors ...RequestEditorFn) (*LogoutMyAccountResponse, error)
+
+	// RemoveMySearchesWithResponse Remove one of your searches, or all of them
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /v1/me/searches/{kind} (the `RemoveMySearches` operationId).
+	RemoveMySearchesWithResponse(ctx context.Context, kind string, params *RemoveMySearchesParams, reqEditors ...RequestEditorFn) (*RemoveMySearchesResponse, error)
+
+	// ListMySearchesWithResponse Your last searches, the newest first
+	//
+	// The same history the TUI keeps for you on the server.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/searches/{kind} (the `ListMySearches` operationId).
+	ListMySearchesWithResponse(ctx context.Context, kind string, reqEditors ...RequestEditorFn) (*ListMySearchesResponse, error)
+
+	// AddMySearchWithBodyWithResponse Record a search of yours
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/searches/{kind} (the `AddMySearch` operationId).
+	AddMySearchWithBodyWithResponse(ctx context.Context, kind string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMySearchResponse, error)
+
+	// AddMySearchWithResponse Record a search of yours
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/searches/{kind} (the `AddMySearch` operationId).
+	AddMySearchWithResponse(ctx context.Context, kind string, body AddMySearchJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMySearchResponse, error)
 
 	// SetMySettingWithBodyWithResponse Set one of your own settings
 	//
@@ -23114,6 +23378,136 @@ func (r LogoutMyAccountResponse) ContentType() string {
 	return ""
 }
 
+type RemoveMySearchesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RemoveMySearchesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveMySearchesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveMySearchesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveMySearchesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveMySearchesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMySearchesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]string
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMySearchesResponse) GetJSON200() *[]string {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMySearchesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMySearchesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMySearchesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMySearchesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMySearchesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddMySearchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AddMySearchResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AddMySearchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddMySearchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddMySearchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddMySearchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetMySettingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -28328,6 +28722,60 @@ func (c *ClientWithResponses) LogoutMyAccountWithResponse(ctx context.Context, s
 	return ParseLogoutMyAccountResponse(rsp)
 }
 
+// RemoveMySearchesWithResponse Remove one of your searches, or all of them
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /v1/me/searches/{kind} (the `RemoveMySearches` operationId).
+func (c *ClientWithResponses) RemoveMySearchesWithResponse(ctx context.Context, kind string, params *RemoveMySearchesParams, reqEditors ...RequestEditorFn) (*RemoveMySearchesResponse, error) {
+	rsp, err := c.RemoveMySearches(ctx, kind, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveMySearchesResponse(rsp)
+}
+
+// ListMySearchesWithResponse Your last searches, the newest first
+//
+// The same history the TUI keeps for you on the server.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/searches/{kind} (the `ListMySearches` operationId).
+func (c *ClientWithResponses) ListMySearchesWithResponse(ctx context.Context, kind string, reqEditors ...RequestEditorFn) (*ListMySearchesResponse, error) {
+	rsp, err := c.ListMySearches(ctx, kind, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMySearchesResponse(rsp)
+}
+
+// AddMySearchWithBodyWithResponse Record a search of yours
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/searches/{kind} (the `AddMySearch` operationId).
+func (c *ClientWithResponses) AddMySearchWithBodyWithResponse(ctx context.Context, kind string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMySearchResponse, error) {
+	rsp, err := c.AddMySearchWithBody(ctx, kind, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddMySearchResponse(rsp)
+}
+
+// AddMySearchWithResponse Record a search of yours
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/searches/{kind} (the `AddMySearch` operationId).
+func (c *ClientWithResponses) AddMySearchWithResponse(ctx context.Context, kind string, body AddMySearchJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMySearchResponse, error) {
+	rsp, err := c.AddMySearch(ctx, kind, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddMySearchResponse(rsp)
+}
+
 // SetMySettingWithBodyWithResponse Set one of your own settings
 //
 // A user setting (stored user in GET /v1/config, read.history.*): each user has their
@@ -33369,6 +33817,97 @@ func ParseLogoutMyAccountResponse(rsp *http.Response) (*LogoutMyAccountResponse,
 	}
 
 	response := &LogoutMyAccountResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveMySearchesResponse parses an HTTP response from a RemoveMySearchesWithResponse call
+func ParseRemoveMySearchesResponse(rsp *http.Response) (*RemoveMySearchesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveMySearchesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMySearchesResponse parses an HTTP response from a ListMySearchesWithResponse call
+func ParseListMySearchesResponse(rsp *http.Response) (*ListMySearchesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMySearchesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []string
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddMySearchResponse parses an HTTP response from a AddMySearchWithResponse call
+func ParseAddMySearchResponse(rsp *http.Response) (*AddMySearchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddMySearchResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

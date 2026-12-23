@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
 import { errorMessage } from '@/api/errors'
@@ -214,58 +215,60 @@ function managed(id?: number) {
       }}</SettingLink>
       <HelpText v-else class="mt-0">{{ t('processing.ask_admin', { key: missing.key }) }}</HelpText>
     </div>
-    <div v-if="model.pick === 'custom'" class="mt-2 ps-3 border-start">
-      <ProcessingFields v-model="custom" :info="info" :id-prefix="idPrefix" />
-      <template v-if="canAdd && offered('profile')">
-        <button
-          v-if="!saving"
-          type="button"
-          class="btn btn-outline-secondary btn-sm opens"
-          data-test="processing-save-as"
-          @click="saving = true"
-        >
-          {{ t('processing.save_as') }}
-        </button>
-        <div
-          v-else
-          class="d-flex flex-wrap align-items-center gap-2"
-          data-test="processing-save-form"
-        >
-          <input
-            v-model="name"
-            class="form-control form-control-sm w-auto"
-            :placeholder="t('processing.profile_name_placeholder')"
-            :aria-label="t('processing.profile_name')"
-            data-test="processing-save-name"
-            @keydown.enter.prevent="name.trim() && saveAs()"
-          />
-          <div v-if="canGlobal" class="form-check mb-0">
-            <input
-              :id="`${idPrefix}-global`"
-              v-model="asGlobal"
-              class="form-check-input"
-              type="checkbox"
-            />
-            <label class="form-check-label small" :for="`${idPrefix}-global`">{{
-              t('processing.global')
-            }}</label>
-          </div>
+    <UnfoldBox :open="model.pick === 'custom'"
+      ><div class="mt-2 ps-3 border-start">
+        <ProcessingFields v-model="custom" :info="info" :id-prefix="idPrefix" />
+        <template v-if="canAdd && offered('profile')">
           <button
+            v-if="!saving"
             type="button"
-            class="btn btn-primary btn-sm"
-            :disabled="!name.trim()"
-            data-test="processing-save"
-            @click="saveAs"
+            class="btn btn-outline-secondary btn-sm opens"
+            data-test="processing-save-as"
+            @click="saving = true"
           >
-            {{ t('plan.verb.save') }}
+            {{ t('processing.save_as') }}
           </button>
-          <button type="button" class="btn btn-outline-secondary btn-sm" @click="saving = false">
-            {{ t('common.cancel') }}
-          </button>
-        </div>
-        <div v-if="error" class="text-danger small mt-1">{{ error }}</div>
-      </template>
-    </div>
+          <div
+            v-else
+            class="d-flex flex-wrap align-items-center gap-2"
+            data-test="processing-save-form"
+          >
+            <input
+              v-model="name"
+              class="form-control form-control-sm w-auto"
+              :placeholder="t('processing.profile_name_placeholder')"
+              :aria-label="t('processing.profile_name')"
+              data-test="processing-save-name"
+              @keydown.enter.prevent="name.trim() && saveAs()"
+            />
+            <div v-if="canGlobal" class="form-check mb-0">
+              <input
+                :id="`${idPrefix}-global`"
+                v-model="asGlobal"
+                class="form-check-input"
+                type="checkbox"
+              />
+              <label class="form-check-label small" :for="`${idPrefix}-global`">{{
+                t('processing.global')
+              }}</label>
+            </div>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              :disabled="!name.trim()"
+              data-test="processing-save"
+              @click="saveAs"
+            >
+              {{ t('plan.verb.save') }}
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" @click="saving = false">
+              {{ t('common.cancel') }}
+            </button>
+          </div>
+          <div v-if="error" class="text-danger small mt-1">{{ error }}</div>
+        </template>
+      </div></UnfoldBox
+    >
     <ProfilesDialog :open="managing" :info="info" :global-only="globalOnly" @close="managed" />
   </div>
 </template>

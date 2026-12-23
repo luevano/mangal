@@ -626,6 +626,38 @@ func (a *API) SetMyUIPref(ctx context.Context, request apiv1.SetMyUIPrefRequestO
 	return apiv1.SetMyUIPref204Response{}, nil
 }
 
+// ListMySearches implements apiv1.StrictServerInterface: the user's own, as their UI preferences.
+func (a *API) ListMySearches(ctx context.Context, request apiv1.ListMySearchesRequestObject) (apiv1.ListMySearchesResponseObject, error) {
+	list, err := core.RecentSearches(ctx, string(request.Kind))
+	if err != nil {
+		return nil, searchError(err)
+	}
+	return apiv1.ListMySearches200JSONResponse(orEmpty(list)), nil
+}
+
+// AddMySearch implements apiv1.StrictServerInterface.
+func (a *API) AddMySearch(ctx context.Context, request apiv1.AddMySearchRequestObject) (apiv1.AddMySearchResponseObject, error) {
+	if err := core.AddSearch(ctx, string(request.Kind), deref(request.Body).Query); err != nil {
+		return nil, searchError(err)
+	}
+	return apiv1.AddMySearch204Response{}, nil
+}
+
+// RemoveMySearches implements apiv1.StrictServerInterface.
+func (a *API) RemoveMySearches(ctx context.Context, request apiv1.RemoveMySearchesRequestObject) (apiv1.RemoveMySearchesResponseObject, error) {
+	if err := core.RemoveSearches(ctx, string(request.Kind), request.Params.Q); err != nil {
+		return nil, searchError(err)
+	}
+	return apiv1.RemoveMySearches204Response{}, nil
+}
+
+func searchError(err error) error {
+	if errors.Is(err, core.ErrInvalid) {
+		return badRequest("%w", err)
+	}
+	return err
+}
+
 // ListConfigHistory implements apiv1.StrictServerInterface.
 func (a *API) ListConfigHistory(ctx context.Context, request apiv1.ListConfigHistoryRequestObject) (apiv1.ListConfigHistoryResponseObject, error) {
 	key := deref(request.Params.Key)

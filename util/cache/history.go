@@ -1,6 +1,10 @@
 package cache
 
-import "sort"
+import (
+	"slices"
+	"sort"
+	"time"
+)
 
 // Record is a single history record.
 type Record struct {
@@ -9,6 +13,9 @@ type Record struct {
 
 	// Query is the search query.
 	Query string
+
+	// Last is when it was last searched, zero for a record from before it was kept.
+	Last time.Time
 }
 
 // Records is a slice of records with convenience methods.
@@ -36,7 +43,7 @@ func (r Records) Get() []string {
 // Add a new record. If it exists, increase its Rank by 1.
 func (r *Records) Add(query string) {
 	if r == nil {
-		r = &Records{&Record{Rank: 0, Query: query}}
+		r = &Records{&Record{Rank: 0, Query: query, Last: time.Now()}}
 		return
 	}
 
@@ -45,12 +52,25 @@ func (r *Records) Add(query string) {
 		if rec.Query == query {
 			found = true
 			rec.Rank++
+			rec.Last = time.Now()
 			break
 		}
 	}
 	if !found {
-		*r = append(*r, &Record{Rank: 0, Query: query})
+		*r = append(*r, &Record{Rank: 0, Query: query, Last: time.Now()})
 	}
+}
+
+// Recent are the queries, the last searched first (the ones without a date after them).
+func (r Records) Recent() []string {
+	sorted := slices.Clone(r)
+	slices.SortStableFunc(sorted, func(a, b *Record) int { return b.Last.Compare(a.Last) })
+	return sorted.Get()
+}
+
+// Remove removes the query's record.
+func (r *Records) Remove(query string) {
+	*r = slices.DeleteFunc(*r, func(rec *Record) bool { return rec.Query == query })
 }
 
 type UserHistory []string

@@ -28,6 +28,8 @@ describe('VersionFetchDialog', () => {
           { id: 'mango-mangadex', name: 'MangaDex' },
           { id: 'mango-mangapill', name: 'Mangapill' }
         ])
+      // the search it records isn't what's asked here
+      if (input.url.includes('/me/searches/')) return new Response(null, { status: 204 })
       posted.push({ url: input.url, body: await input.json() })
       return Response.json({
         ...plan,
@@ -102,6 +104,8 @@ describe('VersionFetchDialog', () => {
           { id: 'mango-mangadex', name: 'MangaDex' },
           { id: 'mango-mangapill', name: 'Mangapill' }
         ])
+      // the search it records isn't what's asked here
+      if (input.url.includes('/me/searches/')) return new Response(null, { status: 204 })
       posted.push({ url: input.url, body: await input.json() })
       return Response.json({
         ...plan,
@@ -165,6 +169,8 @@ describe('VersionFetchDialog', () => {
           { id: 'mango-mangadex', name: 'MangaDex' },
           { id: 'mango-mangapill', name: 'Mangapill' }
         ])
+      // the search it records isn't what's asked here
+      if (input.url.includes('/me/searches/')) return new Response(null, { status: 204 })
       posted.push({ url: input.url, body: await input.json() })
       return Response.json({ applied: false, plan: { kind: 'move', lines: ['x'], hash: 'h' } })
     })
@@ -270,6 +276,8 @@ describe('VersionFetchDialog', () => {
           { id: 'mango-mangadex', name: 'MangaDex' },
           { id: 'mango-mangapill', name: 'Mangapill' }
         ])
+      // the search it records isn't what's asked here
+      if (input.url.includes('/me/searches/')) return new Response(null, { status: 204 })
       posted.push(await input.json())
       return Response.json({
         provider: 'p',

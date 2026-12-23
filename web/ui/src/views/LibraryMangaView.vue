@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { stateClass } from '@/composables/jobKinds'
 import HelpText from '@/components/HelpText.vue'
 import FileChip from '@/components/FileChip.vue'
@@ -433,7 +434,7 @@ const actions = computed(() => {
     {
       key: 'rebind',
       section: 'bindings',
-      icon: 'bi-search',
+      icon: 'bi-arrow-repeat',
       label: t('metadata.bind.rebind_all'),
       settingsOnly: true,
       if: st.allows('POST /v1/library/links'),
@@ -453,6 +454,7 @@ const actions = computed(() => {
       section: 'folder',
       icon: 'bi-intersect',
       label: t('library.action.merge'),
+      tip: t('library.action.merge_tip'),
       if: st.allows('POST /v1/library/merge'),
       run: () => (mergeOpen.value = true)
     },
@@ -461,6 +463,7 @@ const actions = computed(() => {
       section: 'folder',
       icon: 'bi-pencil',
       label: t('library.action.rename'),
+      tip: t('library.action.rename_tip'),
       if: st.allows('POST /v1/library/rename'),
       run: rename
     },
@@ -924,6 +927,7 @@ const watchOf = (s: LibrarySource) =>
         <DropMenu
           v-if="moreActions.length"
           align="end"
+          :caret="false"
           data-test="more-actions"
           @opened="moreShowing = true"
           @closed="moreShowing = false"
@@ -931,11 +935,12 @@ const watchOf = (s: LibrarySource) =>
         >
           <template #toggle
             ><i class="bi bi-gear me-1" />{{ t('library.more')
-            }}<i
-              class="bi bi-chevron-right corner-more"
+            }}<span
+              class="again-mark"
               :class="{ shown: moreShowing }"
-              :title="t('library.settings.again')"
-          /></template>
+              :title="moreShowing ? t('library.settings.again') : undefined"
+              ><i class="bi bi-caret-down-fill" /><i class="bi bi-chevron-right" /></span
+          ></template>
           <template v-for="(a, i) in moreActions" :key="a.key">
             <div v-if="a.danger && i && !moreActions[i - 1]!.danger" class="dropdown-divider" />
             <button
@@ -1219,11 +1224,12 @@ const watchOf = (s: LibrarySource) =>
     </ul>
     <CoversPanel
       v-if="tab === 'covers'"
+      class="fade-in"
       :manga="manga.id"
       :title="manga.title"
       @active="(h) => (coverV = h)"
     />
-    <section v-else>
+    <section v-else class="fade-in">
       <LoadState v-if="finding" :error="found.error.value" />
       <LoadState
         :loading="chapters.loading.value && !chapters.data.value"
@@ -1829,9 +1835,9 @@ const watchOf = (s: LibrarySource) =>
         </p>
       </ExpandLine>
     </template>
-    <template v-if="mergeOther">
+    <UnfoldBox :open="mergeOther">
       <div class="small text-secondary mb-1">{{ t('library.merge_keep') }}</div>
       <ChoiceBoxes v-model="mergeKeepThis" :choices="mergeSides" test="merge-keep" columns />
-    </template>
+    </UnfoldBox>
   </FormModal>
 </template>

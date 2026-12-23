@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { useI18n } from 'vue-i18n'
 import ProfilesPane from '@/components/ProfilesPane.vue'
 import FilterBox from '@/components/FilterBox.vue'
@@ -438,25 +439,23 @@ async function undo(c: ConfigChange) {
               <span class="tree-count">{{ count(n) }}</span>
             </button>
           </div>
-          <ul
-            v-if="n.children.length && isOpen(n)"
-            v-show="shown(n)"
-            class="list-unstyled tree-sub"
+          <UnfoldBox v-show="shown(n)" :open="n.children.length > 0 && isOpen(n)"
+            ><ul class="list-unstyled tree-sub">
+              <li v-for="c in n.children" :key="c.id" v-show="!searching || count(c)">
+                <button
+                  type="button"
+                  class="tree-item mono"
+                  :class="{ 'tree-on': !searching && current?.id === c.id }"
+                  :aria-current="!searching && current?.id === c.id ? 'page' : undefined"
+                  :data-test="`node-${c.id}`"
+                  @click="pick(c.id)"
+                >
+                  <span class="text-truncate">{{ nodeName(c) }}</span>
+                  <span class="tree-count">{{ count(c) }}</span>
+                </button>
+              </li>
+            </ul></UnfoldBox
           >
-            <li v-for="c in n.children" :key="c.id" v-show="!searching || count(c)">
-              <button
-                type="button"
-                class="tree-item mono"
-                :class="{ 'tree-on': !searching && current?.id === c.id }"
-                :aria-current="!searching && current?.id === c.id ? 'page' : undefined"
-                :data-test="`node-${c.id}`"
-                @click="pick(c.id)"
-              >
-                <span class="text-truncate">{{ nodeName(c) }}</span>
-                <span class="tree-count">{{ count(c) }}</span>
-              </button>
-            </li>
-          </ul>
         </li>
       </ul>
       <hr class="my-2" />

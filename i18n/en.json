@@ -120,7 +120,9 @@
       "legend": "Legend"
     },
     "back": "Back",
-    "back_to": "Back to {title}"
+    "back_to": "Back to {title}",
+    "expand": "Expand",
+    "collapse": "Collapse"
   },
   "pager": {
     "prev": "‹ Prev",
@@ -167,9 +169,9 @@
       "use": "Use",
       "write": "Write",
       "download": "Download",
-      "replace": "Replace",
       "link_provider": "Link provider",
-      "fill": "Fill"
+      "fill": "Fill",
+      "rebind": "Rebind"
     },
     "compare": {
       "gone": "Not found on the site any more.",
@@ -1544,22 +1546,24 @@
       "change_provider_form": "Change the provider of {title}",
       "link_provider_form": "Link {title} to a provider",
       "retitle_form": "Retitle the chapters of {title}",
-      "merge_form": "Merge {title}"
+      "merge_form": "Merge {title} with another manga"
     },
     "more": "More",
     "action": {
       "retitle_tip": "Give the chapters another provider's titles",
       "retitle": "Retitle",
       "hold": "Hold",
-      "merge": "Merge",
-      "rename": "Rename",
+      "merge": "Merge with another manga",
+      "rename": "Rename folder and files",
       "write_marker": "Write marker",
       "rewrite_tip": "ComicInfo.xml, series.json, cover and marker from the primary metadata site",
       "rewrite": "Rewrite metadata",
       "processing_tip": "Upscale, split, WebP: what happens to each new chapter download",
       "processing": "Processing",
       "forget": "Forget",
-      "delete": "Delete"
+      "delete": "Delete",
+      "merge_tip": "The same manga twice in the library: one keeps the chapters, files and history of both",
+      "rename_tip": "Its folder and chapter files, named again from the metadata and the name templates (the plan shows them)"
     },
     "badge": {
       "folder_missing": "folder missing",
@@ -1829,7 +1833,10 @@
     "quoted": "“{q}”",
     "crumb_provider": "{provider}: {q}",
     "go_to": "{title}: go to its page",
-    "pick": "Pick {title}"
+    "pick": "Pick {title}",
+    "recent": "Recent searches",
+    "recent_clear": "Clear all",
+    "recent_remove": "Forget this search"
   },
   "filter": {
     "filters": "Filters",
@@ -2536,14 +2543,14 @@
     "default_why_order": "the default (first of AniList, Kitsu, MyAnimeList): the downloads' metadata and the folder name follow it",
     "rewrite_hint": "The files' metadata (ComicInfo.xml, series.json, cover) still says the old one:",
     "title": {
-      "replace": "Replace {site} {old} with {id}: {title}",
+      "replace": "Rebind {site} from {old} to {id}: {title}",
       "bind": "Bind to {site} {id}: {title}",
       "unbind": "Unbind {site} {id}",
       "approve": "Approve {site} {id}",
       "make_primary": "Make {site} {id} the primary",
       "bind_manga": "Bind {title}",
       "bind_manga_to": "Bind {title} to {site}",
-      "replace_manga": "Replace the {site} id of {title}",
+      "replace_manga": "Rebind the {site} id of {title}",
       "rebind_manga": "Rebind all of {title}"
     },
     "menu": {
@@ -2579,7 +2586,7 @@
       "bad_tip": "too unlike the search to be bound automatically",
       "score_tip": "how close it is to the search",
       "bound": "Bound",
-      "replaces_tip": "Replaces {site} {old}, bound now",
+      "replaces_tip": "Rebinds {site} from {old}, bound now",
       "bind_tip": "Bind {site} {id}",
       "open_on": "Open on {site}",
       "open": "Open",

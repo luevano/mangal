@@ -213,7 +213,7 @@ function picked(r: MetadataResult, src: MetadataSource, before?: MetadataResult)
     current
       ? t('metadata.title.replace', { site: src.name, old: current.id, id: r.id, title: r.title })
       : t('metadata.title.bind', { site: src.name, id: r.id, title: r.title }),
-    t(current ? 'plan.verb.replace' : 'plan.verb.bind'),
+    t(current ? 'plan.verb.rebind' : 'plan.verb.bind'),
     { source: r.source, had: !!current, before, after: r }
   )
 }
@@ -303,7 +303,7 @@ function makePrimary(m: MetaID) {
         <i class="bi bi-check2-circle me-2" />{{ t('plan.verb.approve') }}
       </button>
       <button v-if="canBind" class="opens dropdown-item" @click="bind(m.source)">
-        <i class="bi bi-arrow-repeat me-2" />{{ t('plan.verb.replace') }}
+        <i class="bi bi-arrow-repeat me-2" />{{ t('plan.verb.rebind') }}
       </button>
       <button
         v-if="canBind && knowsPrimary && !m.default"

@@ -79,6 +79,8 @@ var Features = []Feature{
 		TUI: ", (anywhere: the config screen's providers.disabled)"},
 	{Name: "search and browse", Web: []string{"providers", "provider-manga"}, API: []string{"searchProvider", "getProviderManga", "matchProviderManga", "refreshProviderManga", "listProviderChapters", "proxyImage"}, CLI: []string{"inline json"}, TUI: "s (mangas)", TUIKey: "s", Script: "client.search_mangas"},
 	{Name: "multi-provider search", Web: []string{"providers", "provider-manga"}, API: []string{"searchProvider"}, Script: "api", CLI: []string{"search", "library fill"}, TUI: "space, enter (providers); alt+g (chapters)", TUIKey: "space"},
+	{Name: "recent searches", Web: []string{"providers", "library-manga"}, API: []string{"listMySearches", "addMySearch", "removeMySearches"}, Script: "api", TUI: "s (mangas)", TUIKey: "s",
+		NotApplicable: map[Mode]string{ModeCLI: "the shell keeps its own history"}},
 	{Name: "download", Web: []string{"provider-manga", "downloads"}, API: []string{"startDownload", "listJobs", "getJob", "cancelJob", "retryJob", "removeJob", "cancelAllJobs", "clearJobQueue"}, CLI: []string{"inline download"}, TUI: "d (chapters)", TUIKey: "d", Script: "client.download_chapter"},
 	{Name: "maintenance jobs", Web: []string{"jobs", "job-kind"}, API: []string{"listJobKinds", "getJobKind", "runJobKind", "pauseJobKind", "resumeJobKind", "setJobKindSettings"}, Script: "api",
 		CLI: []string{"jobs", "jobs run", "jobs set", "jobs pause", "jobs resume"}, TUI: "alt+j (home, downloads)", TUIKey: "alt+j"},

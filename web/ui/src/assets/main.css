@@ -817,9 +817,48 @@ main:has(.selection-bar.docked) {
   padding: 0 0.2rem 0.2rem;
   margin: 0 -0.2rem;
 }
+.unfold-free:not(.unfold-enter-active, .unfold-leave-active) > .unfold-clip {
+  overflow: visible;
+}
+/* what takes another's place (a tab's or a pane's body) */
+.fade-in {
+  animation: fade-in 0.2s ease;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+/* a menu's ▾ that turns into › while it's open: clicked again it goes further (More) */
+.again-mark {
+  display: inline-grid;
+  margin-left: 0.25rem;
+}
+.again-mark > i {
+  grid-area: 1 / 1;
+  transition:
+    opacity 0.2s ease,
+    rotate 0.2s ease;
+}
+.again-mark > .bi-caret-down-fill {
+  font-size: 0.7em;
+  place-self: center;
+}
+.again-mark:not(.shown) > .bi-chevron-right {
+  opacity: 0;
+  rotate: 90deg;
+}
+.again-mark.shown > .bi-caret-down-fill {
+  opacity: 0;
+  rotate: -90deg;
+}
 @media (prefers-reduced-motion: reduce) {
-  .unfold {
+  .unfold,
+  .again-mark > i {
     transition: none;
+  }
+  .fade-in {
+    animation: none;
   }
 }
 

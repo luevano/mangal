@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
@@ -242,32 +243,34 @@ function submit() {
       />
       <label class="form-check-label" for="rp-active">{{ t('repack.make_active') }}</label>
     </div>
-    <div v-if="form.active" class="ms-4 mb-2 small">
-      <label class="me-2" for="rp-keep">{{ t('processing.dialog.keep_original') }}</label>
-      <select
-        id="rp-keep"
-        :value="keepOwn"
-        class="form-select form-select-sm d-inline-block w-auto"
-        :disabled="!canManage"
-        data-test="repack-keep"
-        @change="setKeep(($event.target as HTMLSelectElement).value)"
-      >
-        <option value="">
-          {{
-            t('processing.dialog.keep_default', {
-              keep: versions.data.value?.keep_original_default
-                ? t('processing.dialog.keep')
-                : t('processing.dialog.dont_keep')
-            })
-          }}
-        </option>
-        <option value="on">{{ t('processing.dialog.keep_on') }}</option>
-        <option value="off">{{ t('processing.dialog.keep_off') }}</option>
-      </select>
-      <div v-if="keeps" class="text-warning mt-1" data-test="repack-disk-warning">
-        <i class="bi bi-exclamation-triangle" /> {{ t('processing.dialog.disk_warning') }}
-      </div>
-    </div>
+    <UnfoldBox :open="!!form.active"
+      ><div class="ms-4 mb-2 small">
+        <label class="me-2" for="rp-keep">{{ t('processing.dialog.keep_original') }}</label>
+        <select
+          id="rp-keep"
+          :value="keepOwn"
+          class="form-select form-select-sm d-inline-block w-auto"
+          :disabled="!canManage"
+          data-test="repack-keep"
+          @change="setKeep(($event.target as HTMLSelectElement).value)"
+        >
+          <option value="">
+            {{
+              t('processing.dialog.keep_default', {
+                keep: versions.data.value?.keep_original_default
+                  ? t('processing.dialog.keep')
+                  : t('processing.dialog.dont_keep')
+              })
+            }}
+          </option>
+          <option value="on">{{ t('processing.dialog.keep_on') }}</option>
+          <option value="off">{{ t('processing.dialog.keep_off') }}</option>
+        </select>
+        <div v-if="keeps" class="text-warning mt-1" data-test="repack-disk-warning">
+          <i class="bi bi-exclamation-triangle" /> {{ t('processing.dialog.disk_warning') }}
+        </div>
+      </div></UnfoldBox
+    >
     <p class="small mb-0" data-test="repack-outcome">{{ outcome }}</p>
     <div class="form-check mt-2 mb-0">
       <input
@@ -281,9 +284,9 @@ function submit() {
       <label class="form-check-label" for="rp-preview">{{ t('repack.preview_first') }}</label>
       <InfoTip v-if="noPreview" :text="noPreview" data-test="repack-no-preview" />
     </div>
-    <HelpText v-if="!noPreview && form.preview" class="mt-0 ms-4">{{
-      t('repack.preview_help')
-    }}</HelpText>
+    <UnfoldBox :open="!noPreview && form.preview"
+      ><HelpText class="mt-0 ms-4">{{ t('repack.preview_help') }}</HelpText></UnfoldBox
+    >
   </FormModal>
   <PreviewDialog
     v-if="previewing"

@@ -69,6 +69,18 @@
       ]
     },
     {
+      "name": "recent searches",
+      "web": [
+        "providers",
+        "library-manga"
+      ],
+      "api": [
+        "listMySearches",
+        "addMySearch",
+        "removeMySearches"
+      ]
+    },
+    {
       "name": "download",
       "web": [
         "provider-manga",
