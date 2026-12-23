@@ -182,6 +182,9 @@ func (l Library) SetHash(path, hash string, size, mtime int64, changed time.Time
 		hash, size, mtime, unix(changed), unix(changed), path); err != nil {
 		return fmt.Errorf("hash of %s: %w", path, err)
 	}
+	if _, err := l.DB.Exec(`UPDATE chapter_versions SET size = ? WHERE download = ? AND active AND size != ?`, size, path, size); err != nil {
+		return fmt.Errorf("size of %s: %w", path, err)
+	}
 	return nil
 }
 

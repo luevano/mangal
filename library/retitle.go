@@ -231,7 +231,14 @@ func (r Retitler) retitle(ctx context.Context, batch string, rt Retitle, src sto
 		origin := Origin{Provider: dl.Provider, MangaID: dl.MangaID, ChapterURL: dl.ChapterURL, TitleProvider: src.Provider, TitleMangaID: src.MangaID}
 		fields := []ComicInfoField{
 			{Name: "Title", Set: func(string) string { return rt.Title }},
-			{Name: "Notes", Set: func(notes string) string { return SetNotesLine(notes, origin) }},
+			{Name: "Notes", Set: func(notes string) string {
+				o := origin
+				// the download record doesn't have it
+				if old, ok := ParseNotes(notes); ok && old.Provider == o.Provider && old.MangaID == o.MangaID {
+					o.MangaURL = old.MangaURL
+				}
+				return SetNotesLine(notes, o)
+			}},
 		}
 		// written in the trash: undoing the retitle moves it back there
 		write := func(staged string) error { return writeComicInfoZip(r.FS, from, staged, fields, r.Modes.File) }

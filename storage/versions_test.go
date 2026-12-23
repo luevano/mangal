@@ -17,6 +17,13 @@ func TestVersions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// rewritten in place: the version in use has the file's size too
+	if err := lib.SetHash("/lib/M/1.cbz", "h", 45, 1, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := lib.DownloadVersions("/lib/M/1.cbz"); len(v) != 1 || v[0].Size != 45 {
+		t.Fatalf("size after a rewrite: %+v", v)
+	}
 	repack, err := lib.AddVersion(Version{Download: "/lib/M/1.cbz", File: "1-abc.cbz", Kind: VersionRepack, Steps: []string{"split spreads"}, Format: "CBZ", Pages: 12, Created: time.Unix(200, 0)})
 	if err != nil {
 		t.Fatal(err)

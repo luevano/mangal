@@ -81,7 +81,8 @@ func TestRetitle(t *testing.T) {
 	m := addManga(t, c, "Dark Gathering", "p", "dg", "Dark Gathering", 1, 2, 3)
 	dir := filepath.Join(root, "Dark Gathering")
 	ch1, ch2 := filepath.Join(dir, "[0001.0] Chapter 1.cbz"), filepath.Join(dir, "[0002.0] Chapter 2.cbz")
-	writeCBZ(t, ch1, testComicInfo)
+	noted := strings.Replace(testComicInfo, "<Notes>", "<Notes>mangal: provider=p manga_id=dg manga_url=https://p/dg&#xA;&#xA;", 1)
+	writeCBZ(t, ch1, noted)
 	writeCBZ(t, ch2, "")
 
 	req := RetitleReq{Manga: m.ID, Provider: libmangal.ProviderInfo{ID: "mango-mangadex"}, From: mangadata.MangaInfo{ID: "md", Title: "Dark Gathering"},
@@ -112,7 +113,7 @@ no title for chapters 3`
 	// the new file: the title changed, the rest as it was
 	zr, files := readZip(t, new1)
 	wantCI := strings.Replace(testComicInfo, "<Title>Chapter 1</Title>", "<Title>The Beginning</Title>", 1)
-	wantCI = strings.Replace(wantCI, "<Notes>", "<Notes>mangal: provider=p manga_id=dg title_provider=mango-mangadex title_manga_id=md&#xA;&#xA;", 1)
+	wantCI = strings.Replace(wantCI, "<Notes>", "<Notes>mangal: provider=p manga_id=dg manga_url=https://p/dg title_provider=mango-mangadex title_manga_id=md&#xA;&#xA;", 1)
 	if files["ComicInfo.xml"] != wantCI {
 		t.Errorf("ComicInfo.xml:\n%s", files["ComicInfo.xml"])
 	}
@@ -149,7 +150,7 @@ no title for chapters 3`
 	if !exists(ch1) || !exists(ch2) || exists(new1) || exists(new2) {
 		t.Fatal("not undone")
 	}
-	if _, files := readZip(t, ch1); files["ComicInfo.xml"] != testComicInfo {
+	if _, files := readZip(t, ch1); files["ComicInfo.xml"] != noted {
 		t.Error("the original changed")
 	}
 	if dls, _ := c.env.Storage.Library().Downloads(m.ID); dls[0].Path != ch1 || dls[0].ChapterTitle != "" || dls[0].TitleProvider != "" || !dls[0].TitleChanged.IsZero() {
