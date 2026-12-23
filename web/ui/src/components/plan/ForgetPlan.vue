@@ -17,7 +17,7 @@ defineProps<{ detail: Manga[] }>()
     <PlanRow v-for="m in detail" :key="m.ID" :manga="m.ID" :slug="m.Slug ?? ''" :title="m.Title">
       <template #badges
         ><span class="badge text-bg-light border">{{
-          t('plan.chapters_n', { n: m.Chapters })
+          t('plan.chapters_n', { n: m.Chapters }, m.Chapters)
         }}</span
         ><span class="badge text-bg-warning">{{ t('plan.forget.forgotten') }}</span></template
       >

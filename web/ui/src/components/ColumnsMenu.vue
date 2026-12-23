@@ -52,7 +52,7 @@ const { t } = useI18n()
     <div class="dropdown-divider" />
     <button
       type="button"
-      class="btn btn-sm btn-link p-0 px-1"
+      class="btn btn-sm btn-outline-secondary py-0"
       :disabled="!cols.changed.value"
       @click="cols.reset()"
     >

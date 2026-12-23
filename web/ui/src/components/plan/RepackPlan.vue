@@ -19,7 +19,7 @@ const todo = computed(() => props.detail.chapters.filter((c) => !c.nothing))
 const pages = (list: number[]) =>
   list.length === 1
     ? t('plan.repack.page', { n: list[0] })
-    : t('plan.repack.pages', { n: list.length })
+    : t('plan.repack.pages', { n: list.length }, list.length)
 const steps = (c: Chapter) => {
   const out: string[] = []
   if (c.removed?.length) out.push(t('plan.repack.removes', { pages: pages(c.removed) }))

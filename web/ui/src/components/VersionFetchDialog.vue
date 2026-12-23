@@ -6,6 +6,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import type { ChangeResponse, VersionFetchRequest } from '@/api/schemas'
+import ChaptersField from '@/components/ChaptersField.vue'
+import { validChapters } from '@/composables/chapterRange'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
 import InfoTip from '@/components/InfoTip.vue'
@@ -202,7 +204,7 @@ async function run(apply: boolean, pick: ChapterPick, fresh?: string[]): Promise
 }
 
 function submit() {
-  emit('close')
+  const close = () => emit('close')
   const plan = usePlan()
   if (mode.value === 'fill') {
     const b = () => ({
@@ -211,7 +213,7 @@ function submit() {
       from_manga_id: form.from_manga_id,
       ...(form.chapters ? { chapters: form.chapters } : {})
     })
-    plan.open(fillSpec(props.provider!, b, props.title))
+    plan.open({ ...fillSpec(props.provider!, b, props.title), close })
   } else if (mode.value === 'source') {
     const b: Record<string, unknown> = {
       manga: props.manga,
@@ -219,6 +221,7 @@ function submit() {
       manga_id: form.from_manga_id
     }
     plan.open({
+      close,
       title: t('version_fetch.change_provider_title', {
         title: props.title,
         provider: providers.name(form.from)
@@ -230,6 +233,7 @@ function submit() {
     const preview = !!body().preview
     const pick: ChapterPick = {}
     plan.open({
+      close,
       title: t('version_fetch.title', { title: props.title }, props.paths.length),
       verb: preview ? t('plan.verb.get_it_and_preview') : t('plan.verb.get_them'),
       run: (apply) => run(apply, pick),
@@ -256,8 +260,13 @@ function submit() {
     "
     :open="open"
     :submit-text="t('fill.plan')"
-    :disabled="!form.from_manga_id || blocked"
-    size="lg"
+    :disabled="
+      !form.from_manga_id ||
+      blocked ||
+      (mode === 'fill' && !!form.chapters && !validChapters(form.chapters))
+    "
+    size="medium"
+    tall
     @close="emit('close')"
     @submit="submit"
   >
@@ -286,10 +295,9 @@ function submit() {
     />
     <template v-if="mode === 'fill'">
       <label class="form-label small mb-0" for="vf-chapters">{{ t('fill.chapters') }}</label>
-      <input
+      <ChaptersField
         id="vf-chapters"
-        v-model.trim="form.chapters"
-        class="form-control form-control-sm"
+        v-model="form.chapters"
         :placeholder="t('fill.chapters_placeholder')"
         data-test="fetch-chapters"
       />

@@ -6,6 +6,7 @@ import GoToCard from '@/components/GoToCard.vue'
 import LoadState from '@/components/LoadState.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import StackedBar from '@/components/StackedBar.vue'
+import ServiceName from '@/components/ServiceName.vue'
 import TimeText from '@/components/TimeText.vue'
 import { date, size } from '@/composables/format'
 import { groupPieces, OTHER, type Piece } from '@/composables/stacked'
@@ -747,7 +748,8 @@ const bars = computed<Bar[]>(() => {
       >
         <div v-for="a in s.accounts ?? []" :key="a.service" class="d-flex px-1">
           <span class="me-auto"
-            >{{ a.service }} <span class="text-secondary">{{ a.user }}</span></span
+            ><ServiceName :name="a.service" />
+            <span class="text-secondary">{{ a.user }}</span></span
           >
           <span v-if="a.expired" class="text-danger">{{ t('health.widget.expired') }}</span>
           <i18n-t

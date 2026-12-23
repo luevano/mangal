@@ -5,6 +5,7 @@ import { change } from '@/api/changes'
 import LeftOutNote from '@/components/LeftOutNote.vue'
 import FormModal from '@/components/FormModal.vue'
 import MultiSearch from '@/components/MultiSearch.vue'
+import SiteText from '@/components/SiteText.vue'
 import { useStatus } from '@/stores/status'
 import { usePlan } from '@/stores/plan'
 import { useProviders } from '@/stores/providers'
@@ -45,8 +46,8 @@ function submit() {
   // a picked manga isn't asked of the site again
   if (form.picked) body.title = form.picked
   if (props.paths?.length) body.paths = props.paths
-  emit('close')
   plan.open({
+    close: () => emit('close'),
     title: t('library.origin.set_title', {
       provider: providers.name(props.provider),
       what: what.value,
@@ -58,8 +59,8 @@ function submit() {
 }
 
 function lookUp() {
-  emit('close')
   plan.open({
+    close: () => emit('close'),
     title: t('library.origin.look_up_title', {
       provider: providers.name(props.provider),
       title: props.title
@@ -76,12 +77,13 @@ function lookUp() {
     :open="open"
     :submit-text="t('library.plan_submit')"
     :disabled="!form.manga_id"
-    size="lg"
+    size="medium"
+    tall
     @close="emit('close')"
     @submit="submit"
   >
     <p class="small text-secondary">
-      {{ t('library.origin.help', { provider: providers.name(provider), what }) }}
+      <SiteText :text="t('library.origin.help', { provider: providers.name(provider), what })" />
     </p>
     <LeftOutNote :text="leftOut" />
     <MultiSearch
@@ -101,7 +103,7 @@ function lookUp() {
     <button
       v-if="st.allows('POST /v1/library/ids')"
       type="button"
-      class="opens btn btn-sm btn-link px-0"
+      class="opens btn btn-sm btn-outline-secondary"
       :title="t('library.origin.look_up_tip', { provider: providers.name(provider) })"
       data-test="origin-look-up"
       @click="lookUp"

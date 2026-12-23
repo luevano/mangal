@@ -35,17 +35,18 @@ describe('dialogs close by one rule', () => {
     expect(under.emitted('close')).toBeUndefined()
   })
 
-  it('a dialog over another: its own backdrop between them dims the lower one, a stronger shadow', () => {
-    const under = shell({})
-    const top = shell({})
-    const z = (w: VueWrapper, sel: string) =>
-      Number((w.find(sel).element as HTMLElement).style.zIndex || 0)
-    expect(under.find('.modal').classes()).not.toContain('stacked')
-    expect(top.find('.modal').classes()).toContain('stacked')
-    // the top's backdrop lies over the lower dialog, under the top one
-    expect(z(top, '[data-test=modal-backdrop]')).toBeGreaterThan(1055)
-    expect(z(top, '.modal')).toBeGreaterThan(z(top, '[data-test=modal-backdrop]'))
-    expect(z(under, '.modal')).toBe(0)
+  it('a dialog over another takes its place, with a way back to it', async () => {
+    const under = shell({ title: 'Under' })
+    const top = shell({ title: 'Top' })
+    await under.vm.$nextTick()
+    expect(under.find('.modal').classes()).toContain('covered')
+    expect(top.find('.modal').classes()).not.toContain('covered')
+    expect(under.find('[data-test=modal-back]').exists()).toBe(false)
+    expect(top.find('[data-test=modal-back]').text()).toBe('Back to Under')
+    await top.find('[data-test=modal-back]').trigger('click')
+    expect(top.emitted('close')).toHaveLength(1)
+    await top.setProps({ open: false } as object)
+    expect(under.find('.modal').classes()).not.toContain('covered')
   })
 
   it('a click outside closes only a dismissable one, a click inside never', async () => {

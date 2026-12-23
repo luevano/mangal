@@ -92,7 +92,7 @@ async function submit() {
     :submit-text="t('plan.verb.save')"
     :disabled="!name.trim()"
     :busy="busy"
-    size="lg"
+    size="medium"
     data-test="profile-form"
     @close="emit('close')"
     @submit="submit"

@@ -1,34 +1,57 @@
 <script lang="ts">
-// the open dialogs, the newest last: escape closes only the top one
-const stack: symbol[] = []
+import { shallowReactive } from 'vue'
+
+// the open dialogs, the newest last: only that one shows, the ones under it wait as they
+// were (Back returns to them) and escape closes only it
+export type ModalSize = 'small' | 'medium' | 'large' | 'full'
+const stack = shallowReactive<{ title: string }[]>([])
 </script>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SiteText from '@/components/SiteText.vue'
 
 // every dialog's frame: title and ×, the body (default slot), the buttons (footer slot);
-// form makes the content a form (enter submits). Closing, one rule (ui-decisions.md): the ×
-// and escape close every dialog; a click outside only a dismissable one (nothing to lose:
-// information, a result); busy (applying) ignores all three
+// form makes the content a form (enter submits). It's drawn on the page itself, so where it's
+// opened from never styles it. Sizes: small (a confirm, a login, a short form), medium (forms,
+// searches, plans), large (wide tables, pages), full; as tall as its content, or the whole
+// window (tall: the searches, their results take the room). Closing, one rule: the × and
+// escape close every dialog (back to the one under it); a click outside only a dismissable one
+// (nothing to lose); busy (applying) ignores all three
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{
-  title: string
-  open: boolean
-  size?: 'sm' | 'lg' | 'xl'
-  dialogClass?: string
-  form?: boolean
-  dismissable?: boolean
-  busy?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    title: string
+    open: boolean
+    size?: ModalSize
+    tall?: boolean
+    form?: boolean
+    dismissable?: boolean
+    busy?: boolean
+  }>(),
+  { size: 'small' }
+)
+const SIZES = { small: '', medium: 'modal-lg', large: 'modal-xl', full: 'modal-fullscreen' }
 const emit = defineEmits<{ close: []; submit: [] }>()
 const { t } = useI18n()
 
-const me = Symbol()
+const me = shallowReactive({ title: props.title })
+watch(
+  () => props.title,
+  (title) => (me.title = title)
+)
 const root = ref<HTMLElement>()
-// how many dialogs are under this one: each stacks over the last with its own backdrop
-// between them (the lower one dimmed) and a stronger shadow
-const depth = ref(0)
+const place = computed(() => stack.indexOf(me))
+const covered = computed(() => place.value >= 0 && place.value < stack.length - 1)
+const under = computed(() => stack[place.value - 1])
+// the focus inside, so the keys go to it (screen readers too)
+function focus() {
+  void nextTick(() => {
+    if (root.value && !root.value.contains(document.activeElement)) root.value.focus()
+  })
+}
+watch(covered, (c) => c || focus())
 
 function close() {
   if (!props.busy) emit('close')
@@ -52,12 +75,8 @@ watch(
   (o) => {
     const i = stack.indexOf(me)
     if (o && i < 0) {
-      depth.value = stack.length
       stack.push(me)
-      // the focus inside, so the keys go to it (screen readers too)
-      void nextTick(() => {
-        if (root.value && !root.value.contains(document.activeElement)) root.value.focus()
-      })
+      focus()
     } else if (!o && i >= 0) stack.splice(i, 1)
   },
   { immediate: true }
@@ -71,53 +90,75 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <template v-if="open">
-    <div
-      ref="root"
-      class="modal d-block"
-      :class="{ stacked: depth > 0 }"
-      :style="depth ? { zIndex: 1055 + depth * 10 } : undefined"
-      tabindex="-1"
-      role="dialog"
-      aria-modal="true"
-      v-bind="$attrs"
-      @mousedown="down"
-      @click="outside"
-    >
+  <Teleport v-if="open" to="body">
+    <template v-if="open">
       <div
-        class="modal-dialog modal-dialog-scrollable"
-        :class="[size ? `modal-${size}` : '', dialogClass]"
+        ref="root"
+        class="modal d-block"
+        :class="{ covered }"
+        :style="{ zIndex: 1055 + Math.max(place, 0) }"
+        :inert="covered"
+        tabindex="-1"
+        role="dialog"
+        aria-modal="true"
+        v-bind="$attrs"
+        @mousedown="down"
+        @click="outside"
       >
-        <component
-          :is="form ? 'form' : 'div'"
-          class="modal-content"
-          @submit.prevent="emit('submit')"
+        <div
+          class="modal-dialog modal-dialog-scrollable modal-dialog-centered"
+          :class="[SIZES[size], { tall }]"
         >
-          <div class="modal-header">
-            <h5 class="modal-title">{{ title }}</h5>
-            <button
-              type="button"
-              class="btn-close"
-              :aria-label="t('common.close')"
-              :disabled="busy"
-              @click="close"
-            />
-          </div>
-          <div class="modal-body"><slot /></div>
-          <div v-if="$slots.footer" class="modal-footer"><slot name="footer" /></div>
-        </component>
+          <component
+            :is="form ? 'form' : 'div'"
+            class="modal-content"
+            @submit.prevent="emit('submit')"
+          >
+            <div class="modal-header">
+              <div class="min-w-0">
+                <button
+                  v-if="under"
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary py-0 mb-1 mw-100 text-truncate"
+                  :disabled="busy"
+                  data-test="modal-back"
+                  @click="close"
+                >
+                  <i class="bi bi-chevron-left" />
+                  {{
+                    under.title === title
+                      ? t('common.back')
+                      : t('common.back_to', { title: under.title })
+                  }}
+                </button>
+                <h5 class="modal-title text-break"><SiteText :text="title" /></h5>
+              </div>
+              <button
+                type="button"
+                class="btn-close"
+                :aria-label="t('common.close')"
+                :disabled="busy"
+                @click="close"
+              />
+            </div>
+            <div class="modal-body"><slot /></div>
+            <div v-if="$slots.footer" class="modal-footer">
+              <slot name="footer" :cancel="under ? t('common.back') : t('common.cancel')" />
+            </div>
+          </component>
+        </div>
       </div>
-    </div>
-    <div
-      class="modal-backdrop show"
-      :style="depth ? { zIndex: 1050 + depth * 10 } : undefined"
-      data-test="modal-backdrop"
-    />
-  </template>
+      <div v-if="place <= 0" class="modal-backdrop show" data-test="modal-backdrop" />
+    </template>
+  </Teleport>
 </template>
 
 <style scoped>
-.stacked .modal-content {
-  box-shadow: var(--mg-shadow-modal);
+/* kept as it was, scroll and all (visibility: a tick inside sets its own) */
+.covered {
+  opacity: 0;
+}
+.tall .modal-content {
+  height: 100%;
 }
 </style>

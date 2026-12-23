@@ -20,22 +20,19 @@ watch(
 </script>
 
 <template>
-  <!-- out of the dialog it's opened from: its forms aren't inside that one's form -->
-  <Teleport to="body">
-    <ModalShell
-      :title="t('profiles.title')"
-      :open="open"
-      size="lg"
-      dismissable
-      data-test="profiles-dialog"
-      @close="emit('close', last)"
-    >
-      <ProfilesEditor
-        :info="info"
-        :global-only="globalOnly"
-        @saved="(id) => (last = id)"
-        @navigate="emit('close')"
-      />
-    </ModalShell>
-  </Teleport>
+  <ModalShell
+    :title="t('profiles.title')"
+    :open="open"
+    size="medium"
+    dismissable
+    data-test="profiles-dialog"
+    @close="emit('close', last)"
+  >
+    <ProfilesEditor
+      :info="info"
+      :global-only="globalOnly"
+      @saved="(id) => (last = id)"
+      @navigate="emit('close')"
+    />
+  </ModalShell>
 </template>

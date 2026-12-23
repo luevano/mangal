@@ -31,6 +31,7 @@ import SortTh from '@/components/SortTh.vue'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import { rewriteMetadata } from '@/composables/rewriteMetadata'
+import WatchItem from '@/components/WatchItem.vue'
 import DropMenu from '@/components/DropMenu.vue'
 import MangaHeader from '@/components/MangaHeader.vue'
 import MetaIDs from '@/components/MetaIDs.vue'
@@ -196,7 +197,7 @@ function openRepack(list: LibraryChapter[], version?: ChapterVersion, left = '')
             version: versionLabel(version, providerName)
           })
         : t('library.repack_label.chapter', { n: num(list[0]!.download.chapter) })
-      : t('library.repack_label.chapters', { n: list.length })
+      : t('library.repack_label.chapters', { n: list.length }, list.length)
   repackVersion.value = version?.id
 }
 // the info dialog's chapter, and its version (a version row's)
@@ -664,33 +665,32 @@ const moveOpen = ref(false)
 const moveWord = computed(() =>
   t(manga.value?.sources.length ? 'plan.verb.change_provider' : 'plan.verb.link_provider')
 )
-const move = ref({ provider: '', manga_id: '', query: '' })
+const move = ref({ provider: '', manga_id: '' })
 // a scanned folder may have no title: its folder's name then
 const moveName = computed(() => manga.value?.title || manga.value?.dir)
 function planMove() {
-  moveOpen.value = false
-  const body: Record<string, unknown> = { manga: id.value, provider: move.value.provider }
-  if (move.value.manga_id) body.manga_id = move.value.manga_id
-  if (move.value.query) body.query = move.value.query
+  const body = { manga: id.value, ...move.value }
   const args = { title: moveName.value, provider: providerName(move.value.provider) }
   const title = manga.value?.sources.length
     ? t('library.title.change_provider', args)
     : t('library.title.link_provider', args)
-  plan.open({ title, verb: moveWord.value, run: change('POST', '/library/move', body) })
+  plan.open({
+    title,
+    verb: moveWord.value,
+    run: change('POST', '/library/move', body),
+    close: () => (moveOpen.value = false)
+  })
 }
 
-// retitle: the titles of another provider's manga (the current source's by default)
+// retitle: the titles of a provider's manga (the current one's too: it may have more by now)
 const retitleOpen = ref(false)
-const retitle = ref({ provider: '', manga_id: '', query: '' })
+const retitle = ref({ provider: '', manga_id: '' })
 function planRetitle() {
-  retitleOpen.value = false
-  const body: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(retitle.value)) if (v) body[k] = v
-  const from =
-    providerName(retitle.value.provider || currentSource.value?.provider || '') ||
-    t('library.current_provider')
+  const body = { ...retitle.value }
+  const from = providerName(retitle.value.provider)
   const pick: ChapterPick = {}
   plan.open({
+    close: () => (retitleOpen.value = false),
     title: t('library.title.retitle', { title: manga.value?.title, from }),
     verb: t('plan.verb.retitle'),
     run: (apply, fields) =>
@@ -739,7 +739,6 @@ const mergeSides = computed(() => {
 })
 function planMerge() {
   if (!mergeOther.value) return
-  mergeOpen.value = false
   const [keep, other] = mergeKeepThis.value
     ? [id.value, mergeOther.value]
     : [mergeOther.value, id.value]
@@ -748,6 +747,7 @@ function planMerge() {
       ? manga.value?.title
       : candidates.data.value?.mangas.find((m) => m.id === n)?.title) ?? `#${n}`
   plan.open({
+    close: () => (mergeOpen.value = false),
     title: t('library.title.merge', { other: titleOf(other), keep: titleOf(keep) }),
     verb: t('plan.verb.merge'),
     run: change('POST', '/library/merge', { keep, other }),
@@ -818,7 +818,7 @@ const watchOf = (s: LibrarySource) =>
             data-test="move"
             @click="moveOpen = true"
           >
-            {{ moveWord }}
+            <i class="bi bi-arrow-left-right me-2" />{{ moveWord }}
           </button>
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/retitle')"
@@ -827,15 +827,24 @@ const watchOf = (s: LibrarySource) =>
             :title="t('library.action.retitle_tip')"
             @click="retitleOpen = true"
           >
-            {{ t('library.action.retitle') }}
+            <i class="bi bi-input-cursor-text me-2" />{{ t('library.action.retitle') }}
           </button>
+          <WatchItem
+            v-if="currentSource"
+            :provider="currentSource.provider"
+            :manga-id="currentSource.manga_id"
+            :watch="watchOf(currentSource)?.id"
+            :title="manga.title"
+            data-test="more-watch"
+            @changed="detail.load()"
+          />
           <button
             v-if="st.allows('POST /v1/library/mangas/{id}/hold')"
             class="opens dropdown-item"
             data-test="hold"
             @click="holdOpen = true"
           >
-            {{ t('library.action.hold') }}
+            <i class="bi bi-pause-circle me-2" />{{ t('library.action.hold') }}
           </button>
           <button
             v-if="st.allows('POST /v1/library/merge')"
@@ -843,14 +852,14 @@ const watchOf = (s: LibrarySource) =>
             data-test="merge"
             @click="mergeOpen = true"
           >
-            {{ t('library.action.merge') }}
+            <i class="bi bi-intersect me-2" />{{ t('library.action.merge') }}
           </button>
           <button
             v-if="st.allows('POST /v1/library/rename')"
             class="opens dropdown-item"
             @click="rename"
           >
-            {{ t('library.action.rename') }}
+            <i class="bi bi-pencil me-2" />{{ t('library.action.rename') }}
           </button>
           <button
             v-if="
@@ -861,7 +870,7 @@ const watchOf = (s: LibrarySource) =>
             class="opens dropdown-item"
             @click="mark"
           >
-            {{ t('library.action.write_marker') }}
+            <i class="bi bi-tag me-2" />{{ t('library.action.write_marker') }}
           </button>
           <button
             v-if="!detail.data.value.missing && st.allows('POST /v1/library/rewrite-metadata')"
@@ -870,7 +879,7 @@ const watchOf = (s: LibrarySource) =>
             :title="t('library.action.rewrite_tip')"
             @click="plan.open(rewriteMetadata([id], manga.title))"
           >
-            {{ t('library.action.rewrite') }}
+            <i class="bi bi-file-earmark-text me-2" />{{ t('library.action.rewrite') }}
           </button>
           <button
             v-if="st.allows('PUT /v1/library/mangas/{id}/versions/processing')"
@@ -879,16 +888,16 @@ const watchOf = (s: LibrarySource) =>
             :title="t('library.action.processing_tip')"
             @click="processingOpen = true"
           >
-            {{ t('library.action.processing') }}
+            <i class="bi bi-sliders me-2" />{{ t('library.action.processing') }}
           </button>
           <template v-if="canRemove">
             <div class="dropdown-divider" />
             <button
               v-if="detail.data.value.missing"
-              class="dropdown-item text-danger"
+              class="opens dropdown-item text-danger"
               @click="forget"
             >
-              {{ t('library.action.forget') }}
+              <i class="bi bi-eraser me-2" />{{ t('library.action.forget') }}
             </button>
             <button
               v-else
@@ -896,7 +905,7 @@ const watchOf = (s: LibrarySource) =>
               data-test="delete-manga"
               @click="deleteManga"
             >
-              {{ t('library.action.delete') }}
+              <i class="bi bi-trash me-2" />{{ t('library.action.delete') }}
             </button>
           </template>
         </DropMenu>
@@ -972,7 +981,7 @@ const watchOf = (s: LibrarySource) =>
           <button
             v-if="s === currentSource && st.allows('POST /v1/library/move')"
             type="button"
-            class="badge text-bg-danger border-0"
+            class="opens badge text-bg-danger border-0"
             :title="t('library.badge.change_provider')"
             :aria-label="t('library.badge.change_provider')"
             data-test="change-provider"
@@ -1611,33 +1620,43 @@ const watchOf = (s: LibrarySource) =>
   />
 
   <FormModal
-    :title="moveWord"
+    :title="
+      t(
+        manga?.sources.length
+          ? 'library.title.change_provider_form'
+          : 'library.title.link_provider_form',
+        { title: moveName ?? '' }
+      )
+    "
     :open="moveOpen"
-    size="lg"
+    size="medium"
+    tall
     :submit-text="t('library.plan_submit')"
-    :disabled="!move.provider || (!move.manga_id && !move.query)"
+    :disabled="!move.provider || !move.manga_id"
     @close="moveOpen = false"
     @submit="planMove"
   >
-    <ProviderMangaField v-model="move" :title="moveName" />
-    <HelpText>{{ t('library.move_help') }}</HelpText>
+    <HelpText class="mt-0 mb-2">{{ t('library.move_help') }}</HelpText>
+    <ProviderMangaField v-model="move" :title="moveName" :current="currentSource" />
   </FormModal>
 
   <FormModal
-    :title="t('library.retitle_form')"
+    :title="t('library.title.retitle_form', { title: moveName ?? '' })"
     :open="retitleOpen"
-    size="lg"
+    size="medium"
+    tall
     :submit-text="t('library.plan_submit')"
+    :disabled="!retitle.provider || !retitle.manga_id"
     @close="retitleOpen = false"
     @submit="planRetitle"
   >
+    <HelpText class="mt-0 mb-2">{{ t('library.retitle_help') }}</HelpText>
     <ProviderMangaField
       v-model="retitle"
-      :current="t('library.current_provider')"
-      :current-id="manga?.sources.find((x) => x.current)?.provider"
-      :query-placeholder="manga?.title"
+      :title="moveName"
+      :current="currentSource"
+      current-pickable
     />
-    <HelpText>{{ t('library.retitle_help') }}</HelpText>
   </FormModal>
 
   <RepackDialog
@@ -1694,11 +1713,12 @@ const watchOf = (s: LibrarySource) =>
   />
 
   <FormModal
-    :title="t('library.merge_form')"
+    :title="t('library.title.merge_form', { title: moveName ?? '' })"
     :open="mergeOpen"
     :submit-text="t('library.plan_submit')"
     :disabled="!mergeOther"
-    size="lg"
+    size="medium"
+    tall
     @close="mergeOpen = false"
     @submit="planMerge"
   >
@@ -1712,6 +1732,7 @@ const watchOf = (s: LibrarySource) =>
     />
     <MangaChoices
       v-model="mergeOther"
+      whole
       class="mb-2"
       :mangas="(candidates.data.value?.mangas ?? []).filter((x) => x.id !== id)"
     />

@@ -110,7 +110,7 @@ export function versionDiff(v: ChapterVersion, base?: ChapterVersion): string[] 
         diff: `${v.pages > base.pages ? '+' : ''}${v.pages - base.pages}`
       })
     )
-  else if (v.pages) out.push(t('library.versions.diff.pages_n', { n: v.pages }))
+  else if (v.pages) out.push(t('library.versions.diff.pages_n', { n: v.pages }, v.pages))
   if (v.size && base.size) {
     const pct = Math.round(((v.size - base.size) / base.size) * 100)
     out.push(

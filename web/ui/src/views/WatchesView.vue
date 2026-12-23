@@ -113,14 +113,13 @@ function remove() {
 }
 
 const addOpen = ref(false)
-const add = ref({ provider: '', query: '', manga_id: '', from: '' })
+const add = ref({ provider: '', manga_id: '', from: '' })
 function submitAdd() {
   addOpen.value = false
-  const body: { provider: string; query?: string; manga_id?: string; from?: number } = {
-    provider: add.value.provider
+  const body: { provider: string; manga_id: string; from?: number } = {
+    provider: add.value.provider,
+    manga_id: add.value.manga_id
   }
-  if (add.value.manga_id) body.manga_id = add.value.manga_id
-  else body.query = add.value.query
   if (add.value.from !== '') body.from = Number(add.value.from)
   action
     .run(
@@ -256,15 +255,16 @@ function submitAdd() {
   </FormModal>
 
   <FormModal
-    size="lg"
+    size="medium"
+    tall
     :title="t('watches.add.title')"
     :open="addOpen"
     :submit-text="t('plan.verb.add')"
-    :disabled="!add.provider || (!add.query && !add.manga_id)"
+    :disabled="!add.provider || !add.manga_id"
     @close="addOpen = false"
     @submit="submitAdd"
   >
-    <ProviderMangaField v-model="add" :query-placeholder="t('watches.add.query_placeholder')" />
+    <ProviderMangaField v-model="add" />
     <label class="form-label small mb-0">{{ t('watches.add.from') }}</label>
     <input v-model="add.from" type="number" step="any" class="form-control form-control-sm" />
   </FormModal>

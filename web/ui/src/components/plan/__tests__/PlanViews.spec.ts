@@ -11,6 +11,11 @@ const router = createRouter({
   routes: [
     { path: '/', component: { template: '<div/>' } },
     { path: '/library/:id', name: 'library-manga', component: { template: '<div/>' } },
+    {
+      path: '/providers/:provider/:manga',
+      name: 'provider-manga',
+      component: { template: '<div/>' }
+    },
     { path: '/config', name: 'config', component: { template: '<div/>' } }
   ]
 })
@@ -244,7 +249,7 @@ describe('plan views', () => {
       Trashed: ['/x/1.cbz']
     })
     expect(w.find('[data-test=plan-counts]').text()).toBe(
-      '1 chapter files moved in · 1 to the trash (it has them)'
+      '1 chapter file moved in · 1 to the trash (it has them)'
     )
     w = await show('forget', [manga(1, 'Berserk')])
     expect(w.text()).toContain('forgotten')

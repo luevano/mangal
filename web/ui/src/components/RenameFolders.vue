@@ -47,7 +47,7 @@ const n = computed(() => folderSummary(props.folders))
       :parts="[
         t('rename.count.renamed', { n: n.renamed }),
         t('rename.count.moved', { n: n.moved }),
-        n.chapters && t('rename.count.chapters', { n: n.chapters }),
+        n.chapters && t('rename.count.chapters', { n: n.chapters }, n.chapters),
         n.gaps && t('rename.count.gaps', { n: n.gaps }),
         n.unchanged && t('rename.count.unchanged', { n: n.unchanged })
       ]"
@@ -97,7 +97,7 @@ const n = computed(() => folderSummary(props.folders))
           {{ splitPath(f.to)[0] || t('rename.top') }}</span
         >
         <span v-if="f.chapters?.length" class="badge text-bg-secondary">{{
-          t('rename.chapter_files', { n: f.chapters.length })
+          t('rename.chapter_files', { n: f.chapters.length }, f.chapters.length)
         }}</span>
         <span v-if="f.skip" class="badge text-bg-danger">{{ t('rename.not_renamed') }}</span>
         <span v-if="f.gaps?.length" class="badge text-bg-warning">{{

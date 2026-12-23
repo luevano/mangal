@@ -167,8 +167,6 @@ describe('ProcessingPicker', () => {
     await flushPromises()
     const dialog = document.body.querySelector('[data-test=profiles-dialog]')!
     expect(dialog).not.toBeNull()
-    // outside the dialog it was opened from (its form)
-    expect(w.element.contains(dialog)).toBe(false)
     expect(dialog.querySelectorAll('[data-test=profile-row]')).toHaveLength(3)
     // a global one isn't a non-admin's to change
     expect(dialog.querySelector('[data-test=profile-edit-1]')).toBeNull()

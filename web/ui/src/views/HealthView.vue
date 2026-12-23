@@ -5,7 +5,6 @@ import FilterBox from '@/components/FilterBox.vue'
 import { useTable } from '@/composables/useTable'
 import { useQueryRef } from '@/composables/useQueryRef'
 import { scanLibrary } from '@/composables/scan'
-import MangaChoices from '@/components/MangaChoices.vue'
 import { computed, ref } from 'vue'
 import client, { ok, fetchJSON } from '@/api/client'
 import { change } from '@/api/changes'
@@ -14,7 +13,6 @@ import type {
   HealthJob,
   HealthReport,
   HealthStatus,
-  LibraryManga,
   MetadataResult
 } from '@/api/schemas'
 import FormModal from '@/components/FormModal.vue'
@@ -75,6 +73,22 @@ const table = useTable(shown, {
 const findings = table.rows
 const pager = usePager(findings, 100)
 
+// the duplicates its merge findings are about (the cards are the duplicates page's)
+const duplicates = useLoad(
+  () =>
+    report.value?.findings.some((f) => f.fix.action?.kind === 'merge')
+      ? ok(client.GET('/v1/library/duplicates'))
+      : Promise.resolve(undefined),
+  [() => report.value]
+)
+const duplicateOf = (f: HealthFinding) =>
+  f.fix.action?.kind === 'merge'
+    ? duplicates.data.value?.find(
+        (d) =>
+          d.id === f.message_args?.id && (sourceNames[d.source] ?? d.source) === f.message_args.site
+      )
+    : undefined
+
 function planFix(f: HealthFinding, choice?: string, title?: string) {
   plan.open({
     title:
@@ -88,13 +102,12 @@ function scan() {
   scanLibrary(action)
 }
 
-// the fix of a finding, as the TUI's x: some kinds ask first (which manga stays, scan or
+// the fix of a finding, as the TUI's x: some kinds ask first (scan or
 // forget, which id), the rest go to the plan dialog (its plan is the confirm)
-const merging = ref<{ f: HealthFinding; mangas: LibraryManga[]; keep: number }>()
 const forgetting = ref<HealthFinding>()
 const picking = ref<HealthFinding>()
 
-async function fix(f: HealthFinding, choice?: string) {
+function fix(f: HealthFinding, choice?: string) {
   const a = f.fix.action
   switch (a?.kind) {
     case 'scan':
@@ -103,26 +116,6 @@ async function fix(f: HealthFinding, choice?: string) {
     case 'forget':
       forgetting.value = f
       return
-    case 'merge': {
-      const ids = a.mangas ?? []
-      const mangas = (
-        await Promise.all(
-          ids.map((id) =>
-            ok(client.GET('/v1/library/mangas/{id}', { params: { path: { id } } })).then(
-              (d) => d.manga,
-              () => undefined
-            )
-          )
-        )
-      ).filter((m): m is LibraryManga => !!m)
-      if (mangas.length < 2) {
-        planFix(f)
-        return
-      }
-      const keep = Number(choice ?? mangas[0]!.id)
-      merging.value = { f, mangas, keep: mangas.some((m) => m.id === keep) ? keep : mangas[0]!.id }
-      return
-    }
     case 'pick':
       if (!choice) {
         picking.value = f
@@ -130,22 +123,6 @@ async function fix(f: HealthFinding, choice?: string) {
       }
   }
   planFix(f, choice)
-}
-
-function merge() {
-  const m = merging.value
-  if (!m) return
-  merging.value = undefined
-  const keep = m.mangas.find((x) => x.id === m.keep)
-  const other = m.mangas.find((x) => x.id !== m.keep)
-  planFix(
-    m.f,
-    String(m.keep),
-    i18n.t('health.page.merge_title', {
-      other: other?.title ?? i18n.t('health.page.the_other'),
-      keep: keep?.title ?? m.keep
-    })
-  )
 }
 
 function forget() {
@@ -162,10 +139,10 @@ function scanInstead() {
 // a pick's id from the metadata search: the binding's plan
 function picked(r: MetadataResult) {
   const f = picking.value
-  picking.value = undefined
   const manga = f?.fix.action?.manga ?? f?.subject.id
   if (!manga) return
   plan.open({
+    close: () => (picking.value = undefined),
     title: i18n.t('health.page.bind_title', {
       title: f?.subject.name ?? '',
       site: sourceNames[r.source] ?? r.source,
@@ -295,6 +272,7 @@ function runNetwork() {
           v-for="f in pager.items.value"
           :key="f.key"
           :finding="f"
+          :duplicate="duplicateOf(f)"
           @fix="fix"
           @dismiss="dismiss"
         />
@@ -310,27 +288,6 @@ function runNetwork() {
       />
     </aside>
   </div>
-
-  <FormModal
-    :title="i18n.t('health.page.merge_which')"
-    :open="!!merging"
-    :submit-text="i18n.t('health.page.plan')"
-    size="lg"
-    @close="merging = undefined"
-    @submit="merge"
-  >
-    <p class="small text-secondary">{{ i18n.t('health.page.merge_other') }}</p>
-    <MangaChoices
-      v-if="merging"
-      v-model="merging.keep"
-      :mangas="merging.mangas"
-      :suggested="merging.mangas[0]?.id"
-      data-test="merge-choices"
-    />
-    <p v-if="(merging?.mangas.length ?? 0) > 2" class="small text-secondary mt-2 mb-0">
-      {{ i18n.t('health.page.merge_more', { n: merging?.mangas.length ?? 0 }) }}
-    </p>
-  </FormModal>
 
   <FormModal
     :title="i18n.t('health.page.library_manga')"

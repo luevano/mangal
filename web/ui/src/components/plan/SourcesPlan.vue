@@ -74,7 +74,11 @@ defineProps<{ detail: SourcesDetail }>()
       <PlanFact v-for="c in r.candidates ?? []" :key="c.id" :label="t('plan.sources.candidate')">
         {{ c.title || c.id }} <span class="text-secondary">{{ c.id }}</span>
         <span v-if="c.chapters" class="badge text-bg-light border">{{
-          t('plan.chapters_n', { n: c.chapters < 0 ? '?' : c.chapters })
+          t(
+            'plan.chapters_n',
+            { n: c.chapters < 0 ? '?' : c.chapters },
+            c.chapters < 0 ? 2 : c.chapters
+          )
         }}</span>
         <span v-if="c.hint" class="badge text-bg-light border">{{ c.hint }}</span>
       </PlanFact>

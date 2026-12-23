@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Manga } from '@/api/schemas'
 import { imageURL } from '@/api/urls'
+import { useI18n } from 'vue-i18n'
 import CoverImg from '@/components/CoverImg.vue'
 import { vClickNotSelect } from '@/composables/clickNotSelect'
 
@@ -11,19 +12,33 @@ const props = defineProps<{
   manga: Pick<Manga, 'id' | 'title' | 'cover' | 'url'>
   picked?: boolean
   goes?: boolean
+  // the one the manga has now; off: it can't be picked
+  current?: boolean
+  off?: boolean
 }>()
+const { t } = useI18n()
 </script>
 
 <template>
   <div
     v-click-not-select
     class="card manga-card"
-    :class="{ 'border-primary': picked }"
+    :class="{ 'manga-picked': picked, 'manga-off': off }"
+    :aria-disabled="off"
+    :aria-pressed="goes ? undefined : !!picked"
     :role="goes ? 'link' : 'button'"
     tabindex="0"
-    :aria-label="goes ? `${manga.title}: go to its page` : `Pick ${manga.title}`"
+    :aria-label="
+      goes ? t('search.go_to', { title: manga.title }) : t('search.pick', { title: manga.title })
+    "
     @keydown.enter="($event.currentTarget as HTMLElement).click()"
   >
+    <span
+      v-if="current"
+      class="badge text-bg-info position-absolute top-0 start-0 m-1"
+      data-test="card-current"
+      >{{ t('provider_manga.field.current') }}</span
+    >
     <CoverImg
       class="card-img-top"
       size="card"
@@ -39,6 +54,14 @@ const props = defineProps<{
 </template>
 
 <style scoped>
+.manga-picked {
+  border-color: var(--mg-picked-edge);
+  background-color: var(--mg-picked-bg);
+}
+.manga-off {
+  opacity: 0.5;
+  pointer-events: none;
+}
 .manga-card {
   cursor: pointer;
   transition:

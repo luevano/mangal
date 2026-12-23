@@ -185,7 +185,7 @@ onBeforeUnmount(() => resize.disconnect())
     </div>
     <div class="manga-aside">
       <!-- the buttons go up to the crumbs' row (on its right) when the app shows one -->
-      <Teleport to="#crumb-actions" :disabled="!crumbRow">
+      <Teleport defer to="#crumb-actions" :disabled="!crumbRow">
         <div
           class="manga-actions d-flex justify-content-end gap-2"
           :class="crumbRow ? 'flex-nowrap' : 'flex-wrap'"

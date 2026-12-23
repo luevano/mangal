@@ -58,24 +58,37 @@ const props = defineProps<{
   compact?: boolean
   // whose links these are, an icon first: the library manga's or an online manga's
   scope?: 'library' | 'online'
+  // chosen before it's saved (Add to library): a change is handed on, nothing planned
+  local?: boolean
+}>()
+const emit = defineEmits<{
+  set: [result: MetadataResult, primary: boolean]
+  unset: [source: string]
+  approve: [source: string]
+  primary: [source: string]
 }>()
 const { t } = useI18n()
 const st = useStatus()
 const plan = usePlan()
 const sources = useMetadataSources()
 
-const canBind = computed(() =>
-  props.library
-    ? st.allows('POST /v1/library/links')
-    : !!props.provider && st.allows('PUT /v1/bindings')
+const canBind = computed(
+  () =>
+    props.local ||
+    (props.library
+      ? st.allows('POST /v1/library/links')
+      : !!props.provider && st.allows('PUT /v1/bindings'))
 )
 const canApprove = computed(
-  () => (!!props.library || !!props.provider) && st.allows('POST /v1/bindings/approve')
+  () =>
+    props.local || ((!!props.library || !!props.provider) && st.allows('POST /v1/bindings/approve'))
 )
-const canUnbind = computed(() =>
-  props.library
-    ? st.allows('POST /v1/library/links')
-    : !!props.provider && st.allows('DELETE /v1/bindings')
+const canUnbind = computed(
+  () =>
+    props.local ||
+    (props.library
+      ? st.allows('POST /v1/library/links')
+      : !!props.provider && st.allows('DELETE /v1/bindings'))
 )
 const missing = computed(() =>
   props.unbound && canBind.value
@@ -131,6 +144,7 @@ function planLink(
   makePrimary = false
 ) {
   const prim = makePrimary || primary.value
+  const close = () => (open.value = false)
   if (props.library) {
     // the folder's name follows the primary's metadata: the server renames only when it changes
     // the same id again binds it on every source, which the primary needs
@@ -150,9 +164,10 @@ function planLink(
       primaryChanges && st.allows('POST /v1/library/rewrite-metadata')
         ? { hint: t('metadata.rewrite_hint'), spec: rewriteMetadata([props.library], props.title) }
         : undefined
-    plan.open({ title, verb, compare, run, next })
+    plan.open({ title, verb, compare, run, next, close })
   } else if (id) {
     plan.open({
+      close,
       title,
       verb,
       compare,
@@ -183,8 +198,19 @@ function planLink(
     })
   }
 }
+const pickerTitle = computed(() => {
+  const args = { title: props.title ?? '', site: name(only.value ?? '') }
+  if (!only.value) return t('metadata.title.bind_manga', args)
+  return props.ids.some((i) => i.source === only.value)
+    ? t('metadata.title.replace_manga', args)
+    : t('metadata.title.bind_manga_to', args)
+})
 function picked(r: MetadataResult, src: MetadataSource, before?: MetadataResult) {
-  open.value = false
+  if (props.local) {
+    open.value = false
+    emit('set', r, primary.value)
+    return
+  }
   const current = props.ids.find((i) => i.source === r.source)
   planLink(
     r.source,
@@ -197,6 +223,7 @@ function picked(r: MetadataResult, src: MetadataSource, before?: MetadataResult)
   )
 }
 function unbind(m: MetaID) {
+  if (props.local) return emit('unset', m.source)
   planLink(
     m.source,
     '',
@@ -205,6 +232,7 @@ function unbind(m: MetaID) {
   )
 }
 function approve(m: MetaID) {
+  if (props.local) return emit('approve', m.source)
   const target = props.library
     ? { manga: props.library }
     : { provider: props.provider!, manga_id: props.mangaId! }
@@ -215,6 +243,7 @@ function approve(m: MetaID) {
   })
 }
 function makePrimary(m: MetaID) {
+  if (props.local) return emit('primary', m.source)
   planLink(
     m.source,
     m.id,
@@ -247,12 +276,13 @@ function makePrimary(m: MetaID) {
       :score="m.score"
       :approved="m.approved"
       :conflict="m.conflict"
-      hide-id
+      :menu="canBind || canApprove || canUnbind"
       data-test="meta-badge"
     >
       <button
         v-if="canApprove && m.origin === 'automatic' && !m.approved"
-        class="opens dropdown-item"
+        class="dropdown-item"
+        :class="{ opens: !local }"
         data-test="approve"
         @click="approve(m)"
       >
@@ -264,6 +294,7 @@ function makePrimary(m: MetaID) {
       <button
         v-if="canBind && knowsPrimary && !m.default"
         class="dropdown-item"
+        :class="{ opens: !local }"
         data-test="make-primary"
         @click="makePrimary(m)"
       >
@@ -280,6 +311,7 @@ function makePrimary(m: MetaID) {
       <button
         v-if="canUnbind && m.own !== false"
         class="dropdown-item text-danger"
+        :class="{ opens: !local }"
         @click="unbind(m)"
       >
         <i class="bi bi-x-lg me-2" />{{ t('plan.verb.unbind') }}
@@ -299,7 +331,7 @@ function makePrimary(m: MetaID) {
     </button>
     <MetadataPicker
       :open="open"
-      :title="t('metadata.title.bind_manga', { title: title ?? '' })"
+      :title="pickerTitle"
       :query="title"
       :sources="only ? [only] : undefined"
       :bound="ids"

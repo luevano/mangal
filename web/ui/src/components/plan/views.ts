@@ -1,3 +1,4 @@
+import type { ModalSize } from '@/components/ModalShell.vue'
 import type { Component } from 'vue'
 import AddPlan from './AddPlan.vue'
 import ApprovePlan from './ApprovePlan.vue'
@@ -30,7 +31,7 @@ import UpgradePlan from './UpgradePlan.vue'
 // lines); xl for the list-heavy ones, props passed besides the detail
 export interface PlanView {
   component: Component
-  size?: 'lg' | 'xl'
+  size?: ModalSize
   props?: Record<string, unknown>
 }
 
@@ -42,28 +43,28 @@ export const planViews: Record<string, PlanView> = {
   cover: { component: CoverPlan },
   delete: { component: DeletePlan },
   'empty-trash': { component: EmptyTrashPlan },
-  fill: { component: FetchPlan, size: 'xl' },
-  'download-missing': { component: FetchPlan, size: 'xl' },
-  'version-fetch': { component: FetchPlan, size: 'xl', props: { versions: true } },
+  fill: { component: FetchPlan, size: 'large' },
+  'download-missing': { component: FetchPlan, size: 'large' },
+  'version-fetch': { component: FetchPlan, size: 'large', props: { versions: true } },
   forget: { component: ForgetPlan },
-  'history-clear': { component: HistoryClearPlan, size: 'xl' },
-  link: { component: LinkPlan, size: 'xl' },
-  mark: { component: MarkPlan, size: 'xl' },
-  merge: { component: MergePlan, size: 'xl' },
-  move: { component: MovePlan, size: 'xl' },
-  repack: { component: RepackPlan, size: 'xl' },
-  undo: { component: UndoPlan, size: 'xl' },
+  'history-clear': { component: HistoryClearPlan, size: 'large' },
+  link: { component: LinkPlan, size: 'large' },
+  mark: { component: MarkPlan, size: 'large' },
+  merge: { component: MergePlan, size: 'large' },
+  move: { component: MovePlan, size: 'large' },
+  repack: { component: RepackPlan, size: 'large' },
+  undo: { component: UndoPlan, size: 'large' },
   version: { component: VersionPlan },
-  backups: { component: BackupsPlan, size: 'xl' },
+  backups: { component: BackupsPlan, size: 'large' },
   'dismiss-pick': { component: DismissPickPlan },
   'id-lookup': { component: IDLookupPlan },
-  migrate: { component: MigratePlan, size: 'xl' },
+  migrate: { component: MigratePlan, size: 'large' },
   origin: { component: OriginPlan },
-  rename: { component: RenamePlan, size: 'xl' },
-  retitle: { component: RetitlePlan, size: 'xl' },
-  sources: { component: SourcesPlan, size: 'xl' },
-  upgrade: { component: UpgradePlan, size: 'xl' }
+  rename: { component: RenamePlan, size: 'large' },
+  retitle: { component: RetitlePlan, size: 'large' },
+  sources: { component: SourcesPlan, size: 'large' },
+  upgrade: { component: UpgradePlan, size: 'large' }
 }
 
 // a fix shows its change's view: it gets the registry (no import of it, a cycle)
-planViews['health-fix'] = { component: HealthFixPlan, size: 'xl', props: { views: planViews } }
+planViews['health-fix'] = { component: HealthFixPlan, size: 'large', props: { views: planViews } }

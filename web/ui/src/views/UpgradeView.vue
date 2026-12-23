@@ -113,7 +113,7 @@ async function exportJSON() {
     </button>
     <button
       v-if="st.allows('POST /v1/library/upgrade') && data?.kinds.length"
-      class="btn btn-sm btn-outline-primary"
+      class="opens btn btn-sm btn-outline-primary"
       data-test="upgrade-all"
       @click="upgrade()"
     >
@@ -134,7 +134,7 @@ async function exportJSON() {
       <PlanRow v-if="data.unfillable" :title="t('upgrade.unfillable')">
         <template #badges
           ><span class="badge text-bg-warning">{{
-            t('upgrade.unfillable_count', { n: data.unfillable })
+            t('upgrade.unfillable_count', { n: data.unfillable }, data.unfillable)
           }}</span></template
         >
       </PlanRow>
@@ -226,7 +226,7 @@ async function exportJSON() {
             }}</span>
             <button
               v-if="st.allows('POST /v1/library/upgrade') && m.kinds.length"
-              class="btn btn-sm btn-outline-primary py-0"
+              class="opens btn btn-sm btn-outline-primary py-0"
               data-test="upgrade-one"
               @click="upgrade(m)"
             >
@@ -254,7 +254,7 @@ async function exportJSON() {
             </div>
             <button
               v-if="o.manga.chapters?.length"
-              class="btn btn-sm btn-link px-0"
+              class="btn btn-sm btn-outline-secondary py-0"
               data-test="upgrade-chapters"
               @click="o.chapters = !o.chapters"
             >

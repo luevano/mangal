@@ -35,7 +35,9 @@ onMounted(() =>
       <div class="small text-secondary dot-list">
         <span v-if="r.format">{{ r.format.toLowerCase() }}</span>
         <span v-if="r.status"><PublicationBadge :status="r.status" /></span>
-        <span v-if="r.chapters">{{ t('metadata.chapters', { n: num(r.chapters) }) }}</span>
+        <span v-if="r.chapters">{{
+          t('metadata.chapters', { n: num(r.chapters) }, r.chapters)
+        }}</span>
         <span v-if="r.authors?.length">{{ r.authors.slice(0, 2).join(', ') }}</span>
       </div>
       <div class="small">

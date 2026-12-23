@@ -157,7 +157,7 @@ const offset = computed(() => {
   <ModalShell
     :title="t('versions.compare.title', { left: left.label, right: right.label })"
     :open="open"
-    dialog-class="modal-fullscreen"
+    size="full"
     :dismissable="!$slots.footer"
     data-test="compare-dialog"
     @close="emit('close')"

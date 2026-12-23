@@ -131,7 +131,7 @@ async function render(
   const router = createRouter({ history: createMemoryHistory(), routes })
   await router.push('/library/7')
   const w = mount(LibraryMangaView, {
-    global: { plugins: [pinia, router], stubs: { teleport: true } },
+    global: { plugins: [pinia, router] },
     attachTo: document.body
   })
   await flushPromises()
@@ -159,7 +159,7 @@ describe('LibraryMangaView badges', () => {
     await w.find('button[data-test=no-provider]').trigger('click')
     await flushPromises()
     const dialog = document.querySelector('.modal')!
-    expect(dialog.querySelector('.modal-title')!.textContent).toBe('Link provider')
+    expect(dialog.querySelector('.modal-title')!.textContent).toBe('Link Berserk to a provider')
     const vm = w.vm as unknown as {
       move: { provider: string; manga_id: string }
       planMove: () => void
@@ -197,7 +197,9 @@ describe('LibraryMangaView badges', () => {
     expect(join.lastElementChild).toBe(change.element)
     await change.trigger('click')
     await flushPromises()
-    expect(document.querySelector('.modal .modal-title')!.textContent).toBe('Change provider')
+    expect(document.querySelector('.modal .modal-title')!.textContent).toBe(
+      'Change the provider of Berserk'
+    )
     const vm = w.vm as unknown as {
       move: { provider: string; manga_id: string }
       planMove: () => void
@@ -229,7 +231,14 @@ describe('LibraryMangaView badges', () => {
       (modal.querySelector('[data-test=pm-query] input, input[type=search]') as HTMLInputElement)
         .value
     ).toBe('Berserk')
-    ;(modal.querySelector('[data-test=form-submit]') as HTMLButtonElement).click()
+    // nothing goes without a manga of it
+    const submit = modal.querySelector('[data-test=form-submit]') as HTMLButtonElement
+    expect(submit.disabled).toBe(true)
+    const id = modal.querySelector('[data-test=pm-id]') as HTMLInputElement
+    id.value = 'mp1'
+    id.dispatchEvent(new Event('input'))
+    await flushPromises()
+    submit.click()
     await flushPromises()
     expect(open).toHaveBeenLastCalledWith(
       expect.objectContaining({ title: 'Change the provider of Berserk to Mangapill' })

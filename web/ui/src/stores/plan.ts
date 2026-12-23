@@ -14,6 +14,9 @@ export interface PlanSpec {
   // what the apply button says: the action (Bind, Delete), never a bare Apply
   verb: string
   onApplied?: (res: ChangeResponse) => void
+  // the form it was asked from, still open under it (Back returns to it as it was): closed
+  // once applied
+  close?: () => void
   // a replaced metadata id: what's bound now and what replaces it, side by side above the plan
   // had: it had an id there (before: its card, when the site still has it)
   compare?: { source: string; had: boolean; before?: MetadataResult; after: MetadataResult }
@@ -167,6 +170,7 @@ export const usePlan = defineStore('plan', () => {
       result.value = res
       step.value = 'done'
       useChanges().bump()
+      s.close?.()
       s.onApplied?.(res)
     } catch (e) {
       if (e instanceof ApiError && e.code === 'plan_changed' && e.plan) {

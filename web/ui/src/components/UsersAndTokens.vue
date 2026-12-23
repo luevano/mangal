@@ -566,7 +566,7 @@ async function copySecret() {
       </div>
       <button
         type="button"
-        class="btn btn-link btn-sm px-0 mt-1"
+        class="btn btn-outline-secondary btn-sm py-0 mt-1"
         data-test="show-all"
         @click="showAll = !showAll"
       >

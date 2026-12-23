@@ -74,6 +74,10 @@ body {
   vertical-align: -0.125em;
   flex-shrink: 0;
 }
+/* a black icon on a dark page keeps an edge */
+[data-bs-theme='dark'] .site-icon {
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.9));
+}
 
 /* every badge the same: its icon and text centred on one line */
 .badge {

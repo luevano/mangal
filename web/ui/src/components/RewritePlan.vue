@@ -89,7 +89,7 @@ const extra = (r: MetadataRewrite) =>
         <span class="ms-auto d-flex flex-wrap gap-1 justify-content-end">
           <span v-if="r.Note" class="badge text-bg-warning">{{ r.Note }}</span>
           <span v-if="r.Chapters?.length" class="badge text-bg-info">{{
-            t('rewrite.chapter_files', { n: r.Chapters.length })
+            t('rewrite.chapter_files', { n: r.Chapters.length }, r.Chapters.length)
           }}</span>
           <span
             v-if="r.Skipped?.length"
@@ -206,7 +206,7 @@ const extra = (r: MetadataRewrite) =>
           </ul>
         </div>
         <div v-if="r.Unchanged" class="text-secondary">
-          {{ t('rewrite.have_it', { n: r.Unchanged }) }}
+          {{ t('rewrite.have_it', { n: r.Unchanged }, r.Unchanged) }}
         </div>
         <ul v-if="r.Skipped?.length" class="list-unstyled mb-1" data-test="rewrite-skipped">
           <li v-for="s in r.Skipped" :key="s.Download.Path" class="text-break">

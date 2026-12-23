@@ -163,7 +163,7 @@ async function apply() {
   <ModalShell
     :title="t('rename.template.title')"
     :open="open"
-    size="xl"
+    size="large"
     data-test="folder-names"
     @close="emit('close')"
   >

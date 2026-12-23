@@ -231,6 +231,10 @@ describe('RepackDialog', () => {
     expect(
       calls.some((c) => c.method === 'POST' && c.url === '/api/v1/library/previews/pv/keep')
     ).toBe(true)
+    // under its plan until that's applied
+    expect(w.findComponent({ name: 'CompareDialog' }).exists()).toBe(true)
+    keep.close!()
+    await flushPromises()
     expect(w.findComponent({ name: 'CompareDialog' }).exists()).toBe(false)
 
     // made again, discarded: the server drops it

@@ -71,7 +71,11 @@ onBeforeUnmount(() => observer.disconnect())
         </button>
       </template>
       <slot />
-      <button class="btn btn-sm btn-link" data-test="unselect" @click="$emit('unselect')">
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        data-test="unselect"
+        @click="$emit('unselect')"
+      >
         {{ t('selection.unselect') }}
       </button>
     </div>

@@ -64,8 +64,8 @@ async function discard() {
 }
 function keep() {
   const id = props.id
-  emit('close')
   usePlan().open({
+    close: () => emit('close'),
     title: t('preview.keep_title', { chapter: chapter.value, title: props.title }),
     verb: t('plan.verb.keep'),
     run: change('POST', `/library/previews/${encodeURIComponent(id)}/keep`)

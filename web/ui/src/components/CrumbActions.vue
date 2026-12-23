@@ -8,5 +8,5 @@ onMounted(() => (row.value = !!document.getElementById('crumb-actions')))
 </script>
 
 <template>
-  <Teleport to="#crumb-actions" :disabled="!row"><slot /></Teleport>
+  <Teleport defer to="#crumb-actions" :disabled="!row"><slot /></Teleport>
 </template>

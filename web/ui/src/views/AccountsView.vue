@@ -4,6 +4,7 @@ import UsersAndTokens from '@/components/UsersAndTokens.vue'
 import { useI18n } from 'vue-i18n'
 import ExternalLink from '@/components/ExternalLink.vue'
 import ProviderName from '@/components/ProviderName.vue'
+import ServiceName from '@/components/ServiceName.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import TimeText from '@/components/TimeText.vue'
 import { computed, onUnmounted, ref } from 'vue'
@@ -284,6 +285,10 @@ const editingClient = computed(() => clients.data.value?.find((c) => c.source ==
 const pasteHint = computed(() =>
   t(tracker.value?.login === 'code' ? 'accounts.paste_hint.code' : 'accounts.paste_hint.address')
 )
+// details naming a key of the TUI's accounts page: nothing to press here
+const TUI_KEYS = new Set<string | undefined>(
+  ['sets_webhook', 'logs_in_again', 'sets_client_id'].map((k) => `accounts.detail.${k}`)
+)
 </script>
 
 <template>
@@ -494,7 +499,7 @@ const pasteHint = computed(() =>
           </thead>
           <tbody>
             <tr v-for="a in server.data.value" :key="a.service + (a.provider ?? '')">
-              <td>{{ a.service }}</td>
+              <td><ServiceName :name="a.service" :provider="a.provider" /></td>
               <td class="d-none d-sm-table-cell small">
                 <ProviderName v-if="a.provider" :id="a.provider" />
               </td>
@@ -502,9 +507,11 @@ const pasteHint = computed(() =>
               <td>
                 {{ tCode(a.status_code, undefined, a.status)
                 }}<span v-if="a.error" class="text-danger small"> · {{ a.error }}</span>
-                <div v-for="(d, i) in a.details ?? []" :key="d" class="small text-secondary">
-                  {{ tCode(a.detail_codes?.[i]?.code, a.detail_codes?.[i]?.args, d) }}
-                </div>
+                <template v-for="(d, i) in a.details ?? []" :key="d">
+                  <div v-if="!TUI_KEYS.has(a.detail_codes?.[i]?.code)" class="small text-secondary">
+                    {{ tCode(a.detail_codes?.[i]?.code, a.detail_codes?.[i]?.args, d) }}
+                  </div>
+                </template>
               </td>
               <td class="d-none d-md-table-cell small"><TimeText :at="a.expires" /></td>
               <td class="d-none d-md-table-cell small"><TimeText :at="a.checked" /></td>

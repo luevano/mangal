@@ -3,7 +3,7 @@ import LevelBadge from '@/components/LevelBadge.vue'
 import { computed, ref } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import GoToCard from '@/components/GoToCard.vue'
-import type { HealthFinding } from '@/api/schemas'
+import type { Duplicate, HealthFinding } from '@/api/schemas'
 import PagerNav from '@/components/PagerNav.vue'
 import PlanRow from '@/components/plan/PlanRow.vue'
 import PlanRows from '@/components/plan/PlanRows.vue'
@@ -12,7 +12,8 @@ import { applyLabel, choiceList, choiceLabel, stepLinks } from '@/composables/he
 import { change } from '@/api/changes'
 import { usePlan } from '@/stores/plan'
 import OriginDialog from '@/components/OriginDialog.vue'
-import MangaChoices from '@/components/MangaChoices.vue'
+import SiteText from '@/components/SiteText.vue'
+import DuplicateGroup from '@/components/DuplicateGroup.vue'
 import { useStatus } from '@/stores/status'
 import { useI18n } from 'vue-i18n'
 import { tCode } from '@/i18n'
@@ -21,7 +22,8 @@ import CodeText from '@/components/CodeText.vue'
 // HealthFindingCard is a finding with its fix (the TUI's x and its choices) and, for a
 // summary, its items, paged (the TUI's enter on a summary). Each button shows only with the
 // permission for what it calls.
-const props = defineProps<{ finding: HealthFinding; nested?: boolean }>()
+// duplicate: a merge's mangas, as the duplicates page has them
+const props = defineProps<{ finding: HealthFinding; nested?: boolean; duplicate?: Duplicate }>()
 const st = useStatus()
 const emit = defineEmits<{
   fix: [f: HealthFinding, choice?: string]
@@ -35,24 +37,6 @@ const note = computed(() => tCode(f.value.fix.note_code, f.value.fix.note_args, 
 const choices = computed(() => choiceList(f.value))
 const choice = ref(choices.value[0])
 const label = computed(() => applyLabel(f.value))
-// a merge picks the manga that stays, the suggested first: what its details say of each
-const keep = computed(() =>
-  f.value.fix.action?.kind === 'merge' && choices.value.length > 1
-    ? choices.value.map((c) => {
-        const ref = f.value.refs?.find((r) => String(r.id) === c)
-        const args =
-          f.value.detail_codes?.map((d) => d.args).find((a) => a?.manga === c && a.title) ?? {}
-        return {
-          id: Number(c),
-          slug: ref?.slug ?? '',
-          title: args.title ?? ref?.title ?? f.value.subject.name ?? '',
-          chapters: args.n ? Number(args.n) : undefined,
-          path: args.folder,
-          note: args.how
-        }
-      })
-    : []
-)
 const steps = computed(() => stepLinks(f.value))
 // the subject's page: its manga, its watch, the trash (L6) or the upgrade page (L12)
 const subjectTo = computed((): RouteLocationRaw | undefined => {
@@ -113,8 +97,8 @@ function lookUpIDs() {
           <span class="d-inline-flex flex-wrap gap-2 align-items-center">
             <LevelBadge :level="f.severity" />
             <span v-if="!nested" class="badge text-bg-dark">{{ f.check }}</span>
-            <span class="fw-semibold">{{ f.subject.name }}</span>
-            <span class="fw-normal"
+            <span class="fw-semibold"><SiteText :text="f.subject.name ?? ''" /></span>
+            <span v-if="!duplicate" class="fw-normal"
               ><CodeText
                 :code="f.message_code"
                 :args="f.message_args"
@@ -127,9 +111,9 @@ function lookUpIDs() {
           </span>
         </template>
         <template #side>
-          <template v-if="f.fix.action && st.allows('POST /v1/health/fix')">
+          <template v-if="f.fix.action && !duplicate && st.allows('POST /v1/health/fix')">
             <select
-              v-if="choices.length > 1 && !keep.length"
+              v-if="choices.length > 1"
               v-model="choice"
               class="form-select form-select-sm w-auto"
               data-test="fix-choice"
@@ -143,6 +127,7 @@ function lookUpIDs() {
             </select>
             <button
               class="btn btn-sm btn-outline-primary py-0"
+              :class="{ opens: f.fix.action.kind !== 'scan' }"
               data-test="fix"
               :title="label"
               @click="emit('fix', f, choices.length > 1 ? choice : undefined)"
@@ -201,19 +186,9 @@ function lookUpIDs() {
           </template>
         </template>
       </GoToCard>
-      <MangaChoices
-        v-if="keep.length"
-        whole
-        class="my-1"
-        :model-value="Number(choice)"
-        :mangas="keep"
-        :suggested="keep[0]?.id"
-        :aria-label="t('health.card.manga_to_keep')"
-        data-test="keep-mangas"
-        @update:model-value="(id) => (choice = String(id))"
-      />
+      <DuplicateGroup v-if="duplicate" class="my-1" :group="duplicate" />
       <PlanRows
-        v-if="f.details?.length && !(keep.length && f.detail_codes)"
+        v-if="f.details?.length && !duplicate"
         class="mt-1 mb-1"
         data-test="finding-details"
       >

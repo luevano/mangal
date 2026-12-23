@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import ModalShell from '@/components/ModalShell.vue'
+import ModalShell, { type ModalSize } from '@/components/ModalShell.vue'
 
 // a dialog with a form: Cancel and the submit button (danger: red, a removal); a click
 // outside never closes it (an edit isn't lost by a stray click), busy (saving) can't be closed
@@ -9,7 +9,8 @@ defineProps<{
   open: boolean
   submitText?: string
   disabled?: boolean
-  size?: 'sm' | 'lg' | 'xl'
+  size?: ModalSize
+  tall?: boolean
   danger?: boolean
   busy?: boolean
 }>()
@@ -22,15 +23,16 @@ const { t } = useI18n()
     :title="title"
     :open="open"
     :size="size"
+    :tall="tall"
     :busy="busy"
     form
     @close="emit('close')"
     @submit="emit('submit')"
   >
     <slot />
-    <template #footer>
+    <template #footer="{ cancel }">
       <button type="button" class="btn btn-secondary" :disabled="busy" @click="emit('close')">
-        {{ t('common.cancel') }}
+        {{ cancel }}
       </button>
       <button
         type="submit"

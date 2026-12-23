@@ -6,31 +6,29 @@ import PickBox from '@/components/PickBox.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import { useProviders } from '@/stores/providers'
 
-// a provider's manga for a form (Move, Retitle, Re-link, Add a watch): the enabled providers as
-// boxes, then the picked one's standard search, or the manga's id there (a result picked fills the id; the text
-// searched is sent as the query when none is picked); `current` adds a "" choice with that
-// label, currentId the provider it stands for (searched then, its own box left out); title: the manga's, the search
-// starts with it (and searches once a provider is picked, as the other provider searches do)
+// a provider's manga for a form (Change provider, Retitle, Re-link, Add a watch), the same in
+// all: the enabled providers as boxes, none picked; a pick searches it for the title at once,
+// then a result, or the manga's id there. current: the one in use now, marked in the results
+// and not pickable again (currentPickable: it is); another manga of its provider warns
 export interface ProviderManga {
   provider: string
   manga_id: string
-  query: string
 }
 const { t } = useI18n()
 const model = defineModel<ProviderManga>({ required: true })
 const props = defineProps<{
-  current?: string
-  currentId?: string
-  queryPlaceholder?: string
+  current?: ProviderManga
+  currentPickable?: boolean
   title?: string
 }>()
-if (props.title) model.value.query = props.title
-const searched = computed(() => model.value.provider || props.currentId || '')
 const providers = useProviders()
 void providers.load()
 const group = useId()
-const listed = computed(() =>
-  providers.enabled.filter((p) => !props.current || p.id !== props.currentId)
+const samePlace = computed(
+  () =>
+    !!model.value.manga_id &&
+    model.value.provider === props.current?.provider &&
+    model.value.manga_id !== props.current.manga_id
 )
 // another provider's id means nothing there
 function pick(id: string) {
@@ -42,18 +40,7 @@ function pick(id: string) {
 <template>
   <div class="d-flex flex-wrap gap-1 mb-3" role="radiogroup" :aria-label="t('common.provider')">
     <PickBox
-      v-if="current"
-      :group="group"
-      :checked="!model.provider"
-      data-test="pm-provider-current"
-      @pick="pick('')"
-      ><ProviderName v-if="currentId" :id="currentId" class="me-1" /><span
-        :class="{ 'text-secondary ms-2': currentId }"
-        >{{ current }}</span
-      ></PickBox
-    >
-    <PickBox
-      v-for="p in listed"
+      v-for="p in providers.enabled"
       :key="p.id"
       :group="group"
       :checked="model.provider === p.id"
@@ -62,28 +49,37 @@ function pick(id: string) {
       ><ProviderName :id="p.id"
     /></PickBox>
   </div>
-  <MultiSearch
-    v-if="searched"
-    :key="searched"
-    :only="searched"
-    small
-    :query="model.query"
-    :placeholder="queryPlaceholder ?? title"
-    :picked="`${searched}/${model.manga_id}`"
-    data-test="pm-query"
-    @input="(q) => (model.query = q.trim())"
-    @pick="(_, m) => (model.manga_id = m.id)"
-  />
-  <div v-if="searched" class="d-flex align-items-center gap-2 mb-2">
-    <label class="small text-secondary text-nowrap" :for="`${group}-id`">{{
-      t('provider_manga.field.or_id')
-    }}</label>
-    <input
-      :id="`${group}-id`"
-      v-model.trim="model.manga_id"
-      class="form-control form-control-sm"
-      :placeholder="t('provider_manga.field.manga_id_placeholder')"
-      data-test="pm-id"
+  <p v-if="!model.provider" class="small text-secondary" data-test="pm-hint">
+    {{
+      t(title ? 'provider_manga.field.pick_provider' : 'provider_manga.field.pick_provider_first')
+    }}
+  </p>
+  <div v-else data-test="pm-query">
+    <MultiSearch
+      :key="model.provider"
+      :only="model.provider"
+      small
+      :query="title"
+      :picked="`${model.provider}/${model.manga_id}`"
+      :current="current && `${current.provider}/${current.manga_id}`"
+      :current-off="!currentPickable"
+      @search="model.manga_id = ''"
+      @pick="(_, m) => (model.manga_id = m.id)"
     />
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <label class="small text-secondary text-nowrap" :for="`${group}-id`">{{
+        t('provider_manga.field.or_id')
+      }}</label>
+      <input
+        :id="`${group}-id`"
+        v-model.trim="model.manga_id"
+        class="form-control form-control-sm"
+        :placeholder="t('provider_manga.field.manga_id_placeholder')"
+        data-test="pm-id"
+      />
+    </div>
+    <div v-if="samePlace" class="alert alert-warning py-1 small mb-2" data-test="pm-same-provider">
+      {{ t('provider_manga.field.same_provider', { provider: providers.name(model.provider) }) }}
+    </div>
   </div>
 </template>

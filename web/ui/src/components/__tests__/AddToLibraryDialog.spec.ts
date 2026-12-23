@@ -52,12 +52,20 @@ describe('AddToLibraryDialog', () => {
     await flushPromises()
     expect(posted[0]!.body).toEqual({ provider: 'mango-mangadex', manga_id: 'md' })
     expect(w.find('[data-test=add-folder]').text()).toBe('Dark Gathering')
-    expect(w.find('[data-test=add-bindings]').text()).toContain('match 80%')
+    expect(w.find('[data-test=add-bindings]').text()).toContain('80%')
 
     // approved, watched, everything downloaded: the request carries the bindings as chosen
-    await w.find('[data-test=add-approve]').setValue(true)
+    await w.find('[data-test=add-bindings] .dropdown-toggle').trigger('click')
+    await w.find('[data-test=approve]').trigger('click')
+    await flushPromises()
     await w.find('#add-watch-started').setValue(true)
-    await w.find('#add-download-all').setValue(true)
+    // some of its chapters: only a selection can be sent
+    await w.find('#add-download-some').setValue(true)
+    await w.find('[data-test=add-chapters]').setValue('1, 5-')
+    expect(w.find('[data-test=add-submit]').attributes('disabled')).toBeUndefined()
+    await w.find('[data-test=add-chapters]').setValue('1, x')
+    expect(w.find('[data-test=add-submit]').attributes('disabled')).toBeDefined()
+    await w.find('[data-test=add-chapters]').setValue('1, 5-6, 11-')
     // its own processing: split
     await w.find('[data-test=processing-pick]').setValue('custom')
     await w.find('[data-test=processing-split]').setValue(true)
@@ -71,7 +79,7 @@ describe('AddToLibraryDialog', () => {
       manga_id: 'md',
       bindings: [{ source: 'al', id: '1', origin: 'automatic', score: 0.8, approved: true }],
       watch: 'started',
-      download: 'all',
+      download: '1, 5-6, 11-',
       processing: { split: true }
     })
   })

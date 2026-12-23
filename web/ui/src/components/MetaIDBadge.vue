@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DropMenu from '@/components/DropMenu.vue'
+import LinkBadge from '@/components/LinkBadge.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import { sourceNames, sourceURL } from '@/composables/format'
 import MatchPill from '@/components/MatchPill.vue'
@@ -9,9 +10,9 @@ import MenuHead from '@/components/MenuHead.vue'
 import { matchText } from '@/composables/match'
 import { useMetadataSources } from '@/composables/metadataSources'
 
-// a metadata id (AniList 30583) as a badge with a menu: open it on the site, what the
-// page adds (the slot: replace, unbind); the header is the id (to copy), why it's there
-// (note) the tooltip; url when the page knows the site's own address. origin is the
+// a metadata id (AniList 30583) as a badge: a link to the site, or with menu a menu: open it on
+// the site, what the page adds (the slot: replace, unbind), its header the id (to copy); why it's
+// there (note) is the tooltip; url when the page knows the site's own address. origin is the
 // binding's (picked, provided, automatic): an automatic one nobody approved shows its
 // score inside the badge, coloured by how far it is from the server's cutoff
 const props = defineProps<{
@@ -25,9 +26,11 @@ const props = defineProps<{
   approved?: boolean
   // another id for the same site on this manga (its sources disagree)
   conflict?: boolean
-  // only the site in the badge, its id in the menu (a manga's own row of links; plans
-  // comparing ids show them)
-  hideId?: boolean
+  // there is more to do than open it (the slot): a menu, the id inside; else the id is in
+  // the badge, with a copy button and the site's page (LinkBadge)
+  menu?: boolean
+  // its site is named right before it: the icon only
+  unnamed?: boolean
   // an icon kept right before it (whose links these are), wrapping with it
   lead?: { icon: string; title: string; test: string }
 }>()
@@ -93,10 +96,25 @@ const title = computed(() =>
       :title="lead.title"
       :data-test="lead.test"
     />
-    <DropMenu toggle-class="badge text-bg-secondary border-0" :title="title">
+    <LinkBadge
+      v-if="!menu"
+      :value="id"
+      :title="title"
+      :url="url || undefined"
+      :copy-label="t('metadata.badge.copy')"
+      :open-label="t('metadata.badge.open_on', { site: name })"
+      ><SiteIcon :source="source" /><span v-if="!unnamed">{{ name }}</span
+      ><template #extra
+        ><i v-if="star" class="bi bi-star-fill star-gold" /><MatchPill
+          v-if="unsure"
+          :score="score ?? 0"
+          :cutoff="cutoff"
+          data-test="match-pill" /></template
+    ></LinkBadge>
+    <DropMenu v-else toggle-class="badge text-bg-secondary border-0" :title="title">
       <template #toggle
-        ><SiteIcon :source="source" /> {{ name }}<template v-if="!hideId"> {{ id }}</template
-        ><i v-if="star" class="bi bi-star-fill ms-1 star-gold" /><i
+        ><SiteIcon :source="source" /> {{ name
+        }}<i v-if="star" class="bi bi-star-fill ms-1 star-gold" /><i
           v-if="originIcon"
           class="bi ms-1 origin-mark"
           :class="originIcon"

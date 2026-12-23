@@ -378,7 +378,7 @@ async function sendNow() {
             }}</span>
             <button
               v-else-if="!tr.id"
-              class="btn btn-link btn-sm p-0 align-baseline"
+              class="opens btn btn-outline-secondary btn-sm py-0"
               :title="t('tracking.link_tip', { name: tr.name })"
               data-test="tracking-link"
               @click="emit('link', codes[tr.tracker]!)"
@@ -441,7 +441,7 @@ async function sendNow() {
               data-test="tracking-pick-id"
               @click="pickID(tr)"
             >
-              <i class="bi bi-person-gear me-2" />{{ t('tracking.own_entry') }}
+              <i class="bi bi-person-gear me-2" />{{ t('tracking.own_entry', { name: tr.name }) }}
             </button>
             <button
               v-if="tr.own_id && tr.id"

@@ -31,8 +31,9 @@ const counts = (id: OldID) =>
 <template>
   <PlanCounts
     :parts="[
-      t('plan.migrate.old_ids', { n: detail.old_ids?.length ?? 0 }),
-      detail.markers?.length && t('plan.migrate.markers', { n: detail.markers.length }),
+      t('plan.migrate.old_ids', { n: detail.old_ids?.length ?? 0 }, detail.old_ids?.length ?? 0),
+      detail.markers?.length &&
+        t('plan.migrate.markers', { n: detail.markers.length }, detail.markers.length),
       detail.tags?.length && t('plan.migrate.folder_tags', { n: detail.tags.length })
     ]"
   />
@@ -59,7 +60,7 @@ const counts = (id: OldID) =>
     <PlanRow
       v-if="detail.markers?.length"
       expandable
-      :title="t('plan.migrate.marker_files', { n: detail.markers.length })"
+      :title="t('plan.migrate.marker_files', { n: detail.markers.length }, detail.markers.length)"
     >
       <PlanFact v-for="m in detail.markers" :key="m.Dir" :label="m.Old"
         ><FileChip :path="m.Dir" /> <i class="bi bi-arrow-right text-secondary" />

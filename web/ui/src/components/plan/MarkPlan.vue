@@ -17,7 +17,7 @@ defineProps<{ detail: MarkDetail }>()
 <template>
   <PlanCounts
     :parts="[
-      t('plan.mark.written', { n: detail.Marked?.length ?? 0 }),
+      t('plan.mark.written', { n: detail.Marked?.length ?? 0 }, detail.Marked?.length ?? 0),
       detail.Unchanged?.length && t('plan.mark.up_to_date', { n: detail.Unchanged.length })
     ]"
   />

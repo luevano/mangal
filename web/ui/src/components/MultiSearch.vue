@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LoadState from '@/components/LoadState.vue'
+import LoadingBadge from '@/components/LoadingBadge.vue'
 import MangaCard from '@/components/MangaCard.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -26,6 +27,9 @@ const props = defineProps<{
   exclude?: string
   only?: string
   picked?: string
+  // the manga already in use (provider/id), marked; currentOff: it can't be picked again
+  current?: string
+  currentOff?: boolean
   goes?: boolean
   small?: boolean
   placeholder?: string
@@ -94,6 +98,8 @@ function submit(q: string, one?: string) {
   } else {
     folded.clear()
     whole.clear()
+    // alone in its dialog, everything it found shows
+    if (props.only) whole.add(props.only)
     search(asked.value, q)
   }
   emit('search', q, one)
@@ -168,17 +174,12 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
         >
         <slot name="about" :provider="p"><span class="provider-about" /></slot>
         <template v-if="results[p.id]">
-          <span
-            v-if="results[p.id]!.loading"
-            class="spinner-border spinner-border-sm flex-shrink-0"
-            role="status"
-            :aria-label="t('search.searching')"
-          />
+          <LoadingBadge v-if="results[p.id]!.loading" :text="t('search.searching')" />
           <template v-else-if="results[p.id]!.mangas.length">
             <button
-              v-if="!folded.has(p.id)"
+              v-if="!only && !folded.has(p.id)"
               type="button"
-              class="btn btn-sm btn-link py-0 text-nowrap"
+              class="btn btn-sm btn-outline-secondary py-0 text-nowrap"
               :data-test="`whole-${p.id}`"
               @click="flip(whole, p.id)"
             >
@@ -283,9 +284,11 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
                 :key="m.id"
                 :manga="m"
                 :picked="picked === `${p.id}/${m.id}`"
+                :current="current === `${p.id}/${m.id}`"
+                :off="currentOff && current === `${p.id}/${m.id}`"
                 :goes="goes"
                 data-test="multi-result"
-                @click="emit('pick', p.id, m)"
+                @click="(currentOff && current === `${p.id}/${m.id}`) || emit('pick', p.id, m)"
               />
             </div>
           </div>

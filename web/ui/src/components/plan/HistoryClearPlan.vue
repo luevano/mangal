@@ -27,7 +27,7 @@ const mangas = computed(() => {
 <template>
   <PlanCounts
     :parts="[
-      t('plan.history_clear.chapters_forgotten', { n: detail.length }),
+      t('plan.history_clear.chapters_forgotten', { n: detail.length }, detail.length),
       t('plan.mangas_n', mangas.length)
     ]"
   />
@@ -41,7 +41,7 @@ const mangas = computed(() => {
     >
       <template #badges
         ><ProviderName :id="m.provider" /><span class="badge text-bg-light border">{{
-          t('plan.chapters_n', { n: m.reads.length })
+          t('plan.chapters_n', { n: m.reads.length }, m.reads.length)
         }}</span></template
       >
       <ul class="list-unstyled mb-0">

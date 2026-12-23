@@ -6,6 +6,7 @@ import MetaIDBadge from '@/components/MetaIDBadge.vue'
 import { usePlan } from '@/stores/plan'
 import FileChip from '@/components/FileChip.vue'
 import MarkedChange from '@/components/MarkedChange.vue'
+import SiteText from '@/components/SiteText.vue'
 import { sourceNames } from '@/composables/format'
 import BeforeAfter from './BeforeAfter.vue'
 import ChangeRow from './ChangeRow.vue'
@@ -52,7 +53,9 @@ const p = usePlan()
               class="badge text-bg-danger"
               >{{ t('plan.link.unbound') }}</span
             >
-            <span v-if="found(c.Code)" class="text-secondary">{{ found(c.Code) }}</span></template
+            <span v-if="found(c.Code)" class="ms-2 text-secondary">{{
+              found(c.Code)
+            }}</span></template
           >
         </ChangeRow>
         <ChangeRow
@@ -60,10 +63,13 @@ const p = usePlan()
           :label="t('plan.fact.primary')"
           :same="lp.WasPrimary === lp.Primary"
         >
-          <template #now>{{
-            (lp.WasPrimary && (sourceNames[lp.WasPrimary] ?? lp.WasPrimary)) || t('plan.none')
-          }}</template>
-          <template #after>{{ sourceNames[lp.Primary] ?? lp.Primary }}</template>
+          <template #now
+            ><SiteText
+              :text="
+                lp.WasPrimary ? (sourceNames[lp.WasPrimary] ?? lp.WasPrimary) : t('plan.none')
+              "
+          /></template>
+          <template #after><SiteText :text="sourceNames[lp.Primary] ?? lp.Primary" /></template>
         </ChangeRow>
         <ChangeRow v-if="lp.Rename" :label="t('plan.fact.folder')">
           <template #now><FileChip :path="rel(lp.Rename.From, lp.Root)" gone /></template>
@@ -83,7 +89,7 @@ const p = usePlan()
       >
       <PlanFact v-if="lp.Bindings?.length" :label="t('plan.fact.bindings')"
         ><span class="badge text-bg-info">{{
-          t('plan.link.rebound', { n: lp.Bindings.length })
+          t('plan.link.rebound', { n: lp.Bindings.length }, lp.Bindings.length)
         }}</span></PlanFact
       >
       <PlanFact v-for="w in lp.Watches ?? []" :key="w.Watch.id" :label="t('plan.fact.watch')">

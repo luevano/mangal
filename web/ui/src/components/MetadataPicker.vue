@@ -165,12 +165,12 @@ onScopeDispose(() => abort?.abort())
   <ModalShell
     :title="title"
     :open="open"
-    size="lg"
-    dialog-class="picker-dialog"
+    size="medium"
+    tall
     data-test="metadata-picker"
     @close="emit('close')"
   >
-    <div class="picker-body">
+    <div>
       <SearchBar
         v-model="q"
         small
@@ -294,7 +294,11 @@ onScopeDispose(() => abort?.abort())
         <p v-else-if="s.results && !s.results.length" class="text-secondary small m-2">
           {{ t('search.nothing_found') }}
         </p>
-        <div v-if="s.results?.length" class="list-group list-group-flush picker-results">
+        <div
+          v-if="s.results?.length"
+          class="list-group list-group-flush"
+          :class="{ 'picker-results': searches.length > 1 }"
+        >
           <div
             v-for="(r, i) in s.results"
             :key="r.id"
@@ -379,13 +383,6 @@ onScopeDispose(() => abort?.abort())
 </template>
 
 <style scoped>
-/* a little wider than its boxes, on the right: room for the popup's own scroll */
-:global(.picker-dialog) {
-  --bs-modal-width: calc(800px + 3ch);
-}
-.picker-body {
-  max-width: 48rem;
-}
 /* the closest match */
 .top-pick {
   background-color: var(--mg-crumb-bg);
@@ -397,9 +394,9 @@ onScopeDispose(() => abort?.abort())
   background-color: var(--mg-picked-bg);
   box-shadow: inset 3px 0 0 var(--mg-picked-edge);
 }
-/* two results in view, the rest scroll */
+/* several sites: each takes part of the room, its results scroll (one site: the dialog does) */
 .picker-results {
-  max-height: 13rem;
+  max-height: 22rem;
   overflow-y: auto;
 }
 .picker-description :deep(p) {

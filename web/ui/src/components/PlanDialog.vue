@@ -61,7 +61,7 @@ const rewrites = computed(() =>
 )
 // the kind's view of the plan's detail (plan/views.ts); the lines only for a plan without one
 const view = computed(() => (p.plan?.detail != null ? planViews[p.plan.kind] : undefined))
-const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg')))
+const size = computed(() => (rewrites.value ? 'large' : (view.value?.size ?? 'medium')))
 </script>
 
 <template>
@@ -236,7 +236,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
     <div v-if="p.step === 'error'" class="alert alert-danger" data-test="plan-error">
       {{ p.error }}
     </div>
-    <template v-if="hasFooter" #footer>
+    <template v-if="hasFooter" #footer="{ cancel }">
       <!-- done: what may follow, grey like every other secondary action; closing is the × -->
       <template v-if="done">
         <button
@@ -274,7 +274,7 @@ const size = computed(() => (rewrites.value ? 'xl' : (view.value?.size ?? 'lg'))
           :disabled="p.step === 'applying'"
           @click="p.close()"
         >
-          {{ t('common.cancel') }}
+          {{ cancel }}
         </button>
         <button
           v-if="p.step === 'review' || p.step === 'applying'"

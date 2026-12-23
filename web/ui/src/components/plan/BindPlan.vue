@@ -8,6 +8,7 @@ import ChangeRow from './ChangeRow.vue'
 import ChangeTable from './ChangeTable.vue'
 import PlanFacts from './PlanFacts.vue'
 import PlanSource from './PlanSource.vue'
+import SiteText from '@/components/SiteText.vue'
 import { sourceNames } from '@/composables/format'
 
 const { t } = useI18n()
@@ -45,12 +46,16 @@ defineProps<{ detail: BindDetail }>()
         >
       </ChangeRow>
       <ChangeRow v-if="detail.primary" :label="t('plan.fact.primary')">
-        <template #now>{{
-          (detail.was_primary && (sourceNames[detail.was_primary] ?? detail.was_primary)) ||
-          t('plan.none')
-        }}</template>
+        <template #now
+          ><SiteText
+            :text="
+              detail.was_primary
+                ? (sourceNames[detail.was_primary] ?? detail.was_primary)
+                : t('plan.none')
+            "
+        /></template>
         <template #after
-          >{{ sourceNames[detail.source] ?? detail.source }}
+          ><SiteText :text="sourceNames[detail.source] ?? detail.source" />
           <span class="text-secondary">{{ t('plan.bind.primary_follows') }}</span></template
         >
       </ChangeRow>

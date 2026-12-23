@@ -166,8 +166,8 @@ function submit() {
     preview: (form.preview && !noPreview.value) || undefined
   }
   const paths = [...props.paths]
-  emit('close')
   usePlan().open({
+    close: () => emit('close'),
     title: t('repack.plan_title', { label: props.label, title: props.title }),
     verb: body.preview ? t('plan.verb.make_the_preview') : t('plan.verb.repack'),
     run: change('POST', `/library/mangas/${props.manga}/repack`, body),
@@ -187,7 +187,7 @@ function submit() {
     :open="open"
     :submit-text="t('repack.plan')"
     :disabled="nothing"
-    size="xl"
+    size="large"
     data-test="repack-dialog"
     @close="emit('close')"
     @submit="submit"

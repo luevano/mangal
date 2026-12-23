@@ -38,37 +38,33 @@ function finding(over: Partial<HealthFinding>): HealthFinding {
 describe('HealthFindingCard', () => {
   beforeEach(() => as(['read', 'progress', 'browse', 'download', 'manage']))
 
-  it('asks which manga stays, each a reference, and sends the choice', async () => {
-    const refs = [
-      { id: 5, slug: 'one-punch-man', title: 'One-Punch Man' },
-      { id: 6, slug: 'onepunch-man', title: 'Onepunch-Man' }
-    ]
-    const details = refs.map((r) => ({
-      code: 'health.detail.duplicate_other',
-      args: { manga: `${r.id}`, title: r.title, n: '3', how: 'no provider', folder: `p/${r.slug}` }
+  it('shows the mangas sharing an id as the duplicates page does, each merged into the one that stays', async () => {
+    const mangas = [5, 6, 7].map((id) => ({
+      id,
+      slug: `m${id}`,
+      title: `One-Punch Man ${id}`,
+      dir: `/l/m${id}`,
+      folder: `m${id}`,
+      downloads: 3
     }))
-    const f = finding({
-      fix: { action: { kind: 'merge', mangas: [5, 6] } },
-      refs,
-      details: ['a', 'b'],
-      detail_codes: details
+    const w = mount(HealthFindingCard, {
+      props: {
+        finding: finding({ fix: { action: { kind: 'merge', mangas: [5, 6, 7] } }, details: ['a'] }),
+        duplicate: { source: 'al', id: '30002', mangas } as never
+      },
+      global: { plugins: [router] }
     })
-    const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
-    const keep = w.find('[data-test=keep-mangas]')
-    expect(keep.findAll('[data-test=manga-ref]').map((r) => r.text())).toEqual([
-      '5/one-punch-man',
-      '6/onepunch-man'
-    ])
-    const boxes = keep.findAll('[data-test=manga-choice]').map((l) => l.text())
-    expect(boxes[0]).toContain('One-Punch Man')
-    expect(boxes[0]).toContain('suggested')
-    expect(boxes[1]).toContain('Onepunch-Man')
-    expect(boxes[1]).toContain('3 chapters')
-    expect(boxes[1]).toContain('p/onepunch-man')
+    const open = vi.spyOn(usePlan(), 'open').mockResolvedValue()
+    expect(w.find('[data-test=duplicate-group]').text()).toContain('30002')
+    expect(w.find('[data-test=fix]').exists()).toBe(false)
     expect(w.find('[data-test=finding-details]').exists()).toBe(false)
-    await keep.findAll('input[type=radio]')[1]!.setValue()
-    await w.find('[data-test=fix]').trigger('click')
-    expect(w.emitted('fix')![0]![1]).toBe('6')
+    // another stays: the two others go into it, one each or all at once
+    await w.findAll('[data-test=duplicate-mangas] input[type=radio]')[1]!.setValue()
+    expect(w.findAll('[data-test=merge-into]')).toHaveLength(2)
+    await w.find('[data-test=merge-into]').trigger('click')
+    expect(open.mock.calls[0]![0].title).toBe('Merge One-Punch Man 5 into One-Punch Man 6')
+    await w.find('[data-test=merge-all]').trigger('click')
+    expect(open.mock.calls[1]![0].title).toBe('Merge 2 mangas into One-Punch Man 6')
   })
 
   it("lists a summary's items 50 at a time, each with its fix", async () => {
@@ -283,7 +279,8 @@ describe('HealthFindingCard message refs', () => {
       refs: [{ id: 6, slug: 'berserk', title: 'Berserk' }]
     })
     const w = mount(HealthFindingCard, { props: { finding: f }, global: { plugins: [router] } })
-    expect(w.text()).toContain('AniList 30002 is in 2 folders, keep')
+    expect(w.find('[data-test=link-badge-value]').text()).toBe('30002')
+    expect(w.text()).toContain('is in 2 folders, keep')
     expect(w.find('[data-test=manga-ref]').text()).toContain('6/berserk')
   })
 

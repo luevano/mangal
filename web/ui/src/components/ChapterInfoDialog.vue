@@ -126,7 +126,7 @@ const diff = computed(() =>
       t(shown && !shown.active ? 'chapter.info.title_other' : 'chapter.info.title', { n: title })
     "
     :open="open"
-    size="lg"
+    size="medium"
     dismissable
     data-test="chapter-info"
     @close="emit('close')"
@@ -161,7 +161,9 @@ const diff = computed(() =>
         </template>
         <template v-if="info?.spreads">
           <dt class="col-sm-3">{{ t('chapter.info.spreads') }}</dt>
-          <dd class="col-sm-9">{{ t('chapter.info.spreads_n', { n: info.spreads }) }}</dd>
+          <dd class="col-sm-9">
+            {{ t('chapter.info.spreads_n', { n: info.spreads }, info.spreads) }}
+          </dd>
         </template>
         <template v-if="info?.image_bytes">
           <dt class="col-sm-3">{{ t('chapter.info.images') }}</dt>

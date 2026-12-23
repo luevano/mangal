@@ -111,8 +111,8 @@ function repack() {
     chapters: allPaths.value.map((path) => ({ path })),
     ...requestOf(choice.value, sources.value)
   }
-  emit('close')
   usePlan().open({
+    close: () => emit('close'),
     title: t('processing.dialog.repack_title', { title: props.title }),
     verb: t('plan.verb.repack'),
     run: change('POST', `/library/mangas/${props.manga}/repack`, body)
@@ -124,7 +124,7 @@ function repack() {
   <ModalShell
     :title="t('processing.dialog.title', { title })"
     :open="open"
-    size="lg"
+    size="medium"
     form
     data-test="processing-dialog"
     @close="emit('close')"

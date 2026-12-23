@@ -48,7 +48,7 @@ const pick = computed(() => (props.detail.AllVersions ? 'all' : String(takes.val
           t('plan.delete.chapter_to_trash', { chapter: chapterNumber(detail.Download.Chapter) })
         }}</span>
         <span v-else class="badge text-bg-danger">{{
-          t('plan.delete.chapters_to_trash', { n: detail.Chapters })
+          t('plan.delete.chapters_to_trash', { n: detail.Chapters }, detail.Chapters)
         }}</span>
       </template>
       <template v-if="detail.Download">

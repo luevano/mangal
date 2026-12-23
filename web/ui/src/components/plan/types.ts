@@ -86,6 +86,8 @@ export interface MergePlan {
   Other: Manga
   Moves: { From: string; To: string }[] | null
   Trashed: string[] | null
+  // the ones merged after Other, in the same operation
+  More?: MergePlan[]
 }
 export interface Rename {
   From: string

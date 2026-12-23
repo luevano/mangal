@@ -29,7 +29,7 @@ function tick(v: string, on: boolean) {
     <div v-if="allNone" class="d-flex gap-2 mb-1">
       <button
         type="button"
-        class="btn btn-sm btn-link p-0"
+        class="btn btn-sm btn-outline-secondary py-0"
         data-test="filter-all"
         @click="emit('set', [])"
       >
@@ -37,7 +37,7 @@ function tick(v: string, on: boolean) {
       </button>
       <button
         type="button"
-        class="btn btn-sm btn-link p-0"
+        class="btn btn-sm btn-outline-secondary py-0"
         data-test="filter-none"
         @click="
           emit(

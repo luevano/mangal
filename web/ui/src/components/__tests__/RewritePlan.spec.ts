@@ -90,7 +90,7 @@ describe('RewritePlan', () => {
     expect(w.findAll('[data-test=rewrite-row]').map((r) => r.text())).toEqual([
       expect.stringContaining('Berserk')
     ])
-    expect(w.find('[data-test=rewrite-row]').text()).toContain('1 chapter files')
+    expect(w.find('[data-test=rewrite-row]').text()).toContain('1 chapter file')
     expect(w.find('[data-test=rewrite-row]').text()).toContain('1 skipped (PDF)')
     expect(w.find('[data-test=rewrite-row]').text()).toContain('series.json')
     await w.find('[data-test=rewrite-filter-all]').trigger('click')

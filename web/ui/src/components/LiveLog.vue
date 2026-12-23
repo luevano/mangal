@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProviderName from '@/components/ProviderName.vue'
 import { useI18n } from 'vue-i18n'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { LiveEvent } from '@/api/schemas'
@@ -44,7 +45,7 @@ function time(s: string) {
         :class="{ 'text-danger': e.status === 'error', 'text-success': e.status === 'new' }"
       >
         <span class="text-secondary">{{ time(e.time) }}</span>
-        <span v-if="e.provider" class="text-info"> {{ e.provider }}</span>
+        <span v-if="e.provider" class="text-info"> <ProviderName :id="e.provider" /></span>
         <span v-if="e.title"> {{ e.title }}:</span>
         {{ e.message }}
       </div>

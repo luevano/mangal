@@ -241,7 +241,10 @@ function selectMissing() {
   sel.set(available)
   const skipped = missing.length - available.length
   if (skipped)
-    useToasts().push('info', t('provider_manga.selected_skipped', { n: available.length, skipped }))
+    useToasts().push(
+      'info',
+      t('provider_manga.selected_skipped', { n: available.length, skipped }, available.length)
+    )
 }
 
 // what a download gets, named on the row's download button and the toast
@@ -333,7 +336,7 @@ function read(c: ProviderChapter) {
         />
         <button
           v-if="!pm.data.value.library && st.allows('POST /v1/library')"
-          class="btn btn-sm btn-primary"
+          class="opens btn btn-sm btn-primary"
           :title="t('provider_manga.add_tip')"
           data-test="add-to-library"
           @click="addOpen = true"

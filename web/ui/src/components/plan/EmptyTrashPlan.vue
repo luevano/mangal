@@ -17,7 +17,7 @@ defineProps<{ detail: EmptyTrashPlan }>()
 <template>
   <PlanCounts
     :parts="[
-      t('plan.empty_trash.files', { n: detail.Files }),
+      t('plan.empty_trash.files', { n: detail.Files }, detail.Files),
       bytes(detail.Size),
       detail.Blocked?.length && t('plan.empty_trash.lose_undo', { n: detail.Blocked.length })
     ]"
@@ -26,7 +26,7 @@ defineProps<{ detail: EmptyTrashPlan }>()
     <PlanRow v-for="b in detail.Batches ?? []" :key="b.Name" :title="b.Name">
       <template #badges
         ><span class="badge text-bg-light border">{{
-          t('plan.empty_trash.files', { n: b.Files })
+          t('plan.empty_trash.files', { n: b.Files }, b.Files)
         }}</span
         ><span class="badge text-bg-danger">{{ bytes(b.Size) }}</span></template
       >

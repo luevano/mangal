@@ -109,20 +109,14 @@ function submitEdit() {
 }
 
 const relinkOpen = ref(false)
-const relink = ref({ provider: '', manga_id: '', query: '' })
+const relink = ref({ provider: '', manga_id: '' })
 function openRelink() {
-  relink.value.provider = w.data.value?.provider ?? ''
-  relink.value.manga_id = ''
-  relink.value.query = w.data.value?.title ?? ''
+  relink.value = { provider: '', manga_id: '' }
   relinkOpen.value = true
 }
 function submitRelink() {
   relinkOpen.value = false
-  const body: { provider?: string; manga_id?: string; query?: string } = {
-    provider: relink.value.provider
-  }
-  if (relink.value.manga_id) body.manga_id = relink.value.manga_id
-  else body.query = relink.value.query
+  const body = { ...relink.value }
   action
     .run(
       () =>
@@ -261,11 +255,11 @@ function remove() {
       <dt class="col-sm-3">{{ t('watches.page.state') }}</dt>
       <dd class="col-sm-9">
         <span v-if="!watchStates(w.data.value).length">{{ t('watches.page.watched') }}</span
-        ><WatchStates :watch="w.data.value" /><PublicationBadge
-          v-if="w.data.value.status"
-          :status="w.data.value.status"
-          class="ms-1"
-        />
+        ><span class="d-inline-flex flex-wrap gap-1"
+          ><WatchStates :watch="w.data.value" /><PublicationBadge
+            v-if="w.data.value.status"
+            :status="w.data.value.status"
+        /></span>
         <div v-if="w.data.value.needs_relink && w.data.value.relink_reason" class="text-warning">
           {{
             tCode(
@@ -406,15 +400,21 @@ function remove() {
   </FormModal>
 
   <FormModal
-    size="lg"
-    :title="t('watches.relink_form.title')"
+    size="medium"
+    tall
+    :title="t('watches.relink_form.title', { title: w.data.value?.title ?? '' })"
     :open="relinkOpen"
     :submit-text="t('watches.relink_form.submit')"
-    :disabled="!relink.provider || (!relink.manga_id && !relink.query)"
+    :disabled="!relink.provider || !relink.manga_id"
     @close="relinkOpen = false"
     @submit="submitRelink"
   >
-    <ProviderMangaField v-model="relink" />
+    <ProviderMangaField
+      v-model="relink"
+      :title="w.data.value?.title"
+      :current="w.data.value"
+      current-pickable
+    />
   </FormModal>
 
   <FormModal

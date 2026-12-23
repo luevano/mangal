@@ -1,26 +1,22 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import CodeText from '@/components/CodeText.vue'
-import ExternalLink from '@/components/ExternalLink.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { change } from '@/api/changes'
 import { errorMessage } from '@/api/errors'
 import type { AddBinding, AddLibraryRequest, MetadataResult, Plan } from '@/api/schemas'
 import client, { ok } from '@/api/client'
 import { useLoad } from '@/composables/useLoad'
-import BindMenu from '@/components/BindMenu.vue'
 import FileChip from '@/components/FileChip.vue'
+import ChaptersField from '@/components/ChaptersField.vue'
+import { validChapters } from '@/composables/chapterRange'
+import MetaIDs, { type MetaID } from '@/components/MetaIDs.vue'
 import HelpText from '@/components/HelpText.vue'
 import PickBox from '@/components/PickBox.vue'
 import ProviderName from '@/components/ProviderName.vue'
-import MatchPill from '@/components/MatchPill.vue'
-import MetadataPicker from '@/components/MetadataPicker.vue'
 import ModalShell from '@/components/ModalShell.vue'
 import ProcessingPicker from '@/components/ProcessingPicker.vue'
 import { storedOf, type ProcessingChoice } from '@/composables/processing'
-import SiteIcon from '@/components/SiteIcon.vue'
-import { sourceNames, sourceURL } from '@/composables/format'
-import { useMetadataSources } from '@/composables/metadataSources'
 import { usePlan } from '@/stores/plan'
 
 const { t } = useI18n()
@@ -52,16 +48,14 @@ interface AddDetail {
 }
 
 const plan = usePlan()
-const sources = useMetadataSources()
-const cutoff = computed(() => sources.value[0]?.match_score ?? 0.85)
 
 const bindings = ref<AddBinding[]>()
 const form = reactive({
   watch: '' as '' | 'paused' | 'started',
   from: undefined as number | undefined,
   schedule: '',
-  download: '' as '' | 'all' | 'from',
-  downloadFrom: undefined as number | undefined
+  download: '' as '' | 'all' | 'some',
+  chapters: ''
 })
 // its processing of new chapter downloads (MANGA-52): the server's default unless picked
 const processing = ref<ProcessingChoice>({ pick: 'default' })
@@ -90,12 +84,7 @@ function body(): AddLibraryRequest {
     if (form.schedule.trim()) b.watch_schedule = form.schedule.trim()
   }
   if (form.download === 'all') b.download = 'all'
-  if (
-    form.download === 'from' &&
-    form.downloadFrom !== undefined &&
-    String(form.downloadFrom) !== ''
-  )
-    b.download = `${form.downloadFrom}-`
+  if (form.download === 'some' && validChapters(form.chapters)) b.download = form.chapters
   return b
 }
 
@@ -139,7 +128,7 @@ watch(
       from: undefined,
       schedule: '',
       download: '',
-      downloadFrom: undefined
+      chapters: ''
     })
     replan()
   },
@@ -150,29 +139,31 @@ watch(asSourceOf, () => {
   if (props.open) replan()
 })
 
-// the picker: another id of a site (a row's Change, or Bind another site)
-const pickerOpen = ref(false)
-const pickerSource = ref<string>()
-function pick(source?: string) {
-  pickerSource.value = source
-  pickerOpen.value = true
+// the bindings as the manga page's badges; a change plans again (the folder follows)
+const ids = computed<MetaID[]>(() =>
+  (bindings.value ?? []).map((b) => ({ ...b, default: b.source === default_.value }))
+)
+function set(change: (b: AddBinding[]) => AddBinding[]) {
+  bindings.value = change(bindings.value ?? [])
+  void replan()
 }
-function picked(r: MetadataResult) {
-  pickerOpen.value = false
-  const rest = (bindings.value ?? []).filter((b) => b.source !== r.source)
-  bindings.value = [...rest, { source: r.source, id: r.id, origin: 'picked' }]
-  replan()
-}
-function remove(b: AddBinding) {
-  bindings.value = (bindings.value ?? []).filter((x) => x !== b)
-  replan()
+const onlyPrimary = (list: AddBinding[], source: string) =>
+  list.map((b) => ({ ...b, primary: b.source === source || undefined }))
+function picked(r: MetadataResult, primary: boolean) {
+  set((list) => {
+    const next = [
+      ...list.filter((b) => b.source !== r.source),
+      { source: r.source, id: r.id, origin: 'picked' }
+    ]
+    return primary ? onlyPrimary(next, r.source) : next
+  })
 }
 
 const blocked = computed(() => (planned.value?.blocked?.length ?? 0) > 0)
 function add() {
   const req = body()
-  emit('close')
   plan.open({
+    close: () => emit('close'),
     title: t('provider_manga.add_dialog.title', { title: props.title }),
     verb: t('plan.verb.add'),
     run: change('POST', '/library', req)
@@ -183,8 +174,8 @@ function add() {
 <template>
   <ModalShell
     :title="t('provider_manga.add_dialog.title', { title })"
-    :open="open && !pickerOpen"
-    size="lg"
+    :open="open"
+    size="medium"
     form
     data-test="add-dialog"
     @close="emit('close')"
@@ -245,68 +236,26 @@ function add() {
       </section>
 
       <section class="add-section">
-        <div class="d-flex align-items-center gap-2 mb-1">
-          <h6 class="add-head mb-0 me-auto">
-            <i class="bi bi-link-45deg" /> {{ t('provider_manga.add_dialog.bindings') }}
-          </h6>
-          <BindMenu @pick="pick" />
-        </div>
-        <HelpText v-if="!bindings?.length" class="mt-0" data-test="add-no-bindings">{{
+        <h6 class="add-head">
+          <i class="bi bi-link-45deg" /> {{ t('provider_manga.add_dialog.bindings') }}
+        </h6>
+        <MetaIDs
+          :ids="ids"
+          :title="title"
+          unbound
+          local
+          data-test="add-bindings"
+          @set="picked"
+          @unset="(source) => set((list) => list.filter((b) => b.source !== source))"
+          @approve="
+            (source) =>
+              set((list) => list.map((b) => (b.source === source ? { ...b, approved: true } : b)))
+          "
+          @primary="(source) => set((list) => onlyPrimary(list, source))"
+        />
+        <HelpText v-if="!bindings?.length" data-test="add-no-bindings">{{
           t('provider_manga.add_dialog.no_bindings')
         }}</HelpText>
-        <ul v-else class="list-unstyled mb-0" data-test="add-bindings">
-          <li
-            v-for="b in bindings"
-            :key="b.source"
-            class="d-flex flex-wrap align-items-center gap-2 py-1"
-          >
-            <SiteIcon :source="b.source" />
-            <ExternalLink class="py-0" :href="sourceURL(b.source, b.id)"
-              >{{ sourceNames[b.source] ?? b.source }} {{ b.id }}</ExternalLink
-            >
-            <i
-              v-if="default_ === b.source && bindings.length > 1"
-              class="bi bi-star-fill small"
-              :title="t('provider_manga.add_dialog.primary_tip')"
-            />
-            <span class="small text-secondary">{{
-              t(`metadata.origin.${b.origin ?? 'picked'}`)
-            }}</span>
-            <template v-if="b.origin === 'automatic'">
-              <MatchPill :score="b.score ?? 0" :cutoff="cutoff" words />
-              <span class="form-check form-check-inline small mb-0">
-                <input
-                  :id="`add-approve-${b.source}`"
-                  v-model="b.approved"
-                  class="form-check-input"
-                  type="checkbox"
-                  data-test="add-approve"
-                />
-                <label class="form-check-label" :for="`add-approve-${b.source}`">{{
-                  t('provider_manga.add_dialog.its_right')
-                }}</label>
-              </span>
-            </template>
-            <span class="ms-auto">
-              <button
-                type="button"
-                class="btn btn-sm btn-link py-0"
-                data-test="add-change"
-                @click="pick(b.source)"
-              >
-                {{ t('provider_manga.add_dialog.change') }}
-              </button>
-              <button
-                type="button"
-                class="btn btn-sm btn-link text-danger py-0"
-                :title="t('provider_manga.add_dialog.remove_tip')"
-                @click="remove(b)"
-              >
-                <i class="bi bi-x-lg" />
-              </button>
-            </span>
-          </li>
-        </ul>
       </section>
 
       <section class="add-section">
@@ -363,7 +312,7 @@ function add() {
             v-for="(label, d) in {
               '': t('provider_manga.add_dialog.download_none'),
               all: t('provider_manga.add_dialog.download_all'),
-              from: t('provider_manga.add_dialog.download_from')
+              some: t('provider_manga.add_dialog.download_some')
             }"
             :id="`add-download-${d || 'none'}`"
             :key="d"
@@ -374,13 +323,10 @@ function add() {
             >{{ label }}</PickBox
           >
         </div>
-        <input
-          v-if="form.download === 'from'"
-          v-model.number="form.downloadFrom"
-          type="number"
-          step="any"
-          class="form-control form-control-sm d-inline-block w-auto"
-          :placeholder="t('provider_manga.add_dialog.chapter_placeholder')"
+        <ChaptersField
+          v-if="form.download === 'some'"
+          v-model="form.chapters"
+          data-test="add-chapters"
         />
       </section>
 
@@ -424,9 +370,9 @@ function add() {
       </div>
     </template>
 
-    <template #footer>
+    <template #footer="{ cancel }">
       <button type="button" class="btn btn-secondary" @click="emit('close')">
-        {{ t('provider_manga.add_dialog.cancel') }}
+        {{ cancel }}
       </button>
       <button
         type="submit"
@@ -435,7 +381,7 @@ function add() {
           !planned ||
           planning ||
           blocked ||
-          (form.download === 'from' && form.downloadFrom === undefined)
+          (form.download === 'some' && !validChapters(form.chapters))
         "
         data-test="add-submit"
       >
@@ -443,16 +389,6 @@ function add() {
       </button>
     </template>
   </ModalShell>
-
-  <MetadataPicker
-    :open="pickerOpen"
-    :title="t('provider_manga.add_dialog.bind_title', { title })"
-    :query="title"
-    :sources="pickerSource ? [pickerSource] : undefined"
-    :bound="bindings"
-    @close="pickerOpen = false"
-    @pick="picked"
-  />
 </template>
 
 <style scoped>

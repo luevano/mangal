@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProviderName from '@/components/ProviderName.vue'
 import { computed, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import type { JobKind } from '@/api/schemas'
@@ -54,7 +55,7 @@ async function save() {
     :open="open"
     :title="t('jobs.settings.title', { title: kind.title })"
     :submit-text="t('jobs.settings.save')"
-    size="lg"
+    size="medium"
     :busy="action.busy.value"
     @close="emit('close')"
     @submit="save"
@@ -111,8 +112,8 @@ async function save() {
         <label
           class="col-6 col-form-label col-form-label-sm text-truncate"
           :for="`job-p-${p.provider}`"
-          >{{ p.name }} <span class="text-secondary">{{ p.provider }}</span></label
-        >
+          ><ProviderName :id="p.provider"
+        /></label>
         <div class="col-6">
           <input
             :id="`job-p-${p.provider}`"

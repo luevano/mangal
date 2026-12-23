@@ -648,7 +648,7 @@ async function undo(c: ConfigChange) {
                       e.kind !== 'map' &&
                       e.kind !== 'list'
                     "
-                    class="btn btn-link btn-sm p-0 ms-1"
+                    class="btn btn-sm btn-outline-secondary py-0 ms-1"
                     :disabled="busy"
                     @click="save(e, e.default)"
                   >
