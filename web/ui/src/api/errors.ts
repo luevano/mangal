@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import type { ErrorResponse, Plan } from './schemas'
 
 // ApiError is an answer of the API that isn't a success: its status and {error, code, ...}.
@@ -32,6 +33,14 @@ export function errorMessage(e: unknown): string {
   }
   if (e instanceof Error) return e.message
   return String(e)
+}
+
+// errorLine is a failed search's in one line: what the site did when the server knows it, else
+// the cause, the last part of the message (the whole one is a click away)
+export function errorLine(e: unknown): string {
+  if (e instanceof ApiError && e.code === 'site_down') return t('search.failed.site_down')
+  if (e instanceof ApiError && e.code === 'rate_limited') return t('search.failed.rate_limited')
+  return t('search.failed.because', { cause: errorMessage(e).trim().split(/:\s+/).pop()! })
 }
 
 // mangaGone is a provider's 404 for a manga it doesn't have (any more), not the one of a
