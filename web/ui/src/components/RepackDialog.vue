@@ -237,6 +237,7 @@ function submit() {
   >
     <HelpText class="mt-0 mb-2">{{ t('repack.intro') }}</HelpText>
     <LeftOutNote :text="leftOut" />
+    <HelpText v-if="!single" class="mt-0 mb-2">{{ t('repack.join') }}</HelpText>
     <template v-if="single">
       <label class="form-label small mb-1"
         >{{ t('repack.pages_to_remove') }} <InfoTip :text="t('repack.pick_page')"

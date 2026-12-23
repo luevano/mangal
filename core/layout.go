@@ -107,6 +107,8 @@ type LayoutVolume struct {
 	Cover  string `json:"cover,omitempty"`
 	Covers int    `json:"covers,omitempty"`
 	Size   int64  `json:"size"`
+	// Book is what its file will have in it, for a file per volume.
+	Book *VolumeBook `json:"book,omitempty"`
 }
 
 // LayoutMove is a chapter going somewhere else, paths relative to the manga's folder.
@@ -129,6 +131,7 @@ type volumeBuild struct {
 	pack   bool
 	key    string
 	why    string
+	book   VolumeBook
 }
 
 type layoutPlan struct {
@@ -185,6 +188,7 @@ func (c *Core) volumeBuild(mv mangaVolumes, l Layout, e VolumeEntry) volumeBuild
 			b.why = fmt.Sprintf("chapter %s is a PDF: its pages can't be read", stringutil.FormatFloat32(same[0].Number))
 		}
 		b.chosen = append(b.chosen, same[0].dl)
+		b.book.Chapters = append(b.book.Chapters, same[0])
 		for _, x := range same[1:] {
 			b.extra = append(b.extra, x.dl)
 		}
@@ -222,6 +226,7 @@ func (c *Core) volumeBuild(mv mangaVolumes, l Layout, e VolumeEntry) volumeBuild
 	for _, id := range inside {
 		if path, err := c.coverPath(mv.m, byID[id]); err == nil {
 			b.Covers = append(b.Covers, path)
+			b.book.Covers = append(b.book.Covers, id)
 			key.Covers = append(key.Covers, byID[id].Hash)
 		}
 	}
@@ -344,7 +349,7 @@ func (c *Core) planLayout(m storage.Manga, r LayoutReq) (LayoutManga, error) {
 			if rtl, known := library.RightToLeft(c.env.FS, b.chosen[0].Path, b.chosen[0].Format); known {
 				b.RightToLeft = rtl
 			}
-			v.File, v.Covers = b.name, len(b.Covers)
+			v.File, v.Covers, v.Book = b.name, len(b.Covers), &b.book
 			current := e.File != nil && (e.File.Built == b.key || e.File.Built == "" && e.File.File == b.name)
 			switch {
 			case current:

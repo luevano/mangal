@@ -4,15 +4,17 @@ import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { coverFileURL } from '@/api/urls'
-import type { VolumeEntry, VolumeList } from '@/api/schemas'
+import type { VolumeChapterRef, VolumeEntry, VolumeList } from '@/api/schemas'
 import CoverImg from '@/components/CoverImg.vue'
-import FileChip from '@/components/FileChip.vue'
 import FormModal from '@/components/FormModal.vue'
 import LayoutDialog from '@/components/LayoutDialog.vue'
 import LoadState from '@/components/LoadState.vue'
 import TimeText from '@/components/TimeText.vue'
+import VolumePreview from '@/components/VolumePreview.vue'
+import VolumeRow from '@/components/VolumeRow.vue'
 import VolumeLookupDialog from '@/components/VolumeLookupDialog.vue'
-import { num, size } from '@/composables/format'
+import type { DownloadChapters } from '@/composables/chapterDownload'
+import { byQuality, num } from '@/composables/format'
 import { numberRanges } from '@/composables/leftOut'
 import { useAction } from '@/composables/useAction'
 import { useLoad } from '@/composables/useLoad'
@@ -24,11 +26,24 @@ import { useStatus } from '@/stores/status'
 const { t } = useI18n()
 
 // a library manga's volumes (MANGA-149): each with its chapters, covers and file, what a lookup
-// knows is missing, and how the files are laid out by them. Chapters are put in volumes from
-// the chapters tab (ticked) or by a lookup
-const props = defineProps<{ manga: number; title: string; lookup?: boolean }>()
-// lookup: opened on the lookup; tagged: the chapters' volumes changed
-const emit = defineEmits<{ tagged: [] }>()
+// knows is missing (downloaded from here), and how the files are laid out by them. Chapters
+// are put in volumes from the chapters tab (ticked), from a volume here or by a lookup
+const props = defineProps<{
+  manga: number
+  title: string
+  lookup?: boolean
+  download?: DownloadChapters
+  // goes up when the chapters' volumes changed outside
+  fresh?: number
+  canRepack?: boolean
+}>()
+// lookup: opened on the lookup; tagged: the chapters' volumes changed; set: put these in
+// another volume (their volume now); repack: this chapter's pages
+const emit = defineEmits<{
+  tagged: []
+  set: [chapters: VolumeChapterRef[], now?: number]
+  repack: [path: string]
+}>()
 const st = useStatus()
 const changes = useChanges()
 const jobs = useJobs()
@@ -37,7 +52,7 @@ const plan = usePlan()
 const path = computed(() => ({ params: { path: { id: props.manga } } }))
 const list = useLoad(
   () => ok(client.GET('/v1/library/mangas/{id}/volumes', path.value)),
-  [() => props.manga, () => changes.version, () => jobs.finished]
+  [() => props.manga, () => changes.version, () => jobs.finished, () => props.fresh]
 )
 const layout = computed(() => list.data.value?.layout ?? list.data.value?.default)
 const canManage = computed(() => st.allows('POST /v1/library/mangas/{id}/volumes/tag'))
@@ -72,12 +87,12 @@ const covers = useLoad(
       : Promise.resolve(undefined),
   [() => editing.value?.number]
 )
-// the volume's own first
+// the volume's own first, the best of them first
 const pickable = computed(() => {
   const own = editing.value?.covers ?? []
   return [...(covers.data.value?.covers ?? [])]
     .filter((c) => c.source !== 'page')
-    .sort((a, b) => Number(own.includes(b.id)) - Number(own.includes(a.id)))
+    .sort((a, b) => Number(own.includes(b.id)) - Number(own.includes(a.id)) || byQuality(a, b))
 })
 function edit(v: VolumeEntry) {
   form.title = v.title ?? ''
@@ -98,7 +113,13 @@ async function saveVolume() {
   loaded(l)
 }
 
+const previewing = ref<number>()
+const previewed = computed(() =>
+  list.data.value?.volumes.find((v) => v.number === previewing.value)
+)
+
 const layoutOpen = ref(false)
+const layoutVolume = ref<number>()
 // the layout as it is, applied to every volume or to one
 function apply(volume?: number) {
   plan.open({
@@ -119,7 +140,6 @@ const shown = computed(() =>
     ? list.data.value?.volumes
     : list.data.value?.volumes.filter((v) => v.chapters.length)
 )
-const numbers = (v: VolumeEntry) => numberRanges(v.chapters.map((c) => c.number))
 </script>
 
 <template>
@@ -154,7 +174,7 @@ const numbers = (v: VolumeEntry) => numberRanges(v.chapters.map((c) => c.number)
           class="opens btn btn-sm btn-outline-secondary"
           :title="t('volumes.layout.tip')"
           data-test="open-layout"
-          @click="layoutOpen = true"
+          @click="((layoutVolume = undefined), (layoutOpen = true))"
         >
           <i class="bi bi-layout-text-sidebar me-1" />{{
             t('volumes.layout.button', { kind: t(`volumes.layout.kind.${layout.kind}`) })
@@ -178,83 +198,44 @@ const numbers = (v: VolumeEntry) => numberRanges(v.chapters.map((c) => c.number)
       :empty-text="t('volumes.none')"
     />
     <ul v-if="list.data.value" class="list-group small">
-      <li
+      <VolumeRow
         v-for="v in shown"
         :key="v.number"
-        class="list-group-item px-2 py-1 d-flex align-items-center gap-2"
-        data-test="volume"
-      >
-        <CoverImg size="thumb" :src="v.cover ? coverFileURL(manga, v.cover) : undefined" />
-        <div class="min-w-0 flex-grow-1">
-          <div class="text-break">
-            <span class="fw-semibold">{{ t('volumes.volume', { n: num(v.number) }) }}</span
-            ><template v-if="v.title">: {{ v.title }}</template>
-            <span v-if="v.chapters.length" class="text-secondary ms-2">{{
-              t('volumes.chapters', { chapters: numbers(v) })
-            }}</span>
-          </div>
-          <div class="d-flex flex-wrap align-items-center gap-1">
-            <span
-              v-if="v.missing?.length"
-              class="badge text-bg-warning"
-              data-test="volume-missing"
-              >{{
-                t('volumes.missing', { chapters: numberRanges(v.missing.map((c) => c.number)) })
-              }}</span
-            >
-            <span v-else-if="v.complete" class="badge text-bg-success">{{
-              t('volumes.complete')
-            }}</span>
-            <span v-else class="badge text-bg-light border" :title="t('volumes.latest_tip')">{{
-              t('volumes.latest')
-            }}</span>
-            <span
-              v-if="v.chapters.some((c) => c.source === 'manual')"
-              class="badge text-bg-light border"
-              :title="t('volumes.manual_tip')"
-              ><i class="bi bi-hand-index me-1" />{{ t('volumes.manual') }}</span
-            >
-            <FileChip v-if="v.file" :path="v.file.file" />
-            <span v-if="v.file?.packed" class="badge text-bg-secondary">{{
-              t('volumes.packed')
-            }}</span>
-            <span
-              v-if="v.stale"
-              class="badge text-bg-warning"
-              :title="t('volumes.stale_tip')"
-              data-test="volume-stale"
-              >{{ t('volumes.stale') }}</span
-            >
-            <span v-if="v.size" class="text-secondary">{{ size(v.size) }}</span>
-          </div>
-        </div>
-        <div class="d-flex gap-1 flex-shrink-0">
-          <button
-            v-if="canLayout && laidOut && v.chapters.length && (!v.file || v.stale)"
-            class="opens btn btn-sm btn-outline-primary py-0"
-            :title="t('volumes.layout.one_tip')"
-            data-test="apply-volume"
-            @click="apply(v.number)"
-          >
-            {{ t('volumes.layout.apply_one') }}
-          </button>
-          <button
-            v-if="canManage"
-            class="opens btn btn-sm btn-outline-secondary py-0"
-            data-test="edit-volume"
-            @click="edit(v)"
-          >
-            {{ t('volumes.edit') }}
-          </button>
-        </div>
-      </li>
+        :manga="manga"
+        :volume="v"
+        :can-manage="canManage"
+        :can-apply="canLayout && laidOut"
+        :download="download"
+        @edit="edit(v)"
+        @apply="apply(v.number)"
+        :can-file="canLayout && canManage && layout?.kind !== 'files'"
+        @preview="previewing = v.number"
+        @file="((layoutVolume = v.number), (layoutOpen = true))"
+        @set="(c) => emit('set', c, v.number)"
+      />
       <li
         v-if="list.data.value.loose.length"
-        class="list-group-item px-2 py-1 text-secondary"
+        class="list-group-item px-2 py-1 text-secondary d-flex align-items-center gap-2"
         data-test="volume-loose"
       >
-        {{ t('volumes.loose') }}:
-        {{ numberRanges(list.data.value.loose.map((c) => c.number)) }}
+        <span class="flex-grow-1"
+          >{{ t('volumes.loose') }}:
+          {{ numberRanges(list.data.value.loose.map((c) => c.number)) }}</span
+        >
+        <button
+          v-if="canManage"
+          type="button"
+          class="opens btn btn-sm btn-outline-secondary py-0"
+          data-test="set-volume-loose"
+          @click="
+            emit(
+              'set',
+              list.data.value.loose.map(({ number, apart }) => ({ number, apart }))
+            )
+          "
+        >
+          {{ t('library.chapters.set_volume') }}
+        </button>
       </li>
       <li v-if="empty.length" class="list-group-item p-0">
         <button
@@ -271,8 +252,19 @@ const numbers = (v: VolumeEntry) => numberRanges(v.chapters.map((c) => c.number)
       </li>
     </ul>
 
+    <VolumePreview
+      v-if="previewed"
+      open
+      :manga="manga"
+      :title="t('volumes.preview.title', { n: num(previewed.number), title })"
+      :book="previewed.book"
+      :repack="canRepack"
+      @close="previewing = undefined"
+      @repack="(path) => ((previewing = undefined), emit('repack', path))"
+    />
     <LayoutDialog
       :open="layoutOpen"
+      :volume="layoutVolume"
       :mangas="[manga]"
       :title="title"
       :list="list.data.value"
@@ -320,6 +312,9 @@ const numbers = (v: VolumeEntry) => numberRanges(v.chapters.map((c) => c.number)
           <span class="d-block small text-secondary">{{
             c.volume ? t('volumes.volume', { n: num(c.volume) }) : '–'
           }}</span>
+          <span v-if="c.width" class="d-block small text-secondary"
+            >{{ c.width }}×{{ c.height }}</span
+          >
         </button>
         <span v-if="covers.data.value && !pickable.length" class="small text-secondary">{{
           t('covers.none')

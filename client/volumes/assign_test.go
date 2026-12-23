@@ -22,6 +22,9 @@ func TestAssign(t *testing.T) {
 	// 3 is in both, 2.5 and 9 in none
 	require.Equal(t, map[[2]float32]float32{{1}: 1, {2}: 1, {2.5}: 1, {3}: 1, {4}: 2, {5}: 2},
 		of(vol(0, 2.5, 9), vol(1, 1, 2, 3), vol(2, 3, 4, 5)))
+	// 9 is the last chapter, once uploaded as volume 1's; 4 is in 2 by some only
+	require.Equal(t, map[[2]float32]float32{{1}: 1, {2}: 1, {3}: 2, {4}: 2, {5}: 3},
+		of(vol(0, 4, 8, 9), vol(1, 1, 2, 9), vol(2, 3, 4), vol(3, 5)))
 	require.Empty(t, of(vol(1, 1, 2, 3)), "a site without volumes")
 	require.Equal(t, map[[2]float32]float32{{1, 1}: 1, {2, 1}: 1, {1, 2}: 2, {2, 2}: 2}, of(vol(1, 1, 2), vol(2, 1, 2)))
 

@@ -3582,6 +3582,9 @@ type VersionList struct {
 	Versions []ChapterVersion `json:"versions"`
 }
 
+// VolumeBook what a volume's file has in it, or would, front to back
+type VolumeBook = core.VolumeBook
+
 // VolumeChapter defines model for VolumeChapter.
 type VolumeChapter = core.VolumeChapter
 
@@ -3590,7 +3593,7 @@ type VolumeChapterRef = core.VolumeChapterRef
 
 // VolumeCoversRequest defines model for VolumeCoversRequest.
 type VolumeCoversRequest struct {
-	// Volumes the volumes, every one with chapters downloaded without it
+	// Volumes the volumes, every one the site has a cover for without it
 	Volumes *[]float32 `json:"volumes,omitempty"`
 }
 

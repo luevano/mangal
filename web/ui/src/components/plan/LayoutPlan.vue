@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { numberRanges } from '@/composables/leftOut'
 import { num, size } from '@/composables/format'
+import VolumePreview from '@/components/VolumePreview.vue'
 import BeforeAfter from './BeforeAfter.vue'
 import PlanCounts from './PlanCounts.vue'
 import PlanRow from './PlanRow.vue'
@@ -29,6 +30,7 @@ const count = (action: string) =>
   props.detail.mangas.reduce((n, m) => n + m.volumes.filter((v) => v.action === action).length, 0)
 const moves = computed(() => props.detail.mangas.reduce((n, m) => n + m.moves.length, 0))
 const movesOf = (m: Manga, v: Volume) => m.moves.filter((x) => v.number === (x.volume ?? 0))
+const previewing = ref<{ manga: Manga; volume: Volume }>()
 const loose = (m: Manga) => m.moves.filter((x) => !x.volume)
 </script>
 
@@ -83,6 +85,16 @@ const loose = (m: Manga) => m.moves.filter((x) => !x.volume)
         <div v-else-if="v.action === 'waits'" class="text-secondary">
           {{ t('plan.layout.waits_last') }}
         </div>
+        <button
+          v-if="v.book"
+          type="button"
+          class="opens btn btn-sm btn-outline-secondary py-0 my-1"
+          :title="t('volumes.preview.tip')"
+          data-test="layout-preview"
+          @click="previewing = { manga: m, volume: v }"
+        >
+          <i class="bi bi-eye me-1" />{{ t('volumes.preview.button') }}
+        </button>
         <div v-if="v.file"><BeforeAfter files :to="v.file" /></div>
         <div v-if="v.cover"><BeforeAfter files :to="v.cover" /></div>
         <div v-for="x in movesOf(m, v)" :key="x.from" data-test="layout-move">
@@ -107,4 +119,17 @@ const loose = (m: Manga) => m.moves.filter((x) => !x.volume)
       </PlanRow>
     </template>
   </PlanRows>
+  <VolumePreview
+    v-if="previewing"
+    open
+    :manga="previewing.manga.manga"
+    :title="
+      t('volumes.preview.title', {
+        n: num(previewing.volume.number),
+        title: previewing.manga.title
+      })
+    "
+    :book="previewing.volume.book"
+    @close="previewing = undefined"
+  />
 </template>

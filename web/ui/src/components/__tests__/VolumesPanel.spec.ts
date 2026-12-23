@@ -89,6 +89,26 @@ describe('VolumesPanel', () => {
     expect(w.find('[data-test=apply-layout]').exists()).toBe(false)
   })
 
+  it('opens a volume to its chapters, and gets the missing in place', async () => {
+    const { w } = await setup()
+    const download = vi.fn(async () => {
+      throw new Error('off')
+    })
+    await w.setProps({ download })
+    const row = w.findAll('[data-test=volume]')[1]!
+    await row.get('[data-test=open-volume]').trigger('click')
+    expect(row.findAll('[data-test=volume-chapter]')).toHaveLength(3)
+    await row.get('[data-test=get-chapter]').trigger('click')
+    await flushPromises()
+    expect(download).toHaveBeenLastCalledWith([{ number: 4 }])
+    await row.get('[data-test=get-missing]').trigger('click')
+    await flushPromises()
+    expect(download).toHaveBeenLastCalledWith([{ number: 4 }, { number: 5 }])
+    expect(row.get('[data-test=volume-failed]').text()).toBe('off')
+    await row.get('[data-test=set-volume-of]').trigger('click')
+    expect(w.emitted('set')).toEqual([[[{ number: 3 }], 2]])
+  })
+
   it("saves the manga's own layout, or plans and saves it", async () => {
     const { w, calls } = await setup()
     await w.get('[data-test=open-layout]').trigger('click')

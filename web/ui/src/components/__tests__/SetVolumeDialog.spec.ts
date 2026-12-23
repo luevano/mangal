@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('shows what changes before setting, puts in the rest of the volume and gets the missing', async () => {
+it('shows what changes before setting, gets the missing in place, then sets them all', async () => {
   setActivePinia(createPinia())
   const NativeRequest = globalThis.Request
   vi.stubGlobal(
@@ -39,11 +39,14 @@ it('shows what changes before setting, puts in the rest of the volume and gets t
   })
   vi.resetModules()
   const { default: SetVolumeDialog } = await import('../SetVolumeDialog.vue')
+  const { useJobs } = await import('@/stores/jobs')
+  const job = { id: 3, kind: 'download', title: 'M', providers: [], added: '' }
+  const download = vi.fn(async () => ({ ...job, id: job.id++ && job.id, status: 'queued' }))
   const w = mount(SetVolumeDialog, {
     props: {
       open: true,
       manga: 7,
-      canDownload: true,
+      download,
       chapters: [{ number: 1 }, { number: 2 }, { number: 3 }]
     },
     attachTo: document.body
@@ -55,15 +58,39 @@ it('shows what changes before setting, puts in the rest of the volume and gets t
   await flushPromises()
   expect(w.get('[data-test=set-volume-change]').text()).toMatch(/1-3.*no volume.*Vol\. 2/)
   expect(w.get('[data-test=set-volume-together]').text()).toContain('4-5')
+  // two steps: Set waits for the download, what came goes in with the ticked ones
+  await w.get('[data-test=set-volume-download]').trigger('click')
+  await flushPromises()
+  expect(download).toHaveBeenCalledWith([{ number: 5 }])
+  const submit = () => w.get('[data-test=set-volume] [type=submit]').attributes('disabled')
+  expect(submit()).toBeDefined()
+  useJobs().apply({
+    kind: 'updated',
+    data: { ...job, status: 'done', results: [{ chapter: 5, title: '', path: 'a.cbz' }] }
+  } as never)
+  await flushPromises()
+  expect(submit()).toBeUndefined()
+  expect(w.find('[data-test=set-volume-downloading]').exists()).toBe(false)
+  expect(w.find('[data-test=set-volume-failed]').exists()).toBe(false)
+  expect(w.get('[data-test=set-volume-together]').text()).toContain('4')
   await w.get('[data-test=set-volume-include]').trigger('click')
   await flushPromises()
   expect(w.find('[data-test=set-volume-together]').exists()).toBe(false)
   expect(posts.every((p) => p.path === 'tag/plan')).toBe(true)
+
+  // one that fails says why
   await w.get('[data-test=set-volume-download]').trigger('click')
   await flushPromises()
-  expect(posts.pop()).toMatchObject({
-    path: 'tag',
-    body: { chapters: [1, 2, 3, 4, 5].map((number) => ({ number })), volume: 2 }
-  })
-  expect(w.emitted('download')).toEqual([[[5]]])
+  useJobs().apply({
+    kind: 'updated',
+    data: { ...job, status: 'failed', results: [{ chapter: 5, title: '', error: 'no pages' }] }
+  } as never)
+  await flushPromises()
+  expect(w.get('[data-test=set-volume-failed]').text()).toContain('no pages')
+
+  await w.get('[data-test=set-volume] form').trigger('submit')
+  await flushPromises()
+  const set = posts.pop()!
+  expect(set.path).toBe('tag')
+  expect(set.body.chapters.map((c) => c.number).sort()).toEqual([1, 2, 3, 4, 5])
 })

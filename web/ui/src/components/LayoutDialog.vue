@@ -10,6 +10,7 @@ import ModalShell from '@/components/ModalShell.vue'
 import SettingLink from '@/components/SettingLink.vue'
 import UnfoldBox from '@/components/UnfoldBox.vue'
 import { useAction } from '@/composables/useAction'
+import { num } from '@/composables/format'
 import { usePlan } from '@/stores/plan'
 import { useStatus } from '@/stores/status'
 
@@ -18,7 +19,14 @@ const { t } = useI18n()
 // how mangas' files are laid out by volume (MANGA-149): the default, or their own. Save keeps
 // the setting (the next downloads follow it, when automatic); Plan applies it to the files there
 // now, whatever they are. list: the one manga's volumes; several mangas have no current one
-const props = defineProps<{ open: boolean; mangas: number[]; title: string; list?: VolumeList }>()
+const props = defineProps<{
+  open: boolean
+  mangas: number[]
+  title: string
+  list?: VolumeList
+  // only this volume is laid out now, as one file
+  volume?: number
+}>()
 const emit = defineEmits<{ close: []; saved: [list: VolumeList] }>()
 const st = useStatus()
 const action = useAction()
@@ -38,7 +46,10 @@ watch(
   (open) => {
     if (!open) return
     const l = props.list?.layout
-    kind.value = l?.kind ?? (props.mangas.length > 1 ? 'files' : 'default')
+    kind.value =
+      props.volume !== undefined
+        ? 'files'
+        : (l?.kind ?? (props.mangas.length > 1 ? 'files' : 'default'))
     const from: Partial<Layout> = l ?? props.list?.default ?? { cover_file: true, auto: true }
     form.format = from.format || 'CBZ'
     form.pack = !!from.pack
@@ -129,7 +140,8 @@ async function submit() {
       mangas: props.mangas,
       layout: layout.value,
       save: layout.value && true,
-      incomplete: form.incomplete || undefined
+      volumes: props.volume === undefined ? undefined : [props.volume],
+      incomplete: form.incomplete || props.volume !== undefined || undefined
     })
   })
 }
@@ -152,7 +164,10 @@ async function submit() {
         t('volumes.layout.setting')
       }}</SettingLink></HelpText
     >
-    <ChoiceBoxes v-model="kind" :choices="kinds" test="layout-kind" columns />
+    <div v-if="volume !== undefined" class="small mb-2" data-test="layout-one">
+      {{ t('volumes.layout.only', { n: num(volume) }) }}
+    </div>
+    <ChoiceBoxes v-else v-model="kind" :choices="kinds" test="layout-kind" columns />
     <UnfoldBox :open="kind === 'files'">
       <div class="mt-3">
         <label class="small me-2" for="ly-format">{{ t('volumes.layout.format') }}</label>
@@ -199,7 +214,7 @@ async function submit() {
         <label class="form-check-label" for="ly-auto">{{ t('volumes.layout.auto') }}</label>
       </div>
     </UnfoldBox>
-    <UnfoldBox :open="effective !== 'none' && effective !== 'flat'">
+    <UnfoldBox :open="volume === undefined && effective !== 'none' && effective !== 'flat'">
       <div class="small form-check">
         <input
           id="ly-incomplete"
