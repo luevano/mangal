@@ -18,13 +18,20 @@ func Cover(c storage.Cover) apiv1.LibraryCover {
 	if c.Active {
 		out.Active = &c.Active
 	}
+	if c.Volume != 0 {
+		out.Volume = &c.Volume
+	}
+	if c.VolumeManual {
+		out.VolumeManual = &c.VolumeManual
+	}
 	return out
 }
 
 // CoverOf is the API's cover of the library manga.
 func CoverOf(manga int64, c apiv1.LibraryCover) storage.Cover {
 	return storage.Cover{ID: c.Id, Manga: manga, Source: c.Source, File: c.File, Hash: c.Hash, PHash: deref(c.Phash), Size: c.Size,
-		Width: deref(c.Width), Height: deref(c.Height), Added: c.Added, Active: deref(c.Active)}
+		Width: deref(c.Width), Height: deref(c.Height), Added: c.Added, Active: deref(c.Active),
+		Volume: deref(c.Volume), VolumeManual: deref(c.VolumeManual)}
 }
 
 // CoverList is a library manga's covers as the API answers them.

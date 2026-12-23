@@ -23,6 +23,8 @@ const pages = (list: number[]) =>
 const steps = (c: Chapter) => {
   const out: string[] = []
   if (c.removed?.length) out.push(t('plan.repack.removes', { pages: pages(c.removed) }))
+  if (c.inserted?.length)
+    out.push(t('plan.repack.adds', { n: c.inserted.length }, c.inserted.length))
   if (c.upscale && props.detail.upscale)
     out.push(t('plan.repack.upscale', { scale: props.detail.upscale.scale ?? 2 }))
   if (c.spreads) {

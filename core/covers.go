@@ -29,6 +29,9 @@ const (
 	CoverCustom = "custom"
 	// CoverFile is a cover file found in the folder that no source gave.
 	CoverFile = "file"
+	// CoverPage is an image uploaded to be a page (RepackInsert), never made the cover on
+	// its own.
+	CoverPage = "page"
 )
 
 // MaxCoverUpload is the largest cover uploaded, as the largest a download takes.
@@ -50,7 +53,7 @@ type Covers interface {
 	Fetch(ctx context.Context, manga int64) (CoverFetch, error)
 	// Add keeps an uploaded cover (custom), not made active. The same bytes again are the
 	// cover they already are.
-	Add(ctx context.Context, manga int64, data []byte) (storage.Cover, error)
+	Add(ctx context.Context, manga int64, data []byte, as CoverUpload) (storage.Cover, error)
 	// AddFrom keeps the cover (or the picked covers) of another manga, a metadata site's or a
 	// provider's, not made active. The manga isn't linked to it. The covers that failed are
 	// the warnings, an error when all did.
@@ -58,6 +61,13 @@ type Covers interface {
 	// SetPrecedence sets the manga's own precedence (config.ParseCoverPrecedence, "" for
 	// download.manga.cover_precedence).
 	SetPrecedence(ctx context.Context, manga int64, precedence string) (CoverList, error)
+}
+
+// CoverUpload is what an uploaded image is: the cover of a volume (0 for the whole manga's),
+// or a page.
+type CoverUpload struct {
+	Volume float32
+	Page   bool
 }
 
 // CoverFrom is the manga a cover is taken from.
@@ -134,13 +144,20 @@ func (l localCovers) Fetch(ctx context.Context, manga int64) (CoverFetch, error)
 	return l.core.markedCollect(ctx, m)
 }
 
-func (l localCovers) Add(ctx context.Context, manga int64, data []byte) (storage.Cover, error) {
+func (l localCovers) Add(ctx context.Context, manga int64, data []byte, as CoverUpload) (storage.Cover, error) {
 	c := l.core
+	if as.Volume < 0 {
+		return storage.Cover{}, invalid("volume %g: 0 for the whole manga, or its number", as.Volume)
+	}
 	m, err := c.manga(manga)
 	if err != nil {
 		return storage.Cover{}, err
 	}
-	return c.addCover(ctx, m, CoverCustom, data)
+	source := CoverCustom
+	if as.Page {
+		source = CoverPage
+	}
+	return c.addCover(ctx, m, source, as.Volume, data)
 }
 
 func (l localCovers) AddFrom(ctx context.Context, manga int64, from CoverFrom) (CoverFetch, error) {
@@ -171,7 +188,7 @@ func (l localCovers) AddFrom(ctx context.Context, manga int64, from CoverFrom) (
 		if err != nil {
 			return res, err
 		}
-		cv, err := c.addCover(ctx, m, string(site.Code), data)
+		cv, err := c.addCover(ctx, m, string(site.Code), 0, data)
 		if err != nil {
 			return res, err
 		}
@@ -199,7 +216,7 @@ func (l localCovers) AddFrom(ctx context.Context, manga int64, from CoverFrom) (
 		if err != nil {
 			return res, err
 		}
-		cv, err := c.addCover(ctx, m, source, data)
+		cv, err := c.addCover(ctx, m, source, 0, data)
 		if err != nil {
 			return res, err
 		}
@@ -225,7 +242,7 @@ func (l localCovers) AddFrom(ctx context.Context, manga int64, from CoverFrom) (
 			if err != nil {
 				return storage.Cover{}, err
 			}
-			return c.addCover(ctx, m, source, data)
+			return c.addCover(ctx, m, source, coverVolume(list[i].Volume), data)
 		}()
 		if ctx.Err() != nil {
 			return res, ctx.Err()
@@ -245,7 +262,7 @@ func (l localCovers) AddFrom(ctx context.Context, manga int64, from CoverFrom) (
 
 // addCover keeps the image as a cover of the manga; the same bytes again are the cover they
 // already are.
-func (c *Core) addCover(ctx context.Context, m storage.Manga, source string, data []byte) (storage.Cover, error) {
+func (c *Core) addCover(ctx context.Context, m storage.Manga, source string, volume float32, data []byte) (storage.Cover, error) {
 	if len(data) > MaxCoverUpload {
 		return storage.Cover{}, invalid("the cover is bigger than %d MB", MaxCoverUpload>>20)
 	}
@@ -272,9 +289,13 @@ func (c *Core) addCover(ctx context.Context, m storage.Manga, source string, dat
 		return storage.Cover{}, err
 	}
 	if i := slices.IndexFunc(list, func(cv storage.Cover) bool { return cv.Hash == img.Hash }); i >= 0 {
-		return list[i], nil
+		if volume == 0 || list[i].Volume != 0 || list[i].VolumeManual {
+			return list[i], nil
+		}
+		list[i].Volume = volume
+		return list[i], c.env.Storage.Library().SetCoverVolume(m.ID, list[i].ID, volume, false)
 	}
-	return c.keepCover(m, source, data, img, time.Now())
+	return c.keepCover(m, source, volume, data, img, time.Now())
 }
 
 func (l localCovers) SetPrecedence(ctx context.Context, manga int64, precedence string) (CoverList, error) {
@@ -343,8 +364,9 @@ func (c *Core) markCovers(ctx context.Context) (func(), error) {
 }
 
 // keepCover writes a cover into the manga's .covers/ and records it.
-func (c *Core) keepCover(m storage.Manga, source string, data []byte, img library.CoverImage, added time.Time) (storage.Cover, error) {
+func (c *Core) keepCover(m storage.Manga, source string, volume float32, data []byte, img library.CoverImage, added time.Time) (storage.Cover, error) {
 	cv := newCover(m, source, img, added)
+	cv.Volume = volume
 	if err := c.files().AddCover(m.Path(), cv.File, data); err != nil {
 		return storage.Cover{}, err
 	}
@@ -434,7 +456,7 @@ func (c *Core) collectCovers(ctx context.Context, m storage.Manga, fetch bool) (
 			if slices.ContainsFunc(list, func(cv storage.Cover) bool { return cv.Hash == img.Hash || library.SameCover(cv.PHash, img.PHash) }) {
 				continue
 			}
-			cv, err := c.keepCover(m, f.source, f.data, img, time.Now())
+			cv, err := c.keepCover(m, f.source, 0, f.data, img, time.Now())
 			if err != nil {
 				return res, err
 			}
@@ -610,7 +632,8 @@ func pickCover(list, fetched []storage.Cover, precedence string, had bool, m sto
 		item = strings.TrimSpace(item)
 		// list is newest first
 		for _, cv := range list {
-			if coverFrom(cv.Source, item, m) {
+			// a volume's isn't the manga's
+			if cv.Volume == 0 && coverFrom(cv.Source, item, m) {
 				return cv, true
 			}
 		}

@@ -45,8 +45,8 @@ func (r remoteCovers) Fetch(ctx context.Context, manga int64) (core.CoverFetch, 
 	return apiconv.CoverFetchOf(manga, res), err
 }
 
-func (r remoteCovers) Add(ctx context.Context, manga int64, data []byte) (storage.Cover, error) {
-	resp, err := r.c.API.AddLibraryCoverWithBodyWithResponse(ctx, manga, "application/octet-stream", bytes.NewReader(data))
+func (r remoteCovers) Add(ctx context.Context, manga int64, data []byte, as core.CoverUpload) (storage.Cover, error) {
+	resp, err := r.c.API.AddLibraryCoverWithBodyWithResponse(ctx, manga, &apiv1.AddLibraryCoverParams{Volume: opt(as.Volume), Page: opt(as.Page)}, "application/octet-stream", bytes.NewReader(data))
 	if err != nil {
 		return storage.Cover{}, fmt.Errorf("mangal serve: %w", err)
 	}

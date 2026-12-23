@@ -9,6 +9,7 @@ import EmptyTrashPlan from './EmptyTrashPlan.vue'
 import FetchPlan from './FetchPlan.vue'
 import ForgetPlan from './ForgetPlan.vue'
 import HistoryClearPlan from './HistoryClearPlan.vue'
+import LayoutPlan from './LayoutPlan.vue'
 import LinkPlan from './LinkPlan.vue'
 import MarkPlan from './MarkPlan.vue'
 import MergePlan from './MergePlan.vue'
@@ -48,6 +49,7 @@ export const planViews: Record<string, PlanView> = {
   'version-fetch': { component: FetchPlan, size: 'large', props: { versions: true } },
   forget: { component: ForgetPlan },
   'history-clear': { component: HistoryClearPlan, size: 'large' },
+  layout: { component: LayoutPlan, size: 'large' },
   link: { component: LinkPlan, size: 'large' },
   mark: { component: MarkPlan, size: 'large' },
   merge: { component: MergePlan, size: 'large' },

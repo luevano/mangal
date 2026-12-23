@@ -874,8 +874,7 @@ describe("LibraryMangaView chapter columns (the library list's module)", () => {
 
   it('hiding a column and dragging a width are saved for the user', async () => {
     HTMLElement.prototype.setPointerCapture ??= () => {}
-    const inVolume2 = ch(1)
-    inVolume2.download.volume = 2
+    const inVolume2 = { ...ch(1), volume: 2 }
     const { w, puts } = await render([source], ['read'], [inVolume2])
     expect(cells(w.find('[data-test=chapters-table] tbody tr'))[0]).toBe('volume')
     await w.find('[data-test=columns]').trigger('click')

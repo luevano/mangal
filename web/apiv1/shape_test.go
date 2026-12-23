@@ -83,6 +83,20 @@ var xGoTypes = map[string]reflect.Type{
 	"libmangal.ProviderTraits":  reflect.TypeFor[libmangal.ProviderTraits](),
 	"metadata.ScoreChoice":      reflect.TypeFor[metadata.ScoreChoice](),
 	"storage.MangaRef":          reflect.TypeFor[storage.MangaRef](),
+	"core.Layout":               reflect.TypeFor[core.Layout](),
+	"core.LayoutDetail":         reflect.TypeFor[core.LayoutDetail](),
+	"core.LayoutManga":          reflect.TypeFor[core.LayoutManga](),
+	"core.LayoutMove":           reflect.TypeFor[core.LayoutMove](),
+	"core.LayoutVolume":         reflect.TypeFor[core.LayoutVolume](),
+	"core.RepackInsert":         reflect.TypeFor[core.RepackInsert](),
+	"core.VolumeChapter":        reflect.TypeFor[core.VolumeChapter](),
+	"core.VolumeChapterRef":     reflect.TypeFor[core.VolumeChapterRef](),
+	"core.VolumeEntry":          reflect.TypeFor[core.VolumeEntry](),
+	"core.VolumeFrom":           reflect.TypeFor[core.VolumeFrom](),
+	"core.VolumeList":           reflect.TypeFor[core.VolumeList](),
+	"core.VolumeLookup":         reflect.TypeFor[core.VolumeLookup](),
+	"storage.VolumeFile":        reflect.TypeFor[storage.VolumeFile](),
+	"storage.VolumeInfo":        reflect.TypeFor[storage.VolumeInfo](),
 }
 
 // the JSON shape of every x-go-type is the one in testdata/shapes.golden: a renamed field

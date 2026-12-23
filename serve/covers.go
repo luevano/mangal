@@ -46,7 +46,7 @@ func (a *API) AddLibraryCover(ctx context.Context, request apiv1.AddLibraryCover
 	case len(data) > core.MaxCoverUpload:
 		return nil, newAPIError(http.StatusRequestEntityTooLarge, CodeInvalid, "the cover is bigger than %d MB", core.MaxCoverUpload>>20)
 	}
-	cv, err := c.Covers.Add(ctx, request.Id, data)
+	cv, err := c.Covers.Add(ctx, request.Id, data, core.CoverUpload{Volume: deref(request.Params.Volume), Page: deref(request.Params.Page)})
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +214,7 @@ func (a *API) RepackChapters(ctx context.Context, request apiv1.RepackChaptersRe
 	req := core.RepackReq{Manga: request.Id, Inactive: deref(b.Inactive), Preview: deref(b.Preview),
 		Processing: core.Processing{Profile: deref(b.Profile), Split: deref(b.Split), SplitMode: deref(b.SplitMode), Format: deref(b.Format), Direction: deref(b.Direction), WebP: deref(b.Webp), Quality: deref(b.Quality), Upscale: apiconv.UpscaleOf(b.Upscale)}}
 	for _, ch := range b.Chapters {
-		req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch.Path, Remove: deref(ch.Remove), Version: deref(ch.Version)})
+		req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch.Path, Remove: deref(ch.Remove), Version: deref(ch.Version), Insert: deref(ch.Insert)})
 	}
 	if !deref(request.Params.Apply) {
 		resp, err := changeResponse(a.change(ctx, req, false, applyFields{}))

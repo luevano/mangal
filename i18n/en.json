@@ -230,7 +230,9 @@
       "version_keep": "keep chapter {chapter} from {provider} as a version in {manga} \"{title}\", processed (its preview)",
       "gone_version_takes_over": "chapter {chapter} of {manga} \"{title}\": its file is gone, its version {version} takes over",
       "version_files_restore": "bring back {n} .versions/ file of {manga} \"{title}\" | bring back {n} .versions/ files of {manga} \"{title}\"",
-      "version_files_trash": "trash {n} .versions/ file of {manga} \"{title}\" | trash {n} .versions/ files of {manga} \"{title}\""
+      "version_files_trash": "trash {n} .versions/ file of {manga} \"{title}\" | trash {n} .versions/ files of {manga} \"{title}\"",
+      "layout": "lay out {manga} \"{title}\": {layout}",
+      "layout_many": "lay out {n} manga | lay out {n} mangas"
     },
     "from": "from",
     "of": "of",
@@ -468,7 +470,8 @@
       "no_pages": "A {format} can only be read: it can't be repacked again or compared side by side.",
       "no_comic_info": "A {format} holds no ComicInfo.xml: the chapter's metadata isn't carried over.",
       "disk": "Keeping originals takes the disk space of both versions.",
-      "undo_brings_back": "Undo or the trash bring the originals back."
+      "undo_brings_back": "Undo or the trash bring the originals back.",
+      "adds": "adds {n} page | adds {n} pages"
     },
     "retitle": {
       "titles_from": "Titles from",
@@ -553,11 +556,23 @@
       "provider_already": "{title} has a provider manga from {provider} already: one per provider",
       "version_gone": "{file} isn't there any more",
       "version_gone_pick": "{file} isn't there any more: pick another version",
-      "version_in_use": "chapter {chapter}: that version is the chapter's file: use another one first, or delete the chapter"
+      "version_in_use": "chapter {chapter}: that version is the chapter's file: use another one first, or delete the chapter",
+      "packed": "chapter {chapter} is only inside its volume's file: lay the manga out with its chapters kept first",
+      "no_pages_left": "chapter {chapter} would have no pages left",
+      "merge_volumes": "{manga} \"{title}\" has volume files: lay it out flat first"
     },
     "warning": {
       "folder_exists": "the folder is there already: its chapter files join the manga on the next scan",
-      "no_metadata": "{n} folder not renamed, no metadata found for its ids (the fallback name would drop the year and ids) | {n} folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids)"
+      "no_metadata": "{n} folder not renamed, no metadata found for its ids (the fallback name would drop the year and ids) | {n} folders not renamed, no metadata found for their ids (the fallback name would drop the year and ids)",
+      "layout": {
+        "incomplete": "volume {volume} of \"{title}\" is missing chapters: {missing}. Its file is written again once they are there",
+        "cant": "volume {volume} of \"{title}\" stays as it is: {why}",
+        "volume_books": "Kavita and Komga see each volume file as a new book, unread: progress made there on its chapters doesn't carry over. The read history here stays by chapter",
+        "twice": "the chapters are kept in .chapters/ too, so it takes {size} more",
+        "packed": "the chapters will be only inside the volume files: to retitle, repack or delete one, lay the manga out with its chapters kept first. The files they had go to the trash, their space is free once it's emptied",
+        "komga_folders": "Komga makes a series of each folder with files: the manga is split into one per volume. Kavita keeps it as one",
+        "readers": "Kavita and Komga scan the moved files again: Komga keeps their progress only with file hashing on, Kavita keeps it as long as the series and chapter numbers stay"
+      }
     },
     "line": {
       "backup": {
@@ -889,6 +904,21 @@
         "line": "{manga}  {title}  {n} chapter  {how}  {folder} | {manga}  {title}  {n} chapters  {how}  {folder}",
         "no_provider": "no provider",
         "watched": "watched"
+      },
+      "layout": {
+        "manga": "{title}",
+        "one_volume": "only one volume known: it stays flat until there is a second",
+        "builds": "volume {volume}: writes {file} with {chapters}",
+        "rebuilds": "volume {volume}: writes {file} again with {chapters}",
+        "waits_missing": "volume {volume}: waits for chapters {missing}",
+        "waits_last": "volume {volume}: waits, it's the last one known",
+        "opens": "volume {volume}: {file} is taken apart, {chapters}",
+        "moves": "volume {volume}: {chapters} each in a file of its own",
+        "move": "chapter {chapter}: {from} → {to}",
+        "keep": "chapter {chapter}: {from} → {to}",
+        "pack": "chapter {chapter}: {from} goes into {to}",
+        "take_out": "chapter {chapter}: taken out to {to}",
+        "saves": "the layout is kept as the manga's own"
       }
     },
     "fill": {
@@ -918,7 +948,32 @@
       "merge_how": "library manga {manga} {title} has {site} {site_id} too, merge them: {how}",
       "mark": "{how} writes a {file}"
     },
-    "same": "stays"
+    "same": "stays",
+    "layout": {
+      "files_n": "{n} volume file written | {n} volume files written",
+      "opened_n": "{n} volume file taken apart | {n} volume files taken apart",
+      "moves_n": "{n} chapter moves | {n} chapters move",
+      "waiting_n": "{n} volume waits | {n} volumes wait",
+      "adds": "about {size} more",
+      "trash": "{size} to the trash",
+      "one_volume": "Only one volume known: it stays as it is until there is a second.",
+      "covers_inside": "{n} cover inside | {n} covers inside",
+      "waits_last": "The last volume known: more chapters may come. It gets its file once there is a later one.",
+      "action": {
+        "builds": "new file",
+        "rebuilds": "written again",
+        "opens": "taken apart",
+        "moves": "moves",
+        "waits": "waits",
+        "cant": "can't",
+        "stays": "stays"
+      },
+      "how": {
+        "keep": "kept, hidden from readers",
+        "pack": "only inside the volume",
+        "take_out": "taken out"
+      }
+    }
   },
   "health": {
     "note": {
@@ -1593,7 +1648,8 @@
     },
     "tab": {
       "chapters": "Chapters",
-      "covers": "Covers"
+      "covers": "Covers",
+      "volumes": "Volumes"
     },
     "chapters": {
       "download_selected": "Download selected",
@@ -1643,7 +1699,9 @@
       "fetch_row": "Get a version of this chapter from another provider",
       "delete": "Delete",
       "download_row": "Download chapter {n} · {processing}",
-      "open_external": "Read on another site, opens in a new tab: {url}"
+      "open_external": "Read on another site, opens in a new tab: {url}",
+      "set_volume": "Set volume",
+      "set_volume_tip": "Say which volume the ticked chapters are in"
     },
     "move_help": "The folder and title follow the settings, as a download from it would: the plan shows how and why.",
     "retitle_help": "The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.",
@@ -1738,7 +1796,10 @@
       "rewrite_tip": "ComicInfo.xml, series.json, cover and marker from each one's primary metadata site",
       "rewrite": "Rewrite metadata",
       "none": "No mangas match.",
-      "added_tip": "Added before downloading: its folder is made by its first download"
+      "added_tip": "Added before downloading: its folder is made by its first download",
+      "layout": "Lay out by volume",
+      "layout_tip": "Folders or files per volume for the ticked mangas",
+      "mangas_n": "{n} manga | {n} mangas"
     },
     "status": {
       "releasing": "releasing",
@@ -2343,7 +2404,7 @@
     "title": "Repack {label}",
     "plan": "Plan",
     "intro": "Each chapter becomes a new version. Undo brings everything back.",
-    "pages_to_remove": "Pages to remove",
+    "pages_to_remove": "Pages to remove or add",
     "pick_page": "Click a page to pick it",
     "pdf": "A PDF has no pages to repack.",
     "page": "Page {n}",
@@ -2352,7 +2413,12 @@
     "processing": "Processing",
     "make_active": "Make it the active one",
     "preview_first": "Preview first",
-    "preview_help": "Made in memory and shown next to the chapter: keep it or discard it. Nothing is written before."
+    "preview_help": "Made in memory and shown next to the chapter: keep it or discard it. Nothing is written before.",
+    "add_page": "Add a page",
+    "added_page": "Added page: click to take it away",
+    "add_after": "After page (0: in front)",
+    "upload_page": "Upload an image",
+    "pick_cover": "or pick one of the manga's covers"
   },
   "rewrite": {
     "none_value": "none",
@@ -2986,7 +3052,12 @@
       "added_n": "{n} cover added | {n} covers added",
       "use": "Add and use",
       "use_tip": "Keep it and make it the manga's cover (you see the change first)"
-    }
+    },
+    "page": "Page",
+    "whole_manga": "Whole manga",
+    "volume_tip": "Which volume it is the cover of",
+    "volume_title": "The volume this cover is of",
+    "volume_field": "Volume (0 or empty for the whole manga)"
   },
   "duplicates": {
     "crumb": "Duplicates",
@@ -3967,7 +4038,8 @@
       "no_processing": "nothing",
       "memory": "memory: {mode}",
       "refused": "refused: {text}",
-      "fetch_header": "chapters of {title} from {from} {from_title}"
+      "fetch_header": "chapters of {title} from {from} {from_title}",
+      "note": "note: {text}"
     },
     "health": {
       "undismissed": "undismissed {key}",
@@ -4139,6 +4211,19 @@
       "fetching": "fetching chapter {chapter}",
       "opened": "opened chapter {chapter}: {file}",
       "marked_error": "read, {error}"
+    },
+    "volume": {
+      "layout_own": "layout: {layout} (its own)",
+      "layout_default": "layout: {layout} (download.volume.layout)",
+      "incomplete": "not complete",
+      "missing": "missing {chapters}",
+      "complete": "complete",
+      "stale": "(out of date)",
+      "loose": "in no volume: {chapters}",
+      "lookup_none": "the site has no volumes for it",
+      "lookup_found": "{n} chapter with a volume, from {from} | {n} chapters with a volume, from {from}",
+      "saved": "saved: it applies from the next download, or with mangal library volume layout --apply",
+      "apply_hint": "run with --apply to do it"
     }
   },
   "tui": {
@@ -5720,5 +5805,97 @@
     "prev": "Previous page of the list",
     "next": "Next page of the list",
     "on": "Use keyboard shortcuts"
+  },
+  "volumes": {
+    "volume": "Vol. {n}",
+    "chapters": "ch. {chapters}",
+    "missing": "missing {chapters}",
+    "complete": "complete",
+    "latest": "latest",
+    "latest_tip": "The last volume known: more chapters may come",
+    "manual": "by hand",
+    "manual_tip": "You set the volume of some of its chapters: a lookup leaves them",
+    "packed": "packed",
+    "stale": "out of date",
+    "stale_tip": "Its chapters, covers or layout changed since the file was written: apply the layout to write it again",
+    "loose": "In no volume",
+    "none": "No volumes known: look them up, or tick chapters in the Chapters tab and set their volume.",
+    "edit": "Edit",
+    "edit_title": "Vol. {n} of {title}",
+    "title_field": "Title",
+    "main_cover": "Main cover",
+    "covers": "Get missing covers",
+    "covers_tip": "The covers of the volumes that have none, from its providers that list them (MangaDex)",
+    "lookup": {
+      "button": "Look up volumes",
+      "own": "On its own providers",
+      "elsewhere": "On another manga…",
+      "title": "Look up the volumes of {title}",
+      "help": "Which volume each chapter is in, from this manga's list. What you set by hand stays, and later lookups use it too.",
+      "now": "Now from",
+      "checked": "Looked up",
+      "none": "No volumes there",
+      "found": "{n} chapter with a volume, from {provider} | {n} chapters with a volume, from {provider}"
+    },
+    "set": {
+      "title": "Volume of chapter {chapters} | Volume of chapters {chapters}",
+      "number": "Volume",
+      "none": "In no volume",
+      "auto": "Automatic",
+      "auto_help": "What a lookup or their download says",
+      "placeholder": "Its number",
+      "note": "Kept by chapter number: renames, repacks and new downloads keep it. No file moves until the layout is applied.",
+      "saved": "Volume set"
+    },
+    "layout": {
+      "button": "Layout: {kind}",
+      "tip": "How the files are laid out by volume",
+      "apply": "Apply",
+      "apply_tip": "Move and write the files so they follow the layout: you see the plan first",
+      "apply_one": "Apply",
+      "one_tip": "Only this volume, even if it isn't complete",
+      "title": "Files by volume: {title}",
+      "intro": "How the chapters' files follow their volumes. From any choice to any other, and undoable.",
+      "setting": "The default",
+      "default": "Default",
+      "default_is": "Default ({kind})",
+      "kind": {
+        "none": "As downloaded",
+        "flat": "Flat",
+        "folders": "A folder per volume",
+        "files": "A file per volume"
+      },
+      "help": {
+        "none": "Files stay where they are",
+        "flat": "Every chapter in the manga's folder",
+        "folders": "Each volume's chapters in a folder of its own",
+        "files": "One book per volume, its chapters inside in order"
+      },
+      "format": "Format",
+      "keep": "Keep the chapter files",
+      "keep_help": "Moved to .chapters/, which readers skip. About twice the space",
+      "pack": "Only inside the volume",
+      "pack_help": "No extra space. Read here as before, but take them out first to retitle or repack one",
+      "pack_formats": "Only for CBZ and ZIP: they can be taken out again",
+      "covers": "Covers in front, inside",
+      "covers_none": "None",
+      "covers_main": "The main one",
+      "covers_all": "All of the volume's",
+      "cover_file": "Write the main cover next to the file too",
+      "cover_folder": "Write the main cover in the volume's folder",
+      "auto": "After each download too: a volume moves once a second one is known, and gets its file once complete",
+      "incomplete": "Now also the volumes that aren't complete, or a single one",
+      "warn": {
+        "folders": "Komga makes a series of each folder, so the manga is split. Kavita keeps it as one.",
+        "files": "Each volume is a new, unread book in Kavita and Komga. The history here stays by chapter."
+      },
+      "save_only": "Save only",
+      "save_tip": "Keep the setting without touching the files now",
+      "saved": "Layout saved",
+      "plan": "Plan",
+      "plan_title": "Lay out {title}",
+      "verb": "Lay out"
+    },
+    "empty": "{n} volume with nothing downloaded | {n} volumes with nothing downloaded"
   }
 }

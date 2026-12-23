@@ -253,6 +253,46 @@ func enumEntry[T fmt.Stringer](key string, def T, description string, parse func
 	})
 }
 
+// download.volume.layout's words.
+const (
+	LayoutNone    = "none"
+	LayoutFlat    = "flat"
+	LayoutFolders = "folders"
+	LayoutFiles   = "files"
+)
+
+// download.volume.chapters' words.
+const (
+	ChaptersKeep = "keep"
+	ChaptersPack = "pack"
+)
+
+// download.volume.covers' words.
+const (
+	CoversNone = "none"
+	CoversMain = "main"
+	CoversAll  = "all"
+)
+
+// volumeFormats are the formats of library.VolumeFormats.
+var volumeFormats = []string{"CBZ", "ZIP", "EPUB", "PDF", "TAR", "TARGZ"}
+
+// wordEntry is one of a few words.
+func wordEntry(key, def, description string, words ...string) *entry[string, string] {
+	return reg(entry[string, string]{
+		Key:         key,
+		Default:     def,
+		Description: fmt.Sprintf("%s One of: %s.", description, strings.Join(words, ", ")),
+		Values:      words,
+		Validate: func(s string) error {
+			if !slices.Contains(words, s) {
+				return fmt.Errorf("%q isn't one of %s", s, strings.Join(words, ", "))
+			}
+			return nil
+		},
+	})
+}
+
 // ServeScopes are the scopes of the API tokens and the users' permissions.
 var ServeScopes = []string{"read", "watch", "progress", "write"}
 
@@ -485,7 +525,18 @@ var Download = configDownload{
 	Volume: configDownloadVolume{
 		CreateDir: boolEntry("download.volume.create_dir", false, "Create volume directory"),
 		NameTemplate: templateEntry("download.volume.name_template", `{{ printf "Vol. %.1f" .Volume.Number | sanitize }}`,
-			"Name of the volume directories (with download.volume.create_dir), a Go template of .Provider, .Manga and .Volume (e.g. .Volume.Number)."),
+			"Name of the volume directories (with download.volume.create_dir or the folders layout), a Go template of .Provider, .Manga and .Volume (e.g. .Volume.Number)."),
+		Layout: wordEntry("download.volume.layout", LayoutNone,
+			"How a manga's volumes are laid out: none leaves the files where they're downloaded, flat puts every chapter in the manga's directory, folders a directory per volume, files a file per volume. Each manga can have its own.", LayoutNone, LayoutFlat, LayoutFolders, LayoutFiles),
+		Format: enumEntry("download.volume.format", libmangal.FormatCBZ, "Format of the volume files.", libmangal.FormatString, volumeFormats),
+		Chapters: wordEntry("download.volume.chapters", ChaptersKeep,
+			"What happens to the chapter files put in a volume file: keep moves them to the manga's hidden .chapters directory (about twice the space), pack leaves them only inside the volume file (CBZ and ZIP).", ChaptersKeep, ChaptersPack),
+		Covers: wordEntry("download.volume.covers", CoversMain,
+			"The volume's covers put in front inside a volume file: none, main or all.", CoversNone, CoversMain, CoversAll),
+		CoverFile: boolEntry("download.volume.cover_file", true, "Write the volume's main cover next to its file, or in its directory."),
+		Auto:      boolEntry("download.volume.auto", true, "Lay the volumes out after each download (with a layout set): a volume file once its volume is complete."),
+		FileTemplate: templateEntry("download.volume.file_template", `{{ .Manga.Title | sanitize }} Vol. {{ .Volume.Number }}`,
+			"Name of the volume files (without the extension), a Go template of .Manga and .Volume. Keep \"Vol. N\" in it: readers take the volume from the name."),
 	},
 	Chapter: configDownloadChapter{
 		NameTemplate: templateEntry("download.chapter.name_template", `{{ printf "[%06.1f] %s" .Chapter.Number .Chapter.Title | sanitize }}`,

@@ -111,11 +111,21 @@ func (r MergeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 		sum = Text{"plan.summary.merge_all", map[string]string{"n": strconv.Itoa(n), "keep": strconv.FormatInt(mp.Keep.ID, 10), "keep_title": mp.Keep.Title}}
 	}
 	summary := sum.String()
+	var blocked planTexts
+	for _, m := range append([]storage.Manga{other}, more...) {
+		list, err := c.env.Storage.Library().VolumeFiles(m.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(list) != 0 {
+			blocked.add("plan.blocked.merge_volumes", map[string]string{"manga": strconv.FormatInt(m.ID, 10), "title": m.Title})
+		}
+	}
 	if c.marked(mp.Keep) != nil {
 		lines.msgs(markerLine(mp.Keep))
 	}
 	return &prepared{
-		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Detail: mp},
+		plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Blocked: blocked.en, BlockedCodes: blocked.codes, Detail: mp},
 		tables: libraryTables,
 		apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 			return c.journaled(ctx, "merge", summary, res, func(j library.Journal) error {
@@ -259,6 +269,10 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 			return nil, &NotFoundError{What: fmt.Sprintf("chapter %s has no other version %d", stringutil.FormatFloat32(dl.Chapter), r.Version)}
 		}
 		title := ChapterTitle(dl)
+		var blocked planTexts
+		if library.IsPacked(dl.Path) {
+			blocked.add("plan.blocked.packed", map[string]string{"chapter": stringutil.FormatFloat32(dl.Chapter)})
+		}
 		sum := Text{"plan.summary.delete_chapter", map[string]string{"chapter": title, "manga": strconv.FormatInt(m.ID, 10), "title": m.Title}}
 		summary := sum.String()
 		var lines planTexts
@@ -268,7 +282,7 @@ func (r DeleteReq) plan(_ context.Context, c *Core) (*prepared, error) {
 		}
 		lines.msgs(tx("plan.line.delete.forget_chapter", "chapter", title, "manga", strconv.FormatInt(m.ID, 10), "title", m.Title))
 		return &prepared{
-			plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Detail: dp},
+			plan:   Plan{Summary: summary, SummaryCode: sum.Code, SummaryArgs: sum.Args, Lines: lines.en, LineCodes: lines.codes, Blocked: blocked.en, BlockedCodes: blocked.codes, Detail: dp},
 			tables: libraryTables,
 			apply: func(ctx context.Context, _ ApplyOpts, res *OpResult) error {
 				return c.journaled(ctx, "delete", summary, res, func(j library.Journal) error {
@@ -341,6 +355,9 @@ func (c *Core) planTakeover(r DeleteReq, m storage.Manga, dl storage.Download, a
 	from := library.VersionPath(m.Path(), v)
 	target := library.VersionTarget(dl.Path, v.File)
 	var blocked planTexts
+	if library.IsPacked(dl.Path) {
+		blocked.add("plan.blocked.packed", map[string]string{"chapter": number})
+	}
 	if exists, err := afero.Exists(c.env.FS, from); err != nil {
 		return nil, err
 	} else if !exists {

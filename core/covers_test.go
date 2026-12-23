@@ -159,15 +159,15 @@ func TestCovers(t *testing.T) {
 	}
 
 	// uploads: not an image, then a custom cover; the same bytes are the same cover
-	if _, err := c.Covers.Add(ctx, m.ID, []byte("hello")); !errors.Is(err, ErrInvalid) {
+	if _, err := c.Covers.Add(ctx, m.ID, []byte("hello"), CoverUpload{}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("not an image: %v", err)
 	}
 	dJPEG := encodeJPEG(t, d)
-	custom, err := c.Covers.Add(ctx, m.ID, dJPEG)
+	custom, err := c.Covers.Add(ctx, m.ID, dJPEG, CoverUpload{})
 	if err != nil || custom.Source != CoverCustom || custom.Active {
 		t.Fatalf("custom %+v %v", custom, err)
 	}
-	if again, err := c.Covers.Add(ctx, m.ID, dJPEG); err != nil || again.ID != custom.ID {
+	if again, err := c.Covers.Add(ctx, m.ID, dJPEG, CoverUpload{}); err != nil || again.ID != custom.ID {
 		t.Fatalf("again %+v %v", again, err)
 	}
 

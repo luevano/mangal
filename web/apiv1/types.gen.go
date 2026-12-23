@@ -1211,6 +1211,14 @@ type CoverPrecedenceRequest struct {
 	Precedence string `json:"precedence"`
 }
 
+// CoverVolumeRequest defines model for CoverVolumeRequest.
+type CoverVolumeRequest struct {
+	Cover int64 `json:"cover"`
+
+	// Volume 0 for the whole manga's
+	Volume float32 `json:"volume"`
+}
+
 // DeleteRequest defines model for DeleteRequest.
 type DeleteRequest struct {
 	// AllVersions delete the chapter's other versions too, none takes over
@@ -1851,8 +1859,44 @@ type KeepOriginalRequest struct {
 	Keep string `json:"keep"`
 }
 
+// Layout how a manga's files are laid out by volume
+type Layout = core.Layout
+
+// LayoutRequest defines model for LayoutRequest.
+type LayoutRequest struct {
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force *bool `json:"force,omitempty"`
+
+	// Incomplete write the files of volumes that aren't complete too, and lay out a manga with a single volume
+	Incomplete *bool `json:"incomplete,omitempty"`
+
+	// Layout how a manga's files are laid out by volume
+	Layout *Layout `json:"layout,omitempty"`
+	Mangas []int64 `json:"mangas"`
+
+	// Save keep the layout as each manga's own
+	Save *bool `json:"save,omitempty"`
+
+	// Volumes the volumes to lay out, every one without it
+	Volumes *[]float32 `json:"volumes,omitempty"`
+}
+
+// LayoutSetting defines model for LayoutSetting.
+type LayoutSetting struct {
+	// Layout how a manga's files are laid out by volume
+	Layout *Layout `json:"layout,omitempty"`
+}
+
 // LibraryChapter defines model for LibraryChapter.
 type LibraryChapter struct {
+	// Apart its volume in tagLibraryVolumes' refs, only when the manga's numbers restart each volume
+	Apart    *float32   `json:"apart,omitempty"`
 	Download Download   `json:"download"`
 	LastRead *time.Time `json:"last_read,omitempty"`
 
@@ -1861,6 +1905,9 @@ type LibraryChapter struct {
 
 	// Reads how many times it was opened (the read history)
 	Reads int `json:"reads"`
+
+	// Volume the volume it's in, as set by hand or looked up, else its download's; absent for none
+	Volume *float32 `json:"volume,omitempty"`
 }
 
 // LibraryCover defines model for LibraryCover.
@@ -1881,9 +1928,15 @@ type LibraryCover struct {
 	Phash *string `json:"phash,omitempty"`
 	Size  int64   `json:"size"`
 
-	// Source a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover file no source gave)
+	// Source a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded), page (uploaded to be a page) or file (a cover file no source gave)
 	Source string `json:"source"`
-	Width  *int   `json:"width,omitempty"`
+
+	// Volume the volume it's the cover of, absent for the whole manga's
+	Volume *float32 `json:"volume,omitempty"`
+
+	// VolumeManual the volume was set by hand
+	VolumeManual *bool `json:"volume_manual,omitempty"`
+	Width        *int  `json:"width,omitempty"`
 }
 
 // LibraryLinks defines model for LibraryLinks.
@@ -2852,6 +2905,9 @@ type RenameRequest struct {
 
 // RepackChapter defines model for RepackChapter.
 type RepackChapter struct {
+	// Insert covers of the manga put in as pages (an image uploaded with page is one)
+	Insert *[]RepackInsert `json:"insert,omitempty"`
+
 	// Path the chapter (its path, file name or number)
 	Path string `json:"path"`
 
@@ -2861,6 +2917,9 @@ type RepackChapter struct {
 	// Version the chapter's version to repack (listChapterVersions' id), the active one without it
 	Version *int64 `json:"version,omitempty"`
 }
+
+// RepackInsert a cover of the manga put in as a page
+type RepackInsert = core.RepackInsert
 
 // RepackRequest defines model for RepackRequest.
 type RepackRequest struct {
@@ -3497,6 +3556,44 @@ type VersionList struct {
 	Versions []ChapterVersion `json:"versions"`
 }
 
+// VolumeChapter defines model for VolumeChapter.
+type VolumeChapter = core.VolumeChapter
+
+// VolumeChapterRef a chapter by its number
+type VolumeChapterRef = core.VolumeChapterRef
+
+// VolumeCoversRequest defines model for VolumeCoversRequest.
+type VolumeCoversRequest struct {
+	// Volumes the volumes, every one with chapters downloaded without it
+	Volumes *[]float32 `json:"volumes,omitempty"`
+}
+
+// VolumeEntry defines model for VolumeEntry.
+type VolumeEntry = core.VolumeEntry
+
+// VolumeFile defines model for VolumeFile.
+type VolumeFile = storage.VolumeFile
+
+// VolumeFrom a provider's manga
+type VolumeFrom = core.VolumeFrom
+
+// VolumeInfo defines model for VolumeInfo.
+type VolumeInfo = storage.VolumeInfo
+
+// VolumeList defines model for VolumeList.
+type VolumeList = core.VolumeList
+
+// VolumeLookup a lookup, with the volumes as they are after it
+type VolumeLookup = core.VolumeLookup
+
+// VolumeTagRequest defines model for VolumeTagRequest.
+type VolumeTagRequest struct {
+	Chapters []VolumeChapterRef `json:"chapters"`
+
+	// Volume 0 for in none; without it what was set is forgotten
+	Volume *float32 `json:"volume,omitempty"`
+}
+
 // Watch a watch (core.Watch)
 type Watch = core.Watch
 
@@ -3769,6 +3866,12 @@ type LookupLibraryIDsParams struct {
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
 }
 
+// ApplyLayoutParams defines parameters for ApplyLayout.
+type ApplyLayoutParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // LinkLibraryMangaParams defines parameters for LinkLibraryManga.
 type LinkLibraryMangaParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -3824,6 +3927,15 @@ type ListLibraryMangasParamsSort string
 type GetChapterInfoParams struct {
 	// Path the chapter's file, as the manga's chapters list it (download.path)
 	Path ChapterPathParam `form:"path" json:"path"`
+}
+
+// AddLibraryCoverParams defines parameters for AddLibraryCover.
+type AddLibraryCoverParams struct {
+	// Volume the volume it's the cover of, the whole manga's without it
+	Volume *float32 `form:"volume,omitempty" json:"volume,omitempty"`
+
+	// Page an image to add to chapters as a page (repackChapters' insert), never made the cover on its own
+	Page *bool `form:"page,omitempty" json:"page,omitempty"`
 }
 
 // UseLibraryCoverParams defines parameters for UseLibraryCover.
@@ -4320,6 +4432,9 @@ type ForgetLibraryMangasJSONRequestBody = ForgetRequest
 // LookupLibraryIDsJSONRequestBody defines body for LookupLibraryIDs for application/json ContentType.
 type LookupLibraryIDsJSONRequestBody = IDLookupRequest
 
+// ApplyLayoutJSONRequestBody defines body for ApplyLayout for application/json ContentType.
+type ApplyLayoutJSONRequestBody = LayoutRequest
+
 // LinkLibraryMangaJSONRequestBody defines body for LinkLibraryManga for application/json ContentType.
 type LinkLibraryMangaJSONRequestBody = LinkRequest
 
@@ -4332,8 +4447,14 @@ type SetLibraryCoverPrecedenceJSONRequestBody = CoverPrecedenceRequest
 // UseLibraryCoverJSONRequestBody defines body for UseLibraryCover for application/json ContentType.
 type UseLibraryCoverJSONRequestBody = UseCoverRequest
 
+// SetLibraryCoverVolumeJSONRequestBody defines body for SetLibraryCoverVolume for application/json ContentType.
+type SetLibraryCoverVolumeJSONRequestBody = CoverVolumeRequest
+
 // HoldLibraryMangaJSONRequestBody defines body for HoldLibraryManga for application/json ContentType.
 type HoldLibraryMangaJSONRequestBody = HoldRequest
+
+// SetLibraryLayoutJSONRequestBody defines body for SetLibraryLayout for application/json ContentType.
+type SetLibraryLayoutJSONRequestBody = LayoutSetting
 
 // SetLibraryChapterOriginJSONRequestBody defines body for SetLibraryChapterOrigin for application/json ContentType.
 type SetLibraryChapterOriginJSONRequestBody = OriginRequest
@@ -4364,6 +4485,18 @@ type SetMangaProcessingJSONRequestBody = ProcessingRequest
 
 // UseChapterVersionJSONRequestBody defines body for UseChapterVersion for application/json ContentType.
 type UseChapterVersionJSONRequestBody = UseVersionRequest
+
+// FetchVolumeCoversJSONRequestBody defines body for FetchVolumeCovers for application/json ContentType.
+type FetchVolumeCoversJSONRequestBody = VolumeCoversRequest
+
+// SetLibraryVolumeJSONRequestBody defines body for SetLibraryVolume for application/json ContentType.
+type SetLibraryVolumeJSONRequestBody = VolumeInfo
+
+// LookupLibraryVolumesJSONRequestBody defines body for LookupLibraryVolumes for application/json ContentType.
+type LookupLibraryVolumesJSONRequestBody = VolumeFrom
+
+// TagLibraryVolumesJSONRequestBody defines body for TagLibraryVolumes for application/json ContentType.
+type TagLibraryVolumesJSONRequestBody = VolumeTagRequest
 
 // MarkLibraryMangasJSONRequestBody defines body for MarkLibraryMangas for application/json ContentType.
 type MarkLibraryMangasJSONRequestBody = MarkRequest

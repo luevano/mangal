@@ -25,7 +25,9 @@ func init() {
 	libraryCmd.AddCommand(libraryCoverCmd)
 	libraryCoverCmd.AddCommand(libraryCoverLsCmd, libraryCoverFetchCmd, libraryCoverAddCmd, libraryCoverUseCmd, libraryCoverPrecedenceCmd)
 	libraryCoverAddCmd.Flags().StringVar(&libraryCoverAddArgs.From, "from", "", "Take the cover of this metadata site's or provider's manga, by its id")
-	libraryCoverAddCmd.Flags().StringSliceVar(&libraryCoverAddArgs.Volumes, "volume", nil, "With --from: the covers of these volumes (1,2), from a provider that lists them")
+	libraryCoverAddCmd.Flags().StringSliceVar(&libraryCoverAddArgs.Volumes, "volume", nil, "The volume the image is the cover of; with --from, the volumes whose covers to get (1,2), from a provider that lists them")
+	libraryCoverAddCmd.Flags().BoolVar(&libraryCoverAddArgs.Page, "page", false, "An image to add to chapters as a page (mangal library version repack --insert), never made the cover on its own")
+	libraryCoverAddCmd.MarkFlagsMutuallyExclusive("page", "from")
 	libraryCoverAddCmd.Flags().StringVar(&libraryCoverAddArgs.Locale, "locale", "", "With --volume: only the covers of this language's edition (ja, en)")
 	libraryCoverUseCmd.Flags().BoolVar(&libraryCoverUseArgs.Apply, "apply", false, "Make it the cover file, instead of only listing what would change")
 }
@@ -125,6 +127,7 @@ var libraryCoverAddArgs struct {
 	From    string
 	Volumes []string
 	Locale  string
+	Page    bool
 }
 
 var libraryCoverAddCmd = &cobra.Command{
@@ -166,8 +169,18 @@ provider that lists them (MangaDex).`,
 			}
 			return nil
 		}
-		if len(libraryCoverAddArgs.Volumes) != 0 || libraryCoverAddArgs.Locale != "" {
-			return errors.New("--volume and --locale need --from")
+		if libraryCoverAddArgs.Locale != "" {
+			return errors.New("--locale needs --from")
+		}
+		as := core.CoverUpload{Page: libraryCoverAddArgs.Page}
+		switch len(libraryCoverAddArgs.Volumes) {
+		case 0:
+		case 1:
+			if as.Volume, _, err = numberRange(libraryCoverAddArgs.Volumes[0]); err != nil {
+				return err
+			}
+		default:
+			return errors.New("an image is the cover of one --volume")
 		}
 		var r io.Reader = cmd.InOrStdin()
 		if args[1] != "-" {
@@ -186,7 +199,7 @@ provider that lists them (MangaDex).`,
 		if err != nil {
 			return err
 		}
-		c, err := svc.Covers.Add(cmd.Context(), id, data)
+		c, err := svc.Covers.Add(cmd.Context(), id, data, as)
 		if err != nil {
 			return err
 		}

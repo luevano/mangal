@@ -20,7 +20,12 @@ type testChapter struct{ info mangadata.ChapterInfo }
 
 func (c *testChapter) String() string              { return c.info.Title }
 func (c *testChapter) Info() mangadata.ChapterInfo { return c.info }
-func (c *testChapter) Volume() mangadata.Volume    { return nil }
+func (c *testChapter) Volume() mangadata.Volume    { return testVolume{} }
+
+// testVolume is the volume of a site without them.
+type testVolume struct{ mangadata.Volume }
+
+func (testVolume) Info() mangadata.VolumeInfo { return mangadata.VolumeInfo{} }
 
 func TestRetitle(t *testing.T) {
 	ctx := context.Background()

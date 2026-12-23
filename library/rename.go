@@ -593,6 +593,11 @@ func (n Namer) PlanChapters(ctx context.Context, mangas []storage.Manga) ([]Rena
 		lowestFirst(downloads, apart)
 		for _, dl := range downloads {
 			r := Rename{From: dl.Path, Chapter: true}
+			if IsPacked(dl.Path) {
+				r.Skip = SkipPacked
+				renames = append(renames, r)
+				continue
+			}
 			if exists, err := afero.Exists(n.FS, dl.Path); err != nil {
 				return nil, err
 			} else if !exists {

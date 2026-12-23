@@ -1048,6 +1048,18 @@ paths:
       x-mangal-scope: manage
       parameters:
         - $ref: '#/components/parameters/IDParam'
+        - name: volume
+          in: query
+          description: the volume it's the cover of, the whole manga's without it
+          schema:
+            type: number
+            format: float
+            minimum: 0
+        - name: page
+          in: query
+          description: an image to add to chapters as a page (repackChapters' insert), never made the cover on its own
+          schema:
+            type: boolean
       requestBody:
         required: true
         content:
@@ -1175,6 +1187,185 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/UseCoverRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/Change'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/covers/volume:
+    put:
+      summary: Set the volume a library manga's cover is of
+      operationId: setLibraryCoverVolume
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoverVolumeRequest'
+      responses:
+        '200':
+          description: the volumes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VolumeList'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/volumes:
+    get:
+      summary: A library manga's volumes with their chapters, covers and files, and how its files are laid out by volume
+      operationId: listLibraryVolumes
+      tags: [v1, library]
+      x-mangal-scope: read
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      responses:
+        '200':
+          description: the volumes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VolumeList'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/volumes/tag:
+    post:
+      summary: Set which volume chapters are in, by hand
+      description: Kept by chapter number, so it survives renames, repacks and downloading the chapter again; a lookup never changes it. No file moves until the layout is applied.
+      operationId: tagLibraryVolumes
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolumeTagRequest'
+      responses:
+        '200':
+          description: the volumes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VolumeList'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/volumes/lookup:
+    post:
+      summary: Ask a site which volume each chapter is in
+      description: One list, of the given provider's manga, else of the one picked before, else of the manga's own sources. What was set by hand stays.
+      operationId: lookupLibraryVolumes
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolumeFrom'
+      responses:
+        '200':
+          description: the volumes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VolumeLookup'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/volumes/info:
+    put:
+      summary: Set a volume's title and main cover
+      operationId: setLibraryVolume
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolumeInfo'
+      responses:
+        '200':
+          description: the volumes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VolumeList'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/volumes/covers:
+    post:
+      summary: Keep the covers of the volumes that have none, from the manga's providers that list them
+      operationId: fetchVolumeCovers
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VolumeCoversRequest'
+      responses:
+        '200':
+          description: what was kept
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoverFetch'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/mangas/{id}/layout:
+    put:
+      summary: Set a library manga's own volume layout, or back to the default (no layout in the body)
+      description: Nothing moves until it is applied (applyLayout) or, when automatic, the next download.
+      operationId: setLibraryLayout
+      tags: [v1, library]
+      x-mangal-scope: manage
+      parameters:
+        - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LayoutSetting'
+      responses:
+        '200':
+          description: the volumes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VolumeList'
+        default:
+          $ref: '#/components/responses/Error'
+  /v1/library/layout:
+    post:
+      summary: Lay library mangas' files out by volume (folders, or one file per volume), from however they are now
+      description: Plans; applied, a job does it. Undoable. Volume files need the chapters' pages, so a manga's space doubles unless its chapters are packed in them.
+      operationId: applyLayout
+      tags: [v1, library, changes]
+      x-mangal-scope: manage
+      x-mangal-plan: true
+      parameters:
+        - $ref: '#/components/parameters/ApplyParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LayoutRequest'
       responses:
         '200':
           $ref: '#/components/responses/Change'
@@ -5614,6 +5805,14 @@ components:
         next:
           type: boolean
           description: the chapter to continue reading with (the first above the highest read)
+        volume:
+          type: number
+          format: float
+          description: the volume it's in, as set by hand or looked up, else its download's; absent for none
+        apart:
+          type: number
+          format: float
+          description: its volume in tagLibraryVolumes' refs, only when the manga's numbers restart each volume
     Duplicate:
       type: object
       required: [source, id, mangas]
@@ -6143,6 +6342,10 @@ components:
           type: integer
         pages_after:
           type: integer
+        inserted:
+          type: array
+          items:
+            $ref: '#/components/schemas/RepackInsert'
         removed:
           type: array
           items:
@@ -6904,7 +7107,7 @@ components:
           format: int64
         source:
           type: string
-          description: a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded) or file (a cover file no source gave)
+          description: a provider id, a metadata site's code (al, kt, mal, mu), custom (uploaded), page (uploaded to be a page) or file (a cover file no source gave)
         file:
           type: string
           description: its name in the manga's .covers/ (the active one's when it goes back there)
@@ -6927,6 +7130,13 @@ components:
         active:
           type: boolean
           description: true for the one that is the manga's cover file (cover.jpg, cover.png, ...)
+        volume:
+          type: number
+          format: float
+          description: the volume it's the cover of, absent for the whole manga's
+        volume_manual:
+          type: boolean
+          description: the volume was set by hand
     CoverList:
       type: object
       required: [manga, covers, default]
@@ -6978,6 +7188,416 @@ components:
           maxItems: 500
           items:
             type: string
+    RepackInsert:
+      type: object
+      description: a cover of the manga put in as a page
+      x-go-type: core.RepackInsert
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [after, cover]
+      properties:
+        after:
+          type: integer
+          description: the page it goes after (from 1, 0 for in front), as numbered before any is removed
+        cover:
+          type: integer
+          format: int64
+    CoverVolumeRequest:
+      type: object
+      required: [cover, volume]
+      properties:
+        cover:
+          type: integer
+          format: int64
+        volume:
+          type: number
+          format: float
+          description: 0 for the whole manga's
+    VolumeChapterRef:
+      type: object
+      description: a chapter by its number
+      x-go-type: core.VolumeChapterRef
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [number]
+      properties:
+        number:
+          type: number
+          format: float
+        apart:
+          type: number
+          format: float
+          description: the volume its site has it in, only when the manga's numbers restart each volume
+    VolumeTagRequest:
+      type: object
+      required: [chapters]
+      properties:
+        chapters:
+          type: array
+          items:
+            $ref: '#/components/schemas/VolumeChapterRef'
+        volume:
+          type: number
+          format: float
+          description: 0 for in none; without it what was set is forgotten
+    VolumeFrom:
+      type: object
+      description: a provider's manga
+      x-go-type: core.VolumeFrom
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      properties:
+        provider:
+          type: string
+        id:
+          type: string
+    VolumeInfo:
+      type: object
+      x-go-type: storage.VolumeInfo
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/storage
+      required: [number]
+      properties:
+        number:
+          type: number
+          format: float
+        title:
+          type: string
+        cover:
+          type: integer
+          format: int64
+          description: the main cover, the first of the volume without it
+    VolumeCoversRequest:
+      type: object
+      properties:
+        volumes:
+          type: array
+          description: the volumes, every one with chapters downloaded without it
+          items:
+            type: number
+            format: float
+    Layout:
+      type: object
+      description: how a manga's files are laid out by volume
+      x-go-type: core.Layout
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          description: none (as downloaded), flat, folders or files (one per volume)
+        format:
+          type: string
+          description: a volume file's, CBZ, ZIP, EPUB, PDF, TAR or TARGZ; CBZ without it
+        pack:
+          type: boolean
+          description: the chapters stay only inside the volume file (CBZ, ZIP), else they are kept in .chapters/
+        covers:
+          type: string
+          description: the volume's covers in front inside its file, none, main or all
+        cover_file:
+          type: boolean
+          description: write the main cover next to the volume's file, or in its folder
+        auto:
+          type: boolean
+          description: apply it after each download
+        from:
+          $ref: '#/components/schemas/VolumeFrom'
+    LayoutSetting:
+      type: object
+      properties:
+        layout:
+          $ref: '#/components/schemas/Layout'
+    VolumeList:
+      type: object
+      x-go-type: core.VolumeList
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [manga, default, volumes, loose]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        layout:
+          $ref: '#/components/schemas/Layout'
+        default:
+          $ref: '#/components/schemas/Layout'
+        from:
+          $ref: '#/components/schemas/VolumeFrom'
+        checked:
+          type: string
+          format: date-time
+          description: when the volumes were last looked up
+        volumes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VolumeEntry'
+        loose:
+          type: array
+          description: the downloaded chapters in no volume
+          items:
+            $ref: '#/components/schemas/VolumeChapter'
+    VolumeLookup:
+      type: object
+      description: a lookup, with the volumes as they are after it
+      x-go-type: core.VolumeLookup
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [manga, default, volumes, loose, found]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        layout:
+          $ref: '#/components/schemas/Layout'
+        default:
+          $ref: '#/components/schemas/Layout'
+        from:
+          $ref: '#/components/schemas/VolumeFrom'
+        checked:
+          type: string
+          format: date-time
+        volumes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VolumeEntry'
+        loose:
+          type: array
+          items:
+            $ref: '#/components/schemas/VolumeChapter'
+        used:
+          $ref: '#/components/schemas/VolumeFrom'
+        found:
+          type: integer
+          description: how many chapters got a volume
+    VolumeEntry:
+      type: object
+      x-go-type: core.VolumeEntry
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [number, chapters, complete, size]
+      properties:
+        number:
+          type: number
+          format: float
+        title:
+          type: string
+        cover:
+          type: integer
+          format: int64
+          description: its main cover
+        covers:
+          type: array
+          items:
+            type: integer
+            format: int64
+        chapters:
+          type: array
+          items:
+            $ref: '#/components/schemas/VolumeChapter'
+        missing:
+          type: array
+          description: chapters a lookup knows and the library doesn't have
+          items:
+            $ref: '#/components/schemas/VolumeChapterRef'
+        complete:
+          type: boolean
+          description: no chapter is missing and a later volume exists
+        size:
+          type: integer
+          format: int64
+        file:
+          $ref: '#/components/schemas/VolumeFile'
+        stale:
+          type: boolean
+          description: the file isn't what applying the layout would make
+    VolumeChapter:
+      type: object
+      x-go-type: core.VolumeChapter
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [number, path, size]
+      properties:
+        number:
+          type: number
+          format: float
+        apart:
+          type: number
+          format: float
+        title:
+          type: string
+        path:
+          type: string
+        source:
+          type: string
+          description: who says its volume, manual or a provider; absent for its download
+        packed:
+          type: boolean
+          description: it's only inside the volume's file
+        size:
+          type: integer
+          format: int64
+    VolumeFile:
+      type: object
+      x-go-type: storage.VolumeFile
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/storage
+      required: [id, manga, volume, file, format, size, created]
+      properties:
+        id:
+          type: integer
+          format: int64
+        manga:
+          type: integer
+          format: int64
+        volume:
+          type: number
+          format: float
+        file:
+          type: string
+        cover:
+          type: string
+          description: the image next to it
+        format:
+          type: string
+        packed:
+          type: boolean
+        size:
+          type: integer
+          format: int64
+        created:
+          type: string
+          format: date-time
+    LayoutRequest:
+      allOf:
+        - $ref: '#/components/schemas/ApplyFields'
+        - type: object
+          required: [mangas]
+          properties:
+            mangas:
+              type: array
+              items:
+                type: integer
+                format: int64
+            layout:
+              $ref: '#/components/schemas/Layout'
+            save:
+              type: boolean
+              description: keep the layout as each manga's own
+            volumes:
+              type: array
+              description: the volumes to lay out, every one without it
+              items:
+                type: number
+                format: float
+            incomplete:
+              type: boolean
+              description: write the files of volumes that aren't complete too, and lay out a manga with a single volume
+    LayoutDetail:
+      type: object
+      description: a layout's plan (the plan's detail of kind layout)
+      x-go-type: core.LayoutDetail
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [mangas, adds, trash]
+      properties:
+        mangas:
+          type: array
+          items:
+            $ref: '#/components/schemas/LayoutManga'
+        adds:
+          type: integer
+          format: int64
+          description: bytes the new volume files take
+        trash:
+          type: integer
+          format: int64
+          description: bytes that go to the trash
+    LayoutManga:
+      type: object
+      x-go-type: core.LayoutManga
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [manga, title, layout, volumes, moves]
+      properties:
+        manga:
+          type: integer
+          format: int64
+        title:
+          type: string
+        layout:
+          $ref: '#/components/schemas/Layout'
+        volumes:
+          type: array
+          items:
+            $ref: '#/components/schemas/LayoutVolume'
+        moves:
+          type: array
+          items:
+            $ref: '#/components/schemas/LayoutMove'
+        one_volume:
+          type: boolean
+          description: left as it is until it has a second volume
+    LayoutVolume:
+      type: object
+      x-go-type: core.LayoutVolume
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [number, action, chapters, size]
+      properties:
+        number:
+          type: number
+          format: float
+        title:
+          type: string
+        action:
+          type: string
+          description: stays, builds, rebuilds, opens (its file taken apart), moves, waits (not complete) or cant (why)
+        why:
+          type: string
+        chapters:
+          type: array
+          items:
+            type: number
+            format: float
+        missing:
+          type: array
+          items:
+            type: number
+            format: float
+        file:
+          type: string
+          description: the volume file, relative to the manga's folder
+        cover:
+          type: string
+        covers:
+          type: integer
+          description: covers in front inside it
+        size:
+          type: integer
+          format: int64
+    LayoutMove:
+      type: object
+      description: a chapter going somewhere else, paths relative to the manga's folder
+      x-go-type: core.LayoutMove
+      x-go-type-import:
+        path: github.com/luevano/mangal/v5/core
+      required: [chapter, how, from, to]
+      properties:
+        chapter:
+          type: number
+          format: float
+        volume:
+          type: number
+          format: float
+        how:
+          type: string
+          description: move, keep (to .chapters/), pack (into the volume file) or take_out
+        from:
+          type: string
+        to:
+          type: string
     CoverPrecedenceRequest:
       type: object
       required: [precedence]
@@ -7372,6 +7992,11 @@ components:
           description: the pages (from 1) to leave out
           items:
             type: integer
+        insert:
+          type: array
+          description: covers of the manga put in as pages (an image uploaded with page is one)
+          items:
+            $ref: '#/components/schemas/RepackInsert'
         version:
           type: integer
           format: int64

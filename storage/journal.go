@@ -78,8 +78,11 @@ var keptTables = []string{
 // file; a pending processing is the download's state, like a watch's.
 var unfingerprinted = map[string][]string{
 	"downloads":      {"page_format", "page_format_mtime", "process_pending"},
-	"library_mangas": {"status", "status_updated", "start_date", "end_date", "hold", "new_provider", "cover_precedence", "keep_original", "processing"},
-	"link_picks":     nil,
+	"library_mangas": {"status", "status_updated", "start_date", "end_date", "hold", "new_provider", "cover_precedence", "keep_original", "processing", "layout", "volumes_checked"},
+	// what's set of the volumes outlives an undo (carryOver)
+	"chapter_volumes": nil,
+	"volumes":         nil,
+	"link_picks":      nil,
 	// read again from the folders' .covers/ (core's cover collection)
 	"covers": nil,
 	// read again from the files anytime (MANGA-102)
@@ -467,6 +470,11 @@ func (j Journal) Restore(op Op, force bool) error {
 	if !slices.Equal(tables, snapTables) {
 		return fmt.Errorf("snapshot %s has other tables than the database", op.Snapshot)
 	}
+	for _, q := range carryOver {
+		if _, err := tx.Exec(q); err != nil {
+			return fmt.Errorf("restore: %w", err)
+		}
+	}
 	for _, t := range tables {
 		if _, err := tx.Exec(`DELETE FROM main.` + quote(t)); err != nil {
 			return fmt.Errorf("restore %s: %w", t, err)
@@ -480,6 +488,11 @@ func (j Journal) Restore(op Op, force bool) error {
 		list := strings.Join(cols, ", ")
 		if _, err := tx.Exec(`INSERT INTO main.` + quote(t) + ` (` + list + `) SELECT ` + list + ` FROM snap.` + quote(t)); err != nil {
 			return fmt.Errorf("restore %s: %w", t, err)
+		}
+	}
+	for _, q := range carryBack {
+		if _, err := tx.Exec(q); err != nil {
+			return fmt.Errorf("restore: %w", err)
 		}
 	}
 	if _, err := tx.Exec(`UPDATE journal SET undone = ? WHERE id = ?`, time.Now().UnixMilli(), op.ID); err != nil {

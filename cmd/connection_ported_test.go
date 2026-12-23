@@ -210,7 +210,7 @@ assert(mangal.anilist.bind_title_with_id == nil)
 	if _, err := run(t, scriptCmd); err != nil {
 		t.Fatalf("%v\n%v", err, *asked)
 	}
-	if got := strings.Join(*asked, "\n"); !strings.Contains(got, `"chapter_refs":[{"number":1,"title":"One","url":"https://x/1"}],"manga_id":"m1","provider":"p"`) {
+	if got := strings.Join(*asked, "\n"); !strings.Contains(got, `"chapter_refs":[{"number":1,"title":"One","url":"https://x/1","volume":1}],"manga_id":"m1","provider":"p"`) {
 		t.Errorf("asked:\n%s", got)
 	}
 }

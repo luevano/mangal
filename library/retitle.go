@@ -182,6 +182,11 @@ func (r Retitler) PlanRetitle(m storage.Manga, from storage.Source, titles map[f
 			plan.Retitles = append(plan.Retitles, rt)
 			continue
 		}
+		if IsPacked(dl.Path) {
+			rt.Skip = SkipPacked
+			plan.Retitles = append(plan.Retitles, rt)
+			continue
+		}
 		if rt.To != dl.Path {
 			switch exists, err := afero.Exists(r.FS, rt.To); {
 			case err != nil:

@@ -325,6 +325,9 @@ func planApply(cmd *cobra.Command, ch core.Change, apply bool, hint string) erro
 	if d, ok := plan.Detail.(core.RepackDetail); ok && d.Memory != nil && len(plan.Blocked) == 0 {
 		cmd.Println(i18n.T("cli.version.memory", map[string]string{"mode": d.Memory.Mode()}))
 	}
+	for _, w := range plan.Warnings {
+		cmd.PrintErrln(i18n.T("cli.version.note", map[string]string{"text": w}))
+	}
 	for _, b := range plan.Blocked {
 		cmd.PrintErrln(i18n.T("cli.version.refused", map[string]string{"text": b}))
 	}
@@ -494,6 +497,7 @@ func init() {
 
 var libraryVersionRepackArgs = struct {
 	Remove    []int
+	Insert    []string
 	Split     bool
 	SplitMode string
 	Direction string
@@ -532,6 +536,7 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
 	Example: `  mangal library version repack 12 3 --split
   mangal library version repack 12 3 --split --split-mode fold --format zip --apply
   mangal library version repack 12 3 --remove 1,2 --apply
+  mangal library version repack 12 3 --insert 0:41 --apply
   mangal library version repack 12 1 2 3 --webp --quality 80 --inactive --apply
   mangal library version repack 12 3 --upscale waifu2x --scale 2 --noise 1 --webp --apply`,
 	Args: cobra.MinimumNArgs(2),
@@ -547,6 +552,16 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
 		if a.From != 0 && len(args) != 2 {
 			return fmt.Errorf("--from-version goes with one chapter")
 		}
+		var insert []core.RepackInsert
+		for _, s := range a.Insert {
+			after, cover, ok := strings.Cut(s, ":")
+			n, err := strconv.Atoi(after)
+			id, cerr := strconv.ParseInt(cover, 10, 64)
+			if !ok || err != nil || cerr != nil {
+				return fmt.Errorf("--insert %q: page:cover, the page it goes after (0 for in front) and the cover's number", s)
+			}
+			insert = append(insert, core.RepackInsert{After: n, Cover: id})
+		}
 		if a.SplitMode != "" && !a.Split {
 			return fmt.Errorf("--split-mode goes with --split")
 		}
@@ -557,7 +572,7 @@ by default). Only lists what would happen unless --apply is set. Undoable.`,
 			return fmt.Errorf("--scale, --noise and --model go with --upscale")
 		}
 		for _, ch := range args[1:] {
-			req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch, Remove: a.Remove, Version: a.From})
+			req.Chapters = append(req.Chapters, core.RepackChapter{Path: ch, Remove: a.Remove, Version: a.From, Insert: insert})
 		}
 		return planApply(cmd, req, a.Apply, i18n.T("cli.version.repack_apply_hint", nil))
 	},
@@ -596,6 +611,7 @@ func init() {
 	libraryVersionCmd.AddCommand(libraryVersionRepackCmd)
 	f := libraryVersionRepackCmd.Flags()
 	f.IntSliceVar(&libraryVersionRepackArgs.Remove, "remove", nil, "Pages (from 1) to leave out")
+	f.StringSliceVar(&libraryVersionRepackArgs.Insert, "insert", nil, `Covers to put in as pages, as page:cover: after which page (0 for in front) and the number from "mangal library cover ls" (add an image with "mangal library cover add --page")`)
 	f.BoolVar(&libraryVersionRepackArgs.Split, "split", false, "Split the spreads (pages wider than tall) in two")
 	f.StringVar(&libraryVersionRepackArgs.SplitMode, "split-mode", "", "Where a spread is cut: middle (default) or fold (the gutter found near the middle)")
 	f.StringVar(&libraryVersionRepackArgs.Format, "format", "", "Format of the new versions: "+strings.Join(core.RepackFormats(), ", ")+" (CBZ by default; a PDF can only be read, never repacked again)")

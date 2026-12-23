@@ -597,8 +597,8 @@ func (l Library) findChapter(mangaDir string, chapter mangadata.Chapter, format 
 	err := l.DB.QueryRow(`SELECT d.path, d.provider FROM downloads d
 JOIN library_chapters c ON c.id = d.chapter_id
 JOIN library_mangas m ON m.id = c.manga
-WHERE `+inMangaDir+` AND c.number = ? AND d.format = ? AND (NOT ? OR c.volume = ?)
-ORDER BY c.volume != ? LIMIT 1`, filepath.Dir(mangaDir), filepath.Base(mangaDir), mangaDir, number, format.String(), sameVolume, volume, volume).Scan(&path, &provider)
+WHERE `+inMangaDir+` AND c.number = ? AND (d.format = ? OR d.path LIKE '%.cbz/%' OR d.path LIKE '%.zip/%') AND (NOT ? OR c.volume = ?)
+ORDER BY c.volume != ?, d.format != ? LIMIT 1`, filepath.Dir(mangaDir), filepath.Base(mangaDir), mangaDir, number, format.String(), sameVolume, volume, volume, format.String()).Scan(&path, &provider)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", "", false, nil
 	}
@@ -1101,6 +1101,9 @@ func (l Library) Merge(keep, other int64, moved []MergeMove, trashed []string) e
 			return err
 		}
 		if err := moveManga(tx, other, keep); err != nil {
+			return err
+		}
+		if err := mergeVolumes(tx, keep, other); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(`UPDATE watches SET library_manga = ? WHERE library_manga = ?`, keep, other); err != nil {

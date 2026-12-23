@@ -79,7 +79,9 @@ import RepackDialog from '@/components/RepackDialog.vue'
 import CompareDialog, { type CompareSide } from '@/components/CompareDialog.vue'
 import InfoTip from '@/components/InfoTip.vue'
 import ProcessingDialog from '@/components/ProcessingDialog.vue'
+import SetVolumeDialog from '@/components/SetVolumeDialog.vue'
 import SizeWithVersions from '@/components/SizeWithVersions.vue'
+import VolumesPanel from '@/components/VolumesPanel.vue'
 import ZipButton from '@/components/ZipButton.vue'
 import {
   baseOf,
@@ -566,7 +568,9 @@ const sorted = computed(() => [...(chapters.data.value ?? [])].sort(byNumber))
 const rows = computed<Row[]>(() =>
   missingRows.value.length ? [...sorted.value, ...missingRows.value].sort(byNumber) : sorted.value
 )
-const position = (c: Row) => ({ volume: c.download.volume, number: c.download.chapter })
+// the volume it's shown in: as set or looked up, a found one's as listed
+const volumeOf = (c: Row) => (c.missing ? c.download.volume : (c.volume ?? 0))
+const position = (c: Row) => ({ volume: volumeOf(c), number: c.download.chapter })
 const order = computed(() => volumeOrder(rows.value.map(position)))
 const volumed = computed(() => hasVolumes(rows.value.map(position)))
 // the shown order and filters, in the query with a prefix; marks go by chapter (and volume) whatever the order
@@ -578,7 +582,7 @@ const table: Table<Row> = useTable(
     volume: {
       sort: (c) => order.value(position(c)),
       then: 'number',
-      filter: (c) => (c.download.volume ? num(c.download.volume) : '')
+      filter: (c) => (volumeOf(c) ? num(volumeOf(c)) : '')
     },
     provider: {
       sort: (c) => c.download.provider,
@@ -712,6 +716,16 @@ const toDownload = computed(() =>
   selectedMissing.value.map((r) => r.missing!).filter((c) => !c.unavailable)
 )
 // a gone file has nothing to repack
+// the ticked chapters' volume by hand
+const setVolumeOpen = ref(false)
+const toVolume = computed(() =>
+  selectedChapters.value.map((c) => ({ number: c.download.chapter, apart: c.apart }))
+)
+function volumeSet() {
+  setVolumeOpen.value = false
+  sel.clear()
+  void chapters.load()
+}
 const selectedRepack = computed(() => selectedChapters.value.filter((c) => !isGone(c)))
 // what the actions leave out, said in their dialogs and the download's toast
 const notDownloaded = computed(() => ({
@@ -1114,7 +1128,7 @@ const watchOf = (s: LibrarySource) =>
         <a
           href="#"
           class="nav-link"
-          :class="{ active: tab !== 'covers' }"
+          :class="{ active: tab === 'chapters' }"
           data-test="tab-chapters"
           @click.prevent="tab = 'chapters'"
           >{{ t('library.tab.chapters') }}
@@ -1134,9 +1148,19 @@ const watchOf = (s: LibrarySource) =>
           >{{ t('library.tab.covers') }}</a
         >
       </li>
+      <li v-if="st.allows('GET /v1/library/mangas/{id}/volumes')" class="nav-item">
+        <a
+          href="#"
+          class="nav-link"
+          :class="{ active: tab === 'volumes' }"
+          data-test="tab-volumes"
+          @click.prevent="tab = 'volumes'"
+          >{{ t('library.tab.volumes') }}</a
+        >
+      </li>
       <!-- the selection's actions right after the tabs, the tools stay on the right: ticking a
            row never moves the list -->
-      <li v-if="tab !== 'covers' && selected.size" class="nav-item pb-1 ms-3">
+      <li v-if="tab === 'chapters' && selected.size" class="nav-item pb-1 ms-3">
         <SelectionBar
           :count="selected.size"
           :busy="action.busy.value"
@@ -1189,10 +1213,19 @@ const watchOf = (s: LibrarySource) =>
             >
               {{ t('library.chapters.repack') }}{{ ofSelected(selectedRepack) }}
             </button>
+            <button
+              v-if="st.allows('POST /v1/library/mangas/{id}/volumes/tag')"
+              class="opens btn btn-sm btn-outline-primary"
+              :title="t('library.chapters.set_volume_tip')"
+              data-test="set-volume-selected"
+              @click="setVolumeOpen = true"
+            >
+              {{ t('library.chapters.set_volume') }}{{ ofSelected(selectedChapters) }}
+            </button>
           </template>
         </SelectionBar>
       </li>
-      <li v-if="tab !== 'covers'" class="nav-item ms-auto pb-1 tool-row" data-test="tab-actions">
+      <li v-if="tab === 'chapters'" class="nav-item ms-auto pb-1 tool-row" data-test="tab-actions">
         <template v-if="canFind">
           <button
             v-if="findable"
@@ -1264,6 +1297,13 @@ const watchOf = (s: LibrarySource) =>
       :manga="manga.id"
       :title="manga.title"
       @active="(h) => (coverV = h)"
+    />
+    <VolumesPanel
+      v-else-if="tab === 'volumes'"
+      class="fade-in"
+      :manga="manga.id"
+      :title="manga.title"
+      @tagged="chapters.load()"
     />
     <section v-else class="fade-in">
       <LoadState v-if="finding" :error="found.error.value" />
@@ -1393,9 +1433,7 @@ const watchOf = (s: LibrarySource) =>
               </td>
               <ColumnCells :cols="columns.shown.value" :cell-class="chapterCells">
                 <template #number
-                  ><ChapterNumber
-                    :number="c.download.chapter"
-                    :volume="phoneVolume(c.download.volume)"
+                  ><ChapterNumber :number="c.download.chapter" :volume="phoneVolume(volumeOf(c))"
                 /></template>
                 <template #title>
                   <span v-if="c.missing.unavailable"
@@ -1423,7 +1461,7 @@ const watchOf = (s: LibrarySource) =>
                     ><i class="bi bi-cloud me-1" />{{ t('library.chapters.not_downloaded') }}</span
                   >
                 </template>
-                <template #volume>{{ c.download.volume ? num(c.download.volume) : '' }}</template>
+                <template #volume>{{ volumeOf(c) ? num(volumeOf(c)) : '' }}</template>
                 <template #provider><ProviderName :id="c.download.provider" /></template>
                 <template #read><ReadMark :reads="c.reads" /></template>
               </ColumnCells>
@@ -1509,9 +1547,7 @@ const watchOf = (s: LibrarySource) =>
                 }"
               >
                 <template #number
-                  ><ChapterNumber
-                    :number="c.download.chapter"
-                    :volume="phoneVolume(c.download.volume)"
+                  ><ChapterNumber :number="c.download.chapter" :volume="phoneVolume(volumeOf(c))"
                 /></template>
                 <template #title>
                   <span v-if="isGone(c)">{{ c.download.chapter_title }}</span>
@@ -1544,7 +1580,7 @@ const watchOf = (s: LibrarySource) =>
                   />
                   <InfoTip v-if="pdfActive(c)" :text="pdfHelp" data-test="active-version-pdf" />
                 </template>
-                <template #volume>{{ c.download.volume ? num(c.download.volume) : '' }}</template>
+                <template #volume>{{ volumeOf(c) ? num(volumeOf(c)) : '' }}</template>
                 <template #provider
                   ><ProviderName :id="providerOf(c)" data-test="chapter-provider"
                 /></template>
@@ -1767,6 +1803,14 @@ const watchOf = (s: LibrarySource) =>
     :left-out="repackLeftOut"
     @close="repackPaths = []"
     @queued="(_job, paths) => repackQueued(paths)"
+  />
+  <SetVolumeDialog
+    :open="setVolumeOpen"
+    :manga="id"
+    :chapters="toVolume"
+    :now="selectedChapters[0]?.volume"
+    @close="setVolumeOpen = false"
+    @saved="volumeSet"
   />
   <MangaSettingsDialog
     v-if="manga"

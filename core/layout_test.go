@@ -1,0 +1,240 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/library"
+	"github.com/luevano/mangal/v5/library/pages"
+	"github.com/luevano/mangal/v5/storage"
+	"github.com/stretchr/testify/require"
+)
+
+// tree is every file under the manga's folder, but the hidden ones of covers and versions.
+func tree(t *testing.T, dir string) []string {
+	var out []string
+	require.NoError(t, filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		if d.IsDir() && rel == library.CoversDir {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() && !strings.HasPrefix(rel, ".mangal") {
+			out = append(out, rel)
+		}
+		return nil
+	}))
+	return out
+}
+
+// A manga goes from any layout to any other with its chapters' pages, records and tags whole,
+// and back with an undo.
+func TestLayout(t *testing.T) {
+	c, root := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "M", "p", "1", "M", 1, 2, 3, 4, 5)
+	dir := filepath.Join(root, "M")
+	want := map[float32][]byte{}
+	for _, d := range downloadsOf(t, c, m.ID) {
+		page := encodePNG(t, testArt(uint64(d.Chapter)))
+		writeTestCBZ(t, d.Path, page, page)
+		want[d.Chapter] = page
+	}
+	_, err := c.Library.Scan(ctx, ScanOptions{})
+	require.NoError(t, err)
+	flat := tree(t, dir)
+
+	check := func() {
+		t.Helper()
+		list := downloadsOf(t, c, m.ID)
+		require.Len(t, list, 5)
+		for _, d := range list {
+			ch, err := pages.Open(c.env.FS, d.Path)
+			require.NoError(t, err, d.Path)
+			require.Len(t, ch.Pages, 2)
+			r, _, err := ch.Read(1)
+			require.NoError(t, err)
+			data, err := io.ReadAll(r)
+			r.Close()
+			require.NoError(t, err)
+			require.Equal(t, want[d.Chapter], data)
+			h, err := library.HashFile(c.env.FS, d.Path)
+			require.NoError(t, err)
+			require.Equal(t, h.Hash, d.Hash, d.Path)
+		}
+	}
+	tag := func(volume float32, numbers ...float32) {
+		t.Helper()
+		var refs []VolumeChapterRef
+		for _, n := range numbers {
+			refs = append(refs, VolumeChapterRef{Number: n})
+		}
+		_, err := c.Volumes.Tag(ctx, m.ID, refs, &volume)
+		require.NoError(t, err)
+	}
+	apply := func(r LayoutReq) Plan {
+		t.Helper()
+		r.Mangas = []int64{m.ID}
+		plan, err := c.Changes.Plan(ctx, r)
+		require.NoError(t, err)
+		require.Empty(t, plan.Blocked)
+		require.False(t, plan.Nothing, "%v", plan.Lines)
+		// the trash's batches are named by the second
+		time.Sleep(time.Second)
+		_, err = c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
+		require.NoError(t, err)
+		again, err := c.Changes.Plan(ctx, r)
+		require.NoError(t, err)
+		require.True(t, again.Nothing, "%v", again.Lines)
+		check()
+		return plan
+	}
+	nothing := func(r LayoutReq) {
+		t.Helper()
+		r.Mangas = []int64{m.ID}
+		plan, err := c.Changes.Plan(ctx, r)
+		require.NoError(t, err)
+		require.True(t, plan.Nothing, "%v", plan.Lines)
+	}
+	folders, keep := &Layout{Kind: config.LayoutFolders}, &Layout{Kind: config.LayoutFiles, CoverFile: true}
+	pack, flatten := &Layout{Kind: config.LayoutFiles, Pack: true}, &Layout{Kind: config.LayoutFlat}
+
+	// a single volume waits for a second
+	tag(1, 1, 2)
+	nothing(LayoutReq{Layout: folders})
+	tag(2, 3, 4)
+	cover, err := c.Covers.Add(ctx, m.ID, encodePNG(t, testArt(40)), CoverUpload{Volume: 1})
+	require.NoError(t, err)
+
+	plan := apply(LayoutReq{Layout: folders})
+	for _, mv := range plan.Detail.(LayoutDetail).Mangas[0].Moves {
+		require.Equal(t, map[float32]float32{1: 1, 2: 1, 3: 2, 4: 2}[mv.Chapter], mv.Volume)
+	}
+	files := tree(t, dir)
+	require.Len(t, slices.DeleteFunc(slices.Clone(files), func(p string) bool { return !strings.Contains(p, "/") }), 4, "%v", files)
+
+	// volume 2 is the last known: only 1 gets its file
+	apply(LayoutReq{Layout: keep})
+	files = tree(t, dir)
+	require.Contains(t, files, "M Vol. 1.cbz")
+	require.Contains(t, files, "M Vol. 1.png")
+	require.NotContains(t, files, "M Vol. 2.cbz")
+	list, err := c.Volumes.List(ctx, m.ID)
+	require.NoError(t, err)
+	require.Equal(t, cover.ID, list.Volumes[0].Cover)
+	require.True(t, list.Volumes[0].Complete)
+
+	apply(LayoutReq{Layout: pack, Incomplete: true})
+	files = tree(t, dir)
+	require.Len(t, files, 3, "%v", files) // two volumes and chapter 5
+	for _, d := range downloadsOf(t, c, m.ID) {
+		require.Equal(t, d.Chapter != 5, library.IsPacked(d.Path), d.Path)
+	}
+	// what can't be done to a packed chapter says so
+	plan, err = c.Changes.Plan(ctx, DeleteReq{Manga: m.ID, Chapter: "1"})
+	require.NoError(t, err)
+	require.NotEmpty(t, plan.Blocked)
+
+	// a chapter tagged elsewhere: both volumes are written again
+	tag(1, 3)
+	apply(LayoutReq{Layout: pack, Incomplete: true})
+	list, err = c.Volumes.List(ctx, m.ID)
+	require.NoError(t, err)
+	require.Len(t, list.Volumes[0].Chapters, 3)
+
+	// a scan finds nothing new, and with the records gone, everything again
+	_, err = c.Library.Scan(ctx, ScanOptions{})
+	require.NoError(t, err)
+	check()
+	require.Len(t, c.mustVolumeFiles(t, m.ID), 2)
+
+	// taken out again, then every step undone; the tags stay
+	apply(LayoutReq{Layout: flatten})
+	require.Len(t, tree(t, dir), 5)
+	undoLast(t, c)
+	check()
+	require.Len(t, tree(t, dir), 3)
+	for range 4 {
+		undoLast(t, c)
+		check()
+	}
+	require.Equal(t, flat, tree(t, dir))
+	list, err = c.Volumes.List(ctx, m.ID)
+	require.NoError(t, err)
+	require.Equal(t, storage.VolumeManual, list.Volumes[0].Chapters[2].Source)
+	require.Equal(t, float32(3), list.Volumes[0].Chapters[2].Number)
+}
+
+func (c *Core) mustVolumeFiles(t *testing.T, manga int64) []storage.VolumeFile {
+	list, err := c.env.Storage.Library().VolumeFiles(manga)
+	require.NoError(t, err)
+	return list
+}
+
+// With the database lost, a scan takes the packed volumes as they are.
+func TestLayoutScanAdopts(t *testing.T) {
+	c, root := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "M", "p", "1", "M", 1, 2, 3)
+	for _, d := range downloadsOf(t, c, m.ID) {
+		writeTestCBZ(t, d.Path, encodePNG(t, testArt(uint64(d.Chapter))))
+	}
+	one, two := float32(1), float32(2)
+	_, err := c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 1}, {Number: 2}}, &one)
+	require.NoError(t, err)
+	_, err = c.Volumes.Tag(ctx, m.ID, []VolumeChapterRef{{Number: 3}}, &two)
+	require.NoError(t, err)
+	for i, l := range []*Layout{{Kind: config.LayoutFiles, Pack: true}, {Kind: config.LayoutFiles}} {
+		plan, err := c.Changes.Plan(ctx, LayoutReq{Mangas: []int64{m.ID}, Layout: l, Incomplete: true})
+		require.NoError(t, err)
+		_, err = c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
+		require.NoError(t, err)
+
+		other, otherRoot := testCore(t)
+		require.NoError(t, os.CopyFS(filepath.Join(otherRoot, "M"), os.DirFS(filepath.Join(root, "M"))))
+		_, err = other.Library.Scan(ctx, ScanOptions{})
+		require.NoError(t, err)
+		mangas, err := other.Library.Mangas(ctx, MangasOptions{})
+		require.NoError(t, err)
+		require.Len(t, mangas.Mangas, 1)
+		found := downloadsOf(t, other, mangas.Mangas[0].ID)
+		require.Len(t, found, 3, fmt.Sprint(i, found))
+		require.Len(t, other.mustVolumeFiles(t, mangas.Mangas[0].ID), 2)
+		for _, d := range found {
+			require.Equal(t, i == 0, library.IsPacked(d.Path))
+		}
+	}
+}
+
+// A page is removed and a cover put in its place.
+func TestRepackInsert(t *testing.T) {
+	c, _ := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "M", "p", "1", "M", 1)
+	a, b, ad := encodePNG(t, testArt(1)), encodePNG(t, testArt(2)), encodePNG(t, testArt(3))
+	writeTestCBZ(t, downloadsOf(t, c, m.ID)[0].Path, a, ad, b)
+	in := encodePNG(t, testArt(9))
+	cv, err := c.Covers.Add(ctx, m.ID, in, CoverUpload{Page: true})
+	require.NoError(t, err)
+	_, err = c.Changes.Plan(ctx, RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1", Insert: []RepackInsert{{Cover: 999}}}}})
+	require.True(t, errors.Is(err, ErrNotFound), "%v", err)
+	plan, err := c.Changes.Plan(ctx, RepackReq{Manga: m.ID, Chapters: []RepackChapter{{Path: "1", Remove: []int{2}, Insert: []RepackInsert{{After: 2, Cover: cv.ID}, {After: 0, Cover: cv.ID}}}}})
+	require.NoError(t, err)
+	require.Empty(t, plan.Blocked)
+	_, err = c.Changes.ApplyPlan(ctx, plan, ApplyOpts{})
+	require.NoError(t, err)
+	ch, err := pages.Open(c.env.FS, downloadsOf(t, c, m.ID)[0].Path)
+	require.NoError(t, err)
+	require.Len(t, ch.Pages, 4)
+}
