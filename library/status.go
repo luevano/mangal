@@ -11,6 +11,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/mangal/v5/i18n"
 	"github.com/luevano/mangal/v5/storage"
+	"github.com/philippgille/gokv"
 )
 
 // StatusLabel is a publication status (storage.Manga.Status) for people: releasing,
@@ -66,8 +67,20 @@ type StatusFinder struct {
 	Cached func(ids []int) (map[int]metadata.Metadata, error)
 	// Fetch gets the AniList metadata of the ids (cache first, the rest batched).
 	Fetch func(ctx context.Context, ids []int) (map[int]metadata.Metadata, error)
+	// Totals keeps AniList's chapter counts (ChapterTotal), nil to keep none.
+	Totals gokv.Store
 	// Now is time.Now when nil.
 	Now func() time.Time
+}
+
+// ChapterTotal is AniList's chapter count of the id as StatusFinder kept it, 0 when
+// unknown.
+func ChapterTotal(totals gokv.Store, anilistID int) int {
+	var n int
+	if found, err := totals.Get(strconv.Itoa(anilistID), &n); err != nil || !found {
+		return 0
+	}
+	return n
 }
 
 // Update fills in the statuses of the mangas linked to AniList, in place, and saves
@@ -105,6 +118,8 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 			age := now.Sub(m.StatusUpdated)
 			// no dates yet (they came after the statuses): the cache may have them
 			untitled := !titled[strconv.Itoa(id)]
+			// an ended one whose chapter count isn't kept is looked up as an untitled one
+			untitled = untitled || f.Totals != nil && StatusDone(m.Status) && ChapterTotal(f.Totals, id) == 0
 			if m.Status == storage.PublicationUnknown || age > cachedFresh || m.StartDate == "" || untitled {
 				cachedIDs = append(cachedIDs, id)
 			}
@@ -152,6 +167,11 @@ func (f StatusFinder) Update(ctx context.Context, mangas []storage.Manga, bindin
 		// the slugs' titles too (storage.Library.SlugOrigins)
 		if err := titles.Set(metadata.IDCodeAnilist, strconv.Itoa(id), SlugTitle(meta)); err != nil {
 			return err
+		}
+		if n := meta.Chapters(); f.Totals != nil && n > 0 {
+			if err := f.Totals.Set(strconv.Itoa(id), n); err != nil {
+				return err
+			}
 		}
 		status := storage.PublicationStatus(meta.Status())
 		start, end := meta.StartDate().String(), meta.EndDate().String()

@@ -623,7 +623,7 @@ func TestRunNetworkChecks(t *testing.T) {
 	g2, ok := find(report, want{check: "G2", kind: "manga", id: 1})
 	if !ok || g2.Severity != Warning || g2.Message != "1 of 2 missing chapters on mango-mangadex, downloadable: 3" ||
 		!slices.Equal(g2.Details, []string{"listed as unavailable: 4"}) ||
-		!slices.Equal(steps(g2), []string{"check watch=1 gaps=true", "edit watch=1 key=skip value=4"}) || !g2.Network || g2.Key != "G2/manga/1" {
+		!slices.Equal(steps(g2), []string{"check watch=1 gaps=true", "relink watch=1", "edit watch=1 key=skip value=4"}) || !g2.Network || g2.Key != "G2/manga/1" {
 		t.Errorf("G2 %+v", g2)
 	}
 	// G1 leaves the fix to G2, which knows what the provider has
@@ -865,5 +865,39 @@ func TestSourceGone(t *testing.T) {
 	}
 	if _, err := c.Run(context.Background(), Options{Only: []string{"L11"}}); err == nil {
 		t.Error("L11 ran without the network")
+	}
+}
+
+func TestGapsBeforeAndEndedHold(t *testing.T) {
+	// manga 1 has chapters 1, 2, 5 and 7
+	c := newChecker(t)
+	from := float32(3)
+	c.Watches = fakeManager{list: []watch.Watch{{ID: 1, Provider: "mango-mangadex", MangaID: "opm", Title: "One-Punch Man",
+		LibraryManga: 1, Enabled: true, Added: c.Now(), From: &from, Status: storage.PublicationFinished}}}
+	for total, message := range map[int]string{
+		0:   "chapter count unknown), the library is up to chapter 7",
+		8:   "the library is up to chapter 7 of 8",
+		293: "",
+	} {
+		c.ChapterTotal = func(int) int { return total }
+		report, err := c.Run(context.Background(), Options{Only: []string{"W14", "G1"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, ok := find(report, want{check: "W14", kind: "watch", id: 1})
+		if ok != (message != "") || !strings.Contains(f.Message, message) {
+			t.Errorf("total %d: W14 %v %q", total, ok, f.Message)
+		}
+		var gaps []string
+		for _, f := range report.Findings {
+			if f.Check == "G1" && f.Subject.ID == 1 {
+				gaps = append(gaps, fmt.Sprintf("%s %s %s", f.Key, f.Severity, f.Message))
+			}
+		}
+		slices.Sort(gaps)
+		if len(gaps) != 2 || !strings.HasSuffix(gaps[0], "warning 2 chapters missing: 4, 6") ||
+			!strings.HasSuffix(gaps[1], "/before info 1 chapter missing before the watch starts: 3") {
+			t.Errorf("G1 %q", gaps)
+		}
 	}
 }

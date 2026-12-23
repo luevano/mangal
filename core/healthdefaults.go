@@ -55,6 +55,9 @@ func healthDefaults(st storage.Storage, m watch.Manager) (health.Checker, error)
 		Statuses: func(ctx context.Context, mangas []storage.Manga, bindings []storage.Binding, fetch bool) error {
 			return client.LibraryStatuses(st.Library()).Update(ctx, mangas, bindings, fetch)
 		},
+		ChapterTotal: func(anilistID int) int {
+			return library.ChapterTotal(st.ChapterTotalsStore(), anilistID)
+		},
 		Chapters: listChapters,
 		Probe: func(ctx context.Context, provider string, m health.ProviderManga) health.Probe {
 			return probeProvider(ctx, loaders, provider, m)

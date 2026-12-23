@@ -62,6 +62,7 @@ type snapshot struct {
 	fsys         afero.Fs
 	mark         library.MarkOptions
 	providerName func(libmangal.ProviderInfo) string
+	chapterTotal func(anilistID int) int
 
 	// network is true when the network checks run, running are the checks that run
 	network bool

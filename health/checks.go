@@ -33,7 +33,7 @@ var checks = []check{
 	{id: "W11", category: Watches, needs: []part{partWatches, partLibrary}, run: checkWatchedTwice},
 	{id: "W12", category: Watches, needs: []part{partWatches, partLibrary, partChapters}, run: checkNewChapters, network: true},
 	{id: "W13", category: Watches, needs: []part{partWatches, partLibrary}, run: checkOldSiteWatches},
-	{id: "W14", category: Watches, needs: []part{partWatches}, run: checkHoldSuggested},
+	{id: "W14", category: Watches, needs: []part{partWatches}, wants: []part{partLibrary}, run: checkHoldSuggested},
 	{id: "W15", category: Watches, needs: []part{partWatches}, wants: []part{partLibrary, partChapters}, run: checkCoverage},
 	{id: "W16", category: Watches, needs: []part{partWatches}, run: checkHoldConflict},
 	{id: "W17", category: Watches, needs: []part{partStatus}, run: checkOverdue},
@@ -226,7 +226,7 @@ func checkStale(s *snapshot) []Finding {
 	var out []Finding
 	cutoff := s.now.Add(-s.staleAfter)
 	for _, w := range s.watches {
-		if !w.Enabled || w.NeedsRelink || w.ProviderMissing || w.WaitingFor != "" || watch.SuggestedHold(w.Status) != "" {
+		if !w.Enabled || w.NeedsRelink || w.ProviderMissing || w.WaitingFor != "" || s.suggestedHold(w) != "" {
 			// W14 suggests the hold of those AniList says aren't publishing
 			continue
 		}
@@ -258,17 +258,57 @@ func checkStale(s *snapshot) []Finding {
 	return out
 }
 
+// holdTolerance is how many chapters short of AniList's count the library may be and
+// still count as complete: sites number a bit differently.
+const holdTolerance = 5
+
+// chapterCounts are the last downloaded chapter of the watch's library manga and AniList's
+// chapter count of it, each 0 when unknown.
+func (s *snapshot) chapterCounts(w watch.Watch) (last float32, total int) {
+	id := s.watchedManga(w)
+	i := slices.IndexFunc(s.mangas, func(m storage.Manga) bool { return m.ID == id })
+	if i < 0 {
+		return 0, 0
+	}
+	if have := s.numbers[id]; len(have) != 0 {
+		last = have[len(have)-1]
+	}
+	al := library.LinkInfoOf(s.mangas[i], s.sourceBindings(s.mangas[i]), nil).Source(metadata.IDCodeAnilist)
+	if n, err := strconv.Atoi(al.Current()); err == nil && s.chapterTotal != nil {
+		total = s.chapterTotal(n)
+	}
+	return last, total
+}
+
+// suggestedHold is watch.SuggestedHold of the watch's status, "" too when the library is
+// clearly short of AniList's chapter count: the status is the original's, a translation
+// can be far behind it.
+func (s *snapshot) suggestedHold(w watch.Watch) string {
+	mark := watch.SuggestedHold(w.Status)
+	if last, total := s.chapterCounts(w); mark != "" && total != 0 && last != 0 && float32(total)-last > holdTolerance {
+		return ""
+	}
+	return mark
+}
+
 // W14: watches not on hold whose AniList status says it's on hiatus or ended (W5
 // suggests it from the checks too).
 func checkHoldSuggested(s *snapshot) []Finding {
 	var out []Finding
 	for _, w := range s.watches {
-		mark := watch.SuggestedHold(w.Status)
+		mark := s.suggestedHold(w)
 		if w.Hold != "" || mark == "" {
 			continue
 		}
+		code, args := "health.message.status_put_on_hold", map[string]string{"hold": string(mark)}
+		if last, total := s.chapterCounts(w); last != 0 {
+			code, args["last"] = "health.message.status_put_on_hold_last", stringutil.FormatFloat32(last)
+			if total != 0 {
+				code, args["total"] = "health.message.status_put_on_hold_of", strconv.Itoa(total)
+			}
+		}
 		out = append(out, Finding{Severity: Info, Subject: watchSubject(w),
-			MessageCode: "health.message.status_put_on_hold", MessageArgs: library.StatusArgs(map[string]string{"hold": string(mark)}, w.Status),
+			MessageCode: code, MessageArgs: library.StatusArgs(args, w.Status),
 			Fix: Fix{
 				Steps:    []Action{{Kind: ActionHold, Watch: w.ID, Mark: mark}},
 				NoteCode: "health.note.checks_once_more_for",
@@ -672,30 +712,37 @@ func checkWatchedTwice(s *snapshot) []Finding {
 // gaps are a library manga's missing chapters (G1) and its watches.
 type gaps struct {
 	missing []int
+	// before are the missing ones up to a watch's from: no check downloads them
+	before  []int
+	from    float32
 	watches []watch.Watch
 	// filling is true when an enabled watch fills its gaps
 	filling bool
 }
 
 // gapsOf are the manga's missing chapters: whole numbers between the first and last
-// downloaded ones (a .5 is never missing), not up to a watch's from, not in a watch's
-// skip list.
+// downloaded ones (a .5 is never missing), not in a watch's skip list. Those up to a
+// watch's from are apart (before).
 func (s *snapshot) gapsOf(m storage.Manga) gaps {
 	have := s.numbers[m.ID]
 	if len(have) < 2 {
 		return gaps{}
 	}
-	g := gaps{watches: s.watchesOf(m)}
-	var from float32 = -1
+	g := gaps{watches: s.watchesOf(m), from: -1}
 	var skip []float32
 	for _, w := range g.watches {
-		if w.From != nil && *w.From > from {
-			from = *w.From
+		if w.From != nil && *w.From > g.from {
+			g.from = *w.From
 		}
 		skip = append(skip, w.Skip...)
 		g.filling = g.filling || w.Gaps && w.Enabled
 	}
-	g.missing = missingNumbers(have, from, skip)
+	all := missingNumbers(have, -1, skip)
+	i := 0
+	for i < len(all) && float32(all[i]) <= g.from {
+		i++
+	}
+	g.before, g.missing = all[:i], all[i:]
 	return g
 }
 
@@ -705,6 +752,13 @@ func checkGaps(s *snapshot) []Finding {
 	for _, m := range s.mangas {
 		g := s.gapsOf(m)
 		missing, ws := g.missing, g.watches
+		if len(g.before) != 0 {
+			// its own Part: a dismissal of the other gaps doesn't hide these, nor theirs those
+			out = append(out, Finding{Severity: Info, Subject: mangaSubject(m), Part: "before",
+				MessageCode: "health.message.missing_before_watch",
+				MessageArgs: map[string]string{"n": strconv.Itoa(len(g.before)), "chapters": formatRanges(g.before)},
+				Fix:         Fix{NoteCode: "health.note.before_watch_start", NoteArgs: map[string]string{"from": stringutil.FormatFloat32(g.from)}}})
+		}
 		if len(missing) == 0 {
 			continue
 		}
