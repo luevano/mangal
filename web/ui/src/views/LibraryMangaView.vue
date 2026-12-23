@@ -52,6 +52,8 @@ import AllReadPill from '@/components/AllReadPill.vue'
 import { leftOut } from '@/composables/leftOut'
 import { useDownloadProcessing } from '@/composables/downloadProcessing'
 import DownloadProcessingBadge from '@/components/DownloadProcessingBadge.vue'
+import HiddenRows from '@/components/HiddenRows.vue'
+import InFileBadge from '@/components/InFileBadge.vue'
 import SelectionBar from '@/components/SelectionBar.vue'
 import WatchBadge from '@/components/WatchBadge.vue'
 import { useLoad } from '@/composables/useLoad'
@@ -172,6 +174,15 @@ const fetchPaths = ref<string[]>([])
 // a processed chapter's original again, from where it came
 const fetchLeftOut = ref('')
 const fetchOriginal = ref<{ provider: string; manga_id: string }>()
+// chapters the library lacks, from a provider picked there
+const fetchMissing = ref<VolumeChapterRef[]>()
+const canFill = computed(
+  () => !!live.value && canDownload.value && st.allows('POST /v1/providers/{provider}/fill')
+)
+function openMissing(list: VolumeChapterRef[]) {
+  openFetch([])
+  fetchMissing.value = list
+}
 function openFetch(
   list: LibraryChapter[],
   original?: { provider: string; manga_id: string },
@@ -180,6 +191,7 @@ function openFetch(
   fetchLeftOut.value = left
   fetchPaths.value = list.map((c) => c.download.path)
   fetchOriginal.value = original
+  fetchMissing.value = undefined
   fetchOpen.value = true
 }
 const canFetch = computed(
@@ -1167,11 +1179,7 @@ const watchOf = (s: LibrarySource) =>
       />
     </MangaHeader>
 
-    <ul
-      ref="tabRow"
-      class="nav nav-tabs pinned-bar pin-wide mt-2 mb-2 align-items-end"
-      data-selection-row
-    >
+    <ul ref="tabRow" class="nav nav-tabs pinned-bar pin-wide mt-2 mb-2 align-items-end">
       <li class="nav-item">
         <a
           href="#"
@@ -1205,73 +1213,6 @@ const watchOf = (s: LibrarySource) =>
           @click.prevent="tab = 'volumes'"
           >{{ t('library.tab.volumes') }}</a
         >
-      </li>
-      <!-- the selection's actions right after the tabs, the tools stay on the right: ticking a
-           row never moves the list -->
-      <li v-if="tab === 'chapters' && selected.size" class="nav-item pb-1 ms-3">
-        <SelectionBar
-          :count="selected.size"
-          :busy="action.busy.value"
-          :marks="canMark"
-          @mark="markSelected"
-          @unselect="sel.clear()"
-        >
-          <button
-            v-if="selectedMissing.length && canDownload"
-            class="btn btn-sm btn-primary"
-            :disabled="action.busy.value || !toDownload.length"
-            data-test="download-selected"
-            @click="downloadSelected"
-          >
-            <i class="bi bi-download me-1" />{{ t('library.chapters.download_selected')
-            }}{{ ofSelected(toDownload) }}
-          </button>
-          <template v-if="selectedChapters.length">
-            <button
-              v-if="st.allows('POST /v1/library/mangas/{id}/origin')"
-              class="opens btn btn-sm btn-outline-primary"
-              :disabled="selectedProviders.length !== 1 || !selectedProviders[0]"
-              :title="
-                selectedProviders.length === 1
-                  ? t('library.chapters.origin_tip', {
-                      provider: providerName(selectedProviders[0]!)
-                    })
-                  : t('library.chapters.origin_one_provider')
-              "
-              data-test="origin-selected"
-              @click="((linkFrom = undefined), (originOpen = true))"
-            >
-              {{ t('library.chapters.set_origin') }}{{ ofSelected(selectedChapters) }}
-            </button>
-            <button
-              v-if="st.allows('POST /v1/library/mangas/{id}/versions/fetch')"
-              class="opens btn btn-sm btn-outline-primary"
-              :title="t('library.chapters.fetch_tip')"
-              data-test="fetch-versions-selected"
-              @click="openFetch(selectedChapters, undefined, leftOut(notDownloaded))"
-            >
-              {{ t('library.chapters.fetch') }}{{ ofSelected(selectedChapters) }}
-            </button>
-            <button
-              v-if="selectedRepack.length && st.allows('POST /v1/library/mangas/{id}/repack')"
-              class="opens btn btn-sm btn-outline-primary"
-              :title="t('library.chapters.repack_tip')"
-              data-test="repack-selected"
-              @click="openRepack(selectedRepack, undefined, leftOut({ ...notDownloaded, gone }))"
-            >
-              {{ t('library.chapters.repack') }}{{ ofSelected(selectedRepack) }}
-            </button>
-            <button
-              v-if="st.allows('POST /v1/library/mangas/{id}/volumes/tag')"
-              class="opens btn btn-sm btn-outline-primary"
-              :title="t('library.chapters.set_volume_tip')"
-              data-test="set-volume-selected"
-              @click="setSelectedVolume"
-            >
-              {{ t('library.chapters.set_volume') }}{{ ofSelected(selectedChapters) }}
-            </button>
-          </template>
-        </SelectionBar>
       </li>
       <li v-if="tab === 'chapters'" class="nav-item ms-auto pb-1 tool-row" data-test="tab-actions">
         <template v-if="canFind">
@@ -1339,6 +1280,70 @@ const watchOf = (s: LibrarySource) =>
         </button>
       </li>
     </ul>
+    <SelectionBar
+      v-if="tab === 'chapters' && selected.size"
+      :count="selected.size"
+      :busy="action.busy.value"
+      :marks="canMark"
+      @mark="markSelected"
+      @unselect="sel.clear()"
+    >
+      <button
+        v-if="selectedMissing.length && canDownload"
+        class="btn btn-sm btn-primary"
+        :disabled="action.busy.value || !toDownload.length"
+        data-test="download-selected"
+        @click="downloadSelected"
+      >
+        <i class="bi bi-download me-1" />{{ t('library.chapters.download_selected')
+        }}{{ ofSelected(toDownload) }}
+      </button>
+      <template v-if="selectedChapters.length">
+        <button
+          v-if="st.allows('POST /v1/library/mangas/{id}/origin')"
+          class="opens btn btn-sm btn-outline-primary"
+          :disabled="selectedProviders.length !== 1 || !selectedProviders[0]"
+          :title="
+            selectedProviders.length === 1
+              ? t('library.chapters.origin_tip', {
+                  provider: providerName(selectedProviders[0]!)
+                })
+              : t('library.chapters.origin_one_provider')
+          "
+          data-test="origin-selected"
+          @click="((linkFrom = undefined), (originOpen = true))"
+        >
+          {{ t('library.chapters.set_origin') }}{{ ofSelected(selectedChapters) }}
+        </button>
+        <button
+          v-if="st.allows('POST /v1/library/mangas/{id}/versions/fetch')"
+          class="opens btn btn-sm btn-outline-primary"
+          :title="t('library.chapters.fetch_tip')"
+          data-test="fetch-versions-selected"
+          @click="openFetch(selectedChapters, undefined, leftOut(notDownloaded))"
+        >
+          {{ t('library.chapters.fetch') }}{{ ofSelected(selectedChapters) }}
+        </button>
+        <button
+          v-if="selectedRepack.length && st.allows('POST /v1/library/mangas/{id}/repack')"
+          class="opens btn btn-sm btn-outline-primary"
+          :title="t('library.chapters.repack_tip')"
+          data-test="repack-selected"
+          @click="openRepack(selectedRepack, undefined, leftOut({ ...notDownloaded, gone }))"
+        >
+          {{ t('library.chapters.repack') }}{{ ofSelected(selectedRepack) }}
+        </button>
+        <button
+          v-if="st.allows('POST /v1/library/mangas/{id}/volumes/tag')"
+          class="opens btn btn-sm btn-outline-primary"
+          :title="t('library.chapters.set_volume_tip')"
+          data-test="set-volume-selected"
+          @click="setSelectedVolume"
+        >
+          {{ t('library.chapters.set_volume') }}{{ ofSelected(selectedChapters) }}
+        </button>
+      </template>
+    </SelectionBar>
     <CoversPanel
       v-if="tab === 'covers'"
       class="fade-in"
@@ -1354,6 +1359,8 @@ const watchOf = (s: LibrarySource) =>
       :lookup="lookupFirst"
       :fresh="volumesFresh"
       :download="canDownload ? downloadRefs : undefined"
+      :can-other="canFill"
+      @other="openMissing"
       @set="(chapters, now) => (setVolumeOf = { chapters, now })"
       @tagged="chapters.load()"
     />
@@ -1421,6 +1428,7 @@ const watchOf = (s: LibrarySource) =>
           @click="repackJob = undefined"
         />
       </div>
+      <HiddenRows :table="table" :total="rows.length" />
       <div class="phone-x-scroll">
         <table v-if="rows.length" class="table table-sm table-hover" data-test="chapters-table">
           <thead class="pinned-head pin-wide">
@@ -1607,6 +1615,11 @@ const watchOf = (s: LibrarySource) =>
                     data-test="file-gone"
                     >{{ t('library.versions.file_gone') }}</span
                   >
+                  <InFileBadge
+                    v-if="c.in_file && columns.hidden('volume')"
+                    icon
+                    :volume="volumeOf(c)"
+                  />
                   <VersionToggle
                     v-if="alternatives(c).length"
                     :count="alternatives(c).length"
@@ -1626,7 +1639,10 @@ const watchOf = (s: LibrarySource) =>
                   />
                   <InfoTip v-if="pdfActive(c)" :text="pdfHelp" data-test="active-version-pdf" />
                 </template>
-                <template #volume>{{ volumeOf(c) ? num(volumeOf(c)) : '' }}</template>
+                <template #volume
+                  >{{ volumeOf(c) ? num(volumeOf(c)) : ''
+                  }}<InFileBadge v-if="c.in_file" icon :volume="volumeOf(c)"
+                /></template>
                 <template #provider
                   ><ProviderName :id="providerOf(c)" data-test="chapter-provider"
                 /></template>
@@ -1929,6 +1945,7 @@ const watchOf = (s: LibrarySource) =>
     :source-manga-id="currentSource?.manga_id"
     :paths="fetchPaths"
     :original="fetchOriginal"
+    :missing="fetchMissing"
     :left-out="fetchLeftOut"
     :chapters="sorted.length"
     @close="fetchOpen = false"

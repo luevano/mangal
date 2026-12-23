@@ -5,7 +5,7 @@ import FilterBox from '@/components/FilterBox.vue'
 import { useTable } from '@/composables/useTable'
 import { useQueryRef } from '@/composables/useQueryRef'
 import { scanLibrary } from '@/composables/scan'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import client, { ok, fetchJSON } from '@/api/client'
 import { change } from '@/api/changes'
 import TimeText from '@/components/TimeText.vue'
@@ -98,10 +98,15 @@ const match = (f: HealthFinding) => {
     )
   )
 }
+const severities = ['error', 'warning', 'info']
 const table = useTable(
   computed(() => report.value?.findings),
   {
-    severity: { filter: (f) => f.severity, all: () => ['error', 'warning', 'info'] },
+    severity: { filter: (f) => f.severity, all: () => severities },
+    state: {
+      filter: (f) => (f.dismissed ? 'dismissed' : 'open'),
+      label: (v) => i18n.t(`health.page.state.${v}`)
+    },
     category: { filter: (f) => f.category },
     check: { filter: (f) => f.check }
   },
@@ -111,6 +116,45 @@ const table = useTable(
   match
 )
 const findings = table.rows
+// the counts are filters: only the errors, ..., only the dismissed; again for all
+const badges = computed(() =>
+  [
+    { id: 'error', color: 'danger', icon: 'x-octagon', n: counts.value.error, key: 'errors' },
+    {
+      id: 'warning',
+      color: 'warning',
+      icon: 'exclamation-triangle',
+      n: counts.value.warning,
+      key: 'warnings'
+    },
+    { id: 'info', color: 'info', icon: 'info-circle', n: counts.value.info, key: 'info' },
+    {
+      id: 'dismissed',
+      color: 'secondary',
+      icon: 'eye-slash',
+      n: counts.value.dismissed,
+      key: 'dismissed_n'
+    }
+  ].filter((b) => b.id !== 'dismissed' || b.n)
+)
+const only = computed(() => {
+  if (table.hidden('state').includes('open')) return 'dismissed'
+  const shown = severities.filter((s) => !table.hidden('severity').includes(s))
+  return shown.length === 1 ? shown[0] : undefined
+})
+function show(id?: string) {
+  if (only.value === 'dismissed') all.value = false
+  if (id === only.value) id = undefined
+  const dismissed = id === 'dismissed'
+  table.setHidden('state', id ? [dismissed ? 'open' : 'dismissed'] : [])
+  table.setHidden('severity', id && !dismissed ? severities.filter((s) => s !== id) : [])
+}
+// the dismissed ones only come when asked for, also when the address says so
+watch(
+  () => only.value === 'dismissed',
+  (on) => on && (all.value = true),
+  { immediate: true }
+)
 const pager = usePager(findings, 100)
 
 // the duplicates its merge findings are about (the cards are the duplicates page's)
@@ -238,8 +282,10 @@ function runNetwork() {
           :cols="[
             { col: 'category', title: i18n.t('health.page.category') },
             { col: 'severity', title: i18n.t('health.page.severity') },
-            { col: 'check', title: i18n.t('health.page.check') }
+            { col: 'check', title: i18n.t('health.page.check') },
+            { col: 'state', title: i18n.t('health.page.state_title') }
           ]"
+          @clear="all = false"
         />
         <button
           v-if="manga"
@@ -252,27 +298,28 @@ function runNetwork() {
           {{ mangaTitle }} <i class="bi bi-x-lg" />
         </button>
         <div v-if="report" class="d-flex flex-wrap gap-1" data-test="health-counts">
-          <span
-            class="badge text-bg-danger"
-            :title="i18n.t('health.page.errors', { n: counts.error ?? 0 })"
-            ><i class="bi bi-x-octagon me-1" />{{ counts.error ?? 0 }}</span
+          <button
+            v-for="b in badges"
+            :key="b.id"
+            type="button"
+            class="badge border-0"
+            :class="[`text-bg-${b.color}`, { 'opacity-50': only && only !== b.id }]"
+            :aria-pressed="only === b.id"
+            :title="i18n.t(`health.page.${b.key}`, { n: b.n ?? 0 })"
+            :data-test="`count-${b.id}`"
+            @click="show(b.id)"
           >
-          <span
-            class="badge text-bg-warning"
-            :title="i18n.t('health.page.warnings', { n: counts.warning ?? 0 })"
-            ><i class="bi bi-exclamation-triangle me-1" />{{ counts.warning ?? 0 }}</span
+            <i class="bi me-1" :class="`bi-${b.icon}`" />{{ b.n ?? 0 }}
+          </button>
+          <button
+            v-if="only"
+            type="button"
+            class="badge text-bg-light border"
+            data-test="count-clear"
+            @click="show()"
           >
-          <span
-            class="badge text-bg-info"
-            :title="i18n.t('health.page.info', { n: counts.info ?? 0 })"
-            ><i class="bi bi-info-circle me-1" />{{ counts.info ?? 0 }}</span
-          >
-          <span
-            v-if="counts.dismissed"
-            class="badge text-bg-secondary"
-            :title="i18n.t('health.page.dismissed_n', { n: counts.dismissed })"
-            ><i class="bi bi-eye-slash me-1" />{{ counts.dismissed }}</span
-          >
+            <i class="bi bi-x-lg me-1" />{{ i18n.t('health.page.clear_filter') }}
+          </button>
         </div>
         <div class="d-flex flex-wrap gap-2 align-items-center ms-auto">
           <div class="form-check form-switch mb-0">

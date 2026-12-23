@@ -1923,8 +1923,11 @@ type LayoutSetting struct {
 // LibraryChapter defines model for LibraryChapter.
 type LibraryChapter struct {
 	// Apart its volume in tagLibraryVolumes' refs, only when the manga's numbers restart each volume
-	Apart    *float32   `json:"apart,omitempty"`
-	Download Download   `json:"download"`
+	Apart    *float32 `json:"apart,omitempty"`
+	Download Download `json:"download"`
+
+	// InFile its volume's file has it
+	InFile   *bool      `json:"in_file,omitempty"`
 	LastRead *time.Time `json:"last_read,omitempty"`
 
 	// Next the chapter to continue reading with (the first above the highest read)

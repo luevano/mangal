@@ -55,7 +55,8 @@ watch(
     const from = make ?? props.layout
     covers.value = [...(make?.covers ?? props.volume.book?.covers ?? [])]
     for (const c of chapters.value) {
-      const was = make?.chapters?.find((x) => x.path === c.path)
+      // one that's only inside the file has them applied already
+      const was = c.packed ? undefined : make?.chapters?.find((x) => x.path === c.path)
       removed[c.path] = [...(was?.remove ?? [])]
       added[c.path] = [...(was?.insert ?? [])]
     }
@@ -148,7 +149,12 @@ function submit() {
     @close="emit('close')"
     @submit="submit"
   >
-    <HelpText class="mt-0 mb-2">{{ t('volumes.make.help') }}</HelpText>
+    <HelpText class="mt-0 mb-2"
+      >{{ t('volumes.make.help')
+      }}<template v-if="volume.file?.packed"
+        >&#32;{{ t('volumes.make.help_packed') }}</template
+      ></HelpText
+    >
 
     <div class="head">
       <span class="fw-semibold">{{ t('volumes.make.covers') }}</span>

@@ -6,7 +6,7 @@ import HelpText from '@/components/HelpText.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
-import type { ChangeResponse, VersionFetchRequest } from '@/api/schemas'
+import type { ChangeResponse, VersionFetchRequest, VolumeChapterRef } from '@/api/schemas'
 import ChaptersField from '@/components/ChaptersField.vue'
 import { validChapters } from '@/composables/chapterRange'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
@@ -27,6 +27,7 @@ import {
 } from '@/composables/processing'
 import { useLoad } from '@/composables/useLoad'
 import { defaultFormat, pdfHelp, repackFormatLabel, repackFormats } from '@/composables/versions'
+import { numberRanges } from '@/composables/leftOut'
 import { useProfiles } from '@/stores/profiles'
 import { fillSpec, queuedText } from '@/composables/fill'
 import { usePlan, type ChapterPick } from '@/stores/plan'
@@ -50,6 +51,8 @@ const props = defineProps<{
   // a processed chapter's original again: from here, not processed, nothing to pick
   original?: { provider: string; manga_id: string }
   leftOut?: string
+  // only these chapters the library lacks: the fill, of them
+  missing?: VolumeChapterRef[]
 }>()
 const emit = defineEmits<{ close: [] }>()
 
@@ -129,7 +132,7 @@ watch(
 )
 
 const modes = computed(() => {
-  if (props.paths.length) return []
+  if (props.paths.length || props.missing) return []
   const out: { value: typeof form.mode; label: string; help: string }[] = []
   if (props.chapters && st.allows('POST /v1/library/mangas/{id}/versions/fetch'))
     out.push({
@@ -163,7 +166,7 @@ watch(
   },
   { immediate: true }
 )
-const mode = computed(() => (props.paths.length ? 'versions' : form.mode))
+const mode = computed(() => (props.missing ? 'fill' : props.paths.length ? 'versions' : form.mode))
 
 function body(): VersionFetchRequest {
   const b: VersionFetchRequest = { from: form.from, from_manga_id: form.from_manga_id }
@@ -213,7 +216,8 @@ function submit() {
       manga_id: props.sourceMangaId!,
       from: form.from,
       from_manga_id: form.from_manga_id,
-      ...(form.chapters ? { chapters: form.chapters } : {})
+      ...(form.chapters ? { chapters: form.chapters } : {}),
+      ...(props.missing ? { missing: props.missing } : {})
     })
     plan.open({ ...fillSpec(props.provider!, b, props.title), close })
   } else if (mode.value === 'source') {
@@ -258,7 +262,13 @@ function submit() {
         ? t('version_fetch.title_original')
         : paths.length
           ? t('version_fetch.title_versions')
-          : t('version_fetch.title_from')
+          : missing
+            ? t(
+                'version_fetch.title_missing',
+                { chapters: numberRanges(missing.map((c) => c.number)) },
+                missing.length
+              )
+            : t('version_fetch.title_from')
     "
     :open="open"
     :submit-text="t('fill.plan')"
@@ -296,13 +306,15 @@ function submit() {
       @pick="(p, m) => Object.assign(form, { from: p, from_manga_id: m.id })"
     />
     <UnfoldBox :open="mode === 'fill'">
-      <label class="form-label small mb-0" for="vf-chapters">{{ t('fill.chapters') }}</label>
-      <ChaptersField
-        id="vf-chapters"
-        v-model="form.chapters"
-        :placeholder="t('fill.chapters_placeholder')"
-        data-test="fetch-chapters"
-      />
+      <template v-if="!missing">
+        <label class="form-label small mb-0" for="vf-chapters">{{ t('fill.chapters') }}</label>
+        <ChaptersField
+          id="vf-chapters"
+          v-model="form.chapters"
+          :placeholder="t('fill.chapters_placeholder')"
+          data-test="fetch-chapters"
+        />
+      </template>
       <div class="d-flex flex-wrap align-items-center gap-2 small mt-3" data-test="fill-as">
         <span>{{ t('version_fetch.fill_as') }}</span>
         <DownloadProcessingBadge :library="manga" :title="title" />

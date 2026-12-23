@@ -747,8 +747,9 @@ watch([title, chapter], () => {
   >
     <!-- toolbar -->
     <div
-      v-show="menu"
       class="reader-bar top d-flex flex-wrap align-items-center gap-2 px-2 py-1"
+      :class="{ away: !menu }"
+      :inert="!menu"
       data-test="reader-bar"
     >
       <button class="btn btn-sm btn-outline-light" :title="t('reader.back')" @click="back">
@@ -866,7 +867,7 @@ watch([title, chapter], () => {
     <div v-if="loading" class="text-light p-4">
       <span class="spinner-border spinner-border-sm me-2" />{{ t('reader.loading') }}
     </div>
-    <div v-else-if="error" class="alert alert-danger m-3">{{ error }}</div>
+    <div v-else-if="error" class="alert alert-danger text-break m-3">{{ error }}</div>
 
     <iframe v-else-if="pdf" :src="pdf" class="reader-pdf" :title="t('reader.pdf')" />
 
@@ -932,8 +933,27 @@ watch([title, chapter], () => {
       />
     </div>
 
+    <button
+      type="button"
+      class="reader-menu btn btn-sm"
+      :class="{ away: menu }"
+      :inert="menu"
+      :title="t('reader.show_menu')"
+      :aria-label="t('reader.show_menu')"
+      data-test="reader-menu"
+      @click="menu = true"
+    >
+      <i class="bi bi-three-dots" />
+    </button>
+
     <!-- bottom bar: thumbnails, page -->
-    <div v-show="menu && count" class="reader-bar bottom px-2 py-1">
+    <div
+      v-if="count"
+      class="reader-bar bottom px-2 py-1"
+      :class="{ away: !menu }"
+      :inert="!menu"
+      data-test="reader-bottom"
+    >
       <div
         v-if="thumbs"
         ref="thumbStrip"
@@ -1077,12 +1097,50 @@ watch([title, chapter], () => {
   right: 0;
   z-index: 10;
   background: var(--mg-reader-bar);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
 }
 .reader-bar.top {
   top: 0;
 }
 .reader-bar.bottom {
   bottom: 0;
+}
+/* a tap in the middle: both bars slide out and fade, a faint button stays to bring them back */
+.reader-bar.away {
+  opacity: 0;
+  pointer-events: none;
+}
+.reader-bar.top.away {
+  transform: translateY(-100%);
+}
+.reader-bar.bottom.away {
+  transform: translateY(100%);
+}
+.reader-menu {
+  position: fixed;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 10;
+  color: var(--mg-reader-text);
+  background: var(--mg-reader-bar);
+  opacity: 0.35;
+  transition: opacity 0.2s;
+}
+.reader-menu:hover,
+.reader-menu:focus-visible {
+  opacity: 1;
+}
+.reader-menu.away {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reader-bar,
+  .reader-menu {
+    transition: none;
+  }
 }
 .reader-page {
   min-height: 100vh;

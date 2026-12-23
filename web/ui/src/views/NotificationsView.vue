@@ -89,7 +89,7 @@ async function clearAll() {
 </script>
 
 <template>
-  <div v-if="canChange" class="tool-row flex-wrap mb-2" data-selection-row>
+  <div v-if="canChange" class="tool-row flex-wrap mb-2">
     <SelectionBar
       v-if="selected.size"
       :count="selected.size"

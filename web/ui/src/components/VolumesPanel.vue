@@ -35,6 +35,8 @@ const props = defineProps<{
   title: string
   lookup?: boolean
   download?: DownloadChapters
+  // chapters can be got from a provider picked in the page's dialog
+  canOther?: boolean
   // goes up when the chapters' volumes changed outside
   fresh?: number
 }>()
@@ -43,6 +45,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   tagged: []
   set: [chapters: VolumeChapterRef[], now?: number]
+  other: [chapters: VolumeChapterRef[]]
 }>()
 const st = useStatus()
 const changes = useChanges()
@@ -239,7 +242,7 @@ const shown = computed(() =>
         <button
           v-if="canLayout && laidOut"
           class="opens btn btn-sm btn-outline-primary"
-          :title="t('volumes.layout.apply_tip')"
+          :title="t(`volumes.layout.apply_tips.${layout.kind}`)"
           data-test="apply-layout"
           @click="apply()"
         >
@@ -263,6 +266,8 @@ const shown = computed(() =>
         :can-apply="canLayout && layout?.kind === 'folders'"
         :can-file="canLayout"
         :download="download"
+        :can-other="canOther"
+        @other="(c) => emit('other', c)"
         :can-dismiss="canDismiss"
         @dismiss="dismiss"
         @edit="edit(v)"

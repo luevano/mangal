@@ -16,7 +16,10 @@ export function fillSpec(provider: string, body: () => FillRequest, title: strin
     const b = { ...body(), fresh }
     b.by_volume = choice.by_volume
     const picked = byVolume ? pick.positions : pick.numbers
-    if (apply && picked) b.chapters = picked.join(',')
+    // the ones asked for one by one: those left ticked
+    if (apply && picked && b.missing)
+      b.missing = b.missing.filter((c) => pick.numbers?.includes(c.number))
+    else if (apply && picked) b.chapters = picked.join(',')
     if (apply && pick.titles) b.from_titles = pick.titles
     const r = await ok(
       client.POST('/v1/providers/{provider}/fill', {

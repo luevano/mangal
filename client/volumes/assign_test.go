@@ -45,3 +45,18 @@ func TestAssignMisplaced(t *testing.T) {
 	_, got = AssignAll([]libmangal.MangaVolume{vol(1, 1, 2, 5), vol(2, 3, 4), vol(3, 5, 6)})
 	require.Equal(t, []storage.Misplaced{{Number: 5, Volume: 1, Belongs: 3}}, got)
 }
+
+func TestAssignOtherLanguage(t *testing.T) {
+	out := Assign([]libmangal.MangaVolume{
+		{Number: 1, Chapters: []float32{1, 1.5, 2}, OtherLanguages: []float32{1.5, 2}},
+		{Number: 2, Chapters: []float32{2, 3}},
+	})
+	var other []float32
+	for _, v := range out {
+		if v.OtherLanguage {
+			other = append(other, v.Number)
+		}
+	}
+	// 2 is there in the language as volume 2's
+	require.Equal(t, []float32{1.5}, other)
+}

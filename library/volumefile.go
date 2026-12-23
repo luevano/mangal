@@ -79,6 +79,12 @@ func IsPacked(p string) bool {
 	return ok
 }
 
+// InVolumeFile is whether the chapter at the path is in a volume file: inside it, or kept
+// beside it.
+func InVolumeFile(p string) bool {
+	return IsPacked(p) || filepath.Base(filepath.Dir(p)) == ChaptersDir
+}
+
 // Manifest is what the volume file will say it has.
 func (b VolumeBuild) manifest(fsys afero.Fs) (volfile.Manifest, []*pages.Chapter, error) {
 	m := volfile.Manifest{Version: 1, Volume: b.Volume, Title: b.Title}

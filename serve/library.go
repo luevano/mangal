@@ -427,6 +427,9 @@ func (a *API) ListLibraryChapters(ctx context.Context, request apiv1.ListLibrary
 		if v := tags.Apart(state.Download); v != 0 {
 			ch.Apart = &v
 		}
+		if library.InVolumeFile(state.Download.Path) {
+			ch.InFile = new(true)
+		}
 		out = append(out, ch)
 	}
 	return out, nil

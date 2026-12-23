@@ -56,6 +56,9 @@ UPDATE chapter_volumes SET site_volume = volume, site = source WHERE source != '
 // volumeMade: how the file was made (core.volumeMade as JSON), to make it again the same way.
 const volumeMade = `ALTER TABLE volume_files ADD COLUMN made TEXT NOT NULL DEFAULT ''`
 
+// volumeLanguages: the chapters the site only has in other languages (ChapterVolume.OtherLanguage).
+const volumeLanguages = `ALTER TABLE chapter_volumes ADD COLUMN other_language INTEGER NOT NULL DEFAULT 0`
+
 // VolumeManual is the ChapterVolume.Source of one set by hand: a lookup never changes it.
 const VolumeManual = "manual"
 
@@ -72,6 +75,8 @@ type ChapterVolume struct {
 	// same as Volume, unless that was set by hand.
 	Site       string  `json:"-"`
 	SiteVolume float32 `json:"-"`
+	// OtherLanguage is when Site only has it in languages other than the provider's.
+	OtherLanguage bool `json:"-"`
 }
 
 // VolumeInfo is what's set of a volume of a library manga.
@@ -105,8 +110,8 @@ type VolumeFile struct {
 func (l Library) ChapterVolumes(manga int64) ([]ChapterVolume, error) {
 	list, err := queryAll(l.DB, func(rows *sql.Rows) (ChapterVolume, error) {
 		var v ChapterVolume
-		return v, rows.Scan(&v.Number, &v.Apart, &v.Volume, &v.Source, &v.Site, &v.SiteVolume)
-	}, `SELECT number, apart, volume, source, site, site_volume FROM chapter_volumes WHERE manga = ? ORDER BY number, apart`, manga)
+		return v, rows.Scan(&v.Number, &v.Apart, &v.Volume, &v.Source, &v.Site, &v.SiteVolume, &v.OtherLanguage)
+	}, `SELECT number, apart, volume, source, site, site_volume, other_language FROM chapter_volumes WHERE manga = ? ORDER BY number, apart`, manga)
 	if err != nil {
 		return nil, fmt.Errorf("chapter volumes of library manga %d: %w", manga, err)
 	}
@@ -149,7 +154,7 @@ func (l Library) LookedUpVolumes(manga int64, source string, found []ChapterVolu
 		// nothing found doesn't drop what an earlier lookup knew
 		if len(found) != 0 {
 			for _, q := range []string{`DELETE FROM chapter_volumes WHERE manga = ? AND source != ?`,
-				`UPDATE chapter_volumes SET site_volume = 0, site = '' WHERE manga = ? AND source = ?`} {
+				`UPDATE chapter_volumes SET site_volume = 0, site = '', other_language = 0 WHERE manga = ? AND source = ?`} {
 				if _, err := tx.Exec(q, manga, VolumeManual); err != nil {
 					return err
 				}
@@ -165,9 +170,9 @@ func (l Library) LookedUpVolumes(manga int64, source string, found []ChapterVolu
 			}
 		}
 		for _, v := range found {
-			if _, err := tx.Exec(`INSERT INTO chapter_volumes (manga, number, apart, volume, source, site, site_volume) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?4)
-ON CONFLICT DO UPDATE SET site = excluded.site, site_volume = excluded.site_volume`,
-				manga, v.Number, v.Apart, v.Volume, source); err != nil {
+			if _, err := tx.Exec(`INSERT INTO chapter_volumes (manga, number, apart, volume, source, site, site_volume, other_language) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?4, ?6)
+ON CONFLICT DO UPDATE SET site = excluded.site, site_volume = excluded.site_volume, other_language = excluded.other_language`,
+				manga, v.Number, v.Apart, v.Volume, source, v.OtherLanguage); err != nil {
 				return err
 			}
 		}
