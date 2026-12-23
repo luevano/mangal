@@ -3521,7 +3521,7 @@ export interface components {
         };
         ErrorResponse: {
             error: string;
-            /** @description invalid, unauthorized, forbidden, not_found, exists, busy, plan_changed, refused, confirm_required, nothing_to_do, unprocessable, rate_limited, unavailable, run_not_found, run_unfinished, provider_disabled */
+            /** @description invalid, unauthorized, forbidden, not_found, exists, busy, plan_changed, refused, confirm_required, nothing_to_do, unprocessable, rate_limited, unavailable, run_not_found, run_unfinished, provider_disabled, site_down */
             code?: string;
             reasons?: string[];
             plan?: components["schemas"]["Plan"];
@@ -5497,7 +5497,7 @@ export interface components {
             chapters?: string;
             /** @description the chapters (as the provider lists them), instead of a selector */
             chapter_refs?: components["schemas"]["ChapterRef"][];
-            /** @description for chapter numbers that restart each volume: the chapters of a number the manga has under two volumes are kept apart in the library, each its own chapter */
+            /** @description for chapter numbers that restart each volume: the chapters of a number the manga has under two volumes are kept apart in the library, each its own chapter; left out, they are when most of the manga's volumes do start over */
             by_volume?: boolean;
             /** @description the AniList manga whose metadata the chapters get (`mangal inline --anilist-id`), kept as it is (no search, no binding); needs the manage permission (as binding) */
             anilist_id?: number;
@@ -5547,7 +5547,7 @@ export interface components {
             selector?: string;
             /** @description only these chapter numbers (12, 10-20, 30-) */
             chapters?: string;
-            /** @description get the chapters of a number that restarts each volume as chapters of their own (FillPlan.extra, those it adds) */
+            /** @description get the chapters of a number that restarts each volume as chapters of their own (FillPlan.extra, those it adds); left out, when most of the manga's volumes do start over */
             by_volume?: boolean;
             /** @description the numbers of the chapters named as the other provider does, the rest as the manga's own; absent: its own names, one that's only the number giving way to the other's */
             from_titles?: number[];
@@ -5609,6 +5609,8 @@ export interface components {
             library_path?: string;
             /** @description the chapters to get */
             found: components["schemas"]["FillChapter"][];
+            /** @description the extra chapters are in the plan */
+            by_volume?: boolean;
             /** @description the chapters by_volume adds (in found or not_found too when it's set): numbers the manga has under two volumes; absent when there are none */
             extra?: components["schemas"]["FillChapter"][];
             /** @description the ones the other provider's manga doesn't have */
@@ -5692,6 +5694,8 @@ export interface components {
             next?: boolean;
             /** @description a download with by_volume gets it besides the missing ones: the manga has its number under two volumes and the library lacks this one */
             volume_extra?: boolean;
+            /** @description the manga's chapter numbers start over each volume, by_volume is the default */
+            volumes_restart?: boolean;
         };
         UIPref: {
             /** @description any JSON, at most 16 KiB */

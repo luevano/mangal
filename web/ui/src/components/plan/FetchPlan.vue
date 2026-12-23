@@ -161,9 +161,9 @@ const mark = (c: Chapter) => (props.versions ? '' : nameMark(own(c), c.from_titl
         class="form-check-input"
         type="checkbox"
         role="switch"
-        :checked="!!plan.spec?.choice?.by_volume"
+        :checked="!!detail.by_volume"
         :disabled="plan.step !== 'review'"
-        @change="plan.choose({ by_volume: !plan.spec?.choice?.by_volume })"
+        @change="plan.choose({ by_volume: !detail.by_volume })"
       />
       <label class="form-check-label" for="fetch-by-volume">{{ t('plan.fetch.by_volume') }}</label>
     </div>

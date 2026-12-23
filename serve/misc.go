@@ -416,6 +416,9 @@ func (a *API) ListProviderChapters(ctx context.Context, request apiv1.ListProvid
 			if state.VolumeExtra {
 				pc.VolumeExtra = new(true)
 			}
+			if state.VolumesRestart {
+				pc.VolumesRestart = new(true)
+			}
 			if state.Next {
 				pc.Next = new(true)
 			}

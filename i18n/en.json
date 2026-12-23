@@ -1855,7 +1855,17 @@
     "recent": "Recent searches",
     "recent_clear": "Clear all",
     "recent_remove": "Forget this search",
-    "sites_searched": "The metadata sites searched"
+    "sites_searched": "The metadata sites searched",
+    "none": "nothing found",
+    "left_out": "Not searched",
+    "failed": {
+      "site_down": "The site is down or blocks mangal",
+      "rate_limited": "The site asks to slow down, try again in a while",
+      "because": "Search failed: {cause}",
+      "more": "Show the whole error",
+      "less": "Hide the whole error",
+      "copy": "Copy the whole error"
+    }
   },
   "filter": {
     "filters": "Filters",
@@ -2495,7 +2505,9 @@
     "resize": "Drag to resize, double-click to fit",
     "all": "All",
     "none": "None",
-    "close": "Close"
+    "close": "Close",
+    "sort_first": "Sorted by this first",
+    "sort_second": "Then by this; click to sort by it alone"
   },
   "nav": {
     "menu": "Menu",
@@ -2947,10 +2959,10 @@
       "button": "Add covers",
       "tip": "Get new covers: all of its own sources at once, or the ones you pick from any site",
       "title": "Add covers to {title}",
-      "own": "From its own sources",
-      "own_help": "Gets every new cover of the providers and metadata sites this manga is linked to, no picking. One may become its cover, by the “New covers” choice.",
+      "own": "Get its own covers",
+      "own_help": "every new one from the sites and providers it's linked to",
+      "own_tip": "One may become its cover, by the “New covers” choice",
       "own_get": "Get them all",
-      "pick": "Or pick them:",
       "sites": "Metadata sites",
       "providers": "Providers",
       "sites_placeholder": "Search the metadata sites",

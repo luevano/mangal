@@ -80,7 +80,7 @@ async function setup(scopes: string[], version: ChapterVersion, last = false) {
       components: { VersionRow },
       props: ['version', 'last'],
       template: `<table><tbody><VersionRow :version="version" :versions="versions" :chapter="chapter" :manga="11" manga-title="Chainsaw Man" :last="last" :cols="cols" /></tbody></table>`,
-      data: () => ({ versions, chapter, cols: libraryChapterColumns() })
+      data: () => ({ versions, chapter, cols: libraryChapterColumns(() => false) })
     },
     { props: { version, last }, global: { plugins: [router] } }
   )

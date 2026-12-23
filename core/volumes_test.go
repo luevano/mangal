@@ -191,7 +191,7 @@ func TestVolumeRestarts(t *testing.T) {
 		for _, ch := range chapters {
 			refs = append(refs, ChapterRefOf(ch))
 		}
-		spec, err := jobs.downloadSpec(ctx, DownloadReq{Provider: loader.info.ID, MangaID: "v", ChapterRefs: refs, ByVolume: byVolume, SearchMetadata: new(bool)})
+		spec, err := jobs.downloadSpec(ctx, DownloadReq{Provider: loader.info.ID, MangaID: "v", ChapterRefs: refs, ByVolume: &byVolume, SearchMetadata: new(bool)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -318,6 +318,13 @@ func TestVolumeRestarts(t *testing.T) {
 		t.Fatalf("watch check: %d downloaded, %+v %v", got, report.Results, err)
 	}
 	check("watch check", lib, m.ID, want)
+	// a new volume's restarted chapters are new, though the library has their numbers
+	seen := list
+	list = append(slices.Clone(list), vList(manga, "Chapter %g", "3:1", "3:2")...)
+	if report, err = service.Check(ctx, nil, watch.CheckOptions{DryRun: true}); err != nil || len(report.Results[0].Chapters) != 2 || report.Results[0].Chapters[0].Volume != 3 {
+		t.Fatalf("watch check of a new volume: %+v %v", report.Results, err)
+	}
+	list = seen
 
 	// merged into a manga with another chapter, then back apart by the undo
 	keep := addManga(t, c, "Other", "mango-other", "o", "Other", 3)
@@ -331,12 +338,12 @@ func TestVolumeRestarts(t *testing.T) {
 	check("undo of the merge", lib, m.ID, want)
 
 	// from another provider: the manga's own has neither volume's chapter 1
-	req := FillReq{Provider: other.info.ID, MangaID: "f", From: RetitleFrom{Provider: loader.info.ID, MangaID: "f"}}
+	req := FillReq{Provider: other.info.ID, MangaID: "f", From: RetitleFrom{Provider: loader.info.ID, MangaID: "f"}, ByVolume: new(false)}
 	plan, err := c.PlanFill(ctx, req)
 	if err != nil || len(plan.Found) != 1 || len(plan.Extra) != 1 || plan.Extra[0].Volume != 2 {
 		t.Fatalf("fill without the switch: %+v %v", plan, err)
 	}
-	req.ByVolume = true
+	req.ByVolume = new(true)
 	if plan, err = c.PlanFill(ctx, req); err != nil || len(plan.Found) != 2 {
 		t.Fatalf("fill with the switch: %+v %v", plan, err)
 	}

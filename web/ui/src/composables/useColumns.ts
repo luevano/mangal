@@ -5,7 +5,8 @@ import { useStatus } from '@/stores/status'
 type Operation = Parameters<ReturnType<typeof useStatus>['allows']>[0]
 
 // a table's column: perm hides it from those without the operation (its data is theirs to see
-// only then); fixed can't be hidden or moved; optional ones are hidden until shown; class is
+// only then); fixed can't be hidden or moved; optional ones are hidden until shown (a function:
+// while it says so, what the user picks wins); class is
 // its cells' (responsive d-none..., col-fit for as wide as its content); icon (a bi-* class)
 // is its header instead of the label, the label its tooltip and its name in the columns menu
 export interface ColumnDef {
@@ -14,7 +15,7 @@ export interface ColumnDef {
   icon?: string
   perm?: Operation
   fixed?: boolean
-  optional?: boolean
+  optional?: boolean | (() => boolean)
   class?: string
 }
 
@@ -67,7 +68,12 @@ export function useColumns(key: string, defs: ColumnDef[]) {
     return order.map((id) => allowed.value.find((d) => d.id === id)!)
   })
   const isHidden = (d: ColumnDef) =>
-    !d.fixed && (d.optional ? !layout.shown.includes(d.id) : layout.hidden.includes(d.id))
+    !d.fixed &&
+    (typeof d.optional === 'function'
+      ? layout.hidden.includes(d.id) || (d.optional() && !layout.shown.includes(d.id))
+      : d.optional
+        ? !layout.shown.includes(d.id)
+        : layout.hidden.includes(d.id))
   const shown = computed(() => all.value.filter((d) => !isHidden(d)))
   const changed = computed(
     () =>
@@ -84,11 +90,14 @@ export function useColumns(key: string, defs: ColumnDef[]) {
     hidden: (id: string) => !shown.value.some((d) => d.id === id),
     width: (id: string): number | undefined => layout.widths[id],
     setShown(id: string, on: boolean) {
-      const list = defs.find((d) => d.id === id)?.optional ? 'shown' : 'hidden'
-      const add = list === 'shown' ? on : !on
-      layout[list] = add
-        ? [...new Set([...layout[list], id])]
-        : layout[list].filter((x) => x !== id)
+      const optional = defs.find((d) => d.id === id)?.optional
+      const both = typeof optional === 'function'
+      const put = (list: 'shown' | 'hidden', add: boolean) =>
+        (layout[list] = add
+          ? [...new Set([...layout[list], id])]
+          : layout[list].filter((x) => x !== id))
+      if (both || optional) put('shown', on)
+      if (both || !optional) put('hidden', !on)
       save()
     },
     // id to where to is in all

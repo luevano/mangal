@@ -205,26 +205,29 @@ export function missingChapters(list: ProviderChapter[], byVolume = false): Prov
   return list.filter((c) => first.has(c) || (byVolume && c.volume_extra && !c.unavailable))
 }
 
-// the chapters exactly as listed (by url, else number and title): one download job
+// the chapters exactly as listed (by url, else number and title, and volume): one download job
 export const chapterRef = (c: ProviderChapter): ChapterRef => ({
   number: c.number,
   title: c.title,
-  url: c.url
+  url: c.url,
+  volume: c.volume || undefined
 })
-// byVolume keeps the chapters of numbers that restart each volume apart, so their refs say
-// the volume too
+// byVolume keeps the chapters of numbers that restart each volume apart; left out, the server
+// does when they do restart
 export function downloadChapters(
   provider: string,
   mangaId: string,
   list: ProviderChapter[],
-  byVolume = false
+  byVolume?: boolean
 ) {
-  const chapter_refs = list.map((c) =>
-    byVolume ? { ...chapterRef(c), volume: c.volume } : chapterRef(c)
-  )
   return ok(
     client.POST('/v1/downloads', {
-      body: { provider, manga_id: mangaId, chapter_refs, by_volume: byVolume || undefined }
+      body: {
+        provider,
+        manga_id: mangaId,
+        chapter_refs: list.map(chapterRef),
+        by_volume: byVolume
+      }
     })
   )
 }
@@ -251,8 +254,8 @@ export interface MissingOptions {
 export function downloadMissingSpec(o: MissingOptions): PlanSpec {
   const providers = useProviders()
   const pick: ChapterPick = {}
-  // the plan's switch (FetchPlan)
-  const choice = { by_volume: false }
+  // the plan's switch (FetchPlan); until it's used, on when the numbers do restart
+  const choice: { by_volume?: boolean } = {}
   let planned: { todo: ProviderChapter[]; plan: NonNullable<ChangeResponse['plan']> } | undefined
   async function run(apply: boolean, refresh = false): Promise<ChangeResponse> {
     if (!apply || !planned) planned = await makePlan(refresh)
@@ -280,9 +283,9 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
   async function makePlan(refresh: boolean) {
     const list = await o.list(refresh)
     const listed = o.listed?.()
-    const todo = missingChapters(list, choice.by_volume)
-    const extra =
-      o.one === undefined ? list.filter((c) => c.volume_extra && !c.unavailable) : []
+    const byVolume = choice.by_volume ?? list.some((c) => c.volumes_restart)
+    const todo = missingChapters(list, byVolume)
+    const extra = o.one === undefined ? list.filter((c) => c.volume_extra && !c.unavailable) : []
     const unavailable = new Set(
       list.filter((c) => !c.downloaded && c.unavailable).map((c) => c.number)
     ).size
@@ -304,6 +307,7 @@ export function downloadMissingSpec(o: MissingOptions): PlanSpec {
         url: c.url,
         volume: c.volume || undefined
       })),
+      by_volume: byVolume,
       extra: extra.map((c) => ({ number: c.number, title: c.title, volume: c.volume })),
       not_found: [],
       downloaded: [],

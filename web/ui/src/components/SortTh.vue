@@ -19,6 +19,20 @@ const dir = computed(() =>
       : 'ascending'
     : undefined
 )
+// sorted by two columns at once: 1 on the first's header, 2 on the second's
+const next = computed(() => {
+  const s = props.t.sorted.value
+  const second = s && props.t.cols[s.col]?.then
+  return !second ? 0 : s.col === props.col ? 1 : second === props.col ? 2 : 0
+})
+const arrow = computed(() => {
+  const s = props.t.sorted.value
+  return !s || (s.col !== props.col && next.value !== 2)
+    ? 'bi-arrow-down-up opacity-25'
+    : s.desc
+      ? 'bi-arrow-down'
+      : 'bi-arrow-up'
+})
 const hidden = computed(() => new Set(props.t.hidden(props.col)))
 const width = computed(() => props.columns?.width(props.col))
 const def = computed(() => props.columns?.all.value.find((d) => d.id === props.col))
@@ -65,6 +79,7 @@ function lineTo(e: PointerEvent) {
       v-if="c?.sort"
       type="button"
       class="btn btn-link p-0 text-reset fw-semibold text-decoration-none align-baseline"
+      :title="next ? i18n.t(next === 1 ? 'app.sort_first' : 'app.sort_second') : undefined"
       :data-test="`sort-${col}`"
       @click="t.toggleSort(col)"
     >
@@ -73,17 +88,12 @@ function lineTo(e: PointerEvent) {
           def?.label
         }}</template></slot
       >
-      <i
-        class="bi ms-1 small"
-        :class="
-          dir === 'ascending'
-            ? 'bi-arrow-up'
-            : dir === 'descending'
-              ? 'bi-arrow-down'
-              : 'bi-arrow-down-up opacity-25'
-        "
-        aria-hidden="true"
-      />
+      <i class="bi ms-1 small" :class="arrow" aria-hidden="true" /><sup
+        v-if="next"
+        class="sort-rank"
+        :data-test="`sort-rank-${col}`"
+        >{{ next }}</sup
+      >
     </button>
     <slot v-else
       ><i v-if="def?.icon" class="bi" :class="def.icon" :title="def.label" /><template v-else>{{
@@ -115,3 +125,10 @@ function lineTo(e: PointerEvent) {
     />
   </th>
 </template>
+
+<style scoped>
+.sort-rank {
+  font-size: 0.65em;
+  color: var(--mg-accent);
+}
+</style>

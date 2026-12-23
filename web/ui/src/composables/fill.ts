@@ -8,12 +8,14 @@ import type { ChapterPick, PlanSpec } from '@/stores/plan'
 // "From another provider"
 export function fillSpec(provider: string, body: () => FillRequest, title: string): PlanSpec {
   const pick: ChapterPick = {}
-  // the plan's switch (FetchPlan): numbers that restart each volume
-  const choice = { by_volume: false }
+  // the plan's switch (FetchPlan): numbers that restart each volume; until it's used the
+  // server says
+  const choice: { by_volume?: boolean } = {}
+  let byVolume = false
   async function run(apply: boolean, fresh?: string[]): Promise<ChangeResponse> {
     const b = { ...body(), fresh }
-    if (choice.by_volume) b.by_volume = true
-    const picked = choice.by_volume ? pick.positions : pick.numbers
+    b.by_volume = choice.by_volume
+    const picked = byVolume ? pick.positions : pick.numbers
     if (apply && picked) b.chapters = picked.join(',')
     if (apply && pick.titles) b.from_titles = pick.titles
     const r = await ok(
@@ -22,6 +24,7 @@ export function fillSpec(provider: string, body: () => FillRequest, title: strin
         body: b
       })
     )
+    byVolume = !!r.by_volume
     return {
       applied: apply,
       plan: {

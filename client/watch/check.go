@@ -16,6 +16,7 @@ import (
 	"github.com/luevano/libmangal/progress"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
+	"github.com/luevano/mangal/v5/client/volumes"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/storage"
 	stringutil "github.com/luevano/mangal/v5/util/string"
@@ -580,8 +581,12 @@ func (s *Service) checkOne(ctx context.Context, src Source, w storage.Watch, gap
 		}
 	}
 	have := map[float32]bool{}
+	var downloads []storage.Download
 	if libraryManga != 0 {
 		if have, err = s.Watches.LibraryNumbers(libraryManga); err != nil {
+			return s.failed(w, started, err)
+		}
+		if downloads, err = s.Library.Downloads(libraryManga); err != nil {
 			return s.failed(w, started, err)
 		}
 	}
@@ -601,6 +606,11 @@ func (s *Service) checkOne(ctx context.Context, src Source, w storage.Watch, gap
 	}
 	picked, unavailable, skipped := Pick(chapters, have, highest(have), w.From, gaps, retry, skip)
 	r.Unavailable, r.Skipped, r.listed = unavailable, skipped, true
+	restart := volumes.Restart(chapters)
+	var extras []mangadata.Chapter
+	if restart {
+		extras = pickRestarted(chapters, downloads, picked, w.From, gaps, retry, skip)
+	}
 	if last := highest(have); last != nil && !slices.Contains(s.Options.CoverageExempt, src.Info().ID) && !src.Info().Traits.PartialChapters {
 		listed := make([]float32, len(chapters))
 		for i, ch := range chapters {
@@ -608,7 +618,14 @@ func (s *Service) checkOne(ctx context.Context, src Source, w storage.Watch, gap
 		}
 		if r.Coverage = Coverage(listed, have, s.Options.CoverageMin); r.Coverage != "" {
 			picked, r.HeldBack = Continuation(picked, *last)
+			for _, ch := range extras {
+				r.HeldBack = append(r.HeldBack, ch.Info().Number)
+			}
+			extras = nil
 		}
+	}
+	if picked = append(picked, extras...); restart {
+		picked = volumes.Mark(picked, chapters)
 	}
 	if onFound != nil {
 		found := Found{Chapters: len(chapters), From: r.From, Unavailable: unavailable, Skipped: skipped, Coverage: r.Coverage, HeldBack: r.HeldBack}
@@ -761,6 +778,21 @@ func Pick(chapters []mangadata.Chapter, have map[float32]bool, last, from *float
 		picked = append(picked, ch)
 	}
 	return picked, unavailable, skipped
+}
+
+// pickRestarted are the chapters Pick leaves out because another volume's has their number, of
+// a manga whose numbers restart each volume (volumes.Restart): the ones after the library's
+// last volume and chapter, with gaps also the ones it lacks before it. picked are Pick's.
+func pickRestarted(chapters []mangadata.Chapter, downloads []storage.Download, picked []mangadata.Chapter, from *float32, gaps bool, retry, skip map[float32]bool) []mangadata.Chapter {
+	available := func(ch mangadata.Chapter) bool { return ch.Info().Unavailable == "" }
+	newer, older := volumes.Newer(volumes.Extras(chapters, downloads, available, picked), downloads)
+	for _, ch := range older {
+		n := ch.Info().Number
+		if gaps && (from == nil || n > *from) || retry[n] {
+			newer = append(newer, ch)
+		}
+	}
+	return slices.DeleteFunc(newer, func(ch mangadata.Chapter) bool { return skip[ch.Info().Number] })
 }
 
 // finish saves the watch after its check and records the run, then notifies.

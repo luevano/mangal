@@ -1350,7 +1350,7 @@ type DownloadRequest struct {
 	// AnilistId the AniList manga whose metadata the chapters get (`mangal inline --anilist-id`), kept as it is (no search, no binding); needs the manage permission (as binding)
 	AnilistId *int `json:"anilist_id,omitempty"`
 
-	// ByVolume for chapter numbers that restart each volume: the chapters of a number the manga has under two volumes are kept apart in the library, each its own chapter
+	// ByVolume for chapter numbers that restart each volume: the chapters of a number the manga has under two volumes are kept apart in the library, each its own chapter; left out, they are when most of the manga's volumes do start over
 	ByVolume *bool `json:"by_volume,omitempty"`
 
 	// ChapterRefs the chapters (as the provider lists them), instead of a selector
@@ -1392,7 +1392,7 @@ type Duplicate struct {
 
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
-	// Code invalid, unauthorized, forbidden, not_found, exists, busy, plan_changed, refused, confirm_required, nothing_to_do, unprocessable, rate_limited, unavailable, run_not_found, run_unfinished, provider_disabled
+	// Code invalid, unauthorized, forbidden, not_found, exists, busy, plan_changed, refused, confirm_required, nothing_to_do, unprocessable, rate_limited, unavailable, run_not_found, run_unfinished, provider_disabled, site_down
 	Code *string `json:"code,omitempty"`
 
 	// Confirm what `confirm` has to say (confirm_required)
@@ -1431,6 +1431,9 @@ type FillPlan struct {
 
 	// BlockedCodes the blocked reasons as codes, in their order
 	BlockedCodes *[]Text `json:"blocked_codes,omitempty"`
+
+	// ByVolume the extra chapters are in the plan
+	ByVolume *bool `json:"by_volume,omitempty"`
 
 	// Downloaded the ones the folder has
 	Downloaded []FillChapter `json:"downloaded"`
@@ -1493,7 +1496,7 @@ type FillPlan struct {
 
 // FillRequest defines model for FillRequest.
 type FillRequest struct {
-	// ByVolume get the chapters of a number that restarts each volume as chapters of their own (FillPlan.extra, those it adds)
+	// ByVolume get the chapters of a number that restarts each volume as chapters of their own (FillPlan.extra, those it adds); left out, when most of the manga's volumes do start over
 	ByVolume *bool `json:"by_volume,omitempty"`
 
 	// Chapters only these chapter numbers (12, 10-20, 30-)
@@ -2675,6 +2678,9 @@ type ProviderChapter struct {
 
 	// VolumeExtra a download with by_volume gets it besides the missing ones: the manga has its number under two volumes and the library lacks this one
 	VolumeExtra *bool `json:"volume_extra,omitempty"`
+
+	// VolumesRestart the manga's chapter numbers start over each volume, by_volume is the default
+	VolumesRestart *bool `json:"volumes_restart,omitempty"`
 }
 
 // ProviderFilter this download's own provider filters (`mangal inline --language`, ...), each one given instead of the server's providers.filter.* setting, for this request's search and chapters only (the settings don't change)

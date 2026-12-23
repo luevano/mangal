@@ -21,7 +21,7 @@ func freshOf(cached bool, fresh []string, all ...string) []string {
 
 func (c *Client) fill(ctx context.Context, req core.FillReq, apply bool) (apiv1.FillPlan, error) {
 	body := apiv1.FillRequest{MangaId: opt(req.MangaID), Query: opt(req.Query), From: req.From.Provider, FromMangaId: opt(req.From.MangaID),
-		FromQuery: opt(req.From.Query), Selector: opt(req.From.Selector), Chapters: opt(req.Chapters), ByVolume: opt(req.ByVolume), Fresh: optList(freshOf(req.Cached, req.Fresh, req.Provider, req.From.Provider))}
+		FromQuery: opt(req.From.Query), Selector: opt(req.From.Selector), Chapters: opt(req.Chapters), ByVolume: req.ByVolume, Fresh: optList(freshOf(req.Cached, req.Fresh, req.Provider, req.From.Provider))}
 	if req.FromTitles != nil {
 		body.FromTitles = &req.FromTitles
 	}
@@ -42,7 +42,7 @@ func (c *Client) PlanFill(ctx context.Context, req core.FillReq) (core.FillPlan,
 	return core.FillPlan{Provider: libmangal.ProviderInfo{ID: p.Provider}, From: libmangal.ProviderInfo{ID: deref(p.From)},
 		Manga:     mangadata.MangaInfo{ID: p.MangaId, Title: p.MangaTitle},
 		FromManga: mangadata.MangaInfo{ID: deref(p.FromMangaId), Title: deref(p.FromMangaTitle)},
-		Folder:    p.Folder, Found: apiconv.FillChaptersOf(p.Found), NotFound: apiconv.FillChaptersOf(p.NotFound), Downloaded: apiconv.FillChaptersOf(p.Downloaded), Extra: apiconv.FillChaptersOf(deref(p.Extra))}, nil
+		Folder:    p.Folder, Found: apiconv.FillChaptersOf(p.Found), NotFound: apiconv.FillChaptersOf(p.NotFound), Downloaded: apiconv.FillChaptersOf(p.Downloaded), Extra: apiconv.FillChaptersOf(deref(p.Extra)), ByVolume: deref(p.ByVolume)}, nil
 }
 
 // ApplyFill plans the fill again and starts its download job on the server.
