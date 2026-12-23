@@ -5356,6 +5356,18 @@ components:
           items:
             type: integer
             format: int64
+        counts:
+          $ref: '#/components/schemas/FilterCounts'
+    FilterCounts:
+      type: object
+      description: |
+        by filter (status, sources, watched, added; provider in the history) and its value (true
+        or false for watched and added), how many it would list with the other filters applied and
+        its own not; a value that isn't there has none
+      additionalProperties:
+        type: object
+        additionalProperties:
+          type: integer
     MangaScan:
       type: object
       description: mangal's (core.MangaScan), not a stable API
@@ -8935,6 +8947,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Read'
+        counts:
+          $ref: '#/components/schemas/FilterCounts'
         providers:
           type: array
           description: the providers of the reads (of the manga_id), before the provider filters, for one to pick from

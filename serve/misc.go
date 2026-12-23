@@ -479,10 +479,12 @@ func (a *API) ListHistory(ctx context.Context, request apiv1.ListHistoryRequestO
 		return nil, err
 	}
 	list := make([]apiv1.Read, 0, len(reads))
+	counts := filterCounts{}
 	providers := map[string]bool{}
 	for _, r := range reads {
 		providers[r.Provider] = true
-		if p.Provider != nil && !slices.Contains(*p.Provider, r.Provider) || slices.Contains(deref(p.HideProvider), r.Provider) {
+		if !counts.count([]filterCol{{"provider", []string{r.Provider},
+			(p.Provider == nil || slices.Contains(*p.Provider, r.Provider)) && !slices.Contains(deref(p.HideProvider), r.Provider)}}) {
 			continue
 		}
 		list = append(list, apiconv.Read(r))
@@ -498,7 +500,7 @@ func (a *API) ListHistory(ctx context.Context, request apiv1.ListHistoryRequestO
 		return nil, err
 	}
 	return apiv1.ListHistory200JSONResponse{Total: len(list), Reads: page(list, p.Limit, p.Offset),
-		Providers: slices.Sorted(maps.Keys(providers))}, nil
+		Providers: slices.Sorted(maps.Keys(providers)), Counts: (*apiv1.FilterCounts)(&counts)}, nil
 }
 
 // seesRisky is true for an admin: the risky keys (config.IsRisky) don't exist for anyone

@@ -14,6 +14,8 @@ export interface Column<T> {
   // every value it can have: listed even when no row has it (a table the server filters
   // pages its rows, so only these and the page's are known)
   all?: () => string[] | undefined
+  // how many rows each value has, from the server when it filters (a value missing has none)
+  counts?: () => Record<string, number> | undefined
   // its values are provider ids: listed with their icons
   provider?: boolean
 }
@@ -116,13 +118,16 @@ export function useTable<T>(
     const byLabel = (a: { value: string }, b: { value: string }) =>
       compare(c.label?.(a.value) ?? a.value, c.label?.(b.value) ?? b.value)
     if (server) {
-      // the page's counts aren't the list's: none shown
+      // the page's counts aren't the list's: only the server's show
+      const counts = c.counts?.()
       const vs = new Set([
         ...(c.all?.() ?? []),
         ...(list_.value ?? []).flatMap((r) => valuesOf(c, r)),
         ...hidden(col)
       ])
-      return [...vs].map((value) => ({ value })).sort(byLabel)
+      return [...vs]
+        .map((value) => (counts ? { value, count: counts[value] ?? 0 } : { value }))
+        .sort(byLabel)
     }
     // every value of the list stays, at 0 when the other filters leave it no row
     const counts = new Map<string, number>()

@@ -76,6 +76,9 @@ const filters = computed(() => ({
 const providers = useProviders()
 const providerName = providers.name
 const statuses = Object.keys(publicationLabels)
+// the server's true and false counts by the column's own values
+const yesNo = (c: Record<string, number> | undefined, yes: string, no: string) =>
+  c && { [yes]: c.true ?? 0, [no]: c.false ?? 0 }
 
 // the server sorts and filters the whole library by the columns, and pages it
 const table: Table<LibraryManga> = useTable(
@@ -92,18 +95,21 @@ const table: Table<LibraryManga> = useTable(
       sort: (m) => m.status,
       filter: (m) => m.status ?? 'unknown',
       label: (s) => publicationLabels[s] ?? s,
-      all: () => statuses
+      all: () => statuses,
+      counts: () => data.value?.counts?.status
     },
     sources: {
       filter: (m) => m.sources?.map((s) => s.provider),
       label: providerName,
       all: () => data.value?.providers,
+      counts: () => data.value?.counts?.sources,
       provider: true
     },
     // the server's watched=true/false: one of the two hidden
     watched: {
       filter: (m) => (m.watched ? 'watched' : 'not watched'),
       all: () => ['watched', 'not watched'],
+      counts: () => yesNo(data.value?.counts?.watched, 'watched', 'not watched'),
       label: (v) =>
         t(v === 'watched' ? 'library.list.filter_watched' : 'library.list.filter_not_watched')
     },
@@ -111,6 +117,7 @@ const table: Table<LibraryManga> = useTable(
     added: {
       filter: (m) => (m.state === 'added' ? 'added' : 'with chapters'),
       all: () => ['added', 'with chapters'],
+      counts: () => yesNo(data.value?.counts?.added, 'added', 'with chapters'),
       label: (v) =>
         t(v === 'added' ? 'library.list.filter_added' : 'library.list.filter_with_chapters')
     }

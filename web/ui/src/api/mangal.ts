@@ -3706,6 +3706,17 @@ export interface components {
             providers: string[];
             /** @description the ids of the mangas (of all, not only this page) whose folder is gone, with missing=true */
             missing?: number[];
+            counts?: components["schemas"]["FilterCounts"];
+        };
+        /**
+         * @description by filter (status, sources, watched, added; provider in the history) and its value (true
+         *     or false for watched and added), how many it would list with the other filters applied and
+         *     its own not; a value that isn't there has none
+         */
+        FilterCounts: {
+            [key: string]: {
+                [key: string]: number;
+            };
         };
         /** @description mangal's (core.MangaScan), not a stable API */
         MangaScan: Record<string, never>;
@@ -5687,6 +5698,7 @@ export interface components {
         ReadList: {
             total: number;
             reads: components["schemas"]["Read"][];
+            counts?: components["schemas"]["FilterCounts"];
             /** @description the providers of the reads (of the manga_id), before the provider filters, for one to pick from */
             providers: string[];
         };

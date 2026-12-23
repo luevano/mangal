@@ -41,6 +41,7 @@ const table: Table<Read> = useTable(
       sort: (r) => r.provider,
       filter: (r) => r.provider,
       all: () => data.value?.providers,
+      counts: () => data.value?.counts?.provider,
       label: providerName,
       provider: true
     },
