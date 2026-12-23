@@ -37,6 +37,7 @@ func SearchMetadataSource(ctx context.Context, src MetadataSource, p MetadataSea
 	}); ok {
 		return h.Hits(ctx, query)
 	}
+	ensureLogin(ctx, src.Code)
 	if m := metadataIDQuery.FindStringSubmatch(query); m != nil {
 		id, _ := strconv.Atoi(m[1])
 		meta, found, err := p.SearchByIDContext(ctx, id)

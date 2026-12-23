@@ -137,6 +137,8 @@ func IDsBySlugs(ctx context.Context, slugs []string) (map[string]int, error) {
 	if err != nil {
 		return nil, err
 	}
+	// logged out, adult mangas are left out
+	_ = EnsureLogin(ctx)
 	return k.IDsBySlugs(ctx, slugs)
 }
 

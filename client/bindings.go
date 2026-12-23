@@ -15,6 +15,7 @@ import (
 	"github.com/luevano/libmangal/metadata"
 	"github.com/luevano/libmangal/netutil"
 	"github.com/luevano/mangal/v5/client/anilist"
+	"github.com/luevano/mangal/v5/client/kitsu"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
@@ -104,10 +105,14 @@ func BoundMetadata(ctx context.Context, c metadataProvider, code metadata.IDCode
 	return boundMetadata(ctx, c, code, id)
 }
 
-// ensureLogin logs into AniList for its sources: a logged in user sees adult mangas too.
+// ensureLogin logs into AniList or Kitsu for its sources: a logged in user sees adult mangas
+// too (Kitsu answers "not found" for them otherwise).
 func ensureLogin(ctx context.Context, code metadata.IDCode) {
-	if code == metadata.IDCodeAnilist {
+	switch code {
+	case metadata.IDCodeAnilist:
 		_ = anilist.EnsureLogin(ctx)
+	case metadata.IDCodeKitsu:
+		_ = kitsu.EnsureLogin(ctx)
 	}
 }
 
