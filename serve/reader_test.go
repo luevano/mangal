@@ -259,7 +259,7 @@ func TestV1RecordRead(t *testing.T) {
 	var gotChapter float32
 	trackRead = func(_ context.Context, _ storage.Storage, _ string, key storage.TrackKey, chapter float32) ([]string, error) {
 		gotKey, gotManga, gotChapter = key, key.Manga, chapter
-		return []string{"Anilist"}, nil
+		return []string{"AniList"}, nil
 	}
 	t.Cleanup(func() { trackRead = defaultTrackRead })
 	var out apiv1.ReadResponse

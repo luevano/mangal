@@ -75,7 +75,7 @@ On a server connection the login is the server's (its API client, no --id, --sec
 server (redirect mode server), or paste what the page shows; ctrl+c cancels.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		if done, err := remoteTrackerLogin(cmd, "anilist", "Anilist", anilistLoginArgs.Browser,
+		if done, err := remoteTrackerLogin(cmd, "anilist", "AniList", anilistLoginArgs.Browser,
 			anilistLoginArgs.ID != "" || anilistLoginArgs.Secret != "" || anilistLoginArgs.Pin); done {
 			return err
 		}
@@ -136,7 +136,7 @@ server (redirect mode server), or paste what the page shows; ctrl+c cancels.`,
 		if err != nil {
 			return fmt.Errorf("anilist login: %w", err)
 		}
-		cmd.Println(i18n.T("cli.login.logged_in", map[string]string{"site": "Anilist", "name": strconv.Quote(user.Name())}))
+		cmd.Println(i18n.T("cli.login.logged_in", map[string]string{"site": "AniList", "name": strconv.Quote(user.Name())}))
 		return nil
 	},
 }
@@ -153,7 +153,7 @@ with metadata.anilist.redirect = "pin", or serve.url's /oauth/al/callback with "
 server behind a proxy: the browser isn't on its machine); the one to register is printed.`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		return setAPIClient(cmd, "anilist", "Anilist", anilistClientArgs.Clear, i18n.T("cli.login.client_secret", nil)+": ")
+		return setAPIClient(cmd, "anilist", "AniList", anilistClientArgs.Clear, i18n.T("cli.login.client_secret", nil)+": ")
 	},
 }
 

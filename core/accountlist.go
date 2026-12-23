@@ -164,7 +164,7 @@ func providerAccount(ctx context.Context, accounts storage.KV, pl libmangal.Prov
 func anilistAccount(ctx context.Context, refresh bool) AccountEntry {
 	ani, err := anilist.Anilist()
 	if err != nil {
-		return AccountEntry{Service: "Anilist", Metadata: metadata.IDSourceAnilist, Checked: time.Now(), Err: err}
+		return AccountEntry{Service: "AniList", Metadata: metadata.IDSourceAnilist, Checked: time.Now(), Err: err}
 	}
 	if refresh {
 		_ = anilist.CheckLogin(ctx)
@@ -172,6 +172,7 @@ func anilistAccount(ctx context.Context, refresh bool) AccountEntry {
 		_ = anilist.EnsureLogin(ctx)
 	}
 	entry := AccountEntry{Account: metadata.AccountOf(ani), Metadata: metadata.IDSourceAnilist, Checked: time.Now()}
+	entry.Service = "AniList"
 	login, found, err := anilist.SavedLogin()
 	switch {
 	case err != nil:

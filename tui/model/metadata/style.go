@@ -42,7 +42,7 @@ func metaIDStyle(id metadata.ID) metaStyle {
 	switch id.Source {
 	case metadata.IDSourceAnilist:
 		c = color.Anilist
-		p = "Anilist"
+		p = "AniList"
 		v = metadata.IDCodeAnilist
 	case metadata.IDSourceMyAnimeList:
 		c = color.MyAnimeList

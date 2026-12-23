@@ -17,7 +17,7 @@ func New() base.State { return login.New(service) }
 
 var service = login.Service{
 	ID:     "anilist",
-	Name:   "Anilist",
+	Name:   "AniList",
 	Color:  color.Anilist,
 	Check:  anilist.EnsureLogin,
 	Status: status,

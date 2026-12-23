@@ -52,7 +52,7 @@ func TestMetadataAccountsAlwaysListed(t *testing.T) {
 	if len(entries) != 3 {
 		t.Fatalf("rows %+v", entries)
 	}
-	for _, service := range []string{"Anilist", "Kitsu"} {
+	for _, service := range []string{"AniList", "Kitsu"} {
 		if e := entryOf(t, entries, service); e.Status != "not logged in" || e.Err != nil {
 			t.Errorf("%s: %+v", service, e)
 		}
@@ -102,7 +102,7 @@ func TestAccountsListsProviders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, service := range []string{"Anilist", "Kitsu", "MyAnimeList"} {
+	for _, service := range []string{"AniList", "Kitsu", "MyAnimeList"} {
 		entryOf(t, entries, service)
 	}
 	if e := entryOf(t, entries, "MangaPlus"); e.Status != "free device" || e.Provider != "mango-mangaplus" {

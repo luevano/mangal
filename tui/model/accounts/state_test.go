@@ -29,7 +29,7 @@ func press(s *state, k string) tea.Cmd {
 func loaded() *state {
 	s := New(false).(*state)
 	s.Update(context.Background(), loadedMsg{
-		{Service: "Anilist", User: "nick", Status: "logged in", URL: "https://anilist.co/user/nick", Metadata: metadata.IDSourceAnilist, Checked: time.Now()},
+		{Service: "AniList", User: "nick", Status: "logged in", URL: "https://anilist.co/user/nick", Metadata: metadata.IDSourceAnilist, Checked: time.Now()},
 		{Service: "MangaPlus", Status: "free device", Details: []string{"no secret"}, Provider: "mango-mangaplus", Secret: true, Checked: time.Now().Add(-2 * time.Hour)},
 		{Service: "Discord", Status: "not set", Discord: true, Checked: time.Now()},
 		{Service: "Other", Provider: "mango-other", Error: errTest.Error(), Checked: time.Now()},
@@ -46,7 +46,7 @@ var errTest = testError{}
 func TestRows(t *testing.T) {
 	s := loaded()
 	view := s.View()
-	for _, want := range []string{"Anilist", "nick", "logged in", "free device", "no secret", "2h ago", "site down"} {
+	for _, want := range []string{"AniList", "nick", "logged in", "free device", "no secret", "2h ago", "site down"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("no %q:\n%s", want, view)
 		}

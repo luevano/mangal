@@ -81,12 +81,12 @@ func TestAccounts(t *testing.T) {
 	// an admin's token of no user: no tracker accounts, not asked
 	c, asked = fakeServer(t, map[string]string{
 		"GET /api/v1/auth/me":  `{"name":"cli","kind":"token","scopes":["read","progress","admin"],"admin":true,"hide_unavailable":true}`,
-		"GET /api/v1/accounts": `[{"service":"Anilist","status":"logged in"},{"service":"MangaPlus","status":"free device"}]`,
+		"GET /api/v1/accounts": `[{"service":"AniList","status":"logged in"},{"service":"MangaPlus","status":"free device"}]`,
 	})
 	if list, err = (remoteAccounts{c}).List(t.Context(), core.AccountsOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"Anilist:logged in", "MangaPlus:free device"}; !slices.Equal(services(list), want) {
+	if want := []string{"AniList:logged in", "MangaPlus:free device"}; !slices.Equal(services(list), want) {
 		t.Errorf("admin token's rows %q", services(list))
 	}
 	if slices.Contains(*asked, "GET /api/v1/me/accounts") {
@@ -97,7 +97,7 @@ func TestAccounts(t *testing.T) {
 	c, _ = fakeServer(t, map[string]string{
 		"GET /api/v1/auth/me":     `{"name":"david","kind":"user","scopes":["read","progress","admin"],"admin":true,"hide_unavailable":true}`,
 		"GET /api/v1/me/accounts": trackersJSON,
-		"GET /api/v1/accounts":    `[{"service":"Anilist","status":"logged in as someone"},{"service":"MangaPlus","status":"free device"}]`,
+		"GET /api/v1/accounts":    `[{"service":"AniList","status":"logged in as someone"},{"service":"MangaPlus","status":"free device"}]`,
 	})
 	if list, err = (remoteAccounts{c}).List(t.Context(), core.AccountsOptions{}); err != nil {
 		t.Fatal(err)
