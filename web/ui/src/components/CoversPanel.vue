@@ -141,6 +141,8 @@ function use(c: LibraryCover) {
     }
   })
 }
+// a cover of the manga, not of a volume (or a page put in a chapter)
+const whole = (c: LibraryCover) => !c.volume && c.source !== 'page'
 </script>
 
 <template>
@@ -260,7 +262,10 @@ function use(c: LibraryCover) {
     />
     <div class="row row-cols-3 row-cols-sm-4 row-cols-md-6 row-cols-xl-8 g-2">
       <div v-for="c in sorted" :key="c.id" class="col" data-test="cover">
-        <div class="card h-100" :class="{ 'border-primary': c.active }">
+        <div
+          class="card h-100"
+          :class="{ 'border-primary': c.active, 'border-warning-subtle': !c.active && whole(c) }"
+        >
           <CoverImg :src="coverFileURL(manga, c.id)" size="card" />
           <div class="card-body p-1 small">
             <div class="text-truncate" :title="c.file">
@@ -270,15 +275,18 @@ function use(c: LibraryCover) {
             </div>
             <div class="text-secondary"><TimeText :at="c.added" /></div>
             <div data-test="cover-quality">
-              <template v-if="c.width">{{ c.width }}×{{ c.height }}&#32;</template
-              ><span class="text-secondary">{{ size(c.size) }}</span>
+              {{ c.width ? `${c.width}×${c.height} · ` : ''
+              }}<span class="text-secondary">{{ size(c.size) }}</span>
             </div>
             <component
               :is="canSetVolume ? 'button' : 'span'"
               v-if="c.source !== 'page' && (c.volume || canSetVolume)"
               :type="canSetVolume ? 'button' : undefined"
-              class="badge text-bg-light border me-1"
-              :class="{ opens: canSetVolume }"
+              class="badge border me-1"
+              :class="[
+                whole(c) ? 'bg-warning-subtle text-warning-emphasis' : 'text-bg-light',
+                { opens: canSetVolume }
+              ]"
               :title="canSetVolume ? t('covers.volume_tip') : undefined"
               data-test="cover-volume"
               @click="canSetVolume && openVolume(c)"

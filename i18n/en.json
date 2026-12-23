@@ -5983,7 +5983,7 @@
   "readers": {
     "title": "Readers",
     "intro": "Connect the server you read your library on: what you read there is marked read here and on your trackers. The other way around nothing is written, and nothing is ever marked unread.",
-    "job": "mangal serve asks them on its own: see the Reader progress job.",
+    "job": "mangal serve also asks them on its own (the Reader progress job, every 30 minutes unless changed).",
     "not_connected": "not connected",
     "connect": "Connect",
     "connect_title": "Connect {name}",
@@ -6024,6 +6024,7 @@
       "item_volume": "A new volume file is a new book there: it starts unread, even if you read its chapters one by one. What you read before stays read here.",
       "item_moved": "Komga keeps the progress of a moved or renamed file only when the library has file hashing on and it's rescanned; Kavita keeps it as long as the series and chapter numbers stay.",
       "item_kinds": "In a PDF or EPUB volume, the chapters are marked once the whole volume is read; a CBZ says where each one ends."
-    }
+    },
+    "interval": "Change how often"
   }
 }

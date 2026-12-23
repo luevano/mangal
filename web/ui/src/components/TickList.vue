@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 // asks, a page's filter box): All / None, then a tick per value (its count when known);
 // off: the values unticked
 import SiteIcon from '@/components/SiteIcon.vue'
+import { between } from '@/composables/useSelection'
 const { t } = useI18n()
 const id = useId()
 
@@ -18,10 +19,18 @@ const props = withDefaults(
   { allNone: true }
 )
 const emit = defineEmits<{ set: [off: string[]] }>()
+// shift: every value since the last one clicked
+let last: string | undefined
+let shift = false
 function tick(v: string, on: boolean) {
   const off = new Set(props.off)
-  if (on) off.delete(v)
-  else off.add(v)
+  const list = shift && last ? between(props.options, (o) => o.value, last, v) : []
+  for (const x of list.length ? list.map((o) => o.value) : [v]) {
+    if (on) off.delete(x)
+    else off.add(x)
+  }
+  last = v
+  shift = false
   emit('set', [...off])
 }
 </script>
@@ -64,6 +73,7 @@ function tick(v: string, on: boolean) {
         :data-test="`filter-value-${o.value}`"
         :aria-label="o.label"
         :aria-describedby="o.count === undefined ? undefined : `${id}-${i}`"
+        @click="shift = $event.shiftKey"
         @change="tick(o.value, ($event.target as HTMLInputElement).checked)"
       />
       <span class="form-check-label me-auto"

@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import SelectAllCheckbox from '@/components/SelectAllCheckbox.vue'
 import FilterBox from '@/components/FilterBox.vue'
 import { useQueryRef } from '@/composables/useQueryRef'
+import SelectBox from '@/components/SelectBox.vue'
 import { useSelection } from '@/composables/useSelection'
 import SelectionBar from '@/components/SelectionBar.vue'
 import TimeText from '@/components/TimeText.vue'
@@ -176,13 +177,7 @@ async function clearAll() {
         data-test="notification"
       >
         <td v-if="canChange">
-          <input
-            class="form-check-input"
-            type="checkbox"
-            data-test="select-notification"
-            :checked="sel.has(x)"
-            @change="sel.toggle(x)"
-          />
+          <SelectBox data-test="select-notification" :sel="sel" :row="x" />
         </td>
         <td class="small text-nowrap"><TimeText :at="x.at" /></td>
         <td><LevelBadge :level="x.level" /></td>

@@ -38,6 +38,7 @@ import { useChanges } from '@/stores/changes'
 import { useJobs } from '@/stores/jobs'
 import { usePlan } from '@/stores/plan'
 import { rewriteMetadata } from '@/composables/rewriteMetadata'
+import SelectBox from '@/components/SelectBox.vue'
 import { useSelection } from '@/composables/useSelection'
 import { vClickNotSelect } from '@/composables/clickNotSelect'
 import { useStatus, type Operation } from '@/stores/status'
@@ -388,13 +389,7 @@ function planAll(title: string, verb: string, path: string, body: object = {}) {
           @click="router.push({ name: 'library-manga', params: { id: m.id } })"
         >
           <td v-if="canSelect" @click.stop>
-            <input
-              class="form-check-input"
-              type="checkbox"
-              data-test="select-manga"
-              :checked="sel.has(m)"
-              @change="sel.toggle(m)"
-            />
+            <SelectBox data-test="select-manga" :sel="sel" :row="m" />
           </td>
           <template v-for="c in columns.shown.value" :key="c.id">
             <td v-if="c.id === 'cover'"><CoverImg size="thumb" :src="coverURL(m.id)" /></td>

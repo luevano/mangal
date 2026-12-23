@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SettingLink from '@/components/SettingLink.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
@@ -187,6 +188,7 @@ async function mark() {
         <li>{{ t('readers.caveats.item_kinds') }}</li>
       </ul>
       {{ t('readers.job') }}
+      <SettingLink setting="jobs.readers.interval">{{ t('readers.interval') }}</SettingLink>
     </div>
   </section>
 
