@@ -2,6 +2,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -588,6 +589,8 @@ func (n Namer) PlanChapters(ctx context.Context, mangas []storage.Manga) ([]Rena
 		if err != nil {
 			return nil, err
 		}
+		apart := storage.ApartNumbers(downloads)
+		lowestFirst(downloads, apart)
 		for _, dl := range downloads {
 			r := Rename{From: dl.Path, Chapter: true}
 			if exists, err := afero.Exists(n.FS, dl.Path); err != nil {
@@ -602,6 +605,11 @@ func (n Namer) PlanChapters(ctx context.Context, mangas []storage.Manga) ([]Rena
 			}
 			name := chapterFileName(n.ChapterName, n.Loaders, dl)
 			r.To = filepath.Join(filepath.Dir(dl.Path), name)
+			if apart[dl.Chapter] && name != "" {
+				if r.To, err = volumeName(n.FS, dl, r.To, taken); err != nil {
+					return nil, err
+				}
+			}
 			if name == "" || r.To == dl.Path {
 				continue
 			}
@@ -618,6 +626,34 @@ func (n Namer) PlanChapters(ctx context.Context, mangas []storage.Manga) ([]Rena
 		}
 	}
 	return renames, nil
+}
+
+// lowestFirst orders the files of the numbers kept apart (in downloads, by number) by
+// volume, so the first volume's gets the plain name.
+func lowestFirst(downloads []storage.Download, apart map[float32]bool) {
+	slices.SortStableFunc(downloads, func(a, b storage.Download) int {
+		if a.Chapter != b.Chapter || !apart[a.Chapter] {
+			return cmp.Compare(a.Chapter, b.Chapter)
+		}
+		return cmp.Compare(a.Volume, b.Volume)
+	})
+}
+
+// volumeName is to, the download's new path, with its volume in it when another file has
+// that name: for chapters whose numbers restart each volume, which would share one.
+func volumeName(fsys afero.Fs, dl storage.Download, to string, taken map[string]bool) (string, error) {
+	format, err := libmangal.FormatString(dl.Format)
+	if to == dl.Path || dl.Volume == 0 || err != nil {
+		return to, nil
+	}
+	exists, err := afero.Exists(fsys, to)
+	if err != nil {
+		return to, err
+	}
+	if exists && !sameFile(fsys, dl.Path, to) || taken[to] {
+		return libmangal.VolumeFilename(to, format, dl.Volume), nil
+	}
+	return to, nil
 }
 
 // chapterFileName is the file name the chapter name template gives the download, with
