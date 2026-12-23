@@ -87,10 +87,11 @@ func TestRename(t *testing.T) {
 func TestNoDownloads(t *testing.T) {
 	c, root := testCore(t)
 	m := addManga(t, c, "A", "p", "a", "A", 1)
+	other := addManga(t, c, "B", "p", "b", "B", 1)
 	if err := os.RemoveAll(root); err != nil {
 		t.Fatal(err)
 	}
-	for _, ch := range []Change{RenameReq{}, MarkReq{}, MigrateReq{}, MergeReq{Keep: m.ID, Other: m.ID}, DeleteReq{Manga: m.ID}} {
+	for _, ch := range []Change{RenameReq{}, MarkReq{}, MigrateReq{}, MergeReq{Keep: m.ID, Other: other.ID}, DeleteReq{Manga: m.ID}} {
 		if _, err := c.Changes.Plan(context.Background(), ch); !errors.Is(err, path.ErrNoDownloads) {
 			t.Errorf("%s: %v", ch.Kind(), err)
 		}
