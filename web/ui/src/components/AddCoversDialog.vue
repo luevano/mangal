@@ -213,12 +213,13 @@ const busy = computed(() => action.busy.value || !!adding.value)
     >
       <div class="provider-row provider-line">
         <div class="me-auto min-w-0">
-          <div class="fw-semibold">{{ t('covers.add.own') }}</div>
-          <div class="small text-secondary">{{ t('covers.add.own_help') }}</div>
+          <span class="fw-semibold me-2">{{ t('covers.add.own') }}</span
+          ><span class="small text-secondary">{{ t('covers.add.own_help') }}</span>
         </div>
         <button
           type="button"
           class="btn btn-sm btn-outline-primary text-nowrap"
+          :title="t('covers.add.own_tip')"
           :disabled="busy"
           data-test="fetch-covers"
           @click="fetchOwn"
@@ -227,7 +228,6 @@ const busy = computed(() => action.busy.value || !!adding.value)
         </button>
       </div>
     </div>
-    <div class="fw-semibold mb-2">{{ t('covers.add.pick') }}</div>
     <div class="d-flex flex-wrap align-items-center column-gap-2">
       <ViewSwitch v-model="tab" class="mb-2" :options="tabs" />
       <div v-show="tab === 'sites'" class="tab-body" data-test="covers-sites">

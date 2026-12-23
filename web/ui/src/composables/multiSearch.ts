@@ -1,19 +1,21 @@
 import { onScopeDispose, ref } from 'vue'
 import client, { ok } from '@/api/client'
-import { errorMessage } from '@/api/errors'
+import { errorLine, errorMessage } from '@/api/errors'
 import type { Manga, Provider } from '@/api/schemas'
 
 // ProviderResults is a provider's part of a search.
 export interface ProviderResults {
   loading: boolean
+  // the whole error, and its line
   error: string
+  line?: string
   mangas: Manga[]
 }
 
 // what each provider answered lately ("id/query"), wherever it was searched. The server keeps the
 // results found; a site that fails or finds nothing would be asked, and waited for, every time
 const KEEP = 5 * 60_000
-const kept = new Map<string, { at: number; error: string; mangas: Manga[] }>()
+const kept = new Map<string, { at: number; error: string; line?: string; mangas: Manga[] }>()
 export const forgetSearches = () => kept.clear()
 
 const searchProvider = (provider: string, q: string, signal: AbortSignal): Promise<Manga[]> =>
@@ -49,7 +51,7 @@ export function useMultiSearch(ask = searchProvider) {
     const again = last.get(id) === key
     last.set(id, key)
     if (had && !again && Date.now() - had.at < KEEP) {
-      results.value[id] = { loading: false, error: had.error, mangas: had.mangas }
+      results.value[id] = { loading: false, error: had.error, line: had.line, mangas: had.mangas }
       return
     }
     const ctl = new AbortController()
@@ -65,10 +67,11 @@ export function useMultiSearch(ask = searchProvider) {
     } catch (e) {
       if (ctl.signal.aborted) return
       r.error = errorMessage(e)
+      r.line = errorLine(e)
       r.mangas = []
     }
     r.loading = false
-    kept.set(key, { at: Date.now(), error: r.error, mangas: r.mangas })
+    kept.set(key, { at: Date.now(), error: r.error, line: r.line, mangas: r.mangas })
   }
   function clear() {
     aborts.forEach((ctl) => ctl.abort())

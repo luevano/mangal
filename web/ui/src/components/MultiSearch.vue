@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import LoadState from '@/components/LoadState.vue'
+import CopyButton from '@/components/CopyButton.vue'
 import LoadingBadge from '@/components/LoadingBadge.vue'
 import MangaCard from '@/components/MangaCard.vue'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -7,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import type { Manga, Provider } from '@/api/schemas'
 import SearchBar from '@/components/SearchBar.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
+import UnfoldBox from '@/components/UnfoldBox.vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { errorMessage } from '@/api/errors'
 import { loadMetadataSources, useMetadataSources } from '@/composables/metadataSources'
@@ -17,7 +19,7 @@ import { searchPicksKey, useSearchPicks } from '@/stores/searchPicks'
 // the search of the providers, one wherever a manga is searched (the providers page, the
 // dialogs): a line per provider with its switch (asked or not) and its own search, and what
 // it found under its line: two rows of mangas that scroll sideways, or all of them ("show
-// all"); a card click picks the manga.
+// all"); a card click picks the manga. Those with nothing, then the failed ones, go under.
 // page: the providers page's own switches, and the search follows the props (its URL);
 // else the switches are a copy, for this search only, and nothing is searched until asked.
 // open: By id, in a line's own search (page).
@@ -109,11 +111,40 @@ function toggleOwn(id: string) {
   queries[id] ||= input.value
   focusOwn(id)
 }
+// Escape: only its search closes, not the dialog it's in (nor over its open recent list)
+function closeOwn(e: KeyboardEvent) {
+  if (e.defaultPrevented) return
+  e.preventDefault()
+  e.stopPropagation()
+  ownOpen.value = ''
+}
 function focusOwn(id: string) {
   void nextTick(() =>
     document.querySelector<HTMLInputElement>(`[data-test="search-${id}"] input`)?.focus()
   )
 }
+
+// the order: what's found (or to be asked), the ones with nothing, the ones that failed, each in
+// the providers' own order; then those left out of the search, folded. One switched off keeps
+// its results until the next search
+const leftOut = (id: string) => !isOn(id) && !results.value[id]
+const rank = (id: string) => {
+  const r = results.value[id]
+  return leftOut(id) ? 3 : !r || r.loading ? 0 : r.error ? 2 : r.mangas.length ? 0 : 1
+}
+const showLeftOut = ref(false)
+const ordered = computed(() =>
+  listed.value.map((p) => ({ p, rank: rank(p.id) })).sort((a, b) => a.rank - b.rank)
+)
+const leftOutCount = computed(() => ordered.value.filter((o) => o.rank === 3).length)
+// null: the left out ones' own line
+const lines = computed<(Provider | null)[]>(() => [
+  ...ordered.value.filter((o) => o.rank < 3).map((o) => o.p),
+  ...(leftOutCount.value ? [null] : []),
+  ...(showLeftOut.value ? ordered.value.filter((o) => o.rank === 3).map((o) => o.p) : [])
+])
+// the errors shown whole
+const errorsOpen = reactive(new Set<string>())
 
 // the lines folded, and those showing everything they found
 const folded = reactive(new Set<string>())
@@ -201,162 +232,263 @@ const stripColumns = (n: number) => Math.max(Math.ceil(n / 2), Math.min(n, 8))
   </SearchBar>
   <slot name="between" />
   <LoadState :error="loadError" />
-  <div v-if="listed.length" class="card provider-list mb-3">
-    <div
-      v-for="p in listed"
-      :key="p.id"
-      class="provider-row"
-      :class="{ 'provider-dim': !isOn(p.id) }"
-      data-test="provider"
-    >
-      <div class="provider-line">
-        <span
-          class="provider-name text-truncate"
-          :title="sites ? p.name : `${p.name} ${p.version ?? ''} · ${p.id}`"
-          ><SiteIcon v-bind="sites ? { source: p.id } : { provider: p.id }" class="me-1" /><span
-            class="fw-semibold"
-            >{{ p.name }}</span
+  <TransitionGroup v-if="listed.length" tag="div" name="lines" class="card provider-list mb-3">
+    <template v-for="p in lines" :key="p?.id ?? ''">
+      <button
+        v-if="!p"
+        type="button"
+        class="provider-row left-out"
+        :aria-expanded="showLeftOut"
+        data-test="left-out"
+        @click="showLeftOut = !showLeftOut"
+      >
+        <i class="bi small me-1" :class="showLeftOut ? 'bi-chevron-down' : 'bi-chevron-right'" />{{
+          t('search.left_out')
+        }}
+        <span class="badge text-bg-secondary">{{ leftOutCount }}</span>
+      </button>
+      <div
+        v-else
+        class="provider-row"
+        :data-provider="p.id"
+        :class="{ 'provider-dim': !isOn(p.id) }"
+        data-test="provider"
+      >
+        <div class="provider-line">
+          <span
+            class="provider-name text-truncate"
+            :title="sites ? p.name : `${p.name} ${p.version ?? ''} · ${p.id}`"
+            ><SiteIcon v-bind="sites ? { source: p.id } : { provider: p.id }" class="me-1" /><span
+              class="fw-semibold"
+              >{{ p.name }}</span
+            >
+            <small v-if="page" class="text-secondary ms-1">{{ p.version }}</small></span
           >
-          <small v-if="page" class="text-secondary ms-1">{{ p.version }}</small></span
-        >
-        <slot name="about" :provider="p"><span class="provider-about" /></slot>
-        <template v-if="results[p.id]">
-          <LoadingBadge v-if="results[p.id]!.loading" :text="t('search.searching')" />
-          <template v-else-if="results[p.id]!.mangas.length">
-            <button
-              v-if="!only && !folded.has(p.id)"
-              type="button"
-              class="btn btn-sm btn-outline-secondary py-0 text-nowrap"
-              :data-test="`whole-${p.id}`"
-              @click="flip(whole, p.id)"
-            >
-              {{ whole.has(p.id) ? t('search.show_less') : t('search.show_all') }}
-            </button>
-            <button
-              type="button"
-              class="badge text-bg-secondary border-0"
-              :aria-expanded="!folded.has(p.id)"
-              :title="t(folded.has(p.id) ? 'search.unfold' : 'search.fold')"
-              :data-test="`fold-${p.id}`"
-              @click="flip(folded, p.id)"
-            >
-              {{ results[p.id]!.mangas.length
-              }}<i class="bi" :class="folded.has(p.id) ? 'bi-chevron-right' : 'bi-chevron-down'" />
-            </button>
-          </template>
-          <span v-else-if="!results[p.id]!.error" class="small text-secondary text-nowrap">{{
-            t('search.nothing_found')
-          }}</span>
-        </template>
-        <template v-if="!only">
-          <button
-            type="button"
-            class="btn btn-sm py-0"
-            :class="ownOpen === p.id ? 'btn-secondary' : 'btn-outline-secondary'"
-            :aria-expanded="ownOpen === p.id"
-            :aria-label="t('providers.search_one', { name: p.name })"
-            :title="t('providers.search_one', { name: p.name })"
-            :data-test="`open-search-${p.id}`"
-            @click="toggleOwn(p.id)"
-          >
-            <i class="bi bi-search" />
-          </button>
-          <div
-            class="form-check form-switch mb-0 text-nowrap"
-            :title="
-              page
-                ? t(isOn(p.id) ? 'providers.searched_tip' : 'providers.left_out_tip')
-                : t('search.asked_tip')
-            "
-          >
-            <input
-              :id="`searched-${picksKey}-${p.id}`"
-              class="form-check-input"
-              type="checkbox"
-              role="switch"
-              :checked="isOn(p.id)"
-              :data-test="`searched-${p.id}`"
-              @change="toggle(p.id)"
-            />
-            <label
-              class="form-check-label small text-secondary"
-              :for="`searched-${picksKey}-${p.id}`"
-              >{{ page ? t('providers.in_multi_search') : t('search.asked') }}</label
-            >
-          </div>
-        </template>
-        <slot name="tools" :provider="p" />
-      </div>
-      <Transition name="unfold">
-        <div v-if="ownOpen === p.id" class="unfold unfold-free">
-          <div class="unfold-clip">
-            <SearchBar
-              v-model="queries[p.id]"
-              small
-              :history="sites ? 'metadata' : 'mangas'"
-              class="mt-2"
-              :placeholder="t('providers.search_one', { name: p.name })"
-              :data-test="`search-${p.id}`"
-              @submit="(q) => submit(q, p.id)"
-            >
+          <slot name="about" :provider="p"><span class="provider-about" /></slot>
+          <template v-if="results[p.id]">
+            <LoadingBadge v-if="results[p.id]!.loading" :text="t('search.searching')" />
+            <template v-else-if="results[p.id]!.mangas.length">
               <button
-                v-if="page"
-                class="btn btn-sm btn-outline-secondary"
+                v-if="!only && !folded.has(p.id)"
                 type="button"
-                :disabled="!queries[p.id]?.trim()"
-                :title="t('search.by_id_tip')"
-                data-test="open-id"
-                @click="emit('open', p.id, queries[p.id]!.trim())"
+                class="btn btn-sm btn-outline-secondary py-0 text-nowrap"
+                :data-test="`whole-${p.id}`"
+                @click="flip(whole, p.id)"
               >
-                {{ t('search.by_id') }}
+                {{ whole.has(p.id) ? t('search.show_less') : t('search.show_all') }}
               </button>
-            </SearchBar>
-          </div>
-        </div>
-      </Transition>
-      <div v-if="results[p.id]?.error" class="small text-danger mt-1" data-test="multi-error">
-        {{ results[p.id]!.error }}
-      </div>
-      <!-- slides open when they arrive; a new search's take the place of the ones before -->
-      <Transition name="unfold">
-        <div v-if="results[p.id]?.mangas.length && !folded.has(p.id)" class="unfold">
-          <div class="unfold-clip">
-            <div
-              class="results py-2"
-              :class="{ whole: whole.has(p.id), stale: results[p.id]!.loading }"
-              :style="{ '--columns': stripColumns(results[p.id]!.mangas.length) }"
-              data-test="multi-section"
-            >
-              <template v-for="m in results[p.id]!.mangas" :key="m.id">
-                <MangaCard
-                  :manga="m"
-                  :class="{ 'card-opened': opened === `${p.id}/${m.id}` }"
-                  :picked="isPicked(`${p.id}/${m.id}`)"
-                  :current="current === `${p.id}/${m.id}`"
-                  :off="currentOff && current === `${p.id}/${m.id}`"
-                  :goes="goes"
-                  :page="
-                    goes || sites
-                      ? undefined
-                      : { name: 'provider-manga', params: { provider: p.id, manga: m.id } }
-                  "
-                  :covers="covers && p.traits?.covers"
-                  :covers-open="opened === `${p.id}/${m.id}`"
-                  data-test="multi-result"
-                  @covers="emit('covers', p.id, m)"
-                  @click="(currentOff && current === `${p.id}/${m.id}`) || emit('pick', p.id, m)"
+              <button
+                type="button"
+                class="badge text-bg-secondary border-0"
+                :aria-expanded="!folded.has(p.id)"
+                :title="t(folded.has(p.id) ? 'search.unfold' : 'search.fold')"
+                :data-test="`fold-${p.id}`"
+                @click="flip(folded, p.id)"
+              >
+                {{ results[p.id]!.mangas.length
+                }}<i
+                  class="bi"
+                  :class="folded.has(p.id) ? 'bi-chevron-right' : 'bi-chevron-down'"
                 />
-                <div v-if="opened === `${p.id}/${m.id}`" class="under"><slot name="under" /></div>
-              </template>
+              </button>
+            </template>
+            <span
+              v-else-if="!results[p.id]!.error"
+              class="badge text-bg-warning"
+              data-test="multi-none"
+              >{{ t('search.none') }}</span
+            >
+          </template>
+          <template v-if="!only">
+            <!-- grows to the left out of its button -->
+            <Transition name="own">
+              <div v-if="ownOpen === p.id" class="own-search" @keydown.esc="closeOwn">
+                <SearchBar
+                  v-model="queries[p.id]"
+                  small
+                  class="flex-nowrap"
+                  :history="sites ? 'metadata' : 'mangas'"
+                  :placeholder="t('providers.search_one', { name: p.name })"
+                  :data-test="`search-${p.id}`"
+                  @submit="(q) => submit(q, p.id)"
+                >
+                  <button
+                    v-if="page"
+                    class="btn btn-sm btn-outline-secondary text-nowrap"
+                    type="button"
+                    :disabled="!queries[p.id]?.trim()"
+                    :title="t('search.by_id_tip')"
+                    data-test="open-id"
+                    @click="emit('open', p.id, queries[p.id]!.trim())"
+                  >
+                    {{ t('search.by_id') }}
+                  </button>
+                </SearchBar>
+              </div>
+            </Transition>
+            <button
+              type="button"
+              class="btn btn-sm py-0"
+              :class="ownOpen === p.id ? 'btn-secondary' : 'btn-outline-secondary'"
+              :aria-expanded="ownOpen === p.id"
+              :aria-label="t('providers.search_one', { name: p.name })"
+              :title="t('providers.search_one', { name: p.name })"
+              :data-test="`open-search-${p.id}`"
+              @click="toggleOwn(p.id)"
+            >
+              <i class="bi" :class="ownOpen === p.id ? 'bi-chevron-right' : 'bi-search'" />
+            </button>
+            <div
+              class="form-check form-switch mb-0 text-nowrap"
+              :title="
+                page
+                  ? t(isOn(p.id) ? 'providers.searched_tip' : 'providers.left_out_tip')
+                  : t('search.asked_tip')
+              "
+            >
+              <input
+                :id="`searched-${picksKey}-${p.id}`"
+                class="form-check-input"
+                type="checkbox"
+                role="switch"
+                :checked="isOn(p.id)"
+                :data-test="`searched-${p.id}`"
+                @change="toggle(p.id)"
+              />
+              <label
+                class="form-check-label small text-secondary"
+                :for="`searched-${picksKey}-${p.id}`"
+                >{{ page ? t('providers.in_multi_search') : t('search.asked') }}</label
+              >
+            </div>
+          </template>
+          <slot name="tools" :provider="p" />
+        </div>
+        <div v-if="results[p.id]?.error" class="small text-danger mt-1" data-test="multi-error">
+          <div class="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              class="error-line text-truncate"
+              :aria-expanded="errorsOpen.has(p.id)"
+              :title="t(errorsOpen.has(p.id) ? 'search.failed.less' : 'search.failed.more')"
+              :data-test="`error-${p.id}`"
+              @click="flip(errorsOpen, p.id)"
+            >
+              <i
+                class="bi me-1"
+                :class="errorsOpen.has(p.id) ? 'bi-chevron-down' : 'bi-chevron-right'"
+              />{{ results[p.id]!.line }}
+            </button>
+            <CopyButton :text="results[p.id]!.error" :label="t('search.failed.copy')" />
+          </div>
+          <UnfoldBox :open="errorsOpen.has(p.id)"
+            ><div class="error-whole font-monospace mt-1" data-test="error-whole">
+              {{ results[p.id]!.error }}
+            </div></UnfoldBox
+          >
+        </div>
+        <!-- slides open when they arrive; a new search's take the place of the ones before -->
+        <Transition name="unfold">
+          <div v-if="results[p.id]?.mangas.length && !folded.has(p.id)" class="unfold">
+            <div class="unfold-clip">
+              <div
+                class="results py-2"
+                :class="{ whole: whole.has(p.id), stale: results[p.id]!.loading }"
+                :style="{ '--columns': stripColumns(results[p.id]!.mangas.length) }"
+                data-test="multi-section"
+              >
+                <template v-for="m in results[p.id]!.mangas" :key="m.id">
+                  <MangaCard
+                    :manga="m"
+                    :class="{ 'card-opened': opened === `${p.id}/${m.id}` }"
+                    :picked="isPicked(`${p.id}/${m.id}`)"
+                    :current="current === `${p.id}/${m.id}`"
+                    :off="currentOff && current === `${p.id}/${m.id}`"
+                    :goes="goes"
+                    :page="
+                      goes || sites
+                        ? undefined
+                        : { name: 'provider-manga', params: { provider: p.id, manga: m.id } }
+                    "
+                    :covers="covers && p.traits?.covers"
+                    :covers-open="opened === `${p.id}/${m.id}`"
+                    data-test="multi-result"
+                    @covers="emit('covers', p.id, m)"
+                    @click="(currentOff && current === `${p.id}/${m.id}`) || emit('pick', p.id, m)"
+                  />
+                  <div v-if="opened === `${p.id}/${m.id}`" class="under"><slot name="under" /></div>
+                </template>
+              </div>
             </div>
           </div>
-        </div>
-      </Transition>
-    </div>
-  </div>
+        </Transition>
+      </div>
+    </template>
+  </TransitionGroup>
 </template>
 
 <style scoped>
+.lines-move {
+  transition: transform 0.3s ease;
+}
+.lines-enter-active {
+  animation: fade-in 0.2s ease;
+}
+.left-out {
+  border-width: 0 0 1px;
+  background: none;
+  color: inherit;
+  text-align: start;
+  font-weight: 600;
+}
+.own-search {
+  flex: 0 1 22rem;
+  min-width: 0;
+  /* taller than the line, which doesn't grow for it */
+  margin-block: -0.25rem;
+}
+.own-enter-active,
+.own-leave-active {
+  overflow: hidden;
+  transition:
+    flex-basis 0.25s ease,
+    margin-left 0.25s ease,
+    opacity 0.2s ease;
+}
+/* the line's gap too */
+.own-enter-from,
+.own-leave-to {
+  flex-basis: 0;
+  margin-left: -0.6rem;
+  opacity: 0;
+}
+@media (max-width: 767.98px) {
+  .own-search {
+    order: 8;
+    flex-basis: 100%;
+  }
+}
+.error-line {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+.error-line:hover {
+  text-decoration: underline;
+}
+.error-whole {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lines-move,
+  .own-enter-active,
+  .own-leave-active {
+    transition: none;
+  }
+}
 /* at most two rows (stripColumns), scrolls sideways; whole: every one, down the page */
 .results {
   display: grid;
