@@ -52,6 +52,7 @@
   "GET /v1/library/mangas/{id}/upgrade": "manage",
   "GET /v1/library/mangas/{id}/versions": "read",
   "GET /v1/library/mangas/{id}/volumes": "read",
+  "GET /v1/library/mangas/{id}/volumes/languages": "read",
   "GET /v1/library/mangas/{id}/zip": "zip",
   "GET /v1/library/match": "read",
   "GET /v1/library/previews/{preview}": "manage",

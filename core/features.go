@@ -109,7 +109,7 @@ var Features = []Feature{
 	{Name: "volumes", Web: []string{"library-manga"}, API: []string{"listLibraryVolumes", "tagLibraryVolumes", "planLibraryVolumeTag", "previewVolumeSource", "lookupLibraryVolumes", "setLibraryVolume", "setLibraryCoverVolume", "fetchVolumeCovers"}, Script: "api",
 		CLI:           []string{"library volume ls", "library volume tag", "library volume lookup", "library volume set", "library volume cover", "library cover set", "library volume covers"},
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
-	{Name: "missing chapter sources", Web: []string{"library-manga"}, API: []string{"listChapterSources"}, Script: "api", CLI: []string{"library volume sources"},
+	{Name: "missing chapter sources", Web: []string{"library-manga"}, API: []string{"listChapterSources", "listChapterLanguages"}, Script: "api", CLI: []string{"library volume sources"},
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},
 	{Name: "volume layout", Web: []string{"library-manga", "library"}, API: []string{"applyLayout", "setLibraryLayout"}, Script: "api", CLI: []string{"library volume layout", "library volume make"}, Change: KindLayout,
 		NotApplicable: map[Mode]string{ModeTUI: "comes with the TUI's port of the web UI (MANGA-114)"}},

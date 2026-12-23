@@ -1,19 +1,25 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import client, { ok } from '@/api/client'
 import { coverFileURL } from '@/api/urls'
 import type { VolumeChapter, VolumeChapterRef, VolumeEntry } from '@/api/schemas'
+import ColumnCells from '@/components/ColumnCells.vue'
 import CoverImg from '@/components/CoverImg.vue'
+import DropMenu from '@/components/DropMenu.vue'
 import FileChip from '@/components/FileChip.vue'
 import GetFromButton from '@/components/GetFromButton.vue'
-import InFileBadge from '@/components/InFileBadge.vue'
-import GoToRow from '@/components/GoToRow.vue'
 import JobProgress from '@/components/JobProgress.vue'
+import LoadState from '@/components/LoadState.vue'
 import NoteBox from '@/components/NoteBox.vue'
 import UnfoldBox from '@/components/UnfoldBox.vue'
 import { type DownloadChapters, useChapterDownload } from '@/composables/chapterDownload'
-import { num, size } from '@/composables/format'
+import { languageName, num, size } from '@/composables/format'
+import { libraryChapterColumns } from '@/composables/chapterColumns'
 import { numberRanges } from '@/composables/leftOut'
+import { showRow } from '@/composables/showRow'
+import type { ColumnDef } from '@/composables/useColumns'
+import { useLoad } from '@/composables/useLoad'
 import { useProviders } from '@/stores/providers'
 
 const { t } = useI18n()
@@ -31,7 +37,15 @@ const props = defineProps<{
   canDismiss?: boolean
   download?: DownloadChapters
   canOther?: boolean
+  // its chapters' columns
+  cols?: ColumnDef[]
+  // the provider its volumes were looked up on
+  site?: string
+  // opens it on the chapter at this path
+  show?: string
 }>()
+// a downloaded chapter's row
+defineSlots<{ chapter?(p: { path: string }): unknown }>()
 const emit = defineEmits<{
   edit: []
   apply: []
@@ -45,10 +59,35 @@ const emit = defineEmits<{
 }>()
 const get = useChapterDownload(() => props.download)
 const open = ref(false)
+watch(
+  () => props.show,
+  (path) => {
+    if (!path) return
+    open.value = true
+    showRow(path)
+  },
+  { immediate: true }
+)
 
 const missing = computed(() => props.volume.missing ?? [])
 // only in other languages on its site: not needed for the volume to be complete
 const extras = computed(() => props.volume.extras ?? [])
+// the languages its site has them in, asked once the menu opens (one request)
+const asked = ref(false)
+const languages = useLoad(
+  () =>
+    asked.value
+      ? ok(
+          client.GET('/v1/library/mangas/{id}/volumes/languages', {
+            params: {
+              path: { id: props.manga },
+              query: { number: extras.value.slice(0, 100).map((c) => c.number) }
+            }
+          })
+        )
+      : Promise.resolve(undefined),
+  [asked, () => extras.value.map((c) => c.number).join()]
+)
 type Row = VolumeChapter & { missing: boolean; extra?: boolean }
 const chapters = computed(() =>
   [
@@ -56,6 +95,10 @@ const chapters = computed(() =>
     ...missing.value.map((c) => ({ ...c, missing: true }) as Row),
     ...extras.value.map((c) => ({ ...c, missing: true, extra: true }) as Row)
   ].sort((a, b) => a.number - b.number || (a.apart ?? 0) - (b.apart ?? 0))
+)
+// the number and the title on their own until the page gives its columns
+const shownCols = computed(
+  () => props.cols ?? libraryChapterColumns(() => false).filter((c) => c.fixed)
 )
 const numbers = (list: { number: number }[]) => numberRanges(list.map((c) => c.number))
 const refs = (list: VolumeChapterRef[]) =>
@@ -79,23 +122,25 @@ const refs = (list: VolumeChapterRef[]) =>
           :src="volume.cover ? coverFileURL(manga, volume.cover) : undefined"
         />
       </component>
-      <button
-        type="button"
-        class="title btn btn-sm p-0 border-0 text-start min-w-0"
-        :aria-expanded="open"
-        :title="t('volumes.open_tip')"
-        data-test="open-volume"
-        @click="open = !open"
-      >
-        <span class="d-block text-break">
-          <i class="bi me-1 text-secondary" :class="open ? 'bi-chevron-up' : 'bi-chevron-down'" />
-          <span class="fw-semibold">{{ t('volumes.volume', { n: num(volume.number) }) }}</span
-          ><template v-if="volume.title">: {{ volume.title }}</template>
-          <span v-if="volume.chapters.length" class="text-secondary ms-2">{{
-            t('volumes.chapters', { chapters: numbers(volume.chapters) })
-          }}</span>
-        </span>
-        <span class="d-flex flex-wrap align-items-center gap-1">
+      <div class="title min-w-0">
+        <button
+          type="button"
+          class="btn btn-sm p-0 border-0 text-start"
+          :aria-expanded="open"
+          :title="t('volumes.open_tip')"
+          data-test="open-volume"
+          @click="open = !open"
+        >
+          <span class="d-block text-break">
+            <i class="bi me-1 text-secondary" :class="open ? 'bi-chevron-up' : 'bi-chevron-down'" />
+            <span class="fw-semibold">{{ t('volumes.volume', { n: num(volume.number) }) }}</span
+            ><template v-if="volume.title">: {{ volume.title }}</template>
+            <span v-if="volume.chapters.length" class="text-secondary ms-2">{{
+              t('volumes.chapters', { chapters: numbers(volume.chapters) })
+            }}</span>
+          </span>
+        </button>
+        <div class="d-flex flex-wrap align-items-center gap-1">
           <span v-if="missing.length" class="badge text-bg-warning" data-test="volume-missing">{{
             t('volumes.missing', { chapters: numbers(missing) })
           }}</span>
@@ -108,13 +153,39 @@ const refs = (list: VolumeChapterRef[]) =>
             :title="t('volumes.latest_tip')"
             >{{ t('volumes.latest') }}</span
           >
-          <span
+          <DropMenu
             v-if="extras.length"
-            class="badge text-bg-light border"
+            toggle-class="badge text-bg-light border"
+            :caret="false"
+            menu-class="languages small px-3 py-2"
             :title="t('volumes.extras_tip')"
-            data-test="volume-extras"
-            >{{ t('volumes.extras', { chapters: numbers(extras) }) }}</span
+            toggle-test="volume-extras"
+            @opened="asked = true"
           >
+            <template #toggle
+              ><i class="bi bi-translate me-1" />{{
+                t('volumes.extras', { chapters: numbers(extras) })
+              }}</template
+            >
+            <div class="fw-semibold mb-1">
+              {{ t('volumes.languages.title', { site: providers.name(site ?? '') }) }}
+            </div>
+            <LoadState
+              :loading="languages.loading.value"
+              :error="languages.error.value"
+              :empty="languages.data.value?.length === 0"
+              :empty-text="t('volumes.languages.none', { site: providers.name(site ?? '') })"
+            />
+            <div
+              v-for="l in languages.data.value"
+              :key="l.number"
+              class="d-flex gap-2"
+              data-test="extra-languages"
+            >
+              <b>{{ num(l.number) }}</b>
+              <span>{{ l.languages.map(languageName).join(', ') }}</span>
+            </div>
+          </DropMenu>
           <span
             v-if="volume.chapters.some((c) => c.source === 'manual')"
             class="badge text-bg-light border"
@@ -139,8 +210,8 @@ const refs = (list: VolumeChapterRef[]) =>
             >{{ t('volumes.stale') }}</span
           >
           <span v-if="volume.size" class="text-secondary small">{{ size(volume.size) }}</span>
-        </span>
-      </button>
+        </div>
+      </div>
       <div class="d-flex flex-wrap justify-content-end gap-1 ms-auto">
         <GetFromButton
           v-if="download && missing.length"
@@ -232,42 +303,51 @@ const refs = (list: VolumeChapterRef[]) =>
       <div v-for="f in get.failed.value" :key="f">{{ f }}</div>
     </NoteBox>
     <UnfoldBox :open="open">
-      <table class="table table-sm align-middle mb-1 mt-1">
+      <table class="table table-sm table-hover align-middle mb-1 mt-1">
+        <thead>
+          <tr class="small text-secondary">
+            <th v-for="col in shownCols" :key="col.id" :class="col.class" class="fw-normal">
+              <i v-if="col.icon" class="bi" :class="col.icon" :title="col.label" /><template
+                v-else
+                >{{ col.label }}</template
+              >
+            </th>
+            <th colspan="4" class="col-fit" />
+          </tr>
+        </thead>
         <tbody>
-          <GoToRow
-            v-for="c in chapters"
-            :key="`${c.number}/${c.apart ?? 0}/${c.path}`"
-            :to="
-              c.missing
-                ? undefined
-                : { name: 'read-library', params: { id: manga }, query: { path: c.path } }
-            "
-            :label="t('volumes.read', { n: num(c.number) })"
-            data-test="volume-chapter"
-          >
-            <td class="col-fit" :class="{ 'text-secondary': c.missing }">{{ num(c.number) }}</td>
-            <td class="text-break" :class="{ 'text-secondary': c.missing }">
-              {{
-                c.extra ? t('volumes.extra_row') : c.missing ? t('volumes.not_downloaded') : c.title
-              }}
-              <InFileBadge v-if="c.in_file" :volume="volume.number" />
-            </td>
-            <td class="col-fit text-end text-secondary">
-              <GetFromButton
-                v-if="c.missing && download"
-                :manga="manga"
-                :refs="refs([c])"
-                :title="t('volumes.get.chapter', { n: num(c.number) })"
-                :disabled="get.busy.value"
-                :other="canOther"
-                test="get-chapter"
-                @other="emit('other', refs([c]))"
-                @click.stop
-                @get="(from) => get.start(refs([c]), from)"
-              />
-              <template v-else-if="!c.missing">{{ size(c.size) }}</template>
-            </td>
-          </GoToRow>
+          <template v-for="c in chapters" :key="`${c.number}/${c.apart ?? 0}/${c.path}`">
+            <tr v-if="c.missing" class="text-secondary" data-test="volume-chapter">
+              <ColumnCells :cols="shownCols">
+                <template #number>{{ num(c.number) }}</template>
+                <template #title>{{
+                  c.extra ? t('volumes.extra_row') : t('volumes.not_downloaded')
+                }}</template>
+              </ColumnCells>
+              <td colspan="4" class="text-end">
+                <GetFromButton
+                  v-if="download"
+                  :manga="manga"
+                  :refs="refs([c])"
+                  :title="t('volumes.get.chapter', { n: num(c.number) })"
+                  :disabled="get.busy.value"
+                  :other="canOther"
+                  test="get-chapter"
+                  @other="emit('other', refs([c]))"
+                  @get="(from) => get.start(refs([c]), from)"
+                />
+              </td>
+            </tr>
+            <slot v-else name="chapter" :path="c.path">
+              <tr data-test="volume-chapter">
+                <ColumnCells :cols="shownCols">
+                  <template #number>{{ num(c.number) }}</template>
+                  <template #title>{{ c.title }}</template>
+                </ColumnCells>
+                <td colspan="4" />
+              </tr>
+            </slot>
+          </template>
         </tbody>
       </table>
       <button
@@ -308,5 +388,12 @@ const refs = (list: VolumeChapterRef[]) =>
 /* narrow windows: the buttons go under it instead of squeezing it */
 .title {
   flex: 1 1 12rem;
+}
+:deep(.languages) {
+  width: max-content;
+  max-width: min(26rem, 90vw);
+  overflow-wrap: anywhere;
+  max-height: 20rem;
+  overflow-y: auto;
 }
 </style>

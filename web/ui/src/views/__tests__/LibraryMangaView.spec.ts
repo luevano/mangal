@@ -82,6 +82,12 @@ async function render(
         { id: 'mango-mangapill', name: 'Mangapill' }
       ]
     if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/chapters')) out = downloaded
+    if (path.endsWith('/v1/library/mangas/7/volumes'))
+      out = {
+        manga: 7,
+        volumes: [{ number: 2, chapters: [{ number: 2.5, path: 'Berserk/2.5.cbz', size: 1 }] }],
+        loose: []
+      }
     if (input.method === 'GET' && path.endsWith('/v1/library/mangas/7/versions'))
       out = { versions, effective: { webp: true, quality: 90 }, profile: 'Small' }
     if (input.method === 'GET' && path.endsWith('/v1/providers/mango-mangadex/chapters')) {
@@ -322,6 +328,42 @@ describe('LibraryMangaView provider chapters', () => {
     await flushPromises()
     expect(w.findAll('[data-test=chapters-table] tbody tr').length).toBe(1)
     expect(w.find('[data-test=find-chapters]').exists()).toBe(true)
+  })
+
+  it('sorts the found chapters by the volumes of the library, not their site', async () => {
+    const volumes = [1, 2, 0, 0]
+    const site = providerList.map((c) => ({ ...c }))
+    providerList.forEach((c, i) => Object.assign(c, { volume: 1, library_volume: volumes[i] }))
+    const { w } = await render([source], all, [
+      { ...libraryChapter, volume: 1 },
+      {
+        ...libraryChapter,
+        volume: 2,
+        in_file: true,
+        packed: true,
+        download: { ...libraryChapter.download, path: '/lib/Berserk/2.5.cbz', chapter: 2.5 }
+      }
+    ])
+    await w.find('[data-test=find-chapters]').trigger('click')
+    await flushPromises()
+    const cells = (col: string) =>
+      w.findAll(`[data-test=chapters-table] tbody td[data-col=${col}]`).map((c) => c.text())
+    expect(cells('number').map(parseFloat)).toEqual([1, 2, 2.5, 3, 4])
+    providerList.splice(0, providerList.length, ...site)
+    expect(cells('volume')).toEqual(['1', '2', '2', '', ''])
+    // its bookmark shows it in the volumes tab
+    const badge = w.get('[data-test=in-file]')
+    expect(badge.attributes('title')).toContain('Only in the file of Vol. 2')
+    await badge.trigger('click')
+    await flushPromises()
+    // opened on it, with the chapters table's details
+    const row = w.get('[data-test=volume-chapter]')
+    expect(row.get('[data-col=provider]').text()).toContain('MangaDex')
+    expect(row.find('[data-test=chapter-info-button]').exists()).toBe(true)
+    expect(row.find('[data-test=delete-chapter]').exists()).toBe(false)
+    await row.get('[data-test=in-file]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-test=chapters-table]').exists()).toBe(true)
   })
 
   it('every downloaded chapter read: the All read pill finds the next, then reads it online or plans its download', async () => {

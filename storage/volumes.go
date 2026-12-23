@@ -59,6 +59,10 @@ const volumeMade = `ALTER TABLE volume_files ADD COLUMN made TEXT NOT NULL DEFAU
 // volumeLanguages: the chapters the site only has in other languages (ChapterVolume.OtherLanguage).
 const volumeLanguages = `ALTER TABLE chapter_volumes ADD COLUMN other_language INTEGER NOT NULL DEFAULT 0`
 
+// volumeRows: the volumes only known by a site's cover of them outlive the cover (KnownVolumes).
+const volumeRows = `INSERT OR IGNORE INTO volumes (manga, number)
+	SELECT DISTINCT manga, volume FROM covers WHERE volume > 0 AND volume = CAST(volume AS INTEGER) AND source NOT IN ('custom', 'file', 'page')`
+
 // VolumeManual is the ChapterVolume.Source of one set by hand: a lookup never changes it.
 const VolumeManual = "manual"
 
@@ -202,6 +206,22 @@ func (l Library) Volumes(manga int64) ([]VolumeInfo, error) {
 	return list, nil
 }
 
+// KnownVolumes records the volumes a site has of the manga, so they're listed with nothing of
+// them: in place of another site's, unless something was set of those.
+func (l Library) KnownVolumes(manga int64, numbers []float32) error {
+	return l.volumesTx(manga, func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM volumes WHERE manga = ? AND title = '' AND cover = 0`, manga); err != nil {
+			return err
+		}
+		for _, n := range numbers {
+			if _, err := tx.Exec(`INSERT OR IGNORE INTO volumes (manga, number) VALUES (?, ?)`, manga, n); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // SetVolume sets a volume's title and main cover.
 func (l Library) SetVolume(manga int64, v VolumeInfo) error {
 	return l.volumesTx(manga, func(tx *sql.Tx) error {
@@ -339,10 +359,37 @@ func (t VolumeTags) Of(d Download) float32 {
 	if v, ok := t.Tag(d.Chapter, d.Volume); ok {
 		return v.Volume
 	}
-	if t.own {
+	if t.own && t.fits(d.Chapter, d.Volume) {
 		return d.Volume
 	}
 	return 0
+}
+
+// In is the volume a chapter its site has in volume own goes in, downloaded or not.
+func (t VolumeTags) In(number, own float32) float32 {
+	if v, ok := t.Tag(number, own); ok {
+		return v.Volume
+	}
+	if t.fits(number, own) {
+		return own
+	}
+	return 0
+}
+
+// fits is whether the volume agrees with the tags: a site with every chapter in volume 1
+// has 17 there while 8 is in 2.
+func (t VolumeTags) fits(number, volume float32) bool {
+	for _, v := range t.tags {
+		if v.Apart != 0 {
+			return true // the numbers restart each volume
+		}
+	}
+	for _, v := range t.tags {
+		if v.Volume != 0 && (v.Number < number && v.Volume > volume || v.Number > number && v.Volume < volume) {
+			return false
+		}
+	}
+	return true
 }
 
 // Apart is the download's part of its tag's key: the volume its site has it in when the

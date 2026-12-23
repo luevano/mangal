@@ -60,3 +60,15 @@ export function volumeOrder(list: Position[]): (c: Position) => number {
   // volumes are small
   return (c) => volumeOf(c) * 1e6 + c.number
 }
+
+// a chapter row's cells beyond the column's own class
+export const chapterCells = {
+  volume: 'small',
+  provider: 'small',
+  format: 'small',
+  size: 'small text-nowrap',
+  downloaded: 'small',
+  pages: 'small',
+  versions: 'small',
+  last_read: 'small'
+}

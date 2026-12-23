@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Table } from '@/composables/useTable'
 
-// above a table: how many rows its columns' filters hide (kept in the address, so they last a
+// in the row over a table (nothing above a table may push it down): how many rows its columns' filters hide (kept in the address, so they last a
 // reload), and the way back
 const props = defineProps<{ table: Table<T>; total: number }>()
 const { t } = useI18n()
@@ -16,19 +16,15 @@ function clear() {
 </script>
 
 <template>
-  <div
+  <button
     v-if="hidden > 0"
-    class="d-flex align-items-center gap-2 small text-secondary mb-1"
-    data-test="hidden-rows"
+    type="button"
+    class="btn btn-sm btn-outline-secondary text-nowrap"
+    :title="t('filter.show_all', { n: hidden }, hidden)"
+    :aria-label="t('filter.show_all', { n: hidden }, hidden)"
+    data-test="show-hidden"
+    @click="clear"
   >
-    <i class="bi bi-funnel-fill text-primary" />{{ t('filter.hidden', { n: hidden }, hidden) }}
-    <button
-      type="button"
-      class="btn btn-sm btn-outline-secondary py-0"
-      data-test="show-hidden"
-      @click="clear"
-    >
-      {{ t('filter.show_all') }}
-    </button>
-  </div>
+    <i class="bi bi-funnel-fill text-primary me-1" />{{ hidden }}<i class="bi bi-x-lg ms-1" />
+  </button>
 </template>

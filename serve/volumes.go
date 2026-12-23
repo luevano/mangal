@@ -196,3 +196,16 @@ func (a *API) ListChapterSources(ctx context.Context, request apiv1.ListChapterS
 	}
 	return apiv1.ListChapterSources200JSONResponse(sources), nil
 }
+
+// ListChapterLanguages implements apiv1.StrictServerInterface.
+func (a *API) ListChapterLanguages(ctx context.Context, request apiv1.ListChapterLanguagesRequestObject) (apiv1.ListChapterLanguagesResponseObject, error) {
+	c, err := a.services(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := c.Volumes.Languages(ctx, request.Id, request.Params.Number)
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.ListChapterLanguages200JSONResponse(list), nil
+}

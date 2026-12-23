@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/core"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/luevano/mangal/v5/web/apiconv"
@@ -59,6 +60,14 @@ func (r remoteVolumes) ChapterSources(ctx context.Context, manga int64, chapters
 	resp, err := r.c.API.ListChapterSourcesWithResponse(ctx, manga, apiv1.ListChapterSourcesJSONRequestBody{Chapters: chapters, Check: &check})
 	if err != nil {
 		return core.ChapterSources{}, fmt.Errorf("mangal serve: %w", err)
+	}
+	return answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
+}
+
+func (r remoteVolumes) Languages(ctx context.Context, manga int64, numbers []float32) ([]libmangal.ChapterLanguages, error) {
+	resp, err := r.c.API.ListChapterLanguagesWithResponse(ctx, manga, &apiv1.ListChapterLanguagesParams{Number: numbers})
+	if err != nil {
+		return nil, fmt.Errorf("mangal serve: %w", err)
 	}
 	return answer(resp.StatusCode(), resp.Body, resp.JSON200, resp.JSONDefault)
 }
