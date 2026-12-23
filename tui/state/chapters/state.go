@@ -16,6 +16,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
+	"github.com/luevano/mangal/v5/client/volumes"
 	"github.com/luevano/mangal/v5/client/watch"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core"
@@ -554,7 +555,7 @@ func (s *state) setFiles(msg filesMsg) {
 		n := it.chapter.Info().Number
 		paths, size := msg.downloads[n], msg.sizes[n]
 		// a number that restarts each volume: this volume's files only
-		own := core.ChapterDownloads(msg.files.Downloads, selector.PositionOf(it.chapter).Volume, n)
+		own := volumes.Downloads(msg.files.Downloads, selector.PositionOf(it.chapter).Volume, n)
 		if slices.ContainsFunc(msg.files.Downloads, func(d storage.Download) bool { return d.Chapter == n && !slices.Contains(own, d) }) {
 			paths, size = downloadPaths(own)[n], downloadSizes(own)[n]
 		}

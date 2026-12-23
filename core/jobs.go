@@ -8,6 +8,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
+	"github.com/luevano/mangal/v5/client/volumes"
 	"github.com/luevano/mangal/v5/config"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/log"
@@ -28,8 +29,9 @@ type DownloadReq struct {
 	Chapters    string       `json:"chapters,omitempty"`
 	ChapterRefs []ChapterRef `json:"chapter_refs,omitempty"`
 	// ByVolume keeps the chapters of a number that restarts each volume (under two in the
-	// manga's list) apart in the library, each its own chapter.
-	ByVolume bool `json:"by_volume,omitempty"`
+	// manga's list) apart in the library, each its own chapter; nil: when they do restart
+	// (volumes.Restart).
+	ByVolume *bool `json:"by_volume,omitempty"`
 	// Read is a download for reading: in the read format and, without
 	// read.download_on_read, in the temp directory.
 	Read bool `json:"read,omitempty"`
@@ -260,8 +262,8 @@ func (l localJobs) resolve(ctx context.Context, req DownloadReq) (*DownloadHave,
 			return nil, invalid("chapters: %d of the %d asked aren't listed by %s", len(keys)-len(found), len(keys), req.Provider)
 		}
 	}
-	if req.ByVolume {
-		chapters = byVolume(chapters, all)
+	if volumes.Apart(req.ByVolume, all) {
+		chapters = volumes.Mark(chapters, all)
 	}
 	return &DownloadHave{Client: c, Manga: manga, Chapters: chapters}, nil
 }

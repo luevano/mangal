@@ -34,10 +34,11 @@ import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
 import SortTh from '@/components/SortTh.vue'
+import ChapterNumber from '@/components/ChapterNumber.vue'
 import ColumnCells from '@/components/ColumnCells.vue'
 import ColumnsMenu from '@/components/ColumnsMenu.vue'
 import { useColumns } from '@/composables/useColumns'
-import { providerChapterColumns } from '@/composables/chapterColumns'
+import { hasVolumes, providerChapterColumns, volumeOrder } from '@/composables/chapterColumns'
 import TrackingPanel from '@/components/TrackingPanel.vue'
 import { usePager } from '@/composables/usePager'
 import { useAction } from '@/composables/useAction'
@@ -118,6 +119,8 @@ crumbs(
 )
 
 const key = (c: ProviderChapter) => `${c.volume}/${c.number}`
+const order = computed(() => volumeOrder(chapters.data.value ?? []))
+const volumed = computed(() => hasVolumes(chapters.data.value ?? []))
 // the shown order and filters, in the query with a prefix; marks and downloads go by chapter
 // number whatever the order
 const table: Table<ProviderChapter> = useTable(
@@ -125,7 +128,11 @@ const table: Table<ProviderChapter> = useTable(
   {
     number: { sort: (c) => c.number },
     title: { sort: (c) => c.title },
-    volume: { sort: (c) => c.volume, filter: (c) => (c.volume ? num(c.volume) : '') },
+    volume: {
+      sort: (c) => order.value(c),
+      then: 'number',
+      filter: (c) => (c.volume ? num(c.volume) : '')
+    },
     downloaded: {
       sort: (c) => !!c.downloaded,
       filter: (c) => (c.downloaded ? 'downloaded' : 'not downloaded')
@@ -135,21 +142,25 @@ const table: Table<ProviderChapter> = useTable(
   },
   'ch.',
   false,
-  'number'
+  () => (volumed.value ? 'volume' : 'number')
 )
 const pager = usePager(table.rows, 100)
 const canMark = computed(() => st.allows('POST /v1/history/mark'))
 // the provider can't give it and the library doesn't have it: only marked
 const blocked = (c: ProviderChapter) => !!c.unavailable && !c.downloaded
 // the columns as the user set them, as the library manga's chapters
-const columns = useColumns('provider-chapters', providerChapterColumns())
+const columns = useColumns(
+  'provider-chapters',
+  providerChapterColumns(() => volumed.value)
+)
+const phoneVolume = (v: number) => (columns.hidden('volume') ? undefined : v)
 const sel = useSelection(table.rows, key, (c) => canMark.value || !c.unavailable)
 const selected = sel.selected
 // continue: the first chapter above the highest read (the server's), none when all are read
 const next = computed(() => chapters.data.value?.find((c) => c.next))
 // next is the first chapter: nothing to continue
 const starting = computed(
-  () => !!next.value && !chapters.data.value?.some((c) => c.number < next.value!.number)
+  () => !!next.value && !chapters.data.value?.some((c) => order.value(c) < order.value(next.value!))
 )
 
 // read marks: of the selected chapters, a row's, or up to a row's ("-12")
@@ -502,137 +513,141 @@ function read(c: ProviderChapter) {
         >{{ t('provider_manga.show_retired') }}</SettingLink
       >
     </LoadState>
-    <table
-      v-if="chapters.data.value?.length"
-      class="table table-sm table-hover"
-      data-test="provider-chapters"
-    >
-      <thead class="pinned-head pin-wide">
-        <tr>
-          <th class="col-select">
-            <SelectAllCheckbox v-if="canSelect" :sel="sel" />
-          </th>
-          <SortTh
-            v-for="col in columns.shown.value"
-            :key="col.id"
-            :t="table"
-            :col="col.id"
-            :columns="columns"
-            :class="col.class"
-          />
-          <!-- the row tools: always there, last, with the columns button -->
-          <th class="col-fit text-end" data-test="tools-head"><ColumnsMenu :cols="columns" /></th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="c in pager.items.value"
-          :key="key(c)"
-          :class="{ 'table-active': selected.has(key(c)), 'text-secondary': blocked(c) }"
-        >
-          <td>
-            <input
-              v-if="canSelect"
-              class="form-check-input"
-              type="checkbox"
-              data-test="select-chapter"
-              :checked="sel.has(c)"
-              :disabled="!canMark && !!c.unavailable"
-              @change="sel.toggle(c)"
+    <div class="phone-x-scroll">
+      <table
+        v-if="chapters.data.value?.length"
+        class="table table-sm table-hover"
+        data-test="provider-chapters"
+      >
+        <thead class="pinned-head pin-wide">
+          <tr>
+            <th class="col-select">
+              <SelectAllCheckbox v-if="canSelect" :sel="sel" />
+            </th>
+            <SortTh
+              v-for="col in columns.shown.value"
+              :key="col.id"
+              :t="table"
+              :col="col.id"
+              :columns="columns"
+              :class="col.class"
             />
-          </td>
-          <ColumnCells
-            :cols="columns.shown.value"
-            :cell-class="{ volume: 'small', size: 'small text-nowrap' }"
+            <!-- the row tools: always there, last, with the columns button -->
+            <th class="col-fit text-end" data-test="tools-head"><ColumnsMenu :cols="columns" /></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="c in pager.items.value"
+            :key="key(c)"
+            :class="{ 'table-active': selected.has(key(c)), 'text-secondary': blocked(c) }"
           >
-            <template #number>{{ num(c.number) }}</template>
-            <template #title>
-              <span v-if="blocked(c)"
-                >{{ c.title }}<UnavailableBadge :reason="c.unavailable!" :url="c.external_url"
-              /></span>
-              <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
-                c.title
-              }}</a>
-            </template>
-            <template #volume>{{ c.volume ? num(c.volume) : '' }}</template>
-            <template #downloaded
-              ><i
-                v-if="c.downloaded"
-                class="bi bi-download text-success"
-                :title="t('provider_manga.downloaded')" /><i
-                v-if="processed(c)"
-                class="bi bi-gear text-secondary ms-1"
-                :title="versionLabel(processed(c)!, providers.name)"
-                data-test="processed"
-            /></template>
-            <template #size
-              ><span data-test="chapter-size">{{ c.size ? size(c.size) : '' }}</span></template
+            <td>
+              <input
+                v-if="canSelect"
+                class="form-check-input"
+                type="checkbox"
+                data-test="select-chapter"
+                :checked="sel.has(c)"
+                :disabled="!canMark && !!c.unavailable"
+                @change="sel.toggle(c)"
+              />
+            </td>
+            <ColumnCells
+              :cols="columns.shown.value"
+              :cell-class="{ volume: 'small', size: 'small text-nowrap' }"
             >
-            <template #read><ReadMark :reads="c.reads" /></template>
-          </ColumnCells>
-          <td class="col-fit text-end" data-test="row-tools">
-            <button
-              v-if="!blocked(c)"
-              class="btn btn-sm btn-link py-0"
-              :title="
-                c.downloaded
-                  ? t('provider_manga.read_downloaded')
-                  : t('library.chapters.read_online')
-              "
-              data-test="read-online"
-              @click="read(c)"
-            >
-              <i class="bi bi-book" />
-            </button>
-            <button
-              v-if="!c.downloaded && !c.unavailable && st.allows('POST /v1/downloads')"
-              class="btn btn-sm btn-link py-0"
-              :title="
-                t('library.chapters.download_row', {
-                  n: num(c.number),
-                  processing: processing.label.value
-                })
-              "
-              data-test="download-chapter"
-              @click="download([c])"
-            >
-              <i class="bi bi-download" />
-            </button>
-            <button
-              v-else-if="originalOf(c)"
-              class="opens btn btn-sm btn-link py-0"
-              :title="t('provider_manga.get_original', { n: num(c.number) })"
-              data-test="get-original"
-              @click="getOriginal(c)"
-            >
-              <i class="bi bi-download" />
-            </button>
-            <template v-if="canMark">
+              <template #number
+                ><ChapterNumber :number="c.number" :volume="phoneVolume(c.volume)"
+              /></template>
+              <template #title>
+                <span v-if="blocked(c)"
+                  >{{ c.title }}<UnavailableBadge :reason="c.unavailable!" :url="c.external_url"
+                /></span>
+                <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{
+                  c.title
+                }}</a>
+              </template>
+              <template #volume>{{ c.volume ? num(c.volume) : '' }}</template>
+              <template #downloaded
+                ><i
+                  v-if="c.downloaded"
+                  class="bi bi-download text-success"
+                  :title="t('provider_manga.downloaded')" /><i
+                  v-if="processed(c)"
+                  class="bi bi-gear text-secondary ms-1"
+                  :title="versionLabel(processed(c)!, providers.name)"
+                  data-test="processed"
+              /></template>
+              <template #size
+                ><span data-test="chapter-size">{{ c.size ? size(c.size) : '' }}</span></template
+              >
+              <template #read><ReadMark :reads="c.reads" /></template>
+            </ColumnCells>
+            <td class="col-fit text-end" data-test="row-tools">
               <button
+                v-if="!blocked(c)"
                 class="btn btn-sm btn-link py-0"
                 :title="
-                  c.reads ? t('library.chapters.mark_unread') : t('library.chapters.mark_read')
+                  c.downloaded
+                    ? t('provider_manga.read_downloaded')
+                    : t('library.chapters.read_online')
                 "
-                data-test="mark-chapter"
-                :disabled="action.busy.value"
-                @click="markChapters(chapter(c.volume, c.number), !!c.reads)"
+                data-test="read-online"
+                @click="read(c)"
               >
-                <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
+                <i class="bi bi-book" />
               </button>
               <button
+                v-if="!c.downloaded && !c.unavailable && st.allows('POST /v1/downloads')"
                 class="btn btn-sm btn-link py-0"
-                :title="t('library.chapters.mark_up_to', { n: num(c.number) })"
-                data-test="mark-up-to"
-                :disabled="action.busy.value"
-                @click="markChapters(`-${chapter(c.volume, c.number)}`)"
+                :title="
+                  t('library.chapters.download_row', {
+                    n: num(c.number),
+                    processing: processing.label.value
+                  })
+                "
+                data-test="download-chapter"
+                @click="download([c])"
               >
-                <i class="bi bi-check2-all" />
+                <i class="bi bi-download" />
               </button>
-            </template>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+              <button
+                v-else-if="originalOf(c)"
+                class="opens btn btn-sm btn-link py-0"
+                :title="t('provider_manga.get_original', { n: num(c.number) })"
+                data-test="get-original"
+                @click="getOriginal(c)"
+              >
+                <i class="bi bi-download" />
+              </button>
+              <template v-if="canMark">
+                <button
+                  class="btn btn-sm btn-link py-0"
+                  :title="
+                    c.reads ? t('library.chapters.mark_unread') : t('library.chapters.mark_read')
+                  "
+                  data-test="mark-chapter"
+                  :disabled="action.busy.value"
+                  @click="markChapters(chapter(c.volume, c.number), !!c.reads)"
+                >
+                  <i :class="c.reads ? 'bi bi-eye-slash' : 'bi bi-check2-circle'" />
+                </button>
+                <button
+                  class="btn btn-sm btn-link py-0"
+                  :title="t('library.chapters.mark_up_to', { n: num(c.number) })"
+                  data-test="mark-up-to"
+                  :disabled="action.busy.value"
+                  @click="markChapters(`-${chapter(c.volume, c.number)}`)"
+                >
+                  <i class="bi bi-check2-all" />
+                </button>
+              </template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
   </template>
 

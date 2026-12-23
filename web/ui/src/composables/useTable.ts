@@ -7,6 +7,8 @@ type Sortable = string | number | boolean | null | undefined
 export interface Column<T> {
   // what the column sorts by (none: not sortable)
   sort?: (r: T) => Sortable
+  // the column its sort goes on by (volume, then number): marked so in the header
+  then?: string
   // the values a row has in the column for its filter (several for a list, like a manga's sources)
   filter?: (r: T) => string | string[] | null | undefined
   // a filter value as shown (a provider's name for its id)
@@ -67,7 +69,7 @@ export function useTable<T>(
   cols: Record<string, Column<T>>,
   prefix = '',
   server = false,
-  defaultSort = '',
+  defaultSort: string | (() => string) = '',
   match?: (r: T) => boolean
 ): Table<T> {
   const route = useRoute()
@@ -77,7 +79,8 @@ export function useTable<T>(
 
   const sorted = computed(() => {
     const q = route.query[sortKey]
-    const s = typeof q === 'string' && q ? q : defaultSort
+    const s =
+      typeof q === 'string' && q ? q : typeof defaultSort === 'string' ? defaultSort : defaultSort()
     if (!s) return undefined
     const desc = s.startsWith('-')
     const col = desc ? s.slice(1) : s

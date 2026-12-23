@@ -776,9 +776,9 @@ describe("LibraryMangaView chapter columns (the library list's module)", () => {
       .findAll('[data-test=chapters-table] tbody > tr:first-child td[data-col=number]')
       .map((td) => td.text())
   const allIDs = [
+    'volume',
     'number',
     'title',
-    'volume',
     'provider',
     'format',
     'size',
@@ -796,7 +796,6 @@ describe("LibraryMangaView chapter columns (the library list's module)", () => {
       '',
       '#',
       'Title',
-      'Vol',
       'Provider',
       'Format',
       'Size',
@@ -808,7 +807,6 @@ describe("LibraryMangaView chapter columns (the library list's module)", () => {
     expect(cells(row)).toEqual([
       'number',
       'title',
-      'volume',
       'provider',
       'format',
       'size',
@@ -821,7 +819,7 @@ describe("LibraryMangaView chapter columns (the library list's module)", () => {
     expect(w.find('[data-test=tools-head]').classes()).toContain('col-fit')
     expect(w.find('[data-test=tools-info]').classes()).toContain('row-tools')
     // responsive defaults: phones keep #, Title and read
-    expect(w.findAll('[data-test=chapters-table] thead th.d-none').length).toBe(5)
+    expect(w.findAll('[data-test=chapters-table] thead th.d-none').length).toBe(4)
     await w.find('[data-test=columns]').trigger('click')
     const menu = w.findAll('[data-test^=column-]')
     expect(menu.map((m) => m.attributes('data-test'))).toEqual(allIDs.map((id) => `column-${id}`))
@@ -829,7 +827,7 @@ describe("LibraryMangaView chapter columns (the library list's module)", () => {
       menu.filter((m) => m.find('input').attributes('disabled') !== undefined).map((m) => m.text())
     ).toEqual(['#', 'Title'])
     expect(menu.filter((m) => (m.find('input').element as HTMLInputElement).checked)).toHaveLength(
-      8
+      7
     )
   })
 
@@ -851,7 +849,7 @@ describe("LibraryMangaView chapter columns (the library list's module)", () => {
     const { w } = await render([source], ['read'], [ch(1)], [ver(1, true), ver(1)], 'Berserk', {
       order,
       hidden: ['provider'],
-      shown: ['pages', 'versions'],
+      shown: ['volume', 'pages', 'versions'],
       widths: { title: 300 }
     })
     const shown = [
@@ -876,7 +874,10 @@ describe("LibraryMangaView chapter columns (the library list's module)", () => {
 
   it('hiding a column and dragging a width are saved for the user', async () => {
     HTMLElement.prototype.setPointerCapture ??= () => {}
-    const { w, puts } = await render([source], ['read'], [ch(1)])
+    const inVolume2 = ch(1)
+    inVolume2.download.volume = 2
+    const { w, puts } = await render([source], ['read'], [inVolume2])
+    expect(cells(w.find('[data-test=chapters-table] tbody tr'))[0]).toBe('volume')
     await w.find('[data-test=columns]').trigger('click')
     const vol = w.find('[data-test=column-volume] input')
     ;(vol.element as HTMLInputElement).checked = false

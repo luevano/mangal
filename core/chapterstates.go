@@ -7,6 +7,7 @@ import (
 
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client/selector"
+	"github.com/luevano/mangal/v5/client/volumes"
 	"github.com/luevano/mangal/v5/storage"
 )
 
@@ -25,6 +26,9 @@ type ChapterState struct {
 	// VolumeExtra: a download by volume gets it besides the missing ones (DownloadReq.ByVolume),
 	// its number being another volume's chapter in the library or the list.
 	VolumeExtra bool
+	// VolumesRestart: the manga's numbers do restart (volumes.Restart), such a download is
+	// the default.
+	VolumesRestart bool
 }
 
 // LibraryChapters are the library manga's downloaded chapters (s's: this machine's or a
@@ -61,8 +65,9 @@ func ProviderChapterStates(chapters []mangadata.Chapter, files ChapterFiles) []C
 		byNumber[d.Chapter] = d
 	}
 	available := func(ch mangadata.Chapter) bool { return ch.Info().Unavailable == "" }
-	extras := volumeExtras(chapters, files.Downloads, available, firstOfNumbers(chapters, available))
-	kept := libraryChaptersOf(files.Downloads)
+	extras := volumes.Extras(chapters, files.Downloads, available, volumes.Firsts(chapters, available))
+	kept := volumes.InLibrary(files.Downloads)
+	restart := volumes.Restart(chapters)
 	states := make([]ChapterState, len(chapters))
 	positions := make([]selector.Position, len(chapters))
 	for i, ch := range chapters {
@@ -70,10 +75,11 @@ func ProviderChapterStates(chapters []mangadata.Chapter, files ChapterFiles) []C
 		positions[i] = selector.PositionOf(ch)
 		states[i].Reads, states[i].Read = files.Read.Get(positions[i].Volume, info.Number)
 		states[i].Download, states[i].Downloaded = byNumber[info.Number]
-		states[i].VolumeExtra = slices.Contains(extras, ch)
-		// kept in several chapters: this volume's file, none when it's one the library lacks
-		if len(kept[info.Number]) > 1 {
-			if own := ChapterDownloads(files.Downloads, positions[i].Volume, info.Number); len(own) != 0 {
+		states[i].VolumeExtra, states[i].VolumesRestart = slices.Contains(extras, ch), restart
+		// kept in several chapters, or restarting: this volume's file, none when it's one the
+		// library lacks
+		if restart || len(kept[info.Number]) > 1 {
+			if own := volumes.Downloads(files.Downloads, positions[i].Volume, info.Number); len(own) != 0 {
 				states[i].Download = own[len(own)-1]
 			} else if slices.ContainsFunc(extras, func(o mangadata.Chapter) bool { return selector.PositionOf(o) == positions[i] }) {
 				states[i].Download, states[i].Downloaded = storage.Download{}, false

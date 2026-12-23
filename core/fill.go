@@ -13,6 +13,7 @@ import (
 	"github.com/luevano/libmangal/mangadata"
 	"github.com/luevano/mangal/v5/client"
 	"github.com/luevano/mangal/v5/client/selector"
+	"github.com/luevano/mangal/v5/client/volumes"
 	"github.com/luevano/mangal/v5/core/jobs"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
@@ -32,8 +33,8 @@ type FillReq struct {
 	// manga's own provider; nil: its own names, one that's only the number giving way to From's.
 	FromTitles []float32
 	// ByVolume gets the chapters of a number that restarts each volume as chapters of their
-	// own (FillPlan.Extra, those it adds).
-	ByVolume bool
+	// own (FillPlan.Extra, those it adds); nil: when they do restart (volumes.Restart).
+	ByVolume *bool
 	// Cached takes the chapter lists mangal keeps (client.KeptChapters) before asking the
 	// sites again, except Fresh's (provider ids).
 	Cached bool
@@ -88,6 +89,8 @@ type FillPlan struct {
 	// Extra are the chapters ByVolume adds (in Found or NotFound too when it's set): the
 	// manga's numbers under two volumes.
 	Extra []FillChapter
+	// ByVolume is whether they're in the plan.
+	ByVolume bool
 	// Format is what the chapters are downloaded as (download.format).
 	Format string
 	// Listed are the chapter lists the plan comes from, one per site.
@@ -173,7 +176,9 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 		return slices.ContainsFunc(byNumber[ch.Info().Number], func(ch mangadata.Chapter) bool { return ch.Info().Unavailable == "" })
 	})
 	slices.SortStableFunc(unavailable, func(a, b mangadata.Chapter) int { return cmp.Compare(a.Info().Number, b.Info().Number) })
-	repeated := repeatedNumbers(chapters)
+	repeated := volumes.Repeated(chapters)
+	apart := volumes.Apart(req.ByVolume, chapters)
+	plan.ByVolume = apart
 	if len(unavailable) == 0 && len(repeated) == 0 {
 		return plan, nil
 	}
@@ -196,13 +201,13 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 			can[selector.PositionOf(ch)] = true
 		}
 	}
-	extras := volumeExtras(chapters, downloads, func(ch mangadata.Chapter) bool { return !can[selector.PositionOf(ch)] }, unavailable)
+	extras := volumes.Extras(chapters, downloads, func(ch mangadata.Chapter) bool { return !can[selector.PositionOf(ch)] }, unavailable)
 	titles := library.ChapterTitles(chapters)
 	// titlesOf are the chapters whose titles are ch's: its volume's when its number restarts
 	titlesOf := func(ch mangadata.Chapter) []mangadata.Chapter {
 		p := selector.PositionOf(ch)
 		return slices.DeleteFunc(slices.Clone(byNumber[p.Number]), func(o mangadata.Chapter) bool {
-			return req.ByVolume && repeated[p.Number] != nil && o.Volume().Info().Number != p.Volume
+			return apart && repeated[p.Number] != nil && o.Volume().Info().Number != p.Volume
 		})
 	}
 	for _, ch := range extras {
@@ -210,7 +215,7 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 		plan.Extra = append(plan.Extra, FillChapter{Number: n, Title: library.ChapterTitles(titlesOf(ch))[n], Volume: ch.Volume().Info().Number})
 	}
 	number := func(a, b mangadata.Chapter) int { return cmp.Compare(a.Info().Number, b.Info().Number) }
-	if req.ByVolume {
+	if apart {
 		unavailable = append(unavailable, extras...)
 		slices.SortStableFunc(unavailable, number)
 	}
@@ -229,7 +234,7 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 	var todo []mangadata.Chapter
 	for _, ch := range unavailable {
 		n := ch.Info().Number
-		if downloaded[n] && !(req.ByVolume && slices.Contains(extras, ch)) {
+		if downloaded[n] && !(apart && slices.Contains(extras, ch)) {
 			plan.Downloaded = append(plan.Downloaded, FillChapter{Number: n, Title: titles[n]})
 			continue
 		}
@@ -260,7 +265,7 @@ func (c *Core) PlanFill(ctx context.Context, req FillReq) (FillPlan, error) {
 	for _, ch := range todo {
 		n := ch.Info().Number
 		src, ok := available[n]
-		byVolume := req.ByVolume && repeated[n] != nil && ch.Volume().Info().Number != 0
+		byVolume := apart && repeated[n] != nil && ch.Volume().Info().Number != 0
 		if byVolume {
 			// the number alone could be another volume's chapter
 			src = chapterAt(fromChapters, selector.PositionOf(ch), true)

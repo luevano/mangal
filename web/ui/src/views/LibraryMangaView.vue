@@ -19,6 +19,7 @@ import client, { ok } from '@/api/client'
 import { change } from '@/api/changes'
 import { chapterFileURL, coverURL } from '@/api/urls'
 import type { LibraryChapter, LibrarySource, ProviderChapter } from '@/api/schemas'
+import ChapterNumber from '@/components/ChapterNumber.vue'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
@@ -70,7 +71,7 @@ import RowTools from '@/components/RowTools.vue'
 import ColumnCells from '@/components/ColumnCells.vue'
 import ColumnsMenu from '@/components/ColumnsMenu.vue'
 import { useColumns } from '@/composables/useColumns'
-import { libraryChapterColumns } from '@/composables/chapterColumns'
+import { hasVolumes, libraryChapterColumns, volumeOrder } from '@/composables/chapterColumns'
 import ChapterInfoDialog from '@/components/ChapterInfoDialog.vue'
 import UnavailableBadge from '@/components/UnavailableBadge.vue'
 import VersionFetchDialog from '@/components/VersionFetchDialog.vue'
@@ -565,15 +566,18 @@ const sorted = computed(() => [...(chapters.data.value ?? [])].sort(byNumber))
 const rows = computed<Row[]>(() =>
   missingRows.value.length ? [...sorted.value, ...missingRows.value].sort(byNumber) : sorted.value
 )
+const position = (c: Row) => ({ volume: c.download.volume, number: c.download.chapter })
+const order = computed(() => volumeOrder(rows.value.map(position)))
+const volumed = computed(() => hasVolumes(rows.value.map(position)))
 // the shown order and filters, in the query with a prefix; marks go by chapter (and volume) whatever the order
 const table: Table<Row> = useTable(
   rows,
   {
-    // volumes are small: volume then chapter, the default (sorted's) order
-    number: { sort: (c) => c.download.volume * 1e6 + c.download.chapter },
+    number: { sort: (c) => c.download.chapter },
     title: { sort: (c) => c.download.chapter_title },
     volume: {
-      sort: (c) => c.download.volume,
+      sort: (c) => order.value(position(c)),
+      then: 'number',
       filter: (c) => (c.download.volume ? num(c.download.volume) : '')
     },
     provider: {
@@ -593,11 +597,15 @@ const table: Table<Row> = useTable(
   },
   'ch.',
   false,
-  'number'
+  () => (volumed.value ? 'volume' : 'number')
 )
 const pager = usePager(table.rows, 100)
 // the columns as the user set them, the library list's way (a per-user layout on the server)
-const columns = useColumns('chapters', libraryChapterColumns())
+const columns = useColumns(
+  'chapters',
+  libraryChapterColumns(() => volumed.value)
+)
+const phoneVolume = (v: number) => (columns.hidden('volume') ? undefined : v)
 // a chapter row's cells beyond the column's own class
 const chapterCells = {
   volume: 'small',
@@ -1384,7 +1392,11 @@ const watchOf = (s: LibrarySource) =>
                 />
               </td>
               <ColumnCells :cols="columns.shown.value" :cell-class="chapterCells">
-                <template #number>{{ num(c.download.chapter) }}</template>
+                <template #number
+                  ><ChapterNumber
+                    :number="c.download.chapter"
+                    :volume="phoneVolume(c.download.volume)"
+                /></template>
                 <template #title>
                   <span v-if="c.missing.unavailable"
                     >{{ c.download.chapter_title
@@ -1496,7 +1508,11 @@ const watchOf = (s: LibrarySource) =>
                   number: { 'tree-root': isOpen(c) && alternatives(c).length }
                 }"
               >
-                <template #number>{{ num(c.download.chapter) }}</template>
+                <template #number
+                  ><ChapterNumber
+                    :number="c.download.chapter"
+                    :volume="phoneVolume(c.download.volume)"
+                /></template>
                 <template #title>
                   <span v-if="isGone(c)">{{ c.download.chapter_title }}</span>
                   <a v-else href="#" class="text-decoration-none" @click.prevent="read(c)">{{

@@ -5031,7 +5031,7 @@ components:
           type: string
         code:
           type: string
-          description: invalid, unauthorized, forbidden, not_found, exists, busy, plan_changed, refused, confirm_required, nothing_to_do, unprocessable, rate_limited, unavailable, run_not_found, run_unfinished, provider_disabled
+          description: invalid, unauthorized, forbidden, not_found, exists, busy, plan_changed, refused, confirm_required, nothing_to_do, unprocessable, rate_limited, unavailable, run_not_found, run_unfinished, provider_disabled, site_down
         reasons:
           type: array
           items:
@@ -8607,7 +8607,8 @@ components:
           type: boolean
           description: >-
             for chapter numbers that restart each volume: the chapters of a number the manga
-            has under two volumes are kept apart in the library, each its own chapter
+            has under two volumes are kept apart in the library, each its own chapter; left out,
+            they are when most of the manga's volumes do start over
         anilist_id:
           type: integer
           description: the AniList manga whose metadata the chapters get (`mangal inline --anilist-id`), kept as it is (no search, no binding); needs the manage permission (as binding)
@@ -8683,7 +8684,8 @@ components:
           type: boolean
           description: >-
             get the chapters of a number that restarts each volume as chapters of their own
-            (FillPlan.extra, those it adds)
+            (FillPlan.extra, those it adds); left out, when most of the manga's volumes do
+            start over
         from_titles:
           type: array
           description: >-
@@ -8779,6 +8781,9 @@ components:
           description: the chapters to get
           items:
             $ref: '#/components/schemas/FillChapter'
+        by_volume:
+          type: boolean
+          description: the extra chapters are in the plan
         extra:
           type: array
           description: >-
@@ -8933,6 +8938,9 @@ components:
           description: >-
             a download with by_volume gets it besides the missing ones: the manga has its
             number under two volumes and the library lacks this one
+        volumes_restart:
+          type: boolean
+          description: the manga's chapter numbers start over each volume, by_volume is the default
 
     UIPref:
       type: object

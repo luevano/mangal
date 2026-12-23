@@ -45,6 +45,8 @@ const (
 	CodeInternal        = "internal"
 	// CodeProviderDisabled is a provider in providers.disabled (409).
 	CodeProviderDisabled = "provider_disabled"
+	// CodeSiteDown is a site that didn't answer (502).
+	CodeSiteDown = "site_down"
 )
 
 // apiError is an error with its status and code, and what else the answer has.
@@ -413,6 +415,9 @@ func errorBody(err error) (int, ErrorResponse) {
 	case limited:
 		body.Code = CodeRateLimited
 		return http.StatusTooManyRequests, body
+	case errors.Is(err, netutil.ErrSiteDown):
+		body.Code = CodeSiteDown
+		return http.StatusBadGateway, body
 	case errors.Is(err, web.ErrUpstream):
 		body.Code = CodeUnprocessable
 		return http.StatusBadGateway, body
