@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T">
 import { useI18n } from 'vue-i18n'
-import { computed, useSlots } from 'vue'
+import { computed, useSlots, useTemplateRef } from 'vue'
+import { vShortcut } from '@/composables/shortcuts'
 import type { Table } from '@/composables/useTable'
 import FunnelMenu from '@/components/FunnelMenu.vue'
 import ColumnFilter from '@/components/ColumnFilter.vue'
@@ -21,6 +22,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ clear: [] }>()
 const slots = useSlots()
+const box = useTemplateRef<HTMLInputElement>('box')
 const set = computed(
   () =>
     (props.cols ?? []).filter((c) => props.table?.hidden(c.col).length).length + (props.active ?? 0)
@@ -35,7 +37,12 @@ function clear() {
 </script>
 
 <template>
-  <div class="filter-box input-group input-group-sm" role="search" data-test="filter-box">
+  <div
+    v-shortcut="{ keys: 'f', what: t('shortcuts.find'), run: () => (box?.focus(), box?.select()) }"
+    class="filter-box input-group input-group-sm"
+    role="search"
+    data-test="filter-box"
+  >
     <FunnelMenu
       v-if="hasMenu"
       :count="set"
@@ -58,6 +65,7 @@ function clear() {
     /></span>
     <input
       v-model="text"
+      ref="box"
       type="search"
       class="form-control"
       :placeholder="`(${fields})`"

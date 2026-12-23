@@ -832,7 +832,7 @@ func TestWebUI(t *testing.T) {
 	step().MustElement("[data-test=repack-dialog] .btn-close").MustClick()
 
 	// its own processing of new chapters (WebP), then the offered repack of the chapter there
-	// the sticky nav would cover the header's More once the page scrolled
+	// the sticky nav would cover the header's Settings once the page scrolled
 	page.MustEval(`() => window.scrollTo(0, 0)`)
 	step().MustElement("[data-test=more-actions] button").MustClick()
 	step().MustElement("[data-test=processing]").MustClick()

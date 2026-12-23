@@ -1549,7 +1549,7 @@
       "retitle_form": "Retitle the chapters of {title}",
       "merge_form": "Merge {title} with another manga"
     },
-    "more": "More",
+    "more": "Settings",
     "action": {
       "retitle_tip": "Give the chapters another provider's titles",
       "retitle": "Retitle",
@@ -5610,6 +5610,29 @@
     "more": "Search elsewhere",
     "providers": "Search the providers for “{q}”",
     "settings": "Find “{q}” in the settings",
-    "nothing": "No manga or page like that."
+    "nothing": "No manga or page like that.",
+    "what": "Go to anything"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "button": "Keyboard shortcuts (?)",
+    "help": "These shortcuts",
+    "find": "The page's filter or search",
+    "settings": "The manga's settings",
+    "or": "or",
+    "group": {
+      "page": "This page",
+      "anywhere": "Anywhere",
+      "go": "Go to"
+    },
+    "others": "The reader has its own, ? shows them there; so does comparing chapters, under its pages.",
+    "going": "Go to… (press a letter)",
+    "esc": "esc",
+    "cancel": "cancels",
+    "shown": "Show the keys on their buttons",
+    "toggle": "Show or hide the keys on their buttons",
+    "prev": "Previous page of the list",
+    "next": "Next page of the list",
+    "on": "Use keyboard shortcuts"
   }
 }

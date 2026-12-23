@@ -10,6 +10,7 @@ import PlanDialog from '@/components/PlanDialog.vue'
 import LoginDialog from '@/components/LoginDialog.vue'
 import WatchDialog from '@/components/WatchDialog.vue'
 import ToastHost from '@/components/ToastHost.vue'
+import { loadShortcuts } from '@/composables/shortcuts'
 import { useStatus } from '@/stores/status'
 import { useEvents } from '@/stores/events'
 import { useJobs } from '@/stores/jobs'
@@ -41,6 +42,7 @@ watch(
 let started = false
 async function startSession() {
   if (!st.me) return
+  void loadShortcuts()
   if (!started) {
     const s = await st.refresh()
     events.start(s?.event_seq)

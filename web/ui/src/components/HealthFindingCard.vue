@@ -229,7 +229,12 @@ function lookUpIDs() {
           @fix="(x, c) => emit('fix', x, c)"
           @dismiss="(x, u) => emit('dismiss', x, u)"
         />
-        <PagerNav v-model="pager.offset.value" :total="pager.total.value" :size="pager.size" />
+        <PagerNav
+          nested
+          v-model="pager.offset.value"
+          :total="pager.total.value"
+          :size="pager.size"
+        />
       </div>
     </div>
   </div>

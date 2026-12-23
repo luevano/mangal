@@ -29,6 +29,7 @@ import WatchBadge from '@/components/WatchBadge.vue'
 import SettingLink from '@/components/SettingLink.vue'
 import ListedAge from '@/components/ListedAge.vue'
 import LoadState from '@/components/LoadState.vue'
+import { vShortcut } from '@/composables/shortcuts'
 import PagerNav from '@/components/PagerNav.vue'
 import PublicationBadge from '@/components/PublicationBadge.vue'
 import SiteIcon from '@/components/SiteIcon.vue'
@@ -307,6 +308,9 @@ function downloadSelected() {
 
 // add to library: before downloading (MANGA-123)
 const addOpen = ref(false)
+const canAdd = computed(
+  () => !!pm.data.value && !pm.data.value.library && st.allows('POST /v1/library')
+)
 
 // fill: the unavailable chapters from another provider
 function read(c: ProviderChapter) {
@@ -355,7 +359,8 @@ function read(c: ProviderChapter) {
           @click="read(next)"
         />
         <button
-          v-if="!pm.data.value.library && st.allows('POST /v1/library')"
+          v-if="canAdd"
+          v-shortcut="{ keys: 'a', what: t('provider_manga.add') }"
           class="opens btn btn-sm btn-primary"
           :title="t('provider_manga.add_tip')"
           data-test="add-to-library"

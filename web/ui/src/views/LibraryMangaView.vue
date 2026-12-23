@@ -23,6 +23,7 @@ import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
 import HoldDialog from '@/components/HoldDialog.vue'
 import ExpandLine from '@/components/ExpandLine.vue'
+import { vShortcut } from '@/composables/shortcuts'
 import MangaSettingsDialog, { type MangaAction } from '@/components/MangaSettingsDialog.vue'
 import { useWatching } from '@/stores/watching'
 import OriginDialog from '@/components/OriginDialog.vue'
@@ -144,6 +145,7 @@ const openSet = computed(
     )
 )
 const isOpen = (c: LibraryChapter) => openSet.value.has(chapterKey(c))
+const toggleAllVersions = () => (openVersions.value = allOpen.value ? '' : 'all')
 const allOpen = computed(
   () => withVersions.value.length > 0 && withVersions.value.every((k) => openSet.value.has(k))
 )
@@ -265,6 +267,7 @@ const live = computed(() => {
   return s && !detail.data.value?.missing && !providers.offReason(s.provider) ? s : undefined
 })
 const canFind = computed(() => !!live.value && st.allows('GET /v1/providers/{provider}/chapters'))
+const findable = computed(() => canFind.value && !finding.value && !found.loading.value)
 const canDownload = computed(() => canFind.value && st.allows('POST /v1/downloads'))
 const found = useProviderChapters(
   () => live.value,
@@ -385,7 +388,7 @@ function downloadMissing(one?: ProviderChapter) {
 }
 
 const info = computed(() => detail.data.value?.info)
-// what can be done to the manga, once for More and for its settings
+// what can be done to the manga, once for the Settings menu and popup
 const settingsOpen = ref(false)
 const moreShowing = ref(false)
 const watching = useWatching()
@@ -923,9 +926,14 @@ const watchOf = (s: LibrarySource) =>
           @click="read(next)"
         />
         <ZipButton v-if="sorted.length" :manga="manga.id" />
-        <!-- again on More, open: every setting by section -->
+        <!-- again on Settings, open: every setting by section -->
         <DropMenu
           v-if="moreActions.length"
+          v-shortcut="{
+            keys: 's',
+            what: t('shortcuts.settings'),
+            run: () => (settingsOpen = true)
+          }"
           align="end"
           :caret="false"
           data-test="more-actions"
@@ -1162,7 +1170,8 @@ const watchOf = (s: LibrarySource) =>
       <li v-if="tab !== 'covers'" class="nav-item ms-auto pb-1 tool-row" data-test="tab-actions">
         <template v-if="canFind">
           <button
-            v-if="!finding && !found.loading.value"
+            v-if="findable"
+            v-shortcut="{ keys: 'c', what: t('library.chapters.find') }"
             type="button"
             class="btn btn-sm btn-outline-primary"
             :title="t('library.chapters.find_tip', { provider: providerName(live!.provider) })"
@@ -1187,6 +1196,7 @@ const watchOf = (s: LibrarySource) =>
           </template>
           <button
             v-if="canDownload"
+            v-shortcut="{ keys: 'd', what: t('library.chapters.download_missing') }"
             type="button"
             class="opens btn btn-sm btn-primary"
             :title="
@@ -1212,6 +1222,7 @@ const watchOf = (s: LibrarySource) =>
         </button>
         <button
           v-if="fromOther"
+          v-shortcut="{ keys: 'o', what: t('library.chapters.from_other') }"
           type="button"
           class="opens btn btn-sm btn-outline-secondary"
           :title="t('library.chapters.from_other_tip')"
@@ -1312,10 +1323,16 @@ const watchOf = (s: LibrarySource) =>
               <th colspan="4" class="col-fit text-end text-nowrap" data-test="tools-head">
                 <button
                   v-if="withVersions.length"
+                  v-shortcut="{
+                    keys: 'e',
+                    what: t(
+                      allOpen ? 'library.versions.collapse_all' : 'library.versions.expand_all'
+                    )
+                  }"
                   type="button"
                   class="btn btn-sm btn-link py-0 text-nowrap text-decoration-none"
                   data-test="versions-all"
-                  @click="openVersions = allOpen ? '' : 'all'"
+                  @click="toggleAllVersions"
                 >
                   <i
                     class="bi me-1"

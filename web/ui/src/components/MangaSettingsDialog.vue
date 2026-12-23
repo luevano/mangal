@@ -1,6 +1,6 @@
 <script lang="ts">
 export type SettingsSection = 'provider' | 'bindings' | 'watch' | 'folder' | 'processing' | 'remove'
-// what can be done to a library manga: More's item and its section's button here
+// what can be done to a library manga: the Settings menu's item and its section's button here
 export interface MangaAction {
   key: string
   section: SettingsSection
@@ -8,7 +8,7 @@ export interface MangaAction {
   label: string
   tip?: string
   danger?: boolean
-  // only here, not in More (the page has it elsewhere)
+  // only here, not in the menu (the page has it elsewhere)
   settingsOnly?: boolean
   run: () => void
 }

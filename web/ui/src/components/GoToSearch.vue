@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter, type RouteLocationRaw } from 'vue-router'
 import client, { ok } from '@/api/client'
@@ -8,6 +8,7 @@ import { coverURL } from '@/api/urls'
 import CoverImg from '@/components/CoverImg.vue'
 import ProviderName from '@/components/ProviderName.vue'
 import ModalShell from '@/components/ModalShell.vue'
+import { useShortcuts, vShortcut } from '@/composables/shortcuts'
 import { useRecentSearches } from '@/stores/recentSearches'
 import { useStatus } from '@/stores/status'
 
@@ -150,27 +151,15 @@ function move(by: number) {
   document.getElementById(`goto-${at.value}`)?.scrollIntoView({ block: 'nearest' })
 }
 
-const typing = (e: Event) =>
-  (e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')
-function key(e: KeyboardEvent) {
-  const ctrlK = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k'
-  const slash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e)
-  if (!ctrlK && !slash) return
-  // not over another popup: what's in it could be lost
-  if (!open.value && document.querySelector('[role=dialog]')) return
-  e.preventDefault()
-  if (!open.value) show()
-}
-onMounted(() => document.addEventListener('keydown', key))
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', key)
-  stop()
-})
+// / is on the button
+useShortcuts(() => [{ keys: 'mod+k', what: t('go_to.what'), group: 'anywhere', run: show }])
+onBeforeUnmount(stop)
 </script>
 
 <template>
   <span class="corner-slot d-inline-flex">
     <button
+      v-shortcut="{ keys: '/', what: t('go_to.what'), group: 'anywhere' }"
       type="button"
       class="btn btn-sm btn-outline-secondary py-0 corner-tab"
       :title="t('go_to.button')"

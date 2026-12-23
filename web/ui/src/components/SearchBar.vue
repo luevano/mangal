@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { computed, ref, useId } from 'vue'
+import { computed, ref, useId, useTemplateRef } from 'vue'
+import { vShortcut } from '@/composables/shortcuts'
 import FunnelMenu from '@/components/FunnelMenu.vue'
 import ProviderFilter from '@/components/ProviderFilter.vue'
 import { useRecentSearches, type SearchKind } from '@/stores/recentSearches'
@@ -28,6 +29,7 @@ const props = defineProps<{
   history?: SearchKind
 }>()
 const emit = defineEmits<{ submit: [q: string] }>()
+const box = useTemplateRef<HTMLInputElement>('box')
 // only a providers' search asks the providers store
 const p = props.picks
   ? useProviderPicks(
@@ -96,6 +98,9 @@ function forget(s: string) {
 <template>
   <div class="d-flex flex-wrap gap-2 align-items-center" :class="{ 'mb-3': !small }">
     <div
+      v-shortcut="
+        !small && { keys: 'f', what: t('shortcuts.find'), run: () => (box?.focus(), box?.select()) }
+      "
       class="search-box input-group position-relative"
       :class="{ 'input-group-sm': small, 'search-bar': narrow, 'flex-grow-1 w-auto': !narrow }"
       role="search"
@@ -120,6 +125,7 @@ function forget(s: string) {
       /></span>
       <input
         v-model="q"
+        ref="box"
         type="search"
         class="form-control"
         :placeholder="placeholder ?? t('search.placeholder')"

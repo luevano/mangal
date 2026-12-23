@@ -20,9 +20,11 @@ vi.mock('@/api/client', async (original) => ({
   }
 }))
 import GoToSearch from '../GoToSearch.vue'
+import { loadShortcuts } from '@/composables/shortcuts'
 
-beforeEach(() => {
+beforeEach(async () => {
   setActivePinia(createPinia())
+  await loadShortcuts()
   vi.useFakeTimers()
 })
 afterEach(() => vi.useRealTimers())

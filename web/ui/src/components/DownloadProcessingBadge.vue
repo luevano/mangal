@@ -55,7 +55,7 @@ const tip = computed(() => {
     args
   )
 })
-// the manga's processing on its page (More → Processing), else the server's default
+// the manga's processing on its page (Settings → Processing), else the server's default
 const lib = computed(() => d.data.value?.library)
 // the manga's processing dialog, opened here (on a provider manga's page too)
 const dialog = ref(false)
