@@ -2165,6 +2165,9 @@ type MergeRequest struct {
 	Force *bool `json:"force,omitempty"`
 	Keep  int64 `json:"keep"`
 	Other int64 `json:"other"`
+
+	// Others more mangas merged into keep, after other, in the same operation
+	Others *[]int64 `json:"others,omitempty"`
 }
 
 // MetadataID defines model for MetadataID.

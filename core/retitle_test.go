@@ -172,7 +172,7 @@ func TestRetitleTaken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(p.Lines[0], "skipped: a file of that name exists") || p.Summary != `retitle 1 chapters of 1 "M" from p ""` {
+	if !strings.Contains(p.Lines[0], "skipped: a file of that name exists") || p.Summary != `retitle 1 chapter of 1 "M" from p ""` {
 		t.Fatalf("plan %q %q", p.Lines, p.Summary)
 	}
 	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {

@@ -268,7 +268,7 @@ func TestBackupsKitsu(t *testing.T) {
 	// the one wording check of Backup.Lines
 	if b := byTitle["Disagree"]; b.Fill[metadata.IDCodeKitsu] != "" || b.NoKitsu || len(b.Disagree) != 1 || b.Pick == nil {
 		t.Errorf("Disagree %+v", b)
-	} else if got := b.Lines()[len(b.Lines())-1]; !strings.Contains(got, "linked to AniList 3, but mango-mangadex links Kitsu 30 and Kitsu maps it to 31 (saved, pick one") {
+	} else if got := b.Lines()[len(b.Lines())-1]; !strings.Contains(got, "bound to AniList 3, but mango-mangadex links Kitsu 30 and Kitsu maps it to 31 (saved, pick one") {
 		t.Errorf("Disagree line %q", got)
 	}
 	// saved for later, nothing linked
@@ -303,7 +303,7 @@ func TestBackupsKitsu(t *testing.T) {
 	if b := byTitle["Unmapped"]; !b.NoKitsu || b.Fill[metadata.IDCodeKitsu] != "" {
 		t.Errorf("Unmapped %+v", b)
 	}
-	if got := finder.Summary(backups); !strings.HasPrefix(got, "1 mangas to fill, 1 links differ; no Kitsu id for 1 (Kitsu maps none") {
+	if got := finder.Summary(backups); !strings.HasPrefix(got, "1 mangas to fill, 1 ids differ; no Kitsu id for 1 (Kitsu maps none") {
 		t.Errorf("summary %q", got)
 	}
 }

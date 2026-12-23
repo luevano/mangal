@@ -6591,6 +6591,12 @@ components:
             other:
               type: integer
               format: int64
+            others:
+              type: array
+              description: more mangas merged into keep, after other, in the same operation
+              items:
+                type: integer
+                format: int64
     MoveRequest:
       allOf:
         - $ref: '#/components/schemas/ApplyFields'

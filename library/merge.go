@@ -19,11 +19,52 @@ type MergePlan struct {
 	Moves []storage.MergeMove
 	// Trashed are other's chapters keep already has (same number and format).
 	Trashed []string
+	// More are the mangas merged after Other, in their order (their Keep is this one's).
+	More []MergePlan `json:",omitempty"`
 }
 
 // PlanMerge plans merging the manga other into keep: keep gets every chapter, keeping
 // its own file when both have it.
-func (f Files) PlanMerge(keep, other storage.Manga) (MergePlan, error) {
+//
+// more are merged after it: a chapter several have is the first's.
+func (f Files) PlanMerge(keep, other storage.Manga, more ...storage.Manga) (MergePlan, error) {
+	keepDownloads, err := f.Library.Downloads(keep.ID)
+	if err != nil {
+		return MergePlan{Keep: keep, Other: other}, err
+	}
+	have := map[mergeKey]bool{}
+	for _, dl := range keepDownloads {
+		have[mergeKey{dl.Chapter, dl.Format}] = true
+	}
+	taken := map[string]bool{}
+	plan, err := f.planMerge(keep, other, have, taken)
+	if err != nil {
+		return plan, err
+	}
+	seen := []int64{other.ID}
+	for _, m := range more {
+		if slices.Contains(seen, m.ID) {
+			return plan, fmt.Errorf("manga %q is given twice", m.Title)
+		}
+		seen = append(seen, m.ID)
+		next, err := f.planMerge(keep, m, have, taken)
+		if err != nil {
+			return plan, err
+		}
+		plan.More = append(plan.More, next)
+	}
+	return plan, nil
+}
+
+// mergeKey is what makes two downloads the same chapter for a merge.
+type mergeKey struct {
+	number float32
+	format string
+}
+
+// planMerge plans one manga's merge: have are the chapters keep has by then, taken the
+// paths already given.
+func (f Files) planMerge(keep, other storage.Manga, have map[mergeKey]bool, taken map[string]bool) (MergePlan, error) {
 	plan := MergePlan{Keep: keep, Other: other}
 	if keep.ID == other.ID || keep.Path() == other.Path() {
 		return plan, errors.New("can't merge a manga with itself")
@@ -35,30 +76,16 @@ func (f Files) PlanMerge(keep, other storage.Manga) (MergePlan, error) {
 	if other.Dir != "" && isInside(other.Path(), keep.Path()) {
 		return plan, fmt.Errorf("the folder of %q is inside the folder of %q", keep.Title, other.Title)
 	}
-	keepDownloads, err := f.Library.Downloads(keep.ID)
-	if err != nil {
-		return plan, err
-	}
-	type key struct {
-		number float32
-		format string
-	}
-	have := map[key]bool{}
-	for _, dl := range keepDownloads {
-		have[key{dl.Chapter, dl.Format}] = true
-	}
-
 	otherDownloads, err := f.Library.Downloads(other.ID)
 	if err != nil {
 		return plan, err
 	}
-	taken := map[string]bool{}
 	for _, dl := range otherDownloads {
-		if have[key{dl.Chapter, dl.Format}] {
+		if have[mergeKey{dl.Chapter, dl.Format}] {
 			plan.Trashed = append(plan.Trashed, dl.Path)
 			continue
 		}
-		have[key{dl.Chapter, dl.Format}] = true
+		have[mergeKey{dl.Chapter, dl.Format}] = true
 
 		rel, err := filepath.Rel(other.Path(), dl.Path)
 		if err != nil || !isInside(other.Path(), dl.Path) {
@@ -117,6 +144,15 @@ func (f Files) ApplyMerge(plan MergePlan) error {
 
 // ApplyMergeContext is ApplyMerge, stopped between files when ctx is done.
 func (f Files) ApplyMergeContext(ctx context.Context, plan MergePlan) error {
+	for _, p := range append([]MergePlan{plan}, plan.More...) {
+		if err := f.applyMerge(ctx, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (f Files) applyMerge(ctx context.Context, plan MergePlan) error {
 	started := false
 	fail := func(err error) error {
 		if !started {

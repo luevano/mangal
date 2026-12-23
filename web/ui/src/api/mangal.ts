@@ -4351,6 +4351,8 @@ export interface components {
             keep: number;
             /** Format: int64 */
             other: number;
+            /** @description more mangas merged into keep, after other, in the same operation */
+            others?: number[];
         };
         MoveRequest: components["schemas"]["ApplyFields"] & {
             /** Format: int64 */

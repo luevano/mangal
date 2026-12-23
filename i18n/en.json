@@ -118,7 +118,9 @@
       "other_piece": "Other ({names}): {value}, {share}",
       "piece_of": "{name}: {value}",
       "legend": "Legend"
-    }
+    },
+    "back": "Back",
+    "back_to": "Back to {title}"
   },
   "pager": {
     "prev": "‹ Prev",
@@ -200,6 +202,7 @@
       "mark": "write the marker of {n} folder | write the markers of {n} folders",
       "mark_one": "write the marker of {manga} \"{title}\"",
       "merge": "merge {other} \"{other_title}\" into {keep} \"{keep_title}\"",
+      "merge_all": "merge {n} mangas into {keep} \"{keep_title}\"",
       "migrate": "provider renamed: move the data of {ids} old provider ids, {markers} markers, {tags} folder tags",
       "move": "change the provider of {manga} \"{title}\" to {provider} {id}",
       "origin": "give {n} chapter of {manga} \"{title}\" the provider manga {site} | give {n} chapters of {manga} \"{title}\" the provider manga {site}",
@@ -212,8 +215,8 @@
       "repack": "repack {n} chapter of {manga} \"{title}\" | repack {n} chapters of {manga} \"{title}\"",
       "repack_keep": "repack chapter {chapter} of {manga} \"{title}\" (its preview)",
       "repack_preview": "preview: repack {n} chapter of {manga} \"{title}\" | preview: repack {n} chapters of {manga} \"{title}\"",
-      "retitle": "retitle {n} chapters of {manga} \"{title}\" from {provider} \"{from}\"",
-      "rewrite": "rewrite the metadata of {n} mangas",
+      "retitle": "retitle {n} chapter of {manga} \"{title}\" from {provider} \"{from}\" | retitle {n} chapters of {manga} \"{title}\" from {provider} \"{from}\"",
+      "rewrite": "rewrite the metadata of {n} manga | rewrite the metadata of {n} mangas",
       "rewrite_one": "rewrite the metadata of {manga} \"{title}\"",
       "sources": "link {n} manga to MangaDex by AniList id | link {n} mangas to MangaDex by AniList id",
       "unbind": "unbind {provider} {id} from {site} {site_id}",
@@ -286,7 +289,7 @@
       "folder_gone": "folder gone: only forgotten",
       "chapter_stays": "chapter {chapter} stays",
       "chapter_to_trash": "chapter {chapter} to the trash",
-      "chapters_to_trash": "{n} chapters to the trash",
+      "chapters_to_trash": "{n} chapter to the trash | {n} chapters to the trash",
       "deletes": "Deletes",
       "takes_over": "Takes over",
       "none_all_versions": "None: delete all versions too",
@@ -304,12 +307,12 @@
       "not_asked_again": "Not asked again until other ids are found."
     },
     "empty_trash": {
-      "files": "{n} files",
+      "files": "{n} file | {n} files",
       "lose_undo": "{n} operations lose their undo",
       "no_undo_after": "no undo after this"
     },
     "chapter": "Chapter {n}",
-    "chapters_n": "{n} chapters",
+    "chapters_n": "{n} chapter | {n} chapters",
     "mangas_n": "{n} manga | {n} mangas",
     "fetch": {
       "to_get": "{n} to get",
@@ -352,7 +355,7 @@
       "not_checked_until_relinked": "not checked until re-linked"
     },
     "history_clear": {
-      "chapters_forgotten": "{n} chapters forgotten"
+      "chapters_forgotten": "{n} chapter forgotten | {n} chapters forgotten"
     },
     "id_lookup": {
       "not_installed": "not installed",
@@ -364,13 +367,13 @@
     },
     "link": {
       "unbound": "unbound",
-      "rebound": "{n} provider mangas rebound",
+      "rebound": "{n} provider manga rebound | {n} provider mangas rebound",
       "same_manga": "Same manga",
       "has": "has",
       "merge_them": ": merge them"
     },
     "mark": {
-      "written": "{n} markers written",
+      "written": "{n} marker written | {n} markers written",
       "up_to_date": "{n} up to date"
     },
     "memory": {
@@ -382,7 +385,7 @@
       "ask_admin": "Ask an admin to change {key}"
     },
     "merge": {
-      "moved_in": "{n} chapter files moved in",
+      "moved_in": "{n} chapter file moved in | {n} chapter files moved in",
       "to_trash_has": "{n} to the trash (it has them)",
       "kept": "kept",
       "merged_in": "merged in, forgotten",
@@ -391,8 +394,8 @@
       "file_trashed": "to the trash"
     },
     "migrate": {
-      "old_ids": "{n} old provider ids",
-      "markers": "{n} markers",
+      "old_ids": "{n} old provider id | {n} old provider ids",
+      "markers": "{n} marker | {n} markers",
       "folder_tags": "{n} folder tags",
       "uses": {
         "library_mangas": "{n} library mangas",
@@ -405,7 +408,7 @@
       "cache_dropped": "Dropped, filled again as needed",
       "cache_entries": "{n} cache entries",
       "relink_after": "Check or re-link the watches after.",
-      "marker_files": "{n} .libmangal.json markers",
+      "marker_files": "{n} .libmangal.json marker | {n} .libmangal.json markers",
       "skipped": "skipped: {why}"
     },
     "move": {
@@ -432,7 +435,7 @@
     },
     "repack": {
       "page": "page {n}",
-      "pages": "{n} pages",
+      "pages": "{n} page | {n} pages",
       "removes": "removes {pages}",
       "upscale": "upscale {scale}×",
       "splits_rtl": "splits {n} spread right to left | splits {n} spreads right to left",
@@ -554,13 +557,13 @@
     "line": {
       "backup": {
         "conflict": "{manga} \"{title}\": {site} is {old}, AniList {anilist} says {new} (not replaced unless asked)",
-        "disagree": "{manga} \"{title}\": linked to AniList {anilist}, but {disagree} (check it in its links)",
-        "disagree_pick": "{manga} \"{title}\": linked to AniList {anilist}, but {disagree} (saved, pick one in its links)",
-        "failed": "{manga} \"{title}\": couldn't get the links of {site}, try again later",
+        "disagree": "{manga} \"{title}\": bound to AniList {anilist}, but {disagree} (check it in its bindings)",
+        "disagree_pick": "{manga} \"{title}\": bound to AniList {anilist}, but {disagree} (saved, pick one in its bindings)",
+        "failed": "{manga} \"{title}\": couldn't get the ids of {site}, try again later",
         "fill": "{manga} \"{title}\": {site} {site_id}",
-        "found": "{fill} mangas to fill, {conflicts} links differ; no Kitsu id for {no_kitsu}, no MyAnimeList id for {no_mal}",
-        "found_kitsu_none": "{fill} mangas to fill, {conflicts} links differ; no Kitsu id for {no_kitsu} (Kitsu maps none of their AniList ids, no MangaDex source links one), no MyAnimeList id for {no_mal}",
-        "found_kitsu_off": "{fill} mangas to fill, {conflicts} links differ; no Kitsu id for {no_kitsu} (no MangaDex source with a Kitsu link, Kitsu isn't asked: metadata.kitsu.enabled is off), no MyAnimeList id for {no_mal}"
+        "found": "{fill} mangas to fill, {conflicts} ids differ; no Kitsu id for {no_kitsu}, no MyAnimeList id for {no_mal}",
+        "found_kitsu_none": "{fill} mangas to fill, {conflicts} ids differ; no Kitsu id for {no_kitsu} (Kitsu maps none of their AniList ids, no MangaDex source links one), no MyAnimeList id for {no_mal}",
+        "found_kitsu_off": "{fill} mangas to fill, {conflicts} ids differ; no Kitsu id for {no_kitsu} (no MangaDex source with a Kitsu link, Kitsu isn't asked: metadata.kitsu.enabled is off), no MyAnimeList id for {no_mal}"
       },
       "candidate": {
         "chapters": "\"{title}\" ({site_id}): {chapters} chapters",
@@ -585,7 +588,7 @@
       "indent": "  {line}",
       "link": {
         "change": "  {site}: {old} -> {new}",
-        "has_them": "  has these links already",
+        "has_them": "  is bound to these already",
         "head": "bind \"{title}\" (library manga {manga}):",
         "in": "  in: {where}",
         "primary": "  primary: {was} -> {site}: the next downloads' metadata (ComicInfo.xml, series.json) and the folder name follow it",
@@ -623,7 +626,7 @@
       },
       "outcome": {
         "extra_source": "another source: nothing moves, its downloads go to this folder",
-        "name_fallback": "no metadata linked: the name from the fallback template (the provider's title)",
+        "name_fallback": "no metadata bound: the name from the fallback template (the provider's title)",
         "name_metadata": "the name from the metadata",
         "name_metadata_id": "the name from the metadata ({site} {site_id})",
         "no_provider_dir": "no provider directories: the folder stays in its directory",
@@ -1249,7 +1252,7 @@
       "rename_remove_empty": "remove {from} once empty",
       "rename": "{from} -> {to}",
       "disk_holds": "holds the {uses}",
-      "linked_to_anilist": "linked to AniList {anilist}",
+      "linked_to_anilist": "bound to AniList {anilist}",
       "backups_from": "from AniList's MyAnimeList ids, their MangaDex provider mangas' links and Kitsu's mappings",
       "no_kitsu": "no Kitsu id found for {n} manga | no Kitsu id found for {n} mangas",
       "adopted_unchecked": "a scan took it from the folder, nothing checked it (no .libmangal.json)",
@@ -1272,7 +1275,7 @@
       "trash_empty": "the trash is empty",
       "any": "nothing to do any more",
       "change": "nothing to change",
-      "link": "nothing to link any more",
+      "link": "nothing to bind any more",
       "watch_enabled": "watch {watch} is enabled"
     },
     "watch_fix": {
@@ -1388,8 +1391,6 @@
     "page": {
       "title": "Health",
       "fix_title": "Fix {check}: {title}",
-      "merge_title": "Merge {other} into {keep}",
-      "the_other": "the other",
       "forget_title": "Forget {title}",
       "bind_title": "Bind {title} to {site} {id}",
       "brought_back": "Brought back",
@@ -1407,10 +1408,7 @@
       "network_checks": "Network checks",
       "offline_only": "Offline only",
       "nothing_to_fix": "Nothing to fix.",
-      "merge_which": "Merge: which one stays?",
       "plan": "Plan",
-      "merge_other": "The other merges into it (the merge's plan comes next).",
-      "merge_more": "{n} folders: this merges two, the finding stays for the rest.",
       "library_manga": "Library manga",
       "forget_it": "Forget it",
       "scan_or_forget": "Scan the library (it finds folders that moved), or forget the manga?",
@@ -1485,7 +1483,7 @@
         "file_pages": "{format}, {size}, {pages} pages",
         "format": "format: {from} → {to}",
         "pages": "pages: {from} → {to} ({diff})",
-        "pages_n": "{n} pages",
+        "pages_n": "{n} page | {n} pages",
         "size": "size: {from} → {to} ({pct}%)",
         "page_size": "page size: {from} → {to}"
       },
@@ -1531,7 +1529,7 @@
     "repack_label": {
       "chapter": "chapter {n}",
       "chapter_from": "chapter {n} from {version}",
-      "chapters": "{n} chapters"
+      "chapters": "{n} chapter | {n} chapters"
     },
     "title": {
       "delete_chapter": "Delete chapter {n}",
@@ -1542,9 +1540,12 @@
       "change_provider": "Change the provider of {title} to {provider}",
       "link_provider": "Link {title} to {provider}",
       "retitle": "Retitle the chapters of {title} from {from}",
-      "merge": "Merge {other} into {keep}"
+      "merge": "Merge {other} into {keep}",
+      "change_provider_form": "Change the provider of {title}",
+      "link_provider_form": "Link {title} to a provider",
+      "retitle_form": "Retitle the chapters of {title}",
+      "merge_form": "Merge {title}"
     },
-    "current_provider": "the current provider",
     "more": "More",
     "action": {
       "retitle_tip": "Give the chapters another provider's titles",
@@ -1553,7 +1554,7 @@
       "merge": "Merge",
       "rename": "Rename",
       "write_marker": "Write marker",
-      "rewrite_tip": "ComicInfo.xml, series.json, cover and marker from the primary metadata link",
+      "rewrite_tip": "ComicInfo.xml, series.json, cover and marker from the primary metadata site",
       "rewrite": "Rewrite metadata",
       "processing_tip": "Upscale, split, WebP: what happens to each new chapter download",
       "processing": "Processing",
@@ -1631,9 +1632,7 @@
       "open_external": "Read on another site, opens in a new tab: {url}"
     },
     "move_help": "The folder and title follow the settings, as a download from it would: the plan shows how and why.",
-    "retitle_form": "Retitle the chapters",
     "retitle_help": "The titles the provider's manga has for the same chapter numbers (retired and unavailable chapters too): the files get new names, CBZs a new ComicInfo.xml title, the originals go to the trash.",
-    "merge_form": "Merge",
     "merge_search": "find the other manga",
     "merge_keep": "The one that stays",
     "hold": {
@@ -1691,7 +1690,7 @@
       },
       "plan": {
         "mark": "Write the missing markers, update the stale ones",
-        "backups": "Fill the backup links",
+        "backups": "Fill the backup ids",
         "migrate": "Provider renamed: move the data of the old ids"
       },
       "col": {
@@ -1715,7 +1714,7 @@
       "only_duplicates": "only the duplicates",
       "count": "{n} manga",
       "selected": "{n} selected",
-      "rewrite_tip": "ComicInfo.xml, series.json, cover and marker from each one's primary metadata link",
+      "rewrite_tip": "ComicInfo.xml, series.json, cover and marker from each one's primary metadata site",
       "rewrite": "Rewrite metadata",
       "none": "No mangas match.",
       "added_tip": "Added before downloading: its folder is made by its first download"
@@ -1801,7 +1800,7 @@
     "search": "Search",
     "placeholder": "search",
     "clear": "Clear the search",
-    "searching": "Searching",
+    "searching": "Searching…",
     "show_all": "Show all",
     "nothing_found": "Nothing found.",
     "not_installed": "{provider} isn't installed",
@@ -1813,7 +1812,9 @@
     "asked": "search it",
     "asked_tip": "Asked by this search or not: the switches on the Providers page stay as they are",
     "quoted": "“{q}”",
-    "crumb_provider": "{provider}: {q}"
+    "crumb_provider": "{provider}: {q}",
+    "go_to": "{title}: go to its page",
+    "pick": "Pick {title}"
   },
   "filter": {
     "filters": "Filters",
@@ -2254,7 +2255,7 @@
     "intro": "What the chapters lack of what mangal records of a chapter now (schema {schema}); only a real gain counts. Export has every chapter and field.",
     "kind_count": "{chapters} chapters in {mangas} mangas",
     "unfillable": "No provider manga to give",
-    "unfillable_count": "{n} chapters, no provider",
+    "unfillable_count": "{n} chapter, no provider | {n} chapters, no provider",
     "nothing": "Nothing to do",
     "up_to_date": "{n} mangas",
     "ids_intro": "No provider manga id: the sites can tell each chapter's manga by its address.",
@@ -2310,7 +2311,7 @@
     "changes": "Changes",
     "all": "All",
     "no_changes": "No file changes: All lists every manga.",
-    "chapter_files": "{n} chapter files",
+    "chapter_files": "{n} chapter file | {n} chapter files",
     "skipped_count": "{n} skipped ({formats})",
     "unchanged": "unchanged",
     "from": "From",
@@ -2327,7 +2328,7 @@
     "as_it_is": "as it is",
     "kept": "kept",
     "rewrites_of": "Rewrites the ComicInfo.xml of",
-    "have_it": "{n} chapter files have it already",
+    "have_it": "{n} chapter file has it already | {n} chapter files have it already",
     "skipped_file": "skipped {file} ({format}): {why}",
     "written": "written",
     "plan_title_one": "Rewrite the files' metadata of {title}",
@@ -2339,7 +2340,7 @@
     "count": {
       "renamed": "{n} renamed",
       "moved": "{n} moved to another provider folder",
-      "chapters": "{n} only chapter files",
+      "chapters": "{n} only chapter file | {n} only chapter files",
       "gaps": "{n} with gaps",
       "unchanged": "{n} unchanged"
     },
@@ -2356,7 +2357,7 @@
     },
     "moved_tip": "Moves to another provider folder",
     "top": "(top)",
-    "chapter_files": "{n} chapter files",
+    "chapter_files": "{n} chapter file | {n} chapter files",
     "not_renamed": "not renamed",
     "gaps": "{n} gap | {n} gaps",
     "unchanged": "unchanged",
@@ -2526,7 +2527,9 @@
       "unbind": "Unbind {site} {id}",
       "approve": "Approve {site} {id}",
       "make_primary": "Make {site} {id} the primary",
-      "bind_manga": "Bind {title}"
+      "bind_manga": "Bind {title}",
+      "bind_manga_to": "Bind {title} to {site}",
+      "replace_manga": "Replace the {site} id of {title}"
     },
     "menu": {
       "the_primary": "The primary"
@@ -2541,7 +2544,7 @@
       "watches": "bind its other watches too",
       "watches_why": "Its watches on providers it isn't linked to get the same id"
     },
-    "chapters": "{n} chapters",
+    "chapters": "{n} chapter | {n} chapters",
     "picker": {
       "not_there": "{site} {id} isn't there any more",
       "placeholder": "title, or an id",
@@ -2662,11 +2665,15 @@
     },
     "field": {
       "manga_id_placeholder": "the provider's manga id",
-      "or_id": "or its id there"
+      "or_id": "or its id there",
+      "current": "current",
+      "pick_provider": "Pick a provider: it is searched for the title.",
+      "pick_provider_first": "Pick a provider to search it.",
+      "same_provider": "Another manga of {provider}, the provider it has now: be sure it's the one you want (a coloured edition, a reupload)."
     },
     "get_failed": "Couldn't get it from {provider}: {error}",
     "crumb": "Providers",
-    "selected_skipped": "Selected {n} chapters ({skipped} unavailable skipped)",
+    "selected_skipped": "Selected {n} chapter ({skipped} unavailable skipped) | Selected {n} chapters ({skipped} unavailable skipped)",
     "gone": "This manga isn't on {provider} anymore (it may have been removed). Its downloaded chapters stay in the library; moving the library manga to another provider gets it a new source.",
     "add_tip": "Into the library before downloading: its folder, bindings and watch",
     "add": "Add to library",
@@ -2693,10 +2700,6 @@
       "folder_help": "From the name template and the primary binding; made by the first download.",
       "bindings": "Bindings",
       "no_bindings": "None: name and metadata from the provider.",
-      "primary_tip": "The primary: the folder name and the downloads' metadata come from it",
-      "its_right": "it's right",
-      "change": "Change",
-      "remove_tip": "No binding of this site",
       "watch": "Watch",
       "watched": "watched already",
       "watch_none": "No watch",
@@ -2709,13 +2712,10 @@
       "download": "Download now",
       "download_none": "Nothing",
       "download_all": "All chapters",
-      "download_from": "From chapter",
-      "chapter_placeholder": "chapter",
       "processing": "Processing",
       "processing_help": "Run on each new chapter download, as a new version.",
-      "cancel": "Cancel",
       "add": "Add",
-      "bind_title": "Bind {title}"
+      "download_some": "Some chapters"
     },
     "download_again": "Already downloaded: the job skips the ones the library has in the same format (download.skip_if_exists).",
     "get_original": "Get chapter {n}'s original again: not processed, kept as a version next to the one you have"
@@ -2771,7 +2771,7 @@
       "pages": "Pages",
       "page_size": "Page size",
       "spreads": "Spreads",
-      "spreads_n": "{n} pages wider than tall",
+      "spreads_n": "{n} page wider than tall | {n} pages wider than tall",
       "images": "Images",
       "uncompressed": "{size} uncompressed",
       "steps": "Processing",
@@ -2839,7 +2839,7 @@
     "logged_out_tip": "Not logged in to {name}: turned on, it's saved and sent when you log in",
     "own_id_tip": "Your own id: only your tracking uses it",
     "own_id": "your id {id}",
-    "use_id": "Back to the manga's link ({id})",
+    "use_id": "Back to the manga's id ({id})",
     "not_set_up": "not set up",
     "off_link": "off",
     "login_tip": "Not logged in to {name} (Accounts)",
@@ -2863,12 +2863,12 @@
     "chapters_read": "Chapters read",
     "read_tip": "read history: {n}; set exactly there when changed",
     "private": "Private",
-    "picker_title": "Your {name} id of {title}",
+    "picker_title": "Use another {name} entry for {title}",
     "the_manga": "the manga",
-    "link": "bind it",
+    "link": "Bind",
     "link_tip": "The manga has no {name} binding yet: bind it (the badges' search)",
     "menu": "{name}: your entry",
-    "own_entry": "Use another entry for my list",
+    "own_entry": "Use another {name} entry",
     "scope_library": "Tracked as the library manga (its page and its sources' pages share it)",
     "scope_online": "Tracked as this online manga (not in the library)"
   },
@@ -2904,7 +2904,9 @@
     "none": "No duplicates.",
     "sharing": "Sharing",
     "merge": "Merge into it",
-    "stays": "stays"
+    "stays": "stays",
+    "merge_all": "Merge all",
+    "merge_all_title": "Merge {n} mangas into {keep}"
   },
   "history": {
     "crumb": "History",
@@ -2950,7 +2952,7 @@
       "not_found": "manga \"{manga_id}\" not found on {provider}"
     },
     "title": "Watches",
-    "count": "{n} watches",
+    "count": "{n} watch | {n} watches",
     "check_runs": "Check runs",
     "check_all": "Check all",
     "check_now": "Check now",
@@ -2990,7 +2992,6 @@
     },
     "add": {
       "title": "Add a watch",
-      "query_placeholder": "title (exact match)",
       "from": "From chapter (the last one you have)"
     },
     "stop": {
@@ -3058,7 +3059,7 @@
       "skip": "Skip chapters (replaces the list)"
     },
     "relink_form": {
-      "title": "Re-link the watch",
+      "title": "Re-link the watch of {title}",
       "submit": "Re-link"
     }
   },
@@ -3435,8 +3436,8 @@
       "error": "error: {error}"
     },
     "anilist": {
-      "login_expired": "The Anilist login of {user} expired on {date}, log in again from the accounts; forgetting the user there stops this notice.",
-      "login_expires": "The Anilist login of {user} expires on {date}, log in again from the accounts; forgetting the user there stops this notice."
+      "login_expired": "The AniList login of {user} expired on {date}, log in again from the accounts; forgetting the user there stops this notice.",
+      "login_expires": "The AniList login of {user} expires on {date}, log in again from the accounts; forgetting the user there stops this notice."
     },
     "hint": "hint: {text}",
     "config": {
@@ -4232,7 +4233,7 @@
       "id_label": "ID",
       "secret": "Secret",
       "optional": "(optional)",
-      "form_hint": "the id and secret of an Anilist API client, the login opens in the browser (none here? mangal anilist login)",
+      "form_hint": "the id and secret of an AniList API client, the login opens in the browser (none here? mangal anilist login)",
       "logging_in": "Logging in, finish it in the browser",
       "key": {
         "search": "search",
@@ -4566,7 +4567,7 @@
       "count_invalid": "a number, 0 or more",
       "field": {
         "tracker_id": "id",
-        "id_hint": "enter: search {tracker} for your own id (a number is that id); the manga's again follows its link",
+        "id_hint": "enter: search {tracker} for your own id (a number is that id); the manga's again follows its binding",
         "status": "status",
         "status_hint": "a read sets reading, the last chapter completed",
         "score": "score",
@@ -5556,5 +5557,10 @@
       "check_run_title": "Check run {id}",
       "loading_check_run": "Loading the check run"
     }
+  },
+  "chapters_field": {
+    "label": "Chapters",
+    "placeholder": "1, 5-6, 10, 11-",
+    "help": "Separate them with commas. 5: chapter 5. 5-6: from 5 to 6. 11-: 11 and every later one. -10: every one up to 10, included. v2:5: chapter 5 of volume 2."
   }
 }

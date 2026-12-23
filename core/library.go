@@ -58,11 +58,19 @@ func isInsideRel(rel string) bool {
 type MergeReq struct {
 	Keep  int64 `json:"keep"`
 	Other int64 `json:"other"`
+	// Others are more mangas merged into it, after Other.
+	Others []int64 `json:"others,omitempty"`
 }
 
 func (MergeReq) Kind() Kind { return KindMerge }
 
 func (r MergeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
+	ids := append([]int64{r.Keep, r.Other}, r.Others...)
+	for i, id := range ids {
+		if slices.Contains(ids[:i], id) {
+			return nil, invalid("manga %d is given twice", id)
+		}
+	}
 	keep, err := c.manga(r.Keep)
 	if err != nil {
 		return nil, err
@@ -75,20 +83,33 @@ func (r MergeReq) plan(ctx context.Context, c *Core) (*prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	mp, err := files.PlanMerge(keep, other)
+	var more []storage.Manga
+	for _, id := range r.Others {
+		m, err := c.manga(id)
+		if err != nil {
+			return nil, err
+		}
+		more = append(more, m)
+	}
+	mp, err := files.PlanMerge(keep, other, more...)
 	if err != nil {
 		return nil, err
 	}
 	var lines planTexts
-	lines.msgs(tx("plan.line.merge.head", "keep", strconv.FormatInt(mp.Keep.ID, 10), "keep_title", mp.Keep.Title, "keep_path", mp.Keep.Path(),
-		"other", strconv.FormatInt(mp.Other.ID, 10), "other_title", mp.Other.Title, "other_path", mp.Other.Path()))
-	for _, m := range mp.Moves {
-		lines.msgs(tx("plan.line.merge.move", "file", filepath.Base(m.From)))
-	}
-	for _, p := range mp.Trashed {
-		lines.msgs(tx("plan.line.merge.trash", "file", filepath.Base(p), "keep", strconv.FormatInt(mp.Keep.ID, 10), "keep_title", mp.Keep.Title))
+	for _, one := range append([]library.MergePlan{mp}, mp.More...) {
+		lines.msgs(tx("plan.line.merge.head", "keep", strconv.FormatInt(one.Keep.ID, 10), "keep_title", one.Keep.Title, "keep_path", one.Keep.Path(),
+			"other", strconv.FormatInt(one.Other.ID, 10), "other_title", one.Other.Title, "other_path", one.Other.Path()))
+		for _, m := range one.Moves {
+			lines.msgs(tx("plan.line.merge.move", "file", filepath.Base(m.From)))
+		}
+		for _, p := range one.Trashed {
+			lines.msgs(tx("plan.line.merge.trash", "file", filepath.Base(p), "keep", strconv.FormatInt(one.Keep.ID, 10), "keep_title", one.Keep.Title))
+		}
 	}
 	sum := Text{"plan.summary.merge", map[string]string{"other": strconv.FormatInt(mp.Other.ID, 10), "other_title": mp.Other.Title, "keep": strconv.FormatInt(mp.Keep.ID, 10), "keep_title": mp.Keep.Title}}
+	if n := len(mp.More) + 1; n > 1 {
+		sum = Text{"plan.summary.merge_all", map[string]string{"n": strconv.Itoa(n), "keep": strconv.FormatInt(mp.Keep.ID, 10), "keep_title": mp.Keep.Title}}
+	}
 	summary := sum.String()
 	if c.marked(mp.Keep) != nil {
 		lines.msgs(markerLine(mp.Keep))

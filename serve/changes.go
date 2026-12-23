@@ -96,7 +96,7 @@ func changeResponse(resp apiv1.ChangeResponse, err error) (apiv1.ChangeJSONRespo
 // MergeLibraryMangas implements apiv1.StrictServerInterface.
 func (a *API) MergeLibraryMangas(ctx context.Context, request apiv1.MergeLibraryMangasRequestObject) (apiv1.MergeLibraryMangasResponseObject, error) {
 	b := deref(request.Body)
-	resp, err := changeResponse(a.change(ctx, core.MergeReq{Keep: b.Keep, Other: b.Other}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	resp, err := changeResponse(a.change(ctx, core.MergeReq{Keep: b.Keep, Other: b.Other, Others: deref(b.Others)}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
 	if err != nil {
 		return nil, err
 	}

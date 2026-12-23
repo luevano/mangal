@@ -166,6 +166,41 @@ func TestMerge(t *testing.T) {
 	}
 }
 
+// several merged into one: a chapter two of them have moves once, one undo brings all back
+func TestMergeAll(t *testing.T) {
+	c, root := testCore(t)
+	keep := addManga(t, c, "Berserk", "mango-mangadex", "b", "Berserk", 1)
+	second := addManga(t, c, "Berserk (WC)", "mango-weebcentral", "bw", "Berserk", 1, 2)
+	third := addManga(t, c, "Berserk (MP)", "mango-mp", "bm", "Berserk", 2, 3)
+	if _, err := c.Changes.Plan(t.Context(), MergeReq{Keep: keep.ID, Other: second.ID, Others: []int64{second.ID}}); !errors.Is(err, ErrInvalid) {
+		t.Errorf("the same manga twice: %v", err)
+	}
+	p, err := c.Changes.Plan(t.Context(), MergeReq{Keep: keep.ID, Other: second.ID, Others: []int64{third.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Summary != fmt.Sprintf("merge 2 mangas into %d \"Berserk\"", keep.ID) {
+		t.Errorf("summary %q", p.Summary)
+	}
+	if _, err := c.Changes.ApplyPlan(t.Context(), p, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(root, "Berserk", "*.cbz"))
+	if err != nil || len(files) != 3 || exists(second.Path()) || exists(third.Path()) {
+		t.Fatalf("merged: %v, %v", files, err)
+	}
+	undoLast(t, c)
+	files, _ = filepath.Glob(filepath.Join(root, "Berserk*", "*.cbz"))
+	if len(files) != 5 {
+		t.Errorf("undone: %v", files)
+	}
+	for _, m := range []int64{second.ID, third.ID} {
+		if _, err := c.Library.Manga(t.Context(), m); err != nil {
+			t.Errorf("%d not back: %v", m, err)
+		}
+	}
+}
+
 // a plan the library changed under isn't applied
 func TestPlanChanged(t *testing.T) {
 	c, _ := testCore(t)

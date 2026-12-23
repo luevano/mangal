@@ -68,7 +68,7 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 	switch ch := ch.(type) {
 	case core.MergeReq:
 		resp, err = sent(api.MergeLibraryMangasWithResponse(ctx, &apiv1.MergeLibraryMangasParams{Apply: p},
-			apiv1.MergeRequest{Keep: ch.Keep, Other: ch.Other, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+			apiv1.MergeRequest{Keep: ch.Keep, Other: ch.Other, Others: optList(ch.Others), Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.LinkReq:
 		links := map[string]string{}
 		for code, id := range ch.Links {
