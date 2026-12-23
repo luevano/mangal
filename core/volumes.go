@@ -48,6 +48,8 @@ type Volumes interface {
 	Set(ctx context.Context, manga int64, v storage.VolumeInfo) (VolumeList, error)
 	// SetCover sets the volume a cover is of, its language and its type.
 	SetCover(ctx context.Context, manga, cover int64, tags CoverTags) (VolumeList, error)
+	// SetCovers is SetCover of several covers at once, all or none.
+	SetCovers(ctx context.Context, manga int64, covers []int64, tags CoverTags) (VolumeList, error)
 	// FetchCovers keeps the covers of the volumes that have none (of the given ones, else of
 	// every one the site has a cover for), from the first of the manga's providers that lists
 	// them; in one edition's language (the manga's picked one, VolumeFrom.Locale, else the one
@@ -751,15 +753,18 @@ func (v localVolumes) Set(ctx context.Context, manga int64, info storage.VolumeI
 }
 
 func (v localVolumes) SetCover(ctx context.Context, manga, cover int64, tags CoverTags) (VolumeList, error) {
+	return v.SetCovers(ctx, manga, []int64{cover}, tags)
+}
+
+func (v localVolumes) SetCovers(ctx context.Context, manga int64, covers []int64, tags CoverTags) (VolumeList, error) {
 	if tags.Volume != nil && *tags.Volume < 0 {
 		return VolumeList{}, invalid("volume %g: 0 for the whole manga, or its number", *tags.Volume)
 	}
-	if _, _, err := v.core.cover(manga, cover); err != nil {
-		return VolumeList{}, err
+	if len(covers) == 0 {
+		return VolumeList{}, invalid("the covers to set are needed")
 	}
-	lib := v.core.env.Storage.Library()
-	if tags.Volume != nil {
-		if err := lib.SetCoverVolume(manga, cover, *tags.Volume, true); err != nil {
+	for _, cover := range covers {
+		if _, _, err := v.core.cover(manga, cover); err != nil {
 			return VolumeList{}, err
 		}
 	}
@@ -770,7 +775,7 @@ func (v localVolumes) SetCover(ctx context.Context, manga, cover int64, tags Cov
 		return new(f(strings.TrimSpace(*s)))
 	}
 	// sites write their languages in lower case
-	if err := lib.SetCoverTags(manga, cover, trimmed(tags.Locale, strings.ToLower), trimmed(tags.Kind, func(s string) string { return s })); err != nil {
+	if err := v.core.env.Storage.Library().TagCovers(manga, covers, tags.Volume, trimmed(tags.Locale, strings.ToLower), trimmed(tags.Kind, func(s string) string { return s })); err != nil {
 		return VolumeList{}, err
 	}
 	return v.List(ctx, manga)

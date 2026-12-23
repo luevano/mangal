@@ -384,6 +384,8 @@ var carryBack = []string{
 WHERE EXISTS (SELECT 1 FROM temp.carry_covers c WHERE c.manga = covers.manga AND c.file = covers.file)`,
 	`UPDATE main.library_mangas SET volumes_checked = (SELECT c.volumes_checked FROM temp.carry_mangas c WHERE c.id = library_mangas.id)
 WHERE id IN (SELECT id FROM temp.carry_mangas)`,
+	// a deleted cover undone is a volume's main one again (RemoveCovers)
+	`UPDATE main.volumes SET cover = -cover WHERE cover < 0 AND EXISTS (SELECT 1 FROM main.covers c WHERE c.manga = volumes.manga AND c.id = -volumes.cover)`,
 	`DROP TABLE temp.carry_mangas`, `DROP TABLE temp.carry_strays`, `DROP TABLE temp.carry_tags`, `DROP TABLE temp.carry_volumes`, `DROP TABLE temp.carry_covers`,
 }
 

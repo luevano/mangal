@@ -274,6 +274,15 @@
       ]
     },
     {
+      "name": "delete covers",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "deleteLibraryCovers"
+      ]
+    },
+    {
       "name": "volumes",
       "web": [
         "library-manga"

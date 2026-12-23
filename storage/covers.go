@@ -176,3 +176,34 @@ func (l Library) SetCoverPrecedence(manga int64, p string) error {
 	}
 	return nil
 }
+
+// RemoveCovers forgets covers of the manga. A volume's chosen main cover among them is kept
+// negated, so it matches none (an id may be given again) until an undo brings the cover back
+// (carryBack): the volumes table outlives undos.
+func (l Library) RemoveCovers(manga int64, ids []int64) error {
+	return l.volumesTx(manga, func(tx *sql.Tx) error {
+		for _, id := range ids {
+			if _, err := tx.Exec(`UPDATE volumes SET cover = -cover WHERE manga = ? AND cover = ?`, manga, id); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`DELETE FROM covers WHERE manga = ? AND id = ?`, manga, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// TagCovers sets the volume (by hand, 0 the whole manga's), language and type of covers of
+// the manga at once, nil leaves one as it is.
+func (l Library) TagCovers(manga int64, ids []int64, volume *float32, locale, kind *string) error {
+	return l.volumesTx(manga, func(tx *sql.Tx) error {
+		for _, id := range ids {
+			if _, err := tx.Exec(`UPDATE covers SET volume = coalesce(?1, volume), volume_manual = volume_manual OR ?1 IS NOT NULL,
+locale = coalesce(?2, locale), kind = coalesce(?3, kind) WHERE manga = ?4 AND id = ?5`, volume, locale, kind, manga, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}

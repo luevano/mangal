@@ -117,6 +117,16 @@ func (a *API) UseLibraryCover(ctx context.Context, request apiv1.UseLibraryCover
 	return apiv1.UseLibraryCover200JSONResponse{ChangeJSONResponse: resp}, nil
 }
 
+// DeleteLibraryCovers implements apiv1.StrictServerInterface.
+func (a *API) DeleteLibraryCovers(ctx context.Context, request apiv1.DeleteLibraryCoversRequestObject) (apiv1.DeleteLibraryCoversResponseObject, error) {
+	b := deref(request.Body)
+	resp, err := changeResponse(a.change(ctx, core.DeleteCoversReq{Manga: request.Id, Covers: b.Covers}, deref(request.Params.Apply), applyFields{b.Expect, b.Force, b.Confirm}))
+	if err != nil {
+		return nil, err
+	}
+	return apiv1.DeleteLibraryCovers200JSONResponse{ChangeJSONResponse: resp}, nil
+}
+
 // ListChapterVersions implements apiv1.StrictServerInterface.
 func (a *API) ListChapterVersions(ctx context.Context, request apiv1.ListChapterVersionsRequestObject) (apiv1.ListChapterVersionsResponseObject, error) {
 	c, err := a.services(ctx)

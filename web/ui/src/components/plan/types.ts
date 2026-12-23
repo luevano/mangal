@@ -4,6 +4,7 @@ import type { components } from '@/api/mangal'
 // the newer ones are in the API spec
 type S = components['schemas']
 export type CoverDetail = S['CoverDetail']
+export type CoverDeleteDetail = S['CoverDeleteDetail']
 export type VersionDetail = S['VersionDetail']
 export type RepackDetail = S['RepackDetail']
 export type LayoutDetail = S['LayoutDetail']

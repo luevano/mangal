@@ -275,3 +275,88 @@ func TestCovers(t *testing.T) {
 		t.Errorf("bad precedence: %v", err)
 	}
 }
+
+// covers deleted go to the trash, all but the one in use, and undo brings back their files,
+// tags and the volume's chosen main one
+func TestDeleteCovers(t *testing.T) {
+	c, root := testCore(t)
+	ctx := context.Background()
+	m := addManga(t, c, "Berserk", "p", "b", "Berserk", 1)
+	dir := filepath.Join(root, "Berserk")
+	if err := os.WriteFile(filepath.Join(dir, metadata.FilenameCoverJPG), encodePNG(t, testArt(1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	add := func(seed uint64) storage.Cover {
+		t.Helper()
+		cv, err := c.Covers.Add(ctx, m.ID, encodePNG(t, testArt(seed)), CoverUpload{Volume: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cv
+	}
+	first, second := add(2), add(3)
+	locale := "ja"
+	if _, err := c.Volumes.SetCovers(ctx, m.ID, []int64{first.ID, second.ID}, CoverTags{Locale: &locale}); err != nil {
+		t.Fatal(err)
+	}
+	lib := c.env.Storage.Library()
+	if err := lib.SetVolume(m.ID, storage.VolumeInfo{Number: 1, Cover: second.ID}); err != nil {
+		t.Fatal(err)
+	}
+	chosen := func() int64 {
+		t.Helper()
+		infos, err := lib.Volumes(m.ID)
+		if err != nil || len(infos) != 1 {
+			t.Fatal(infos, err)
+		}
+		return infos[0].Cover
+	}
+	list, err := c.Covers.List(ctx, m.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inUse := list.Covers[len(list.Covers)-1]
+	for _, cv := range list.Covers {
+		if cv.Active {
+			inUse = cv
+		}
+	}
+
+	p, err := c.Changes.Plan(ctx, DeleteCoversReq{Manga: m.ID, Covers: []int64{second.ID, inUse.ID}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := p.Detail.(CoverDeleteDetail)
+	if len(d.Covers) != 1 || d.Kept == nil || d.Kept.ID != inUse.ID || len(d.Covers[0].MainOf) != 1 || len(p.Blocked) != 0 {
+		t.Fatalf("detail %+v %v", d, p.Blocked)
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, p, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, library.CoversDir, second.File)
+	if _, err := os.Stat(file); err == nil || chosen() > 0 {
+		t.Fatalf("still there: %v, main %d", err, chosen())
+	}
+	if list, _ := c.Covers.List(ctx, m.ID); len(list.Covers) != 2 {
+		t.Fatalf("%d covers left", len(list.Covers))
+	}
+	undo, err := c.Changes.Plan(ctx, UndoReq{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Changes.ApplyPlan(ctx, undo, ApplyOpts{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(file); err != nil || chosen() != second.ID {
+		t.Fatalf("not back: %v, main %d", err, chosen())
+	}
+	back, err := c.Covers.List(ctx, m.ID)
+	if err != nil || len(back.Covers) != 3 {
+		t.Fatal(back.Covers, err)
+	}
+	for _, cv := range back.Covers {
+		if cv.ID == second.ID && (cv.Locale != "ja" || cv.Volume != 1) {
+			t.Fatalf("tags %+v", cv)
+		}
+	}
+}

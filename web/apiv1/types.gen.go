@@ -1226,9 +1226,10 @@ type CoverPrecedenceRequest struct {
 	Precedence string `json:"precedence"`
 }
 
-// CoverVolumeRequest what is set of a cover, what is left out stays
+// CoverVolumeRequest what is set of the covers (cover, covers or both, all or none), what is left out stays
 type CoverVolumeRequest struct {
-	Cover int64 `json:"cover"`
+	Cover  *int64   `json:"cover,omitempty"`
+	Covers *[]int64 `json:"covers,omitempty"`
 
 	// Kind its type, free text, empty for none
 	Kind *string `json:"kind,omitempty"`
@@ -1238,6 +1239,19 @@ type CoverVolumeRequest struct {
 
 	// Volume 0 for the whole manga's
 	Volume *float32 `json:"volume,omitempty"`
+}
+
+// DeleteCoversRequest defines model for DeleteCoversRequest.
+type DeleteCoversRequest struct {
+	// Confirm empty-trash for an irreversible plan, force-undo for a forced undo
+	Confirm *string `json:"confirm,omitempty"`
+	Covers  []int64 `json:"covers"`
+
+	// Expect the hash of the plan confirmed, needed with apply
+	Expect *string `json:"expect,omitempty"`
+
+	// Force apply a forceable plan with blocked reasons
+	Force *bool `json:"force,omitempty"`
 }
 
 // DeleteRequest defines model for DeleteRequest.
@@ -4051,6 +4065,12 @@ type AddLibraryCoverParams struct {
 	Page *bool `form:"page,omitempty" json:"page,omitempty"`
 }
 
+// DeleteLibraryCoversParams defines parameters for DeleteLibraryCovers.
+type DeleteLibraryCoversParams struct {
+	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
+	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
+}
+
 // UseLibraryCoverParams defines parameters for UseLibraryCover.
 type UseLibraryCoverParams struct {
 	// Apply apply the change (needs `expect`, the hash of the plan confirmed), else only plan it
@@ -4566,6 +4586,9 @@ type ApplyLayoutJSONRequestBody = LayoutRequest
 
 // LinkLibraryMangaJSONRequestBody defines body for LinkLibraryManga for application/json ContentType.
 type LinkLibraryMangaJSONRequestBody = LinkRequest
+
+// DeleteLibraryCoversJSONRequestBody defines body for DeleteLibraryCovers for application/json ContentType.
+type DeleteLibraryCoversJSONRequestBody = DeleteCoversRequest
 
 // AddLibraryCoverFromJSONRequestBody defines body for AddLibraryCoverFrom for application/json ContentType.
 type AddLibraryCoverFromJSONRequestBody = CoverFromRequest

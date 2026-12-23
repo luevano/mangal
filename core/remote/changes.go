@@ -119,6 +119,9 @@ func (r changes) send(ctx context.Context, ch core.Change, apply bool, f apiv1.A
 	case core.UseCoverReq:
 		resp, err = sent(api.UseLibraryCoverWithResponse(ctx, ch.Manga, &apiv1.UseLibraryCoverParams{Apply: p},
 			apiv1.UseCoverRequest{Cover: ch.Cover, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
+	case core.DeleteCoversReq:
+		resp, err = sent(api.DeleteLibraryCoversWithResponse(ctx, ch.Manga, &apiv1.DeleteLibraryCoversParams{Apply: p},
+			apiv1.DeleteCoversRequest{Covers: ch.Covers, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
 	case core.RewriteMetadataReq:
 		resp, err = sent(api.RewriteLibraryMetadataWithResponse(ctx, &apiv1.RewriteLibraryMetadataParams{Apply: p},
 			apiv1.RewriteMetadataRequest{Mangas: ch.Mangas, Expect: f.Expect, Force: f.Force, Confirm: f.Confirm}))
