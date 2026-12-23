@@ -1086,7 +1086,8 @@
       "writes_library_metadata": "writes the library's metadata ids into it",
       "writes_undone_from_journal": "writes them (undone from the journal), or list the folders",
       "gone_chapter_version": "the most recently made version takes its place; pick another, or delete them all to forget the chapter",
-      "orphan_versions": "a scan forgot their chapter before it kept chapters with versions: bring them back as its versions, or delete them"
+      "orphan_versions": "a scan forgot their chapter before it kept chapters with versions: bring them back as its versions, or delete them",
+      "misplaced": "Put it in from the manga's Volumes tab, or dismiss this."
     },
     "fix": {
       "resume": "Resume",
@@ -1284,7 +1285,8 @@
       "wal": "its write-ahead log holds {backlog} that can't be written back (the file is {size})",
       "watched_twice": "watched on {n} providers",
       "without_provider_mangadex_has": "{n} manga without a provider: MangaDex has its AniList id | {n} mangas without a provider: MangaDex has their AniList id",
-      "without_provider_not_linked": "{n} manga without a provider not linked by itself: no MangaDex manga with its AniList id, or its folder is another provider's | {n} mangas without a provider not linked by themselves: no MangaDex manga with their AniList id, or their folder is another provider's"
+      "without_provider_not_linked": "{n} manga without a provider not linked by itself: no MangaDex manga with its AniList id, or its folder is another provider's | {n} mangas without a provider not linked by themselves: no MangaDex manga with their AniList id, or their folder is another provider's",
+      "misplaced": "{site} also lists chapter {chapter} in volume {volume}. It looks misplaced."
     },
     "dismissed_items": "({n} dismissed)",
     "detail": {
@@ -4245,7 +4247,11 @@
       "change": "chapter {chapter}: volume {from} → {to}",
       "unknown": "note: nothing says which volume chapters {chapters} are in, look them up",
       "together": "note: the last lookup has chapters {chapters} in the same volume, they stay out of it",
-      "not_downloaded": "note: chapters {chapters} of it aren't downloaded"
+      "not_downloaded": "note: chapters {chapters} of it aren't downloaded",
+      "misplaced": "    {site} also lists chapter {chapter} in volume {volume}. It looks misplaced (dismiss: mangal health dismiss {key}).",
+      "source": "{provider}: {have} of {of} ({manga})",
+      "source_default": "(default)",
+      "source_disabled": "disabled"
     },
     "reader": {
       "none": "{name} ({reader}): not connected",
@@ -6005,6 +6011,25 @@
       "verb": "Take apart",
       "tip": "Remove the volume file and put its chapters back as files of their own.",
       "title": "Take Vol. {n} of {title} apart"
+    },
+    "misplaced": {
+      "line": "{site} also lists chapter {chapter} here. It looks misplaced.",
+      "belongs": "It seems to belong in volume {volume}.",
+      "put": "Put it in",
+      "dismiss": "Dismiss",
+      "dismiss_tip": "Hide this warning. It can be brought back from the Health page.",
+      "dismissed": "Dismissed. It can be brought back from the Health page."
+    },
+    "from": {
+      "choose": "Choose the provider",
+      "count": "{have} of {of}",
+      "get_from": "Get from {provider}",
+      "checking": "Checking the providers…",
+      "unchecked": "Not checked yet.",
+      "disabled": "This provider is disabled.",
+      "error": "Its chapters couldn't be listed: {why}",
+      "unavailable": "It lists this but can't download it: {why}",
+      "not_listed": "It doesn't list this chapter. | It doesn't list all of these chapters."
     }
   },
   "readers": {

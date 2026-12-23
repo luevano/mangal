@@ -1038,6 +1038,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/mangas/{id}/volumes/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which providers have chapters the library lacks
+         * @description The manga's providers and the site its volumes are looked up on, what each has of the chapters (by the chapter list mangal keeps, or with check asking those not listed yet, one list each), and which one to get them from.
+         */
+        post: operations["listChapterSources"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/library/mangas/{id}/volumes/info": {
         parameters: {
             query?: never;
@@ -5105,6 +5125,44 @@ export interface components {
             stale?: boolean;
             make?: components["schemas"]["VolumeMake"];
             book?: components["schemas"]["VolumeBook"];
+            /** @description chapters a site also lists in it that don't fit, left out of it (not dismissed) */
+            misplaced?: components["schemas"]["MisplacedChapter"][];
+        };
+        MisplacedChapter: {
+            /** Format: float */
+            number: number;
+            /**
+             * Format: float
+             * @description where the site also lists it
+             */
+            volume: number;
+            /**
+             * Format: float
+             * @description the volume it seems to be of, when known
+             */
+            belongs?: number;
+            /** @description the provider that lists it */
+            site: string;
+            /** @description its health finding's key, to dismiss it */
+            key: string;
+        };
+        ChapterSources: {
+            /** @description the manga's provider first, then its other ones, then the site its volumes are looked up on */
+            sources: components["schemas"]["ChapterSource"][];
+        };
+        ChapterSource: {
+            provider: string;
+            manga_id: string;
+            /** @description the manga's provider, its chapters download as its own */
+            current?: boolean;
+            /** @description the one to get them from */
+            default?: boolean;
+            checked?: boolean;
+            have: components["schemas"]["VolumeChapterRef"][];
+            asked: number;
+            /** @description why it lacks some, unchecked, disabled, error, unavailable or not_listed */
+            reason?: string;
+            error?: string;
         };
         /** @description what a volume's file has in it, or would, front to back */
         VolumeBook: {
@@ -6194,6 +6252,8 @@ export interface components {
             from_titles?: number[];
             /** @description the providers (ids) to ask for their chapter list again even when mangal keeps it */
             fresh?: string[];
+            /** @description get these chapters the library manga of this provider's manga_id lacks, instead of its unavailable ones (chapters, by_volume and from_titles don't apply) */
+            missing?: components["schemas"]["VolumeChapterRef"][];
         };
         Listing: {
             provider: string;
@@ -8447,6 +8507,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VolumeLookup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listChapterSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    chapters: components["schemas"]["VolumeChapterRef"][];
+                    check?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description the providers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterSources"];
                 };
             };
             default: components["responses"]["Error"];

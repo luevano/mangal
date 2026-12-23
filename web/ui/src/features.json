@@ -278,6 +278,15 @@
       ]
     },
     {
+      "name": "missing chapter sources",
+      "web": [
+        "library-manga"
+      ],
+      "api": [
+        "listChapterSources"
+      ]
+    },
+    {
       "name": "volume layout",
       "web": [
         "library-manga",

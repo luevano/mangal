@@ -3,12 +3,14 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import client, { ok } from '@/api/client'
 import { errorMessage } from '@/api/errors'
-import type { VolumeChapterRef, VolumeList, VolumeTagPlan } from '@/api/schemas'
+import type { ChapterSource, VolumeChapterRef, VolumeList, VolumeTagPlan } from '@/api/schemas'
 import ChoiceBoxes from '@/components/ChoiceBoxes.vue'
 import FormModal from '@/components/FormModal.vue'
+import GetFromButton from '@/components/GetFromButton.vue'
 import JobProgress from '@/components/JobProgress.vue'
 import LoadState from '@/components/LoadState.vue'
 import UnfoldBox from '@/components/UnfoldBox.vue'
+import NoteBox from '@/components/NoteBox.vue'
 import { type DownloadChapters, useChapterDownload } from '@/composables/chapterDownload'
 import { num } from '@/composables/format'
 import { numberRanges } from '@/composables/leftOut'
@@ -59,9 +61,9 @@ const get = useChapterDownload(
     again.value++
   }
 )
-function getMissing() {
+function getMissing(from?: ChapterSource) {
   together = plan.value!.together
-  void get.start(plan.value!.missing)
+  void get.start(plan.value!.missing, from)
 }
 
 const choices = computed(() => [
@@ -197,55 +199,54 @@ async function save() {
       <div v-if="plan.same" class="text-secondary mb-2" data-test="set-volume-same">
         {{ t('volumes.set.same', { n: plan.same }, plan.same) }}
       </div>
-      <div v-if="plan.unknown.length" class="alert alert-warning py-1 px-2 mb-2">
+      <NoteBox v-if="plan.unknown.length">
         {{ t('volumes.set.unknown', { chapters: ranges(plan.unknown) }, plan.unknown.length) }}
-      </div>
-      <div
-        v-if="plan.together.length"
-        class="alert alert-warning py-1 px-2 mb-2 d-flex flex-wrap gap-2 align-items-center"
-        data-test="set-volume-together"
-      >
-        <span>{{
-          t('volumes.set.together', { chapters: ranges(plan.together) }, plan.together.length)
-        }}</span>
-        <button
-          type="button"
-          class="btn btn-sm btn-outline-primary py-0 ms-auto"
-          data-test="set-volume-include"
-          @click="more = [...more, ...plan.together]"
-        >
-          {{ t('volumes.set.include') }}
-        </button>
-      </div>
-      <div
-        v-if="plan.missing.length"
-        class="alert alert-warning py-1 px-2 mb-2 d-flex flex-wrap gap-2 align-items-center"
-        data-test="set-volume-missing"
-      >
-        <span>{{
-          t('volumes.set.missing', { chapters: ranges(plan.missing) }, plan.missing.length)
-        }}</span>
-        <button
-          v-if="download && !get.busy.value"
-          type="button"
-          class="btn btn-sm btn-outline-primary py-0 ms-auto"
-          :disabled="action.busy.value"
-          data-test="set-volume-download"
-          @click="getMissing"
-        >
-          <i class="bi bi-download me-1" />{{ t('volumes.set.download') }}
-        </button>
-        <span v-else-if="!download" class="text-secondary">{{ t('volumes.set.cant') }}</span>
-        <div v-if="get.busy.value" class="w-100" data-test="set-volume-downloading">
-          <div class="mb-1">
-            <span class="spinner-border spinner-border-sm me-1" />{{ t('volumes.set.downloading') }}
-          </div>
-          <JobProgress :part="get.job.value?.part" :results="get.job.value?.results" legend />
+      </NoteBox>
+      <NoteBox v-if="plan.together.length" data-test="set-volume-together">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span>{{
+            t('volumes.set.together', { chapters: ranges(plan.together) }, plan.together.length)
+          }}</span>
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-primary py-0 ms-auto"
+            data-test="set-volume-include"
+            @click="more = [...more, ...plan.together]"
+          >
+            {{ t('volumes.set.include') }}
+          </button>
         </div>
-      </div>
-      <div v-if="plan.files.length" class="alert alert-warning py-1 px-2 mb-2">
+      </NoteBox>
+      <NoteBox v-if="plan.missing.length" data-test="set-volume-missing">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <span>{{
+            t('volumes.set.missing', { chapters: ranges(plan.missing) }, plan.missing.length)
+          }}</span>
+          <GetFromButton
+            v-if="download && !get.busy.value"
+            inline
+            class="w-100"
+            :manga="manga"
+            :refs="plan.missing"
+            :label="t('volumes.set.download')"
+            test="set-volume-download"
+            :disabled="action.busy.value"
+            @get="getMissing"
+          />
+          <span v-else-if="!download" class="text-secondary">{{ t('volumes.set.cant') }}</span>
+          <div v-if="get.busy.value" class="w-100" data-test="set-volume-downloading">
+            <div class="mb-1">
+              <span class="spinner-border spinner-border-sm me-1" />{{
+                t('volumes.set.downloading')
+              }}
+            </div>
+            <JobProgress :part="get.job.value?.part" :results="get.job.value?.results" legend />
+          </div>
+        </div>
+      </NoteBox>
+      <NoteBox v-if="plan.files.length">
         {{ t('volumes.set.files', { volumes: numberRanges(plan.files) }, plan.files.length) }}
-      </div>
+      </NoteBox>
       <div
         v-if="!plan.checked"
         class="d-flex flex-wrap gap-2 align-items-center text-secondary mb-2"

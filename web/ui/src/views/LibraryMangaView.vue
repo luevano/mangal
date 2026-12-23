@@ -23,6 +23,7 @@ import type {
   LibraryChapter,
   LibrarySource,
   ProviderChapter,
+  ChapterSource,
   VolumeChapterRef
 } from '@/api/schemas'
 import ChapterNumber from '@/components/ChapterNumber.vue'
@@ -731,8 +732,25 @@ const volumesFresh = ref(0)
 const lookupFirst = ref(false)
 watch(tab, (now) => now === 'volumes' || (lookupFirst.value = false))
 // the volumes tab's and Set volume's: the chapters at once, by the current provider's list
-async function downloadRefs(refs: VolumeChapterRef[]) {
+async function downloadRefs(refs: VolumeChapterRef[], from?: ChapterSource) {
   const s = live.value!
+  // another provider's go into the manga's folder as a fill's do
+  if (from) {
+    const r = await ok(
+      client.POST('/v1/providers/{provider}/fill', {
+        params: { path: { provider: s.provider }, query: { apply: true } },
+        body: {
+          manga_id: s.manga_id,
+          from: from.provider,
+          from_manga_id: from.manga_id,
+          missing: refs
+        }
+      })
+    )
+    if (!r.job)
+      throw new Error(t('volumes.get.none_listed', { provider: providers.name(from.provider) }))
+    return r.job
+  }
   const list = listed(await found.get()).filter((c) =>
     refs.some((r) => r.number === c.number && (!r.apart || r.apart === c.volume))
   )

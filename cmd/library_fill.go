@@ -24,6 +24,7 @@ var libraryFillArgs = struct {
 	Chapters string
 	Apply    bool
 	Selector string
+	Missing  []string
 }{}
 
 func init() {
@@ -36,6 +37,7 @@ func init() {
 	f.StringVarP(&libraryFillArgs.Chapters, "chapters", "c", "", "Only these chapter numbers (12, 10-20, 30-)")
 	f.BoolVar(&libraryFillArgs.Apply, "apply", false, "Download them, instead of only listing what would happen")
 	f.StringVarP(&libraryFillArgs.Selector, "manga-selector", "m", "exact", "Manga selector of the search (first|last|exact|closest|<index>)")
+	f.StringSliceVar(&libraryFillArgs.Missing, "missing", nil, "Get these chapters the library manga lacks (numbers and ranges, volume:chapter) instead of the unavailable ones")
 	_ = libraryFillCmd.MarkFlagRequired("from")
 	_ = libraryFillCmd.RegisterFlagCompletionFunc("from", completionProviderIDs)
 	_ = libraryFillCmd.RegisterFlagCompletionFunc("provider", completionProviderIDs)
@@ -97,6 +99,21 @@ searches the title on each and lists the candidates, to run again with one --fro
 			}
 			src := lm.Sources[0]
 			req.Provider, req.MangaID, req.Query = src.Provider, src.MangaID, src.Title
+			if len(libraryFillArgs.Missing) != 0 {
+				svc, err := newServices(cmd)
+				if err != nil {
+					return err
+				}
+				list, err := svc.Volumes.List(ctx, id)
+				if err != nil {
+					return err
+				}
+				if req.Missing, err = chapterRefs(list, libraryFillArgs.Missing); err != nil {
+					return err
+				}
+			}
+		} else if len(libraryFillArgs.Missing) != 0 {
+			return errors.New("--missing takes a library manga id")
 		}
 		var mangaID, query string
 		st.Print(func() {

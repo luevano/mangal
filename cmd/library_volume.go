@@ -44,7 +44,7 @@ var (
 
 func init() {
 	libraryCmd.AddCommand(libraryVolumeCmd)
-	libraryVolumeCmd.AddCommand(libraryVolumeLsCmd, libraryVolumeTagCmd, libraryVolumeLookupCmd, libraryVolumeSetCmd, libraryVolumeCoverCmd, libraryVolumeCoversCmd, libraryVolumeLayoutCmd, libraryVolumeMakeCmd)
+	libraryVolumeCmd.AddCommand(libraryVolumeLsCmd, libraryVolumeTagCmd, libraryVolumeLookupCmd, libraryVolumeSourcesCmd, libraryVolumeSetCmd, libraryVolumeCoverCmd, libraryVolumeCoversCmd, libraryVolumeLayoutCmd, libraryVolumeMakeCmd)
 
 	libraryVolumeTagCmd.Flags().BoolVar(&libraryVolumeTagArgs.Plan, "plan", false, "Only list what would change")
 
@@ -163,10 +163,52 @@ func printVolumes(cmd *cobra.Command, list core.VolumeList) {
 			}
 		}
 		cmd.Printf("vol. %-5s %-24s %8s  %s  %s  %s\n", stringutil.FormatFloat32(v.Number), volumeNumbers(v.Chapters), humanize.Bytes(uint64(v.Size)), state, file, v.Title)
+		for _, x := range v.Misplaced {
+			cmd.Println(i18n.T("cli.volume.misplaced", map[string]string{"site": x.Site, "chapter": stringutil.FormatFloat32(x.Number), "volume": stringutil.FormatFloat32(x.Volume), "key": x.Key}))
+		}
 	}
 	if len(list.Loose) != 0 {
 		cmd.Println(i18n.T("cli.volume.loose", map[string]string{"chapters": volumeNumbers(list.Loose)}))
 	}
+}
+
+var libraryVolumeSourcesCmd = &cobra.Command{
+	Use:     "sources <id> <chapters>...",
+	Short:   "Which providers have chapters the library lacks",
+	Long:    `Which of the manga's providers, and the site its volumes are looked up on, have the chapters (numbers and ranges, volume:chapter where numbers restart). Get them with "mangal library fill --missing".`,
+	Example: "  mangal library volume sources 12 7.5 8",
+	Args:    cobra.MinimumNArgs(2),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		id, svc, err := volumeArgs(cmd, args[0])
+		if err != nil {
+			return err
+		}
+		list, err := svc.Volumes.List(cmd.Context(), id)
+		if err != nil {
+			return err
+		}
+		refs, err := chapterRefs(list, args[1:])
+		if err != nil {
+			return err
+		}
+		res, err := svc.Volumes.ChapterSources(cmd.Context(), id, refs, true)
+		if err != nil {
+			return err
+		}
+		for _, s := range res.Sources {
+			line := i18n.T("cli.volume.source", map[string]string{"provider": s.Provider, "have": strconv.Itoa(len(s.Have)), "of": strconv.Itoa(s.Asked), "manga": s.MangaID})
+			if s.Default {
+				line += " " + i18n.T("cli.volume.source_default", nil)
+			}
+			if s.Error != "" {
+				line += " " + s.Error
+			} else if s.Reason == core.SourceDisabled {
+				line += " " + i18n.T("cli.volume.source_disabled", nil)
+			}
+			cmd.Println(line)
+		}
+		return nil
+	},
 }
 
 // volumeNumbers are the chapters' numbers, runs shortened ("1-9, 10.5").

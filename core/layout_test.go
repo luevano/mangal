@@ -262,7 +262,7 @@ func TestPlanTag(t *testing.T) {
 	for n := range 6 {
 		found = append(found, storage.ChapterVolume{Number: float32(n + 1), Volume: float32(1 + n/5)})
 	}
-	require.NoError(t, c.env.Storage.Library().LookedUpVolumes(m.ID, "p", found, time.Now()))
+	require.NoError(t, c.env.Storage.Library().LookedUpVolumes(m.ID, "p", found, nil, time.Now()))
 	plan, err = c.Volumes.PlanTag(ctx, m.ID, ref(1, 2, 3), &seven)
 	require.NoError(t, err)
 	require.Equal(t, ref(4, 5), plan.Together)

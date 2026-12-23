@@ -975,6 +975,12 @@ type ChapterRef struct {
 	Volume *float32 `json:"volume,omitempty"`
 }
 
+// ChapterSource defines model for ChapterSource.
+type ChapterSource = core.ChapterSource
+
+// ChapterSources defines model for ChapterSources.
+type ChapterSources = core.ChapterSources
+
 // ChapterVersion defines model for ChapterVersion.
 type ChapterVersion struct {
 	Active *bool `json:"active,omitempty"`
@@ -1525,6 +1531,9 @@ type FillRequest struct {
 
 	// MangaId the provider's manga
 	MangaId *string `json:"manga_id,omitempty"`
+
+	// Missing get these chapters the library manga of this provider's manga_id lacks, instead of its unavailable ones (chapters, by_volume and from_titles don't apply)
+	Missing *[]VolumeChapterRef `json:"missing,omitempty"`
 
 	// Query a search, when the provider can't get a manga by id (or without manga_id)
 	Query *string `json:"query,omitempty"`
@@ -2376,6 +2385,9 @@ type MirrorRequest struct {
 	// Mirror the website or one of the mirrors, empty for the default
 	Mirror string `json:"mirror"`
 }
+
+// MisplacedChapter defines model for MisplacedChapter.
+type MisplacedChapter = core.MisplacedChapter
 
 // MoveRequest defines model for MoveRequest.
 type MoveRequest struct {
@@ -4114,6 +4126,12 @@ type UseChapterVersionParams struct {
 	Apply *ApplyParam `form:"apply,omitempty" json:"apply,omitempty"`
 }
 
+// ListChapterSourcesJSONBody defines parameters for ListChapterSources.
+type ListChapterSourcesJSONBody struct {
+	Chapters []VolumeChapterRef `json:"chapters"`
+	Check    *bool              `json:"check,omitempty"`
+}
+
 // GetLibraryMangaZipParams defines parameters for GetLibraryMangaZip.
 type GetLibraryMangaZipParams struct {
 	// Check true only checks that the zip would start now (204), or answers the error it would get (404, 429); nothing is streamed.
@@ -4559,6 +4577,9 @@ type LookupLibraryVolumesJSONRequestBody = VolumeFrom
 
 // PreviewVolumeSourceJSONRequestBody defines body for PreviewVolumeSource for application/json ContentType.
 type PreviewVolumeSourceJSONRequestBody = VolumeFrom
+
+// ListChapterSourcesJSONRequestBody defines body for ListChapterSources for application/json ContentType.
+type ListChapterSourcesJSONRequestBody ListChapterSourcesJSONBody
 
 // TagLibraryVolumesJSONRequestBody defines body for TagLibraryVolumes for application/json ContentType.
 type TagLibraryVolumesJSONRequestBody = VolumeTagRequest

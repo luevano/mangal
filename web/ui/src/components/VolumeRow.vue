@@ -5,14 +5,18 @@ import { coverFileURL } from '@/api/urls'
 import type { VolumeChapter, VolumeChapterRef, VolumeEntry } from '@/api/schemas'
 import CoverImg from '@/components/CoverImg.vue'
 import FileChip from '@/components/FileChip.vue'
+import GetFromButton from '@/components/GetFromButton.vue'
 import GoToRow from '@/components/GoToRow.vue'
 import JobProgress from '@/components/JobProgress.vue'
+import NoteBox from '@/components/NoteBox.vue'
 import UnfoldBox from '@/components/UnfoldBox.vue'
 import { type DownloadChapters, useChapterDownload } from '@/composables/chapterDownload'
 import { num, size } from '@/composables/format'
 import { numberRanges } from '@/composables/leftOut'
+import { useProviders } from '@/stores/providers'
 
 const { t } = useI18n()
+const providers = useProviders()
 
 // one volume of a library manga: a click opens its chapters, each to read or, when it's
 // missing, to download; the missing ones are got in place, all at once or one by one
@@ -23,6 +27,7 @@ const props = defineProps<{
   canApply?: boolean
   // its file can be made, changed or taken apart
   canFile?: boolean
+  canDismiss?: boolean
   download?: DownloadChapters
 }>()
 const emit = defineEmits<{
@@ -32,6 +37,7 @@ const emit = defineEmits<{
   file: []
   apart: []
   set: [chapters: VolumeChapterRef[]]
+  dismiss: [key: string]
 }>()
 const get = useChapterDownload(() => props.download)
 const open = ref(false)
@@ -50,7 +56,7 @@ const refs = (list: VolumeChapterRef[]) =>
 
 <template>
   <li class="list-group-item px-2 py-1" data-test="volume">
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex flex-wrap align-items-center gap-2">
       <component
         :is="canManage ? 'button' : 'span'"
         :type="canManage ? 'button' : undefined"
@@ -67,7 +73,7 @@ const refs = (list: VolumeChapterRef[]) =>
       </component>
       <button
         type="button"
-        class="btn btn-sm p-0 border-0 text-start min-w-0 flex-grow-1"
+        class="title btn btn-sm p-0 border-0 text-start min-w-0"
         :aria-expanded="open"
         :title="t('volumes.open_tip')"
         data-test="open-volume"
@@ -120,21 +126,17 @@ const refs = (list: VolumeChapterRef[]) =>
           <span v-if="volume.size" class="text-secondary small">{{ size(volume.size) }}</span>
         </span>
       </button>
-      <div class="d-flex flex-wrap justify-content-end gap-1 flex-shrink-0">
-        <button
+      <div class="d-flex flex-wrap justify-content-end gap-1 ms-auto">
+        <GetFromButton
           v-if="download && missing.length"
-          type="button"
-          class="btn btn-sm btn-outline-primary py-0"
+          :manga="manga"
+          :refs="refs(missing)"
+          :label="volume.chapters.length ? t('volumes.get.missing') : t('volumes.get.all')"
           :title="t('volumes.get.tip', { chapters: numbers(missing) }, missing.length)"
-          :disabled="get.busy.value"
-          data-test="get-missing"
-          @click="get.start(refs(missing))"
-        >
-          <span v-if="get.busy.value" class="spinner-border spinner-border-sm me-1" />
-          <i v-else class="bi bi-download me-1" />{{
-            volume.chapters.length ? t('volumes.get.missing') : t('volumes.get.all')
-          }}
-        </button>
+          :busy="get.busy.value"
+          test="get-missing"
+          @get="(from) => get.start(refs(missing), from)"
+        />
         <button
           v-if="canApply && volume.chapters.length && (!volume.file || volume.stale)"
           type="button"
@@ -169,6 +171,37 @@ const refs = (list: VolumeChapterRef[]) =>
         </button>
       </div>
     </div>
+    <NoteBox v-for="m in volume.misplaced" :key="m.key" data-test="volume-misplaced">
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="flex-grow-1">
+          {{
+            t('volumes.misplaced.line', { site: providers.name(m.site), chapter: num(m.number) })
+          }}
+          <template v-if="m.belongs">{{
+            t('volumes.misplaced.belongs', { volume: num(m.belongs) })
+          }}</template>
+        </span>
+        <button
+          v-if="canManage"
+          type="button"
+          class="opens btn btn-sm btn-outline-primary py-0"
+          data-test="misplaced-put"
+          @click="emit('set', [{ number: m.number }])"
+        >
+          {{ t('volumes.misplaced.put') }}
+        </button>
+        <button
+          v-if="canDismiss"
+          type="button"
+          class="btn btn-sm btn-outline-secondary py-0"
+          :title="t('volumes.misplaced.dismiss_tip')"
+          data-test="misplaced-dismiss"
+          @click="emit('dismiss', m.key)"
+        >
+          {{ t('volumes.misplaced.dismiss') }}
+        </button>
+      </div>
+    </NoteBox>
     <FileChip v-if="volume.file" :path="volume.file.file" />
     <JobProgress
       v-if="get.busy.value"
@@ -178,13 +211,9 @@ const refs = (list: VolumeChapterRef[]) =>
       legend
       data-test="volume-progress"
     />
-    <div
-      v-if="get.failed.value.length"
-      class="alert alert-danger py-1 px-2 my-1"
-      data-test="volume-failed"
-    >
+    <NoteBox v-if="get.failed.value.length" kind="danger" data-test="volume-failed">
       <div v-for="f in get.failed.value" :key="f">{{ f }}</div>
-    </div>
+    </NoteBox>
     <UnfoldBox :open="open">
       <table class="table table-sm align-middle mb-1 mt-1">
         <tbody>
@@ -204,18 +233,16 @@ const refs = (list: VolumeChapterRef[]) =>
               {{ c.missing ? t('volumes.not_downloaded') : c.title }}
             </td>
             <td class="col-fit text-end text-secondary">
-              <button
+              <GetFromButton
                 v-if="c.missing && download"
-                type="button"
-                class="btn btn-sm btn-outline-primary py-0"
+                :manga="manga"
+                :refs="refs([c])"
                 :title="t('volumes.get.chapter', { n: num(c.number) })"
-                :aria-label="t('volumes.get.chapter', { n: num(c.number) })"
                 :disabled="get.busy.value"
-                data-test="get-chapter"
-                @click.stop="get.start(refs([c]))"
-              >
-                <i class="bi bi-download" />
-              </button>
+                test="get-chapter"
+                @click.stop
+                @get="(from) => get.start(refs([c]), from)"
+              />
               <template v-else-if="!c.missing">{{ size(c.size) }}</template>
             </td>
           </GoToRow>
@@ -254,3 +281,10 @@ const refs = (list: VolumeChapterRef[]) =>
     </UnfoldBox>
   </li>
 </template>
+
+<style scoped>
+/* narrow windows: the buttons go under it instead of squeezing it */
+.title {
+  flex: 1 1 12rem;
+}
+</style>

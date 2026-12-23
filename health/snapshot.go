@@ -90,6 +90,8 @@ type snapshot struct {
 	sources map[int64]sourceResult
 	noByID  map[string]int
 
+	misplaced []storage.Misplaced
+
 	// errors are what didn't load without skipping a check, and what a check couldn't do
 	errors []string
 }
@@ -106,6 +108,9 @@ func (s *snapshot) loadLibrary(lib storage.Library) error {
 		return err
 	}
 	if s.allBindings, err = storage.Bindings(lib).List("", ""); err != nil {
+		return err
+	}
+	if s.misplaced, err = lib.Misplaced(0); err != nil {
 		return err
 	}
 	if s.picks, err = lib.LinkPicks(); err != nil {

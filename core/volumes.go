@@ -17,6 +17,7 @@ import (
 	"github.com/luevano/mangal/v5/client/selector"
 	"github.com/luevano/mangal/v5/client/volumes"
 	"github.com/luevano/mangal/v5/config"
+	"github.com/luevano/mangal/v5/health"
 	"github.com/luevano/mangal/v5/library"
 	"github.com/luevano/mangal/v5/log"
 	"github.com/luevano/mangal/v5/storage"
@@ -39,6 +40,10 @@ type Volumes interface {
 	// set by hand, and the covers of the volumes that have none. With an empty from: the source
 	// it used before, else the manga's own.
 	Lookup(ctx context.Context, manga int64, from VolumeFrom) (VolumeLookup, error)
+	// ChapterSources are the providers the manga's missing chapters can come from, and which
+	// each has: by the chapter lists mangal keeps, or with check asking the sites not listed
+	// yet (one list each).
+	ChapterSources(ctx context.Context, manga int64, chapters []VolumeChapterRef, check bool) (ChapterSources, error)
 	// Set sets a volume's title and main cover.
 	Set(ctx context.Context, manga int64, v storage.VolumeInfo) (VolumeList, error)
 	// SetCover sets the volume a cover is of, 0 for the whole manga's.
@@ -159,6 +164,15 @@ type VolumeEntry struct {
 	Make *VolumeMake `json:"make,omitempty"`
 	// Book is what its file has in it, or would.
 	Book *VolumeBook `json:"book,omitempty"`
+	// Misplaced are the chapters the site also lists in it that don't fit, left out of it.
+	Misplaced []MisplacedChapter `json:"misplaced,omitempty"`
+}
+
+// MisplacedChapter is a chapter a site lists in a volume it doesn't fit, not dismissed.
+type MisplacedChapter struct {
+	storage.Misplaced
+	// Key dismisses it, as a health finding (L17).
+	Key string `json:"key"`
 }
 
 // VolumeBook is a volume's file from front to back: the covers' ids, then its chapters.
@@ -386,6 +400,14 @@ func (c *Core) mangaVolumes(m storage.Manga) (mangaVolumes, error) {
 		e := entry(f.Volume)
 		e.File = &out.files[i]
 		e.Make = madeOf(f).Make
+	}
+	strays, err := c.misplaced(m.ID)
+	if err != nil {
+		return out, err
+	}
+	for _, s := range strays {
+		e := entry(s.Volume)
+		e.Misplaced = append(e.Misplaced, s)
 	}
 	order := func(a, b VolumeChapter) int {
 		return cmp.Or(cmp.Compare(a.Number, b.Number), cmp.Compare(a.Apart, b.Apart), cmp.Compare(a.Path, b.Path))
@@ -636,6 +658,26 @@ func (v localVolumes) Source(ctx context.Context, manga int64, from VolumeFrom) 
 	return out, nil
 }
 
+// misplaced are the manga's misplaced chapters, without the dismissed ones.
+func (c *Core) misplaced(manga int64) ([]MisplacedChapter, error) {
+	list, err := c.env.Storage.Library().Misplaced(manga)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	ignored, err := storage.HealthIgnores{DB: c.env.Storage.Data}.List()
+	if err != nil {
+		return nil, err
+	}
+	var out []MisplacedChapter
+	for _, x := range list {
+		subject := fmt.Sprintf("manga/%d/%s", manga, health.MisplacedPart(x.Volume, x.Number))
+		if !slices.ContainsFunc(ignored, func(i storage.HealthIgnore) bool { return i.Check == "L17" && i.Subject == subject }) {
+			out = append(out, MisplacedChapter{Misplaced: x, Key: "L17/" + subject})
+		}
+	}
+	return out, nil
+}
+
 // ownSources are the manga's own providers' mangas, still there.
 func ownSources(m storage.Manga) []VolumeFrom {
 	out := []VolumeFrom{}
@@ -859,12 +901,12 @@ func (c *Core) lookupVolumes(ctx context.Context, m storage.Manga, from VolumeFr
 				errs = append(errs, err)
 				continue
 			}
-			found := volumes.Assign(volumeList)
+			found, misplaced := volumes.AssignAll(volumeList)
 			// a list without volumes replaces nothing
 			if len(found) == 0 {
 				continue
 			}
-			if err := c.env.Storage.Library().LookedUpVolumes(m.ID, t.Provider, found, time.Now()); err != nil {
+			if err := c.env.Storage.Library().LookedUpVolumes(m.ID, t.Provider, found, misplaced, time.Now()); err != nil {
 				return t, 0, err
 			}
 			if given {
@@ -885,7 +927,7 @@ func (c *Core) lookupVolumes(ctx context.Context, m storage.Manga, from VolumeFr
 		return from, 0, errors.Join(errs...)
 	}
 	// none of them has volumes: not asked again at every download
-	return from, 0, c.env.Storage.Library().LookedUpVolumes(m.ID, "", nil, time.Now())
+	return from, 0, c.env.Storage.Library().LookedUpVolumes(m.ID, "", nil, nil, time.Now())
 }
 
 // siteVolumes is the site's volume list (lists), or the one its chapter list gives: the
