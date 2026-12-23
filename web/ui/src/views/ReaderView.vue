@@ -12,6 +12,8 @@ import { useStatus } from '@/stores/status'
 import { useToasts } from '@/stores/toasts'
 import { useSlugRoute } from '@/composables/slugRoute'
 import {
+  anchorAt,
+  anchorShift,
   clampPage,
   keyAction,
   keyHelp,
@@ -30,11 +32,14 @@ import {
   spreadOf,
   spreads,
   spreadStep,
+  stripWidth,
+  stripZoom,
   unzoomed,
   zoomAt,
   clampPan,
   zoneAction,
   type Action,
+  type Anchor,
   type PageSize,
   type Settings,
   type View
@@ -129,7 +134,12 @@ function sized(i: number, e: Event) {
   if (sizes.value[i]?.width || !img.naturalWidth) return
   const next = [...sizes.value]
   next[i] = { width: img.naturalWidth, height: img.naturalHeight }
-  sizes.value = next
+  if (paged.value) sizes.value = next
+  // the pages above may change size: the page asked for, else what's being read, stays
+  else if (pinned !== undefined) {
+    sizes.value = next
+    void nextTick(() => pinned !== undefined && scrollToPage(pinned, false))
+  } else void keepPlace(() => (sizes.value = next))
 }
 
 const thumbs = ref(false)
@@ -325,7 +335,7 @@ async function remotePosition(chapter: string) {
 
 // the page goes to the server a moment after it settles (not on every page turn), and
 // right away when the chapter is left; not in incognito
-let pending: { chapter: string; page: number; at: number } | undefined
+let pending: { chapter: string; page: number; pages: number; at: number } | undefined
 let pushTimer: ReturnType<typeof setTimeout> | undefined
 function pushPosition() {
   clearTimeout(pushTimer)
@@ -334,7 +344,12 @@ function pushPosition() {
   if (!p) return
   client
     .PUT('/v1/reader/position', {
-      body: { chapter: p.chapter, page: p.page, updated: new Date(p.at).toISOString() }
+      body: {
+        chapter: p.chapter,
+        page: p.page,
+        pages: p.pages,
+        updated: new Date(p.at).toISOString()
+      }
     })
     .catch(() => {})
 }
@@ -344,7 +359,7 @@ watch(index, (i) => {
   savePosition(chapterKey.value, i, at)
   if (!incognito.value && progress.value) {
     if (pending && pending.chapter !== chapterKey.value) pushPosition()
-    pending = { chapter: chapterKey.value, page: i, at }
+    pending = { chapter: chapterKey.value, page: i, pages: count.value, at }
     clearTimeout(pushTimer)
     pushTimer = setTimeout(pushPosition, 1500)
   }
@@ -423,7 +438,7 @@ function act(a: Action) {
       } else back()
       return
     case 'fit':
-      settings.value.fit = nextFit(settings.value.fit)
+      setFit(nextFit(settings.value.fit))
       return
     case 'fullscreen':
       if (document.fullscreenElement) document.exitFullscreen()
@@ -446,19 +461,68 @@ function act(a: Action) {
       thumbs.value = !thumbs.value
       return
     case 'zoom-in':
-      view.value = zoomAt(view.value, 1.5)
+      zoomBy(1.25)
       return
     case 'zoom-out':
-      view.value = zoomAt(view.value, 1 / 1.5)
+      zoomBy(1 / 1.25)
       return
     case 'zoom-reset':
-      view.value = { ...unzoomed }
+      if (paged.value) view.value = { ...unzoomed }
+      else keepPlace(() => (settings.value.zoom = 1))
       return
   }
 }
 
+// the page images there are, by index
+const images = () => [
+  ...((paged.value ? pagedEl.value : webtoon.value)?.querySelectorAll('img[data-index]') ?? [])
+]
+// what's at the point of the screen (its middle) stays there through a change of the pages' size
+function placeAt(x = window.innerWidth / 2, y = window.innerHeight / 2) {
+  return anchorAt(
+    images().map((el) => el.getBoundingClientRect()),
+    x,
+    y
+  )
+}
+function backTo(a: Anchor | undefined) {
+  const el = a && images()[a.index]
+  if (!el) return
+  const { x, y } = anchorShift(a, el.getBoundingClientRect())
+  window.scrollBy({ left: x, top: y, behavior: 'instant' })
+}
+async function keepPlace(change: () => void, x?: number, y?: number) {
+  const a = placeAt(x, y)
+  change()
+  await nextTick()
+  backTo(a)
+}
+function setFit(f: Settings['fit']) {
+  void keepPlace(() => (settings.value.fit = f))
+}
+function zoomBy(factor: number, x?: number, y?: number) {
+  if (paged.value) view.value = clamped(zoomAt(view.value, factor))
+  else void keepPlace(() => (settings.value.zoom = stripZoom(settings.value.zoom, factor)), x, y)
+}
+const zoomed = computed(() =>
+  Math.round((paged.value ? view.value.scale : settings.value.zoom) * 100)
+)
+// the window resized, the phone turned: the place before it
+let place: Anchor | undefined
+function onScroll() {
+  // scrolled by hand
+  if (!gliding && Math.abs(window.scrollY - ours) > 1) pinned = undefined
+  onWebtoonEnd()
+  if (!paged.value) place = placeAt()
+}
+function onResize() {
+  if (!paged.value && place)
+    backTo({ ...place, x: window.innerWidth / 2, y: window.innerHeight / 2 })
+}
+
 function setMode(m: Settings['mode']) {
   settings.value.mode = m
+  view.value = { ...unzoomed }
   nextTick(() => {
     setupWebtoon()
     if (m === 'webtoon') scrollToPage(index.value, false)
@@ -522,6 +586,12 @@ function onPointerMove(e: PointerEvent) {
   if (pointers.size === 2 && lastPinch) {
     const p = pinch()
     if (!p || !lastPinch.d) return
+    if (!paged.value) {
+      zoomBy(p.d / lastPinch.d, p.x, p.y)
+      lastPinch = p
+      dragged = true
+      return
+    }
     const c = center(p.x, p.y)
     const v = zoomAt(view.value, p.d / lastPinch.d, c.x, c.y)
     view.value = clamped(
@@ -529,7 +599,7 @@ function onPointerMove(e: PointerEvent) {
     )
     lastPinch = p
     dragged = true
-  } else if (pointers.size === 1 && view.value.scale > 1) {
+  } else if (paged.value && pointers.size === 1 && view.value.scale > 1) {
     const dx = e.clientX - prev.x
     const dy = e.clientY - prev.y
     if (Math.abs(dx) + Math.abs(dy) > 0) {
@@ -578,6 +648,7 @@ function setupWebtoon() {
   if (settings.value.mode !== 'webtoon' || !webtoon.value) return
   observer = new IntersectionObserver(
     (entries) => {
+      if (pinned !== undefined) return
       for (const en of entries) {
         if (!en.isIntersecting) continue
         const i = Number((en.target as HTMLElement).dataset.index)
@@ -589,9 +660,22 @@ function setupWebtoon() {
   webtoon.value.querySelectorAll('img[data-index]').forEach((img) => observer!.observe(img))
 }
 
+// the page asked for (opened on, jumped to) until it's scrolled by hand: the ones above load
+// after it, and the page in the middle says nothing yet
+let pinned: number | undefined
+let ours = 0
+let gliding: ReturnType<typeof setTimeout> | undefined
+function release() {
+  clearTimeout(gliding)
+  gliding = pinned = undefined
+}
 function scrollToPage(i: number, smooth = true) {
+  release()
+  pinned = i
+  if (smooth) gliding = setTimeout(release, 1200)
   const img = webtoon.value?.querySelector(`img[data-index="${i}"]`)
   img?.scrollIntoView({ behavior: smooth ? 'smooth' : 'instant', block: 'start' })
+  ours = window.scrollY
 }
 
 function onWebtoonEnd() {
@@ -604,23 +688,42 @@ function onWebtoonEnd() {
 
 onMounted(() => {
   window.addEventListener('keydown', onKey)
-  window.addEventListener('scroll', onWebtoonEnd, { passive: true })
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', onResize)
   window.addEventListener('wheel', onWheelWindow, { passive: false })
 })
-// ctrl+wheel zooms the page, not the browser, in the paged modes
+// ctrl+wheel zooms the page, not the browser
 function onWheelWindow(e: WheelEvent) {
-  if (e.ctrlKey && paged.value && pagedEl.value?.contains(e.target as Node)) onWheel(e)
+  release()
+  if (!e.ctrlKey) return
+  if (paged.value) {
+    if (pagedEl.value?.contains(e.target as Node)) onWheel(e)
+  } else if (webtoon.value?.contains(e.target as Node)) {
+    e.preventDefault()
+    zoomBy(Math.exp(-e.deltaY * 0.002), e.clientX, e.clientY)
+  }
 }
 onUnmounted(() => {
   pushPosition()
   window.removeEventListener('keydown', onKey)
-  window.removeEventListener('scroll', onWebtoonEnd)
+  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('resize', onResize)
   window.removeEventListener('wheel', onWheelWindow)
   observer?.disconnect()
   if (pdf.value) URL.revokeObjectURL(pdf.value)
 })
 
 const bg = computed(() => `var(--mg-reader-${settings.value.background})`)
+// a webtoon page: its width by the fit and the zoom, its height guessed before it loads
+function stripStyle(i: number) {
+  const known = (s?: PageSize) => !!s?.width && !!s.height
+  // one not loaded yet: as another of the chapter
+  const s = known(sizes.value[i]) ? sizes.value[i] : sizes.value.find(known)
+  return {
+    width: stripWidth(settings.value.fit, settings.value.zoom, s?.width),
+    aspectRatio: s ? `${s.width} / ${s.height}` : '2 / 3'
+  }
+}
 const imgClass = computed(() => `fit-${settings.value.fit}${shown.value.length > 1 ? ' half' : ''}`)
 document.title = t('reader.doc_title')
 watch([title, chapter], () => {
@@ -672,12 +775,42 @@ watch([title, chapter], () => {
         </button>
       </div>
       <select
-        v-model="settings.fit"
+        :value="settings.fit"
         class="form-select form-select-sm w-auto"
         :title="t('reader.fit_tip')"
+        data-test="reader-fit"
+        @change="setFit(($event.target as HTMLSelectElement).value as Settings['fit'])"
       >
         <option v-for="f in fits" :key="f" :value="f">{{ t(`reader.fits.${f}`) }}</option>
       </select>
+      <div v-if="!pdf" class="btn-group btn-group-sm" role="group" :aria-label="t('reader.zoom')">
+        <button
+          class="btn btn-outline-light"
+          :title="t('versions.compare.zoom_out')"
+          :aria-label="t('versions.compare.zoom_out')"
+          data-test="zoom-out"
+          @click="act('zoom-out')"
+        >
+          <i class="bi bi-dash-lg" />
+        </button>
+        <button
+          class="btn btn-outline-light"
+          :title="t('reader.zoom_reset')"
+          data-test="zoom-reset"
+          @click="act('zoom-reset')"
+        >
+          {{ zoomed }}%
+        </button>
+        <button
+          class="btn btn-outline-light"
+          :title="t('versions.compare.zoom_in')"
+          :aria-label="t('versions.compare.zoom_in')"
+          data-test="zoom-in"
+          @click="act('zoom-in')"
+        >
+          <i class="bi bi-plus-lg" />
+        </button>
+      </div>
       <select
         v-model="settings.background"
         class="form-select form-select-sm w-auto"
@@ -749,6 +882,7 @@ watch([title, chapter], () => {
           v-for="i in displayed"
           :key="urls[i]"
           :src="urls[i]"
+          :data-index="i"
           :class="imgClass"
           :alt="t('reader.page', { n: i + 1 })"
           :data-test="i === index ? 'reader-image' : 'reader-image-2'"
@@ -768,15 +902,26 @@ watch([title, chapter], () => {
     </div>
 
     <!-- webtoon -->
-    <div v-else ref="webtoon" class="reader-strip" data-test="reader-webtoon" @click="onTap">
+    <div
+      v-else
+      ref="webtoon"
+      class="reader-strip"
+      data-test="reader-webtoon"
+      @click="onTap"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerUp"
+    >
       <img
         v-for="(u, i) in urls"
         :key="u"
         :src="u"
         :data-index="i"
-        :class="imgClass"
+        :style="stripStyle(i)"
         :alt="t('reader.page', { n: i + 1 })"
         loading="lazy"
+        @load="sized(i, $event)"
       />
     </div>
 
@@ -984,11 +1129,19 @@ watch([title, chapter], () => {
 .reader-strip {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   user-select: none;
+  /* fingers scroll it, a pinch is the reader's */
+  touch-action: pan-x pan-y;
+  /* the reader keeps the place itself (keepPlace) */
+  overflow-anchor: none;
 }
 .reader-strip img {
   display: block;
+  flex-shrink: 0;
+  max-width: none;
+  /* wider than the screen it starts at its edge, all of it in reach */
+  margin-inline: auto;
   min-height: 2rem;
 }
 .reader-pdf {
@@ -1001,17 +1154,9 @@ watch([title, chapter], () => {
   max-height: 100vh;
   object-fit: contain;
 }
-.reader-strip .fit-screen,
-.reader-strip .fit-height {
-  max-width: 100%;
-  max-height: none;
-}
 .fit-width {
   width: 100vw;
   height: auto;
-}
-.reader-strip .fit-width {
-  width: 100%;
 }
 .fit-height {
   height: 100vh;

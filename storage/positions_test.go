@@ -23,7 +23,7 @@ func TestReaderPositions(t *testing.T) {
 		t.Fatalf("empty: %v, %v", found, err)
 	}
 	now := time.Now()
-	if err := p.Set(ReaderPosition{Manga: key, Chapter: 1, Page: 4, Updated: now}); err != nil {
+	if err := p.Set(ReaderPosition{Manga: key, Chapter: 1, Page: 4, Pages: 20, Updated: now}); err != nil {
 		t.Fatal(err)
 	}
 	// an older position (a device that was offline) doesn't win
@@ -33,6 +33,9 @@ func TestReaderPositions(t *testing.T) {
 	pos, found, err := p.Get(key, 0, 1)
 	if !found || err != nil || pos.Page != 4 || pos.Updated.UnixMilli() != now.UnixMilli() {
 		t.Fatalf("got %+v, %v, %v", pos, found, err)
+	}
+	if list, err := p.Of(key); err != nil || len(list) != 1 || list[0].Page != 4 || list[0].Pages != 20 {
+		t.Fatalf("of %+v, %v", list, err)
 	}
 	// read online from its source: the same chapter
 	if err := p.Set(ReaderPosition{Manga: TrackKey{Provider: "p", MangaID: "a"}, Chapter: 1, Page: 9}); err != nil {

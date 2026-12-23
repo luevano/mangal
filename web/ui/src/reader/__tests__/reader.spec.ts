@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  anchorAt,
+  anchorShift,
+  stripWidth,
+  stripZoom,
   clampPage,
   keyAction,
   loadSettings,
@@ -62,15 +66,28 @@ describe('reader', () => {
 
   it('remembers the settings per manga, the last as the default', () => {
     expect(loadSettings('lib:1').mode).toBe('ltr')
-    saveSettings('lib:1', { mode: 'webtoon', fit: 'width', background: 'gray', double: true })
+    saveSettings('lib:1', {
+      mode: 'webtoon',
+      fit: 'width',
+      background: 'gray',
+      double: true,
+      zoom: 1
+    })
     expect(loadSettings('lib:1')).toEqual({
       mode: 'webtoon',
       fit: 'width',
       background: 'gray',
-      double: true
+      double: true,
+      zoom: 1
     })
     expect(loadSettings('lib:2').mode).toBe('webtoon')
-    saveSettings('lib:2', { mode: 'rtl', fit: 'screen', background: 'black', double: false })
+    saveSettings('lib:2', {
+      mode: 'rtl',
+      fit: 'screen',
+      background: 'black',
+      double: false,
+      zoom: 1
+    })
     expect(loadSettings('lib:1').mode).toBe('webtoon')
     localStorage.setItem('mangal.reader.manga.lib:3', '{"mode":"nope"}')
     expect(loadSettings('lib:3').mode).toBe('rtl')
@@ -125,5 +142,32 @@ describe('reader extras', () => {
     expect(keyAction('t', 'webtoon')).toBe('thumbnails')
     expect(keyAction('+', 'rtl')).toBe('zoom-in')
     expect(keyAction('0', 'ltr')).toBe('zoom-reset')
+  })
+})
+
+describe('strip zoom', () => {
+  it('keeps the point where it was', () => {
+    const at = (top: number, height: number, width: number) => ({
+      left: (1000 - width) / 2,
+      top,
+      height,
+      width
+    })
+    // three pages of 2000, scrolled into the second
+    const a = anchorAt([at(-2500, 2000, 800), at(-500, 2000, 800), at(1500, 2000, 800)], 500, 400)!
+    expect(a).toMatchObject({ index: 1, fx: 0.5, fy: 0.45 })
+    // half as big: the second page is now at -1500
+    expect(anchorShift(a, at(-1500, 1000, 400))).toEqual({ x: 0, y: -1450 })
+    // past the end: the last page
+    expect(anchorAt([at(-900, 1000, 800)], 500, 400)?.index).toBe(0)
+    expect(anchorAt([at(0, 0, 800)], 500, 400)).toBeUndefined()
+  })
+  it('goes back to 1, within its limits, on top of the fit', () => {
+    expect(stripZoom(stripZoom(1, 1.25), 1 / 1.25)).toBe(1)
+    expect(stripZoom(0.21, 0.5)).toBe(0.2)
+    expect(stripWidth('width', 0.5)).toBe('50%')
+    expect(stripWidth('screen', 1.5, 800)).toBe('calc(min(800px, 100%) * 1.5)')
+    expect(stripWidth('original', 2, 800)).toBe('1600px')
+    expect(stripWidth('screen', 2)).toBe('200%')
   })
 })

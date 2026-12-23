@@ -428,6 +428,25 @@ func positionKey(svc *core.Core, key string) (storage.TrackKey, float32, float32
 	return k, float32(v), float32(n), err
 }
 
+// readingAt answers where each chapter of the manga was left, nil for one not half read.
+func readingAt(ctx context.Context, svc *core.Core, key storage.TrackKey) (func(volume, chapter float32, read storage.Read) *apiv1.Reading, error) {
+	positions, err := storage.ReaderPositions{DB: svc.Env().Storage.Data, User: core.HistoryUser(ctx)}.Of(key)
+	if err != nil {
+		return nil, err
+	}
+	return func(volume, chapter float32, read storage.Read) *apiv1.Reading {
+		p, ok := core.ReadingAt(positions, volume, chapter, read)
+		if !ok {
+			return nil
+		}
+		out := &apiv1.Reading{Page: p.Page + 1}
+		if p.Pages != 0 {
+			out.Pages = &p.Pages
+		}
+		return out
+	}, nil
+}
+
 func (a *API) GetReaderPosition(ctx context.Context, request apiv1.GetReaderPositionRequestObject) (apiv1.GetReaderPositionResponseObject, error) {
 	if request.Params.Chapter == "" {
 		return nil, badRequest("chapter is needed")
@@ -453,7 +472,7 @@ func (a *API) GetReaderPosition(ctx context.Context, request apiv1.GetReaderPosi
 
 func (a *API) PutReaderPosition(ctx context.Context, request apiv1.PutReaderPositionRequestObject) (apiv1.PutReaderPositionResponseObject, error) {
 	b := deref(request.Body)
-	if b.Chapter == "" || b.Page < 0 {
+	if b.Chapter == "" || b.Page < 0 || deref(b.Pages) < 0 {
 		return nil, badRequest("chapter and a page (0 or more) are needed")
 	}
 	svc, err := a.services(ctx)
@@ -465,7 +484,7 @@ func (a *API) PutReaderPosition(ctx context.Context, request apiv1.PutReaderPosi
 		return nil, err
 	}
 	positions := storage.ReaderPositions{DB: svc.Env().Storage.Data, User: core.HistoryUser(ctx)}
-	if err := positions.Set(storage.ReaderPosition{Manga: key, Volume: volume, Chapter: chapter, Page: b.Page, Updated: deref(b.Updated)}); err != nil {
+	if err := positions.Set(storage.ReaderPosition{Manga: key, Volume: volume, Chapter: chapter, Page: b.Page, Pages: deref(b.Pages), Updated: deref(b.Updated)}); err != nil {
 		return nil, err
 	}
 	pos, _, err := positions.Get(key, volume, chapter)

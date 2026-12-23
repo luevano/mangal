@@ -4121,6 +4121,14 @@ export interface components {
              * @description its volume in tagLibraryVolumes' refs, only when the manga's numbers restart each volume
              */
             apart?: number;
+            reading?: components["schemas"]["Reading"];
+        };
+        /** @description where you left a chapter you started in the web reader and didn't finish */
+        Reading: {
+            /** @description 1 the first */
+            page: number;
+            /** @description how many it has, absent when not known yet */
+            pages?: number;
         };
         Duplicate: {
             source: string;
@@ -6300,6 +6308,7 @@ export interface components {
             volume_extra?: boolean;
             /** @description the manga's chapter numbers start over each volume, by_volume is the default */
             volumes_restart?: boolean;
+            reading?: components["schemas"]["Reading"];
         };
         UIPref: {
             /** @description any JSON, at most 16 KiB */
@@ -6436,6 +6445,8 @@ export interface components {
             chapter: string;
             /** @description the page index, 0 the first */
             page: number;
+            /** @description how many the chapter has (putReaderPosition) */
+            pages?: number;
             /**
              * Format: date-time
              * @description when it was on that page (now when not given)

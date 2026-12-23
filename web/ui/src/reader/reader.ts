@@ -13,13 +13,16 @@ export interface Settings {
   background: Background
   // double: two pages side by side in the paged modes (the first and wide ones alone)
   double: boolean
+  // zoom: the webtoon strip's, 1 as the fit has it
+  zoom: number
 }
 
 export const defaultSettings: Settings = {
   mode: 'ltr',
   fit: 'screen',
   background: 'black',
-  double: false
+  double: false,
+  zoom: 1
 }
 export const fits: Fit[] = ['screen', 'width', 'height', 'original']
 export const modes: Mode[] = ['ltr', 'rtl', 'webtoon']
@@ -95,11 +98,11 @@ export function keyAction(key: string, mode: Mode): Action | undefined {
       return 'thumbnails'
     case '+':
     case '=':
-      return paged ? 'zoom-in' : undefined
+      return 'zoom-in'
     case '-':
-      return paged ? 'zoom-out' : undefined
+      return 'zoom-out'
     case '0':
-      return paged ? 'zoom-reset' : undefined
+      return 'zoom-reset'
   }
   return undefined
 }
@@ -111,7 +114,8 @@ export function keyHelp(mode: Mode): [string, string][] {
     mode === 'webtoon'
       ? [
           ['↓ ↑ space', k('scroll')],
-          ['→ / ←', k('next_prev_page')]
+          ['→ / ←', k('next_prev_page')],
+          [k('zoom_keys'), k('zoom_strip')]
         ]
       : [
           [mode === 'rtl' ? '← ↓ space' : '→ ↓ space', k('next_page')],
@@ -251,6 +255,56 @@ export function clampPan(v: View, width: number, height: number): View {
   }
 }
 
+export const minStripZoom = 0.2
+
+export function stripZoom(zoom: number, factor: number): number {
+  const z = Math.min(Math.max(zoom * factor, minStripZoom), maxZoom)
+  // 1.25 up and down again is 1
+  return Math.abs(z - 1) < 0.01 ? 1 : z
+}
+
+// stripWidth is a webtoon page's width: what the fit gives it, zoomed. width is the image's own,
+// unknown until it loads
+export function stripWidth(fit: Fit, zoom: number, width?: number): string {
+  if (fit === 'width' || !width) return `${zoom * 100}%`
+  return fit === 'original' ? `${width * zoom}px` : `calc(min(${width}px, 100%) * ${zoom})`
+}
+
+// Anchor is a point of a page (index, and how far in it, 0 to 1) and where on the screen it is.
+export interface Anchor {
+  index: number
+  fx: number
+  fy: number
+  x: number
+  y: number
+}
+
+interface Rect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+// anchorAt is what's at (x, y) of the screen: the page there, else the nearest one up or down.
+export function anchorAt(rects: Rect[], x: number, y: number): Anchor | undefined {
+  let best: Anchor | undefined
+  let far = Infinity
+  rects.forEach((r, index) => {
+    if (!r.height || !r.width) return
+    const d = Math.max(r.top - y, y - r.top - r.height, 0)
+    if (d >= far) return
+    far = d
+    best = { index, fx: (x - r.left) / r.width, fy: (y - r.top) / r.height, x, y }
+  })
+  return best
+}
+
+// anchorShift is how much to scroll for the anchor to be where it was, its page now at r.
+export function anchorShift(a: Anchor, r: Rect): { x: number; y: number } {
+  return { x: r.left + a.fx * r.width - a.x, y: r.top + a.fy * r.height - a.y }
+}
+
 export function nextFit(f: Fit): Fit {
   return fits[(fits.indexOf(f) + 1) % fits.length]!
 }
@@ -298,6 +352,7 @@ function parse(raw: string | null): Partial<Settings> {
     if (v.background && ['black', 'gray', 'white'].includes(v.background))
       out.background = v.background
     if (typeof v.double === 'boolean') out.double = v.double
+    if (typeof v.zoom === 'number' && v.zoom >= minStripZoom && v.zoom <= maxZoom) out.zoom = v.zoom
     return out
   } catch {
     return {}
@@ -311,9 +366,9 @@ export function loadSettings(manga: string): Settings {
 
 // saveSettings remembers them for the manga, and as the default of the others.
 export function saveSettings(manga: string, s: Settings) {
-  const raw = JSON.stringify(s)
-  put(`manga.${manga}`, raw)
-  put('default', raw)
+  put(`manga.${manga}`, JSON.stringify(s))
+  // how wide a strip's pages are is its own
+  put('default', JSON.stringify({ ...s, zoom: 1 }))
 }
 
 // Position is the page index a chapter was left on and when (ms, 0 if unknown).

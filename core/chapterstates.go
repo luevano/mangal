@@ -93,6 +93,25 @@ func ProviderChapterStates(chapters []mangadata.Chapter, files ChapterFiles) []C
 	return states
 }
 
+// ReadingAt is where the chapter was left, for one that was started and not finished since
+// (its last page, or a read after it).
+func ReadingAt(positions []storage.ReaderPosition, volume, chapter float32, read storage.Read) (storage.ReaderPosition, bool) {
+	at := -1
+	for i, p := range positions {
+		if p.Chapter == chapter && (p.Volume == volume || p.Volume == 0 && at < 0) {
+			at = i
+		}
+	}
+	if at < 0 {
+		return storage.ReaderPosition{}, false
+	}
+	p := positions[at]
+	if p.Page == 0 || p.Pages != 0 && p.Page >= p.Pages-1 || !read.Last.Before(p.Updated) {
+		return storage.ReaderPosition{}, false
+	}
+	return p, true
+}
+
 func markNext(states []ChapterState, positions []selector.Position, reads storage.ReadSet) {
 	if i := NextChapter(positions, reads); i >= 0 {
 		states[i].Next = true

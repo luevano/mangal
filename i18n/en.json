@@ -2780,8 +2780,11 @@
       "menu_keys": "m, tap the middle",
       "menu": "menu",
       "help": "this help",
-      "esc": "close a panel, else back"
-    }
+      "esc": "close a panel, else back",
+      "zoom_strip": "zoom in, out, back: what you're reading stays in place"
+    },
+    "zoom": "Zoom",
+    "zoom_reset": "Back to 100% (0)"
   },
   "provider_manga": {
     "refresh": {
@@ -2916,7 +2919,9 @@
       "save_original": "Save the original",
       "get_original": "Get the original again",
       "get_original_tip": "From {provider}, not processed, kept as a version next to this one"
-    }
+    },
+    "reading_of": "Left on page {n} of {pages}",
+    "reading": "Left on page {n}"
   },
   "tracking": {
     "status": {
