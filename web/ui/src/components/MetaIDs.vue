@@ -98,6 +98,9 @@ const missing = computed(() =>
     ? sources.value.filter((s) => !props.ids.some((i) => i.source === s.code))
     : []
 )
+// a site the server doesn't ask (Anime-Planet, an id MangaDex gives) is only a link
+const asked = (source: string) =>
+  !sources.value.length || sources.value.some((s) => s.code === source)
 // the ids it has: a proposed one isn't bound yet
 const bound = computed(() => props.ids.filter((i) => !i.proposed))
 const name = (source: string) =>
@@ -291,51 +294,53 @@ function makePrimary(m: MetaID) {
       <template v-if="i === 0 && scope" #lead
         ><LinksLead :scope="scope" :title="title" :bindable="canBind" @bind="bind()"
       /></template>
-      <button
-        v-if="canBind && m.proposed"
-        class="opens dropdown-item"
-        data-test="bind-proposed"
-        @click="bindProposed(m)"
-      >
-        <i class="bi bi-link-45deg me-2" />{{ t('plan.verb.bind') }}
-      </button>
-      <button
-        v-if="canApprove && !m.proposed && m.origin === 'automatic' && !m.approved"
-        class="dropdown-item"
-        :class="{ opens: !local }"
-        data-test="approve"
-        @click="approve(m)"
-      >
-        <i class="bi bi-check2-circle me-2" />{{ t('plan.verb.approve') }}
-      </button>
-      <button v-if="canBind" class="opens dropdown-item" @click="bind(m.source)">
-        <i class="bi bi-arrow-repeat me-2" />{{ t('plan.verb.rebind') }}
-      </button>
-      <button
-        v-if="canBind && knowsPrimary && !m.default"
-        class="dropdown-item"
-        :class="{ opens: !local }"
-        data-test="make-primary"
-        @click="makePrimary(m)"
-      >
-        <i class="bi bi-star me-2" />{{ t('plan.verb.make_primary') }}
-      </button>
-      <span
-        v-else-if="canBind && knowsPrimary"
-        class="dropdown-item disabled"
-        :title="m.why"
-        data-test="is-primary"
-        ><i class="bi bi-star-fill me-2 star-gold" />{{ t('metadata.menu.the_primary') }}</span
-      >
-      <hr v-if="canUnbind && !m.proposed && m.own !== false" class="dropdown-divider" />
-      <button
-        v-if="canUnbind && !m.proposed && m.own !== false"
-        class="dropdown-item text-danger"
-        :class="{ opens: !local }"
-        @click="unbind(m)"
-      >
-        <i class="bi bi-x-lg me-2" />{{ t('plan.verb.unbind') }}
-      </button>
+      <template v-if="asked(m.source)">
+        <button
+          v-if="canBind && m.proposed"
+          class="opens dropdown-item"
+          data-test="bind-proposed"
+          @click="bindProposed(m)"
+        >
+          <i class="bi bi-link-45deg me-2" />{{ t('plan.verb.bind') }}
+        </button>
+        <button
+          v-if="canApprove && !m.proposed && m.origin === 'automatic' && !m.approved"
+          class="dropdown-item"
+          :class="{ opens: !local }"
+          data-test="approve"
+          @click="approve(m)"
+        >
+          <i class="bi bi-check2-circle me-2" />{{ t('plan.verb.approve') }}
+        </button>
+        <button v-if="canBind" class="opens dropdown-item" @click="bind(m.source)">
+          <i class="bi bi-arrow-repeat me-2" />{{ t('plan.verb.rebind') }}
+        </button>
+        <button
+          v-if="canBind && knowsPrimary && !m.default"
+          class="dropdown-item"
+          :class="{ opens: !local }"
+          data-test="make-primary"
+          @click="makePrimary(m)"
+        >
+          <i class="bi bi-star me-2" />{{ t('plan.verb.make_primary') }}
+        </button>
+        <span
+          v-else-if="canBind && knowsPrimary"
+          class="dropdown-item disabled"
+          :title="m.why"
+          data-test="is-primary"
+          ><i class="bi bi-star-fill me-2 star-gold" />{{ t('metadata.menu.the_primary') }}</span
+        >
+        <hr v-if="canUnbind && !m.proposed && m.own !== false" class="dropdown-divider" />
+        <button
+          v-if="canUnbind && !m.proposed && m.own !== false"
+          class="dropdown-item text-danger"
+          :class="{ opens: !local }"
+          @click="unbind(m)"
+        >
+          <i class="bi bi-x-lg me-2" />{{ t('plan.verb.unbind') }}
+        </button>
+      </template>
     </MetaIDBadge>
     <button
       v-for="s in missing"

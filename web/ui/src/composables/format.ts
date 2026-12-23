@@ -92,6 +92,8 @@ export function sourceURL(source: string, id: string): string {
       return /^\d+$/.test(id)
         ? `https://www.mangaupdates.com/series/${BigInt(id).toString(36)}`
         : ''
+    case 'ap':
+      return `https://www.anime-planet.com/manga/${encodeURIComponent(id)}`
   }
   return ''
 }
