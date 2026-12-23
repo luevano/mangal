@@ -65,6 +65,34 @@ type Retitler struct {
 	// Only are the downloads to retitle (paths), with a title that's only the number too;
 	// nil: every one a title says more for.
 	Only []string
+	// VolumeTitles are the titles of the chapters whose numbers the source has under two
+	// volumes, by {volume, number} (VolumeTitles): for the ones the library keeps apart.
+	VolumeTitles map[[2]float32]string
+}
+
+// VolumeTitles are ChapterTitles by volume of the numbers the chapters have under two.
+func VolumeTitles(chapters []mangadata.Chapter) map[[2]float32]string {
+	byVolume := map[float32]map[float32][]mangadata.Chapter{}
+	for _, c := range chapters {
+		n, v := c.Info().Number, c.Volume().Info().Number
+		if v == 0 {
+			continue
+		}
+		if byVolume[n] == nil {
+			byVolume[n] = map[float32][]mangadata.Chapter{}
+		}
+		byVolume[n][v] = append(byVolume[n][v], c)
+	}
+	out := map[[2]float32]string{}
+	for n, volumes := range byVolume {
+		if len(volumes) < 2 {
+			continue
+		}
+		for v, list := range volumes {
+			out[[2]float32{v, n}] = ChapterTitles(list)[n]
+		}
+	}
+	return out
 }
 
 // Retitle is a downloaded chapter's new title.
@@ -111,8 +139,19 @@ func (r Retitler) PlanRetitle(m storage.Manga, from storage.Source, titles map[f
 		return plan, err
 	}
 	taken := map[string]bool{}
+	apart := storage.ApartNumbers(downloads)
+	lowestFirst(downloads, apart)
 	for _, dl := range downloads {
 		title := titles[dl.Chapter]
+		// a number that restarts there too: only its volume's title will do
+		if apart[dl.Chapter] {
+			for k := range r.VolumeTitles {
+				if k[1] == dl.Chapter {
+					title = r.VolumeTitles[[2]float32{dl.Volume, dl.Chapter}]
+					break
+				}
+			}
+		}
 		if title == "" {
 			plan.Unmatched = append(plan.Unmatched, dl)
 			continue
@@ -130,6 +169,11 @@ func (r Retitler) PlanRetitle(m storage.Manga, from storage.Source, titles map[f
 		renamed.ChapterTitle = title
 		if name := chapterFileName(r.ChapterName, r.Loaders, renamed); name != "" {
 			rt.To = filepath.Join(filepath.Dir(dl.Path), name)
+			if apart[dl.Chapter] {
+				if rt.To, err = volumeName(r.FS, renamed, rt.To, taken); err != nil {
+					return plan, err
+				}
+			}
 		}
 		if exists, err := afero.Exists(r.FS, dl.Path); err != nil {
 			return plan, err

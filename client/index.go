@@ -88,3 +88,11 @@ func (i libraryIndex) FindChapter(mangaDir string, chapter mangadata.Chapter, fo
 	}
 	return i.library.FindChapter(mangaDir, chapter, format)
 }
+
+// FindVolumeChapter implements libmangal.VolumeChapterIndex.
+func (i libraryIndex) FindVolumeChapter(mangaDir string, chapter mangadata.Chapter, format libmangal.Format) (string, string, bool, error) {
+	if i.inTemp(mangaDir) {
+		return "", "", false, nil
+	}
+	return i.library.FindVolumeChapter(mangaDir, chapter, format)
+}

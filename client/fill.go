@@ -66,6 +66,8 @@ type fillChapter struct {
 	src    mangadata.Chapter
 	info   mangadata.ChapterInfo
 	volume fillVolume
+	// byVolume: see ByVolume
+	byVolume bool
 }
 
 func (c fillChapter) String() string              { return c.info.Title }
@@ -122,6 +124,11 @@ func (f Fill) download(ctx context.Context, client *libmangal.Client, chapter ma
 	}
 	if c, ok := chapter.(fillChapter); ok {
 		options.ComicInfoXMLOptions.NotesFooter = notesFooter(c.volume.manga.origin)
+	}
+	if f.Staging == "" {
+		if err := keptApart(ctx, client, chapter, &options); err != nil {
+			return nil, err
+		}
 	}
 	down, err := client.DownloadChapterContext(ctx, chapter, options)
 	if err != nil && options.Strict && metadata.Validate(manga.Metadata()) != nil {

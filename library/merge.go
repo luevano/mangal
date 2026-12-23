@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/luevano/libmangal"
 	"github.com/luevano/mangal/v5/storage"
 	"github.com/spf13/afero"
 )
@@ -32,12 +34,21 @@ func (f Files) PlanMerge(keep, other storage.Manga, more ...storage.Manga) (Merg
 	if err != nil {
 		return MergePlan{Keep: keep, Other: other}, err
 	}
+	// numbers one of the mangas keeps in several volumes' chapters: theirs merge by volume
+	apart := storage.ApartNumbers(keepDownloads)
+	for _, m := range append([]storage.Manga{other}, more...) {
+		downloads, err := f.Library.Downloads(m.ID)
+		if err != nil {
+			return MergePlan{Keep: keep, Other: other}, err
+		}
+		maps.Copy(apart, storage.ApartNumbers(downloads))
+	}
 	have := map[mergeKey]bool{}
 	for _, dl := range keepDownloads {
-		have[mergeKey{dl.Chapter, dl.Format}] = true
+		have[keyOf(dl, apart)] = true
 	}
 	taken := map[string]bool{}
-	plan, err := f.planMerge(keep, other, have, taken)
+	plan, err := f.planMerge(keep, other, apart, have, taken)
 	if err != nil {
 		return plan, err
 	}
@@ -47,7 +58,7 @@ func (f Files) PlanMerge(keep, other storage.Manga, more ...storage.Manga) (Merg
 			return plan, fmt.Errorf("manga %q is given twice", m.Title)
 		}
 		seen = append(seen, m.ID)
-		next, err := f.planMerge(keep, m, have, taken)
+		next, err := f.planMerge(keep, m, apart, have, taken)
 		if err != nil {
 			return plan, err
 		}
@@ -60,11 +71,21 @@ func (f Files) PlanMerge(keep, other storage.Manga, more ...storage.Manga) (Merg
 type mergeKey struct {
 	number float32
 	format string
+	// volume of a number kept apart by volume, else 0
+	volume float32
+}
+
+func keyOf(dl storage.Download, apart map[float32]bool) mergeKey {
+	k := mergeKey{number: dl.Chapter, format: dl.Format}
+	if apart[dl.Chapter] {
+		k.volume = dl.Volume
+	}
+	return k
 }
 
 // planMerge plans one manga's merge: have are the chapters keep has by then, taken the
 // paths already given.
-func (f Files) planMerge(keep, other storage.Manga, have map[mergeKey]bool, taken map[string]bool) (MergePlan, error) {
+func (f Files) planMerge(keep, other storage.Manga, apart map[float32]bool, have map[mergeKey]bool, taken map[string]bool) (MergePlan, error) {
 	plan := MergePlan{Keep: keep, Other: other}
 	if keep.ID == other.ID || keep.Path() == other.Path() {
 		return plan, errors.New("can't merge a manga with itself")
@@ -81,11 +102,11 @@ func (f Files) planMerge(keep, other storage.Manga, have map[mergeKey]bool, take
 		return plan, err
 	}
 	for _, dl := range otherDownloads {
-		if have[mergeKey{dl.Chapter, dl.Format}] {
+		if have[keyOf(dl, apart)] {
 			plan.Trashed = append(plan.Trashed, dl.Path)
 			continue
 		}
-		have[mergeKey{dl.Chapter, dl.Format}] = true
+		have[keyOf(dl, apart)] = true
 
 		rel, err := filepath.Rel(other.Path(), dl.Path)
 		if err != nil || !isInside(other.Path(), dl.Path) {
@@ -96,12 +117,21 @@ func (f Files) planMerge(keep, other storage.Manga, have map[mergeKey]bool, take
 		if err != nil {
 			return plan, err
 		}
-		to, err := freeName(f.FS, filepath.Join(keep.Path(), rel), isDir, taken)
+		want := filepath.Join(keep.Path(), rel)
+		// another volume's chapter of the name: the volume tells them apart
+		if format, err := libmangal.FormatString(dl.Format); err == nil && apart[dl.Chapter] && dl.Volume != 0 {
+			if exists, err := afero.Exists(f.FS, want); err != nil {
+				return plan, err
+			} else if exists || taken[want] {
+				want = libmangal.VolumeFilename(want, format, dl.Volume)
+			}
+		}
+		to, err := freeName(f.FS, want, isDir, taken)
 		if err != nil {
 			return plan, err
 		}
 		taken[to] = true
-		plan.Moves = append(plan.Moves, storage.MergeMove{From: dl.Path, To: to})
+		plan.Moves = append(plan.Moves, storage.MergeMove{From: dl.Path, To: to, ByVolume: apart[dl.Chapter]})
 	}
 	return plan, nil
 }

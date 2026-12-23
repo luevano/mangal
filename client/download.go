@@ -361,6 +361,9 @@ func downloadChapter(ctx context.Context, client *libmangal.Client, chapter mang
 	}
 	manga := chapter.Volume().Manga().Info()
 	options.ComicInfoXMLOptions.NotesFooter = notesFooter(libfiles.Origin{Provider: client.Info().ID, MangaID: manga.ID, MangaURL: manga.URL, ChapterURL: chapter.Info().URL})
+	if err := keptApart(ctx, client, chapter, &options); err != nil {
+		return nil, err
+	}
 	down, err := client.DownloadChapterContext(ctx, chapter, options)
 	if err != nil && options.Strict && metadata.Validate(chapter.Volume().Manga().Metadata()) != nil {
 		return nil, fmt.Errorf("%w: %w", ErrNoMetadata, err)
@@ -425,6 +428,7 @@ func recordIn(parent, dir string, home storage.Source, provider string, manga ma
 		Format:       format.String(),
 		Pages:        down.Pages,
 		Downloaded:   time.Now(),
+		ByVolume:     IsByVolume(chapter),
 	}
 	// a fill: the title is home's, unless it's the chapter's own
 	w, wrapped := chapter.(mangadata.WrappedChapter)

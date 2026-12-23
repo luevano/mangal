@@ -162,7 +162,7 @@ func (s Scanner) scanManga(ctx context.Context, m storage.Manga, root string, pr
 		if !os.IsNotExist(err) {
 			return res, err
 		}
-		if f, ok := movedTo(files, known, dl); ok {
+		if f, ok := movedTo(files, known, dl, storage.ApartNumbers(recorded)[dl.Chapter]); ok {
 			if err := s.Library.SetDownloadPath(dl.Path, f.path); err != nil {
 				return res, err
 			}
@@ -210,6 +210,12 @@ func (s Scanner) scanManga(ctx context.Context, m storage.Manga, root string, pr
 	if slices.ContainsFunc(files, func(f chapterFile) bool { return !known[f.path] && f.hasNumber }) {
 		report(ctx, Progress{Message: "adding the new chapters", Item: m.Title})
 	}
+	// numbers that restart each volume, by the library or the files' volumes: their new
+	// files are kept apart. The plain named go first, they're their number's first chapter
+	apart := apartFiles(recorded, files, known)
+	slices.SortStableFunc(files, func(a, b chapterFile) int {
+		return cmp.Or(cmp.Compare(a.suffixed(), b.suffixed()), cmp.Compare(a.volume, b.volume))
+	})
 	for _, f := range files {
 		if known[f.path] {
 			continue
@@ -224,6 +230,9 @@ func (s Scanner) scanManga(ctx context.Context, m storage.Manga, root string, pr
 			Format: f.format.String(), Pages: f.pages, Downloaded: f.modTime,
 			PageFormat: s.pageFormat(f.path), PageFormatMTime: f.modTime.Unix(),
 			Writer: meta.AppName + " " + meta.Version, Recorded: storage.RecordedScan,
+		}
+		if apart[f.number] {
+			dl.Volume, dl.ByVolume = f.volume, true
 		}
 		if h, err := HashFile(s.FS, f.path); err == nil {
 			dl.Hash, dl.Size, dl.MTime = h.Hash, h.Size, h.MTime
@@ -409,15 +418,17 @@ func OtherRoot(fsys afero.Fs, missing []storage.Manga, root string, providerDirs
 }
 
 // movedTo is an unrecorded file that's the recorded download moved: same name, or the
-// same chapter number and format.
-func movedTo(files []chapterFile, known map[string]bool, dl storage.Download) (chapterFile, bool) {
+// same chapter number and format. apart: its number restarts each volume, so never a file
+// of another volume.
+func movedTo(files []chapterFile, known map[string]bool, dl storage.Download, apart bool) (chapterFile, bool) {
+	other := func(f chapterFile) bool { return apart && f.volume != 0 && f.volume != dl.Volume }
 	for _, f := range files {
-		if !known[f.path] && filepath.Base(f.path) == filepath.Base(dl.Path) {
+		if !known[f.path] && !other(f) && filepath.Base(f.path) == filepath.Base(dl.Path) {
 			return f, true
 		}
 	}
 	for _, f := range files {
-		if !known[f.path] && f.hasNumber && f.number == dl.Chapter && f.format.String() == dl.Format {
+		if !known[f.path] && !other(f) && f.hasNumber && f.number == dl.Chapter && f.format.String() == dl.Format {
 			return f, true
 		}
 	}
@@ -502,6 +513,73 @@ type chapterFile struct {
 	origin    Origin
 	pages     int
 	modTime   time.Time
+	// volume is what the file's name, folder or ComicInfo.xml say, 0 for none
+	volume float32
+}
+
+var (
+	// libmangal.VolumeFilename's, the name of a chapter whose number restarts each volume
+	suffixVolume = regexp.MustCompile(`\(Vol\. (\d+(?:\.\d+)?)\)(?:\.[a-zA-Z0-9]+)?$`)
+	// a volume folder ("Vol. 1.0")
+	folderVolume = regexp.MustCompile(`(?i)^vol(?:ume|\.)?\s*(\d+(?:\.\d+)?)$`)
+)
+
+// suffixed is 1 for a file named with its volume (another chapter holds the plain name).
+func (f chapterFile) suffixed() int {
+	if suffixVolume.MatchString(filepath.Base(f.path)) {
+		return 1
+	}
+	return 0
+}
+
+// fileVolume is the volume the chapter file's name or folder say, else what info (its
+// ComicInfo.xml's) does.
+func fileVolume(path string, info float32) float32 {
+	for _, m := range [][]string{suffixVolume.FindStringSubmatch(filepath.Base(path)), folderVolume.FindStringSubmatch(filepath.Base(filepath.Dir(path)))} {
+		if m != nil {
+			if v, err := strconv.ParseFloat(m[1], 32); err == nil {
+				return float32(v)
+			}
+		}
+	}
+	return info
+}
+
+// apartFiles are the numbers whose new files are kept apart by volume: the library keeps
+// them so, a new file is named with its volume, or two files of a format are of two volumes.
+func apartFiles(downloads []storage.Download, files []chapterFile, known map[string]bool) map[float32]bool {
+	apart := storage.ApartNumbers(downloads)
+	type key struct {
+		number float32
+		format string
+	}
+	volumes := map[key]float32{}
+	add := func(k key, v float32) {
+		if v == 0 {
+			return
+		}
+		if had, ok := volumes[k]; ok && had != v {
+			apart[k.number] = true
+		}
+		volumes[k] = v
+	}
+	fresh := map[float32]bool{}
+	for _, f := range files {
+		if !known[f.path] && f.hasNumber {
+			fresh[f.number] = true
+			if f.suffixed() == 1 {
+				apart[f.number] = true
+			}
+			add(key{f.number, f.format.String()}, f.volume)
+		}
+	}
+	// a recorded file counts against the new ones only: a corrected volume stays one chapter
+	for _, d := range downloads {
+		if fresh[d.Chapter] {
+			add(key{d.Chapter, d.Format}, d.Volume)
+		}
+	}
+	return apart
 }
 
 var (
@@ -539,6 +617,7 @@ func (s Scanner) walkChapters(dir string, depth int, files *[]chapterFile, known
 			if images > 0 {
 				f := chapterFile{path: path, format: libmangal.FormatImages, pages: images, modTime: e.ModTime()}
 				f.number, f.hasNumber = numberFromName(name)
+				f.volume = fileVolume(path, 0)
 				*files = append(*files, f)
 			} else if depth == 0 {
 				// a volume folder
@@ -559,6 +638,7 @@ func (s Scanner) walkChapters(dir string, depth int, files *[]chapterFile, known
 		if !f.hasNumber {
 			f.number, f.hasNumber = numberFromName(name)
 		}
+		f.volume = fileVolume(path, f.volume)
 		*files = append(*files, f)
 	}
 	return nil
@@ -628,6 +708,7 @@ func (s Scanner) readZip(f *chapterFile) {
 			f.number, f.hasNumber = info.Number, true
 		}
 		f.title, f.series, f.url = info.Title, info.Series, info.Web
+		f.volume = float32(info.Volume)
 		// new downloads note it after libmangal's line, older fills before it
 		f.origin, _ = ParseNotes(info.NotesFooter + "\n" + info.Notes)
 	}
